@@ -6,6 +6,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../challenge_list.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../leaderboard_standing.dart';
+import '../screen_names.dart';
 import '../social_service.dart';
 import 'collection_checklist_screen.dart';
 import '../widgets/challenge_invite_card.dart';
@@ -24,8 +25,13 @@ class ChallengeDetailScreen extends StatefulWidget {
   /// The creator's `ref` the share link that opened this carried; a join
   /// made here is attributed to it (decisions § 2268).
   final String? shareRef;
+  final ApiClient? api;
   const ChallengeDetailScreen(
-      {super.key, required this.social, required this.challengeId, this.shareRef});
+      {super.key,
+      required this.social,
+      required this.challengeId,
+      this.shareRef,
+      this.api});
 
   @override
   State<ChallengeDetailScreen> createState() => _ChallengeDetailScreenState();
@@ -71,7 +77,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
       if (c.parkCollectionId != null) {
         // L4 auxiliary: a missing collection leaves the line without its name.
         try {
-          final rows = await widget.social.fetchParkCollections();
+          final rows = await (widget.api ?? ApiClient()).fetchParkCollections();
           for (final r in rows) {
             if (r.id == c.parkCollectionId) collection = r;
           }
@@ -254,8 +260,9 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                                   key: const Key('challenge-collection-link'),
                                   onTap: () => Navigator.of(context).push(
                                     MaterialPageRoute<void>(
+                                      settings: ScreenName.collection.settings,
                                       builder: (_) => CollectionChecklistScreen(
-                                        api: ApiClient(),
+                                        api: widget.api ?? ApiClient(),
                                         collection: _collection!,
                                       ),
                                     ),

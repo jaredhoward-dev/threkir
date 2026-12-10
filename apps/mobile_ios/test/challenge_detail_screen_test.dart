@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -8,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart' show TextLane;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/challenge_detail_screen.dart';
+import '../lib/screens/collection_checklist_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/widgets/loading_skeletons.dart';
 import 'worst_case_layout.dart';
@@ -38,18 +40,14 @@ class _FakeSocial extends SocialService {
   final bool throwOnDelete;
   final List<ChallengeLeaderboardEntry> board;
   final List<ClubView> clubs;
-  final List<ParkCollection> collections;
   _FakeSocial(
     this.challenge, {
     this.throwOnFetch = false,
     this.throwOnDelete = false,
     this.board = const [],
     this.clubs = const [],
-    this.collections = const [],
   });
 
-  @override
-  Future<List<ParkCollection>> fetchParkCollections() async => collections;
 
   @override
   String? get currentUserId => 'me';
@@ -128,10 +126,27 @@ ClubView _club(String id, String name) => ClubView(
       joinPolicy: 'open',
     );
 
-Widget _app(SocialService social) => MaterialApp(
+class _FakeApi extends ApiClient {
+  final List<ParkCollection> collections;
+  _FakeApi(this.collections);
+  @override
+  String? get userId => 'u1';
+  @override
+  Future<List<ParkCollection>> fetchParkCollections() async => collections;
+  @override
+  Future<List<ParkCollectionUnitRow>> fetchParkCollectionUnits() async =>
+      const [];
+  @override
+  Future<List<ParkCollectionTickRow>> fetchParkCollectionTicks() async =>
+      const [];
+  @override
+  Future<List<ParkListing>> fetchParks() async => const [];
+}
+
+Widget _app(SocialService social, {ApiClient? api}) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
-      home: ChallengeDetailScreen(social: social, challengeId: 'c1'),
+      home: ChallengeDetailScreen(social: social, challengeId: 'c1', api: api),
     );
 
 void main() {
@@ -188,15 +203,35 @@ void main() {
 
   testWidgets('a parks challenge counts parks of the goal and names its collection',
       (tester) async {
-    await tester.pumpWidget(_app(_FakeSocial(
-      _ch(myValue: 2, goalValue: 5, metric: 'parks', parkCollectionId: 'col-1'),
-      collections: const [
+    await tester.pumpWidget(_app(
+      _FakeSocial(
+        _ch(myValue: 2, goalValue: 5, metric: 'parks', parkCollectionId: 'col-1'),
+      ),
+      api: _FakeApi(const [
         ParkCollection(id: 'col-1', title: 'National parks', slug: 'national-parks'),
-      ],
-    )));
+      ]),
+    ));
     await tester.pump();
 
     expect(find.text('2 of 5 parks · National parks'), findsOneWidget);
+  });
+
+  testWidgets("the collection's title opens its checklist", (tester) async {
+    await tester.pumpWidget(_app(
+      _FakeSocial(
+        _ch(myValue: 2, goalValue: 5, metric: 'parks', parkCollectionId: 'col-1'),
+      ),
+      api: _FakeApi(const [
+        ParkCollection(id: 'col-1', title: 'National parks', slug: 'national-parks'),
+      ]),
+    ));
+    await tester.pump();
+
+    await tester.tap(find.byKey(const Key('challenge-collection-link')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(find.byType(CollectionChecklistScreen), findsOneWidget);
   });
 
   testWidgets('an unscoped parks challenge without a goal has no parks line',

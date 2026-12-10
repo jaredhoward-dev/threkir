@@ -10,6 +10,7 @@
 
 import 'dart:async';
 
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -50,13 +51,11 @@ class _Created {
 
 class _FakeSocial extends SocialService {
   final List<ClubView> clubs;
-  final List<ParkCollection> collections;
   final Object? throwOnCreate;
   final Completer<void>? hold;
   final calls = <_Created>[];
   _FakeSocial({
     this.clubs = const [],
-    this.collections = const [],
     this.throwOnCreate,
     this.hold,
   });
@@ -64,8 +63,6 @@ class _FakeSocial extends SocialService {
   @override
   Future<List<ClubView>> fetchMyClubs() async => clubs;
 
-  @override
-  Future<List<ParkCollection>> fetchParkCollections() async => collections;
 
   @override
   Future<String> createChallenge({
@@ -126,6 +123,13 @@ ClubView _club(String id, String name, {String role = 'owner'}) => ClubView(
 
 String? resolved;
 
+List<ParkCollection> _collections = const [];
+
+class _FakeApi extends ApiClient {
+  @override
+  Future<List<ParkCollection>> fetchParkCollections() async => _collections;
+}
+
 Widget _host(SocialService social) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -134,7 +138,7 @@ Widget _host(SocialService social) => MaterialApp(
           builder: (ctx) => Center(
             child: ElevatedButton(
               onPressed: () async {
-                resolved = await showChallengeFormSheet(ctx, social: social);
+                resolved = await showChallengeFormSheet(ctx, social: social, api: _FakeApi());
               },
               child: const Text('open'),
             ),
@@ -151,8 +155,10 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _open(WidgetTester tester, SocialService social) async {
+Future<void> _open(WidgetTester tester, SocialService social,
+    {List<ParkCollection> collections = const []}) async {
   resolved = null;
+  _collections = collections;
   // A tall portrait surface: the form is longer than the default 800x600 test
   // window, and half of it would sit outside the render tree.
   tester.view.physicalSize = const Size(480, 1600);
@@ -583,7 +589,7 @@ void main() {
 
     testWidgets('is absent on a distance challenge and shown for parks',
         (tester) async {
-      await _open(tester, _FakeSocial(collections: collections));
+      await _open(tester, _FakeSocial(), collections: collections);
 
       expect(picker, findsNothing);
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
@@ -598,8 +604,8 @@ void main() {
 
     testWidgets('the chosen collection reaches the create call',
         (tester) async {
-      final social = _FakeSocial(collections: collections);
-      await _open(tester, social);
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
       await pickCollection(tester);
       await tester.enterText(_title, 'Every park');
       await _tap(tester, _submit);
@@ -611,8 +617,8 @@ void main() {
 
     testWidgets('leaving the park metrics drops the collection',
         (tester) async {
-      final social = _FakeSocial(collections: collections);
-      await _open(tester, social);
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
       await pickCollection(tester);
       await _tap(tester, find.widgetWithText(ChoiceChip, 'Distance'));
       await tester.enterText(_title, 'Far');

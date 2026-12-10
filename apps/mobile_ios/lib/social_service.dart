@@ -542,9 +542,6 @@ class ChallengeView implements MyProgressRow {
 bool isParkChallengeMetric(String metric) =>
     metric == 'park_courses' || metric == 'parks';
 
-/// A park collection as the challenge surfaces name it: the picker's option
-/// and the detail line's title.
-/// One row from the `challenge_leaderboard` RPC (not a table, so hand-modelled).
 class ChallengeLeaderboardEntry implements StandingEntry {
   @override
   final String? userId;
@@ -3059,15 +3056,6 @@ class SocialService extends ChangeNotifier {
 
   /// Every active park collection, in its sort order; RLS already hides the
   /// inactive ones.
-  Future<List<ParkCollection>> fetchParkCollections() async {
-    final rows = await _c
-        .from('park_collections')
-        .select('id, slug, title, description, sort_order')
-        .eq('is_active', true)
-        .order('sort_order', ascending: true)
-        .order('title', ascending: true);
-    return [for (final r in rows) ParkCollection.fromJson(r)];
-  }
 
   /// Challenges the caller can see (RLS scopes public + creator + participant +
   /// club member), enriched with participant counts + the joined flag, and — for

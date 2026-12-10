@@ -1,3 +1,4 @@
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart'
     show ActivityType, DistanceUnit, ParkCollection;
 import 'package:flutter/material.dart';
@@ -76,6 +77,7 @@ String challengeGoalSuffix(
 Future<String?> showChallengeFormSheet(
   BuildContext context, {
   required SocialService social,
+  ApiClient? api,
 }) {
   final formKey = GlobalKey<_ChallengeFormState>();
   return showFullScreenForm<String>(
@@ -84,13 +86,14 @@ Future<String?> showChallengeFormSheet(
     title: AppLocalizations.of(context).challengesCreate,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,
-    builder: (_) => _ChallengeForm(key: formKey, social: social),
+    builder: (_) => _ChallengeForm(key: formKey, social: social, api: api),
   );
 }
 
 class _ChallengeForm extends StatefulWidget {
   final SocialService social;
-  const _ChallengeForm({super.key, required this.social});
+  final ApiClient? api;
+  const _ChallengeForm({super.key, required this.social, this.api});
 
   @override
   State<_ChallengeForm> createState() => _ChallengeFormState();
@@ -142,7 +145,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   /// L4 auxiliary, like the clubs: a failed read leaves the picker absent.
   Future<void> _loadCollections() async {
     try {
-      final rows = await widget.social.fetchParkCollections();
+      final rows = await (widget.api ?? ApiClient()).fetchParkCollections();
       if (!mounted) return;
       setState(() => _collections = rows);
     } catch (e) {
