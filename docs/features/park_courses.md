@@ -1311,8 +1311,9 @@ platforms:
   close or Whole course does (the `_readerMoved` latch the parks map has).
 - **Picking a course** (a card, or a tap on its line, or on its start
   marker): the line is drawn over the others faded (web: wide over a white
-  casing; phone: a 3.5 dp line over a 6 dp dark casing, the others narrower,
-  decisions § 2919), the map frames it alone (eased, or at once with less
+  casing; phone: the shared course line, a 3.5 dp line over a 6 dp dark
+  casing with its chevrons and distance marks, the others narrower,
+  decisions § 2919, § 2920), the map frames it alone (eased, or at once with less
   motion asked for; above the sheet on the phone), its start says **Start
   here**, and a card (web: floating, fixed to the bottom below 64rem, under
   the sticky map from 64rem; phone: the sheet, which rises to half the map
