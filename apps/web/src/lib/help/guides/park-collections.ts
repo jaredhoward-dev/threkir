@@ -71,12 +71,12 @@ export const guide: Guide = {
 			blocks: [
 				{
 					type: 'p',
-					text: 'At the foot of [[route:/collections|Park collections]], **Parks near you** lists the parks with a course closest to where you are. Select **Use my location**, then choose a radius under **Within**: 25, 50, 100 or 200 km. Each park links to its page and shows how far away it is.',
+					text: 'At the foot of [[route:/collections|Park collections]], **Parks near you** lists the parks with a course closest to a place the app already knows. On the web, select **Use my location** and your browser is asked for it; in the app the list starts from the map view you last looked at, or a location the app already has, with no prompt. Choose a radius under **Within**: 25, 50, 100 or 200 km. Each park links to its page and shows how far away it is.',
 				},
 				{
 					type: 'note',
 					tone: 'tip',
-					text: 'The list is worked out on your device from the location your browser gives it. Your location is not sent anywhere and nothing is stored, so there is no badge for it and it is not a collection you can tick off.',
+					text: 'The list is worked out on your device, and the place is used only to sort it. It is not sent anywhere and nothing is stored, so there is no badge for it and it is not a collection you can tick off.',
 				},
 			],
 		},

@@ -3832,12 +3832,12 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die dir am nächsten liegen. Wähle **Meinen Standort verwenden** und dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist."
+            "text": "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die einem Ort am nächsten liegen, den die App schon kennt. Im Web wählst du **Meinen Standort verwenden**, und dein Browser wird danach gefragt; in der App beginnt die Liste bei der zuletzt angesehenen Kartenansicht oder einem Standort, den die App bereits hat, ohne Nachfrage. Wähle dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Die Liste wird auf deinem Gerät aus dem Standort berechnet, den dein Browser ihm gibt. Dein Standort wird nirgendwohin gesendet und nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst."
+            "text": "Die Liste wird auf deinem Gerät berechnet, und der Ort dient nur zum Sortieren. Er wird nirgendwohin gesendet und nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst."
           }
         ]
       }

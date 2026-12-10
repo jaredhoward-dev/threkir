@@ -51,8 +51,8 @@ export const translation: GuideTranslation = {
 		{
 			heading: "Parks in deiner Nähe",
 			blocks: [
-				{ type: 'p', text: "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die dir am nächsten liegen. Wähle **Meinen Standort verwenden** und dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist." },
-				{ type: 'note', tone: 'tip', text: "Die Liste wird auf deinem Gerät aus dem Standort berechnet, den dein Browser ihm gibt. Dein Standort wird nirgendwohin gesendet und nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst." },
+				{ type: 'p', text: "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die einem Ort am nächsten liegen, den die App schon kennt. Im Web wählst du **Meinen Standort verwenden**, und dein Browser wird danach gefragt; in der App beginnt die Liste bei der zuletzt angesehenen Kartenansicht oder einem Standort, den die App bereits hat, ohne Nachfrage. Wähle dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist." },
+				{ type: 'note', tone: 'tip', text: "Die Liste wird auf deinem Gerät berechnet, und der Ort dient nur zum Sortieren. Er wird nirgendwohin gesendet und nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst." },
 			],
 		},
 	],
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 		"s2.b1.i1": "59ac5c9ffafb2a54",
 		"s2.b1.i2": "2f6994c9f75a77a4",
 		"s3.heading": "9955cd5f6584476f",
-		"s3.b0": "a3f65438092bb496",
-		"s3.b1": "fb090b420026906f",
+		"s3.b0": "8605ce423de80e77",
+		"s3.b1": "c389d37bbcc6714a",
 	},
 };

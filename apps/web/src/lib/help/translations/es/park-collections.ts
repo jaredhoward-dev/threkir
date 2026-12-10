@@ -51,8 +51,8 @@ export const translation: GuideTranslation = {
 		{
 			heading: "Parques cerca de ti",
 			blocks: [
-				{ type: 'p', text: "Al final de [[route:/collections|Colecciones de parques]], **Parques cerca de ti** enumera los parques con un recorrido más cercanos a donde estás. Selecciona **Usar mi ubicación** y luego elige un radio bajo **En un radio de**: 25, 50, 100 o 200 km. Cada parque enlaza a su página y muestra a qué distancia está." },
-				{ type: 'note', tone: 'tip', text: "La lista se calcula en tu dispositivo a partir de la ubicación que le da tu navegador. Tu ubicación no se envía a ningún sitio y no se guarda nada, por eso no hay insignia por ello y no es una colección que puedas marcar." },
+				{ type: 'p', text: "Al final de [[route:/collections|Colecciones de parques]], **Parques cerca de ti** enumera los parques con un recorrido más cercanos a un lugar que la app ya conoce. En la web, selecciona **Usar mi ubicación** y se le pedirá a tu navegador; en la app la lista parte de la última vista del mapa que miraste o de una ubicación que la app ya tiene, sin preguntar. Elige luego un radio bajo **En un radio de**: 25, 50, 100 o 200 km. Cada parque enlaza a su página y muestra a qué distancia está." },
+				{ type: 'note', tone: 'tip', text: "La lista se calcula en tu dispositivo y el lugar solo sirve para ordenarla. No se envía a ningún sitio y no se guarda nada, por eso no hay insignia por ello y no es una colección que puedas marcar." },
 			],
 		},
 	],
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 		"s2.b1.i1": "59ac5c9ffafb2a54",
 		"s2.b1.i2": "2f6994c9f75a77a4",
 		"s3.heading": "9955cd5f6584476f",
-		"s3.b0": "a3f65438092bb496",
-		"s3.b1": "fb090b420026906f",
+		"s3.b0": "8605ce423de80e77",
+		"s3.b1": "c389d37bbcc6714a",
 	},
 };

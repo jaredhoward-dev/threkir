@@ -3832,12 +3832,12 @@
         "blocks": [
           {
             "type": "p",
-            "text": "No fim de [[route:/collections|Coleções de parques]], **Parques perto de si** lista os parques com um percurso mais próximos de onde está. Selecione **Usar a minha localização** e escolha depois um raio sob **Num raio de**: 25, 50, 100 ou 200 km. Cada parque liga à sua página e mostra a que distância fica."
+            "text": "No fim de [[route:/collections|Coleções de parques]], **Parques perto de si** lista os parques com um percurso mais próximos de um lugar que a aplicação já conhece. Na web, selecione **Usar a minha localização** e o navegador pede-a; na aplicação, a lista parte da última vista do mapa que consultou ou de uma localização que a aplicação já tem, sem perguntar. Escolha depois um raio sob **Num raio de**: 25, 50, 100 ou 200 km. Cada parque liga à sua página e mostra a que distância fica."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "A lista é calculada no seu dispositivo a partir da localização que o navegador lhe dá. A sua localização não é enviada para lado nenhum e nada fica guardado, por isso não há distintivo para ela e não é uma coleção que possa assinalar."
+            "text": "A lista é calculada no seu dispositivo e o lugar serve apenas para a ordenar. Não é enviado para lado nenhum e nada fica guardado, por isso não há distintivo para ela e não é uma coleção que possa assinalar."
           }
         ]
       }

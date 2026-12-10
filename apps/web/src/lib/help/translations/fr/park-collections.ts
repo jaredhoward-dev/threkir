@@ -51,8 +51,8 @@ export const translation: GuideTranslation = {
 		{
 			heading: "Parcs près de vous",
 			blocks: [
-				{ type: 'p', text: "Au bas de [[route:/collections|Collections de parcs]], **Parcs près de vous** liste les parcs avec un parcours les plus proches de l'endroit où vous êtes. Sélectionnez **Utiliser ma position**, puis choisissez un rayon sous **Dans un rayon de** : 25, 50, 100 ou 200 km. Chaque parc mène à sa page et indique à quelle distance il se trouve." },
-				{ type: 'note', tone: 'tip', text: "La liste est calculée sur votre appareil à partir de la position que lui donne votre navigateur. Votre position n'est envoyée nulle part et rien n'est conservé ; il n'y a donc pas de badge pour cela, et ce n'est pas une collection que vous pouvez cocher." },
+				{ type: 'p', text: "Au bas de [[route:/collections|Collections de parcs]], **Parcs près de vous** liste les parcs avec un parcours les plus proches d'un lieu que l'application connaît déjà. Sur le web, sélectionnez **Utiliser ma position** et votre navigateur la demande ; dans l'application, la liste part de la dernière vue de carte consultée ou d'une position que l'application a déjà, sans rien demander. Choisissez ensuite un rayon sous **Dans un rayon de** : 25, 50, 100 ou 200 km. Chaque parc mène à sa page et indique à quelle distance il se trouve." },
+				{ type: 'note', tone: 'tip', text: "La liste est calculée sur votre appareil, et le lieu ne sert qu'à la trier. Il n'est envoyé nulle part et rien n'est conservé ; il n'y a donc pas de badge pour cela, et ce n'est pas une collection que vous pouvez cocher." },
 			],
 		},
 	],
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 		"s2.b1.i1": "59ac5c9ffafb2a54",
 		"s2.b1.i2": "2f6994c9f75a77a4",
 		"s3.heading": "9955cd5f6584476f",
-		"s3.b0": "a3f65438092bb496",
-		"s3.b1": "fb090b420026906f",
+		"s3.b0": "8605ce423de80e77",
+		"s3.b1": "c389d37bbcc6714a",
 	},
 };
