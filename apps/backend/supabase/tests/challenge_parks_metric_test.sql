@@ -17,7 +17,7 @@
 
 begin;
 
-select plan(24);
+select plan(26);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -174,7 +174,8 @@ select is(
 -- ── An admin's exclusion revokes the parks badge; a restore re-awards it ──
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000cd003","role":"authenticated"}';
-select admin_set_segment_effort_state((select effort_id from cpm_third), 'excluded', 'Fixture exclusion');
+select lives_ok($$ select admin_set_segment_effort_state((select effort_id from cpm_third), 'excluded', 'Fixture exclusion') $$,
+  'an admin excludes the third unit''s effort');
 select is(
   (select count(*)::int from challenge_badges
     where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
@@ -183,7 +184,8 @@ select is(
   (select completed_at from challenge_participants
     where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),
   null, 'and clears completed_at');
-select admin_set_segment_effort_state((select effort_id from cpm_third), 'ok', 'Fixture restore');
+select lives_ok($$ select admin_set_segment_effort_state((select effort_id from cpm_third), 'ok', 'Fixture restore') $$,
+  'an admin restores it');
 select is(
   (select final_value::int from challenge_badges
     where challenge_id = 'cd0d9e00-0000-0000-0000-0000000000f1' and user_id = '00000000-0000-0000-0000-0000000cd001'),

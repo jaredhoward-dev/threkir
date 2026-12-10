@@ -3281,7 +3281,7 @@ Pins migration `20280129100000` (issue #1586 S2, decisions § 2900): the `park_c
 
 `private.load_park_collections` (same migration): the first load creates, a second with a rule list reordered reports `unchanged` and rewrites neither row, a changed title is `updated`, a collection the list drops is `retired` once and keeps its row, and naming it again brings it back. Refuses the reserved slug `near-you`, a repeated slug, an empty rule list and a collection with no rule, writing nothing; a signed-in or signed-out client cannot call it.
 
-### `apps/backend/supabase/tests/challenge_parks_metric_test.sql` — 24 tests
+### `apps/backend/supabase/tests/challenge_parks_metric_test.sql` — 26 tests
 
 Pins migrations `20280130110000` and `20280130120000` (issue #1586 S3, decisions § 2903, § 2908): the `parks` challenge metric and a collection-scoped park challenge. Six fictional parks, two sharing an `nps_park_code`, one course each; a `parks` or `park_courses` challenge takes a collection or a region and a distance one refuses the collection. Two courses of one unit are one park and two park courses, the board agrees with the value, a park in another region counts unscoped and not under the collection, a closed course, a DNF and an excluded effort count for nothing, the third unit meets the goal and completes the participant row, the collection ticks and the collection badge read the same two units, and the team board counts units distinct across the team. An admin excluding the third unit's effort revokes the `parks` badge and clears `completed_at`; restoring it re-awards the badge at three and completes the row again.
 
