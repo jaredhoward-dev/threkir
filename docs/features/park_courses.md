@@ -2324,7 +2324,7 @@ A collection is a named list of parks a runner ticks off by running a course
 in each: "US National Parks", "Virginia parks". The backend (S1), the badge
 (S2), the web pages (S4) and the `parks` challenge metric with its collection
 scope (S3, server and both metric lists; the collection picker and the "N of M
-parks" detail line are owed) are built, mobile has nothing (S5), and no
+parks" detail line are owed) and the mobile screens (S5, below) are built, and no
 collection is committed, so the table is empty in
 every environment and every surface below renders nothing or its empty
 state. The later slices are in issue #1586.
@@ -2361,6 +2361,27 @@ reads no ticks), a place search beside the device fix, and a Playwright spec
 for the Explore pin tick. `park-collections-pages.spec.ts` drives the list, the checklist,
 the line and the strip against a planted collection; the unit tests in
 `park_collections.test.ts` cover the helpers.
+
+**Mobile (S5, both twins).** `CollectionsScreen` (`screens/collections_screen.dart`)
+and `CollectionChecklistScreen` (`screens/collection_checklist_screen.dart`) are
+the list and the checklist: `PushedPage` with a `PageHeader`, `ListCard.row`
+per collection or unit, `AsyncView` states, an `EmptyState` naming Run any time
+as the next step; the checklist's header carries the "N of M", a done unit a
+check that opens the park the tick was earned in, a unit with no open course
+"Closed for now", and signed out a sign-in line over the membership. The reads
+are typed `api_client` methods (`fetchParkCollections`,
+`fetchParkCollectionUnits`, `fetchParkCollectionTicks`, the last empty with no
+signed-in user) over row types in `core_models` (`park_collections.dart`), and
+the folding and counting is `lib/park_collections.dart`, the Dart twin of the
+web helper (`park_collections` parity pair, nine cases each). Races & courses
+carries `CollectionsStrip` under *Run any time* (a chip per collection with
+progress, "All collections" opening the list) and the park and course pages
+`ParkPartOf` under the hero; both own their read and render nothing while
+loading, after a failure or with no collection. There is no nav slot. Still
+owed on mobile: the tick on a park card and on the parks map's pins, and Parks
+near you (`parksNear` is ported, no screen reads it). `collections_screens_test.dart`
+and `collections_strip_test.dart` cover the screens, the strip and the line,
+with a `worstCaseTestWidgets` run for each screen.
 
 - **A collection is a rule, not a list.** `park_collections` holds a slug, a
   title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,
