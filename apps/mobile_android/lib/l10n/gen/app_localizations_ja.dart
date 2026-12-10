@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -11919,6 +11920,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get liveRunMapRecentre => '現在地に再センタリング';
+
+  @override
+  String get liveRunMapWholeRoute => 'ルート全体を表示';
 
   @override
   String get liveRunMapHeadingUp => '進行方向を上に';

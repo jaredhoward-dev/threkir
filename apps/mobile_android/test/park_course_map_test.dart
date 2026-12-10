@@ -3,7 +3,8 @@ import 'dart:math' as math;
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderParagraph;
-import 'package:flutter_map/flutter_map.dart' show FlutterMap, MarkerLayer;
+import 'package:flutter_map/flutter_map.dart'
+    show FlutterMap, MarkerLayer, TileCoordinates, TileLayer, TileProvider;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:ui_kit/ui_kit.dart' show AppTheme;
@@ -11,7 +12,9 @@ import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import '../lib/course_jump.dart';
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/tile_cache.dart';
 import '../lib/widgets/park_course_map.dart';
+import 'hermetic_tile_provider.dart';
 
 const _lat = 37.4;
 const _lng = -78.4;
@@ -85,6 +88,58 @@ Finder _named(String label) => find.byWidgetPredicate(
 Future<void> _settle(WidgetTester tester) async {
   await tester.pump();
   await tester.pump(const Duration(milliseconds: 500));
+}
+
+/// A tile image that tells [onLoad] when a tile asks for it: the tile layer
+/// is handed one when it creates a tile, and resolves it only when it loads.
+class _RecordingImage extends MemoryImage {
+  _RecordingImage(this.onLoad) : super(HermeticTileProvider.png);
+
+  final VoidCallback onLoad;
+
+  @override
+  ImageStreamCompleter loadImage(MemoryImage key, ImageDecoderCallback decode) {
+    onLoad();
+    return super.loadImage(key, decode);
+  }
+
+  // One image per tile, so a request for one is not read as a request for all.
+  @override
+  bool operator ==(Object other) => identical(this, other);
+
+  @override
+  int get hashCode => identityHashCode(this);
+}
+
+/// The basemap provider of a test that reads which tiles the layer asked for:
+/// every tile created, in order, and whether the latest one asked for its image.
+class _RecordingTileProvider extends TileProvider {
+  final List<TileCoordinates> created = [];
+  final Map<TileCoordinates, _RecordingImage> _latest = {};
+  final Set<_RecordingImage> _requested = {};
+
+  @override
+  ImageProvider getImage(TileCoordinates coordinates, TileLayer options) {
+    created.add(coordinates);
+    late final _RecordingImage image;
+    image = _RecordingImage(() => _requested.add(image));
+    return _latest[coordinates] = image;
+  }
+
+  /// Whether the tile at [c], as the layer holds it now, has asked for its image.
+  bool requested(TileCoordinates c) => _requested.contains(_latest[c]);
+}
+
+/// The slippy-map tile under ([lat], [lng]) at zoom [z].
+(int, int) _tileAt(double lat, double lng, int z) {
+  final n = 1 << z;
+  final x = ((lng + 180) / 360 * n).floor();
+  final latRad = lat * math.pi / 180;
+  final y = ((1 - math.log(math.tan(latRad) + 1 / math.cos(latRad)) / math.pi) /
+          2 *
+          n)
+      .floor();
+  return (x.clamp(0, n - 1), y.clamp(0, n - 1));
 }
 
 void main() {
@@ -333,6 +388,47 @@ void main() {
       expect(tester.getSize(name).width, greaterThanOrEqualTo(20));
       await _unmount(tester);
     });
+
+    for (final (name, pins) in [
+      ('one park', [pin('a', 'A', 1, -78.4)]),
+      ('two parks', [pin('a', 'A', 1, -78.4), pin('b', 'B', 2, -78.9, lat: 37.7)]),
+    ]) {
+      testWidgets('on opening with $name, every tile of the framed view is '
+          'requested, not only the opening view\'s (issue #1598)',
+          (tester) async {
+        final provider = _RecordingTileProvider();
+        final previous = TileCache.debugTileProviderOverride;
+        TileCache.debugTileProviderOverride = provider;
+        addTearDown(() => TileCache.debugTileProviderOverride = previous);
+        await pumpParks(tester, pins);
+        final camera = tester
+            .widget<FlutterMap>(find.byType(FlutterMap))
+            .mapController!
+            .camera;
+        // The frame happened: the map left its opening zoom.
+        expect(camera.zoom, greaterThan(5));
+        final z = camera.zoom.round();
+        // A hair inside the view, so a bound on a tile's edge asks nothing of
+        // the tile beyond it.
+        final b = camera.visibleBounds;
+        final (x0, y0) = _tileAt(b.north - 1e-6, b.west + 1e-6, z);
+        final (x1, y1) = _tileAt(b.south + 1e-6, b.east - 1e-6, z);
+        expect(x1 - x0 + 1, greaterThan(0));
+        final missing = <TileCoordinates>[
+          for (var x = x0; x <= x1; x++)
+            for (var y = y0; y <= y1; y++)
+              if (!provider.requested(TileCoordinates(x, y, z)))
+                TileCoordinates(x, y, z),
+        ];
+        expect(
+          missing,
+          isEmpty,
+          reason: 'tiles of the framed view (zoom ${camera.zoom}) never '
+              'requested; tiles created, in order: ${provider.created}',
+        );
+        await _unmount(tester);
+      });
+    }
 
     testWidgets('one course reads "1 course"', (tester) async {
       await pumpParks(tester, [pin('a', 'Pocahontas', 1, -78.4)]);

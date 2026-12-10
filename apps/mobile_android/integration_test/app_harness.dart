@@ -39,6 +39,23 @@ Future<void> pumpUntilFound(
   }
 }
 
+/// Pump real frames until [finder] matches nothing, failing with [describe]
+/// at [timeout]: a popped page stays mounted through its exit transition.
+Future<void> pumpUntilGone(
+  WidgetTester tester,
+  Finder finder, {
+  required String describe,
+  Duration timeout = const Duration(seconds: 30),
+}) async {
+  final deadline = DateTime.now().add(timeout);
+  while (finder.evaluate().isNotEmpty) {
+    if (!DateTime.now().isBefore(deadline)) {
+      fail('timed out after ${timeout.inSeconds} s waiting for $describe');
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
 /// The catalogue the running app resolved for this device's locale, read off
 /// a mounted [element] so assertions hold in every shipped language.
 AppLocalizations l10nOf(WidgetTester tester, Finder element) =>

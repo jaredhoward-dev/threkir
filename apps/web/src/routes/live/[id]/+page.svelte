@@ -972,8 +972,10 @@
 	// be concluded before the viewer loads the map, or conclude mid-watch
 	// with the map already up. Guarded so it fits once.
 	let fittedTrace = false;
+	// A viewer who has dragged away keeps their view when the run finishes:
+	// the frame is theirs to take back from the re-centre control.
 	$effect(() => {
-		if (status !== 'finished' || !mapReady || fittedTrace || !map || traceCoords.length < 2) {
+		if (status !== 'finished' || !mapReady || fittedTrace || userPanned || !map || traceCoords.length < 2) {
 			return;
 		}
 		fittedTrace = true;

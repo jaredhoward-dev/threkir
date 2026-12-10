@@ -1023,7 +1023,13 @@ because a course is something you go and do, not a stretch you happen to run.
   `compactDistanceForPref`: one decimal under 10, whole and grouped from 10,
   in the runner's unit, so "3,901 km away", never "3901.14 km"); the race
   cards and the web event and nearby-runner labels use it too. Each section
-  loads and fails on its own.
+  loads and fails on its own. On mobile the section also remembers the last
+  browse fix the phone read (`last_browse_fix`, written by the browse locate
+  helper for every fix it hands out; [settings.md](../backend/settings.md))
+  and orders by it from the moment it opens, until a fresh fix lands and
+  replaces it, so a fix that is slow or never comes still gives a
+  nearest-first list; with nothing remembered the order is region then name
+  (issue #1601, decisions § 2914).
 - **Search** (issue #1374): one field on the tab's FilterBar, in every view,
   with the help and overflow actions on its row (mobile). It finds races by
   name (the `search_race_listings` RPC, as before), parks by name and place
@@ -1310,7 +1316,7 @@ platforms:
   buttons top-right), because below 64rem the floating card covers the
   map's lower part and took MapLibre's default bottom-right credit with it
   (issue #1484); on mobile the bottom bar shortens the page rather than
-  covering it, so the credit stays at the map's foot. The mobile preview sheet is gone.
+  covering it, so the credit stays at the map's foot. The mobile preview sheet is gone. Both park maps are in the every-map inventory in [explore_map.md § The "Every map" baseline](explore_map.md): on the phone neither pans nor zooms, and the movable course preview waits on the owner's pick from mockups (issue #1601).
 - **About this park** folds the description, the Website link and both
   notices (not affiliated, group permit) into one row at the end of the park
   page (web `<details>`, mobile `ExpansionTile`). The notices are still on
@@ -1579,6 +1585,18 @@ screen, the clamp and its cap, the stem inset growing with the chip, the
 grouping box's height matching the laid-out chip at 1x, 2x and 3.5x, the
 off-screen cull, grouping on clamped chips, and a 2x crowd beside an
 edge-clamped chip.
+
+**Phone map framing (issue #1598, decisions § 2916).** The phone's parks map
+opens on a fixed view of the eastern US (38, -78 at zoom 5) and frames its
+pins once the map has its size: one frame after flutter_map's `onMapReady`,
+not in it. flutter_map tells its layers the map's size in a callback after
+`onMapReady`, carrying the camera the map was built at, and the tile layer
+loads that report's view and prunes the tiles of any move made before it, so
+a frame made in `onMapReady` left the framed view without a basemap until
+the reader panned or zoomed (Android 1.39.0). Pins that arrive later are
+framed as they arrive unless the reader has moved the map. A widget test
+with a recording tile provider fails when a tile of the framed view was never
+asked for (`park_course_map_test.dart`).
 
 ## Route guide
 

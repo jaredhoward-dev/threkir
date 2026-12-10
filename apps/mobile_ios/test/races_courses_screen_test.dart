@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -12,6 +13,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../lib/geocoding.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/last_browse_fix.dart';
 import '../lib/race_service.dart';
 import '../lib/screens/park_courses_screen.dart';
 import '../lib/screens/parks_screen.dart';
@@ -761,6 +763,80 @@ void main() {
         expect(line, matches(RegExp(r'\d,\d{3} km away$')), reason: line);
         expect(line, isNot(contains('.')), reason: line);
       }
+    });
+
+    group('the remembered browse fix', () {
+      void remember(String raw) {
+        SharedPreferences.setMockInitialValues({kLastBrowseFixKey: raw});
+        addTearDown(() => SharedPreferences.setMockInitialValues({}));
+      }
+
+      void rememberAt(double lat, double lng) => remember(jsonEncode(
+          {'lat': lat, 'lng': lng, 'at': '2026-12-01T08:00:00.000Z'}));
+
+      testWidgets(
+          'orders the parks nearest it, with how far, while no fix comes',
+          (tester) async {
+        tallView(tester);
+        rememberAt(37.5, -77.5);
+        final fixes = StreamController<Position>();
+        addTearDown(fixes.close);
+        await tester.pumpWidget(
+            section(_ParksApi(), positions: () => fixes.stream));
+        await coursesListed(tester);
+        await pumpUntil(
+          tester,
+          () => find.textContaining(' away').evaluate().isNotEmpty,
+          describe: 'the remembered fix to order the parks',
+        );
+        expect(tester.getTopLeft(find.text('Swift Creek')).dy,
+            lessThan(tester.getTopLeft(find.text('Pocahontas')).dy));
+        expect(find.byKey(const ValueKey('races-any-time-park-away-p2')),
+            findsOneWidget);
+      });
+
+      testWidgets('a fix that then lands reorders the parks and remeasures',
+          (tester) async {
+        tallView(tester);
+        rememberAt(37.5, -77.5);
+        final fixes = StreamController<Position>();
+        addTearDown(fixes.close);
+        await tester.pumpWidget(
+            section(_ParksApi(), positions: () => fixes.stream));
+        await coursesListed(tester);
+        await pumpUntil(
+          tester,
+          () => find.textContaining(' away').evaluate().isNotEmpty,
+          describe: 'the remembered fix to order the parks',
+        );
+        String far() => (tester.widget(find.byKey(
+                const ValueKey('races-any-time-park-away-p1'))) as Text)
+            .data!;
+        final farBefore = far();
+        // Under Pocahontas' course start: it becomes the nearer park.
+        fixes.add(_at(38.5, -77.5));
+        await pumpUntil(
+          tester,
+          () => tester.getTopLeft(find.text('Pocahontas')).dy <
+              tester.getTopLeft(find.text('Swift Creek')).dy,
+          describe: 'the fix to reorder the parks',
+        );
+        expect(far(), isNot(farBefore));
+        expect(far(), startsWith('0'));
+      });
+
+      testWidgets('a corrupt value is ignored: the stable order, no distance',
+          (tester) async {
+        tallView(tester);
+        remember('{"lat": 91, "lng": 0, "at": "2026-12-01T08:00:00.000Z"}');
+        await tester.pumpWidget(
+            section(_ParksApi(), positions: () => const Stream.empty()));
+        await coursesListed(tester);
+        await tester.pump();
+        expect(tester.getTopLeft(find.text('Pocahontas')).dy,
+            lessThan(tester.getTopLeft(find.text('Swift Creek')).dy));
+        expect(find.textContaining(' away'), findsNothing);
+      });
     });
   });
 
