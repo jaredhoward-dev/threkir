@@ -8103,6 +8103,39 @@
   "@discoverPaid": {
     "description": "Discover tab — a paid (ticketed) event"
   },
+  "discoverNearLabel": "Near",
+  "@discoverNearLabel": {
+    "description": "Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel"
+  },
+  "discoverNearPlaceholder": "Near a place…",
+  "@discoverNearPlaceholder": {
+    "description": "Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
+  },
+  "discoverNearMe": "Near me",
+  "@discoverNearMe": {
+    "description": "Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe"
+  },
+  "discoverNearAnywhere": "Anywhere",
+  "@discoverNearAnywhere": {
+    "description": "Events tab Filters sheet — chip that drops the near filter"
+  },
+  "discoverNearNoMatch": "Couldn't find that place.",
+  "@discoverNearNoMatch": {
+    "description": "Events tab Filters sheet — the typed place could not be geocoded. Web twin discover.nearNoMatch"
+  },
+  "discoverNearUnavailable": "Couldn't work out where you are. Try a place instead.",
+  "@discoverNearUnavailable": {
+    "description": "Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on"
+  },
+  "discoverDistanceAway": "{distance} away",
+  "@discoverDistanceAway": {
+    "description": "Events tab result card — how far the club's public point is from the search centre, after the category and cadence. Web twin discover.distanceAway",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "discoverLoading": "Searching…",
   "@discoverLoading": {
     "description": "Discover tab — loading state while results are fetched"

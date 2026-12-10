@@ -5757,6 +5757,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get discoverPaid => '有料';
 
   @override
+  String get discoverNearLabel => '近く';
+
+  @override
+  String get discoverNearPlaceholder => '場所の近く…';
+
+  @override
+  String get discoverNearMe => '現在地の近く';
+
+  @override
+  String get discoverNearAnywhere => 'どこでも';
+
+  @override
+  String get discoverNearNoMatch => 'その場所は見つかりませんでした。';
+
+  @override
+  String get discoverNearUnavailable => '現在地を特定できませんでした。代わりに場所を入力してください。';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return '$distance先';
+  }
+
+  @override
   String get discoverLoading => '検索中…';
 
   @override

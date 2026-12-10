@@ -9686,6 +9686,48 @@ abstract class AppLocalizations {
   /// **'Paid'**
   String get discoverPaid;
 
+  /// Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Near'**
+  String get discoverNearLabel;
+
+  /// Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder
+  ///
+  /// In en, this message translates to:
+  /// **'Near a place…'**
+  String get discoverNearPlaceholder;
+
+  /// Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe
+  ///
+  /// In en, this message translates to:
+  /// **'Near me'**
+  String get discoverNearMe;
+
+  /// Events tab Filters sheet — chip that drops the near filter
+  ///
+  /// In en, this message translates to:
+  /// **'Anywhere'**
+  String get discoverNearAnywhere;
+
+  /// Events tab Filters sheet — the typed place could not be geocoded. Web twin discover.nearNoMatch
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find that place.'**
+  String get discoverNearNoMatch;
+
+  /// Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t work out where you are. Try a place instead.'**
+  String get discoverNearUnavailable;
+
+  /// Events tab result card — how far the club's public point is from the search centre, after the category and cadence. Web twin discover.distanceAway
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String discoverDistanceAway(String distance);
+
   /// Discover tab — loading state while results are fetched
   ///
   /// In en, this message translates to:

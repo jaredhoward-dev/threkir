@@ -6223,6 +6223,30 @@ class AppLocalizationsPt extends AppLocalizations {
   String get discoverPaid => 'Pago';
 
   @override
+  String get discoverNearLabel => 'Perto de';
+
+  @override
+  String get discoverNearPlaceholder => 'Perto de um local…';
+
+  @override
+  String get discoverNearMe => 'Perto de mim';
+
+  @override
+  String get discoverNearAnywhere => 'Em qualquer lugar';
+
+  @override
+  String get discoverNearNoMatch => 'Não foi possível encontrar esse local.';
+
+  @override
+  String get discoverNearUnavailable =>
+      'Não foi possível determinar onde está. Experimente um local.';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
   String get discoverLoading => 'A pesquisar…';
 
   @override
@@ -31702,6 +31726,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get discoverPaid => 'Pago';
+
+  @override
+  String get discoverNearLabel => 'Perto de';
+
+  @override
+  String get discoverNearPlaceholder => 'Perto de um lugar…';
+
+  @override
+  String get discoverNearMe => 'Perto de mim';
+
+  @override
+  String get discoverNearAnywhere => 'Em qualquer lugar';
+
+  @override
+  String get discoverNearNoMatch => 'Não foi possível encontrar esse lugar.';
+
+  @override
+  String get discoverNearUnavailable =>
+      'Não foi possível determinar onde você está. Tente um lugar.';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return 'a $distance';
+  }
 
   @override
   String get discoverLoading => 'Buscando…';

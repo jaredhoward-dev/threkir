@@ -6213,6 +6213,30 @@ class AppLocalizationsEs extends AppLocalizations {
   String get discoverPaid => 'De pago';
 
   @override
+  String get discoverNearLabel => 'Cerca de';
+
+  @override
+  String get discoverNearPlaceholder => 'Cerca de un lugar…';
+
+  @override
+  String get discoverNearMe => 'Cerca de mí';
+
+  @override
+  String get discoverNearAnywhere => 'En cualquier lugar';
+
+  @override
+  String get discoverNearNoMatch => 'No se encontró ese lugar.';
+
+  @override
+  String get discoverNearUnavailable =>
+      'No se pudo determinar dónde estás. Prueba con un lugar.';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
   String get discoverLoading => 'Buscando…';
 
   @override
