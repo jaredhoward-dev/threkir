@@ -26,6 +26,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/screens/run_screen.dart' show runRecordingActive;
 import '../lib/park_courses.dart' show BoardPeriod;
+import '../lib/screens/park_course_map_screen.dart';
 import '../lib/screens/park_courses_screen.dart';
 import '../lib/screens/parks_screen.dart';
 import '../lib/watch_park_courses.dart' show WatchParkCourses;
@@ -3163,6 +3164,49 @@ void main() {
       await _settle(tester);
       expect(opened, hasLength(1));
       expect(opened.single.toString(), contains('37.00000%2C-77.00000'));
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        'Look around opens the course on a full-screen map with Directions, '
+        'and back returns to the page (issue #1601)', (tester) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(name: 'Beaver Lake Trail', distanceM: 1100),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('park-course-line')), findsOneWidget);
+      // No tag crowds the line on opening: the course has no checkpoints.
+      expect(find.byKey(const ValueKey('park-course-checkpoints')),
+          findsNothing);
+      await tester.tap(find.byKey(const ValueKey('park-course-look-around')));
+      await _settle(tester);
+      expect(find.byType(ParkCourseMapScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-course-full-map')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('park-course-full-line')),
+          findsOneWidget);
+      expect(find.byKey(const Key('park-course-map-directions')),
+          findsOneWidget);
+      // No route to load, so no Run this course.
+      expect(find.byKey(const Key('park-course-map-run')), findsNothing);
+      expect(
+        find.descendant(
+          of: find.byType(ParkCourseMapScreen),
+          matching: find.text('Beaver Lake Trail'),
+        ),
+        findsOneWidget,
+      );
+      await tester.pageBack();
+      await _settle(tester);
+      expect(find.byType(ParkCourseMapScreen), findsNothing);
+      expect(find.byKey(const Key('park-course-map')), findsOneWidget);
       await _unmount(tester);
     });
 

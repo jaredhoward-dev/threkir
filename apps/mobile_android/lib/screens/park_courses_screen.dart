@@ -35,6 +35,7 @@ import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../elevation_profile.dart' show elevationSeries;
+import '../gate_crossing.dart' show Gate;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
@@ -54,6 +55,7 @@ import '../widgets/elevation_chart.dart';
 import '../widgets/error_state.dart';
 import '../widgets/live_run_map.dart' show currentBasemapIsDark;
 import 'help_screen.dart' show openGuide;
+import 'park_course_map_screen.dart';
 import 'public_route_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
 import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
@@ -1460,6 +1462,37 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     );
   }
 
+  /// The course on a map the runner can move (decisions § 2920): the page's
+  /// own map opens it, and its two actions run the page's handlers.
+  void _openFullMap({
+    required String meta,
+    required List<Waypoint> line,
+    required List<CourseCheckpoint> checkpoints,
+    required ({Gate start, Gate finish})? zones,
+    required VoidCallback? onRun,
+    required ({double lat, double lng})? directionsTo,
+  }) {
+    final course = _c.course;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: ScreenName.parkCourseMap.settings,
+        builder: (_) => ParkCourseMapScreen(
+          name: _c.segment.name,
+          meta: meta,
+          line: line,
+          checkpoints: checkpoints,
+          shape: course.courseShape,
+          zones: zones,
+          distanceM: _c.segment.distanceM,
+          laps: course.laps,
+          onRun: onRun,
+          directionsTo: directionsTo,
+          launch: widget.launch,
+        ),
+      ),
+    );
+  }
+
   void _openPark() {
     if (widget.fromPark) {
       Navigator.of(context).pop();
@@ -1677,6 +1710,27 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                       checkpoints: checkpoints,
                       shape: course.courseShape,
                       zones: zones,
+                      distanceM: segment.distanceM,
+                      laps: course.laps,
+                      onLookAround: () => _openFullMap(
+                        meta: [
+                          courseDistanceForPref(segment.distanceM),
+                          if (elevation != null && elevation > 0)
+                            l10n.parksCourseClimb(
+                                formatElevationForPref(elevation)),
+                          segment.surface == 'road'
+                              ? l10n.parksSurfacePaved
+                              : routeSurfaceLabel(l10n, segment.surface),
+                        ].join(' · '),
+                        line: geometry,
+                        checkpoints: checkpoints,
+                        zones: zones,
+                        onRun: canNavigate
+                            ? () => _runThisCourse(api, routeId)
+                            : null,
+                        directionsTo:
+                            ends != null && wayfinding ? ends.start : null,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),
