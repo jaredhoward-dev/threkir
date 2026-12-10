@@ -1011,7 +1011,10 @@ because a course is something you go and do, not a stretch you happen to run.
   location in Courses; the same point the race search uses), measured to
   the park's nearest course start (its centroid when no course has one),
   otherwise by region then name; a park whose courses are all closed comes
-  last. Whenever any park is listed, the section heading carries **Map** to
+  last. On mobile the location is the quiet browse fix, read when the
+  section is built and again each time the app comes back to the
+  foreground, so turning location on after opening the tab reorders the
+  list without a restart. Whenever any park is listed, the section heading carries **Map** to
   `/parks` (mobile: `ParksScreen`), every park as a pin with its own list,
   with the search carried over (`/parks?q=`), in the All view (which lists
   eight) and the Courses view (which lists every park) alike. It replaced a
