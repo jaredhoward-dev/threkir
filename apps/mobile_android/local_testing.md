@@ -291,16 +291,17 @@ flutter test --plain-name "speed clamp"
 
 ### On-device smoke (`integration_test/`)
 
-The app driven in-process on a running emulator or a USB device ([decisions § 1820](../../docs/architecture/decisions.md)). It is not part of `flutter test`, which reads `test/` only, and it does not run in CI yet.
+The app driven in-process on a running emulator or a USB device ([decisions § 1820](../../docs/architecture/decisions.md)). It is not part of `flutter test`, which reads `test/` only; CI runs it in the `mobile-android-e2e` job beside the local Supabase stack.
 
 ```bash
 flutter emulators --launch <emulator-name>
 cd apps/mobile_android
-flutter test integration_test -d emulator-5554                            # both suites
+flutter test integration_test -d emulator-5554                            # every suite
 flutter test integration_test/launch_onboarding_test.dart -d emulator-5554
+flutter test integration_test/park_journey_test.dart -d emulator-5554     # needs the local stack + adb reverse
 ```
 
-Each suite launches through the real `main()` and sets the `onboarded` pref itself, so the emulator's leftover state does not matter. Neither suite needs the local Supabase stack. Both stop before any OS permission dialog, which an in-process driver cannot tap. A green run is a debug build: it proves launch and navigation, not release behaviour. The byte-identical copy in `apps/mobile_ios/integration_test/` is the same suite on iOS; edit here and mirror, as with `lib/` and `test/`.
+Each suite launches through the real `main()` and sets the `onboarded` pref itself, so the emulator's leftover state does not matter. The onboarding and bottom-nav suites need no backend. `park_journey_test.dart` signs in through `.env.development`'s seed auto-login and reads the seeded parks, so it needs the local stack up and reachable from the device (`adb reverse tcp:24321 tcp:24321` for the committed `127.0.0.1` URL); it walks Fitness > Races & courses > Courses > a park > a course > Run this course and asserts the recorder in front with the course loaded. Every suite stops before any OS permission dialog, which an in-process driver cannot tap. A green run is a debug build: it proves launch and navigation, not release behaviour. The byte-identical copy in `apps/mobile_ios/integration_test/` is the same suite on iOS; edit here and mirror, as with `lib/` and `test/`.
 
 See [testing.md](../../docs/testing/testing.md) for the complete testing reference — what's covered, how to add a new test, the `@visibleForTesting` / override-directory / synthetic-`Position` patterns, and what's still uncovered.
 

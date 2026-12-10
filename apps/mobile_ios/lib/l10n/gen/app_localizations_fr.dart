@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -12807,6 +12808,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get liveRunMapRecentre => 'Recentrer sur ma position';
 
   @override
+  String get liveRunMapWholeRoute => 'Afficher tout l\'itinéraire';
+
+  @override
   String get liveRunMapHeadingUp => 'Direction en haut';
 
   @override
@@ -23220,8 +23224,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone verte. Suivez les flèches sur $n tours de la boucle et terminez dans la zone rouge.',
-      one:
-          'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
+      one: 'Lancez l\'enregistrement dans la zone verte. Suivez les flèches jusqu\'à la zone rouge.',
     );
     return '$_temp0';
   }
@@ -23233,8 +23236,7 @@ class AppLocalizationsFr extends AppLocalizations {
       locale: localeName,
       other:
           'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches sur $n tours de la boucle et terminez dans cette même zone.',
-      one:
-          'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
+      one: 'Lancez l\'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.',
     );
     return '$_temp0';
   }

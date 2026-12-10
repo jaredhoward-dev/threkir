@@ -36,6 +36,70 @@ sheet) with `apps/mobile_android/lib/map_browse.dart` as its pure half;
 | Credit | The locate button and the basemap credit sit above the sheet on a phone. |
 | Announce | One aria-live line: the count in view and the layers. |
 
+## The "Every map" baseline
+
+Part of the template contract (issue #1601, [decisions § 2915](../architecture/decisions.md)).
+Every map on every platform is checked against these six items; a gap is
+fixed, or recorded in the inventory below with its reason and the issue line
+that owes it. Two registries make a new map answer on the day it is written:
+`apps/mobile_android/test/map_baseline_guard_test.dart` (every `FlutterMap(`
+build site under `lib/` and `ui_kit`, keyed by file and the class that builds
+it) and `apps/web/src/lib/map_baseline_guard.test.ts` (every `maplibregl.Map(`
+site under `src/`). An unregistered site fails; a site built without gestures
+is registered with the one-tap way to a movable map or the issue line that owes
+one, and that entry fails when the flag goes. The behaviours (the tap back,
+the latch) are pinned in each map's own suite, since a scanner cannot see them.
+
+| Item | Met by | Not met by |
+|---|---|---|
+| Pan | One finger (web: the pointer) drags the map. A mode that takes the drag (the route builder's drawing) is the reader's own switch and switches back. | A map the page scrolls under, with no way to a movable one. |
+| Zoom | A pinch (web: the wheel or a pinch) and the + / − pair on the control stack (WCAG 2.5.7's single-pointer zoom, decisions § 2881). | A pinch alone; a lone Zoom out button in an empty-state overlay. |
+| Open larger | A map built without gestures opens a movable one in one tap (the whole map is the tap, not a corner glyph). | A glance with nothing to tap. |
+| Back to the framed view | A map that opens framed on something (a course, a run, all the pins) has one tap back to that frame once the reader has moved it: a Whole course / Whole route button, or the follow map's Re-centre. A browse map with no framed subject has nothing to go back to and records `n/a`. | Only a reload or a re-pick re-frames. |
+| Where I am | A map the reader uses to find or follow something now (browse, build, record, place a zone) has the template's one round Locate: it marks the reader's place and never zooms out from a closer view. A map of a recorded thing (a finished run, a course) records `n/a`. | A Locate that moves the camera and draws no dot. |
+| The camera never moves on its own | Once the reader has dragged, pinched or wheeled the map, nothing that lands later re-frames it: a catalogue, a fix, the map-matched line, a run finishing, a reconnect. A move the reader asked for (a row tap, Near me, a pick, a jump) may. The latch is one boolean set on a gesture: `_readerMoved`, `_userPanned`, `_moved`, `_cameraClaimed` on the phone; `readerMoved`, `userPanned`, `OverlayDrawState.readerMoved` on web. | A fit on data arrival with no latch. |
+
+### Inventory
+
+Each cell was verified by reading the build site on 2026-12-10: **met**,
+**gap** (reason; owner) or **n/a** (reason). An owner is a line of #1601 in its
+own words, or "#1558 owed": the Owed list in § Page list (retiring the old
+browse maps onto Explore, the mobile tool maps, the web tool maps' stack and
+sheet). Mobile is `apps/mobile_android`, mirrored to iOS.
+
+| Mobile map | Pan | Zoom | Open larger | Back to the framed view | Where I am | Camera stays |
+|---|---|---|---|---|---|---|
+| Explore (`explore_screen.dart`, `MapBrowsePage`) | met | met: pinch + pair | n/a | n/a: a browse map; a picked line frames on the reader's tap | met | met: `_moved`, `opensOn`, `_fitAll` gated |
+| Parks map (`parks_screen.dart` → `ParksMap`) | met | gap: pinch only (#1558 owed, retiring onto Explore) | n/a | gap: no tap back to all the parks after a pan (#1558 owed) | gap: Near me moves the camera and draws no dot (#1558 owed) | met: `_readerMoved`; pins landing later never re-frame |
+| Explore routes (`explore_routes_screen.dart` → `ExploreRoutesMap`) | met | gap: pinch; Zoom out only in the empty overlay (#1558 owed) | n/a | n/a: browse | met: Near me | met: `_moved`, `opensOn` |
+| Segments (`global_segments_screen.dart` → `ExploreSegmentsMap`) | met | gap: pinch; Zoom out only in the empty overlay (#1558 owed) | n/a | n/a: browse | gap: no Locate, only a parks link (#1558 owed) | met: frames once (`_framed`) |
+| Routes heatmap (`routes_heatmap_screen.dart`) | met | gap: pinch only (#1558 owed) | n/a | n/a: browse | met: Locate | met: `_userMovedMap` |
+| Run heatmap (`run_heatmap_screen.dart`) | met | gap: pinch only (#1558 owed) | n/a | gap: frames once, no tap back (#1558 owed) | n/a: a map of where you have run | met: `_didFit` once |
+| Route builder (`route_builder_screen.dart`) | met: drawing takes the drag while on | gap: pinch only (#1558 owed, the mobile tool maps) | n/a | n/a: nothing framed, the route is being drawn | met | met: `_cameraClaimed` |
+| Privacy zones (`privacy_zones_screen.dart`) | met | gap: pinch only (#1558 owed) | n/a | n/a | met | met: `_centeredOnce` set on a gesture |
+| Recording map (`run_screen.dart` → `LiveRunMap`, following) | met | gap: pinch only (#1558 owed) | n/a | met: Re-centre after a pan | met: the runner is the reader | met: `_userPanned` stops the follow |
+| Spectator (`live_spectator_screen.dart` → `LiveRunMap`, following) | met | gap: pinch only (#1558 owed) | n/a | met: Re-centre | n/a: following someone else | met: `_userPanned` |
+| Finished run, run detail, route detail, public run, public route (`LiveRunMap`, framed) | met | gap: pinch only (#1558 owed) | n/a | met: Show the whole route after a pan (#1601, 2026-12-10) | n/a: a recorded line | met: the fit is the opening camera; the matched line landing later does not re-frame |
+| Run page idle glance (`pre_run_status.dart` → `LiveRunMap`, `interactive: false`) | gap | gap | gap: nothing opens a movable map (#1558 owed, the mobile tool maps) | n/a | met: the fix is drawn | n/a: no gesture to latch on |
+| Event course lines (`course_lines_map.dart`, 160 dp) | gap | gap | gap: nothing opens a larger map (#1558 owed) | n/a | n/a | n/a |
+| Park page courses map (`ParkCoursesOverviewMap`) | gap | gap | gap: the movable preview waits on the owner's pick from mockups (#1601, "A course can be previewed on a map the runner can pan and zoom") | n/a until movable: it frames the picked course | n/a | met: moves only on the reader's pick |
+| Course page map (`ParkCourseMap`) | gap | gap | gap: the same line of #1601 | met: Show the whole course after a jump | n/a | met: moves only on the reader's taps |
+| Share cards (`route_share_card.dart`, `run_share_card.dart`) | exempt: rasterised to a PNG, never a map on screen | | | | | |
+
+| Web map | Pan | Zoom | Open larger | Back to the framed view | Where I am | Camera stays |
+|---|---|---|---|---|---|---|
+| Explore (`MapBrowsePage` + `parks/ParksMap.svelte`) | met | met: wheel + stack pair | n/a | n/a: browse | met | met: `readerMoved` |
+| Park page courses map (`parks/ParkCoursesMap.svelte`) | met | met: stack pair | n/a | gap: Close on a picked course re-frames, nothing does after a pan with no pick (#1558 owed, the sheet adopters) | n/a | met: `readerMoved` |
+| Course page map (`RunMap` with `courseJump`) | met | met: NavigationControl | n/a | met: Whole course | n/a | met |
+| Run detail, route detail, share pages (`RunMap`) | met | met: NavigationControl | n/a | met: Show the whole route (#1601, 2026-12-10) | n/a | met: the matched line landing after a drag or wheel no longer re-fits (`OverlayDrawState.readerMoved`, 2026-12-10) |
+| Route builder (`RouteBuilder.svelte`) | met: drawing takes the drag while on | met: stack pair | n/a | n/a: the fit after a drawn match is the reader's own action | met | met |
+| Privacy zone picker (`PrivacyZonePicker.svelte`) | met | met: stack pair | n/a | n/a | met | met: moves only on the reader's Locate |
+| Course lines editor (`CourseLinesMap.svelte`, in a dialog) | met | met: NavigationControl | n/a | gap: fits on load, no tap back (#1558 owed, its stack) | n/a | met: `located` |
+| 3D course preview (`CoursePreview3D.svelte`) | met | gap: gestures, no pair (#1558 owed) | n/a | gap: the flight's scrub only, no one tap to the whole course (#1558 owed) | n/a | met: `viewerDrove` stops the flight's camera |
+| Live run tracker (`routes/live/[id]`) | met | met: stack pair | n/a | met: Re-centre in the locate seat | met: GeolocateControl | met: `userPanned` stops the follow and, since 2026-12-10, the frame when the run finishes |
+| Live event hub (`routes/live/event/[id]/[instance]`) | met | met: stack pair | n/a | gap: fits once on the first pings, no tap back (#1558 owed) | n/a | met: `didFitBounds` once |
+| Flyover video export (`course_preview/flyover_video_export.ts`) | exempt: an offscreen renderer the export records | | | | | |
+
 ## Explore (`/explore`)
 
 `apps/web/src/routes/explore/+page.svelte`, anon-reachable (every layer's read
@@ -91,6 +155,11 @@ redirect (Page list below).
 
 - Unit: `apps/web/src/lib/explore/map_browse.test.ts`, `legacy_redirects.test.ts`; `mapLayerColour` in
   `apps/web/src/lib/routes/basemap_contrast.test.ts`.
+- Baseline guards: `apps/mobile_android/test/map_baseline_guard_test.dart`
+  and `apps/web/src/lib/map_baseline_guard.test.ts` (every map build site
+  registered, gestures off needs a way out or an owner); the tap back and
+  the camera latch in `live_run_map_test.dart` and
+  `apps/web/src/lib/routes/overlay_draw.test.ts`.
 - Playwright: `apps/web/tests-e2e/explore/page.spec.ts` (layer switches in
   Filters, the summary, the badge, the URL across a reload, a park pin's card
   and back, every layer off, the empty view's closest park, anon access) and

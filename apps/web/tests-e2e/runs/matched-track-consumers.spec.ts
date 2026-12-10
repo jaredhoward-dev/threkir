@@ -136,6 +136,24 @@ test.describe('/runs/[id] — the map adopts the matched line', () => {
 		return box;
 	}
 
+	test('one tap takes a moved map back to the whole route', async ({ page }) => {
+		await insertMatchedTrack({ run_id: runId, user_id: USER_A.id, track: matchedTrack });
+		await open(page, MATCHED_EXTREMES);
+
+		const map = await mapBox(page);
+		const cx = map.x + map.width / 2;
+		const cy = map.y + map.height / 2;
+		await page.mouse.move(cx, cy);
+		await page.mouse.down();
+		await page.mouse.move(cx + 120, cy + 80, { steps: 10 });
+		await page.mouse.up();
+
+		await page.locator('.map-panel [data-testid="map-whole-course"]').click();
+		await expect(page.locator('.map-panel [data-map-target="course"]')).toBeAttached({
+			timeout: 15_000,
+		});
+	});
+
 	test('the camera follows the matched line, so the scrubber marker lands on the map', async ({
 		page,
 	}) => {

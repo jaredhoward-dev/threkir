@@ -1,5 +1,6 @@
 // ignore: unused_import
 import 'package:intl/intl.dart' as intl;
+
 import 'app_localizations.dart';
 
 // ignore_for_file: type=lint
@@ -575,8 +576,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           '$count carreras están guardadas en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
-      one:
-          '1 carrera está guardada en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
+      one: '1 carrera está guardada en este dispositivo: su subida a la nube no se completó. Se reintentará en la próxima sincronización.',
     );
     return '$_temp0';
   }
@@ -12764,6 +12764,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get liveRunMapRecentre => 'Centrar en mi ubicación';
 
   @override
+  String get liveRunMapWholeRoute => 'Mostrar la ruta completa';
+
+  @override
   String get liveRunMapHeadingUp => 'Dirección arriba';
 
   @override
@@ -13634,8 +13637,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Tu calendario no puede omitir las fechas canceladas: $count fechas canceladas seguirán apareciendo.',
-      one:
-          'Tu calendario no puede omitir las fechas canceladas: 1 fecha cancelada seguirá apareciendo.',
+      one: 'Tu calendario no puede omitir las fechas canceladas: 1 fecha cancelada seguirá apareciendo.',
     );
     return '$_temp0';
   }
@@ -23157,8 +23159,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Empieza a grabar en el recuadro verde. Sigue las flechas $n vueltas al circuito y termina en el recuadro rojo.',
-      one:
-          'Empieza a grabar en el recuadro verde. Sigue las flechas hasta el recuadro rojo.',
+      one: 'Empieza a grabar en el recuadro verde. Sigue las flechas hasta el recuadro rojo.',
     );
     return '$_temp0';
   }
@@ -23170,8 +23171,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Empieza a grabar en el recuadro de salida. Sigue las flechas $n vueltas al circuito y termina en el mismo recuadro.',
-      one:
-          'Empieza a grabar en el recuadro de salida. Sigue las flechas y termina en el mismo recuadro.',
+      one: 'Empieza a grabar en el recuadro de salida. Sigue las flechas y termina en el mismo recuadro.',
     );
     return '$_temp0';
   }
@@ -23197,8 +23197,7 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other:
           'Mapa del recorrido con $n puntos de control. La leyenda de abajo explica cada marca.',
-      one:
-          'Mapa del recorrido con 1 punto de control. La leyenda de abajo explica cada marca.',
+      one: 'Mapa del recorrido con 1 punto de control. La leyenda de abajo explica cada marca.',
       zero: 'Mapa del recorrido. La leyenda de abajo explica cada marca.',
     );
     return '$_temp0';

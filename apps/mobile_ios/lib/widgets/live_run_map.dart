@@ -1779,8 +1779,29 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             ),
           ),
 
-        // Re-center button (appears after user pans)
-        if (_userPanned && currentLatLng != null)
+        // After a pan, the one tap back: to the whole line on a map that
+        // opened framed on it, to the runner on a map that follows one.
+        if (_userPanned && fitBounds)
+          Positioned(
+            right: 12,
+            bottom: widget.bottomPadding + 12,
+            child: FloatingActionButton.small(
+              key: const ValueKey('live-run-map-whole-route'),
+              heroTag: 'whole-route',
+              tooltip: AppLocalizations.of(context).liveRunMapWholeRoute,
+              onPressed: () {
+                setState(() => _userPanned = false);
+                _mapController.fitCamera(
+                  CameraFit.bounds(
+                    bounds: LatLngBounds.fromPoints(allPoints),
+                    padding: const EdgeInsets.all(32),
+                  ),
+                );
+              },
+              child: const Icon(Icons.zoom_out_map),
+            ),
+          )
+        else if (_userPanned && currentLatLng != null)
           Positioned(
             right: 12,
             bottom: widget.bottomPadding + 12,
