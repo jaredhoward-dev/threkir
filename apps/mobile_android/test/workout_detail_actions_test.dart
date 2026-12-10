@@ -14,10 +14,12 @@ import '../lib/main.dart' show pendingStartWorkout;
 import '../lib/plan_current.dart' show PlanWorkoutStatus;
 import '../lib/run_stop_dock.dart';
 import '../lib/screens/workout_detail_screen.dart';
+import '../lib/widgets/loaded_workout_card.dart';
 import '../lib/training_service.dart';
 import '../lib/widgets/plan_workout_status_style.dart';
 import '../lib/widgets/loading_skeletons.dart';
 import 'pump_until.dart';
+import 'shell_harness.dart';
 
 PlanWorkoutRow _workout({DateTime? skippedAt, bool manual = false}) =>
     PlanWorkoutRow(
@@ -235,6 +237,35 @@ void main() {
       await tester.pumpAndSettle();
       await popped;
       expect(_takeStart(), (armed: 'wo-1', start: RunStartRequest.start));
+    });
+
+    testWidgets('Start above the shell lands on the recorder with the workout '
+        'loaded, asks for the start and leaves nothing over the shell',
+        (tester) async {
+      final starts = captureStartRequests();
+      addTearDown(() => pendingStartWorkout.value = null);
+      final training = _FakeTraining(_workout());
+      await pumpShell(tester, await makeShellStores(training: training));
+      await pushOverShell(
+        tester,
+        WorkoutDetailScreen(
+          training: training,
+          planId: 'plan-1',
+          workoutId: 'wo-1',
+          initial: _workout(),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('workoutDetailStart')));
+      await settleShell(tester);
+      expect(find.byType(WorkoutDetailScreen), findsNothing);
+      expect(shellNavigator(tester).canPop(), isFalse);
+      expect(shellPage(tester), shellRunPage);
+      expect(starts, [RunStartRequest.start]);
+      await pumpUntil(tester, () => pendingStartWorkout.value == null,
+          describe: 'the recorder to take the workout');
+      await pumpUntil(
+          tester, () => find.byType(LoadedWorkoutCard).evaluate().isNotEmpty,
+          describe: 'the loaded workout card');
     });
 
     testWidgets('a fresher row from the refresh replaces it', (tester) async {
