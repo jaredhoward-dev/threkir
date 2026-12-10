@@ -222,20 +222,16 @@
 					{m('challenges.parkRegion', { region: challenge.park_region_code })}
 				</p>
 			{/if}
-			{#if challenge.metric === 'parks' && (challenge.joined || collection)}
+			{#if challenge.metric === 'parks' && (collection || (challenge.joined && challenge.goal_value != null))}
 				<p class="desc" data-testid="challenge-parks-line">
-					{#if challenge.joined}
-						{#if challenge.goal_value != null}
-							{m('challenges.parksProgress', {
-								n: myRow?.value ?? challenge.my_value ?? 0,
-								m: challenge.goal_value
-							})}
-						{:else}
-							{m('challenges.unitParks', { n: myRow?.value ?? challenge.my_value ?? 0 })}
-						{/if}
+					{#if challenge.joined && challenge.goal_value != null}
+						{m('challenges.parksProgress', {
+							n: myRow?.value ?? challenge.my_value ?? 0,
+							m: challenge.goal_value
+						})}
 					{/if}
 					{#if collection}
-						{#if challenge.joined}<span aria-hidden="true"> · </span>{/if}
+						{#if challenge.joined && challenge.goal_value != null}<span aria-hidden="true"> · </span>{/if}
 						<a href={`/collections/${collection.slug}`} data-testid="challenge-collection-link">
 							{collection.title}
 						</a>
