@@ -129,6 +129,16 @@ void main() {
       expect(label, isNot(contains('km')));
     });
 
+    // The two park tallies are counts of distinct units, not of courses run
+    // twice or of kilometres: one park visited on two courses is "1 park".
+    test('a park tally reads in parks, singular and plural, and never as a distance', () {
+      expect(challengeMetricLabel(l10n, 'parks'), 'Parks');
+      expect(challengeValueLabel(l10n, 'parks', 1), '1 park');
+      expect(challengeValueLabel(l10n, 'parks', 3), '3 parks');
+      expect(challengeValueLabel(l10n, 'park_courses', 3), '3 courses');
+      expect(challengeValueLabel(l10n, 'parks', 3), isNot(contains('km')));
+    });
+
     group('under a miles preference', () {
       setUp(() => _useUnit(true));
 
