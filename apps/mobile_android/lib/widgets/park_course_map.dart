@@ -1860,7 +1860,6 @@ class _ParkPinChip extends StatelessWidget {
                     maxWidth: math.max(0.0, box.maxWidth - 8),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
-                  alignment: Alignment.center,
                   decoration: ShapeDecoration(
                     // The soft success tint: success over the surface, as web's
                     // --color-success-light.
@@ -1870,16 +1869,25 @@ class _ParkPinChip extends StatelessWidget {
                     ),
                     shape: const StadiumBorder(),
                   ),
-                  child: Text(
-                    courses,
-                    maxLines: 1,
-                    softWrap: false,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.labelMedium?.copyWith(
-                      fontWeight: FontWeight.w800,
-                      color: semantic.success,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
+                  // A Row, not `alignment:`, which would make the tag take
+                  // every pixel offered and leave the name none.
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Flexible(
+                        child: Text(
+                          courses,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: theme.textTheme.labelMedium?.copyWith(
+                            fontWeight: FontWeight.w800,
+                            color: semantic.success,
+                            fontFeatures: const [FontFeature.tabularFigures()],
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ],

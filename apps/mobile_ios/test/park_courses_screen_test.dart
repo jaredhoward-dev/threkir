@@ -33,6 +33,7 @@ import '../lib/widgets/elevation_chart.dart';
 import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
+import '../lib/return_to_shell.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -2026,6 +2027,42 @@ void main() {
       await _settle(tester);
       expect(pendingArmRunWithRoute.value?.id, 'route-1');
       expect(api.clippedRoutes, ['route-1']);
+      await _unmount(tester);
+    });
+
+    testWidgets('Run this course on the picked card lets the shell come back '
+        'to the front, as its hand-off asks', (tester) async {
+      tallView(tester);
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final api = _ParksApi(courses: [_course(routeId: 'route-1')]);
+      late NavigatorState nav;
+      await tester.pumpWidget(_host(Builder(builder: (context) {
+        nav = Navigator.of(context);
+        return const Scaffold(body: Text('shell'));
+      })));
+      bool? back;
+      void drain() {
+        if (pendingArmRunWithRoute.value == null) return;
+        returnToShell(nav).then((r) => back = r);
+      }
+
+      pendingArmRunWithRoute.addListener(drain);
+      addTearDown(() => pendingArmRunWithRoute.removeListener(drain));
+      nav.push(MaterialPageRoute<void>(
+        builder: (_) => ParkScreen(
+          api: api,
+          listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+        ),
+      ));
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('park-course-c1')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('park-picked-run')));
+      await _settle(tester);
+      await _settle(tester);
+      expect(back, isTrue);
+      expect(find.byType(ParkScreen), findsNothing);
+      expect(find.text('shell'), findsOneWidget);
       await _unmount(tester);
     });
 
