@@ -82,6 +82,18 @@ void main() {
     );
   });
 
+  test(
+      'checklistUnits orders units by name without regard to case, the same on every platform',
+      () {
+    final list = checklistUnits(
+      'c1',
+      [unit('park:z', 'z'), unit('park:a', 'a'), unit('park:m', 'm')],
+      [park('z', 'zion'), park('a', 'Acadia'), park('m', 'mammoth cave')],
+    );
+    expect(list.map((u) => u.name).toList(),
+        ['Acadia', 'mammoth cave', 'zion']);
+  });
+
   test('checklistUnits ignores other collections and parks it was not given',
       () {
     final list = checklistUnits(

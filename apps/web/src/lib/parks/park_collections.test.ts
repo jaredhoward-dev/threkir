@@ -59,6 +59,18 @@ test('checklistUnits folds rows that share a unit key into one named unit', () =
 	);
 });
 
+test('checklistUnits orders units by name without regard to case, the same on every platform', () => {
+	const list = checklistUnits(
+		'c1',
+		[unit('park:z', 'z'), unit('park:a', 'a'), unit('park:m', 'm')],
+		[park('z', 'zion'), park('a', 'Acadia'), park('m', 'mammoth cave')],
+	);
+	assert.deepEqual(
+		list.map((u) => u.name),
+		['Acadia', 'mammoth cave', 'zion'],
+	);
+});
+
 test('checklistUnits ignores other collections and parks it was not given', () => {
 	const list = checklistUnits('c1', [...units, unit('park:x', 'x'), unit('park:shen', 'shen', true, 'c2')], parks);
 	assert.deepEqual(list.map((u) => u.unitKey), ['park:acad', 'park:shen', 'nps:yell']);

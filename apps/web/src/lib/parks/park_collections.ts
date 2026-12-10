@@ -79,7 +79,11 @@ export function checklistUnits(
 		unit.doneAt = tick?.done_at ?? null;
 		unit.linkPark = (tick && parkById.get(tick.park_id)) || unit.parks[0] || null;
 	}
-	return [...out.values()].sort((a, b) => a.name.localeCompare(b.name));
+	return [...out.values()].sort((a, b) => {
+		const x = a.name.toLowerCase();
+		const y = b.name.toLowerCase();
+		return x < y ? -1 : x > y ? 1 : 0;
+	});
 }
 
 /** Done over the units that count: a unit with no open course is outside the total unless already done. */

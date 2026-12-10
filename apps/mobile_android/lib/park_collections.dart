@@ -95,7 +95,8 @@ List<ChecklistUnit> checklistUnits(
     unit.linkPark = (tick == null ? null : parkById[tick.parkId]) ??
         (unit.parks.isEmpty ? null : unit.parks.first);
   }
-  return out.values.toList()..sort((a, b) => a.name.compareTo(b.name));
+  return out.values.toList()
+    ..sort((a, b) => a.name.toLowerCase().compareTo(b.name.toLowerCase()));
 }
 
 /// Done over the units that count: a unit with no open course is outside the
