@@ -38,13 +38,18 @@ class _FakeSocial extends SocialService {
   final bool throwOnDelete;
   final List<ChallengeLeaderboardEntry> board;
   final List<ClubView> clubs;
+  final List<ParkCollectionRef> collections;
   _FakeSocial(
     this.challenge, {
     this.throwOnFetch = false,
     this.throwOnDelete = false,
     this.board = const [],
     this.clubs = const [],
+    this.collections = const [],
   });
+
+  @override
+  Future<List<ParkCollectionRef>> fetchParkCollections() async => collections;
 
   @override
   String? get currentUserId => 'me';
@@ -79,6 +84,7 @@ ChallengeView _ch({
   String? myTeamClubId,
   String metric = 'distance',
   String? parkRegionCode,
+  String? parkCollectionId,
 }) {
   final now = DateTime.now();
   return ChallengeView(
@@ -99,6 +105,7 @@ ChallengeView _ch({
     myValue: myValue,
     myTeamClubId: myTeamClubId,
     parkRegionCode: parkRegionCode,
+    parkCollectionId: parkCollectionId,
   );
 }
 
@@ -177,6 +184,29 @@ void main() {
 
     expect(find.text('Counts park courses in US-VA'), findsOneWidget);
     expect(find.textContaining('10 courses', findRichText: true), findsWidgets);
+  });
+
+  testWidgets('a parks challenge counts parks of the goal and names its collection',
+      (tester) async {
+    await tester.pumpWidget(_app(_FakeSocial(
+      _ch(myValue: 2, goalValue: 5, metric: 'parks', parkCollectionId: 'col-1'),
+      collections: const [
+        ParkCollectionRef(id: 'col-1', title: 'National parks', slug: 'national-parks'),
+      ],
+    )));
+    await tester.pump();
+
+    expect(find.text('2 of 5 parks · National parks'), findsOneWidget);
+  });
+
+  testWidgets('an unscoped parks challenge without a goal has no parks line',
+      (tester) async {
+    await tester.pumpWidget(
+        _app(_FakeSocial(_ch(myValue: 1, goalValue: null, metric: 'parks'))));
+    await tester.pump();
+
+    expect(find.byKey(const Key('challenge-parks-line')), findsNothing);
+    expect(find.text('1 park'), findsOneWidget);
   });
 
   testWidgets('a distance challenge shows no park region line', (tester) async {

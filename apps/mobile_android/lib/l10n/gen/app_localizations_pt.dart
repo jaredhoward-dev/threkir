@@ -16163,6 +16163,23 @@ class AppLocalizationsPt extends AppLocalizations {
   String get challengesGoalSuffixParks => 'parques';
 
   @override
+  String get challengesCollectionLabel => 'Coleção de parques';
+
+  @override
+  String get challengesCollectionAny => 'Qualquer parque';
+
+  @override
+  String challengesParksProgress(int n, int m) {
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: '$m parques',
+      one: '$m parque',
+    );
+    return '$n de $_temp0';
+  }
+
+  @override
   String challengesParkRegion(String region) {
     return 'Conta percursos de parque em $region';
   }
@@ -41566,6 +41583,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get challengesGoalSuffixParks => 'parques';
+
+  @override
+  String get challengesCollectionLabel => 'Coleção de parques';
+
+  @override
+  String get challengesCollectionAny => 'Qualquer parque';
+
+  @override
+  String challengesParksProgress(int n, int m) {
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: '$m parques',
+      one: '$m parque',
+    );
+    return '$n de $_temp0';
+  }
 
   @override
   String challengesParkRegion(String region) {

@@ -1,0 +1,26 @@
+import type { ChallengeMetric } from '../types';
+
+/// The metrics a `park_collection_id` may scope: `challenges_park_collection_id_ck`
+/// refuses it on every other one (decisions § 2903).
+export function isParkChallengeMetric(metric: ChallengeMetric): boolean {
+	return metric === 'park_courses' || metric === 'parks';
+}
+
+export type CollectionRef = { id: string; title: string; slug: string };
+
+/// The collection a challenge is scoped to, or null when it is unscoped or
+/// the collection is not among the active ones the reader can see.
+export function challengeCollection<T extends CollectionRef>(
+	collections: readonly T[],
+	parkCollectionId: string | null | undefined
+): T | null {
+	if (!parkCollectionId) return null;
+	return collections.find((c) => c.id === parkCollectionId) ?? null;
+}
+
+/// Whether a list of challenges needs the collections read at all.
+export function anyCollectionScoped(
+	challenges: readonly { park_collection_id: string | null }[]
+): boolean {
+	return challenges.some((c) => c.park_collection_id !== null);
+}
