@@ -304,6 +304,36 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets('a short name shows whole beside its count, in a chip no '
+        'wider than the two', (tester) async {
+      // The test font is a full em per letter, so only the shortest text
+      // leaves the name any room inside the 168 dp chip.
+      await pumpParks(tester, [pin('a', 'A', 1, -78.4)]);
+      final name = find.descendant(
+        of: find.byKey(const ValueKey('parks-map-pin-name-a')),
+        matching: find.byType(RichText),
+      );
+      expect(tester.renderObject<RenderParagraph>(name).didExceedMaxLines,
+          isFalse);
+      final nameWidth = tester.getSize(name).width;
+      final tagWidth = tester.getSize(find.text('1 course')).width;
+      expect(nameWidth, greaterThan(0));
+      // Name, gap, tag and the chip's own padding: nothing spare.
+      expect(
+        tester.getSize(chip('a')).width,
+        lessThanOrEqualTo(nameWidth + tagWidth + 14 + 8 + 20 + 6 + 2),
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('a long name keeps the room the count does not use',
+        (tester) async {
+      await pumpParks(tester, [pin('a', longName, 1, -78.4)]);
+      final name = find.byKey(const ValueKey('parks-map-pin-name-a'));
+      expect(tester.getSize(name).width, greaterThanOrEqualTo(20));
+      await _unmount(tester);
+    });
+
     testWidgets('one course reads "1 course"', (tester) async {
       await pumpParks(tester, [pin('a', 'Pocahontas', 1, -78.4)]);
       expect(find.text('1 course'), findsOneWidget);

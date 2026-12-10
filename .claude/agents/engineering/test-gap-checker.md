@@ -60,6 +60,10 @@ For each modified source file in the table above, check whether the diff also in
 
 A test file doesn't have to be the strictly-named pair — a single Playwright spec can cover a sibling route, a single pgtap test can cover several related migrations. Use judgement; the rule is "test surface added," not "exact filename match."
 
+### 4a. A hand-off needs a test that crosses it
+
+When the diff adds or changes a hand-off between two parts (a page writing a `pending*` notifier in `apps/mobile_android/lib/main.dart` that the shell drains, a request stream, a deep link, a push target), a test on each side is not enough. Look for one test that presses the real control on the real sending page, mounted above the receiver the way the app mounts it (pushed over a shell, a card picked, a form dirty), and asserts where the user lands. If the only tests are "the sender wrote the value" and "the receiver accepts a value set by hand", report the join as untested and name the test to add (conventions.md § Test hygiene, "A hand-off is tested across the join").
+
 ### 5. Identify bug-fix commits
 
 If the change is a bug fix (commit message would start with `fix(...)`, or the diff matches a bug-fix pattern — `try/catch`, null-guard, race-condition gate, etc.), the rule from conventions.md says: **fix lands first, regression test lands next**. Check whether a regression test exists.

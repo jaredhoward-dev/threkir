@@ -41,7 +41,56 @@ Future<void> _answer(WidgetTester tester, String label) async {
   await tester.pump(const Duration(milliseconds: 400));
 }
 
+class _Stepped extends StatefulWidget {
+  const _Stepped({required this.steps});
+
+  final int steps;
+
+  @override
+  State<_Stepped> createState() => _SteppedState();
+}
+
+class _SteppedState extends State<_Stepped> {
+  late int _left = widget.steps;
+
+  @override
+  Widget build(BuildContext context) => PopScope(
+        canPop: _left == 0,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop) setState(() => _left--);
+        },
+        child: Scaffold(body: Text('stepped $_left')),
+      );
+}
+
 void main() {
+  testWidgets('a route that spends a back on its own page is asked again',
+      (tester) async {
+    await _pumpShell(tester);
+    _push(const Scaffold(body: Text('below')));
+    _push(const _Stepped(steps: 1));
+    await tester.pumpAndSettle();
+
+    bool? result;
+    returnToShell(_nav).then((r) => result = r);
+    await tester.pumpAndSettle();
+    expect(result, isTrue);
+    expect(find.text('shell'), findsOneWidget);
+  });
+
+  testWidgets('a route that keeps refusing without asking stops the walk',
+      (tester) async {
+    await _pumpShell(tester);
+    _push(const _Stepped(steps: 99));
+    await tester.pumpAndSettle();
+
+    bool? result;
+    returnToShell(_nav).then((r) => result = r);
+    await tester.pumpAndSettle();
+    expect(result, isFalse);
+    expect(find.text('stepped 95'), findsOneWidget);
+  });
+
   testWidgets('pops every unguarded route back to the shell', (tester) async {
     await _pumpShell(tester);
     _push(const Scaffold(body: Text('a')));
