@@ -6097,6 +6097,8 @@
   "parksStatShape": "形状",
   "parksStatLaps": "周回数",
   "parksPreviewHint": "コースを選ぶと、ルートとスタート地点が表示されます。",
+  "parksMapWholeCourse": "コース全体",
+  "parksMapWhereIAm": "現在地",
   "parksOpenCourse": "コースを開く",
   "parksPreviewClose": "プレビューを閉じる",
   "parksNoTimesYet": "今シーズンはここにまだタイムがありません。最初のタイムを残せるかもしれません。",

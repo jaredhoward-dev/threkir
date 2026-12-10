@@ -9,7 +9,6 @@ import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppInsets,
         AppMotion,
         AppSpace,
         HubControlsHold,
@@ -45,6 +44,7 @@ import '../widgets/explore_map_chrome.dart'
 import '../widgets/live_run_map.dart'
     show basemapTileLayer, basemapVoidColour, currentBasemapIsDark, currentTileUrl;
 import '../widgets/map_attribution.dart';
+import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
 import 'park_courses_screen.dart' show ParkScreen;
@@ -1154,7 +1154,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
     return [
       SliverToBoxAdapter(
-        child: _SheetNote(
+        child: SheetNote(
           key: const ValueKey('explore-empty-view'),
           icon: Icons.explore_off_outlined,
           title: l10n.exploreNothingHere,
@@ -1179,7 +1179,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final locate = note == null
         ? null
         : SliverToBoxAdapter(
-            child: _SheetNote(
+            child: SheetNote(
               key: const ValueKey('explore-locate-note'),
               icon: Icons.location_off,
               title: note,
@@ -1195,7 +1195,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final body = switch (state) {
       SheetState.nothing => [
           SliverToBoxAdapter(
-            child: _SheetNote(
+            child: SheetNote(
               key: const ValueKey('explore-nothing-shown'),
               icon: Icons.layers_clear_outlined,
               title: l10n.exploreEveryLayerOff,
@@ -1208,7 +1208,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ],
       SheetState.error => [
           SliverToBoxAdapter(
-            child: _SheetNote(
+            child: SheetNote(
               key: const ValueKey('explore-load-failed'),
               icon: Icons.cloud_off,
               title: l10n.exploreLoadFailed,
@@ -1554,57 +1554,6 @@ class _CardBackState extends State<_CardBack> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-class _SheetNote extends StatelessWidget {
-  const _SheetNote({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.body,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String? body;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppInsets.gutter, AppSpace.xs, AppInsets.gutter, AppSpace.sm),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Padding(
-            padding: const EdgeInsets.only(top: AppSpace.xxs),
-            child: Icon(icon, color: theme.colorScheme.onSurfaceVariant),
-          ),
-          const SizedBox(width: AppSpace.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(title, style: theme.textTheme.bodyLarge),
-                if (body case final b?)
-                  Text(b,
-                      style: theme.textTheme.bodyMedium
-                          ?.copyWith(color: theme.colorScheme.onSurfaceVariant)),
-                if (action case final a?)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.xs),
-                    child: Align(alignment: AlignmentDirectional.centerStart, child: a),
-                  ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
 }
 
 class _LayerDot extends StatelessWidget {

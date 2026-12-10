@@ -6,7 +6,7 @@ import 'package:flutter/rendering.dart' show BoxParentData, RenderShiftedBox;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppMotion, AppSemanticColors, ChartPalette;
+    show AppMotion, AppSemanticColors, ChartPalette, ReaderPlaceDot;
 
 import '../course_gates.dart';
 import '../course_jump.dart';
@@ -33,6 +33,7 @@ import 'live_run_map.dart'
         basemapVoidColour,
         currentBasemapIsDark,
         currentTileUrl,
+        mapCourseLineCasing,
         mapFinishZoneColour,
         mapOverlayOutline,
         mapStartZoneColour,
@@ -1826,16 +1827,35 @@ class _ParkPinChip extends StatelessWidget {
   }
 }
 
-/// Every course of one park on a map, each in its own colour
-/// ([parkCourseLineColour], which the course cards' strips repeat), with each
-/// distinct start marked (decisions § 2612). A tap on a line picks its course
-/// ([onSelect]); a picked course is drawn wide over the others faded, framed,
-/// and its start says "Start here".
+/// A picked course on the park map: a narrow line in its colour over an
+/// opaque dark casing (treatment 3, decisions § 2919), in place of the wide
+/// line over a white casing it had. The unpicked courses keep their cased
+/// line at a narrower width than a run's track.
+const double kParkCourseLineWidth = 3;
+const double kPickedCourseLineWidth = 3.5;
+const double kPickedCourseCasingWidth = 6;
+
+/// Every course of one park on a map the reader can pan and zoom
+/// ([parkCourseLineColour] colours each, which the course cards' strips
+/// repeat), with each distinct start marked (decisions § 2612). A tap on a
+/// line picks its course ([onSelect]); a picked course is drawn over the
+/// others faded, framed alone, and its start says "Start here".
+///
+/// The map frames every course when it opens and the picked course on a pick,
+/// each above what the page says covers its foot ([coveredBottom], the course
+/// sheet). Once the reader has moved it by hand (a drag, a pinch, a fling, the
+/// zoom buttons, Where I am), a line arriving late never moves the camera;
+/// only a pick, an unpick or [ParkCoursesOverviewMapState.frame] does
+/// (decisions § 2919).
 class ParkCoursesOverviewMap extends StatefulWidget {
   final List<List<Waypoint>> lines;
   final int? selected;
   final ({double lat, double lng})? selectedStart;
   final ValueChanged<int>? onSelect;
+
+  /// How much of the map's foot the page covers right now, so a frame keeps
+  /// the course above it.
+  final double Function()? coveredBottom;
 
   const ParkCoursesOverviewMap({
     super.key,
@@ -1843,25 +1863,65 @@ class ParkCoursesOverviewMap extends StatefulWidget {
     this.selected,
     this.selectedStart,
     this.onSelect,
+    this.coveredBottom,
   });
 
   @override
-  State<ParkCoursesOverviewMap> createState() => _ParkCoursesOverviewMapState();
+  State<ParkCoursesOverviewMap> createState() => ParkCoursesOverviewMapState();
 }
 
-class _ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap> {
+class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
+    with SingleTickerProviderStateMixin {
   final MapController _map = MapController();
   final LayerHitNotifier<int> _hits = ValueNotifier(null);
+  late final AnimationController _move;
   bool _ready = false;
+  bool _readerMoved = false;
+  ({LatLng at, double accuracyM})? _reader;
+
+  /// Where the camera is: what a widget test reads after a frame.
+  @visibleForTesting
+  MapCamera get camera => _map.camera;
+
+  /// Whether the reader has moved the map since it opened.
+  @visibleForTesting
+  bool get readerMoved => _readerMoved;
+
+  @override
+  void initState() {
+    super.initState();
+    _move = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
+  }
 
   @override
   void didUpdateWidget(ParkCoursesOverviewMap oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (_ready && oldWidget.selected != widget.selected) _frame();
+    if (!_ready) return;
+    if (oldWidget.selected != widget.selected) {
+      frame();
+    } else if (!_readerMoved && !_sameLines(oldWidget.lines, widget.lines)) {
+      frame();
+    }
+  }
+
+  static bool _sameLines(List<List<Waypoint>> a, List<List<Waypoint>> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].length != b[i].length) return false;
+      if (a[i].isNotEmpty &&
+          (a[i].first != b[i].first || a[i].last != b[i].last)) {
+        return false;
+      }
+    }
+    return true;
   }
 
   @override
   void dispose() {
+    _move.dispose();
     _hits.dispose();
     _map.dispose();
     super.dispose();
@@ -1878,15 +1938,84 @@ class _ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap> {
     ];
   }
 
-  void _frame() {
+  double _coveredBottom() {
+    final covered = widget.coveredBottom?.call() ?? 0;
+    // A frame needs some map left above the sheet to land in.
+    return covered.clamp(0, math.max(0.0, _map.camera.size.height - 120));
+  }
+
+  CameraFit _fit(List<LatLng> pts) => CameraFit.coordinates(
+        coordinates: pts,
+        padding: EdgeInsets.fromLTRB(28, 28, 28, 28 + _coveredBottom()),
+        maxZoom: 16,
+      );
+
+  /// Frames the picked course, or every course when none is picked, above
+  /// what covers the map's foot: eased, or at once when the reader has asked
+  /// for less motion. The way back to the whole course after any move.
+  void frame({bool animated = true}) {
+    if (!_ready) return;
     final pts = _framed();
     if (pts.isEmpty) return;
-    _map.fitCamera(
-      CameraFit.coordinates(
-        coordinates: pts,
-        padding: const EdgeInsets.all(28),
-        maxZoom: 16,
+    _move.stop();
+    final fit = _fit(pts);
+    if (!animated || MediaQuery.disableAnimationsOf(context)) {
+      _map.fitCamera(fit);
+      return;
+    }
+    _animateTo(fit.fit(_map.camera));
+  }
+
+  void _animateTo(MapCamera to) {
+    final from = _map.camera;
+    final curve =
+        CurvedAnimation(parent: _move, curve: AppMotion.curveEmphasised);
+    void step() {
+      final t = curve.value;
+      _map.move(
+        LatLng(
+          from.center.latitude + (to.center.latitude - from.center.latitude) * t,
+          from.center.longitude +
+              (to.center.longitude - from.center.longitude) * t,
+        ),
+        from.zoom + (to.zoom - from.zoom) * t,
+      );
+    }
+
+    _move.addListener(step);
+    _move.forward(from: 0).whenCompleteOrCancel(() {
+      _move.removeListener(step);
+      curve.dispose();
+    });
+  }
+
+  /// One zoom step in ([delta] 1) or out (-1) about the map's centre: the
+  /// reader's own move, so nothing re-frames after it.
+  void zoomBy(double delta) {
+    if (!_ready) return;
+    _readerMoved = true;
+    _move.stop();
+    final c = _map.camera;
+    _map.move(c.center, (c.zoom + delta).clamp(2, 18).toDouble());
+  }
+
+  /// Marks the reader's place and moves the map to it, no further out than
+  /// it is, centred in the map left above what covers its foot.
+  void showPlace(({double lat, double lng}) point, {double accuracyM = 0}) {
+    if (!_ready) return;
+    _readerMoved = true;
+    _move.stop();
+    setState(() => _reader = (at: LatLng(point.lat, point.lng), accuracyM: accuracyM));
+    final zoom = math.max(_map.camera.zoom, 15.0);
+    final at = _map.camera.withPosition(
+      center: LatLng(point.lat, point.lng),
+      zoom: zoom,
+    );
+    _map.move(
+      at.screenOffsetToLatLng(
+        Offset(at.size.width / 2, at.size.height / 2 + _coveredBottom() / 2),
       ),
+      zoom,
     );
   }
 
@@ -1912,82 +2041,102 @@ class _ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap> {
     }
     final start = widget.selectedStart;
     final onSelect = widget.onSelect;
-    // semantics-children: the map's credit line keeps its own node
+    final reader = _reader;
+    // semantics-children: the reader's place keeps its own node
     return Semantics(
       container: true,
       label: l10n.parksMapParkLabel(drawn.length),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(12),
-        child: FlutterMap(
-          mapController: _map,
-          options: MapOptions(
-            backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
-            initialCameraFit: CameraFit.coordinates(
-              coordinates: _framed(),
-              padding: const EdgeInsets.all(28),
-              maxZoom: 16,
-            ),
-            // The page scrolls past the map with one finger; the map moves
-            // only to frame the course the reader picked.
-            interactionOptions:
-                const InteractionOptions(flags: InteractiveFlag.none),
-            onMapReady: () => _ready = true,
+      child: FlutterMap(
+        mapController: _map,
+        options: MapOptions(
+          backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
+          initialCameraFit: CameraFit.coordinates(
+            coordinates: _framed(),
+            padding: const EdgeInsets.all(28),
+            maxZoom: 16,
           ),
-          children: [
-            basemapTileLayer(urlTemplate: currentTileUrl(context)),
-            PolylineLayer(
-              key: const ValueKey('park-overview-lines'),
-              polylines: [
-                for (final i in drawn.reversed)
-                  if (i != selected)
-                    ...solidMapLine(
-                      [for (final w in lines[i]) _ll(w)],
-                      parkCourseLineColour(i, darkBasemap: darkBasemap)
-                          .withValues(alpha: selected == null ? 1 : 0.3),
-                    ),
-                if (selected != null && drawn.contains(selected)) ...[
-                  Polyline(
-                    points: [for (final w in lines[selected]) _ll(w)],
-                    strokeWidth: 11,
-                    color: ring,
+          // North-up like every other map: the stack has no compass.
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+          ),
+          onMapReady: () {
+            // The sheet knows how much of the map it covers only once it has
+            // laid out, and a move made here is undone by flutter_map's size
+            // report (decisions § 2916), so the opening frame waits a frame.
+            WidgetsBinding.instance.scheduleFrameCallback((_) {
+              if (!mounted) return;
+              _ready = true;
+              frame(animated: false);
+            });
+          },
+          onPositionChanged: (_, hasGesture) {
+            if (hasGesture) _readerMoved = true;
+          },
+        ),
+        children: [
+          basemapTileLayer(urlTemplate: currentTileUrl(context)),
+          PolylineLayer(
+            key: const ValueKey('park-overview-lines'),
+            polylines: [
+              for (final i in drawn.reversed)
+                if (i != selected)
+                  ...solidMapLine(
+                    [for (final w in lines[i]) _ll(w)],
+                    parkCourseLineColour(i, darkBasemap: darkBasemap)
+                        .withValues(alpha: selected == null ? 1 : 0.3),
+                    width: kParkCourseLineWidth,
                   ),
-                  Polyline(
-                    points: [for (final w in lines[selected]) _ll(w)],
-                    strokeWidth: 7,
-                    color: parkCourseLineColour(
-                      selected,
-                      darkBasemap: darkBasemap,
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            if (onSelect != null)
-              GestureDetector(
-                behavior: HitTestBehavior.deferToChild,
-                onTap: () {
-                  final hit = _hits.value?.hitValues;
-                  if (hit == null) return;
-                  final next = tappedCourse(hit, selected);
-                  if (next != null) onSelect(next);
-                },
-                child: PolylineLayer<int>(
-                  key: const ValueKey('park-overview-hits'),
-                  hitNotifier: _hits,
-                  minimumHitbox: 14,
-                  polylines: [
-                    for (final i in drawn)
-                      Polyline<int>(
-                        points: [for (final w in lines[i]) _ll(w)],
-                        strokeWidth: 4,
-                        color: Colors.transparent,
-                        hitValue: i,
-                      ),
-                  ],
+              if (selected != null && drawn.contains(selected)) ...[
+                Polyline(
+                  points: [for (final w in lines[selected]) _ll(w)],
+                  strokeWidth: kPickedCourseCasingWidth,
+                  color: mapCourseLineCasing,
+                  strokeCap: StrokeCap.round,
+                  strokeJoin: StrokeJoin.round,
                 ),
+                Polyline(
+                  points: [for (final w in lines[selected]) _ll(w)],
+                  strokeWidth: kPickedCourseLineWidth,
+                  color: parkCourseLineColour(
+                    selected,
+                    darkBasemap: darkBasemap,
+                  ),
+                  strokeCap: StrokeCap.round,
+                  strokeJoin: StrokeJoin.round,
+                ),
+              ],
+            ],
+          ),
+          if (onSelect != null)
+            GestureDetector(
+              behavior: HitTestBehavior.deferToChild,
+              onTap: () {
+                final hit = _hits.value?.hitValues;
+                if (hit == null) return;
+                final next = tappedCourse(hit, selected);
+                if (next != null) onSelect(next);
+              },
+              child: PolylineLayer<int>(
+                key: const ValueKey('park-overview-hits'),
+                hitNotifier: _hits,
+                minimumHitbox: 14,
+                polylines: [
+                  for (final i in drawn)
+                    Polyline<int>(
+                      points: [for (final w in lines[i]) _ll(w)],
+                      strokeWidth: 4,
+                      color: Colors.transparent,
+                      hitValue: i,
+                    ),
+                ],
               ),
-            if (selected == null)
-              MarkerLayer(
+            ),
+          // The marks are decoration: a tap on a start marker, or through
+          // the Start here tag, reaches the line under it and picks its
+          // course, and a drag that starts on one still moves the map.
+          if (selected == null)
+            IgnorePointer(
+              child: MarkerLayer(
                 key: const ValueKey('park-overview-starts'),
                 markers: [
                   for (final s in starts)
@@ -2003,9 +2152,11 @@ class _ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap> {
                       ),
                     ),
                 ],
-              )
-            else if (start != null)
-              MarkerLayer(
+              ),
+            )
+          else if (start != null)
+            IgnorePointer(
+              child: MarkerLayer(
                 key: const ValueKey('park-overview-start-here'),
                 markers: [
                   Marker(
@@ -2020,9 +2171,40 @@ class _ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap> {
                   ),
                 ],
               ),
-            MapAttribution(darkBasemap: darkBasemap),
-          ],
-        ),
+            ),
+          if (reader != null)
+            IgnorePointer(
+              child: Stack(
+                children: [
+                  if (reader.accuracyM > 0)
+                    CircleLayer(circles: [
+                      CircleMarker(
+                        point: reader.at,
+                        radius: reader.accuracyM,
+                        useRadiusInMeter: true,
+                        color: ReaderPlaceDot.dotColour.withValues(alpha: 0.15),
+                        borderColor:
+                            ReaderPlaceDot.dotColour.withValues(alpha: 0.4),
+                        borderStrokeWidth: 1,
+                      ),
+                    ]),
+                  MarkerLayer(markers: [
+                    Marker(
+                      point: reader.at,
+                      width: 24,
+                      height: 24,
+                      child: Semantics(
+                        label: l10n.exploreYourPlace,
+                        excludeSemantics: true,
+                        child: const ReaderPlaceDot(
+                            key: ValueKey('park-reader-place')),
+                      ),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

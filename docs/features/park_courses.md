@@ -1288,35 +1288,52 @@ platforms:
   the web explore list card (`ExploreListCard`, shared with the routes
   explorer) draws its thumbnail only near the viewport.
 - **A park = map first.** The park's name once (the bar repeats it only after
-  the heading scrolls away), region and agency, then a map of about two
-  fifths of the screen with every course in its own colour (the categorical
-  `--kind-*` / `ChartPalette.kinds` marks keyed on the basemap,
-  `parkCourseLineColour` on both platforms) and each distinct start marked.
-  Under it "N courses", the hint, and roomy cards: a strip in the course's
-  line colour, the **whole** name (wraps, never clamped), distance · climb ·
-  surface (unit-aware), laps / shape / difficulty / status chips, this
-  season's fastest time and this month's runners (with their failure lines
-  and the park's one "No times here yet this season" line as before).
-- **Picking a course** (a card, or a tap on its line): the line is drawn wide
-  over the others faded, the map frames it, its start says **Start here**,
-  and a floating card (web: fixed to the bottom below 64rem, under the
-  sticky map from 64rem; mobile: pinned under the page as `DetailPage`'s
-  bottom bar) gives the full name, distance, climb, laps, shape, this
-  season's fastest time, the start sentence on web, and its actions
+  the heading scrolls away), region and agency, then a map with every course
+  in its own colour (the categorical `--kind-*` / `ChartPalette.kinds` marks
+  keyed on the basemap, `parkCourseLineColour` on both platforms) and each
+  distinct start marked. On web the map is about two fifths of the screen and
+  the rest follows under it: "N courses", the hint, and roomy cards: a strip
+  in the course's line colour, the **whole** name (wraps, never clamped),
+  distance · climb · surface (unit-aware), laps / shape / difficulty / status
+  chips, this season's fastest time and this month's runners (with their
+  failure lines and the park's one "No times here yet this season" line as
+  before), then About this park. On the phone the map is the page
+  (`MapFirstPage`, decisions § 2919, issue #1601): it pans, pinches and
+  flings (north-up), with zoom in and out, **Where I am** and **Whole
+  course** over it, and the same cards in the sheet over its foot, which
+  peeks "N courses" and the hint and opens to every card and About this park.
+  Where I am marks the reader's place with the blue dot and its accuracy ring
+  and never zooms out; a refused location is a note at the top of the sheet,
+  never a toast. Whole course frames the picked course, or every course with
+  none picked, above the sheet. Opening frames every course above the sheet;
+  once the reader has moved the map (a drag, a pinch, a fling, the zoom
+  buttons, Where I am), a line arriving late never moves it: only a pick, its
+  close or Whole course does (the `_readerMoved` latch the parks map has).
+- **Picking a course** (a card, or a tap on its line, or on its start
+  marker): the line is drawn over the others faded (web: wide over a white
+  casing; phone: a 3.5 dp line over a 6 dp dark casing, the others narrower,
+  decisions § 2919), the map frames it alone (eased, or at once with less
+  motion asked for; above the sheet on the phone), its start says **Start
+  here**, and a card (web: floating, fixed to the bottom below 64rem, under
+  the sticky map from 64rem; phone: the sheet, which rises to half the map
+  and holds the card alone) gives the full name, distance, climb, laps,
+  shape, this season's fastest time, the start sentence on web, and its actions
   (decisions § 2889): **Run this course** on mobile (the course page's
   loader, `loadParkCourseIntoRecorder`, decisions § 2604; only where the
   course has an official route and is not closed), **Directions to the
   start** (labelled Directions on the phone's card, named in full for a
   screen reader; the maps app at the course's start, `courseEnds`; not for a
   closed course) and **Course details**, which opens the course page. A second tap
-  on the picked card opens it too. On Android the system back closes the
+  on the picked card (web) or a tap on the phone's picked card opens it too.
+  On Android the system back closes the
   card before it leaves the park; iOS keeps its edge swipe, which leaves the
-  park (a route that blocks its pop loses the swipe there). Close returns to the plain park map. The web choice stays in
+  park (a route that blocks its pop loses the swipe there). Close returns to
+  every course, framed again above the sheet where the pick left it. The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
   buttons top-right), because below 64rem the floating card covers the
   map's lower part and took MapLibre's default bottom-right credit with it
-  (issue #1484); on mobile the bottom bar shortens the page rather than
-  covering it, so the credit stays at the map's foot. The mobile preview sheet is gone. Both park maps are in the every-map inventory in [explore_map.md § The "Every map" baseline](explore_map.md): on the phone neither pans nor zooms, and the movable course preview waits on the owner's pick from mockups (issue #1601).
+  (issue #1484); on the phone the credit rides the sheet's top edge as
+  `MapFirstPage` places it. Both park maps are in the every-map inventory in [explore_map.md § The "Every map" baseline](explore_map.md): the phone's park page meets it (decisions § 2919); the course page's movable preview is the `course_preview` work of issue #1601.
 - **About this park** folds the description, the Website link and both
   notices (not affiliated, group permit) into one row at the end of the park
   page (web `<details>`, mobile `ExpansionTile`). The notices are still on
@@ -2555,13 +2572,23 @@ These gate going live, not the code:
   `park_courses_screen_test.dart`: pins and the List count, a centroid pin,
   How park courses work, a pin opens its park, the search filters the pins,
   Near me, the list page and its shared search, the park page's single
-  spoken title with the map above the cards, a long name whole at 1.3x, About
-  this park, picking a course (Start here, Run this course, Directions to
-  the start, Course details, Close), a second tap opening the course, back
-  closing the card, the whole trip from a pick to a loaded run at 1x and
-  1.5x text with the directions checked against the picked course's start,
-  Run this course from the picked card, and 320 x 640 at 2x with a course
-  picked; worst-case harness runs for the map and the list page.
+  spoken title with the map above the cards and the sheet's peek under the
+  zoom, Where I am and Whole course controls, a drag then Whole course and
+  the zoom pair stepping one level, Where I am marking the place and a
+  refused location as a sheet note (no toast), a long name whole at 1.3x
+  through the sheet, About this park, picking a course (framed alone, Start
+  here, Run this course, Directions to the start, Course details, Close back
+  to every course in view), a tap on the picked card opening the course, a
+  tap on another course's line picking it, back closing the card, the whole
+  trip from a pick to a loaded run at 1x and 1.5x text with the directions
+  checked against the picked course's start, Run this course from the picked
+  card, and 320 x 640 at 2x with a course picked through the sheet;
+  worst-case harness runs for the map, the sheet and the list page.
+  `park_course_map_test.dart` pins the park map's camera (decisions § 2919):
+  opening frames every course above the cover, a pick frames one alone and
+  an unpick every course, Whole course after a drag, a late line framing only
+  while the reader has not moved, the zoom steps and Where I am centred above
+  the cover, and a tap on a start marker picking its course.
 
 - Why no time (issue #1446): the shared fixture `fixtures/park_course_runs.json`
   records every case's attempts on every course, asserted exactly by

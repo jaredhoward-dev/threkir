@@ -22889,6 +22889,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wähle eine Strecke, um zu sehen, wo sie verläuft und wo sie beginnt.';
 
   @override
+  String get parksMapWholeCourse => 'Ganze Strecke';
+
+  @override
+  String get parksMapWhereIAm => 'Mein Standort';
+
+  @override
   String get parksOpenCourse => 'Strecke öffnen';
 
   @override

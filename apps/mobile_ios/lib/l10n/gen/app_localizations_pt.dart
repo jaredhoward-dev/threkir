@@ -22911,6 +22911,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Escolha um percurso para ver por onde passa e onde começa.';
 
   @override
+  String get parksMapWholeCourse => 'Percurso inteiro';
+
+  @override
+  String get parksMapWhereIAm => 'Onde estou';
+
+  @override
   String get parksOpenCourse => 'Abrir percurso';
 
   @override
@@ -48356,6 +48362,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get parksPreviewHint =>
       'Escolha um percurso para ver por onde ele passa e onde começa.';
+
+  @override
+  String get parksMapWholeCourse => 'Percurso inteiro';
+
+  @override
+  String get parksMapWhereIAm => 'Onde estou';
 
   @override
   String get parksOpenCourse => 'Abrir percurso';

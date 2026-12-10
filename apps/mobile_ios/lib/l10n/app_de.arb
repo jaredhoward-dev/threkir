@@ -6097,6 +6097,8 @@
   "parksStatShape": "Form",
   "parksStatLaps": "Runden",
   "parksPreviewHint": "Wähle eine Strecke, um zu sehen, wo sie verläuft und wo sie beginnt.",
+  "parksMapWholeCourse": "Ganze Strecke",
+  "parksMapWhereIAm": "Mein Standort",
   "parksOpenCourse": "Strecke öffnen",
   "parksPreviewClose": "Vorschau schließen",
   "parksNoTimesYet": "In dieser Saison hier noch keine Zeiten. Deine könnte die erste sein.",

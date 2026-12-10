@@ -16,6 +16,7 @@ import 'package:flutter_map/flutter_map.dart'
     show FlutterMap, PolygonLayer, TileLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show Position;
+import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -27,6 +28,7 @@ import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/screens/run_screen.dart' show RunScreen, runRecordingActive;
 import '../lib/park_courses.dart' show BoardPeriod;
 import '../lib/screens/park_course_map_screen.dart';
+import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/screens/park_courses_screen.dart';
 import '../lib/screens/parks_screen.dart';
 import '../lib/watch_park_courses.dart' show WatchParkCourses;
@@ -520,6 +522,65 @@ int _creditsOffMap(WidgetTester tester, String needle) {
 Finder _inCard(String courseId, Finder f) =>
     find.descendant(of: find.byKey(ValueKey('park-course-$courseId')), matching: f);
 
+/// The park page's course sheet, the one list on the page: the header above
+/// the map scrolls only when the name outgrows its band.
+Finder _parkSheet() => find
+    .descendant(
+      of: find.byKey(const ValueKey('map-first-sheet')),
+      matching: find.byType(Scrollable),
+    )
+    .first;
+
+/// The sheet's drawn surface, whose top edge is where the map ends.
+Finder _sheetSurface() => find
+    .descendant(
+      of: find.byKey(const ValueKey('map-first-sheet')),
+      matching: find.byType(Material),
+    )
+    .first;
+
+/// Raises the sheet and scrolls its list until [finder] is built.
+Future<void> _scrollSheetTo(WidgetTester tester, Finder finder) async {
+  await tester.scrollUntilVisible(finder, 200, scrollable: _parkSheet());
+  await tester.pump();
+}
+
+/// The park map's state, for the camera a frame or a drag left it with.
+ParkCoursesOverviewMapState _parkMap(WidgetTester tester) =>
+    tester.state(find.byType(ParkCoursesOverviewMap));
+
+/// Drags the park map by [by] from [from] on it, resting before the lift so
+/// the map does not fling on after the finger is gone.
+Future<void> _dragMap(WidgetTester tester, Offset from, Offset by) async {
+  final gesture = await tester.startGesture(
+      tester.getTopLeft(find.byType(FlutterMap)) + from);
+  await gesture.moveBy(by);
+  await tester.pump(const Duration(milliseconds: 300));
+  await gesture.up();
+  await tester.pump();
+}
+
+/// Lets the map's eased frame and the sheet's rise run out: one frame starts
+/// their tickers, the next lands them.
+Future<void> _settleMotion(WidgetTester tester) async {
+  await tester.pump(const Duration(milliseconds: 50));
+  await tester.pump(const Duration(milliseconds: 500));
+  await tester.pump();
+}
+
+Position _fix(double lat, double lng) => Position(
+      latitude: lat,
+      longitude: lng,
+      timestamp: DateTime.utc(2026),
+      accuracy: 12,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+
 void main() {
   setUpAll(_ensureEnvironment);
 
@@ -586,7 +647,7 @@ void main() {
         ),
       ));
       await _settle(tester);
-      await walkScrollable(tester, primaryScrollable(), 'Park');
+      await walkScrollable(tester, _parkSheet(), 'Park');
       await _unmount(tester);
     }, layoutOnly: true);
 
@@ -1602,12 +1663,116 @@ void main() {
       final map = find.byKey(const Key('park-overview-map'));
       expect(map, findsOneWidget);
       expect(tester.getSize(map).height, greaterThanOrEqualTo(640 * 0.34));
-      final firstCard = find.byKey(const ValueKey('park-course-shut'));
+      final firstCard = find.byKey(const ValueKey('park-course-beaver'));
       expect(
         tester.getTopLeft(map).dy,
         lessThan(tester.getTopLeft(firstCard).dy),
       );
+      // The sheet peeks the count and the hint over the map's foot, under the
+      // controls: zoom, Where I am and Whole course.
+      expect(find.byKey(const Key('park-sheet-title')), findsOneWidget);
+      expect(find.text('7 courses'), findsOneWidget);
+      expect(
+        find.text('Pick a course to see where it goes and where to start.'),
+        findsOneWidget,
+      );
+      for (final key in const [
+        'park-map-zoom-in',
+        'park-map-zoom-out',
+        'park-map-where-i-am',
+        'park-map-whole-course',
+      ]) {
+        final control = find.byKey(Key(key)).hitTestable();
+        expect(control, findsOneWidget, reason: key);
+        expect(
+          tester.getBottomLeft(control).dy,
+          lessThanOrEqualTo(tester.getTopLeft(_sheetSurface()).dy),
+          reason: '$key stands above the sheet',
+        );
+      }
+      expect(find.text('Whole course'), findsOneWidget);
+      expect(find.byTooltip('Where I am'), findsOneWidget);
       semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets('the map takes a drag; Whole course brings every course back '
+        'and the zoom buttons step one level', (tester) async {
+      phoneView(tester);
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(courses: [
+          _course(id: 'a', name: 'Lake Loop'),
+          _course(id: 'b', name: 'Bluff', distanceM: 4000),
+        ]),
+        listing: _park(id: 'p1', name: 'Deep Run Park'),
+      )));
+      await _settle(tester);
+      final map = _parkMap(tester);
+      final framed = map.camera;
+      expect(map.readerMoved, isFalse);
+
+      // From the map's upper half, clear of the controls over its foot.
+      await _dragMap(tester, const Offset(180, 80), const Offset(-120, 60));
+      expect(map.readerMoved, isTrue);
+      expect(map.camera.center.longitude,
+          isNot(closeTo(framed.center.longitude, 1e-5)));
+
+      await tester.tap(find.byKey(const Key('park-map-zoom-in')));
+      await tester.pump();
+      expect(map.camera.zoom, closeTo(framed.zoom + 1, 1e-9));
+      await tester.tap(find.byKey(const Key('park-map-zoom-out')));
+      await tester.pump();
+      expect(map.camera.zoom, closeTo(framed.zoom, 1e-9));
+
+      await tester.tap(find.byKey(const Key('park-map-whole-course')));
+      await _settleMotion(tester);
+      expect(map.camera.center.latitude, closeTo(framed.center.latitude, 1e-6));
+      expect(map.camera.center.longitude, closeTo(framed.center.longitude, 1e-6));
+      expect(map.camera.zoom, closeTo(framed.zoom, 0.01));
+      await _unmount(tester);
+    });
+
+    testWidgets('Where I am marks the place on the map; a refused location is '
+        'a note at the top of the sheet, never a toast', (tester) async {
+      phoneView(tester);
+      var refuse = true;
+      await tester.pumpWidget(_host(ParkScreen(
+        api: _ParksApi(),
+        listing: _park(id: 'p1', name: 'Deep Run Park'),
+        locate: () async {
+          if (refuse) throw const LocationPermanentlyDeniedException();
+          return _fix(37.02, -77.01);
+        },
+      )));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('park-map-where-i-am')));
+      await _settle(tester);
+      final note = find.byKey(const Key('park-locate-note'));
+      expect(note, findsOneWidget);
+      expect(
+        find.descendant(
+          of: note,
+          matching: find.textContaining('Location is off for this app'),
+        ),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('park-locate-settings')), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-reader-place')), findsNothing);
+      // Inside the sheet, not over the map.
+      expect(
+        find.descendant(of: find.byKey(const ValueKey('map-first-sheet')), matching: note),
+        findsOneWidget,
+      );
+      expect(find.byKey(const Key('topBannerAction')), findsNothing);
+
+      refuse = false;
+      await tester.tap(find.byKey(const Key('park-map-where-i-am')));
+      await _settle(tester);
+      expect(note, findsNothing);
+      expect(find.byKey(const ValueKey('park-reader-place')), findsOneWidget);
+      final map = _parkMap(tester);
+      expect(map.readerMoved, isTrue);
+      expect(map.camera.zoom, greaterThanOrEqualTo(15));
       await _unmount(tester);
     });
 
@@ -1626,7 +1791,7 @@ void main() {
       ));
       await _settle(tester);
       final name = find.byKey(const ValueKey('park-course-name-long'));
-      await tester.scrollUntilVisible(name, 200);
+      await _scrollSheetTo(tester, name);
       expect(tester.widget<Text>(name).data, long);
       final paragraph = tester.renderObject<RenderParagraph>(
         find.descendant(of: name, matching: find.byType(RichText)),
@@ -1678,7 +1843,16 @@ void main() {
       final api = _ParksApi(
         courses: [
           _course(id: 'a', name: 'Lake Loop', routeId: 'route-1'),
-          _course(id: 'b', name: 'Bluff', distanceM: 4000),
+          // Bluff lies north of Lake Loop, so a frame on one alone differs.
+          _course(
+            id: 'b',
+            name: 'Bluff',
+            distanceM: 4000,
+            waypoints: [
+              for (final w in _loop())
+                {...w, 'lat': (w['lat'] as double) + 0.03},
+            ],
+          ),
         ],
         records: const {
           'a': ParkCourseRecord(season: 2026, timeSeconds: 1500),
@@ -1694,10 +1868,19 @@ void main() {
       )));
       await _settle(tester);
       expect(find.byKey(const Key('park-picked-course')), findsNothing);
+      final map = _parkMap(tester);
+      final every = map.camera;
       await tester.tap(find.byKey(const ValueKey('park-course-a')));
       await _settle(tester);
+      await _settleMotion(tester);
       final picked = find.byKey(const Key('park-picked-course'));
       expect(picked, findsOneWidget);
+      // The map frames the picked course alone: the camera leaves the middle
+      // of both courses for Lake Loop, the southern one.
+      final onPick = map.camera.center.latitude;
+      expect(onPick, lessThan(every.center.latitude - 0.005));
+      // The sheet holds the card alone: no course list behind it.
+      expect(find.byKey(const ValueKey('park-course-b')), findsNothing);
       expect(
         tester.widget<Text>(find.byKey(const Key('park-picked-name'))).data,
         'Lake Loop',
@@ -1731,8 +1914,16 @@ void main() {
 
       await tester.tap(find.byKey(const Key('park-picked-close')));
       await _settle(tester);
+      await _settleMotion(tester);
       expect(picked, findsNothing);
       expect(find.byKey(const Key('park-overview-start-here-label')), findsNothing);
+      // Back to every course: both in view, the camera north again (the
+      // sheet stays where the pick raised it, so the frame pads for more).
+      expect(map.camera.center.latitude, greaterThan(onPick + 0.005));
+      final bounds = map.camera.visibleBounds;
+      expect(bounds.contains(const LatLng(37.0, -77.0)), isTrue);
+      expect(bounds.contains(const LatLng(37.04, -76.998)), isTrue);
+      expect(find.byKey(const ValueKey('park-course-b')), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey('park-course-b')));
       await _settle(tester);
@@ -1762,7 +1953,9 @@ void main() {
       await tester.tap(find.text('Lake Loop'));
       await _settle(tester);
       expect(find.byType(ParkCourseScreen), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('park-course-c1')));
+      // The list card has given way to the picked card, which opens it.
+      expect(find.byKey(const ValueKey('park-course-c1')), findsNothing);
+      await tester.tap(find.byKey(const Key('park-picked-name')));
       await _settle(tester);
       await tester.pump(const Duration(seconds: 1));
       expect(
@@ -1772,9 +1965,9 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('a tap on another card picks that course instead of opening '
-        'the picked one', (tester) async {
-      tallView(tester);
+    testWidgets('a tap on another course\'s line picks that course instead of '
+        'opening the picked one', (tester) async {
+      phoneView(tester);
       await tester.pumpWidget(_host(ParkScreen(
         api: _ParksApi(courses: [
           _course(id: 'a', name: 'Lake Loop'),
@@ -1785,7 +1978,14 @@ void main() {
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('park-course-a')));
       await _settle(tester);
-      await tester.tap(find.byKey(const ValueKey('park-course-b')));
+      await _settleMotion(tester);
+      // Both courses run the same trail: a tap on it steps to the next.
+      final map = _parkMap(tester);
+      final north = _loop()[6];
+      final at = tester.getTopLeft(find.byType(FlutterMap)) +
+          map.camera.latLngToScreenOffset(
+              LatLng(north['lat'] as double, north['lng'] as double));
+      await tester.tapAt(at);
       await _settle(tester);
       expect(find.byType(ParkCourseScreen), findsNothing);
       expect(
@@ -1948,8 +2148,7 @@ void main() {
       await _settle(tester);
 
       final card = find.byKey(const ValueKey('park-course-k10'));
-      await tester.ensureVisible(card);
-      await tester.pump();
+      await _scrollSheetTo(tester, card);
       await tester.tap(card);
       await tester.pumpAndSettle(const Duration(milliseconds: 100),
           EnginePhase.sendSemanticsUpdate, const Duration(seconds: 3));
@@ -2107,7 +2306,7 @@ void main() {
         textScale: 2,
       ));
       await _settle(tester);
-      await tester.ensureVisible(find.byKey(const ValueKey('park-course-shut')));
+      await _scrollSheetTo(tester, find.byKey(const ValueKey('park-course-shut')));
       await _settle(tester);
       await tester.tap(find.byKey(const ValueKey('park-course-shut')));
       await _settle(tester);

@@ -21322,6 +21322,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksPreviewHint => 'コースを選ぶと、ルートとスタート地点が表示されます。';
 
   @override
+  String get parksMapWholeCourse => 'コース全体';
+
+  @override
+  String get parksMapWhereIAm => '現在地';
+
+  @override
   String get parksOpenCourse => 'コースを開く';
 
   @override

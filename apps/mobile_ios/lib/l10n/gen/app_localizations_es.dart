@@ -22884,6 +22884,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Elige un recorrido para ver por dónde va y dónde empieza.';
 
   @override
+  String get parksMapWholeCourse => 'Recorrido completo';
+
+  @override
+  String get parksMapWhereIAm => 'Dónde estoy';
+
+  @override
   String get parksOpenCourse => 'Abrir recorrido';
 
   @override
