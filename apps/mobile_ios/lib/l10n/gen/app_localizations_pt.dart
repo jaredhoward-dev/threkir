@@ -6223,6 +6223,30 @@ class AppLocalizationsPt extends AppLocalizations {
   String get discoverPaid => 'Pago';
 
   @override
+  String get discoverNearLabel => 'Perto de';
+
+  @override
+  String get discoverNearPlaceholder => 'Perto de um local…';
+
+  @override
+  String get discoverNearMe => 'Perto de mim';
+
+  @override
+  String get discoverNearAnywhere => 'Em qualquer lugar';
+
+  @override
+  String get discoverNearNoMatch => 'Não foi possível encontrar esse local.';
+
+  @override
+  String get discoverNearUnavailable =>
+      'Não foi possível determinar onde está. Experimente um local.';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
   String get discoverLoading => 'A pesquisar…';
 
   @override
@@ -25487,6 +25511,39 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get collectionsChecklistEmpty => 'Ainda não há parques nesta coleção.';
+
+  @override
+  String get collectionsNearTitle => 'Parques perto de si';
+
+  @override
+  String get collectionsNearIntro =>
+      'Calculado neste dispositivo a partir do local que já conhece. Nada é guardado.';
+
+  @override
+  String get collectionsNearLocating => 'A localizar…';
+
+  @override
+  String get collectionsNearRadius => 'Num raio de';
+
+  @override
+  String get collectionsNearUnknown => 'Não foi possível determinar onde está.';
+
+  @override
+  String get collectionsNearRetry => 'Tentar novamente';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return 'Nenhum parque com percurso num raio de $radius.';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
+  String get collectionsNearParksFailed =>
+      'Não foi possível carregar os parques.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -31702,6 +31759,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get discoverPaid => 'Pago';
+
+  @override
+  String get discoverNearLabel => 'Perto de';
+
+  @override
+  String get discoverNearPlaceholder => 'Perto de um lugar…';
+
+  @override
+  String get discoverNearMe => 'Perto de mim';
+
+  @override
+  String get discoverNearAnywhere => 'Em qualquer lugar';
+
+  @override
+  String get discoverNearNoMatch => 'Não foi possível encontrar esse lugar.';
+
+  @override
+  String get discoverNearUnavailable =>
+      'Não foi possível determinar onde você está. Tente um lugar.';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return 'a $distance';
+  }
 
   @override
   String get discoverLoading => 'Buscando…';
@@ -50950,4 +51031,38 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get collectionsChecklistEmpty => 'Nenhum parque nesta coleção ainda.';
+
+  @override
+  String get collectionsNearTitle => 'Parques perto de você';
+
+  @override
+  String get collectionsNearIntro =>
+      'Calculado neste dispositivo a partir do lugar que ele já conhece. Nada é salvo.';
+
+  @override
+  String get collectionsNearLocating => 'Localizando você…';
+
+  @override
+  String get collectionsNearRadius => 'Em um raio de';
+
+  @override
+  String get collectionsNearUnknown =>
+      'Não foi possível determinar onde você está.';
+
+  @override
+  String get collectionsNearRetry => 'Tentar de novo';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return 'Nenhum parque com percurso em um raio de $radius.';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
+  String get collectionsNearParksFailed =>
+      'Não foi possível carregar os parques.';
 }

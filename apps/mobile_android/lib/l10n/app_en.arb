@@ -8103,6 +8103,39 @@
   "@discoverPaid": {
     "description": "Discover tab — a paid (ticketed) event"
   },
+  "discoverNearLabel": "Near",
+  "@discoverNearLabel": {
+    "description": "Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel"
+  },
+  "discoverNearPlaceholder": "Near a place…",
+  "@discoverNearPlaceholder": {
+    "description": "Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
+  },
+  "discoverNearMe": "Near me",
+  "@discoverNearMe": {
+    "description": "Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe"
+  },
+  "discoverNearAnywhere": "Anywhere",
+  "@discoverNearAnywhere": {
+    "description": "Events tab Filters sheet — chip that drops the near filter"
+  },
+  "discoverNearNoMatch": "Couldn't find that place.",
+  "@discoverNearNoMatch": {
+    "description": "Events tab Filters sheet — the typed place could not be geocoded. Web twin discover.nearNoMatch"
+  },
+  "discoverNearUnavailable": "Couldn't work out where you are. Try a place instead.",
+  "@discoverNearUnavailable": {
+    "description": "Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on"
+  },
+  "discoverDistanceAway": "{distance} away",
+  "@discoverDistanceAway": {
+    "description": "Events tab result card — how far the club's public point is from the search centre, after the category and cadence. Web twin discover.distanceAway",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "discoverLoading": "Searching…",
   "@discoverLoading": {
     "description": "Discover tab — loading state while results are fetched"
@@ -32704,5 +32737,51 @@
   "collectionsChecklistEmpty": "No parks in this collection yet.",
   "@collectionsChecklistEmpty": {
     "description": "Empty state of a checklist whose collection has no park yet"
+  },
+  "collectionsNearTitle": "Parks near you",
+  "@collectionsNearTitle": {
+    "description": "Collections list — heading of the Parks near you section at its foot. Web twin collections.nearTitle"
+  },
+  "collectionsNearIntro": "Worked out on this device from the place it already knows. Nothing is stored.",
+  "@collectionsNearIntro": {
+    "description": "Collections list — line under the Parks near you heading saying the centre is the place the app already knows and nothing is stored"
+  },
+  "collectionsNearLocating": "Finding you…",
+  "@collectionsNearLocating": {
+    "description": "Collections list — Parks near you while the place is being worked out. Web twin collections.nearLocating"
+  },
+  "collectionsNearRadius": "Within",
+  "@collectionsNearRadius": {
+    "description": "Collections list — label before the Parks near you radius chips. Web twin collections.nearRadius"
+  },
+  "collectionsNearUnknown": "Couldn't work out where you are.",
+  "@collectionsNearUnknown": {
+    "description": "Collections list — Parks near you when no remembered map view, granted fix or run start gives a place"
+  },
+  "collectionsNearRetry": "Try again",
+  "@collectionsNearRetry": {
+    "description": "Collections list — button that works the Parks near you place out again"
+  },
+  "collectionsNearEmpty": "No park with a course within {radius}.",
+  "@collectionsNearEmpty": {
+    "description": "Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty",
+    "placeholders": {
+      "radius": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsNearAway": "{distance} away",
+  "@collectionsNearAway": {
+    "description": "Collections list — how far a near park's centroid is from the place. Web twin collections.nearAway",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsNearParksFailed": "Couldn't load the parks.",
+  "@collectionsNearParksFailed": {
+    "description": "Collections list — Parks near you when the parks read failed; the collections above are unaffected"
   }
 }

@@ -5757,6 +5757,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get discoverPaid => '有料';
 
   @override
+  String get discoverNearLabel => '近く';
+
+  @override
+  String get discoverNearPlaceholder => '場所の近く…';
+
+  @override
+  String get discoverNearMe => '現在地の近く';
+
+  @override
+  String get discoverNearAnywhere => 'どこでも';
+
+  @override
+  String get discoverNearNoMatch => 'その場所は見つかりませんでした。';
+
+  @override
+  String get discoverNearUnavailable => '現在地を特定できませんでした。代わりに場所を入力してください。';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return '$distance先';
+  }
+
+  @override
   String get discoverLoading => '検索中…';
 
   @override
@@ -23709,4 +23732,35 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get collectionsChecklistEmpty => 'このコレクションにはまだ公園がありません。';
+
+  @override
+  String get collectionsNearTitle => '近くの公園';
+
+  @override
+  String get collectionsNearIntro => 'この端末が既に知っている場所から端末上で計算します。何も保存されません。';
+
+  @override
+  String get collectionsNearLocating => '現在地を探しています…';
+
+  @override
+  String get collectionsNearRadius => '範囲';
+
+  @override
+  String get collectionsNearUnknown => '現在地を特定できませんでした。';
+
+  @override
+  String get collectionsNearRetry => '再試行';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return '$radius以内にコースのある公園はありません。';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return '$distance先';
+  }
+
+  @override
+  String get collectionsNearParksFailed => '公園を読み込めませんでした。';
 }

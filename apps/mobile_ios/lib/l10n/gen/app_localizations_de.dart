@@ -6233,6 +6233,30 @@ class AppLocalizationsDe extends AppLocalizations {
   String get discoverPaid => 'Kostenpflichtig';
 
   @override
+  String get discoverNearLabel => 'In der Nähe';
+
+  @override
+  String get discoverNearPlaceholder => 'In der Nähe eines Ortes…';
+
+  @override
+  String get discoverNearMe => 'In meiner Nähe';
+
+  @override
+  String get discoverNearAnywhere => 'Überall';
+
+  @override
+  String get discoverNearNoMatch => 'Dieser Ort wurde nicht gefunden.';
+
+  @override
+  String get discoverNearUnavailable =>
+      'Dein Standort konnte nicht ermittelt werden. Gib stattdessen einen Ort ein.';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return '$distance entfernt';
+  }
+
+  @override
   String get discoverLoading => 'Suche läuft…';
 
   @override
@@ -25473,4 +25497,38 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get collectionsChecklistEmpty =>
       'Noch keine Parks in dieser Sammlung.';
+
+  @override
+  String get collectionsNearTitle => 'Parks in deiner Nähe';
+
+  @override
+  String get collectionsNearIntro =>
+      'Auf diesem Gerät aus dem Ort berechnet, den es bereits kennt. Nichts wird gespeichert.';
+
+  @override
+  String get collectionsNearLocating => 'Standort wird ermittelt…';
+
+  @override
+  String get collectionsNearRadius => 'Im Umkreis von';
+
+  @override
+  String get collectionsNearUnknown =>
+      'Dein Standort konnte nicht ermittelt werden.';
+
+  @override
+  String get collectionsNearRetry => 'Erneut versuchen';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return 'Kein Park mit einer Strecke im Umkreis von $radius.';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return '$distance entfernt';
+  }
+
+  @override
+  String get collectionsNearParksFailed =>
+      'Die Parks konnten nicht geladen werden.';
 }
