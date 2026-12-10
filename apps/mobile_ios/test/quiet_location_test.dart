@@ -5,8 +5,10 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show Locale;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/last_browse_fix.dart';
 import '../lib/quiet_location.dart';
 
 Position _fix(double lat) => Position(
@@ -227,6 +229,35 @@ void main() {
         throwsA(isA<LocationServiceDisabledException>()),
       );
     });
+
+    test('remembers the fix it returns on the device, fresh or cached',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      await locate(current: () async => _fix(2));
+      await pumpEventQueue();
+      expect((await loadLastBrowseFix())?.lat, 2);
+      await locate(
+        lastKnown: () async => _fix(1),
+        current: () async => throw const LocationServiceDisabledException(),
+      );
+      await pumpEventQueue();
+      expect((await loadLastBrowseFix())?.lat, 1);
+    });
+
+    test('a failed locate leaves the remembered fix alone', () async {
+      SharedPreferences.setMockInitialValues({});
+      await locate(current: () async => _fix(2));
+      await pumpEventQueue();
+      await expectLater(
+        locate(
+          lastKnown: () async => null,
+          current: () async => throw const LocationServiceDisabledException(),
+        ),
+        throwsA(isA<LocationServiceDisabledException>()),
+      );
+      await pumpEventQueue();
+      expect((await loadLastBrowseFix())?.lat, 2);
+    });
   });
 
   group('browseLocateErrorText', () {
@@ -374,6 +405,34 @@ void main() {
         currentPosition: () async => _fix(2),
       ).toList();
       expect(fixes.map((p) => p.latitude), [2]);
+    });
+
+    test('remembers each fix it yields on the device, the fresh one last',
+        () async {
+      SharedPreferences.setMockInitialValues({});
+      final fixes = quietPositionFixes(
+        checkPermission: () async => LocationPermission.whileInUse,
+        lastKnown: () async => _fix(1),
+        currentPosition: () async => _fix(2),
+      );
+      final seen = <double>[];
+      await for (final p in fixes) {
+        await pumpEventQueue();
+        seen.add((await loadLastBrowseFix())!.lat);
+        expect(seen.last, p.latitude);
+      }
+      expect(seen, [1, 2]);
+    });
+
+    test('a refused permission remembers nothing', () async {
+      SharedPreferences.setMockInitialValues({});
+      await quietPositionFixes(
+        checkPermission: () async => LocationPermission.denied,
+        lastKnown: () async => _fix(1),
+        currentPosition: () async => _fix(2),
+      ).toList();
+      await pumpEventQueue();
+      expect(await loadLastBrowseFix(), isNull);
     });
 
     test(

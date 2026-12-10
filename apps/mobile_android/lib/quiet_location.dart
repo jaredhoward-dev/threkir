@@ -5,6 +5,7 @@ import 'package:geolocator/geolocator.dart';
 
 import 'auth_error.dart';
 import 'l10n/gen/app_localizations.dart';
+import 'last_browse_fix.dart';
 
 /// Location for **browsing**: centring a map, a Locate button, "routes near
 /// me". The one place a screen outside the run recorder reads a position.
@@ -56,6 +57,10 @@ LocationSettings browseLocationSettings({
 /// web build, a widget test) or a fix that times out, the stream simply ends
 /// early, and the screen keeps whatever centre it opened on.
 ///
+/// Every fix it yields, and every one [locateForBrowse] returns, is also
+/// remembered on the device ([saveLastBrowseFix]) for a list that sorts
+/// nearest first before the next fix lands.
+///
 /// [checkPermission], [lastKnown] and [currentPosition] default to
 /// Geolocator; tests pass fakes.
 Stream<Position> quietPositionFixes({
@@ -70,8 +75,13 @@ Stream<Position> quietPositionFixes({
     final perm = await checkPermission();
     if (!_granted(perm)) return;
     final last = await lastKnown();
-    if (last != null) yield last;
-    yield await currentPosition().timeout(timeout);
+    if (last != null) {
+      unawaited(saveLastBrowseFix(last));
+      yield last;
+    }
+    final fresh = await currentPosition().timeout(timeout);
+    unawaited(saveLastBrowseFix(fresh));
+    yield fresh;
   } catch (e) {
     debugPrint('quiet location fix unavailable: $e');
   }
@@ -106,7 +116,9 @@ Future<Position> locateForBrowse({
     throw const PermissionDeniedException('Location permission denied');
   }
   try {
-    return await currentPosition().timeout(timeout);
+    final fresh = await currentPosition().timeout(timeout);
+    unawaited(saveLastBrowseFix(fresh));
+    return fresh;
   } catch (e, st) {
     Position? last;
     try {
@@ -114,7 +126,10 @@ Future<Position> locateForBrowse({
     } catch (cached) {
       debugPrint('browse locate: no cached fix either: $cached');
     }
-    if (last != null) return last;
+    if (last != null) {
+      unawaited(saveLastBrowseFix(last));
+      return last;
+    }
     Error.throwWithStackTrace(e, st);
   }
 }
