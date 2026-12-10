@@ -1598,6 +1598,67 @@ framed as they arrive unless the reader has moved the map. A widget test
 with a recording tile provider fails when a tile of the framed view was never
 asked for (`park_course_map_test.dart`).
 
+**The course page's map on the phone (issue #1601, decisions § 2920).** The
+course page keeps its one-finger scroll, so its map (`ParkCourseMap`) still
+takes no gesture; it draws the course first and opens a movable copy on
+request:
+
+- **A line to follow, not a filled shape.** The course is a 3.5 dp line in the
+  track colour over a 6 dp near-black casing (`mapCourseLineCasing`, the same
+  on both basemaps), growing to 6 dp two zoom levels in from the framed zoom
+  (`courseLineWidth`). Where the course doubles back or runs both ways on one
+  path the two passes stay two lines at the framed zoom, where the old 7 dp
+  line over an 11 dp white casing read as one filled band.
+- **Direction and distance.** White chevrons with a dark edge every 90 dp of
+  drawn line, none within 24 dp of one already placed (a switchback), and
+  small white pills every kilometre or mile of the course in the reader's
+  unit (`activeDistanceUnit`), dropped where they would sit within 48 dp of
+  one (`placeCourseChevrons`, `placeCourseDistanceMarks`). Both are measured
+  in screen pixels at the camera's zoom, so they never crowd at any zoom and
+  are recomputed on every camera change. The marks cover one pass of the
+  course as the web course page's badges do: one lap of a lapped course, the
+  way out of an out-and-back. The maths lives in
+  `lib/course_line_geometry.dart` with no Flutter; the web draws its line
+  through MapLibre's own line symbols, so there is no TS twin.
+- **Checkpoints never cover the line or each other.** At the framed zoom
+  each checkpoint is a 5 dp white dot on the line; once the closest pair is
+  24 dp apart on screen (`checkpointNumbersZoom`) the dots become the
+  numbered tags (both numbers where two checkpoints share a marker), and
+  they stay tags until the camera is half a zoom level further out than that
+  (`checkpointNumbersShown`), so a pinch resting on the threshold does not
+  flicker. Start keeps its marker; Finish has one only when apart from
+  Start. The matcher is untouched: only the drawing changed.
+- **Look around.** A chip at the map's bottom-right, and a tap anywhere else
+  on the map, push `ParkCourseMapScreen` (`ScreenName.parkCourseMap`): the
+  course's name and a distance · climb · surface line in the app bar, the map
+  filling the body with the same line, chevrons, marks and checkpoints, the
+  shared control stack on its trailing edge (zoom in and out, **Where I am**,
+  which marks the reader's place with `ReaderPlaceDot` and its accuracy ring
+  and centres on it without zooming out, as Explore's locate does; a refused
+  location is a note under the map, never a toast) and a **Whole course**
+  button at the bottom-left that frames the course again; under the map, Run
+  this course and Directions as the course page offers them (a course that
+  offers no wayfinding shows no Directions; no route, no Run), running the
+  page's own handlers. Once the reader has moved the map (drag, pinch, fling,
+  a zoom button, Where I am) nothing re-frames it until Whole course; a line
+  arriving later never moves the camera. North-up, like every map. Back
+  returns to the page with nothing changed.
+- **Shared widget.** `widgets/course_line.dart`'s `CourseLine` is the one
+  drawing of a course for any `FlutterMap` (points, colour, checkpoints with
+  their labels, a `picked` flag that turns the chevrons and marks on, the
+  start and finish markers on request); the park page's picked course is
+  owed the same treatment.
+- Pinned by `course_line_geometry_test.dart` (width, chevron spacing and the
+  switchback rule, mark spacing, unit, official distance, laps and
+  out-and-back, the room-for-numbers zoom and its hysteresis),
+  `park_course_map_test.dart` (the cased line and its widths, white chevrons,
+  kilometre marks, dots that become tags and back with hysteresis, the chip
+  and the map tap), `park_course_map_screen_test.dart` (framed opening, the
+  actions and their handlers, no Directions without wayfinding, a drag then
+  Whole course, the zoom buttons, the reader-moved latch against late data,
+  Where I am and a refused location) and `park_courses_screen_test.dart`
+  (Look around opens the screen and back returns).
+
 ## Route guide
 
 Issue #1344, [decisions § 2448](../architecture/decisions.md). Each course has

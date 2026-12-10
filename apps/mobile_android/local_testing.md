@@ -467,6 +467,18 @@ See [`docs/features/native_push.md` § Operator provisioning](../../docs/feature
 
 Train → New plan → **Plan a season**. Add races with **Add a race** (name, race day, distance, priority, optional goal time `h:mm:ss`), set days per week, then **Confirm races and preview plans**: one plan per A race, each recovery gap, and any B/C race that falls in no plan. **Create** writes the plans in order and opens the first; the overlap prompt appears only when the first plan overlaps an active one. The **Describe your season** card shows only when the deploy's AI plan capability is on; any failure leaves a blank race to fill in. A season creates several active plans, so use a throwaway account or delete them afterwards.
 
+### Park courses
+
+Races & courses → **Map** → a park → a course opens the course page. Its map
+draws the course as a narrow cased line with direction chevrons, km / mi marks
+(Settings → units) and checkpoint dots; it does not pan. Tap **Look around**
+(or the map) for the full-screen map: +, −, **Where I am** (asks for location
+the usual way; a refusal is a note under the map), **Whole course**, and Run
+this course / Directions under the map. Zoom in until two checkpoints are
+about 24 dp apart and their numbers appear; they turn back into dots half a
+zoom level further out. Tests: `test/course_line_geometry_test.dart`,
+`test/park_course_map_test.dart`, `test/park_course_map_screen_test.dart`.
+
 ### Not yet implemented
 
 A few items remain out of scope for now:
