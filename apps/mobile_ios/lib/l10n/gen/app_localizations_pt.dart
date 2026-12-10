@@ -25452,14 +25452,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get collectionsFailed =>
-      'Não foi possível carregar as coleções. Verifica a tua ligação e tenta novamente.';
+      'Não foi possível carregar as coleções. Verifique a sua ligação e tente novamente.';
 
   @override
   String get collectionsEmptyTitle => 'Ainda não há coleções';
 
   @override
   String get collectionsEmptyBody =>
-      'As coleções de parques para ir completando aparecerão aqui. Até lá, corre qualquer percurso de parque em Corridas e percursos.';
+      'As coleções de parques para ir completando aparecerão aqui. Até lá, corra qualquer percurso de parque em Corridas e percursos.';
 
   @override
   String collectionsProgress(int done, int total) {
@@ -25472,7 +25472,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get collectionsSignIn =>
-      'Inicia sessão para ver em que parques já correste.';
+      'Inicie sessão para ver em que parques já correu.';
 
   @override
   String get collectionsClosedForNow => 'Fechado por agora';

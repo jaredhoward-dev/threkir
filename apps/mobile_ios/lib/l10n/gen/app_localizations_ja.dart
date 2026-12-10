@@ -23704,7 +23704,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String collectionsPartOf(String collections) {
-    return '所属コレクション: $collections';
+    return '所属コレクション：$collections';
   }
 
   @override

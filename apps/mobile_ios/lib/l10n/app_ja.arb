@@ -6731,6 +6731,6 @@
   "collectionsSignIn": "サインインすると、走った公園が表示されます。",
   "collectionsClosedForNow": "現在は閉鎖中",
   "collectionsUnitDone": "達成",
-  "collectionsPartOf": "所属コレクション: {collections}",
+  "collectionsPartOf": "所属コレクション：{collections}",
   "collectionsChecklistEmpty": "このコレクションにはまだ公園がありません。"
 }
