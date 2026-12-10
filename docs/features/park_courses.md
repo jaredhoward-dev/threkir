@@ -1023,7 +1023,13 @@ because a course is something you go and do, not a stretch you happen to run.
   `compactDistanceForPref`: one decimal under 10, whole and grouped from 10,
   in the runner's unit, so "3,901 km away", never "3901.14 km"); the race
   cards and the web event and nearby-runner labels use it too. Each section
-  loads and fails on its own.
+  loads and fails on its own. On mobile the section also remembers the last
+  browse fix the phone read (`last_browse_fix`, written by the browse locate
+  helper for every fix it hands out; [settings.md](../backend/settings.md))
+  and orders by it from the moment it opens, until a fresh fix lands and
+  replaces it, so a fix that is slow or never comes still gives a
+  nearest-first list; with nothing remembered the order is region then name
+  (issue #1601, decisions § 2914).
 - **Search** (issue #1374): one field on the tab's FilterBar, in every view,
   with the help and overflow actions on its row (mobile). It finds races by
   name (the `search_race_listings` RPC, as before), parks by name and place
