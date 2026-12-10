@@ -3281,6 +3281,14 @@ Pins migration `20280129100000` (issue #1586 S2, decisions § 2900): the `park_c
 
 `private.load_park_collections` (same migration): the first load creates, a second with a rule list reordered reports `unchanged` and rewrites neither row, a changed title is `updated`, a collection the list drops is `retired` once and keeps its row, and naming it again brings it back. Refuses the reserved slug `near-you`, a repeated slug, an empty rule list and a collection with no rule, writing nothing; a signed-in or signed-out client cannot call it.
 
+### `apps/backend/supabase/tests/challenge_parks_metric_test.sql` — 24 tests
+
+Pins migrations `20280130110000` and `20280130120000` (issue #1586 S3, decisions § 2903, § 2908): the `parks` challenge metric and a collection-scoped park challenge. Six fictional parks, two sharing an `nps_park_code`, one course each; a `parks` or `park_courses` challenge takes a collection or a region and a distance one refuses the collection. Two courses of one unit are one park and two park courses, the board agrees with the value, a park in another region counts unscoped and not under the collection, a closed course, a DNF and an excluded effort count for nothing, the third unit meets the goal and completes the participant row, the collection ticks and the collection badge read the same two units, and the team board counts units distinct across the team. An admin excluding the third unit's effort revokes the `parks` badge and clears `completed_at`; restoring it re-awards the badge at three and completes the row again.
+
+### `apps/backend/supabase/tests/admin_near_you_supply_test.sql` — 7 tests
+
+Pins migrations `20280130100100` and `20280130120100` (issue #1596): the supply read behind `/admin/home-metrics` for the Near you section. Anon has no EXECUTE, a signed-in non-admin is refused 42501, an admin reads one row of five counts and no id; each count moves by one for a row its `happening_near` arm draws on and not for one that read cannot show (a private club's event, a recurring series with no timezone, an unverified race, a race past today + 183, a closed course, an un-run route).
+
 ### `apps/backend/supabase/tests/segment_match_activity_type_rematch_test.sql` — 10 tests
 
 Pins migration `20280108081455` (issue #1455, decisions § 2616). The owner changing a ride with a track to a run queues one `segment_match` job with the track trigger's payload, so its efforts are re-scored under the on-foot physics check before they count on a board; a metadata-only update, an update naming the same activity type and a run with no track queue nothing, a second change while the job is queued is absorbed by it, a failing enqueue still saves the change, and the trigger function is not executable by a client role.
