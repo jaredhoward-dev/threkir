@@ -1229,9 +1229,17 @@ class ParksMapState extends State<ParksMap> {
             flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
           ),
           onMapReady: () {
-            _ready = true;
-            _frame();
-            _report();
+            // flutter_map reports the map's size to its layers in a callback
+            // after this one, with the camera the map was built at; a move
+            // made here is undone in the tile layer by that report, which
+            // prunes the move's tiles and reloads the opening view's
+            // (decisions § 2916). So the frame waits for the next frame.
+            WidgetsBinding.instance.scheduleFrameCallback((_) {
+              if (!mounted) return;
+              _ready = true;
+              _frame();
+              _report();
+            });
           },
           onPositionChanged: (_, hasGesture) {
             if (hasGesture) {

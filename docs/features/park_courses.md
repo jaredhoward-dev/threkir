@@ -1586,6 +1586,18 @@ grouping box's height matching the laid-out chip at 1x, 2x and 3.5x, the
 off-screen cull, grouping on clamped chips, and a 2x crowd beside an
 edge-clamped chip.
 
+**Phone map framing (issue #1598, decisions § 2916).** The phone's parks map
+opens on a fixed view of the eastern US (38, -78 at zoom 5) and frames its
+pins once the map has its size: one frame after flutter_map's `onMapReady`,
+not in it. flutter_map tells its layers the map's size in a callback after
+`onMapReady`, carrying the camera the map was built at, and the tile layer
+loads that report's view and prunes the tiles of any move made before it, so
+a frame made in `onMapReady` left the framed view without a basemap until
+the reader panned or zoomed (Android 1.39.0). Pins that arrive later are
+framed as they arrive unless the reader has moved the map. A widget test
+with a recording tile provider fails when a tile of the framed view was never
+asked for (`park_course_map_test.dart`).
+
 ## Route guide
 
 Issue #1344, [decisions § 2448](../architecture/decisions.md). Each course has
