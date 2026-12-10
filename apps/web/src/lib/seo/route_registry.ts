@@ -59,6 +59,8 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 	'/guided/[id]': { kind: 'unlisted', reason: 'CSR detail of the listed /guided index' },
 	'/fundraisers/[id]': { kind: 'unlisted', reason: 'a person’s fundraiser; link-discoverable, not enumerated' },
 	'/parks': { kind: 'unlisted', reason: 'redirects to /explore unless ?view=list' },
+	'/collections': { kind: 'unlisted', reason: 'CSR; not in the sitemap yet (seo.md)' },
+	'/collections/[slug]': { kind: 'unlisted', reason: 'CSR; not in the sitemap yet (seo.md)' },
 	'/parks/[region]/[park]': { kind: 'unlisted', reason: 'CSR; not in the sitemap yet (seo.md)' },
 	'/parks/[region]/[park]/[course]': { kind: 'unlisted', reason: 'canonical is its /share/course twin' },
 	'/recap/[year]': { kind: 'unlisted', reason: 'personal; loads data only signed in' },

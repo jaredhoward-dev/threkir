@@ -5,6 +5,8 @@
   "kind": "park",
   "agency": "nps",
   "nps_park_code": "grca",
+  "designation": "national_park",
+  "unit_name": "Grand Canyon National Park",
   "region_code": "US-AZ",
   "country_code": "US",
   "timezone": "America/Phoenix",

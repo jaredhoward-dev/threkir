@@ -48,6 +48,8 @@
 		/** Null until the courses are read, or when that read failed. */
 		count: number | null;
 		point: LatLng;
+		/** The signed-in reader has a collection tick here (issue #1586 S4). */
+		done?: boolean;
 	}
 
 	interface Props {
@@ -127,14 +129,22 @@
 		a.href = p.href;
 		a.dataset.testid = 'parks-map-pin';
 		const chip = span('park-marker-chip park-pin-chip');
+		let label = p.name;
 		if (p.count == null) {
-			a.setAttribute('aria-label', p.name);
 			chip.append(span('park-pin-name', p.name));
 		} else {
 			const courses = m('parks.courseCount', { n: p.count });
-			a.setAttribute('aria-label', m('parks.markerLabel', { park: p.name, count: courses }));
+			label = m('parks.markerLabel', { park: p.name, count: courses });
 			chip.append(span('park-pin-name', p.name), span('park-pin-count', courses));
 		}
+		if (p.done) {
+			label = m('collections.markerDone', { label });
+			const done = span('material-symbols park-pin-done', 'check_circle');
+			done.setAttribute('aria-hidden', 'true');
+			done.dataset.testid = 'parks-map-pin-done';
+			chip.prepend(done);
+		}
+		a.setAttribute('aria-label', label);
 		a.append(chip, ...foot('park-marker-dot-park'));
 		if (onparkpick) {
 			a.addEventListener('click', (e) => {
@@ -587,6 +597,11 @@
 		min-width: 0;
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	:global(.park-pin-done) {
+		flex-shrink: 0;
+		font-size: 1.1rem;
+		color: var(--color-success-text);
 	}
 	:global(.park-pin-count) {
 		display: inline-flex;

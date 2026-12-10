@@ -223,6 +223,22 @@ String badgeText(AppLocalizations l10n, String key, String distance) {
       return l10n.badgesParkMonths24Label;
     case 'badgesParkMonths24Desc':
       return l10n.badgesParkMonths24Desc;
+    case 'badgesParkCollection25Label':
+      return l10n.badgesParkCollection25Label;
+    case 'badgesParkCollection25Desc':
+      return l10n.badgesParkCollection25Desc;
+    case 'badgesParkCollection50Label':
+      return l10n.badgesParkCollection50Label;
+    case 'badgesParkCollection50Desc':
+      return l10n.badgesParkCollection50Desc;
+    case 'badgesParkCollection75Label':
+      return l10n.badgesParkCollection75Label;
+    case 'badgesParkCollection75Desc':
+      return l10n.badgesParkCollection75Desc;
+    case 'badgesParkCollection100Label':
+      return l10n.badgesParkCollection100Label;
+    case 'badgesParkCollection100Desc':
+      return l10n.badgesParkCollection100Desc;
     default:
       return key;
   }
@@ -240,8 +256,9 @@ String badgeText(AppLocalizations l10n, String key, String distance) {
   DistanceUnit? unit,
   String? localeTag,
 }) {
+  final family = badgeFamily(badgeKey);
   for (final b in kBadgeCatalogue) {
-    if (b.id != badgeKey) continue;
+    if (b.id != family) continue;
     for (final t in b.tiers) {
       if (t.tier != tier) continue;
       final digits = b.distanceDigits;

@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:run_recorder/run_recorder.dart' show PaceAdherence;
 import 'package:ui_kit/ui_kit.dart'
     show AppSemanticColors, ListCard, StatusPill;
 
 import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart';
 import '../training.dart' show fmtPace;
+import 'pace_adherence_mark.dart';
 
 /// Post-run review surface for a structured workout. Reads the
 /// `workout_step_results` + `workout_adherence` keys on `runs.metadata`
@@ -159,14 +161,21 @@ class WorkoutReviewSection extends StatelessWidget {
               flex: 2, align: TextAlign.right),
           Expanded(
             flex: 2,
-            child: Text(
-              skipped ? l10n.workoutReviewSkip : delta.label,
-              textAlign: TextAlign.right,
-              style: theme.textTheme.bodySmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: delta.color(theme),
-              ),
-            ),
+            child: skipped || delta.adherence == null
+                ? Text(
+                    skipped ? l10n.workoutReviewSkip : delta.label,
+                    textAlign: TextAlign.right,
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: delta.color(theme),
+                    ),
+                  )
+                : PaceAdherenceMark(
+                    adherence: delta.adherence!,
+                    value: delta.label,
+                    style: theme.textTheme.bodySmall,
+                    alignment: WrapAlignment.end,
+                  ),
           ),
         ],
       ),
@@ -300,7 +309,8 @@ enum PaceDeltaTone { neutral, on, amber, off }
 class PaceDelta {
   final String label;
   final PaceDeltaTone tone;
-  const PaceDelta(this.label, this.tone);
+  final PaceAdherence? adherence;
+  const PaceDelta(this.label, this.tone, this.adherence);
 
   Color color(ThemeData theme) {
     final semantic = AppSemanticColors.ofTheme(theme);
@@ -321,18 +331,29 @@ class PaceDelta {
 /// the tone stays on canonical s/km, the workout's own tolerance.
 PaceDelta paceDeltaOf(WorkoutStepReview s, AppLocalizations l10n) {
   if (s.actualPaceSecPerKm == null) {
-    return const PaceDelta('—', PaceDeltaTone.neutral);
+    return const PaceDelta('—', PaceDeltaTone.neutral, null);
   }
   final diff = s.actualPaceSecPerKm! - s.targetPaceSecPerKm;
   if (diff.abs() < 1) {
-    return PaceDelta(l10n.runDetailStrategyOnPace, PaceDeltaTone.on);
+    return PaceDelta(
+        l10n.runDetailStrategyOnPace, PaceDeltaTone.on, PaceAdherence.onPace);
   }
   final tol = s.toleranceSecPerKm;
   final mag = diff.abs();
   final tone = mag <= tol
       ? PaceDeltaTone.on
       : (mag <= tol * 2 ? PaceDeltaTone.amber : PaceDeltaTone.off);
-  return PaceDelta(UnitFormat.paceDelta(diff, activeDistanceUnit), tone);
+  final faster = diff < 0;
+  final adherence = switch (tone) {
+    PaceDeltaTone.on => PaceAdherence.onPace,
+    PaceDeltaTone.amber =>
+      faster ? PaceAdherence.ahead : PaceAdherence.behind,
+    PaceDeltaTone.off =>
+      faster ? PaceAdherence.wayAhead : PaceAdherence.wayBehind,
+    PaceDeltaTone.neutral => null,
+  };
+  return PaceDelta(
+      UnitFormat.paceDelta(diff, activeDistanceUnit), tone, adherence);
 }
 
 

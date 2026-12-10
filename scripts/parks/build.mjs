@@ -59,7 +59,7 @@ import {
 } from './lib/course_geometry.mjs';
 import { SHARED_USES } from './lib/catalogue_payload.mjs';
 import { compactJson } from './lib/compact_json.mjs';
-import { GATE_CHECKS, GATE_VERSION, gateCourse, gateParkJoins, releaseFromGate } from './lib/golive_gate.mjs';
+import { GATE_CHECKS, GATE_VERSION, gateCourse, gateCourseNotes, gateParkJoins, releaseFromGate } from './lib/golive_gate.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
 import { connectorSpecs, connectorWays, gateParkConnectors, gateParkRealignments, pinnedNodes, realignedWays, realignmentSpecs } from './lib/land_manager_connectors.mjs';
 import { buildRouteGuide } from './lib/route_guide.mjs';
@@ -198,7 +198,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			ele: p.ele ?? null,
 		}));
 		const gates = curatedGatesOrThrow(course.slug, waypoints);
-		const gate = gateCourse({
+		const gate = gateWithNotes(course.slug, {
 			shape: 'loop',
 			raceDistance: null,
 			laps: null,
@@ -210,7 +210,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			line: waypoints,
 			review: spec.trail_review,
 			snapshot,
-		});
+		}, warn);
 		gated.push({ slug: course.slug, failures: gate });
 		const guide = routeGuideOrThrow(course.slug, course.route_guide, {
 			sequence,
@@ -321,7 +321,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			ele: p.ele == null ? null : Math.round(p.ele * 10) / 10,
 		}));
 		const gates = curatedGatesOrThrow(race.slug, waypoints);
-		const gate = gateCourse({
+		const gate = gateWithNotes(race.slug, {
 			shape: 'loop',
 			raceDistance: race.race_distance,
 			laps: race.laps,
@@ -334,7 +334,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			line: waypoints,
 			review: spec.trail_review,
 			snapshot,
-		});
+		}, warn);
 		gated.push({ slug: race.slug, failures: gate });
 		const guide = routeGuideOrThrow(race.slug, race.route_guide, {
 			sequence,
@@ -499,7 +499,7 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 		ele: p.ele == null ? null : Math.round(p.ele * 10) / 10,
 	}));
 	const gates = curatedGatesOrThrow(race.slug, waypoints);
-	const gate = gateCourse({
+	const gate = gateWithNotes(race.slug, {
 		shape: race.course_shape,
 		raceDistance: race.race_distance,
 		laps: null,
@@ -511,7 +511,7 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 		line: waypoints,
 		review: spec.trail_review,
 		snapshot,
-	});
+	}, warn);
 	const cutIds = new Set(cut.ways.map((w) => w.id));
 	const guide = routeGuideOrThrow(race.slug, race.route_guide, {
 		sequence: cut.sequence,
@@ -619,6 +619,19 @@ function assertLeadInSimple(slug, leadIn) {
 	}
 }
 
+
+/**
+ * The gate's failures for one course, its notes (`start_parking`) printed
+ * first as warnings.
+ *
+ * @param {string} slug
+ * @param {import('./lib/golive_gate.mjs').GateInput} input
+ * @param {(message: string) => void} warn
+ */
+function gateWithNotes(slug, input, warn) {
+	for (const n of gateCourseNotes(input)) warn(`${slug}: ${n.check}: ${n.detail}`);
+	return gateCourse(input);
+}
 /**
  * A way that may be bike-only is a warning, never a refusal (decisions
  * § 2593); a way closed to people on foot is the gate's `foot_access` check.

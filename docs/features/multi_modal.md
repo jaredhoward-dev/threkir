@@ -597,6 +597,13 @@ user logs**, not a fixed grid. The ordering algorithm:
 > ISO weeks in UTC, current week partial, with the 2026-11-08 redesign week
 > marked:
 >
+> **Near you (issue #1596, decisions § 2902).** The read for a new runner's
+> Home exists: `happening_near(lat, lng, radius)` blends club events, clubs,
+> races, park courses and routes around a point with a widen-once fallback,
+> and `/admin/home-metrics` shows the supply behind it
+> (`admin_near_you_supply()`). No Home, Feed or Explore surface reads it yet;
+> the UI waits on the owner's mockups.
+>
 > - **Coach engagement** — `admin_home_coach_engagement_weeks()`: of the users
 >   with a run started in the week, the share with a `user_coach_usage` row
 >   that week with `message_count > 0`. A fall after 2026-11-08 is the trigger

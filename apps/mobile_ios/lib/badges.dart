@@ -121,6 +121,10 @@ class BadgeInput {
   /// park course completed.
   final double parkMonthCount;
 
+  /// Percent of each park collection's runnable units ticked, by collection
+  /// slug. One award per collection: its badge_key is `park_collection:<slug>`.
+  final Map<String, double> parkCollectionPercents;
+
   const BadgeInput({
     this.longestRunM = 0,
     this.lifetimeDistanceM = 0,
@@ -131,6 +135,7 @@ class BadgeInput {
     this.completeParkCount = 0,
     this.passportRegionCount = 0,
     this.parkMonthCount = 0,
+    this.parkCollectionPercents = const {},
   });
 }
 
@@ -226,7 +231,36 @@ const List<Badge> kBadgeCatalogue = [
       BadgeTier(tier: 'platinum', threshold: 24, icon: 'date_range', labelKey: 'badgesParkMonths24Label', descKey: 'badgesParkMonths24Desc'),
     ],
   ),
+  Badge(
+    id: 'park_collection',
+    sourceKind: 'segment',
+    tiers: [
+      BadgeTier(tier: 'bronze', threshold: 25, icon: 'map', labelKey: 'badgesParkCollection25Label', descKey: 'badgesParkCollection25Desc'),
+      BadgeTier(tier: 'silver', threshold: 50, icon: 'flag_circle', labelKey: 'badgesParkCollection50Label', descKey: 'badgesParkCollection50Desc'),
+      BadgeTier(tier: 'gold', threshold: 75, icon: 'forest', labelKey: 'badgesParkCollection75Label', descKey: 'badgesParkCollection75Desc'),
+      BadgeTier(tier: 'platinum', threshold: 100, icon: 'workspace_premium', labelKey: 'badgesParkCollection100Label', descKey: 'badgesParkCollection100Desc'),
+    ],
+  ),
 ];
+
+/// The catalogue family of a stored `badge_key`. Every family's key is its
+/// catalogue id, except `park_collection`, whose awards are one per
+/// collection and read `park_collection:<slug>`.
+String badgeFamily(String badgeKey) {
+  final i = badgeKey.indexOf(':');
+  return i < 0 ? badgeKey : badgeKey.substring(0, i);
+}
+
+/// The badge_key and value of each award a family grades from the input.
+List<(String, double)> _valuesForBadge(Badge badge, BadgeInput input) {
+  if (badge.id == 'park_collection') {
+    return [
+      for (final e in input.parkCollectionPercents.entries)
+        ('park_collection:${e.key}', e.value),
+    ];
+  }
+  return [(badge.id, _valueForBadge(badge, input))];
+}
 
 double _valueForBadge(Badge badge, BadgeInput input) {
   switch (badge.id) {
@@ -263,14 +297,14 @@ double _valueForBadge(Badge badge, BadgeInput input) {
 List<EarnedBadge> evaluateBadges(BadgeInput input) {
   final out = <EarnedBadge>[];
   for (final badge in kBadgeCatalogue) {
-    final value = _valueForBadge(badge, input);
-    BadgeTier? earned;
-    for (final t in badge.tiers) {
-      if (value >= t.threshold) earned = t;
-    }
-    if (earned != null) {
+    for (final (badgeKey, value) in _valuesForBadge(badge, input)) {
+      BadgeTier? earned;
+      for (final t in badge.tiers) {
+        if (value >= t.threshold) earned = t;
+      }
+      if (earned == null) continue;
       out.add(EarnedBadge(
-        badgeKey: badge.id,
+        badgeKey: badgeKey,
         sourceKind: badge.sourceKind,
         tier: earned.tier,
         threshold: earned.threshold,
@@ -286,8 +320,9 @@ List<EarnedBadge> evaluateBadges(BadgeInput input) {
 
 /// Resolve a catalogue entry's tier definition from a stored award.
 BadgeTier? tierFor(String badgeKey, String tier) {
+  final family = badgeFamily(badgeKey);
   for (final b in kBadgeCatalogue) {
-    if (b.id != badgeKey) continue;
+    if (b.id != family) continue;
     for (final t in b.tiers) {
       if (t.tier == tier) return t;
     }

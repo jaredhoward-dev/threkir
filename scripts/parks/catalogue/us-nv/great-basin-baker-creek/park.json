@@ -5,6 +5,8 @@
   "kind": "park",
   "agency": "nps",
   "nps_park_code": "grba",
+  "designation": "national_park",
+  "unit_name": "Great Basin National Park",
   "region_code": "US-NV",
   "country_code": "US",
   "timezone": "America/Los_Angeles",

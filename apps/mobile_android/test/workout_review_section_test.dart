@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/training.dart' show fmtPace;
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/pace_adherence_mark.dart';
 import '../lib/widgets/workout_review_section.dart';
+import 'package:run_recorder/run_recorder.dart' show PaceAdherence;
 import '../lib/preferences.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -201,6 +203,47 @@ void main() {
         ],
       });
       expect(find.text('on pace'), findsOneWidget);
+    });
+
+    // #1374 A11Y-8: on / near / off pace was the delta's hue alone.
+    for (final (actual, adherence, glyph, status) in [
+      (244, PaceAdherence.onPace, Icons.check, 'On pace'),
+      (225, PaceAdherence.ahead, Icons.keyboard_arrow_up, 'Ahead of pace'),
+      (255, PaceAdherence.behind, Icons.keyboard_arrow_down, 'Behind pace'),
+      (210, PaceAdherence.wayAhead, Icons.keyboard_double_arrow_up,
+          'Well ahead of pace'),
+      (270, PaceAdherence.wayBehind, Icons.keyboard_double_arrow_down,
+          'Well behind pace'),
+    ]) {
+      testWidgets('a $actual s/km step against 240 is $adherence: glyph and "$status"',
+          (tester) async {
+        final handle = tester.ensureSemantics();
+        await _pump(tester, metadata: {
+          'workout_step_results': [
+            _step(kind: 'rep', targetPaceSecPerKm: 240, actualPaceSecPerKm: actual),
+          ],
+        });
+        final mark = find.byType(PaceAdherenceMark);
+        expect(mark, findsOneWidget);
+        expect(tester.widget<PaceAdherenceMark>(mark).adherence, adherence);
+        expect(find.descendant(of: mark, matching: find.byIcon(glyph)),
+            findsOneWidget);
+        final data = tester.getSemantics(mark).getSemanticsData();
+        expect(data.label, status);
+        expect(data.value, isNotEmpty, reason: 'the signed delta');
+        handle.dispose();
+      });
+    }
+
+    testWidgets('a skipped step and a step with no pace carry no band mark',
+        (tester) async {
+      await _pump(tester, metadata: {
+        'workout_step_results': [
+          _step(kind: 'rep', status: 'skipped'),
+          _step(kind: 'steady', actualPaceSecPerKm: null, actualDistanceM: 0),
+        ],
+      });
+      expect(find.byType(PaceAdherenceMark), findsNothing);
     });
 
     test('paceDeltaOf returns "on" when within tolerance', () {

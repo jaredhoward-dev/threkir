@@ -14,6 +14,15 @@
 // the value outranks any review. In a full-history run an entry that matches
 // nothing has gone stale and fails the job until it is removed.
 //
+// A generated lockfile can carry neither comment: `dart pub get` rewrites
+// pubspec.lock whole and deno.lock is JSON. Its package hashes sit next to the
+// package's name, so a 64-hex sha256 under `sentry` matches SentryToken, and
+// the line moves on every bump. Those are the `files` entries (decisions
+// § 2913): one file and one detector, covering that detector's findings in
+// that file in the tree and in any commit, under the same two rules: a
+// verified finding still fails, and in a full-history run an entry that
+// matches nothing is stale.
+//
 // Only metadata is read from a result (detector, status, file, line, commit);
 // the Raw / Redacted fields are never kept, printed or written. This
 // repository is public.
@@ -25,6 +34,7 @@ import { fileURLToPath } from 'node:url';
  * @typedef {'verified' | 'unknown' | 'unverified'} Status
  * @typedef {{ status: Status, detector: string, file: string, line: number | null, commit: string | null }} Finding
  * @typedef {{ commit: string, file: string, line: number, detector: string, reason: string }} Reviewed
+ * @typedef {{ file: string, detector: string, reason: string }} ReviewedFile
  * @typedef {Finding & { reviewed: boolean, fails: boolean }} Row
  */
 
@@ -91,27 +101,58 @@ export function parseReviewed(json) {
 	});
 }
 
+/**
+ * Validate the reviewed-files list: generated files whose matches of one
+ * detector are package hashes, not credentials. Optional; an entry needs the
+ * exact path, the detector and a reason.
+ * @param {unknown} json
+ * @returns {ReviewedFile[]}
+ */
+export function parseReviewedFiles(json) {
+	if (!isObject(json)) throw new Error('secret-scan-reviewed.json: expected an object');
+	if (json.files === undefined) return [];
+	if (!Array.isArray(json.files)) throw new Error('secret-scan-reviewed.json: "files" must be an array');
+	return json.files.map((e, i) => {
+		const at = `secret-scan-reviewed.json files[${i}]`;
+		if (!isObject(e)) throw new Error(`${at}: expected an object`);
+		const { file, detector, reason } = e;
+		if (typeof file !== 'string' || file === '') throw new Error(`${at}: "file" is required`);
+		if (typeof detector !== 'string' || detector === '') throw new Error(`${at}: "detector" is required`);
+		if (typeof reason !== 'string' || reason.trim() === '') {
+			throw new Error(`${at}: "reason" is required: say why its matches are not credentials`);
+		}
+		return { file, detector, reason };
+	});
+}
+
 /** @param {{ commit: string | null, file: string, line: number | null, detector: string }} f */
 const key = (f) => `${f.commit}\0${f.file}\0${f.line}\0${f.detector}`;
 
+/** @param {{ file: string, detector: string }} f */
+const fileKey = (f) => `${f.file}\0${f.detector}`;
+
 /**
  * Decide which findings fail the job, and which reviewed entries went stale.
+ * A commit entry covers one finding in one commit; a file entry covers its
+ * detector's findings in that file, in the tree and in any commit.
  * @param {Finding[]} findings
  * @param {Reviewed[]} reviewed
- * @param {{ fullHistory: boolean }} opts
- * @returns {{ rows: Row[], stale: Reviewed[], failing: number }}
+ * @param {{ fullHistory: boolean, files?: ReviewedFile[] }} opts
+ * @returns {{ rows: Row[], stale: Reviewed[], staleFiles: ReviewedFile[], failing: number }}
  */
-export function classify(findings, reviewed, { fullHistory }) {
+export function classify(findings, reviewed, { fullHistory, files = [] }) {
 	const byKey = new Map(reviewed.map((e) => [key(e), e]));
+	const byFile = new Map(files.map((e) => [fileKey(e), e]));
 	const matched = new Set();
 	const rows = findings.map((f) => {
-		const entry = f.commit === null ? undefined : byKey.get(key(f));
+		const entry = (f.commit === null ? undefined : byKey.get(key(f))) ?? byFile.get(fileKey(f));
 		if (entry) matched.add(entry);
 		const isReviewed = entry !== undefined && f.status !== 'verified';
 		return { ...f, reviewed: isReviewed, fails: f.status !== 'unverified' && !isReviewed };
 	});
 	const stale = fullHistory ? reviewed.filter((e) => !matched.has(e)) : [];
-	return { rows, stale, failing: rows.filter((r) => r.fails).length };
+	const staleFiles = fullHistory ? files.filter((e) => !matched.has(e)) : [];
+	return { rows, stale, staleFiles, failing: rows.filter((r) => r.fails).length };
 }
 
 const ORDER = { verified: 0, unknown: 1, unverified: 2 };
@@ -126,9 +167,10 @@ const source = (r) => (r.commit === null ? 'the working tree' : `commit ${r.comm
  * The workflow-command annotations, one per finding and one per stale entry.
  * @param {Row[]} rows
  * @param {Reviewed[]} stale
+ * @param {ReviewedFile[]} [staleFiles]
  * @returns {string[]}
  */
-export function annotations(rows, stale) {
+export function annotations(rows, stale, staleFiles = []) {
 	const sorted = [...rows].sort((a, b) => ORDER[a.status] - ORDER[b.status]);
 	const lines = sorted.map((r) => {
 		const level = r.fails ? 'error' : r.reviewed ? 'notice' : 'warning';
@@ -139,6 +181,11 @@ export function annotations(rows, stale) {
 			`::error file=.github/secret-scan-reviewed.json::reviewed entry ${e.detector} ${e.file}:${e.line} in commit ${e.commit.slice(0, 12)} matched nothing in the full-history scan; remove it`,
 		);
 	}
+	for (const e of staleFiles) {
+		lines.push(
+			`::error file=.github/secret-scan-reviewed.json::reviewed file ${e.detector} ${e.file} matched nothing in the full-history scan; remove it`,
+		);
+	}
 	return lines;
 }
 
@@ -147,8 +194,9 @@ export function annotations(rows, stale) {
  * @param {Row[]} rows
  * @param {Reviewed[]} stale
  * @param {number} failing
+ * @param {ReviewedFile[]} [staleFiles]
  */
-export function summary(rows, stale, failing) {
+export function summary(rows, stale, failing, staleFiles = []) {
 	let s = '## secret scan (trufflehog)\n\n';
 	if (rows.length === 0) {
 		s += 'No secrets found.\n';
@@ -166,10 +214,14 @@ export function summary(rows, stale, failing) {
 		s +=
 			'\nVerified: rotate the credential now. Unverified: review; mark a false positive with a ' +
 			'`trufflehog:ignore` comment on its line, or, for one only in a past commit, an entry in ' +
-			'.github/secret-scan-reviewed.json with the reason.\n';
+			'.github/secret-scan-reviewed.json with the reason; a package hash in a generated lockfile ' +
+			'goes in its `files` list.\n';
 	}
 	if (stale.length > 0) {
 		s += `\n**${stale.length} stale reviewed entr${stale.length === 1 ? 'y' : 'ies'}** matched nothing in the full history; remove from .github/secret-scan-reviewed.json.\n`;
+	}
+	if (staleFiles.length > 0) {
+		s += `\n**${staleFiles.length} stale reviewed file${staleFiles.length === 1 ? '' : 's'}** matched nothing in the full history; remove from .github/secret-scan-reviewed.json.\n`;
 	}
 	return s;
 }
@@ -179,12 +231,14 @@ export function summary(rows, stale, failing) {
  * @returns {number} the exit code
  */
 export function run({ resultsPath, reviewedPath, summaryPath, fullHistory }) {
-	const reviewed = parseReviewed(JSON.parse(fs.readFileSync(reviewedPath, 'utf8')));
+	const reviewedJson = JSON.parse(fs.readFileSync(reviewedPath, 'utf8'));
+	const reviewed = parseReviewed(reviewedJson);
+	const files = parseReviewedFiles(reviewedJson);
 	const findings = parseResults(fs.readFileSync(resultsPath, 'utf8'));
-	const { rows, stale, failing } = classify(findings, reviewed, { fullHistory });
-	for (const line of annotations(rows, stale)) console.log(line);
-	if (summaryPath) fs.appendFileSync(summaryPath, summary(rows, stale, failing));
-	return failing > 0 || stale.length > 0 ? 1 : 0;
+	const { rows, stale, staleFiles, failing } = classify(findings, reviewed, { fullHistory, files });
+	for (const line of annotations(rows, stale, staleFiles)) console.log(line);
+	if (summaryPath) fs.appendFileSync(summaryPath, summary(rows, stale, failing, staleFiles));
+	return failing > 0 || stale.length > 0 || staleFiles.length > 0 ? 1 : 0;
 }
 
 if (process.argv[1] && fs.realpathSync(process.argv[1]) === fileURLToPath(import.meta.url)) {

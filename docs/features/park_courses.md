@@ -36,7 +36,7 @@ decisions § 2383.
 | Server-side matching (issue #1313 Phase 1) | Shipped (migration `20271117002392`, decisions § 2392 / § 2393). See *Matching* |
 | Launch backfill (`enqueue_segment_backfill`) | Shipped; an operator call per new course |
 | Start and end lines; loop courses | Shipped (#1308, migration `20271122002402`, decisions § 2402 / § 2403). See *Matching* |
-| Badges (`park_courses` / `park_complete` / `park_passport`), passport challenge metric, recap entries, course share sticker | Shipped (migration `20271123002404`, decisions § 2404 / § 2405); see *Collections* |
+| Badges (`park_courses` / `park_complete` / `park_passport`), passport challenge metric, recap entries, course share sticker | Shipped (migration `20271123002404`, decisions § 2404 / § 2405); see *Collections*. The `parks` metric and `park_collection_id` scope: migration `20280130110000`, decisions § 2903 |
 | "Report a problem with this course" (issue #1346, migrations `20271213000001`..`005`, decisions § 2449): signed in or signed out, on web and mobile, reviewed and acted on from `/admin/reports`. See *Reports and closures* | Shipped |
 | NPS closures job (`park-closures-sweep`, migrations `20271214131302` + `20271214131303`, decisions § 2454): a daily read of NPS alerts that flags courses for operator review at `/admin/park-alerts`, never closing one itself. Inert until `NPS_API_KEY` is set and the schedule is armed. See *Reports and closures* | Shipped (code); waits on the NPS key |
 | Run detail park course chips: the owner sees each park course the run completed, its time and its place on that season's board, linking to the course (web + mobile). A course the run started and got no time on gets a card below the chips saying which rule it missed (stopped short, a missed checkpoint, too far off the course, the wrong way round) with a bar of how far along it got, linking to the course; owner only, and a failed read leaves the cards out (web `RunParkCourseAttempts.svelte` over `fetchParkCourseAttempts`, issue #1446) | Shipped |
@@ -49,7 +49,7 @@ decisions § 2383.
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
 | Route guide per course (`park_courses.route_guide`, migration `20271212001344`, decisions § 2448): generated with the geometry, shown on the course page, the share page, its search text and the GPX, web + mobile | Shipped; every guide stays marked as a draft until someone sets its `ground_checked_at`, which holds no park back (decisions § 2600). See *Route guide* |
-| Staged parks and held courses: a park's `release`, derived by the go-live gate's machine checks into its manifest (`live`, `live` with `held` courses, or `staged` naming the failing checks), decides what the release sync loads; a held course is never created and, if already loaded, never closed (`held_live`); a staged park is validated and reported, never loaded (decisions § 2460, § 2600, § 2602). See *Loading courses* | Shipped |
+| Staged parks and held courses: a park's `release`, derived by the go-live gate's machine checks into its manifest (`live`, `live` with `held` courses, or `staged` naming the failing checks), decides what the release sync loads; a held course is never created and, if already loaded, never closed (`held_live`); a staged park is validated and reported, never loaded (decisions § 2460, § 2600, § 2602). The gate's one note, `start_parking` (a loop whose lap passes within 100 m of a public car park while the start is over 150 m from every one), holds nothing: the build prints it so a course that could start at a lot is looked at (decisions § 2899). See *Loading courses* | Shipped |
 | Third-party event marks refused by the catalogue build and payload check (parkrun / parkwalk in any spelling, or a link to its site), decisions § 2460. See *Wording and safety* | Shipped |
 | "Times here are Threkir times…" notice on every course page and share page, and the `shared_use` give-way note (`park_courses.shared_use`, migration `20271215120001`), web + mobile | Shipped |
 | Start and finish coordinates to copy, with directions to each, on the course page (web + mobile) and on a web race page with a linked course (`courseEnds` / `formatLatLng` in the `park_courses` pair; decisions § 2551). See *The pages* | Shipped |
@@ -59,9 +59,10 @@ decisions § 2383.
 | **Rockwood Park, 5 km and 10 km (2 laps)** (Chesterfield County, VA; issue #1430): built from OSM under `scripts/parks/catalogue/us-va/rockwood/` | **Live** once a backend release loads it: both courses pass the go-live gate |
 | **Cold Harbor, 5 km and 10 km (2 laps)** (Richmond National Battlefield Park, NPS `rich`; issue #1430): built from OSM under `scripts/parks/catalogue/us-va/cold-harbor/`, joining the three trail pieces along the tour road (`trail_review.road_connectors`, a `road` step in the guide) | **Live** once a backend release loads it: both courses pass the go-live gate |
 | **Powhite Park, 5 km and 10 km (2 laps)** (City of Richmond; issue #1430): built from OSM under `scripts/parks/catalogue/us-va/powhite-park/` | **Live** once a backend release loads it: both courses pass the go-live gate since the lap was re-pinned to walk the whole arc of way 570752216 (4,631.1 m a lap, no stub; § 2849) |
-| **Poor Farm Park, 5 km, 10 km (2 laps) and half-marathon distance (3 laps)** (Hanover County, VA; issue #1430): built from OSM under `scripts/parks/catalogue/us-va/poor-farm/`, closing two near-miss junctions with `trail_review.joins` | **Live** once a backend release loads it: all 3 courses pass the go-live gate since the 5K and 10K lap was re-pinned to walk the whole arc of way 279650397 (4,854.5 m a lap, no stub; § 2849) |
+| **Poor Farm Park, 5 km, 10 km (2 laps) and half-marathon distance (3 laps)** (Hanover County, VA; issue #1430): built from OSM under `scripts/parks/catalogue/us-va/poor-farm/`, closing two near-miss junctions with `trail_review.joins` | **Live** once a backend release loads it: all 3 courses pass the go-live gate since the 5K and 10K lap was re-pinned to walk the whole arc of way 279650397 (4,854.5 m a lap, no stub; § 2849). The owner asked (2026-12-09) for the starts to move to a car park. The 10K (2 x 4.6 km, 0 % backtracking) and the half (3 x 6.8 km, 8 %) now start 25 m along the trail from lot way/264554721 on the park road, on laps `scout.mjs --lot way/264554721 --lot-junction 6116970541` found, and pass every check. The 5K now starts at the same lot too (§ 2905): one 4.2 km lap through the same junction, the start 60 m along the lot's trail (the scout's `LOT_START_IN_M`, twice the gate's 30 m runout), after the gate held the 25 m version on `end_runout`; the lap leaves the junction on the 10K's way and never runs the start trail, since the scout now keeps a fixed lead-in's edges out of the loop as well as the spur. All three courses pass every check with no `start_parking` note. The lot the old 5K loop passed (way/264554025) still has no OSM trail to the singletrack (its footways end 32.6 m from the path, over the 10 m join limit) |
 | **Pole Green Park: no course** (Hanover County, VA; issue #1430): nothing under `scripts/parks/catalogue/`. The county's 5K cross-country course map (open field and a woodland loop, separate start and finish lines) and trails map are the land manager's maps, but OSM has only 1.6 km of four unnamed paths here (2026-12-04) and none of the course or the loops, and the build takes geometry only from OSM. Once the course is mapped, the 10K needs a lap that closes on itself, not the county's line-to-line course run twice (§ 2857) | **Not built**: waits on the XC course and woodland loops being mapped in OSM |
 | **Gaines' Mill: no course** (Richmond National Battlefield Park, NPS `rich`; issue #1430): nothing under `scripts/parks/catalogue/`. The NPS brochure's three trail loops add up to about 4.3 km and the scout finds no 5K loop. OSM names the trail "Confederat Attack Trail" (ways 834815642-834815644, 1115987537); the NPS spelling is "Confederate Attack Trail", and since the route guide prints OSM names as they are, a course on it would show the typo until OSM is corrected. The 2020 NPS brochure describes it as a public trail; the park's current trails page doesn't name it (§ 2857) | **Not built**: too short for a 5K |
+| **Bryan Park: no course** (City of Richmond; issue #1430): nothing under `scripts/parks/catalogue/`. Scouted on paved park roads at 27 to 29% backtracking in 2026-11, and again on 2026-12-09 with the Fall Line Trail mapped through the park (9.3 km of trail): the best 5K lap still repeats 24% of itself with no start clear of the lap, over the 15% cap (decisions § 2898). | Not built; the two near-miss junctions the scout found are on #1595 |
 | **First Landing State Park, 5 km, 10 km, half and marathon (2 laps)** (Virginia DCR, Virginia Beach; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/first-landing/`, every way checked against the DCR trail guide; the half is one 20.7 km lap | **Live** once a backend release loads it: all 4 courses pass the go-live gate |
 | **James River State Park, 5 km, 10 km, half and marathon (2 laps)** (Buckingham County, Virginia DCR; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/james-river-state-park/`, one loop per distance with a shared lead-in from the Discovery Area lot, every way checked against DCR's trail guide and Avenza map | **Live** once a backend release loads it: all 4 courses pass the go-live gate |
 | **Douthat State Park, 5 km, 10 km, half and marathon (2 laps)** (Virginia DCR, Bath and Alleghany Counties; issue #1433): built from OSM under `scripts/parks/catalogue/us-va/douthat/`, every walked way a named trail in DCR's trail guide, unnamed OSM paths refused; the half is one 20.8 km lap. Mountain course | **Live** once a backend release loads it: all 4 courses pass the go-live gate (the 5 km re-pinned off a dead-end stub, § 2850) |
@@ -101,7 +102,7 @@ decisions § 2383.
 | **Mount Vernon Trail: Belle Haven 5 km and Roosevelt Island 10 km out and back, Gravelly Point to Fort Hunt half point to point, and Roosevelt Island marathon out and back** (NPS `gwmp`, `kind` trail; issue #1432): built from OSM route relation 1161688 under `scripts/parks/catalogue/us-va/mount-vernon-trail/`. OSM routes the trail along about 1.6 km of Old Town Alexandria streets and about 400 m of Northdown Road and Alexandria Avenue, listed as `road_connectors` (decisions § 2651). The 5K is an out-and-back from Belle Haven rather than the issue's Belle Haven to Chadwick Avenue, which runs the Northdown Road stretch; the 10K is an out-and-back from 100 m south of the Roosevelt Island lot, turning just south of Gravelly Point about 2 km short of the airport ramp, rather than the issue's Roosevelt Island to Slaters Lane, which the gate held on that ramp's unsignalled crossing and on Slaters Lane having no mapped car park within 800 m; the half finishes about 200 m past the parkway lot near Fort Hunt | **Live** once a backend release loads it, 2 of 4 courses; **held** by the go-live gate: `mvt-gravelly-point-to-fort-hunt-half` (`major_road_crossing`, `road_connector`) and `mvt-roosevelt-island-marathon` (`major_road_crossing`, `road_connector`) |
 | **Huckleberry Trail: York Drive to Merrimac 5 km and Merrimac to Heritage Park 10 km, both point to point** (Blacksburg, Christiansburg and Montgomery County, `kind` trail, paved; issue #1432): built from OSM route relation 9193693 under `scripts/parks/catalogue/us-va/huckleberry-trail/`, every walked way tagged `foot=designated` or `foot=yes` and open on foot per the Friends of the Huckleberry Trail map page. The issue measured the 5K at 4.96 km between lots; the course starts about 60 m north of the trail's Cambria Street crossing by the York Drive access (clear of the road for the start runout) and finishes about 280 m past the Coal Mining Heritage Park lot to make 5.0 km. The 10K starts about 75 m north of the Merrimac Road crossing by the same lot, joins the Huckleberry Trail North and finishes about 300 m past the Glade Road crossing, short of the Heritage Park lot. It crosses ten roads at grade, Prices Fork Road and Heather Drive at a signal; the 5K crosses Merrimac Road. | **Live** once a backend release loads it: both courses pass the go-live gate |
 | **Virginia Creeper Trail: Abingdon half, marathon and 50 km, out and back** (the towns of Abingdon and Damascus on the open section, USFS Mount Rogers NRA past Damascus; `kind` trail, `agency` other; issue #1432): built from OSM route relation 1715009 under `scripts/parks/catalogue/us-va/virginia-creeper-trail/`, both starting 100 m east of the Abingdon trailhead and turning toward Damascus (the half at 10.5 km, the marathon at 21.1 km). Only the open Abingdon to Damascus section is designated: Damascus (from Trestle 16) to Whitetop has been closed since Hurricane Helene and reopens on 2027-03-31, recorded in the park spec's `trail_review` notes (`seasonal_closures` and `access_notes`), which no pipeline step reads; the courses stay on the open section by their geometry. The 50K (Abingdon to Damascus and back) starts 30 m east of the trail's Abingdon end and turns on Trestle 16, 1 m short of its east end: the open trail from the Abingdon end to the far side of Trestle 16 is 25,031 m in OSM, so no other start fits, and the course's dated `seasonal_closures` entry keeps it closed until 2027-03-31 in case the Helene closure, which its sources say runs "from Trestle 16", takes in the trestle (decisions § 2690). At Alvarado (SR 710, about 13.7 km out) OSM maps the trail through the trailhead car park as a parking aisle, a road open to cars, so the marathon's and the 50K's guides carry a 105 m road step there each way (decisions § 2826) | **Live** once a backend release loads it, 2 of 3 courses; **held** by the go-live gate: `creeper-abingdon-50k` (`major_road_crossing`) |
-| **Fall Line Trail: Ashland 10 km out and back** (`kind` trail, agency `other`; Town of Ashland, Hanover and Henrico counties; issue #1432): built from OSM route relation 17953307 under `scripts/parks/catalogue/us-va/fall-line-trail/`, every walked way paved and tagged `foot=designated`. Starts 50 m south of the trail's north end in Ashland (by Ashcake Road and Maple Street, beside unnamed OSM car parks about 70 m away) and runs south on the Ashland Trolley Line and Hanover Power Line sections, turning 5 km out, short of the open section's end at Woodman Road. The route guide names five road crossings each way (Giddy-Up Lane, Maple Street, Gwathmey Church Road, Cobbs Road, Cedar Lane), none a trunk or unsignalled primary road | **Live** once a backend release loads it: its course passes the go-live gate |
+| **Fall Line Trail: Ashland 5 km and 10 km out and back** (`kind` trail, agency `other`; Town of Ashland, Hanover and Henrico counties; issue #1432): built from OSM route relation 17953307 under `scripts/parks/catalogue/us-va/fall-line-trail/`, every walked way paved and tagged `foot=designated`. Both start on one line 50 m south of the trail's north end in Ashland (by Ashcake Road and Maple Street, beside unnamed OSM car parks about 70 m away) and run south on the Ashland Trolley Line and Hanover Power Line sections; the 5K turns 2.5 km out, between Gwathmey Church Road and Cobbs Road, and the 10K 5 km out, short of the open section's end at Woodman Road. The 10K's route guide names five road crossings each way (Giddy-Up Lane, Maple Street, Gwathmey Church Road, Cobbs Road, Cedar Lane), the 5K's the first three, none a trunk or unsignalled primary road. The open section measures 8.0 km from the start, so a 15K turning at 7.5 km would fit, but 15K is not a catalogue distance (`RACE_DISTANCES_M`; decisions § 2904) | **Live** once a backend release loads it: both courses pass the go-live gate |
 | **Great Dismal Swamp National Wildlife Refuge: Washington Ditch 10 km out and back** (USFWS, `agency` usfws, the catalogue's first wildlife refuge; Suffolk; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/great-dismal-swamp/` on Washington Ditch Road (ways 20615842, 828685843, 828685844, OSM route relation 11340473, the refuge's Washington Ditch Trail: a dirt and gravel ditch road closed to vehicles, open on foot). Starts at the road's east end by the Washington Ditch entrance and turns 5 km out, about 2 km short of Lake Drummond; the turn is the guide's turnaround step and the fourth checkpoint (decisions § 2655). Refuge hours (sunrise to sunset), the special use permit for organised events and the autumn hunt days are in the park spec's `trail_review` notes (undated, so they close nothing). The 14.5 km Washington Ditch to Lake Drummond and back is not built: it is not a standard race distance | **Staged** by the go-live gate (every course fails: `gds-washington-ditch-10k` (`parking`)) |
 | **Chincoteague National Wildlife Refuge: Wildlife Loop 5 km** (USFWS, `agency` usfws; Accomack County, Assateague Island; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/chincoteague/`. OSM draws the refuge's paved Wildlife Loop as the road Wildlife Drive (`highway=unclassified`, foot and bikes yes, ways 415336977 and 52276225, 4,836 m), not as a path, so the course lists it and the gravel access road from the Wildlife Loop car park (way 75009342) as `road_connectors`, not `designated`: one lap the way the one-way stretch runs, behind a lead-in from the car park, 5.0 km in all and flat. The refuge's hiking page (checked 2026-12-01) opens the loop to hikers and cyclists, and to cars from 3 pm to dusk, and bars pets; the issue's nesting closures and 2-week event permit are in the spec's `trail_review` notes (undated, so they close nothing) | **Staged** by the go-live gate (every course fails: `chincoteague-wildlife-loop-5k` (`road_connector`, `road_share`)) |
 | **Acadia National Park: Carriage Roads 5 km, 10 km, half-marathon distance and marathon distance (2 laps); Schoodic 10 km and half-marathon distance (3 laps)** (NPS `acad`, Mount Desert Island and the Schoodic Peninsula, ME; issue #1542): built from OSM under `scripts/parks/catalogue/us-me/acadia-carriage-roads/` and `us-me/acadia-schoodic/`; the Mount Desert Island courses keep to the NPS carriage roads, leaving out the privately owned ones (decisions § 2729), and the Schoodic courses run on the gravel bike paths (§ 2746); every walked way checked against the NPS Public Trails layer and the Carriage Road User's Map (§ 2730). Gravel, no cars, shared with bikes and horses; entrance pass required | Acadia National Park: Carriage Roads: **Live** once a backend release loads it: all 4 courses pass the go-live gate. Acadia National Park: Schoodic Peninsula: **Live** once a backend release loads it: both courses pass the go-live gate |
@@ -1010,7 +1011,10 @@ because a course is something you go and do, not a stretch you happen to run.
   location in Courses; the same point the race search uses), measured to
   the park's nearest course start (its centroid when no course has one),
   otherwise by region then name; a park whose courses are all closed comes
-  last. Whenever any park is listed, the section heading carries **Map** to
+  last. On mobile the location is the quiet browse fix, read when the
+  section is built and again each time the app comes back to the
+  foreground, so turning location on after opening the tab reorders the
+  list without a restart. Whenever any park is listed, the section heading carries **Map** to
   `/parks` (mobile: `ParksScreen`), every park as a pin with its own list,
   with the search carried over (`/parks?q=`), in the All view (which lists
   eight) and the Courses view (which lists every park) alike. It replaced a
@@ -2405,6 +2409,22 @@ rank, and a closed course drops out of the "every" counts while it is closed.
   ten could not be met. Add it once enough are. The create forms offer the
   metric without a region. A new effort re-checks the runner's open park challenges, and the
   daily sweep is the backstop.
+- **Parks challenge** (issue #1586 S3, migration `20280130110000`, [decisions
+  § 2903](../architecture/decisions.md)): the `parks` metric counts distinct
+  park units (the `nps:<code>` / `park:<id>` key of § 2890), so five
+  Yellowstone courses are one park; `challenges.park_collection_id` narrows
+  either park metric to one collection's units under its course rule, and
+  `park_region_code` is accepted on both. Every reader of a runner's park
+  efforts (`achievement_tiers_met`, `park_collection_ticks_for`,
+  `park_courses_challenge_value`, the boards) goes through
+  `private.park_efforts_for`, so a tick, a badge and a challenge never
+  disagree about a run. Both create forms offer `parks` and, on either park
+  metric, a collection picker over the active `park_collections` rows
+  (optional, absent when none is active or the read fails); the detail page
+  carries "N of M parks" for a joined runner with a goal and the collection's
+  title, linked to `/collections/<slug>` on web and plain text on mobile until
+  S5 ships its screen; a list row names the collection where it would name
+  the metric ([decisions § 2907](../architecture/decisions.md)).
 - **Recap**: the year and month recaps carry `parkCourseCount` and
   `parkCount` (`recapParkSummary` in the `park_courses` pair) and show a
   park courses card when there are any; the owner's page also lists the parks
@@ -2428,9 +2448,74 @@ rank, and a closed course drops out of the "every" counts while it is closed.
 ### Park collections (issue #1586, decisions § 2890)
 
 A collection is a named list of parks a runner ticks off by running a course
-in each: "US National Parks", "Virginia parks". **Only the backend is built**:
-no screen, badge or challenge reads it yet, and no collection is committed, so
-the table is empty in every environment. The later slices are in issue #1586.
+in each: "US National Parks", "Virginia parks". The backend (S1), the badge
+(S2), the web pages (S4) and the `parks` challenge metric with its collection
+scope (S3, with the collection picker on both create forms and the "N of M
+parks" detail line) and the mobile screens (S5, below) are built. S6 commits
+the content (decisions § 2911): every `nps` park carries `designation` and,
+where several areas share an `nps_park_code`, `unit_name`; the US National
+Parks (32 live units) and Virginia parks (38 units) collections under
+`scripts/official/catalogue/park_collections/`; the yearly "Run a course in
+5 national parks" board on the `parks` metric, scoped to the collection
+through the loader's new `park_collection_slug`; and the `park-collections`
+help guide in seven languages ([official_content.md](official_content.md)
+§ Seeded official content, [help.md](help.md)). Until the next backend
+release loads them, the table is empty in every environment and every
+surface below renders its empty state. What is left is in issue #1586.
+
+**Web (S4).** `/collections` lists every active collection as a card: its
+title, a rule summary (National parks, the regions, a course distance window),
+how many units it has and, signed in, the reader's progress ("4 of 34" with a
+bar). `/collections/[slug]` is the checklist: every unit, ticked or not, named
+by `unit_name` where a multi-area unit carries one, sorted by name, the tick
+linking the park the tick was earned in (else the unit's first park), with
+"Closed for now" on a unit none of whose parks has an open course. Signed in
+the ticks come from `park_collection_ticks()`; signed out the list is the
+membership view `park_collection_units` with a sign-in line. The pure side is
+`apps/web/src/lib/parks/park_collections.ts`: `checklistUnits` folds the
+view's rows into units, `collectionProgress` / `progressFromRows` count done
+over the units that count (a unit with no open course is outside the total
+unless already done, matching the view's `has_open_course`), and
+`partOfCollections` builds the "Part of" line. Races & courses carries a strip
+of chips under *Run any time* (`CollectionsStrip`) with the same progress,
+the park page's and the course page's header say "Part of: National parks,
+4 of 34" with a link per collection (`ParkPartOf`), and a park card on the
+parks list and on Races & courses carries a tick when the signed-in reader
+has a collection tick in that park (`tickedParkIds`), as does the park's pin
+on Explore (a check in the chip, "done" in its name). Every one of these is an
+auxiliary read: a failure leaves the line, strip, tick or progress out and
+says so, never a broken page.
+**Parks near you** sits at the foot of `/collections`: from the device's own
+fix (`navigator.geolocation`, never sent anywhere), a radius of 25 / 50 /
+100 / 200 km (default 50) and `parksNear` over the park centroids, nearest
+first, linking each park; nothing is stored and no badge reads it (the
+`near-you` slug is reserved for it in § 2890). Still owed by S4: the "Part
+of" line on the share-course page (SSR by the share-entity Lambda, which
+reads no ticks), a place search beside the device fix, and a Playwright spec
+for the Explore pin tick. `park-collections-pages.spec.ts` drives the list, the checklist,
+the line and the strip against a planted collection; the unit tests in
+`park_collections.test.ts` cover the helpers.
+
+**Mobile (S5, both twins).** `CollectionsScreen` (`screens/collections_screen.dart`)
+and `CollectionChecklistScreen` (`screens/collection_checklist_screen.dart`) are
+the list and the checklist: `PushedPage` with a `PageHeader`, `ListCard.row`
+per collection or unit, `AsyncView` states, an `EmptyState` naming Run any time
+as the next step; the checklist's header carries the "N of M", a done unit a
+check that opens the park the tick was earned in, a unit with no open course
+"Closed for now", and signed out a sign-in line over the membership. The reads
+are typed `api_client` methods (`fetchParkCollections`,
+`fetchParkCollectionUnits`, `fetchParkCollectionTicks`, the last empty with no
+signed-in user) over row types in `core_models` (`park_collections.dart`), and
+the folding and counting is `lib/park_collections.dart`, the Dart twin of the
+web helper (`park_collections` parity pair, nine cases each). Races & courses
+carries `CollectionsStrip` under *Run any time* (a chip per collection with
+progress, "All collections" opening the list) and the park and course pages
+`ParkPartOf` under the hero; both own their read and render nothing while
+loading, after a failure or with no collection. There is no nav slot. Still
+owed on mobile: the tick on a park card and on the parks map's pins, and Parks
+near you (`parksNear` is ported, no screen reads it). `collections_screens_test.dart`
+and `collections_strip_test.dart` cover the screens, the strip and the line,
+with a `worstCaseTestWidgets` run for each screen.
 
 - **A collection is a rule, not a list.** `park_collections` holds a slug, a
   title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,
@@ -2482,6 +2567,21 @@ the table is empty in every environment. The later slices are in issue #1586.
   the device from a place the runner picks; nothing about it is stored, so no
   stored collection may take its slug (the table, the loader and the catalogue
   check each refuse it).
+- **Badge: `park_collection`** (migration `20280129100000`, decisions
+  § 2900). One ladder per collection on the percent of its units ticked:
+  25 / 50 / 75 / 100 for bronze / silver / gold / platinum, graded only while
+  the collection has three or more units with an open course (the total the
+  checklist shows). The award names its collection: `badge_key` is
+  `park_collection:<slug>` and `source_id` the collection's id; the catalogue
+  (`badges.ts` ↔ `badges.dart`) resolves a stored key through `badgeFamily`,
+  so the grid, the feed and `/share/badge/<id>` render it with the other park
+  families. `value_num` is the percent. The awarder only inserts, so a park
+  loaded later lowers the percent and takes no tier back, and a course that
+  closes can raise it; a collection inserted or re-ruled by the loader
+  re-derives for every runner with a park course effort
+  (`park_collections_award_achievements`). The badge words name the share of
+  a collection, not its title; showing the title (a join on `source_id`) is the
+  mobile and web screens' slice. pgTAP `park_collection_badge_test.sql`.
 
 ## Pre-deploy checklist
 

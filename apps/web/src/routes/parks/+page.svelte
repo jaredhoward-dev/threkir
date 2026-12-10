@@ -7,7 +7,8 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchAllParkCourses, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
+	import { fetchAllParkCourses, fetchParkCollectionTicks, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
+	import { tickedParkIds } from '#lib/parks/park_collections.ts';
 	import { groupParksByRegion, regionName } from '#lib/parks/park_courses.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
@@ -27,6 +28,17 @@
 	// mistaken for a park without courses.
 	let courses = $state<ParkCourseSummary[]>([]);
 	let coursesState = $state<'loading' | 'ok' | 'failed'>('loading');
+	// The parks the reader has a collection tick in, a third auxiliary read:
+	// signed out or failed, no card carries a tick.
+	let ticked = $state<Set<string>>(new Set());
+	async function loadTicks() {
+		if (!auth.loggedIn) return;
+		try {
+			ticked = tickedParkIds(await fetchParkCollectionTicks());
+		} catch (e) {
+			console.error('park collection ticks read failed', e);
+		}
+	}
 
 	// The search once typing pauses. Every park and course is already loaded,
 	// so it is matched on the list. A park is found by its own name and place,
@@ -103,6 +115,7 @@
 		loading = true;
 		loadFailed = false;
 		const coursesRead = loadCourses();
+		const ticksRead = loadTicks();
 		try {
 			parks = await fetchParks();
 		} catch (e) {
@@ -111,7 +124,7 @@
 		} finally {
 			loading = false;
 		}
-		await coursesRead;
+		await Promise.all([coursesRead, ticksRead]);
 	}
 
 	onMount(async () => {
@@ -191,7 +204,7 @@
 					<SectionHeader label={regionName(group.regionCode)} id="region-{group.regionCode}" class="parks-region-head" />
 					<ul class="park-grid">
 						{#each group.parks as park (park.id)}
-							<li><ParkCard {park} courses={byPark.get(park.id) ?? []} courseSlug={searchedSlug(park)} /></li>
+							<li><ParkCard {park} courses={byPark.get(park.id) ?? []} courseSlug={searchedSlug(park)} done={ticked.has(park.id)} /></li>
 						{/each}
 					</ul>
 				</section>

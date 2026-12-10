@@ -444,7 +444,15 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // on the branch (run 48234973393) against 2794 across 657 on its base (run
 // 48225785947), so this PR adds 8 KB; main has since moved to 2796 (run
 // 48249820056). 2796 + 8 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2810;
+// Raised for park collections on the web (issue #1586 S4, decisions § 2901):
+// the /collections list and /collections/[slug] checklist routes, the
+// CollectionsStrip on Races & courses, ParkPartOf under a park's and a
+// course's name, the tick on park cards and Explore pins, and the
+// park_collections helper. Route-level code only, no dependency change, and
+// the largest chunk stayed 296 KB. A local build measured 2815 KB across 670
+// files on the branch against the 2804 its base's entry above records, so
+// this slice adds about 11 KB. 2815 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2821;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

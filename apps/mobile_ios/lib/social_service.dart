@@ -480,6 +480,10 @@ class ChallengeView implements MyProgressRow {
   /// `US-VA`); null counts every park.
   final String? parkRegionCode;
 
+  /// A park challenge scoped to one collection's units, under its course rule
+  /// (decisions § 2903); null counts every park.
+  final String? parkCollectionId;
+
   const ChallengeView({
     required this.id,
     required this.creatorId,
@@ -501,6 +505,7 @@ class ChallengeView implements MyProgressRow {
     this.myTeamClubId,
     this.isOfficial = false,
     this.parkRegionCode,
+    this.parkCollectionId,
   });
 
   /// The caller-relative half of the row replaced with what `mergeMyProgress`
@@ -528,10 +533,15 @@ class ChallengeView implements MyProgressRow {
         myTeamClubId: myTeamClubId,
         isOfficial: isOfficial,
         parkRegionCode: parkRegionCode,
+        parkCollectionId: parkCollectionId,
       );
 }
 
-/// One row from the `challenge_leaderboard` RPC (not a table, so hand-modelled).
+/// The metrics a `park_collection_id` may scope; the CHECK refuses it on every
+/// other one (decisions § 2903).
+bool isParkChallengeMetric(String metric) =>
+    metric == 'park_courses' || metric == 'parks';
+
 class ChallengeLeaderboardEntry implements StandingEntry {
   @override
   final String? userId;
@@ -3040,8 +3050,12 @@ class SocialService extends ChangeNotifier {
       myTeamClubId: myTeamClubId,
       isOfficial: r['is_official'] == true,
       parkRegionCode: r['park_region_code'] as String?,
+      parkCollectionId: r['park_collection_id'] as String?,
     );
   }
+
+  /// Every active park collection, in its sort order; RLS already hides the
+  /// inactive ones.
 
   /// Challenges the caller can see (RLS scopes public + creator + participant +
   /// club member), enriched with participant counts + the joined flag, and — for
@@ -3136,6 +3150,7 @@ class SocialService extends ChangeNotifier {
     required DateTime startsAt,
     required DateTime endsAt,
     bool isPublic = true,
+    String? parkCollectionId,
   }) async {
     final uid = _uid;
     if (uid == null) throw StateError('Not authenticated');
@@ -3150,6 +3165,7 @@ class SocialService extends ChangeNotifier {
           'goal_value': goalValue,
           'activity_type': activityType,
           'club_id': scope == 'club_vs_club' ? null : clubId,
+          'park_collection_id': isParkChallengeMetric(metric) ? parkCollectionId : null,
           'starts_at': startsAt.toUtc().toIso8601String(),
           'ends_at': endsAt.toUtc().toIso8601String(),
           'is_public': isPublic,

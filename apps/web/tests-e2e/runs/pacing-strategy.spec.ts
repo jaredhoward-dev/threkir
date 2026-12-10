@@ -111,6 +111,14 @@ test.describe('/runs/[id] — pacing strategy review', () => {
 			await expect(rows.nth(0).locator('.pace-delta')).toHaveClass(/pace-delta-amber/);
 			await expect(rows.nth(1).locator('.pace-delta')).toHaveClass(/pace-delta-on/);
 			await expect(rows.nth(2).locator('.pace-delta')).toHaveText(/^\+\d+s$/);
+			// Each graded gap is also a glyph and a spoken status, not a hue alone.
+			const mark = (i: number) => rows.nth(i).locator('.pace-delta .pace-mark');
+			await expect(mark(0)).toHaveAttribute('aria-label', 'Ahead of pace');
+			await expect(mark(0)).toHaveClass(/pace-mark-ahead/);
+			await expect(mark(1)).toHaveAttribute('aria-label', 'on pace');
+			await expect(mark(1)).toHaveClass(/pace-mark-on/);
+			await expect(mark(2)).toHaveAttribute('aria-label', 'Behind pace');
+			await expect(mark(2)).toHaveClass(/pace-mark-behind/);
 			await expect(review.locator('.splits-hint')).toContainText('1.5%');
 		} finally {
 			await deleteRun(runId);

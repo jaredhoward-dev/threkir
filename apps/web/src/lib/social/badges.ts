@@ -8,8 +8,8 @@
  *
  * `evaluateBadges` is a pure dispatcher: it takes the user's milestone
  * primitives (PR count, lifetime/single-run distance, best streak, completed
- * plan count, park course counts) and returns the earned set with the highest tier reached per
- * family. The SQL `award_achievements_for_user` function duplicates these
+ * plan count, park course counts, park collection percents) and returns the earned set with
+ * the highest tier reached per family, one per collection for `park_collection`. The SQL `award_achievements_for_user` function duplicates these
  * exact thresholds; `badges.test.ts` (web) + `achievements_test.sql` (pgtap)
  * pin the contract so drift fails CI.
  *
@@ -88,6 +88,11 @@ export interface BadgeInput {
 	passportRegionCount: number;
 	/** Distinct calendar months, each read where its park is, with a park course completed. */
 	parkMonthCount: number;
+	/**
+	 * Percent of each park collection's runnable units ticked, by collection
+	 * slug. One award per collection: its badge_key is `park_collection:<slug>`.
+	 */
+	parkCollectionPercents: Record<string, number>;
 }
 
 /**
@@ -184,7 +189,35 @@ export const BADGE_CATALOGUE: Badge[] = [
 			{ tier: 'platinum', threshold: 24, icon: 'date_range', labelKey: 'badges.parkMonths24.label', descKey: 'badges.parkMonths24.desc' },
 		],
 	},
+	{
+		id: 'park_collection',
+		sourceKind: 'segment',
+		tiers: [
+			{ tier: 'bronze', threshold: 25, icon: 'map', labelKey: 'badges.parkCollection25.label', descKey: 'badges.parkCollection25.desc' },
+			{ tier: 'silver', threshold: 50, icon: 'flag_circle', labelKey: 'badges.parkCollection50.label', descKey: 'badges.parkCollection50.desc' },
+			{ tier: 'gold', threshold: 75, icon: 'forest', labelKey: 'badges.parkCollection75.label', descKey: 'badges.parkCollection75.desc' },
+			{ tier: 'platinum', threshold: 100, icon: 'workspace_premium', labelKey: 'badges.parkCollection100.label', descKey: 'badges.parkCollection100.desc' },
+		],
+	},
 ];
+
+/**
+ * The catalogue family of a stored `badge_key`. Every family's key is its
+ * catalogue id, except `park_collection`, whose awards are one per collection
+ * and read `park_collection:<slug>`.
+ */
+export function badgeFamily(badgeKey: string): string {
+	const i = badgeKey.indexOf(':');
+	return i < 0 ? badgeKey : badgeKey.slice(0, i);
+}
+
+/** The badge_key and value of each award a family grades from the input. */
+function valuesForBadge(badge: Badge, input: BadgeInput): Array<[string, number]> {
+	if (badge.id === 'park_collection') {
+		return Object.entries(input.parkCollectionPercents).map(([slug, pct]) => [`park_collection:${slug}`, pct]);
+	}
+	return [[badge.id, valueForBadge(badge, input)]];
+}
 
 /** Map a catalogue family to the input value it evaluates against. */
 function valueForBadge(badge: Badge, input: BadgeInput): number {
@@ -224,14 +257,14 @@ function valueForBadge(badge: Badge, input: BadgeInput): number {
 export function evaluateBadges(input: BadgeInput): EarnedBadge[] {
 	const out: EarnedBadge[] = [];
 	for (const badge of BADGE_CATALOGUE) {
-		const value = valueForBadge(badge, input);
-		let earned: BadgeTier | null = null;
-		for (const t of badge.tiers) {
-			if (value >= t.threshold) earned = t;
-		}
-		if (earned) {
+		for (const [badgeKey, value] of valuesForBadge(badge, input)) {
+			let earned: BadgeTier | null = null;
+			for (const t of badge.tiers) {
+				if (value >= t.threshold) earned = t;
+			}
+			if (!earned) continue;
 			out.push({
-				badgeKey: badge.id,
+				badgeKey,
 				sourceKind: badge.sourceKind,
 				tier: earned.tier,
 				threshold: earned.threshold,
@@ -247,7 +280,7 @@ export function evaluateBadges(input: BadgeInput): EarnedBadge[] {
 
 /** Resolve a catalogue entry's tier definition from a stored award. */
 export function tierFor(badgeKey: string, tier: AchievementTier): BadgeTier | null {
-	const badge = BADGE_CATALOGUE.find((b) => b.id === badgeKey);
+	const badge = BADGE_CATALOGUE.find((b) => b.id === badgeFamily(badgeKey));
 	if (!badge) return null;
 	return badge.tiers.find((t) => t.tier === tier) ?? null;
 }
@@ -268,7 +301,7 @@ export function badgeWords(
 	unit: 'km' | 'mi',
 	locale?: string,
 ): { label: string; desc: string; icon: string } | null {
-	const badge = BADGE_CATALOGUE.find((b) => b.id === badgeKey);
+	const badge = BADGE_CATALOGUE.find((b) => b.id === badgeFamily(badgeKey));
 	const bt = badge?.tiers.find((x) => x.tier === tier);
 	if (!badge || !bt) return null;
 	const params =

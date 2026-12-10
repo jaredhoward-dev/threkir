@@ -6223,6 +6223,30 @@ class AppLocalizationsPt extends AppLocalizations {
   String get discoverPaid => 'Pago';
 
   @override
+  String get discoverNearLabel => 'Perto de';
+
+  @override
+  String get discoverNearPlaceholder => 'Perto de um local…';
+
+  @override
+  String get discoverNearMe => 'Perto de mim';
+
+  @override
+  String get discoverNearAnywhere => 'Em qualquer lugar';
+
+  @override
+  String get discoverNearNoMatch => 'Não foi possível encontrar esse local.';
+
+  @override
+  String get discoverNearUnavailable =>
+      'Não foi possível determinar onde está. Experimente um local.';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
   String get discoverLoading => 'A pesquisar…';
 
   @override
@@ -16149,7 +16173,41 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get challengesMetricParks => 'Parques';
+
+  @override
+  String challengesUnitParks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parques',
+      one: '$n parque',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get challengesGoalSuffixCourses => 'percursos';
+
+  @override
+  String get challengesGoalSuffixParks => 'parques';
+
+  @override
+  String get challengesCollectionLabel => 'Coleção de parques';
+
+  @override
+  String get challengesCollectionAny => 'Qualquer parque';
+
+  @override
+  String challengesParksProgress(int n, int m) {
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: '$m parques',
+      one: '$m parque',
+    );
+    return '$n de $_temp0';
+  }
 
   @override
   String challengesParkRegion(String region) {
@@ -17272,6 +17330,34 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get badgesParkMonths24Desc =>
       'Concluiu um percurso de parque em 24 meses diferentes';
+
+  @override
+  String get badgesParkCollection25Label => 'Coleção iniciada';
+
+  @override
+  String get badgesParkCollection25Desc =>
+      'Correu um percurso de parque num quarto dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection50Label => 'Meia coleção';
+
+  @override
+  String get badgesParkCollection50Desc =>
+      'Correu um percurso de parque em metade dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection75Label => 'Três quartos de uma coleção';
+
+  @override
+  String get badgesParkCollection75Desc =>
+      'Correu um percurso de parque em três quartos dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection100Label => 'Coleção completa';
+
+  @override
+  String get badgesParkCollection100Desc =>
+      'Correu um percurso de parque em todos os parques de uma coleção';
 
   @override
   String get racePredictorTitle => 'Previsão de tempo de prova';
@@ -25465,6 +25551,86 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível abrir a loja. Atualize o Threkir a partir da aplicação da loja.';
 
   @override
+  String get collectionsTitle => 'Coleções';
+
+  @override
+  String get collectionsAll => 'Todas as coleções';
+
+  @override
+  String get collectionsLoading => 'A carregar coleções…';
+
+  @override
+  String get collectionsFailed =>
+      'Não foi possível carregar as coleções. Verifique a sua ligação e tente novamente.';
+
+  @override
+  String get collectionsEmptyTitle => 'Ainda não há coleções';
+
+  @override
+  String get collectionsEmptyBody =>
+      'As coleções de parques para ir completando aparecerão aqui. Até lá, corra qualquer percurso de parque em Corridas e percursos.';
+
+  @override
+  String collectionsProgress(int done, int total) {
+    return '$done de $total';
+  }
+
+  @override
+  String get collectionsProgressFailed =>
+      'Não foi possível carregar o progresso.';
+
+  @override
+  String get collectionsSignIn =>
+      'Inicie sessão para ver em que parques já correu.';
+
+  @override
+  String get collectionsClosedForNow => 'Fechado por agora';
+
+  @override
+  String get collectionsUnitDone => 'Concluído';
+
+  @override
+  String collectionsPartOf(String collections) {
+    return 'Parte de: $collections';
+  }
+
+  @override
+  String get collectionsChecklistEmpty => 'Ainda não há parques nesta coleção.';
+
+  @override
+  String get collectionsNearTitle => 'Parques perto de si';
+
+  @override
+  String get collectionsNearIntro =>
+      'Calculado neste dispositivo a partir do local que já conhece. Nada é guardado.';
+
+  @override
+  String get collectionsNearLocating => 'A localizar…';
+
+  @override
+  String get collectionsNearRadius => 'Num raio de';
+
+  @override
+  String get collectionsNearUnknown => 'Não foi possível determinar onde está.';
+
+  @override
+  String get collectionsNearRetry => 'Tentar novamente';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return 'Nenhum parque com percurso num raio de $radius.';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
+  String get collectionsNearParksFailed =>
+      'Não foi possível carregar os parques.';
+
+  @override
   String get exploreShowAllParks => 'Mostrar todos os parques';
 
   @override
@@ -31684,6 +31850,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get discoverPaid => 'Pago';
+
+  @override
+  String get discoverNearLabel => 'Perto de';
+
+  @override
+  String get discoverNearPlaceholder => 'Perto de um lugar…';
+
+  @override
+  String get discoverNearMe => 'Perto de mim';
+
+  @override
+  String get discoverNearAnywhere => 'Em qualquer lugar';
+
+  @override
+  String get discoverNearNoMatch => 'Não foi possível encontrar esse lugar.';
+
+  @override
+  String get discoverNearUnavailable =>
+      'Não foi possível determinar onde você está. Tente um lugar.';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return 'a $distance';
+  }
 
   @override
   String get discoverLoading => 'Buscando…';
@@ -41600,7 +41790,41 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String get challengesMetricParks => 'Parques';
+
+  @override
+  String challengesUnitParks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n parques',
+      one: '$n parque',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get challengesGoalSuffixCourses => 'percursos';
+
+  @override
+  String get challengesGoalSuffixParks => 'parques';
+
+  @override
+  String get challengesCollectionLabel => 'Coleção de parques';
+
+  @override
+  String get challengesCollectionAny => 'Qualquer parque';
+
+  @override
+  String challengesParksProgress(int n, int m) {
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: '$m parques',
+      one: '$m parque',
+    );
+    return '$n de $_temp0';
+  }
 
   @override
   String challengesParkRegion(String region) {
@@ -42721,6 +42945,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get badgesParkMonths24Desc =>
       'Concluiu um percurso de parque em 24 meses diferentes';
+
+  @override
+  String get badgesParkCollection25Label => 'Coleção iniciada';
+
+  @override
+  String get badgesParkCollection25Desc =>
+      'Correu um percurso de parque em um quarto dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection50Label => 'Meia coleção';
+
+  @override
+  String get badgesParkCollection50Desc =>
+      'Correu um percurso de parque em metade dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection75Label => 'Três quartos de uma coleção';
+
+  @override
+  String get badgesParkCollection75Desc =>
+      'Correu um percurso de parque em três quartos dos parques de uma coleção';
+
+  @override
+  String get badgesParkCollection100Label => 'Coleção completa';
+
+  @override
+  String get badgesParkCollection100Desc =>
+      'Correu um percurso de parque em todos os parques de uma coleção';
 
   @override
   String get racePredictorTitle => 'Previsão de tempo de prova';
@@ -50908,6 +51160,87 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get updateStoreFailed =>
       'Não foi possível abrir a loja. Atualize o Threkir pelo app da loja.';
+
+  @override
+  String get collectionsTitle => 'Coleções';
+
+  @override
+  String get collectionsAll => 'Todas as coleções';
+
+  @override
+  String get collectionsLoading => 'Carregando coleções…';
+
+  @override
+  String get collectionsFailed =>
+      'Não foi possível carregar as coleções. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get collectionsEmptyTitle => 'Nenhuma coleção ainda';
+
+  @override
+  String get collectionsEmptyBody =>
+      'Coleções de parques para ir completando aparecerão aqui. Até lá, corra qualquer percurso de parque em Corridas e percursos.';
+
+  @override
+  String collectionsProgress(int done, int total) {
+    return '$done de $total';
+  }
+
+  @override
+  String get collectionsProgressFailed =>
+      'Não foi possível carregar o progresso.';
+
+  @override
+  String get collectionsSignIn =>
+      'Entre para ver em quais parques você já correu.';
+
+  @override
+  String get collectionsClosedForNow => 'Fechado por enquanto';
+
+  @override
+  String get collectionsUnitDone => 'Concluído';
+
+  @override
+  String collectionsPartOf(String collections) {
+    return 'Parte de: $collections';
+  }
+
+  @override
+  String get collectionsChecklistEmpty => 'Nenhum parque nesta coleção ainda.';
+
+  @override
+  String get collectionsNearTitle => 'Parques perto de você';
+
+  @override
+  String get collectionsNearIntro =>
+      'Calculado neste dispositivo a partir do lugar que ele já conhece. Nada é salvo.';
+
+  @override
+  String get collectionsNearLocating => 'Localizando você…';
+
+  @override
+  String get collectionsNearRadius => 'Em um raio de';
+
+  @override
+  String get collectionsNearUnknown =>
+      'Não foi possível determinar onde você está.';
+
+  @override
+  String get collectionsNearRetry => 'Tentar de novo';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return 'Nenhum parque com percurso em um raio de $radius.';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
+  String get collectionsNearParksFailed =>
+      'Não foi possível carregar os parques.';
 
   @override
   String get exploreShowAllParks => 'Mostrar todos os parques';

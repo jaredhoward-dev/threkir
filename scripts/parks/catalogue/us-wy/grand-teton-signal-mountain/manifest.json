@@ -5,6 +5,8 @@
     "kind": "park",
     "agency": "nps",
     "nps_park_code": "grte",
+    "designation": "national_park",
+    "unit_name": "Grand Teton National Park",
     "region_code": "US-WY",
     "country_code": "US",
     "timezone": "America/Denver",

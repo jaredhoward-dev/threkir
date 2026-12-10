@@ -75,6 +75,7 @@ import 'run_screen.dart' show runRecordingActive;
 import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
 import '../widgets/park_course_lines_thumb.dart';
 import '../widgets/park_course_map.dart';
+import '../widgets/park_part_of.dart';
 import '../widgets/board_flag_dialog.dart';
 import '../widgets/park_course_report_sheet.dart';
 import '../widgets/segments_panel.dart' show SegmentTierFilters;
@@ -790,6 +791,10 @@ class _ParkScreenState extends State<ParkScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (widget.api case final api?) ...[
+                ParkPartOf(api: api, parkId: widget.listing.park.id),
+                const SizedBox(height: 12),
+              ],
               Semantics(
                 header: true,
                 child: Text(
@@ -907,6 +912,8 @@ class _ParkScreenState extends State<ParkScreen> {
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _hero(l10n, muted),
+                  if (widget.api case final api?)
+                    ParkPartOf(api: api, parkId: widget.listing.park.id),
                   Text(l10n.parksNoCourses),
                   const SizedBox(height: 16),
                   _AboutPark(listing: widget.listing),
@@ -1848,6 +1855,10 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                   ),
                   badges: pills,
                 ),
+                if (widget.api case final api?) ...[
+                  const SizedBox(height: 12),
+                  ParkPartOf(api: api, parkId: park.id),
+                ],
                 if (course.status == 'closed') ...[
                   const SizedBox(height: 12),
                   ListCard(

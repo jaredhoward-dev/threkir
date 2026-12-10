@@ -3750,6 +3750,105 @@
     ]
   },
   {
+    "id": "park-collections",
+    "lang": "de",
+    "title": "Park-Sammlungen: Parks abhaken, Abzeichen verdienen, Parks in deiner Nähe finden",
+    "summary": "Was eine Sammlung ist, wie ein Park seinen Haken bekommt, warum ein Park mit mehreren Gebieten einmal zählt, die vier Abzeichenstufen und wie Parks in deiner Nähe funktioniert.",
+    "kind": "explainer",
+    "category": "running",
+    "audience": [
+      "runner"
+    ],
+    "platforms": [
+      "web",
+      "android",
+      "ios"
+    ],
+    "routes": [
+      "/collections",
+      "/collections/[slug]",
+      "/races",
+      "/parks/[region]/[park]"
+    ],
+    "sections": [
+      {
+        "heading": "Was eine Park-Sammlung ist",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Eine Park-Sammlung ist eine Liste von Parks, die du abhakst, indem du in jedem eine Parkstrecke läufst: die Nationalparks der USA, die Parks von Virginia. Du findest sie unter [[route:/collections|Park-Sammlungen]] oder in der Leiste unter **Jederzeit laufen** auf [[route:/races|Rennen & Strecken]]. Jede Karte zeigt, wie viele Parks die Liste hat und, wenn du angemeldet bist, wie viele du abgehakt hast, etwa **4 von 32**."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Eine Sammlung ist eine Regel, keine feste Liste. Kommt ein neuer Park mit einer Strecke dazu und passt zur Regel, nimmt er von selbst an der Liste teil.",
+              "Eine Parkseite nennt unter **Teil von**, in welchen Sammlungen der Park ist, mit deinem Fortschritt in jeder.",
+              "Öffne eine Sammlung, um ihre Checkliste zu sehen: jeder Park, **Erledigt** oder **Noch nicht**, und der Tag, an dem du ihn gelaufen bist. Abgemeldet erscheint die Checkliste trotzdem, mit der Zeile **Melde dich an, um zu sehen, welche du gelaufen bist**."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Wie ein Park seinen Haken bekommt",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Ein Park ist abgehakt, wenn ein Lauf von dir auf irgendeiner Parkstrecke darin gemessen wurde, nach derselben Regel wie bei den Park-Abzeichen: ein Lauf zu Fuß, aufgezeichnet oder importiert, der jeden Kontrollpunkt einer Strecke passiert, während die Strecke geöffnet ist. Angezeigt wird der Tag des frühesten solchen Laufs. Du musst nichts drücken: Die Haken werden jedes Mal aus deinen Läufen berechnet, wenn du die Liste öffnest."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Ein Park, der als mehrere Gebiete geladen ist, ist ein Park. Die fünf Gebiete von Yellowstone sind ein Haken, und die Checkliste nennt den ganzen Park, mit der Zahl der Gebiete daneben.",
+              "Ein Park, von dessen Strecken keine geöffnet ist, zeigt **Derzeit geschlossen**. Er bleibt auf der Liste, zählt aber erst wieder zur Gesamtzahl, wenn eine Strecke wieder öffnet. So blockiert dich eine Sperrung nicht und lässt keinen Park stehen, den niemand laufen kann.",
+              "Ein Lauf auf einer gesperrten Strecke bekommt keine Zeit und keinen Haken. Ein Haken, den du bei geöffneter Strecke verdient hast, bleibt nur, solange die Strecke geöffnet ist."
+            ]
+          },
+          {
+            "type": "note",
+            "tone": "caution",
+            "text": "Ein Lauf wird kurz nach dem Speichern oder Importieren auf unseren Servern mit den Parkstrecken abgeglichen. Ein neuer Haken kann ein paar Minuten brauchen, bis er erscheint."
+          }
+        ]
+      },
+      {
+        "heading": "Die Abzeichen",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Jede Sammlung hat ihre eigene Abzeichenleiter mit vier Stufen, verdient bei einem Viertel, der Hälfte, drei Vierteln und allen Parks, die sich laufen lassen: Bronze bei 25 %, Silber bei 50 %, Gold bei 75 % und Platin bei 100 %. Der Anteil wird über die Parks mit einer geöffneten Strecke gerechnet, dieselbe Gesamtzahl, die die Checkliste zeigt, sodass Abzeichen und Checkliste immer übereinstimmen."
+          },
+          {
+            "type": "list",
+            "items": [
+              "Ein Abzeichen wird nie zurückgenommen. Ein später zur Liste hinzugefügter Park senkt deinen Anteil, aber jede verdiente Stufe bleibt.",
+              "Eine Sammlung mit weniger als drei laufbaren Parks vergibt kein Abzeichen, egal wie viele davon du gelaufen bist.",
+              "Sammlungs-Abzeichen erscheinen mit deinen anderen Abzeichen in deinem Profil und im Feed, benannt nach dem Anteil der Liste und nicht nach der Sammlung, die die Checkliste daneben nennt."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Parks in deiner Nähe",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die einem Ort am nächsten liegen, den die App schon kennt. Im Web wählst du **Meinen Standort verwenden**, und dein Browser wird danach gefragt; in der App beginnt die Liste bei der zuletzt angesehenen Kartenansicht oder einem Standort, den die App bereits hat, ohne Nachfrage. Wähle dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist."
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Die Liste wird auf deinem Gerät berechnet, und der Ort dient nur zum Sortieren. Er wird nirgendwohin gesendet und nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "park-courses",
+      "record-your-first-run",
+      "import-your-history"
+    ]
+  },
+  {
     "id": "park-courses",
     "lang": "de",
     "title": "Parkstrecken: Kontrollpunkte, Saisons, Monate und Bestenlisten",

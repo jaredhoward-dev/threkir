@@ -46,6 +46,7 @@
 	import ParkCoursesMap from '#lib/components/parks/ParkCoursesMap.svelte';
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
+	import ParkPartOf from '#lib/components/parks/ParkPartOf.svelte';
 
 	// Map first (decisions § 2612): the park's name once, a large map with
 	// every course in its own colour, then roomy course cards whose strip
@@ -335,6 +336,7 @@
 				</li>
 				{#if agencyKey}<li>{m(agencyKey)}</li>{/if}
 			</ul>
+			<ParkPartOf parkId={park.id} />
 		</header>
 
 		{#if courses.length === 0}

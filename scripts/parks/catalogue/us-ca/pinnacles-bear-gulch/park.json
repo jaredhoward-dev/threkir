@@ -5,6 +5,7 @@
   "kind": "park",
   "agency": "nps",
   "nps_park_code": "pinn",
+  "designation": "national_park",
   "region_code": "US-CA",
   "country_code": "US",
   "timezone": "America/Los_Angeles",

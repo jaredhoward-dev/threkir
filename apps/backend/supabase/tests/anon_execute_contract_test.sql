@@ -91,6 +91,7 @@ insert into anon_callable (fn, why) values
   ('get_event_meet_point',            'public event page'),
   ('global_segment_effort_ranks',     'public segment board'),
   ('global_segment_leaderboard',      'public segment board'),
+  ('happening_near',                  'logged-out Near you: what is happening around a point, the fallback flag included (issue #1596)'),
   ('heatmap_points_in_bbox',          'logged-out map discovery'),
   ('is_challenge_visible',            'named by two challenge_participants policies `to public`; anon holds SELECT on that table and a policy expression is privilege-checked against the QUERYING role, so withholding turns an anonymous read into 42501'),
   ('is_official',                     'computed field on routes, session_plans and challenges; a logged-out viewer of a public row reads the official badge, and RLS has already admitted the row'),

@@ -9686,6 +9686,48 @@ abstract class AppLocalizations {
   /// **'Paid'**
   String get discoverPaid;
 
+  /// Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Near'**
+  String get discoverNearLabel;
+
+  /// Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder
+  ///
+  /// In en, this message translates to:
+  /// **'Near a place…'**
+  String get discoverNearPlaceholder;
+
+  /// Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe
+  ///
+  /// In en, this message translates to:
+  /// **'Near me'**
+  String get discoverNearMe;
+
+  /// Events tab Filters sheet — chip that drops the near filter
+  ///
+  /// In en, this message translates to:
+  /// **'Anywhere'**
+  String get discoverNearAnywhere;
+
+  /// Events tab Filters sheet — the typed place could not be geocoded. Web twin discover.nearNoMatch
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find that place.'**
+  String get discoverNearNoMatch;
+
+  /// Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t work out where you are. Try a place instead.'**
+  String get discoverNearUnavailable;
+
+  /// Events tab result card — how far the club's public point is from the search centre, after the category and cadence. Web twin discover.distanceAway
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String discoverDistanceAway(String distance);
+
   /// Discover tab — loading state while results are fetched
   ///
   /// In en, this message translates to:
@@ -25142,11 +25184,47 @@ abstract class AppLocalizations {
   /// **'{n, plural, one {{n} course} other {{n} courses}}'**
   String challengesUnitParkCourses(int n);
 
+  /// Challenge metric counting distinct park units (challenges.metricParks)
+  ///
+  /// In en, this message translates to:
+  /// **'Parks'**
+  String get challengesMetricParks;
+
+  /// A parks challenge value (challenges.unitParks)
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one {{n} park} other {{n} parks}}'**
+  String challengesUnitParks(int n);
+
   /// Park courses phase 5 (challenges.goalSuffixCourses)
   ///
   /// In en, this message translates to:
   /// **'courses'**
   String get challengesGoalSuffixCourses;
+
+  /// Goal field suffix for a parks challenge (challenges.goalSuffixParks)
+  ///
+  /// In en, this message translates to:
+  /// **'parks'**
+  String get challengesGoalSuffixParks;
+
+  /// Collection picker label on the challenge form (challenges.collectionLabel)
+  ///
+  /// In en, this message translates to:
+  /// **'Park collection'**
+  String get challengesCollectionLabel;
+
+  /// Collection picker: no collection, every park counts (challenges.collectionAny)
+  ///
+  /// In en, this message translates to:
+  /// **'Any park'**
+  String get challengesCollectionAny;
+
+  /// Parks challenge detail line: parks done of the goal (challenges.parksProgress)
+  ///
+  /// In en, this message translates to:
+  /// **'{n} of {m, plural, one {{m} park} other {{m} parks}}'**
+  String challengesParksProgress(int n, int m);
 
   /// Park courses phase 5 (challenges.parkRegion)
   ///
@@ -27001,6 +27079,54 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Completed a park course in 24 different months'**
   String get badgesParkMonths24Desc;
+
+  /// Park collections (#1586) (badges.parkCollection25.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Collection started'**
+  String get badgesParkCollection25Label;
+
+  /// Park collections (#1586) (badges.parkCollection25.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course in a quarter of a park collection\'s parks'**
+  String get badgesParkCollection25Desc;
+
+  /// Park collections (#1586) (badges.parkCollection50.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Half a collection'**
+  String get badgesParkCollection50Label;
+
+  /// Park collections (#1586) (badges.parkCollection50.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course in half of a park collection\'s parks'**
+  String get badgesParkCollection50Desc;
+
+  /// Park collections (#1586) (badges.parkCollection75.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Three quarters of a collection'**
+  String get badgesParkCollection75Label;
+
+  /// Park collections (#1586) (badges.parkCollection75.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course in three quarters of a park collection\'s parks'**
+  String get badgesParkCollection75Desc;
+
+  /// Park collections (#1586) (badges.parkCollection100.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Collection complete'**
+  String get badgesParkCollection100Label;
+
+  /// Park collections (#1586) (badges.parkCollection100.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course in every park of a park collection'**
+  String get badgesParkCollection100Desc;
 
   /// Title of the dashboard race-time predictor card
   ///
@@ -39401,6 +39527,138 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t open the store. Update Threkir from the store app.'**
   String get updateStoreFailed;
+
+  /// Title of the park collections list screen (issue #1586)
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get collectionsTitle;
+
+  /// Row at the end of the collections strip on Races & courses that opens the collections list
+  ///
+  /// In en, this message translates to:
+  /// **'All collections'**
+  String get collectionsAll;
+
+  /// Loading label while the collections list or a checklist loads
+  ///
+  /// In en, this message translates to:
+  /// **'Loading collections…'**
+  String get collectionsLoading;
+
+  /// Error state when the collections or a checklist could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load collections. Check your connection and try again.'**
+  String get collectionsFailed;
+
+  /// Empty state title when no collection is committed yet
+  ///
+  /// In en, this message translates to:
+  /// **'No collections yet'**
+  String get collectionsEmptyTitle;
+
+  /// Empty state body under the title, pointing at Run any time as the next step
+  ///
+  /// In en, this message translates to:
+  /// **'Collections of parks to tick off will appear here. Until then, run any park course from Races & courses.'**
+  String get collectionsEmptyBody;
+
+  /// Progress of one collection: done units over the units that count
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total}'**
+  String collectionsProgress(int done, int total);
+
+  /// Shown on a collection when the reader's ticks could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Progress couldn\'t load.'**
+  String get collectionsProgressFailed;
+
+  /// Line on a checklist when the reader is signed out
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to see which parks you\'ve run.'**
+  String get collectionsSignIn;
+
+  /// Status of a checklist unit none of whose parks has an open course
+  ///
+  /// In en, this message translates to:
+  /// **'Closed for now'**
+  String get collectionsClosedForNow;
+
+  /// Semantics of the tick on a done checklist unit, park card or pin
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get collectionsUnitDone;
+
+  /// Line under a park's or course's name naming the collections it is in, each with progress
+  ///
+  /// In en, this message translates to:
+  /// **'Part of: {collections}'**
+  String collectionsPartOf(String collections);
+
+  /// Empty state of a checklist whose collection has no park yet
+  ///
+  /// In en, this message translates to:
+  /// **'No parks in this collection yet.'**
+  String get collectionsChecklistEmpty;
+
+  /// Collections list — heading of the Parks near you section at its foot. Web twin collections.nearTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Parks near you'**
+  String get collectionsNearTitle;
+
+  /// Collections list — line under the Parks near you heading saying the centre is the place the app already knows and nothing is stored
+  ///
+  /// In en, this message translates to:
+  /// **'Worked out on this device from the place it already knows. Nothing is stored.'**
+  String get collectionsNearIntro;
+
+  /// Collections list — Parks near you while the place is being worked out. Web twin collections.nearLocating
+  ///
+  /// In en, this message translates to:
+  /// **'Finding you…'**
+  String get collectionsNearLocating;
+
+  /// Collections list — label before the Parks near you radius chips. Web twin collections.nearRadius
+  ///
+  /// In en, this message translates to:
+  /// **'Within'**
+  String get collectionsNearRadius;
+
+  /// Collections list — Parks near you when no remembered map view, granted fix or run start gives a place
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t work out where you are.'**
+  String get collectionsNearUnknown;
+
+  /// Collections list — button that works the Parks near you place out again
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get collectionsNearRetry;
+
+  /// Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty
+  ///
+  /// In en, this message translates to:
+  /// **'No park with a course within {radius}.'**
+  String collectionsNearEmpty(String radius);
+
+  /// Collections list — how far a near park's centroid is from the place. Web twin collections.nearAway
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String collectionsNearAway(String distance);
+
+  /// Collections list — Parks near you when the parks read failed; the collections above are unaffected
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load the parks.'**
+  String get collectionsNearParksFailed;
 
   /// Row at the end of the Explore map's list, under the parks in view, that opens the whole parks catalogue grouped by region.
   ///

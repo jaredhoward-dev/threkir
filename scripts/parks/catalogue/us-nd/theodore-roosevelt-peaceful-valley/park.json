@@ -5,6 +5,7 @@
   "kind": "park",
   "agency": "nps",
   "nps_park_code": "thro",
+  "designation": "national_park",
   "region_code": "US-ND",
   "country_code": "US",
   "timezone": "America/Denver",

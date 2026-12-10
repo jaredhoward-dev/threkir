@@ -130,7 +130,7 @@ test('the committed stage loads every park the go-live gate passed as the commit
 	assert.ok(live.some((p) => p.slug === 'pocahontas'), 'Pocahontas, already loaded, still passes the gate');
 	assert.deepEqual(live.find((p) => p.slug === 'pocahontas')?.held, ['swift-creek-half', 'swift-creek-marathon', 'swift-creek-50k'], 'held on road_connector since § 2826 counts its TIGER service roads as open to cars');
 	assert.match(stage.note, new RegExp(`^${live.length} park\\(s\\): `));
-	assert.match(stage.note, /Warning: \d+ NPS unit\(s\) loaded as several parks carry no shared unit_name: /, 'no committed park names its unit yet (§ 2890); drop this line once they do');
+	assert.doesNotMatch(stage.note, /Warning: \d+ NPS unit\(s\) loaded as several parks carry no shared unit_name/, 'every committed NPS park names its unit (§ 2911)');
 	assert.equal(stage.sql.match(/from private\.load_park_catalogue\(/g)?.length, live.length);
 	for (const park of live) {
 		assert.ok(stage.sql.includes(`"slug":"${park.slug}"`), `${park.slug} is loaded`);

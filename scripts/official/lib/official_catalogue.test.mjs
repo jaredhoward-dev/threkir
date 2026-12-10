@@ -203,12 +203,24 @@ test('a park_courses board carries an ISO 3166-2 region, and no other board take
 	assert.equal(payloadOf({ ...empty(), challenges: [passport] }).challenges[0].park_region_code, 'US-VA');
 	assert.match(officialCatalogueSql({ ...empty(), challenges: [passport] }, PUBLISHER), /"park_region_code":"US-VA"/);
 	for (const bad of ['us-va', 'US', 'USA-VA', 'US-VAXX', 'US_VA', '', 7, null]) {
-		assert.throws(() => checkChallenge({ ...passport, park_region_code: bad }), /needs a park_region_code/, String(bad));
+		assert.throws(() => checkChallenge({ ...passport, park_region_code: bad }), /ISO 3166-2/, String(bad));
 	}
 	const { park_region_code: _region, ...noRegion } = passport;
 	assert.throws(() => checkChallenge(noRegion), /needs a park_region_code/);
-	assert.throws(() => checkChallenge({ ...challenge(), park_region_code: 'US-VA' }), /only a park_courses board/);
-	assert.throws(() => checkChallenge({ ...challenge(), park_region_code: null }), /only a park_courses board/);
+	assert.throws(() => checkChallenge({ ...challenge(), park_region_code: 'US-VA' }), /only a park_courses or parks board/);
+	assert.throws(() => checkChallenge({ ...challenge(), park_region_code: null }), /only a park_courses or parks board/);
+});
+
+test('a parks or park_courses board may be scoped to a park collection the catalogue has', () => {
+	const national = { ...challenge(), slug: 'five-parks', metric: 'parks', goal_value: 5, park_collection_slug: 'national-parks' };
+	assert.doesNotThrow(() => checkChallenge(national));
+	assert.doesNotThrow(() => checkChallenge({ ...national, metric: 'park_courses' }));
+	assert.throws(() => checkChallenge({ ...challenge(), park_collection_slug: 'national-parks' }), /only a park_courses or parks board takes a park_collection_slug/);
+	assert.throws(() => checkChallenge({ ...national, park_collection_slug: 'Not A Slug' }), /park_collection_slug/);
+	const withCollection = { ...empty(), park_collections: [collection()], challenges: [national] };
+	assert.doesNotThrow(() => checkCatalogue(withCollection, parks()));
+	assert.match(officialCatalogueSql(withCollection, PUBLISHER, parks()), /"park_collection_slug":"national-parks"/);
+	assert.throws(() => checkCatalogue({ ...withCollection, park_collections: [] }, parks()), /names a park collection "national-parks" the catalogue does not have/);
 });
 
 test('a race course names its race once, its published source, and real geometry', () => {

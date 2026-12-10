@@ -20,6 +20,7 @@ import '../screens/park_courses_screen.dart';
 import '../screens/parks_screen.dart';
 import '../watch_park_courses.dart' show WatchParkCourses;
 import '../screen_names.dart';
+import 'collections_strip.dart';
 
 /// How many parks (and searched courses) the section lists in the All view;
 /// the parks map behind the heading's Map holds every one.
@@ -106,6 +107,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   bool _recordsLoaded = false;
   ({double lat, double lng})? _origin;
   StreamSubscription<Position>? _fixes;
+  late final AppLifecycleListener _lifecycle;
 
   @override
   void initState() {
@@ -113,6 +115,16 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
     _recallOrigin();
     _loadCourses();
     _loadRecords();
+    _readOrigin();
+    _lifecycle = AppLifecycleListener(onResume: _readOrigin);
+  }
+
+  /// The quiet fix ends with nothing when location or its permission is off,
+  /// and this section outlives that: the tab stays built while the runner
+  /// turns location on in the shade or in Settings. So it is read again each
+  /// time the app comes back, which is also when they may have travelled.
+  void _readOrigin() {
+    unawaited(_fixes?.cancel());
     try {
       _fixes = (widget.positions ?? quietPositionFixes)().listen(
         (p) {
@@ -129,6 +141,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
     _fixes?.cancel();
     super.dispose();
   }
@@ -281,6 +294,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
             ),
           ),
         ),
+        SliverToBoxAdapter(child: CollectionsStrip(api: widget.api)),
         SliverList(
           delegate: SliverChildListDelegate(_body(l10n, theme, listing)),
         ),

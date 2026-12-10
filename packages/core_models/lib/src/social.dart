@@ -322,6 +322,10 @@ class PublicEventResult {
   final int? priceCents;
   final String? currency;
 
+  /// Metres from the search centre to the club's public point; null when the
+  /// search had no centre.
+  final double? distanceM;
+
   const PublicEventResult({
     required this.id,
     required this.clubId,
@@ -338,6 +342,7 @@ class PublicEventResult {
     this.capacity,
     this.priceCents,
     this.currency,
+    this.distanceM,
   });
 
   factory PublicEventResult.fromRow(Map<String, dynamic> row) {
@@ -359,6 +364,7 @@ class PublicEventResult {
       capacity: (row['capacity'] as num?)?.toInt(),
       priceCents: (row['price_cents'] as num?)?.toInt(),
       currency: row['currency'] as String?,
+      distanceM: (row['distance_m'] as num?)?.toDouble(),
     );
   }
 }
