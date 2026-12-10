@@ -33,6 +33,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
   List<ChallengeLeaderboardEntry> _board = const [];
   Map<String, String> _clubNames = const {};
   bool _loaded = false;
+  ParkCollectionRef? _collection;
   bool _notFound = false;
   bool _loadError = false;
   bool _busy = false;
@@ -63,9 +64,22 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         final clubs = await widget.social.fetchMyClubs();
         clubNames = {for (final cl in clubs) cl.row.id: cl.row.name};
       }
+      ParkCollectionRef? collection;
+      if (c.parkCollectionId != null) {
+        // L4 auxiliary: a missing collection leaves the line without its name.
+        try {
+          final rows = await widget.social.fetchParkCollections();
+          for (final r in rows) {
+            if (r.id == c.parkCollectionId) collection = r;
+          }
+        } catch (e) {
+          debugPrint('challenge detail: collection load failed: $e');
+        }
+      }
       if (!mounted) return;
       setState(() {
         _challenge = c;
+        _collection = collection;
         _board = board;
         _clubNames = clubNames;
         _loaded = true;
@@ -141,6 +155,22 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     }
   }
 
+  /// "N of M parks", the collection's title, or both joined by a middle dot
+  /// (the web page links the title to `/collections/<slug>`; mobile has no
+  /// collections screen yet). Without a goal the progress bar already counts
+  /// the parks, so the line carries only the title.
+  String _parksLine(AppLocalizations l10n, ChallengeView c) {
+    final parts = <String>[];
+    final goal = c.goalValue;
+    if (c.joined && goal != null) {
+      parts.add(
+          l10n.challengesParksProgress((c.myValue ?? 0).round(), goal.round()));
+    }
+    final title = _collection?.title;
+    if (title != null) parts.add(title);
+    return parts.join(' · ');
+  }
+
   String _windowLabel(AppLocalizations l10n, ChallengeView c) {
     final now = DateTime.now();
     if (now.isAfter(c.endsAt)) return l10n.challengesEnded;
@@ -201,12 +231,21 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                           ? Text(c.description!)
                           : null,
                       children: [
-                        if (c.metric == 'park_courses' &&
+                        if (isParkChallengeMetric(c.metric) &&
                             c.parkRegionCode != null) ...[
                           const SizedBox(height: 8),
                           Text(
                             l10n.challengesParkRegion(c.parkRegionCode!),
                             key: const Key('challenge-park-region'),
+                          ),
+                        ],
+                        if (c.metric == 'parks' &&
+                            (_collection != null ||
+                                (c.joined && c.goalValue != null))) ...[
+                          const SizedBox(height: 8),
+                          Text(
+                            _parksLine(l10n, c),
+                            key: const Key('challenge-parks-line'),
                           ),
                         ],
                         if (c.joined && c.scope != 'club_vs_club') ...[

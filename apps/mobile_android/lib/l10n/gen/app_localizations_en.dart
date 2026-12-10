@@ -15984,6 +15984,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String get challengesGoalSuffixParks => 'parks';
 
   @override
+  String get challengesCollectionLabel => 'Park collection';
+
+  @override
+  String get challengesCollectionAny => 'Any park';
+
+  @override
+  String challengesParksProgress(int n, int m) {
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: '$m parks',
+      one: '$m park',
+    );
+    return '$n of $_temp0';
+  }
+
+  @override
   String challengesParkRegion(String region) {
     return 'Counts park courses in $region';
   }

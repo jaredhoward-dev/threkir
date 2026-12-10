@@ -20635,6 +20635,26 @@
   "@challengesGoalSuffixParks": {
     "description": "Goal field suffix for a parks challenge (challenges.goalSuffixParks)"
   },
+  "challengesCollectionLabel": "Park collection",
+  "@challengesCollectionLabel": {
+    "description": "Collection picker label on the challenge form (challenges.collectionLabel)"
+  },
+  "challengesCollectionAny": "Any park",
+  "@challengesCollectionAny": {
+    "description": "Collection picker: no collection, every park counts (challenges.collectionAny)"
+  },
+  "challengesParksProgress": "{n} of {m, plural, one {{m} park} other {{m} parks}}",
+  "@challengesParksProgress": {
+    "description": "Parks challenge detail line: parks done of the goal (challenges.parksProgress)",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
+  },
   "challengesParkRegion": "Counts park courses in {region}",
   "@challengesParkRegion": {
     "description": "Park courses phase 5 (challenges.parkRegion)",

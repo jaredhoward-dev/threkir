@@ -25154,6 +25154,24 @@ abstract class AppLocalizations {
   /// **'parks'**
   String get challengesGoalSuffixParks;
 
+  /// Collection picker label on the challenge form (challenges.collectionLabel)
+  ///
+  /// In en, this message translates to:
+  /// **'Park collection'**
+  String get challengesCollectionLabel;
+
+  /// Collection picker: no collection, every park counts (challenges.collectionAny)
+  ///
+  /// In en, this message translates to:
+  /// **'Any park'**
+  String get challengesCollectionAny;
+
+  /// Parks challenge detail line: parks done of the goal (challenges.parksProgress)
+  ///
+  /// In en, this message translates to:
+  /// **'{n} of {m, plural, one {{m} park} other {{m} parks}}'**
+  String challengesParksProgress(int n, int m);
+
   /// Park courses phase 5 (challenges.parkRegion)
   ///
   /// In en, this message translates to:
