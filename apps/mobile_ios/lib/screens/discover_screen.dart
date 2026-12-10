@@ -467,6 +467,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                   Text(l10n.discoverNearLabel,
                       style: theme.textTheme.titleSmall),
                   const SizedBox(height: AppSpace.sm),
+                  // semantics-children: names the group of near chips; each chip stays its own choice
                   Semantics(
                     container: true,
                     label: l10n.discoverNearLabel,
@@ -504,7 +505,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                     textInputAction: TextInputAction.search,
                     decoration: InputDecoration(
                       hintText: l10n.discoverNearPlaceholder,
-                      prefixIcon: const Icon(Icons.place_outlined),
+                      prefixIcon: const Icon(Icons.place),
                       isDense: true,
                     ),
                     onSubmitted: (v) {

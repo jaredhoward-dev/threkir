@@ -153,6 +153,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
         const SizedBox(height: AppSpace.sm),
         Text(l10n.collectionsNearRadius, style: theme.textTheme.labelLarge),
         const SizedBox(height: AppSpace.xs),
+        // semantics-children: names the group of radius chips; each chip stays its own choice
         Semantics(
           container: true,
           label: l10n.collectionsNearRadius,

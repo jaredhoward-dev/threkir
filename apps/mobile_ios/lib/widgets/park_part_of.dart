@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart'
     show ParkCollection, ParkCollectionTickRow, ParkCollectionUnitRow;
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
 
 import '../l10n/gen/app_localizations.dart';
 import '../park_collections.dart';
@@ -94,7 +95,7 @@ class _ParkPartOfState extends State<ParkPartOf> {
           for (var i = 0; i < _lines.length; i++) ...[
             InkWell(
               key: Key('park-part-of-${_lines[i].slug}'),
-              borderRadius: BorderRadius.circular(6),
+              borderRadius: BorderRadius.circular(AppRadius.sm),
               onTap: () => _open(_lines[i]),
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 2),
