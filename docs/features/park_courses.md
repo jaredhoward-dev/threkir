@@ -2296,8 +2296,13 @@ rank, and a closed course drops out of the "every" counts while it is closed.
   efforts (`achievement_tiers_met`, `park_collection_ticks_for`,
   `park_courses_challenge_value`, the boards) goes through
   `private.park_efforts_for`, so a tick, a badge and a challenge never
-  disagree about a run. Both create forms offer `parks`; the collection
-  picker and the detail line naming the collection are owed.
+  disagree about a run. Both create forms offer `parks` and, on either park
+  metric, a collection picker over the active `park_collections` rows
+  (optional, absent when none is active or the read fails); the detail page
+  carries "N of M parks" for a joined runner with a goal and the collection's
+  title, linked to `/collections/<slug>` on web and plain text on mobile until
+  S5 ships its screen; a list row names the collection where it would name
+  the metric ([decisions § 2907](../architecture/decisions.md)).
 - **Recap**: the year and month recaps carry `parkCourseCount` and
   `parkCount` (`recapParkSummary` in the `park_courses` pair) and show a
   park courses card when there are any; the owner's page also lists the parks
@@ -2323,8 +2328,8 @@ rank, and a closed course drops out of the "every" counts while it is closed.
 A collection is a named list of parks a runner ticks off by running a course
 in each: "US National Parks", "Virginia parks". The backend (S1), the badge
 (S2), the web pages (S4) and the `parks` challenge metric with its collection
-scope (S3, server and both metric lists; the collection picker and the "N of M
-parks" detail line are owed) are built, mobile has nothing (S5), and no
+scope (S3, with the collection picker on both create forms and the "N of M
+parks" detail line) are built, mobile has no collections screen (S5), and no
 collection is committed, so the table is empty in
 every environment and every surface below renders nothing or its empty
 state. The later slices are in issue #1586.
