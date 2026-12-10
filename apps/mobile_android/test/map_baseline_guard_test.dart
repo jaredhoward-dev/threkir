@@ -68,13 +68,16 @@ const _maps = <String, _MapSite>{
       owed: '#1558, the mobile tool maps owed in explore_map.md § Page list',
     ),
   ),
+  'lib/screens/park_course_map_screen.dart::_ParkCourseMapScreenState':
+      _MapSite(),
   'lib/widgets/park_course_map.dart::ParkCourseMapState': _MapSite(
     still: (
       why: "the course page's map, which the page scrolls past under one "
-          'finger; the owner is choosing the movable preview from mockups',
-      opener: null,
-      owed: '#1601, "A course can be previewed on a map the runner can pan '
-          'and zoom"',
+          'finger (decisions § 2920)',
+      opener: 'the Look around chip, and a tap anywhere on the map, push '
+          'ParkCourseMapScreen: the same course full screen with pan, pinch, '
+          'the zoom pair, Where I am and Whole course',
+      owed: null,
     ),
   ),
   'lib/widgets/park_course_map.dart::_ParkCoursesOverviewMapState': _MapSite(

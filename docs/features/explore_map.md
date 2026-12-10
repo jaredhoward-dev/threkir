@@ -83,7 +83,8 @@ sheet). Mobile is `apps/mobile_android`, mirrored to iOS.
 | Run page idle glance (`pre_run_status.dart` → `LiveRunMap`, `interactive: false`) | gap | gap | gap: nothing opens a movable map (#1558 owed, the mobile tool maps) | n/a | met: the fix is drawn | n/a: no gesture to latch on |
 | Event course lines (`course_lines_map.dart`, 160 dp) | gap | gap | gap: nothing opens a larger map (#1558 owed) | n/a | n/a | n/a |
 | Park page courses map (`ParkCoursesOverviewMap`) | gap | gap | gap: the movable preview waits on the owner's pick from mockups (#1601, "A course can be previewed on a map the runner can pan and zoom") | n/a until movable: it frames the picked course | n/a | met: moves only on the reader's pick |
-| Course page map (`ParkCourseMap`) | gap | gap | gap: the same line of #1601 | met: Show the whole course after a jump | n/a | met: moves only on the reader's taps |
+| Course page map (`ParkCourseMap`) | n/a: the page scrolls under it | n/a | met: the Look around chip, and a tap anywhere on the map, open the full-screen map (#1601, decisions § 2920) | met: Show the whole course after a jump | n/a | met: moves only on the reader's taps |
+| Full-screen course map (`park_course_map_screen.dart`, `MapFirstPage`) | met | met: pinch + pair | n/a | met: Whole course | met: Where I am, the dot and ring, never out | met: `_readerMoved`; a line landing later never re-frames |
 | Share cards (`route_share_card.dart`, `run_share_card.dart`) | exempt: rasterised to a PNG, never a map on screen | | | | | |
 
 | Web map | Pan | Zoom | Open larger | Back to the framed view | Where I am | Camera stays |
