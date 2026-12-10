@@ -1,0 +1,8 @@
+{
+	"slug": "us-national-parks",
+	"title": "US National Parks",
+	"description": "Every unit the National Park Service designates a National Park that has a park course. Run a course in each to tick it off; a park loaded as several areas, such as Yellowstone, is one tick.",
+	"sort_order": 10,
+	"rule_agencies": ["nps"],
+	"rule_designations": ["national_park"]
+}
