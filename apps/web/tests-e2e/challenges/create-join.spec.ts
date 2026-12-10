@@ -113,6 +113,53 @@ test.describe('/challenges — create + join', () => {
 		await expect(page.getByText(/1,?000\s?m/).first()).toBeVisible({ timeout: 10_000 });
 	});
 
+	test('create a parks challenge: the goal is a count of parks, on the form and on the detail page', async ({
+		page
+	}) => {
+		const title = `e2e-parks ${Date.now()}`;
+
+		await page.goto('/challenges');
+		await expect(page.getByRole('heading', { level: 1, name: /Challenges/ })).toBeVisible({
+			timeout: 10_000
+		});
+
+		await page.getByRole('button', { name: /Create challenge/ }).click();
+		const modal = page.locator('.modal', { hasText: /Create challenge/ });
+		await expect(modal).toBeVisible({ timeout: 5_000 });
+
+		await modal.getByLabel(/Title/).fill(title);
+		await modal.getByLabel(/Metric/).selectOption({ label: 'Parks' });
+		// A park tally counts distinct parks (decisions § 2903): the suffix names
+		// that unit and nothing converts the typed number.
+		await expect(modal.locator('.goal-unit')).toHaveText('parks');
+		await modal.getByLabel(/Goal/).fill('3');
+		await modal.getByRole('button', { name: /Create challenge/ }).click();
+
+		await expect(page.getByRole('heading', { level: 1, name: title })).toBeVisible({
+			timeout: 10_000
+		});
+
+		const url = new URL(page.url());
+		const id = url.pathname.split('/').pop()!;
+		created.push(id);
+
+		const row = await readRow(
+			'challenges by id',
+			getAdminClient().from('challenges').select('metric, goal_value').eq('id', id).single()
+		);
+		expect(row.metric).toBe('parks');
+		expect(Number(row.goal_value)).toBe(3);
+
+		// The goal renders through the parks unit label, plural, not as a distance.
+		await expect(page.getByText(/\b3 parks\b/).first()).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByText(/3\.00 km|3 km\b/)).toHaveCount(0);
+
+		// Joining shows the reader's own park count against the goal in the same unit.
+		await page.getByRole('button', { name: /^Join$/ }).click();
+		await expect(page.getByRole('button', { name: /^Leave$/ })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('challenge-parks-line')).toContainText('0 of 3 parks');
+	});
+
 	test('the goal unit follows the metric, and switching metric clears the number', async ({
 		page
 	}) => {

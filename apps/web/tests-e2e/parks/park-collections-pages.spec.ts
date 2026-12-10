@@ -2,13 +2,17 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { insertRun } from '../fixtures/simulate';
 
 /**
  * Park collections on the web (issue #1586 S4, decisions § 2890): the list,
  * the checklist, the strip on Races & courses and the "Part of" line on the
  * park page, for a reader who has run none of it. The collection is planted
  * by rule over one park slug, so no committed catalogue is needed; the
- * reader's ticks come from the owner-only RPC, so USER_A reads "0 of 1".
+ * reader's ticks come from the owner-only RPC, so USER_A reads "0 of 1" until
+ * the last case plants a counted effort on the park's course and reads "1 of 1".
+ * The cases run in file order (`workers: 1`, `fullyParallel: false`), so the
+ * effort lands after every "0 of 1" read.
  *
  * Fixtures sit at (37.33, -78.2), which no seed row or other spec touches.
  */
@@ -25,6 +29,8 @@ test.describe('park collections pages (web)', () => {
 	let parkId: string | null = null;
 	let segmentId: string | null = null;
 	let collectionId: string | null = null;
+	let runId: string | null = null;
+	const specStartedAt = new Date().toISOString();
 
 	test.beforeAll(async () => {
 		const admin = getAdminClient();
@@ -77,6 +83,17 @@ test.describe('park collections pages (web)', () => {
 
 	test.afterAll(async () => {
 		const admin = getAdminClient();
+		// The effort awards durable park badges to USER_A; a sibling spec reads
+		// that account's achievements, so the run (its effort cascades) and the
+		// badges this spec earned go with the fixtures.
+		if (runId) await admin.from('runs').delete().eq('id', runId).then(() => {}, () => {});
+		await admin
+			.from('achievements')
+			.delete()
+			.eq('user_id', USER_A.id)
+			.in('badge_key', ['park_courses', 'park_complete', 'park_passport', 'park_months'])
+			.gte('earned_at', specStartedAt)
+			.then(() => {}, () => {});
 		if (collectionId) await admin.from('park_collections').delete().eq('id', collectionId).then(() => {}, () => {});
 		if (parkId) await admin.from('parks').delete().eq('id', parkId).then(() => {}, () => {});
 		if (segmentId) await admin.from('global_segments').delete().eq('id', segmentId).then(() => {}, () => {});
@@ -131,5 +148,43 @@ test.describe('park collections pages (web)', () => {
 	test('an unknown collection is a not-found state, not a broken page', async ({ page }) => {
 		await page.goto('/collections/no-such-collection');
 		await expect(page.getByTestId('collection-not-found')).toBeVisible();
+	});
+
+	test('a counted effort on a course in the collection ticks the unit, the park card and the progress', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const startedAt = new Date(Date.now() - 60 * 60 * 1000).toISOString();
+		runId = await insertRun({
+			user_id: USER_A.id,
+			started_at: startedAt,
+			duration_s: 900,
+			distance_m: 1000,
+			is_public: true
+		});
+		const { error: effortErr } = await admin.from('global_segment_efforts').insert({
+			global_segment_id: segmentId!,
+			run_id: runId,
+			user_id: USER_A.id,
+			time_seconds: 840,
+			started_at: startedAt
+		});
+		if (effortErr) throw effortErr;
+
+		await page.goto(`/collections/${collectionSlug}`);
+		await expect(page.getByTestId('collection-title')).toHaveText(title);
+		await expect(page.getByTestId('page-header')).toContainText('1 of 1');
+		const unit = page.getByTestId('collection-unit');
+		await expect(unit).toHaveCount(1);
+		await expect(unit).toHaveAttribute('data-done', 'true');
+
+		await page.goto('/collections');
+		const card = page.getByTestId('collection-card').filter({ hasText: title });
+		await expect(card.getByTestId('collection-card-facts')).toHaveText('1 of 1');
+
+		await page.goto('/parks?view=list');
+		const parkCard = page.getByTestId('park-card').filter({ hasText: `E2E Collection Page Park ${tag}` });
+		await expect(parkCard).toBeVisible();
+		await expect(parkCard.getByTestId('park-card-done')).toHaveCount(1);
 	});
 });
