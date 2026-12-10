@@ -21,11 +21,14 @@
 		park,
 		courses,
 		courseSlug = null,
+		done = false,
 	}: {
 		park: Park;
 		courses: readonly ParkCourseSummary[];
 		/** The course a search found by name; the park opens showing it. */
 		courseSlug?: string | null;
+		/** The signed-in reader has run a collection course here (issue #1586 S4). */
+		done?: boolean;
 	} = $props();
 
 	let near = $state(false);
@@ -46,7 +49,13 @@
 		{/if}
 	</span>
 	<span class="park-text">
-		<span class="park-name">{park.name}</span>
+		<span class="park-name">
+			{park.name}
+			{#if done}
+				<span class="material-symbols park-done" aria-hidden="true" data-testid="park-card-done">check_circle</span>
+				<span class="visually-hidden">{m('collections.unitDone')}</span>
+			{/if}
+		</span>
 		{#if agencyKey}<span class="park-agency">{m(agencyKey)}</span>{/if}
 		{#if courses.length > 0}
 			<span class="park-facts" data-testid="park-card-facts">
@@ -89,6 +98,11 @@
 		gap: 0.15rem;
 		padding: var(--space-sm) var(--space-md) var(--space-md);
 		min-width: 0;
+	}
+	.park-done {
+		font-size: 1rem;
+		vertical-align: -0.15em;
+		color: var(--color-success-text);
 	}
 	.park-name {
 		font-weight: 600;

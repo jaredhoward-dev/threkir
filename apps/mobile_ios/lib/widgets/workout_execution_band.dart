@@ -2,7 +2,7 @@ import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:run_recorder/run_recorder.dart';
-import 'package:ui_kit/ui_kit.dart' show AppBarAction, AppMenuButton, AppSemanticColors, ProgressBar;
+import 'package:ui_kit/ui_kit.dart' show AppBarAction, AppMenuButton, ProgressBar;
 
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -10,6 +10,7 @@ import '../l10n/number_format.dart';
 import '../preferences.dart';
 import '../training.dart' show fmtPace;
 import '../workout_step_name.dart';
+import 'pace_adherence_mark.dart';
 
 /// Top-of-map overlay that surfaces the current [WorkoutRunner] step
 /// while the run screen is recording. Mirrors the spec in
@@ -337,54 +338,13 @@ class _PacePip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    final semantic = AppSemanticColors.of(context);
-    final (color, glyph, status) = switch (adherence) {
-      PaceAdherence.onPace =>
-        (semantic.success, Icons.check, l10n.workoutPaceOnPace),
-      PaceAdherence.ahead =>
-        (semantic.warning, Icons.keyboard_arrow_up, l10n.workoutPaceAhead),
-      PaceAdherence.behind =>
-        (semantic.warning, Icons.keyboard_arrow_down, l10n.workoutPaceBehind),
-      PaceAdherence.wayAhead => (
-          theme.colorScheme.error,
-          Icons.keyboard_double_arrow_up,
-          l10n.workoutPaceWayAhead,
-        ),
-      PaceAdherence.wayBehind => (
-          theme.colorScheme.error,
-          Icons.keyboard_double_arrow_down,
-          l10n.workoutPaceWayBehind,
-        ),
-    };
-    final label = delta == null
-        ? '—'
-        : UnitFormat.paceDelta(delta!, activeDistanceUnit);
-    final style = theme.textTheme.labelSmall?.copyWith(
-      color: color,
-      fontWeight: FontWeight.w700,
-    );
-    return Semantics(
+    return PaceAdherenceMark(
       key: const Key('workoutBandPacePip'),
-      container: true,
-      label: status,
-      value: delta == null ? null : label,
-      excludeSemantics: true,
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          // The glyph tracks the label's size, so it scales with the text.
-          Icon(
-            glyph,
-            size: MediaQuery.textScalerOf(context)
-                .scale((style?.fontSize ?? 11) + 2),
-            color: color,
-          ),
-          const SizedBox(width: 4),
-          Text(label, style: style),
-        ],
-      ),
+      adherence: adherence,
+      value: delta == null
+          ? null
+          : UnitFormat.paceDelta(delta!, activeDistanceUnit),
+      style: Theme.of(context).textTheme.labelSmall,
     );
   }
 }

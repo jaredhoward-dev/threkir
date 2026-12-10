@@ -5,6 +5,7 @@
     "kind": "park",
     "agency": "nps",
     "nps_park_code": "cong",
+    "designation": "national_park",
     "region_code": "US-SC",
     "country_code": "US",
     "timezone": "America/New_York",

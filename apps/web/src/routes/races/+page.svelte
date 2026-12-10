@@ -8,6 +8,7 @@
 	import { page } from '$app/state';
 	import {
 		fetchAllParkCourses,
+		fetchParkCollectionTicks,
 		fetchParkCourseRecords,
 		fetchParks,
 		fetchRaceCourseReviewQueue,
@@ -52,6 +53,9 @@
 	import { anyTimeCourseLimit, parseRacesShow, racesShowSearch, type RacesShow } from '#lib/races/races_show.ts';
 	import { COURSE_SHAPES, regionName, regionSlug } from '#lib/parks/park_courses.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
+	import CollectionsStrip from '#lib/components/parks/CollectionsStrip.svelte';
+	import { tickedParkIds } from '#lib/parks/park_collections.ts';
+	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { SHAPE_LABEL, STATUS_LABEL, labelKey } from '#lib/parks/park_labels.ts';
 	import { courseLapsChip, courseShapeShown } from '#lib/parks/park_course_distance.ts';
 	import { fmtCourseDistance } from '#lib/parks/course_distance_format.ts';
@@ -297,6 +301,16 @@
 	// Until the records answer, a course says nothing about its record rather
 	// than "No time yet", which would be untrue of a course that has one.
 	let recordsLoaded = $state(false);
+	let tickedParks = $state<Set<string>>(new Set());
+	async function loadTicks() {
+		await auth.ready();
+		if (!auth.loggedIn) return;
+		try {
+			tickedParks = tickedParkIds(await fetchParkCollectionTicks());
+		} catch (e) {
+			console.error('park collection ticks read failed', e);
+		}
+	}
 
 	// The section lists parks, each opening its page of courses; a course is
 	// listed on its own only when a search finds it by its own name
@@ -423,6 +437,7 @@
 	onMount(() => {
 		void loadCourses();
 		void loadRecords();
+		void loadTicks();
 	});
 
 	// The Courses view's one search matches parks and courses by name from the
@@ -953,6 +968,8 @@
 				{/if}
 			</div>
 
+			<CollectionsStrip />
+
 			<!-- The race filters are hidden here. The search above finds places
 			     too, so all this view adds beside the course filters is the way to
 			     use the reader's own location, and the chip saying what the
@@ -1025,7 +1042,7 @@
 						>
 							{#each anyTimeParks as { park: list, awayM } (list[0].park.id)}
 								<li data-testid="races-any-time-park">
-									<ParkCard park={list[0].park} courses={list} />
+									<ParkCard park={list[0].park} courses={list} done={tickedParks.has(list[0].park.id)} />
 									{#if awayM !== null}
 										<span class="park-away" data-testid="races-any-time-park-away">
 											{m('races.anyTimeAway', { distance: fmtCompactDistance(awayM) })}

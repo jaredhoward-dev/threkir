@@ -8103,6 +8103,39 @@
   "@discoverPaid": {
     "description": "Discover tab — a paid (ticketed) event"
   },
+  "discoverNearLabel": "Near",
+  "@discoverNearLabel": {
+    "description": "Events tab Filters sheet — heading of the near-me / near-a-place group, and the label of its active chip (Near: Richmond). Web twin discover.nearLabel"
+  },
+  "discoverNearPlaceholder": "Near a place…",
+  "@discoverNearPlaceholder": {
+    "description": "Events tab Filters sheet — hint of the place field whose submitted text is geocoded to a search centre. Web twin discover.nearPlaceholder"
+  },
+  "discoverNearMe": "Near me",
+  "@discoverNearMe": {
+    "description": "Events tab Filters sheet — chip that centres the search on the best place the app already knows, and the active chip's value then. Web twin discover.nearMe"
+  },
+  "discoverNearAnywhere": "Anywhere",
+  "@discoverNearAnywhere": {
+    "description": "Events tab Filters sheet — chip that drops the near filter"
+  },
+  "discoverNearNoMatch": "Couldn't find that place.",
+  "@discoverNearNoMatch": {
+    "description": "Events tab Filters sheet — the typed place could not be geocoded. Web twin discover.nearNoMatch"
+  },
+  "discoverNearUnavailable": "Couldn't work out where you are. Try a place instead.",
+  "@discoverNearUnavailable": {
+    "description": "Events tab Filters sheet — Near me found no remembered map view, no granted location fix and no recorded run start to centre on"
+  },
+  "discoverDistanceAway": "{distance} away",
+  "@discoverDistanceAway": {
+    "description": "Events tab result card — how far the club's public point is from the search centre, after the category and cadence. Web twin discover.distanceAway",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "discoverLoading": "Searching…",
   "@discoverLoading": {
     "description": "Discover tab — loading state while results are fetched"
@@ -20618,9 +20651,46 @@
       }
     }
   },
+  "challengesMetricParks": "Parks",
+  "@challengesMetricParks": {
+    "description": "Challenge metric counting distinct park units (challenges.metricParks)"
+  },
+  "challengesUnitParks": "{n, plural, one {{n} park} other {{n} parks}}",
+  "@challengesUnitParks": {
+    "description": "A parks challenge value (challenges.unitParks)",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
   "challengesGoalSuffixCourses": "courses",
   "@challengesGoalSuffixCourses": {
     "description": "Park courses phase 5 (challenges.goalSuffixCourses)"
+  },
+  "challengesGoalSuffixParks": "parks",
+  "@challengesGoalSuffixParks": {
+    "description": "Goal field suffix for a parks challenge (challenges.goalSuffixParks)"
+  },
+  "challengesCollectionLabel": "Park collection",
+  "@challengesCollectionLabel": {
+    "description": "Collection picker label on the challenge form (challenges.collectionLabel)"
+  },
+  "challengesCollectionAny": "Any park",
+  "@challengesCollectionAny": {
+    "description": "Collection picker: no collection, every park counts (challenges.collectionAny)"
+  },
+  "challengesParksProgress": "{n} of {m, plural, one {{m} park} other {{m} parks}}",
+  "@challengesParksProgress": {
+    "description": "Parks challenge detail line: parks done of the goal (challenges.parksProgress)",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      },
+      "m": {
+        "type": "int"
+      }
+    }
   },
   "challengesParkRegion": "Counts park courses in {region}",
   "@challengesParkRegion": {
@@ -22168,6 +22238,38 @@
   "badgesParkMonths24Desc": "Completed a park course in 24 different months",
   "@badgesParkMonths24Desc": {
     "description": "Park course monthly boards (#1343) (badges.parkMonths24.desc)"
+  },
+  "badgesParkCollection25Label": "Collection started",
+  "@badgesParkCollection25Label": {
+    "description": "Park collections (#1586) (badges.parkCollection25.label)"
+  },
+  "badgesParkCollection25Desc": "Ran a park course in a quarter of a park collection's parks",
+  "@badgesParkCollection25Desc": {
+    "description": "Park collections (#1586) (badges.parkCollection25.desc)"
+  },
+  "badgesParkCollection50Label": "Half a collection",
+  "@badgesParkCollection50Label": {
+    "description": "Park collections (#1586) (badges.parkCollection50.label)"
+  },
+  "badgesParkCollection50Desc": "Ran a park course in half of a park collection's parks",
+  "@badgesParkCollection50Desc": {
+    "description": "Park collections (#1586) (badges.parkCollection50.desc)"
+  },
+  "badgesParkCollection75Label": "Three quarters of a collection",
+  "@badgesParkCollection75Label": {
+    "description": "Park collections (#1586) (badges.parkCollection75.label)"
+  },
+  "badgesParkCollection75Desc": "Ran a park course in three quarters of a park collection's parks",
+  "@badgesParkCollection75Desc": {
+    "description": "Park collections (#1586) (badges.parkCollection75.desc)"
+  },
+  "badgesParkCollection100Label": "Collection complete",
+  "@badgesParkCollection100Label": {
+    "description": "Park collections (#1586) (badges.parkCollection100.label)"
+  },
+  "badgesParkCollection100Desc": "Ran a park course in every park of a park collection",
+  "@badgesParkCollection100Desc": {
+    "description": "Park collections (#1586) (badges.parkCollection100.desc)"
   },
   "racePredictorTitle": "Race-time predictor",
   "@racePredictorTitle": {
@@ -32659,6 +32761,117 @@
   "updateStoreFailed": "Couldn't open the store. Update Threkir from the store app.",
   "@updateStoreFailed": {
     "description": "Banner shown when neither the in-app update nor the store listing could be opened"
+  },
+  "collectionsTitle": "Collections",
+  "@collectionsTitle": {
+    "description": "Title of the park collections list screen (issue #1586)"
+  },
+  "collectionsAll": "All collections",
+  "@collectionsAll": {
+    "description": "Row at the end of the collections strip on Races & courses that opens the collections list"
+  },
+  "collectionsLoading": "Loading collections…",
+  "@collectionsLoading": {
+    "description": "Loading label while the collections list or a checklist loads"
+  },
+  "collectionsFailed": "Couldn't load collections. Check your connection and try again.",
+  "@collectionsFailed": {
+    "description": "Error state when the collections or a checklist could not be read"
+  },
+  "collectionsEmptyTitle": "No collections yet",
+  "@collectionsEmptyTitle": {
+    "description": "Empty state title when no collection is committed yet"
+  },
+  "collectionsEmptyBody": "Collections of parks to tick off will appear here. Until then, run any park course from Races & courses.",
+  "@collectionsEmptyBody": {
+    "description": "Empty state body under the title, pointing at Run any time as the next step"
+  },
+  "collectionsProgress": "{done} of {total}",
+  "@collectionsProgress": {
+    "description": "Progress of one collection: done units over the units that count",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "collectionsProgressFailed": "Progress couldn't load.",
+  "@collectionsProgressFailed": {
+    "description": "Shown on a collection when the reader's ticks could not be read"
+  },
+  "collectionsSignIn": "Sign in to see which parks you've run.",
+  "@collectionsSignIn": {
+    "description": "Line on a checklist when the reader is signed out"
+  },
+  "collectionsClosedForNow": "Closed for now",
+  "@collectionsClosedForNow": {
+    "description": "Status of a checklist unit none of whose parks has an open course"
+  },
+  "collectionsUnitDone": "Done",
+  "@collectionsUnitDone": {
+    "description": "Semantics of the tick on a done checklist unit, park card or pin"
+  },
+  "collectionsPartOf": "Part of: {collections}",
+  "@collectionsPartOf": {
+    "description": "Line under a park's or course's name naming the collections it is in, each with progress",
+    "placeholders": {
+      "collections": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsChecklistEmpty": "No parks in this collection yet.",
+  "@collectionsChecklistEmpty": {
+    "description": "Empty state of a checklist whose collection has no park yet"
+  },
+  "collectionsNearTitle": "Parks near you",
+  "@collectionsNearTitle": {
+    "description": "Collections list — heading of the Parks near you section at its foot. Web twin collections.nearTitle"
+  },
+  "collectionsNearIntro": "Worked out on this device from the place it already knows. Nothing is stored.",
+  "@collectionsNearIntro": {
+    "description": "Collections list — line under the Parks near you heading saying the centre is the place the app already knows and nothing is stored"
+  },
+  "collectionsNearLocating": "Finding you…",
+  "@collectionsNearLocating": {
+    "description": "Collections list — Parks near you while the place is being worked out. Web twin collections.nearLocating"
+  },
+  "collectionsNearRadius": "Within",
+  "@collectionsNearRadius": {
+    "description": "Collections list — label before the Parks near you radius chips. Web twin collections.nearRadius"
+  },
+  "collectionsNearUnknown": "Couldn't work out where you are.",
+  "@collectionsNearUnknown": {
+    "description": "Collections list — Parks near you when no remembered map view, granted fix or run start gives a place"
+  },
+  "collectionsNearRetry": "Try again",
+  "@collectionsNearRetry": {
+    "description": "Collections list — button that works the Parks near you place out again"
+  },
+  "collectionsNearEmpty": "No park with a course within {radius}.",
+  "@collectionsNearEmpty": {
+    "description": "Collections list — Parks near you with no park inside the chosen radius; {radius} is a formatted distance (50 km). Web twin collections.nearEmpty",
+    "placeholders": {
+      "radius": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsNearAway": "{distance} away",
+  "@collectionsNearAway": {
+    "description": "Collections list — how far a near park's centroid is from the place. Web twin collections.nearAway",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsNearParksFailed": "Couldn't load the parks.",
+  "@collectionsNearParksFailed": {
+    "description": "Collections list — Parks near you when the parks read failed; the collections above are unaffected"
   },
   "exploreShowAllParks": "Show all parks",
   "@exploreShowAllParks": {

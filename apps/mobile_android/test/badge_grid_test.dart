@@ -92,6 +92,18 @@ void main() {
     expect(badgeWords(l10n, 'streak', 'platinum')?.icon, 'whatshot');
   });
 
+  test('badgeWords: a park_collection award resolves through its family', () {
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final w = badgeWords(l10n, 'park_collection:virginia-parks', 'gold');
+    expect(w?.label, 'Three quarters of a collection');
+    expect(w?.desc, l10n.badgesParkCollection75Desc);
+    expect(w?.icon, 'forest');
+    expect(badgeWords(l10n, 'park_collection:virginia-parks', 'platinum')?.icon,
+        'workspace_premium');
+    expect(badgeLabelFor(l10n, 'park_collection:virginia-parks', 'bronze'),
+        'Collection started');
+  });
+
   test('badgeWords: the number follows the reader\'s locale', () {
     final l10n = lookupAppLocalizations(const Locale('fr'));
     expect(

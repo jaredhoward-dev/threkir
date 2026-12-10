@@ -380,6 +380,8 @@ class _StateApi extends SocialHubFakeApi {
     String? byday,
     String? paid,
     String? time,
+    ({double lat, double lng})? center,
+    double? radiusM,
     int limit = 60,
   }) =>
       reads.answer(const <PublicEventResult>[]);

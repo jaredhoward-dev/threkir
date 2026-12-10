@@ -439,6 +439,13 @@ test.describe('/routes/new — Route Builder control surface', () => {
 		await expect(page.getByRole('button', { name: /Save Route/ })).toBeEnabled();
 		await expect(page.getByRole('button', { name: 'GPX' })).toBeEnabled();
 		await expect(page.getByRole('button', { name: 'KML' })).toBeEnabled();
+
+		// The pins the banner implicates are flagged by shape and by name,
+		// not by red alone.
+		const flagged = page.locator('.waypoint-marker-implicated');
+		await expect(flagged.first()).toBeVisible();
+		await expect(flagged.first().locator('.waypoint-marker-flag')).toHaveText('!');
+		await expect(flagged.first()).toHaveAttribute('aria-label', /^Waypoint \d+, flagged/);
 	});
 
 	test('auto-routing fetches only the new segment per added waypoint (cache)', async ({

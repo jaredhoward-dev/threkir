@@ -24,7 +24,7 @@ const DAY_MS = 86_400_000;
 /// The kind of unit a goal for a metric is typed in. `distance` and
 /// `elevation` resolve further against the reader's own km/mi preference;
 /// the other four are preference-free.
-export type ChallengeGoalUnit = 'distance' | 'elevation' | 'hours' | 'activities' | 'days' | 'courses';
+export type ChallengeGoalUnit = 'distance' | 'elevation' | 'hours' | 'activities' | 'days' | 'courses' | 'parks';
 
 export function challengeGoalUnit(metric: ChallengeMetric): ChallengeGoalUnit {
 	switch (metric) {
@@ -38,6 +38,8 @@ export function challengeGoalUnit(metric: ChallengeMetric): ChallengeGoalUnit {
 			return 'days';
 		case 'park_courses':
 			return 'courses';
+		case 'parks':
+			return 'parks';
 		case 'distance':
 			return 'distance';
 	}
@@ -60,6 +62,7 @@ export function challengeGoalToStored(
 		case 'activities':
 		case 'days':
 		case 'courses':
+		case 'parks':
 			return typed;
 	}
 }
@@ -82,6 +85,7 @@ export function challengeGoalFromStored(
 		case 'activities':
 		case 'days':
 		case 'courses':
+		case 'parks':
 			return stored;
 	}
 }

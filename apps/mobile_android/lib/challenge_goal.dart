@@ -24,7 +24,7 @@ const int _dayMs = 86400000;
 /// The kind of unit a goal for a metric is typed in. `distance` and
 /// `elevation` resolve further against the reader's own km/mi preference;
 /// the other three are preference-free.
-enum ChallengeGoalUnit { distance, elevation, hours, activities, days, courses }
+enum ChallengeGoalUnit { distance, elevation, hours, activities, days, courses, parks }
 
 ChallengeGoalUnit challengeGoalUnit(String metric) {
   switch (metric) {
@@ -38,6 +38,8 @@ ChallengeGoalUnit challengeGoalUnit(String metric) {
       return ChallengeGoalUnit.days;
     case 'park_courses':
       return ChallengeGoalUnit.courses;
+    case 'parks':
+      return ChallengeGoalUnit.parks;
     case 'distance':
     default:
       return ChallengeGoalUnit.distance;
@@ -57,6 +59,7 @@ num challengeGoalToStored(num typed, String metric, DistanceUnit unit) {
     case ChallengeGoalUnit.activities:
     case ChallengeGoalUnit.days:
     case ChallengeGoalUnit.courses:
+    case ChallengeGoalUnit.parks:
       return typed;
   }
 }

@@ -5,6 +5,7 @@
     "kind": "park",
     "agency": "nps",
     "nps_park_code": "bibe",
+    "designation": "national_park",
     "region_code": "US-TX",
     "country_code": "US",
     "timezone": "America/Chicago",

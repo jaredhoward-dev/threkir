@@ -100,10 +100,11 @@ void main() {
       completeParkCount: 12,
       passportRegionCount: 12,
       parkMonthCount: 30,
+      parkCollectionPercents: {'us-national-parks': 100},
     ));
     expect(all.length, kBadgeCatalogue.length);
     for (final b in kBadgeCatalogue) {
-      expect(all.where((x) => x.badgeKey == b.id).length, 1,
+      expect(all.where((x) => badgeFamily(x.badgeKey) == b.id).length, 1,
           reason: '${b.id} should appear once');
     }
     expect(all.firstWhere((e) => e.badgeKey == 'distance_single').tier, 'platinum');
@@ -121,9 +122,37 @@ void main() {
       completeParkCount: 1,
       passportRegionCount: 1,
       parkMonthCount: 3,
+      parkCollectionPercents: {'virginia-parks': 25},
     ));
-    expect(all.map((e) => e.badgeKey).toList(),
+    expect(all.map((e) => badgeFamily(e.badgeKey)).toList(),
         kBadgeCatalogue.map((b) => b.id).toList());
+  });
+
+  test('park collection: 25 bronze, 50 silver, 75 gold, 100 platinum, one award per collection', () {
+    EarnedBadge? pct(double n) => _find(
+        BadgeInput(parkCollectionPercents: {'us-national-parks': n}),
+        'park_collection:us-national-parks');
+    expect(pct(24), isNull);
+    expect(pct(25)?.tier, 'bronze');
+    expect(pct(50)?.tier, 'silver');
+    expect(pct(75)?.tier, 'gold');
+    expect(pct(100)?.tier, 'platinum');
+    expect(pct(80)?.valueNum, 80);
+    expect(pct(25)?.sourceKind, 'segment');
+    final two = evaluateBadges(const BadgeInput(
+        parkCollectionPercents: {'us-national-parks': 50, 'virginia-parks': 100}));
+    expect(two.map((e) => '${e.badgeKey} ${e.tier}').toList(), [
+      'park_collection:us-national-parks silver',
+      'park_collection:virginia-parks platinum',
+    ]);
+    expect(_find(const BadgeInput(), 'park_collection'), isNull);
+  });
+
+  test('a stored park_collection award resolves through its family', () {
+    expect(badgeFamily('park_collection:us-national-parks'), 'park_collection');
+    expect(badgeFamily('streak'), 'streak');
+    expect(tierFor('park_collection:us-national-parks', 'bronze')?.threshold, 25);
+    expect(tierFor('park_collection', 'gold')?.threshold, 75);
   });
 
   test('tierFor resolves a stored award to its catalogue tier', () {

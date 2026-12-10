@@ -5,6 +5,8 @@
   "kind": "park",
   "agency": "nps",
   "nps_park_code": "cuva",
+  "designation": "national_park",
+  "unit_name": "Cuyahoga Valley National Park",
   "region_code": "US-OH",
   "country_code": "US",
   "timezone": "America/New_York",

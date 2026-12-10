@@ -20,10 +20,10 @@
 		"rclt"
 	],
 	"subset": {
-		"bytes": 75532,
-		"sha256": "84bdf530958184c0b7746315b7df91f5bbb5a525d2c70a1fc4c6b779e5363336",
-		"glyphs": 342,
-		"ligatures": 460
+		"bytes": 75608,
+		"sha256": "62873ffc18011c221be167008f3ea5e6317011344022fd1f3e2fb2982fd6f2ef",
+		"glyphs": 343,
+		"ligatures": 461
 	},
 	"icons": [
 		"10k",
@@ -81,6 +81,7 @@
 		"chat_bubble_outline",
 		"check",
 		"check_circle",
+		"checklist",
 		"chevron_left",
 		"chevron_right",
 		"child_friendly",

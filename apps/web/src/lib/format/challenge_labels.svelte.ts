@@ -21,6 +21,8 @@ export function formatChallengeGoal(metric: ChallengeMetric, v: number): string 
 			return m('challenges.unitActivities', { n: Math.round(v) });
 		case 'park_courses':
 			return m('challenges.unitParkCourses', { n: Math.round(v) });
+		case 'parks':
+			return m('challenges.unitParks', { n: Math.round(v) });
 	}
 }
 

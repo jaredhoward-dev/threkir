@@ -1,5 +1,12 @@
 <script lang="ts">
-	import { createChallenge, updateChallenge, fetchMyClubs } from '#lib/core/data.ts';
+	import {
+		createChallenge,
+		updateChallenge,
+		fetchMyClubs,
+		fetchParkCollections,
+		type ParkCollection
+	} from '#lib/core/data.ts';
+	import { isParkChallengeMetric } from '#lib/social/challenge_collection.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import type {
 		Challenge,
@@ -33,13 +40,14 @@
 	}
 	let { existing, oncreated, onsaved, oncancel }: Props = $props();
 
-	const METRICS: { id: ChallengeMetric; labelKey: 'challenges.metricDistance' | 'challenges.metricDuration' | 'challenges.metricVert' | 'challenges.metricActivityCount' | 'challenges.metricStreak' | 'challenges.metricParkCourses' }[] = [
+	const METRICS: { id: ChallengeMetric; labelKey: 'challenges.metricDistance' | 'challenges.metricDuration' | 'challenges.metricVert' | 'challenges.metricActivityCount' | 'challenges.metricStreak' | 'challenges.metricParkCourses' | 'challenges.metricParks' }[] = [
 		{ id: 'distance', labelKey: 'challenges.metricDistance' },
 		{ id: 'duration', labelKey: 'challenges.metricDuration' },
 		{ id: 'vert', labelKey: 'challenges.metricVert' },
 		{ id: 'activity_count', labelKey: 'challenges.metricActivityCount' },
 		{ id: 'streak_days', labelKey: 'challenges.metricStreak' },
-		{ id: 'park_courses', labelKey: 'challenges.metricParkCourses' }
+		{ id: 'park_courses', labelKey: 'challenges.metricParkCourses' },
+		{ id: 'parks', labelKey: 'challenges.metricParks' }
 	];
 	const SCOPES: { id: ChallengeScope; labelKey: 'challenges.scopeIndividual' | 'challenges.scopeClubVsClub' | 'challenges.scopeGroupGoal' }[] = [
 		{ id: 'individual', labelKey: 'challenges.scopeIndividual' },
@@ -75,6 +83,8 @@
 	);
 	let activityType = $state<ActivityType | ''>(untrack(() => existing?.activity_type ?? ''));
 	let clubId = $state<string>(untrack(() => existing?.club_id ?? ''));
+	let parkCollectionId = $state<string>(untrack(() => existing?.park_collection_id ?? ''));
+	const parkMetric = $derived(isParkChallengeMetric(metric));
 	let startsAt = $state(untrack(() => toLocalInput(existing?.starts_at, 0)));
 	let endsAt = $state(untrack(() => toLocalInput(existing?.ends_at, 30)));
 	let isPublic = $state(untrack(() => existing?.is_public ?? true));
@@ -125,6 +135,8 @@
 				return m('challenges.goalSuffixDays');
 			case 'courses':
 				return m('challenges.goalSuffixCourses');
+			case 'parks':
+				return m('challenges.goalSuffixParks');
 		}
 	});
 
@@ -156,6 +168,25 @@
 			})
 			.catch(() => {
 				adminClubs = [];
+			});
+	});
+
+	// The CHECK refuses a collection on any other metric, so the read is made
+	// once the first time a park metric is picked and the choice is dropped
+	// when the author leaves it.
+	let collections = $state<ParkCollection[] | null>(null);
+	$effect(() => {
+		if (!parkMetric) {
+			parkCollectionId = '';
+			return;
+		}
+		if (collections !== null) return;
+		fetchParkCollections()
+			.then((rows) => {
+				collections = rows.filter((c) => c.is_active);
+			})
+			.catch(() => {
+				collections = [];
 			});
 	});
 
@@ -220,6 +251,7 @@
 					goal_value: goal,
 					activity_type: activityType || null,
 					club_id: scope === 'club_vs_club' ? null : clubId || null,
+					park_collection_id: parkMetric ? parkCollectionId || null : null,
 					starts_at: new Date(startsAt).toISOString(),
 					ends_at: new Date(endsAt).toISOString(),
 					is_public: isPublic
@@ -286,6 +318,26 @@
 			<span class="field-hint" id="challenge-scope-hint">{m('challenges.scopeHint')}</span>
 		</div>
 	</div>
+
+	{#if parkMetric && collections && collections.length > 0}
+		<div class="field">
+			<label>
+				{m('challenges.collectionLabel')}
+				<select
+					bind:value={parkCollectionId}
+					disabled={!!existing}
+					aria-describedby="challenge-collection-hint"
+					data-testid="challenge-collection"
+				>
+					<option value="">{m('challenges.collectionAny')}</option>
+					{#each collections as c (c.id)}
+						<option value={c.id}>{c.title}</option>
+					{/each}
+				</select>
+			</label>
+			<span class="field-hint" id="challenge-collection-hint">{m('challenges.collectionHint')}</span>
+		</div>
+	{/if}
 
 	<div class="row-2">
 		<div class="field">

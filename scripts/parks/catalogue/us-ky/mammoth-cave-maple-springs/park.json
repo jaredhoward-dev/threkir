@@ -5,6 +5,7 @@
   "kind": "park",
   "agency": "nps",
   "nps_park_code": "maca",
+  "designation": "national_park",
   "region_code": "US-KY",
   "country_code": "US",
   "timezone": "America/Chicago",

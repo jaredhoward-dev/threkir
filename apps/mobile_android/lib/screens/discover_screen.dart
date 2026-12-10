@@ -3,13 +3,17 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:intl/intl.dart';
 import 'package:ui_kit/ui_kit.dart'
     show ActiveFilter, AppInsets, AppSearchField, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, StatusPill, buildChoiceChip, showFilterSheet;
 
 import '../fab_clearance.dart';
+import '../geocoding.dart' show GeocodedPlace, geocodePlace;
+import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
+import '../preferences.dart' show compactDistanceForPref;
 import '../social_service.dart';
 import '../widgets/error_state.dart';
 import 'event_detail_screen.dart';
@@ -26,10 +30,17 @@ class DiscoverScreen extends StatefulWidget {
   final ApiClient api;
   final SocialService social;
 
+  /// Test seams for Near me and the place field; production reads the best
+  /// place the app knows and geocodes through the configured provider.
+  final Future<KnownPlace?> Function()? locate;
+  final Future<GeocodedPlace?> Function(String term)? geocoder;
+
   const DiscoverScreen({
     super.key,
     required this.api,
     required this.social,
+    this.locate,
+    this.geocoder,
   });
 
   @override
@@ -50,6 +61,16 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   String _time = '';
   String _paid = '';
 
+  /// The club-point centroid the RPC ranks by, the geocoded place's radius
+  /// (null for Near me, so the RPC's default applies) and the active chip's
+  /// value. Nothing here is stored or sent anywhere but the search.
+  KnownPlace? _center;
+  double? _radiusM;
+  String _nearLabel = '';
+  String? _nearError;
+  bool _locating = false;
+  final _nearCtl = TextEditingController();
+
   bool _loading = true;
   bool _error = false;
   List<PublicEventResult> _results = const [];
@@ -64,6 +85,7 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
   void dispose() {
     _debounce?.cancel();
     _searchCtl.dispose();
+    _nearCtl.dispose();
     super.dispose();
   }
 
@@ -86,6 +108,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         byday: _byday.isEmpty ? null : _byday,
         time: _time.isEmpty ? null : _time,
         paid: _paid.isEmpty ? null : _paid,
+        center: _center,
+        radiusM: _radiusM,
       );
       if (!mounted || gen != _searchGen) return;
       setState(() {
@@ -210,7 +234,8 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _cadence.isNotEmpty ||
       _byday.isNotEmpty ||
       _time.isNotEmpty ||
-      _paid.isNotEmpty;
+      _paid.isNotEmpty ||
+      _center != null;
 
   void _set(VoidCallback change) {
     setState(change);
@@ -227,12 +252,86 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
       _byday = '';
       _time = '';
       _paid = '';
+      _clearNearState();
     });
   }
 
-  /// Search, the category as the quick chips, and cadence, weekday, time of
-  /// day and price in the Filters sheet, each shown as a removable chip while
-  /// it is on. The always-open block of a field, two chip rows and three
+  void _clearNearState() {
+    _nearCtl.clear();
+    _center = null;
+    _radiusM = null;
+    _nearLabel = '';
+    _nearError = null;
+  }
+
+  void _clearNear() => _set(_clearNearState);
+
+  Future<void> _nearMe() async {
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _locating = true;
+      _nearError = null;
+    });
+    KnownPlace? place;
+    try {
+      place = await (widget.locate ?? bestKnownPlace)();
+    } catch (e) {
+      debugPrint('discover: near me failed: $e');
+    }
+    if (!mounted) return;
+    if (place == null) {
+      setState(() {
+        _locating = false;
+        _nearError = l10n.discoverNearUnavailable;
+      });
+      return;
+    }
+    _set(() {
+      _locating = false;
+      _nearCtl.clear();
+      _center = place;
+      _radiusM = null;
+      _nearLabel = l10n.discoverNearMe;
+    });
+  }
+
+  Future<void> _nearPlace(String raw) async {
+    final l10n = AppLocalizations.of(context);
+    final term = raw.trim();
+    if (term.isEmpty) {
+      if (_center != null) _clearNear();
+      return;
+    }
+    setState(() {
+      _locating = true;
+      _nearError = null;
+    });
+    GeocodedPlace? place;
+    try {
+      place = await (widget.geocoder ??
+          (q) => geocodePlace(q, apiKey: dotenv.env['MAPTILER_KEY'] ?? ''))(term);
+    } catch (e) {
+      debugPrint('discover: geocode failed: $e');
+    }
+    if (!mounted) return;
+    if (place == null) {
+      setState(() {
+        _locating = false;
+        _nearError = l10n.discoverNearNoMatch;
+      });
+      return;
+    }
+    _set(() {
+      _locating = false;
+      _center = (lat: place!.lat, lng: place.lng);
+      _radiusM = place.radiusM;
+      _nearLabel = term;
+    });
+  }
+
+  /// Search, the category as the quick chips, and near (me or a typed place,
+  /// decisions § 2912), cadence, weekday, time of day and price in the
+  /// Filters sheet, each shown as a removable chip while it is on. The always-open block of a field, two chip rows and three
   /// dropdowns took the first screen before any result (issue #1374).
   FilterBar _filterBar(AppLocalizations l10n) {
     ActiveFilter active(String label, VoidCallback onRemove) => ActiveFilter(
@@ -250,6 +349,9 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
         active(_timeFilterLabel(l10n, _time), () => _set(() => _time = '')),
       if (_paid.isNotEmpty)
         active(_priceFilterLabel(l10n, _paid), () => _set(() => _paid = '')),
+      if (_center != null)
+        active(l10n.commonLabelValue(l10n.discoverNearLabel, _nearLabel),
+            _clearNear),
     ];
     return FilterBar(
       key: const ValueKey('events-filter-bar'),
@@ -321,6 +423,10 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
                 ],
               ),
             );
+        Future<void> afterNear(Future<void> action) async {
+          await action;
+          if (sheetContext.mounted) setSheet(() {});
+        }
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -352,6 +458,73 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
               _paid,
               (v) => _priceFilterLabel(l10n, v),
               (v) => _set(() => _paid = v),
+            ),
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpace.md),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(l10n.discoverNearLabel,
+                      style: theme.textTheme.titleSmall),
+                  const SizedBox(height: AppSpace.sm),
+                  // semantics-children: names the group of near chips; each chip stays its own choice
+                  Semantics(
+                    container: true,
+                    label: l10n.discoverNearLabel,
+                    child: Wrap(
+                      spacing: AppSpace.sm,
+                      children: [
+                        ChoiceChip(
+                          key: const Key('discover-near-anywhere'),
+                          label: Text(l10n.discoverNearAnywhere),
+                          selected: _center == null,
+                          onSelected: (_) {
+                            if (_center != null) _clearNear();
+                            setSheet(() {});
+                          },
+                        ),
+                        ChoiceChip(
+                          key: const Key('discover-near-me'),
+                          label: Text(l10n.discoverNearMe),
+                          selected: _center != null &&
+                              _nearLabel == l10n.discoverNearMe,
+                          onSelected: _locating
+                              ? null
+                              : (_) {
+                                  setSheet(() {});
+                                  afterNear(_nearMe());
+                                },
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: AppSpace.sm),
+                  TextField(
+                    key: const Key('discover-near-place'),
+                    controller: _nearCtl,
+                    textInputAction: TextInputAction.search,
+                    decoration: InputDecoration(
+                      hintText: l10n.discoverNearPlaceholder,
+                      prefixIcon: const Icon(Icons.place),
+                      isDense: true,
+                    ),
+                    onSubmitted: (v) {
+                      setSheet(() {});
+                      afterNear(_nearPlace(v));
+                    },
+                  ),
+                  if (_nearError != null)
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpace.sm),
+                      child: Text(
+                        _nearError!,
+                        key: const Key('discover-near-error'),
+                        style: theme.textTheme.bodySmall
+                            ?.copyWith(color: theme.colorScheme.error),
+                      ),
+                    ),
+                ],
+              ),
             ),
           ],
         );
@@ -395,8 +568,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
             title: (results[i].discipline?.isNotEmpty ?? false)
                 ? results[i].discipline!
                 : results[i].title,
-            meta:
-                '${_categoryLabel(l10n, results[i].category)} · ${_cadenceLabel(l10n, results[i])}',
+            meta: [
+              _categoryLabel(l10n, results[i].category),
+              _cadenceLabel(l10n, results[i]),
+              if (results[i].distanceM case final d?)
+                l10n.discoverDistanceAway(compactDistanceForPref(d)),
+            ].join(' · '),
             price: _priceLabel(l10n, results[i]),
             free: results[i].priceCents == null,
             onTap: () => _openEvent(results[i]),

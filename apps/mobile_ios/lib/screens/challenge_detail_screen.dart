@@ -1,10 +1,14 @@
+import 'package:api_client/api_client.dart' show ApiClient;
+import 'package:core_models/core_models.dart' show ParkCollection;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../challenge_list.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../leaderboard_standing.dart';
+import '../screen_names.dart';
 import '../social_service.dart';
+import 'collection_checklist_screen.dart';
 import '../widgets/challenge_invite_card.dart';
 import '../widgets/challenge_progress_bar.dart';
 import '../widgets/confirm_destructive.dart';
@@ -21,8 +25,13 @@ class ChallengeDetailScreen extends StatefulWidget {
   /// The creator's `ref` the share link that opened this carried; a join
   /// made here is attributed to it (decisions § 2268).
   final String? shareRef;
+  final ApiClient? api;
   const ChallengeDetailScreen(
-      {super.key, required this.social, required this.challengeId, this.shareRef});
+      {super.key,
+      required this.social,
+      required this.challengeId,
+      this.shareRef,
+      this.api});
 
   @override
   State<ChallengeDetailScreen> createState() => _ChallengeDetailScreenState();
@@ -33,6 +42,7 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
   List<ChallengeLeaderboardEntry> _board = const [];
   Map<String, String> _clubNames = const {};
   bool _loaded = false;
+  ParkCollection? _collection;
   bool _notFound = false;
   bool _loadError = false;
   bool _busy = false;
@@ -63,9 +73,22 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
         final clubs = await widget.social.fetchMyClubs();
         clubNames = {for (final cl in clubs) cl.row.id: cl.row.name};
       }
+      ParkCollection? collection;
+      if (c.parkCollectionId != null) {
+        // L4 auxiliary: a missing collection leaves the line without its name.
+        try {
+          final rows = await (widget.api ?? ApiClient()).fetchParkCollections();
+          for (final r in rows) {
+            if (r.id == c.parkCollectionId) collection = r;
+          }
+        } catch (e) {
+          debugPrint('challenge detail: collection load failed: $e');
+        }
+      }
       if (!mounted) return;
       setState(() {
         _challenge = c;
+        _collection = collection;
         _board = board;
         _clubNames = clubNames;
         _loaded = true;
@@ -141,6 +164,21 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
     }
   }
 
+  /// "N of M parks", the collection's title, or both joined by a middle dot.
+  /// Without a goal the progress bar already counts the parks, so the line
+  /// carries only the title.
+  String _parksLine(AppLocalizations l10n, ChallengeView c) {
+    final parts = <String>[];
+    final goal = c.goalValue;
+    if (c.joined && goal != null) {
+      parts.add(
+          l10n.challengesParksProgress((c.myValue ?? 0).round(), goal.round()));
+    }
+    final title = _collection?.title;
+    if (title != null) parts.add(title);
+    return parts.join(' · ');
+  }
+
   String _windowLabel(AppLocalizations l10n, ChallengeView c) {
     final now = DateTime.now();
     if (now.isAfter(c.endsAt)) return l10n.challengesEnded;
@@ -201,13 +239,42 @@ class _ChallengeDetailScreenState extends State<ChallengeDetailScreen> {
                           ? Text(c.description!)
                           : null,
                       children: [
-                        if (c.metric == 'park_courses' &&
+                        if (isParkChallengeMetric(c.metric) &&
                             c.parkRegionCode != null) ...[
                           const SizedBox(height: 8),
                           Text(
                             l10n.challengesParkRegion(c.parkRegionCode!),
                             key: const Key('challenge-park-region'),
                           ),
+                        ],
+                        if (c.metric == 'parks' &&
+                            (_collection != null ||
+                                (c.joined && c.goalValue != null))) ...[
+                          const SizedBox(height: 8),
+                          _collection == null
+                              ? Text(
+                                  _parksLine(l10n, c),
+                                  key: const Key('challenge-parks-line'),
+                                )
+                              : InkWell(
+                                  key: const Key('challenge-collection-link'),
+                                  onTap: () => Navigator.of(context).push(
+                                    MaterialPageRoute<void>(
+                                      settings: ScreenName.collection.settings,
+                                      builder: (_) => CollectionChecklistScreen(
+                                        api: widget.api ?? ApiClient(),
+                                        collection: _collection!,
+                                      ),
+                                    ),
+                                  ),
+                                  child: Text(
+                                    _parksLine(l10n, c),
+                                    key: const Key('challenge-parks-line'),
+                                    style: TextStyle(
+                                      color: Theme.of(context).colorScheme.primary,
+                                    ),
+                                  ),
+                                ),
                         ],
                         if (c.joined && c.scope != 'club_vs_club') ...[
                           const SizedBox(height: 16),

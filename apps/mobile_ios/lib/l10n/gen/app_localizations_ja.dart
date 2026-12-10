@@ -5757,6 +5757,29 @@ class AppLocalizationsJa extends AppLocalizations {
   String get discoverPaid => '有料';
 
   @override
+  String get discoverNearLabel => '近く';
+
+  @override
+  String get discoverNearPlaceholder => '場所の近く…';
+
+  @override
+  String get discoverNearMe => '現在地の近く';
+
+  @override
+  String get discoverNearAnywhere => 'どこでも';
+
+  @override
+  String get discoverNearNoMatch => 'その場所は見つかりませんでした。';
+
+  @override
+  String get discoverNearUnavailable => '現在地を特定できませんでした。代わりに場所を入力してください。';
+
+  @override
+  String discoverDistanceAway(String distance) {
+    return '$distance先';
+  }
+
+  @override
   String get discoverLoading => '検索中…';
 
   @override
@@ -14986,7 +15009,39 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get challengesMetricParks => '公園';
+
+  @override
+  String challengesUnitParks(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$nか所の公園',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get challengesGoalSuffixCourses => 'コース';
+
+  @override
+  String get challengesGoalSuffixParks => 'か所の公園';
+
+  @override
+  String get challengesCollectionLabel => '公園コレクション';
+
+  @override
+  String get challengesCollectionAny => 'すべての公園';
+
+  @override
+  String challengesParksProgress(int n, int m) {
+    String _temp0 = intl.Intl.pluralLogic(
+      m,
+      locale: localeName,
+      other: '$m 公園',
+    );
+    return '$_temp0中 $n';
+  }
 
   @override
   String challengesParkRegion(String region) {
@@ -16043,6 +16098,30 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get badgesParkMonths24Desc => '異なる24か月で公園コースを完走';
+
+  @override
+  String get badgesParkCollection25Label => 'コレクション開始';
+
+  @override
+  String get badgesParkCollection25Desc => '公園コレクションの公園の4分の1で公園コースを完走';
+
+  @override
+  String get badgesParkCollection50Label => 'コレクション半分';
+
+  @override
+  String get badgesParkCollection50Desc => '公園コレクションの公園の半分で公園コースを完走';
+
+  @override
+  String get badgesParkCollection75Label => 'コレクション4分の3';
+
+  @override
+  String get badgesParkCollection75Desc => '公園コレクションの公園の4分の3で公園コースを完走';
+
+  @override
+  String get badgesParkCollection100Label => 'コレクション達成';
+
+  @override
+  String get badgesParkCollection100Desc => '公園コレクションのすべての公園で公園コースを完走';
 
   @override
   String get racePredictorTitle => 'レースタイム予測';
@@ -23681,6 +23760,81 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get updateStoreFailed =>
       'ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。';
+
+  @override
+  String get collectionsTitle => 'コレクション';
+
+  @override
+  String get collectionsAll => 'すべてのコレクション';
+
+  @override
+  String get collectionsLoading => 'コレクションを読み込んでいます…';
+
+  @override
+  String get collectionsFailed => 'コレクションを読み込めませんでした。接続を確認してもう一度お試しください。';
+
+  @override
+  String get collectionsEmptyTitle => 'コレクションはまだありません';
+
+  @override
+  String get collectionsEmptyBody =>
+      '達成していく公園のコレクションがここに表示されます。それまでは「レースとコース」から公園のコースを走ってみましょう。';
+
+  @override
+  String collectionsProgress(int done, int total) {
+    return '$total のうち $done';
+  }
+
+  @override
+  String get collectionsProgressFailed => '進捗を読み込めませんでした。';
+
+  @override
+  String get collectionsSignIn => 'サインインすると、走った公園が表示されます。';
+
+  @override
+  String get collectionsClosedForNow => '現在は閉鎖中';
+
+  @override
+  String get collectionsUnitDone => '達成';
+
+  @override
+  String collectionsPartOf(String collections) {
+    return '所属コレクション：$collections';
+  }
+
+  @override
+  String get collectionsChecklistEmpty => 'このコレクションにはまだ公園がありません。';
+
+  @override
+  String get collectionsNearTitle => '近くの公園';
+
+  @override
+  String get collectionsNearIntro => 'この端末が既に知っている場所から端末上で計算します。何も保存されません。';
+
+  @override
+  String get collectionsNearLocating => '現在地を探しています…';
+
+  @override
+  String get collectionsNearRadius => '範囲';
+
+  @override
+  String get collectionsNearUnknown => '現在地を特定できませんでした。';
+
+  @override
+  String get collectionsNearRetry => '再試行';
+
+  @override
+  String collectionsNearEmpty(String radius) {
+    return '$radius以内にコースのある公園はありません。';
+  }
+
+  @override
+  String collectionsNearAway(String distance) {
+    return '$distance先';
+  }
+
+  @override
+  String get collectionsNearParksFailed => '公園を読み込めませんでした。';
 
   @override
   String get exploreShowAllParks => 'すべての公園を表示';

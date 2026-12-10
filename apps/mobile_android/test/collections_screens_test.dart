@@ -1,0 +1,290 @@
+// ignore_for_file: avoid_relative_lib_imports
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/screens/collection_checklist_screen.dart';
+import '../lib/screens/collections_screen.dart';
+import 'worst_case_layout.dart';
+
+const _national = ParkCollection(
+  id: 'c1',
+  slug: 'national-parks',
+  title: 'National parks',
+  description: 'Run a course in every national park.',
+);
+const _virginia = ParkCollection(id: 'c2', slug: 'virginia', title: 'Virginia parks');
+
+ParkRow _park(String id, String name,
+        {String? unitName, double? lat, double? lng}) =>
+    ParkRow(
+      id: id,
+      slug: id,
+      name: name,
+      centroidLat: lat,
+      centroidLng: lng,
+      agency: 'nps',
+      regionCode: 'US-VA',
+      countryCode: 'US',
+      timezone: 'America/New_York',
+      isActive: true,
+      createdAt: DateTime.utc(2026),
+      kind: 'park',
+      unitName: unitName,
+    );
+
+ParkCollectionUnitRow _unit(String unitKey, String parkId,
+        {bool open = true, String collection = 'c1'}) =>
+    ParkCollectionUnitRow(
+      collectionId: collection,
+      collectionSlug: collection,
+      unitKey: unitKey,
+      parkId: parkId,
+      hasOpenCourse: open,
+    );
+
+final _parks = [
+  ParkListing(park: _park('yell-1', 'Old Faithful, Yellowstone', unitName: 'Yellowstone', lat: 44.46, lng: -110.83), season: 2026, month: 6),
+  ParkListing(park: _park('yell-2', 'Canyon, Yellowstone', unitName: 'Yellowstone', lat: 44.73, lng: -110.49), season: 2026, month: 6),
+  ParkListing(park: _park('shen', 'Shenandoah National Park With A Very Long Name Indeed', lat: 38.29, lng: -78.68), season: 2026, month: 6),
+  ParkListing(park: _park('acad', 'Acadia', lat: 44.34, lng: -68.27), season: 2026, month: 6),
+];
+final _units = [
+  _unit('nps:yell', 'yell-1'),
+  _unit('nps:yell', 'yell-2'),
+  _unit('park:shen', 'shen'),
+  _unit('park:acad', 'acad', open: false),
+  _unit('park:shen', 'shen', collection: 'c2'),
+];
+const _ticks = [
+  ParkCollectionTickRow(
+      collectionId: 'c1', unitKey: 'nps:yell', doneAt: '2026-05-01T10:00:00Z', parkId: 'yell-2'),
+];
+
+class _FakeApi extends ApiClient {
+  final bool signedIn;
+  final bool failCollections;
+  final bool failTicks;
+  final bool failParks;
+  final List<ParkCollection> collections;
+
+  _FakeApi({
+    this.signedIn = true,
+    this.failCollections = false,
+    this.failTicks = false,
+    this.failParks = false,
+    this.collections = const [_national, _virginia],
+  });
+
+  @override
+  String? get userId => signedIn ? 'u1' : null;
+
+  @override
+  Future<List<ParkCollection>> fetchParkCollections() async {
+    if (failCollections) throw StateError('down');
+    return collections;
+  }
+
+  @override
+  Future<List<ParkCollectionUnitRow>> fetchParkCollectionUnits() async {
+    if (failCollections) throw StateError('down');
+    return _units;
+  }
+
+  @override
+  Future<List<ParkCollectionTickRow>> fetchParkCollectionTicks() async {
+    if (failTicks) throw StateError('down');
+    return signedIn ? _ticks : const [];
+  }
+
+  @override
+  Future<List<ParkListing>> fetchParks() async {
+    if (failParks) throw StateError('down');
+    return _parks;
+  }
+}
+
+Future<({double lat, double lng})?> _nearShenandoah() async =>
+    (lat: 38.5, lng: -78.68);
+
+Widget _app(Widget home, {Locale? locale}) => MaterialApp(
+      locale: locale,
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: home,
+    );
+
+void main() {
+  group('CollectionsScreen', () {
+    testWidgets('lists every collection with the reader\'s progress',
+        (tester) async {
+      await tester.pumpWidget(_app(CollectionsScreen(api: _FakeApi())));
+      await tester.pumpAndSettle();
+      expect(find.text('National parks'), findsOneWidget);
+      expect(find.text('Run a course in every national park.'), findsOneWidget);
+      expect(find.text('1 of 2'), findsOneWidget);
+      expect(find.text('0 of 1'), findsOneWidget);
+    });
+
+    testWidgets('a failed ticks read keeps the list and says so',
+        (tester) async {
+      await tester.pumpWidget(
+          _app(CollectionsScreen(api: _FakeApi(failTicks: true))));
+      await tester.pumpAndSettle();
+      expect(find.text('National parks'), findsOneWidget);
+      expect(find.text("Progress couldn't load."), findsNWidgets(2));
+    });
+
+    testWidgets('a failed read shows the error state with a retry',
+        (tester) async {
+      await tester.pumpWidget(
+          _app(CollectionsScreen(api: _FakeApi(failCollections: true))));
+      await tester.pumpAndSettle();
+      expect(find.textContaining("Couldn't load collections"), findsOneWidget);
+    });
+
+    testWidgets('no collection committed is an empty state with a next step',
+        (tester) async {
+      await tester.pumpWidget(
+          _app(CollectionsScreen(api: _FakeApi(collections: const []))));
+      await tester.pumpAndSettle();
+      expect(find.text('No collections yet'), findsOneWidget);
+      expect(find.textContaining('Races & courses'), findsOneWidget);
+    });
+
+    testWidgets('a tapped collection opens its checklist', (tester) async {
+      await tester.pumpWidget(_app(CollectionsScreen(api: _FakeApi())));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('collection-national-parks')));
+      await tester.pumpAndSettle();
+      expect(find.byType(CollectionChecklistScreen), findsOneWidget);
+      expect(find.byKey(const Key('collection-unit-nps:yell')), findsOneWidget);
+    });
+
+    testWidgets('Parks near you lists the parks inside the radius, nearest '
+        'first, with how far, and opens one', (tester) async {
+      await tester.pumpWidget(_app(
+          CollectionsScreen(api: _FakeApi(), locate: _nearShenandoah)));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.text('Parks near you'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-shen')), findsOneWidget);
+      expect(find.textContaining('23 km away'), findsOneWidget);
+      expect(find.byKey(const Key('collections-near-acad')), findsNothing);
+      expect(find.byKey(const Key('collections-near-empty')), findsNothing);
+    });
+
+    testWidgets('a wider radius takes in a farther park', (tester) async {
+      await tester.pumpWidget(_app(CollectionsScreen(
+        api: _FakeApi(),
+        locate: () async => (lat: 37.4, lng: -78.68),
+      )));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.text('Parks near you'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-empty')), findsOneWidget);
+      expect(find.textContaining('within 50 km'), findsOneWidget);
+      await tester.tap(find.byKey(const Key('collections-near-radius-100')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-shen')), findsOneWidget);
+      expect(find.byKey(const Key('collections-near-empty')), findsNothing);
+    });
+
+    testWidgets('no known place says so with a retry, never a prompt',
+        (tester) async {
+      var asked = 0;
+      await tester.pumpWidget(_app(CollectionsScreen(
+        api: _FakeApi(),
+        locate: () async {
+          asked += 1;
+          return asked == 1 ? null : (lat: 38.5, lng: -78.68);
+        },
+      )));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.text('Parks near you'), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.text("Couldn't work out where you are."), findsOneWidget);
+      await tester.tap(find.byKey(const Key('collections-near-retry')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-near-shen')), findsOneWidget);
+    });
+
+    testWidgets('a failed parks read keeps the collections and says so',
+        (tester) async {
+      await tester.pumpWidget(_app(CollectionsScreen(
+          api: _FakeApi(failParks: true), locate: _nearShenandoah)));
+      await tester.pumpAndSettle();
+      expect(find.text('National parks'), findsOneWidget);
+      await tester.scrollUntilVisible(
+          find.text("Couldn't load the parks."), 200,
+          scrollable: find.byType(Scrollable).first);
+      expect(find.text("Couldn't load the parks."), findsOneWidget);
+    });
+
+    worstCaseTestWidgets('Collections list', (tester, locale) async {
+      await tester.pumpWidget(_app(
+          CollectionsScreen(api: _FakeApi(), locate: _nearShenandoah),
+          locale: locale));
+      await tester.pumpAndSettle();
+    });
+
+    worstCaseTestWidgets('Collections list empty', (tester, locale) async {
+      await tester.pumpWidget(_app(
+          CollectionsScreen(api: _FakeApi(collections: const [])),
+          locale: locale));
+      await tester.pumpAndSettle();
+    });
+  });
+
+  group('CollectionChecklistScreen', () {
+    testWidgets('names units, ticks the done one and marks a closed one',
+        (tester) async {
+      await tester.pumpWidget(_app(
+          CollectionChecklistScreen(api: _FakeApi(), collection: _national)));
+      await tester.pumpAndSettle();
+      expect(find.text('1 of 2'), findsOneWidget);
+      expect(find.text('Yellowstone'), findsOneWidget);
+      expect(find.text('Old Faithful, Yellowstone'), findsNothing);
+      expect(find.text('Acadia'), findsOneWidget);
+      expect(find.text('Closed for now'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
+      expect(find.byIcon(Icons.radio_button_unchecked), findsNWidgets(2));
+      expect(find.byKey(const Key('collection-sign-in')), findsNothing);
+    });
+
+    testWidgets('signed out shows the sign-in line and no ticks',
+        (tester) async {
+      await tester.pumpWidget(_app(CollectionChecklistScreen(
+          api: _FakeApi(signedIn: false), collection: _national)));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collection-sign-in')), findsOneWidget);
+      expect(find.text('0 of 2'), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+    });
+
+    testWidgets('a failed ticks read keeps the checklist and says so',
+        (tester) async {
+      await tester.pumpWidget(_app(CollectionChecklistScreen(
+          api: _FakeApi(failTicks: true), collection: _national)));
+      await tester.pumpAndSettle();
+      expect(find.text('Yellowstone'), findsOneWidget);
+      expect(find.text("Progress couldn't load."), findsOneWidget);
+    });
+
+    worstCaseTestWidgets('Collection checklist', (tester, locale) async {
+      await tester.pumpWidget(_app(
+          CollectionChecklistScreen(
+              api: _FakeApi(signedIn: false), collection: _national),
+          locale: locale));
+      await tester.pumpAndSettle();
+    });
+  });
+}

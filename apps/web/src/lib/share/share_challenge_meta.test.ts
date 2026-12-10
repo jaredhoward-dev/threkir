@@ -37,6 +37,16 @@ test('the goal reads the same for every crawler, per metric', () => {
 	assert.equal(challengeGoalStable({ metric: 'distance', goal_value: null }), '');
 });
 
+test('a parks goal is counted in parks, singular and plural', () => {
+	assert.equal(challengeGoalStable({ metric: 'parks', goal_value: 1 }), '1 park');
+	assert.equal(challengeGoalStable({ metric: 'parks', goal_value: 3 }), '3 parks');
+	assert.equal(challengeGoalStable({ metric: 'park_courses', goal_value: 3 }), '3 park courses');
+	assert.equal(
+		buildChallengeShareDescription({ ...base, metric: 'parks', goal_value: 5 }),
+		'A running challenge on Threkir: Goal 5 parks · 1 Nov 2026 – 30 Nov 2026.',
+	);
+});
+
 test('the window and the fallback description name the goal and dates', () => {
 	assert.equal(challengeWindowStable(base), '1 Nov 2026 – 30 Nov 2026');
 	assert.equal(

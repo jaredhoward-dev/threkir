@@ -119,6 +119,7 @@ test('overpassQuery scopes to a boundary or a radius, and refuses anything else'
 		/way\(area\.park\)\[highway~"\^\(motorway\|trunk\|primary\|secondary\|tertiary\|unclassified\|residential\|service\)\$"\]\[~"\^\(motorcar\|motor_vehicle\|vehicle\|access\)\$"~"\^no\$"\];/,
 		'roads with a motor-access key set to no, for classifyWay to decide',
 	);
+	assert.match(byBoundary, /out skel qt;\nnwr\(area\.park\)\[amenity=parking\];\nout center;$/, 'public car parks, after the network, at their centres');
 	assert.match(overpassQuery({ boundary: 'way/42' }), /^\[out:json\]\[timeout:120\];\nway\(42\);/);
 	assert.match(overpassQuery({ around: { lat: 37.5, lng: -77.5, radiusM: 1500.4 } }), /way\(around:1500,37\.5,-77\.5\)/);
 	assert.throws(() => overpassQuery({ boundary: 'node/1' }), /relation\/<id> or way\/<id>/);
@@ -134,8 +135,27 @@ test('parseOverpass reads ways and nodes and skips malformed elements', () => {
 			{ type: 'node', id: 2, lat: 'x', lon: 2 },
 		],
 	});
-	assert.deepEqual(parsed, { ways: [{ id: 5, nodes: [1, 2], tags: { highway: 'path' } }], nodes: { 1: { lat: 1, lon: 2 } } });
+	assert.deepEqual(parsed, { ways: [{ id: 5, nodes: [1, 2], tags: { highway: 'path' } }], nodes: { 1: { lat: 1, lon: 2 } }, lots: [] });
 	assert.throws(() => parseOverpass({}), /no elements/);
+});
+
+test('parseOverpass keeps public car parks at their centre, never as ways or nodes of the network', () => {
+	const parsed = parseOverpass({
+		elements: [
+			{ type: 'way', id: 7, nodes: [1, 2, 3, 1], center: { lat: 1.5, lon: 2.5 }, tags: { amenity: 'parking' } },
+			{ type: 'way', id: 8, nodes: [4, 5, 6, 4], center: { lat: 1, lon: 1 }, tags: { amenity: 'parking', access: 'private' } },
+			{ type: 'node', id: 9, lat: 3, lon: 4, tags: { amenity: 'parking' } },
+			{ type: 'way', id: 10, geometry: [{ lat: 0, lon: 0 }, { lat: 0, lon: 2 }, { lat: 2, lon: 2 }, { lat: 2, lon: 0 }], tags: { amenity: 'parking', fee: 'yes' } },
+			{ type: 'way', id: 11, nodes: [1, 2], tags: { amenity: 'parking' } },
+		],
+	});
+	assert.deepEqual(parsed.ways, []);
+	assert.deepEqual(parsed.nodes, {});
+	assert.deepEqual(parsed.lots, [
+		{ id: 'way/7', lat: 1.5, lng: 2.5, tags: { amenity: 'parking' } },
+		{ id: 'node/9', lat: 3, lng: 4, tags: { amenity: 'parking' } },
+		{ id: 'way/10', lat: 1, lng: 1, tags: { amenity: 'parking', fee: 'yes' } },
+	], 'a private lot is no lot, and one with neither centre nor geometry has no place');
 });
 
 test('a ring with no junction becomes one edge of its full length', () => {

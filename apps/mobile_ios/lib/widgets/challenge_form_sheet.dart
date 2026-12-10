@@ -1,5 +1,6 @@
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart'
-    show ActivityType, DistanceUnit;
+    show ActivityType, DistanceUnit, ParkCollection;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show FieldColumn;
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
@@ -27,6 +28,7 @@ const List<String> kChallengeMetrics = [
   'activity_count',
   'streak_days',
   'park_courses',
+  'parks',
 ];
 
 /// The scope vocabulary `challenges_scope_ck` admits.
@@ -57,6 +59,8 @@ String challengeGoalSuffix(
       return l10n.challengesSuffixDays;
     case ChallengeGoalUnit.courses:
       return l10n.challengesGoalSuffixCourses;
+    case ChallengeGoalUnit.parks:
+      return l10n.challengesGoalSuffixParks;
     case ChallengeGoalUnit.distance:
       return UnitFormat.distanceLabel(unit);
   }
@@ -73,6 +77,7 @@ String challengeGoalSuffix(
 Future<String?> showChallengeFormSheet(
   BuildContext context, {
   required SocialService social,
+  ApiClient? api,
 }) {
   final formKey = GlobalKey<_ChallengeFormState>();
   return showFullScreenForm<String>(
@@ -81,13 +86,14 @@ Future<String?> showChallengeFormSheet(
     title: AppLocalizations.of(context).challengesCreate,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,
-    builder: (_) => _ChallengeForm(key: formKey, social: social),
+    builder: (_) => _ChallengeForm(key: formKey, social: social, api: api),
   );
 }
 
 class _ChallengeForm extends StatefulWidget {
   final SocialService social;
-  const _ChallengeForm({super.key, required this.social});
+  final ApiClient? api;
+  const _ChallengeForm({super.key, required this.social, this.api});
 
   @override
   State<_ChallengeForm> createState() => _ChallengeFormState();
@@ -111,6 +117,9 @@ class _ChallengeFormState extends State<_ChallengeForm> {
   /// would offer a choice the server refuses.
   List<ClubView> _adminClubs = const [];
 
+  String? _parkCollectionId;
+  List<ParkCollection> _collections = const [];
+
   String? _titleError;
   String? _goalError;
   String? _windowError;
@@ -130,6 +139,18 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     _ends = DateTime(now.year, now.month, now.day + 30, now.hour, now.minute);
     _initialSnapshot = _snapshot();
     _loadClubs();
+    _loadCollections();
+  }
+
+  /// L4 auxiliary, like the clubs: a failed read leaves the picker absent.
+  Future<void> _loadCollections() async {
+    try {
+      final rows = await (widget.api ?? ApiClient()).fetchParkCollections();
+      if (!mounted) return;
+      setState(() => _collections = rows);
+    } catch (e) {
+      debugPrint('challenge form: collection load failed: $e');
+    }
   }
 
   /// L4 auxiliary: the club anchor is optional, so a failed read leaves the
@@ -152,6 +173,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
         _scope,
         _activityType ?? '',
         _clubId ?? '',
+        _parkCollectionId ?? '',
         _starts.toIso8601String(),
         _ends.toIso8601String(),
       ].join('|');
@@ -214,6 +236,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
     if (_metric == next) return;
     setState(() {
       _metric = next;
+      if (!isParkChallengeMetric(next)) _parkCollectionId = null;
       // The typed number meant the previous metric's unit; a 100 that meant
       // kilometres must not silently become 100 hours.
       _goal.clear();
@@ -284,6 +307,7 @@ class _ChallengeFormState extends State<_ChallengeForm> {
         goalValue: goal,
         activityType: _activityType,
         clubId: _clubId,
+        parkCollectionId: _parkCollectionId,
         startsAt: _starts,
         endsAt: _ends,
       );
@@ -409,6 +433,27 @@ class _ChallengeFormState extends State<_ChallengeForm> {
             ],
             onChanged: (v) => setState(() => _activityType = v),
           ),
+          if (isParkChallengeMetric(_metric) && _collections.isNotEmpty) ...[
+            DropdownButtonFormField<String?>(
+              key: const Key('challenge-collection'),
+              isExpanded: true,
+              initialValue: _parkCollectionId,
+              decoration:
+                  InputDecoration(labelText: l10n.challengesCollectionLabel),
+              items: [
+                DropdownMenuItem<String?>(
+                  value: null,
+                  child: Text(l10n.challengesCollectionAny),
+                ),
+                for (final c in _collections)
+                  DropdownMenuItem<String?>(
+                    value: c.id,
+                    child: Text(c.title),
+                  ),
+              ],
+              onChanged: (v) => setState(() => _parkCollectionId = v),
+            ),
+          ],
           if (_scope != 'club_vs_club' && _adminClubs.isNotEmpty) ...[
             DropdownButtonFormField<String?>(
               isExpanded: true,

@@ -19,6 +19,7 @@ import '../screens/park_courses_screen.dart';
 import '../screens/parks_screen.dart';
 import '../watch_park_courses.dart' show WatchParkCourses;
 import '../screen_names.dart';
+import 'collections_strip.dart';
 
 /// How many parks (and searched courses) the section lists in the All view;
 /// the parks map behind the heading's Map holds every one.
@@ -281,6 +282,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
             ),
           ),
         ),
+        SliverToBoxAdapter(child: CollectionsStrip(api: widget.api)),
         SliverList(
           delegate: SliverChildListDelegate(_body(l10n, theme, listing)),
         ),

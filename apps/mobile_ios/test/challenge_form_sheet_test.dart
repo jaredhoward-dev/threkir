@@ -10,6 +10,7 @@
 
 import 'dart:async';
 
+import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -31,6 +32,7 @@ class _Created {
   final num? goalValue;
   final String? activityType;
   final String? clubId;
+  final String? parkCollectionId;
   final DateTime startsAt;
   final DateTime endsAt;
   _Created({
@@ -41,6 +43,7 @@ class _Created {
     required this.goalValue,
     required this.activityType,
     required this.clubId,
+    this.parkCollectionId,
     required this.startsAt,
     required this.endsAt,
   });
@@ -51,10 +54,15 @@ class _FakeSocial extends SocialService {
   final Object? throwOnCreate;
   final Completer<void>? hold;
   final calls = <_Created>[];
-  _FakeSocial({this.clubs = const [], this.throwOnCreate, this.hold});
+  _FakeSocial({
+    this.clubs = const [],
+    this.throwOnCreate,
+    this.hold,
+  });
 
   @override
   Future<List<ClubView>> fetchMyClubs() async => clubs;
+
 
   @override
   Future<String> createChallenge({
@@ -68,6 +76,7 @@ class _FakeSocial extends SocialService {
     required DateTime startsAt,
     required DateTime endsAt,
     bool isPublic = true,
+    String? parkCollectionId,
   }) async {
     calls.add(_Created(
       title: title,
@@ -77,6 +86,7 @@ class _FakeSocial extends SocialService {
       goalValue: goalValue,
       activityType: activityType,
       clubId: clubId,
+      parkCollectionId: parkCollectionId,
       startsAt: startsAt,
       endsAt: endsAt,
     ));
@@ -113,6 +123,13 @@ ClubView _club(String id, String name, {String role = 'owner'}) => ClubView(
 
 String? resolved;
 
+List<ParkCollection> _collections = const [];
+
+class _FakeApi extends ApiClient {
+  @override
+  Future<List<ParkCollection>> fetchParkCollections() async => _collections;
+}
+
 Widget _host(SocialService social) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -121,7 +138,7 @@ Widget _host(SocialService social) => MaterialApp(
           builder: (ctx) => Center(
             child: ElevatedButton(
               onPressed: () async {
-                resolved = await showChallengeFormSheet(ctx, social: social);
+                resolved = await showChallengeFormSheet(ctx, social: social, api: _FakeApi());
               },
               child: const Text('open'),
             ),
@@ -138,8 +155,10 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _open(WidgetTester tester, SocialService social) async {
+Future<void> _open(WidgetTester tester, SocialService social,
+    {List<ParkCollection> collections = const []}) async {
   resolved = null;
+  _collections = collections;
   // A tall portrait surface: the form is longer than the default 800x600 test
   // window, and half of it would sit outside the render tree.
   tester.view.physicalSize = const Size(480, 1600);
@@ -553,6 +572,60 @@ void main() {
 
       expect(social.calls.single.scope, 'club_vs_club');
       expect(social.calls.single.clubId, isNull);
+    });
+  });
+
+  group('park collection picker', () {
+    const collections = [
+      ParkCollection(id: 'col-1', title: 'National parks', slug: 'national-parks'),
+    ];
+    final picker = find.byKey(const Key('challenge-collection'));
+
+    Future<void> pickCollection(WidgetTester tester) async {
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      await _tap(tester, picker);
+      await _tap(tester, find.text('National parks').last);
+    }
+
+    testWidgets('is absent on a distance challenge and shown for parks',
+        (tester) async {
+      await _open(tester, _FakeSocial(), collections: collections);
+
+      expect(picker, findsNothing);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      expect(picker, findsOneWidget);
+    });
+
+    testWidgets('is absent when no collection is active', (tester) async {
+      await _open(tester, _FakeSocial());
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Parks'));
+      expect(picker, findsNothing);
+    });
+
+    testWidgets('the chosen collection reaches the create call',
+        (tester) async {
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
+      await pickCollection(tester);
+      await tester.enterText(_title, 'Every park');
+      await _tap(tester, _submit);
+
+      expect(social.calls, hasLength(1));
+      expect(social.calls.single.metric, 'parks');
+      expect(social.calls.single.parkCollectionId, 'col-1');
+    });
+
+    testWidgets('leaving the park metrics drops the collection',
+        (tester) async {
+      final social = _FakeSocial();
+      await _open(tester, social, collections: collections);
+      await pickCollection(tester);
+      await _tap(tester, find.widgetWithText(ChoiceChip, 'Distance'));
+      await tester.enterText(_title, 'Far');
+      await _tap(tester, _submit);
+
+      expect(social.calls.single.metric, 'distance');
+      expect(social.calls.single.parkCollectionId, isNull);
     });
   });
 }

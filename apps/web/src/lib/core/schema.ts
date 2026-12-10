@@ -74,6 +74,7 @@ export const TABLES = {
 	global_segment_efforts: 'global_segment_efforts',
 	parks: 'parks',
 	park_courses: 'park_courses',
+	park_collections: 'park_collections',
 	gear: 'gear',
 	gear_wear_logs: 'gear_wear_logs',
 	gear_rotations: 'gear_rotations',

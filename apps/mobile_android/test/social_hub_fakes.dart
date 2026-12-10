@@ -112,6 +112,8 @@ class SocialHubFakeApi extends ApiClient {
     String? byday,
     String? paid,
     String? time,
+    ({double lat, double lng})? center,
+    double? radiusM,
     int limit = 60,
   }) async =>
       [

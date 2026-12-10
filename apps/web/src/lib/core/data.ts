@@ -58,6 +58,7 @@ import {
 	type PlanTargets,
 } from '../nutrition/meal_plan';
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
+import { isParkChallengeMetric } from '../social/challenge_collection';
 import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration';
 import { globalSegmentEffortRefusal, writeEffortsIsolatingRefusals } from '../segments/effort_bounds';
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
@@ -12074,6 +12075,39 @@ export async function fetchPark(regionCode: string, slug: string): Promise<Park 
 	return (data as unknown as Park | null) ?? null;
 }
 
+export type ParkCollection = Database['public']['Tables']['park_collections']['Row'];
+export type ParkCollectionUnit = Database['public']['Views']['park_collection_units']['Row'];
+export type ParkCollectionTick = Database['public']['Functions']['park_collection_ticks']['Returns'][number];
+
+/// Every active park collection, in its sort order. Throws on a failed read.
+export async function fetchParkCollections(): Promise<ParkCollection[]> {
+	const { data, error } = await supabase
+		.from(TABLES.park_collections)
+		.select('*')
+		.order('sort_order', { ascending: true })
+		.order('title', { ascending: true });
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
+/// The members of every collection (or of one, by slug): a row per park with
+/// the unit it belongs to. The view runs as the caller. Throws on a failed read.
+export async function fetchParkCollectionUnits(slug?: string): Promise<ParkCollectionUnit[]> {
+	let q = supabase.from('park_collection_units').select('*');
+	if (slug) q = q.eq('collection_slug', slug);
+	const { data, error } = await q;
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
+/// The signed-in reader's ticks across every collection, owner only (the RPC
+/// reads `auth.uid()`). Signed out, there are none. Throws on a failed read.
+export async function fetchParkCollectionTicks(): Promise<ParkCollectionTick[]> {
+	const { data, error } = await supabase.rpc('park_collection_ticks', undefined, { get: true });
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
 /// A park's courses with their catalogue segment, by slug. A course whose
 /// segment was pulled is dropped (RLS hides the segment). Throws on a failed read.
 export async function fetchParkCourses(parkId: string): Promise<ParkCourse[]> {
@@ -17104,6 +17138,30 @@ export async function fetchCoachEngagementWeeks(): Promise<CoachEngagementWeek[]
 	}));
 }
 
+/// The supply the Near you section draws on (issue #1596): whole-world counts
+/// of what `happening_near` can show, so the owner can see how much the blend
+/// leans on courses and routes at launch. Admin-only, 42501 otherwise.
+export interface NearYouSupply {
+	public_upcoming_events: number;
+	located_public_clubs: number;
+	upcoming_verified_races: number;
+	open_park_courses: number;
+	discoverable_routes: number;
+}
+
+export async function fetchNearYouSupply(): Promise<NearYouSupply> {
+	const { data, error } = await supabase.rpc('admin_near_you_supply', undefined, { get: true });
+	if (error) throw dbError(error);
+	const r = (data ?? [])[0];
+	return {
+		public_upcoming_events: Number(r?.public_upcoming_events ?? 0),
+		located_public_clubs: Number(r?.located_public_clubs ?? 0),
+		upcoming_verified_races: Number(r?.upcoming_verified_races ?? 0),
+		open_park_courses: Number(r?.open_park_courses ?? 0),
+		discoverable_routes: Number(r?.discoverable_routes ?? 0),
+	};
+}
+
 /** Of the non-rest plan days scheduled each week up to yesterday, how many
  *  were done. Throws for a non-admin. */
 export async function fetchPlanCompletionWeeks(): Promise<PlanCompletionWeek[]> {
@@ -17972,6 +18030,7 @@ export async function createChallenge(input: {
 	starts_at: string;
 	ends_at: string;
 	is_public?: boolean;
+	park_collection_id?: string | null;
 }): Promise<Challenge> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
@@ -17986,6 +18045,7 @@ export async function createChallenge(input: {
 			goal_value: input.goal_value ?? null,
 			activity_type: input.activity_type ?? null,
 			club_id: input.club_id ?? null,
+			park_collection_id: isParkChallengeMetric(input.metric) ? (input.park_collection_id ?? null) : null,
 			starts_at: input.starts_at,
 			ends_at: input.ends_at,
 			is_public: input.is_public ?? true

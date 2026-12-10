@@ -68,6 +68,16 @@ void main() {
     expect(metricFromActivity({'distance_m': 5000}, ChallengeMetric.parkCourses, null), 0);
   });
 
+  test('parks is server-only too: a park is counted from its course efforts, so an activity contributes 0', () {
+    expect(metricFromActivity({'distance_m': 5000, 'activity_type': 'run'}, ChallengeMetric.parks, null), 0);
+    expect(metricFromActivity({'distance_m': 5000, 'is_dnf': false}, ChallengeMetric.parks, 'run'), 0);
+    final p = progressParts(ChallengeMetric.parks, 2, 3);
+    expect(p.metric, ChallengeMetric.parks);
+    expect(p.fraction, closeTo(2 / 3, 1e-12));
+    expect(p.complete, isFalse);
+    expect(progressParts(ChallengeMetric.parks, 3, 3).complete, isTrue);
+  });
+
   test('metricFromActivity activity_type filter excludes non-matching', () {
     expect(
         metricFromActivity({'distance_m': 5000, 'activity_type': 'walk'}, ChallengeMetric.distance, 'run'),

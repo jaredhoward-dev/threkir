@@ -5,6 +5,8 @@
   "kind": "park",
   "agency": "nps",
   "nps_park_code": "lavo",
+  "designation": "national_park",
+  "unit_name": "Lassen Volcanic National Park",
   "region_code": "US-CA",
   "country_code": "US",
   "timezone": "America/Los_Angeles",
