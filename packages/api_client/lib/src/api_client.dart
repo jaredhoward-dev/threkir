@@ -2753,7 +2753,9 @@ class ApiClient {
       'p_time': ?time,
       if (center != null) 'p_center_lng': center.lng,
       if (center != null) 'p_center_lat': center.lat,
-      if (center != null && radiusM != null) 'p_radius_m': radiusM,
+      // The function defaults p_radius_m to 50 km and reads it unguarded, so a
+      // GET has to carry that value rather than leave the entry out.
+      'p_radius_m': radiusM ?? 50000,
       'p_limit': limit,
     }, get: true);
     return (data as List)
