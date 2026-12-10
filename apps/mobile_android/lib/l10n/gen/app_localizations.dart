@@ -39335,6 +39335,84 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t open the store. Update Threkir from the store app.'**
   String get updateStoreFailed;
+
+  /// Title of the park collections list screen (issue #1586)
+  ///
+  /// In en, this message translates to:
+  /// **'Collections'**
+  String get collectionsTitle;
+
+  /// Row at the end of the collections strip on Races & courses that opens the collections list
+  ///
+  /// In en, this message translates to:
+  /// **'All collections'**
+  String get collectionsAll;
+
+  /// Loading label while the collections list or a checklist loads
+  ///
+  /// In en, this message translates to:
+  /// **'Loading collections…'**
+  String get collectionsLoading;
+
+  /// Error state when the collections or a checklist could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load collections. Check your connection and try again.'**
+  String get collectionsFailed;
+
+  /// Empty state title when no collection is committed yet
+  ///
+  /// In en, this message translates to:
+  /// **'No collections yet'**
+  String get collectionsEmptyTitle;
+
+  /// Empty state body under the title, pointing at Run any time as the next step
+  ///
+  /// In en, this message translates to:
+  /// **'Collections of parks to tick off will appear here. Until then, run any park course from Races & courses.'**
+  String get collectionsEmptyBody;
+
+  /// Progress of one collection: done units over the units that count
+  ///
+  /// In en, this message translates to:
+  /// **'{done} of {total}'**
+  String collectionsProgress(int done, int total);
+
+  /// Shown on a collection when the reader's ticks could not be read
+  ///
+  /// In en, this message translates to:
+  /// **'Progress couldn\'t load.'**
+  String get collectionsProgressFailed;
+
+  /// Line on a checklist when the reader is signed out
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to see which parks you\'ve run.'**
+  String get collectionsSignIn;
+
+  /// Status of a checklist unit none of whose parks has an open course
+  ///
+  /// In en, this message translates to:
+  /// **'Closed for now'**
+  String get collectionsClosedForNow;
+
+  /// Semantics of the tick on a done checklist unit, park card or pin
+  ///
+  /// In en, this message translates to:
+  /// **'Done'**
+  String get collectionsUnitDone;
+
+  /// Line under a park's or course's name naming the collections it is in, each with progress
+  ///
+  /// In en, this message translates to:
+  /// **'Part of: {collections}'**
+  String collectionsPartOf(String collections);
+
+  /// Empty state of a checklist whose collection has no park yet
+  ///
+  /// In en, this message translates to:
+  /// **'No parks in this collection yet.'**
+  String get collectionsChecklistEmpty;
 }
 
 class _AppLocalizationsDelegate

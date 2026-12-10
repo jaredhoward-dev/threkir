@@ -23665,4 +23665,48 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get updateStoreFailed =>
       'ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。';
+
+  @override
+  String get collectionsTitle => 'コレクション';
+
+  @override
+  String get collectionsAll => 'すべてのコレクション';
+
+  @override
+  String get collectionsLoading => 'コレクションを読み込んでいます…';
+
+  @override
+  String get collectionsFailed => 'コレクションを読み込めませんでした。接続を確認してもう一度お試しください。';
+
+  @override
+  String get collectionsEmptyTitle => 'コレクションはまだありません';
+
+  @override
+  String get collectionsEmptyBody =>
+      '達成していく公園のコレクションがここに表示されます。それまでは「レースとコース」から公園のコースを走ってみましょう。';
+
+  @override
+  String collectionsProgress(int done, int total) {
+    return '$total のうち $done';
+  }
+
+  @override
+  String get collectionsProgressFailed => '進捗を読み込めませんでした。';
+
+  @override
+  String get collectionsSignIn => 'サインインすると、走った公園が表示されます。';
+
+  @override
+  String get collectionsClosedForNow => '現在は閉鎖中';
+
+  @override
+  String get collectionsUnitDone => '達成';
+
+  @override
+  String collectionsPartOf(String collections) {
+    return '所属コレクション: $collections';
+  }
+
+  @override
+  String get collectionsChecklistEmpty => 'このコレクションにはまだ公園がありません。';
 }

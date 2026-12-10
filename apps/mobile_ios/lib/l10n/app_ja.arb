@@ -6719,5 +6719,18 @@
   "updateRequiredAction": "Threkir をアップデート",
   "updateRecommendedMessage": "Threkir の新しいバージョンがあります。",
   "updateRecommendedAction": "アップデート",
-  "updateStoreFailed": "ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。"
+  "updateStoreFailed": "ストアを開けませんでした。ストアアプリから Threkir をアップデートしてください。",
+  "collectionsTitle": "コレクション",
+  "collectionsAll": "すべてのコレクション",
+  "collectionsLoading": "コレクションを読み込んでいます…",
+  "collectionsFailed": "コレクションを読み込めませんでした。接続を確認してもう一度お試しください。",
+  "collectionsEmptyTitle": "コレクションはまだありません",
+  "collectionsEmptyBody": "達成していく公園のコレクションがここに表示されます。それまでは「レースとコース」から公園のコースを走ってみましょう。",
+  "collectionsProgress": "{total} のうち {done}",
+  "collectionsProgressFailed": "進捗を読み込めませんでした。",
+  "collectionsSignIn": "サインインすると、走った公園が表示されます。",
+  "collectionsClosedForNow": "現在は閉鎖中",
+  "collectionsUnitDone": "達成",
+  "collectionsPartOf": "所属コレクション: {collections}",
+  "collectionsChecklistEmpty": "このコレクションにはまだ公園がありません。"
 }

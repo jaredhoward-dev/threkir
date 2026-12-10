@@ -32639,5 +32639,70 @@
   "updateStoreFailed": "Couldn't open the store. Update Threkir from the store app.",
   "@updateStoreFailed": {
     "description": "Banner shown when neither the in-app update nor the store listing could be opened"
+  },
+  "collectionsTitle": "Collections",
+  "@collectionsTitle": {
+    "description": "Title of the park collections list screen (issue #1586)"
+  },
+  "collectionsAll": "All collections",
+  "@collectionsAll": {
+    "description": "Row at the end of the collections strip on Races & courses that opens the collections list"
+  },
+  "collectionsLoading": "Loading collections…",
+  "@collectionsLoading": {
+    "description": "Loading label while the collections list or a checklist loads"
+  },
+  "collectionsFailed": "Couldn't load collections. Check your connection and try again.",
+  "@collectionsFailed": {
+    "description": "Error state when the collections or a checklist could not be read"
+  },
+  "collectionsEmptyTitle": "No collections yet",
+  "@collectionsEmptyTitle": {
+    "description": "Empty state title when no collection is committed yet"
+  },
+  "collectionsEmptyBody": "Collections of parks to tick off will appear here. Until then, run any park course from Races & courses.",
+  "@collectionsEmptyBody": {
+    "description": "Empty state body under the title, pointing at Run any time as the next step"
+  },
+  "collectionsProgress": "{done} of {total}",
+  "@collectionsProgress": {
+    "description": "Progress of one collection: done units over the units that count",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "collectionsProgressFailed": "Progress couldn't load.",
+  "@collectionsProgressFailed": {
+    "description": "Shown on a collection when the reader's ticks could not be read"
+  },
+  "collectionsSignIn": "Sign in to see which parks you've run.",
+  "@collectionsSignIn": {
+    "description": "Line on a checklist when the reader is signed out"
+  },
+  "collectionsClosedForNow": "Closed for now",
+  "@collectionsClosedForNow": {
+    "description": "Status of a checklist unit none of whose parks has an open course"
+  },
+  "collectionsUnitDone": "Done",
+  "@collectionsUnitDone": {
+    "description": "Semantics of the tick on a done checklist unit, park card or pin"
+  },
+  "collectionsPartOf": "Part of: {collections}",
+  "@collectionsPartOf": {
+    "description": "Line under a park's or course's name naming the collections it is in, each with progress",
+    "placeholders": {
+      "collections": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsChecklistEmpty": "No parks in this collection yet.",
+  "@collectionsChecklistEmpty": {
+    "description": "Empty state of a checklist whose collection has no park yet"
   }
 }

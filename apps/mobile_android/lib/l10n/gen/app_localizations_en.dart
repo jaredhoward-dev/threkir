@@ -25146,4 +25146,49 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get updateStoreFailed =>
       'Couldn\'t open the store. Update Threkir from the store app.';
+
+  @override
+  String get collectionsTitle => 'Collections';
+
+  @override
+  String get collectionsAll => 'All collections';
+
+  @override
+  String get collectionsLoading => 'Loading collections…';
+
+  @override
+  String get collectionsFailed =>
+      'Couldn\'t load collections. Check your connection and try again.';
+
+  @override
+  String get collectionsEmptyTitle => 'No collections yet';
+
+  @override
+  String get collectionsEmptyBody =>
+      'Collections of parks to tick off will appear here. Until then, run any park course from Races & courses.';
+
+  @override
+  String collectionsProgress(int done, int total) {
+    return '$done of $total';
+  }
+
+  @override
+  String get collectionsProgressFailed => 'Progress couldn\'t load.';
+
+  @override
+  String get collectionsSignIn => 'Sign in to see which parks you\'ve run.';
+
+  @override
+  String get collectionsClosedForNow => 'Closed for now';
+
+  @override
+  String get collectionsUnitDone => 'Done';
+
+  @override
+  String collectionsPartOf(String collections) {
+    return 'Part of: $collections';
+  }
+
+  @override
+  String get collectionsChecklistEmpty => 'No parks in this collection yet.';
 }

@@ -25425,4 +25425,52 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get updateStoreFailed =>
       'Der Store konnte nicht geöffnet werden. Aktualisiere Threkir über die Store-App.';
+
+  @override
+  String get collectionsTitle => 'Sammlungen';
+
+  @override
+  String get collectionsAll => 'Alle Sammlungen';
+
+  @override
+  String get collectionsLoading => 'Sammlungen werden geladen…';
+
+  @override
+  String get collectionsFailed =>
+      'Sammlungen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.';
+
+  @override
+  String get collectionsEmptyTitle => 'Noch keine Sammlungen';
+
+  @override
+  String get collectionsEmptyBody =>
+      'Sammlungen von Parks zum Abhaken erscheinen hier. Bis dahin kannst du unter Rennen & Strecken jede Parkstrecke laufen.';
+
+  @override
+  String collectionsProgress(int done, int total) {
+    return '$done von $total';
+  }
+
+  @override
+  String get collectionsProgressFailed =>
+      'Fortschritt konnte nicht geladen werden.';
+
+  @override
+  String get collectionsSignIn =>
+      'Melde dich an, um zu sehen, in welchen Parks du gelaufen bist.';
+
+  @override
+  String get collectionsClosedForNow => 'Vorerst geschlossen';
+
+  @override
+  String get collectionsUnitDone => 'Erledigt';
+
+  @override
+  String collectionsPartOf(String collections) {
+    return 'Teil von: $collections';
+  }
+
+  @override
+  String get collectionsChecklistEmpty =>
+      'Noch keine Parks in dieser Sammlung.';
 }

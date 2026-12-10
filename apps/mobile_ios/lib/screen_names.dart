@@ -73,6 +73,8 @@ final class ScreenName {
   static const nutritionMeal = ScreenName._('nutrition/meal');
   static const platePhoto = ScreenName._('nutrition/plate_photo');
   static const nutritionTargets = ScreenName._('nutrition/targets');
+  static const collections = ScreenName._('collections');
+  static const collection = ScreenName._('collections/collection');
   static const park = ScreenName._('park');
   static const parkCourse = ScreenName._('park/course');
   static const parks = ScreenName._('parks');

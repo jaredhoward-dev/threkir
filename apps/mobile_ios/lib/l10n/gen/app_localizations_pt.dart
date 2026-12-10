@@ -25440,6 +25440,53 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get updateStoreFailed =>
       'Não foi possível abrir a loja. Atualize o Threkir a partir da aplicação da loja.';
+
+  @override
+  String get collectionsTitle => 'Coleções';
+
+  @override
+  String get collectionsAll => 'Todas as coleções';
+
+  @override
+  String get collectionsLoading => 'A carregar coleções…';
+
+  @override
+  String get collectionsFailed =>
+      'Não foi possível carregar as coleções. Verifica a tua ligação e tenta novamente.';
+
+  @override
+  String get collectionsEmptyTitle => 'Ainda não há coleções';
+
+  @override
+  String get collectionsEmptyBody =>
+      'As coleções de parques para ir completando aparecerão aqui. Até lá, corre qualquer percurso de parque em Corridas e percursos.';
+
+  @override
+  String collectionsProgress(int done, int total) {
+    return '$done de $total';
+  }
+
+  @override
+  String get collectionsProgressFailed =>
+      'Não foi possível carregar o progresso.';
+
+  @override
+  String get collectionsSignIn =>
+      'Inicia sessão para ver em que parques já correste.';
+
+  @override
+  String get collectionsClosedForNow => 'Fechado por agora';
+
+  @override
+  String get collectionsUnitDone => 'Concluído';
+
+  @override
+  String collectionsPartOf(String collections) {
+    return 'Parte de: $collections';
+  }
+
+  @override
+  String get collectionsChecklistEmpty => 'Ainda não há parques nesta coleção.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -50856,4 +50903,51 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get updateStoreFailed =>
       'Não foi possível abrir a loja. Atualize o Threkir pelo app da loja.';
+
+  @override
+  String get collectionsTitle => 'Coleções';
+
+  @override
+  String get collectionsAll => 'Todas as coleções';
+
+  @override
+  String get collectionsLoading => 'Carregando coleções…';
+
+  @override
+  String get collectionsFailed =>
+      'Não foi possível carregar as coleções. Verifique sua conexão e tente novamente.';
+
+  @override
+  String get collectionsEmptyTitle => 'Nenhuma coleção ainda';
+
+  @override
+  String get collectionsEmptyBody =>
+      'Coleções de parques para ir completando aparecerão aqui. Até lá, corra qualquer percurso de parque em Corridas e percursos.';
+
+  @override
+  String collectionsProgress(int done, int total) {
+    return '$done de $total';
+  }
+
+  @override
+  String get collectionsProgressFailed =>
+      'Não foi possível carregar o progresso.';
+
+  @override
+  String get collectionsSignIn =>
+      'Entre para ver em quais parques você já correu.';
+
+  @override
+  String get collectionsClosedForNow => 'Fechado por enquanto';
+
+  @override
+  String get collectionsUnitDone => 'Concluído';
+
+  @override
+  String collectionsPartOf(String collections) {
+    return 'Parte de: $collections';
+  }
+
+  @override
+  String get collectionsChecklistEmpty => 'Nenhum parque nesta coleção ainda.';
 }

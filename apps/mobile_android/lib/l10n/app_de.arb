@@ -6719,5 +6719,18 @@
   "updateRequiredAction": "Threkir aktualisieren",
   "updateRecommendedMessage": "Eine neue Version von Threkir ist verfügbar.",
   "updateRecommendedAction": "Aktualisieren",
-  "updateStoreFailed": "Der Store konnte nicht geöffnet werden. Aktualisiere Threkir über die Store-App."
+  "updateStoreFailed": "Der Store konnte nicht geöffnet werden. Aktualisiere Threkir über die Store-App.",
+  "collectionsTitle": "Sammlungen",
+  "collectionsAll": "Alle Sammlungen",
+  "collectionsLoading": "Sammlungen werden geladen…",
+  "collectionsFailed": "Sammlungen konnten nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.",
+  "collectionsEmptyTitle": "Noch keine Sammlungen",
+  "collectionsEmptyBody": "Sammlungen von Parks zum Abhaken erscheinen hier. Bis dahin kannst du unter Rennen & Strecken jede Parkstrecke laufen.",
+  "collectionsProgress": "{done} von {total}",
+  "collectionsProgressFailed": "Fortschritt konnte nicht geladen werden.",
+  "collectionsSignIn": "Melde dich an, um zu sehen, in welchen Parks du gelaufen bist.",
+  "collectionsClosedForNow": "Vorerst geschlossen",
+  "collectionsUnitDone": "Erledigt",
+  "collectionsPartOf": "Teil von: {collections}",
+  "collectionsChecklistEmpty": "Noch keine Parks in dieser Sammlung."
 }
