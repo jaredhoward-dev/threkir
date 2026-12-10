@@ -1,7 +1,12 @@
 <script lang="ts">
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
-	import { fetchChallenges, browsePublicChallenges } from '#lib/core/data.ts';
+	import { fetchChallenges, browsePublicChallenges, fetchParkCollections } from '#lib/core/data.ts';
+	import {
+		anyCollectionScoped,
+		challengeCollection,
+		type CollectionRef
+	} from '#lib/social/challenge_collection.ts';
 	import type { ChallengeWithMeta } from '#lib/types.ts';
 	import ChallengeEditor from '#lib/components/ChallengeEditor.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
@@ -44,6 +49,7 @@
 		try {
 			mine = await fetchChallenges({ mine: true });
 			mineAt = Date.now();
+			await loadCollections(mine);
 		} catch (e) {
 			mineError = errorCopy(e, m, 'challenges: mineError');
 		}
@@ -64,6 +70,7 @@
 			const rows = await browsePublicChallenges({ search: term, limit: BROWSE_PAGE, offset });
 			if (gen !== browseGen) return;
 			browse = reset ? rows : [...(browse ?? []), ...rows];
+			await loadCollections(browse);
 			browseOffset = offset + rows.length;
 			browseDone = rows.length < BROWSE_PAGE;
 			activeSearch = term;
@@ -91,6 +98,14 @@
 		return () => clearTimeout(t);
 	});
 
+	let collections = $state<CollectionRef[] | null>(null);
+	async function loadCollections(rows: readonly ChallengeWithMeta[]) {
+		if (collections !== null || !anyCollectionScoped(rows)) return;
+		collections = await fetchParkCollections().catch(() => []);
+	}
+	function rowLabel(c: ChallengeWithMeta): string {
+		return challengeCollection(collections ?? [], c.park_collection_id)?.title ?? metricLabel(c.metric);
+	}
 	function metricLabel(metricKey: ChallengeWithMeta['metric']): string {
 		switch (metricKey) {
 			case 'distance':
@@ -164,7 +179,7 @@
 								<span class="title">{c.title}{#if c.is_official}<OfficialBadge />{/if}</span>
 								<span class="badge">
 									<span class="material-symbols" aria-hidden="true">{METRIC_ICON[c.metric]}</span>
-									{metricLabel(c.metric)}
+									{rowLabel(c)}
 								</span>
 							</div>
 							{#if progress.state === 'unknown'}
@@ -235,7 +250,7 @@
 								<span class="title">{c.title}{#if c.is_official}<OfficialBadge />{/if}</span>
 								<span class="badge">
 									<span class="material-symbols" aria-hidden="true">{METRIC_ICON[c.metric]}</span>
-									{metricLabel(c.metric)}
+									{rowLabel(c)}
 								</span>
 							</div>
 							<span class="meta">

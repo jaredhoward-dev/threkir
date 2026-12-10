@@ -8,8 +8,14 @@
 		leaveChallenge,
 		deleteChallenge,
 		fetchMyClubs,
-		fetchClubNames
+		fetchClubNames,
+		fetchParkCollections
 	} from '#lib/core/data.ts';
+	import {
+		challengeCollection,
+		isParkChallengeMetric,
+		type CollectionRef
+	} from '#lib/social/challenge_collection.ts';
 	import type { ChallengeWithMeta, ChallengeLeaderboardRow, ClubWithMeta } from '#lib/types.ts';
 	import ChallengeProgressBar from '#lib/components/ChallengeProgressBar.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
@@ -36,6 +42,7 @@
 	let board = $state<ChallengeLeaderboardRow[]>([]);
 	let clubNames = $state<Record<string, string>>({});
 	let myClubs = $state<ClubWithMeta[]>([]);
+	let collection = $state<CollectionRef | null>(null);
 	let busy = $state(false);
 	let editing = $state(false);
 	let confirmLeave = $state(false);
@@ -67,6 +74,14 @@
 				return;
 			}
 			challenge = c;
+			collection = null;
+			if (c.park_collection_id) {
+				// A missing or inactive collection leaves the line without its
+				// name; the challenge itself still reads.
+				collection = await fetchParkCollections()
+					.then((rows) => challengeCollection(rows, c.park_collection_id))
+					.catch(() => null);
+			}
 			board = await fetchChallengeLeaderboard(id, c.scope === 'club_vs_club');
 			if (c.scope === 'club_vs_club' || c.club_id) {
 				myClubs = await fetchMyClubs();
@@ -202,9 +217,29 @@
 					/>
 				</div>
 			{/if}
-			{#if challenge.metric === 'park_courses' && challenge.park_region_code}
+			{#if isParkChallengeMetric(challenge.metric) && challenge.park_region_code}
 				<p class="desc" data-testid="challenge-park-region">
 					{m('challenges.parkRegion', { region: challenge.park_region_code })}
+				</p>
+			{/if}
+			{#if challenge.metric === 'parks' && (challenge.joined || collection)}
+				<p class="desc" data-testid="challenge-parks-line">
+					{#if challenge.joined}
+						{#if challenge.goal_value != null}
+							{m('challenges.parksProgress', {
+								n: myRow?.value ?? challenge.my_value ?? 0,
+								m: challenge.goal_value
+							})}
+						{:else}
+							{m('challenges.unitParks', { n: myRow?.value ?? challenge.my_value ?? 0 })}
+						{/if}
+					{/if}
+					{#if collection}
+						{#if challenge.joined}<span aria-hidden="true"> · </span>{/if}
+						<a href={`/collections/${collection.slug}`} data-testid="challenge-collection-link">
+							{collection.title}
+						</a>
+					{/if}
 				</p>
 			{/if}
 		</header>
