@@ -69,8 +69,17 @@ void main() {
     final parkCards = _cardKeyed('races-any-time-park-', {'away-', 'link-'});
     await pumpUntilFound(tester, parkCards,
         describe: 'a park card under Run any time');
-    final parkCard = parkCards.first;
-    await tester.ensureVisible(parkCard);
+    // A position fix landing re-orders the cards, and on a small screen a
+    // card's name sits below its picture past the edge: centre the first card
+    // as it is now, let the list settle, take whichever card is on screen
+    // then, and tap the card itself (its picture opens the park), so the
+    // tap, the park read and the page agree.
+    await Scrollable.ensureVisible(tester.element(parkCards.first),
+        alignment: 0.5);
+    await tester.pump(const Duration(milliseconds: 400));
+    await pumpUntilFound(tester, parkCards.hitTestable(),
+        describe: 'a park card on screen');
+    final parkCard = parkCards.hitTestable().first;
     final card = tester.widget<ParkCard>(
         find.descendant(of: parkCard, matching: find.byType(ParkCard)));
     final park = card.listing.park;
@@ -79,21 +88,29 @@ void main() {
     // A closed course has no Run this course.
     final course =
         courses!.firstWhere((c) => courseOffersWayfinding(c.status));
-    await tester.tap(find.descendant(of: parkCard, matching: find.text(park.name)));
+    await tester.tap(parkCard);
 
     final courseCard = find.byKey(ValueKey('park-course-${course.id}'));
     await pumpUntilFound(tester, find.byType(ParkScreen),
         describe: 'the park page for ${park.name}');
     await pumpUntilFound(tester, courseCard,
         describe: 'the course card for ${course.name}');
-    await tester.ensureVisible(courseCard);
+    // The cards live in the sheet over the map, whose peek on a small screen
+    // ends above the first card: centring it grows the sheet.
+    await Scrollable.ensureVisible(tester.element(courseCard), alignment: 0.5);
+    await pumpUntilFound(tester, courseCard.hitTestable(),
+        describe: 'the course card on screen');
     await tester.tap(courseCard);
 
     final runThisCourse = find.byKey(const Key('park-picked-run'));
     await pumpUntilFound(tester, find.byKey(const Key('park-picked-course')),
-        describe: 'the picked course card pinned under the park page');
+        describe: 'the picked course card in the sheet');
     await pumpUntilFound(tester, runThisCourse,
         describe: 'Run this course on the picked course');
+    await Scrollable.ensureVisible(tester.element(runThisCourse),
+        alignment: 0.5);
+    await pumpUntilFound(tester, runThisCourse.hitTestable(),
+        describe: 'Run this course on screen');
     await tester.tap(runThisCourse);
 
     await pumpUntilFound(tester, find.byType(RunScreen).hitTestable(),
