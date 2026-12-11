@@ -600,6 +600,14 @@ That operator reaches every case the **test process** imports, and `_shared/hand
 
 ---
 
+### Before marking a long-lived draft ready
+
+A draft runs no `ci.yml`, so a branch that lived a few days as a draft meets main's newer tree-wide guards for the first time on its ready run, one CI cycle per layer. #1593 (2026-12-10) spent three full runs that way: main's corner-radius, Semantics-label and icon-variant guards on the branch's Dart, the Dart GET-transport guard on a conditionally omitted RPC argument, a parks test on main that asserted the state the branch had changed, a derived count in `api_database.md`, the icon-font subset, an iOS parity cell, and a pgTAP plan broken by an RPC's returned text. Before `gh pr ready` on a draft older than a day, merge `origin/main` into it and run the guards that read the whole tree against the merged tree, not only the branch's own suites:
+
+- `node scripts/check_test_inventory_counts.mjs`, `node scripts/check_parity_ios_column.mjs`, `node scripts/check_dart_rpc_transport.mjs`, `node --test scripts/web_icon_font.test.mjs`, `node --test scripts/parks/lib/*.test.mjs`, `node --test apps/backend/scripts/check_migration_function_revoke_noop.test.mjs`
+- the `*_guard_test.dart` suites in `apps/mobile_android/test/` (`flutter test test/*_guard_test.dart`, on the CI-pinned SDK)
+- every pgTAP file the branch touched, as `psql <local db url> -X -q -tA -f <file>`: the raw TAP shows a stray line `pg_prove` would count as a test. A `select some_rpc(...)` whose return is text prints that text on its own line, and when the text is `ok` the plan is off by one with every assertion passing; wrap such a call in `lives_ok` so it is an assertion instead.
+
 ## Troubleshooting
 
 **"No tests were found"** — the test file has no `void main()` function or no `test(...)` calls. Check the file has a top-level `main()` that invokes `group`/`test`.
