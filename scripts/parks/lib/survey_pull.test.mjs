@@ -76,10 +76,10 @@ test('the password is taken from SUPABASE_DB_PASSWORD and stripped from the URL'
 });
 
 test('a URL that carries its own password is refused without being quoted', () => {
-	const env = { SUPABASE_DB_URL: 'postgresql://postgres:hunter2@db.example.com:5432/postgres' };
+	const env = { SUPABASE_DB_URL: 'postgresql://postgres:hunter2@surveyhost:5432/postgres' };
 	assert.throws(
 		() => connectionFromEnv(env),
-		(err) => err instanceof Error && /SUPABASE_DB_PASSWORD/.test(err.message) && !err.message.includes('hunter2') && !err.message.includes('db.example.com'),
+		(err) => err instanceof Error && /SUPABASE_DB_PASSWORD/.test(err.message) && !err.message.includes('hunter2') && !err.message.includes('surveyhost'),
 	);
 	assert.throws(() => connectionFromEnv({}), /SUPABASE_DB_URL is not set/);
 	assert.throws(
