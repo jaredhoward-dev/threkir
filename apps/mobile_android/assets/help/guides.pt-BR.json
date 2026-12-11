@@ -3884,7 +3884,8 @@
               "É um contrarrelógio, não uma corrida. A trilha continua aberta a todos e ninguém faz o controle, então siga as regras do parque e dê passagem às outras pessoas na trilha.",
               "Cada página de percurso mostra a distância, o ganho de elevação, o formato, o piso e a dificuldade, de onde veio a linha do percurso e se ele está aberto.",
               "No celular, selecione **Correr este percurso** para abrir o gravador com o percurso carregado e toque em Iniciar quando estiver na linha de largada. Na web, **Ver a rota** abre o percurso como uma rota. Nenhuma das opções aparece enquanto o percurso estiver fechado.",
-              "O **Guia do percurso** na página do percurso mostra onde estacionar e cada conversão na ordem, com o nome da trilha, além das pontes, vaus, estradas a atravessar, mudanças de piso e subidas. Ele é feito a partir de dados do mapa; enquanto ninguém o conferir no parque, isso aparece acima da lista. O mesmo guia vai no arquivo GPX do percurso."
+              "Em **Como chegar**, na página do percurso, você vê onde estacionar, quando o percurso tem uma nota sobre isso, e as coordenadas da largada e da chegada para copiar. Selecione **Como chegar à largada** para ver o caminho até a linha de largada.",
+              "O **Guia do percurso** na página do percurso mostra a largada, o sentido da corrida e as principais conversões na ordem, com o nome da trilha. Selecione **Mostrar todas as etapas** para ver cada etapa, com as pontes, vaus, estradas a atravessar, mudanças de piso e subidas. Ele é feito a partir de dados do mapa; enquanto ninguém o conferir no parque, isso aparece acima da lista. O mesmo guia vai no arquivo GPX do percurso."
             ]
           },
           {
