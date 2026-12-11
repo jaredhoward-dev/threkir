@@ -162,6 +162,16 @@ test.describe('admin home metrics — operator view', () => {
 		await expect(page.getByTestId('home-metrics-activation')).toHaveCount(0);
 		await expect(page.getByTestId('home-metrics-load-error')).toHaveCount(0);
 	});
+
+	test('a failed older read leaves the cohort table standing', async ({ page, mockRoute }) => {
+		await mockRoute(page, '**/rest/v1/rpc/admin_home_coach_engagement_weeks*', (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }),
+		);
+		await page.goto('/admin/home-metrics');
+		await expect(page.getByTestId('home-metrics-load-error')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('home-metrics-activation')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-coach')).toHaveCount(0);
+	});
 });
 
 test.describe('admin home metrics — non-admin', () => {

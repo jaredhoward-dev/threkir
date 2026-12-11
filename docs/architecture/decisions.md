@@ -36463,6 +36463,6 @@ Date 2026-12-11. Issue #1596, the Measure it line.
 
 **Cost.** The read scans 26 weeks of `auth.users` and probes each action table once per account through an index that leads with `user_id` (`event_attendees_user`, `club_members_user`, `saved_routes_user_id`, `runs_user_started_at`, the last also bounding the 7 days), so `runs` is never range-scanned and no index is added. The function pins `timezone = 'UTC'`, as the catalogue loaders do, so `created_at + 7 days` is 168 hours whatever the session's zone.
 
-**Its failure is its own.** The page reads the cohorts apart from the three older reads and shows a failure inside the cohort section, so a web release that reaches production before the backend release carrying the function leaves the Coach, plan and supply tables standing.
+**Its failure is its own.** The page reads the cohorts apart from the three older reads and shows a failure inside the cohort section, so a web release that reaches production before the backend release carrying the function leaves the Coach, plan and supply tables standing, and a failure of one of those leaves the cohorts.
 
 Pinned by `admin_new_account_activation_test.sql` (the gate, the shape, the arithmetic, the 7-day edge on both sides, which weeks are complete), `home_metrics.test.ts` (the share is null for an open cohort and for an empty week) and `tests-e2e/admin/home-metrics.spec.ts`.

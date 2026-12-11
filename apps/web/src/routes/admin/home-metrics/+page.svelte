@@ -227,71 +227,71 @@
 					</div>
 				</section>
 			{/if}
+		{/if}
 
-			<section class="card-elevated" aria-labelledby="home-metrics-activation-heading">
-				<h2 id="home-metrics-activation-heading">{t('admin.homeMetrics.activationHeading')}</h2>
-				<p class="muted hint">{t('admin.homeMetrics.activationHint')}</p>
-				<p class="muted hint">{t('admin.homeMetrics.activationOpenNote')}</p>
-				{#if activationError}
-					<EmptyState
-						icon="error"
-						tone="danger"
-						headingLevel={3}
-						title={activationError}
-						role="alert"
-						data-testid="home-metrics-activation-error"
-					/>
-				{:else if activationEmpty}
-					<EmptyState
-						icon="person_add"
-						headingLevel={3}
-						title={t('admin.homeMetrics.activationEmpty')}
-						data-testid="home-metrics-activation-empty"
-					/>
-				{:else}
-					<div class="table-scroll">
-						<table data-testid="home-metrics-activation">
-							<thead>
-								<tr>
-									<th scope="col">{t('admin.homeMetrics.colWeek')}</th>
-									<th scope="col" class="num">{t('admin.homeMetrics.colNewAccounts')}</th>
-									{#each ACTIVATION_ACTIONS as action (action)}
-										<th scope="col" class="num">{t(`admin.homeMetrics.activation.${action}` as MessageKey)}</th>
+		<section class="card-elevated" aria-labelledby="home-metrics-activation-heading">
+			<h2 id="home-metrics-activation-heading">{t('admin.homeMetrics.activationHeading')}</h2>
+			<p class="muted hint">{t('admin.homeMetrics.activationHint')}</p>
+			<p class="muted hint">{t('admin.homeMetrics.activationOpenNote')}</p>
+			{#if activationError}
+				<EmptyState
+					icon="error"
+					tone="danger"
+					headingLevel={3}
+					title={activationError}
+					role="alert"
+					data-testid="home-metrics-activation-error"
+				/>
+			{:else if activationEmpty}
+				<EmptyState
+					icon="person_add"
+					headingLevel={3}
+					title={t('admin.homeMetrics.activationEmpty')}
+					data-testid="home-metrics-activation-empty"
+				/>
+			{:else}
+				<div class="table-scroll">
+					<table data-testid="home-metrics-activation">
+						<thead>
+							<tr>
+								<th scope="col">{t('admin.homeMetrics.colWeek')}</th>
+								<th scope="col" class="num">{t('admin.homeMetrics.colNewAccounts')}</th>
+								{#each ACTIVATION_ACTIONS as action (action)}
+									<th scope="col" class="num">{t(`admin.homeMetrics.activation.${action}` as MessageKey)}</th>
+								{/each}
+							</tr>
+						</thead>
+						<tbody>
+							{#each activationWeeks as w (w.week_start)}
+								<tr
+									data-testid="home-metrics-activation-row"
+									data-week={w.week_start}
+									data-complete={w.complete}
+								>
+									<th scope="row">
+										{weekLabel(w.week_start)}
+										{#if !w.complete}
+											<span class="chip" data-testid="home-metrics-activation-open">
+												{t('admin.homeMetrics.activationOpen')}
+											</span>
+										{/if}
+									</th>
+									<td class="num">{w.new_accounts}</td>
+									{#each activationCells(w) as cell (cell.action)}
+										<td class="num" data-action={cell.action}>
+											{cell.count}
+											{#if cell.pct !== null}
+												<span class="pct share">{pct(cell.pct)}</span>
+											{/if}
+										</td>
 									{/each}
 								</tr>
-							</thead>
-							<tbody>
-								{#each activationWeeks as w (w.week_start)}
-									<tr
-										data-testid="home-metrics-activation-row"
-										data-week={w.week_start}
-										data-complete={w.complete}
-									>
-										<th scope="row">
-											{weekLabel(w.week_start)}
-											{#if !w.complete}
-												<span class="chip" data-testid="home-metrics-activation-open">
-													{t('admin.homeMetrics.activationOpen')}
-												</span>
-											{/if}
-										</th>
-										<td class="num">{w.new_accounts}</td>
-										{#each activationCells(w) as cell (cell.action)}
-											<td class="num" data-action={cell.action}>
-												{cell.count}
-												{#if cell.pct !== null}
-													<span class="pct share">{pct(cell.pct)}</span>
-												{/if}
-											</td>
-										{/each}
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				{/if}
-			</section>
-		{/if}
+							{/each}
+						</tbody>
+					</table>
+				</div>
+			{/if}
+		</section>
 	{/if}
 </div>
 
