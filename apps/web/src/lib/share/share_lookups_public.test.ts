@@ -235,6 +235,14 @@ test('course: a row maps onto the course, its segment geometry and its park', as
 					},
 					route_guide_checked_at: '2026-12-01',
 					shared_use: 'saturday_morning_group',
+					walk_in: {
+						line: [
+							[-77.503, 37.1],
+							[-77.5, 37.1],
+						],
+						distance_m: 270,
+						car_park: { lat: 37.0995, lng: -77.503 },
+					},
 					global_segments: {
 						name: 'Lake Loop',
 						description: null,
@@ -281,4 +289,32 @@ test('course: a row maps onto the course, its segment geometry and its park', as
 	assert.equal(course?.shared_use, 'saturday_morning_group');
 	const select = requests.at(-1)?.searchParams.get('select') ?? '';
 	assert.ok(select.split(/,\s*/).includes('shared_use'), select);
+	assert.ok(select.split(/,\s*/).includes('walk_in'), select);
+	assert.deepEqual(course?.walk_in, {
+		line: [
+			[-77.503, 37.1],
+			[-77.5, 37.1],
+		],
+		distanceM: 270,
+		carPark: { lat: 37.0995, lng: -77.503 },
+		arriveAt: { lat: 37.0995, lng: -77.503 },
+	});
+});
+
+test('course: a missing or malformed walk is no walk, and the course still loads', async () => {
+	const row = (walk_in: unknown) => ({
+		slug: 'lake-loop',
+		course_shape: 'loop',
+		status: 'open',
+		geometry_source: 'osm',
+		walk_in,
+		global_segments: { name: 'Lake Loop', distance_m: 5120, waypoints: [] },
+		parks: { slug: 'p', name: 'P', region_code: 'US-VA', country_code: 'US', agency: 'state' },
+	});
+	for (const walk of [null, undefined, 'x', { line: [[-77.5, 37.1]], distance_m: 270 }, { line: [[1, 2], [3, 4]] }]) {
+		stubPostgrest({ '/rest/v1/park_courses': { body: [row(walk)] } });
+		const { course } = await lookupSharedCourse('us-va/p/lake-loop', CONFIG);
+		assert.equal(course?.segment.name, 'Lake Loop');
+		assert.equal(course?.walk_in, null);
+	}
 });
