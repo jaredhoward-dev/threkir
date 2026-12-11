@@ -83,6 +83,10 @@ test('a URL that carries its own password is refused without being quoted', () =
 	);
 	assert.throws(() => connectionFromEnv({}), /SUPABASE_DB_URL is not set/);
 	assert.throws(
+		() => connectionFromEnv({ SUPABASE_DB_URL: 'postgresql://reader@db.example.com/postgres?sslmode=require&password=x', SUPABASE_DB_PASSWORD: 'real' }),
+		/carries a password parameter/,
+	);
+	assert.throws(
 		() => connectionFromEnv({ SUPABASE_DB_URL: 'https://db.example.com/x?secret=hunter2' }),
 		(err) => err instanceof Error && /postgresql:\/\//.test(err.message) && !err.message.includes('hunter2'),
 	);

@@ -126,6 +126,9 @@ export function connectionFromEnv(env) {
 	const scheme = sep < 0 ? '' : raw.slice(0, sep);
 	if (scheme !== 'postgresql' && scheme !== 'postgres') throw new Error('SUPABASE_DB_URL must be a postgresql:// connection string');
 	const rest = raw.slice(sep + 3);
+	if (/[?&]password=/i.test(rest)) {
+		throw new Error('SUPABASE_DB_URL carries a password parameter; give the password in SUPABASE_DB_PASSWORD so it stays off the command line');
+	}
 	const at = rest.lastIndexOf('@');
 	const password = env.SUPABASE_DB_PASSWORD || null;
 	if (at < 0) return { url: raw, password };
