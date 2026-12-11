@@ -669,12 +669,29 @@ attempt card either). The owner's run detail now shows one line in that gap.
   3. `started` or `finished`, neither, and not yet scored: "Your course time
      is not ready yet. It shows here once this run has uploaded and been
      checked."
-- **Scored** is the caller's to say. Web: its own on-view scorer has finished
-  for this run (`RunSegmentEfforts` `onscored`). The phone has no signal that
-  the server job ran, so `courseTimeTreatedAsScored` (`course_timing_note.dart`)
-  takes the web scorer's `global_segments_scored_count` stamp when the run
-  carries one and otherwise stops calling it pending 24 hours after the run
-  ended. A scored run with no time and no attempt shows no line.
+- **Scored** is the caller's to say. Web: its own on-view scorer ended for
+  this run and the pass held. `computeGlobalSegmentEffortsForRun` returns
+  `{ ok, inserted }`, `RunSegmentEfforts` hands `onscored(runId, ok)` to the
+  page whether the pass returned or threw, and the page keeps the outcome with
+  the run id the scorer ran for. The phone has no signal that the server job
+  ran, so `courseTimeTreatedAsScored` (`course_timing_note.dart`) takes the
+  web scorer's `global_segments_scored_count` stamp when the run carries one
+  and otherwise stops calling it pending 24 hours after the run ended. A
+  scored run with no time and no attempt shows no line.
+- **A pass that failed (web).** A failed read or write in the scorer is not
+  "nothing matched": while the helper says pending and the pass failed, the
+  line reads "We could not check your course time. Try again." with a Retry
+  button that runs the pass again (`courseTimeLineView` in
+  `parks/course_time_line.ts`, web-only: the phone scores nothing, so the
+  pair carries no failed state). Retry puts the line back to pending until
+  the new pass ends.
+- **The phone keeps looking.** While its line says pending,
+  `RunParkCourseAttempts` reads the times and attempts again every 30 s
+  (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
+  when the line is no longer pending and on dispose. When a later read finds
+  the time or an attempt it tells run detail, which has the chips read again,
+  so the time appears without reopening the screen. A failed re-read is
+  logged and the next one still runs. Run detail has no pull-to-refresh.
 - **L4.** The line is additive: web renders it from derived state that falls
   back to nothing (`RunCourseTimeLine.svelte`), the phone builds it inside
   `RunParkCourseAttempts` in its own try/catch, and a failed read of the times
@@ -682,7 +699,12 @@ attempt card either). The owner's run detail now shows one line in that gap.
   where both reads come back empty and the line shows.
 - **Open.** A course is known only through what the recorder wrote, so a run
   that carries a time on one course and never started another says nothing
-  about the second.
+  about the second. A run saved by crash recovery writes no `course_timing`.
+  A runner who never opens the run on the web, and whose run the server
+  scored with no effort and no attempt, reads "not ready yet" for up to 24
+  hours: the durable fix is a server-written "scored" signal on the run, which
+  needs a migration. `course_timing` is owner-only by intent and is stripped
+  from `public_runs` by the same follow-up (see `metadata.md`).
 
 ## Seasons and boards
 

@@ -2,8 +2,16 @@
 // decisions § 2922): what the recorder writes, and when "pending" stops being
 // believable on a client that cannot see the server's scoring job.
 
+import 'package:core_models/core_models.dart' show MetadataKeys;
+
 /// How long after a run ended its course time can still be called pending.
 const Duration kCourseTimePendingWindow = Duration(hours: 24);
+
+/// While run detail says a course time is pending it reads the run's times
+/// and attempts again this often, at most [kCourseTimeRecheckCap] times (ten
+/// minutes), so the line keeps its promise without reopening the screen.
+const Duration kCourseTimeRecheckInterval = Duration(seconds: 30);
+const int kCourseTimeRecheckCap = 20;
 
 /// The `metadata.course_timing` value the recorder writes at the final save;
 /// null when no course was loaded for live timing.
@@ -25,7 +33,7 @@ bool courseTimeTreatedAsScored({
   required DateTime? endedAt,
   required DateTime now,
 }) {
-  if (metadata?['global_segments_scored_count'] != null) return true;
+  if (metadata?[MetadataKeys.globalSegmentsScoredCount] != null) return true;
   if (endedAt == null) return true;
   return now.difference(endedAt) >= kCourseTimePendingWindow;
 }

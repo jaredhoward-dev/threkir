@@ -4,14 +4,17 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/course_timing_note.dart';
 import '../lib/widgets/run_park_course_attempts.dart';
+import '../lib/widgets/run_park_course_chips.dart';
 import 'pump_until.dart';
 
 class _FakeApi extends ApiClient {
   _FakeApi({this.times = const [], this.fail = false});
 
-  final List<Map<String, dynamic>> times;
-  final bool fail;
+  List<Map<String, dynamic>> times;
+  bool fail;
+  int timeReads = 0;
 
   @override
   String? get userId => 'owner-1';
@@ -26,6 +29,7 @@ class _FakeApi extends ApiClient {
   Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
     String runId,
   ) async {
+    timeReads++;
     if (fail) throw Exception('offline');
     return times;
   }
@@ -143,5 +147,105 @@ void main() {
     await tester.pump();
     expect(find.byKey(_line), findsNothing);
     expect(tester.takeException(), isNull);
+  });
+
+  const every = Duration(seconds: 30);
+
+  Future<void> pumpDetail(WidgetTester tester, _FakeApi api) async {
+    var refresh = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                RunParkCourseChips(api: api, runId: 'run-1', refresh: refresh),
+                RunParkCourseAttempts(
+                  api: api,
+                  runId: 'run-1',
+                  unit: DistanceUnit.km,
+                  metadata: const {'course_timing': 'finished'},
+                  endedAt: _ended,
+                  now: () => _ended.add(const Duration(minutes: 5)),
+                  recheckInterval: every,
+                  onCourseTimeLanded: () => setState(() => refresh++),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+    await pumpUntil(
+      tester,
+      () => find.text(_pending).evaluate().isNotEmpty,
+      describe: 'the pending line',
+    );
+  }
+
+  testWidgets(
+      'a pending time shows as soon as the server has it, without reopening',
+      (tester) async {
+    final api = _FakeApi();
+    await pumpDetail(tester, api);
+    expect(find.textContaining('Beaver Lake Trail'), findsNothing);
+
+    api.times = [_time];
+    await tester.pump(every);
+    await pumpUntil(
+      tester,
+      () => find.textContaining('Beaver Lake Trail').evaluate().isNotEmpty,
+      describe: 'the course time chip',
+    );
+    expect(find.byKey(_line), findsNothing);
+
+    final reads = api.timeReads;
+    await tester.pump(every * 3);
+    expect(api.timeReads, reads, reason: 'no read once the line is not pending');
+  });
+
+  testWidgets('a failed re-read keeps the line and the next one still lands', (
+    tester,
+  ) async {
+    final api = _FakeApi();
+    await pumpDetail(tester, api);
+
+    api.fail = true;
+    await tester.pump(every);
+    await tester.pump();
+    expect(find.text(_pending), findsOneWidget);
+    expect(tester.takeException(), isNull);
+
+    api
+      ..fail = false
+      ..times = [_time];
+    await tester.pump(every);
+    await pumpUntil(
+      tester,
+      () => find.byKey(_line).evaluate().isEmpty,
+      describe: 'the pending line going',
+    );
+  });
+
+  testWidgets('the re-reads stop at the cap and when the screen closes', (
+    tester,
+  ) async {
+    final api = _FakeApi();
+    await pumpDetail(tester, api);
+    final first = api.timeReads;
+    for (var i = 0; i < kCourseTimeRecheckCap + 5; i++) {
+      await tester.pump(every);
+      await tester.pump();
+    }
+    expect(api.timeReads - first, kCourseTimeRecheckCap);
+
+    final api2 = _FakeApi();
+    await pumpDetail(tester, api2);
+    final before = api2.timeReads;
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(every * 2);
+    expect(api2.timeReads, before);
   });
 }

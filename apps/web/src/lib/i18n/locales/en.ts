@@ -1734,6 +1734,7 @@ export const en = {
 	"runDetail.parkCoursesLoadFailed": "Couldn't load your park course times.",
 	"runDetail.courseTimePending": "Your course time is not ready yet. It shows here once this run has uploaded and been checked.",
 	"runDetail.courseTimeNotStarted": "No course time for this run. The clock never started because you did not set off from inside the start box.",
+	"runDetail.courseTimeCheckFailed": "We could not check your course time. Try again.",
 	"runDetail.parkCourseAttempts": "Park courses with no time",
 	"runDetail.parkCourseAttemptStoppedShort": "{course}: no time. You ran {progress} of {total}. Run the whole course to get a time.",
 	"runDetail.parkCourseAttemptSkippedCheckpoint": "{course}: no time. You missed checkpoint {n} of {count}. Stay on the course line to pass every one.",

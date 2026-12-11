@@ -171,6 +171,7 @@ class RunDetailScreen extends StatefulWidget {
 class _RunDetailScreenState extends State<RunDetailScreen>
     with SingleTickerProviderStateMixin {
   late Run run = widget.run;
+  int _parkCourseRefresh = 0;
   late final SocialService _social = SocialService();
   final RaceService _raceService = RaceService();
   late final TrainingService _training = TrainingService();
@@ -1782,7 +1783,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           distanceM: run.distanceMetres,
           track: run.track,
         ),
-        RunParkCourseChips(api: widget.apiClient!, runId: run.id),
+        RunParkCourseChips(
+          api: widget.apiClient!,
+          runId: run.id,
+          refresh: _parkCourseRefresh,
+        ),
         RunParkCourseAttempts(
           api: widget.apiClient!,
           runId: run.id,
@@ -1790,6 +1795,9 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           activityType: run.metadata?[MetadataKeys.activityType] as String?,
           metadata: run.metadata,
           endedAt: run.startedAt.add(run.duration),
+          onCourseTimeLanded: () {
+            if (mounted) setState(() => _parkCourseRefresh++);
+          },
           onChangeActivityType: _changeActivityType,
         ),
         Padding(

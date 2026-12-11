@@ -1713,6 +1713,7 @@ export const messages = {
 	"runDetail.parkCoursesLoadFailed": "公園コースのタイムを読み込めませんでした。",
 	"runDetail.courseTimePending": "コースのタイムはまだ準備中です。このランのアップロードと確認が済むと、ここに表示されます。",
 	"runDetail.courseTimeNotStarted": "このランにはコースのタイムがありません。スタートボックスの中から走り出さなかったため、計測が始まりませんでした。",
+	"runDetail.courseTimeCheckFailed": "コースのタイムを確認できませんでした。もう一度お試しください。",
 	"runDetail.parkCourseAttempts": "タイムが記録されなかった公園コース",
 	"runDetail.parkCourseAttemptStoppedShort": "{course}：タイムなし。{total}のうち{progress}を走りました。コースを最後まで走るとタイムが記録されます。",
 	"runDetail.parkCourseAttemptSkippedCheckpoint": "{course}：タイムなし。チェックポイント{n}（全{count}か所）を通過しませんでした。コースラインから外れずに走り、すべて通過してください。",

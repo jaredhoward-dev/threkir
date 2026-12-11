@@ -1717,6 +1717,7 @@ export const messages = {
 	"runDetail.parkCoursesLoadFailed": "Não foi possível carregar os seus tempos nos percursos de parque.",
 	"runDetail.courseTimePending": "O seu tempo do percurso ainda não está pronto. Aparece aqui quando esta corrida tiver sido enviada e verificada.",
 	"runDetail.courseTimeNotStarted": "Esta corrida não tem tempo do percurso. O relógio nunca arrancou porque não partiu de dentro da caixa de partida.",
+	"runDetail.courseTimeCheckFailed": "Não conseguimos verificar o seu tempo do percurso. Tente novamente.",
 	"runDetail.parkCourseAttempts": "Percursos de parque sem tempo",
 	"runDetail.parkCourseAttemptStoppedShort": "{course}: sem tempo. Correu {progress} de {total}. Corra o percurso todo para ter um tempo.",
 	"runDetail.parkCourseAttemptSkippedCheckpoint": "{course}: sem tempo. Falhou o ponto de controlo {n} de {count}. Mantenha-se na linha do percurso para passar por todos.",

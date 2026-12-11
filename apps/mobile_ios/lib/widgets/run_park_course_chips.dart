@@ -21,7 +21,16 @@ class RunParkCourseChips extends StatefulWidget {
   final ApiClient api;
   final String runId;
 
-  const RunParkCourseChips({super.key, required this.api, required this.runId});
+  /// Bumped by run detail when a later read found a course time, so the
+  /// chips read again.
+  final int refresh;
+
+  const RunParkCourseChips({
+    super.key,
+    required this.api,
+    required this.runId,
+    this.refresh = 0,
+  });
 
   @override
   State<RunParkCourseChips> createState() => _RunParkCourseChipsState();
@@ -37,6 +46,12 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
   void initState() {
     super.initState();
     _load();
+  }
+
+  @override
+  void didUpdateWidget(RunParkCourseChips oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.refresh != widget.refresh) _load();
   }
 
   Future<void> _load() async {
