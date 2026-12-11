@@ -34,7 +34,7 @@
 set search_path = public, extensions;
 
 alter table public.run_track_extents
-  add column if not exists courses_scored_at timestamptz;
+  add column courses_scored_at timestamptz;
 
 comment on column public.run_track_extents.courses_scored_at is
   'When record_park_course_attempts last recorded this run''s park course attempts for track_version: the end of '
