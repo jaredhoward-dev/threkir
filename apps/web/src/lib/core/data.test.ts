@@ -2739,6 +2739,22 @@ test('a sentence the data layer throws for the reader is an AppError, not Englis
 	);
 });
 
+test('fetchRunParkCoursesScored reads the owner-only RPC and throws on a failed read', () => {
+	// Reason: run detail ends the pending course time line on this answer
+	// (issue #1584). A swallowed error would read as "not scored", and a
+	// truthy non-boolean body as "scored"; run_track_extents has no client
+	// grant, so a table read could only fail.
+	const source = stripComments(read('src/lib/core/data.ts'));
+	const start = source.indexOf('export async function fetchRunParkCoursesScored');
+	assert.ok(start >= 0, 'Could not locate fetchRunParkCoursesScored — rename?');
+	const next = source.indexOf('\nexport ', start + 1);
+	const body = source.slice(start, next > start ? next : undefined);
+	assert.match(body, /supabase\.rpc\('run_park_courses_scored', \{ p_run_id: runId \}, \{ get: true \}\)/);
+	assert.match(body, /if \(error\) throw dbError\(error\);/);
+	assert.match(body, /return data === true;/);
+	assert.doesNotMatch(body, /\.from\(/, 'the answer is read through the RPC, never the table');
+});
+
 test('fetchParkCourseAttempts reads the owner-only RPC, throws on a failed read and drops rows it cannot read', () => {
 	// Reason: the run-detail "no time" cards (issue #1446) read only through
 	// get_run_park_course_attempts, whose owner predicate and the table's

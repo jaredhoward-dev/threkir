@@ -510,7 +510,8 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   is nothing to recompute. The owner reads it through
   `run_park_courses_scored`: true when `courses_scored_at >= scored_at`, or
   when `scored_at` is over five minutes old; a rewritten track reads false
-  until its own pass (decisions § 2927).
+  until its own pass (decisions § 2927). Both run details read it, the phone
+  and the web (decisions § 2933).
 - **Authoritative recompute:** the owner's stored track (plus the smoothed
   sidecar the run's metadata names for those bytes), scored against
   `global_segments_in_bbox(extent, 50 m)` minus courses whose checkpoints do not

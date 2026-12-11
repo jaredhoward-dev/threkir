@@ -44,7 +44,13 @@
 	import RunParkCourseChips from '#lib/components/RunParkCourseChips.svelte';
 	import RunParkCourseAttempts from '#lib/components/RunParkCourseAttempts.svelte';
 	import RunCourseTimeLine from '#lib/components/RunCourseTimeLine.svelte';
-	import { courseReadsLanded } from '#lib/parks/course_time_line.ts';
+	import {
+		COURSE_TIME_RECHECK_CAP,
+		COURSE_TIME_RECHECK_INTERVAL_MS,
+		courseReadsLanded,
+		courseTimeNeedsScoredRead,
+		courseTimeScored,
+	} from '#lib/parks/course_time_line.ts';
 	import ParkCourseAppealDialog from '#lib/components/parks/ParkCourseAppealDialog.svelte';
 	import ParkCourseActivityDialog from '#lib/components/parks/ParkCourseActivityDialog.svelte';
 	import RunRaceRetime from '#lib/components/RunRaceRetime.svelte';
@@ -81,6 +87,7 @@
 		fetchRunDistanceBadge,
 		fetchRunParkCourseTimes,
 		fetchParkCourseAttempts,
+		fetchRunParkCoursesScored,
 		type RunMatchInfo,
 		type RouteMatchCandidate,
 	} from '#lib/core/data.ts';
@@ -1108,12 +1115,22 @@
 	let courseScored = $state<{ runId: string; ok: boolean } | null>(null);
 	let courseRescore = $state(0);
 	const courseScoredHere = $derived(run && courseScored?.runId === run.id ? courseScored : null);
+	/// The server's own answer (`run_park_courses_scored`, decisions § 2933):
+	/// its pass has written this run's times and attempts. Null until it is
+	/// read and when the read fails, which is unknown rather than "not scored".
+	let courseServerScored = $state<{ runId: string; scored: boolean } | null>(null);
+	const courseServerScoredHere = $derived(
+		run && courseServerScored?.runId === run.id ? courseServerScored.scored : null,
+	);
+	const courseScoredReadRunId = $derived(
+		run && parkCourseAttemptsRunId && courseTimeNeedsScoredRead(readCourseTiming(run.metadata)) ? run.id : null,
+	);
 	const courseTime = $derived(
 		run && parkCourseAttemptsRunId
 			? courseTimeStatus({
 					timing: readCourseTiming(run.metadata),
 					read: courseReadsLanded(run.id, parkCourseTimesRead?.runId ?? null, parkCourseAttemptsReadFor),
-					scored: courseScoredHere?.ok === true,
+					scored: courseTimeScored(courseScoredHere?.ok === true, courseServerScoredHere),
 					times: parkCourseTimes.length,
 					attempts: parkCourseAttempts.length,
 				})
@@ -1171,6 +1188,35 @@
 			parkCourseAttempts = [];
 			parkCourseAttemptsReadFor = null;
 		}
+	});
+	/// L4. A yes means the server's times and attempts are written, so the
+	/// chips and the cards read again: what the page read before the answer
+	/// may predate them.
+	async function readCourseServerScored(runId: string) {
+		try {
+			const scored = await fetchRunParkCoursesScored(runId);
+			if (courseScoredReadRunId !== runId) return;
+			const known = courseServerScoredHere === true;
+			courseServerScored = { runId, scored };
+			if (scored && !known) parkCourseRefresh++;
+		} catch (e) {
+			console.warn('run park courses scored read failed', e);
+		}
+	}
+	$effect(() => {
+		const runId = courseScoredReadRunId;
+		if (runId) void readCourseServerScored(runId);
+	});
+	const courseRecheckRunId = $derived(courseTime === 'pending' ? courseScoredReadRunId : null);
+	$effect(() => {
+		const runId = courseRecheckRunId;
+		if (!runId) return;
+		let checks = 0;
+		const timer = setInterval(() => {
+			if (++checks >= COURSE_TIME_RECHECK_CAP) clearInterval(timer);
+			void readCourseServerScored(runId);
+		}, COURSE_TIME_RECHECK_INTERVAL_MS);
+		return () => clearInterval(timer);
 	});
 	let shareCourse = $state<{
 		name: string;

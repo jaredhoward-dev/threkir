@@ -875,6 +875,17 @@ export async function fetchParkCourseAttempts(runId: string): Promise<ParkCourse
 	});
 }
 
+/// Whether the server has scored one of the caller's own runs against park
+/// courses for the track stored now (`run_park_courses_scored`, decisions
+/// § 2927): its times and its attempts are both written. False for a run not
+/// scored yet; throws on a failed read, so a caller never takes a failure for
+/// "not scored". Mirrors the phone's `fetchRunParkCoursesScored`.
+export async function fetchRunParkCoursesScored(runId: string): Promise<boolean> {
+	const { data, error } = await supabase.rpc('run_park_courses_scored', { p_run_id: runId }, { get: true });
+	if (error) throw dbError(error);
+	return data === true;
+}
+
 /// Publish (or re-publish) a recap as a public, OG-unfurlable snapshot and
 /// return its share id (the uuid in the /recap/share/[id] link). Owner-only:
 /// RLS rejects writes for any other user. The snapshot is FROZEN aggregate
