@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../any_time_courses.dart';
 import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../last_browse_fix.dart';
 import '../park_course_distance.dart' show courseLapsChip, courseShapeShown;
 import '../park_courses.dart' show regionName;
 import '../park_map.dart' show parseCoursePreview;
@@ -111,6 +112,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   @override
   void initState() {
     super.initState();
+    _recallOrigin();
     _loadCourses();
     _loadRecords();
     _readOrigin();
@@ -142,6 +144,16 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
     _lifecycle.dispose();
     _fixes?.cancel();
     super.dispose();
+  }
+
+  /// A fix can take seconds or never come (permission withheld, location
+  /// off, no provider), and the OS's last-known position is gone after a
+  /// restart. So the last browse fix this phone read orders the list from
+  /// the start, until a fix lands and takes over (decisions § 2914).
+  Future<void> _recallOrigin() async {
+    final last = await loadLastBrowseFix();
+    if (last == null || !mounted || _origin != null) return;
+    setState(() => _origin = (lat: last.lat, lng: last.lng));
   }
 
   Future<void> _loadCourses() async {

@@ -87,6 +87,7 @@ The tooling decision this file used to leave open is made ([decisions § 1820](.
 |---|---|---|
 | `integration_test/launch_onboarding_test.dart` | The real `main()` with `onboarded` cleared. It lands on onboarding and taps Next through the routes card to the location disclosure, asserting the platform's own disclosure copy | Before the privacy page, whose button asks the OS for location |
 | `integration_test/home_navigation_test.dart` | The real `main()` with `onboarded` set. It reaches the Home shell, then taps You, the Fitness/Training hub and Home on the bottom nav, asserting each page is the hit-testable one | It skips Run, which asks for location |
+| `integration_test/park_journey_test.dart` | The real `main()` with `onboarded` set, signed in to the seeded local stack by the dev auto-login. Hub, Races & courses, the Courses chip, the first park, its first open course, Run this course; asserts the Run tab in front with nothing above the shell and the course's name and distance on the recorder's Following card | Before Start, which asks for location; it needs the local stack up, with `.env.development`'s seed credentials |
 
 `app_harness.dart` is the shared launcher and real-clock wait; it is not a suite. `driver.dart` is the `flutter drive` entry (below). All of `integration_test/` is twin source: byte-identical across `apps/mobile_android` and `apps/mobile_ios`, and held there by the `twin-parity` CI job.
 
@@ -95,12 +96,12 @@ The tooling decision this file used to leave open is made ([decisions § 1820](.
 ```bash
 xcrun simctl boot <UDID>
 cd apps/mobile_ios
-flutter test integration_test -d <UDID>                                   # both suites, debug
+flutter test integration_test -d <UDID>                                   # every suite, debug
 flutter test integration_test/home_navigation_test.dart -d <UDID>         # one suite
 flutter drive --profile -d <device> --driver=integration_test/driver.dart --target=integration_test/home_navigation_test.dart   # real iPhone only
 ```
 
-**What a run may claim.** Trap 1 applies in full. `flutter test integration_test` builds **debug**, so on the simulator `.env.development` loads. With the local stack up, the launch auto-signs-in to the seed account. The suites pass either way, because nothing they assert depends on a session. A green debug run is **sim-verified** for launch, onboarding paging and shell navigation, and **says nothing about the release sign-in path**. `--profile` through `flutter drive` is AOT with assertions off, so it is the closest a driven run gets to what ships. It needs a real device, because the simulator has no AOT, and it reads no `.env.development`, so pass `--dart-define-from-file=dart_defines.json` if the run should have a backend. `--release` cannot be driven at all: a release build has no VM service.
+**What a run may claim.** Trap 1 applies in full. `flutter test integration_test` builds **debug**, so on the simulator `.env.development` loads. With the local stack up, the launch auto-signs-in to the seed account. The first two suites pass either way, because nothing they assert depends on a session; `park_journey_test.dart` needs the session and the seeded parks, so it needs the stack. A green debug run is **sim-verified** for launch, onboarding paging and shell navigation, and **says nothing about the release sign-in path**. `--profile` through `flutter drive` is AOT with assertions off, so it is the closest a driven run gets to what ships. It needs a real device, because the simulator has no AOT, and it reads no `.env.development`, so pass `--dart-define-from-file=dart_defines.json` if the run should have a backend. `--release` cannot be driven at all: a release build has no VM service.
 
 **Not verified from the machine that added it.** The suites were written on a Linux workstation. They analyze clean (`dart analyze`, 0 warnings) but have **not yet run on an iOS simulator or an Android emulator**: there is no Android SDK there, and the Linux-desktop build stops on `desktop_webview_window`'s missing `webkit2gtk-4.0`. The first Mac run is owed. Record it in the results log below as its own entry, naming the Xcode and Flutter versions.
 

@@ -12,8 +12,10 @@ import '../lib/training_service.dart';
 import '../lib/widgets/current_week_strip.dart';
 import '../lib/widgets/plan_calendar.dart';
 import '../lib/widgets/todays_workout_card.dart';
+import '../lib/widgets/loaded_workout_card.dart';
 import '../lib/widgets/loading_skeletons.dart';
 import 'pump_until.dart';
+import 'shell_harness.dart';
 import 'worst_case_layout.dart';
 
 const _owner = 'owner-uuid';
@@ -329,6 +331,41 @@ void main() {
           reason: 'a Start starts the run, not only loads the workout');
     },
   );
+
+  testWidgets("the today card's Start above the shell lands on the recorder "
+      'with the workout loaded, asks for the start and leaves nothing over '
+      'the shell', (tester) async {
+    final starts = captureStartRequests();
+    addTearDown(() => pendingStartWorkout.value = null);
+    final training = _FakeTraining();
+    await pumpShell(tester, await makeShellStores(training: training));
+    await pushOverShell(
+      tester,
+      PlanDetailScreen(
+        training: training,
+        planId: 'plan-1',
+        social: _FakeSocial(),
+        viewerIdOverride: _owner,
+        now: () => _today,
+      ),
+    );
+    await pumpUntil(
+      tester,
+      () => !tester.any(find.byType(SectionedDetailSkeleton)),
+      describe: 'the plan fetch to replace the full-body loader',
+    );
+    await tester.tap(find.byKey(const Key('todaysWorkoutStart')));
+    await settleShell(tester);
+    expect(find.byType(PlanDetailScreen), findsNothing);
+    expect(shellNavigator(tester).canPop(), isFalse);
+    expect(shellPage(tester), shellRunPage);
+    expect(starts, [RunStartRequest.start]);
+    await pumpUntil(tester, () => pendingStartWorkout.value == null,
+        describe: 'the recorder to take the workout');
+    await pumpUntil(
+        tester, () => find.byType(LoadedWorkoutCard).evaluate().isNotEmpty,
+        describe: 'the loaded workout card');
+  });
 
   testWidgets('another viewer gets no Start on the today card', (tester) async {
     await _pump(tester, viewerId: 'someone-else');

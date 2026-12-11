@@ -1,0 +1,256 @@
+// Every map is checked against the one written baseline in
+// docs/features/explore_map.md § The "Every map" baseline (issue #1601,
+// decisions § 2915): pan, zoom, a way to open a movable map when the map
+// itself takes no gestures, one tap back to the framed view, where I am, and
+// a camera that never moves on its own once the reader has moved it.
+//
+// Each map was built on its own for its page, with whatever that page's
+// change needed, so there was no list of what every map must do and no test
+// that asked; the park page's course map and the course page's map shipped
+// with `InteractiveFlag.none` and no way to a movable one. This guard is the
+// test that asks, on the day a map is written:
+//
+//   * every `FlutterMap(` build site in lib/ (and ui_kit) is in `_maps`,
+//     keyed by file and the class that builds it, so a new map is checked
+//     against the baseline before it merges, and a registration whose site is
+//     gone fails until it is dropped;
+//   * a site that can be built without pan or zoom (`InteractiveFlag.none`,
+//     or a flag set that masks out drag or pinch) names either the one-tap
+//     way to a movable map or the issue line that owes one; and the entry
+//     fails when the flag is gone, so the exemption can never go stale.
+//
+// The baseline's other items (back to the framed view, where I am, the camera
+// latch) are behaviours, pinned in each map's own suite and listed per map in
+// the doc's inventory table.
+
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+
+/// Why a map takes no gestures, with exactly one of: the one-tap way to a
+/// movable map, or the issue line (`#N`) that owes one.
+typedef _Still = ({String why, String? opener, String? owed});
+
+class _MapSite {
+  const _MapSite({this.still});
+
+  /// Null for a map that pans and zooms.
+  final _Still? still;
+}
+
+const _maps = <String, _MapSite>{
+  'lib/screens/explore_screen.dart::_ExploreScreenState': _MapSite(),
+  'lib/screens/privacy_zones_screen.dart::_PrivacyZonesScreenState':
+      _MapSite(),
+  'lib/screens/route_builder_screen.dart::_RouteBuilderScreenState':
+      _MapSite(),
+  'lib/screens/routes_heatmap_screen.dart::_RoutesHeatmapScreenState':
+      _MapSite(),
+  'lib/screens/run_heatmap_screen.dart::_RunHeatmapScreenState': _MapSite(),
+  'lib/widgets/explore_routes_map.dart::ExploreRoutesMapState': _MapSite(),
+  'lib/widgets/explore_segments_map.dart::_ExploreSegmentsMapState':
+      _MapSite(),
+  'lib/widgets/park_course_map.dart::ParksMapState': _MapSite(),
+  'lib/widgets/course_lines_map.dart::CourseLinesMap': _MapSite(
+    still: (
+      why: "an event's start and finish lines, a 160 dp glance inside the "
+          'scrolling event page; nothing opens a larger map',
+      opener: null,
+      owed: '#1558, the mobile tool maps owed in explore_map.md § Page list',
+    ),
+  ),
+  'lib/widgets/live_run_map.dart::_LiveRunMapState': _MapSite(
+    still: (
+      why: 'with interactive: false it is the idle Run page\'s glance at the '
+          'planned route and the fix (pre_run_status.dart), under which the '
+          'page scrolls; every other host builds it with gestures',
+      opener: null,
+      owed: '#1558, the mobile tool maps owed in explore_map.md § Page list',
+    ),
+  ),
+  'lib/screens/park_course_map_screen.dart::_ParkCourseMapScreenState':
+      _MapSite(),
+  'lib/widgets/park_course_map.dart::ParkCourseMapState': _MapSite(
+    still: (
+      why: "the course page's map, which the page scrolls past under one "
+          'finger (decisions § 2920)',
+      opener: 'the Look around chip, and a tap anywhere on the map, push '
+          'ParkCourseMapScreen: the same course full screen with pan, pinch, '
+          'the zoom pair, Where I am and Whole course',
+      owed: null,
+    ),
+  ),
+  'lib/widgets/park_course_map.dart::ParkCoursesOverviewMapState': _MapSite(),
+  'lib/widgets/route_share_card.dart::RouteShareCard': _MapSite(
+    still: (
+      why: 'the share card the sheet rasterises to a PNG; the reader sees '
+          'the image, never this map',
+      opener: 'not a map on screen: the route page above it pans and zooms',
+      owed: null,
+    ),
+  ),
+  'lib/widgets/run_share_card.dart::RunShareCard': _MapSite(
+    still: (
+      why: 'the share card the sheet rasterises to a PNG; the reader sees '
+          'the image, never this map',
+      opener: 'not a map on screen: the run page above it pans and zooms',
+      owed: null,
+    ),
+  ),
+};
+
+/// Masked-out drag or pinch, or no flags at all.
+final _gesturesOff = RegExp(
+  r'InteractiveFlag\.none|~\s*InteractiveFlag\.(drag|pinchZoom|pinchMove)\b',
+);
+
+String _code(String s) => s
+    .split('\n')
+    .map((l) => l.trimLeft().startsWith('//') ? '' : l)
+    .join('\n');
+
+/// The text of the `FlutterMap(` call that opens at [open] (the index of
+/// its `(`), to the paren that closes it. Quoted strings are skipped so a
+/// `)` inside a message does not end the span early.
+String _callSpan(String code, int open) {
+  var depth = 0;
+  String? quote;
+  for (var i = open; i < code.length; i++) {
+    final c = code[i];
+    if (quote != null) {
+      if (c == r'\') {
+        i++;
+      } else if (c == quote) {
+        quote = null;
+      }
+      continue;
+    }
+    if (c == "'" || c == '"') {
+      quote = c;
+    } else if (c == '(') {
+      depth++;
+    } else if (c == ')') {
+      depth--;
+      if (depth == 0) return code.substring(open, i + 1);
+    }
+  }
+  return code.substring(open);
+}
+
+/// Every `FlutterMap(` build site under [roots]: its key and whether its
+/// options can leave the map without pan or zoom. Options built inline are
+/// read from the call; options built beforehand (a local picked by a
+/// condition, as the run share card's are) are read from the class body
+/// above the call.
+List<({String key, bool still})> _sites(List<String> roots) {
+  final out = <({String key, bool still})>[];
+  for (final root in roots) {
+    final dir = Directory(root);
+    if (!dir.existsSync()) continue;
+    final files = dir
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart') && !f.path.contains('/l10n/gen/'))
+        .toList()
+      ..sort((a, b) => a.path.compareTo(b.path));
+    for (final f in files) {
+      final path = f.path.replaceAll(r'\', '/');
+      final code = _code(f.readAsStringSync());
+      for (final m in RegExp(r'\bFlutterMap\(').allMatches(code)) {
+        final before = code.substring(0, m.start);
+        final cls = RegExp(r'\bclass\s+(\w+)').allMatches(before).lastOrNull;
+        final owner = cls?.group(1) ?? '<top level>';
+        final span = _callSpan(code, m.end - 1);
+        final options = span.contains('MapOptions(')
+            ? span
+            : code.substring(cls?.start ?? 0, m.start);
+        out.add((key: '$path::$owner', still: _gesturesOff.hasMatch(options)));
+      }
+    }
+  }
+  return out;
+}
+
+void main() {
+  final sites = _sites(['lib', '../../packages/ui_kit/lib']);
+
+  test('every FlutterMap build site is registered against the baseline, and '
+      'every registration is live', () {
+    final counts = <String, int>{};
+    for (final s in sites) {
+      counts[s.key] = (counts[s.key] ?? 0) + 1;
+    }
+    final unregistered = [
+      for (final e in counts.entries)
+        if (!_maps.containsKey(e.key)) e.key,
+    ];
+    expect(unregistered, isEmpty,
+        reason: 'a new map is checked against docs/features/explore_map.md § '
+            'The "Every map" baseline on the day it is written: add it to '
+            '_maps, and a row to the inventory table there');
+    final stale = [
+      for (final k in _maps.keys)
+        if (!counts.containsKey(k)) k,
+    ];
+    expect(stale, isEmpty,
+        reason: 'no FlutterMap is built here any more; drop the entry');
+  });
+
+  test('a map that can be built without pan or zoom names its one-tap way '
+      'to a movable map or the issue line that owes one, and the entry goes '
+      'when the flag does', () {
+    final stillByKey = <String, bool>{};
+    for (final s in sites) {
+      stillByKey[s.key] = (stillByKey[s.key] ?? false) || s.still;
+    }
+    final unexplained = <String>[];
+    final stale = <String>[];
+    final malformed = <String>[];
+    for (final e in _maps.entries) {
+      final still = stillByKey[e.key] ?? false;
+      final entry = e.value.still;
+      if (still && entry == null) unexplained.add(e.key);
+      if (!still && entry != null) stale.add(e.key);
+      if (entry == null) continue;
+      final hasOpener = entry.opener != null;
+      final hasOwed = entry.owed != null;
+      if (hasOpener == hasOwed) {
+        malformed.add('${e.key}: exactly one of opener or owed');
+      } else if (hasOwed && !RegExp(r'#\d+').hasMatch(entry.owed!)) {
+        malformed.add('${e.key}: owed names no issue');
+      }
+    }
+    expect(unexplained, isEmpty,
+        reason: 'a map built with InteractiveFlag.none (or drag or pinch '
+            'masked out) has a one-tap way to a movable map, or records the '
+            'gap with the issue line that owes it (explore_map.md § The '
+            '"Every map" baseline)');
+    expect(stale, isEmpty,
+        reason: 'the map takes gestures now; drop its still entry');
+    expect(malformed, isEmpty);
+  });
+
+  test('the guard reads the two park maps the owner found and the maps that '
+      'pan', () {
+    final byKey = {for (final s in sites) s.key: s.still};
+    expect(
+        byKey['lib/widgets/park_course_map.dart::ParkCoursesOverviewMapState'],
+        isFalse,
+        reason: "the park page's map pans and zooms since decisions § 2919");
+    expect(byKey['lib/widgets/park_course_map.dart::ParkCourseMapState'],
+        isTrue);
+    expect(byKey['lib/widgets/park_course_map.dart::ParksMapState'], isFalse,
+        reason: 'masking out rotate alone leaves pan and zoom');
+    expect(byKey['lib/screens/explore_screen.dart::_ExploreScreenState'],
+        isFalse);
+    expect(byKey['lib/widgets/run_share_card.dart::RunShareCard'], isTrue,
+        reason: 'options built before the call are read from the class body');
+  });
+
+  test('the span reader stops at the call\'s own close paren, past strings '
+      'holding parens', () {
+    const code = "FlutterMap(options: MapOptions(a: ')'), x: f('(')) tail";
+    expect(_callSpan(code, code.indexOf('(')),
+        "(options: MapOptions(a: ')'), x: f('('))");
+  });
+}

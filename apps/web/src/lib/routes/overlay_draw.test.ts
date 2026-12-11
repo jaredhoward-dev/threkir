@@ -90,3 +90,26 @@ test('two style swaps before the first loads answer one style.load twice without
 	h.styleLoad();
 	assert.deepEqual(h.fits, [true, false, false]);
 });
+
+// The every-map baseline (explore_map.md): once the reader has moved the map,
+// data landing later is drawn where the camera is. /runs/[id] swaps the
+// recorded line for the map-matched one a beat after opening, and a reader
+// already zoomed in on a corner was yanked back to the whole run.
+test('a track change after the reader moved the map redraws without a refit', () => {
+	const h = harness();
+	h.load();
+	h.state.readerMoved();
+	h.trackChanged();
+	assert.deepEqual(h.fits, [true, false]);
+});
+
+test('a track change owed before load is not refitted once the reader has moved', () => {
+	const h = harness();
+	h.state.readerMoved();
+	h.trackChanged();
+	h.load();
+	h.setStyle();
+	h.trackChanged();
+	h.styleLoad();
+	assert.deepEqual(h.fits, [true, false]);
+});

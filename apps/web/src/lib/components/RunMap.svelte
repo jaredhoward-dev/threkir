@@ -1052,7 +1052,20 @@
 				wholeCourseControl(jumpControl.names.course, () => jumpControl.onJump('course')),
 				'top-right',
 			);
+		} else {
+			map.addControl(
+				wholeCourseControl(m('runMap.wholeRoute'), () => {
+					const b = trackBounds;
+					if (!b) return;
+					const [[west, south], [east, north]] = b as [[number, number], [number, number]];
+					jumpTo('course', { south, west, north, east });
+				}),
+				'top-right',
+			);
 		}
+		map.on('moveend', (e) => {
+			if (e.originalEvent) overlayDraw.readerMoved();
+		});
 
 		map.on('load', () => {
 			applyOverlayStep(overlayDraw.styleReady(true));

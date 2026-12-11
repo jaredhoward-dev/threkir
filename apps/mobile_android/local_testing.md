@@ -291,16 +291,17 @@ flutter test --plain-name "speed clamp"
 
 ### On-device smoke (`integration_test/`)
 
-The app driven in-process on a running emulator or a USB device ([decisions § 1820](../../docs/architecture/decisions.md)). It is not part of `flutter test`, which reads `test/` only, and it does not run in CI yet.
+The app driven in-process on a running emulator or a USB device ([decisions § 1820](../../docs/architecture/decisions.md)). It is not part of `flutter test`, which reads `test/` only; CI runs it in the `mobile-android-e2e` job beside the local Supabase stack.
 
 ```bash
 flutter emulators --launch <emulator-name>
 cd apps/mobile_android
-flutter test integration_test -d emulator-5554                            # both suites
+flutter test integration_test -d emulator-5554                            # every suite
 flutter test integration_test/launch_onboarding_test.dart -d emulator-5554
+flutter test integration_test/park_journey_test.dart -d emulator-5554     # needs the local stack + adb reverse
 ```
 
-Each suite launches through the real `main()` and sets the `onboarded` pref itself, so the emulator's leftover state does not matter. Neither suite needs the local Supabase stack. Both stop before any OS permission dialog, which an in-process driver cannot tap. A green run is a debug build: it proves launch and navigation, not release behaviour. The byte-identical copy in `apps/mobile_ios/integration_test/` is the same suite on iOS; edit here and mirror, as with `lib/` and `test/`.
+Each suite launches through the real `main()` and sets the `onboarded` pref itself, so the emulator's leftover state does not matter. The onboarding and bottom-nav suites need no backend. `park_journey_test.dart` signs in through `.env.development`'s seed auto-login and reads the seeded parks, so it needs the local stack up and reachable from the device (`adb reverse tcp:24321 tcp:24321` for the committed `127.0.0.1` URL); it walks Fitness > Races & courses > Courses > a park > a course > Run this course and asserts the recorder in front with the course loaded. Every suite stops before any OS permission dialog, which an in-process driver cannot tap. A green run is a debug build: it proves launch and navigation, not release behaviour. The byte-identical copy in `apps/mobile_ios/integration_test/` is the same suite on iOS; edit here and mirror, as with `lib/` and `test/`.
 
 See [testing.md](../../docs/testing/testing.md) for the complete testing reference — what's covered, how to add a new test, the `@visibleForTesting` / override-directory / synthetic-`Position` patterns, and what's still uncovered.
 
@@ -384,6 +385,12 @@ See [run_recording.md](../../docs/features/run_recording.md) for the architectur
 - **Route detail** — tap a route to see its map preview and stats
 - **Use during a run** — select a route on the run screen before pressing start
 
+### Park courses
+
+- **Parks** — Fitness → Races & courses → **Map** in the Run any time heading, or a park card; the seeded stack (`bin/seed-demo.sh`) carries the Virginia catalogue
+- **A park page** is the map: drag, pinch, + / −, **Where I am** (asks for location the usual way; refused, a note in the sheet) and **Whole course**; the courses are in the sheet over the map's foot
+- **Pick a course** by its card, its line or its start marker: the map frames it alone, the sheet holds its card with Run this course, Directions and Course details; × or back returns to every course
+
 ### History
 
 - **Tap a run** to see the route map, elevation chart, lap splits, distance splits, and full stats
@@ -466,6 +473,18 @@ See [`docs/features/native_push.md` § Operator provisioning](../../docs/feature
 ### Season planning
 
 Train → New plan → **Plan a season**. Add races with **Add a race** (name, race day, distance, priority, optional goal time `h:mm:ss`), set days per week, then **Confirm races and preview plans**: one plan per A race, each recovery gap, and any B/C race that falls in no plan. **Create** writes the plans in order and opens the first; the overlap prompt appears only when the first plan overlaps an active one. The **Describe your season** card shows only when the deploy's AI plan capability is on; any failure leaves a blank race to fill in. A season creates several active plans, so use a throwaway account or delete them afterwards.
+
+### Park courses
+
+Races & courses → **Map** → a park → a course opens the course page. Its map
+draws the course as a narrow cased line with direction chevrons, km / mi marks
+(Settings → units) and checkpoint dots; it does not pan. Tap **Look around**
+(or the map) for the full-screen map: +, −, **Where I am** (asks for location
+the usual way; a refusal is a note under the map), **Whole course**, and Run
+this course / Directions under the map. Zoom in until two checkpoints are
+about 24 dp apart and their numbers appear; they turn back into dots half a
+zoom level further out. Tests: `test/course_line_geometry_test.dart`,
+`test/park_course_map_test.dart`, `test/park_course_map_screen_test.dart`.
 
 ### Not yet implemented
 

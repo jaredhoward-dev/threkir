@@ -12815,6 +12815,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
 
   @override
+  String get liveRunMapWholeRoute => 'Mostrar a rota completa';
+
+  @override
   String get liveRunMapHeadingUp => 'Direção para cima';
 
   @override
@@ -23001,6 +23004,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Escolha um percurso para ver por onde passa e onde começa.';
 
   @override
+  String get parksMapWholeCourse => 'Percurso inteiro';
+
+  @override
+  String get parksMapWhereIAm => 'Onde estou';
+
+  @override
   String get parksOpenCourse => 'Abrir percurso';
 
   @override
@@ -23220,6 +23229,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get parksMapJumpWholeCourse => 'Mostrar o percurso completo';
+
+  @override
+  String get parksMapLookAround => 'Explorar o mapa';
 
   @override
   String get parksCourseLoadFailed =>
@@ -38430,6 +38442,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get liveRunMapRecentre => 'Recentralizar na minha localização';
 
   @override
+  String get liveRunMapWholeRoute => 'Mostrar a rota inteira';
+
+  @override
   String get liveRunMapHeadingUp => 'Direção para cima';
 
   @override
@@ -48611,6 +48626,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Escolha um percurso para ver por onde ele passa e onde começa.';
 
   @override
+  String get parksMapWholeCourse => 'Percurso inteiro';
+
+  @override
+  String get parksMapWhereIAm => 'Onde estou';
+
+  @override
   String get parksOpenCourse => 'Abrir percurso';
 
   @override
@@ -48830,6 +48851,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksMapJumpWholeCourse => 'Mostrar o percurso inteiro';
+
+  @override
+  String get parksMapLookAround => 'Explorar o mapa';
 
   @override
   String get parksCourseLoadFailed =>

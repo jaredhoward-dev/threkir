@@ -19990,6 +19990,12 @@ abstract class AppLocalizations {
   /// **'Re-centre on my location'**
   String get liveRunMapRecentre;
 
+  /// Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it
+  ///
+  /// In en, this message translates to:
+  /// **'Show the whole route'**
+  String get liveRunMapWholeRoute;
+
   /// Label on the recording map's compass toggle; on, the map turns to face the direction of travel, off it stays north-up
   ///
   /// In en, this message translates to:
@@ -35810,6 +35816,18 @@ abstract class AppLocalizations {
   /// **'Pick a course to see where it goes and where to start.'**
   String get parksPreviewHint;
 
+  /// Park page (issue #1601): the labelled button at the bottom-left of the park map that frames the picked course, or every course of the park when none is picked, above the sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Whole course'**
+  String get parksMapWholeCourse;
+
+  /// Park page (issue #1601): the round map button that marks the reader's place on the park map and moves the map to it.
+  ///
+  /// In en, this message translates to:
+  /// **'Where I am'**
+  String get parksMapWhereIAm;
+
   /// Park courses (#1313): web key parks.openCourse.
   ///
   /// In en, this message translates to:
@@ -36133,6 +36151,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show the whole course'**
   String get parksMapJumpWholeCourse;
+
+  /// Label of the chip on a park course page's map that opens the course on a full-screen map the runner can pan and zoom; a tap anywhere on the page's map does the same.
+  ///
+  /// In en, this message translates to:
+  /// **'Look around'**
+  String get parksMapLookAround;
 
   /// Course page: the one course could not be read; shown with Retry. Web key parks.courseLoadFailed.
   ///

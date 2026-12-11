@@ -3078,10 +3078,22 @@ VALUES ('5eed0000-0000-4000-8000-0000000000a1', 'fixture-state-park', 'Fixture S
         'America/New_York', 37.54225, -77.43715, 37.5400, -77.4401, 37.5445, -77.4343)
 ON CONFLICT (id) DO NOTHING;
 
-INSERT INTO park_courses (id, park_id, global_segment_id, slug, course_shape, status,
+-- The route the course's Run this course loads, as private.load_park_catalogue
+-- writes one: the segment's name, line and distance, public, owned by the
+-- catalogue author. Without it the fixture course offers no Run this course,
+-- and the park journey the emulator suite walks could not reach the recorder.
+INSERT INTO routes (id, user_id, name, description, waypoints, distance_m, elevation_m, surface, is_public) VALUES
+  ('5eed0000-0000-4000-8000-00000000d001', 'a1b2c3d4-e5f6-7890-abcd-ef1234567890', 'Fixture Lake Loop',
+   'Local-dev fixture course. Not a real trail.',
+   '[{"lat":37.5400,"lng":-77.4400},{"lat":37.5445,"lng":-77.4400},{"lat":37.5445,"lng":-77.4343},{"lat":37.5400,"lng":-77.4343},{"lat":37.5400,"lng":-77.4401}]',
+   2000, 12, 'trail', true)
+ON CONFLICT (id) DO NOTHING;
+
+INSERT INTO park_courses (id, park_id, global_segment_id, route_id, slug, course_shape, status,
                           geometry_source, source_ref, difficulty, checkpoints)
 VALUES ('5eed0000-0000-4000-8000-0000000000b1', '5eed0000-0000-4000-8000-0000000000a1',
-        '5eed0000-0000-4000-8000-00000000c001', 'lake-loop', 'loop', 'open',
+        '5eed0000-0000-4000-8000-00000000c001', '5eed0000-0000-4000-8000-00000000d001',
+        'lake-loop', 'loop', 'open',
         'traced', 'local fixture', 'easy',
         '[{"lat":37.5445,"lng":-77.4343}]')
 ON CONFLICT (id) DO NOTHING;

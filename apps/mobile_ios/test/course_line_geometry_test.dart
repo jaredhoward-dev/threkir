@@ -1,0 +1,233 @@
+import 'dart:math' as math;
+
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/course_line_geometry.dart';
+import '../lib/run_stats.dart' show haversineMetres;
+
+const _lat = 37.4;
+const _lng = -78.4;
+
+/// Metres per degree as the helper's own haversine measures them, so a
+/// point placed [metres] north is exactly that far along the line.
+final _mPerDegLat = haversineMetres(_lat, _lng, _lat + 1, _lng);
+final _mPerDegLng = haversineMetres(_lat, _lng, _lat, _lng + 1);
+
+CoursePoint _north(double metres, {double east = 0}) =>
+    (lat: _lat + metres / _mPerDegLat, lng: _lng + east / _mPerDegLng);
+
+/// A straight line north, [metres] long, in [steps] pieces.
+List<CoursePoint> _straight(double metres, {int steps = 10}) => [
+      for (var i = 0; i <= steps; i++) _north(metres * i / steps),
+    ];
+
+/// Metres per logical pixel at [zoom] near the test latitude.
+double _mPerPx(double zoom) =>
+    156543.03392 * math.cos(_lat * math.pi / 180) / math.pow(2, zoom);
+
+double _px(CoursePoint a, CoursePoint b, double zoom) {
+  final p = projectCoursePoint(a, zoom);
+  final q = projectCoursePoint(b, zoom);
+  return math.sqrt(math.pow(p.x - q.x, 2) + math.pow(p.y - q.y, 2));
+}
+
+void main() {
+  group('courseLineWidth', () {
+    test('3.5 dp at the framed zoom and further out', () {
+      expect(courseLineWidth(14, 14), 3.5);
+      expect(courseLineWidth(11, 14), 3.5);
+    });
+
+    test('grows to 6 dp two levels in and holds there', () {
+      expect(courseLineWidth(15, 14), closeTo(4.75, 1e-9));
+      expect(courseLineWidth(16, 14), 6);
+      expect(courseLineWidth(19, 14), 6);
+    });
+
+    test('the casing is 2.5 dp wider: 6 dp under the framed line', () {
+      expect(courseLineCasingWidth(courseLineWidth(14, 14)), 6);
+      expect(courseLineCasingWidth(6), 8.5);
+    });
+  });
+
+  group('placeCourseChevrons', () {
+    test('a line shorter than one step carries no chevron', () {
+      // 1 km at zoom 10 is about 7 px.
+      expect(placeCourseChevrons(_straight(1000), zoom: 10), isEmpty);
+    });
+
+    test('one every 90 px of drawn line, the first a step in and none in '
+        'the last half step', () {
+      const zoom = 15.0;
+      // 1 km is ~242 px at zoom 15 here: chevrons at 90 and 180 px only,
+      // since 270 would be inside the last 45 px.
+      final line = _straight(1000);
+      final out = placeCourseChevrons(line, zoom: zoom);
+      expect(out, hasLength(2));
+      expect(_px(line.first, (lat: out[0].lat, lng: out[0].lng), zoom),
+          closeTo(90, 0.5));
+      expect(_px(line.first, (lat: out[1].lat, lng: out[1].lng), zoom),
+          closeTo(180, 0.5));
+    });
+
+    test('zooming in one level doubles the count along the same line', () {
+      final line = _straight(5000, steps: 50);
+      final at14 = placeCourseChevrons(line, zoom: 14).length;
+      final at15 = placeCourseChevrons(line, zoom: 15).length;
+      expect(at14, greaterThan(2));
+      // The first chevron a whole step in and none in the last half step
+      // keep the count a little off exactly double.
+      expect(at15, inInclusiveRange(2 * at14 - 2, 2 * at14 + 2));
+    });
+
+    test('a chevron points the way the line runs, in screen space', () {
+      const zoom = 15.0;
+      final north = placeCourseChevrons(_straight(1000), zoom: zoom);
+      // Screen y grows downward, so northbound is -pi/2.
+      expect(north.first.angleRadians, closeTo(-math.pi / 2, 1e-6));
+      final east = placeCourseChevrons(
+        [for (var i = 0; i <= 10; i++) _north(0, east: 100.0 * i)],
+        zoom: zoom,
+      );
+      expect(east.first.angleRadians, closeTo(0, 1e-6));
+    });
+
+    test('a switchback drops the chevron that would land within 24 px of one '
+        'already placed', () {
+      const zoom = 15.0;
+      // Out 1 km north, back on a path 5 px east of it: the return leg's
+      // chevrons fall beside the outbound ones.
+      final offset = 5 * _mPerPx(zoom);
+      final line = [
+        ..._straight(1000),
+        for (var i = 10; i >= 0; i--) _north(1000 * i / 10, east: offset),
+      ];
+      final out = placeCourseChevrons(line, zoom: zoom);
+      for (var i = 0; i < out.length; i++) {
+        for (var j = i + 1; j < out.length; j++) {
+          expect(
+            _px((lat: out[i].lat, lng: out[i].lng),
+                (lat: out[j].lat, lng: out[j].lng), zoom),
+            greaterThanOrEqualTo(24),
+          );
+        }
+      }
+      // The return leg still gets its own chevrons where the outbound ones
+      // are not: fewer than the four a 484 px line would otherwise carry.
+      expect(out.length, inInclusiveRange(2, 3));
+      // Both ways are kept: at 60 px of separation nothing is dropped.
+      final apart = [
+        ..._straight(1000),
+        for (var i = 10; i >= 0; i--)
+          _north(1000 * i / 10, east: 60 * _mPerPx(zoom)),
+      ];
+      expect(placeCourseChevrons(apart, zoom: zoom).length, greaterThan(3));
+    });
+  });
+
+  group('placeCourseDistanceMarks', () {
+    test('one mark per kilometre along the drawn line, numbered from 1', () {
+      final line = _straight(3500, steps: 35);
+      final out = placeCourseDistanceMarks(line, zoom: 16, unitMetres: 1000);
+      expect([for (final m in out) m.label], [1, 2, 3]);
+      expect(out[1].lat, closeTo(_lat + 2000 / _mPerDegLat, 1e-6));
+    });
+
+    test('miles when the reader reads miles', () {
+      final line = _straight(5000, steps: 50);
+      final out =
+          placeCourseDistanceMarks(line, zoom: 16, unitMetres: 1609.344);
+      expect([for (final m in out) m.label], [1, 2, 3]);
+      expect(out.first.lat, closeTo(_lat + 1609.344 / _mPerDegLat, 1e-6));
+    });
+
+    test('the official distance places the marks on a line drawn short of '
+        'it', () {
+      // Drawn 4 km, measured 5 km: "5 km" lands at the end of the line.
+      final line = _straight(4000, steps: 40);
+      final out = placeCourseDistanceMarks(line,
+          zoom: 16, unitMetres: 1000, officialDistanceM: 5000);
+      expect([for (final m in out) m.label], [1, 2, 3, 4, 5]);
+      expect(out.last.lat, closeTo(line.last.lat, 1e-6));
+      expect(out.first.lat, closeTo(_lat + 800 / _mPerDegLat, 1e-6));
+    });
+
+    test('a lapped course marks one lap: the line is one lap of the official '
+        'distance', () {
+      final line = _straight(2000, steps: 20);
+      final out = placeCourseDistanceMarks(line,
+          zoom: 16, unitMetres: 1000, officialDistanceM: 6000, laps: 3);
+      expect([for (final m in out) m.label], [1, 2]);
+      expect(out.first.lat, closeTo(_lat + 1000 / _mPerDegLat, 1e-6));
+    });
+
+    test('an out-and-back marks the way out only', () {
+      final line = [
+        ..._straight(2100, steps: 21),
+        for (var i = 20; i >= 0; i--) _north(2100 * i / 21),
+      ];
+      final out = placeCourseDistanceMarks(line,
+          zoom: 16, unitMetres: 1000, outAndBack: true);
+      expect([for (final m in out) m.label], [1, 2]);
+      // Both on the way out.
+      expect(out[1].lat, closeTo(_lat + 2000 / _mPerDegLat, 1e-6));
+    });
+
+    test('marks closer than 48 px keep the best ranked: the fifths first, '
+        'then the even ones that still fit', () {
+      final line = _straight(12000, steps: 120);
+      // 1 km is ~30 px at zoom 12: neighbours are too close, so 5 and 10
+      // are placed first, then 2, 8 and 12 (each 60 px or more from them);
+      // 4 and 6 would sit within 48 px of one placed.
+      final out = placeCourseDistanceMarks(line, zoom: 12, unitMetres: 1000);
+      expect([for (final m in out) m.label], [2, 5, 8, 10, 12]);
+      for (var i = 0; i < out.length; i++) {
+        for (var j = i + 1; j < out.length; j++) {
+          expect(
+            _px((lat: out[i].lat, lng: out[i].lng),
+                (lat: out[j].lat, lng: out[j].lng), 12),
+            greaterThanOrEqualTo(48),
+          );
+        }
+      }
+      // Zoomed in, 1 km is ~242 px: every mark fits.
+      expect(placeCourseDistanceMarks(line, zoom: 15, unitMetres: 1000),
+          hasLength(12));
+    });
+  });
+
+  group('checkpoint numbers', () {
+    test('fewer than two checkpoints always have room', () {
+      expect(checkpointNumbersZoom(const []), double.negativeInfinity);
+      expect(checkpointNumbersZoom([_north(100)]), double.negativeInfinity);
+    });
+
+    test('two on one spot never do', () {
+      expect(checkpointNumbersZoom([_north(100), _north(100)]),
+          double.infinity);
+    });
+
+    test('the zoom is where the closest pair reaches 24 px', () {
+      final points = [_north(0), _north(100), _north(1000)];
+      final z = checkpointNumbersZoom(points);
+      expect(_px(points[0], points[1], z), closeTo(24, 1e-6));
+      // A farther pair does not move it.
+      expect(checkpointNumbersZoom([_north(0), _north(100)]), closeTo(z, 1e-9));
+    });
+
+    test('numbers appear at the zoom and stay until half a level further '
+        'out', () {
+      const z = 15.0;
+      expect(checkpointNumbersShown(shown: false, zoom: 14.9, numbersZoom: z),
+          isFalse);
+      expect(checkpointNumbersShown(shown: false, zoom: 15, numbersZoom: z),
+          isTrue);
+      expect(checkpointNumbersShown(shown: true, zoom: 14.6, numbersZoom: z),
+          isTrue);
+      expect(checkpointNumbersShown(shown: true, zoom: 14.5, numbersZoom: z),
+          isTrue);
+      expect(checkpointNumbersShown(shown: true, zoom: 14.4, numbersZoom: z),
+          isFalse);
+    });
+  });
+}
