@@ -3835,6 +3835,47 @@ export type Database = {
           },
         ]
       }
+      park_course_line_surveys: {
+        Row: {
+          iqr_m: number
+          line_version: string
+          matcher_version: number
+          median_offset_m: number
+          park_course_id: string
+          runners: number
+          station_m: number
+          surveyed_at: string
+        }
+        Insert: {
+          iqr_m: number
+          line_version: string
+          matcher_version: number
+          median_offset_m: number
+          park_course_id: string
+          runners: number
+          station_m: number
+          surveyed_at?: string
+        }
+        Update: {
+          iqr_m?: number
+          line_version?: string
+          matcher_version?: number
+          median_offset_m?: number
+          park_course_id?: string
+          runners?: number
+          station_m?: number
+          surveyed_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "park_course_line_surveys_park_course_id_fkey"
+            columns: ["park_course_id"]
+            isOneToOne: false
+            referencedRelation: "park_courses"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       park_course_nps_alerts: {
         Row: {
           alert_id: string
@@ -8310,6 +8351,10 @@ export type Database = {
         Args: { p_sms_opt_in?: boolean; p_token: string }
         Returns: boolean
       }
+      course_line_survey_source: {
+        Args: { p_course_id: string }
+        Returns: Json
+      }
       create_dm_image_upload: {
         Args: never
         Returns: {
@@ -8491,6 +8536,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      enqueue_course_line_surveys: { Args: never; Returns: number }
       enqueue_data_export: {
         Args: { p_format: string; p_user_id: string }
         Returns: {
@@ -9644,6 +9690,15 @@ export type Database = {
         Returns: string
       }
       record_coach_consent: { Args: never; Returns: string }
+      record_course_line_survey: {
+        Args: {
+          p_course_id: string
+          p_line_version: string
+          p_matcher_version: number
+          p_stations: Json
+        }
+        Returns: number
+      }
       record_map_match_result: {
         Args: {
           p_algorithm: string
