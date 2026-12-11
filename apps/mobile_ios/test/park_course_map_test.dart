@@ -244,6 +244,56 @@ void main() {
     await _unmount(tester);
   });
 
+  group('the key reads the shared start and finish rule', () {
+    // A loop that closes on its start, as the four catalogue loops in
+    // fixtures/course_ends_cases.json do.
+    final loop = [
+      const Waypoint(lat: _lat, lng: _lng),
+      const Waypoint(lat: _lat + 500 / _mPerDegLat, lng: _lng + 0.002),
+      const Waypoint(lat: _lat + 500 / _mPerDegLat, lng: _lng - 0.002),
+      const Waypoint(lat: _lat, lng: _lng),
+    ];
+
+    Future<void> pumpKey(WidgetTester tester, double finishBearing) =>
+        tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ParkCourseMapLegend(
+              line: loop,
+              checkpointCount: 0,
+              zones: (
+                start: _gate(_lat, 153.1),
+                finish: _gate(_lat, finishBearing),
+              ),
+              onJump: (_) {},
+            ),
+          ),
+        ));
+
+    Finder entry(String which) =>
+        find.byKey(Key('park-course-legend-$which'));
+
+    testWidgets('lines at one centre facing more than 20 degrees apart are a '
+        'start box and a finish box', (tester) async {
+      await pumpKey(tester, 191.5);
+      expect(entry('start-box'), findsOneWidget);
+      expect(entry('finish-box'), findsOneWidget);
+      expect(entry('start-finish-box'), findsNothing);
+      expect(_named('Show the start on the map'), findsOneWidget);
+      expect(_named('Show the finish on the map'), findsOneWidget);
+    });
+
+    testWidgets('lines at one centre facing the same way are one box',
+        (tester) async {
+      await pumpKey(tester, 153.1);
+      expect(entry('start-finish-box'), findsOneWidget);
+      expect(entry('start-box'), findsNothing);
+      expect(entry('finish-box'), findsNothing);
+      expect(_named('Show the start and finish on the map'), findsOneWidget);
+    });
+  });
+
   testWidgets('with less motion asked for, a jump lands at once',
       (tester) async {
     await _pump(
