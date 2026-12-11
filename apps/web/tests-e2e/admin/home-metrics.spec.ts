@@ -17,6 +17,11 @@ import { USER_A, USER_B } from '../fixtures/users';
  * the previous ISO week (UTC): a run, a Coach message, and one plan day marked
  * done. That keeps either table from falling back to its empty state on a
  * quiet database without touching a seeded user's history.
+ *
+ * The cohort table (migration 20280131160000, issue #1596) counts that
+ * throwaway user in the current ISO week, the week it was created in, whose 7
+ * days cannot be over: the row is marked still counting and shows no share.
+ * Its arithmetic is pinned by admin_new_account_activation_test.sql.
  */
 
 function previousIsoMonday(): string {
@@ -25,6 +30,10 @@ function previousIsoMonday(): string {
 	return new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() - sinceMonday - 7))
 		.toISOString()
 		.slice(0, 10);
+}
+
+function currentIsoMonday(): string {
+	return addDays(previousIsoMonday(), 7);
 }
 
 function addDays(day: string, n: number): string {
@@ -124,6 +133,18 @@ test.describe('admin home metrics — operator view', () => {
 		await expect(supply.locator('[data-testid="home-metrics-supply-row"][data-kind="public_upcoming_events"]')).toBeVisible();
 		await expect(supply.locator('[data-testid="home-metrics-supply-row"][data-kind="discoverable_routes"]')).toBeVisible();
 		await expect(page.getByTestId('home-metrics-supply-verdict')).toContainText('the blend leans on');
+
+		const activation = page.getByTestId('home-metrics-activation');
+		await expect(activation.getByTestId('home-metrics-activation-row')).toHaveCount(26);
+		const openRow = activation.locator(
+			`[data-testid="home-metrics-activation-row"][data-week="${currentIsoMonday()}"]`,
+		);
+		await expect(openRow).toHaveAttribute('data-complete', 'false');
+		await expect(openRow.getByTestId('home-metrics-activation-open')).toBeVisible();
+		await expect(openRow).not.toContainText('%');
+		await expect(
+			activation.locator('[data-testid="home-metrics-activation-row"][data-complete="true"]'),
+		).toHaveCount(24);
 	});
 });
 
@@ -136,5 +157,6 @@ test.describe('admin home metrics — non-admin', () => {
 		await expect(page.getByTestId('home-metrics-coach')).toHaveCount(0);
 		await expect(page.getByTestId('home-metrics-plan')).toHaveCount(0);
 		await expect(page.getByTestId('home-metrics-supply')).toHaveCount(0);
+		await expect(page.getByTestId('home-metrics-activation')).toHaveCount(0);
 	});
 });
