@@ -3515,9 +3515,13 @@ jobs:
           key: gradle-mobile-android-${{ hashFiles('apps/mobile_android/android/**/*.gradle*', 'apps/mobile_android/android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
           restore-keys: |
             gradle-mobile-android-
+      # The committed .env.development is the non-secret local default (the
+      # public demo anon key, the seed user's auto-login); the emulator reaches
+      # the runner's loopback as 10.0.2.2, and no tileserver runs here.
+      # .env.example would leave the anon key blank, so the client never
+      # initialises and the seed sign-in the journey waits for never happens.
       - run: |
-          cp apps/mobile_android/.env.example apps/mobile_android/.env.development
-          sed -i 's/^DEV_USER_EMAIL=.*/DEV_USER_EMAIL=runner@test.com/; s/^DEV_USER_PASSWORD=.*/DEV_USER_PASSWORD=testtest/' apps/mobile_android/.env.development
+          sed -i 's#^SUPABASE_URL=.*#SUPABASE_URL=http://10.0.2.2:24321#; s#^TILE_URL_TEMPLATE=.*#TILE_URL_TEMPLATE=#; s/^DEV_USER_EMAIL=.*/DEV_USER_EMAIL=runner@test.com/; s/^DEV_USER_PASSWORD=.*/DEV_USER_PASSWORD=testtest/' apps/mobile_android/.env.development
       - uses: ./.github/actions/setup-supabase-cli
         with:
           version: 2.84.2
