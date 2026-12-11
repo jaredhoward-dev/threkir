@@ -1010,8 +1010,11 @@ void main() {
 
   group('thread layout', () {
     Future<void> pumpWorst(WidgetTester tester, _FakeApi api,
-        {double keyboard = 0, bool left = false}) async {
-      tester.view.physicalSize = const Size(320, 640);
+        {double keyboard = 0,
+        bool left = false,
+        Size phone = const Size(320, 640),
+        bool pushed = false}) async {
+      tester.view.physicalSize = phone;
       tester.view.devicePixelRatio = 1;
       tester.view.padding = FakeViewPadding(
           bottom: keyboard > 0 ? 0 : kThreeButtonNavBar);
@@ -1019,6 +1022,13 @@ void main() {
           const FakeViewPadding(bottom: kThreeButtonNavBar);
       tester.view.viewInsets = FakeViewPadding(bottom: keyboard);
       addTearDown(tester.view.reset);
+      final thread = GroupThreadScreen(
+        api: api,
+        conversationId: _group,
+        title: 'Tuesday tempo and the long Sunday hill-repeat crew',
+        initialLeft: left,
+        pollInterval: _quiet,
+      );
       await tester.pumpWidget(MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
@@ -1027,13 +1037,11 @@ void main() {
               .copyWith(textScaler: const TextScaler.linear(2)),
           child: child!,
         ),
-        home: GroupThreadScreen(
-          api: api,
-          conversationId: _group,
-          title: 'Tuesday tempo and the long Sunday hill-repeat crew',
-          initialLeft: left,
-          pollInterval: _quiet,
-        ),
+        initialRoute: pushed ? '/thread' : '/',
+        routes: {
+          '/': (_) => pushed ? const Scaffold() : thread,
+          '/thread': (_) => thread,
+        },
       ));
       await pumpUntil(
         tester,
@@ -1080,6 +1088,63 @@ void main() {
             reason: '$k is cut from the bar');
       }
     });
+
+    // Issue #1594 TO-8: does the two-line title overflow the top bar at the
+    // largest text size?
+    for (final phone in const [Size(360, 800), Size(320, 640)]) {
+      testWidgets(
+          'the name and the member count sit whole inside the top bar at 2x '
+          'on ${phone.width.toInt()} dp', (tester) async {
+        final api = _FakeApi()..messages = [_msg('m1')];
+        await pumpWorst(tester, api, phone: phone, pushed: true);
+        expect(tester.takeException(), isNull);
+        expect(find.byType(BackButton).hitTestable(), findsOneWidget);
+
+        final bar = tester.getRect(find.byType(AppBar));
+        expect(bar.right, phone.width);
+        final name = tester.getRect(find.byKey(const ValueKey('group-title')));
+        final count =
+            tester.getRect(find.byKey(const ValueKey('group-member-count')));
+        final actions =
+            tester.getRect(find.byKey(const ValueKey('group-mute-toggle')));
+        for (final (what, r) in [('the name', name), ('the count', count)]) {
+          expect(r.width, greaterThan(0), reason: '$what has no width');
+          expect(r.height, greaterThan(0), reason: '$what has no height');
+          expect(r.top, greaterThanOrEqualTo(bar.top),
+              reason: '$what rises out of the bar');
+          expect(r.bottom, lessThanOrEqualTo(bar.bottom),
+              reason: '$what is clipped by the bar');
+          expect(r.left,
+              greaterThanOrEqualTo(tester.getRect(find.byType(BackButton)).right),
+              reason: '$what runs under Back');
+          expect(r.right, lessThanOrEqualTo(actions.left),
+              reason: '$what runs under the bar actions');
+        }
+        expect(name.bottom, lessThanOrEqualTo(count.top),
+            reason: 'the name and the count overlap');
+        expect(find.byKey(const ValueKey('group-title')).hitTestable(),
+            findsOneWidget);
+        expect(find.byKey(const ValueKey('group-member-count')).hitTestable(),
+            findsOneWidget);
+        expect(find.byTooltip('Tuesday tempo and the long Sunday hill-repeat crew'),
+            findsOneWidget,
+            reason: 'a name the bar shortens is whole on a long press');
+        for (final k in const [
+          'group-mute-toggle',
+          'group-members-button',
+          'group-menu',
+        ]) {
+          final f = find.byKey(ValueKey(k));
+          expect(f.hitTestable(), findsOneWidget,
+              reason: '$k is cut from the bar');
+          final r = tester.getRect(f);
+          expect(r.width, greaterThanOrEqualTo(48), reason: k);
+          expect(r.height, greaterThanOrEqualTo(48), reason: k);
+          expect(r.right, lessThanOrEqualTo(phone.width), reason: k);
+          expect(r.bottom, lessThanOrEqualTo(bar.bottom), reason: k);
+        }
+      });
+    }
 
     testWidgets('the composer rises above the keyboard', (tester) async {
       final api = _FakeApi()..messages = [_msg('m1')];

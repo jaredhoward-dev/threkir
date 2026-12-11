@@ -3707,6 +3707,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Deine Parkstrecken-Zeiten konnten nicht geladen werden.';
 
   @override
+  String get runDetailCourseTimePending =>
+      'Deine Streckenzeit ist noch nicht fertig. Sie erscheint hier, sobald dieser Lauf hochgeladen und geprüft wurde.';
+
+  @override
+  String get runDetailCourseTimeNotStarted =>
+      'Keine Streckenzeit für diesen Lauf. Die Uhr ist nie gestartet, weil du nicht in der Startbox losgelaufen bist.';
+
+  @override
   String get runDetailParkCourseOpenFailed =>
       'Diese Strecke konnte nicht geöffnet werden.';
 

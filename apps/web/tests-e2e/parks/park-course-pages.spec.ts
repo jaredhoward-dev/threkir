@@ -297,6 +297,18 @@ test.describe('park course pages', () => {
 		await expect(page.getByTestId('park-course-ends-instruction')).toHaveText(
 			'Start recording in the green box. Follow the arrows to the red box.',
 		);
+		// The web records no runs, so the line under it says where recording
+		// happens and links both store listings.
+		const recordInApp = page.getByTestId('park-course-record-in-app');
+		await expect(recordInApp).toContainText('To start recording, use the Threkir app on your phone or watch.');
+		await expect(recordInApp.getByRole('link', { name: 'App Store' })).toHaveAttribute(
+			'href',
+			/^https:\/\/apps\.apple\.com\//,
+		);
+		await expect(recordInApp.getByRole('link', { name: 'Google Play' })).toHaveAttribute(
+			'href',
+			/^https:\/\/play\.google\.com\//,
+		);
 		const getDirections = page.getByTestId('park-course-ends-get-directions');
 		await expect(getDirections).toHaveText(/Get directions to the start/);
 		await expect(getDirections).toHaveAttribute('href', /destination=37\.40000%2C-78\.37000/);

@@ -12,6 +12,7 @@ import {
 	singleEmbed,
 	fitnessSnapshotDue,
 	publicRouteListFill,
+	globalSegmentScoringVerdict,
 } from './data_normalise.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -576,4 +577,80 @@ test('the saved-public route rows are filled before they are treated as routes',
 		/savedPublicRes\.data[\s\S]{0,200}?publicRouteListFill\(\)/,
 		'the public_routes rows must be filled, not asserted to be full Route rows',
 	);
+});
+
+// The run-detail scorer's outcome, run rather than read (issue #1584,
+// decisions § 2922). `computeGlobalSegmentEffortsForRun` cannot be executed
+// here (it lives beside the runes modules), so every read and write it makes
+// is judged by this one pure function, and data.test.ts pins that the scorer
+// routes each of them through it. Run detail's "could not check your course
+// time" line is exactly the `failed` cases below.
+const boom = { message: 'boom' };
+
+test('scoring fails when the run row cannot be read or is gone', () => {
+	assert.equal(globalSegmentScoringVerdict({ at: 'run_read', error: boom, found: false }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'run_read', error: null, found: false }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'run_read', error: boom, found: true }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'run_read', error: null, found: true }), 'continue');
+});
+
+test('scoring fails on a failed candidates, checkpoint-list or stored-efforts read', () => {
+	assert.equal(globalSegmentScoringVerdict({ at: 'candidates_read', error: boom }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'candidates_read', error: null }), 'continue');
+	assert.equal(globalSegmentScoringVerdict({ at: 'checkpoints_read', unreadable: true }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'checkpoints_read', unreadable: false }), 'continue');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stored_read', error: boom }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stored_read', error: null }), 'continue');
+});
+
+test('scoring fails when a stale effort cannot be deleted or an effort cannot be written', () => {
+	assert.equal(globalSegmentScoringVerdict({ at: 'stale_delete', error: boom }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stale_delete', error: null }), 'continue');
+	assert.equal(globalSegmentScoringVerdict({ at: 'effort_write', error: { code: '23514' } }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'effort_write', error: {} }), 'failed');
+	assert.equal(globalSegmentScoringVerdict({ at: 'effort_write', error: null }), 'continue');
+	assert.equal(globalSegmentScoringVerdict({ at: 'effort_write', error: undefined }), 'continue');
+});
+
+test('an insert the owner policy refuses (42501) is a pass that held, and it stops unstamped', () => {
+	assert.equal(globalSegmentScoringVerdict({ at: 'effort_write', error: { code: '42501' } }), 'held');
+});
+
+test('a failed or unusable catalogue count holds the pass and stops before any stamp', () => {
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_gate', countError: boom, activeCount: null }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_gate', countError: boom, activeCount: 12 }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_gate', countError: null, activeCount: null }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_gate', countError: null, activeCount: undefined }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_gate', countError: null, activeCount: Number.NaN }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_gate', countError: null, activeCount: 12 }), 'continue');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_gate', countError: null, activeCount: 0 }), 'continue');
+});
+
+test('a metadata bag that could not be re-read holds the pass and stops before the write that would replace it', () => {
+	assert.equal(globalSegmentScoringVerdict({ at: 'metadata_reread', error: boom, found: false }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'metadata_reread', error: boom, found: true }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'metadata_reread', error: null, found: false }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'metadata_reread', error: null, found: true }), 'continue');
+});
+
+test('the pass held whether or not the stamp write landed', () => {
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_write', error: boom }), 'held');
+	assert.equal(globalSegmentScoringVerdict({ at: 'stamp_write', error: null }), 'held');
+});
+
+test('no bookkeeping step can fail a pass, and no step the efforts depend on can hold one on an error', () => {
+	const bookkeeping = [
+		globalSegmentScoringVerdict({ at: 'stamp_gate', countError: boom, activeCount: null }),
+		globalSegmentScoringVerdict({ at: 'metadata_reread', error: boom, found: false }),
+		globalSegmentScoringVerdict({ at: 'stamp_write', error: boom }),
+	];
+	assert.ok(!bookkeeping.includes('failed'));
+	const depended = [
+		globalSegmentScoringVerdict({ at: 'run_read', error: boom, found: true }),
+		globalSegmentScoringVerdict({ at: 'candidates_read', error: boom }),
+		globalSegmentScoringVerdict({ at: 'checkpoints_read', unreadable: true }),
+		globalSegmentScoringVerdict({ at: 'stored_read', error: boom }),
+		globalSegmentScoringVerdict({ at: 'stale_delete', error: boom }),
+	];
+	assert.deepEqual(new Set(depended), new Set(['failed']));
 });

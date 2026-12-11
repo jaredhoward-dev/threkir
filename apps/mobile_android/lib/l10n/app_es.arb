@@ -975,6 +975,8 @@
   "runDetailParkCourseMonthRank": "N.º {rank} en {month}",
   "runDetailParkCourseRanks": "N.º {monthRank} en {month}, n.º {seasonRank} en {season}",
   "runDetailParkCoursesLoadFailed": "No se pudieron cargar tus tiempos en recorridos de parque.",
+  "runDetailCourseTimePending": "Tu tiempo del recorrido aún no está listo. Aparecerá aquí cuando esta carrera se haya subido y comprobado.",
+  "runDetailCourseTimeNotStarted": "Esta carrera no tiene tiempo del recorrido. El reloj no llegó a ponerse en marcha porque no saliste desde dentro del recuadro de salida.",
   "runDetailParkCourseOpenFailed": "No se pudo abrir este recorrido.",
   "runDetailSaveAsRouteTitle": "Guardar como ruta",
   "runDetailSaveAsRouteBody": "Guarda esta traza GPS como una ruta que podrás seguir de nuevo.",

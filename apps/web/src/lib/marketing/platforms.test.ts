@@ -12,6 +12,7 @@ import {
 	platformsNote,
 	platformStatusLabelKey,
 	platformStoreHref,
+	storeListings,
 	type Platform,
 	type Translate,
 } from './platforms';
@@ -50,6 +51,21 @@ test('a badge links only when the platform carries a store URL', () => {
 		if (p.storeUrl === undefined) continue;
 		assert.match(p.storeUrl, /^https:\/\//, `${p.name} store URL must be https`);
 	}
+});
+
+test('each live store listing is named once, by its store', () => {
+	assert.deepEqual(storeListings(PLATFORMS), [
+		{ store: 'Google Play', href: platformStoreHref(byName('Android')) },
+		{ store: 'App Store', href: platformStoreHref(byName('iOS')) },
+	]);
+	assert.deepEqual(
+		storeListings([
+			{ name: 'Android', status: 'testing', storeUrl: 'https://play.google.com/store/apps/details?id=x' },
+			{ name: 'iOS', status: 'live' },
+			{ name: 'Elsewhere', status: 'live', storeUrl: 'https://example.com/app' },
+		]),
+		[],
+	);
 });
 
 test('the note names exactly the platforms still in testing', () => {

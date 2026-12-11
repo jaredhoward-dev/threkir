@@ -85,6 +85,7 @@ import '../widgets/audience_sheet.dart';
 import '../audience_level.dart';
 import '../pr_card.dart';
 import '../widgets/run_share_card.dart';
+import '../course_timing_note.dart' show courseRunEndedAt;
 import '../park_courses.dart' show RunParkCourseTime, pickShareCourse;
 import '../widgets/run_social_section.dart';
 import '../widgets/pacing_strategy_section.dart';
@@ -171,6 +172,7 @@ class RunDetailScreen extends StatefulWidget {
 class _RunDetailScreenState extends State<RunDetailScreen>
     with SingleTickerProviderStateMixin {
   late Run run = widget.run;
+  int _parkCourseRefresh = 0;
   late final SocialService _social = SocialService();
   final RaceService _raceService = RaceService();
   late final TrainingService _training = TrainingService();
@@ -1782,13 +1784,25 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           distanceM: run.distanceMetres,
           track: run.track,
         ),
-        RunParkCourseChips(api: widget.apiClient!, runId: run.id),
+        RunParkCourseChips(
+          api: widget.apiClient!,
+          runId: run.id,
+          refresh: _parkCourseRefresh,
+        ),
         RunParkCourseAttempts(
           api: widget.apiClient!,
           runId: run.id,
           unit: unit,
           activityType: run.metadata?[MetadataKeys.activityType] as String?,
           metadata: run.metadata,
+          endedAt: courseRunEndedAt(
+            startedAt: run.startedAt,
+            duration: run.duration,
+            lastFixAt: run.track.isEmpty ? null : run.track.last.timestamp,
+          ),
+          onCourseTimeLanded: () {
+            if (mounted) setState(() => _parkCourseRefresh++);
+          },
           onChangeActivityType: _changeActivityType,
         ),
         Padding(

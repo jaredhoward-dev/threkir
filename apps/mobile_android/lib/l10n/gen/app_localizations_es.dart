@@ -3701,6 +3701,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudieron cargar tus tiempos en recorridos de parque.';
 
   @override
+  String get runDetailCourseTimePending =>
+      'Tu tiempo del recorrido aún no está listo. Aparecerá aquí cuando esta carrera se haya subido y comprobado.';
+
+  @override
+  String get runDetailCourseTimeNotStarted =>
+      'Esta carrera no tiene tiempo del recorrido. El reloj no llegó a ponerse en marcha porque no saliste desde dentro del recuadro de salida.';
+
+  @override
   String get runDetailParkCourseOpenFailed =>
       'No se pudo abrir este recorrido.';
 

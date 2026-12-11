@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -5,6 +7,8 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../activity_type_labels.dart';
 import '../backend_timeout.dart';
+import '../course_time_status.dart';
+import '../course_timing_note.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../park_courses.dart' show RunParkCourseTime;
 import '../preferences.dart' show UnitFormat, formatEffortTime;
@@ -34,6 +38,19 @@ class RunParkCourseAttempts extends StatefulWidget {
   /// The run's metadata, for `import_provenance`.
   final Map<String, dynamic>? metadata;
 
+  /// When the run ended, for how long its course time can be called pending.
+  final DateTime? endedAt;
+
+  /// The clock, for tests.
+  final DateTime Function() now;
+
+  /// How often the reads are made again while the course time is pending.
+  final Duration recheckInterval;
+
+  /// Called when a later read finds the time or the attempt the line was
+  /// waiting for, so the chips beside this widget can read again.
+  final VoidCallback? onCourseTimeLanded;
+
   /// Saves the run under a new on-foot activity type (the run edit path);
   /// true when it was saved. Absent, the activity note offers no change.
   final Future<bool> Function(String activityType)? onChangeActivityType;
@@ -45,6 +62,10 @@ class RunParkCourseAttempts extends StatefulWidget {
     required this.unit,
     this.activityType,
     this.metadata,
+    this.endedAt,
+    this.now = DateTime.now,
+    this.recheckInterval = kCourseTimeRecheckInterval,
+    this.onCourseTimeLanded,
     this.onChangeActivityType,
   });
 
@@ -55,6 +76,10 @@ class RunParkCourseAttempts extends StatefulWidget {
 class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   List<ParkCourseAttempt> _attempts = const [];
   List<RunParkCourseTime> _times = const [];
+  bool _timesRead = false;
+  bool _attemptsRead = false;
+  Timer? _recheckTimer;
+  int _rechecks = 0;
   final _opening = SingleFlight();
   final Set<String> _appealed = {};
   bool _changingActivity = false;
@@ -62,8 +87,61 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   @override
   void initState() {
     super.initState();
-    _load();
-    _loadTimes();
+    _readBoth();
+  }
+
+  @override
+  void dispose() {
+    _recheckTimer?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _readBoth() async {
+    await Future.wait([_load(), _loadTimes()]);
+    if (mounted) _scheduleRecheck();
+  }
+
+  CourseTimeStatus get _courseTimeStatus => courseTimeStatus(
+        timing: readCourseTiming(widget.metadata),
+        read: _timesRead && _attemptsRead,
+        scored: courseTimeTreatedAsScored(
+          metadata: widget.metadata,
+          endedAt: widget.endedAt,
+          now: widget.now(),
+        ),
+        times: _times.length,
+        attempts: _attempts.length,
+      );
+
+  /// One read later while the line says pending: never more than
+  /// [kCourseTimeRecheckCap], none once it stops being pending, none after
+  /// dispose. L4: a failure here only ends the rechecks.
+  void _scheduleRecheck() {
+    try {
+      _recheckTimer?.cancel();
+      _recheckTimer = null;
+      if (_rechecks >= kCourseTimeRecheckCap) return;
+      if (_courseTimeStatus != CourseTimeStatus.pending) return;
+      _recheckTimer = Timer(widget.recheckInterval, _recheck);
+    } catch (e) {
+      debugPrint('run course time recheck not scheduled: $e');
+    }
+  }
+
+  Future<void> _recheck() async {
+    _recheckTimer = null;
+    if (!mounted) return;
+    _rechecks++;
+    try {
+      await Future.wait([_load(), _loadTimes()]);
+      if (!mounted) return;
+      if (_times.isNotEmpty || _attempts.isNotEmpty) {
+        widget.onCourseTimeLanded?.call();
+      }
+    } catch (e) {
+      debugPrint('run course time recheck failed: $e');
+    }
+    if (mounted) _scheduleRecheck();
   }
 
   Future<void> _loadTimes() async {
@@ -73,7 +151,10 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
           .fetchRunParkCourseTimes(widget.runId)
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
-      setState(() => _times = [for (final r in rows) RunParkCourseTime.fromRow(r)]);
+      setState(() {
+        _times = [for (final r in rows) RunParkCourseTime.fromRow(r)];
+        _timesRead = true;
+      });
     } catch (e) {
       debugPrint('run park course attempts: times read failed: $e');
     }
@@ -86,7 +167,10 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
           .fetchParkCourseAttempts(widget.runId)
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
-      setState(() => _attempts = rows);
+      setState(() {
+        _attempts = rows;
+        _attemptsRead = true;
+      });
     } catch (e) {
       debugPrint('run park course attempts: read failed: $e');
     }
@@ -169,6 +253,43 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final cards = _cards(l10n);
+    final line = _courseTimeLine(l10n);
+    if (line == null) return cards;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppInsets.gutter,
+            AppSpace.sm,
+            AppInsets.gutter,
+            0,
+          ),
+          child: Text(
+            line,
+            key: const Key('run-course-time-line'),
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+          ),
+        ),
+        cards,
+      ],
+    );
+  }
+
+  /// L4: the line is additive, so a failure leaves it out and nothing else.
+  String? _courseTimeLine(AppLocalizations l10n) {
+    try {
+      return courseTimeLine(_courseTimeStatus, l10n);
+    } catch (e) {
+      debugPrint('run course time line failed: $e');
+      return null;
+    }
+  }
+
+  Widget _cards(AppLocalizations l10n) {
     return ParkCourseAttemptCards(
       attempts: _attempts,
       notes: parkCourseStandingNotes(

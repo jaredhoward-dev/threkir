@@ -55,7 +55,7 @@ values
    now() - interval '30 days', 5000, 1500, 'app', false, true, '{"activity_type":"run"}'),
   ('a5a5aaaa-0000-0000-0000-000000000003', 'a5a50000-0000-0000-0000-00000000000a',
    now() - interval '30 days', 5000, 1500, 'app', false, false,
-   '{"activity_type":"run","strava_id":"123","plan_workout_id":"x","title":"Shared tempo"}'),
+   '{"activity_type":"run","strava_id":"123","plan_workout_id":"x","course_timing":"not_started","title":"Shared tempo"}'),
   ('a5a5aaaa-0000-0000-0000-000000000004', 'a5a50000-0000-0000-0000-00000000000a',
    now() - interval '30 days', 5000, 1500, 'app', true, false, '{"activity_type":"run"}');
 
@@ -217,7 +217,7 @@ select results_eq(
 
 -- (16)
 select is(
-  (select (metadata ? 'strava_id') or (metadata ? 'plan_workout_id')
+  (select (metadata ? 'strava_id') or (metadata ? 'plan_workout_id') or (metadata ? 'course_timing')
      from shared_runs where id = 'a5a5aaaa-0000-0000-0000-000000000003'),
   false,
   'shared_runs strips the owner-only metadata keys public_runs strips');
