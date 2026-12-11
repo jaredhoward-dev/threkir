@@ -711,7 +711,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   two commits, before the attempt card exists. A track rewritten since the
   pass reads false until its own pass.
 - **The phone's backstop.** `courseTimeTreatedAsScored`
-  (`course_timing_note.dart`) takes the server's answer first. With no yes
+  (`course_timing_note.dart`) takes the server's answer first; that read
+  gives up after four seconds (`kCourseScoredReadTimeout`) and then counts as
+  unknown, because the times and attempts reads wait on it. With no yes
   (the answer is no, or the read failed, or the backend predates the
   function) it still stops calling the time pending 24 hours after the run
   ended (`kCourseTimePendingWindow`; `courseRunEndedAt` is the later of start
@@ -1644,10 +1646,10 @@ platforms:
   both keep it in view (`boundsWithWalk`), and the key gains "Walk to the
   start" with a dashed swatch (`courseKeyKinds`' `walkIn`). Under Getting
   there, `CourseEndsBlock` adds one sentence, with the distance in the
-  reader's unit: "Park in the car park, then walk 270 m along the trail to
-  the start." when the walk has a car park, else "From where the trail begins, walk
-  270 m along it to the start." The
-  directions button then ends at the car park ("Get directions to the car
+  reader's unit: "Park in the car park, then walk 270 m along the trail from
+  where it begins to the start." when the walk has a car park, else "From
+  where the trail begins, walk 270 m along it to the start." The directions
+  button then ends at the car park ("Get directions to the car
   park") or at the walk's first point ("Get directions to the trail") in
   place of the start line. `parseWalkIn` (`apps/web/src/lib/parks/walk_in.ts`)
   reads the stored value and returns null for anything malformed, so the page
