@@ -50,8 +50,13 @@ export const TAPER_PER_SHIFT = 5;
 export const TAPER_MIN_M = 10;
 /** An existing vertex this close to a boundary is the boundary; no sliver edge is cut. */
 const SNAP_M = 0.01;
-/** A mitred corner moves a vertex at most this many times the shift (a turn sharper than 120 degrees is bevelled short). */
-const MITER_LIMIT = 2;
+/**
+ * A mitred corner moves its vertex 1 / cos(turn / 2) times the shift. Past
+ * this many times (a turn of more than 120 degrees: a switchback) the vertex
+ * would be thrown far out along the bisector, and stopping it short would
+ * leave both legs under the shift, so such a turn is refused instead.
+ */
+export const MITER_LIMIT = 2;
 
 const EARTH_RADIUS_M = 6371008.8;
 const DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -242,7 +247,18 @@ export function correctGround({ sequence, nodes, ways, corrections, offsetM = 0,
 			if (i > i0) corrected.add(edgeKey(seq[i - 1], seq[i]));
 			const w = weightAt(c, along[i] - offsetM);
 			if (w <= 0) continue;
-			moved.set(seq[i], shifted(seq, i, node, c.shift_m * w));
+			const held = outWays.find((way) => (way.join || way.connector || way.realigned) && way.nodes.includes(seq[i]));
+			if (held) {
+				const what = held.join ? 'a trail_review join' : held.connector ? 'a land-manager connector' : 'a land-manager realignment';
+				throw new Error(
+					`the range ${c.from_m}-${c.to_m} m and its ${taper} m tapers move node ${seq[i]} (${(along[i] - offsetM).toFixed(1)} m), which is on ${what}; its place comes from that entry and the park's gate checks it there, so end the range and its taper short of it`,
+				);
+			}
+			try {
+				moved.set(seq[i], shifted(seq, i, node, c.shift_m * w));
+			} catch (err) {
+				throw new Error(`the range ${c.from_m}-${c.to_m} m and its ${taper} m tapers: ${/** @type {Error} */ (err).message} (${(along[i] - offsetM).toFixed(1)} m)`);
+			}
 		}
 	}
 	for (let i = 0; i < seq.length; i++) {
@@ -262,7 +278,8 @@ export function correctGround({ sequence, nodes, ways, corrections, offsetM = 0,
 /**
  * Vertex `i` of `seq` moved `shiftM` metres to the right of the direction of
  * travel (left when negative). At a bend it moves along the bisector, far
- * enough that both edges sit `shiftM` from where they were (a mitre).
+ * enough that both edges sit `shiftM` from where they were (a mitre); a turn
+ * past `MITER_LIMIT` throws.
  *
  * @param {number[]} seq
  * @param {number} i
@@ -293,12 +310,12 @@ function shifted(seq, i, node, shiftM) {
 	const bx = n1.x + u2.y;
 	const by = n1.y - u2.x;
 	const blen = Math.hypot(bx, by);
-	let ex = n1.x;
-	let ey = n1.y;
-	if (blen > 1e-9) {
-		const cos = Math.max((bx * n1.x + by * n1.y) / blen, 1 / MITER_LIMIT);
-		ex = bx / blen / cos;
-		ey = by / blen / cos;
+	const cos = blen > 1e-9 ? (bx * n1.x + by * n1.y) / blen : 0;
+	if (cos < 1 / MITER_LIMIT - 1e-9) {
+		const turn = Math.round((2 * Math.acos(Math.min(Math.max(cos, 0), 1)) * 180) / Math.PI);
+		throw new Error(`the line turns ${turn} degrees at node ${seq[i]}, a switchback a sideways shift cannot carry both legs round; end the range and its taper short of it`);
 	}
+	const ex = bx / blen / cos;
+	const ey = by / blen / cos;
 	return { lat: here.lat + (ey * shiftM) / mPerLat, lon: here.lon + (ex * shiftM) / mPerLon };
 }
