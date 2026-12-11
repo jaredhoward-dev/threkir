@@ -2316,9 +2316,35 @@ lists the stretches of 50 m or more where five or more runners agree, within
 6 m of each other, that the ground is 4 m or more to one side, with a map
 link to each ([scripts/parks/README.md § Line survey](../../scripts/parks/README.md#line-survey),
 decisions § 2893). The helper has no mobile twin: only the server job calls
-it. The table, the job kind and its default-off flag, `survey_pull.mjs` and
-the correction path (OSM first, else a `line_corrections` entry in the park
-spec) are tracked on the issue; the privacy review gates the flag.
+it. `survey_pull.mjs` and the correction path (OSM first, else a
+`line_corrections` entry in the park spec) are tracked on the issue.
+
+The stored half is migrations `20280131120000`, `20280131120100` and
+`20280131120200` (decisions § 2925):
+
+- **Public runs only.** `course_line_survey_source(course)` hands the worker
+  one run per runner, their most recent effort that counts on a board, and
+  only where the owner made the run public. A private run is never read. The
+  worker cuts the owner's privacy zones out of the track before measuring.
+- **A floor of five.** A station is stored only with five or more distinct
+  runners. `record_course_line_survey` drops a station under that, and the
+  table's own CHECK (`runners >= 5`) refuses one from any other writer. A
+  course is not queued at all until five runners qualify.
+- **Aggregates only.** `park_course_line_surveys` holds, per course, matcher
+  version, line version (the md5 of the stored polyline) and station: the
+  runner count, the median offset, the spread and when it was surveyed. No run
+  id, no user id, no fix. RLS is on with no policy and no client grant: anon
+  and signed-in callers read nothing, and nothing in the apps shows it.
+- **Flag off.** Job kind `course_line_survey` (payload `{course_id}`) is
+  queued by the weekly `enqueue-course-line-surveys` cron (Monday 05:17 UTC,
+  every open course) and by a new effort on a public run, one queued job per
+  course. All of it reads `private.feature_flags` `park_course_line_survey`,
+  seeded off and off in `apps/backend/ops/prod_config.json`: with it off
+  nothing is queued, the source returns null and the write stores nothing.
+  Turning it on is the pre-deploy item below.
+
+pgTAP `park_course_line_surveys_test.sql` pins the gate, the floor, the
+one-run-per-runner public source and the grants.
 
 ## SEO
 
@@ -2593,6 +2619,12 @@ These gate going live, not the code:
       (`reviews/legal-park-course-permit.md`), conditional on the notices
       and Terms wording under *Wording and safety*.
 - [ ] Attribution checked on each loaded course's page and GPX export.
+- [ ] Line survey (issue #1588, decisions § 2925): privacy review with the
+      CISO or security analyst, and counsel, of deriving a course line from
+      members' public tracks (public runs only, privacy zones cut, five-runner
+      floor, aggregates only, one sentence in the privacy policy), then
+      `park_course_line_survey` on in `apps/backend/ops/prod_config.json`
+      with the sign-off link.
 - [ ] Owner check of the park course report defaults (decisions § 2449): the
       30-day contact-email retention, the hand reply in place of an
       acknowledgement email, and the caps (10 an hour per user or address,
