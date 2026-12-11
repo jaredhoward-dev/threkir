@@ -11798,11 +11798,14 @@ export async function fetchGlobalSegmentsInBbox(
 	return { segments: (data ?? []).map(asGlobalSegment), error: null };
 }
 
-/// What one fallback scoring pass came to. `ok` false means a read or a write
-/// failed, so the run's efforts may not say what the matcher would; `ok` true
-/// covers a pass that scored, one that had nothing to score, and one the
-/// stamps or the server's review said to skip. `inserted` is the efforts
-/// written either way.
+/// What one fallback scoring pass came to. `ok` false means a read the
+/// efforts depend on, or a write of the efforts themselves, failed, so the
+/// run's efforts may not say what the matcher would. `ok` true covers a pass
+/// that scored, one that had nothing to score, and one the stamps or the
+/// server's review said to skip. It says nothing about the bookkeeping
+/// stamps: a failed catalogue count read or stamp write leaves the run
+/// unstamped (scored again on the next view) and the pass still held.
+/// `inserted` is the efforts written either way.
 export interface GlobalSegmentScoring {
 	ok: boolean;
 	inserted: number;
@@ -11841,7 +11844,7 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 	const userId = auth.user?.id;
 	if (!userId || userId !== input.user_id) return scoringDone();
 
-	const [{ data: runRow, error: runErr }, { count: activeCount }] = await Promise.all([
+	const [{ data: runRow, error: runErr }, { count: activeCount, error: countErr }] = await Promise.all([
 		supabase
 			.from(TABLES.runs)
 			.select('metadata, started_at, activity_type')
@@ -11855,9 +11858,13 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 	if (runErr || !runRow) return scoringFailed();
 	const runMetadata = (runRow?.metadata ?? null) as JsonObject | null;
 	if (!shouldRescoreGlobalSegments(runMetadata, activeCount, GLOBAL_SEGMENT_MATCHER_VERSION)) return scoringDone();
-	// An unknown count cannot be stamped; the pass still runs, and the next
-	// view tries again.
-	const scoredCount = typeof activeCount === 'number' ? activeCount : null;
+	// The count only gates the pass and feeds the stamp: no effort depends on
+	// it. So a failed count read does not fail the pass. It runs (the gate
+	// above answers yes to an unknown count), its efforts are as true as any
+	// other pass's, and it leaves the run unstamped so the next view scores
+	// again.
+	if (countErr) console.warn('active catalogue count read failed', input.run_id, countErr);
+	const scoredCount = !countErr && typeof activeCount === 'number' ? activeCount : null;
 
 	const extent = trackExtent(input.track);
 	if (!extent) return scoringDone();
@@ -11961,7 +11968,10 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 		// On a track rewritten after scoring the server accepts the row and then
 		// holds it for review (decisions § 2631). A 42501 here is the owner's
 		// insert policy refusing the row for another reason the server pass
-		// owns, so it is not a failure to report.
+		// owns. It still counts as a pass that held: every read succeeded, the
+		// matcher ran, and what was refused is a row this client is not allowed
+		// to write, so running the pass again would be refused the same way.
+		// The run is left unstamped and its time comes from the server pass.
 		if (written.error.code === '42501') return scoringDone(written.written);
 		// Don't stamp on a failed write — the run stays un-scored so
 		// the next view retries rather than dropping real matches.
@@ -11979,13 +11989,24 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 	// time, and `runs.metadata` is a whole-column jsonb write. Merging the
 	// stale copy would silently revert any title / notes edit the owner made
 	// inside that window — the run-detail edit dialog writes the same column.
-	const { data: freshRow } = await supabase
+	//
+	// From here on the efforts are written, so the pass held whatever happens
+	// to the stamp. A stamp that is not written costs a repeat pass on the
+	// next view, and the phone, which reads the stamp as "scored", goes on
+	// saying a course time is not ready yet rather than going quiet early.
+	const { data: freshRow, error: freshErr } = await supabase
 		.from(TABLES.runs)
 		.select('metadata')
 		.eq('id', input.run_id)
 		.maybeSingle();
+	if (freshErr || !freshRow) {
+		// Stamping over a bag that could not be read would replace the whole
+		// column with the two stamps.
+		console.warn('global segment scored stamp skipped, metadata unread', input.run_id, freshErr);
+		return scoringDone(newCount);
+	}
 	const next = stampGlobalSegmentsScored(
-		(freshRow?.metadata ?? null) as JsonObject | null,
+		(freshRow.metadata ?? null) as JsonObject | null,
 		scoredCount,
 		GLOBAL_SEGMENT_MATCHER_VERSION,
 	);

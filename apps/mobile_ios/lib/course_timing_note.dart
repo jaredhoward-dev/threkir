@@ -37,3 +37,17 @@ bool courseTimeTreatedAsScored({
   if (endedAt == null) return true;
   return now.difference(endedAt) >= kCourseTimePendingWindow;
 }
+
+/// When the run ended on the wall clock, for [courseTimeTreatedAsScored].
+/// `Run.duration` leaves out the time the recording was paused, so start plus
+/// duration is early by the pauses; the last fix's own time is not. The later
+/// of the two, since a track may be unloaded or carry no times.
+DateTime courseRunEndedAt({
+  required DateTime startedAt,
+  required Duration duration,
+  DateTime? lastFixAt,
+}) {
+  final byDuration = startedAt.add(duration);
+  if (lastFixAt == null || !lastFixAt.isAfter(byDuration)) return byDuration;
+  return lastFixAt;
+}

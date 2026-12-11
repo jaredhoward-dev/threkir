@@ -676,8 +676,24 @@ attempt card either). The owner's run detail now shows one line in that gap.
   the run id the scorer ran for. The phone has no signal that the server job
   ran, so `courseTimeTreatedAsScored` (`course_timing_note.dart`) takes the
   web scorer's `global_segments_scored_count` stamp when the run carries one
-  and otherwise stops calling it pending 24 hours after the run ended. A
-  scored run with no time and no attempt shows no line.
+  and otherwise stops calling it pending 24 hours after the run ended
+  (`courseRunEndedAt`: the later of start plus duration and the last fix's
+  own time, since a recording's duration leaves out its pauses). A scored run
+  with no time and no attempt shows no line.
+- **What a pass that held means.** `ok` is false when a read the efforts
+  depend on failed (the run row, the candidates, the checkpoints, the stored
+  efforts) or the efforts' own delete or write failed. The bookkeeping is not
+  the result: a failed catalogue count read or stamp write leaves the run
+  unstamped, so the next view scores again and the phone, which reads the
+  stamp, keeps saying not ready rather than going quiet early; and a bag that
+  cannot be re-read before the stamp is never stamped over. An insert the
+  owner's policy refuses (42501) also held: the reads and the matcher ran and
+  a retry would be refused the same way, so the time is the server pass's.
+- **Both reads, on both clients.** No line shows until the times read and the
+  attempts read have both landed for the run on screen, and none when either
+  failed: an empty list from a failed read is not "no time and no attempt"
+  (web `courseReadsLanded` in `parks/course_time_line.ts`; the phone's
+  `_timesRead && _attemptsRead`).
 - **A pass that failed (web).** A failed read or write in the scorer is not
   "nothing matched": while the helper says pending and the pass failed, the
   line reads "We could not check your course time. Try again." with a Retry
