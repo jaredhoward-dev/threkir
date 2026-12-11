@@ -36,7 +36,6 @@ function stations(count, { runners = MIN_RUNNERS, offset = FLAG_OFFSET_M, iqr = 
  */
 function survey(over = {}) {
 	return {
-		pulled_at: '2026-12-08T20:00:00Z',
 		station_length_m: STATION,
 		courses: [
 			{
@@ -71,7 +70,6 @@ test('a station with no runners carries null offsets', () => {
 test('a malformed survey is refused naming the file and the field', () => {
 	/** @type {[(s: any) => void, RegExp][]} */
 	const cases = [
-		[(s) => delete s.pulled_at, /f\.json: pulled_at/],
 		[(s) => (s.station_length_m = 0), /f\.json: station_length_m/],
 		[(s) => (s.courses = {}), /f\.json: courses must be an array/],
 		[(s) => (s.courses[0].course = 'Beaver Lake'), /courses\[0\]\.course must be a slug/],
@@ -223,9 +221,9 @@ test('a course with nothing flagged says so, and one short of runners everywhere
 	assert.equal(one[1], '    too few runners: at most 1 distinct runner at any station, 5 needed');
 });
 
-test('the report heads each park with when it was pulled, and says when no survey exists at all', () => {
+test('the report heads each park with its station spacing, and says when no survey exists at all', () => {
 	const text = surveyReportText([{ park: 'us-va/pocahontas', survey: parseLineSurvey(JSON.stringify(survey()), 'f'), lines: new Map([['beaver-lake-trail', LINE]]) }]);
-	assert.match(text, /^us-va\/pocahontas \(pulled 2026-12-08T20:00:00Z, stations every 10 m\)\n {2}beaver-lake-trail \(matcher 4/);
+	assert.match(text, /^us-va\/pocahontas \(stations every 10 m\)\n {2}beaver-lake-trail \(matcher 4/);
 	assert.match(text, /no stretch flagged/);
 	assert.match(surveyReportText([]), /^No line survey has been pulled: no catalogue\/<region>\/<park>\/line_survey\.json exists\./);
 	const empty = surveyReportText([{ park: 'us-va/x', survey: parseLineSurvey(JSON.stringify(survey({ courses: [] })), 'f'), lines: new Map() }]);

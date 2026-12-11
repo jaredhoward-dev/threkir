@@ -1,7 +1,8 @@
 // The line survey report (issue #1588, Slice 2): where a course's drawn line
 // looks wrong, read from the aggregates `survey_pull.mjs` writes to
 // `catalogue/<region>/<park>/line_survey.json`. The file holds no run, no
-// runner and no fix: per course, per station, how many distinct runners, the
+// runner, no fix and no time of the pull (its only time is each course's
+// `surveyed_at`, so pulling twice changes nothing): per course, per station, how many distinct runners, the
 // median sideways offset of their tracks from the line (negative left,
 // positive right of the drawn direction) and its interquartile range, as
 // `internal/linesurvey` in apps/job_worker measures them.
@@ -25,7 +26,7 @@ import { haversineM } from './course_geometry.mjs';
  *   stations: SurveyStation[],
  * }} CourseSurvey
  */
-/** @typedef {{ pulled_at: string, station_length_m: number, courses: CourseSurvey[] }} LineSurvey */
+/** @typedef {{ station_length_m: number, courses: CourseSurvey[] }} LineSurvey */
 /** @typedef {{ from_m: number, to_m: number, mean_offset_m: number, runners: number }} FlaggedStretch */
 
 /**
@@ -70,7 +71,6 @@ export function parseLineSurvey(text, file) {
 		throw new Error(`${file}: not JSON: ${/** @type {Error} */ (err).message}`);
 	}
 	check(raw !== null && typeof raw === 'object' && !Array.isArray(raw), `${file}: the survey must be an object`);
-	check(typeof raw.pulled_at === 'string' && raw.pulled_at.length > 0, `${file}: pulled_at must be a timestamp string`);
 	check(isFiniteNumber(raw.station_length_m) && raw.station_length_m > 0, `${file}: station_length_m must be a positive number`);
 	check(Array.isArray(raw.courses), `${file}: courses must be an array`);
 	/** @type {CourseSurvey[]} */
@@ -103,7 +103,7 @@ export function parseLineSurvey(text, file) {
 	});
 	const slugs = courses.map((c) => c.course);
 	check(new Set(slugs).size === slugs.length, `${file}: a course appears twice`);
-	return { pulled_at: raw.pulled_at, station_length_m: raw.station_length_m, courses };
+	return { station_length_m: raw.station_length_m, courses };
 }
 
 /**
@@ -259,7 +259,7 @@ export function surveyReportText(parks) {
 	/** @type {string[]} */
 	const out = [];
 	for (const { park, survey, lines } of parks) {
-		out.push(`${park} (pulled ${survey.pulled_at}, stations every ${survey.station_length_m} m)`);
+		out.push(`${park} (stations every ${survey.station_length_m} m)`);
 		if (survey.courses.length === 0) out.push('  no course surveyed');
 		for (const course of survey.courses) out.push(...courseReportLines(course, survey.station_length_m, lines.get(course.course) ?? null));
 	}
