@@ -8306,6 +8306,7 @@ export const messages = {
 	"parks.legendDirection": "Laufrichtung",
 	"parks.boxesApart": "{n, plural, =1 {Starte die Aufzeichnung in der grünen Box. Folge den Pfeilen bis zur roten Box.} other {Starte die Aufzeichnung in der grünen Box. Folge den Pfeilen #-mal um die Schleife und komm in der roten Box ins Ziel.}}",
 	"parks.boxesShared": "{n, plural, =1 {Starte die Aufzeichnung in der Startbox. Folge den Pfeilen und komm in derselben Box ins Ziel.} other {Starte die Aufzeichnung in der Startbox. Folge den Pfeilen #-mal um die Schleife und komm in derselben Box ins Ziel.}}",
+	"parks.recordInApp": "Die Aufzeichnung startest du in der Threkir-App auf deinem Handy oder deiner Uhr. Hol dir die App:",
 	"parks.endsGetDirections": "Weg zum Start",
 	"parks.turnAround": "Wenden",
 	"parks.legendTurnAround": "Hier wenden: dein Lauf muss hier vorbei",
