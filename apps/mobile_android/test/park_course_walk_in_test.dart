@@ -11,6 +11,7 @@ import '../lib/park_courses.dart' show CourseEnds;
 import '../lib/screens/park_course_map_screen.dart';
 import '../lib/walk_in.dart';
 import '../lib/widgets/course_ends_card.dart';
+import '../lib/widgets/course_line.dart' show CourseLine;
 import '../lib/widgets/park_course_map.dart';
 
 const _lat = 37.4;
@@ -124,7 +125,7 @@ void main() {
       final layers = tester.widget<FlutterMap>(find.byType(FlutterMap)).children;
       expect(
         layers.indexOf(layer),
-        lessThan(layers.indexWhere((w) => w.runtimeType.toString() == 'CourseLine')),
+        lessThan(layers.indexWhere((w) => w is CourseLine)),
       );
       expect(
         find.descendant(of: _walkKey, matching: find.text('Walk to the start')),
