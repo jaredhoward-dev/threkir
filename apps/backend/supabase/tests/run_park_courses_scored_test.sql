@@ -39,6 +39,7 @@ begin
     '{"sub":"c5000000-0000-0000-0000-0000000000a1","role":"authenticated"}', true);
   v := public.run_park_courses_scored(p_run);
   reset role;
+  perform set_config('request.jwt.claims', '', true);
   return v;
 end;
 $$;
