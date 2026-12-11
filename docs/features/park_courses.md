@@ -644,6 +644,46 @@ version it has no row for (a backend deployed ahead of the web), it shows no
 threshold, marks no percentile and says the version's thresholds are not in
 the page yet, rather than comparing against another version's cuts.
 
+## A course time that is not there yet
+
+Issue #1584, decisions § 2922. Between finishing a course and the server
+scoring the upload, run detail used to say nothing, and it said nothing for
+good when the runner never set off from the start box (no start means no
+attempt card either). The owner's run detail now shows one line in that gap.
+
+- **What the run records.** At the final save the phone recorder writes
+  `runs.metadata.course_timing` when a park course was loaded for live timing
+  (followed from a route, or adopted on the way): `not_started` (never left
+  the start box going forward), `started` (timing began, no finish) or
+  `finished` (the live timer has a course time). It is a hint for this line
+  only: the server never reads it and no board trusts it. Watch recordings and
+  imports do not write it, so they keep today's behaviour.
+- **The three states** come from one pure helper per side, the
+  `course_time_status` parity pair (web `parks/course_time_status.ts`, Dart
+  `course_time_status.dart`), fed only what run detail already reads (the
+  run's park course times and its attempts):
+  1. the run holds a time or an attempt card: no line, the chips and cards
+     speak (today's behaviour), whatever the phone wrote;
+  2. `not_started` and neither: "No course time for this run. The clock never
+     started because you did not set off from inside the start box.";
+  3. `started` or `finished`, neither, and not yet scored: "Your course time
+     is not ready yet. It shows here once this run has uploaded and been
+     checked."
+- **Scored** is the caller's to say. Web: its own on-view scorer has finished
+  for this run (`RunSegmentEfforts` `onscored`). The phone has no signal that
+  the server job ran, so `courseTimeTreatedAsScored` (`course_timing_note.dart`)
+  takes the web scorer's `global_segments_scored_count` stamp when the run
+  carries one and otherwise stops calling it pending 24 hours after the run
+  ended. A scored run with no time and no attempt shows no line.
+- **L4.** The line is additive: web renders it from derived state that falls
+  back to nothing (`RunCourseTimeLine.svelte`), the phone builds it inside
+  `RunParkCourseAttempts` in its own try/catch, and a failed read of the times
+  or the attempts leaves it out. A run not yet uploaded is only on the phone,
+  where both reads come back empty and the line shows.
+- **Open.** A course is known only through what the recorder wrote, so a run
+  that carries a time on one course and never started another says nothing
+  about the second.
+
 ## Seasons and boards
 
 - **On foot only** (issue #1455, decisions § 2617, migration
