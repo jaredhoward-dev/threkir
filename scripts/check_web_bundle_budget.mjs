@@ -452,7 +452,14 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // the largest chunk stayed 296 KB. A local build measured 2815 KB across 670
 // files on the branch against the 2804 its base's entry above records, so
 // this slice adds about 11 KB. 2815 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2821;
+// Raised for the course time line and the web start note (PR #1604, issue
+// #1584, decisions § 2922 and § 2923): RunCourseTimeLine on run detail with
+// its pending, never-started and could-not-check states and Retry, the
+// scorer reporting whether its pass held, and RecordInAppNote with the store
+// links under a course's start sentence. Route-level code only, no dependency
+// change, and the largest chunk stayed 296 KB. CI measured 2823 KB across 672
+// files on the branch (run 48801062601). 2823 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2829;
 export const MAX_CORE_CATALOGUE_KB = 15;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
