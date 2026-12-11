@@ -103,6 +103,10 @@ export const EXCLUDED_JOBS = [
 		name: 'sweep-challenge-completions',
 		reason: 'Awards challenge completions; writes rows, removes none.',
 	},
+	{
+		name: 'enqueue-course-line-surveys',
+		reason: 'Enqueues the weekly course line survey jobs behind a default-off flag; deletes nothing.',
+	},
 	{ name: 'jobs-stuck-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-failed-alert', reason: 'Operational alert on the jobs queue; reads only.' },
 	{ name: 'jobs-backlog-alert', reason: 'Operational alert on the jobs queue; reads only.' },
