@@ -20,6 +20,16 @@ Both write the smoothed-position sidecar `{user_id}/{run_id}.smoothed.json.gz`
 `map_match` for a `watch` run, whose recorders store no smoothed pair. Each
 records the sidecar's track hash in `metadata.smoothed_sidecar_sha256`, which
 readers check before they request the sidecar.
+`kind='course_line_survey'` (payload `{course_id}`, enqueued by the database
+behind the default-off `park_course_line_survey` flag) measures where the
+public runs recorded on a park course sit against its drawn line
+(`internal/linesurvey/`, `internal/handler_course_line_survey.go`). It reads
+one public timed run per runner from the `course_line_survey_source` RPC,
+passes every track through `clip_track_for_user` so the owner's privacy zones
+are cut out exactly as for any other reader of a public run, and writes
+per-station aggregates only (`station_m`, `runners`, `median_offset_m`,
+`iqr_m`, five or more runners) through `record_course_line_survey`. A track
+that cannot be clipped is never measured; the job fails instead.
 
 ## Required env
 
