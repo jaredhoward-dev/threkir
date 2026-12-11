@@ -9,12 +9,14 @@
 	const listings = storeListings(PLATFORMS);
 </script>
 
-<p class="record-in-app" data-testid={testid}>
-	<span>{m('parks.recordInApp')}</span>
-	{#each listings as listing (listing.store)}
-		<a href={listing.href} target="_blank" rel="noopener noreferrer" data-testid="{testid}-{listing.store === 'App Store' ? 'app-store' : 'google-play'}">{listing.store}</a>
-	{/each}
-</p>
+{#if listings.length > 0}
+	<p class="record-in-app" data-testid={testid}>
+		<span>{m('parks.recordInApp')}</span>
+		{#each listings as listing (listing.store)}
+			<a href={listing.href} target="_blank" rel="noopener noreferrer" data-testid="{testid}-{listing.store === 'App Store' ? 'app-store' : 'google-play'}">{listing.store}</a>
+		{/each}
+	</p>
+{/if}
 
 <style>
 	.record-in-app {
