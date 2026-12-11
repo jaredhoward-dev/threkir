@@ -14,17 +14,18 @@
 --          only, with the matcher version and the line's md5.
 --   16-17. A public run that was imported does not count on a board, so its
 --          effort queues nothing and its runner is not in the source.
---   18-23. The write: a station with four runners is not written and one with
+--   18-19. A failed enqueue is a warning: the effort still saves.
+--   20-25. The write: a station with four runners is not written and one with
 --          five is, a station with no offset is dropped, a second write
 --          replaces the first, and another line version is kept beside it.
---   24-27. The floor is the table's own CHECK; repeated stations, a non-array
+--   26-29. The floor is the table's own CHECK; repeated stations, a non-array
 --          payload and an unknown course are refused.
---   28-35. anon and authenticated can neither read nor write the table nor
+--   30-37. anon and authenticated can neither read nor write the table nor
 --          call the functions.
---   36-37. The service role reads the source and the table.
+--   38-39. The service role reads the source and the table.
 
 begin;
-select plan(37);
+select plan(39);
 
 create temporary table cls_runner (n int primary key, id uuid, is_public boolean) on commit drop;
 insert into cls_runner (n, id, is_public)
@@ -47,7 +48,8 @@ insert into park_courses (id, park_id, global_segment_id, slug, course_shape, ge
 values ('c15a0000-0000-0000-0000-0000000000f1', 'c15a0000-0000-0000-0000-0000000000e1',
         'c15a0000-0000-0000-0000-0000000000d1', 'cls-loop', 'loop', 'osm');
 
--- Run n of runner n; runner 1 also has an older public run (n = 0).
+-- Run n of runner n; runners 1 and 2 also have an older public run (n = 0
+-- and n = 9).
 create temporary table cls_run (n int primary key, id uuid, user_id uuid, started_at timestamptz, is_public boolean) on commit drop;
 insert into cls_run (n, id, user_id, started_at, is_public)
 select r.n, ('c15b0000-0000-0000-0000-' || lpad(r.n::text, 12, '0'))::uuid, r.id,
@@ -55,7 +57,10 @@ select r.n, ('c15b0000-0000-0000-0000-' || lpad(r.n::text, 12, '0'))::uuid, r.id
   from cls_runner r
 union all
 select 0, 'c15b0000-0000-0000-0000-000000000000'::uuid, r.id, '2026-09-01 09:00:00+00', true
-  from cls_runner r where r.n = 1;
+  from cls_runner r where r.n = 1
+union all
+select 9, 'c15b0000-0000-0000-0000-000000000009'::uuid, r.id, '2026-09-02 09:00:00+00', true
+  from cls_runner r where r.n = 2;
 
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, is_public)
 select id, user_id, started_at, 5000, 1800, 'app', 'run', user_id::text || '/' || id::text || '.json.gz', is_public
@@ -153,6 +158,15 @@ select is(
   (select count(*) from jsonb_array_elements(public.course_line_survey_source('c15a0000-0000-0000-0000-0000000000f1') -> 'runs') e
     where e ->> 'user_id' = (select id::text from cls_runner where n = 8)),
   0::bigint, 'a runner whose only public run was imported is not in the source');
+
+-- A survey that cannot be queued never costs a runner their time.
+create or replace function private.enqueue_course_line_survey(p_course_id uuid default null)
+returns integer language plpgsql as $f$ begin raise exception 'queue down'; end $f$;
+select lives_ok($$ select pg_temp.effort(9) $$, 'an effort still saves when its survey cannot be queued');
+select is(
+  (select count(*) from public.global_segment_efforts
+    where run_id = 'c15b0000-0000-0000-0000-000000000009'),
+  1::bigint, 'and the effort is stored');
 
 -- ── the write ─────────────────────────────────────────────────────────────
 
