@@ -10,6 +10,7 @@ import {
 	COURSE_GATE_HALF_WIDTH_MIN_M,
 	COURSE_GATE_ROUTE_WARN_M,
 	COURSE_GATE_BOX_DEPTH_M,
+	COURSE_ENDS_SHARED_SPOT_M,
 	COURSE_GATE_SHARED_SPOT_DEG,
 	COURSE_GATE_SHARED_SPOT_M,
 	bearingTo,
@@ -22,6 +23,7 @@ import {
 	gateTimingEdges,
 	gatePointAlong,
 	gatesShareSpot,
+	startFinishShareSpot,
 	type GateBoxSide,
 	gateRouteRelation,
 	gateWarnings,
@@ -250,6 +252,25 @@ test('gateBox', () => {
 test('gatesShareSpot', () => {
 	for (const c of cases('sharedSpot')) {
 		assert.equal(gatesShareSpot(gate(c.start as Obj), gate(c.finish as Obj)), c.shared, String(c.note));
+	}
+});
+
+// fixtures/course_ends_cases.json, which the Dart twin reads too: the one rule
+// for whether a course starts and finishes at one spot.
+test('startFinishShareSpot', () => {
+	const ends = JSON.parse(readFileSync(join(REPO, 'fixtures', 'course_ends_cases.json'), 'utf-8')) as {
+		constants: { endsSharedSpotM: number };
+		cases: { note: string; start: Obj | null; finish: Obj | null; line: { lat: number | null; lng: number }[]; shared: boolean }[];
+	};
+	assert.equal(COURSE_ENDS_SHARED_SPOT_M, ends.constants.endsSharedSpotM);
+	assert.equal(ends.cases.length, 14);
+	for (const c of ends.cases) {
+		const got = startFinishShareSpot({
+			start: c.start ? gate(c.start) : null,
+			finish: c.finish ? gate(c.finish) : null,
+			line: c.line.map((p) => ({ lat: p.lat ?? NaN, lng: p.lng })),
+		});
+		assert.equal(got, c.shared, c.note);
 	}
 });
 

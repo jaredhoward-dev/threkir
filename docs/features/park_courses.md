@@ -1484,7 +1484,7 @@ platforms:
   so the boxes are the most visible marks at the whole-course zoom; the tags replace the start and
   finish pins, and the key names the boxes ("Start", "Finish"). Where the
   lines share a spot (`gatesShareSpot`: centres within 10 m, facing within
-  20° of the same or opposite way), a loop or an out-and-back, there is one
+  20° of the same or opposite way), most loops and every out-and-back, there is one
   box: the start colour, centred on the start line (5 m behind it, 5 m
   ahead), its line chequered like the finish edge, with one "Start and
   finish" tag in the same colour and one "Start and finish" key entry. Never
@@ -1535,12 +1535,18 @@ platforms:
   says so in a top banner); a separate finish also has a Directions action
   that opens the maps app at the point, as the block's button does for the
   start, through the Drive this course hand-off's `mapsStartUrl` (Google
-  Maps on web and Android, Apple Maps on iOS). A loop, or a course whose two
-  ends are within 30 m (the map key's start-and-finish distance), has one
-  "Start and finish" row. The points come from `courseEnds` in the
-  `park_courses` parity pair: the centre of the segment's start and end lines
-  when it has them, the points the matcher times from, else the first and
-  last point of the drawn line. A web race page with a linked course shows
+  Maps on web and Android, Apple Maps on iOS). There is one "Start and finish"
+  row exactly when the map draws one box, or one pin, for both: one rule,
+  `startFinishShareSpot` in the `course_gates` pair, decides it for the
+  boxes, the key, the jump controls and this block (decisions § 2926). With
+  both lines it is `gatesShareSpot`, the rule the matcher times by; without
+  them, the drawn line's ends within 30 m. A loop whose two lines meet at one
+  centre more than 20° apart is drawn and timed as two boxes, so it has a
+  Start row and a Finish row with the same coordinates (four catalogue loops
+  today, named in `course_map.test.ts`). The points come from `courseEnds` in
+  the `park_courses` parity pair: the centres of the segment's start and end
+  lines when it has both, the points the matcher times from, else the first
+  and last point of the drawn line. A web race page with a linked course shows
   the same block from the line it already draws (`fetchPublicRoute`, the
   privacy-clipped line for anyone but the route's owner), so it gives no point
   the map does not show. The mobile race page draws no course line, so it
@@ -2775,12 +2781,19 @@ These gate going live, not the code:
   problem with this course* (placement, a filed land-manager request, a
   rights-holder request held until it has an address, worded refusals).
 
+- One rule for a start and finish at one spot (decisions § 2926):
+  `startFinishShareSpot` over `fixtures/course_ends_cases.json` in
+  `course_gates.test.ts` and its Dart twin, and
+  `apps/web/src/lib/parks/course_map.test.ts`, which walks every course in
+  `scripts/parks/catalogue/` and fails when its boxes, key, jumps and ends
+  rows are not one place together or two together.
 - Start and finish points: `apps/web/src/lib/parks/park_courses.test.ts`
-  (`courseEnds`: line ends, line centres one by one, a loop or ends within
-  30 m as one place, nothing to give; `formatLatLng`'s order, decimals and
+  (`courseEnds`: line ends, line centres, one place exactly where the map
+  draws one box or one pin, nothing to give; `formatLatLng`'s order, decimals and
   no negative zero) and its Dart twin; Playwright
   `apps/web/tests-e2e/parks/park-course-pages.spec.ts` (the block, a copy and
-  its confirmation, the directions link, a loop's one row, a refused copy);
+  its confirmation, the directions link, two boxes' two rows, a shared box's
+  one row, a refused copy);
   Flutter `apps/mobile_android/test/park_courses_screen_test.dart` (a loop's
   one row copied to the clipboard with its banner and named copy button, a
   point-to-point course's two rows and its directions hand-off).

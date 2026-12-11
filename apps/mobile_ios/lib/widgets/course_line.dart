@@ -4,9 +4,9 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
+import '../course_gates.dart' show GatePoint, startFinishShareSpot;
 import '../course_line_geometry.dart';
 import '../preferences.dart' show UnitFormat;
-import '../run_stats.dart' show haversineMetres;
 import 'live_run_map.dart'
     show basemapVoidColour, mapCourseLineCasing, mapOverlayOutline;
 
@@ -268,14 +268,13 @@ class _CourseLineState extends State<CourseLine> {
     );
   }
 
-  /// Whether the line finishes where it starts, within the course maps'
-  /// shared-end distance (`kParkCourseSharedEndM`, 60 m).
-  bool get _endsShared {
-    final p = widget.points;
-    return haversineMetres(p.first.latitude, p.first.longitude,
-            p.last.latitude, p.last.longitude) <=
-        60;
-  }
+  /// Whether the line's two ends are one spot, the rule the course maps'
+  /// keys and jumps read ([startFinishShareSpot]).
+  bool get _endsShared => startFinishShareSpot(
+        line: [
+          for (final p in widget.points) GatePoint(p.latitude, p.longitude),
+        ],
+      );
 }
 
 /// The eight unblurred offset shadows that give a white glyph a 1 px dark

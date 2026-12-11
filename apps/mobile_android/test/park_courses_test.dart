@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mobile_android/gate_crossing.dart' show Gate;
 import 'package:mobile_android/park_courses.dart';
 import 'package:mobile_android/route_guide.dart';
 
@@ -425,48 +426,65 @@ void main() {
       (lat: 37.41, lng: -77.59),
     ];
 
+    Gate lineGate(double lat, double lng, double bearingDeg) =>
+        Gate(lat: lat, lng: lng, bearingDeg: bearingDeg, halfWidthM: 15);
+
     test('the first and last point of the line without timing lines', () {
-      final ends = courseEnds(line: line, shape: 'point_to_point')!;
+      final ends = courseEnds(line: line)!;
       expect(ends.start, (lat: 37.39124, lng: -77.5762));
       expect(ends.finish, (lat: 37.41, lng: -77.59));
+      final none = courseEnds(line: line, gates: null)!;
+      expect(none.start, (lat: 37.39124, lng: -77.5762));
+      expect(none.finish, (lat: 37.41, lng: -77.59));
     });
 
-    test('the timing line centres when the course has them, each on its own',
-        () {
+    test('the timing line centres when the course has both lines', () {
       final both = courseEnds(
         line: line,
-        startGate: (lat: 37.3913, lng: -77.5763),
-        endGate: (lat: 37.4101, lng: -77.5901),
+        gates: (
+          start: lineGate(37.3913, -77.5763, 10),
+          finish: lineGate(37.4101, -77.5901, 10),
+        ),
       )!;
       expect(both.start, (lat: 37.3913, lng: -77.5763));
       expect(both.finish, (lat: 37.4101, lng: -77.5901));
+      // Lines that share a spot are one place, wherever the drawn line ends.
       final one = courseEnds(
         line: line,
-        startGate: (lat: 37.3913, lng: -77.5763),
-        endGate: (lat: null, lng: null),
+        gates: (
+          start: lineGate(37.3913, -77.5763, 10),
+          finish: lineGate(37.3913, -77.5763, 190),
+        ),
       )!;
       expect(one.start, (lat: 37.3913, lng: -77.5763));
-      expect(one.finish, (lat: 37.41, lng: -77.59));
+      expect(one.finish, isNull);
     });
 
-    test('a loop, or two ends within 30 m, is one place', () {
-      final loop = courseEnds(line: line, shape: 'loop')!;
-      expect(loop.start, (lat: 37.39124, lng: -77.5762));
-      expect(loop.finish, isNull);
+    test('one place exactly where the map draws one box or one pin', () {
       // 0.0002 degrees of latitude is about 22 m; 0.0003 about 33 m.
       final near = [line[0], line[1], (lat: 37.39144, lng: -77.5762)];
-      expect(courseEnds(line: near, shape: 'out_and_back')!.finish, isNull);
+      expect(courseEnds(line: near)!.finish, isNull);
       final apart = [line[0], line[1], (lat: 37.39154, lng: -77.5762)];
-      expect(courseEnds(line: apart, shape: 'out_and_back')!.finish,
-          (lat: 37.39154, lng: -77.5762));
+      expect(courseEnds(line: apart)!.finish, (lat: 37.39154, lng: -77.5762));
+      // A loop whose lines meet 38 degrees apart at one centre is drawn and
+      // timed as two boxes, so it has a start row and a finish row.
+      final closed = [line[0], line[1], line[0]];
+      final twoBoxes = courseEnds(
+        line: closed,
+        gates: (
+          start: lineGate(37.39124, -77.5762, 153),
+          finish: lineGate(37.39124, -77.5762, 191),
+        ),
+      )!;
+      expect(twoBoxes.start, (lat: 37.39124, lng: -77.5762));
+      expect(twoBoxes.finish, (lat: 37.39124, lng: -77.5762));
     });
 
     test('no line and no timing lines has nothing to give', () {
       expect(courseEnds(line: const []), isNull);
       final gates = courseEnds(
         line: const [],
-        startGate: (lat: 1, lng: 2),
-        endGate: (lat: 1, lng: 2),
+        gates: (start: lineGate(1, 2, 0), finish: lineGate(1, 2, 0)),
       )!;
       expect(gates.start, (lat: 1.0, lng: 2.0));
       expect(gates.finish, isNull);

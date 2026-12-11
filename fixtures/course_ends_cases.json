@@ -1,0 +1,359 @@
+{
+ "_comment": "Whether a course starts and finishes at one spot (startFinishShareSpot in the course_gates pair): the one rule a course map's boxes or pins, its key and jumps, and the Getting there coordinates read. Read by apps/web/src/lib/races/course_gates.test.ts and apps/mobile_android/test/course_gates_test.dart. A null line means the course lacks that line; a null lat stands for a non-finite one. One metre is 8.993203637e-6 degrees of latitude. The four catalogue cases carry the lines the database derives for those courses (bearings to 0.1 degree) and the first and last two points of each drawn line.",
+ "constants": {
+  "endsSharedSpotM": 30
+ },
+ "cases": [
+  {
+   "note": "both lines at one spot facing opposite ways, an out-and-back: one place, whatever the line does",
+   "start": {
+    "lat": 0.0,
+    "lng": 0.0,
+    "bearingDeg": 0,
+    "halfWidthM": 15
+   },
+   "finish": {
+    "lat": 0.0,
+    "lng": 0.0,
+    "bearingDeg": 180,
+    "halfWidthM": 15
+   },
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.01,
+     "lng": 0.0
+    }
+   ],
+   "shared": true
+  },
+  {
+   "note": "both lines at one spot facing the same way, a loop: one place",
+   "start": {
+    "lat": 0.0,
+    "lng": 0.0,
+    "bearingDeg": 90,
+    "halfWidthM": 15
+   },
+   "finish": {
+    "lat": 0.0,
+    "lng": 0.0,
+    "bearingDeg": 90,
+    "halfWidthM": 15
+   },
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.01,
+     "lng": 0.01
+    },
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    }
+   ],
+   "shared": true
+  },
+  {
+   "note": "both lines 11 m apart are two boxes, so two places, though the drawn line closes",
+   "start": {
+    "lat": 0.0,
+    "lng": 0.0,
+    "bearingDeg": 0,
+    "halfWidthM": 15
+   },
+   "finish": {
+    "lat": 9.8925e-05,
+    "lng": 0.0,
+    "bearingDeg": 0,
+    "halfWidthM": 15
+   },
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.01,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    }
+   ],
+   "shared": false
+  },
+  {
+   "note": "catalogue loop us-mn/chain-of-lakes/lake-harriet-walking-loop: one centre, lines more than 20 degrees apart, drawn and timed as two boxes, so two places",
+   "start": {
+    "lat": 44.928748,
+    "lng": -93.308037,
+    "bearingDeg": 240.5,
+    "halfWidthM": 15
+   },
+   "finish": {
+    "lat": 44.928748,
+    "lng": -93.308037,
+    "bearingDeg": 273.9,
+    "halfWidthM": 15
+   },
+   "line": [
+    {
+     "lat": 44.928748,
+     "lng": -93.308037
+    },
+    {
+     "lat": 44.928686,
+     "lng": -93.308262
+    },
+    {
+     "lat": 44.92876,
+     "lng": -93.307834
+    },
+    {
+     "lat": 44.928748,
+     "lng": -93.308037
+    }
+   ],
+   "shared": false
+  },
+  {
+   "note": "catalogue loop us-tx/memorial-park-houston/seymour-lieberman-trail: one centre, lines more than 20 degrees apart, drawn and timed as two boxes, so two places",
+   "start": {
+    "lat": 29.764913,
+    "lng": -95.43086,
+    "bearingDeg": 88.7,
+    "halfWidthM": 15
+   },
+   "finish": {
+    "lat": 29.764913,
+    "lng": -95.43086,
+    "bearingDeg": 128.8,
+    "halfWidthM": 15
+   },
+   "line": [
+    {
+     "lat": 29.764913,
+     "lng": -95.43086
+    },
+    {
+     "lat": 29.764899,
+     "lng": -95.430748
+    },
+    {
+     "lat": 29.764968,
+     "lng": -95.430971
+    },
+    {
+     "lat": 29.764913,
+     "lng": -95.43086
+    }
+   ],
+   "shared": false
+  },
+  {
+   "note": "catalogue loop us-va/pocahontas/beaver-lake-trail: one centre, lines more than 20 degrees apart, drawn and timed as two boxes, so two places",
+   "start": {
+    "lat": 37.386024,
+    "lng": -77.584133,
+    "bearingDeg": 153.1,
+    "halfWidthM": 15
+   },
+   "finish": {
+    "lat": 37.386024,
+    "lng": -77.584133,
+    "bearingDeg": 191.5,
+    "halfWidthM": 15
+   },
+   "line": [
+    {
+     "lat": 37.386024,
+     "lng": -77.584133
+    },
+    {
+     "lat": 37.385841,
+     "lng": -77.584022
+    },
+    {
+     "lat": 37.386206,
+     "lng": -77.584081
+    },
+    {
+     "lat": 37.386024,
+     "lng": -77.584133
+    }
+   ],
+   "shared": false
+  },
+  {
+   "note": "catalogue loop us-wa/discovery-park-seattle/discovery-park-loop-trail: one centre, lines more than 20 degrees apart, drawn and timed as two boxes, so two places",
+   "start": {
+    "lat": 47.65877,
+    "lng": -122.40817,
+    "bearingDeg": 166.1,
+    "halfWidthM": 15
+   },
+   "finish": {
+    "lat": 47.65877,
+    "lng": -122.40817,
+    "bearingDeg": 192.2,
+    "halfWidthM": 15
+   },
+   "line": [
+    {
+     "lat": 47.65877,
+     "lng": -122.40817
+    },
+    {
+     "lat": 47.658599,
+     "lng": -122.408088
+    },
+    {
+     "lat": 47.659031,
+     "lng": -122.408086
+    },
+    {
+     "lat": 47.65877,
+     "lng": -122.40817
+    }
+   ],
+   "shared": false
+  },
+  {
+   "note": "only a start line: the map draws pins, and the line closes on itself",
+   "start": {
+    "lat": 0.0,
+    "lng": 0.0,
+    "bearingDeg": 0,
+    "halfWidthM": 15
+   },
+   "finish": null,
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.01,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    }
+   ],
+   "shared": true
+  },
+  {
+   "note": "only a finish line and a line that ends 1 km away",
+   "start": null,
+   "finish": {
+    "lat": 0.0,
+    "lng": 0.0,
+    "bearingDeg": 0,
+    "halfWidthM": 15
+   },
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.008993204,
+     "lng": 0.0
+    }
+   ],
+   "shared": false
+  },
+  {
+   "note": "no lines, the line ends 29 m from its start: one pin",
+   "start": null,
+   "finish": null,
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.01,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.000260803,
+     "lng": 0.0
+    }
+   ],
+   "shared": true
+  },
+  {
+   "note": "no lines, the line ends 31 m from its start: two pins",
+   "start": null,
+   "finish": null,
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.01,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.000278789,
+     "lng": 0.0
+    }
+   ],
+   "shared": false
+  },
+  {
+   "note": "no lines, an unreadable last point is skipped and the line closes on the one before it",
+   "start": null,
+   "finish": null,
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    },
+    {
+     "lat": 0.01,
+     "lng": 0.0
+    },
+    {
+     "lat": 4.4966e-05,
+     "lng": 0.0
+    },
+    {
+     "lat": null,
+     "lng": 0.0
+    }
+   ],
+   "shared": true
+  },
+  {
+   "note": "no lines and a line of one point: nothing to share",
+   "start": null,
+   "finish": null,
+   "line": [
+    {
+     "lat": 0.0,
+     "lng": 0.0
+    }
+   ],
+   "shared": false
+  },
+  {
+   "note": "no lines and no line",
+   "start": null,
+   "finish": null,
+   "line": [],
+   "shared": false
+  }
+ ]
+}

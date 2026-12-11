@@ -70,12 +70,12 @@ JumpBounds _closeBounds(List<GatePoint> points) {
 
 /// The buttons a course map shows, in order. With [gates] each jump fits its
 /// box (the one box a shared start and finish make); without, the line's
-/// first and last points, one jump when [endsShared] says the map draws one
-/// pin for both. Empty for a line the map does not draw.
+/// first and last points, one jump where they share a spot
+/// ([startFinishShareSpot]) and the map draws one pin for both. Empty for a
+/// line the map does not draw.
 List<CourseJump> courseJumps({
   required ({Gate start, Gate finish})? gates,
   required List<GatePoint> line,
-  required bool endsShared,
 }) {
   final pts = [
     for (final p in line)
@@ -97,7 +97,7 @@ List<CourseJump> courseJumps({
         ),
       );
     }
-  } else if (endsShared) {
+  } else if (startFinishShareSpot(line: pts)) {
     out.add(
       CourseJump(
         target: CourseJumpTarget.startFinish,

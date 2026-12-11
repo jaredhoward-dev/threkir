@@ -45,7 +45,6 @@ List<CourseJump> _run(Map<String, dynamic> c) {
           (p['lng'] as num).toDouble(),
         ),
     ],
-    endsShared: c['endsShared'] as bool,
   );
 }
 

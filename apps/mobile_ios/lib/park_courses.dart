@@ -9,6 +9,8 @@ library;
 
 import 'dart:math' as math;
 
+import 'course_gates.dart' show GatePoint, startFinishShareSpot;
+import 'gate_crossing.dart' show Gate;
 import 'route_gpx.dart';
 import 'route_guide.dart';
 import 'run_stats.dart' show haversineMetres;
@@ -600,10 +602,6 @@ BoardPeriod? stepBoardMonth(BoardPeriod period, int delta, ParkNow now) {
   return BoardPeriod.month(season, month);
 }
 
-/// A start and finish this close are one place, as on a loop: the distance
-/// the web course map draws one start-and-finish pin at (`SAME_PLACE_M`).
-const double kSameCourseEndM = 30;
-
 class CourseEnds {
   final ({double lat, double lng}) start;
 
@@ -613,31 +611,28 @@ class CourseEnds {
   const CourseEnds(this.start, this.finish);
 }
 
-({double lat, double lng})? _gatePoint(({double? lat, double? lng})? g) {
-  final lat = g?.lat;
-  final lng = g?.lng;
-  return lat != null && lng != null && lat.isFinite && lng.isFinite
-      ? (lat: lat, lng: lng)
-      : null;
-}
-
-/// Where a course starts and finishes: the centre of its start and end timing
-/// lines when it has them (the points the matcher times from), else the first
-/// and last point of the line drawn on the screen. A loop, or a course whose
-/// two ends are within [kSameCourseEndM] of each other, has one place for
-/// both. Null when there is no point to give.
+/// Where a course starts and finishes: the centres of its start and end timing
+/// lines when it has both (the points the matcher times from, and the lines
+/// the map draws its boxes on), else the first and last point of the line
+/// drawn on the screen. One place for both exactly when the map draws one box
+/// or one pin for both ([startFinishShareSpot]). Null when there is no point
+/// to give.
 CourseEnds? courseEnds({
   required List<({double lat, double lng})> line,
-  ({double? lat, double? lng})? startGate,
-  ({double? lat, double? lng})? endGate,
-  String? shape,
+  ({Gate start, Gate finish})? gates,
 }) {
-  final start = _gatePoint(startGate) ?? (line.isEmpty ? null : line.first);
-  final finish = _gatePoint(endGate) ?? (line.isEmpty ? null : line.last);
+  final start = gates != null
+      ? (lat: gates.start.lat, lng: gates.start.lng)
+      : (line.isEmpty ? null : line.first);
+  final finish = gates != null
+      ? (lat: gates.finish.lat, lng: gates.finish.lng)
+      : (line.isEmpty ? null : line.last);
   if (start == null || finish == null) return null;
-  final same = shape == 'loop' ||
-      haversineMetres(start.lat, start.lng, finish.lat, finish.lng) <=
-          kSameCourseEndM;
+  final same = startFinishShareSpot(
+    start: gates?.start,
+    finish: gates?.finish,
+    line: [for (final p in line) GatePoint(p.lat, p.lng)],
+  );
   return CourseEnds(start, same ? null : finish);
 }
 

@@ -137,12 +137,9 @@
 	const selected = $derived(sorted.find((c) => c.slug === selectedSlug) ?? null);
 	const selectedEnds = $derived.by(() => {
 		if (!selected) return null;
-		return courseEnds({
-			line: pointsOf(selected),
-			startGate: { lat: selected.segment.start_gate_lat, lng: selected.segment.start_gate_lng },
-			endGate: { lat: selected.segment.end_gate_lat, lng: selected.segment.end_gate_lng },
-			shape: selected.course_shape,
-		});
+		// This map draws pins at the ends of the line, never the boxes, so the
+		// line alone says whether they are one pin.
+		return courseEnds({ line: pointsOf(selected) });
 	});
 	const selectedStart = $derived(
 		selected
