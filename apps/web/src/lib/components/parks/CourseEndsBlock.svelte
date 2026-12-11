@@ -3,6 +3,9 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { formatLatLng, type CourseEnds } from '#lib/parks/park_courses.ts';
 	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
+	import type { CourseWalkIn } from '#lib/parks/walk_in.ts';
+	import { formatShortDistance } from '#lib/format/short_distance.ts';
+	import { getUnit } from '#lib/format/units.svelte.ts';
 
 	// Getting to a course: the guide's sentence about where to park when it
 	// has one, one button for directions to the start, then the start and
@@ -15,6 +18,7 @@
 		headingLevel = 2,
 		gettingThere = null,
 		primary = false,
+		walkIn = null,
 	}: {
 		ends: CourseEnds;
 		testidPrefix: string;
@@ -23,6 +27,8 @@
 		gettingThere?: { text: string; lang: string } | null;
 		/** Whether the directions button is the page's one filled action. */
 		primary?: boolean;
+		/** The walk to the start: directions then end where it begins, and one sentence says the rest. */
+		walkIn?: CourseWalkIn | null;
 	} = $props();
 
 	type Which = 'start' | 'finish' | 'startFinish';
@@ -64,18 +70,25 @@
 	{#if gettingThere}
 		<p class="getting-there" lang={gettingThere.lang} data-testid="{testidPrefix}-ends-getting-there">{gettingThere.text}</p>
 	{/if}
+	{#if walkIn}
+		<p class="getting-there" data-testid="{testidPrefix}-ends-walk-in">
+			{m(walkIn.carPark ? 'parks.walkInFromCarPark' : 'parks.walkInFromTrail', {
+				distance: formatShortDistance(walkIn.distanceM, getUnit()),
+			})}
+		</p>
+	{/if}
 	<a
 		class="btn get-directions"
 		class:btn-primary={primary}
 		class:btn-outline={!primary}
 		class:btn-sm={!primary}
-		href={mapsStartUrl('google', ends.start)}
+		href={mapsStartUrl('google', walkIn?.arriveAt ?? ends.start)}
 		target="_blank"
 		rel="noopener noreferrer"
 		data-testid="{testidPrefix}-ends-get-directions"
 	>
 		<span class="material-symbols" aria-hidden="true">directions</span>
-		{m('parks.endsGetDirections')}
+		{m(walkIn ? (walkIn.carPark ? 'parks.endsGetDirectionsCarPark' : 'parks.endsGetDirectionsTrail') : 'parks.endsGetDirections')}
 	</a>
 	<ul>
 		{#each rows as { which, point } (which)}

@@ -195,6 +195,21 @@ decisions § 2383.
   segment pages (web and mobile) read it through `fetchParkCourseCredit` and
   show it once under the description; the `/share/course` lookup carries it with
   `laps`.
+- **`walk_in`** (jsonb, nullable; migration `20280131140000`, issue #1584,
+  decisions § 2928): the walk from the trailhead to the start line of a lap
+  race, whose start sits part way up its lead-in (270 m up it for the Cold
+  Harbor 5K). `{ "line": [[lng, lat], ...], "distance_m": 270, "car_park":
+  { "lat": .., "lng": .. } | null }`: `line` runs from the trailhead (the
+  lead-in's first node) to the start line, `distance_m` is the walk along the
+  trail in whole metres, and `car_park` is the nearest public car park within
+  150 m of the trailhead that the snapshot's `course_ends` lists, null when
+  there is none (the trailhead, `line[0]`, is then where to arrive). Null for
+  a course that starts within 20 m of its trailhead and for every trail,
+  out-and-back and point-to-point course, which have no lead-in. The build
+  writes it (`scripts/parks/lib/walk_in.mjs`), the load stores it, and the
+  course row carries it to any reader. The web course page draws it (see The
+  pages); the phone's course page, the Run tab and the recording map are
+  still owed (#1584).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -1621,6 +1636,25 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
+- **The walk to the start** (web only so far; issue #1584, decisions § 2928):
+  when the course stores a `walk_in` (see Model), the web course map draws it
+  as a dashed line from where the runner arrives to the start, under the solid
+  course line and in the same colour, so it reads apart by its dashes and not
+  by colour (`RunMap`'s `walkIn`); the entrance fit and the Whole course jump
+  both keep it in view (`boundsWithWalk`), and the key gains "Walk to the
+  start" with a dashed swatch (`courseKeyKinds`' `walkIn`). Under Getting
+  there, `CourseEndsBlock` adds one sentence, with the distance in the
+  reader's unit: "Park in the car park, then walk 270 m along the trail to
+  the start." when the walk has a car park, else "From where the trail begins, walk
+  270 m along it to the start." The
+  directions button then ends at the car park ("Get directions to the car
+  park") or at the walk's first point ("Get directions to the trail") in
+  place of the start line. `parseWalkIn` (`apps/web/src/lib/parks/walk_in.ts`)
+  reads the stored value and returns null for anything malformed, so the page
+  falls back to what it showed before. A closed course shows none of it, as
+  it shows no Getting there. Still owed: the phone's course page (with which
+  `parseWalkIn` becomes a parity pair), the Run tab, the recording map and the
+  `/share/course` page, whose lookup does not carry the column.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it

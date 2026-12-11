@@ -141,6 +141,7 @@ export type CourseKeyKind =
 	| 'startBox'
 	| 'finishBox'
 	| 'startFinishBox'
+	| 'walkIn'
 	| 'checkpoint'
 	| 'turnaround'
 	| 'distance'
@@ -151,7 +152,8 @@ export type CourseKeyKind =
  * (decisions § 2582), so nobody hunts for one that is not there. The start
  * and finish are the boxes when the course has both lines (`gates`), else the
  * pins, and one entry for both exactly when they share a spot
- * (`startFinishShareSpot`, the rule the boxes are drawn by); checkpoints and
+ * (`startFinishShareSpot`, the rule the boxes are drawn by); the walk to the
+ * start when the course has one; checkpoints and
  * the turn-around when there are any; the km / mile badges only while the map
  * shows at least one, which the map reports once a render settles; the
  * direction arrows whenever there is a line.
@@ -159,6 +161,8 @@ export type CourseKeyKind =
 export function courseKeyKinds(input: {
 	gates: { start: Gate; finish: Gate } | null;
 	line: readonly LatLng[];
+	/** Whether the map draws the walk to the start. */
+	walkIn?: boolean;
 	checkpointMarkers: number;
 	turnaround: boolean;
 	badgesShown: boolean;
@@ -171,6 +175,7 @@ export function courseKeyKinds(input: {
 		: shared
 			? ['startFinish']
 			: ['start', 'finish'];
+	if (input.walkIn) kinds.push('walkIn');
 	if (input.checkpointMarkers > 0) kinds.push('checkpoint');
 	if (input.turnaround) kinds.push('turnaround');
 	if (input.badgesShown) kinds.push('distance');

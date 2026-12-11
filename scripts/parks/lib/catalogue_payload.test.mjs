@@ -15,6 +15,7 @@ import {
 	SHARED_USES,
 	cataloguePayload,
 	courseLine,
+	courseWalkIn,
 	loadSql,
 	unitsMissingName,
 } from './catalogue_payload.mjs';
@@ -133,7 +134,7 @@ test('courseLine reads [lng, lat, ele] and refuses anything but one line in rang
 	]);
 	const two = geojson(SQUARE);
 	two.features.push(two.features[0]);
-	assert.throws(() => courseLine(two, 'x'), /exactly one LineString, found 2/);
+	assert.throws(() => courseLine(two, 'x'), /exactly one course LineString, found 2/);
 	assert.throws(() => courseLine(geojson([[0, 0], [0, 91]]), 'x'), /point 1 .* not a \[lng, lat\] in range/);
 	assert.throws(() => courseLine(geojson([[0, 0]]), 'x'), /at least two points/);
 	assert.throws(() => courseLine({ type: 'Feature' }, 'x'), /not a FeatureCollection/);
@@ -163,6 +164,7 @@ test('a valid manifest maps every field the load writes', () => {
 		route_guide_checked_at: null,
 		shared_use: null,
 		seasonal_closures: [],
+		walk_in: null,
 	});
 	assert.equal(payload.attribution, '© OpenStreetMap contributors (ODbL)');
 });
@@ -623,4 +625,26 @@ test('a closure with no reopening date reaches the load as reopens_on null; one 
 		() => cataloguePayload(manifest({ courses: [{ ...course, seasonal_closures: [{ closed_from: '2026-08-01' }] }] }), squareOnly),
 		/seasonal_closures\[0\]: a closure needs reopens_on/,
 	);
+});
+
+test('a course carries the walk its GeoJSON holds, and one that does not end at the start is refused', () => {
+	const walk = { type: 'Feature', properties: { kind: 'walk_in', distance_m: 111, car_park: { lat: 0.0001, lng: -0.001 } }, geometry: { type: 'LineString', coordinates: [[-0.001, 0], [0, 0]] } };
+	const withWalk = () => ({ ...geojson(SQUARE), features: [...geojson(SQUARE).features, walk] });
+	assert.deepEqual(courseLine(withWalk(), 'square').length, SQUARE.length, 'the walk is not the course line');
+	assert.deepEqual(cataloguePayload(manifest(), withWalk).courses[0].walk_in, {
+		line: [[-0.001, 0], [0, 0]],
+		distance_m: 111,
+		car_park: { lat: 0.0001, lng: -0.001 },
+	});
+	assert.equal(cataloguePayload(manifest(), () => geojson(SQUARE)).courses[0].walk_in, null);
+	const off = { ...walk, geometry: { type: 'LineString', coordinates: [[-0.001, 0], [-0.0001, 0]] } };
+	assert.throws(() => courseWalkIn({ features: [off] }, { lat: 0, lng: 0 }, 'square'), /square: walk_in is not valid: it ends 11\.1 m from the start line/);
+	assert.throws(() => courseWalkIn({ features: [walk, walk] }, { lat: 0, lng: 0 }, 'square'), /2 walk_in features/);
+});
+
+test('the committed Cold Harbor 5k loads with the 270 m walk to its start line', () => {
+	const coldHarbor = path.join(POCAHONTAS, '..', 'cold-harbor');
+	const fiveK = readPayload(coldHarbor).courses.find((c) => c.slug === 'cold-harbor-5k');
+	assert.equal(fiveK?.walk_in?.distance_m, 270);
+	assert.deepEqual(fiveK?.walk_in?.line.slice(-1)[0], [fiveK?.waypoints[0].lng, fiveK?.waypoints[0].lat]);
 });
