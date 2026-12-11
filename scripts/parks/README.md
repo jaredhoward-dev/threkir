@@ -535,11 +535,87 @@ built GeoJSON (`lib/survey_report.mjs`). A wide spread is trees or a canyon
 and is not flagged. A course with nothing flagged says so; one with fewer than
 five runners at every station says how many it has; with no `line_survey.json`
 anywhere it says no survey has been pulled. What a flagged stretch leads to is
-Slice 3 of the issue: fix the OSM way first, else a `line_corrections` entry.
+Slice 3 of the issue: fix the OSM way first, else a `line_corrections` entry
+(§ Line corrections below).
 
 **Still owed on #1588:** the `park_course_line_surveys` table (service-role
 write, no client read, rows only at five or more runners), the
 `course_line_survey` job kind and its default-off flag, and `survey_pull.mjs`.
+
+## Line corrections
+
+A stretch the survey report flags is fixed in OpenStreetMap first: redraw the
+way where its trace is wrong (checked against imagery and the land manager's
+own trail layer, not against runners' tracks alone), re-fetch the snapshot and
+rebuild. The course stays plain OSM and the map improves for everyone. Where
+that cannot be done in time, the course's entry in `park.json` (under
+`courses` or `race_courses`) may carry `line_corrections` (decisions § 2921):
+
+```json
+"line_corrections": [
+  {
+    "from_m": 1500,
+    "to_m": 1800,
+    "shift_m": -4.6,
+    "reason": "the way is traced from 2014 imagery under canopy; OSM changeset pending review",
+    "surveyed_on": "2026-12-07",
+    "runners": 7
+  }
+]
+```
+
+| field | meaning | refused when |
+|---|---|---|
+| `from_m`, `to_m` | the stretch, in metres along the course line **as built without any correction** (the line the survey measured, and the figures the report prints) | missing, `from_m` not before `to_m`, under 50 m long (`CORRECTION_MIN_LENGTH_M`, the report's `FLAG_MIN_LENGTH_M`), `to_m` past the end of the line's first pass over its ground, or two ranges overlapping or closer than both their tapers |
+| `shift_m` | how far the stretch moves sideways, with the survey's sign: **negative to the left of the direction of travel, positive to the right**. The report's offset for the stretch is the shift that puts the line under the runners | under 4 m (`CORRECTION_MIN_SHIFT_M`, the report's `FLAG_OFFSET_M`) or over 15 m (`CORRECTION_MAX_SHIFT_M`: the survey drops every fix reported worse than 15 m, so it cannot place the ground further off than that; a trail drawn further away is a different trail, which is an OSM fix or a `realignments` entry) |
+| `reason` | why OSM was not fixed instead | empty |
+| `surveyed_on` | the date of the survey the figures come from, `YYYY-MM-DD` | not a date |
+| `runners` | the fewest distinct runners at any station of the stretch, as the report prints it | under 5 (`CORRECTION_MIN_RUNNERS`, the report's `MIN_RUNNERS`) |
+
+An unknown field, an empty list or anything else that cannot be applied as
+written fails the build, naming the course and the entry. The spread threshold
+(6 m) is the report's to apply; an entry does not record it.
+
+**What the build does** (`lib/line_corrections.mjs`, `correctGround`). The
+correction moves the course's ground, not its drawn points: the course gets
+its own copy of the snapshot's node table and of its ways, with every vertex
+in the range moved `shift_m` across the direction of travel (at a bend, out
+along the bisector, so both legs sit the shift from where they were) and a
+synthetic node (a negative id) where the range begins and ends, so the shift
+is exact from `from_m` to `to_m` to within a centimetre. Outside the range the
+shift runs out in a straight line over a taper of five times the shift and
+never less than 10 m (`taperM`): the line turns by at most about 11 degrees
+where the taper meets it and never jumps. A range that starts at 0 or ends at
+the end of the line has no taper there and moves the end itself. The builder
+then traces the course again over that ground and runs every later step as
+for any course: a race course is cut to its exact distance after the
+correction (so its start line gives way by the metres the correction adds),
+and the distance, gain, start and finish lines, checkpoints, route guide and
+go-live gate are all measured from the corrected line. Another course over the
+same ways is not touched: a correction is one course's own, because the
+survey that justifies it is.
+
+**Ground passed more than once.** A lap, a lead-in run back and the way back
+of an out-and-back are named once, on the first pass, as the survey folds
+them; every pass moves with it because they share the nodes. `to_m` cannot
+reach past the first pass (the turn of an out-and-back; the end of a lapped
+course's first lap). A correction and its tapers cannot move a node the line
+passes again on another path: the junction where a lead-in meets its loop, a
+crossing, or a closed loop's own start and finish. End the range short of it.
+
+**What the manifest records.** The course's entry carries the applied
+`line_corrections` (each with its `taper_m`); `geometry_source` stays `osm`
+and `source_ref` still cites the ways. The park's `attribution` gains "some
+course lines adjusted using runs recorded on the course", which is the credit
+every course page and export of that park shows. That wording is not final:
+the licence review on #1588 (OSM geometry under ODbL mixed with our own
+measurements) confirms it before any course carries a correction.
+
+After a corrected course is surveyed again, the new report's metres are along
+the corrected line. Revise the entry rather than adding to it, and prefer
+getting the OSM way fixed and deleting the entry.
+
+No committed course carries a correction yet: no survey has been pulled.
 
 ## Licence
 

@@ -788,7 +788,7 @@ export function cutSequence({ sequence, nodes, ways, fromM, toM }) {
  * @param {number} b
  * @param {number} id
  */
-function splitEdge(ways, a, b, id) {
+export function splitEdge(ways, a, b, id) {
 	// Every way holding the edge gets the node, so a stretch two ways share
 	// (a duplicated or overlapping OSM way) is still checked as both.
 	return ways.map((way) => {
