@@ -249,6 +249,7 @@ class _TodayScreenState extends State<TodayScreen>
     widget.training?.addListener(_refreshPlanOverview);
     runRecordingActive.addListener(_onChange);
     WidgetsBinding.instance.addObserver(this);
+    _showSavedPlanOverview();
     _refreshPlanOverview();
     _hydrateModalities();
     _loadUpcomingEvent();
@@ -316,6 +317,8 @@ class _TodayScreenState extends State<TodayScreen>
       _allTimeStreaks = null;
       _history = _AccountHistory.unknown;
     });
+    _planFromServer = false;
+    _showSavedPlanOverview();
     _refreshPlanOverview();
     _hydrateModalities();
     _loadUpcomingEvent();
@@ -579,11 +582,31 @@ class _TodayScreenState extends State<TodayScreen>
   /// (the mascot, HR prefs, week start) redraw.
   void _onSettingsChange() => _onChange();
 
+  /// Set once the server's plan read answers, so the saved copy drawn on
+  /// mount never overwrites a fresher answer that landed first.
+  bool _planFromServer = false;
+
+  Future<void> _showSavedPlanOverview() async {
+    final svc = widget.training;
+    if (svc == null) return;
+    try {
+      final saved = await svc.savedActiveOverview();
+      if (!mounted || _planFromServer || saved == null) return;
+      setState(() {
+        _planOverview = saved;
+        _noPlan = false;
+      });
+    } catch (e) {
+      debugPrint('dashboard saved plan read failed: $e');
+    }
+  }
+
   Future<void> _refreshPlanOverview() async {
     final svc = widget.training;
     if (svc == null) return;
     try {
       final overview = await svc.fetchActiveOverview();
+      _planFromServer = true;
       if (mounted) {
         setState(() {
           _planOverview = overview;

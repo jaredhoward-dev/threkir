@@ -1121,6 +1121,18 @@ class TrainingService extends ChangeNotifier {
     }
   }
 
+  /// The overview from the copy the last good [fetchActiveOverview] saved,
+  /// without asking the server, so a screen can draw today's workout on its
+  /// first frames instead of after two round trips. Null when this account has
+  /// no saved copy. Callers still run [fetchActiveOverview] and let its answer
+  /// replace this one.
+  Future<ActivePlanOverview?> savedActiveOverview() async {
+    final uid = _uid;
+    if (uid == null) return null;
+    final saved = await readActivePlanCache(uid);
+    return saved == null ? null : activeOverviewFrom(saved, DateTime.now());
+  }
+
   Future<ActivePlanSnapshot> _fetchActivePlanSnapshot() async {
     final activePlans = await fetchActivePlans();
     final plan = currentOrUpcomingPlan(activePlans, toIsoDate(DateTime.now()));
