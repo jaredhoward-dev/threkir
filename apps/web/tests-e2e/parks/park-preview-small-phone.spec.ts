@@ -1,0 +1,182 @@
+import type { Page } from '@playwright/test';
+
+import { expect, test } from '../fixtures/test';
+
+import { getAdminClient } from '../fixtures/local-supabase';
+import { USER_A } from '../fixtures/users';
+
+/**
+ * A small phone at large text: the park page's floating course card leaves
+ * the map it describes in sight. The map keeps its two fifths of the screen
+ * whatever the text size, a picked course brings it into the space above the
+ * card (from a card, and from a shared `?course=` link), and the card's own
+ * content is reached by scrolling inside it.
+ *
+ * Planted (service role) in one park under a unique slug at (36.1, -80.7),
+ * which no seed row or other spec uses, and removed afterwards. The
+ * getting-there note is the catalogue's median length, long enough that the
+ * card reaches its height limit on these screens at every text size.
+ */
+
+const M_PER_DEG_LAT = 111_320;
+const LAT = 36.1;
+const LNG = -80.7;
+const TAG = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+const PARK_SLUG = `e2e-small-phone-park-${TAG}`;
+const PARK_NAME = `E2E Small Phone State Park ${TAG}`;
+const PARK_PATH = `/parks/us-va/${PARK_SLUG}`;
+const START_NOTE =
+	'Park in the lot at the end of the lake road, past the ranger station. Walk east on the gravel path about 400 m to the trail sign, turn right and follow the blue blazes to the start line by the footbridge. Gates open at 8 a.m.';
+
+const SCREENS = [
+	{ width: 320, height: 568 },
+	{ width: 360, height: 640 },
+];
+const TEXT_SCALES = [100, 125, 150, 200];
+
+let parkId: string | null = null;
+let segmentId: string | null = null;
+
+test.beforeAll(async () => {
+	const admin = getAdminClient();
+	const park = await admin
+		.from('parks')
+		.insert({
+			slug: PARK_SLUG,
+			name: PARK_NAME,
+			agency: 'state',
+			region_code: 'US-VA',
+			country_code: 'US',
+			timezone: 'America/New_York',
+		})
+		.select('id')
+		.single();
+	if (park.error) throw park.error;
+	parkId = park.data.id;
+	const seg = await admin
+		.from('global_segments')
+		.insert({
+			name: `Footbridge and Lake Shore Loop ${TAG}, 10 km (2 laps)`,
+			waypoints: [
+				{ lat: LAT, lng: LNG },
+				{ lat: LAT + 800 / M_PER_DEG_LAT, lng: LNG },
+				{ lat: LAT + 800 / M_PER_DEG_LAT, lng: LNG + 0.005 },
+				{ lat: LAT, lng: LNG },
+			],
+			distance_m: 10_000,
+			elevation_m: 120,
+			surface: 'trail',
+			country_code: 'US',
+		})
+		.select('id')
+		.single();
+	if (seg.error) throw seg.error;
+	segmentId = seg.data.id;
+	const course = await admin.from('park_courses').insert({
+		park_id: parkId,
+		global_segment_id: segmentId,
+		slug: '10k',
+		course_shape: 'loop',
+		geometry_source: 'osm',
+		checkpoints: [],
+		laps: 2,
+		route_guide: {
+			version: 1,
+			lang: 'en',
+			getting_there: START_NOTE,
+			steps: [
+				{ kind: 'start', at_m: 0, name: 'Lake Trail' },
+				{ kind: 'finish', at_m: 10_000 },
+			],
+		},
+	});
+	if (course.error) throw course.error;
+});
+
+test.afterAll(async () => {
+	const admin = getAdminClient();
+	if (parkId) await admin.from('parks').delete().eq('id', parkId);
+	if (segmentId) await admin.from('global_segments').delete().eq('id', segmentId);
+});
+
+function boxes(page: Page) {
+	return page.evaluate(() => {
+		const map = document.querySelector('.map-frame')?.getBoundingClientRect();
+		const card = document.querySelector('[data-testid="park-course-preview"]')?.getBoundingClientRect();
+		return {
+			mapTop: map?.top ?? NaN,
+			mapBottom: map?.bottom ?? NaN,
+			mapHeight: map?.height ?? NaN,
+			cardTop: card?.top ?? NaN,
+			cardBottom: card?.bottom ?? NaN,
+			screen: window.innerHeight,
+		};
+	});
+}
+
+/** The whole map sits between the top of the screen and the top of the card. */
+async function expectMapClearOfCard(page: Page, what: string) {
+	await expect
+		.poll(
+			async () => {
+				const b = await boxes(page);
+				return b.mapTop >= -1 && b.mapBottom <= b.cardTop + 1;
+			},
+			{ message: `${what}: the card covers the map`, timeout: 10_000 },
+		)
+		.toBe(true);
+	const b = await boxes(page);
+	expect(b.mapHeight, `${what}: the map keeps a third of the screen`).toBeGreaterThanOrEqual(b.screen / 3);
+	expect(b.cardBottom, `${what}: the card ends at the foot of the screen`).toBeLessThanOrEqual(b.screen + 1);
+}
+
+async function setTextScale(page: Page, percent: number) {
+	await page.addStyleTag({ content: `html { font-size: ${percent}%; }` });
+}
+
+test.describe('park course preview on a small phone at large text', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	for (const screen of SCREENS) {
+		for (const scale of TEXT_SCALES) {
+			const what = `${screen.width}x${screen.height} at ${scale}% text`;
+
+			test(`${what}: a picked course's map stays clear of the card, and the card's actions are reached`, async ({
+				page,
+			}) => {
+				await page.setViewportSize(screen);
+				await page.goto(PARK_PATH);
+				const cards = page.getByTestId('park-course-card');
+				await expect(cards).toHaveCount(1, { timeout: 15_000 });
+				await expect(page.getByTestId('park-overview-map')).toBeVisible();
+				await setTextScale(page, scale);
+
+				await cards.first().locator('button.lc-tap').click();
+				const preview = page.getByTestId('park-course-preview');
+				await expect(preview).toBeVisible();
+				await expectMapClearOfCard(page, what);
+
+				const open = preview.getByTestId('park-course-preview-open');
+				await open.scrollIntoViewIfNeeded();
+				await expect(open).toBeInViewport({ ratio: 0.95 });
+				const directions = preview.getByTestId('park-course-preview-directions');
+				await directions.scrollIntoViewIfNeeded();
+				await expect(directions).toBeInViewport({ ratio: 0.95 });
+				const close = preview.getByTestId('park-course-preview-close');
+				await close.scrollIntoViewIfNeeded();
+				await expect(close).toBeInViewport({ ratio: 0.95 });
+				await expectMapClearOfCard(page, `${what}, after scrolling the card`);
+			});
+		}
+
+		test(`${screen.width}x${screen.height}: a shared link to a picked course opens with the map clear of the card`, async ({
+			page,
+		}) => {
+			await page.setViewportSize(screen);
+			await page.goto(`${PARK_PATH}?course=10k`);
+			await expect(page.getByTestId('park-course-preview')).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId('park-overview-map')).toBeVisible();
+			await expectMapClearOfCard(page, `${screen.width}x${screen.height} from a link`);
+		});
+	}
+});

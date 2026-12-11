@@ -189,16 +189,25 @@
 		});
 		await tick();
 		previewHeading?.focus({ preventScroll: true });
-		// On a phone the map is above the list, so bring the highlighted line
-		// into view; the floating card keeps the course's name in sight.
-		if (mapFrame && window.matchMedia('(max-width: 63.99rem)').matches) {
-			const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			const box = mapFrame.getBoundingClientRect();
-			if (box.top < 0 || box.bottom > window.innerHeight) {
-				mapFrame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-			}
-		}
 	}
+
+	// On a phone the card floats over the foot of the screen, so a picked
+	// course's map is brought into the space above it. The page's foot is
+	// cleared first: a short park has nowhere to scroll to without it.
+	async function revealMap() {
+		const card = previewHeading?.closest<HTMLElement>('.preview');
+		if (!mapFrame || !card || !window.matchMedia('(max-width: 63.99rem)').matches) return;
+		previewHeight = card.offsetHeight;
+		await tick();
+		const box = mapFrame.getBoundingClientRect();
+		if (box.top >= 0 && box.bottom <= card.getBoundingClientRect().top + 1) return;
+		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		mapFrame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+	}
+
+	$effect(() => {
+		if (selected?.slug && mapFrame) void tick().then(revealMap);
+	});
 
 	function selectById(id: string) {
 		const c = sorted.find((x) => x.id === id);
@@ -343,7 +352,7 @@
 				<div class="side">
 					{#if hasLines}
 						<section class="overview" aria-label={m('parks.overviewMapLabel', { park: park.name })}>
-							<div class="map-frame" bind:this={mapFrame}>
+							<div class="map-frame" class:drawn={mapShown} bind:this={mapFrame}>
 								<ParkCoursesMap
 									courses={mapCourses}
 									{highlightId}
@@ -643,9 +652,23 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-lg);
 	}
-	/* About two fifths of a phone's screen, so the courses start under it. */
+	/* About two fifths of a phone's screen, so the courses start under it.
+	   The floor is in px: a map does not grow with the reader's text size,
+	   and a rem floor at large text left no room above the floating card. */
+	.page {
+		--park-map-height: clamp(224px, 40dvh, 28rem);
+	}
 	.map-frame {
-		height: clamp(14rem, 40dvh, 28rem);
+		min-height: var(--park-map-height);
+	}
+	/* The consent notice is text and takes the room it needs; a drawn map
+	   is held to the height the card leaves clear. */
+	.map-frame.drawn {
+		height: var(--park-map-height);
+	}
+	.map-frame :global(.park-courses-frame),
+	.map-frame :global(.park-courses-map) {
+		min-height: 0;
 	}
 	@media (min-width: 64rem) {
 		.park-layout.with-map {
@@ -662,7 +685,9 @@
 			grid-column: 1;
 			grid-row: 1;
 		}
-		.map-frame {
+		.map-frame,
+		.map-frame.drawn {
+			min-height: 0;
 			height: min(32rem, 60vh);
 		}
 	}
@@ -814,13 +839,14 @@
 		line-height: 1.5;
 	}
 	/* Below 64rem the preview floats over the foot of the screen: the list
-	   stays where it was and a tap on another card swaps the course. */
+	   stays where it was and a tap on another card swaps the course. It is
+	   as tall as the screen less the map, and scrolls inside past that. */
 	@media (max-width: 63.99rem) {
 		.preview {
 			position: fixed;
 			inset: auto 0 0 0;
 			z-index: var(--z-modal);
-			max-height: 70dvh;
+			max-height: max(50dvh, calc(100dvh - var(--park-map-height)));
 			overflow-y: auto;
 			padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom));
 			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
