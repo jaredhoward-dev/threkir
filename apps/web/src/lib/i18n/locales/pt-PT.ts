@@ -8314,7 +8314,7 @@ export const messages = {
 	"parks.endsGetDirectionsCarPark": "Como chegar ao estacionamento",
 	"parks.endsGetDirectionsTrail": "Como chegar ao trilho",
 	"parks.walkInFromCarPark": "Estacione no parque de estacionamento e caminhe {distance} pelo trilho até à partida.",
-	"parks.walkInFromTrail": "A partida fica a {distance} pelo trilho. As direções levam-no até ao início do trilho.",
+	"parks.walkInFromTrail": "Do início do trilho, caminhe {distance} por ele até à partida.",
 	"parks.legendWalkIn": "Caminhada até à partida",
 	"parks.turnAround": "Meia-volta",
 	"parks.legendTurnAround": "Meia-volta aqui: a sua corrida tem de passar por aqui",

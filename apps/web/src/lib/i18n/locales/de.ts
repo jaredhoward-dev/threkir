@@ -8315,7 +8315,7 @@ export const messages = {
 	"parks.endsGetDirectionsCarPark": "Weg zum Parkplatz",
 	"parks.endsGetDirectionsTrail": "Weg zum Anfang des Wegs",
 	"parks.walkInFromCarPark": "Parke auf dem Parkplatz und geh dann {distance} den Weg entlang bis zum Start.",
-	"parks.walkInFromTrail": "Der Start liegt {distance} den Weg entlang. Die Wegbeschreibung führt dich zum Anfang des Wegs.",
+	"parks.walkInFromTrail": "Geh vom Anfang des Wegs {distance} den Weg entlang bis zum Start.",
 	"parks.legendWalkIn": "Fußweg zum Start",
 	"parks.turnAround": "Wenden",
 	"parks.legendTurnAround": "Hier wenden: dein Lauf muss hier vorbei",

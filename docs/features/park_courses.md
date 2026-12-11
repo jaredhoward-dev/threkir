@@ -1615,8 +1615,8 @@ platforms:
   start" with a dashed swatch (`courseKeyKinds`' `walkIn`). Under Getting
   there, `CourseEndsBlock` adds one sentence, with the distance in the
   reader's unit: "Park in the car park, then walk 270 m along the trail to
-  the start." when the walk has a car park, else "The start is 270 m along
-  the trail. The directions take you to where the trail begins." The
+  the start." when the walk has a car park, else "From where the trail begins, walk
+  270 m along it to the start." The
   directions button then ends at the car park ("Get directions to the car
   park") or at the walk's first point ("Get directions to the trail") in
   place of the start line. `parseWalkIn` (`apps/web/src/lib/parks/walk_in.ts`)
