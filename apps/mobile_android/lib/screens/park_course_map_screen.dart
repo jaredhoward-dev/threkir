@@ -91,10 +91,7 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
   static const _nearZoom = 12.0;
 
   final MapController _map = MapController();
-  late final AnimationController _move = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 450),
-  );
+  late final AnimationController _move;
   bool _ready = false;
 
   /// Set by a drag, pinch, fling, a zoom button or Where I am; cleared by
@@ -104,6 +101,15 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
   String? _locateNote;
   bool _locateOffersSettings = false;
   ({LatLng at, double accuracyM})? _readerPlace;
+
+  @override
+  void initState() {
+    super.initState();
+    _move = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
+  }
 
   @override
   void didUpdateWidget(ParkCourseMapScreen oldWidget) {
