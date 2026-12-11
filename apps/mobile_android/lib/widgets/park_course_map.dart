@@ -26,6 +26,7 @@ import '../park_map.dart'
         groupByPlace;
 import '../preferences.dart' show activeDistanceUnit;
 import '../run_stats.dart' show haversineMetres;
+import '../walk_in.dart' show boundsWithWalk;
 import 'course_line.dart';
 import 'live_run_map.dart'
     show
@@ -395,6 +396,33 @@ List<CourseLineCheckpoint> courseLineCheckpoints(
           ),
     ];
 
+/// The walk to a course's start ([parseWalkIn]) as a course map draws it,
+/// under the course line: the line's own colour, dashed, so it reads apart
+/// from the course by shape and not by colour.
+PolylineLayer courseWalkInLayer(
+  List<({double lat, double lng})> walk, {
+  required bool darkBasemap,
+}) {
+  final pts = [for (final p in walk) LatLng(p.lat, p.lng)];
+  return PolylineLayer(
+    key: const ValueKey('park-course-walk-in'),
+    polylines: [
+      Polyline(
+        points: pts,
+        strokeWidth: 6,
+        color: mapOverlayOutline(darkBasemap: darkBasemap)
+            .withValues(alpha: 0.25),
+      ),
+      Polyline(
+        points: pts,
+        strokeWidth: 3,
+        color: mapTrackLine(darkBasemap: darkBasemap),
+        pattern: StrokePattern.dashed(segments: const [5, 5]),
+      ),
+    ],
+  );
+}
+
 /// One park course on a basemap, drawn as a line to follow ([CourseLine],
 /// decisions § 2920): the narrow cased line with its direction chevrons and
 /// distance marks, the start and finish (one marker when they share a place)
@@ -424,6 +452,10 @@ class ParkCourseMap extends StatefulWidget {
   final double? distanceM;
   final int? laps;
 
+  /// The walk to the start, drawn dashed and held in the whole-course view;
+  /// null draws none.
+  final List<({double lat, double lng})>? walkIn;
+
   /// Opens the full-screen map: the Look around chip and a tap on the map.
   /// Null draws neither.
   final VoidCallback? onLookAround;
@@ -437,6 +469,7 @@ class ParkCourseMap extends StatefulWidget {
     this.zones,
     this.distanceM,
     this.laps,
+    this.walkIn,
     this.onLookAround,
   });
 
@@ -485,7 +518,10 @@ class ParkCourseMapState extends State<ParkCourseMap>
   /// Fit the camera to [jump]'s bounds, never closer than [kCourseJumpMaxZoom]
   /// on a start or finish, and as the map opens on the whole course.
   void _jumpTo(CourseJump jump) {
-    final b = jump.bounds;
+    final walk = widget.walkIn;
+    final b = jump.target == CourseJumpTarget.course && walk != null
+        ? boundsWithWalk(jump.bounds, walk)
+        : jump.bounds;
     animateCameraFit(
       context,
       _map,
@@ -515,6 +551,7 @@ class ParkCourseMapState extends State<ParkCourseMap>
     );
     final jumps = _jumps();
     final lookAround = widget.onLookAround;
+    final walk = widget.walkIn;
     // semantics-children: the map's credit line keeps its own node
     return Semantics(
       container: true,
@@ -528,7 +565,11 @@ class ParkCourseMapState extends State<ParkCourseMap>
               options: MapOptions(
                 backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
                 initialCameraFit: CameraFit.coordinates(
-                  coordinates: pts,
+                  coordinates: [
+                    ...pts,
+                    if (walk != null)
+                      for (final p in walk) LatLng(p.lat, p.lng),
+                  ],
                   padding: const EdgeInsets.all(28),
                   maxZoom: 17,
                 ),
@@ -538,6 +579,8 @@ class ParkCourseMapState extends State<ParkCourseMap>
               ),
               children: [
                 basemapTileLayer(urlTemplate: currentTileUrl(context)),
+                if (walk != null)
+                  courseWalkInLayer(walk, darkBasemap: darkBasemap),
                 CourseLine(
                   points: pts,
                   colour: mapTrackLine(darkBasemap: darkBasemap),
@@ -646,6 +689,9 @@ class ParkCourseMapLegend extends StatelessWidget {
   /// of the pins; null for none.
   final ({Gate start, Gate finish})? zones;
 
+  /// Whether the map draws the walk to the start.
+  final bool hasWalkIn;
+
   /// Moves the map to a start or finish; null leaves the key as labels only.
   final void Function(CourseJumpTarget target)? onJump;
 
@@ -655,6 +701,7 @@ class ParkCourseMapLegend extends StatelessWidget {
     required this.checkpointCount,
     this.hasTurn = false,
     this.zones,
+    this.hasWalkIn = false,
     this.onJump,
   });
 
@@ -777,6 +824,17 @@ class ParkCourseMapLegend extends StatelessWidget {
               CourseJumpTarget.finish,
             ),
           ],
+          if (hasWalkIn)
+            item(
+              const Key('park-course-legend-walk-in'),
+              CustomPaint(
+                painter: _WalkInSwatchPainter(
+                  colour: mapTrackLine(darkBasemap: darkBasemap),
+                  casing: ring.withValues(alpha: 0.25),
+                ),
+              ),
+              l10n.parksLegendWalkIn,
+            ),
           if (checkpointCount > 0)
             item(
               const Key('park-course-legend-checkpoints'),
@@ -805,6 +863,40 @@ class ParkCourseMapLegend extends StatelessWidget {
       ),
     );
   }
+}
+
+/// The walk to the start as the map draws it, for the key: a dashed line
+/// over its faint casing.
+class _WalkInSwatchPainter extends CustomPainter {
+  final Color colour;
+  final Color casing;
+  const _WalkInSwatchPainter({required this.colour, required this.casing});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final y = size.height / 2;
+    canvas.drawLine(
+      Offset(0, y),
+      Offset(size.width, y),
+      Paint()
+        ..color = casing
+        ..strokeWidth = 5,
+    );
+    final dash = Paint()
+      ..color = colour
+      ..strokeWidth = 3;
+    for (var x = 0.0; x < size.width; x += 8) {
+      canvas.drawLine(
+        Offset(x, y),
+        Offset(math.min(x + 4, size.width), y),
+        dash,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WalkInSwatchPainter old) =>
+      old.colour != colour || old.casing != casing;
 }
 
 /// A box as the map draws it, for the key: the fill, its outline and its

@@ -30,7 +30,11 @@ import '../widgets/live_run_map.dart'
         mapTrackLine;
 import '../widgets/map_attribution.dart';
 import '../widgets/park_course_map.dart'
-    show animateCameraFit, courseGateBoxLayers, courseLineCheckpoints;
+    show
+        animateCameraFit,
+        courseGateBoxLayers,
+        courseLineCheckpoints,
+        courseWalkInLayer;
 
 /// A park course on a map the runner can pan and zoom (issue #1601, decisions
 /// § 2920): the course page's map, full screen, opened from its Look around
@@ -52,6 +56,10 @@ class ParkCourseMapScreen extends StatefulWidget {
   final ({Gate start, Gate finish})? zones;
   final double? distanceM;
   final int? laps;
+
+  /// The walk to the start, drawn dashed and held in the whole-course view;
+  /// null draws none.
+  final List<({double lat, double lng})>? walkIn;
 
   /// Run this course; null shows no button (no backend, no route, closed).
   final VoidCallback? onRun;
@@ -75,6 +83,7 @@ class ParkCourseMapScreen extends StatefulWidget {
     this.zones,
     this.distanceM,
     this.laps,
+    this.walkIn,
     this.onRun,
     this.directionsTo,
     this.launch,
@@ -130,7 +139,11 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
       [for (final w in widget.line) LatLng(w.lat, w.lng)];
 
   CameraFit _wholeCourse() => CameraFit.coordinates(
-        coordinates: _points,
+        coordinates: [
+          ..._points,
+          if (widget.walkIn case final walk?)
+            for (final p in walk) LatLng(p.lat, p.lng),
+        ],
         padding: const EdgeInsets.all(28),
         maxZoom: 17,
       );
@@ -221,6 +234,8 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
         ),
         children: [
           basemapTileLayer(urlTemplate: currentTileUrl(context)),
+          if (widget.walkIn case final walk?)
+            courseWalkInLayer(walk, darkBasemap: darkBasemap),
           CourseLine(
             points: pts,
             colour: mapTrackLine(darkBasemap: darkBasemap),

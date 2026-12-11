@@ -138,6 +138,7 @@ ParkCourseListing _course({
   String surface = 'trail',
   ({double lat, double lng, double bearing, double halfWidth})? startGate,
   ({double lat, double lng, double bearing, double halfWidth})? endGate,
+  Object? walkIn,
 }) => ParkCourseListing(
   course: ParkCourseRow(
     id: id,
@@ -157,6 +158,7 @@ ParkCourseListing _course({
     routeGuide: routeGuide,
     routeGuideCheckedAt: routeGuideCheckedAt,
     sharedUse: sharedUse,
+    walkIn: walkIn,
     createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
   ),
   segment: GlobalSegmentRow(
@@ -3389,6 +3391,93 @@ void main() {
       await _settle(tester);
       expect(opened, hasLength(1));
       expect(opened.single.toString(), contains('37.00000%2C-77.00000'));
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        'a stored walk to the start is dashed on the map and in its key, said '
+        'in one sentence, and directions go to the car park (issue #1584)',
+        (tester) async {
+      tallView(tester);
+      final opened = <Uri>[];
+      Widget page({required String status, Object? walkIn}) => _host(
+            ParkCourseScreen(
+              api: _ParksApi(),
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: _course(status: status, walkIn: walkIn),
+              launch: (uri) async {
+                opened.add(uri);
+                return true;
+              },
+            ),
+          );
+      const walkIn = {
+        'line': [
+          [-77.003, 37.0],
+          [-77.0, 37.0],
+        ],
+        'distance_m': 270,
+        'car_park': {'lat': 37.0003, 'lng': -77.0033},
+      };
+      final layer = find.byKey(const ValueKey('park-course-walk-in'));
+      final keyEntry = find.byKey(const Key('park-course-legend-walk-in'));
+      final sentence = find.byKey(const Key('course-ends-walk-in'));
+      final go = find.byKey(const Key('course-ends-get-directions'));
+
+      await tester.pumpWidget(page(status: 'open', walkIn: walkIn));
+      await _settle(tester);
+      expect(layer, findsOneWidget);
+      expect(keyEntry, findsOneWidget);
+      expect(
+        tester.widget<Text>(sentence).data,
+        'Park in the car park, then walk 270 m along the trail from where it '
+        'begins to the start.',
+      );
+      expect(
+        find.descendant(
+            of: go, matching: find.text('Get directions to the car park')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(go);
+      await tester.tap(go);
+      await _settle(tester);
+      expect(Uri.decodeFull('${opened.single}'), contains('37.00030,-77.00330'));
+      // The full-screen map draws it too, and its Directions go the same way.
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('park-course-look-around')));
+      await tester.tap(find.byKey(const ValueKey('park-course-look-around')));
+      await _settle(tester);
+      expect(
+        find.descendant(of: find.byType(ParkCourseMapScreen), matching: layer),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('park-course-map-directions')));
+      await _settle(tester);
+      expect(opened, hasLength(2));
+      expect(opened.last, opened.first);
+      await _unmount(tester);
+
+      // No walk stored, or one this app cannot read: the page as it was.
+      for (final none in <Object?>[null, {'line': 'x'}]) {
+        await tester.pumpWidget(page(status: 'open', walkIn: none));
+        await _settle(tester);
+        expect(layer, findsNothing);
+        expect(keyEntry, findsNothing);
+        expect(sentence, findsNothing);
+        expect(
+          find.descendant(
+              of: go, matching: find.text('Get directions to the start')),
+          findsOneWidget,
+        );
+        await _unmount(tester);
+      }
+
+      // A closed course invites nobody to its start, by any way in.
+      await tester.pumpWidget(page(status: 'closed', walkIn: walkIn));
+      await _settle(tester);
+      expect(layer, findsNothing);
+      expect(keyEntry, findsNothing);
+      expect(sentence, findsNothing);
       await _unmount(tester);
     });
 

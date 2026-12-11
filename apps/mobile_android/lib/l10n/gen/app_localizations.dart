@@ -39683,6 +39683,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Your location'**
   String get exploreYourPlace;
+
+  /// The main button in the Getting there block when the course stores a walk to its start that begins at a public car park: opens the maps app with directions to that car park.
+  ///
+  /// In en, this message translates to:
+  /// **'Get directions to the car park'**
+  String get parksEndsGetDirectionsCarPark;
+
+  /// The main button in the Getting there block when the course stores a walk to its start and no car park is known: opens the maps app with directions to where the trail begins.
+  ///
+  /// In en, this message translates to:
+  /// **'Get directions to the trail'**
+  String get parksEndsGetDirectionsTrail;
+
+  /// One sentence in the Getting there block of a park course: where to park and how far to walk along the trail to the start line. {distance} is a formatted distance with its unit.
+  ///
+  /// In en, this message translates to:
+  /// **'Park in the car park, then walk {distance} along the trail from where it begins to the start.'**
+  String parksWalkInFromCarPark(String distance);
+
+  /// One sentence in the Getting there block of a park course with no known car park: how far to walk along the trail to the start line. {distance} is a formatted distance with its unit.
+  ///
+  /// In en, this message translates to:
+  /// **'From where the trail begins, walk {distance} along it to the start.'**
+  String parksWalkInFromTrail(String distance);
+
+  /// Map key entry for the dashed line a park course map draws from the car park or the trail's beginning to the start line.
+  ///
+  /// In en, this message translates to:
+  /// **'Walk to the start'**
+  String get parksLegendWalkIn;
 }
 
 class _AppLocalizationsDelegate

@@ -25692,4 +25692,23 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreYourPlace => 'Votre position';
+
+  @override
+  String get parksEndsGetDirectionsCarPark => 'Itinéraire jusqu\'au parking';
+
+  @override
+  String get parksEndsGetDirectionsTrail => 'Itinéraire jusqu\'au sentier';
+
+  @override
+  String parksWalkInFromCarPark(String distance) {
+    return 'Garez-vous sur le parking puis, depuis le début du sentier, marchez $distance jusqu\'au départ.';
+  }
+
+  @override
+  String parksWalkInFromTrail(String distance) {
+    return 'Depuis le début du sentier, marchez $distance jusqu\'au départ.';
+  }
+
+  @override
+  String get parksLegendWalkIn => 'Marche jusqu\'au départ';
 }

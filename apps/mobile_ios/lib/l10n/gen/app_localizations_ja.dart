@@ -23861,4 +23861,23 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreYourPlace => '現在地';
+
+  @override
+  String get parksEndsGetDirectionsCarPark => '駐車場への行き方';
+
+  @override
+  String get parksEndsGetDirectionsTrail => 'トレイル入口への行き方';
+
+  @override
+  String parksWalkInFromCarPark(String distance) {
+    return '駐車場に車を停めて、トレイルの入口から$distance歩くとスタートです。';
+  }
+
+  @override
+  String parksWalkInFromTrail(String distance) {
+    return 'トレイルの入口から$distance歩くとスタートです。';
+  }
+
+  @override
+  String get parksLegendWalkIn => 'スタートまで歩く道';
 }
