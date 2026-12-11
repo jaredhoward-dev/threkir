@@ -23,7 +23,7 @@ export const guide: Guide = {
 						'It is a time trial, not a race. The trail stays open to everyone and nobody marshals it, so follow the park\'s rules and give way to other people on the trail.',
 						'Each course page shows the distance, elevation gain, shape, surface and difficulty, where the course line came from, and whether the course is open.',
 						'On the phone, select **Run this course** to open the recorder with the course loaded, then press Start when you\'re at the start line. On the web, **See the route** opens the course as a route. Neither is offered while the course is closed.',
-						'**Getting there** on the course page says where to park, when the course has a note about it, and gives the start and finish coordinates to copy. Select **Get directions to the start** for directions to the start line.',
+						'**Getting there** on the course page says where to park, when the course has a note about it, and gives the start and finish coordinates to copy. When the start is a short walk from where you arrive, it also says how far to walk, and the map draws that walk as a dashed line. Select **Get directions to the car park** (or **Get directions to the trail**, when no car park is known) for directions to where the walk begins, or **Get directions to the start** when the course starts where you arrive.',
 						'The course page\'s **Route guide** lists the start, which way to run and the main turns in order, by trail name. Select **Show all steps** for every step, with the bridges, fords, road crossings, surface changes and climbs on the way. It is drafted from map data; until someone has walked it at the park, it says so above the list. The same guide is in the course\'s GPX file.',
 					],
 				},
