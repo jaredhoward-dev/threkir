@@ -2219,9 +2219,48 @@ lists the stretches of 50 m or more where five or more runners agree, within
 6 m of each other, that the ground is 4 m or more to one side, with a map
 link to each ([scripts/parks/README.md § Line survey](../../scripts/parks/README.md#line-survey),
 decisions § 2893). The helper has no mobile twin: only the server job calls
-it. The table, the job kind and its default-off flag, `survey_pull.mjs` and
-the correction path (OSM first, else a `line_corrections` entry in the park
-spec) are tracked on the issue; the privacy review gates the flag.
+it. The table, the job kind and its default-off flag and `survey_pull.mjs`
+are tracked on the issue; the privacy review gates the flag.
+
+### Line corrections
+
+A flagged stretch is fixed in OpenStreetMap first, then the snapshot is
+re-fetched and the park rebuilt. Where the way cannot be fixed in time, the
+course's spec may carry `line_corrections` (decisions § 2921,
+[scripts/parks/README.md § Line corrections](../../scripts/parks/README.md#line-corrections)):
+a list of `{ from_m, to_m, shift_m, reason, surveyed_on, runners }`.
+
+- **Frame and sign.** `from_m` and `to_m` are metres along the course line as
+  built without any correction, the line the survey measured. `shift_m` takes
+  the survey's sign: negative to the left of the direction of travel, positive
+  to the right.
+- **What is accepted.** Only what the report would flag from five runners: a
+  stretch of 50 m or more, a shift of 4 m to 15 m, `runners` of 5 or more, a
+  reason and a survey date. The 15 m cap is the survey's own accuracy limit.
+  Anything else fails the build, naming the course and the entry.
+- **How it is applied** (`correctGround` in `scripts/parks/lib/line_corrections.mjs`).
+  The course gets its own corrected copy of the snapshot's nodes and ways:
+  the vertices in the range move sideways by the shift, exact between
+  `from_m` and `to_m`, and the shift runs out over a taper of five times
+  itself (10 m at least) on each side so the line never jumps. The builder
+  then traces the course over that ground, so the cut to race distance, the
+  measured distance and gain, the start and finish lines, the checkpoints,
+  the route guide and the go-live gate all come from the corrected line.
+- **Laps and out-and-backs.** A stretch run more than once is named on its
+  first pass and every pass moves with it. A correction cannot move a node
+  the line passes again on another path (a lead-in's junction with its loop,
+  a closed loop's start and finish).
+- **Credit.** `geometry_source` stays `osm`; the course's manifest entry
+  lists the applied corrections, and the park's `attribution` gains "some
+  course lines adjusted using runs recorded on the course". The clients
+  already show a park's `attribution` text wherever they credit its geometry
+  (the course page, the share page, GPX and other exports), so no schema or
+  client change carries it. The wording waits on the licence review on #1588.
+- **Loading.** A corrected course is a course change like any other: the
+  catalogue sync loads it on a backend release and stored efforts are
+  re-scored there (`catalogue_effort_rescore`).
+
+No committed course carries a correction: no survey has been pulled yet.
 
 ## SEO
 
