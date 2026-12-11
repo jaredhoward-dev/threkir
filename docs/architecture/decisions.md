@@ -36374,3 +36374,93 @@ The issue's line named a service key. The pull instead runs `psql` over the conn
 Only the survey filed under the course's current (matcher version, line version) pair is written. One measured on an earlier line is skipped and counted, because its metres are along a line the catalogue no longer draws; one under an earlier matcher version is skipped too, although its offsets are still geometrically true, so that the file never holds figures the current matcher's set of counted efforts did not produce, and the worker's next survey (weekly, or an hour after a new effort) replaces it. Skipping rather than marking keeps the reader simple: every course in a file is current as of the pull. A park that has a file and no current survey left is rewritten with no courses, so the file is always a function of the table and the committed catalogue alone. What the reader still cannot tell is that a course was rebuilt and loaded after the pull; the README says to pull again after such a release. A fingerprint the reader could check offline (the built line's md5 in jsonb's text form) was considered and left out as fragile.
 
 `pulled_at` is removed from `line_survey.json` and from the report's park heading. The reader required it, but a time of the pull makes every pull a diff, and the file's purpose is a reviewed PR; each course's `surveyed_at` is the time that matters. No file had been pulled, so nothing is migrated. `station_length_m` is not in the table, so the pull restates the worker's `StationM` (10) as `STATION_LENGTH_M` and refuses a station off that grid, which turns a changed worker spacing into a stopped pull rather than a wrong file. A park is found by its manifest's `park.slug`, not by the directory name, and a survey of a park or course the committed catalogue does not name is skipped and counted.
+
+## 2931. The phone's course page shows the walk to the start from the same reading as the web, and `walk_in` is a parity pair
+
+**Decided 2026-12-11.** Issue #1584, following § 2928, which stored a lap race's walk from the trailhead to its start line (`park_courses.walk_in`) and drew it on the web course page only. The phone's course page (Android and iOS, one Dart file) now does the same four things: a dashed line in the course line's own colour under the solid course, a "Walk to the start" entry in the map key, one sentence under Getting there with the distance in the reader's unit, and a directions button that ends at the car park, else at the walk's first point, and says which.
+
+`parseWalkIn` and `boundsWithWalk` are ported to `apps/mobile_android/lib/walk_in.dart` and registered as the `walk_in` pair in both registries, with the web suite's five cases in the same order. Web keeps the line as `[lng, lat]` pairs because MapLibre takes them; the phone returns lat and lng records because every map helper beside it does. The readings agree on everything a reader can see: which values are a walk, the distance, the car park and where directions end. No read path changed: every course fetch the page uses already selects `*`, and the generated `ParkCourseRow` already carried the column.
+
+The walk is drawn by one helper, `courseWalkInLayer`, on both of the phone's course maps: the page's fixed map and the full-screen map its Look around chip opens (§ 2920). Both open with the walk inside the frame and return to it on Whole course, as the web's entrance fit and Whole course jump do; a start or finish jump is unchanged. The full-screen map's Directions button keeps its one-word label and goes where the page's button goes, so the two never disagree about where the runner is sent. `CourseEndsCard` takes the walk and says the sentence with `UnitFormat.shortDistance`, the existing twin of the web's `formatShortDistance`. A closed course shows none of it, by the page's existing rule that a closed course invites nobody to its start; a course with no walk, or a value the phone cannot read, shows exactly what it showed before. The five strings are the web catalogues' own in all seven locales (European Portuguese from `pt-PT.ts`).
+
+One fault surfaced on the way and is fixed in its own commit: the full-screen course map built its camera animation controller lazily, so a reader who opened it and went back without moving the map had it built inside `dispose`, against a deactivated element. It is now built in `initState`, as the page's map builds its own.
+
+Checked by unit and widget tests only, not on a device. Still owed under #1584: the Run tab and the recording map. The `/share/course` page is § 2932.
+
+## 2932. The course share page shows the walk to the start from the same row and the same components, and its indexable text says it in English
+
+**Date:** 2026-12-11. **Issue:** #1584. **Builds on:** § 2928, § 2394, § 2448.
+
+§ 2928 stored the walk from where a runner arrives to a lap race's start line
+(`park_courses.walk_in`) and drew it on the signed-in web course page. The
+indexable `/share/course/<region>/<park>/<course>` page, the one a search
+result or a pasted link opens for someone with no account, still sent
+directions to the start line itself, which at Cold Harbor is 270 m up a trail
+from the car park. The person least likely to know the park got the least
+help.
+
+`share_course_lookup.ts` now selects `walk_in` with the course row and hands
+the page `parseWalkIn`'s reading (`SharedCourse.walk_in`, null for a missing
+or malformed value, so the page falls back to what it showed before). No
+migration: `park_courses` is already world-readable by its table grant and
+SELECT policy, and the column is catalogue geometry (a trail line and a public
+car park's position), so the lookup still reads nothing about a runner. The
+page passes the walk to the same `RunMap`, `ParkMapLegend` and
+`CourseEndsBlock` the course page uses, with no new prop and no new string:
+the dashed line, the "Walk to the start" key entry, the sentence and the
+directions button (to the car park, else to where the trail begins) cannot
+drift between the two pages. A closed course shows none of it.
+
+The page's served text carries the walk too. `buildCourseLongDescription`
+(the JSON-LD `description` and the Lambda's no-JS body text) puts one
+sentence between the summary and the route guide, from `WALK_IN_EN` with the
+distance in metric (`formatKmStable`), like the rest of the head. `WALK_IN_EN`
+repeats the English catalogue's two sentences rather than importing the
+locale, so the share-entity Lambda does not bundle a catalogue; a unit test
+holds the two equal, as `GUIDE_EN` is held. The meta description is unchanged:
+it is the line a search result shows and has to stay the course in a
+sentence.
+
+Rejected: a public RPC or view for the share page (the table is already the
+public surface, and a second read path is a second place to forget a column);
+a share-page-only sentence or component (two renderings of one fact is how
+they come to disagree); putting the walk in the meta description (it would
+push the time-trial sentence past the snippet length).
+
+## 2933. Web run detail takes the server's scored answer beside its own pass, and reads the chips and cards again on a yes instead of ordering its reads
+
+**Decided 2026-12-11.** Issue #1584. § 2927 gave the phone `run_park_courses_scored` and left the web on its own on-view scorer, because reading the answer there "would need the page's attempts read ordered after it". That left one case wrong: a run the server had already scored, opened on a page whose own pass failed (a catalogue read that errored, a write refused), read "We could not check your course time. Try again." and asked the reader to retry for a result that was settled. The owner's run detail now reads the answer (`fetchRunParkCoursesScored` in `core/data.ts`, throwing on a failed read) and `courseTimeScored` in `parks/course_time_line.ts` hands the `course_time_status` pair `scored = the page's pass held, or the server said yes`. The pair is unchanged: "scored" is still the caller's, so its ten cases each side stand. The rules are the phone's. The read is made only for a run whose recorder hint is `started` or `finished` (`courseTimeNeedsScoredRead`), so no other run costs a call. A failed read is unknown, logged, never "scored" and never "not scored" (L4). While the line is up the page asks again every 30 s, at most 20 times; the constants are the phone's `kCourseTimeRecheckInterval` and `kCourseTimeRecheckCap`, and `course_time_line.test.ts` reads the Dart file and fails when they drift. Two things differ from the phone, on purpose. **No ordering of the reads.** The phone waits up to four seconds for the answer before reading the times and attempts it vouches for. On the web the chips are owned by their component and read on every view; holding them behind a call most runs never need would slow the common case. Instead a yes bumps the refresh the chips and the attempt cards already listen to, so both are read again after the answer: the reads on screen then postdate the server's writes, which is what the ordering was for. Between the yes and the re-read no line shows and the cards arrive a moment later; a re-read that fails leaves no line, as any failed read does. **No 24-hour backstop.** The phone needs one because nothing else ends its wait. The web's own pass runs on every view and ends the pending line either way: held means scored, failed means the could-not-check line, which promises nothing. Rejected: dropping the web's own pass as a "scored" source and going by the server alone, since the web pass writes the times itself and is the only scorer for a run the server's pass has not reached. No migration: the function already answers the owner's web session (`authenticated`). Tests: `course_time_line.test.ts` (the yes over a failed pass, unknown is not scored, who is asked, the cadence), `data.test.ts` (the RPC, the throw, `data === true`), and four Playwright cases in `tests-e2e/parks/run-course-time-line.spec.ts` (a yes drops the pending line while the page scorer is held; a yes drops the could-not-check line with no Retry; a failed read keeps the line and Retry; a `not_started` run never asks).
+
+## 2934. The park page's floating course card never covers the map: the map's floor is in px, the card is the screen less the map, and every pick brings the map above the card
+
+Date 2026-12-11. Issue #1584 (the unmeasured line: on a small phone at large text the floating course card can cover the map it describes).
+
+Measured from the CSS, not rendered. Below 64rem the map was `clamp(14rem, 40dvh, 28rem)` and the card `max-height: 70dvh`, fixed to the foot of the screen. A course with the catalogue's median getting-there note (217 characters) fills the card to its cap at every text size, so the card left 30dvh: 170 px of a 448 px map at 200% text on a 320 × 568 screen (38%), because the 14rem floor grew the map with the text while the screen did not grow. The worse case was at default text: the page scrolled the map into view only when part of it was off screen, so a tap on a line on the map at the top of the page, or a `?course=` link, raised the card over a map that was "in view" and left none of it showing (map top about 180 px down, card top at 170).
+
+Three changes, in the page. The map's height is `clamp(224px, 40dvh, 28rem)`: the floor is px because a map's content does not scale with the reader's text size, and the consent notice that stands in for an undrawn map takes the height as a minimum instead, since it is text. The card's `max-height` is `max(50dvh, 100dvh - map height)`, so map and card add up to the screen on any screen 448 px or taller; shorter ones keep half the screen for the card. And `revealMap` runs on every change of the picked course, including the first render from a link: when any of the map is outside the space between the top of the screen and the top of the card, it clears the page's foot (a park with one course otherwise has nowhere to scroll to) and scrolls the map to the top.
+
+Trade-off: the card's cap falls from 70dvh to 60dvh on a phone, so more of a long card is reached by scrolling inside it; at 200% text the card's content is about five times its height. Not done here: shortening the card at large text (the start note, the stacked actions), and moving the park page onto `MapSheet` with the other sheet adopters (#1558), whose 30% / 75% share of the map pane is the same rule. `ParkCoursesMap`'s own `min-height: 10rem` is overridden from the page rather than removed, the page being the owner that gives the box a height. Pinned by `apps/web/tests-e2e/parks/park-preview-small-phone.spec.ts` at 320 × 568 and 360 × 640, 100% to 200% text, and from a `?course=` link.
+
+## 2935. The Near you section is measured by weekly signup cohorts and what each account did in its first 7 days, read from the tables it already writes
+
+Date 2026-12-11. Issue #1596, the Measure it line.
+
+**One admin read, cohorts by signup week.** The Near you section exists so a new account has something to do on day one, so the measure is whether new accounts do it. `admin_new_account_activation_weeks()` (`20280131160000`) returns, for the current ISO week and the 25 before it, the accounts created that week (`auth.users.created_at`) and how many of them RSVP'd to an event, joined a club, saved a course or route, recorded a run, or did any of the four. The week is the one the other Home metrics reads use (§ 2440): Monday start, UTC, by plain date arithmetic. 26 weeks, not their 16, because the comparison is the weeks before the section ships against the weeks after, and the "after" weeks only start counting once the section is live.
+
+**The 7 days belong to the account, not the week.** An action counts when its timestamp `t` satisfies `created_at <= t < created_at + 7 days`, so an account created on a Sunday gets the same window as one created on a Monday. A cohort is therefore finished only 7 days after its week ends (`week_start + 14 days`, 00:00 UTC). Until then the function returns `complete = false` with the counts so far, and the page shows those counts with a "still counting" mark and no share: a share over a window still open reads as a low number, which is the wrong conclusion in exactly the weeks straight after a launch. The function returns no percentage at all; the page divides, and only for a complete cohort with at least one account.
+
+**What counts as each action.** Each is the row the product already writes, by the timestamp that row already carries:
+
+- *RSVP'd*: an `event_attendees` row with status `going`, `maybe` or `waitlisted`, by `joined_at`. A decline is an answer but not an RSVP. The row holds the current answer, so an RSVP later withdrawn is not counted.
+- *Joined a club*: a `club_members` row with status `active`, by `joined_at`. Founding a club counts, through the owner row. A request still `pending` or `rejected` does not.
+- *Saved a course or route*: a `saved_routes` row, by `saved_at`. There is no saved-course table; a park course or a race course is saved by saving its route, so one table covers both.
+- *Recorded a run*: a `runs` row with `source in ('app', 'watch')` and no `metadata.manual_entry`, by `started_at`. An import (Strava, Garmin, HealthKit, Health Connect, parkrun, race results) or a typed-in entry is history arriving, not the app being used to run.
+- *Any of the four*: accounts with at least one, counted once.
+
+**Aggregates only, true counts.** The result carries a date, a flag and six counts: no user id, email or name leaves the database, and the function hard-denies (`42501`) anyone for whom `private.is_admin(auth.uid())` is false, like every `/admin` read. Small cohorts are not suppressed: no existing admin page suppresses small cells, the only reader is the operator, and a suppressed cell would hide the early weeks the measure is for. A deleted account leaves `auth.users`, so an earlier week's figures can move; that is the erasure working, not a defect.
+
+**No client analytics.** Nothing is logged for this and no event table is added. The cost is that it measures outcomes, not attribution: it cannot say an RSVP came from the Near you section rather than from Social, only that new accounts did more of it after the section shipped than before.
+
+**Cost.** The read scans 26 weeks of `auth.users` and probes each action table once per account through an index that leads with `user_id` (`event_attendees_user`, `club_members_user`, `saved_routes_user_id`, `runs_user_started_at`, the last also bounding the 7 days), so `runs` is never range-scanned and no index is added.
+
+Pinned by `admin_new_account_activation_test.sql` (the gate, the shape, the arithmetic, the 7-day edge on both sides, which weeks are complete), `home_metrics.test.ts` (the share is null for an open cohort and for an empty week) and `tests-e2e/admin/home-metrics.spec.ts`.

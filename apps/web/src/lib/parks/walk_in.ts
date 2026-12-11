@@ -1,6 +1,6 @@
 // The walk from where a runner arrives to a park course's start line, read
-// from `park_courses.walk_in` (issue #1584). Web only so far; the phone's
-// course page will need the same reading, and this becomes a parity pair then.
+// from `park_courses.walk_in` (issue #1584). Parity pair with
+// `apps/mobile_android/lib/walk_in.dart`.
 
 export interface CourseWalkIn {
 	/** From where the runner arrives to the start line, as `[lng, lat]`. */
