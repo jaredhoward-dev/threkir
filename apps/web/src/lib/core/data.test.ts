@@ -982,6 +982,17 @@ test('computeGlobalSegmentEffortsForRun says when a pass failed, and run detail 
 	assert.match(body, /re-match delete failed', input\.run_id, error\);\s*return scoringFailed\(\);/);
 	assert.match(body, /write failed', input\.run_id, written\.error\);\s*return scoringFailed\(written\.written\);/);
 
+	// The bookkeeping is not the result: a failed count read or stamp write
+	// leaves the run unstamped and the pass still held, and a bag that could
+	// not be re-read is never stamped over (that would replace the column).
+	assert.match(body, /count: activeCount, error: countErr \}/, 'the count read must surface its error');
+	assert.match(body, /const scoredCount = !countErr && typeof activeCount === 'number' \? activeCount : null;/);
+	const freshAt = body.indexOf('if (freshErr || !freshRow) {');
+	const stampAt = body.indexOf('stampGlobalSegmentsScored(');
+	assert.ok(freshAt >= 0 && stampAt > freshAt, 'an unread bag must return before the stamp is built');
+	assert.match(body.slice(freshAt, stampAt), /return scoringDone\(newCount\);/);
+	assert.match(body, /if \(stampErr\) console\.warn\([^)]*\);\s*return scoringDone\(newCount\);/);
+
 	const component = read('src/lib/components/RunSegmentEfforts.svelte');
 	const tryAt = component.indexOf('ok = (await computeGlobalSegmentEffortsForRun(');
 	const catchAt = component.indexOf("console.warn('catalogue segment scoring failed', e);", tryAt);
