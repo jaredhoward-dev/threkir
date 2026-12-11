@@ -236,3 +236,59 @@ export function publicRouteListFill(): {
 } {
 	return { waypoints: [], is_starred: false };
 }
+
+/// One step of the run-detail fallback scorer
+/// (`computeGlobalSegmentEffortsForRun`), as the scorer saw it end: the
+/// result or the error of a read or a write, and nothing else.
+export type GlobalSegmentScoringStep =
+	| { at: 'run_read'; error: unknown; found: boolean }
+	| { at: 'candidates_read'; error: unknown }
+	| { at: 'checkpoints_read'; unreadable: boolean }
+	| { at: 'stored_read'; error: unknown }
+	| { at: 'stale_delete'; error: unknown }
+	| { at: 'effort_write'; error: { code?: string | null } | null | undefined }
+	| { at: 'stamp_gate'; countError: unknown; activeCount: unknown }
+	| { at: 'metadata_reread'; error: unknown; found: boolean }
+	| { at: 'stamp_write'; error: unknown };
+
+/// What the scorer does after a step: go on, or stop there with a pass that
+/// `held` or one that `failed`.
+///
+/// `failed` is a read the efforts depend on, or a write of the efforts
+/// themselves, that did not succeed: the run's efforts may not say what the
+/// matcher would, and run detail then says the course time could not be
+/// checked (decisions § 2922). The bookkeeping is not the result, so it never
+/// fails a pass, it only decides whether the pass goes on to stamp:
+///
+/// - `effort_write` refused with 42501 is the owner's insert policy refusing
+///   a row the server pass owns. The reads and the matcher ran and a retry
+///   would be refused the same way, so the pass held; it stops unstamped.
+/// - `stamp_gate`: an active-catalogue count that could not be read cannot be
+///   stamped. The pass held and stops before any metadata write.
+/// - `metadata_reread`: `runs.metadata` is a whole-column write, so stamping
+///   over a bag that could not be re-read would replace the column with the
+///   two stamps. The pass held and stops before the write.
+/// - `stamp_write` is the last step; the efforts are in whether it landed.
+export function globalSegmentScoringVerdict(step: GlobalSegmentScoringStep): 'continue' | 'held' | 'failed' {
+	switch (step.at) {
+		case 'run_read':
+			return step.error || !step.found ? 'failed' : 'continue';
+		case 'candidates_read':
+		case 'stored_read':
+		case 'stale_delete':
+			return step.error ? 'failed' : 'continue';
+		case 'checkpoints_read':
+			return step.unreadable ? 'failed' : 'continue';
+		case 'effort_write':
+			if (!step.error) return 'continue';
+			return step.error.code === '42501' ? 'held' : 'failed';
+		case 'stamp_gate':
+			return step.countError || typeof step.activeCount !== 'number' || !Number.isFinite(step.activeCount)
+				? 'held'
+				: 'continue';
+		case 'metadata_reread':
+			return step.error || !step.found ? 'held' : 'continue';
+		case 'stamp_write':
+			return 'held';
+	}
+}
