@@ -85,6 +85,7 @@ import '../widgets/audience_sheet.dart';
 import '../audience_level.dart';
 import '../pr_card.dart';
 import '../widgets/run_share_card.dart';
+import '../course_timing_note.dart' show courseRunEndedAt;
 import '../park_courses.dart' show RunParkCourseTime, pickShareCourse;
 import '../widgets/run_social_section.dart';
 import '../widgets/pacing_strategy_section.dart';
@@ -1794,7 +1795,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           unit: unit,
           activityType: run.metadata?[MetadataKeys.activityType] as String?,
           metadata: run.metadata,
-          endedAt: run.startedAt.add(run.duration),
+          endedAt: courseRunEndedAt(
+            startedAt: run.startedAt,
+            duration: run.duration,
+            lastFixAt: run.track.isEmpty ? null : run.track.last.timestamp,
+          ),
           onCourseTimeLanded: () {
             if (mounted) setState(() => _parkCourseRefresh++);
           },

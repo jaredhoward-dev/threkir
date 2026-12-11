@@ -72,4 +72,34 @@ void main() {
       isTrue,
     );
   });
+
+  test('the run ended at its last fix when pauses make start plus duration early', () {
+    final started = DateTime.utc(2027, 3, 1, 8);
+    final lastFix = DateTime.utc(2027, 3, 1, 9, 20);
+    expect(
+      courseRunEndedAt(
+        startedAt: started,
+        duration: const Duration(hours: 1),
+        lastFixAt: lastFix,
+      ),
+      lastFix,
+    );
+  });
+
+  test('with no fix time, or an earlier one, the run ended at start plus duration', () {
+    final started = DateTime.utc(2027, 3, 1, 8);
+    final byDuration = DateTime.utc(2027, 3, 1, 9);
+    expect(
+      courseRunEndedAt(startedAt: started, duration: const Duration(hours: 1)),
+      byDuration,
+    );
+    expect(
+      courseRunEndedAt(
+        startedAt: started,
+        duration: const Duration(hours: 1),
+        lastFixAt: DateTime.utc(2027, 3, 1, 8, 50),
+      ),
+      byDuration,
+    );
+  });
 }
