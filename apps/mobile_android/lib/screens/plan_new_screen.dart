@@ -2051,20 +2051,27 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
               ),
             ),
           ),
+          // The phase and the distance share a line while they fit; the
+          // distance drops under the phase when they don't, and a long phase
+          // name wraps instead of being cut (#1594 TO-9).
           Expanded(
-            child: Text(
-              planPhaseLabel(l10n, w.phase),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Text(
-            fmtKm(w.targetVolumeM, 0),
-            key: Key('plan-new-week-km-${w.weekIndex}'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              fontFeatures: const [FontFeature.tabularFigures()],
+            child: Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: 8,
+              children: [
+                Text(
+                  planPhaseLabel(l10n, w.phase),
+                  style: theme.textTheme.bodySmall,
+                ),
+                Text(
+                  fmtKm(w.targetVolumeM, 0),
+                  key: Key('plan-new-week-km-${w.weekIndex}'),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
             ),
           ),
         ],
