@@ -179,6 +179,31 @@ export function gatesShareSpot(start: Gate, finish: Gate): boolean {
 	return d <= COURSE_GATE_SHARED_SPOT_DEG || d >= 180 - COURSE_GATE_SHARED_SPOT_DEG;
 }
 
+/** With no timing lines, a drawn line that closes within this distance starts and finishes at one spot. */
+export const COURSE_ENDS_SHARED_SPOT_M = 30;
+
+/**
+ * Whether a course starts and finishes at one spot: the one rule its map
+ * (one box or two, one pin or two), the map's key and jumps, and the
+ * coordinates under Getting there all read, so none can disagree. With both
+ * timing lines it is `gatesShareSpot`, the rule `gateBoxParts` draws by and
+ * the matcher times by; a loop whose lines meet at an angle wider than
+ * COURSE_GATE_SHARED_SPOT_DEG is two boxes, so it is two places everywhere.
+ * Without both lines the map draws pins at the ends of `line`, and they are
+ * one spot within COURSE_ENDS_SHARED_SPOT_M.
+ */
+export function startFinishShareSpot(input: {
+	start?: Gate | null;
+	finish?: Gate | null;
+	line: readonly GatePoint[];
+}): boolean {
+	if (input.start && input.finish) return gatesShareSpot(input.start, input.finish);
+	const line = input.line.filter((p) => finite(p.lat) && finite(p.lng));
+	if (line.length < 2) return false;
+	const { x, y } = planeXY(line[0], line[line.length - 1]);
+	return Math.sqrt(x * x + y * y) <= COURSE_ENDS_SHARED_SPOT_M;
+}
+
 /** One box on a course map. */
 export interface GateBoxPart {
 	/** The line it belongs to, or 'both' for the one box a start and finish at one spot share. */

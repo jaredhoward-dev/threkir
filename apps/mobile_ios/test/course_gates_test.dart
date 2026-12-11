@@ -277,6 +277,32 @@ void main() {
     }
   });
 
+  // fixtures/course_ends_cases.json, which web's reader runs too: the one
+  // rule for whether a course starts and finishes at one spot.
+  test('startFinishShareSpot', () {
+    final ends = jsonDecode(
+            File('../../fixtures/course_ends_cases.json').readAsStringSync())
+        as Map<String, dynamic>;
+    expect(kCourseEndsSharedSpotM,
+        _num((ends['constants'] as Map<String, dynamic>)['endsSharedSpotM']));
+    final cases = (ends['cases'] as List).cast<Map<String, dynamic>>();
+    expect(cases, hasLength(14));
+    for (final c in cases) {
+      final got = startFinishShareSpot(
+        start: c['start'] == null ? null : _gate(c['start']),
+        finish: c['finish'] == null ? null : _gate(c['finish']),
+        line: [
+          for (final p in (c['line'] as List).cast<Map<String, dynamic>>())
+            GatePoint(
+              (p['lat'] as num?)?.toDouble() ?? double.nan,
+              (p['lng'] as num).toDouble(),
+            ),
+        ],
+      );
+      expect(got, c['shared'], reason: '${c['note']}');
+    }
+  });
+
   test('gateBoxParts', () {
     for (final c in _section('boxParts')) {
       final got = gateBoxParts(

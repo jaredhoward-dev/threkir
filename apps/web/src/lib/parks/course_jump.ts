@@ -9,7 +9,7 @@
  */
 
 import type { Gate } from '../geo/gate_crossing.ts';
-import { fromPlane, gateBoxParts, planeXY, type GatePoint } from '../races/course_gates.ts';
+import { fromPlane, gateBoxParts, planeXY, startFinishShareSpot, type GatePoint } from '../races/course_gates.ts';
 
 /** A jump to a start or finish shows at least this much ground across, so it is never absurdly close. */
 export const COURSE_JUMP_MIN_SPAN_M = 120;
@@ -64,13 +64,13 @@ function closeBounds(points: readonly GatePoint[]): JumpBounds {
 /**
  * The buttons a course map shows, in order. With [gates] each jump fits its
  * box (the one box a shared start and finish make); without, the line's
- * first and last points, one jump when [endsShared] says the map draws one
- * pin for both. Empty for a line the map does not draw.
+ * first and last points, one jump where they share a spot
+ * (`startFinishShareSpot`) and the map draws one pin for both. Empty for a
+ * line the map does not draw.
  */
 export function courseJumps(input: {
 	gates: { start: Gate; finish: Gate } | null;
 	line: readonly GatePoint[];
-	endsShared: boolean;
 }): CourseJump[] {
 	const line = input.line.filter(finitePoint);
 	if (line.length < 2) return [];
@@ -80,7 +80,7 @@ export function courseJumps(input: {
 			const target: CourseJumpTarget = part.which === 'both' ? 'startFinish' : part.which;
 			out.push({ target, bounds: closeBounds([...part.box, ...part.line]) });
 		}
-	} else if (input.endsShared) {
+	} else if (startFinishShareSpot({ line })) {
 		out.push({ target: 'startFinish', bounds: closeBounds([line[0]]) });
 	} else {
 		out.push({ target: 'start', bounds: closeBounds([line[0]]) });

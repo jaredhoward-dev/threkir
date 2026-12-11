@@ -1,13 +1,13 @@
 /**
  * What the park course maps draw beyond the line itself (issue #1352): the
- * distinct start areas of a park's courses, and whether a course finishes
- * where it starts, which decides whether its key shows one pin or two.
+ * distinct start areas of a park's courses, a course's start and finish boxes
+ * and what its key lists.
  * Web-only: the phone draws its own map key.
  */
 
 import { mapPinnedLine } from '../routes/basemap_contrast.ts';
 import { haversineMetres } from '../runs/run_stats.ts';
-import { courseGate, gateBoxParts } from '../races/course_gates.ts';
+import { courseGate, gateBoxParts, startFinishShareSpot } from '../races/course_gates.ts';
 import type { Gate } from '../geo/gate_crossing.ts';
 import type { MessageKey } from '../i18n/messages.ts';
 
@@ -18,9 +18,6 @@ export interface LatLng {
 
 /** Starts closer than this read as one start area. */
 export const SHARED_START_M = 75;
-
-/** A finish this close to the start draws on top of it. */
-export const SAME_PLACE_M = 30;
 
 /**
  * The start of every course with a line, merging starts within
@@ -59,14 +56,6 @@ export function tappedCourse(hits: Iterable<number>, selected: number | null): n
 	if (under.length === 0) return null;
 	const at = selected === null ? -1 : under.indexOf(selected);
 	return under[(at + 1) % under.length];
-}
-
-/** Whether a line ends within [SAME_PLACE_M] of where it starts. */
-export function finishesAtStart(line: readonly LatLng[]): boolean {
-	if (line.length < 2) return false;
-	const a = line[0];
-	const b = line[line.length - 1];
-	return haversineMetres(a.lat, a.lng, b.lat, b.lng) < SAME_PLACE_M;
 }
 
 /**
@@ -160,27 +149,28 @@ export type CourseKeyKind =
 /**
  * What a course map's key lists: only the marks the map draws at this moment
  * (decisions § 2582), so nobody hunts for one that is not there. The start
- * and finish are the boxes when the course has them, else the pins (one when
- * the line closes on itself); checkpoints and the turn-around when there are
- * any; the km / mile badges only while the map shows at least one, which the
- * map reports once a render settles; the direction arrows whenever there is
- * a line.
+ * and finish are the boxes when the course has both lines (`gates`), else the
+ * pins, and one entry for both exactly when they share a spot
+ * (`startFinishShareSpot`, the rule the boxes are drawn by); checkpoints and
+ * the turn-around when there are any; the km / mile badges only while the map
+ * shows at least one, which the map reports once a render settles; the
+ * direction arrows whenever there is a line.
  */
 export function courseKeyKinds(input: {
-	boxes: 'none' | 'apart' | 'shared';
-	finishesAtStart: boolean;
+	gates: { start: Gate; finish: Gate } | null;
+	line: readonly LatLng[];
 	checkpointMarkers: number;
 	turnaround: boolean;
 	badgesShown: boolean;
 }): CourseKeyKind[] {
-	const kinds: CourseKeyKind[] =
-		input.boxes === 'shared'
+	const shared = startFinishShareSpot({ start: input.gates?.start, finish: input.gates?.finish, line: input.line });
+	const kinds: CourseKeyKind[] = input.gates
+		? shared
 			? ['startFinishBox']
-			: input.boxes === 'apart'
-				? ['startBox', 'finishBox']
-				: input.finishesAtStart
-					? ['startFinish']
-					: ['start', 'finish'];
+			: ['startBox', 'finishBox']
+		: shared
+			? ['startFinish']
+			: ['start', 'finish'];
 	if (input.checkpointMarkers > 0) kinds.push('checkpoint');
 	if (input.turnaround) kinds.push('turnaround');
 	if (input.badgesShown) kinds.push('distance');

@@ -197,6 +197,34 @@ bool gatesShareSpot(Gate start, Gate finish) {
   return d <= kCourseGateSharedSpotDeg || d >= 180 - kCourseGateSharedSpotDeg;
 }
 
+/// With no timing lines, a drawn line that closes within this distance starts
+/// and finishes at one spot.
+const double kCourseEndsSharedSpotM = 30;
+
+/// Whether a course starts and finishes at one spot: the one rule its map
+/// (one box or two, one pin or two), the map's key and jumps, and the
+/// coordinates under Getting there all read, so none can disagree. With both
+/// timing lines it is [gatesShareSpot], the rule [gateBoxParts] draws by and
+/// the matcher times by; a loop whose lines meet at an angle wider than
+/// [kCourseGateSharedSpotDeg] is two boxes, so it is two places everywhere.
+/// Without both lines the map draws pins at the ends of [line], and they are
+/// one spot within [kCourseEndsSharedSpotM]. Twin of web's
+/// `startFinishShareSpot`.
+bool startFinishShareSpot({
+  Gate? start,
+  Gate? finish,
+  required List<GatePoint> line,
+}) {
+  if (start != null && finish != null) return gatesShareSpot(start, finish);
+  final pts = [
+    for (final p in line)
+      if (p.lat.isFinite && p.lng.isFinite) p,
+  ];
+  if (pts.length < 2) return false;
+  final d = planeXY(pts.first, pts.last);
+  return math.sqrt(d.x * d.x + d.y * d.y) <= kCourseEndsSharedSpotM;
+}
+
 /// One box on a course map.
 class GateBoxPart {
   const GateBoxPart({

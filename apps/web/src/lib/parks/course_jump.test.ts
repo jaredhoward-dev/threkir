@@ -15,7 +15,6 @@ const { cases } = JSON.parse(readFileSync(join(REPO, 'fixtures', 'course_jump_ca
 		name: string;
 		gates: { start: Gate; finish: Gate } | null;
 		line: { lat: number | null; lng: number }[];
-		endsShared: boolean;
 		jumps: CourseJump[];
 	}[];
 };
@@ -23,7 +22,6 @@ const { cases } = JSON.parse(readFileSync(join(REPO, 'fixtures', 'course_jump_ca
 const input = (c: (typeof cases)[number]) => ({
 	gates: c.gates,
 	line: c.line.map((p) => ({ lat: p.lat ?? NaN, lng: p.lng })),
-	endsShared: c.endsShared,
 });
 
 for (const c of cases) {

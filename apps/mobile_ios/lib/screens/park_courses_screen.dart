@@ -1011,9 +1011,7 @@ class _ParkScreenState extends State<ParkScreen> {
     final line = ApiClient.globalSegmentGeometry(c.segment);
     return courseEnds(
       line: [for (final w in line) (lat: w.lat, lng: w.lng)],
-      startGate: (lat: c.segment.startGateLat, lng: c.segment.startGateLng),
-      endGate: (lat: c.segment.endGateLat, lng: c.segment.endGateLng),
-      shape: c.course.courseShape,
+      gates: courseBoxGates(c.segment),
     )?.start;
   }
 }
@@ -1774,18 +1772,17 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     final wayfinding = courseOffersWayfinding(course.status);
     final canNavigate = api != null && routeId != null && wayfinding;
     final canShare = geometry.length >= 2 && wayfinding;
-    // Where the course starts and finishes, as the matcher times it: its line
-    // centres, else the ends of the drawn line.
-    final ends = courseEnds(
-      line: [for (final w in geometry) (lat: w.lat, lng: w.lng)],
-      startGate: (lat: segment.startGateLat, lng: segment.startGateLng),
-      endGate: (lat: segment.endGateLat, lng: segment.endGateLng),
-      shape: course.courseShape,
-    );
     // The stored start and finish lines, drawn as a green start box and a red
     // finish box with one plain sentence; null when the segment lacks either,
     // and the map shows its pins as before.
     final zones = courseBoxGates(segment);
+    // Where the course starts and finishes, as the matcher times it: its line
+    // centres, else the ends of the drawn line; one place where the map draws
+    // one box or one pin for both.
+    final ends = courseEnds(
+      line: [for (final w in geometry) (lat: w.lat, lng: w.lng)],
+      gates: zones,
+    );
     // An out-and-back's last checkpoint is its turn, and checkpoints close
     // enough to hide each other share a marker.
     final marks = checkpointMarks(

@@ -42,10 +42,6 @@ import 'live_run_map.dart'
         solidMapLine;
 import 'map_attribution.dart';
 
-/// A course whose first and last points sit this close together starts and
-/// finishes in one place, so the map draws one marker for both.
-const double kParkCourseSharedEndM = 60;
-
 /// Starts closer together than this share one start marker on the park map.
 const double kParkStartMergeM = 60;
 
@@ -61,17 +57,6 @@ AppSemanticColors _endPalette(bool darkBasemap) =>
     darkBasemap ? AppSemanticColors.dark : AppSemanticColors.light;
 
 LatLng _ll(Waypoint w) => LatLng(w.lat, w.lng);
-
-/// Whether [line] starts and finishes in the same place.
-bool courseEndsShared(List<Waypoint> line) =>
-    line.length >= 2 &&
-    haversineMetres(
-          line.first.lat,
-          line.first.lng,
-          line.last.lat,
-          line.last.lng,
-        ) <=
-        kParkCourseSharedEndM;
 
 /// A course's start and finish lines as a page draws them: the segment's
 /// stored lines, the ones the matcher times, or null unless both are whole
@@ -487,7 +472,6 @@ class ParkCourseMapState extends State<ParkCourseMap>
   List<CourseJump> _jumps() => courseJumps(
         gates: widget.zones,
         line: [for (final w in widget.line) GatePoint(w.lat, w.lng)],
-        endsShared: courseEndsShared(widget.line),
       );
 
   /// Move the map to [target], as its tags and controls do: what the map's
@@ -680,7 +664,11 @@ class ParkCourseMapLegend extends StatelessWidget {
     final darkBasemap = currentBasemapIsDark(context);
     final ends = _endPalette(darkBasemap);
     final ring = mapOverlayOutline(darkBasemap: darkBasemap);
-    final shared = courseEndsShared(line);
+    final shared = startFinishShareSpot(
+      start: zones?.start,
+      finish: zones?.finish,
+      line: [for (final w in line) GatePoint(w.lat, w.lng)],
+    );
     Widget row(Widget mark, String label) => Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -731,8 +719,8 @@ class ParkCourseMapLegend extends StatelessWidget {
         runSpacing: 8,
         children: [
           // The boxes replace the pins on the map, so the key names the boxes.
-          if (zones case final z?)
-            if (gateBoxParts(z.start, z.finish).layout == GateBoxLayout.shared)
+          if (zones != null)
+            if (shared)
               item(
                 const Key('park-course-legend-start-finish-box'),
                 _BoxSwatch(darkBasemap: darkBasemap, which: null),
