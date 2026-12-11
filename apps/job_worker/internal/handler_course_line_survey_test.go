@@ -322,6 +322,38 @@ func TestCourseLineSurveyNeverMeasuresAZonePassedMidRun(t *testing.T) {
 	}
 }
 
+// A fix whose raw position is outside the zone and whose smoothed position
+// is inside it is still a fix in the zone.
+func TestCourseLineSurveyNeverMeasuresAFixSmoothedIntoAZone(t *testing.T) {
+	b, w, _ := surveyFixture(t, 5)
+	zLat, zLng := surveyAt(100, 300)
+	b.courseSurvey.zones[surveyUser(2)] = []livehub.PrivacyZone{{Lat: zLat, Lng: zLng, RadiusM: 100}}
+	var pts []map[string]any
+	for x := 2.5; x < 200; x += 5 {
+		pLat, pLng := surveyAt(x, -6)
+		pt := map[string]any{"lat": pLat, "lng": pLng}
+		if x < 100 {
+			pt["smoothedLat"], pt["smoothedLng"] = zLat, zLng
+		}
+		pts = append(pts, pt)
+	}
+	raw, _ := json.Marshal(pts)
+	b.healthErase.objects[b.courseSurvey.source.Runs[2].TrackURL] = raw
+	w.handle(context.Background(), surveyJob())
+
+	recs := b.courseSurvey.records
+	if len(recs) != 1 {
+		t.Fatalf("want one write, got %d", len(recs))
+	}
+	var got []int
+	for _, s := range recs[0].stations {
+		got = append(got, s.StationM)
+	}
+	if fmt.Sprint(got) != "[100 110 120 130 140 150 160 170 180 190]" {
+		t.Fatalf("stations written: %v, want only those whose smoothed fix is outside the zone", got)
+	}
+}
+
 // Zones that cannot be read are not "no zones": nothing is written.
 func TestCourseLineSurveyWritesNothingWhenZonesCannotBeRead(t *testing.T) {
 	b, w, _ := surveyFixture(t, 6)
@@ -402,19 +434,28 @@ func TestCourseLineSurveyLeavesOutATrackOutsideItsOwnersFolder(t *testing.T) {
 	}
 }
 
-// A deleted track is one runner fewer; a refused or failing Storage read
-// fails the job rather than writing a survey from whoever was left.
+// A deleted track is one runner fewer, unless that leaves no station: then
+// the stored survey stands. A refused or failing Storage read fails the job
+// rather than writing a survey from whoever was left.
 func TestCourseLineSurveyTrackReadFailures(t *testing.T) {
-	b, w, _ := surveyFixture(t, 6)
-	delete(b.healthErase.objects, b.courseSurvey.source.Runs[5].TrackURL)
-	b.healthErase.objects[b.courseSurvey.source.Runs[4].TrackURL] = []byte(`{"not":"a list"}`)
+	b, w, _ := surveyFixture(t, 7)
+	delete(b.healthErase.objects, b.courseSurvey.source.Runs[6].TrackURL)
+	b.healthErase.objects[b.courseSurvey.source.Runs[5].TrackURL] = []byte(`{"not":"a list"}`)
 	w.handle(context.Background(), surveyJob())
 	recs := b.courseSurvey.records
-	if len(recs) != 1 || len(recs[0].stations) != 0 {
-		t.Fatalf("two unreadable tracks leave four runners and no station, got %+v", recs)
+	if len(recs) != 1 || len(recs[0].stations) != 20 || recs[0].stations[0].Runners != 5 {
+		t.Fatalf("two unreadable tracks of seven leave 20 stations of five runners, got %+v", recs)
 	}
 	if len(b.finished) != 1 || b.finished[0].Status != "done" {
 		t.Fatalf("want done, got %+v", b.finished)
+	}
+
+	b, w, _ = surveyFixture(t, 6)
+	delete(b.healthErase.objects, b.courseSurvey.source.Runs[5].TrackURL)
+	b.healthErase.objects[b.courseSurvey.source.Runs[4].TrackURL] = []byte(`{"not":"a list"}`)
+	w.handle(context.Background(), surveyJob())
+	if len(b.courseSurvey.records) != 0 || len(b.finished) != 1 || b.finished[0].Status == "done" {
+		t.Fatalf("unreadable tracks that leave no station must not empty the stored survey: %+v %+v", b.courseSurvey.records, b.finished)
 	}
 
 	b, w, _ = surveyFixture(t, 6)
