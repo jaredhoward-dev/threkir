@@ -5260,6 +5260,7 @@ class ParkCourseRow {
   static const String colSeasonalClosures = 'seasonal_closures';
   static const String colSeasonReopensOn = 'season_reopens_on';
   static const String colSeasonOpenEnded = 'season_open_ended';
+  static const String colWalkIn = 'walk_in';
 
   final String id;
   final String parkId;
@@ -5284,6 +5285,7 @@ class ParkCourseRow {
   final List<dynamic> seasonalClosures;
   final DateTime? seasonReopensOn;
   final bool seasonOpenEnded;
+  final dynamic walkIn;
 
   const ParkCourseRow({
     required this.id,
@@ -5309,6 +5311,7 @@ class ParkCourseRow {
     required this.seasonalClosures,
     this.seasonReopensOn,
     required this.seasonOpenEnded,
+    this.walkIn,
   });
 
   factory ParkCourseRow.fromJson(Map<String, dynamic> json) => ParkCourseRow(
@@ -5335,6 +5338,7 @@ class ParkCourseRow {
     seasonalClosures: (json['seasonal_closures'] as List<dynamic>).cast<dynamic>(),
     seasonReopensOn: parseIsoStrictValue(json['season_reopens_on']),
     seasonOpenEnded: (json['season_open_ended'] as bool?) ?? false,
+    walkIn: json['walk_in'],
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5361,6 +5365,7 @@ class ParkCourseRow {
     colSeasonalClosures: seasonalClosures,
     colSeasonReopensOn: seasonReopensOn?.toIso8601String(),
     colSeasonOpenEnded: seasonOpenEnded,
+    colWalkIn: walkIn,
   };
 
   ParkCourseRow copyWith({
@@ -5387,6 +5392,7 @@ class ParkCourseRow {
     List<dynamic>? seasonalClosures,
     DateTime? seasonReopensOn,
     bool? seasonOpenEnded,
+    dynamic walkIn,
   }) => ParkCourseRow(
     id: id ?? this.id,
     parkId: parkId ?? this.parkId,
@@ -5411,6 +5417,7 @@ class ParkCourseRow {
     seasonalClosures: seasonalClosures ?? this.seasonalClosures,
     seasonReopensOn: seasonReopensOn ?? this.seasonReopensOn,
     seasonOpenEnded: seasonOpenEnded ?? this.seasonOpenEnded,
+    walkIn: walkIn ?? this.walkIn,
   );
 }
 

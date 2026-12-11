@@ -4004,6 +4004,7 @@ export type Database = {
           status: string
           status_checked_at: string | null
           status_note: string | null
+          walk_in: Json | null
         }
         Insert: {
           attribution?: string | null
@@ -4029,6 +4030,7 @@ export type Database = {
           status?: string
           status_checked_at?: string | null
           status_note?: string | null
+          walk_in?: Json | null
         }
         Update: {
           attribution?: string | null
@@ -4054,6 +4056,7 @@ export type Database = {
           status?: string
           status_checked_at?: string | null
           status_note?: string | null
+          walk_in?: Json | null
         }
         Relationships: [
           {
