@@ -4813,6 +4813,14 @@
   "@runDetailParkCoursesLoadFailed": {
     "description": "Quiet line on run detail when the park course chips could not be read; a Retry button follows (runDetail.parkCoursesLoadFailed)"
   },
+  "runDetailCourseTimePending": "Your course time is not ready yet. It shows here once this run has uploaded and been checked.",
+  "@runDetailCourseTimePending": {
+    "description": "One quiet line on run detail for a run recorded on a park course whose course time has not been worked out yet: the run is still uploading or the server has not matched it (runDetail.courseTimePending)"
+  },
+  "runDetailCourseTimeNotStarted": "No course time for this run. The clock never started because you did not set off from inside the start box.",
+  "@runDetailCourseTimeNotStarted": {
+    "description": "One quiet line on run detail for a run recorded on a park course where live timing never started, because the runner never left the start box going forward (runDetail.courseTimeNotStarted)"
+  },
   "runDetailParkCourseOpenFailed": "Couldn't open this course.",
   "@runDetailParkCourseOpenFailed": {
     "description": "Banner when tapping a park course chip on run detail could not load the course"

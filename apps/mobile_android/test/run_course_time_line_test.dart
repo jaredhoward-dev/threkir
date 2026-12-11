@@ -1,0 +1,147 @@
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/run_park_course_attempts.dart';
+import 'pump_until.dart';
+
+class _FakeApi extends ApiClient {
+  _FakeApi({this.times = const [], this.fail = false});
+
+  final List<Map<String, dynamic>> times;
+  final bool fail;
+
+  @override
+  String? get userId => 'owner-1';
+
+  @override
+  Future<List<ParkCourseAttempt>> fetchParkCourseAttempts(String runId) async {
+    if (fail) throw Exception('offline');
+    return const [];
+  }
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
+    String runId,
+  ) async {
+    if (fail) throw Exception('offline');
+    return times;
+  }
+}
+
+const _line = Key('run-course-time-line');
+const _pending =
+    'Your course time is not ready yet. It shows here once this run has '
+    'uploaded and been checked.';
+const _notStarted =
+    'No course time for this run. The clock never started because you did '
+    'not set off from inside the start box.';
+
+final _ended = DateTime.utc(2027, 3, 1, 9);
+
+Future<void> _pump(
+  WidgetTester tester,
+  _FakeApi api, {
+  Map<String, dynamic>? metadata,
+  Duration since = const Duration(minutes: 5),
+}) async {
+  await tester.pumpWidget(
+    MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Scaffold(
+        body: RunParkCourseAttempts(
+          api: api,
+          runId: 'run-1',
+          unit: DistanceUnit.km,
+          metadata: metadata,
+          endedAt: _ended,
+          now: () => _ended.add(since),
+        ),
+      ),
+    ),
+  );
+  await tester.pump();
+}
+
+final _time = <String, dynamic>{
+  'effort_id': 'effort-1',
+  'course_name': 'Beaver Lake Trail',
+  'course_slug': 'beaver-lake-trail',
+  'park_name': 'Pocahontas State Park',
+  'park_slug': 'pocahontas',
+  'region_code': 'US-VA',
+  'time_seconds': 1302,
+  'season': 2026,
+  'season_rank': null,
+  'month': 11,
+  'month_rank': null,
+  'state': 'ok',
+  'state_reason': null,
+  'counts_on_boards': true,
+  'appeal_status': null,
+};
+
+void main() {
+  testWidgets('a finished course with no time yet says it is pending', (
+    tester,
+  ) async {
+    await _pump(tester, _FakeApi(), metadata: {'course_timing': 'finished'});
+    await pumpUntil(
+      tester,
+      () => find.byKey(_line).evaluate().isNotEmpty,
+      describe: 'the course time line',
+    );
+    expect(find.text(_pending), findsOneWidget);
+  });
+
+  testWidgets('timing that never started says so and why', (tester) async {
+    await _pump(tester, _FakeApi(), metadata: {'course_timing': 'not_started'});
+    await pumpUntil(
+      tester,
+      () => find.byKey(_line).evaluate().isNotEmpty,
+      describe: 'the course time line',
+    );
+    expect(find.text(_notStarted), findsOneWidget);
+  });
+
+  testWidgets('a run on no course shows no line', (tester) async {
+    await _pump(tester, _FakeApi(), metadata: {'activity_type': 'run'});
+    await tester.pump();
+    expect(find.byKey(_line), findsNothing);
+  });
+
+  testWidgets('a time on the run replaces the line', (tester) async {
+    await _pump(
+      tester,
+      _FakeApi(times: [_time]),
+      metadata: {'course_timing': 'finished'},
+    );
+    await tester.pump();
+    expect(find.byKey(_line), findsNothing);
+  });
+
+  testWidgets('pending stops a day after the run ended', (tester) async {
+    await _pump(
+      tester,
+      _FakeApi(),
+      metadata: {'course_timing': 'finished'},
+      since: const Duration(hours: 24),
+    );
+    await tester.pump();
+    expect(find.byKey(_line), findsNothing);
+  });
+
+  testWidgets('a failed read shows no line and no error', (tester) async {
+    await _pump(
+      tester,
+      _FakeApi(fail: true),
+      metadata: {'course_timing': 'not_started'},
+    );
+    await tester.pump();
+    expect(find.byKey(_line), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+}
