@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { buildPark } from '../build.mjs';
+import { ADJUSTED_ATTRIBUTION, buildPark } from '../build.mjs';
 import { cataloguePayload } from './catalogue_payload.mjs';
 
 // A straight trail east along the equator, nodes 1..61 ~111.2 m apart
@@ -239,9 +239,11 @@ function gappedBuild(
 	gapM,
 	/** @type {Array<{ nodes: number[], reason: string }> | undefined} */ joins,
 	/** @type {import('./join_roads.mjs').JoinRoad[]} */ roads = [],
+	/** @type {(s: ReturnType<typeof spec>) => void} */ edit = () => {},
 ) {
 	const s = spec();
 	/** @type {any} */ (s.trail_review).joins = joins;
+	edit(s);
 	const gapped = { ...ways, 31: { ...ways[31], nodes: [100, ...ways[31].nodes.slice(1)] } };
 	const gappedNodes = { ...nodes, 100: { lat: 0, lon: 0.03 + gapM / 111195, ele: 10 } };
 	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-park-'));
@@ -468,4 +470,183 @@ test('a dated seasonal closure lands on the loop and race courses it names, and 
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+const M_PER_DEG = (Math.PI / 180) * 6371008.8;
+const correction = { from_m: 1500, to_m: 1800, shift_m: -5, reason: 'the way is traced from old imagery', surveyed_on: '2026-12-07', runners: 6 };
+
+test('a line correction is applied before the course is cut, measured, checkpointed, guided and gated', () => {
+	const plain = build(spec());
+	const s = spec();
+	s.race_courses[0].line_corrections = [correction];
+	const read = build(s);
+	const manifest = read('manifest.json');
+	const [p2p, oab] = manifest.race_courses;
+	const [p2p0, oab0] = plain('manifest.json').race_courses;
+
+	assert.deepEqual(p2p.line_corrections, [{ ...correction, taper_m: 25 }]);
+	assert.equal(p2p.geometry_source, 'osm');
+	assert.equal(manifest.attribution, `© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP; ${ADJUSTED_ATTRIBUTION}`);
+	assert.deepEqual(oab, oab0, 'a correction is one course\'s own: its sibling on the same ways is built as before');
+	assert.ok(!('line_corrections' in oab));
+
+	// Cut after the correction: still exactly the race distance, finishing on
+	// the trail end, so the start line gives way by what the tapers added.
+	assert.equal(p2p.distance_m, 5000);
+	assert.deepEqual(p2p.finish, p2p0.finish);
+	const added = 2 * (Math.hypot(25, 5) - 25);
+	assert.ok(Math.abs((p2p.start.lng - p2p0.start.lng) * M_PER_DEG - added) < 0.2, 'the start moves up the trail by the added length');
+
+	// The drawn line: eastbound, a negative shift is to the left, north.
+	const line = read('p2p.geojson').features[0].geometry.coordinates;
+	const startM = p2p0.start.lng * M_PER_DEG;
+	const shifted = line.filter((/** @type {number[]} */ c) => Math.abs(c[1] * M_PER_DEG - 5) < 0.2);
+	assert.ok(shifted.length >= 2);
+	assert.ok(Math.abs(shifted[0][0] * M_PER_DEG - startM - 1500) < 0.2, 'from 1500 m of the uncorrected line');
+	assert.ok(Math.abs(shifted[shifted.length - 1][0] * M_PER_DEG - startM - 1800) < 0.2, 'to 1800 m of it');
+	assert.ok(line.every((/** @type {number[]} */ c) => c[1] === 0 || c[0] * M_PER_DEG > startM + 1474), 'nothing moves short of the taper');
+
+	// The checkpoint a third of the way round sits on the corrected line.
+	assert.ok(Math.abs(p2p.checkpoints[0].lat * M_PER_DEG - 5) < 0.2);
+	assert.equal(p2p0.checkpoints[0].lat, 0);
+	assert.equal(p2p.checkpoints[1].lat, 0);
+
+	assert.equal(p2p.route_guide.steps.length, p2p0.route_guide.steps.length);
+	assert.deepEqual(p2p.gate_failures, []);
+	assert.deepEqual(manifest.release, { status: 'live' });
+	assert.equal(cataloguePayload(manifest, read).attribution, manifest.attribution);
+});
+
+test('an out-and-back is corrected on its way out and comes back over the same ground', () => {
+	const s = spec();
+	s.race_courses[1].line_corrections = [{ ...correction, from_m: 1000, to_m: 1300, shift_m: 5 }];
+	const read = build(s);
+	const oab = read('manifest.json').race_courses[1];
+	assert.deepEqual([oab.distance_m, oab.turn_at_m], [5000, 2500]);
+	const line = read('oab.geojson').features[0].geometry.coordinates;
+	const south = line.filter((/** @type {number[]} */ c) => Math.abs(c[1] * M_PER_DEG + 5) < 0.2);
+	assert.ok(south.length >= 4 && south.length % 2 === 0, 'the same shifted vertices out and back');
+	assert.ok(oab.checkpoints[2].lng < 0.022483, 'the turn comes sooner along the trail: the way out is longer');
+
+	const past = spec();
+	past.race_courses[1].line_corrections = [{ ...correction, from_m: 2400, to_m: 2600 }];
+	assert.throws(() => build(past), /^Error: oab: line_corrections: entry 1: to_m 2600 is past 2500\.0 m, the end of the line's first pass/);
+});
+
+test('the build refuses a correction below the survey floor, naming the course', () => {
+	const s = spec();
+	s.race_courses[0].line_corrections = [{ ...correction, runners: 4 }];
+	assert.throws(() => build(s), /^Error: p2p: line_corrections: entry 1: runners 4 is under the floor of 5 distinct runners/);
+	s.race_courses[0].line_corrections = [];
+	assert.throws(() => build(s), /^Error: p2p: line_corrections: must be a list of at least one correction/);
+});
+
+test('a correction cannot move a join the park gate measures, and one clear of it leaves the park checks as they were', () => {
+	// The join 31-100 sits about 1661 m into the point-to-point course.
+	const join = [{ nodes: [31, 100], reason: 'near-miss junction in OSM' }];
+	const plain = gappedBuild(2.9, join)('manifest.json');
+	assert.throws(
+		() => gappedBuild(2.9, join, [], (s) => { s.race_courses[0].line_corrections = [correction]; }),
+		/^Error: p2p: line_corrections: the range 1500-1800 m and its 25 m tapers move node (31|100) \(16\d\d\.\d m\), which is on a trail_review join/,
+	);
+	const clear = gappedBuild(2.9, join, [], (s) => { s.race_courses[0].line_corrections = [{ ...correction, from_m: 500, to_m: 800 }]; })('manifest.json');
+	assert.deepEqual(clear.gate, plain.gate);
+	assert.deepEqual(clear.release, plain.release);
+	assert.deepEqual(clear.race_courses[0].joins, plain.race_courses[0].joins, 'the join is walked and measured as before');
+	assert.equal(clear.race_courses[0].line_corrections.length, 1);
+});
+
+test('a correction that moves a course end past the fetched course_ends holds the course until they are fetched again', () => {
+	const s = spec();
+	s.race_courses[0].line_corrections = [{ ...correction, from_m: 4700, to_m: 5000, shift_m: 12 }];
+	const p2p = build(s)('manifest.json').race_courses[0];
+	assert.ok(Math.abs(p2p.finish.lat * M_PER_DEG + 12) < 0.2, 'the finish itself is 12 m to the right');
+	assert.deepEqual(p2p.gate_failures.map((/** @type {{ check: string }} */ f) => f.check), ['source_data']);
+	assert.match(p2p.gate_failures[0].detail, /no course_ends entry within 10 m of the finish/);
+});
+
+test('a trace failure of the uncorrected course is reported as the spec\'s, not the correction\'s', () => {
+	assert.throws(
+		() => gappedBuild(2.9, undefined, [], (s) => { s.race_courses[0].line_corrections = [correction]; }),
+		(/** @type {Error} */ err) => /not reachable/.test(err.message) && !/line_corrections/.test(err.message),
+	);
+});
+
+/**
+ * A committed park built in a copy with `corrections` on one of its courses.
+ * @param {'courses' | 'race_courses'} kind
+ * @param {string} slug
+ * @param {unknown[]} corrections
+ */
+function pocahontasWith(kind, slug, corrections) {
+	const source = path.join(path.dirname(new URL(import.meta.url).pathname), '..', 'catalogue', 'us-va', 'pocahontas');
+	const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'build-park-corrected-'));
+	try {
+		const s = JSON.parse(fs.readFileSync(path.join(source, 'park.json'), 'utf8'));
+		s[kind].find((/** @type {{ slug: string }} */ c) => c.slug === slug).line_corrections = corrections;
+		fs.writeFileSync(path.join(dir, 'park.json'), JSON.stringify(s));
+		fs.copyFileSync(path.join(source, 'snapshot.json'), path.join(dir, 'snapshot.json'));
+		const out = buildPark(dir, { warn: () => {} });
+		const read = (/** @type {string} */ file) => JSON.parse(/** @type {string} */ (out.get(path.join(dir, file))));
+		const committed = (/** @type {string} */ file) => JSON.parse(fs.readFileSync(path.join(source, file), 'utf8'));
+		return { read, committed };
+	} finally {
+		fs.rmSync(dir, { recursive: true, force: true });
+	}
+}
+
+/**
+ * How far the corrected line's vertices sit from the committed line, at most.
+ * @param {number[][]} line
+ * @param {number[][]} from
+ */
+function furthestM(line, from) {
+	const cos = Math.cos((from[0][1] * Math.PI) / 180);
+	const xy = (/** @type {number[]} */ c) => [c[0] * cos * M_PER_DEG, c[1] * M_PER_DEG];
+	const base = from.map(xy);
+	let worst = 0;
+	for (const c of line) {
+		const [x, y] = xy(c);
+		let best = Infinity;
+		for (let i = 1; i < base.length; i++) {
+			const [ax, ay] = base[i - 1];
+			const [dx, dy] = [base[i][0] - ax, base[i][1] - ay];
+			const len2 = dx * dx + dy * dy;
+			const t = len2 > 0 ? Math.min(Math.max(((x - ax) * dx + (y - ay) * dy) / len2, 0), 1) : 0;
+			best = Math.min(best, Math.hypot(ax + t * dx - x, ay + t * dy - y));
+		}
+		worst = Math.max(worst, best);
+	}
+	return worst;
+}
+
+test('a trail loop is traced, measured and gated over its corrected ground', () => {
+	const { read, committed } = pocahontasWith('courses', 'beaver-lake-trail', [{ ...correction, from_m: 700, to_m: 800, shift_m: 5 }]);
+	const find = (/** @type {any} */ m) => m.courses.find((/** @type {any} */ c) => c.slug === 'beaver-lake-trail');
+	const [loop, loop0] = [find(read('manifest.json')), find(committed('manifest.json'))];
+	assert.equal(loop.line_corrections[0].taper_m, 25);
+	assert.notEqual(loop.distance_m, loop0.distance_m, 'the distance is measured from the corrected line');
+	assert.ok(Math.abs(loop.distance_m - loop0.distance_m) < 20);
+	assert.deepEqual(loop.gate_failures, []);
+	assert.equal(loop.checkpoints.length, loop0.checkpoints.length);
+	assert.ok(loop.route_guide.steps.length > 0);
+	const moved = furthestM(read('beaver-lake-trail.geojson').features[0].geometry.coordinates, committed('beaver-lake-trail.geojson').features[0].geometry.coordinates);
+	assert.ok(moved > 4.5 && moved < 10.5, `the drawn line sits ${moved.toFixed(1)} m from the committed one at most: the shift, or a mitred corner of it`);
+	assert.match(read('manifest.json').attribution, new RegExp(`; ${ADJUSTED_ATTRIBUTION}$`));
+	assert.equal(cataloguePayload(read('manifest.json'), read).courses.length, cataloguePayload(committed('manifest.json'), committed).courses.length);
+});
+
+test('a lapped race course is corrected on its first lap, then trimmed to its distance and gated', () => {
+	const { read, committed } = pocahontasWith('race_courses', 'swift-creek-5k', [{ ...correction, from_m: 700, to_m: 800, shift_m: 5 }]);
+	const find = (/** @type {any} */ m, /** @type {string} */ slug) => m.race_courses.find((/** @type {any} */ c) => c.slug === slug);
+	const [race, race0] = [find(read('manifest.json'), 'swift-creek-5k'), find(committed('manifest.json'), 'swift-creek-5k')];
+	assert.equal(race.distance_m, 5000, 'trimmed after the correction');
+	assert.notEqual(race.lap_m, race0.lap_m, 'the lap is measured over the corrected ground');
+	assert.equal(race.lead_in_m, race0.lead_in_m, 'the correction is clear of the lead-in');
+	assert.ok(Math.abs(race.start_line_from_lead_in_start_m - race0.start_line_from_lead_in_start_m - (race.lap_m - race0.lap_m) / 2) < 0.11, 'each end gives way by half the change');
+	assert.deepEqual(race.gate_failures, []);
+	const moved = furthestM(read('swift-creek-5k.geojson').features[0].geometry.coordinates, committed('swift-creek-5k.geojson').features[0].geometry.coordinates);
+	assert.ok(moved > 4.5 && moved < 10.5, `${moved.toFixed(1)} m`);
+	assert.deepEqual(find(read('manifest.json'), 'swift-creek-10k'), find(committed('manifest.json'), 'swift-creek-10k'), 'the 10k on the same lap is another course and is not moved');
+	assert.deepEqual(read('manifest.json').release, committed('manifest.json').release);
 });

@@ -43,6 +43,8 @@
 	import RunRaceResult from '#lib/components/RunRaceResult.svelte';
 	import RunParkCourseChips from '#lib/components/RunParkCourseChips.svelte';
 	import RunParkCourseAttempts from '#lib/components/RunParkCourseAttempts.svelte';
+	import RunCourseTimeLine from '#lib/components/RunCourseTimeLine.svelte';
+	import { courseReadsLanded } from '#lib/parks/course_time_line.ts';
 	import ParkCourseAppealDialog from '#lib/components/parks/ParkCourseAppealDialog.svelte';
 	import ParkCourseActivityDialog from '#lib/components/parks/ParkCourseActivityDialog.svelte';
 	import RunRaceRetime from '#lib/components/RunRaceRetime.svelte';
@@ -91,6 +93,7 @@
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
 	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
+	import { courseTimeStatus, readCourseTiming } from '#lib/parks/course_time_status.ts';
 	import {
 		parkCourseStandingNotes,
 		parkCourseTimesFor,
@@ -1071,6 +1074,10 @@
 	/// detail, so a failed read leaves them out and logs, and nothing else.
 	/// Owner-only, like the chips beside them (RLS answers no one else).
 	let parkCourseAttempts = $state<ParkCourseAttempt[]>([]);
+	/// The run the attempts on screen were read for; null until a read lands
+	/// and after one fails, so an empty list from a failed read is never taken
+	/// for "no attempt" by the course time line.
+	let parkCourseAttemptsReadFor = $state<string | null>(null);
 	const parkCourseAttemptsRunId = $derived(run && auth.user?.id === run.user_id ? run.id : null);
 	/// The run's own park course times, as the chips last read them, and why
 	/// any of them is off the board (issue #1455). Owner-only, as the chips are.
@@ -1092,6 +1099,25 @@
 					m,
 				)
 			: [],
+	);
+	/// L4: the line for a course time that is not there yet (decisions § 2922).
+	/// Owner-only, from what the chips and the attempt cards already read; the
+	/// run the on-view scorer finished for is kept so run A never answers for B.
+	/// A pass that failed is not a scored run: the line then says the time
+	/// could not be checked and offers the scoring again (`courseRescore`).
+	let courseScored = $state<{ runId: string; ok: boolean } | null>(null);
+	let courseRescore = $state(0);
+	const courseScoredHere = $derived(run && courseScored?.runId === run.id ? courseScored : null);
+	const courseTime = $derived(
+		run && parkCourseAttemptsRunId
+			? courseTimeStatus({
+					timing: readCourseTiming(run.metadata),
+					read: courseReadsLanded(run.id, parkCourseTimesRead?.runId ?? null, parkCourseAttemptsReadFor),
+					scored: courseScoredHere?.ok === true,
+					times: parkCourseTimes.length,
+					attempts: parkCourseAttempts.length,
+				})
+			: 'none',
 	);
 	/// The self-fix the standing card offers (decisions § 2635): the time being
 	/// appealed, the efforts appealed on this page, and the activity dialog.
@@ -1123,10 +1149,16 @@
 		const seq = ++parkCourseAttemptsSeq;
 		try {
 			const next = await fetchParkCourseAttempts(runId);
-			if (seq === parkCourseAttemptsSeq) parkCourseAttempts = next;
+			if (seq === parkCourseAttemptsSeq) {
+				parkCourseAttempts = next;
+				parkCourseAttemptsReadFor = runId;
+			}
 		} catch (e) {
 			console.warn('run park course attempts read failed', e);
-			if (seq === parkCourseAttemptsSeq) parkCourseAttempts = [];
+			if (seq === parkCourseAttemptsSeq) {
+				parkCourseAttempts = [];
+				parkCourseAttemptsReadFor = null;
+			}
 		}
 	}
 	$effect(() => {
@@ -1137,6 +1169,7 @@
 		} else {
 			parkCourseAttemptsSeq++;
 			parkCourseAttempts = [];
+			parkCourseAttemptsReadFor = null;
 		}
 	});
 	let shareCourse = $state<{
@@ -2568,6 +2601,14 @@
 			refresh={parkCourseRefresh}
 			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
 		/>
+		<RunCourseTimeLine
+			status={courseTime}
+			failed={courseScoredHere?.ok === false}
+			onretry={() => {
+				courseScored = null;
+				courseRescore++;
+			}}
+		/>
 		<RunParkCourseAttempts
 			attempts={parkCourseAttempts}
 			notes={parkCourseStanding}
@@ -2624,7 +2665,11 @@
 				runOwnerId={run.user_id}
 				routeId={run.route_id}
 				track={trackLine(run.track ?? [])}
-				onscored={() => parkCourseRefresh++}
+				rescore={courseRescore}
+				onscored={(scoredRunId, ok) => {
+					courseScored = { runId: scoredRunId, ok };
+					parkCourseRefresh++;
+				}}
 			/>
 		</section>
 		{#if run.route_id}

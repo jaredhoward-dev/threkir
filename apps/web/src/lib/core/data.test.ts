@@ -962,6 +962,71 @@ test('computeGlobalSegmentEffortsForRun reads candidates by extent and stamps th
 	assert.match(lookup, /p_limit: GLOBAL_SEGMENT_CANDIDATE_LIMIT/);
 });
 
+test('computeGlobalSegmentEffortsForRun says when a pass failed, and run detail hears it even on a throw', () => {
+	// Reason (issue #1584, decisions § 2922): the scorer returned 0 both for
+	// "nothing matched" and for a failed read, and a throw skipped the
+	// page's callback, so run detail either dropped its "course time is not
+	// ready yet" line though nothing was scored or kept it for ever. Every
+	// failed read or write must return scoringFailed, and the component must
+	// report the outcome for the run it scored outside the try.
+	const source = read('src/lib/core/data.ts');
+	const start = source.indexOf('export async function computeGlobalSegmentEffortsForRun');
+	assert.ok(start >= 0, 'Could not locate computeGlobalSegmentEffortsForRun — rename?');
+	const next = source.indexOf('\nexport ', start + 1);
+	const body = source.slice(start, next > start ? next : undefined);
+	assert.match(body, /\}\): Promise<GlobalSegmentScoring> \{/);
+	assert.doesNotMatch(body, /return 0;/, 'a bare 0 cannot say whether the pass held');
+
+	// What each outcome IS is pinned by running `globalSegmentScoringVerdict`
+	// (data_normalise.test.ts). What is pinned here is only that the scorer
+	// has no judgement of its own: every read and write ends through
+	// `scoringEnd`, in order, and nothing in the body builds a failed result
+	// or tests an error to decide a return by itself.
+	assert.doesNotMatch(body, /ok: false|scoringFailed\(/, 'only scoringEnd may say a pass failed');
+	assert.doesNotMatch(
+		body,
+		/if \((?:\w+Err|\w*[eE]rror)\)\s*(?:return|\{[^}]*return)/,
+		'an error decides a return only through scoringEnd',
+	);
+	const steps = [
+		"scoringEnd({ at: 'run_read', error: runErr, found: readRow != null })",
+		"scoringEnd({ at: 'candidates_read', error: candidatesError })",
+		"scoringEnd({ at: 'checkpoints_read', unreadable: readCheckpoints === null })",
+		"scoringEnd({ at: 'stored_read', error: storedErr })",
+		"scoringEnd({ at: 'stale_delete', error })",
+		"scoringEnd({ at: 'effort_write', error: written.error }, written.written)",
+		"scoringEnd({ at: 'stamp_gate', countError: countErr, activeCount }, newCount)",
+		"scoringEnd({ at: 'metadata_reread', error: freshErr, found: freshRow != null }, newCount)",
+		"scoringEnd({ at: 'stamp_write', error: stampErr }, newCount)",
+	];
+	let at = -1;
+	for (const step of steps) {
+		const found = body.indexOf(step, at + 1);
+		assert.ok(found > at, `the scorer must judge this step through scoringEnd, in order: ${step}`);
+		at = found;
+	}
+	assert.match(body, /count: activeCount, error: countErr \}/, 'the count read must surface its error');
+
+	// Both steps that can stop the stamp sit before the only metadata write.
+	const writeAt = body.indexOf('.update({ metadata: next })');
+	const gateAt = body.indexOf("if (gateEnd) return gateEnd;");
+	const rereadAt = body.indexOf('return rereadEnd;');
+	assert.ok(writeAt >= 0 && body.indexOf('.update(', 0) === body.indexOf('.update({ metadata: next })'));
+	assert.ok(gateAt >= 0 && gateAt < writeAt, 'an unstampable count returns before the metadata write');
+	assert.ok(rereadAt > gateAt && rereadAt < writeAt, 'an unread bag returns before the metadata write');
+
+	const helper = source.slice(source.indexOf('function scoringEnd('), start);
+	assert.match(helper, /const verdict = globalSegmentScoringVerdict\(step\);/);
+	assert.match(helper, /return verdict === 'continue' \? null : \{ ok: verdict === 'held', inserted \};/);
+
+	const component = read('src/lib/components/RunSegmentEfforts.svelte');
+	const tryAt = component.indexOf('ok = (await computeGlobalSegmentEffortsForRun(');
+	const catchAt = component.indexOf("console.warn('catalogue segment scoring failed', e);", tryAt);
+	const reportAt = component.indexOf('onscored?.(scoredRunId, ok);', tryAt);
+	assert.ok(tryAt >= 0 && catchAt > tryAt, 'the catalogue pass keeps its own try/catch');
+	assert.ok(reportAt > catchAt, 'the outcome is reported after the catch, so a throw reports a failed pass');
+});
+
 test('computeGlobalSegmentEffortsForRun re-reads runs.metadata immediately before the stamp write', () => {
 	// Reason: `runs.metadata` is a whole-column jsonb write. The function
 	// reads the bag up front to evaluate the rescore gate, then spends
@@ -1016,7 +1081,7 @@ test('computeGlobalSegmentEffortsForRun scores park courses with their checkpoin
 	assert.ok(readAt >= 0 && scoreAt > readAt, 'the checkpoint read must precede the matcher');
 	assert.match(
 		body.slice(readAt, scoreAt),
-		/if \(checkpointsBySegment === null\) return 0;/,
+		/const checkpointsEnd = scoringEnd\(\{ at: 'checkpoints_read', unreadable: readCheckpoints === null \}\);\s*if \(checkpointsEnd\) return checkpointsEnd;/,
 		'a failed checkpoint read must return before scoring (and before the stamp)',
 	);
 	assert.match(
@@ -1084,10 +1149,14 @@ test('computeGlobalSegmentEffortsForRun leaves a run under server review alone',
 	const next = source.indexOf('\nexport ', start + 1);
 	const body = source.slice(start, next > start ? next : undefined);
 	assert.match(body, /select\('id, global_segment_id, time_seconds, started_at, matched_by, state'\)/);
-	const skipAt = body.indexOf(".some((row) => row.state !== 'ok')) return 0;");
+	const skipAt = body.indexOf(".some((row) => row.state !== 'ok')) return scoringDone();");
 	const deleteAt = body.indexOf(".delete().in('id', part)");
 	assert.ok(skipAt >= 0 && deleteAt > skipAt, 'a run with a decided effort must return before the stale delete');
-	assert.match(body, /written\.error\.code === '42501'\) return written\.written;/);
+	assert.match(
+		body,
+		/const writeEnd = scoringEnd\(\{ at: 'effort_write', error: written\.error \}, written\.written\);\s*if \(writeEnd\) return writeEnd;/,
+		'the insert outcome, a 42501 included, is judged by globalSegmentScoringVerdict',
+	);
 });
 
 test('one refused effort in a batch does not void the others', async () => {

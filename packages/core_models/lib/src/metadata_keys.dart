@@ -21,6 +21,7 @@ class MetadataKeys {
   static const String bib = 'bib';
   static const String cadenceSpm = 'cadence_spm';
   static const String chipTime = 'chip_time';
+  static const String courseTiming = 'course_timing';
   static const String createdByUserId = 'created_by_user_id';
   static const String distanceEstimator = 'distance_estimator';
   static const String distanceRecomputedAt = 'distance_recomputed_at';
@@ -38,6 +39,8 @@ class MetadataKeys {
   static const String fastestHalfMarathonS = 'fastest_half_marathon_s';
   static const String fastestMarathonS = 'fastest_marathon_s';
   static const String garminId = 'garmin_id';
+  static const String globalSegmentsScoredCount =
+      'global_segments_scored_count';
   static const String gnssSignal = 'gnss_signal';
   static const String guidedRunId = 'guided_run_id';
   static const String gymAdherence = 'gym_adherence';

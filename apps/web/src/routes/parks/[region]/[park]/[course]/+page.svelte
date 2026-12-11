@@ -81,6 +81,7 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import ParkCourseNotices from '#lib/components/parks/ParkCourseNotices.svelte';
 	import CourseEndsBlock from '#lib/components/parks/CourseEndsBlock.svelte';
+	import RecordInAppNote from '#lib/components/RecordInAppNote.svelte';
 	import ParkCourseRouteGuide from '#lib/components/parks/ParkCourseRouteGuide.svelte';
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
 	import ParkCourseReportDialog from '#lib/components/parks/ParkCourseReportDialog.svelte';
@@ -542,6 +543,7 @@
 						<ParkMapLegend items={legendItems} testid="park-course-legend" />
 						{#if boxInstruction}
 							<p class="box-instruction" data-testid="park-course-ends-instruction">{boxInstruction}</p>
+							<RecordInAppNote testid="park-course-record-in-app" />
 						{/if}
 						{#if credit}
 							<p class="attribution" data-testid="park-course-attribution">

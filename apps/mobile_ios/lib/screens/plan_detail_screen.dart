@@ -3406,38 +3406,45 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
         children: [
           Row(
             children: [
-              // The week and its phase share a line while they fit and the
-              // phase drops under the week when they don't. As an Expanded
-              // beside an unflexed "Semaine 12" the phase got 0 dp at 2x on
-              // 320 dp, and it is the card's only training-block cue
-              // (#1374 TO-9).
+              // The week, its phase and its distance share a line while they
+              // fit; the phase drops under the week, and the distance under
+              // both, when they don't, and a long phase name wraps. As an
+              // Expanded beside an unflexed "Semaine 12" the phase got 0 dp
+              // at 2x on 320 dp, and beside an unflexed distance it was cut
+              // to an ellipsis; it is the card's only training-block cue
+              // (#1374 TO-9, #1594 TO-9).
               Expanded(
                 child: Wrap(
-                  key: ValueKey('planDetailWeekHeading-${w.weekIndex}'),
-                  spacing: 8,
+                  alignment: WrapAlignment.spaceBetween,
                   crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: 8,
                   children: [
-                    Text(l10n.planDetailWeek(w.weekIndex + 1),
-                        style: theme.textTheme.titleSmall
-                            ?.copyWith(fontWeight: FontWeight.w700)),
-                    Text(planPhaseLabel(l10n, phase).toUpperCase(),
-                        key: ValueKey('planDetailWeekPhase-${w.weekIndex}'),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: theme.colorScheme.primary,
-                          letterSpacing: 0.6,
-                          fontWeight: FontWeight.w700,
-                        )),
+                    Wrap(
+                      key: ValueKey('planDetailWeekHeading-${w.weekIndex}'),
+                      spacing: 8,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(l10n.planDetailWeek(w.weekIndex + 1),
+                            style: theme.textTheme.titleSmall
+                                ?.copyWith(fontWeight: FontWeight.w700)),
+                        Text(planPhaseLabel(l10n, phase).toUpperCase(),
+                            key: ValueKey('planDetailWeekPhase-${w.weekIndex}'),
+                            style: theme.textTheme.labelSmall?.copyWith(
+                              color: theme.colorScheme.primary,
+                              letterSpacing: 0.6,
+                              fontWeight: FontWeight.w700,
+                            )),
+                      ],
+                    ),
+                    if (weekJudgedByDistance(workouts.map((x) => x.kind)))
+                      Text(fmtKm(w.targetVolumeM, 0),
+                          key: ValueKey('planDetailWeekVolume-${w.weekIndex}'),
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: theme.colorScheme.onSurfaceVariant,
+                          )),
                   ],
                 ),
               ),
-              if (weekJudgedByDistance(workouts.map((x) => x.kind)))
-                Text(fmtKm(w.targetVolumeM, 0),
-                    key: ValueKey('planDetailWeekVolume-${w.weekIndex}'),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    )),
               if (_isOwner(p) && !p.isTemplate)
                 AppMenuButton(
                   key: ValueKey('planDetailWeekMenu-${w.weekIndex}'),

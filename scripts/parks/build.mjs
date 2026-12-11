@@ -61,6 +61,7 @@ import { SHARED_USES } from './lib/catalogue_payload.mjs';
 import { compactJson } from './lib/compact_json.mjs';
 import { GATE_CHECKS, GATE_VERSION, gateCourse, gateCourseNotes, gateParkJoins, releaseFromGate } from './lib/golive_gate.mjs';
 import { readIfExists } from './lib/read_if_exists.mjs';
+import { correctGround } from './lib/line_corrections.mjs';
 import { connectorSpecs, connectorWays, gateParkConnectors, gateParkRealignments, pinnedNodes, realignedWays, realignmentSpecs } from './lib/land_manager_connectors.mjs';
 import { buildRouteGuide } from './lib/route_guide.mjs';
 import { seasonalClosuresByCourse } from './lib/seasonal_closures.mjs';
@@ -167,20 +168,23 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		if (course.course_shape !== 'loop') {
 			throw new Error(`${course.slug}: a trail course is a loop, got ${course.course_shape}; a linear course goes under race_courses`);
 		}
-		const ways = course.osm_ways.map((/** @type {number} */ id) => {
+		const listed = course.osm_ways.map((/** @type {number} */ id) => {
 			const way = snapshot.ways[String(id)];
 			if (!way) throw new Error(`${course.slug}: way ${id} is not in the snapshot; re-run fetch_snapshot.mjs`);
 			return way;
 		}).flatMap(standIns).concat(synthetic);
+		const { ways, nodes, adjusted } = courseGround(course, listed, snapshot.nodes, () => ({
+			sequence: traceLoop({ ways: listed, nodes: snapshot.nodes, start: course.start_node, direction: course.direction }),
+		}));
 		const sequence = traceLoop({
 			ways,
-			nodes: snapshot.nodes,
+			nodes,
 			start: course.start_node,
 			direction: course.direction,
 		});
 		footAccessWarn(course.slug, sequence, ways, spec.trail_review, warn);
 		const fords = trailReviewOrThrow(course.slug, sequence, ways, spec.trail_review);
-		const raw = toPoints(sequence, snapshot.nodes);
+		const raw = toPoints(sequence, nodes);
 		const distanceM = pathLengthM(raw);
 		const publishedM = course.published.distance_mi * METERS_PER_MILE;
 		const deviation = distanceDeviation(distanceM, publishedM);
@@ -205,7 +209,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			lapM: null,
 			sequence,
 			lapSequence: null,
-			nodes: snapshot.nodes,
+			nodes,
 			ways,
 			line: waypoints,
 			review: spec.trail_review,
@@ -214,9 +218,9 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		gated.push({ slug: course.slug, failures: gate });
 		const guide = routeGuideOrThrow(course.slug, course.route_guide, {
 			sequence,
-			nodes: snapshot.nodes,
+			nodes,
 			ways,
-			allWays,
+			allWays: groundWays(ways, allWays),
 			lengthM: distanceM,
 			checkpointAtM,
 			laps: null,
@@ -266,6 +270,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			...walkedJoins(sequence, ways),
 			...walkedConnectors(sequence, ways),
 			...walkedRealignments(sequence, ways),
+			...adjusted,
 			geometry_source: 'osm',
 			source_ref: sourceRef(course.osm_ways, sequence, ways),
 			source_checked_at: snapshot.fetched_at,
@@ -287,7 +292,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 	for (const race of spec.race_courses ?? []) {
 		const targetM = RACE_DISTANCES_M[/** @type {keyof typeof RACE_DISTANCES_M} */ (race.race_distance)];
 		if (targetM === undefined) throw new Error(`${race.slug}: unknown race distance ${race.race_distance}`);
-		const ways = race.osm_ways.map((/** @type {number} */ id) => {
+		const listed = race.osm_ways.map((/** @type {number} */ id) => {
 			const way = snapshot.ways[String(id)];
 			if (!way) throw new Error(`${race.slug}: way ${id} is not in the snapshot; re-run fetch_snapshot.mjs`);
 			return way;
@@ -296,21 +301,29 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			throw new Error(`${race.slug}: course_shape ${race.course_shape} is not one of ${RACE_COURSE_SHAPES.join(', ')}`);
 		}
 		if (race.course_shape !== 'loop') {
-			const built = buildLinearRace(spec, snapshot, race, ways, targetM, warn);
+			const built = buildLinearRace(spec, snapshot, race, listed, targetM, warn);
 			outputs.set(path.join(dir, `${race.slug}.geojson`), built.geojson);
 			raceCourses.push({ ...built.entry, ...closuresOf(race.slug) });
 			gated.push({ slug: race.slug, failures: built.entry.gate_failures });
 			continue;
 		}
-		const leadIn = traceVia({ ways, nodes: snapshot.nodes, via: race.lead_in_via });
+		const { ways, nodes, adjusted } = courseGround(race, listed, snapshot.nodes, () => {
+			const leadIn0 = traceVia({ ways: listed, nodes: snapshot.nodes, via: race.lead_in_via });
+			const loop0 = traceVia({ ways: listed, nodes: snapshot.nodes, via: race.loop_via });
+			const sequence0 = lapCourse({ leadIn: leadIn0, loop: loop0, laps: race.laps });
+			const leadInM0 = pathLengthM(toPoints(leadIn0, snapshot.nodes));
+			const { trimEachEndM: trim0 } = trimToDistance(toPoints(sequence0, snapshot.nodes), targetM, leadInM0);
+			return { sequence: sequence0, offsetM: trim0, lengthM: leadInM0 + pathLengthM(toPoints(loop0, snapshot.nodes)) - trim0 };
+		});
+		const leadIn = traceVia({ ways, nodes, via: race.lead_in_via });
 		assertLeadInSimple(race.slug, leadIn);
-		const loop = traceVia({ ways, nodes: snapshot.nodes, via: race.loop_via });
+		const loop = traceVia({ ways, nodes, via: race.loop_via });
 		const sequence = lapCourse({ leadIn, loop, laps: race.laps });
 		footAccessWarn(race.slug, sequence, ways, spec.trail_review, warn);
 		const fords = trailReviewOrThrow(race.slug, sequence, ways, spec.trail_review);
-		const full = toPoints(sequence, snapshot.nodes);
-		const leadInM = pathLengthM(toPoints(leadIn, snapshot.nodes));
-		const lapM = pathLengthM(toPoints(loop, snapshot.nodes));
+		const full = toPoints(sequence, nodes);
+		const leadInM = pathLengthM(toPoints(leadIn, nodes));
+		const lapM = pathLengthM(toPoints(loop, nodes));
 		const { points: raw, trimEachEndM } = trimToDistance(full, targetM, leadInM);
 		const gainM = Math.round(elevationGainM(raw));
 		const checkpointAtM = checkpointPositionsOrThrow(race.slug, pathLengthM(raw), race.checkpoints_per_lap * race.laps, undefined);
@@ -329,7 +342,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			sequence,
 			lapSequence: loop,
 			leadIn: { sequence: leadIn, runM: leadInM - trimEachEndM },
-			nodes: snapshot.nodes,
+			nodes,
 			ways,
 			line: waypoints,
 			review: spec.trail_review,
@@ -338,9 +351,9 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		gated.push({ slug: race.slug, failures: gate });
 		const guide = routeGuideOrThrow(race.slug, race.route_guide, {
 			sequence,
-			nodes: snapshot.nodes,
+			nodes,
 			ways,
-			allWays,
+			allWays: groundWays(ways, allWays),
 			offsetM: trimEachEndM,
 			lengthM: pathLengthM(raw),
 			checkpointAtM,
@@ -404,6 +417,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			...walkedJoins(sequence, ways),
 			...walkedConnectors(sequence, ways),
 			...walkedRealignments(sequence, ways),
+			...adjusted,
 			geometry_source: 'osm',
 			source_ref: sourceRef(race.osm_ways, sequence, ways),
 			source_checked_at: snapshot.fetched_at,
@@ -417,6 +431,9 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		});
 	}
 
+	// On the snapshot's own nodes: correctGround refuses to move a node of a
+	// join, a connector or a realignment, so no course's corrected copy differs
+	// from the snapshot where these three look (decisions § 2921).
 	const parkFailures = [
 		...gateParkJoins(joins, snapshot.nodes, snapshot.join_roads),
 		...gateParkConnectors(connectors, snapshot.nodes, snapshot.join_roads),
@@ -424,12 +441,13 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 	];
 	const usesConnector = [...courses, ...raceCourses].some((c) => 'land_manager_connectors' in c);
 	const usesRealignment = [...courses, ...raceCourses].some((c) => 'land_manager_realignments' in c);
+	const usesCorrection = [...courses, ...raceCourses].some((c) => 'line_corrections' in c);
 	const landManagerUse = [usesConnector ? 'trail connectors' : null, usesRealignment ? 'realigned trail' : null].filter(Boolean).join(' and ');
 	const manifest = {
 		park: spec.park,
 		release: releaseFromGate(parkFailures, gated),
 		gate: { version: GATE_VERSION, checks: GATE_CHECKS, park_failures: parkFailures },
-		attribution: `© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP${landManagerUse ? `; ${landManagerUse}: the land manager's trail map, cited per course` : ''}`,
+		attribution: `© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP${landManagerUse ? `; ${landManagerUse}: the land manager's trail map, cited per course` : ''}${usesCorrection ? `; ${ADJUSTED_ATTRIBUTION}` : ''}`,
 		snapshot_fetched_at: snapshot.fetched_at,
 		courses,
 		...(raceCourses.length > 0 ? { race_courses: raceCourses } : {}),
@@ -450,31 +468,39 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
  * @param {any} spec
  * @param {any} snapshot
  * @param {any} race
- * @param {import('./lib/course_geometry.mjs').SnapshotWay[]} ways
+ * @param {import('./lib/course_geometry.mjs').SnapshotWay[]} listed
  * @param {number} targetM
  * @param {(message: string) => void} warn
  */
-function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
+function buildLinearRace(spec, snapshot, race, listed, targetM, warn) {
 	const fail = (/** @type {unknown} */ err) => new Error(`${race.slug}: ${/** @type {Error} */ (err).message}`);
 	if (race.laps != null) throw new Error(`${race.slug}: a ${race.course_shape} course has no laps`);
 	if (!Number.isInteger(race.checkpoint_count) || race.checkpoint_count < 1) {
 		throw new Error(`${race.slug}: checkpoint_count must be a whole number of at least 1`);
 	}
-	/** @type {ReturnType<typeof linearCourse>} */
-	let cut;
-	try {
-		cut = linearCourse({
-			ways,
-			nodes: snapshot.nodes,
-			via: race.via,
-			shape: race.course_shape,
-			distanceM: targetM,
-			anchor: race.anchor,
-			offsetM: race.offset_m ?? 0,
-		});
-	} catch (err) {
-		throw fail(err);
-	}
+	/** @param {import('./lib/course_geometry.mjs').SnapshotWay[]} ways @param {Record<string, import('./lib/course_geometry.mjs').SnapshotNode>} nodes */
+	const cutOver = (ways, nodes) => {
+		try {
+			return linearCourse({
+				ways,
+				nodes,
+				via: race.via,
+				shape: race.course_shape,
+				distanceM: targetM,
+				anchor: race.anchor,
+				offsetM: race.offset_m ?? 0,
+			});
+		} catch (err) {
+			throw fail(err);
+		}
+	};
+	const { ways, nodes, adjusted } = courseGround(race, listed, snapshot.nodes, () => {
+		const cut0 = cutOver(listed, snapshot.nodes);
+		const fullM = pathLengthM(toPoints(cut0.fullSequence, snapshot.nodes));
+		const offsetM = race.course_shape === 'point_to_point' && race.anchor === 'via_end' ? fullM - (race.offset_m ?? 0) - targetM : (race.offset_m ?? 0);
+		return { sequence: cut0.fullSequence, offsetM, lengthM: race.course_shape === 'out_and_back' ? targetM / 2 : targetM };
+	});
+	const cut = cutOver(ways, nodes);
 	if (race.via_ends_at_trail_end === true) {
 		try {
 			assertViaEndsAtTrailEnd(cut.fullSequence, ways);
@@ -580,6 +606,7 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 			...walkedJoins(cut.sequence, cut.ways),
 			...walkedConnectors(cut.sequence, cut.ways),
 			...walkedRealignments(cut.sequence, cut.ways),
+			...adjusted,
 			geometry_source: 'osm',
 			source_ref: sourceRef(race.osm_ways, cut.sequence, cut.ways),
 			source_checked_at: snapshot.fetched_at,
@@ -593,6 +620,46 @@ function buildLinearRace(spec, snapshot, race, ways, targetM, warn) {
 		},
 	};
 }
+
+/**
+ * The ways and nodes one course is traced over: the snapshot's, or the
+ * course's own corrected copy when its spec carries `line_corrections`
+ * (decisions § 2921). `measure` traces the UNCORRECTED course, whose metres
+ * the corrections are written in, and is not called for a course with none.
+ *
+ * @param {{ slug: string, line_corrections?: unknown }} course
+ * @param {import('./lib/course_geometry.mjs').SnapshotWay[]} ways
+ * @param {Record<string, import('./lib/course_geometry.mjs').SnapshotNode>} nodes
+ * @param {() => { sequence: number[], offsetM?: number, lengthM?: number }} measure
+ */
+function courseGround(course, ways, nodes, measure) {
+	if (course.line_corrections === undefined) return { ways, nodes, adjusted: {} };
+	// Outside the try: a trace failure of the uncorrected course is the spec's
+	// own (its ways, its via), not the correction's.
+	const uncorrected = measure();
+	try {
+		const out = correctGround({ ...uncorrected, nodes, ways, corrections: course.line_corrections });
+		return { ways: out.ways, nodes: out.nodes, adjusted: { line_corrections: out.applied } };
+	} catch (err) {
+		throw new Error(`${course.slug}: line_corrections: ${/** @type {Error} */ (err).message}`);
+	}
+}
+
+/**
+ * Every way of the park as one course's ground has it: the course's own
+ * (split where a correction begins or ends) ahead of the rest.
+ *
+ * @param {import('./lib/course_geometry.mjs').SnapshotWay[]} ways
+ * @param {import('./lib/course_geometry.mjs').SnapshotWay[]} allWays
+ */
+function groundWays(ways, allWays) {
+	if (ways.every((w) => allWays.includes(w))) return allWays;
+	const own = new Set(ways.map((w) => w.id));
+	return [...ways, ...allWays.filter((w) => !own.has(w.id))];
+}
+
+/** The credit a park's attribution gains when a course line of its is corrected; wording pending the licence review on issue #1588. */
+export const ADJUSTED_ATTRIBUTION = 'some course lines adjusted using runs recorded on the course';
 
 /**
  * A lead-in runs once out from the start to the loop and once back, so it

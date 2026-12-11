@@ -46,6 +46,34 @@ export function platformStoreHref(platform: Platform): string | null {
 	return platform.storeUrl ?? null;
 }
 
+export type StoreName = 'App Store' | 'Google Play';
+
+export interface StoreListing {
+	readonly store: StoreName;
+	readonly href: string;
+}
+
+const STORE_BY_HOST: Record<string, StoreName> = {
+	'apps.apple.com': 'App Store',
+	'play.google.com': 'Google Play',
+};
+
+/**
+ * Each public store listing once, named by its store, for a line that sends a
+ * reader to the app. Platforms sharing a listing (iPhone and Apple Watch) give
+ * one entry, and a platform still in testing gives none.
+ */
+export function storeListings(platforms: readonly Platform[]): StoreListing[] {
+	const out: StoreListing[] = [];
+	for (const p of platforms) {
+		if (!isLive(p) || !p.storeUrl) continue;
+		const store = STORE_BY_HOST[new URL(p.storeUrl).host];
+		if (!store || out.some((l) => l.store === store)) continue;
+		out.push({ store, href: p.storeUrl });
+	}
+	return out;
+}
+
 /**
  * The sentence under the strip naming every platform still in testing, or
  * null when none is — a fully released strip needs no caveat.

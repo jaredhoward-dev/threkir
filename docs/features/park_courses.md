@@ -644,6 +644,85 @@ version it has no row for (a backend deployed ahead of the web), it shows no
 threshold, marks no percentile and says the version's thresholds are not in
 the page yet, rather than comparing against another version's cuts.
 
+## A course time that is not there yet
+
+Issue #1584, decisions § 2922. Between finishing a course and the server
+scoring the upload, run detail used to say nothing, and it said nothing for
+good when the runner never set off from the start box (no start means no
+attempt card either). The owner's run detail now shows one line in that gap.
+
+- **What the run records.** At the final save the phone recorder writes
+  `runs.metadata.course_timing` when a park course was loaded for live timing
+  (followed from a route, or adopted on the way): `not_started` (never left
+  the start box going forward), `started` (timing began, no finish) or
+  `finished` (the live timer has a course time). It is a hint for this line
+  only: the server never reads it and no board trusts it. Watch recordings and
+  imports do not write it, so they keep today's behaviour.
+- **The three states** come from one pure helper per side, the
+  `course_time_status` parity pair (web `parks/course_time_status.ts`, Dart
+  `course_time_status.dart`), fed only what run detail already reads (the
+  run's park course times and its attempts):
+  1. the run holds a time or an attempt card: no line, the chips and cards
+     speak (today's behaviour), whatever the phone wrote;
+  2. `not_started` and neither: "No course time for this run. The clock never
+     started because you did not set off from inside the start box.";
+  3. `started` or `finished`, neither, and not yet scored: "Your course time
+     is not ready yet. It shows here once this run has uploaded and been
+     checked."
+- **Scored** is the caller's to say. Web: its own on-view scorer ended for
+  this run and the pass held. `computeGlobalSegmentEffortsForRun` returns
+  `{ ok, inserted }`, `RunSegmentEfforts` hands `onscored(runId, ok)` to the
+  page whether the pass returned or threw, and the page keeps the outcome with
+  the run id the scorer ran for. The phone has no signal that the server job
+  ran, so `courseTimeTreatedAsScored` (`course_timing_note.dart`) takes the
+  web scorer's `global_segments_scored_count` stamp when the run carries one
+  and otherwise stops calling it pending 24 hours after the run ended
+  (`courseRunEndedAt`: the later of start plus duration and the last fix's
+  own time, since a recording's duration leaves out its pauses). A scored run
+  with no time and no attempt shows no line.
+- **What a pass that held means.** `ok` is false when a read the efforts
+  depend on failed (the run row, the candidates, the checkpoints, the stored
+  efforts) or the efforts' own delete or write failed. The bookkeeping is not
+  the result: a failed catalogue count read or stamp write leaves the run
+  unstamped, so the next view scores again and the phone, which reads the
+  stamp, keeps saying not ready rather than going quiet early; and a bag that
+  cannot be re-read before the stamp is never stamped over. An insert the
+  owner's policy refuses (42501) also held: the reads and the matcher ran and
+  a retry would be refused the same way, so the time is the server pass's.
+- **Both reads, on both clients.** No line shows until the times read and the
+  attempts read have both landed for the run on screen, and none when either
+  failed: an empty list from a failed read is not "no time and no attempt"
+  (web `courseReadsLanded` in `parks/course_time_line.ts`; the phone's
+  `_timesRead && _attemptsRead`).
+- **A pass that failed (web).** A failed read or write in the scorer is not
+  "nothing matched": while the helper says pending and the pass failed, the
+  line reads "We could not check your course time. Try again." with a Retry
+  button that runs the pass again (`courseTimeLineView` in
+  `parks/course_time_line.ts`, web-only: the phone scores nothing, so the
+  pair carries no failed state). Retry puts the line back to pending until
+  the new pass ends.
+- **The phone keeps looking.** While its line says pending,
+  `RunParkCourseAttempts` reads the times and attempts again every 30 s
+  (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
+  when the line is no longer pending and on dispose. When a later read finds
+  the time or an attempt it tells run detail, which has the chips read again,
+  so the time appears without reopening the screen. A failed re-read is
+  logged and the next one still runs. Run detail has no pull-to-refresh.
+- **L4.** The line is additive: web renders it from derived state that falls
+  back to nothing (`RunCourseTimeLine.svelte`), the phone builds it inside
+  `RunParkCourseAttempts` in its own try/catch, and a failed read of the times
+  or the attempts leaves it out. A run not yet uploaded is only on the phone,
+  where both reads come back empty and the line shows.
+- **Open.** A course is known only through what the recorder wrote, so a run
+  that carries a time on one course and never started another says nothing
+  about the second. A run saved by crash recovery writes no `course_timing`.
+  A runner who never opens the run on the web, and whose run the server
+  scored with no effort and no attempt, reads "not ready yet" for up to 24
+  hours: the durable fix is a server-written "scored" signal on the run, which
+  needs a migration. `course_timing` is owner-only: migration
+  `20280131110000` strips it from `public_runs` and `shared_runs` (see
+  `metadata.md`).
+
 ## Seasons and boards
 
 - **On foot only** (issue #1455, decisions § 2617, migration
@@ -1522,7 +1601,13 @@ platforms:
   them), and with a turn-around "…Follow the arrows to the Turn around mark,
   then back to the box." It names the map's direction arrows, not a
   rotation, and a "mark", since nothing on the ground is signed or
-  marshalled. That sentence sits directly under the map it describes. The
+  marshalled. That sentence sits directly under the map it describes. On
+  web, which records no runs, the line under it says where recording happens
+  and links the stores (`RecordInAppNote`, decisions § 2923): "To start
+  recording, use the Threkir app on your phone or watch. Get the app:" with
+  one link per public store listing, read from the platform registry
+  (`storeListings` in `marketing/platforms.ts`), so a listing appears there
+  when the landing page links it and no page writes a store URL. The
   block under it is headed **Getting there** (decisions § 2889): the route
   guide's own getting-there note when it has one (the guide no longer repeats
   it), a "Get directions to the start" button, and the coordinates in sight,
@@ -2316,9 +2401,55 @@ lists the stretches of 50 m or more where five or more runners agree, within
 6 m of each other, that the ground is 4 m or more to one side, with a map
 link to each ([scripts/parks/README.md § Line survey](../../scripts/parks/README.md#line-survey),
 decisions § 2893). The helper has no mobile twin: only the server job calls
-it. The table, the job kind and its default-off flag, `survey_pull.mjs` and
-the correction path (OSM first, else a `line_corrections` entry in the park
-spec) are tracked on the issue; the privacy review gates the flag.
+it. The table, the job kind and its default-off flag and `survey_pull.mjs`
+are tracked on the issue; the privacy review gates the flag.
+
+### Line corrections
+
+A flagged stretch is fixed in OpenStreetMap first, then the snapshot is
+re-fetched and the park rebuilt. Where the way cannot be fixed in time, the
+course's spec may carry `line_corrections` (decisions § 2921,
+[scripts/parks/README.md § Line corrections](../../scripts/parks/README.md#line-corrections)):
+a list of `{ from_m, to_m, shift_m, reason, surveyed_on, runners }`.
+
+- **Frame and sign.** `from_m` and `to_m` are metres along the course line as
+  built without any correction, the line the survey measured. `shift_m` takes
+  the survey's sign: negative to the left of the direction of travel, positive
+  to the right.
+- **What is accepted.** Only what the report would flag from five runners: a
+  stretch of 50 m or more, a shift of 4 m to 15 m, `runners` of 5 or more, a
+  reason and a survey date. The 15 m cap is the survey's own accuracy limit.
+  Anything else fails the build, naming the course and the entry.
+- **How it is applied** (`correctGround` in `scripts/parks/lib/line_corrections.mjs`).
+  The course gets its own corrected copy of the snapshot's nodes and ways:
+  the vertices in the range move sideways by the shift, exact between
+  `from_m` and `to_m`, and the shift runs out over a taper of five times
+  itself (10 m at least) on each side so the line never jumps. The builder
+  then traces the course over that ground, so the cut to race distance, the
+  measured distance and gain, the start and finish lines, the checkpoints,
+  the route guide and the go-live gate all come from the corrected line.
+- **Laps and out-and-backs.** A stretch run more than once is named on its
+  first pass and every pass moves with it. A correction cannot move a node
+  the line passes again on another path (a lead-in's junction with its loop,
+  a closed loop's start and finish).
+- **What it may not move.** A node of a `trail_review` join, a land-manager
+  connector or a realigned stretch (the park-level gate checks read those
+  from the snapshot, so with the refusal they see what every course runs),
+  or a vertex where the line turns more than 120 degrees (a switchback
+  cannot be carried the full shift on both legs). A course end moved more
+  than 10 m from its fetched `course_ends` entry holds the course on
+  `source_data` until the ends are fetched again.
+- **Credit.** `geometry_source` stays `osm`; the course's manifest entry
+  lists the applied corrections, and the park's `attribution` gains "some
+  course lines adjusted using runs recorded on the course". The clients
+  already show a park's `attribution` text wherever they credit its geometry
+  (the course page, the share page, GPX and other exports), so no schema or
+  client change carries it. The wording waits on the licence review on #1588.
+- **Loading.** A corrected course is a course change like any other: the
+  catalogue sync loads it on a backend release and stored efforts are
+  re-scored there (`catalogue_effort_rescore`).
+
+No committed course carries a correction: no survey has been pulled yet.
 
 ## SEO
 
