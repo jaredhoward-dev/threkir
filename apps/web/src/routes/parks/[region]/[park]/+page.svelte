@@ -206,6 +206,7 @@
 	}
 
 	$effect(() => {
+		void mapShown;
 		if (selected?.slug && mapFrame) void tick().then(revealMap);
 	});
 

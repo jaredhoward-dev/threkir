@@ -173,6 +173,36 @@ test.describe('run detail course time line', () => {
 			await expect(line.getByRole('button', { name: 'Retry' })).toBeVisible();
 		});
 
+		test('a run still pending is asked about again 30 s later, and a yes then drops the line', async ({
+			page,
+			mockRoute,
+		}) => {
+			await seed({ course_timing: 'finished' });
+			let release!: () => void;
+			const scoring = new Promise<void>((resolve) => (release = resolve));
+			await mockRoute(page, CANDIDATES_RPC, async (route) => {
+				await scoring;
+				await route.fallback();
+			});
+			let asked = 0;
+			await mockRoute(page, SCORED_RPC, (route) =>
+				route.fulfill({
+					status: 200,
+					contentType: 'application/json',
+					body: ++asked === 1 ? 'false' : 'true',
+				}),
+			);
+			await page.clock.install();
+			await page.goto(`/runs/${runId}`);
+			const line = page.getByTestId('run-course-time-line');
+			await expect(line).toHaveAttribute('data-status', 'pending', { timeout: 20_000 });
+			await expect.poll(() => asked).toBe(1);
+			await page.clock.fastForward(30_000);
+			await expect(line).toHaveCount(0, { timeout: 20_000 });
+			expect(asked).toBe(2);
+			release();
+		});
+
 		test('the server is not asked about a run whose timing never started', async ({ page, mockRoute }) => {
 			await seed({ course_timing: 'not_started' });
 			await mockRoute(page, SCORED_RPC, (route) => route.fallback(), {

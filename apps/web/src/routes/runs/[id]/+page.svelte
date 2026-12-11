@@ -1192,15 +1192,21 @@
 	/// L4. A yes means the server's times and attempts are written, so the
 	/// chips and the cards read again: what the page read before the answer
 	/// may predate them.
+	/// One read at a time per run, and a yes is final: a slow no that lands
+	/// after it must not bring the line back.
+	let courseScoredReading: string | null = null;
 	async function readCourseServerScored(runId: string) {
+		if (courseScoredReading === runId) return;
+		courseScoredReading = runId;
 		try {
 			const scored = await fetchRunParkCoursesScored(runId);
-			if (courseScoredReadRunId !== runId) return;
-			const known = courseServerScoredHere === true;
+			if (courseScoredReadRunId !== runId || courseServerScoredHere === true) return;
 			courseServerScored = { runId, scored };
-			if (scored && !known) parkCourseRefresh++;
+			if (scored) parkCourseRefresh++;
 		} catch (e) {
 			console.warn('run park courses scored read failed', e);
+		} finally {
+			if (courseScoredReading === runId) courseScoredReading = null;
 		}
 	}
 	$effect(() => {

@@ -65,6 +65,7 @@ language plpgsql
 stable
 security definer
 set search_path = ''
+set timezone = 'UTC'
 as $$
 declare
   v_now   timestamptz := now();

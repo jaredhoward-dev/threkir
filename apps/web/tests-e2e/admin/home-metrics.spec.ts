@@ -146,6 +146,22 @@ test.describe('admin home metrics — operator view', () => {
 			activation.locator('[data-testid="home-metrics-activation-row"][data-complete="true"]'),
 		).toHaveCount(24);
 	});
+
+	test('a failed cohort read says so in its own section and leaves the other tables', async ({
+		page,
+		mockRoute,
+	}) => {
+		await mockRoute(page, '**/rest/v1/rpc/admin_new_account_activation_weeks*', (route) =>
+			route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }),
+		);
+		await page.goto('/admin/home-metrics');
+		await expect(page.getByTestId('home-metrics-coach')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('home-metrics-plan')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-supply')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-activation-error')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-activation')).toHaveCount(0);
+		await expect(page.getByTestId('home-metrics-load-error')).toHaveCount(0);
+	});
 });
 
 test.describe('admin home metrics — non-admin', () => {

@@ -36,6 +36,7 @@
 	let planWeeks = $state<PlanCompletionWeek[]>([]);
 	let supply = $state<NearYouSupply | null>(null);
 	let activationWeeks = $state<NewAccountActivationWeek[]>([]);
+	let activationError = $state<string | null>(null);
 	const now = new Date();
 
 	const coachEmpty = $derived(coachWeeks.every((w) => w.active_runners === 0));
@@ -56,16 +57,27 @@
 
 	async function load() {
 		loadError = null;
+		activationError = null;
+		const failed = (e: unknown) =>
+			t('admin.homeMetrics.loadFailed', { error: errorCopy(e, t, 'admin.homeMetrics.loadFailed') });
+		const activation = fetchNewAccountActivationWeeks().then(
+			(weeks) => {
+				activationWeeks = weeks;
+			},
+			(e) => {
+				activationError = failed(e);
+			},
+		);
 		try {
-			[coachWeeks, planWeeks, supply, activationWeeks] = await Promise.all([
+			[coachWeeks, planWeeks, supply] = await Promise.all([
 				fetchCoachEngagementWeeks(),
 				fetchPlanCompletionWeeks(),
 				fetchNearYouSupply(),
-				fetchNewAccountActivationWeeks(),
 			]);
 		} catch (e) {
-			loadError = t('admin.homeMetrics.loadFailed', { error: errorCopy(e, t, 'admin.homeMetrics.loadFailed') });
+			loadError = failed(e);
 		}
+		await activation;
 	}
 
 	onMount(async () => {
@@ -220,7 +232,16 @@
 				<h2 id="home-metrics-activation-heading">{t('admin.homeMetrics.activationHeading')}</h2>
 				<p class="muted hint">{t('admin.homeMetrics.activationHint')}</p>
 				<p class="muted hint">{t('admin.homeMetrics.activationOpenNote')}</p>
-				{#if activationEmpty}
+				{#if activationError}
+					<EmptyState
+						icon="error"
+						tone="danger"
+						headingLevel={3}
+						title={activationError}
+						role="alert"
+						data-testid="home-metrics-activation-error"
+					/>
+				{:else if activationEmpty}
 					<EmptyState
 						icon="person_add"
 						headingLevel={3}
