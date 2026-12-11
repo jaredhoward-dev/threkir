@@ -31,8 +31,9 @@
 --
 -- Locks (docs/backend/migration_locks.md): `park_courses` is a small catalogue
 -- table (a few hundred rows). A nullable column with no default is a
--- metadata-only ADD COLUMN; the CHECK is added NOT VALID and validated in its
--- own statement, so the scan runs under SHARE UPDATE EXCLUSIVE. One function
+-- metadata-only ADD COLUMN. The CHECK is added NOT VALID and validated in the
+-- same file, so the validate scan runs under this file's own ACCESS EXCLUSIVE
+-- lock; on a table this small and a column that is all null it is instant. One function
 -- created, one replaced in place.
 
 create function private.park_course_walk_in_ok(p_walk jsonb)
