@@ -328,12 +328,11 @@ class CourseDistancePill extends StatelessWidget {
             child: Text(
               label,
               maxLines: 1,
-              style: const TextStyle(
-                fontSize: 10,
-                height: 1.3,
-                fontWeight: FontWeight.w700,
-                color: mapCourseLineCasing,
-              ),
+              style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                    height: 1.3,
+                    fontWeight: FontWeight.w700,
+                    color: mapCourseLineCasing,
+                  ),
             ),
           ),
         ),

@@ -39,6 +39,15 @@ const _barsLeft = <String, ({int count, String why})>{
     count: 1,
     why: 'a MapFirstPage, which takes its bar as a slot over the map',
   ),
+  'lib/screens/park_course_map_screen.dart': (
+    count: 1,
+    why: 'a MapFirstPage, which takes its bar as a slot over the map',
+  ),
+  'lib/screens/park_courses_screen.dart': (
+    count: 1,
+    why: 'ParkScreen is a MapFirstPage, which takes its bar as a slot over '
+        'the map; ParkCourseScreen beside it is a DetailPage',
+  ),
   'lib/screens/parks_screen.dart': (
     count: 1,
     why: 'a MapFirstPage, which takes its bar as a slot over the map',
@@ -128,7 +137,7 @@ void main() {
       if (!RegExp(r'\bDetailPage(?:\.placeholder)?\(').hasMatch(_code(s))) {
         notDetailPage.add(path);
       }
-      final n = appBarsIn(s);
+      final n = appBarsIn(s) - (_barsLeft[path]?.count ?? 0);
       if (n > 0) handBuilt.add('$path: $n');
     }
     expect(notDetailPage, isEmpty,
