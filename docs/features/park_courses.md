@@ -195,6 +195,20 @@ decisions § 2383.
   segment pages (web and mobile) read it through `fetchParkCourseCredit` and
   show it once under the description; the `/share/course` lookup carries it with
   `laps`.
+- **`walk_in`** (jsonb, nullable; migration `20280131140000`, issue #1584,
+  decisions § 2928): the walk from the trailhead to the start line of a lap
+  race, whose start sits part way up its lead-in (270 m up it for the Cold
+  Harbor 5K). `{ "line": [[lng, lat], ...], "distance_m": 270, "car_park":
+  { "lat": .., "lng": .. } | null }`: `line` runs from the trailhead (the
+  lead-in's first node) to the start line, `distance_m` is the walk along the
+  trail in whole metres, and `car_park` is the nearest public car park within
+  150 m of the trailhead that the snapshot's `course_ends` lists, null when
+  there is none (the trailhead, `line[0]`, is then where to arrive). Null for
+  a course that starts within 20 m of its trailhead and for every trail,
+  out-and-back and point-to-point course, which have no lead-in. The build
+  writes it (`scripts/parks/lib/walk_in.mjs`), the load stores it, and the
+  course row carries it to any reader. **No client draws it yet**: the course
+  pages, the Run tab and the recording map are still owed (#1584).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
