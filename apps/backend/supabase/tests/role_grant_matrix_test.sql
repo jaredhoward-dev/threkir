@@ -75,6 +75,10 @@ select plan(12);
 -- park_course_nps_alerts (20271214131303) is the NPS closures review queue;
 -- it names the reviewing site admin and is read only through the admin-gated
 -- admin_park_nps_alerts (park_course_nps_alerts_test.sql pins that side).
+-- park_course_line_surveys (20280131120000) holds per-station aggregates of
+-- how far runners stray from a course line; only the survey job and the
+-- operator pull read or write it, as the service role, so no client role
+-- holds a grant (park_course_line_surveys_test.sql pins that side).
 select is(
   (select count(*)::int
      from pg_class c
@@ -84,7 +88,8 @@ select is(
                              'payment_refunds', 'apple_sign_in_tokens', 'platform_fees',
                              'us_zcta_points', 'plan_calendar_feeds', 'run_track_extents',
                              'club_verification_email_challenges', 'organiser_dispute_actions',
-                             'park_course_status_actions', 'park_course_nps_alerts')
+                             'park_course_status_actions', 'park_course_nps_alerts',
+                             'park_course_line_surveys')
        and not has_table_privilege('authenticated', c.oid, 'SELECT')
        and not exists (
          select 1 from information_schema.role_column_grants g
