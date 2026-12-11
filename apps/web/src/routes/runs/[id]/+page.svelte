@@ -43,6 +43,7 @@
 	import RunRaceResult from '#lib/components/RunRaceResult.svelte';
 	import RunParkCourseChips from '#lib/components/RunParkCourseChips.svelte';
 	import RunParkCourseAttempts from '#lib/components/RunParkCourseAttempts.svelte';
+	import RunCourseTimeLine from '#lib/components/RunCourseTimeLine.svelte';
 	import ParkCourseAppealDialog from '#lib/components/parks/ParkCourseAppealDialog.svelte';
 	import ParkCourseActivityDialog from '#lib/components/parks/ParkCourseActivityDialog.svelte';
 	import RunRaceRetime from '#lib/components/RunRaceRetime.svelte';
@@ -91,6 +92,7 @@
 	import { movingTimeSeconds, computeRealSplits, splitAxisTotalMetres } from '#lib/runs/run_stats.ts';
 	import { computeRunStreaks } from '#lib/runs/streaks.ts';
 	import { pickShareCourse, shareCoursePlaces } from '#lib/parks/park_courses.ts';
+	import { courseTimeStatus, readCourseTiming } from '#lib/parks/course_time_status.ts';
 	import {
 		parkCourseStandingNotes,
 		parkCourseTimesFor,
@@ -1092,6 +1094,21 @@
 					m,
 				)
 			: [],
+	);
+	/// L4: the line for a course time that is not there yet (decisions § 2922).
+	/// Owner-only, from what the chips and the attempt cards already read; the
+	/// run the on-view scorer finished for is kept so run A never answers for B.
+	let courseScoredRunId = $state<string | null>(null);
+	const courseTime = $derived(
+		run && parkCourseAttemptsRunId
+			? courseTimeStatus({
+					timing: readCourseTiming(run.metadata),
+					read: parkCourseTimesRead?.runId === run.id,
+					scored: courseScoredRunId === run.id,
+					times: parkCourseTimes.length,
+					attempts: parkCourseAttempts.length,
+				})
+			: 'none',
 	);
 	/// The self-fix the standing card offers (decisions § 2635): the time being
 	/// appealed, the efforts appealed on this page, and the activity dialog.
@@ -2568,6 +2585,7 @@
 			refresh={parkCourseRefresh}
 			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
 		/>
+		<RunCourseTimeLine status={courseTime} />
 		<RunParkCourseAttempts
 			attempts={parkCourseAttempts}
 			notes={parkCourseStanding}
@@ -2624,7 +2642,10 @@
 				runOwnerId={run.user_id}
 				routeId={run.route_id}
 				track={trackLine(run.track ?? [])}
-				onscored={() => parkCourseRefresh++}
+				onscored={() => {
+					courseScoredRunId = run?.id ?? null;
+					parkCourseRefresh++;
+				}}
 			/>
 		</section>
 		{#if run.route_id}
