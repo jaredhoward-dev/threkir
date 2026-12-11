@@ -76,6 +76,7 @@ class RunParkCourseAttempts extends StatefulWidget {
 class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   List<ParkCourseAttempt> _attempts = const [];
   List<RunParkCourseTime> _times = const [];
+  bool? _serverScored;
   bool _timesRead = false;
   bool _attemptsRead = false;
   Timer? _recheckTimer;
@@ -97,14 +98,40 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
   }
 
   Future<void> _readBoth() async {
-    await Future.wait([_load(), _loadTimes()]);
+    await _readAll();
     if (mounted) _scheduleRecheck();
+  }
+
+  /// The server's "scored" answer is read before the times and attempts it
+  /// vouches for: read after them, it could say scored for an attempt that
+  /// was written in between and is not on screen.
+  Future<void> _readAll() async {
+    await _loadScored();
+    await Future.wait([_load(), _loadTimes()]);
+  }
+
+  /// L4: a failed read leaves the answer unknown, never "not scored". The
+  /// times and attempts wait on this read, so it gives up early.
+  Future<void> _loadScored() async {
+    if (widget.api.userId == null) return;
+    if (!courseTimeNeedsScoredRead(readCourseTiming(widget.metadata))) return;
+    if (_serverScored == true) return;
+    try {
+      final scored = await widget.api
+          .fetchRunParkCoursesScored(widget.runId)
+          .timeout(kCourseScoredReadTimeout);
+      if (!mounted) return;
+      setState(() => _serverScored = scored);
+    } catch (e) {
+      debugPrint('run park courses scored read failed: $e');
+    }
   }
 
   CourseTimeStatus get _courseTimeStatus => courseTimeStatus(
         timing: readCourseTiming(widget.metadata),
         read: _timesRead && _attemptsRead,
         scored: courseTimeTreatedAsScored(
+          serverScored: _serverScored,
           metadata: widget.metadata,
           endedAt: widget.endedAt,
           now: widget.now(),
@@ -133,7 +160,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     if (!mounted) return;
     _rechecks++;
     try {
-      await Future.wait([_load(), _loadTimes()]);
+      await _readAll();
       if (!mounted) return;
       if (_times.isNotEmpty || _attempts.isNotEmpty) {
         widget.onCourseTimeLanded?.call();

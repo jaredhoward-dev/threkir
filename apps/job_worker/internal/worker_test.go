@@ -124,6 +124,9 @@ type fakeBackend struct {
 	// segment_match state; nil fails every call. Methods live in
 	// handler_segment_match_test.go.
 	segmentMatch *fakeSegmentMatch
+	// course_line_survey state; nil fails every call. Methods live in
+	// handler_course_line_survey_test.go.
+	courseSurvey *fakeCourseSurvey
 	// dm_image_process / dm_image_orphan_sweep state; nil fails every
 	// call. Methods live in handler_dm_image_process_test.go.
 	dm *fakeDmImages

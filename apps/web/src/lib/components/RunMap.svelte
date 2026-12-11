@@ -157,6 +157,10 @@
 		/// An out-and-back's turn: its last checkpoint, drawn as a named tag
 		/// with a U-turn instead of a numbered pin. Null = none.
 		turnaround?: { lat: number; lng: number; label: string } | null;
+		/// The walk to a park course's start line as `[lng, lat]`, drawn
+		/// dashed under the course line and kept in the entrance fit. Read
+		/// when the overlays draw. Null = none.
+		walkIn?: [number, number][] | null;
 		/// A park course's whole-course view (decisions § 2582): the km / mile
 		/// badges of one lap only (`lapM`, real metres), the ones
 		/// `badgeAtOverview` passes shown at the fitted zoom and the rest once
@@ -198,6 +202,7 @@
 		snapToRoute = false,
 		gateBoxes = null,
 		turnaround = null,
+		walkIn = null,
 		courseOverview = null,
 		courseJump = null,
 		distanceBadgesShown = $bindable(false),
@@ -588,6 +593,32 @@
 		if (coords.length < 2) return;
 		if (fit && bounds) map.fitBounds(bounds, { padding: 50 });
 
+		if (walkIn && walkIn.length >= 2) {
+			map.addSource('walk-in', {
+				type: 'geojson',
+				data: {
+					type: 'Feature', properties: {},
+					geometry: { type: 'LineString', coordinates: walkIn }
+				}
+			});
+			map.addLayer({
+				id: 'walk-in-casing',
+				type: 'line',
+				source: 'walk-in',
+				paint: { 'line-color': mapOverlayOutline(darkBasemap), 'line-width': 6, 'line-opacity': 0.25 },
+				layout: { 'line-join': 'round', 'line-cap': 'round' }
+			});
+			// Dashed, so the walk reads apart from the course by shape and
+			// not by colour. A butt cap keeps the gaps open.
+			map.addLayer({
+				id: 'walk-in-line',
+				type: 'line',
+				source: 'walk-in',
+				paint: { 'line-color': mapTrackLine(darkBasemap), 'line-width': 3, 'line-dasharray': [1.5, 1.5] },
+				layout: { 'line-join': 'round', 'line-cap': 'butt' }
+			});
+		}
+
 		map.addSource('trace', {
 			type: 'geojson',
 			lineMetrics: true,
@@ -851,6 +882,7 @@
 	/// this list rather than listed beside it, so a new layer over an existing
 	/// source needs no second edit -- only a new source does.
 	const OWNED_SOURCE_IDS = [
+		'walk-in',
 		'trace',
 		'distance-markers',
 		'route-markers',
@@ -973,8 +1005,9 @@
 		if (trackCoords.length > 0) {
 			// Reduce, don't spread: `Math.min(...lngs)` throws RangeError past
 			// ~110k args and an ultra track is ~180k points.
-			const lng = minMax(trackCoords.map((c) => c[0]));
-			const lat = minMax(trackCoords.map((c) => c[1]));
+			const fitted = walkIn ? [...trackCoords, ...walkIn] : trackCoords;
+			const lng = minMax(fitted.map((c) => c[0]));
+			const lat = minMax(fitted.map((c) => c[1]));
 			if (lng && lat) {
 				trackBounds = [
 					[lng.min, lat.min],

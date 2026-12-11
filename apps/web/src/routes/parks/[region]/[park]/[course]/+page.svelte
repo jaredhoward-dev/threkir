@@ -64,10 +64,8 @@
 		courseBoxGates,
 		courseBoxInstruction,
 		courseKeyKinds,
-		finishesAtStart,
 		type CourseKeyKind,
 	} from '#lib/parks/course_map.ts';
-	import { gateBoxParts } from '#lib/races/course_gates.ts';
 	import { COURSE_JUMP_MAX_ZOOM, courseJumps, type CourseJumpTarget } from '#lib/parks/course_jump.ts';
 	import { PUBLIC_MAPTILER_KEY } from '$app/env/public';
 	import { basemapIsDarkFromEnv } from '#lib/routes/map-style.svelte.ts';
@@ -84,6 +82,7 @@
 	import RecordInAppNote from '#lib/components/RecordInAppNote.svelte';
 	import ParkCourseRouteGuide from '#lib/components/parks/ParkCourseRouteGuide.svelte';
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
+	import { boundsWithWalk, parseWalkIn } from '#lib/parks/walk_in.ts';
 	import ParkCourseReportDialog from '#lib/components/parks/ParkCourseReportDialog.svelte';
 	import BoardFlagDialog from '#lib/components/parks/BoardFlagDialog.svelte';
 	import { canFlagEntry } from '#lib/parks/flag_time.ts';
@@ -176,27 +175,20 @@
 		})),
 	);
 
-	// Where the course starts and finishes, as the matcher times it: its line
-	// centres, else the ends of the drawn line. A closed course invites nobody
-	// to it.
-	const ends = $derived(
-		course && courseOffersWayfinding(course.status)
-			? courseEnds({
-					line: mapTrack,
-					startGate: { lat: course.segment.start_gate_lat, lng: course.segment.start_gate_lng },
-					endGate: { lat: course.segment.end_gate_lat, lng: course.segment.end_gate_lng },
-					shape: course.course_shape,
-				})
-			: null,
-	);
-
 	// The stored start and finish lines, drawn as a green start box and a red
 	// finish box (one start box when they share a spot) with one plain sentence; null when the segment lacks either,
 	// and the page shows its pins as before.
 	const boxGates = $derived(course ? courseBoxGates(course.segment) : null);
-	// A start and finish at one spot (a loop, an out-and-back) are one box; a
-	// point-to-point's two.
-	const boxesShared = $derived(boxGates ? gateBoxParts(boxGates.start, boxGates.finish).layout === 'shared' : false);
+	// Where the course starts and finishes, as the matcher times it: its line
+	// centres, else the ends of the drawn line; one place where the map draws
+	// one box or one pin for both. A closed course invites nobody to it.
+	const ends = $derived(
+		course && courseOffersWayfinding(course.status) ? courseEnds({ line: mapTrack, gates: boxGates }) : null,
+	);
+	// The walk from the car park or the trail's beginning to the start line,
+	// for a lap race whose start sits up its lead-in (issue #1584).
+	const walkIn = $derived(ends ? parseWalkIn(course?.walk_in) : null);
+	const walkInLine = $derived(walkIn?.line ?? null);
 	// What the map marks for the checkpoints: an out-and-back's last one is the
 	// turn, and checkpoints close enough to hide each other share a marker.
 	const marks = $derived(
@@ -213,12 +205,14 @@
 	// Where the map's jump-to controls take it: the start and finish tags on
 	// the map and their entries in the key (one Start and finish where they
 	// share a box), and the Whole course button among the zoom controls.
-	const jumps = $derived(courseJumps({ gates: boxGates, line: mapTrack, endsShared: finishesAtStart(mapTrack) }));
+	const jumps = $derived(courseJumps({ gates: boxGates, line: mapTrack }));
 	let runMap = $state<ReturnType<typeof RunMap>>();
 	let mapLoaded = $state(false);
 	function jumpMap(target: CourseJumpTarget) {
 		const jump = jumps.find((j) => j.target === target);
-		if (jump) runMap?.jumpTo(target, jump.bounds, target === 'course' ? undefined : COURSE_JUMP_MAX_ZOOM);
+		if (!jump) return;
+		if (target === 'course') runMap?.jumpTo(target, walkIn ? boundsWithWalk(jump.bounds, walkIn.line) : jump.bounds);
+		else runMap?.jumpTo(target, jump.bounds, COURSE_JUMP_MAX_ZOOM);
 	}
 	const courseJump = $derived(
 		jumps.length > 0
@@ -433,6 +427,7 @@
 		startBox: () => m('parks.legendStart'),
 		finishBox: () => m('parks.legendFinish'),
 		startFinishBox: () => m('parks.legendStartFinish'),
+		walkIn: () => m('parks.legendWalkIn'),
 		checkpoint: () => m('parks.legendCheckpoint'),
 		turnaround: () => m('parks.legendTurnAround'),
 		distance: () => (getUnit() === 'mi' ? m('parks.legendMileMarker') : m('parks.legendKmMarker')),
@@ -440,8 +435,9 @@
 	};
 	const legendItems = $derived<ParkMapLegendItem[]>(
 		courseKeyKinds({
-			boxes: !boxGates ? 'none' : boxesShared ? 'shared' : 'apart',
-			finishesAtStart: finishesAtStart(mapTrack),
+			gates: boxGates,
+			line: mapTrack,
+			walkIn: walkIn !== null,
 			checkpointMarkers: checkpointPins.length,
 			turnaround: turnaround !== null,
 			badgesShown,
@@ -538,7 +534,7 @@
 				{#if mapTrack.length >= 2}
 					<section class="map-block" aria-label={m('parks.courseMapLabel')}>
 						<div class="map-wrap">
-							<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} {courseOverview} {courseJump} bind:distanceBadgesShown={badgesShown} />
+							<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} walkIn={walkInLine} {courseOverview} {courseJump} bind:distanceBadgesShown={badgesShown} />
 						</div>
 						<ParkMapLegend items={legendItems} testid="park-course-legend" />
 						{#if boxInstruction}
@@ -865,6 +861,7 @@
 							{ends}
 							gettingThere={routeGuide?.gettingThere ? { text: routeGuide.gettingThere, lang: routeGuide.lang } : null}
 							primary
+							{walkIn}
 							testidPrefix="park-course"
 						/>
 					</div>

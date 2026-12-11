@@ -16,7 +16,7 @@
 	import { DIFFICULTY_LABEL, SHAPE_LABEL, courseCredit, labelKey } from '#lib/parks/park_labels.ts';
 	import { courseLapsChip, courseShapeShown } from '#lib/parks/park_course_distance.ts';
 	import { fmtCourseDistance } from '#lib/parks/course_distance_format.ts';
-	import { finishesAtStart } from '#lib/parks/course_map.ts';
+	import { startFinishShareSpot } from '#lib/races/course_gates.ts';
 	import {
 		buildCourseJsonLd,
 		buildCourseShareCanonical,
@@ -50,24 +50,16 @@
 	const difficultyKey = $derived(labelKey(DIFFICULTY_LABEL, course?.difficulty));
 	const credit = $derived(courseCredit(course?.attribution, course?.geometry_source));
 	let chartHoverIdx = $state<number | null>(null);
-	// Where the course starts, the point its own page gives: its start line's
-	// centre, else the first point of the line drawn here. A closed course
+	// Where the course starts and finishes: the ends of the line drawn here,
+	// where this map puts its pins (the public lookup carries no timing
+	// lines, and a course's line ends on their centres). A closed course
 	// invites nobody to it.
-	const ends = $derived(
-		course && courseOffersWayfinding(course.status)
-			? courseEnds({
-					line: track,
-					startGate: course.segment.start_gate,
-					endGate: course.segment.end_gate,
-					shape: course.course_shape,
-				})
-			: null,
-	);
+	const ends = $derived(course && courseOffersWayfinding(course.status) ? courseEnds({ line: track }) : null);
 	// Checkpoints are not on the public lookup, so this key names only what
 	// the share map draws: the start and finish, the distance badges and the
 	// direction arrows.
 	const legendItems = $derived.by<ParkMapLegendItem[]>(() => {
-		const items: ParkMapLegendItem[] = finishesAtStart(track)
+		const items: ParkMapLegendItem[] = startFinishShareSpot({ line: track })
 			? [{ kind: 'startFinish', label: m('parks.legendStartFinish') }]
 			: [
 					{ kind: 'start', label: m('parks.legendStart') },

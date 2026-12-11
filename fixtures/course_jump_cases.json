@@ -31,7 +31,6 @@
      "lng": -0.1
     }
    ],
-   "endsShared": false,
    "jumps": [
     {
      "target": "start",
@@ -96,7 +95,6 @@
      "lng": -75
     }
    ],
-   "endsShared": true,
    "jumps": [
     {
      "target": "startFinish",
@@ -148,7 +146,6 @@
      "lng": 151.2
     }
    ],
-   "endsShared": true,
    "jumps": [
     {
      "target": "startFinish",
@@ -196,7 +193,6 @@
      "lng": -0.1
     }
    ],
-   "endsShared": false,
    "jumps": [
     {
      "target": "start",
@@ -240,7 +236,6 @@
      "lng": 2.36
     }
    ],
-   "endsShared": false,
    "jumps": [
     {
      "target": "start",
@@ -288,7 +283,6 @@
      "lng": 2.3501
     }
    ],
-   "endsShared": true,
    "jumps": [
     {
      "target": "startFinish",
@@ -327,7 +321,6 @@
      "lng": 2.36
     }
    ],
-   "endsShared": false,
    "jumps": [
     {
      "target": "start",
@@ -380,7 +373,6 @@
      "lng": -0.1
     }
    ],
-   "endsShared": false,
    "jumps": []
   }
  ]

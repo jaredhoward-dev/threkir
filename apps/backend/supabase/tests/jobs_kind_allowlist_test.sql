@@ -48,7 +48,7 @@
 
 begin;
 
-select plan(29);
+select plan(30);
 
 -- The one list: each row is both an INSERT the CHECK must accept and a
 -- kind the CHECK must admit. The payloads are representative of what the
@@ -106,7 +106,8 @@ insert into job_kind (kind, payload) values
   ('dm_image_orphan_sweep', jsonb_build_object('paths', jsonb_build_array('user/image.jpg'))),
   ('duration_repair',      jsonb_build_object('run_id', gen_random_uuid(),
                                               'user_id', gen_random_uuid())),
-  ('health_hr_erase',      jsonb_build_object('user_id', gen_random_uuid()));
+  ('health_hr_erase',      jsonb_build_object('user_id', gen_random_uuid())),
+  ('course_line_survey',   jsonb_build_object('course_id', gen_random_uuid()));
 
 -- (1) Accepted kinds round-trip cleanly. We're not asserting any particular
 -- id; just that the INSERT doesn't throw. One TAP line per fixture row,

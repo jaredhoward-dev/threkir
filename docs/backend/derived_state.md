@@ -504,6 +504,13 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   track, the effort time the `segments` matcher computes
   (`computeGlobalSegmentEfforts`, with a park course's checkpoints), and in
   `run_track_extents` the extent of the track that was scored.
+- **The pass's end:** `run_track_extents.courses_scored_at` is stamped by
+  `record_park_course_attempts` for the same `track_version`, an empty attempt
+  list included. It is a completion marker, not a cache of a query, so there
+  is nothing to recompute. The owner reads it through
+  `run_park_courses_scored`: true when `courses_scored_at >= scored_at`, or
+  when `scored_at` is over five minutes old; a rewritten track reads false
+  until its own pass (decisions § 2927).
 - **Authoritative recompute:** the owner's stored track (plus the smoothed
   sidecar the run's metadata names for those bytes), scored against
   `global_segments_in_bbox(extent, 50 m)` minus courses whose checkpoints do not

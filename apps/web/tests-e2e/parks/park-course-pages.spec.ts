@@ -313,7 +313,10 @@ test.describe('park course pages', () => {
 		await expect(getDirections).toHaveText(/Get directions to the start/);
 		await expect(getDirections).toHaveAttribute('href', /destination=37\.40000%2C-78\.37000/);
 		await expect(page.getByTestId('park-course-ends-coordinates')).toHaveCount(0);
-		await expect(page.getByTestId('park-course-ends-startFinish-coords')).toBeVisible();
+		// Two boxes on the map are two rows here, never one "Start and finish".
+		await expect(page.getByTestId('park-course-ends-start-coords')).toHaveText('37.40000, -78.37000');
+		await expect(page.getByTestId('park-course-ends-finish-coords')).toHaveText('37.40898, -78.37000');
+		await expect(page.getByTestId('park-course-ends-startFinish')).toHaveCount(0);
 
 		// One callout: safety first, the give-way note this shared course
 		// carries, the park-permit line every course carries, the lines the
@@ -388,7 +391,7 @@ test.describe('park course pages', () => {
 		expect(board.y, 'the board is under the map').toBeGreaterThan(legend.y);
 	});
 
-	test('the course page gives its start and finish to copy and get directions to; a loop gives one point', async ({
+	test('the course page gives its start and finish to copy and get directions to; one box gives one point', async ({
 		page,
 		context,
 		baseURL,
@@ -416,12 +419,14 @@ test.describe('park course pages', () => {
 		const toFinish = ends.getByRole('link', { name: 'Directions to the finish', exact: true });
 		await expect(toFinish).toHaveAttribute('href', /destination=37\.40898%2C-78\.38000/);
 
-		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
-		const loop = page.getByTestId('park-course-ends');
-		await expect(loop.getByTestId('park-course-ends-startFinish')).toContainText('Start and finish', { timeout: 15_000 });
-		await expect(loop.getByTestId('park-course-ends-startFinish').getByRole('link')).toHaveCount(0);
-		await expect(loop.getByTestId('park-course-ends-start')).toHaveCount(0);
-		await expect(loop.getByRole('button', { name: 'Copy start and finish coordinates' })).toBeVisible();
+		// The half's lines share a spot, so its map draws one box and this
+		// block gives one row.
+		await page.goto(`/parks/us-va/${PARK_SLUG}/half`);
+		const shared = page.getByTestId('park-course-ends');
+		await expect(shared.getByTestId('park-course-ends-startFinish')).toContainText('Start and finish', { timeout: 15_000 });
+		await expect(shared.getByTestId('park-course-ends-startFinish').getByRole('link')).toHaveCount(0);
+		await expect(shared.getByTestId('park-course-ends-start')).toHaveCount(0);
+		await expect(shared.getByRole('button', { name: 'Copy start and finish coordinates' })).toBeVisible();
 	});
 
 	test('a failed read of one course says so about the course, and Retry loads it', async ({ page }) => {

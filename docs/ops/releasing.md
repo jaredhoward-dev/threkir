@@ -495,7 +495,7 @@ For the AWS-side deploy + rotation flows (preflight, orchestrated apply, sops bo
 | `SUPABASE_ACCESS_TOKEN` | CLI personal access token |
 | `SUPABASE_PROJECT_REF` | target project's ref (e.g. `abcd1234xyz`) |
 | `SUPABASE_DB_URL` | Session-pooler connection string; the migration apply and the production state sync both use it, with its password stripped |
-| `SUPABASE_DB_PASSWORD` | Postgres password the migration apply and the production state sync authenticate with (`PGPASSWORD`) |
+| `SUPABASE_DB_PASSWORD` | Postgres password the migration apply and the production state sync authenticate with (`PGPASSWORD`); also read by `scripts/parks/survey_pull.mjs` on the operator's machine (decisions § 2929) |
 | `SENTRY_DSN` | Sentry backend project DSN. Set via `supabase secrets set` against the linked project; the EFs' `_shared/sentry.ts` no-ops when unset. |
 | `APP_RELEASE` | `backend@<version>` tag for Sentry release tagging. Set alongside `SENTRY_DSN` via `supabase secrets set`. |
 

@@ -662,7 +662,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1007 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1008 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1266,7 +1266,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1124 tests across 116 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1155 tests across 118 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1604,7 +1604,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,795 declared tests across 719 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,806 declared tests across 721 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3221,11 +3221,11 @@ Migration `20271116002390`: derived lines on a straight route, a loop and a rout
 
 Migration `20271222002472` ([decisions § 2472](../architecture/decisions.md)): `private.course_finish_lap_count` on a closed lap raced round(D / G) times (3, and 2 for 2.4 laps), an open route and a route whose last point does not come back to its first (none), three laps drawn (3, with or without a distance), and no count for a single loop, a straight route, no route, no finish line or a lap under 50 m; Arm freezing the lap course's count and none for a routeless course; the CHECK refusing a count under 2; a closed lap with its start line 300 m off (none) and on the finish (5); a closed lap counted around the loop with its own line and an organiser's 10 m and 25 m past the route's end (3 each); and `private.backfill_race_lap_counts` filling an armed copy and leaving a running one and one whose course moved.
 
-### `apps/web/src/lib/races/course_gates.test.ts` — 16 tests
+### `apps/web/src/lib/races/course_gates.test.ts` — 17 tests
 
 The TS reader of `fixtures/course_gates_cases.json`, one test per section plus the section and constant checks: bearing normalisation, the half-width clamp, a line read off a row, bearings, line ends, the arrow tip, a line against a route, the editor's warnings and every row of the Arm preflight table under all three start modes.
 
-### `apps/mobile_android/test/course_gates_test.dart` — 16 tests
+### `apps/mobile_android/test/course_gates_test.dart` — 17 tests
 
 The Dart half of the pair above, same case table.
 
@@ -3304,6 +3304,14 @@ Pins migration `20280108081455` (issue #1455, decisions § 2616). The owner chan
 ### `apps/backend/supabase/tests/catalogue_effort_rescore_test.sql` — 16 tests
 
 Pins migration `20280108111455` (issue #1455, decisions § 2621). `private.requeue_catalogue_effort_rescore` on its default dry run counts one job per run with a track and a catalogue effort (two efforts on one run count once; a run whose `segment_match` job is already queued, one with no track and one with no effort count nothing), the same count with one run per batch, and writes no job; a live run queues exactly that many rows, with the triggers' payload, none twice, and a second live run queues nothing; a batch size below 1 is refused; no API role can execute it, its search_path is pinned, and no function body, trigger or cron job calls it. Counts are measured from a baseline taken before the fixtures, since `seed.sql` holds efforts too.
+
+### `apps/web/tests-e2e/parks/park-course-ends.spec.ts` — 8 tests
+
+Whether a course's start and finish read as one place or two (issue #1584, decisions § 2926) on the three pages that say so, over four planted courses in one park: ends 556 m apart, an out-and-back, a loop that comes back in facing the way it left, and a loop whose two derived lines sit on one centre 90 degrees apart. The park course page (reads the timing lines): ends apart are a Start row and a Finish row with their coordinates, Copy buttons, Get directions to the start and Directions to the finish, a start box and a finish box in the key and the green-box-to-red-box sentence; the out-and-back and the same-way loop are one Start and finish row, one link, one box in the key and the start-box sentence; the angled loop is two rows at the same coordinates under two boxes, two tags on the map and two key jumps, never one "Start and finish". The public share page, signed out (reads the drawn line): ends apart are two rows and a Start and a Finish pin in the key; all three closed lines, the angled loop included, are one row and one Start and finish pin. The park page (reads the drawn line): with no course picked the key names Start alone; a previewed course with ends apart has Start and Finish in the key, two pins on the map and Directions to the start at the start; each closed line has one Start and finish key entry and one pin. Eight declarations, 13 cases at run time (three are loops over courses).
+
+### `apps/web/tests-e2e/parks/park-course-walk-in.spec.ts` — 3 tests
+
+The walk to a course's start on the park course page (issue #1584, decisions § 2928), over three planted courses in one park: a walk that begins at a car park reads "Park in the car park, then walk ... along the trail from where it begins to the start.", its button is Get directions to the car park ending at the car park, and the map key gains Walk to the start; a walk with no car park reads "From where the trail begins, walk ... along it to the start." with Get directions to the trail ending at the walk's first point; a course with no walk has no sentence, no key entry and Get directions to the start at the start line. The dashed line on the map is not asserted.
 
 ### `apps/web/tests-e2e/parks/park-course-real-run.spec.ts` — 1 test
 

@@ -230,6 +230,20 @@
     "type": "Point",
     "coordinates": [-84.449271,33.91766]
    }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "walk_in",
+    "distance_m": 23
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [-84.443555,33.924438],
+     [-84.443631,33.924241]
+    ]
+   }
   }
  ]
 }

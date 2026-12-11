@@ -6601,6 +6601,17 @@ class ApiClient {
     ];
   }
 
+  /// Whether the server has scored one of the caller's own runs against park
+  /// courses for the track stored now (`run_park_courses_scored`, issue
+  /// #1584): its times and its attempts are both written. False for a run not
+  /// scored yet; throws on a failed read, so a caller never takes a failure
+  /// for "not scored".
+  Future<bool> fetchRunParkCoursesScored(String runId) async {
+    final data = await _client.rpc('run_park_courses_scored',
+        params: {'p_run_id': runId}, get: true);
+    return data == true;
+  }
+
   /// The signed-in runner's park course efforts started in `[start, end)`,
   /// each with its course and park, for the recap's park lines. Mirrors web
   /// `fetchRecapParkCourses`. Empty when signed out; throws on a failed read.

@@ -3645,6 +3645,44 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets(
+        'a loop whose lines meet at an angle is two boxes, two key entries '
+        'and two rows, never one of one and two of another', (
+      tester,
+    ) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(
+              startGate: (lat: 37.0, lng: -77.0, bearing: 153, halfWidth: 15),
+              endGate: (lat: 37.0, lng: -77.0, bearing: 191, halfWidth: 15),
+            ),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('park-course-boxes')), findsOneWidget);
+      expect(
+        find.byKey(const Key('park-course-legend-start-box')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('park-course-legend-finish-box')),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const Key('park-course-legend-start-finish-box')),
+        findsNothing,
+      );
+      expect(find.byKey(const Key('course-ends-start')), findsOneWidget);
+      expect(find.byKey(const Key('course-ends-finish')), findsOneWidget);
+      expect(find.byKey(const Key('course-ends-start-finish')), findsNothing);
+      await _unmount(tester);
+    });
+
     testWidgets('a point-to-point course names its start and its finish', (
       tester,
     ) async {

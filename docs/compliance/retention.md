@@ -104,7 +104,7 @@ reports purge. The reports purge and the route-photo orphan sweep each read a
 `private.feature_flags` gate; the reports one is on (`20271022000001`), and the
 route-photo sweep does nothing until its gate is. The park course month-close
 job also raises notices, and both its sweep and its notices wait on its
-`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other twenty-one live schedules are not retention
+`park_course_month_notices` gate (seeded off, `20271226041343`). The health backlog purge reads the `health_backlog_purge` gate, absent (off) and declared off in `ops/prod_config.json` until counsel signs off (decisions § 2514). The other twenty-two live schedules are not retention
 jobs and are excluded: `enqueue-token-refresh`, `build-direct-messages-body-trgm`
 (which builds the message-search index online and is a no-op once it exists), `enqueue-event-reminders`,
 `enqueue-workout-reminders`, `race-sessions-tick` (which creates, fires and
@@ -128,10 +128,12 @@ and updates flags, and deletes nothing), `close-park-courses-failing-runs`
 report for an admin — it updates the course and inserts a log row, a report
 and notices, and deletes nothing), `sync-park-course-seasons` (which sets a
 park course seasonal or open at the boundaries of its dated seasonal
-closures — it updates the course and inserts a log row, and deletes nothing) and `segment-effort-outlier-sweep` (which
+closures — it updates the course and inserts a log row, and deletes nothing), `segment-effort-outlier-sweep` (which
 runs the automatic outlier check on queued park course times and files a
 report for an admin — it deletes only the queue rows it has processed, never
-a time or a report). (`refresh-mv-weekly-mileage` is gone
+a time or a report) and `enqueue-course-line-surveys` (which queues the weekly
+course line survey jobs behind the default-off `park_course_line_survey` gate
+— it inserts jobs, and deletes nothing). (`refresh-mv-weekly-mileage` is gone
 entirely — `20270530_001` dropped the materialized view and unscheduled it.) Window tightening is a
 single-file edit to the function body. The `gdpr_dsar_closeouts_test.sql`
 pgtap suite pins the existence of `purge-stale-jobs`; the matching pins for

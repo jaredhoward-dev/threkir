@@ -365,6 +365,22 @@
     "type": "Point",
     "coordinates": [-79.904085,40.426612]
    }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "walk_in",
+    "distance_m": 55,
+    "car_park": {"lat":40.430217,"lng":-79.900609}
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [-79.900614,40.430608],
+     [-79.900718,40.430199],
+     [-79.900752,40.430122]
+    ]
+   }
   }
  ]
 }

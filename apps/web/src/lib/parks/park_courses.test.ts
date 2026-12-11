@@ -405,36 +405,49 @@ const line = [
 	{ lat: 37.41, lng: -77.59 },
 ];
 
+const lineGate = (lat: number, lng: number, bearingDeg: number) => ({ lat, lng, bearingDeg, halfWidthM: 15 });
+
 test('courseEnds: the first and last point of the line without timing lines', () => {
-	assert.deepEqual(courseEnds({ line, shape: 'point_to_point' }), {
+	assert.deepEqual(courseEnds({ line }), {
+		start: { lat: 37.39124, lng: -77.5762 },
+		finish: { lat: 37.41, lng: -77.59 },
+	});
+	assert.deepEqual(courseEnds({ line, gates: null }), {
 		start: { lat: 37.39124, lng: -77.5762 },
 		finish: { lat: 37.41, lng: -77.59 },
 	});
 });
 
-test('courseEnds: the timing line centres when the course has them, each on its own', () => {
+test('courseEnds: the timing line centres when the course has both lines', () => {
 	assert.deepEqual(
-		courseEnds({ line, startGate: { lat: 37.3913, lng: -77.5763 }, endGate: { lat: 37.4101, lng: -77.5901 } }),
+		courseEnds({ line, gates: { start: lineGate(37.3913, -77.5763, 10), finish: lineGate(37.4101, -77.5901, 10) } }),
 		{ start: { lat: 37.3913, lng: -77.5763 }, finish: { lat: 37.4101, lng: -77.5901 } },
 	);
-	assert.deepEqual(courseEnds({ line, startGate: { lat: 37.3913, lng: -77.5763 }, endGate: { lat: null, lng: null } }), {
-		start: { lat: 37.3913, lng: -77.5763 },
-		finish: { lat: 37.41, lng: -77.59 },
-	});
+	// Lines that share a spot are one place, wherever the drawn line ends.
+	assert.deepEqual(
+		courseEnds({ line, gates: { start: lineGate(37.3913, -77.5763, 10), finish: lineGate(37.3913, -77.5763, 190) } }),
+		{ start: { lat: 37.3913, lng: -77.5763 }, finish: null },
+	);
 });
 
-test('courseEnds: a loop, or two ends within 30 m, is one place', () => {
-	assert.deepEqual(courseEnds({ line, shape: 'loop' }), { start: { lat: 37.39124, lng: -77.5762 }, finish: null });
+test('courseEnds: one place exactly where the map draws one box or one pin', () => {
 	// 0.0002 degrees of latitude is about 22 m; 0.0003 about 33 m.
 	const near = [line[0], line[1], { lat: 37.39144, lng: -77.5762 }];
-	assert.equal(courseEnds({ line: near, shape: 'out_and_back' })?.finish, null);
+	assert.equal(courseEnds({ line: near })?.finish, null);
 	const apart = [line[0], line[1], { lat: 37.39154, lng: -77.5762 }];
-	assert.deepEqual(courseEnds({ line: apart, shape: 'out_and_back' })?.finish, { lat: 37.39154, lng: -77.5762 });
+	assert.deepEqual(courseEnds({ line: apart })?.finish, { lat: 37.39154, lng: -77.5762 });
+	// A loop whose lines meet 38 degrees apart at one centre is drawn and
+	// timed as two boxes, so it has a start row and a finish row.
+	const closed = [line[0], line[1], line[0]];
+	assert.deepEqual(
+		courseEnds({ line: closed, gates: { start: lineGate(37.39124, -77.5762, 153), finish: lineGate(37.39124, -77.5762, 191) } }),
+		{ start: { lat: 37.39124, lng: -77.5762 }, finish: { lat: 37.39124, lng: -77.5762 } },
+	);
 });
 
 test('courseEnds: no line and no timing lines has nothing to give', () => {
 	assert.equal(courseEnds({ line: [] }), null);
-	assert.deepEqual(courseEnds({ line: [], startGate: { lat: 1, lng: 2 }, endGate: { lat: 1, lng: 2 } }), {
+	assert.deepEqual(courseEnds({ line: [], gates: { start: lineGate(1, 2, 0), finish: lineGate(1, 2, 0) } }), {
 		start: { lat: 1, lng: 2 },
 		finish: null,
 	});

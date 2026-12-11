@@ -195,6 +195,21 @@ decisions § 2383.
   segment pages (web and mobile) read it through `fetchParkCourseCredit` and
   show it once under the description; the `/share/course` lookup carries it with
   `laps`.
+- **`walk_in`** (jsonb, nullable; migration `20280131140000`, issue #1584,
+  decisions § 2928): the walk from the trailhead to the start line of a lap
+  race, whose start sits part way up its lead-in (270 m up it for the Cold
+  Harbor 5K). `{ "line": [[lng, lat], ...], "distance_m": 270, "car_park":
+  { "lat": .., "lng": .. } | null }`: `line` runs from the trailhead (the
+  lead-in's first node) to the start line, `distance_m` is the walk along the
+  trail in whole metres, and `car_park` is the nearest public car park within
+  150 m of the trailhead that the snapshot's `course_ends` lists, null when
+  there is none (the trailhead, `line[0]`, is then where to arrive). Null for
+  a course that starts within 20 m of its trailhead and for every trail,
+  out-and-back and point-to-point course, which have no lead-in. The build
+  writes it (`scripts/parks/lib/walk_in.mjs`), the load stores it, and the
+  course row carries it to any reader. The web course page draws it (see The
+  pages); the phone's course page, the Run tab and the recording map are
+  still owed (#1584).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -673,13 +688,41 @@ attempt card either). The owner's run detail now shows one line in that gap.
   this run and the pass held. `computeGlobalSegmentEffortsForRun` returns
   `{ ok, inserted }`, `RunSegmentEfforts` hands `onscored(runId, ok)` to the
   page whether the pass returned or threw, and the page keeps the outcome with
-  the run id the scorer ran for. The phone has no signal that the server job
-  ran, so `courseTimeTreatedAsScored` (`course_timing_note.dart`) takes the
-  web scorer's `global_segments_scored_count` stamp when the run carries one
-  and otherwise stops calling it pending 24 hours after the run ended
-  (`courseRunEndedAt`: the later of start plus duration and the last fix's
-  own time, since a recording's duration leaves out its pauses). A scored run
-  with no time and no attempt shows no line.
+  the run id the scorer ran for. The phone asks the server
+  (`run_park_courses_scored`, below) and ends the line when it says yes; it
+  also takes the web scorer's `global_segments_scored_count` stamp when the
+  run carries one. A scored run with no time and no attempt shows no line.
+- **The server's fact (issue #1584, decisions § 2927, migration
+  `20280131130000`).** The scoring pass (`segment-match`) writes a run's times
+  through `record_segment_match`, which stamps
+  `run_track_extents.scored_at`, and then its attempts through
+  `record_park_course_attempts`, which now stamps
+  `run_track_extents.courses_scored_at` for the same bytes: the end of the
+  pass, an empty attempt list included, so "scored, matched no course" is
+  recorded too. The table has no client grant and both writers are
+  service-role only, so a client can neither forge nor clear the stamp.
+  `run_park_courses_scored(run)` is the owner's read (SECURITY DEFINER, one
+  boolean, false for anyone else's run). It answers true when the row is for
+  the track stored now and either `courses_scored_at >= scored_at`, or
+  `scored_at` is more than five minutes old. The second arm covers a pass
+  whose attempts write failed (the function logs that and still counts the
+  pass) and every run scored before the column existed, so no backfill is
+  needed. Going by `scored_at` alone would say scored in the gap between the
+  two commits, before the attempt card exists. A track rewritten since the
+  pass reads false until its own pass.
+- **The phone's backstop.** `courseTimeTreatedAsScored`
+  (`course_timing_note.dart`) takes the server's answer first; that read
+  gives up after four seconds (`kCourseScoredReadTimeout`) and then counts as
+  unknown, because the times and attempts reads wait on it. With no yes
+  (the answer is no, or the read failed, or the backend predates the
+  function) it still stops calling the time pending 24 hours after the run
+  ended (`kCourseTimePendingWindow`; `courseRunEndedAt` is the later of start
+  plus duration and the last fix's own time, since a recording's duration
+  leaves out its pauses). That is no longer how a scored run is recognised:
+  it is for a run the server never records a pass for, because its track is
+  unreadable or the pass never ran, where "on its way" would otherwise stay
+  for good. The phone reads the answer before the times and attempts it
+  vouches for, and only for a run whose hint is `started` or `finished`.
 - **What a pass that held means.** `ok` is false when a read the efforts
   depend on failed (the run row, the candidates, the checkpoints, the stored
   efforts) or the efforts' own delete or write failed. The bookkeeping is not
@@ -702,7 +745,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   pair carries no failed state). Retry puts the line back to pending until
   the new pass ends.
 - **The phone keeps looking.** While its line says pending,
-  `RunParkCourseAttempts` reads the times and attempts again every 30 s
+  `RunParkCourseAttempts` reads the server's answer, the times and the
+  attempts again every 30 s
   (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
   when the line is no longer pending and on dispose. When a later read finds
   the time or an attempt it tells run detail, which has the chips read again,
@@ -716,10 +760,13 @@ attempt card either). The owner's run detail now shows one line in that gap.
 - **Open.** A course is known only through what the recorder wrote, so a run
   that carries a time on one course and never started another says nothing
   about the second. A run saved by crash recovery writes no `course_timing`.
-  A runner who never opens the run on the web, and whose run the server
-  scored with no effort and no attempt, reads "not ready yet" for up to 24
-  hours: the durable fix is a server-written "scored" signal on the run, which
-  needs a migration. `course_timing` is owner-only: migration
+  A run whose track the server cannot read, or whose pass never runs, still
+  reads "not ready yet" on the phone for up to 24 hours (the backstop above);
+  the pass records nothing for it, so there is no fact to read. Web run
+  detail still goes by its own on-view scorer and does not read
+  `run_park_courses_scored`: its pass is a fact already, and reading the
+  server's answer there needs the attempts read ordered after it.
+  `course_timing` is owner-only: migration
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
 
@@ -1563,7 +1610,7 @@ platforms:
   so the boxes are the most visible marks at the whole-course zoom; the tags replace the start and
   finish pins, and the key names the boxes ("Start", "Finish"). Where the
   lines share a spot (`gatesShareSpot`: centres within 10 m, facing within
-  20° of the same or opposite way), a loop or an out-and-back, there is one
+  20° of the same or opposite way), most loops and every out-and-back, there is one
   box: the start colour, centred on the start line (5 m behind it, 5 m
   ahead), its line chequered like the finish edge, with one "Start and
   finish" tag in the same colour and one "Start and finish" key entry. Never
@@ -1591,6 +1638,25 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
+- **The walk to the start** (web only so far; issue #1584, decisions § 2928):
+  when the course stores a `walk_in` (see Model), the web course map draws it
+  as a dashed line from where the runner arrives to the start, under the solid
+  course line and in the same colour, so it reads apart by its dashes and not
+  by colour (`RunMap`'s `walkIn`); the entrance fit and the Whole course jump
+  both keep it in view (`boundsWithWalk`), and the key gains "Walk to the
+  start" with a dashed swatch (`courseKeyKinds`' `walkIn`). Under Getting
+  there, `CourseEndsBlock` adds one sentence, with the distance in the
+  reader's unit: "Park in the car park, then walk 270 m along the trail from
+  where it begins to the start." when the walk has a car park, else "From
+  where the trail begins, walk 270 m along it to the start." The directions
+  button then ends at the car park ("Get directions to the car
+  park") or at the walk's first point ("Get directions to the trail") in
+  place of the start line. `parseWalkIn` (`apps/web/src/lib/parks/walk_in.ts`)
+  reads the stored value and returns null for anything malformed, so the page
+  falls back to what it showed before. A closed course shows none of it, as
+  it shows no Getting there. Still owed: the phone's course page (with which
+  `parseWalkIn` becomes a parity pair), the Run tab, the recording map and the
+  `/share/course` page, whose lookup does not carry the column.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it
@@ -1620,12 +1686,18 @@ platforms:
   says so in a top banner); a separate finish also has a Directions action
   that opens the maps app at the point, as the block's button does for the
   start, through the Drive this course hand-off's `mapsStartUrl` (Google
-  Maps on web and Android, Apple Maps on iOS). A loop, or a course whose two
-  ends are within 30 m (the map key's start-and-finish distance), has one
-  "Start and finish" row. The points come from `courseEnds` in the
-  `park_courses` parity pair: the centre of the segment's start and end lines
-  when it has them, the points the matcher times from, else the first and
-  last point of the drawn line. A web race page with a linked course shows
+  Maps on web and Android, Apple Maps on iOS). There is one "Start and finish"
+  row exactly when the map draws one box, or one pin, for both: one rule,
+  `startFinishShareSpot` in the `course_gates` pair, decides it for the
+  boxes, the key, the jump controls and this block (decisions § 2926). With
+  both lines it is `gatesShareSpot`, the rule the matcher times by; without
+  them, the drawn line's ends within 30 m. A loop whose two lines meet at one
+  centre more than 20° apart is drawn and timed as two boxes, so it has a
+  Start row and a Finish row with the same coordinates (four catalogue loops
+  today, named in `course_map.test.ts`). The points come from `courseEnds` in
+  the `park_courses` parity pair: the centres of the segment's start and end
+  lines when it has both, the points the matcher times from, else the first
+  and last point of the drawn line. A web race page with a linked course shows
   the same block from the line it already draws (`fetchPublicRoute`, the
   privacy-clipped line for anyone but the route's owner), so it gives no point
   the map does not show. The mobile race page draws no course line, so it
@@ -2388,8 +2460,8 @@ the stretch replaces that way's own geometry between them.
 A course line traced from OSM can sit metres off the ground (Cold Harbor's
 5 km, 2026-12-08), and the runs recorded on a course show where. Issue
 [#1588](https://github.com/jaredhoward-dev/threkir/issues/1588) measures
-rather than corrects: `surveyCourseLine` in
-`apps/web/src/lib/segments/course_line_survey.ts` walks a line in 10 m
+rather than corrects: `Survey` in
+`apps/job_worker/internal/linesurvey/survey.go` walks a line in 10 m
 stations and gives, per station, the distinct runners, the median sideways
 offset (negative left, positive right of the drawn direction) and its
 interquartile range, over one track per runner with fixes reported worse than
@@ -2400,9 +2472,49 @@ aggregates in `scripts/parks/catalogue/<region>/<park>/line_survey.json` and
 lists the stretches of 50 m or more where five or more runners agree, within
 6 m of each other, that the ground is 4 m or more to one side, with a map
 link to each ([scripts/parks/README.md § Line survey](../../scripts/parks/README.md#line-survey),
-decisions § 2893). The helper has no mobile twin: only the server job calls
-it. The table, the job kind and its default-off flag and `survey_pull.mjs`
-are tracked on the issue; the privacy review gates the flag.
+decisions § 2893). The helper lives in the job worker alone: only the
+`course_line_survey` job calls it. The privacy review gates the flag.
+
+The operator pulls the stored aggregates into those files with
+`node scripts/parks/survey_pull.mjs [--dry-run] [--region us-va] [--park <slug>]`,
+on the operator's machine, with `SUPABASE_DB_URL` and `SUPABASE_DB_PASSWORD`
+in the environment (the connection the release's database steps use; the
+password goes to `psql` as `PGPASSWORD` and is never printed or written). It
+runs one read-only transaction, writes one `line_survey.json` per park and
+nothing else, commits nothing and prints counts only. Only a survey filed
+under the course's current line version and matcher version is written; one
+measured on an earlier line or matcher is skipped and counted, and a park
+whose file no longer has a current survey is rewritten with no courses. The
+file carries no time of the pull, so a second pull with nothing new is no
+diff. `--local` reads the local stack instead
+([scripts/parks/README.md § Pulling the surveys](../../scripts/parks/README.md#pulling-the-surveys)).
+
+The stored half is migrations `20280131120000`, `20280131120100` and
+`20280131120200` (decisions § 2925):
+
+- **Public runs only.** `course_line_survey_source(course)` hands the worker
+  one run per runner, their most recent effort that counts on a board, and
+  only where the owner made the run public. A private run is never read. The
+  worker cuts the owner's privacy zones out of the track before measuring.
+- **A floor of five.** A station is stored only with five or more distinct
+  runners. `record_course_line_survey` drops a station under that, and the
+  table's own CHECK (`runners >= 5`) refuses one from any other writer. A
+  course is not queued at all until five runners qualify.
+- **Aggregates only.** `park_course_line_surveys` holds, per course, matcher
+  version, line version (the md5 of the stored polyline) and station: the
+  runner count, the median offset, the spread and when it was surveyed. No run
+  id, no user id, no fix. RLS is on with no policy and no client grant: anon
+  and signed-in callers read nothing, and nothing in the apps shows it.
+- **Flag off.** Job kind `course_line_survey` (payload `{course_id}`) is
+  queued by the weekly `enqueue-course-line-surveys` cron (Monday 05:17 UTC,
+  every open course) and by a new board-counted effort on a public run, an
+  hour later, one queued job per course. All of it reads `private.feature_flags` `park_course_line_survey`,
+  seeded off and off in `apps/backend/ops/prod_config.json`: with it off
+  nothing is queued, the source returns null and the write stores nothing.
+  Turning it on is the pre-deploy item below.
+
+pgTAP `park_course_line_surveys_test.sql` pins the gate, the floor, the
+one-run-per-runner public source and the grants.
 
 ### Line corrections
 
@@ -2724,6 +2836,12 @@ These gate going live, not the code:
       (`reviews/legal-park-course-permit.md`), conditional on the notices
       and Terms wording under *Wording and safety*.
 - [ ] Attribution checked on each loaded course's page and GPX export.
+- [ ] Line survey (issue #1588, decisions § 2925): privacy review with the
+      CISO or security analyst, and counsel, of deriving a course line from
+      members' public tracks (public runs only, privacy zones cut, five-runner
+      floor, aggregates only, one sentence in the privacy policy), then
+      `park_course_line_survey` on in `apps/backend/ops/prod_config.json`
+      with the sign-off link.
 - [ ] Owner check of the park course report defaults (decisions § 2449): the
       30-day contact-email retention, the hand reply in place of an
       acknowledgement email, and the caps (10 an hour per user or address,
@@ -2874,12 +2992,19 @@ These gate going live, not the code:
   problem with this course* (placement, a filed land-manager request, a
   rights-holder request held until it has an address, worded refusals).
 
+- One rule for a start and finish at one spot (decisions § 2926):
+  `startFinishShareSpot` over `fixtures/course_ends_cases.json` in
+  `course_gates.test.ts` and its Dart twin, and
+  `apps/web/src/lib/parks/course_map.test.ts`, which walks every course in
+  `scripts/parks/catalogue/` and fails when its boxes, key, jumps and ends
+  rows are not one place together or two together.
 - Start and finish points: `apps/web/src/lib/parks/park_courses.test.ts`
-  (`courseEnds`: line ends, line centres one by one, a loop or ends within
-  30 m as one place, nothing to give; `formatLatLng`'s order, decimals and
+  (`courseEnds`: line ends, line centres, one place exactly where the map
+  draws one box or one pin, nothing to give; `formatLatLng`'s order, decimals and
   no negative zero) and its Dart twin; Playwright
   `apps/web/tests-e2e/parks/park-course-pages.spec.ts` (the block, a copy and
-  its confirmation, the directions link, a loop's one row, a refused copy);
+  its confirmation, the directions link, two boxes' two rows, a shared box's
+  one row, a refused copy);
   Flutter `apps/mobile_android/test/park_courses_screen_test.dart` (a loop's
   one row copied to the clipboard with its banner and named copy button, a
   point-to-point course's two rows and its directions hand-off).

@@ -66,6 +66,7 @@ import { connectorSpecs, connectorWays, gateParkConnectors, gateParkRealignments
 import { buildRouteGuide } from './lib/route_guide.mjs';
 import { seasonalClosuresByCourse } from './lib/seasonal_closures.mjs';
 import { assertNoThirdPartyMarks } from './lib/third_party_marks.mjs';
+import { walkIn, walkInFeature } from './lib/walk_in.mjs';
 
 const METERS_PER_MILE = 1609.344;
 
@@ -366,6 +367,12 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 			waterways: snapshot.waterways?.ways,
 		});
 		const startFinish = { lat: waypoints[0].lat, lng: waypoints[0].lng };
+		const walk = walkIn({
+			leadIn: toPoints(leadIn, nodes),
+			startLineM: trimEachEndM,
+			start: startFinish,
+			ends: snapshot.course_ends?.ends,
+		});
 
 		const geojson = {
 			type: 'FeatureCollection',
@@ -395,6 +402,7 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 					properties: { kind: 'checkpoint', order: i + 1 },
 					geometry: { type: 'Point', coordinates: [c.lng, c.lat] },
 				})),
+				...(walk ? [walkInFeature(walk)] : []),
 			],
 		};
 		outputs.set(path.join(dir, `${race.slug}.geojson`), compactJson(geojson));
