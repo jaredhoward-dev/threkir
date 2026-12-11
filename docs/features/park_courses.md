@@ -673,13 +673,39 @@ attempt card either). The owner's run detail now shows one line in that gap.
   this run and the pass held. `computeGlobalSegmentEffortsForRun` returns
   `{ ok, inserted }`, `RunSegmentEfforts` hands `onscored(runId, ok)` to the
   page whether the pass returned or threw, and the page keeps the outcome with
-  the run id the scorer ran for. The phone has no signal that the server job
-  ran, so `courseTimeTreatedAsScored` (`course_timing_note.dart`) takes the
-  web scorer's `global_segments_scored_count` stamp when the run carries one
-  and otherwise stops calling it pending 24 hours after the run ended
-  (`courseRunEndedAt`: the later of start plus duration and the last fix's
-  own time, since a recording's duration leaves out its pauses). A scored run
-  with no time and no attempt shows no line.
+  the run id the scorer ran for. The phone asks the server
+  (`run_park_courses_scored`, below) and ends the line when it says yes; it
+  also takes the web scorer's `global_segments_scored_count` stamp when the
+  run carries one. A scored run with no time and no attempt shows no line.
+- **The server's fact (issue #1584, decisions § 2927, migration
+  `20280131130000`).** The scoring pass (`segment-match`) writes a run's times
+  through `record_segment_match`, which stamps
+  `run_track_extents.scored_at`, and then its attempts through
+  `record_park_course_attempts`, which now stamps
+  `run_track_extents.courses_scored_at` for the same bytes: the end of the
+  pass, an empty attempt list included, so "scored, matched no course" is
+  recorded too. The table has no client grant and both writers are
+  service-role only, so a client can neither forge nor clear the stamp.
+  `run_park_courses_scored(run)` is the owner's read (SECURITY DEFINER, one
+  boolean, false for anyone else's run). It answers true when the row is for
+  the track stored now and either `courses_scored_at >= scored_at`, or
+  `scored_at` is more than five minutes old. The second arm covers a pass
+  whose attempts write failed (the function logs that and still counts the
+  pass) and every run scored before the column existed, so no backfill is
+  needed. Going by `scored_at` alone would say scored in the gap between the
+  two commits, before the attempt card exists. A track rewritten since the
+  pass reads false until its own pass.
+- **The phone's backstop.** `courseTimeTreatedAsScored`
+  (`course_timing_note.dart`) takes the server's answer first. With no yes
+  (the answer is no, or the read failed, or the backend predates the
+  function) it still stops calling the time pending 24 hours after the run
+  ended (`kCourseTimePendingWindow`; `courseRunEndedAt` is the later of start
+  plus duration and the last fix's own time, since a recording's duration
+  leaves out its pauses). That is no longer how a scored run is recognised:
+  it is for a run the server never records a pass for, because its track is
+  unreadable or the pass never ran, where "on its way" would otherwise stay
+  for good. The phone reads the answer before the times and attempts it
+  vouches for, and only for a run whose hint is `started` or `finished`.
 - **What a pass that held means.** `ok` is false when a read the efforts
   depend on failed (the run row, the candidates, the checkpoints, the stored
   efforts) or the efforts' own delete or write failed. The bookkeeping is not
@@ -702,7 +728,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   pair carries no failed state). Retry puts the line back to pending until
   the new pass ends.
 - **The phone keeps looking.** While its line says pending,
-  `RunParkCourseAttempts` reads the times and attempts again every 30 s
+  `RunParkCourseAttempts` reads the server's answer, the times and the
+  attempts again every 30 s
   (`kCourseTimeRecheckInterval`), at most 20 times (ten minutes), stopping
   when the line is no longer pending and on dispose. When a later read finds
   the time or an attempt it tells run detail, which has the chips read again,
@@ -716,10 +743,13 @@ attempt card either). The owner's run detail now shows one line in that gap.
 - **Open.** A course is known only through what the recorder wrote, so a run
   that carries a time on one course and never started another says nothing
   about the second. A run saved by crash recovery writes no `course_timing`.
-  A runner who never opens the run on the web, and whose run the server
-  scored with no effort and no attempt, reads "not ready yet" for up to 24
-  hours: the durable fix is a server-written "scored" signal on the run, which
-  needs a migration. `course_timing` is owner-only: migration
+  A run whose track the server cannot read, or whose pass never runs, still
+  reads "not ready yet" on the phone for up to 24 hours (the backstop above);
+  the pass records nothing for it, so there is no fact to read. Web run
+  detail still goes by its own on-view scorer and does not read
+  `run_park_courses_scored`: its pass is a fact already, and reading the
+  server's answer there needs the attempts read ordered after it.
+  `course_timing` is owner-only: migration
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
 
