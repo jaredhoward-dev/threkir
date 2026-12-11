@@ -207,9 +207,9 @@ decisions § 2383.
   a course that starts within 20 m of its trailhead and for every trail,
   out-and-back and point-to-point course, which have no lead-in. The build
   writes it (`scripts/parks/lib/walk_in.mjs`), the load stores it, and the
-  course row carries it to any reader. The web course page draws it (see The
-  pages); the phone's course page, the Run tab and the recording map are
-  still owed (#1584).
+  course row carries it to any reader. The web course page and the
+  `/share/course` page draw it (see The pages); the phone's course page, the
+  Run tab and the recording map are still owed (#1584).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -1638,7 +1638,8 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
-- **The walk to the start** (web only so far; issue #1584, decisions § 2928):
+- **The walk to the start** (web only so far; issue #1584, decisions § 2928,
+  § 2932):
   when the course stores a `walk_in` (see Model), the web course map draws it
   as a dashed line from where the runner arrives to the start, under the solid
   course line and in the same colour, so it reads apart by its dashes and not
@@ -1654,9 +1655,14 @@ platforms:
   place of the start line. `parseWalkIn` (`apps/web/src/lib/parks/walk_in.ts`)
   reads the stored value and returns null for anything malformed, so the page
   falls back to what it showed before. A closed course shows none of it, as
-  it shows no Getting there. Still owed: the phone's course page (with which
-  `parseWalkIn` becomes a parity pair), the Run tab, the recording map and the
-  `/share/course` page, whose lookup does not carry the column.
+  it shows no Getting there. The `/share/course` page shows the same to a
+  visitor with no account: `share_course_lookup.ts` selects `walk_in` with the
+  course row and hands the page `parseWalkIn`'s reading, and the page gives it
+  to the same `RunMap`, `ParkMapLegend` and `CourseEndsBlock`, so the dashed
+  line, the key entry, the sentence and the directions button cannot differ
+  between the two pages. Its served text carries the sentence too (see SEO).
+  Still owed: the phone's course page (with which `parseWalkIn` becomes a
+  parity pair), the Run tab and the recording map.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it
@@ -1728,7 +1734,7 @@ platforms:
   inline.
 - **`/share/course/…`** takes the same distance label, laps chip, credit line,
   map key (without checkpoints, which the public lookup does not carry),
-  elevation profile and notices callout.
+  walk to the start, elevation profile and notices callout.
 
 **Phone map markers (issue #1508, decisions § 2663).** On mobile the parks
 map's markers are design B's one chip family (`ParksMap` in
@@ -2573,11 +2579,18 @@ canonicals onto it, and the sitemap lists every course
 "<course> at <park> — Threkir", a description with distance, shape, park and
 region that says *time trial* and never *race* (a closed course says so), and
 a `SportsActivityLocation` JSON-LD placed at the course start and contained
-in its `Park`.
+in its `Park`. A course with a walk to its start says so in the JSON-LD
+`description` and the served body's text, between the summary and the route
+guide (`buildCourseWalkInText`, decisions § 2932): the English catalogue's
+sentence with the distance in metric, "Park in the car park, then walk 270 m
+along the trail from where it begins to the start." The meta description, the
+line a search result shows, stays the course in a sentence. A closed course
+carries no walk, as it carries no guide.
 
 The page names the course and its park and never a runner.
-`share_course_lookup.ts` reads `park_courses` inner-joined to its park and
-catalogue segment and nothing else; the boards stay signed-in only, behind a
+`share_course_lookup.ts` reads `park_courses` (with its `walk_in`, catalogue
+geometry like the line itself) inner-joined to its park and catalogue segment
+and nothing else; the boards stay signed-in only, behind a
 link to the in-app course. The course map waits for an explicit consent tap.
 
 `/parks` and the park pages are anon-allowed (`+layout.svelte`) but stay CSR
@@ -3174,8 +3187,9 @@ These gate going live, not the code:
 - SEO: `share/share_course_meta.test.ts`, the course cases in
   `share_lookups_public.test.ts`, `sitemap.test.ts` and
   `share_entity_handler.test.ts`, and Playwright
-  `tests-e2e/share/course.spec.ts` (share page head and JSON-LD, the
-  not-found head, the in-app canonical, the course GPX download).
+  `tests-e2e/share/course.spec.ts` (share page head and JSON-LD, the walk to
+  the start from a car park and from where the trail begins, the not-found
+  head, the in-app canonical, the course GPX download).
 - Web: `data.test.ts` pins the scorer's fail-closed checkpoint read;
   Playwright `tests-e2e/parks/park-courses.spec.ts` covers the three pages, both
   boards and seasons, the signed-out view, a run that skips a checkpoint, the
