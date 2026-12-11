@@ -613,6 +613,14 @@ user logs**, not a fixed grid. The ordering algorithm:
 >   with `completed_run_id` set or `manually_completed`. Templates, abandoned
 >   plans and a paused plan's days from its `paused_at` are left out. Read
 >   beside the hero's plan states.
+> - **New accounts' first 7 days** (issue #1596, decisions § 2935) —
+>   `admin_new_account_activation_weeks()`: of the accounts created in each
+>   of the last 26 ISO weeks, how many, within 7 days of signing up, RSVP'd to
+>   an event, joined a club, saved a course or route, recorded a run, or did
+>   any of the four. This is the measure for the Near you section: compare the
+>   weeks before it ships with the weeks after. A week whose accounts have not
+>   all had their 7 days is marked "still counting" and shows counts with no
+>   share.
 >
 > `user_coach_usage` records no entry point, so the first number measures
 > Coach use as a whole, not the Home row against the sidebar or Messages; the

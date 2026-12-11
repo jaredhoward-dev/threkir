@@ -7,16 +7,20 @@
 		amIAdmin,
 		fetchCoachEngagementWeeks,
 		fetchNearYouSupply,
+		fetchNewAccountActivationWeeks,
 		fetchPlanCompletionWeeks,
 		type CoachEngagementWeek,
 		type NearYouSupply,
+		type NewAccountActivationWeek,
 		type PlanCompletionWeek,
 	} from '#lib/core/data.ts';
 	import { m as t, currentLocale } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import {
+		ACTIVATION_ACTIONS,
 		HOME_REDESIGN_DATE,
+		activationCells,
 		formatPct,
 		formatWeekStart,
 		isCurrentWeek,
@@ -31,10 +35,12 @@
 	let coachWeeks = $state<CoachEngagementWeek[]>([]);
 	let planWeeks = $state<PlanCompletionWeek[]>([]);
 	let supply = $state<NearYouSupply | null>(null);
+	let activationWeeks = $state<NewAccountActivationWeek[]>([]);
 	const now = new Date();
 
 	const coachEmpty = $derived(coachWeeks.every((w) => w.active_runners === 0));
 	const planEmpty = $derived(planWeeks.every((w) => w.scheduled_days === 0));
+	const activationEmpty = $derived(activationWeeks.every((w) => w.new_accounts === 0));
 
 	function weekLabel(weekStart: string): string {
 		return formatWeekStart(weekStart, currentLocale());
@@ -51,10 +57,11 @@
 	async function load() {
 		loadError = null;
 		try {
-			[coachWeeks, planWeeks, supply] = await Promise.all([
+			[coachWeeks, planWeeks, supply, activationWeeks] = await Promise.all([
 				fetchCoachEngagementWeeks(),
 				fetchPlanCompletionWeeks(),
 				fetchNearYouSupply(),
+				fetchNewAccountActivationWeeks(),
 			]);
 		} catch (e) {
 			loadError = t('admin.homeMetrics.loadFailed', { error: errorCopy(e, t, 'admin.homeMetrics.loadFailed') });
@@ -208,6 +215,61 @@
 					</div>
 				</section>
 			{/if}
+
+			<section class="card-elevated" aria-labelledby="home-metrics-activation-heading">
+				<h2 id="home-metrics-activation-heading">{t('admin.homeMetrics.activationHeading')}</h2>
+				<p class="muted hint">{t('admin.homeMetrics.activationHint')}</p>
+				<p class="muted hint">{t('admin.homeMetrics.activationOpenNote')}</p>
+				{#if activationEmpty}
+					<EmptyState
+						icon="person_add"
+						headingLevel={3}
+						title={t('admin.homeMetrics.activationEmpty')}
+						data-testid="home-metrics-activation-empty"
+					/>
+				{:else}
+					<div class="table-scroll">
+						<table data-testid="home-metrics-activation">
+							<thead>
+								<tr>
+									<th scope="col">{t('admin.homeMetrics.colWeek')}</th>
+									<th scope="col" class="num">{t('admin.homeMetrics.colNewAccounts')}</th>
+									{#each ACTIVATION_ACTIONS as action (action)}
+										<th scope="col" class="num">{t(`admin.homeMetrics.activation.${action}` as MessageKey)}</th>
+									{/each}
+								</tr>
+							</thead>
+							<tbody>
+								{#each activationWeeks as w (w.week_start)}
+									<tr
+										data-testid="home-metrics-activation-row"
+										data-week={w.week_start}
+										data-complete={w.complete}
+									>
+										<th scope="row">
+											{weekLabel(w.week_start)}
+											{#if !w.complete}
+												<span class="chip" data-testid="home-metrics-activation-open">
+													{t('admin.homeMetrics.activationOpen')}
+												</span>
+											{/if}
+										</th>
+										<td class="num">{w.new_accounts}</td>
+										{#each activationCells(w) as cell (cell.action)}
+											<td class="num" data-action={cell.action}>
+												{cell.count}
+												{#if cell.pct !== null}
+													<span class="pct share">{pct(cell.pct)}</span>
+												{/if}
+											</td>
+										{/each}
+									</tr>
+								{/each}
+							</tbody>
+						</table>
+					</div>
+				{/if}
+			</section>
 		{/if}
 	{/if}
 </div>
@@ -276,6 +338,9 @@
 	}
 	.pct {
 		font-weight: 600;
+	}
+	.share {
+		margin-inline-start: 0.4rem;
 	}
 	.chip {
 		display: inline-block;

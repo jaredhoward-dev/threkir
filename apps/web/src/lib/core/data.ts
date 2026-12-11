@@ -17234,6 +17234,37 @@ export async function fetchPlanCompletionWeeks(): Promise<PlanCompletionWeek[]> 
 	}));
 }
 
+/// One signup week's cohort (issue #1596): the accounts created in the ISO
+/// week and how many of them did each thing within 7 days of signing up.
+/// Counts only. Admin-only, 42501 otherwise.
+export interface NewAccountActivationWeek {
+	week_start: string;
+	/** False until 7 days have passed since the week ended: the counts are
+	 *  still rising and are not a rate yet. */
+	complete: boolean;
+	new_accounts: number;
+	rsvped: number;
+	joined_club: number;
+	saved_route: number;
+	recorded_run: number;
+	any_action: number;
+}
+
+export async function fetchNewAccountActivationWeeks(): Promise<NewAccountActivationWeek[]> {
+	const { data, error } = await supabase.rpc('admin_new_account_activation_weeks', undefined, { get: true });
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
+		week_start: r.week_start,
+		complete: r.complete === true,
+		new_accounts: Number(r.new_accounts ?? 0),
+		rsvped: Number(r.rsvped ?? 0),
+		joined_club: Number(r.joined_club ?? 0),
+		saved_route: Number(r.saved_route ?? 0),
+		recorded_run: Number(r.recorded_run ?? 0),
+		any_action: Number(r.any_action ?? 0),
+	}));
+}
+
 // ─── Signal quality (operator back-office; /admin/signal-quality) ───────
 // The log-only findings segment-match writes (decisions § 2640), read to tune
 // their thresholds (§ 2650). Both RPCs raise 42501 for anyone not in

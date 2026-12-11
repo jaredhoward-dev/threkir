@@ -66,3 +66,28 @@ export function leansOnContent(supply: NearYouSupplyCounts): boolean {
 	const content = supply.open_park_courses + supply.discoverable_routes;
 	return content > social;
 }
+
+/** What a new account can do in its first 7 days, in the order the cohort
+ *  table shows it (issue #1596); `any_action` is at least one of the four. */
+export const ACTIVATION_ACTIONS = ['rsvped', 'joined_club', 'saved_route', 'recorded_run', 'any_action'] as const;
+
+export type ActivationAction = (typeof ACTIVATION_ACTIONS)[number];
+
+export type ActivationCohort = Record<ActivationAction, number> & { complete: boolean; new_accounts: number };
+
+/** The share of a cohort that did something, as a percentage. Null while the
+ *  cohort's 7 days are still running (a count that is still rising is not a
+ *  rate) and for a week with no new accounts. */
+export function activationPct(count: number, cohort: { complete: boolean; new_accounts: number }): number | null {
+	if (!cohort.complete || cohort.new_accounts <= 0) return null;
+	return (100 * count) / cohort.new_accounts;
+}
+
+/** One cohort's cells in column order, each count with its share. */
+export function activationCells(cohort: ActivationCohort): { action: ActivationAction; count: number; pct: number | null }[] {
+	return ACTIVATION_ACTIONS.map((action) => ({
+		action,
+		count: cohort[action],
+		pct: activationPct(cohort[action], cohort),
+	}));
+}

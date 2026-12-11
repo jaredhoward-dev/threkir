@@ -2,8 +2,11 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 
 import {
+	ACTIVATION_ACTIONS,
 	HOME_REDESIGN_DATE,
 	SUPPLY_KINDS,
+	activationCells,
+	activationPct,
 	formatPct,
 	formatWeekStart,
 	isCurrentWeek,
@@ -90,4 +93,42 @@ test('the blend leans on content when courses and routes outnumber events and cl
 		}),
 		false,
 	);
+});
+
+test('a finished cohort shows each action as a share of its new accounts', () => {
+	const cohort = {
+		complete: true,
+		new_accounts: 8,
+		rsvped: 1,
+		joined_club: 2,
+		saved_route: 0,
+		recorded_run: 4,
+		any_action: 5,
+	};
+	assert.deepEqual(
+		activationCells(cohort).map((c) => c.action),
+		['rsvped', 'joined_club', 'saved_route', 'recorded_run', 'any_action'],
+	);
+	assert.deepEqual(activationCells(cohort).map((c) => c.count), [1, 2, 0, 4, 5]);
+	assert.deepEqual(activationCells(cohort).map((c) => c.pct), [12.5, 25, 0, 50, 62.5]);
+	assert.equal(formatPct(activationPct(1, { complete: true, new_accounts: 3 }), 'en'), '33.3%');
+	assert.equal(ACTIVATION_ACTIONS.length, 5);
+});
+
+test('a cohort whose 7 days are still running keeps its counts and has no share', () => {
+	const cohort = {
+		complete: false,
+		new_accounts: 8,
+		rsvped: 1,
+		joined_club: 0,
+		saved_route: 0,
+		recorded_run: 2,
+		any_action: 3,
+	};
+	assert.deepEqual(activationCells(cohort).map((c) => c.count), [1, 0, 0, 2, 3]);
+	assert.deepEqual(activationCells(cohort).map((c) => c.pct), [null, null, null, null, null]);
+});
+
+test('a week with no new accounts has no share, not a zero or a division error', () => {
+	assert.equal(activationPct(0, { complete: true, new_accounts: 0 }), null);
 });
