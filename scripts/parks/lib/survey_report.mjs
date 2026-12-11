@@ -2,10 +2,11 @@
 // looks wrong, read from the aggregates `survey_pull.mjs` writes to
 // `catalogue/<region>/<park>/line_survey.json`. The file holds no run, no
 // runner, no fix and no time of the pull (its only time is each course's
-// `surveyed_at`, so pulling twice changes nothing): per course, per station, how many distinct runners, the
-// median sideways offset of their tracks from the line (negative left,
-// positive right of the drawn direction) and its interquartile range, as
-// `internal/linesurvey` in apps/job_worker measures them.
+// `surveyed_at`, so pulling twice changes nothing): per course, per station,
+// how many distinct runners, the median sideways offset of their tracks from
+// the line (negative left, positive right of the drawn direction) and its
+// interquartile range, as `internal/linesurvey` in apps/job_worker measures
+// them.
 //
 // A stretch is flagged when, for FLAG_MIN_LENGTH_M or more of consecutive
 // stations, each with MIN_RUNNERS or more runners, the median offset is at

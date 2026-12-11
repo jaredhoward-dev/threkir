@@ -2407,8 +2407,21 @@ lists the stretches of 50 m or more where five or more runners agree, within
 6 m of each other, that the ground is 4 m or more to one side, with a map
 link to each ([scripts/parks/README.md § Line survey](../../scripts/parks/README.md#line-survey),
 decisions § 2893). The helper lives in the job worker alone: only the
-`course_line_survey` job calls it. `survey_pull.mjs` is tracked on the
-issue; the privacy review gates the flag.
+`course_line_survey` job calls it. The privacy review gates the flag.
+
+The operator pulls the stored aggregates into those files with
+`node scripts/parks/survey_pull.mjs [--dry-run] [--region us-va] [--park <slug>]`,
+on the operator's machine, with `SUPABASE_DB_URL` and `SUPABASE_DB_PASSWORD`
+in the environment (the connection the release's database steps use; the
+password goes to `psql` as `PGPASSWORD` and is never printed or written). It
+runs one read-only transaction, writes one `line_survey.json` per park and
+nothing else, commits nothing and prints counts only. Only a survey filed
+under the course's current line version and matcher version is written; one
+measured on an earlier line or matcher is skipped and counted, and a park
+whose file no longer has a current survey is rewritten with no courses. The
+file carries no time of the pull, so a second pull with nothing new is no
+diff. `--local` reads the local stack instead
+([scripts/parks/README.md § Pulling the surveys](../../scripts/parks/README.md#pulling-the-surveys)).
 
 The stored half is migrations `20280131120000`, `20280131120100` and
 `20280131120200` (decisions § 2925):
