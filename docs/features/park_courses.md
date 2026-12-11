@@ -685,7 +685,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
      is not ready yet. It shows here once this run has uploaded and been
      checked."
 - **Scored** is the caller's to say. Web: its own on-view scorer ended for
-  this run and the pass held. `computeGlobalSegmentEffortsForRun` returns
+  this run and the pass held, or the server says its pass has scored the run
+  (`courseTimeScored` in `parks/course_time_line.ts`; see "Web reads the
+  server's answer too" below). `computeGlobalSegmentEffortsForRun` returns
   `{ ok, inserted }`, `RunSegmentEfforts` hands `onscored(runId, ok)` to the
   page whether the pass returned or threw, and the page keeps the outcome with
   the run id the scorer ran for. The phone asks the server
@@ -723,6 +725,25 @@ attempt card either). The owner's run detail now shows one line in that gap.
   unreadable or the pass never ran, where "on its way" would otherwise stay
   for good. The phone reads the answer before the times and attempts it
   vouches for, and only for a run whose hint is `started` or `finished`.
+- **Web reads the server's answer too (decisions § 2933).** The owner's run
+  detail calls `run_park_courses_scored` (`fetchRunParkCoursesScored` in
+  `core/data.ts`) when the page opens, only for a run whose hint is `started`
+  or `finished` (`courseTimeNeedsScoredRead`, the phone's rule), and a yes
+  counts as scored beside the page's own pass. So a run the server has scored
+  shows neither the pending line nor "We could not check your course time"
+  when the page's own pass is slow or fails, and the reader never has to press
+  Retry for a time the server already settled. A yes also has the chips and
+  the attempt cards read again, since what the page read before the answer may
+  predate the server's writes; that replaces the phone's ordering (answer
+  first, then times and attempts) without holding the chips back on every
+  view. A no, a failed read and an answer not yet back all leave the run
+  waiting: a failed read is unknown, logged, and never "scored" or "not
+  scored" (L4). While the line is still up (pending, or could not check) the
+  page asks again every 30 s, at most 20 times, the phone's cadence
+  (`COURSE_TIME_RECHECK_INTERVAL_MS`, `COURSE_TIME_RECHECK_CAP`; a unit test
+  reads the Dart constants and fails when the two drift). Web keeps no
+  24-hour backstop: its own pass runs on every view and ends the pending line
+  either way, held or failed, so the line never promises a time for good.
 - **What a pass that held means.** `ok` is false when a read the efforts
   depend on failed (the run row, the candidates, the checkpoints, the stored
   efforts) or the efforts' own delete or write failed. The bookkeeping is not
@@ -738,7 +759,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   (web `courseReadsLanded` in `parks/course_time_line.ts`; the phone's
   `_timesRead && _attemptsRead`).
 - **A pass that failed (web).** A failed read or write in the scorer is not
-  "nothing matched": while the helper says pending and the pass failed, the
+  "nothing matched": while the helper says pending (so the server has not
+  said the run is scored either) and the pass failed, the
   line reads "We could not check your course time. Try again." with a Retry
   button that runs the pass again (`courseTimeLineView` in
   `parks/course_time_line.ts`, web-only: the phone scores nothing, so the
@@ -762,10 +784,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   about the second. A run saved by crash recovery writes no `course_timing`.
   A run whose track the server cannot read, or whose pass never runs, still
   reads "not ready yet" on the phone for up to 24 hours (the backstop above);
-  the pass records nothing for it, so there is no fact to read. Web run
-  detail still goes by its own on-view scorer and does not read
-  `run_park_courses_scored`: its pass is a fact already, and reading the
-  server's answer there needs the attempts read ordered after it.
+  the pass records nothing for it, so there is no fact to read. On the web
+  such a run whose own pass also fails keeps "We could not check your course
+  time" with Retry, and stops asking the server after ten minutes.
   `course_timing` is owner-only: migration
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
