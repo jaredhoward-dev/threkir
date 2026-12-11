@@ -6777,5 +6777,10 @@
   "collectionsNearAway": "a {distance}",
   "collectionsNearParksFailed": "No se pudieron cargar los parques.",
   "exploreShowAllParks": "Mostrar todos los parques",
-  "exploreYourPlace": "Tu ubicación"
+  "exploreYourPlace": "Tu ubicación",
+  "parksEndsGetDirectionsCarPark": "Cómo llegar al aparcamiento",
+  "parksEndsGetDirectionsTrail": "Cómo llegar al sendero",
+  "parksWalkInFromCarPark": "Aparca en el aparcamiento y, desde el inicio del sendero, camina {distance} por él hasta la salida.",
+  "parksWalkInFromTrail": "Desde el inicio del sendero, camina {distance} por él hasta la salida.",
+  "parksLegendWalkIn": "Camino a pie hasta la salida"
 }

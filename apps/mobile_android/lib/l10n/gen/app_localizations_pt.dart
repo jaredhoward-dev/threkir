@@ -25643,6 +25643,25 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exploreYourPlace => 'A sua localização';
+
+  @override
+  String get parksEndsGetDirectionsCarPark => 'Como chegar ao estacionamento';
+
+  @override
+  String get parksEndsGetDirectionsTrail => 'Como chegar ao trilho';
+
+  @override
+  String parksWalkInFromCarPark(String distance) {
+    return 'Estacione no parque de estacionamento e, do início do trilho, caminhe $distance por ele até à partida.';
+  }
+
+  @override
+  String parksWalkInFromTrail(String distance) {
+    return 'Do início do trilho, caminhe $distance por ele até à partida.';
+  }
+
+  @override
+  String get parksLegendWalkIn => 'Caminhada até à partida';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -51263,4 +51282,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreYourPlace => 'Sua localização';
+
+  @override
+  String get parksEndsGetDirectionsCarPark => 'Como chegar ao estacionamento';
+
+  @override
+  String get parksEndsGetDirectionsTrail => 'Como chegar à trilha';
+
+  @override
+  String parksWalkInFromCarPark(String distance) {
+    return 'Estacione no estacionamento e, do início da trilha, caminhe $distance por ela até a largada.';
+  }
+
+  @override
+  String parksWalkInFromTrail(String distance) {
+    return 'Do início da trilha, caminhe $distance por ela até a largada.';
+  }
+
+  @override
+  String get parksLegendWalkIn => 'Caminhada até a largada';
 }

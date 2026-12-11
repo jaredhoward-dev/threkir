@@ -6777,5 +6777,10 @@
   "collectionsNearAway": "{distance}先",
   "collectionsNearParksFailed": "公園を読み込めませんでした。",
   "exploreShowAllParks": "すべての公園を表示",
-  "exploreYourPlace": "現在地"
+  "exploreYourPlace": "現在地",
+  "parksEndsGetDirectionsCarPark": "駐車場への行き方",
+  "parksEndsGetDirectionsTrail": "トレイル入口への行き方",
+  "parksWalkInFromCarPark": "駐車場に車を停めて、トレイルの入口から{distance}歩くとスタートです。",
+  "parksWalkInFromTrail": "トレイルの入口から{distance}歩くとスタートです。",
+  "parksLegendWalkIn": "スタートまで歩く道"
 }

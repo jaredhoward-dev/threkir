@@ -207,9 +207,9 @@ decisions § 2383.
   a course that starts within 20 m of its trailhead and for every trail,
   out-and-back and point-to-point course, which have no lead-in. The build
   writes it (`scripts/parks/lib/walk_in.mjs`), the load stores it, and the
-  course row carries it to any reader. The web course page and the
-  `/share/course` page draw it (see The pages); the phone's course page, the
-  Run tab and the recording map are still owed (#1584).
+  course row carries it to any reader. The web course page, the
+  `/share/course` page and the phone's course page draw it (see The pages);
+  the Run tab and the recording map are still owed (#1584).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -1659,8 +1659,8 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
-- **The walk to the start** (web only so far; issue #1584, decisions § 2928,
-  § 2932):
+- **The walk to the start** (web, the share page and the phone's course
+  page; issue #1584, decisions § 2928, § 2931, § 2932):
   when the course stores a `walk_in` (see Model), the web course map draws it
   as a dashed line from where the runner arrives to the start, under the solid
   course line and in the same colour, so it reads apart by its dashes and not
@@ -1682,8 +1682,18 @@ platforms:
   to the same `RunMap`, `ParkMapLegend` and `CourseEndsBlock`, so the dashed
   line, the key entry, the sentence and the directions button cannot differ
   between the two pages. Its served text carries the sentence too (see SEO).
-  Still owed: the phone's course page (with which `parseWalkIn` becomes a
-  parity pair), the Run tab and the recording map.
+  The phone's course page (Android and iOS) does the same from the same
+  reading, the `walk_in` parity pair
+  (`apps/mobile_android/lib/walk_in.dart`): `courseWalkInLayer` draws the
+  dashed line under the course on the page's map and on the full-screen map
+  Look around opens, both of which open with the walk in view and return to
+  it on Whole course; `ParkCourseMapLegend` gains "Walk to the start" with a
+  dashed swatch; and `CourseEndsCard` says the same sentence
+  (`UnitFormat.shortDistance`, the twin of web's `formatShortDistance`) and
+  sends its button, relabelled the same way, to the car park or the walk's
+  first point. The full-screen map's Directions button goes to the same
+  place under its one-word label. The wording is the web catalogues' in all
+  seven locales. Still owed: the Run tab and the recording map.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it

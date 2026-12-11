@@ -60,6 +60,7 @@ import '../quiet_location.dart'
 import '../route_guide.dart';
 import '../route_surface_label.dart';
 import '../share_sheet.dart';
+import '../walk_in.dart' show parseWalkIn;
 import '../watch_park_courses.dart' show WatchParkCourses;
 import '../widgets/verified_effort_badge.dart';
 import '../widgets/course_ends_card.dart';
@@ -1688,6 +1689,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     required List<Waypoint> line,
     required List<CourseCheckpoint> checkpoints,
     required ({Gate start, Gate finish})? zones,
+    required List<({double lat, double lng})>? walkIn,
     required VoidCallback? onRun,
     required ({double lat, double lng})? directionsTo,
   }) {
@@ -1704,6 +1706,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
           zones: zones,
           distanceM: _c.segment.distanceM,
           laps: course.laps,
+          walkIn: walkIn,
           onRun: onRun,
           directionsTo: directionsTo,
           launch: widget.launch,
@@ -1783,6 +1786,10 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       line: [for (final w in geometry) (lat: w.lat, lng: w.lng)],
       gates: zones,
     );
+    // The walk from the car park or the trail's beginning to the start line
+    // (issue #1584). A closed course invites nobody to its start.
+    final walkIn =
+        ends != null && wayfinding ? parseWalkIn(course.walkIn) : null;
     // An out-and-back's last checkpoint is its turn, and checkpoints close
     // enough to hide each other share a marker.
     final marks = checkpointMarks(
@@ -1934,6 +1941,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                       zones: zones,
                       distanceM: segment.distanceM,
                       laps: course.laps,
+                      walkIn: walkIn?.line,
                       onLookAround: () => _openFullMap(
                         meta: [
                           courseDistanceForPref(segment.distanceM),
@@ -1947,11 +1955,13 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                         line: geometry,
                         checkpoints: checkpoints,
                         zones: zones,
+                        walkIn: walkIn?.line,
                         onRun: canNavigate
                             ? () => _runThisCourse(api, routeId)
                             : null,
-                        directionsTo:
-                            ends != null && wayfinding ? ends.start : null,
+                        directionsTo: ends != null && wayfinding
+                            ? walkIn?.arriveAt ?? ends.start
+                            : null,
                       ),
                     ),
                   ),
@@ -1961,6 +1971,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                     checkpointCount: marks.where((k) => !k.isTurn).length,
                     hasTurn: hasTurn,
                     zones: zones,
+                    hasWalkIn: walkIn != null,
                     onJump: (target) => _map.currentState?.jumpTo(target),
                   ),
                   const SizedBox(height: 8),
@@ -1987,6 +1998,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                     ends: ends,
                     launch: widget.launch,
                     gettingThere: guide?.gettingThere,
+                    walkIn: walkIn,
                     // One filled action: Run this course when there is
                     // one, the way to the start otherwise.
                     primary: !canNavigate,
