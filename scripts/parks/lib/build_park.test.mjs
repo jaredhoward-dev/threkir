@@ -9,7 +9,7 @@ import os from 'node:os';
 import path from 'node:path';
 import test from 'node:test';
 
-import { buildPark } from '../build.mjs';
+import { ADJUSTED_ATTRIBUTION, buildPark } from '../build.mjs';
 import { cataloguePayload } from './catalogue_payload.mjs';
 
 // A straight trail east along the equator, nodes 1..61 ~111.2 m apart
@@ -468,4 +468,73 @@ test('a dated seasonal closure lands on the loop and race courses it names, and 
 	} finally {
 		fs.rmSync(dir, { recursive: true, force: true });
 	}
+});
+
+const M_PER_DEG = (Math.PI / 180) * 6371008.8;
+const correction = { from_m: 1500, to_m: 1800, shift_m: -5, reason: 'the way is traced from old imagery', surveyed_on: '2026-12-07', runners: 6 };
+
+test('a line correction is applied before the course is cut, measured, checkpointed, guided and gated', () => {
+	const plain = build(spec());
+	const s = spec();
+	s.race_courses[0].line_corrections = [correction];
+	const read = build(s);
+	const manifest = read('manifest.json');
+	const [p2p, oab] = manifest.race_courses;
+	const [p2p0, oab0] = plain('manifest.json').race_courses;
+
+	assert.deepEqual(p2p.line_corrections, [{ ...correction, taper_m: 25 }]);
+	assert.equal(p2p.geometry_source, 'osm');
+	assert.equal(manifest.attribution, `© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP; ${ADJUSTED_ATTRIBUTION}`);
+	assert.deepEqual(oab, oab0, 'a correction is one course\'s own: its sibling on the same ways is built as before');
+	assert.ok(!('line_corrections' in oab));
+
+	// Cut after the correction: still exactly the race distance, finishing on
+	// the trail end, so the start line gives way by what the tapers added.
+	assert.equal(p2p.distance_m, 5000);
+	assert.deepEqual(p2p.finish, p2p0.finish);
+	const added = 2 * (Math.hypot(25, 5) - 25);
+	assert.ok(Math.abs((p2p.start.lng - p2p0.start.lng) * M_PER_DEG - added) < 0.2, 'the start moves up the trail by the added length');
+
+	// The drawn line: eastbound, a negative shift is to the left, north.
+	const line = read('p2p.geojson').features[0].geometry.coordinates;
+	const startM = p2p0.start.lng * M_PER_DEG;
+	const shifted = line.filter((/** @type {number[]} */ c) => Math.abs(c[1] * M_PER_DEG - 5) < 0.2);
+	assert.ok(shifted.length >= 2);
+	assert.ok(Math.abs(shifted[0][0] * M_PER_DEG - startM - 1500) < 0.2, 'from 1500 m of the uncorrected line');
+	assert.ok(Math.abs(shifted[shifted.length - 1][0] * M_PER_DEG - startM - 1800) < 0.2, 'to 1800 m of it');
+	assert.ok(line.every((/** @type {number[]} */ c) => c[1] === 0 || c[0] * M_PER_DEG > startM + 1474), 'nothing moves short of the taper');
+
+	// The checkpoint a third of the way round sits on the corrected line.
+	assert.ok(Math.abs(p2p.checkpoints[0].lat * M_PER_DEG - 5) < 0.2);
+	assert.equal(p2p0.checkpoints[0].lat, 0);
+	assert.equal(p2p.checkpoints[1].lat, 0);
+
+	assert.equal(p2p.route_guide.steps.length, p2p0.route_guide.steps.length);
+	assert.deepEqual(p2p.gate_failures, []);
+	assert.deepEqual(manifest.release, { status: 'live' });
+	assert.equal(cataloguePayload(manifest, read).attribution, manifest.attribution);
+});
+
+test('an out-and-back is corrected on its way out and comes back over the same ground', () => {
+	const s = spec();
+	s.race_courses[1].line_corrections = [{ ...correction, from_m: 1000, to_m: 1300, shift_m: 5 }];
+	const read = build(s);
+	const oab = read('manifest.json').race_courses[1];
+	assert.deepEqual([oab.distance_m, oab.turn_at_m], [5000, 2500]);
+	const line = read('oab.geojson').features[0].geometry.coordinates;
+	const south = line.filter((/** @type {number[]} */ c) => Math.abs(c[1] * M_PER_DEG + 5) < 0.2);
+	assert.ok(south.length >= 4 && south.length % 2 === 0, 'the same shifted vertices out and back');
+	assert.ok(oab.checkpoints[2].lng < 0.022483, 'the turn comes sooner along the trail: the way out is longer');
+
+	const past = spec();
+	past.race_courses[1].line_corrections = [{ ...correction, from_m: 2400, to_m: 2600 }];
+	assert.throws(() => build(past), /^Error: oab: line_corrections: entry 1: to_m 2600 is past 2500\.0 m, the end of the line's first pass/);
+});
+
+test('the build refuses a correction below the survey floor, naming the course', () => {
+	const s = spec();
+	s.race_courses[0].line_corrections = [{ ...correction, runners: 4 }];
+	assert.throws(() => build(s), /^Error: p2p: line_corrections: entry 1: runners 4 is under the floor of 5 distinct runners/);
+	s.race_courses[0].line_corrections = [];
+	assert.throws(() => build(s), /^Error: p2p: line_corrections: must be a list of at least one correction/);
 });
