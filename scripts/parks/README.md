@@ -16,6 +16,7 @@ scripts/parks/
   lib/compact_json.mjs           pure: the compact one-point-per-line layout of course GeoJSON and snapshots
   lib/golive_gate.mjs            pure: the go-live gate, whose checks decide a park's release
   lib/survey_report.mjs          pure: the line survey report: the pulled file's checked parse and the flagged-stretch rule
+  lib/survey_pull.mjs            pure: the line survey pull: the read-only query, the checked rows, the staleness rule, the file per park
   lib/scout_network.mjs          pure: a park's OSM foot network as the scout's junction graph
   lib/scout_routes.mjs           pure: the scout's lap search and Build / Maybe / Drop rating
   scout.mjs                      network step: one Overpass query -> the scouting table and way ids
@@ -33,6 +34,7 @@ scripts/parks/
   load.mjs                       fallback: one built park -> one SQL statement on stdout
   local_load.mjs                 local stacks only: every park, staged too, for bin/seed-demo.sh
   lib/catalogue_local.mjs        pure: that load's SQL (seed guard + local official club + the sync)
+  survey_pull.mjs                operator step: the stored line surveys -> each park's line_survey.json (reads production, writes only those files)
   survey_report.mjs              offline step: every pulled line_survey.json -> where each course line looks wrong
   publisher.json                 the official club the courses publish as (slug + id)
   catalogue/<region>/<park>/
@@ -40,7 +42,7 @@ scripts/parks/
     snapshot.json                source data, written by fetch_snapshot.mjs (layout kept by build.mjs)
     <course>.geojson             one per course, written by build.mjs
     manifest.json                what the load reads, written by build.mjs
-    line_survey.json             aggregates of the runs recorded on each course, written by survey_pull.mjs (owed, issue #1588)
+    line_survey.json             aggregates of the runs recorded on each course, written by survey_pull.mjs
 ```
 
 Course GeoJSON and `snapshot.json` are written by `lib/compact_json.mjs`: one-space indent, but an array of scalars or an object of only numbers sits on one line, so each position (`[lng,lat,ele]`), each snapshot node (`{"lat":…,"lon":…,"ele":…}`) and each way's node list is one line, and a moved point shows as one changed line in a diff. Numbers are written exactly as `JSON.stringify` writes them (the build already rounds positions to 6 decimal places, about 0.1 m, and elevations to 0.1 m), so nothing the matcher, gate or tests read changes. Tags and every other object with a string in it stay one key per line. `build.mjs` rewrites a snapshot in this layout without changing its value, and `--check` refuses one that is not in it, so a park folder made with an older layout only needs a plain build (decisions § 2738). `manifest.json` keeps its two-space layout: it is the route guide and gate result a reviewer reads line by line, and it is a small share of a park's bytes.
@@ -493,12 +495,11 @@ gives the distinct runners, the median sideways offset in metres (negative
 left, positive right of the drawn direction) and the interquartile range.
 
 An operator pulls the aggregates to `catalogue/<region>/<park>/line_survey.json`
-and commits nothing by itself; no run, runner id or fix leaves production. The
+(§ Pulling the surveys below); no run, runner id or fix leaves production. The
 file's shape:
 
 ```
 {
-  "pulled_at": "2026-12-08T20:00:00Z",
   "station_length_m": 10,
   "courses": [
     {
@@ -508,7 +509,7 @@ file's shape:
       "surveyed_at": "2026-12-07T03:00:00Z",
       "stations": [
         { "station_m": 0, "runners": 7, "median_offset_m": -4.6, "iqr_m": 1.2 },
-        { "station_m": 10, "runners": 0, "median_offset_m": null, "iqr_m": null }
+        { "station_m": 30, "runners": 5, "median_offset_m": 0.8, "iqr_m": 3.1 }
       ]
     }
   ]
@@ -518,7 +519,10 @@ file's shape:
 `station_m` is where the station's stretch starts and must increase along the
 course; a station with runners carries both offsets; `station_length_m` is the
 spacing the pull was made at, so the report shares no constant with the
-worker. The report:
+worker. The table stores only stations with five or more runners, so a pulled
+file has gaps where fewer passed, and a gap ends a flagged stretch. The file's
+only time is each course's `surveyed_at`: there is no time of the pull, so
+pulling twice with nothing new changes no byte. The report:
 
 ```
 node scripts/parks/survey_report.mjs [--region us-va] [--park <slug>]
@@ -538,8 +542,70 @@ anywhere it says no survey has been pulled. What a flagged stretch leads to is
 Slice 3 of the issue: fix the OSM way first, else a `line_corrections` entry
 (§ Line corrections below).
 
-**Still owed on #1588:** `survey_pull.mjs`. The table, the `course_line_survey`
-job kind and its default-off flag are in (decisions § 2925).
+### Pulling the surveys
+
+`survey_pull.mjs` is the operator's step, run on the operator's machine and
+never in a review session or in CI. It needs `psql` on `PATH` and takes the
+connection the release's own database steps take
+(`apps/backend/scripts/lib/db_url.sh`), from the environment:
+
+| Variable | What |
+|---|---|
+| `SUPABASE_DB_URL` | the production connection string. A password inside it is dropped when `SUPABASE_DB_PASSWORD` is set, and refused when it is not, because the URL is on `psql`'s command line |
+| `SUPABASE_DB_PASSWORD` | the database password. It reaches `psql` as `PGPASSWORD` and is never printed, logged or written |
+
+```
+node scripts/parks/survey_pull.mjs --dry-run
+node scripts/parks/survey_pull.mjs [--region us-va] [--park <slug>]
+node scripts/parks/survey_report.mjs
+```
+
+Export the two variables in the shell that runs it, from wherever the operator
+keeps them. The script reads no secrets file and calls neither `aws` nor
+`sops`; an operator who decrypts the values with `sops` names the profile on
+that command (`AWS_PROFILE=<profile> sops ...`), as every operator command in
+this repo does. Do not paste either value into a session, a commit or an
+issue.
+
+What it does:
+
+- **One read-only query.** `SURVEY_PULL_SCRIPT` in `lib/survey_pull.mjs` is one
+  transaction that starts `set transaction read only` and ends in `rollback`,
+  so the database refuses a write whatever role connected. It selects the
+  aggregates, each course's park and slug, and the versions the course is on
+  now (`private.segment_matcher_version()`,
+  `private.course_line_version(waypoints)`). It reads no run, user or track;
+  the table has none to read.
+- **Current surveys only.** The table keeps a survey under the matcher version
+  and line version it was measured on. Only the one filed under the course's
+  current pair is written. A survey of a line the course no longer has, or
+  under an earlier matcher version, is skipped and counted: its metres are
+  along a line the catalogue no longer draws. The worker's next survey of the
+  course (weekly, or an hour after a new effort) files a current one.
+- **One file per park**, for the parks and courses the committed manifests
+  name (a park is found by its manifest's `park.slug`). Courses are sorted by
+  slug and stations by `station_m`, in the catalogue's compact JSON layout. A
+  survey of a park or course the catalogue does not name is skipped and
+  counted. A park that already has a `line_survey.json` and no current survey
+  left is rewritten with no courses, so an old line's figures do not stay in
+  the tree.
+- **Nothing else.** It writes no file but those, commits nothing, and prints
+  counts only: surveys and stations written, files changed or already up to
+  date, and each kind of survey skipped. `--dry-run` runs the query and prints
+  the same counts without writing. `--region` and `--park` narrow the pull to
+  one region or one park directory.
+- **`--local`** reads the local stack's database (port 24322) instead of the
+  environment, for trying it against a seeded stack.
+
+A row out of shape (a station off the 10 m grid because the worker's `StationM`
+changed, a station stored twice, a column missing) stops the pull with nothing
+written. Review the diff and commit the files in a PR like any catalogue
+change. The report cannot tell that a course was rebuilt and loaded after the
+pull: pull again after a release that changes a line.
+
+The table, the `course_line_survey` job kind and its default-off flag are in
+(decisions § 2925); until the flag is on the table is empty and a pull writes
+nothing.
 
 ## Line corrections
 
