@@ -4,11 +4,13 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show FoodLogRow;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
 import 'package:path_provider_platform_interface/path_provider_platform_interface.dart';
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show ListCard, StatusPill;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/diary_day.dart';
@@ -156,6 +158,134 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     await walkScrollable(tester, primaryScrollable(), 'Nutrition');
   });
+
+  // Issue #1594 TO-10: does the water row overflow at the largest text size?
+  // The real diary at 2x text, before any water, after two glasses, and
+  // with the goal passed (the longest amount, the goal pill and three rows
+  // of pips between the two buttons).
+  for (final phone in const [Size(360, 800), kWorstCasePhone]) {
+    final width = phone.width.toInt();
+    for (final locale in kWorstCaseLocales) {
+      testWidgets(
+          'the water row and its buttons fit at 2x on $width dp '
+          '[${locale.toLanguageTag()}]', (tester) async {
+        useWorstCasePhone(tester);
+        tester.view.physicalSize = phone;
+        final l10n = l10nFor(locale);
+        final f = await _store('water_fit_');
+        addTearDown(() => f.dir.deleteSync(recursive: true));
+        final header = find.byKey(const Key('nutritionWaterHeader'));
+        final add = find.ancestor(
+            of: find.byTooltip(l10n.nutritionWaterAdd),
+            matching: find.byType(IconButton));
+        final remove = find.ancestor(
+            of: find.byTooltip(l10n.nutritionWaterRemove),
+            matching: find.byType(IconButton));
+
+        // In the tree is not on screen: the list builds a card below the
+        // fold. Dragged there from the page's left edge: the heading scrolls
+        // with the list, so a jump on the list alone is undone on the next
+        // frame, and at 2x the Log food button covers the list's middle.
+        Future<void> bringOnScreen() async {
+          await tester.pump();
+          for (var i = 0; i < 80; i++) {
+            if (tester.any(add.hitTestable()) &&
+                tester.any(remove.hitTestable())) {
+              return;
+            }
+            await tester.dragFrom(
+                Offset(8, phone.height / 2), const Offset(0, -60));
+            await tester.pump();
+          }
+          fail('the water buttons never came on screen');
+        }
+
+        Future<void> expectFits(String where) async {
+          await bringOnScreen();
+          expectNoOverflow(tester, where);
+          final card = tester.getRect(
+              find.ancestor(of: header, matching: find.byType(ListCard)).first);
+          expect(card.left, greaterThanOrEqualTo(0), reason: where);
+          expect(card.right, lessThanOrEqualTo(phone.width), reason: where);
+          final head = tester.getRect(header);
+          expect(head.left, greaterThanOrEqualTo(card.left), reason: where);
+          expect(head.right, lessThanOrEqualTo(card.right), reason: where);
+          for (final e in find
+              .descendant(of: header, matching: find.byType(RichText))
+              .evaluate()) {
+            final r = tester.getRect(find.byWidget(e.widget));
+            expect(r.width, greaterThan(0), reason: where);
+            expect(r.left, greaterThanOrEqualTo(head.left - 0.5),
+                reason: '$where: ${(e.widget as RichText).text.toPlainText()}');
+            expect(r.right, lessThanOrEqualTo(head.right + 0.5),
+                reason: '$where: ${(e.widget as RichText).text.toPlainText()}');
+            if (find
+                .ancestor(
+                    of: find.byWidget(e.widget),
+                    matching: find.byType(StatusPill))
+                .evaluate()
+                .isNotEmpty) {
+              continue;
+            }
+            expect(
+                (e.renderObject! as RenderParagraph).didExceedMaxLines, isFalse,
+                reason: '$where cuts '
+                    '${(e.widget as RichText).text.toPlainText()}');
+          }
+          for (final (name, button) in [('add', add), ('remove', remove)]) {
+            final r = tester.getRect(button);
+            final row = tester.getRect(
+                find.ancestor(of: button, matching: find.byType(ListCard)).first);
+            expect(r.width, greaterThanOrEqualTo(48), reason: '$where: $name');
+            expect(r.height, greaterThanOrEqualTo(48), reason: '$where: $name');
+            expect(r.left, greaterThanOrEqualTo(row.left),
+                reason: '$where: $name');
+            expect(r.right, lessThanOrEqualTo(row.right),
+                reason: '$where: $name');
+            expect(button.hitTestable(), findsOneWidget,
+                reason: '$where: $name is covered or pushed out');
+          }
+          expect(tester.getRect(remove).right,
+              lessThanOrEqualTo(tester.getRect(add).left),
+              reason: '$where: the buttons overlap');
+        }
+
+        await tester.pumpWidget(
+            _app(f.store, textScale: kWorstCaseTextScale, locale: locale));
+        await tester.pump();
+        // The arrival refresh ends by drawing the offline notice, which
+        // rebuilds the list at its top.
+        await _pumpUntil(
+            tester, () => tester.any(find.text(l10n.nutritionOfflineCached)),
+            describe: 'the arrival refresh to finish');
+        await expectFits('no water');
+
+        for (var glass = 1; glass <= 2; glass++) {
+          await bringOnScreen();
+          await tester.tap(add);
+          await _pumpUntil(
+              tester, () => tester.any(find.text('$glass × 250 ml')),
+              describe: 'the water count to reach $glass');
+        }
+        await expectFits('two glasses');
+
+        for (var glass = 3; glass <= 24; glass++) {
+          await bringOnScreen();
+          await tester.tap(add);
+          await _pumpUntil(
+              tester, () => tester.any(find.text('$glass × 250 ml')),
+              describe: 'the water count to reach $glass');
+        }
+        expect(find.text(l10n.nutritionWaterGoalReached), findsOneWidget);
+        await expectFits('the goal passed');
+
+        await bringOnScreen();
+        await tester.tap(remove);
+        await _pumpUntil(tester, () => tester.any(find.text('23 × 250 ml')),
+            describe: 'the remove button to take a glass off');
+      });
+    }
+  }
 
   testWidgets('renders the empty state when nothing is logged today',
       (tester) async {
