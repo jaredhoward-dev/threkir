@@ -229,6 +229,32 @@ test.describe('park course SEO', () => {
 			}
 		});
 
+		test('a closed course with a stored walk shows none of it', async ({ page }) => {
+			let planted: Planted | null = null;
+			try {
+				planted = await plantCourse(36.2, -77.3, 1000, {
+					line: [
+						[-77.303, 36.2],
+						[-77.3, 36.2],
+					],
+					distance_m: 270,
+					car_park: { lat: 36.2003, lng: -77.3033 },
+				});
+				const { error } = await getAdminClient()
+					.from('park_courses')
+					.update({ status: 'closed' })
+					.eq('park_id', planted.parkId);
+				if (error) throw error;
+				await page.goto(`/share/course/us-va/${planted.parkSlug}/lake-loop`);
+				await expect(page.getByTestId('share-course-closed')).toBeVisible();
+				await expect(page.getByTestId('share-course-ends-walk-in')).toHaveCount(0);
+				await expect(page.locator('li[data-kind="walkIn"]')).toHaveCount(0);
+				await expect(page.getByText(/walk \S+ \S+ along/)).toHaveCount(0);
+			} finally {
+				await teardown(planted);
+			}
+		});
+
 		test('a course over 15 km carries the long-course notice', async ({ page }) => {
 			let planted: Planted | null = null;
 			try {
