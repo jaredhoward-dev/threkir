@@ -2343,8 +2343,8 @@ The stored half is migrations `20280131120000`, `20280131120100` and
   and signed-in callers read nothing, and nothing in the apps shows it.
 - **Flag off.** Job kind `course_line_survey` (payload `{course_id}`) is
   queued by the weekly `enqueue-course-line-surveys` cron (Monday 05:17 UTC,
-  every open course) and by a new effort on a public run, one queued job per
-  course. All of it reads `private.feature_flags` `park_course_line_survey`,
+  every open course) and by a new board-counted effort on a public run, an
+  hour later, one queued job per course. All of it reads `private.feature_flags` `park_course_line_survey`,
   seeded off and off in `apps/backend/ops/prod_config.json`: with it off
   nothing is queued, the source returns null and the write stores nothing.
   Turning it on is the pre-deploy item below.

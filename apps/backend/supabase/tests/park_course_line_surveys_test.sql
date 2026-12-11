@@ -6,27 +6,30 @@
 --   6-7.   Gate on, four runners with a public effort: under the floor, so
 --          the sweep still queues nothing; the fifth runner's effort queues
 --          one job for the course.
---   8-9.   One queued job per course: the sweep adds none while it waits, and
+--   8.     A survey queued by an effort is scheduled an hour out.
+--   9-10.  One queued job per course: the sweep adds none while it waits, and
 --          queues the next once it has been claimed.
---   10.    An effort on a private run queues nothing.
---   11-14. The source: one run per runner (the most recent), public runs
+--   11.    An effort on a private run queues nothing.
+--   12-15. The source: one run per runner (the most recent), public runs
 --          only, with the matcher version and the line's md5.
---   15-20. The write: a station with four runners is not written and one with
+--   16-17. A public run that was imported does not count on a board, so its
+--          effort queues nothing and its runner is not in the source.
+--   18-23. The write: a station with four runners is not written and one with
 --          five is, a station with no offset is dropped, a second write
 --          replaces the first, and another line version is kept beside it.
---   21-24. The floor is the table's own CHECK; repeated stations, a non-array
+--   24-27. The floor is the table's own CHECK; repeated stations, a non-array
 --          payload and an unknown course are refused.
---   25-32. anon and authenticated can neither read nor write the table nor
+--   28-35. anon and authenticated can neither read nor write the table nor
 --          call the functions.
---   33-34. The service role reads the source and the table.
+--   36-37. The service role reads the source and the table.
 
 begin;
-select plan(34);
+select plan(37);
 
 create temporary table cls_runner (n int primary key, id uuid, is_public boolean) on commit drop;
 insert into cls_runner (n, id, is_public)
 select g, ('c1500000-0000-0000-0000-' || lpad(g::text, 12, '0'))::uuid, g <> 6
-  from generate_series(1, 7) g;
+  from generate_series(1, 8) g;
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 select id, 'authenticated', 'authenticated', 'survey-' || n || '@cls.local', '', now(), now() from cls_runner;
@@ -57,6 +60,8 @@ select 0, 'c15b0000-0000-0000-0000-000000000000'::uuid, r.id, '2026-09-01 09:00:
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, activity_type, track_url, is_public)
 select id, user_id, started_at, 5000, 1800, 'app', 'run', user_id::text || '/' || id::text || '.json.gz', is_public
   from cls_run;
+update runs set metadata = jsonb_build_object('import_provenance', 'file')
+ where id = (select id from cls_run where n = 8);
 
 create function pg_temp.effort(p_n int) returns void language sql as $f$
   insert into public.global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
@@ -96,6 +101,11 @@ select is(pg_temp.queued(), 0::bigint,
 
 select pg_temp.effort(5);
 select is(pg_temp.queued(), 1::bigint, 'the fifth runner''s public effort queues one survey of the course');
+select ok(
+  (select min(scheduled_at) from public.jobs
+    where kind = 'course_line_survey' and status = 'queued'
+      and payload ->> 'course_id' = 'c15a0000-0000-0000-0000-0000000000f1') > now() + interval '59 minutes',
+  'a survey queued by a new effort waits an hour, so a busy morning is one survey');
 
 select public.enqueue_course_line_surveys();
 select is(pg_temp.queued(), 1::bigint, 'a course with a survey already queued is not queued twice');
@@ -134,6 +144,15 @@ select is(
   row(private.segment_matcher_version()::text,
       md5('[{"lat":37.0,"lng":-77.0},{"lat":37.004,"lng":-77.0}]'::jsonb::text), '1')::text,
   'the source names the deployed matcher version, the line''s md5 and the laps');
+
+update public.jobs set status = 'done'
+ where kind = 'course_line_survey' and payload ->> 'course_id' = 'c15a0000-0000-0000-0000-0000000000f1';
+select pg_temp.effort(8);
+select is(pg_temp.queued(), 0::bigint, 'an effort on an imported public run queues no survey');
+select is(
+  (select count(*) from jsonb_array_elements(public.course_line_survey_source('c15a0000-0000-0000-0000-0000000000f1') -> 'runs') e
+    where e ->> 'user_id' = (select id::text from cls_runner where n = 8)),
+  0::bigint, 'a runner whose only public run was imported is not in the source');
 
 -- ── the write ─────────────────────────────────────────────────────────────
 

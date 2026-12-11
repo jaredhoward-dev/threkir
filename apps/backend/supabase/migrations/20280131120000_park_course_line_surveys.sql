@@ -22,7 +22,7 @@
 --     enqueue and the weekly sweep.
 --
 -- Source runs: only an effort that counts on a board (`state = 'ok'`, on
--- foot) whose run its owner made public, one run per runner (their most
+-- foot, recorded rather than imported) whose run its owner made public, one run per runner (their most
 -- recent), so one keen runner cannot move a line. The worker cuts the owner's
 -- privacy zones out of the track before measuring, as clip-public-track does.
 --
@@ -139,11 +139,10 @@ as $$
                         from public.global_segment_efforts e
                         join public.runs r on r.id = e.run_id
                        where e.global_segment_id = gs.id
-                         and e.state = 'ok'
+                         and private.effort_counts_on_boards(e.run_id, e.state)
                          and r.is_public is true
                          and r.track_url is not null
                          and r.track_url <> ''
-                         and private.is_on_foot_activity(r.activity_type)
                        order by e.user_id, e.started_at desc, e.run_id
                     ) l
                    order by l.started_at desc, l.run_id
@@ -293,8 +292,11 @@ begin
     return 0;
   end if;
 
-  insert into public.jobs (kind, payload, max_attempts)
-  select 'course_line_survey', jsonb_build_object('course_id', pc.id), 3
+  -- One course from a new effort waits an hour, so a busy morning on a
+  -- course is one survey of it rather than one per finisher.
+  insert into public.jobs (kind, payload, max_attempts, scheduled_at)
+  select 'course_line_survey', jsonb_build_object('course_id', pc.id), 3,
+         case when p_course_id is null then now() else now() + interval '1 hour' end
     from public.park_courses pc
     join public.global_segments gs on gs.id = pc.global_segment_id
    where gs.is_active
@@ -305,11 +307,10 @@ begin
            from public.global_segment_efforts e
            join public.runs r on r.id = e.run_id
           where e.global_segment_id = gs.id
-            and e.state = 'ok'
+            and private.effort_counts_on_boards(e.run_id, e.state)
             and r.is_public is true
             and r.track_url is not null
             and r.track_url <> ''
-            and private.is_on_foot_activity(r.activity_type)
           limit 5
        ) d
      ) >= 5

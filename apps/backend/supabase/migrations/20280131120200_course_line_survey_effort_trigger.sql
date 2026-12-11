@@ -37,7 +37,7 @@ begin
         from fresh f
         join public.runs r on r.id = f.run_id
         join public.park_courses pc on pc.global_segment_id = f.global_segment_id
-       where f.state = 'ok'
+       where private.effort_counts_on_boards(f.run_id, f.state)
          and r.is_public is true
        order by pc.id
     loop

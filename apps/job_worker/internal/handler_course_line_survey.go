@@ -102,6 +102,13 @@ func (w *Worker) handleCourseLineSurvey(ctx context.Context, job *Job) error {
 		tracks = append(tracks, linesurvey.Track{Runner: run.UserID, Fixes: fixes})
 	}
 
+	// A survey replaces the course's rows, so one read from a minority of
+	// its runs (every track answering 404 after a bucket or path change)
+	// must not stand in for the one already stored.
+	if skipped*2 > skipped+len(tracks) {
+		return fmt.Errorf("course line survey: %d of %d tracks unreadable", skipped, skipped+len(tracks))
+	}
+
 	stations := linesurvey.Survey(line, tracks)
 	written, err := w.Backend.RecordCourseLineSurvey(ctx, courseID, src.MatcherVersion, src.LineVersion, stations)
 	if err != nil {

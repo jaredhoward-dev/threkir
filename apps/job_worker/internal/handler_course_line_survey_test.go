@@ -425,6 +425,23 @@ func TestCourseLineSurveyTrackReadFailures(t *testing.T) {
 	}
 }
 
+// Every track gone at once is a moved bucket or path, not six deletions:
+// the job fails and the stored survey stands.
+func TestCourseLineSurveyWritesNothingWhenMostTracksAreUnreadable(t *testing.T) {
+	b, w, logs := surveyFixture(t, 6)
+	for i := 0; i < 4; i++ {
+		delete(b.healthErase.objects, b.courseSurvey.source.Runs[i].TrackURL)
+	}
+	w.handle(context.Background(), surveyJob())
+	if len(b.courseSurvey.records) != 0 {
+		t.Fatalf("four of six tracks unreadable must write nothing, got %+v", b.courseSurvey.records)
+	}
+	if len(b.finished) != 1 || b.finished[0].Status == "done" {
+		t.Fatalf("want the job not done, got %+v", b.finished)
+	}
+	assertNamesNoRunner(t, "the log", logs.String(), 6)
+}
+
 // An off-track fix is never line, and a fix far outside the course's box
 // is not carried: a sixth runner made only of those adds nothing.
 func TestCourseLineSurveyDropsOffTrackAndFarFixes(t *testing.T) {
