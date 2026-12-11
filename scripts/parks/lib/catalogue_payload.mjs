@@ -13,6 +13,7 @@ import { RACE_DISTANCES_M, haversineM, pathLengthM } from './course_geometry.mjs
 import { MAX_CLOSURES, courseClosureOrThrow } from './seasonal_closures.mjs';
 import { routeGuideRefusal } from './route_guide.mjs';
 import { assertNoThirdPartyMarks } from './third_party_marks.mjs';
+import { walkInRefusal } from './walk_in.mjs';
 
 /** @typedef {import('./course_geometry.mjs').LatLng} LatLng */
 
@@ -83,6 +84,7 @@ export const RACE_DISTANCE_WORDS = Object.freeze({
  *   start_gate: PayloadGate | null, end_gate: PayloadGate | null,
  *   route_guide: object | null, route_guide_checked_at: string | null, shared_use: string | null,
  *   seasonal_closures: import('./seasonal_closures.mjs').CourseClosure[],
+ *   walk_in: import('./walk_in.mjs').WalkIn | null,
  * }} PayloadCourse
  * @typedef {{ lat: number, lng: number, bearing_deg: number, half_width_m: number }} PayloadGate
  * @typedef {{
@@ -119,8 +121,8 @@ const inRange = (lat, lng) =>
  */
 export function courseLine(geojson, slug) {
 	check(geojson?.type === 'FeatureCollection' && Array.isArray(geojson.features), `${slug}: the GeoJSON is not a FeatureCollection`);
-	const lines = geojson.features.filter((/** @type {any} */ f) => f?.geometry?.type === 'LineString');
-	check(lines.length === 1, `${slug}: the GeoJSON must hold exactly one LineString, found ${lines.length}`);
+	const lines = geojson.features.filter((/** @type {any} */ f) => f?.geometry?.type === 'LineString' && f.properties?.kind !== 'walk_in');
+	check(lines.length === 1, `${slug}: the GeoJSON must hold exactly one course LineString, found ${lines.length}`);
 	const coords = lines[0].geometry.coordinates;
 	check(Array.isArray(coords) && coords.length >= 2, `${slug}: the course line needs at least two points`);
 	return coords.map((/** @type {any} */ c, /** @type {number} */ i) => {
@@ -128,6 +130,26 @@ export function courseLine(geojson, slug) {
 		check(c[2] == null || isFiniteNumber(c[2]), `${slug}: point ${i} has an elevation that is not a number`);
 		return c[2] == null ? { lat: c[1], lng: c[0] } : { lat: c[1], lng: c[0], ele: c[2] };
 	});
+}
+
+/**
+ * The walk from the trailhead to the start line a built GeoJSON carries as
+ * its `walk_in` feature (issue #1584), or null when the course has none.
+ *
+ * @param {any} geojson
+ * @param {LatLng} start the course line's first point
+ * @param {string} slug
+ * @returns {import('./walk_in.mjs').WalkIn | null}
+ */
+export function courseWalkIn(geojson, start, slug) {
+	const walks = (geojson?.features ?? []).filter((/** @type {any} */ f) => f?.properties?.kind === 'walk_in');
+	check(walks.length <= 1, `${slug}: the GeoJSON holds ${walks.length} walk_in features, at most one`);
+	if (walks.length === 0) return null;
+	const f = walks[0];
+	const walk = { line: f.geometry?.coordinates, distance_m: f.properties.distance_m, car_park: f.properties.car_park ?? null };
+	const refusal = f.geometry?.type === 'LineString' ? walkInRefusal(walk, start) : 'it is not a LineString';
+	check(refusal === null, `${slug}: walk_in is not valid: ${refusal}; rebuild it`);
+	return walk;
 }
 
 /**
@@ -155,7 +177,7 @@ function curatedGate(gate, end, where) {
 /**
  * @param {any} entry
  * @param {LatLng[]} line
- * @param {{ course_shape: string, difficulty: string | null, official_distance_m: number | null, description: string | null, laps: number | null }} shape
+ * @param {{ course_shape: string, difficulty: string | null, official_distance_m: number | null, description: string | null, laps: number | null, walk_in: import('./walk_in.mjs').WalkIn | null }} shape
  * @returns {PayloadCourse}
  */
 function payloadCourse(entry, line, shape) {
@@ -233,6 +255,7 @@ function payloadCourse(entry, line, shape) {
 		route_guide_checked_at: guideCheckedAt,
 		shared_use: sharedUse,
 		seasonal_closures: seasonalClosures(entry.seasonal_closures, slug),
+		walk_in: shape.walk_in,
 	};
 }
 
@@ -331,13 +354,16 @@ export function cataloguePayload(manifest, readGeojson) {
 	const courses = [];
 	for (const entry of manifest.courses ?? []) {
 		check(typeof entry?.slug === 'string', 'a course has no slug');
+		const gj = readGeojson(entry.geojson);
+		const line = courseLine(gj, entry.slug);
 		courses.push(
-			payloadCourse(entry, courseLine(readGeojson(entry.geojson), entry.slug), {
+			payloadCourse(entry, line, {
 				course_shape: entry.course_shape,
 				difficulty: entry.difficulty ?? null,
 				official_distance_m: null,
 				description: entry.direction ? `Run it ${entry.direction}.` : null,
 				laps: trailLaps(entry),
+				walk_in: courseWalkIn(gj, line[0], entry.slug),
 			}),
 		);
 	}
@@ -346,12 +372,15 @@ export function cataloguePayload(manifest, readGeojson) {
 		const raceM = RACE_DISTANCES_M[/** @type {keyof typeof RACE_DISTANCES_M} */ (entry.race_distance)];
 		check(raceM !== undefined, `${entry.slug}: unknown race distance ${entry.race_distance}`);
 		check(entry.distance_m === raceM, `${entry.slug}: measures ${entry.distance_m} m, not the ${entry.race_distance} distance ${raceM} m`);
+		const gj = readGeojson(entry.geojson);
+		const line = courseLine(gj, entry.slug);
 		courses.push(
-			payloadCourse(entry, courseLine(readGeojson(entry.geojson), entry.slug), {
+			payloadCourse(entry, line, {
 				course_shape: entry.course_shape,
 				difficulty: null,
 				official_distance_m: raceM,
 				...raceShape(entry),
+				walk_in: courseWalkIn(gj, line[0], entry.slug),
 			}),
 		);
 	}

@@ -2163,6 +2163,21 @@
     "type": "Point",
     "coordinates": [-80.811249,33.804384]
    }
+  },
+  {
+   "type": "Feature",
+   "properties": {
+    "kind": "walk_in",
+    "distance_m": 26,
+    "car_park": {"lat":33.830465,"lng":-80.823369}
+   },
+   "geometry": {
+    "type": "LineString",
+    "coordinates": [
+     [-80.824637,33.830172],
+     [-80.824497,33.829968]
+    ]
+   }
   }
  ]
 }
