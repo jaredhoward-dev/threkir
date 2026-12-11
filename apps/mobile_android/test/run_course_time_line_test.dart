@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
@@ -16,12 +18,14 @@ class _FakeApi extends ApiClient {
   bool fail;
   bool scored;
   bool scoredFails = false;
+  bool scoredHangs = false;
   int timeReads = 0;
   int scoredReads = 0;
 
   @override
   Future<bool> fetchRunParkCoursesScored(String runId) async {
     scoredReads++;
+    if (scoredHangs) return Completer<bool>().future;
     if (fail || scoredFails) throw Exception('offline');
     return scored;
   }
@@ -146,6 +150,24 @@ void main() {
     expect(api.scoredReads, 1);
     expect(find.byKey(_line), findsNothing);
   });
+
+  testWidgets(
+    'the times wait for the scored read, which gives up after four seconds',
+    (tester) async {
+      final api = _FakeApi()..scoredHangs = true;
+      await _pump(tester, api, metadata: {'course_timing': 'finished'});
+      await tester.pump(
+        kCourseScoredReadTimeout - const Duration(milliseconds: 100),
+      );
+      expect(api.scoredReads, 1);
+      expect(api.timeReads, 0);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
+      expect(api.timeReads, 1);
+      expect(find.text(_pending), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+    },
+  );
 
   testWidgets('a failed scored read leaves a fresh run pending', (
     tester,
