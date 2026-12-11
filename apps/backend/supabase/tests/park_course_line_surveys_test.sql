@@ -11,17 +11,17 @@
 --   10.    An effort on a private run queues nothing.
 --   11-14. The source: one run per runner (the most recent), public runs
 --          only, with the matcher version and the line's md5.
---   15-19. The write: a station with four runners is not written and one with
+--   15-20. The write: a station with four runners is not written and one with
 --          five is, a station with no offset is dropped, a second write
 --          replaces the first, and another line version is kept beside it.
---   20-23. The floor is the table's own CHECK; repeated stations, a non-array
+--   21-24. The floor is the table's own CHECK; repeated stations, a non-array
 --          payload and an unknown course are refused.
---   24-31. anon and authenticated can neither read nor write the table nor
---          call the three functions.
---   32-33. The service role reads the source and holds the table.
+--   25-32. anon and authenticated can neither read nor write the table nor
+--          call the functions.
+--   33-34. The service role reads the source and the table.
 
 begin;
-select plan(33);
+select plan(34);
 
 create temporary table cls_runner (n int primary key, id uuid, is_public boolean) on commit drop;
 insert into cls_runner (n, id, is_public)
@@ -90,17 +90,20 @@ update private.feature_flags set enabled = true where name = 'park_course_line_s
 
 -- ── enqueue ───────────────────────────────────────────────────────────────
 
-select is(public.enqueue_course_line_surveys(), 0,
-  'four runners with a public effort are under the floor: the sweep queues nothing');
+select public.enqueue_course_line_surveys();
+select is(pg_temp.queued(), 0::bigint,
+  'four runners with a public effort are under the floor: the sweep does not queue the course');
 
 select pg_temp.effort(5);
 select is(pg_temp.queued(), 1::bigint, 'the fifth runner''s public effort queues one survey of the course');
 
-select is(public.enqueue_course_line_surveys(), 0, 'a course with a survey already queued is not queued twice');
+select public.enqueue_course_line_surveys();
+select is(pg_temp.queued(), 1::bigint, 'a course with a survey already queued is not queued twice');
 
 update public.jobs set status = 'running'
  where kind = 'course_line_survey' and payload ->> 'course_id' = 'c15a0000-0000-0000-0000-0000000000f1';
-select is(public.enqueue_course_line_surveys(), 1, 'once the queued survey is claimed the sweep queues the next');
+select public.enqueue_course_line_surveys();
+select is(pg_temp.queued(), 1::bigint, 'once the queued survey is claimed the sweep queues the next');
 
 update public.jobs set status = 'done'
  where kind = 'course_line_survey' and payload ->> 'course_id' = 'c15a0000-0000-0000-0000-0000000000f1';
@@ -152,9 +155,11 @@ select is(
 select is(
   public.record_course_line_survey('c15a0000-0000-0000-0000-0000000000f1', 4, 'v1',
     '[{"station_m":30,"runners":6,"median_offset_m":0.5,"iqr_m":1.0},
-      {"station_m":40,"runners":6,"median_offset_m":0.75,"iqr_m":1.0}]'::jsonb)
-  || ':' || (select string_agg(station_m::text, ',' order by station_m) from public.park_course_line_surveys),
-  '2:30,40', 'a second survey of the same version pair replaces the first');
+      {"station_m":40,"runners":6,"median_offset_m":0.75,"iqr_m":1.0}]'::jsonb),
+  2, 'a second survey of the same version pair writes its two stations');
+select is(
+  (select string_agg(station_m::text, ',' order by station_m) from public.park_course_line_surveys),
+  '30,40', 'and replaces the first survey''s rows');
 
 select public.record_course_line_survey('c15a0000-0000-0000-0000-0000000000f1', 4, 'v2',
   '[{"station_m":30,"runners":5,"median_offset_m":0,"iqr_m":0}]'::jsonb);
