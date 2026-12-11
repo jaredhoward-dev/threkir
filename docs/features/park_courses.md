@@ -2296,6 +2296,13 @@ a list of `{ from_m, to_m, shift_m, reason, surveyed_on, runners }`.
   first pass and every pass moves with it. A correction cannot move a node
   the line passes again on another path (a lead-in's junction with its loop,
   a closed loop's start and finish).
+- **What it may not move.** A node of a `trail_review` join, a land-manager
+  connector or a realigned stretch (the park-level gate checks read those
+  from the snapshot, so with the refusal they see what every course runs),
+  or a vertex where the line turns more than 120 degrees (a switchback
+  cannot be carried the full shift on both legs). A course end moved more
+  than 10 m from its fetched `course_ends` entry holds the course on
+  `source_data` until the ends are fetched again.
 - **Credit.** `geometry_source` stays `osm`; the course's manifest entry
   lists the applied corrections, and the park's `attribution` gains "some
   course lines adjusted using runs recorded on the course". The clients

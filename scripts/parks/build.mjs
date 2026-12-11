@@ -431,6 +431,9 @@ export function buildPark(dir, { warn = (message) => console.warn(`WARN ${messag
 		});
 	}
 
+	// On the snapshot's own nodes: correctGround refuses to move a node of a
+	// join, a connector or a realignment, so no course's corrected copy differs
+	// from the snapshot where these three look (decisions § 2921).
 	const parkFailures = [
 		...gateParkJoins(joins, snapshot.nodes, snapshot.join_roads),
 		...gateParkConnectors(connectors, snapshot.nodes, snapshot.join_roads),
@@ -631,8 +634,11 @@ function buildLinearRace(spec, snapshot, race, listed, targetM, warn) {
  */
 function courseGround(course, ways, nodes, measure) {
 	if (course.line_corrections === undefined) return { ways, nodes, adjusted: {} };
+	// Outside the try: a trace failure of the uncorrected course is the spec's
+	// own (its ways, its via), not the correction's.
+	const uncorrected = measure();
 	try {
-		const out = correctGround({ ...measure(), nodes, ways, corrections: course.line_corrections });
+		const out = correctGround({ ...uncorrected, nodes, ways, corrections: course.line_corrections });
 		return { ways: out.ways, nodes: out.nodes, adjusted: { line_corrections: out.applied } };
 	} catch (err) {
 		throw new Error(`${course.slug}: line_corrections: ${/** @type {Error} */ (err).message}`);

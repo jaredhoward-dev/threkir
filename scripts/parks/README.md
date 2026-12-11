@@ -579,8 +579,8 @@ written fails the build, naming the course and the entry. The spread threshold
 **What the build does** (`lib/line_corrections.mjs`, `correctGround`). The
 correction moves the course's ground, not its drawn points: the course gets
 its own copy of the snapshot's node table and of its ways, with every vertex
-in the range moved `shift_m` across the direction of travel (at a bend, out
-along the bisector, so both legs sit the shift from where they were) and a
+in the range moved `shift_m` across the direction of travel (at a bend, along
+the bisector, so both legs sit the shift from where they were) and a
 synthetic node (a negative id) where the range begins and ends, so the shift
 is exact from `from_m` to `to_m` to within a centimetre. Outside the range the
 shift runs out in a straight line over a taper of five times the shift and
@@ -602,6 +602,30 @@ reach past the first pass (the turn of an out-and-back; the end of a lapped
 course's first lap). A correction and its tapers cannot move a node the line
 passes again on another path: the junction where a lead-in meets its loop, a
 crossing, or a closed loop's own start and finish. End the range short of it.
+
+**What a correction may not move.** Each of these fails the build, naming the
+node and its place on the line:
+
+- a node of a `trail_review` join, a land-manager connector or a realigned
+  stretch. Its place comes from that entry, not from the OSM trace the survey
+  measured, and the park-level gate checks (`gateParkJoins`,
+  `gateParkConnectors`, `gateParkRealignments`: the gap, the motor roads
+  across it, the distance to the cited line) read it from the snapshot. With
+  the refusal, no course's corrected ground differs from the snapshot where
+  those checks look;
+- a vertex where the line turns more than 120 degrees (`MITER_LIMIT`), a
+  switchback: carrying both legs the full shift round it would throw the
+  corner more than twice the shift out along the bisector, and stopping it
+  short would leave both legs under the shift the entry claims.
+
+**The gate on a corrected course.** Every per-course check (`gateCourse`,
+`gateCourseNotes`) reads the course's corrected nodes, ways and drawn line.
+The snapshot data it reads beside them is keyed by node id (road and rail
+crossings), which a correction does not change, or by place (`course_ends`):
+an end a correction moves more than 10 m (`END_MATCH_M`) from the fetched
+entry holds the course on `source_data` until
+`fetch_snapshot.mjs --course-ends-only` is run again, the same rule as for any
+course whose end moves.
 
 **What the manifest records.** The course's entry carries the applied
 `line_corrections` (each with its `taper_m`); `geometry_source` stays `osm`

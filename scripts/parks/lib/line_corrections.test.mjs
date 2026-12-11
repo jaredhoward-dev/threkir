@@ -197,3 +197,83 @@ test('a correction that cannot be applied as written is refused, naming the entr
 		'in course order, and clear of each other by both tapers',
 	);
 });
+
+// Away from the equator a degree of longitude is cos(latitude) of a degree of
+// latitude, and travel west or south turns "right" round.
+const LAT0 = 38;
+const COS0 = Math.cos((LAT0 * Math.PI) / 180);
+
+/**
+ * A line through `xy` (metres east and north of a point at 38 degrees north), nodes 1..n on one way.
+ * @param {number[][]} xy
+ */
+function at38(xy) {
+	/** @type {Record<string, import('./course_geometry.mjs').SnapshotNode>} */
+	const nodes = Object.fromEntries(xy.map(([x, y], i) => [String(i + 1), { lat: LAT0 + deg(y), lon: deg(x) / COS0 }]));
+	const sequence = xy.map((_, i) => i + 1);
+	return { nodes, sequence, ways: [{ id: 30, nodes: [...sequence] }] };
+}
+/** Metres [east, north] of the 38-degree origin, to the centimetre. */
+const xy38 = (/** @type {{ lat: number, lon: number }} */ n) => [Math.round(n.lon * COS0 * M_PER_DEG * 100) / 100, Math.round((n.lat - LAT0) * M_PER_DEG * 100) / 100];
+
+test('at 38 degrees north, heading west, a positive shift is to the north and a negative one to the south', () => {
+	const line = at38(Array.from({ length: 11 }, (_, i) => [-i * 100, 0]));
+	const right = corrected(line, [entry()]);
+	// Westbound, the right is north.
+	assert.deepEqual(right.points.map((p) => xy38({ lat: p.lat, lon: p.lng })).slice(3, 8), [[-275, 0], [-300, 5], [-400, 5], [-500, 5], [-525, 0]]);
+	const grew = pathLengthM(right.points) - pathLengthM(toPoints(line.sequence, line.nodes));
+	assert.ok(Math.abs(grew - 2 * (Math.hypot(25, 5) - 25)) < CM, `the two tapers add ${grew} m`);
+	const left = corrected(line, [entry({ shift_m: -5 })]);
+	assert.deepEqual(xy38(left.nodes['5']), [-400, -5]);
+});
+
+test('at 38 degrees north, heading south, a positive shift is to the west by its full length in metres', () => {
+	const line = at38(Array.from({ length: 11 }, (_, i) => [0, -i * 100]));
+	const right = corrected(line, [entry({ shift_m: 8 })]);
+	// Southbound, the right is west; a longitude scaled without cos(latitude) would land 6.3 m out, not 8.
+	assert.deepEqual([xy38(right.nodes['4']), xy38(right.nodes['5']), xy38(right.nodes['6'])], [[-8, -300], [-8, -400], [-8, -500]]);
+	const grew = pathLengthM(right.points) - pathLengthM(toPoints(line.sequence, line.nodes));
+	assert.ok(Math.abs(grew - 2 * (Math.hypot(40, 8) - 40)) < CM, `the two tapers add ${grew} m`);
+	assert.deepEqual(xy38(corrected(line, [entry({ shift_m: -8 })]).nodes['5']), [8, -400]);
+});
+
+test('at 38 degrees north, a right bend shifted right is the inside of the bend and the line gets shorter', () => {
+	// South 500 m to node 6, then west 500 m: a right turn.
+	const line = at38([...Array.from({ length: 6 }, (_, i) => [0, -i * 100]), ...Array.from({ length: 5 }, (_, i) => [-(i + 1) * 100, -500])]);
+	const out = corrected(line, [entry({ from_m: 400, to_m: 600, shift_m: 6 })]);
+	assert.deepEqual(xy38(out.nodes['5']), [-6, -400], 'the south leg moves west');
+	assert.deepEqual(xy38(out.nodes['7']), [-100, -494], 'the west leg moves north');
+	assert.deepEqual(xy38(out.nodes['6']), [-6, -494], 'the corner moves in along the bisector');
+	const grew = pathLengthM(out.points) - pathLengthM(toPoints(line.sequence, line.nodes));
+	assert.ok(Math.abs(grew - (-12 + 2 * (Math.hypot(30, 6) - 30))) < CM, `the inside of the bend is 2 x 6 m shorter, less the tapers: ${grew}`);
+	const left = corrected(line, [entry({ from_m: 400, to_m: 600, shift_m: -6 })]);
+	assert.deepEqual(xy38(left.nodes['6']), [6, -506], 'and a left shift is the outside');
+});
+
+test('a switchback inside a correction is refused; one the taper stops short of is not', () => {
+	// East 500 m, then back west-north-west: a turn of about 169 degrees at node 6.
+	const line = at38([...Array.from({ length: 6 }, (_, i) => [i * 100, 0]), ...Array.from({ length: 5 }, (_, i) => [500 - (i + 1) * 98, (i + 1) * 20])]);
+	assert.throws(
+		() => correctGround({ ...line, corrections: [entry({ from_m: 400, to_m: 600 })] }),
+		/the range 400-600 m and its 25 m tapers: the line turns 16[89] degrees at node 6, a switchback a sideways shift cannot carry both legs round; end the range and its taper short of it \(500\.0 m\)/,
+	);
+	assert.equal(correctGround({ ...line, corrections: [entry({ from_m: 100, to_m: 470 })] }).applied.length, 1);
+	// 120 degrees is the limit: a turn just inside it is mitred, both legs the full shift away.
+	const turn = (/** @type {number} */ d) => at38([[0, 0], [200, 0], [400, 0], [400 + 200 * Math.cos((d * Math.PI) / 180), 200 * Math.sin((d * Math.PI) / 180)], [400 + 400 * Math.cos((d * Math.PI) / 180), 400 * Math.sin((d * Math.PI) / 180)]]);
+	const ok = correctGround({ ...turn(119), corrections: [entry({ from_m: 300, to_m: 500 })] });
+	const [x, y] = xy38(ok.nodes['3']);
+	assert.ok(Math.abs(y + 5) < CM && Math.abs(Math.hypot(x - 400, y) - 5 / Math.cos((119 * Math.PI) / 360)) < CM);
+	assert.throws(() => correctGround({ ...turn(121), corrections: [entry({ from_m: 300, to_m: 500 })] }), /the line turns 121 degrees at node 3/);
+});
+
+test('a correction cannot move a node of a join, a connector or a realignment', () => {
+	const line = straight();
+	for (const [flag, what] of /** @type {const} */ ([['join', 'a trail_review join'], ['connector', 'a land-manager connector'], ['realigned', 'a land-manager realignment']])) {
+		const ways = [{ id: 30, nodes: [1, 2, 3, 4, 5] }, { id: -1, nodes: [5, 6], [flag]: true }, { id: 31, nodes: [6, 7, 8, 9, 10, 11] }];
+		assert.throws(
+			() => correctGround({ ...line, ways, corrections: [entry()] }),
+			new RegExp(`the range 300-500 m and its 25 m tapers move node 5 \\(400\\.0 m\\), which is on ${what}`),
+		);
+		assert.equal(correctGround({ ...line, ways, corrections: [entry({ from_m: 600, to_m: 800 })] }).applied.length, 1, 'clear of it by the taper');
+	}
+});
