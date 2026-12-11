@@ -27,6 +27,7 @@ const TRACK: TrackPoint[] = Array.from({ length: 8 }, (_, i) => ({
 	ts: new Date(Date.UTC(2026, 4, 12, 8, i)).toISOString(),
 }));
 
+const ATTEMPTS_RPC = '**/rest/v1/rpc/get_run_park_course_attempts*';
 const CANDIDATES_RPC = '**/rest/v1/rpc/global_segments_in_bbox*';
 const PENDING = 'Your course time is not ready yet. It shows here once this run has uploaded and been checked.';
 const CHECK_FAILED = 'We could not check your course time. Try again.';
@@ -101,6 +102,19 @@ test.describe('run detail course time line', () => {
 			failing = false;
 			await line.getByRole('button', { name: 'Retry' }).click();
 			await expect(line).toHaveCount(0, { timeout: 20_000 });
+		});
+
+		test('a failed attempts read shows no line, since an attempt card may be missing', async ({
+			page,
+			mockRoute,
+		}) => {
+			await seed({ course_timing: 'not_started' });
+			await mockRoute(page, ATTEMPTS_RPC, (route) =>
+				route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }),
+			);
+			await page.goto(`/runs/${runId}`);
+			await expect(page.getByRole('heading', { name: 'Segments' })).toBeVisible({ timeout: 20_000 });
+			await expect(page.getByTestId('run-course-time-line')).toHaveCount(0);
 		});
 
 		test('a run on no course shows no line', async ({ page }) => {

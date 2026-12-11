@@ -44,6 +44,7 @@
 	import RunParkCourseChips from '#lib/components/RunParkCourseChips.svelte';
 	import RunParkCourseAttempts from '#lib/components/RunParkCourseAttempts.svelte';
 	import RunCourseTimeLine from '#lib/components/RunCourseTimeLine.svelte';
+	import { courseReadsLanded } from '#lib/parks/course_time_line.ts';
 	import ParkCourseAppealDialog from '#lib/components/parks/ParkCourseAppealDialog.svelte';
 	import ParkCourseActivityDialog from '#lib/components/parks/ParkCourseActivityDialog.svelte';
 	import RunRaceRetime from '#lib/components/RunRaceRetime.svelte';
@@ -1073,6 +1074,10 @@
 	/// detail, so a failed read leaves them out and logs, and nothing else.
 	/// Owner-only, like the chips beside them (RLS answers no one else).
 	let parkCourseAttempts = $state<ParkCourseAttempt[]>([]);
+	/// The run the attempts on screen were read for; null until a read lands
+	/// and after one fails, so an empty list from a failed read is never taken
+	/// for "no attempt" by the course time line.
+	let parkCourseAttemptsReadFor = $state<string | null>(null);
 	const parkCourseAttemptsRunId = $derived(run && auth.user?.id === run.user_id ? run.id : null);
 	/// The run's own park course times, as the chips last read them, and why
 	/// any of them is off the board (issue #1455). Owner-only, as the chips are.
@@ -1107,7 +1112,7 @@
 		run && parkCourseAttemptsRunId
 			? courseTimeStatus({
 					timing: readCourseTiming(run.metadata),
-					read: parkCourseTimesRead?.runId === run.id,
+					read: courseReadsLanded(run.id, parkCourseTimesRead?.runId ?? null, parkCourseAttemptsReadFor),
 					scored: courseScoredHere?.ok === true,
 					times: parkCourseTimes.length,
 					attempts: parkCourseAttempts.length,
@@ -1144,10 +1149,16 @@
 		const seq = ++parkCourseAttemptsSeq;
 		try {
 			const next = await fetchParkCourseAttempts(runId);
-			if (seq === parkCourseAttemptsSeq) parkCourseAttempts = next;
+			if (seq === parkCourseAttemptsSeq) {
+				parkCourseAttempts = next;
+				parkCourseAttemptsReadFor = runId;
+			}
 		} catch (e) {
 			console.warn('run park course attempts read failed', e);
-			if (seq === parkCourseAttemptsSeq) parkCourseAttempts = [];
+			if (seq === parkCourseAttemptsSeq) {
+				parkCourseAttempts = [];
+				parkCourseAttemptsReadFor = null;
+			}
 		}
 	}
 	$effect(() => {
@@ -1158,6 +1169,7 @@
 		} else {
 			parkCourseAttemptsSeq++;
 			parkCourseAttempts = [];
+			parkCourseAttemptsReadFor = null;
 		}
 	});
 	let shareCourse = $state<{
