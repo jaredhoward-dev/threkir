@@ -39,6 +39,8 @@ class MetadataKeys {
   static const String fastestHalfMarathonS = 'fastest_half_marathon_s';
   static const String fastestMarathonS = 'fastest_marathon_s';
   static const String garminId = 'garmin_id';
+  static const String globalSegmentsScoredCount =
+      'global_segments_scored_count';
   static const String gnssSignal = 'gnss_signal';
   static const String guidedRunId = 'guided_run_id';
   static const String gymAdherence = 'gym_adherence';
