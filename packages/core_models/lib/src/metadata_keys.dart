@@ -21,6 +21,7 @@ class MetadataKeys {
   static const String bib = 'bib';
   static const String cadenceSpm = 'cadence_spm';
   static const String chipTime = 'chip_time';
+  static const String courseTiming = 'course_timing';
   static const String createdByUserId = 'created_by_user_id';
   static const String distanceEstimator = 'distance_estimator';
   static const String distanceRecomputedAt = 'distance_recomputed_at';

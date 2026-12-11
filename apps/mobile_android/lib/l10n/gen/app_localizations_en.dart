@@ -3660,6 +3660,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'Couldn\'t load your park course times.';
 
   @override
+  String get runDetailCourseTimePending =>
+      'Your course time is not ready yet. It shows here once this run has uploaded and been checked.';
+
+  @override
+  String get runDetailCourseTimeNotStarted =>
+      'No course time for this run. The clock never started because you did not set off from inside the start box.';
+
+  @override
   String get runDetailParkCourseOpenFailed => 'Couldn\'t open this course.';
 
   @override

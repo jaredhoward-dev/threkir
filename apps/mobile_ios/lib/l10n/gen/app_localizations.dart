@@ -6009,6 +6009,18 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load your park course times.'**
   String get runDetailParkCoursesLoadFailed;
 
+  /// One quiet line on run detail for a run recorded on a park course whose course time has not been worked out yet: the run is still uploading or the server has not matched it (runDetail.courseTimePending)
+  ///
+  /// In en, this message translates to:
+  /// **'Your course time is not ready yet. It shows here once this run has uploaded and been checked.'**
+  String get runDetailCourseTimePending;
+
+  /// One quiet line on run detail for a run recorded on a park course where live timing never started, because the runner never left the start box going forward (runDetail.courseTimeNotStarted)
+  ///
+  /// In en, this message translates to:
+  /// **'No course time for this run. The clock never started because you did not set off from inside the start box.'**
+  String get runDetailCourseTimeNotStarted;
+
   /// Banner when tapping a park course chip on run detail could not load the course
   ///
   /// In en, this message translates to:

@@ -3712,6 +3712,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible de charger vos temps sur parcours de parc.';
 
   @override
+  String get runDetailCourseTimePending =>
+      'Votre temps sur le parcours n\'est pas encore prêt. Il s\'affichera ici une fois cette course envoyée et vérifiée.';
+
+  @override
+  String get runDetailCourseTimeNotStarted =>
+      'Pas de temps sur le parcours pour cette course. Le chrono n\'a jamais démarré, car vous n\'êtes pas parti de l\'intérieur de la zone de départ.';
+
+  @override
   String get runDetailParkCourseOpenFailed =>
       'Impossible d\'ouvrir ce parcours.';
 

@@ -975,6 +975,8 @@
   "runDetailParkCourseMonthRank": "{month}の{rank}位",
   "runDetailParkCourseRanks": "{month}の{monthRank}位、{season}年の{seasonRank}位",
   "runDetailParkCoursesLoadFailed": "公園コースのタイムを読み込めませんでした。",
+  "runDetailCourseTimePending": "コースのタイムはまだ準備中です。このランのアップロードと確認が済むと、ここに表示されます。",
+  "runDetailCourseTimeNotStarted": "このランにはコースのタイムがありません。スタートボックスの中から走り出さなかったため、計測が始まりませんでした。",
   "runDetailParkCourseOpenFailed": "このコースを開けませんでした。",
   "runDetailSaveAsRouteTitle": "ルートとして保存",
   "runDetailSaveAsRouteBody": "この GPS トレースを、もう一度たどれるルートとして保存します。",

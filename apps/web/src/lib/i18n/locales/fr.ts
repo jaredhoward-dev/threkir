@@ -1716,6 +1716,8 @@ export const messages = {
 	"runDetail.parkCourseMonthRank": "N° {rank} en {month}",
 	"runDetail.parkCourseRanks": "N° {monthRank} en {month}, n° {seasonRank} en {season}",
 	"runDetail.parkCoursesLoadFailed": "Impossible de charger vos temps sur parcours de parc.",
+	"runDetail.courseTimePending": "Votre temps sur le parcours n'est pas encore prêt. Il s'affichera ici une fois cette course envoyée et vérifiée.",
+	"runDetail.courseTimeNotStarted": "Pas de temps sur le parcours pour cette course. Le chrono n'a jamais démarré, car vous n'êtes pas parti de l'intérieur de la zone de départ.",
 	"runDetail.parkCourseAttempts": "Parcours de parc sans temps",
 	"runDetail.parkCourseAttemptStoppedShort": "{course} : pas de temps. Vous avez couru {progress} sur {total}. Courez tout le parcours pour obtenir un temps.",
 	"runDetail.parkCourseAttemptSkippedCheckpoint": "{course} : pas de temps. Vous avez manqué le point de contrôle {n} sur {count}. Restez sur le tracé du parcours pour passer par chacun.",

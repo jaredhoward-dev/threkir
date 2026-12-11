@@ -1789,6 +1789,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           unit: unit,
           activityType: run.metadata?[MetadataKeys.activityType] as String?,
           metadata: run.metadata,
+          endedAt: run.startedAt.add(run.duration),
           onChangeActivityType: _changeActivityType,
         ),
         Padding(

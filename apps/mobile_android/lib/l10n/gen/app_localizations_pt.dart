@@ -3709,6 +3709,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Não foi possível carregar os seus tempos nos percursos de parque.';
 
   @override
+  String get runDetailCourseTimePending =>
+      'O seu tempo do percurso ainda não está pronto. Aparece aqui quando esta corrida tiver sido enviada e verificada.';
+
+  @override
+  String get runDetailCourseTimeNotStarted =>
+      'Esta corrida não tem tempo do percurso. O relógio nunca arrancou porque não partiu de dentro da caixa de partida.';
+
+  @override
   String get runDetailParkCourseOpenFailed =>
       'Não foi possível abrir este percurso.';
 
@@ -29326,6 +29334,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runDetailParkCoursesLoadFailed =>
       'Não foi possível carregar seus tempos nos percursos de parque.';
+
+  @override
+  String get runDetailCourseTimePending =>
+      'Seu tempo do percurso ainda não está pronto. Ele aparece aqui quando esta corrida tiver sido enviada e conferida.';
+
+  @override
+  String get runDetailCourseTimeNotStarted =>
+      'Esta corrida não tem tempo do percurso. O relógio não chegou a começar porque você não saiu de dentro da caixa de largada.';
 
   @override
   String get runDetailParkCourseOpenFailed =>

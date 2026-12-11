@@ -3504,6 +3504,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailParkCoursesLoadFailed => '公園コースのタイムを読み込めませんでした。';
 
   @override
+  String get runDetailCourseTimePending =>
+      'コースのタイムはまだ準備中です。このランのアップロードと確認が済むと、ここに表示されます。';
+
+  @override
+  String get runDetailCourseTimeNotStarted =>
+      'このランにはコースのタイムがありません。スタートボックスの中から走り出さなかったため、計測が始まりませんでした。';
+
+  @override
   String get runDetailParkCourseOpenFailed => 'このコースを開けませんでした。';
 
   @override

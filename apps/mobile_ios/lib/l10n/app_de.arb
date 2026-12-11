@@ -975,6 +975,8 @@
   "runDetailParkCourseMonthRank": "Platz {rank} im {month}",
   "runDetailParkCourseRanks": "Platz {monthRank} im {month}, Platz {seasonRank} im Jahr {season}",
   "runDetailParkCoursesLoadFailed": "Deine Parkstrecken-Zeiten konnten nicht geladen werden.",
+  "runDetailCourseTimePending": "Deine Streckenzeit ist noch nicht fertig. Sie erscheint hier, sobald dieser Lauf hochgeladen und geprüft wurde.",
+  "runDetailCourseTimeNotStarted": "Keine Streckenzeit für diesen Lauf. Die Uhr ist nie gestartet, weil du nicht in der Startbox losgelaufen bist.",
   "runDetailParkCourseOpenFailed": "Diese Strecke konnte nicht geöffnet werden.",
   "runDetailSaveAsRouteTitle": "Als Route speichern",
   "runDetailSaveAsRouteBody": "Speichere diese GPS-Aufzeichnung als Route, der du erneut folgen kannst.",

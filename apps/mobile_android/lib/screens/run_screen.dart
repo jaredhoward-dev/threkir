@@ -43,6 +43,7 @@ import '../barometer_bridge.dart';
 import '../ble_heart_rate.dart';
 import '../ble_readiness_labels.dart';
 import '../ble_treadmill.dart';
+import '../course_timing_note.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
 import '../gnss_location_bridge.dart';
 import '../embedded_bests.dart';
@@ -1370,6 +1371,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// live fix said "Finished!": the course time, for the finished summary.
   double? _courseSettledSeconds;
 
+  /// Whether live course timing started, and finished, at any point in this
+  /// recording: what `metadata.course_timing` says at the final save.
+  bool _courseEverStarted = false;
+  bool _courseEverFinished = false;
+
   /// The followed route's park course, read as the route is chosen so its
   /// start and finish boxes are on the map before Start; null when the route
   /// is no course's or the read failed.
@@ -1631,6 +1637,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       return;
     }
     final finished = event.kind == LiveCourseEventKind.finished;
+    _courseEverStarted = true;
+    if (finished) _courseEverFinished = true;
     final name = _liveCourseName;
     final message = finished
         ? _l10n.runCourseFinished(formatEffortTime(event.timeSeconds!))
@@ -1811,6 +1819,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _courseCue.value = null;
     _courseStoppedShort = false;
     _courseSettledSeconds = null;
+    _courseEverStarted = false;
+    _courseEverFinished = false;
     _resumedLine = const [];
   }
 
@@ -4794,6 +4804,21 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final metadata = Map<String, dynamic>.from(raw.metadata ?? {});
     metadata[cm.MetadataKeys.activityType] = _activityType.name;
     if (_steps > 0) metadata[cm.MetadataKeys.steps] = _steps;
+    // L4: run detail's course time line reads this; a failure only drops it.
+    try {
+      final course = _liveCourse;
+      final timing = liveCourseTimingValue(
+        loaded: course != null,
+        started: _courseEverStarted ||
+            (course != null && course.phase != LiveCoursePhase.waiting),
+        finished: _courseEverFinished ||
+            _courseSettledSeconds != null ||
+            course?.phase == LiveCoursePhase.finished,
+      );
+      if (timing != null) metadata[cm.MetadataKeys.courseTiming] = timing;
+    } catch (e) {
+      debugPrint('course timing note failed: $e');
+    }
 
     // The race-strategy plan this run was executed against, so the
     // detail views can grade the phases later. Registered in
