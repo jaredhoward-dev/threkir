@@ -1498,7 +1498,13 @@ platforms:
   them), and with a turn-around "…Follow the arrows to the Turn around mark,
   then back to the box." It names the map's direction arrows, not a
   rotation, and a "mark", since nothing on the ground is signed or
-  marshalled. That sentence sits directly under the map it describes. The
+  marshalled. That sentence sits directly under the map it describes. On
+  web, which records no runs, the line under it says where recording happens
+  and links the stores (`RecordInAppNote`, decisions § 2923): "To start
+  recording, use the Threkir app on your phone or watch. Get the app:" with
+  one link per public store listing, read from the platform registry
+  (`storeListings` in `marketing/platforms.ts`), so a listing appears there
+  when the landing page links it and no page writes a store URL. The
   block under it is headed **Getting there** (decisions § 2889): the route
   guide's own getting-there note when it has one (the guide no longer repeats
   it), a "Get directions to the start" button, and the coordinates in sight,
