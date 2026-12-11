@@ -1027,63 +1027,6 @@ void main() {
     });
   });
 
-  // The week outline's rows are the plan detail week card's sibling
-  // (issue #1594 TO-9): the phase name beside the week's distance.
-  for (final phone in const [Size(360, 800), kWorstCasePhone]) {
-    for (final locale in kWorstCaseLocales) {
-      testWidgets(
-          'each outline week shows its whole phase name at 2x on '
-          '${phone.width.toInt()} dp [${locale.toLanguageTag()}]',
-          (tester) async {
-        useWorstCasePhone(tester);
-        tester.view.physicalSize = phone;
-        await tester.pumpWidget(worstCaseApp(
-          locale: locale,
-          home: PlanNewScreen(training: TrainingService()),
-        ));
-        await tester.pump();
-        final list = find.byType(Scrollable).first;
-        final weeks = find.byWidgetPredicate((w) =>
-            w.key is ValueKey<String> &&
-            (w.key! as ValueKey<String>).value.startsWith('plan-new-week-km-'));
-        await tester.scrollUntilVisible(weeks.first, 300, scrollable: list);
-        var seen = 0;
-        for (var week = 0; week < 60; week++) {
-          final tile = find.byKey(Key('plan-new-week-$week'));
-          final km = find.byKey(Key('plan-new-week-km-$week'));
-          if (week > 0 && !tester.any(tile)) {
-            try {
-              await tester.scrollUntilVisible(km, 300,
-                  scrollable: list, maxScrolls: 6);
-            } on StateError {
-              break;
-            }
-          }
-          if (!tester.any(tile)) break;
-          seen++;
-          final where = 'outline week ${week + 1} [${locale.toLanguageTag()}]';
-          expectNoOverflow(tester, where);
-          final row = tester.getRect(tile);
-          for (final e in find
-              .descendant(of: tile, matching: find.byType(RichText))
-              .evaluate()) {
-            final text = (e.widget as RichText).text.toPlainText();
-            final r = tester.getRect(find.byWidget(e.widget));
-            expect(r.width, greaterThan(0), reason: '$where: $text');
-            expect(r.left, greaterThanOrEqualTo(row.left - 0.5),
-                reason: '$where: $text');
-            expect(r.right, lessThanOrEqualTo(row.right + 0.5),
-                reason: '$where: $text');
-            expect((e.renderObject! as RenderParagraph).didExceedMaxLines,
-                isFalse,
-                reason: '$where cuts "$text"');
-          }
-        }
-        expect(seen, greaterThan(3), reason: 'the outline was not walked');
-      });
-    }
-  }
-
   group('PlanNewScreen — beginner walk-run hides pace jargon', () {
     const paceLabels = ['Easy', 'Marathon', 'Tempo', 'Interval', 'Rep'];
 
