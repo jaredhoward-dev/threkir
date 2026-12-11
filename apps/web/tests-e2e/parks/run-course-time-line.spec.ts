@@ -10,14 +10,17 @@ import type { TrackPoint } from '../../src/lib/types';
  * and no attempt card its owner sees one line: the clock never started; not
  * ready yet while the page's own scorer is still working; could not be
  * checked, with Retry, when that scorer failed; and nothing once it has
- * finished. A run on no course, and anyone but the owner, see no line.
+ * finished, or once the server says its own pass has scored the run
+ * (`run_park_courses_scored`). A run on no course, and anyone but the owner,
+ * see no line.
  *
  * The scorer's candidate lookup (`global_segments_in_bbox`) is the request
  * each test holds or fails, so the pending and failed lines are asserted while
  * they are on screen rather than inferred from their absence.
  *
  * The run is in Melbourne, far from every course, so the scorer finds nothing
- * and the run holds neither a time nor an attempt.
+ * and the run holds neither a time nor an attempt. No server pass runs in
+ * this stack, so the server's answer is false unless a test fulfils it.
  */
 
 const TRACK: TrackPoint[] = Array.from({ length: 8 }, (_, i) => ({
@@ -29,6 +32,7 @@ const TRACK: TrackPoint[] = Array.from({ length: 8 }, (_, i) => ({
 
 const ATTEMPTS_RPC = '**/rest/v1/rpc/get_run_park_course_attempts*';
 const CANDIDATES_RPC = '**/rest/v1/rpc/global_segments_in_bbox*';
+const SCORED_RPC = '**/rest/v1/rpc/run_park_courses_scored*';
 const PENDING = 'Your course time is not ready yet. It shows here once this run has uploaded and been checked.';
 const CHECK_FAILED = 'We could not check your course time. Try again.';
 const NOT_STARTED =
@@ -102,6 +106,82 @@ test.describe('run detail course time line', () => {
 			failing = false;
 			await line.getByRole('button', { name: 'Retry' }).click();
 			await expect(line).toHaveCount(0, { timeout: 20_000 });
+		});
+
+		test('a run the server has scored drops the pending line while the page scorer is still working', async ({
+			page,
+			mockRoute,
+		}) => {
+			await seed({ course_timing: 'finished' });
+			let release!: () => void;
+			const scoring = new Promise<void>((resolve) => (release = resolve));
+			await mockRoute(page, CANDIDATES_RPC, async (route) => {
+				await scoring;
+				await route.fallback();
+			});
+			let answer!: () => void;
+			const held = new Promise<void>((resolve) => (answer = resolve));
+			await mockRoute(page, SCORED_RPC, async (route) => {
+				await held;
+				await route.fulfill({ status: 200, contentType: 'application/json', body: 'true' });
+			});
+			await page.goto(`/runs/${runId}`);
+			const line = page.getByTestId('run-course-time-line');
+			await expect(line).toHaveAttribute('data-status', 'pending', { timeout: 20_000 });
+			answer();
+			await expect(line).toHaveCount(0, { timeout: 20_000 });
+			release();
+		});
+
+		test('a run the server has scored drops the could-not-check line with no Retry', async ({
+			page,
+			mockRoute,
+		}) => {
+			await seed({ course_timing: 'started' });
+			await mockRoute(page, CANDIDATES_RPC, (route) =>
+				route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }),
+			);
+			let answer!: () => void;
+			const held = new Promise<void>((resolve) => (answer = resolve));
+			await mockRoute(page, SCORED_RPC, async (route) => {
+				await held;
+				await route.fulfill({ status: 200, contentType: 'application/json', body: 'true' });
+			});
+			await page.goto(`/runs/${runId}`);
+			const line = page.getByTestId('run-course-time-line');
+			await expect(line).toHaveAttribute('data-status', 'failed', { timeout: 20_000 });
+			answer();
+			await expect(line).toHaveCount(0, { timeout: 20_000 });
+		});
+
+		test('a failed read of the server answer is not "scored": the could-not-check line and Retry stay', async ({
+			page,
+			mockRoute,
+		}) => {
+			await seed({ course_timing: 'started' });
+			await mockRoute(page, CANDIDATES_RPC, (route) =>
+				route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }),
+			);
+			const answered = page.waitForResponse(SCORED_RPC);
+			await mockRoute(page, SCORED_RPC, (route) =>
+				route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' }),
+			);
+			await page.goto(`/runs/${runId}`);
+			await answered;
+			const line = page.getByTestId('run-course-time-line');
+			await expect(line).toHaveAttribute('data-status', 'failed', { timeout: 20_000 });
+			await expect(line.getByRole('button', { name: 'Retry' })).toBeVisible();
+		});
+
+		test('the server is not asked about a run whose timing never started', async ({ page, mockRoute }) => {
+			await seed({ course_timing: 'not_started' });
+			await mockRoute(page, SCORED_RPC, (route) => route.fallback(), {
+				neverFires: 'only a run the recorder timed on a course can be pending',
+			});
+			await page.goto(`/runs/${runId}`);
+			await expect(page.getByTestId('run-course-time-line')).toHaveAttribute('data-status', 'notStarted', {
+				timeout: 20_000,
+			});
 		});
 
 		test('a failed attempts read shows no line, since an attempt card may be missing', async ({
