@@ -8314,7 +8314,7 @@ export const messages = {
 	"parks.endsGetDirections": "Itinéraire jusqu'au départ",
 	"parks.endsGetDirectionsCarPark": "Itinéraire jusqu'au parking",
 	"parks.endsGetDirectionsTrail": "Itinéraire jusqu'au sentier",
-	"parks.walkInFromCarPark": "Garez-vous sur le parking, puis marchez {distance} sur le sentier jusqu'au départ.",
+	"parks.walkInFromCarPark": "Garez-vous sur le parking puis, depuis le début du sentier, marchez {distance} jusqu'au départ.",
 	"parks.walkInFromTrail": "Depuis le début du sentier, marchez {distance} jusqu'au départ.",
 	"parks.legendWalkIn": "Marche jusqu'au départ",
 	"parks.turnAround": "Demi-tour",

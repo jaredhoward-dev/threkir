@@ -8346,7 +8346,7 @@ export const en = {
 	"parks.endsGetDirections": "Get directions to the start",
 	"parks.endsGetDirectionsCarPark": "Get directions to the car park",
 	"parks.endsGetDirectionsTrail": "Get directions to the trail",
-	"parks.walkInFromCarPark": "Park in the car park, then walk {distance} along the trail to the start.",
+	"parks.walkInFromCarPark": "Park in the car park, then walk {distance} along the trail from where it begins to the start.",
 	"parks.walkInFromTrail": "From where the trail begins, walk {distance} along it to the start.",
 	"parks.legendWalkIn": "Walk to the start",
 	"parks.turnAround": "Turn around",

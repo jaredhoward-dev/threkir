@@ -8309,7 +8309,7 @@ export const messages = {
 	"parks.endsGetDirections": "スタートへの行き方",
 	"parks.endsGetDirectionsCarPark": "駐車場への行き方",
 	"parks.endsGetDirectionsTrail": "トレイル入口への行き方",
-	"parks.walkInFromCarPark": "駐車場に車を停めて、トレイルを{distance}歩くとスタートです。",
+	"parks.walkInFromCarPark": "駐車場に車を停めて、トレイルの入口から{distance}歩くとスタートです。",
 	"parks.walkInFromTrail": "トレイルの入口から{distance}歩くとスタートです。",
 	"parks.legendWalkIn": "スタートまで歩く道",
 	"parks.turnAround": "折り返し",

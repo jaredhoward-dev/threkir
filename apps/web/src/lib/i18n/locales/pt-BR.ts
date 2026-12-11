@@ -8313,7 +8313,7 @@ export const messages = {
 	"parks.endsGetDirections": "Como chegar à largada",
 	"parks.endsGetDirectionsCarPark": "Como chegar ao estacionamento",
 	"parks.endsGetDirectionsTrail": "Como chegar à trilha",
-	"parks.walkInFromCarPark": "Estacione no estacionamento e caminhe {distance} pela trilha até a largada.",
+	"parks.walkInFromCarPark": "Estacione no estacionamento e, do início da trilha, caminhe {distance} por ela até a largada.",
 	"parks.walkInFromTrail": "Do início da trilha, caminhe {distance} por ela até a largada.",
 	"parks.legendWalkIn": "Caminhada até a largada",
 	"parks.turnAround": "Retorno",
