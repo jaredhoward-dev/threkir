@@ -9,6 +9,8 @@ import 'package:core_models/core_models.dart' show MetadataKeys;
 /// This long after the run ended the line stops saying a time is on its way.
 const Duration kCourseTimePendingWindow = Duration(hours: 24);
 
+const Duration kCourseScoredReadTimeout = Duration(seconds: 4);
+
 /// While run detail says a course time is pending it reads the run's times
 /// and attempts again this often, at most [kCourseTimeRecheckCap] times (ten
 /// minutes), so the line keeps its promise without reopening the screen.

@@ -110,7 +110,8 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     await Future.wait([_load(), _loadTimes()]);
   }
 
-  /// L4: a failed read leaves the answer unknown, never "not scored".
+  /// L4: a failed read leaves the answer unknown, never "not scored". The
+  /// times and attempts wait on this read, so it gives up early.
   Future<void> _loadScored() async {
     if (widget.api.userId == null) return;
     if (!courseTimeNeedsScoredRead(readCourseTiming(widget.metadata))) return;
@@ -118,7 +119,7 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     try {
       final scored = await widget.api
           .fetchRunParkCoursesScored(widget.runId)
-          .timeout(kBackendLoadTimeout);
+          .timeout(kCourseScoredReadTimeout);
       if (!mounted) return;
       setState(() => _serverScored = scored);
     } catch (e) {
