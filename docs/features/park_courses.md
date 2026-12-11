@@ -703,8 +703,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   A runner who never opens the run on the web, and whose run the server
   scored with no effort and no attempt, reads "not ready yet" for up to 24
   hours: the durable fix is a server-written "scored" signal on the run, which
-  needs a migration. `course_timing` is owner-only by intent and is stripped
-  from `public_runs` by the same follow-up (see `metadata.md`).
+  needs a migration. `course_timing` is owner-only: migration
+  `20280131110000` strips it from `public_runs` and `shared_runs` (see
+  `metadata.md`).
 
 ## Seasons and boards
 

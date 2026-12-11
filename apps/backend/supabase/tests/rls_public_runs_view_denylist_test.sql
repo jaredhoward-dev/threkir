@@ -15,6 +15,7 @@
 --   20270627000001_public_runs_strip_guided_run.sql  — guided_run_id
 --   20270909000001_public_runs_strip_division_award.sql — division_award,
 --                                              division_award_place
+--   20280131110000_public_runs_strip_course_timing.sql — course_timing
 -- Each addition closed a real audit finding (race-source PII, perceived
 -- effort leaking through seed rows, parkrun attendance counter). Every
 -- one is a "you only catch the leak if someone tests for it" — the
@@ -95,6 +96,8 @@ insert into runs (
     'gun_time', '24:30', 'age_group_place', 3, 'age_group', 'M35-39',
     -- Race award division (20270909000001)
     'division_award', 'M Masters', 'division_award_place', 2,
+    -- Live course timer hint (20280131110000)
+    'course_timing', 'not_started',
     -- parkrun attendance counter (20260724_001)
     'run_number', 100,
     -- Public-safe bag keys included to confirm they DO survive the view
@@ -133,7 +136,9 @@ declare
     'race_name', 'bib', 'overall_place', 'chip_time', 'perceived_effort',
     'gun_time', 'age_group_place', 'age_group',
     'division_award', 'division_award_place',
-    'run_number'
+    'run_number',
+    -- Live course timer hint (20280131110000)
+    'course_timing'
   ];
 begin
   select metadata into meta from public_runs

@@ -2275,7 +2275,9 @@ BEGIN
               'indoor_source', 'treadmill',
               -- 20270909000001 strip-list additions:
               'division_award', 'M Masters',
-              'division_award_place', 2
+              'division_award_place', 2,
+              -- 20280131110000 strip-list addition:
+              'course_timing', 'not_started'
             ))
     RETURNING id INTO v_run_id;
 
@@ -2331,7 +2333,8 @@ BEGIN
      OR v_public_metadata ? 'guided_run_id'
      OR v_public_metadata ? 'indoor_source'
      OR v_public_metadata ? 'division_award'
-     OR v_public_metadata ? 'division_award_place' THEN
+     OR v_public_metadata ? 'division_award_place'
+     OR v_public_metadata ? 'course_timing' THEN
     RAISE EXCEPTION 'public_runs: metadata strip list incomplete — leaked at least one denylisted key';
   END IF;
 
