@@ -9,6 +9,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/main.dart' show pendingArmGuidedRun;
 import '../lib/screens/guided_runs_screen.dart';
+import 'shell_harness.dart';
 import 'worst_case_layout.dart';
 
 final AppLocalizations _l10n = AppLocalizationsEn();
@@ -190,6 +191,29 @@ void main() {
       expect(find.byType(GuidedRunDetailScreen), findsNothing,
           reason: 'the Run tab lives under the shell, so the pushed screens '
               'have to come off the stack for the switch to be visible');
+    });
+  });
+
+  group('GuidedRunDetailScreen — Use this run above the shell', () {
+    tearDown(() => pendingArmGuidedRun.value = null);
+
+    testWidgets('lands on the recorder with the run armed and nothing left '
+        'over the shell', (tester) async {
+      final run = guidedRunLibrary(_l10n).first;
+      await pumpShell(tester, await makeShellStores());
+      await pushOverShell(
+        tester,
+        GuidedRunDetailScreen(run: run, audioCues: FakeAudioCues()),
+      );
+      await tester.tap(find.text('Use this run'));
+      await settleShell(tester);
+      expect(find.byType(GuidedRunDetailScreen), findsNothing);
+      expect(shellNavigator(tester).canPop(), isFalse);
+      expect(shellPage(tester), shellRunPage);
+      expect(pendingArmGuidedRun.value, isNull,
+          reason: 'the recorder took the id');
+      expect(find.text(run.title), findsOneWidget,
+          reason: "the recorder's guided-run chip names it");
     });
   });
 

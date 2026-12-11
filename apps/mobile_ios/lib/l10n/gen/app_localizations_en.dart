@@ -12668,6 +12668,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveRunMapRecentre => 'Re-centre on my location';
 
   @override
+  String get liveRunMapWholeRoute => 'Show the whole route';
+
+  @override
   String get liveRunMapHeadingUp => 'Heading up';
 
   @override
@@ -22741,6 +22744,12 @@ class AppLocalizationsEn extends AppLocalizations {
       'Pick a course to see where it goes and where to start.';
 
   @override
+  String get parksMapWholeCourse => 'Whole course';
+
+  @override
+  String get parksMapWhereIAm => 'Where I am';
+
+  @override
   String get parksOpenCourse => 'Open course';
 
   @override
@@ -22956,6 +22965,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get parksMapJumpWholeCourse => 'Show the whole course';
+
+  @override
+  String get parksMapLookAround => 'Look around';
 
   @override
   String get parksCourseLoadFailed => 'Couldn\'t load this course.';

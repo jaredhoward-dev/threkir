@@ -5730,6 +5730,7 @@ export const messages = {
 	"runMap.stop": "停止",
 	"runMap.replay": "リプレイ",
 	"runMap.paceColours": "ペースで色分け",
+	"runMap.wholeRoute": "ルート全体を表示",
 	"runMap.paceSlower": "遅い",
 	"runMap.paceFaster": "速い",
 	"runMap.consentTitle": "読み込むまでマップは無効です",

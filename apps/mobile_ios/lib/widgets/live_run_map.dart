@@ -434,21 +434,33 @@ List<Color> mapHeatRamp({required bool darkBasemap}) => darkBasemap
 /// strokes, which are baked into the tile and cannot be drawn under it.
 const Color mapLineCasing = Color(0x8C0B0A14);
 const double mapLineCasingWidth = 8;
+
+/// The opaque dark casing under a course drawn as a line to follow
+/// (`CourseLine`, decisions § 2920): near-black on either basemap, so the
+/// narrow line keeps a hard edge against the light basemap's pale roads and
+/// the dark one's grey ones alike, where a white casing read as a second
+/// road beside it.
+const Color mapCourseLineCasing = Color(0xFF101014);
 const double mapLineWidth = 5;
 
 /// [points] as one opaque line over its casing, round-capped and
-/// round-joined so a hairpin does not spike.
-List<Polyline> solidMapLine(List<LatLng> points, Color color) => [
+/// round-joined so a hairpin does not spike. [width] narrows or widens the
+/// line; the casing keeps its 1.5 px edge either side.
+List<Polyline> solidMapLine(
+  List<LatLng> points,
+  Color color, {
+  double width = mapLineWidth,
+}) => [
   Polyline(
     points: points,
-    strokeWidth: mapLineCasingWidth,
+    strokeWidth: width + mapLineCasingWidth - mapLineWidth,
     color: mapLineCasing,
     strokeCap: StrokeCap.round,
     strokeJoin: StrokeJoin.round,
   ),
   Polyline(
     points: points,
-    strokeWidth: mapLineWidth,
+    strokeWidth: width,
     color: color,
     strokeCap: StrokeCap.round,
     strokeJoin: StrokeJoin.round,
@@ -1772,8 +1784,29 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             ),
           ),
 
-        // Re-center button (appears after user pans)
-        if (_userPanned && currentLatLng != null)
+        // After a pan, the one tap back: to the whole line on a map that
+        // opened framed on it, to the runner on a map that follows one.
+        if (_userPanned && fitBounds)
+          Positioned(
+            right: 12,
+            bottom: widget.bottomPadding + 12,
+            child: FloatingActionButton.small(
+              key: const ValueKey('live-run-map-whole-route'),
+              heroTag: 'whole-route',
+              tooltip: AppLocalizations.of(context).liveRunMapWholeRoute,
+              onPressed: () {
+                setState(() => _userPanned = false);
+                _mapController.fitCamera(
+                  CameraFit.bounds(
+                    bounds: LatLngBounds.fromPoints(allPoints),
+                    padding: const EdgeInsets.all(32),
+                  ),
+                );
+              },
+              child: const Icon(Icons.zoom_out_map),
+            ),
+          )
+        else if (_userPanned && currentLatLng != null)
           Positioned(
             right: 12,
             bottom: widget.bottomPadding + 12,

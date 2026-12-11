@@ -5735,6 +5735,7 @@ export const messages = {
 	"runMap.stop": "Stopp",
 	"runMap.replay": "Wiederholen",
 	"runMap.paceColours": "Tempofarben",
+	"runMap.wholeRoute": "Ganze Route zeigen",
 	"runMap.paceSlower": "Langsamer",
 	"runMap.paceFaster": "Schneller",
 	"runMap.consentTitle": "Karte deaktiviert, bis du sie lädst",

@@ -11944,6 +11944,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapRecentre => '現在地に再センタリング';
 
   @override
+  String get liveRunMapWholeRoute => 'ルート全体を表示';
+
+  @override
   String get liveRunMapHeadingUp => '進行方向を上に';
 
   @override
@@ -21397,6 +21400,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksPreviewHint => 'コースを選ぶと、ルートとスタート地点が表示されます。';
 
   @override
+  String get parksMapWholeCourse => 'コース全体';
+
+  @override
+  String get parksMapWhereIAm => '現在地';
+
+  @override
   String get parksOpenCourse => 'コースを開く';
 
   @override
@@ -21592,6 +21601,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksMapJumpWholeCourse => 'コース全体を表示';
+
+  @override
+  String get parksMapLookAround => '地図を見る';
 
   @override
   String get parksCourseLoadFailed => 'このコースを読み込めませんでした。';

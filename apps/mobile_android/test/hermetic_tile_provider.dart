@@ -9,11 +9,12 @@ import 'package:flutter_map/flutter_map.dart';
 class HermeticTileProvider extends TileProvider {
   HermeticTileProvider();
 
-  static final Uint8List _png = base64Decode(
+  /// The one tile every answer carries.
+  static final Uint8List png = base64Decode(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNkYAAAAAYAAjCB0C8AAAAASUVORK5CYII=',
   );
 
   @override
   ImageProvider getImage(TileCoordinates coordinates, TileLayer options) =>
-      MemoryImage(_png);
+      MemoryImage(png);
 }

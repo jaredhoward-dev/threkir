@@ -6,11 +6,14 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:geolocator/geolocator.dart'
+    show Geolocator, PermissionDeniedException, Position;
 import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppBarAction,
         AppInsets,
+        AppMotion,
         AppRadius,
         AppSemanticColors,
         ChoiceChipOption,
@@ -22,6 +25,10 @@ import 'package:ui_kit/ui_kit.dart'
         DetailParentChip,
         ListCard,
         ListSkeleton,
+        MapControlButton,
+        MapFirstPage,
+        MapFirstSheet,
+        MapRoundButton,
         SectionHeader,
         StatGrid,
         StatTile,
@@ -35,6 +42,7 @@ import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../elevation_profile.dart' show elevationSeries;
+import '../gate_crossing.dart' show Gate;
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
@@ -44,6 +52,11 @@ import '../park_course_distance.dart';
 import '../park_courses.dart';
 import '../park_map.dart' show ParkMapPoint, parseCoursePreview;
 import '../preferences.dart';
+import '../quiet_location.dart'
+    show
+        LocationPermanentlyDeniedException,
+        browseLocateErrorText,
+        locateForBrowse;
 import '../route_guide.dart';
 import '../route_surface_label.dart';
 import '../share_sheet.dart';
@@ -53,7 +66,10 @@ import '../widgets/course_ends_card.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/error_state.dart';
 import '../widgets/live_run_map.dart' show currentBasemapIsDark;
+import '../widgets/map_attribution.dart';
+import '../widgets/sheet_note.dart';
 import 'help_screen.dart' show openGuide;
+import 'park_course_map_screen.dart';
 import 'public_route_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
 import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
@@ -425,17 +441,18 @@ Future<void> loadParkCourseIntoRecorder(
   }
 }
 
-/// One park, map first (decisions § 2612): its name once, a map of about two
-/// fifths of the screen with every course in its own colour, then roomy
-/// course cards whose strip repeats that colour, each with the course's whole
-/// name, its distance, climb and surface, this season's fastest time and this
-/// month's runners. A card or a line picks its course: the map draws it over
-/// the others faded with "Start here" at its start, and a card pinned under
-/// the page offers Run this course, Directions to the start and Course
-/// details; the phone's back closes that card before it leaves the park. The
-/// description, the website
-/// and the notices fold into About this park at the end. Mobile mirror of web
-/// `/parks/[region]/[park]`.
+/// One park, map first (decisions § 2612) on the map-first template
+/// (decisions § 2919): its name once above a map the reader can pan and zoom,
+/// with every course in its own colour, and a sheet over the map's foot that
+/// peeks "N courses" and the hint and opens to roomy course cards whose strip
+/// repeats that colour, each with the course's whole name, its distance,
+/// climb and surface, this season's fastest time and this month's runners,
+/// then About this park. Over the map: zoom in and out, Where I am and Whole
+/// course. A card or a line picks its course: the map frames it alone, drawn
+/// over the others faded with "Start here" at its start, and the sheet shows
+/// the picked card with Run this course, Directions to the start and Course
+/// details; its close, or the phone's back, returns to every course. Mobile
+/// mirror of web `/parks/[region]/[park]`.
 class ParkScreen extends StatefulWidget {
   final ApiClient? api;
   final ParkListing listing;
@@ -444,16 +461,25 @@ class ParkScreen extends StatefulWidget {
   /// app.
   final Future<bool> Function(Uri uri)? launch;
 
+  /// Test seam for Where I am; production asks for a browse fix.
+  final Future<Position> Function()? locate;
+
   const ParkScreen({
     super.key,
     required this.api,
     required this.listing,
     this.launch,
+    this.locate,
   });
 
   @override
   State<ParkScreen> createState() => _ParkScreenState();
 }
+
+/// The sheet rises to here on a pick, so the picked card's actions are in
+/// reach without a scroll; it opens lower, showing the map and the first card.
+const double _kParkSheetOpenSize = 0.4;
+const double _kParkSheetPickedSize = 0.5;
 
 class _ParkScreenState extends State<ParkScreen> {
   List<ParkCourseListing> _courses = const [];
@@ -470,7 +496,17 @@ class _ParkScreenState extends State<ParkScreen> {
   /// The picked course's index in [_courses]; null for the plain park map.
   int? _picked;
   bool _loadingRun = false;
-  final _mapKey = GlobalKey();
+  final _map = GlobalKey<ParkCoursesOverviewMapState>();
+  final _sheet = DraggableScrollableController();
+
+  /// Where the sheet is going while it animates there, so a frame made as a
+  /// pick raises it pads for where it will rest, not where it started.
+  double? _sheetTarget;
+
+  /// Why Where I am found nothing, said at the top of the sheet.
+  String? _locateNote;
+  bool _locateOffersSettings = false;
+  bool _locating = false;
 
   @override
   void initState() {
@@ -478,6 +514,12 @@ class _ParkScreenState extends State<ParkScreen> {
     _load();
     _loadRecords();
     _loadMonthRunners();
+  }
+
+  @override
+  void dispose() {
+    _sheet.dispose();
+    super.dispose();
   }
 
   Future<void> _loadMonthRunners() async {
@@ -561,19 +603,67 @@ class _ParkScreenState extends State<ParkScreen> {
         ),
       );
 
-  /// Picks a course from its card or its line, and brings the map into view
-  /// so the highlighted line is seen; the pinned card keeps the name in sight.
+  /// Picks a course from its card or its line: the map frames it (its
+  /// `selected` changing), and the sheet rises so the picked card's actions
+  /// are in reach.
   void _pick(int index) {
     setState(() => _picked = index);
-    final map = _mapKey.currentContext;
-    if (map != null) {
-      Scrollable.ensureVisible(
-        map,
-        duration: MediaQuery.disableAnimationsOf(context)
-            ? Duration.zero
-            : const Duration(milliseconds: 300),
-        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtStart,
+    if (!_sheet.isAttached || _sheet.size >= _kParkSheetPickedSize) return;
+    _sheetTarget = _kParkSheetPickedSize;
+    final moved = MediaQuery.disableAnimationsOf(context)
+        ? Future<void>.sync(() => _sheet.jumpTo(_kParkSheetPickedSize))
+        : _sheet.animateTo(
+            _kParkSheetPickedSize,
+            duration: AppMotion.brief,
+            curve: AppMotion.curveStandard,
+          );
+    moved.whenComplete(() => _sheetTarget = null);
+  }
+
+  void _unpick() => setState(() => _picked = null);
+
+  double _sheetCover() {
+    if (!_sheet.isAttached) return 0;
+    return _sheet.sizeToPixels(_sheetTarget ?? _sheet.size);
+  }
+
+  Future<void> _whereIAm() async {
+    if (_locating) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() => _locating = true);
+    try {
+      final pos = await (widget.locate ?? locateForBrowse)();
+      if (!mounted) return;
+      setState(() {
+        _locateNote = null;
+        _locateOffersSettings = false;
+      });
+      _map.currentState?.showPlace(
+        (lat: pos.latitude, lng: pos.longitude),
+        accuracyM: pos.accuracy,
       );
+    } on LocationPermanentlyDeniedException {
+      if (!mounted) return;
+      setState(() {
+        _locateNote = l10n.exploreRoutesLocationOff;
+        _locateOffersSettings = true;
+      });
+    } on PermissionDeniedException {
+      if (!mounted) return;
+      setState(() {
+        _locateNote = l10n.exploreRoutesLocationPermissionRequired;
+        _locateOffersSettings = false;
+      });
+    } catch (e) {
+      debugPrint('park page: locate failed: $e');
+      if (!mounted) return;
+      setState(() {
+        _locateNote = l10n
+            .exploreRoutesNearbyLocationUnavailable(browseLocateErrorText(l10n, e));
+        _locateOffersSettings = false;
+      });
+    } finally {
+      if (mounted) setState(() => _locating = false);
     }
   }
 
@@ -582,57 +672,176 @@ class _ParkScreenState extends State<ParkScreen> {
           ? _recordLine(l10n, _records[c.course.id])
           : null;
 
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
+  Widget _hero(AppLocalizations l10n, TextStyle? muted) {
     final park = widget.listing.park;
-    final muted = theme.textTheme.bodyMedium?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    final signedIn = widget.api?.userId != null;
-    final names = courseDisplayNames([
-      for (final c in _courses) c.segment.name,
-    ], park.name);
-    final darkBasemap = currentBasemapIsDark(context);
-    final picked = _picked;
-    final pickedCourse =
-        picked != null && picked < _courses.length ? _courses[picked] : null;
-    final mapHeight =
-        (MediaQuery.sizeOf(context).height * 0.4).clamp(220.0, 460.0);
-    if (_loading) {
-      return DetailPage.placeholder(
-        title: park.name,
-        child: ListView(
-          physics: const NeverScrollableScrollPhysics(),
-          padding: const EdgeInsets.all(16),
-          children: [ListSkeleton.section(label: l10n.parksLoading, rows: 3)],
-        ),
-      );
-    }
-    if (_error) {
-      return DetailPage.placeholder(
-        title: park.name,
-        child: AppErrorState(message: l10n.parksLoadFailed, onRetry: _load),
-      );
-    }
-    return PopScope(
-      key: const Key('park-back-scope'),
-      // Not on iOS: a route that refuses to pop loses the edge swipe there
-      // without ever hearing of it, so the swipe would do nothing at all.
-      canPop: pickedCourse == null ||
-          defaultTargetPlatform == TargetPlatform.iOS,
-      onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _picked = null);
-      },
-      child: DetailPage(
+    return DetailHero(
       title: park.name,
-      bottomBar: pickedCourse == null
-          ? null
-          : _PickedCourseCard(
+      padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+      meta: [
+        Text(
+          '${regionName(park.regionCode)} · '
+          '${parkTypeLabel(l10n, park.kind, park.agency)}',
+          key: const Key('park-header-meta'),
+          style: muted,
+        ),
+      ],
+    );
+  }
+
+  /// The sheet's one note: why Where I am found nothing.
+  Widget? _locateNoteSliver(AppLocalizations l10n) {
+    final note = _locateNote;
+    if (note == null) return null;
+    return SliverToBoxAdapter(
+      child: SheetNote(
+        key: const Key('park-locate-note'),
+        icon: Icons.location_off,
+        title: note,
+        action: _locateOffersSettings
+            ? TextButton(
+                key: const Key('park-locate-settings'),
+                onPressed: () => unawaited(Geolocator.openAppSettings()),
+                child: Text(l10n.runOpenSettings),
+              )
+            : null,
+      ),
+    );
+  }
+
+  /// The sheet with no course picked: "N courses" and the hint at its peek,
+  /// then every card, the park's lines about its times, and About this park.
+  List<Widget> _courseSlivers(
+    BuildContext context,
+    AppLocalizations l10n,
+    ThemeData theme,
+    TextStyle? muted,
+    List<String> names,
+    bool darkBasemap,
+  ) {
+    final signedIn = widget.api?.userId != null;
+    final rows = <Widget>[
+      for (var i = 0; i < _courses.length; i++)
+        _ParkCourseCard(
+          key: ValueKey('park-course-${_courses[i].course.id}'),
+          course: _courses[i],
+          colour: parkCourseLineColour(i, darkBasemap: darkBasemap),
+          picked: false,
+          recordLine: _record(l10n, _courses[i]),
+          monthRunnersLine: _monthRunnersLine(
+            l10n,
+            _monthRunners[_courses[i].course.id],
+          ),
+          title: names[i],
+          onTap: () => _pick(i),
+        ),
+      // Below the cards, so a line that arrives late never moves a card
+      // under a finger about to tap it. One line for the park rather than
+      // "no time yet" on every card.
+      if (signedIn &&
+          _recordsLoaded &&
+          !_recordsFailed &&
+          !_courses.any((c) => _records.containsKey(c.course.id)))
+        Padding(
+          key: const Key('park-no-times-yet'),
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(l10n.parksNoTimesYet, style: muted),
+        ),
+      if (_recordsFailed)
+        Padding(
+          key: const Key('park-records-failed'),
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(l10n.racesAnyTimeFastestFailed),
+              OutlinedButton.icon(
+                onPressed: _loadRecords,
+                icon: const Icon(Icons.refresh),
+                label: Text(l10n.parksRetry),
+              ),
+            ],
+          ),
+        ),
+      if (_monthRunnersFailed)
+        Padding(
+          key: const Key('park-month-runners-failed'),
+          padding: const EdgeInsets.only(bottom: 4),
+          child: Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            children: [
+              Text(l10n.parksMonthRunnersFailed),
+              OutlinedButton.icon(
+                onPressed: _loadMonthRunners,
+                icon: const Icon(Icons.refresh),
+                label: Text(l10n.parksRetry),
+              ),
+            ],
+          ),
+        ),
+      const SizedBox(height: 16),
+      _AboutPark(listing: widget.listing),
+    ];
+    return [
+      ?_locateNoteSliver(l10n),
+      SliverToBoxAdapter(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (widget.api case final api?) ...[
+                ParkPartOf(api: api, parkId: widget.listing.park.id),
+                const SizedBox(height: 12),
+              ],
+              Semantics(
+                header: true,
+                child: Text(
+                  l10n.parksCourseCount(_courses.length),
+                  key: const Key('park-sheet-title'),
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(l10n.parksPreviewHint, style: muted),
+            ],
+          ),
+        ),
+      ),
+      // Cards are built as they near the screen: each carries its own
+      // layout, and a park can list a dozen.
+      SliverPadding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+        sliver: SliverList.builder(
+          itemCount: rows.length,
+          itemBuilder: (context, i) =>
+              contentColumn(context, maxWidth: 960, rows[i]),
+        ),
+      ),
+    ];
+  }
+
+  /// The sheet with a course picked: that course's card alone.
+  List<Widget> _pickedSlivers(
+    BuildContext context,
+    AppLocalizations l10n,
+    int picked,
+    ParkCourseListing pickedCourse,
+    String title,
+    bool darkBasemap,
+  ) =>
+      [
+        ?_locateNoteSliver(l10n),
+        SliverToBoxAdapter(
+          child: contentColumn(
+            context,
+            maxWidth: 960,
+            _PickedCourseCard(
               key: const Key('park-picked-course'),
               course: pickedCourse,
-              title: names[picked!],
+              title: title,
               colour: parkCourseLineColour(picked, darkBasemap: darkBasemap),
               recordLine: _record(l10n, pickedCourse),
               api: widget.api,
@@ -652,130 +861,148 @@ class _ParkScreenState extends State<ParkScreen> {
               onDirections: (start) =>
                   openCourseDirections(context, start, widget.launch),
               onDetails: () => _openCourse(pickedCourse),
-              onClose: () => setState(() => _picked = null),
-            ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
-        children: [
-          contentColumn(
-            context,
-            maxWidth: 960,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DetailHero(
-                  title: park.name,
-                  padding: const EdgeInsets.only(bottom: 12),
-                  meta: [
-                    Text(
-                      '${regionName(park.regionCode)} · '
-                      '${parkTypeLabel(l10n, park.kind, park.agency)}',
-                      key: const Key('park-header-meta'),
-                      style: muted,
-                    ),
-                  ],
-                ),
-                if (widget.api case final api?)
-                  ParkPartOf(api: api, parkId: park.id),
-                if (_courses.isEmpty)
-                  Text(l10n.parksNoCourses)
-                else ...[
-                  SizedBox(
-                    key: _mapKey,
-                    height: mapHeight,
-                    child: ParkCoursesOverviewMap(
-                      key: const Key('park-overview-map'),
-                      lines: [
-                        for (final c in _courses)
-                          ApiClient.globalSegmentGeometry(c.segment),
-                      ],
-                      selected: picked,
-                      selectedStart: pickedCourse == null
-                          ? null
-                          : _startOf(pickedCourse),
-                      onSelect: _pick,
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(top: 20, bottom: 4),
-                    child: SectionHeader.title(
-                      label: l10n.parksCourseCount(_courses.length),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: 8),
-                    child: Text(l10n.parksPreviewHint, style: muted),
-                  ),
-                  for (var i = 0; i < _courses.length; i++)
-                    _ParkCourseCard(
-                      key: ValueKey('park-course-${_courses[i].course.id}'),
-                      course: _courses[i],
-                      colour: parkCourseLineColour(i, darkBasemap: darkBasemap),
-                      picked: picked == i,
-                      recordLine: _record(l10n, _courses[i]),
-                      monthRunnersLine: _monthRunnersLine(
-                        l10n,
-                        _monthRunners[_courses[i].course.id],
-                      ),
-                      title: names[i],
-                      // A second tap on the picked card opens its course.
-                      onTap: () =>
-                          picked == i ? _openCourse(_courses[i]) : _pick(i),
-                    ),
-                  // Below the cards, so a line that arrives late never moves
-                  // a card under a finger about to tap it. One line for the
-                  // park rather than "no time yet" on every card.
-                  if (signedIn &&
-                      _recordsLoaded &&
-                      !_recordsFailed &&
-                      !_courses.any((c) => _records.containsKey(c.course.id)))
-                    Padding(
-                      key: const Key('park-no-times-yet'),
-                      padding: const EdgeInsets.only(bottom: 8),
-                      child: Text(l10n.parksNoTimesYet, style: muted),
-                    ),
-                  if (_recordsFailed)
-                    Padding(
-                      key: const Key('park-records-failed'),
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        children: [
-                          Text(l10n.racesAnyTimeFastestFailed),
-                          OutlinedButton.icon(
-                            onPressed: _loadRecords,
-                            icon: const Icon(Icons.refresh),
-                            label: Text(l10n.parksRetry),
-                          ),
-                        ],
-                      ),
-                    ),
-                  if (_monthRunnersFailed)
-                    Padding(
-                      key: const Key('park-month-runners-failed'),
-                      padding: const EdgeInsets.only(bottom: 4),
-                      child: Wrap(
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        spacing: 8,
-                        children: [
-                          Text(l10n.parksMonthRunnersFailed),
-                          OutlinedButton.icon(
-                            onPressed: _loadMonthRunners,
-                            icon: const Icon(Icons.refresh),
-                            label: Text(l10n.parksRetry),
-                          ),
-                        ],
-                      ),
-                    ),
-                ],
-                const SizedBox(height: 16),
-                _AboutPark(listing: widget.listing),
-              ],
+              onClose: _unpick,
             ),
           ),
+        ),
+      ];
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final park = widget.listing.park;
+    final muted = theme.textTheme.bodyMedium?.copyWith(
+      color: theme.colorScheme.onSurfaceVariant,
+    );
+    final names = courseDisplayNames([
+      for (final c in _courses) c.segment.name,
+    ], park.name);
+    final darkBasemap = currentBasemapIsDark(context);
+    final picked = _picked;
+    final pickedCourse =
+        picked != null && picked < _courses.length ? _courses[picked] : null;
+    if (_loading) {
+      return DetailPage.placeholder(
+        title: park.name,
+        child: ListView(
+          physics: const NeverScrollableScrollPhysics(),
+          padding: const EdgeInsets.all(16),
+          children: [ListSkeleton.section(label: l10n.parksLoading, rows: 3)],
+        ),
+      );
+    }
+    if (_error) {
+      return DetailPage.placeholder(
+        title: park.name,
+        child: AppErrorState(message: l10n.parksLoadFailed, onRetry: _load),
+      );
+    }
+    if (_courses.isEmpty) {
+      // Nothing to draw, so no map: the name, the word, and the park's own.
+      return DetailPage(
+        title: park.name,
+        body: ListView(
+          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          children: [
+            contentColumn(
+              context,
+              maxWidth: 960,
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _hero(l10n, muted),
+                  if (widget.api case final api?)
+                    ParkPartOf(api: api, parkId: widget.listing.park.id),
+                  Text(l10n.parksNoCourses),
+                  const SizedBox(height: 16),
+                  _AboutPark(listing: widget.listing),
+                ],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+    return PopScope(
+      key: const Key('park-back-scope'),
+      // Not on iOS: a route that refuses to pop loses the edge swipe there
+      // without ever hearing of it, so the swipe would do nothing at all.
+      canPop: pickedCourse == null ||
+          defaultTargetPlatform == TargetPlatform.iOS,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _unpick();
+      },
+      child: MapFirstPage(
+        appBar: AppBar(),
+        // The name sits in a solid header above the map, as the parks map's
+        // title does, where it reads whole at any text size.
+        header: _hero(l10n, muted),
+        map: KeyedSubtree(
+          key: const Key('park-overview-map'),
+          child: ParkCoursesOverviewMap(
+            key: _map,
+            lines: [
+              for (final c in _courses)
+                ApiClient.globalSegmentGeometry(c.segment),
+            ],
+            selected: picked,
+            selectedStart:
+                pickedCourse == null ? null : _startOf(pickedCourse),
+            onSelect: _pick,
+            coveredBottom: _sheetCover,
+            pickedDistanceM: pickedCourse?.segment.distanceM,
+            pickedLaps: pickedCourse?.course.laps,
+            pickedOutAndBack: pickedCourse?.course.courseShape == 'out_and_back',
+          ),
+        ),
+        controls: [
+          MapRoundButton(
+            key: const Key('park-map-where-i-am'),
+            icon: Icons.my_location,
+            label: l10n.parksMapWhereIAm,
+            onPressed: _whereIAm,
+          ),
+          MapRoundButton(
+            key: const Key('park-map-zoom-in'),
+            icon: Icons.add,
+            label: l10n.exploreMapZoomIn,
+            onPressed: () => _map.currentState?.zoomBy(1),
+          ),
+          MapRoundButton(
+            key: const Key('park-map-zoom-out'),
+            icon: Icons.remove,
+            label: l10n.exploreMapZoomOut,
+            onPressed: () => _map.currentState?.zoomBy(-1),
+          ),
         ],
-      ),
+        footer: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: MapControlButton(
+            key: const Key('park-map-whole-course'),
+            label: l10n.parksMapWholeCourse,
+            icon: Icons.zoom_out_map,
+            compact: true,
+            onPressed: () => _map.currentState?.frame(),
+          ),
+        ),
+        attribution: MapAttribution(darkBasemap: darkBasemap),
+        sheet: MapFirstSheet(
+          controller: _sheet,
+          initialSize: _kParkSheetOpenSize,
+          minSize: 0.2,
+          maxSize: 0.85,
+          slivers: pickedCourse == null
+              ? _courseSlivers(context, l10n, theme, muted, names, darkBasemap)
+              : _pickedSlivers(
+                  context,
+                  l10n,
+                  picked!,
+                  pickedCourse,
+                  names[picked],
+                  darkBasemap,
+                ),
+        ),
       ),
     );
   }
@@ -970,9 +1197,9 @@ class _ParkCourseCard extends StatelessWidget {
   }
 }
 
-/// The picked course, pinned under the park page: its whole name, its stats,
-/// this season's fastest time, Run this course, Directions to the start,
-/// Course details and a close that returns to the plain park map.
+/// The picked course, as the park page's sheet shows it: its whole name, its
+/// stats, this season's fastest time, Run this course, Directions to the
+/// start, Course details and a close that returns to every course.
 class _PickedCourseCard extends StatelessWidget {
   final ParkCourseListing course;
   final String title;
@@ -1058,85 +1285,78 @@ class _PickedCourseCard extends StatelessWidget {
             iconAlignment: IconAlignment.end,
             label: Text(l10n.parksCourseDetails),
           );
-    return Material(
-      color: theme.colorScheme.surfaceContainerHigh,
-      elevation: 6,
-      child: SafeArea(
-        top: false,
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxHeight: MediaQuery.sizeOf(context).height * 0.5,
-          ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(16, 8, 8, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+    // The card itself opens the course, as a second tap on its list card
+    // did; its buttons take their own taps first.
+    return InkWell(
+      onTap: onDetails,
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 0, 8, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Padding(
-                      padding: const EdgeInsets.only(top: 12),
-                      child: SizedBox(
-                        height: 24,
-                        child: _CourseColourStrip(colour: colour),
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Semantics(
-                          header: true,
-                          child: Text(
-                            title,
-                            key: const Key('park-picked-name'),
-                            style: theme.textTheme.titleLarge,
-                          ),
-                        ),
-                      ),
-                    ),
-                    IconButton(
-                      key: const Key('park-picked-close'),
-                      tooltip: l10n.parksPreviewClose,
-                      onPressed: onClose,
-                      icon: const Icon(Icons.close),
-                    ),
-                  ],
-                ),
                 Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        [
-                          courseDistanceForPref(course.segment.distanceM),
-                          ..._statsAfterDistance(l10n, course),
-                        ].join(' · '),
-                        key: const Key('park-picked-stats'),
-                        style: theme.textTheme.bodyLarge,
-                      ),
-                      if (recordLine != null) ...[
-                        const SizedBox(height: 4),
-                        Text(
-                          recordLine!,
-                          key: const Key('park-picked-record'),
-                          style: theme.textTheme.bodyMedium,
-                        ),
-                      ],
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
-                        children: [?run, ?directions, details],
-                      ),
-                    ],
+                  padding: const EdgeInsets.only(top: 12),
+                  child: SizedBox(
+                    height: 24,
+                    child: _CourseColourStrip(colour: colour),
                   ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 10),
+                    child: Semantics(
+                      header: true,
+                      child: Text(
+                        title,
+                        key: const Key('park-picked-name'),
+                        style: theme.textTheme.titleLarge,
+                      ),
+                    ),
+                  ),
+                ),
+                IconButton(
+                  key: const Key('park-picked-close'),
+                  tooltip: l10n.parksPreviewClose,
+                  onPressed: onClose,
+                  icon: const Icon(Icons.close),
                 ),
               ],
             ),
-          ),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    [
+                      courseDistanceForPref(course.segment.distanceM),
+                      ..._statsAfterDistance(l10n, course),
+                    ].join(' · '),
+                    key: const Key('park-picked-stats'),
+                    style: theme.textTheme.bodyLarge,
+                  ),
+                  if (recordLine != null) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      recordLine!,
+                      key: const Key('park-picked-record'),
+                      style: theme.textTheme.bodyMedium,
+                    ),
+                  ],
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 8,
+                    children: [?run, ?directions, details],
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1463,6 +1683,37 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     );
   }
 
+  /// The course on a map the runner can move (decisions § 2920): the page's
+  /// own map opens it, and its two actions run the page's handlers.
+  void _openFullMap({
+    required String meta,
+    required List<Waypoint> line,
+    required List<CourseCheckpoint> checkpoints,
+    required ({Gate start, Gate finish})? zones,
+    required VoidCallback? onRun,
+    required ({double lat, double lng})? directionsTo,
+  }) {
+    final course = _c.course;
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: ScreenName.parkCourseMap.settings,
+        builder: (_) => ParkCourseMapScreen(
+          name: _c.segment.name,
+          meta: meta,
+          line: line,
+          checkpoints: checkpoints,
+          shape: course.courseShape,
+          zones: zones,
+          distanceM: _c.segment.distanceM,
+          laps: course.laps,
+          onRun: onRun,
+          directionsTo: directionsTo,
+          launch: widget.launch,
+        ),
+      ),
+    );
+  }
+
   void _openPark() {
     if (widget.fromPark) {
       Navigator.of(context).pop();
@@ -1684,6 +1935,27 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                       checkpoints: checkpoints,
                       shape: course.courseShape,
                       zones: zones,
+                      distanceM: segment.distanceM,
+                      laps: course.laps,
+                      onLookAround: () => _openFullMap(
+                        meta: [
+                          courseDistanceForPref(segment.distanceM),
+                          if (elevation != null && elevation > 0)
+                            l10n.parksCourseClimb(
+                                formatElevationForPref(elevation)),
+                          segment.surface == 'road'
+                              ? l10n.parksSurfacePaved
+                              : routeSurfaceLabel(l10n, segment.surface),
+                        ].join(' · '),
+                        line: geometry,
+                        checkpoints: checkpoints,
+                        zones: zones,
+                        onRun: canNavigate
+                            ? () => _runThisCourse(api, routeId)
+                            : null,
+                        directionsTo:
+                            ends != null && wayfinding ? ends.start : null,
+                      ),
                     ),
                   ),
                   const SizedBox(height: 8),

@@ -13,9 +13,12 @@ import '../lib/local_route_store.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
 import '../lib/preferences.dart';
 import '../lib/screens/route_detail_screen.dart';
+import '../lib/run_stop_dock.dart' show RunStartRequest;
+import '../lib/screens/run_screen.dart' show RunScreen;
 import '../lib/social_service.dart' show ClubView;
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
+import 'shell_harness.dart';
 import 'worst_case_layout.dart';
 
 cm.Route _route({
@@ -1109,6 +1112,36 @@ void main() {
       await tester.pump();
 
       expect(pendingStartRunWithRoute.value?.id, 'r1');
+    });
+
+    testWidgets('Start run above the shell lands on the recorder with the '
+        'route selected, asks for the start and leaves nothing over the shell',
+        (tester) async {
+      final starts = captureStartRequests();
+      final s = await makeShellStores();
+      await pumpShell(tester, s);
+      await pushOverShell(
+        tester,
+        RouteDetailScreen(
+          route: _route(userId: '', waypoints: const [
+            cm.Waypoint(lat: 51.5, lng: -0.12),
+            cm.Waypoint(lat: 51.51, lng: -0.13),
+          ]),
+          routeStore: s.routeStore,
+          preferences: s.prefs,
+        ),
+      );
+      await tester.tap(find.text('Start run'));
+      await settleShell(tester);
+      expect(find.byType(RouteDetailScreen), findsNothing);
+      expect(shellNavigator(tester).canPop(), isFalse);
+      expect(shellPage(tester), shellRunPage);
+      expect(
+        tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
+        'r1',
+      );
+      expect(pendingStartRunWithRoute.value, isNull);
+      expect(starts, [RunStartRequest.start]);
     });
 
     testWidgets('a route with fewer than two waypoints offers no Start run',

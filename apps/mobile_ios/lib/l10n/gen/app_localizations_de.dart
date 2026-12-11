@@ -12801,6 +12801,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get liveRunMapRecentre => 'Auf meinen Standort zentrieren';
 
   @override
+  String get liveRunMapWholeRoute => 'Ganze Route zeigen';
+
+  @override
   String get liveRunMapHeadingUp => 'Laufrichtung oben';
 
   @override
@@ -22975,6 +22978,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Wähle eine Strecke, um zu sehen, wo sie verläuft und wo sie beginnt.';
 
   @override
+  String get parksMapWholeCourse => 'Ganze Strecke';
+
+  @override
+  String get parksMapWhereIAm => 'Mein Standort';
+
+  @override
   String get parksOpenCourse => 'Strecke öffnen';
 
   @override
@@ -23194,6 +23203,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get parksMapJumpWholeCourse => 'Ganze Strecke zeigen';
+
+  @override
+  String get parksMapLookAround => 'Karte erkunden';
 
   @override
   String get parksCourseLoadFailed =>

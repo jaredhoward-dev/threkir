@@ -16751,6 +16751,10 @@
   "@liveRunMapRecentre": {
     "description": "Tooltip on the re-centre map button"
   },
+  "liveRunMapWholeRoute": "Show the whole route",
+  "@liveRunMapWholeRoute": {
+    "description": "Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it"
+  },
   "liveRunMapHeadingUp": "Heading up",
   "@liveRunMapHeadingUp": {
     "description": "Label on the recording map's compass toggle; on, the map turns to face the direction of travel, off it stays north-up"
@@ -29377,6 +29381,14 @@
   "@parksPreviewHint": {
     "description": "Park courses (#1313): web key parks.previewHint."
   },
+  "parksMapWholeCourse": "Whole course",
+  "@parksMapWholeCourse": {
+    "description": "Park page (issue #1601): the labelled button at the bottom-left of the park map that frames the picked course, or every course of the park when none is picked, above the sheet."
+  },
+  "parksMapWhereIAm": "Where I am",
+  "@parksMapWhereIAm": {
+    "description": "Park page (issue #1601): the round map button that marks the reader's place on the park map and moves the map to it."
+  },
   "parksOpenCourse": "Open course",
   "@parksOpenCourse": {
     "description": "Park courses (#1313): web key parks.openCourse."
@@ -29622,6 +29634,10 @@
   "parksMapJumpWholeCourse": "Show the whole course",
   "@parksMapJumpWholeCourse": {
     "description": "Name and tooltip of the icon button in a park course map's controls that zooms the map back out to the whole course."
+  },
+  "parksMapLookAround": "Look around",
+  "@parksMapLookAround": {
+    "description": "Label of the chip on a park course page's map that opens the course on a full-screen map the runner can pan and zoom; a tap anywhere on the page's map does the same."
   },
   "parksCourseLoadFailed": "Couldn't load this course.",
   "@parksCourseLoadFailed": {
