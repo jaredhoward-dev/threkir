@@ -3,8 +3,13 @@ package internal
 import (
 	"context"
 	"encoding/json"
+	"fmt"
+	"net/http"
+	"net/url"
 
 	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/linesurvey"
+	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/livehub"
+	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/schema"
 )
 
 // CourseLineSurveyRun is one public timed run of a course: the runner's
@@ -49,6 +54,42 @@ func (c *SupabaseClient) ClipTrackForUser(ctx context.Context, userID string, po
 		return nil, err
 	}
 	return out, nil
+}
+
+// PrivacyZonesForUser reads a member's privacy zones from
+// user_settings.prefs. No row or no key is no zones; zones that do not
+// decode are an error, never "none".
+func (c *SupabaseClient) PrivacyZonesForUser(ctx context.Context, userID string) ([]livehub.PrivacyZone, error) {
+	q := url.Values{}
+	q.Set("user_id", "eq."+userID)
+	q.Set("select", "prefs")
+	q.Set("limit", "1")
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, c.BaseURL+"/rest/v1/"+schema.TableUserSettings+"?"+q.Encode(), nil)
+	if err != nil {
+		return nil, err
+	}
+	body, err := c.do(ctx, req)
+	if err != nil {
+		return nil, err
+	}
+	var rows []struct {
+		Prefs map[string]json.RawMessage `json:"prefs"`
+	}
+	if err := json.Unmarshal(body, &rows); err != nil {
+		return nil, fmt.Errorf("user_settings decode: %w", err)
+	}
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	raw, ok := rows[0].Prefs[schema.PrefsPrivacyZones]
+	if !ok || string(raw) == "null" {
+		return nil, nil
+	}
+	var zones []livehub.PrivacyZone
+	if err := json.Unmarshal(raw, &zones); err != nil {
+		return nil, fmt.Errorf("privacy_zones decode: %w", err)
+	}
+	return zones, nil
 }
 
 // RecordCourseLineSurvey replaces the course's rows for one matcher and

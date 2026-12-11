@@ -33,10 +33,12 @@ type recordedSurvey struct {
 	stations       []linesurvey.Station
 }
 
-// fakeCourseSurvey models the three calls the handler makes. clip applies
-// each owner's zones with the worker's own zone test, so a point inside
-// one never comes back, and records whose zones each track was cut with.
+// fakeCourseSurvey models the calls the handler makes. clip does what
+// clip_track_for_user does: it trims the fixes inside the owner's zones
+// off each end and leaves the middle alone, and records whose zones each
+// track was cut with.
 type fakeCourseSurvey struct {
+	zonesErr  error
 	source    *CourseLineSurveySource
 	sourceErr error
 	zones     map[string][]livehub.PrivacyZone
@@ -73,16 +75,35 @@ func (f *fakeBackend) ClipTrackForUser(_ context.Context, userID string, points 
 	if err := json.Unmarshal(points, &in); err != nil {
 		return nil, err
 	}
-	out := []map[string]any{}
-	for _, p := range in {
+	hidden := func(p map[string]any) bool {
 		lat, okLat := p["lat"].(float64)
 		lng, okLng := p["lng"].(float64)
-		if okLat && okLng && livehub.IsInAnyZone(lat, lng, cs.zones[userID]) {
-			continue
+		return !okLat || !okLng || livehub.IsInAnyZone(lat, lng, cs.zones[userID])
+	}
+	from, to := 0, len(in)
+	if len(cs.zones[userID]) > 0 {
+		for from < to && hidden(in[from]) {
+			from++
 		}
+		for to > from && hidden(in[to-1]) {
+			to--
+		}
+	}
+	out := []map[string]any{}
+	for _, p := range in[from:to] {
+		delete(p, "distM")
 		out = append(out, p)
 	}
 	return json.Marshal(out)
+}
+
+func (f *fakeBackend) PrivacyZonesForUser(_ context.Context, userID string) ([]livehub.PrivacyZone, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.courseSurvey == nil {
+		return nil, errors.New("fakeBackend: course_line_survey not configured")
+	}
+	return f.courseSurvey.zones[userID], f.courseSurvey.zonesErr
 }
 
 func (f *fakeBackend) RecordCourseLineSurvey(_ context.Context, courseID string, matcherVersion int, lineVersion string, stations []linesurvey.Station) (int, error) {
@@ -265,6 +286,51 @@ func TestCourseLineSurveyNeverMeasuresAPointInsideAPrivacyZone(t *testing.T) {
 	if fmt.Sprint(got) != "[150 160 170 180 190]" {
 		t.Fatalf("stations written: %v, want only those outside the zone", got)
 	}
+}
+
+// The same zone, but the runner's track starts with a fix 60 m behind the
+// start line, outside the zone (hypot(110, 6) = 110.2 m from its centre),
+// so the zone is a pass through the middle of the run: the clip trims
+// nothing and serves every fix, as it does to any reader. The worker's own
+// zone check still drops the fixes inside, and the same five stations are
+// written. The lead-in fix is behind the line's start and is no station's.
+func TestCourseLineSurveyNeverMeasuresAZonePassedMidRun(t *testing.T) {
+	b, w, _ := surveyFixture(t, 5)
+	lat, lng := surveyAt(50, 0)
+	b.courseSurvey.zones[surveyUser(2)] = []livehub.PrivacyZone{{Lat: lat, Lng: lng, RadiusM: 100}}
+	leadLat, leadLng := surveyAt(-60, -6)
+	var pts []map[string]any
+	pts = append(pts, map[string]any{"lat": leadLat, "lng": leadLng})
+	for x := 2.5; x < 200; x += 5 {
+		pLat, pLng := surveyAt(x, -6)
+		pts = append(pts, map[string]any{"lat": pLat, "lng": pLng})
+	}
+	raw, _ := json.Marshal(pts)
+	b.healthErase.objects[b.courseSurvey.source.Runs[2].TrackURL] = raw
+	w.handle(context.Background(), surveyJob())
+
+	recs := b.courseSurvey.records
+	if len(recs) != 1 {
+		t.Fatalf("want one write, got %d", len(recs))
+	}
+	var got []int
+	for _, s := range recs[0].stations {
+		got = append(got, s.StationM)
+	}
+	if fmt.Sprint(got) != "[150 160 170 180 190]" {
+		t.Fatalf("stations written: %v, want only those outside the zone", got)
+	}
+}
+
+// Zones that cannot be read are not "no zones": nothing is written.
+func TestCourseLineSurveyWritesNothingWhenZonesCannotBeRead(t *testing.T) {
+	b, w, _ := surveyFixture(t, 6)
+	b.courseSurvey.zonesErr = errors.New("privacy_zones decode: bad value for " + surveyUser(0))
+	w.handle(context.Background(), surveyJob())
+	if len(b.courseSurvey.records) != 0 || len(b.finished) != 1 || b.finished[0].Status != "failed" {
+		t.Fatalf("want failed with nothing written, got %+v / %+v", b.finished, b.courseSurvey.records)
+	}
+	assertNamesNoRunner(t, "the job error", *b.finished[0].ErrorMsg, 6)
 }
 
 // The clip is the only way a track reaches the measurement: when it fails
@@ -466,6 +532,37 @@ func TestSupabaseClient_CourseLineSurveyWire(t *testing.T) {
 	}
 	if got := string(bodies["/rest/v1/rpc/record_course_line_survey"]["p_stations"]); got != `[]` {
 		t.Fatalf("no stations must go as an empty list, got %s", got)
+	}
+}
+
+func TestSupabaseClient_PrivacyZonesForUser(t *testing.T) {
+	answer := `[{"prefs":{"privacy_zones":[{"lat":37.5,"lng":-77.3,"radius_m":250}]}}]`
+	var query string
+	srv := httptest.NewServer(http.HandlerFunc(func(rw http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/rest/v1/user_settings" {
+			t.Errorf("path = %s", r.URL.Path)
+		}
+		query = r.URL.RawQuery
+		_, _ = rw.Write([]byte(answer))
+	}))
+	defer srv.Close()
+	c := NewSupabaseClient(srv.URL, "service-key")
+	zones, err := c.PrivacyZonesForUser(context.Background(), "u1")
+	if err != nil || len(zones) != 1 || zones[0].RadiusM != 250 || zones[0].Lng != -77.3 {
+		t.Fatalf("zones = %+v, %v", zones, err)
+	}
+	if !strings.Contains(query, "user_id=eq.u1") || !strings.Contains(query, "select=prefs") {
+		t.Fatalf("query = %s", query)
+	}
+	for _, none := range []string{`[]`, `[{"prefs":{}}]`, `[{"prefs":{"privacy_zones":null}}]`} {
+		answer = none
+		if zones, err := c.PrivacyZonesForUser(context.Background(), "u1"); err != nil || len(zones) != 0 {
+			t.Fatalf("%s: want no zones, got %+v, %v", none, zones, err)
+		}
+	}
+	answer = `[{"prefs":{"privacy_zones":"home"}}]`
+	if _, err := c.PrivacyZonesForUser(context.Background(), "u1"); err == nil {
+		t.Fatal("zones that do not decode must be an error, not no zones")
 	}
 }
 

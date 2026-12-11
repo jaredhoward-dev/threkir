@@ -10,6 +10,7 @@ import (
 	"strings"
 
 	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/linesurvey"
+	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/livehub"
 )
 
 const (
@@ -36,10 +37,15 @@ type CourseLineSurveyPayload struct {
 //
 // Privacy, fail closed. A track is measured only as another reader of a
 // public run would get it: through clip_track_for_user under the run
-// owner's id, which removes the owner's privacy zones. A track that cannot
-// be clipped is never measured: a failed clip fails the job, and a run
-// whose track does not sit in its owner's own folder is left out, because
-// it would be clipped against someone else's zones. Run ids, user ids and
+// owner's id, which trims the stretch inside the owner's privacy zones off
+// each end. That function leaves a pass through a zone in the middle of a
+// run on the served line, and a survey has no reason to measure one, so
+// every fix that survives the clip is also tested against the owner's
+// zones here (livehub.IsInAnyZone, the Go mirror of privacy_in_any_zone)
+// and dropped inside one. A track that cannot be clipped, or whose owner's
+// zones cannot be read, is never measured: either failure fails the job,
+// and a run whose track does not sit in its owner's own folder is left
+// out, because it would be clipped against someone else's zones. Run ids, user ids and
 // fixes live in memory for the length of the job; the write carries
 // aggregates only and no log line or job error names a run, a runner or a
 // Storage path.
@@ -138,9 +144,15 @@ func (w *Worker) clippedSurveyFixes(ctx context.Context, run CourseLineSurveyRun
 	if err != nil {
 		return nil, false, surveyStepError("clip track", err)
 	}
+	zones, err := w.Backend.PrivacyZonesForUser(ctx, run.UserID)
+	if err != nil {
+		return nil, false, surveyStepError("read privacy zones", err)
+	}
 	var served []struct {
 		Lat            *float64 `json:"lat"`
 		Lng            *float64 `json:"lng"`
+		SmoothedLat    *float64 `json:"smoothedLat"`
+		SmoothedLng    *float64 `json:"smoothedLng"`
 		AccuracyMetres *float64 `json:"accuracyMetres"`
 		OffTrack       bool     `json:"offTrack"`
 	}
@@ -151,6 +163,12 @@ func (w *Worker) clippedSurveyFixes(ctx context.Context, run CourseLineSurveyRun
 	fixes := make([]linesurvey.Fix, 0, len(served))
 	for _, pt := range served {
 		if pt.OffTrack || pt.Lat == nil || pt.Lng == nil || !box.holds(*pt.Lat, *pt.Lng) {
+			continue
+		}
+		if livehub.IsInAnyZone(*pt.Lat, *pt.Lng, zones) {
+			continue
+		}
+		if pt.SmoothedLat != nil && pt.SmoothedLng != nil && livehub.IsInAnyZone(*pt.SmoothedLat, *pt.SmoothedLng, zones) {
 			continue
 		}
 		fixes = append(fixes, linesurvey.Fix{Lat: *pt.Lat, Lng: *pt.Lng, AccuracyM: pt.AccuracyMetres})

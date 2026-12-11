@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/linesurvey"
+	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/livehub"
 	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/nativepush"
 	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/webpush"
 )
@@ -230,9 +231,12 @@ type Backend interface {
 	// Course-line-survey path — kind='course_line_survey' (issue #1588).
 	// The source RPC answers nil when the survey may not run;
 	// ClipTrackForUser is the non-owner rule `clip-public-track` applies,
-	// and the only way a track reaches the measurement.
+	// and the only way a track reaches the measurement. That rule trims a
+	// track's ends, so PrivacyZonesForUser feeds the handler's own check of
+	// every fix left in the middle.
 	CourseLineSurveySource(ctx context.Context, courseID string) (*CourseLineSurveySource, error)
 	ClipTrackForUser(ctx context.Context, userID string, points json.RawMessage) (json.RawMessage, error)
+	PrivacyZonesForUser(ctx context.Context, userID string) ([]livehub.PrivacyZone, error)
 	RecordCourseLineSurvey(ctx context.Context, courseID string, matcherVersion int, lineVersion string, stations []linesurvey.Station) (int, error)
 }
 

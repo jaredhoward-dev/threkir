@@ -52,10 +52,16 @@ line, its versions and one most recent public timed run per runner, or null
 when the default-off `park_course_line_survey` flag is off, in which case the
 job finishes having written nothing. Each track is read raw from the `runs`
 bucket and then passed through `clip_track_for_user` under the run owner's id,
-the same database function `clip-public-track` serves every non-owner from, so
-the owner's privacy zones and every off-track fix are gone before anything is
-measured. **Fail closed:** a clip that errors or answers anything but a list
-fails the job, a track outside its owner's own folder is left out unread, and
+the same database function `clip-public-track` serves every non-owner from.
+That function trims the stretch inside the owner's zones off each END of a
+track and leaves a pass through a zone mid-run on the served line, so the
+handler also reads the owner's zones (`PrivacyZonesForUser`) and drops every
+remaining fix whose raw or smoothed position is inside one
+(`livehub.IsInAnyZone`, the Go mirror of `privacy_in_any_zone`): no fix inside
+a zone is measured, which is stricter than what a viewer is served.
+**Fail closed:** a clip that errors or answers anything but a list, or zones
+that cannot be read, fail the job; a track outside its owner's own folder is
+left out unread, and
 only a missing or malformed track is skipped as one runner fewer; any other
 Storage failure fails the job rather than replacing a course's rows with a
 thinner survey. `internal/linesurvey` then walks the line in 10 m stations
@@ -368,9 +374,9 @@ apps/job_worker/
 │   ├── supabase_distance_recompute.go # ReadRunForDistanceRecompute / DownloadRecordedTrack (reads the spec-v1 Doppler keys, raw lat/lng only, fingerprints the inflated bytes) / UpdateRunDistance (conditional on track_url + metadata) / UploadSmoothedSidecar
 │   ├── smoothed_sidecar.go # {user_id}/{run_id}.smoothed.json.gz: the smoother's position per stored waypoint + the track's fingerprint; written by a smoothed-pass recompute (named in its distance write) and after a watch run's map_match (named by recordSmoothedSidecar), the hash recorded in metadata.smoothed_sidecar_sha256
 │   ├── handler_segment_match.go # kind='segment_match' — validates the payload and hands it to the `segment-match` Edge Function
-│   ├── handler_course_line_survey.go # kind='course_line_survey' — source RPC → raw track → clip_track_for_user (the non-owner rule, fail closed) → linesurvey.Survey → record_course_line_survey; counts-only log, errors redacted to step + status
-│   ├── handler_course_line_survey_test.go # stations written, nothing under the floor, a privacy-zone point never measured, a failed clip writes nothing, misfiled / missing / malformed tracks, no run or user id in a log line or job error, the three RPC bodies
-│   ├── supabase_course_line_survey.go # CourseLineSurveySource / ClipTrackForUser / RecordCourseLineSurvey
+│   ├── handler_course_line_survey.go # kind='course_line_survey' — source RPC → raw track → clip_track_for_user (the non-owner rule, fail closed) → owner's zones again over every remaining fix → linesurvey.Survey → record_course_line_survey; counts-only log, errors redacted to step + status
+│   ├── handler_course_line_survey_test.go # stations written, nothing under the floor, a privacy-zone point never measured (at a track's end and mid-run), a failed clip or zone read writes nothing, misfiled / missing / malformed tracks, no run or user id in a log line or job error, the RPC bodies and the zones read
+│   ├── supabase_course_line_survey.go # CourseLineSurveySource / ClipTrackForUser / PrivacyZonesForUser / RecordCourseLineSurvey
 │   ├── linesurvey/          # pure measurement of a course line against the tracks recorded on it (issue #1588)
 │   │   ├── survey.go        # 10 m stations, nearest-point projection, per-runner mean then median + IQR over runners, laps and out-and-backs folded with the sign of the ground, crossings left out, 5-runner floor
 │   │   └── survey_test.go   # 13 cases on synthetic lines with computed offsets
