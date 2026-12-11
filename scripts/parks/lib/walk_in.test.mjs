@@ -41,6 +41,12 @@ test('a start line at the trailhead has no walk', () => {
 	assert.equal(walkIn({ leadIn, startLineM: 0, start: leadIn[0] }), null);
 });
 
+test('a start line past the lead-in, or a walk that ends away from the course, fails the build', () => {
+	assert.throws(() => walkIn({ leadIn, startLineM: 460, start: leadIn[3] }), /460 m along a lead-in of 445 m/);
+	assert.ok(walkIn({ leadIn, startLineM: 445, start: leadIn[3] }));
+	assert.throws(() => walkIn({ leadIn, startLineM: 300, start: leadIn[3] }), /ends 145 m from the course's first point/);
+});
+
 test('the car park is the nearest public one at the trailhead, and none when every lot is too far or not public', () => {
 	const start = startAt(300);
 	const near = lot('way/1', 0.0005, -0.0005);

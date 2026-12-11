@@ -37,9 +37,17 @@ const SIMPLIFY_EPSILON_M = 1;
  */
 export function walkIn({ leadIn, startLineM, start, ends = null }) {
 	if (!(startLineM >= WALK_IN_MIN_M) || leadIn.length < 2) return null;
+	const leadInM = pathLengthM(leadIn);
+	if (startLineM > leadInM + WALK_IN_FROM_START_M) {
+		throw new Error(`walk_in: the start line is ${Math.round(startLineM)} m along a lead-in of ${Math.round(leadInM)} m`);
+	}
 	const walked = simplify(slice(leadIn, 0, startLineM), SIMPLIFY_EPSILON_M);
 	/** @type {[number, number][]} */
 	const line = walked.map((p) => [round6(p.lng), round6(p.lat)]);
+	const last = walked[walked.length - 1];
+	if (haversineM(last, start) > WALK_IN_FROM_START_M) {
+		throw new Error(`walk_in: the walk ends ${Math.round(haversineM(last, start))} m from the course's first point`);
+	}
 	line[line.length - 1] = [start.lng, start.lat];
 	const origin = { lat: line[0][1], lng: line[0][0] };
 	const lots = [...new Map((ends ?? []).flatMap((e) => e.parking).filter(publicParking).map((p) => [p.id, p])).values()]
