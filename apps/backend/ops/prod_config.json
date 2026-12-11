@@ -4,7 +4,8 @@
     "park_course_attestation": { "enabled": false },
     "park_course_signal_quality_review": { "enabled": false },
     "park_course_attempt_closures": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/pull/1456" },
-    "park_course_records_verified": { "enabled": false }
+    "park_course_records_verified": { "enabled": false },
+    "park_course_line_survey": { "enabled": false }
   },
   "function_env": {},
   "web_env": {},
