@@ -82,6 +82,7 @@
 	import RecordInAppNote from '#lib/components/RecordInAppNote.svelte';
 	import ParkCourseRouteGuide from '#lib/components/parks/ParkCourseRouteGuide.svelte';
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
+	import { boundsWithWalk, parseWalkIn } from '#lib/parks/walk_in.ts';
 	import ParkCourseReportDialog from '#lib/components/parks/ParkCourseReportDialog.svelte';
 	import BoardFlagDialog from '#lib/components/parks/BoardFlagDialog.svelte';
 	import { canFlagEntry } from '#lib/parks/flag_time.ts';
@@ -184,6 +185,10 @@
 	const ends = $derived(
 		course && courseOffersWayfinding(course.status) ? courseEnds({ line: mapTrack, gates: boxGates }) : null,
 	);
+	// The walk from the car park or the trail's beginning to the start line,
+	// for a lap race whose start sits up its lead-in (issue #1584).
+	const walkIn = $derived(ends ? parseWalkIn(course?.walk_in) : null);
+	const walkInLine = $derived(walkIn?.line ?? null);
 	// What the map marks for the checkpoints: an out-and-back's last one is the
 	// turn, and checkpoints close enough to hide each other share a marker.
 	const marks = $derived(
@@ -205,7 +210,9 @@
 	let mapLoaded = $state(false);
 	function jumpMap(target: CourseJumpTarget) {
 		const jump = jumps.find((j) => j.target === target);
-		if (jump) runMap?.jumpTo(target, jump.bounds, target === 'course' ? undefined : COURSE_JUMP_MAX_ZOOM);
+		if (!jump) return;
+		if (target === 'course') runMap?.jumpTo(target, walkIn ? boundsWithWalk(jump.bounds, walkIn.line) : jump.bounds);
+		else runMap?.jumpTo(target, jump.bounds, COURSE_JUMP_MAX_ZOOM);
 	}
 	const courseJump = $derived(
 		jumps.length > 0
@@ -420,6 +427,7 @@
 		startBox: () => m('parks.legendStart'),
 		finishBox: () => m('parks.legendFinish'),
 		startFinishBox: () => m('parks.legendStartFinish'),
+		walkIn: () => m('parks.legendWalkIn'),
 		checkpoint: () => m('parks.legendCheckpoint'),
 		turnaround: () => m('parks.legendTurnAround'),
 		distance: () => (getUnit() === 'mi' ? m('parks.legendMileMarker') : m('parks.legendKmMarker')),
@@ -429,6 +437,7 @@
 		courseKeyKinds({
 			gates: boxGates,
 			line: mapTrack,
+			walkIn: walkIn !== null,
 			checkpointMarkers: checkpointPins.length,
 			turnaround: turnaround !== null,
 			badgesShown,
@@ -525,7 +534,7 @@
 				{#if mapTrack.length >= 2}
 					<section class="map-block" aria-label={m('parks.courseMapLabel')}>
 						<div class="map-wrap">
-							<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} {courseOverview} {courseJump} bind:distanceBadgesShown={badgesShown} />
+							<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} walkIn={walkInLine} {courseOverview} {courseJump} bind:distanceBadgesShown={badgesShown} />
 						</div>
 						<ParkMapLegend items={legendItems} testid="park-course-legend" />
 						{#if boxInstruction}
@@ -852,6 +861,7 @@
 							{ends}
 							gettingThere={routeGuide?.gettingThere ? { text: routeGuide.gettingThere, lang: routeGuide.lang } : null}
 							primary
+							{walkIn}
 							testidPrefix="park-course"
 						/>
 					</div>

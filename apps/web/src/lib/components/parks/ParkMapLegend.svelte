@@ -12,7 +12,8 @@
 		| 'startBox'
 		| 'finishBox'
 		| 'startFinishBox'
-		| 'turnaround';
+		| 'turnaround'
+		| 'walkIn';
 
 	export interface ParkMapLegendItem {
 		kind: ParkMapLegendKind;
@@ -126,6 +127,11 @@
 	{:else if item.kind === 'direction'}
 		<svg viewBox="0 0 16 16" class="swatch" aria-hidden="true" focusable="false">
 			<polygon points="3,2 14,8 3,14" fill={MAP_ARROW_INK} stroke={MAP_ARROW_OUTLINE} stroke-width="1.5" />
+		</svg>
+	{:else if item.kind === 'walkIn'}
+		<svg viewBox="0 0 24 12" class="swatch wide" aria-hidden="true" focusable="false">
+			<line x1="2" y1="6" x2="22" y2="6" stroke={mapOverlayOutline(dark)} stroke-width="5" stroke-opacity="0.25" />
+			<line x1="2" y1="6" x2="22" y2="6" stroke={mapTrackLine(dark)} stroke-width="3" stroke-dasharray="3 3" />
 		</svg>
 	{:else}
 		<svg viewBox="0 0 24 12" class="swatch wide" aria-hidden="true" focusable="false">

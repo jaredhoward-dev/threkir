@@ -143,6 +143,15 @@ test('courseKeyKinds: the key names only what the map draws', () => {
 	assert.deepEqual(courseKeyKinds({ ...base, line: closed }), ['startBox', 'finishBox', 'direction']);
 	assert.deepEqual(courseKeyKinds({ ...base, gates: null, line: closed }), ['startFinish', 'direction']);
 	assert.deepEqual(courseKeyKinds({ ...base, gates: null }), ['start', 'finish', 'direction']);
+	// The walk to the start sits with the start, before the marks along the course.
+	assert.deepEqual(courseKeyKinds({ ...base, walkIn: true, checkpointMarkers: 2 }), [
+		'startBox',
+		'finishBox',
+		'walkIn',
+		'checkpoint',
+		'direction',
+	]);
+	assert.deepEqual(courseKeyKinds({ ...base, walkIn: false }), ['startBox', 'finishBox', 'direction']);
 });
 
 test('tappedCourse: a tap on no line picks nothing', () => {
