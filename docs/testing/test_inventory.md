@@ -1600,7 +1600,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,792 declared tests across 719 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,793 declared tests across 719 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -2101,7 +2101,7 @@ fix, and a companion case proves it reads all of them and bites on a bump.
 
 The client bounds on a catalogue effort (`20271224000500`, corrected by `20271225000200`, decisions § 2474): a forged 1 s effort and one starting hours before its run are refused; the 60 s start slack refuses 61 s and admits 60 s; on a paused run (`duration_s` 3000 over a 3600 s span) an effort starting after `started_at + duration_s` and one longer than `duration_s` both land; a ride admits 16 m/s and a walk, a hike and a stroller run refuse it on the foot cap; a client UPDATE is refused by privilege, and with one admitted inside the test the trigger still refuses a forged time; the service role is not held to any of it.
 
-### `apps/web/src/lib/core/data.test.ts` — 67 tests
+### `apps/web/src/lib/core/data.test.ts` — 68 tests
 
 Source guards on the data layer, plus three for the catalogue fallback's client bounds: each effort is screened by the trigger's rule before the stale delete, one refused row in a batch costs only that row (`writeEffortsIsolatingRefusals`, a non-refusal failure still withholds the stamp), and `globalSegmentEffortRefusal` mirrors the trigger (paused-run efforts admitted, the 60 s slack, the foot cap on walk / hike / stroller, the ride cap).
 
