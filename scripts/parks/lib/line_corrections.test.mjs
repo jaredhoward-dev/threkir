@@ -1,0 +1,199 @@
+// A course's `line_corrections` on synthetic lines with a known offset
+// (issue #1588 Slice 3, decisions § 2921).
+// Run: node --test scripts/parks/lib/line_corrections.test.mjs
+
+import assert from 'node:assert/strict';
+import test from 'node:test';
+
+import { lapCourse, pathLengthM, toPoints, traceVia } from './course_geometry.mjs';
+import * as rules from './line_corrections.mjs';
+import { correctGround, taperM, validateLineCorrections } from './line_corrections.mjs';
+import { FLAG_MIN_LENGTH_M, FLAG_OFFSET_M, MIN_RUNNERS } from './survey_report.mjs';
+
+const M_PER_DEG = (Math.PI / 180) * 6371008.8;
+const CM = 0.01;
+
+/** Metres north (x east) of the origin, at the equator where a degree is the same length both ways. */
+const north = (/** @type {{ lat: number }} */ n) => n.lat * M_PER_DEG;
+const east = (/** @type {{ lon: number }} */ n) => n.lon * M_PER_DEG;
+const deg = (/** @type {number} */ m) => m / M_PER_DEG;
+
+/**
+ * A straight trail east along the equator: nodes 1..count, 100 m apart, one way.
+ * @param {number} count
+ */
+function straight(count = 11) {
+	/** @type {Record<string, import('./course_geometry.mjs').SnapshotNode>} */
+	const nodes = {};
+	for (let i = 0; i < count; i++) nodes[String(i + 1)] = { lat: 0, lon: deg(i * 100), ele: 10 + i };
+	const sequence = Array.from({ length: count }, (_, i) => i + 1);
+	return { nodes, sequence, ways: [{ id: 30, nodes: [...sequence] }] };
+}
+
+/** @param {Record<string, unknown>} [over] */
+const entry = (over = {}) => ({ from_m: 300, to_m: 500, shift_m: 5, reason: 'way redrawn from imagery under canopy', surveyed_on: '2026-12-07', runners: 7, ...over });
+
+/**
+ * The corrected course: the same end nodes traced again over the corrected ground.
+ * @param {ReturnType<typeof straight>} line
+ * @param {unknown} corrections
+ * @param {Record<string, number>} [options]
+ */
+function corrected(line, corrections, options = {}) {
+	const ground = correctGround({ ...line, corrections, ...options });
+	const sequence = traceVia({ ways: ground.ways, nodes: ground.nodes, via: [line.sequence[0], line.sequence[line.sequence.length - 1]] });
+	return { ...ground, sequence, points: toPoints(sequence, ground.nodes) };
+}
+
+test('the thresholds are the survey report\'s own', () => {
+	assert.deepEqual(
+		[rules.CORRECTION_MIN_RUNNERS, rules.CORRECTION_MIN_SHIFT_M, rules.CORRECTION_MIN_LENGTH_M],
+		[MIN_RUNNERS, FLAG_OFFSET_M, FLAG_MIN_LENGTH_M],
+	);
+});
+
+test('a positive shift moves a straight stretch to the right of travel, exact between from and to, tapered to nothing outside', () => {
+	const line = straight();
+	const out = corrected(line, [entry()]);
+	// Eastbound, the right is south.
+	const at = out.points.map((p) => [Math.round(east({ lon: p.lng }) * 100) / 100, Math.round(p.lat * M_PER_DEG * 100) / 100]);
+	assert.deepEqual(at, [
+		[0, 0], [100, 0], [200, 0], [275, 0], [300, -5], [400, -5], [500, -5], [525, 0], [600, 0], [700, 0], [800, 0], [900, 0], [1000, 0],
+	]);
+	assert.equal(taperM(5), 25);
+	assert.deepEqual(out.applied, [{ ...entry(), taper_m: 25 }]);
+	const grew = pathLengthM(out.points) - 1000;
+	assert.ok(Math.abs(grew - 2 * (Math.hypot(25, 5) - 25)) < CM, `the two tapers add ${grew} m`);
+});
+
+test('a negative shift moves it to the left, and the inputs are left as they were', () => {
+	const line = straight();
+	const before = JSON.stringify(line);
+	const out = corrected(line, [entry({ shift_m: -4.6 })]);
+	const inRange = out.points.filter((p) => east({ lon: p.lng }) > 299 && east({ lon: p.lng }) < 501);
+	assert.equal(inRange.length, 3);
+	for (const p of inRange) assert.ok(Math.abs(p.lat * M_PER_DEG - 4.6) < CM, 'north of an eastbound line');
+	assert.equal(JSON.stringify(line), before);
+});
+
+test('a boundary node takes the elevation of its place on the edge and a negative id on the way it splits', () => {
+	const out = corrected(straight(), [entry({ from_m: 250, to_m: 450 })]);
+	const added = out.sequence.filter((id) => id < 0);
+	assert.equal(added.length, 4);
+	assert.deepEqual(added.map((id) => out.nodes[String(id)].ele), [12.3, 12.5, 14.5, 14.8]);
+	assert.deepEqual(out.ways[0].nodes, out.sequence);
+});
+
+test('round a bend both legs sit the shift from where they were', () => {
+	// East 500 m to node 6, then north 500 m: a left turn, so a right shift is the outside of the bend.
+	/** @type {Record<string, import('./course_geometry.mjs').SnapshotNode>} */
+	const nodes = {};
+	for (let i = 0; i <= 5; i++) nodes[String(i + 1)] = { lat: 0, lon: deg(i * 100) };
+	for (let i = 1; i <= 5; i++) nodes[String(i + 6)] = { lat: deg(i * 100), lon: deg(500) };
+	const sequence = Array.from({ length: 11 }, (_, i) => i + 1);
+	const line = { nodes, sequence, ways: [{ id: 30, nodes: [...sequence] }] };
+	const out = corrected(line, [entry({ from_m: 400, to_m: 600, shift_m: 6 })]);
+	const g = (/** @type {number} */ id) => out.nodes[String(id)];
+	assert.ok(Math.abs(north(g(5)) + 6) < CM && Math.abs(east(g(5)) - 400) < CM, 'the east leg moves south');
+	assert.ok(Math.abs(east(g(7)) - 506) < CM && Math.abs(north(g(7)) - 100) < CM, 'the north leg moves east');
+	assert.ok(Math.abs(east(g(6)) - 506) < CM && Math.abs(north(g(6)) + 6) < CM, 'the corner moves out along the bisector to meet both');
+	const grew = pathLengthM(out.points) - 1000;
+	assert.ok(Math.abs(grew - (12 + 2 * (Math.hypot(30, 6) - 30))) < CM, `the outside of the bend is 2 x 6 m longer, plus the tapers: ${grew}`);
+});
+
+test('a range touching the start moves the start itself, with no taper before it', () => {
+	const out = corrected(straight(), [entry({ from_m: 0, to_m: 200 })]);
+	assert.ok(Math.abs(out.points[0].lat * M_PER_DEG + 5) < CM);
+	assert.ok(Math.abs(east({ lon: out.points[0].lng })) < CM, 'sideways only');
+	const grew = pathLengthM(out.points) - 1000;
+	assert.ok(Math.abs(grew - (Math.hypot(25, 5) - 25)) < CM, 'one taper');
+});
+
+test('a range touching the end moves the end itself', () => {
+	const out = corrected(straight(), [entry({ from_m: 800, to_m: 1000 })]);
+	const last = out.points[out.points.length - 1];
+	assert.ok(Math.abs(last.lat * M_PER_DEG + 5) < CM && Math.abs(east({ lon: last.lng }) - 1000) < CM);
+	assert.ok(Math.abs(out.points[0].lat) < 1e-12);
+});
+
+test('a range is read in course metres, past the offset the course line starts at', () => {
+	const out = corrected(straight(), [entry({ from_m: 100, to_m: 300 })], { offsetM: 200 });
+	const movedAt = out.points.filter((p) => Math.abs(p.lat * M_PER_DEG + 5) < CM).map((p) => Math.round(east({ lon: p.lng })));
+	assert.deepEqual(movedAt, [300, 400, 500]);
+});
+
+test('ground the line runs back over moves with its first pass', () => {
+	const line = straight();
+	const sequence = [...line.sequence, ...line.sequence.slice(0, -1).reverse()];
+	const ground = correctGround({ ...line, sequence, corrections: [entry()], lengthM: 1000 });
+	assert.ok(Math.abs(north(ground.nodes['5']) + 5) < CM);
+	assert.throws(
+		() => correctGround({ ...line, sequence, corrections: [entry({ from_m: 1500, to_m: 1700 })], lengthM: 1000 }),
+		/entry 1: to_m 1700 is past 1000\.0 m, the end of the line's first pass/,
+	);
+	assert.throws(
+		() => correctGround({ ...line, sequence, corrections: [entry({ from_m: 1500, to_m: 1700 })] }),
+		/reach ground the line has already passed \(node -?\d+, 1475\.0 m\)/,
+	);
+});
+
+test('a lapped course names a stretch of its loop once and every lap moves; the junction cannot move', () => {
+	// Lead-in 1-2 north 100 m, then a 300 m square loop from node 2, run twice.
+	const c = [[0, 0], [0, 100], [300, 100], [300, 400], [0, 400]];
+	/** @type {Record<string, import('./course_geometry.mjs').SnapshotNode>} */
+	const nodes = Object.fromEntries(c.map(([x, y], i) => [String(i + 1), { lat: deg(y), lon: deg(x) }]));
+	const ways = [{ id: 1, nodes: [1, 2] }, { id: 2, nodes: [2, 3, 4, 5, 2] }];
+	const sequence = lapCourse({ leadIn: [1, 2], loop: [2, 3, 4, 5, 2], laps: 2 });
+	// 150-250 m is the middle of the loop's first (eastbound) side; right of east is south.
+	const ok = entry({ from_m: 170, to_m: 230, shift_m: 4 });
+	const ground = correctGround({ sequence, nodes, ways, corrections: [ok], lengthM: 1300 });
+	const added = ground.ways[1].nodes.filter((id) => id < 0);
+	assert.equal(added.length, 4);
+	assert.deepEqual(added.map((id) => Math.round(north(ground.nodes[String(id)]) * 100) / 100), [100, 96, 96, 100]);
+	assert.throws(
+		() => correctGround({ sequence, nodes, ways, corrections: [entry({ from_m: 100, to_m: 200, shift_m: 4 })], lengthM: 1300 }),
+		/a correction moves node 2, which the line passes again at 1300\.0 m on another path/,
+	);
+});
+
+test('a closed loop cannot move its own start and finish', () => {
+	const c = [[0, 0], [300, 0], [300, 300], [0, 300]];
+	/** @type {Record<string, import('./course_geometry.mjs').SnapshotNode>} */
+	const nodes = Object.fromEntries(c.map(([x, y], i) => [String(i + 1), { lat: deg(y), lon: deg(x) }]));
+	const input = { sequence: [1, 2, 3, 4, 1], nodes, ways: [{ id: 1, nodes: [1, 2, 3, 4, 1] }] };
+	assert.throws(() => correctGround({ ...input, corrections: [entry({ from_m: 0, to_m: 100 })] }), /a correction moves node 1, which the line passes again at 1200\.0 m/);
+	assert.throws(() => correctGround({ ...input, corrections: [entry({ from_m: 1100, to_m: 1200 })] }), /reach ground the line has already passed \(node 1/);
+	assert.equal(correctGround({ ...input, corrections: [entry({ from_m: 100, to_m: 200 })] }).applied.length, 1);
+});
+
+test('a correction that cannot be applied as written is refused, naming the entry', () => {
+	const bad = (/** @type {unknown} */ list, /** @type {RegExp} */ message) => assert.throws(() => validateLineCorrections(list, 1000), message);
+	bad(undefined, /must be a list of at least one correction/);
+	bad([], /must be a list of at least one correction/);
+	bad(['x'], /entry 1 is not an object/);
+	for (const field of ['from_m', 'to_m', 'shift_m', 'reason', 'surveyed_on', 'runners']) {
+		bad([entry({ [field]: undefined })], new RegExp(`entry 1 has no ${field}`));
+	}
+	bad([entry({ note: 'x' })], /entry 1 has unknown field\(s\) note/);
+	bad([entry({ from_m: -1 })], /from_m must be a distance of 0 or more/);
+	bad([entry({ from_m: 500, to_m: 500 })], /from_m 500 is not before to_m 500/);
+	bad([entry({ from_m: 600, to_m: 500 })], /from_m 600 is not before to_m 500/);
+	bad([entry({ from_m: 900, to_m: 1001 })], /to_m 1001 is past 1000\.0 m/);
+	bad([entry({ from_m: 300, to_m: 340 })], /40 m is shorter than the 50 m/);
+	bad([entry({ shift_m: 3.9 })], /shift_m 3\.9 is under the 4 m/);
+	bad([entry({ shift_m: 0 })], /shift_m 0 is under the 4 m/);
+	bad([entry({ shift_m: -15.1 })], /shift_m -15\.1 is over 15 m/);
+	bad([entry({ shift_m: '5' })], /shift_m must be a number/);
+	bad([entry({ reason: ' ' })], /reason must say why/);
+	bad([entry({ surveyed_on: '7 Dec 2026' })], /surveyed_on must be YYYY-MM-DD/);
+	bad([entry({ surveyed_on: '2026-13-40' })], /surveyed_on must be YYYY-MM-DD/);
+	bad([entry({ runners: 4 })], /runners 4 is under the floor of 5/);
+	bad([entry({ runners: 5.5 })], /runners 5\.5 is under the floor of 5/);
+	bad([entry(), entry({ from_m: 450, to_m: 600 })], /the ranges 300-500 m and 450-600 m overlap/);
+	bad([entry({ from_m: 540, to_m: 600 }), entry()], /the ranges 300-500 m and 540-600 m overlap or sit closer than their tapers \(50 m\)/);
+	assert.deepEqual(
+		validateLineCorrections([entry({ from_m: 550, to_m: 600 }), entry()], 1000).map((c) => c.from_m),
+		[300, 550],
+		'in course order, and clear of each other by both tapers',
+	);
+});
