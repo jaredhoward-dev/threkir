@@ -1718,6 +1718,7 @@ export const messages = {
 	"runDetail.parkCoursesLoadFailed": "Deine Parkstrecken-Zeiten konnten nicht geladen werden.",
 	"runDetail.courseTimePending": "Deine Streckenzeit ist noch nicht fertig. Sie erscheint hier, sobald dieser Lauf hochgeladen und geprüft wurde.",
 	"runDetail.courseTimeNotStarted": "Keine Streckenzeit für diesen Lauf. Die Uhr ist nie gestartet, weil du nicht in der Startbox losgelaufen bist.",
+	"runDetail.courseTimeCheckFailed": "Wir konnten deine Streckenzeit nicht prüfen. Versuch es noch einmal.",
 	"runDetail.parkCourseAttempts": "Parkstrecken ohne Zeit",
 	"runDetail.parkCourseAttemptStoppedShort": "{course}: keine Zeit. Du bist {progress} von {total} gelaufen. Lauf die ganze Strecke, um eine Zeit zu bekommen.",
 	"runDetail.parkCourseAttemptSkippedCheckpoint": "{course}: keine Zeit. Du hast Kontrollpunkt {n} von {count} verpasst. Bleib auf der Streckenlinie, damit du an jedem vorbeikommst.",

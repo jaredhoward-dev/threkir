@@ -1098,13 +1098,17 @@
 	/// L4: the line for a course time that is not there yet (decisions § 2922).
 	/// Owner-only, from what the chips and the attempt cards already read; the
 	/// run the on-view scorer finished for is kept so run A never answers for B.
-	let courseScoredRunId = $state<string | null>(null);
+	/// A pass that failed is not a scored run: the line then says the time
+	/// could not be checked and offers the scoring again (`courseRescore`).
+	let courseScored = $state<{ runId: string; ok: boolean } | null>(null);
+	let courseRescore = $state(0);
+	const courseScoredHere = $derived(run && courseScored?.runId === run.id ? courseScored : null);
 	const courseTime = $derived(
 		run && parkCourseAttemptsRunId
 			? courseTimeStatus({
 					timing: readCourseTiming(run.metadata),
 					read: parkCourseTimesRead?.runId === run.id,
-					scored: courseScoredRunId === run.id,
+					scored: courseScoredHere?.ok === true,
 					times: parkCourseTimes.length,
 					attempts: parkCourseAttempts.length,
 				})
@@ -2585,7 +2589,14 @@
 			refresh={parkCourseRefresh}
 			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
 		/>
-		<RunCourseTimeLine status={courseTime} />
+		<RunCourseTimeLine
+			status={courseTime}
+			failed={courseScoredHere?.ok === false}
+			onretry={() => {
+				courseScored = null;
+				courseRescore++;
+			}}
+		/>
 		<RunParkCourseAttempts
 			attempts={parkCourseAttempts}
 			notes={parkCourseStanding}
@@ -2642,8 +2653,9 @@
 				runOwnerId={run.user_id}
 				routeId={run.route_id}
 				track={trackLine(run.track ?? [])}
-				onscored={() => {
-					courseScoredRunId = run?.id ?? null;
+				rescore={courseRescore}
+				onscored={(scoredRunId, ok) => {
+					courseScored = { runId: scoredRunId, ok };
 					parkCourseRefresh++;
 				}}
 			/>
