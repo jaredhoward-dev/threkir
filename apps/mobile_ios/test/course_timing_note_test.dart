@@ -34,6 +34,7 @@ void main() {
   test('a fresh run with no stamp is still waiting', () {
     expect(
       courseTimeTreatedAsScored(
+        serverScored: false,
         metadata: const {'course_timing': 'finished'},
         endedAt: ended,
         now: ended.add(const Duration(minutes: 5)),
@@ -42,6 +43,7 @@ void main() {
     );
     expect(
       courseTimeTreatedAsScored(
+        serverScored: false,
         metadata: null,
         endedAt: ended,
         now: ended.add(kCourseTimePendingWindow - const Duration(seconds: 1)),
@@ -53,6 +55,7 @@ void main() {
   test('the web scorer stamp, the window or an unknown end stops the wait', () {
     expect(
       courseTimeTreatedAsScored(
+        serverScored: false,
         metadata: const {'global_segments_scored_count': 0},
         endedAt: ended,
         now: ended.add(const Duration(minutes: 5)),
@@ -61,6 +64,7 @@ void main() {
     );
     expect(
       courseTimeTreatedAsScored(
+        serverScored: false,
         metadata: null,
         endedAt: ended,
         now: ended.add(kCourseTimePendingWindow),
@@ -68,9 +72,57 @@ void main() {
       isTrue,
     );
     expect(
-      courseTimeTreatedAsScored(metadata: null, endedAt: null, now: ended),
+      courseTimeTreatedAsScored(
+        serverScored: null,
+        metadata: null,
+        endedAt: null,
+        now: ended,
+      ),
       isTrue,
     );
+  });
+
+  test('the server saying scored ends the wait at once', () {
+    expect(
+      courseTimeTreatedAsScored(
+        serverScored: true,
+        metadata: const {'course_timing': 'finished'},
+        endedAt: ended,
+        now: ended.add(const Duration(seconds: 30)),
+      ),
+      isTrue,
+    );
+  });
+
+  test(
+    'an unread or failed server answer is not "not scored" and not "scored"',
+    () {
+      expect(
+        courseTimeTreatedAsScored(
+          serverScored: null,
+          metadata: const {'course_timing': 'finished'},
+          endedAt: ended,
+          now: ended.add(const Duration(minutes: 5)),
+        ),
+        isFalse,
+      );
+      expect(
+        courseTimeTreatedAsScored(
+          serverScored: null,
+          metadata: const {'course_timing': 'finished'},
+          endedAt: ended,
+          now: ended.add(kCourseTimePendingWindow),
+        ),
+        isTrue,
+      );
+    },
+  );
+
+  test('only a run the recorder timed asks the server', () {
+    expect(courseTimeNeedsScoredRead('started'), isTrue);
+    expect(courseTimeNeedsScoredRead('finished'), isTrue);
+    expect(courseTimeNeedsScoredRead('not_started'), isFalse);
+    expect(courseTimeNeedsScoredRead(null), isFalse);
   });
 
   test('the run ended at its last fix when pauses make start plus duration early', () {

@@ -6132,6 +6132,7 @@ export type Database = {
       }
       run_track_extents: {
         Row: {
+          courses_scored_at: string | null
           max_lat: number
           max_lng: number
           min_lat: number
@@ -6141,6 +6142,7 @@ export type Database = {
           track_version: string
         }
         Insert: {
+          courses_scored_at?: string | null
           max_lat: number
           max_lng: number
           min_lat: number
@@ -6150,6 +6152,7 @@ export type Database = {
           track_version: string
         }
         Update: {
+          courses_scored_at?: string | null
           max_lat?: number
           max_lng?: number
           min_lat?: number
@@ -10074,6 +10077,7 @@ export type Database = {
           time_seconds: number
         }[]
       }
+      run_park_courses_scored: { Args: { p_run_id: string }; Returns: boolean }
       run_reaction_summary: {
         Args: { p_run_id: string }
         Returns: {

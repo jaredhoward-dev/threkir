@@ -10,11 +10,21 @@ import '../lib/widgets/run_park_course_chips.dart';
 import 'pump_until.dart';
 
 class _FakeApi extends ApiClient {
-  _FakeApi({this.times = const [], this.fail = false});
+  _FakeApi({this.times = const [], this.fail = false, this.scored = false});
 
   List<Map<String, dynamic>> times;
   bool fail;
+  bool scored;
+  bool scoredFails = false;
   int timeReads = 0;
+  int scoredReads = 0;
+
+  @override
+  Future<bool> fetchRunParkCoursesScored(String runId) async {
+    scoredReads++;
+    if (fail || scoredFails) throw Exception('offline');
+    return scored;
+  }
 
   @override
   String? get userId => 'owner-1';
@@ -127,16 +137,56 @@ void main() {
     expect(find.byKey(_line), findsNothing);
   });
 
-  testWidgets('pending stops a day after the run ended', (tester) async {
-    await _pump(
-      tester,
-      _FakeApi(),
-      metadata: {'course_timing': 'finished'},
-      since: const Duration(hours: 24),
-    );
+  testWidgets('a run the server scored onto no course shows no line', (
+    tester,
+  ) async {
+    final api = _FakeApi(scored: true);
+    await _pump(tester, api, metadata: {'course_timing': 'finished'});
     await tester.pump();
+    expect(api.scoredReads, 1);
     expect(find.byKey(_line), findsNothing);
   });
+
+  testWidgets('a failed scored read leaves a fresh run pending', (
+    tester,
+  ) async {
+    final api = _FakeApi()..scoredFails = true;
+    await _pump(tester, api, metadata: {'course_timing': 'started'});
+    await pumpUntil(
+      tester,
+      () => find.byKey(_line).evaluate().isNotEmpty,
+      describe: 'the course time line',
+    );
+    expect(find.text(_pending), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a run the recorder never timed does not ask the server', (
+    tester,
+  ) async {
+    final api = _FakeApi();
+    await _pump(tester, api, metadata: {'course_timing': 'not_started'});
+    await tester.pump();
+    final plain = _FakeApi();
+    await _pump(tester, plain, metadata: {'activity_type': 'run'});
+    await tester.pump();
+    expect(api.scoredReads, 0);
+    expect(plain.scoredReads, 0);
+  });
+
+  testWidgets(
+    'with no answer from the server, pending stops a day after the run ended',
+    (tester) async {
+      await _pump(
+        tester,
+        _FakeApi(),
+        metadata: {'course_timing': 'finished'},
+        since: const Duration(hours: 24),
+      );
+      await tester.pump();
+      expect(find.byKey(_line), findsNothing);
+    },
+  );
 
   testWidgets('a failed read shows no line and no error', (tester) async {
     await _pump(
@@ -205,6 +255,27 @@ void main() {
     await tester.pump(every * 3);
     expect(api.timeReads, reads, reason: 'no read once the line is not pending');
   });
+
+  testWidgets(
+    'the pending line goes when the server says the run was scored, with no time',
+    (tester) async {
+      final api = _FakeApi();
+      await pumpDetail(tester, api);
+
+      api.scored = true;
+      await tester.pump(every);
+      await pumpUntil(
+        tester,
+        () => find.byKey(_line).evaluate().isEmpty,
+        describe: 'the pending line going',
+      );
+      expect(find.textContaining('Beaver Lake Trail'), findsNothing);
+
+      final reads = api.scoredReads;
+      await tester.pump(every * 3);
+      expect(api.scoredReads, reads, reason: 'no read once the run is scored');
+    },
+  );
 
   testWidgets('a failed re-read keeps the line and the next one still lands', (
     tester,
