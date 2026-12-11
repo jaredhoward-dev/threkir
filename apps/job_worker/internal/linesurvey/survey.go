@@ -4,10 +4,8 @@
 // runners record on it show where. The survey measures and a person
 // decides: nothing here moves a line.
 //
-// The method is the one apps/web/src/lib/segments/course_line_survey.ts
-// states, with the same constants, so the report script's thresholds
-// (stretches held for 50 m, five stations) mean the same thing over rows
-// written from here. The line is walked in StationM stations. A fix
+// The constants are the ones scripts/parks/lib/survey_report.mjs reads rows
+// by (stretches held for 50 m, five stations). The line is walked in StationM stations. A fix
 // projects onto the nearest point of the whole line and lands in the
 // station holding that point. Per station each runner's fixes are averaged
 // first, then the row is the median and interquartile range over runners,
@@ -22,11 +20,11 @@
 // station it is folded onto, negative to the left and positive to the
 // right.
 //
-// Two things differ from the TypeScript on purpose. Where the line CROSSES
+// Where the line CROSSES
 // its own ground at an angle, a fix near the crossing cannot be told apart
 // between the two passes, and its distance to the wrong one is distance
 // along the right one; those stations are left out rather than folded.
-// And a station is returned only with MinRunners or more distinct runners,
+// A station is returned only with MinRunners or more distinct runners,
 // the floor the table's write function also enforces.
 package linesurvey
 

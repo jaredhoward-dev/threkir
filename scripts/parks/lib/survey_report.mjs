@@ -4,7 +4,7 @@
 // runner and no fix: per course, per station, how many distinct runners, the
 // median sideways offset of their tracks from the line (negative left,
 // positive right of the drawn direction) and its interquartile range, as
-// `course_line_survey.ts` in apps/web measures them.
+// `internal/linesurvey` in apps/job_worker measures them.
 //
 // A stretch is flagged when, for FLAG_MIN_LENGTH_M or more of consecutive
 // stations, each with MIN_RUNNERS or more runners, the median offset is at

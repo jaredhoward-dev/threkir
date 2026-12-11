@@ -1266,7 +1266,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1124 tests across 116 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1153 tests across 118 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -3221,11 +3221,11 @@ Migration `20271116002390`: derived lines on a straight route, a loop and a rout
 
 Migration `20271222002472` ([decisions § 2472](../architecture/decisions.md)): `private.course_finish_lap_count` on a closed lap raced round(D / G) times (3, and 2 for 2.4 laps), an open route and a route whose last point does not come back to its first (none), three laps drawn (3, with or without a distance), and no count for a single loop, a straight route, no route, no finish line or a lap under 50 m; Arm freezing the lap course's count and none for a routeless course; the CHECK refusing a count under 2; a closed lap with its start line 300 m off (none) and on the finish (5); a closed lap counted around the loop with its own line and an organiser's 10 m and 25 m past the route's end (3 each); and `private.backfill_race_lap_counts` filling an armed copy and leaving a running one and one whose course moved.
 
-### `apps/web/src/lib/races/course_gates.test.ts` — 16 tests
+### `apps/web/src/lib/races/course_gates.test.ts` — 17 tests
 
 The TS reader of `fixtures/course_gates_cases.json`, one test per section plus the section and constant checks: bearing normalisation, the half-width clamp, a line read off a row, bearings, line ends, the arrow tip, a line against a route, the editor's warnings and every row of the Arm preflight table under all three start modes.
 
-### `apps/mobile_android/test/course_gates_test.dart` — 16 tests
+### `apps/mobile_android/test/course_gates_test.dart` — 17 tests
 
 The Dart half of the pair above, same case table.
 

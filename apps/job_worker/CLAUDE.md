@@ -65,8 +65,7 @@ left out unread, and
 only a missing or malformed track is skipped as one runner fewer; any other
 Storage failure fails the job rather than replacing a course's rows with a
 thinner survey. `internal/linesurvey` then walks the line in 10 m stations
-(the constants and method of `apps/web/src/lib/segments/course_line_survey.ts`,
-plus a guard that leaves out stations where the line crosses itself and the
+(leaving out stations where the line crosses itself, and any under the
 five-runner floor), and `record_course_line_survey` replaces the course's rows
 with `{station_m, runners, median_offset_m, iqr_m}`. Run ids, user ids and
 fixes exist only in memory for the length of the job: the log line carries

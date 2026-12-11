@@ -483,10 +483,10 @@ The steps around a load are in [park_courses.md § Loading courses](../../docs/f
 Issue [#1588](https://github.com/jaredhoward-dev/threkir/issues/1588): a course
 line traced from OSM can sit metres off the ground, and the public runs
 recorded on a course show where. The measurement is
-`apps/web/src/lib/segments/course_line_survey.ts` (`surveyCourseLine`): the
-line is walked in `STATION_M` (10 m) stations, a fix projects onto the nearest
-point of the line, fixes reported worse than `MAX_ACCURACY_M` (15 m) or
-further than `MAX_OFFSET_M` (50 m) from the line are dropped, each runner
+`apps/job_worker/internal/linesurvey/survey.go` (`Survey`): the
+line is walked in `StationM` (10 m) stations, a fix projects onto the nearest
+point of the line, fixes reported worse than `MaxAccuracyM` (15 m) or
+further than `MaxOffsetM` (50 m) from the line are dropped, each runner
 counts once per station (their fixes averaged first), and a stretch the line
 revisits (a lap, a lead-in run back) folds onto its first pass. Per station it
 gives the distinct runners, the median sideways offset in metres (negative
@@ -518,7 +518,7 @@ file's shape:
 `station_m` is where the station's stretch starts and must increase along the
 course; a station with runners carries both offsets; `station_length_m` is the
 spacing the pull was made at, so the report shares no constant with the
-TypeScript. The report:
+worker. The report:
 
 ```
 node scripts/parks/survey_report.mjs [--region us-va] [--park <slug>]
@@ -537,9 +537,8 @@ five runners at every station says how many it has; with no `line_survey.json`
 anywhere it says no survey has been pulled. What a flagged stretch leads to is
 Slice 3 of the issue: fix the OSM way first, else a `line_corrections` entry.
 
-**Still owed on #1588:** the `park_course_line_surveys` table (service-role
-write, no client read, rows only at five or more runners), the
-`course_line_survey` job kind and its default-off flag, and `survey_pull.mjs`.
+**Still owed on #1588:** `survey_pull.mjs`. The table, the `course_line_survey`
+job kind and its default-off flag are in (decisions § 2925).
 
 ## Licence
 

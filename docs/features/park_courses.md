@@ -2309,8 +2309,8 @@ the stretch replaces that way's own geometry between them.
 A course line traced from OSM can sit metres off the ground (Cold Harbor's
 5 km, 2026-12-08), and the runs recorded on a course show where. Issue
 [#1588](https://github.com/jaredhoward-dev/threkir/issues/1588) measures
-rather than corrects: `surveyCourseLine` in
-`apps/web/src/lib/segments/course_line_survey.ts` walks a line in 10 m
+rather than corrects: `Survey` in
+`apps/job_worker/internal/linesurvey/survey.go` walks a line in 10 m
 stations and gives, per station, the distinct runners, the median sideways
 offset (negative left, positive right of the drawn direction) and its
 interquartile range, over one track per runner with fixes reported worse than
@@ -2321,8 +2321,8 @@ aggregates in `scripts/parks/catalogue/<region>/<park>/line_survey.json` and
 lists the stretches of 50 m or more where five or more runners agree, within
 6 m of each other, that the ground is 4 m or more to one side, with a map
 link to each ([scripts/parks/README.md § Line survey](../../scripts/parks/README.md#line-survey),
-decisions § 2893). The helper has no mobile twin: only the server job calls
-it. `survey_pull.mjs` and the correction path (OSM first, else a
+decisions § 2893). The helper lives in the job worker alone: only the `course_line_survey` job
+calls it. `survey_pull.mjs` and the correction path (OSM first, else a
 `line_corrections` entry in the park spec) are tracked on the issue.
 
 The stored half is migrations `20280131120000`, `20280131120100` and
