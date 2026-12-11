@@ -536,6 +536,21 @@ void main() {
     expect(s.runStore.captured, hasLength(1));
     expect(find.byKey(const ValueKey('course-stopped-short')), findsNothing,
         reason: 'a finished course is not stopped short');
+    expect(s.runStore.captured.single.metadata?['course_timing'], 'finished');
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'a run on a followed course that never left the start box is saved '
+      'as timing not started', (tester) async {
+    final s = await pumpRunScreen(tester, course: _course);
+    await startRecording(tester);
+    await runEast(tester, 300, 380);
+    expect(find.text('Timing started'), findsNothing);
+
+    await holdFinish(tester);
+    expect(s.runStore.captured.single.metadata?['course_timing'],
+        'not_started');
     await unmount(tester);
   });
 
@@ -553,6 +568,7 @@ void main() {
     expect(
         find.text("This won't count as a course time. Your run is still saved."),
         findsOneWidget);
+    expect(s.runStore.captured.single.metadata?['course_timing'], 'started');
     await unmount(tester);
   });
 
@@ -632,6 +648,8 @@ void main() {
 
     await holdFinish(tester);
     expect(find.byKey(const ValueKey('course-stopped-short')), findsNothing);
+    expect(s.runStore.captured.single.metadata?.containsKey('course_timing'),
+        isNot(true));
     await unmount(tester);
   });
 
