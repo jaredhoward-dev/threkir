@@ -8305,6 +8305,7 @@ export const messages = {
 	"parks.legendDirection": "Sentido da corrida",
 	"parks.boxesApart": "{n, plural, =1 {Comece a gravar na caixa verde. Siga as setas até a caixa vermelha.} other {Comece a gravar na caixa verde. Siga as setas por # voltas no circuito e termine na caixa vermelha.}}",
 	"parks.boxesShared": "{n, plural, =1 {Comece a gravar na caixa de largada. Siga as setas e termine na mesma caixa.} other {Comece a gravar na caixa de largada. Siga as setas por # voltas no circuito e termine na mesma caixa.}}",
+	"parks.recordInApp": "Para começar a gravar, use o app Threkir no celular ou no relógio. Baixe o app:",
 	"parks.endsGetDirections": "Como chegar à largada",
 	"parks.turnAround": "Retorno",
 	"parks.legendTurnAround": "Retorno aqui: sua corrida precisa passar por aqui",

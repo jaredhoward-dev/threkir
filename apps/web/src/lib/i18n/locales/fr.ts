@@ -8306,6 +8306,7 @@ export const messages = {
 	"parks.legendDirection": "Sens de course",
 	"parks.boxesApart": "{n, plural, =1 {Lancez l'enregistrement dans la zone verte. Suivez les flèches jusqu'à la zone rouge.} other {Lancez l'enregistrement dans la zone verte. Suivez les flèches sur # tours de la boucle et terminez dans la zone rouge.}}",
 	"parks.boxesShared": "{n, plural, =1 {Lancez l'enregistrement dans la zone de départ. Suivez les flèches et terminez dans cette même zone.} other {Lancez l'enregistrement dans la zone de départ. Suivez les flèches sur # tours de la boucle et terminez dans cette même zone.}}",
+	"parks.recordInApp": "Pour lancer l'enregistrement, utilisez l'app Threkir sur votre téléphone ou votre montre. Téléchargez l'app :",
 	"parks.endsGetDirections": "Itinéraire jusqu'au départ",
 	"parks.turnAround": "Demi-tour",
 	"parks.legendTurnAround": "Demi-tour ici : votre course doit y passer",

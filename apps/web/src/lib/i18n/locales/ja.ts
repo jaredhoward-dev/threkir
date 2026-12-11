@@ -8301,6 +8301,7 @@ export const messages = {
 	"parks.legendDirection": "走る方向",
 	"parks.boxesApart": "{n, plural, =1 {緑のボックスで記録を開始し、矢印に沿って赤のボックスまで走ります。} other {緑のボックスで記録を開始し、矢印に沿って周回コースを#周走り、赤のボックスでフィニッシュします。}}",
 	"parks.boxesShared": "{n, plural, =1 {スタートボックスで記録を開始し、矢印に沿って走って、同じボックスでフィニッシュします。} other {スタートボックスで記録を開始し、矢印に沿って周回コースを#周走り、同じボックスでフィニッシュします。}}",
+	"parks.recordInApp": "記録を開始するには、スマートフォンまたはウォッチの Threkir アプリを使います。アプリを入手：",
 	"parks.endsGetDirections": "スタートへの行き方",
 	"parks.turnAround": "折り返し",
 	"parks.legendTurnAround": "ここで折り返し：必ず通過してください",

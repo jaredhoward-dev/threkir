@@ -8338,6 +8338,7 @@ export const en = {
 	"parks.legendDirection": "Direction to run",
 	"parks.boxesApart": "{n, plural, =1 {Start recording in the green box. Follow the arrows to the red box.} other {Start recording in the green box. Follow the arrows round the loop # times and finish in the red box.}}",
 	"parks.boxesShared": "{n, plural, =1 {Start recording in the start box. Follow the arrows and finish back in it.} other {Start recording in the start box. Follow the arrows round the loop # times and finish back in it.}}",
+	"parks.recordInApp": "To start recording, use the Threkir app on your phone or watch. Get the app:",
 	"parks.endsGetDirections": "Get directions to the start",
 	"parks.turnAround": "Turn around",
 	"parks.legendTurnAround": "Turn around here: your run must pass it",
