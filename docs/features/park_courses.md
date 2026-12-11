@@ -1551,8 +1551,17 @@ platforms:
     page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
     of the screen, the list staying where it was, and the page keeps its
-    height clear at the end; on a phone a pick from a card below the map
-    scrolls the map back into view. Focus moves to the panel's heading and back to the card
+    height clear at the end. The floating panel never covers the map it
+    describes (decisions § 2934): the drawn map is two fifths of the screen
+    with a floor of 224 px, in px because a map does not grow with the
+    reader's text size, the panel is at most the screen less the map (never
+    under half the screen, which only a screen shorter than 448 px reaches)
+    and scrolls inside past that, and a picked course, from a card, from a
+    line on the map or from a `?course=` link, scrolls the map into the
+    space above the panel whenever any of it is outside that space
+    (`revealMap`). The consent notice in the map's place is text and grows
+    with it. `park-preview-small-phone.spec.ts` holds this at 320 × 568 and
+    360 × 640, at 100% to 200% text. Focus moves to the panel's heading and back to the card
     when it closes; the card's button carries `aria-pressed`. On a touch
     screen the map takes two fingers to move (MapLibre's cooperative
     gestures, its hint in the reader's language), so a thumb scrolling the
