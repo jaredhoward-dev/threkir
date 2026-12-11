@@ -7,11 +7,15 @@ import {
 	buildCourseShareCanonical,
 	buildCourseShareDescription,
 	buildCourseShareTitle,
+	buildCourseWalkInText,
 	buildShareCourseHead,
 	renderShareCourseHeadTags,
+	WALK_IN_EN,
 } from './share_course_meta';
 import { courseShareKey, parseCourseKey, type SharedCourse } from './share_course_lookup';
 import { parseRouteGuide } from '../parks/route_guide';
+import { parseWalkIn } from '../parks/walk_in';
+import { en } from '../i18n/locales/en';
 
 const GUIDE = parseRouteGuide({
 	version: 1,
@@ -36,6 +40,7 @@ function c(over: Partial<SharedCourse> = {}): SharedCourse {
 		route_guide: null,
 		route_guide_checked_at: null,
 		shared_use: null,
+		walk_in: null,
 		segment: {
 			name: 'Lake Loop',
 			description: 'Around the lake.',
@@ -227,5 +232,64 @@ test('a turnaround reads in the share page\'s English guide text, with its landm
 		'Drafted from map data, not yet checked on the ground. Start on Loop Trail. ' +
 			'625 m: turn around and come back the way you came. ' +
 			'2.5 km: turn around at the Forestry Trail junction and come back the way you came. 5.0 km: finish.',
+	);
+});
+
+const WALK_LINE = [
+	[-77.503, 37.1],
+	[-77.5, 37.1],
+];
+const WALK_FROM_CAR_PARK = parseWalkIn({ line: WALK_LINE, distance_m: 270, car_park: { lat: 37.0995, lng: -77.503 } });
+const WALK_FROM_TRAIL = parseWalkIn({ line: WALK_LINE, distance_m: 1250, car_park: null });
+
+test('WALK_IN_EN is the English catalogue\'s two walk sentences', () => {
+	const catalogue = en as Record<string, string>;
+	assert.equal(WALK_IN_EN.fromCarPark, catalogue['parks.walkInFromCarPark']);
+	assert.equal(WALK_IN_EN.fromTrail, catalogue['parks.walkInFromTrail']);
+});
+
+test('the walk to the start reads in metric English, from the car park or from where the trail begins', () => {
+	assert.ok(WALK_FROM_CAR_PARK && WALK_FROM_TRAIL);
+	assert.equal(buildCourseWalkInText(c()), '');
+	assert.equal(buildCourseWalkInText(null), '');
+	assert.equal(
+		buildCourseWalkInText(c({ walk_in: WALK_FROM_CAR_PARK })),
+		'Park in the car park, then walk 270 m along the trail from where it begins to the start.',
+	);
+	assert.equal(
+		buildCourseWalkInText(c({ walk_in: WALK_FROM_TRAIL })),
+		'From where the trail begins, walk 1.3 km along it to the start.',
+	);
+});
+
+test('the walk sits between the summary and the route guide in the long description and the JSON-LD', () => {
+	const walkOnly = c({ walk_in: WALK_FROM_CAR_PARK });
+	assert.equal(
+		buildCourseLongDescription(walkOnly),
+		'5.1 km loop course at Fixture State Park, Virginia. Run it any time: every run that covers it ' +
+			'is timed on a yearly leaderboard. Park in the car park, then walk 270 m along the trail from ' +
+			'where it begins to the start.',
+	);
+	const both = c({ walk_in: WALK_FROM_CAR_PARK, route_guide: GUIDE });
+	const long = buildCourseLongDescription(both);
+	assert.equal(
+		long,
+		'5.1 km loop course at Fixture State Park, Virginia. Run it any time: every run that covers it ' +
+			'is timed on a yearly leaderboard. Park in the car park, then walk 270 m along the trail from ' +
+			'where it begins to the start. Route guide: drafted from map data, not yet checked on the ' +
+			'ground. Start on Lake Trail. Run the loop clockwise. 5.1 km: finish.',
+	);
+	assert.equal(long.match(/not yet checked on the ground/gi)?.length, 1);
+	assert.equal(JSON.parse(buildCourseJsonLd(both, { key: KEY, base: SITE })).description, long);
+	// The short description, the one a search result shows, stays the course in a sentence.
+	assert.equal(buildCourseShareDescription(walkOnly), buildCourseShareDescription(c()));
+});
+
+test('a closed course gives its walk to no description', () => {
+	const closed = c({ status: 'closed', walk_in: WALK_FROM_CAR_PARK });
+	assert.equal(buildCourseWalkInText(closed), '');
+	assert.equal(
+		buildCourseLongDescription(closed),
+		'5.1 km loop course at Fixture State Park, Virginia. Currently closed.',
 	);
 });

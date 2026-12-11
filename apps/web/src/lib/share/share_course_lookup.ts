@@ -19,6 +19,7 @@ import { createClient } from '@supabase/supabase-js';
 import { thrownMessage } from '../core/supabase_error';
 import { parseSharedUse, regionCodeFromSlug, type SharedUse } from '../parks/park_courses';
 import { parseRouteGuide, type RouteGuide } from '../parks/route_guide';
+import { parseWalkIn, type CourseWalkIn } from '../parks/walk_in';
 import { TABLES } from '../core/schema';
 
 export interface SharedCoursePoint {
@@ -44,6 +45,8 @@ export interface SharedCourse {
 	route_guide_checked_at: string | null;
 	/** When an organised group uses the paths (`parseSharedUse`); null for none. */
 	shared_use: SharedUse | null;
+	/** The walk from where a runner arrives to the start line (`parseWalkIn`); null for none. */
+	walk_in: CourseWalkIn | null;
 	segment: {
 		name: string;
 		description: string | null;
@@ -134,7 +137,7 @@ export async function lookupSharedCourse(
 			.from(TABLES.park_courses)
 			.select(
 				'slug, course_shape, status, status_note, geometry_source, difficulty, laps, attribution, ' +
-					'route_guide, route_guide_checked_at, shared_use, ' +
+					'route_guide, route_guide_checked_at, shared_use, walk_in, ' +
 					'global_segments!inner(name, description, distance_m, elevation_m, surface, waypoints, ' +
 					'start_gate_lat, start_gate_lng, end_gate_lat, end_gate_lng), ' +
 					'parks!inner(slug, name, region_code, country_code, agency, website_url)',
@@ -169,6 +172,7 @@ export async function lookupSharedCourse(
 						? r.route_guide_checked_at
 						: null,
 				shared_use: parseSharedUse(r.shared_use),
+				walk_in: parseWalkIn(r.walk_in),
 				segment: {
 					name: (seg.name as string) ?? '',
 					description: (seg.description as string | null) ?? null,

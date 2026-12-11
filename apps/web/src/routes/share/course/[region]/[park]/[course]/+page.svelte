@@ -55,9 +55,10 @@
 	// lines, and a course's line ends on their centres). A closed course
 	// invites nobody to it.
 	const ends = $derived(course && courseOffersWayfinding(course.status) ? courseEnds({ line: track }) : null);
+	const walkIn = $derived(ends ? (course?.walk_in ?? null) : null);
 	// Checkpoints are not on the public lookup, so this key names only what
 	// the share map draws: the start and finish, the distance badges and the
-	// direction arrows.
+	// direction arrows, and the walk to the start when the course has one.
 	const legendItems = $derived.by<ParkMapLegendItem[]>(() => {
 		const items: ParkMapLegendItem[] = startFinishShareSpot({ line: track })
 			? [{ kind: 'startFinish', label: m('parks.legendStartFinish') }]
@@ -65,6 +66,7 @@
 					{ kind: 'start', label: m('parks.legendStart') },
 					{ kind: 'finish', label: m('parks.legendFinish') },
 				];
+		if (walkIn) items.push({ kind: 'walkIn', label: m('parks.legendWalkIn') });
 		const unitM = getUnit() === 'mi' ? 1609.344 : 1000;
 		if ((course?.segment.distance_m ?? 0) >= unitM) {
 			items.push({
@@ -168,7 +170,7 @@
 		<section class="content">
 			{#if mounted && track.length >= 2}
 				<div class="map-container">
-					<RunMap {track} requireExplicitConsent hoverIdx={chartHoverIdx} />
+					<RunMap {track} requireExplicitConsent hoverIdx={chartHoverIdx} walkIn={walkIn?.line ?? null} />
 				</div>
 				<ParkMapLegend items={legendItems} testid="share-course-legend" />
 			{/if}
@@ -185,6 +187,7 @@
 							? { text: course.route_guide.gettingThere, lang: course.route_guide.lang }
 							: null}
 						primary
+						{walkIn}
 						testidPrefix="share-course"
 					/>
 				</div>

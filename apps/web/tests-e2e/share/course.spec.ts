@@ -24,7 +24,18 @@ interface Planted {
 	courseName: string;
 }
 
-async function plantCourse(baseLat: number, lng: number, lengthM = 1000): Promise<Planted> {
+interface PlantedWalk {
+	line: [number, number][];
+	distance_m: number;
+	car_park: { lat: number; lng: number } | null;
+}
+
+async function plantCourse(
+	baseLat: number,
+	lng: number,
+	lengthM = 1000,
+	walkIn: PlantedWalk | null = null,
+): Promise<Planted> {
 	const admin = getAdminClient();
 	const tag = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 	const parkSlug = `e2e-seo-park-${tag}`;
@@ -66,6 +77,7 @@ async function plantCourse(baseLat: number, lng: number, lengthM = 1000): Promis
 		course_shape: 'out_and_back',
 		geometry_source: 'osm',
 		checkpoints: [{ lat: baseLat + 500 / M_PER_DEG_LAT, lng }],
+		walk_in: walkIn,
 	});
 	if (courseErr) throw courseErr;
 	return { parkId: park.id, parkSlug, parkName, segmentId: seg.id, courseName };
@@ -129,6 +141,11 @@ test.describe('park course SEO', () => {
 					/destination=36\.60000%2C-77\.70000/,
 				);
 				await expect(ends.getByTestId('share-course-ends-start-coords')).toHaveText('36.60000, -77.70000');
+				// A course with no walk to its start says nothing about one.
+				await expect(ends.getByRole('link', { name: 'Get directions to the start', exact: true })).toBeVisible();
+				await expect(ends.getByTestId('share-course-ends-walk-in')).toHaveCount(0);
+				await expect(page.getByTestId('share-course-legend').locator('li[data-kind="walkIn"]')).toHaveCount(0);
+				expect(ld.description).not.toMatch(/walk/);
 				// The sign-up link names this course as where to come back to.
 				await expect(page.getByTestId('share-course-signup')).toHaveAttribute(
 					'href',
@@ -136,6 +153,77 @@ test.describe('park course SEO', () => {
 				);
 				// The crawler surface is the course: no board and no runner link.
 				await expect(page.locator('a[href^="/u/"]')).toHaveCount(0);
+			} finally {
+				await teardown(planted);
+			}
+		});
+
+		test('a walk from a car park says so, sends directions to the car park and is in the map key', async ({
+			page,
+		}) => {
+			let planted: Planted | null = null;
+			try {
+				planted = await plantCourse(36.4, -77.5, 1000, {
+					line: [
+						[-77.503, 36.4],
+						[-77.5, 36.4],
+					],
+					distance_m: 270,
+					car_park: { lat: 36.3995, lng: -77.503 },
+				});
+				await page.goto(`/share/course/us-va/${planted.parkSlug}/lake-loop`);
+				await expect(page.getByRole('heading', { level: 1, name: planted.courseName })).toBeVisible();
+				const ends = page.getByTestId('share-course-ends');
+				await expect(ends.getByTestId('share-course-ends-walk-in')).toHaveText(
+					/^Park in the car park, then walk \S+ \S+ along the trail from where it begins to the start\.$/,
+				);
+				await expect(ends.getByRole('link', { name: 'Get directions to the car park', exact: true })).toHaveAttribute(
+					'href',
+					/destination=36\.39950%2C-77\.50300/,
+				);
+				await expect(ends.getByRole('link', { name: 'Get directions to the start', exact: true })).toHaveCount(0);
+				// The start line itself is still given, as coordinates to copy.
+				await expect(ends.getByTestId('share-course-ends-start-coords')).toHaveText('36.40000, -77.50000');
+				await expect(page.getByTestId('share-course-legend').locator('li[data-kind="walkIn"]')).toHaveText(
+					'Walk to the start',
+				);
+				// The indexable text says it in metric English, and the search snippet does not grow.
+				const ld = JSON.parse(
+					(await page.locator('script[type="application/ld+json"]').first().textContent()) as string,
+				);
+				expect(ld.description).toContain(
+					'Park in the car park, then walk 270 m along the trail from where it begins to the start.',
+				);
+				await expect(page.locator('meta[name="description"]')).not.toHaveAttribute('content', /walk/);
+			} finally {
+				await teardown(planted);
+			}
+		});
+
+		test('a walk with no car park starts where the trail begins and sends directions there', async ({ page }) => {
+			let planted: Planted | null = null;
+			try {
+				planted = await plantCourse(36.3, -77.4, 1000, {
+					line: [
+						[-77.403, 36.3],
+						[-77.4, 36.3],
+					],
+					distance_m: 270,
+					car_park: null,
+				});
+				await page.goto(`/share/course/us-va/${planted.parkSlug}/lake-loop`);
+				await expect(page.getByRole('heading', { level: 1, name: planted.courseName })).toBeVisible();
+				const ends = page.getByTestId('share-course-ends');
+				await expect(ends.getByTestId('share-course-ends-walk-in')).toHaveText(
+					/^From where the trail begins, walk \S+ \S+ along it to the start\.$/,
+				);
+				await expect(ends.getByRole('link', { name: 'Get directions to the trail', exact: true })).toHaveAttribute(
+					'href',
+					/destination=36\.30000%2C-77\.40300/,
+				);
+				await expect(page.getByTestId('share-course-legend').locator('li[data-kind="walkIn"]')).toHaveText(
+					'Walk to the start',
+				);
 			} finally {
 				await teardown(planted);
 			}
