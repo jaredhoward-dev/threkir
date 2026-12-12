@@ -4,22 +4,69 @@
 -- One row per event. The pin and the bbox test are the CLUB's
 -- location_point; events.meet_lat / meet_lng stay revoked from anon and
 -- authenticated (20260723_001, 20260806_001) and are not read here. Public,
--- not shadow-hidden clubs and public events only. A one-off counts while it
--- is still ahead (within p_days); a recurring series counts while it has not
--- ended by recurrence_until, and the client expands it to its next
--- occurrence with the recurrence parity pair (web social/recurrence.ts,
--- mobile recurrence.dart), which is why the recurrence columns come back.
--- A series ended by recurrence_count comes back too and the client drops it
--- when nothing is left to expand.
+-- not shadow-hidden clubs and public events only. An event counts while it
+-- has an occurrence ahead within p_days: a one-off by its starts_at, a series
+-- by its next occurrence, computed here so a series that has ended (by
+-- recurrence_until or by recurrence_count) is dropped before the cap rather
+-- than taking a place under it. The client still expands a series itself
+-- with the recurrence parity pair (web social/recurrence.ts, mobile
+-- recurrence.dart), which is why the recurrence columns come back.
+--
+-- The cap applies after ordering by that next occurrence, soonest first, so
+-- a dense view keeps the events that are coming up rather than whichever
+-- clubs sort first by uuid. The clients group rows by club through a map, so
+-- they do not rely on club order.
 --
 -- SECURITY INVOKER, as search_public_events is: everything it reads is
 -- already readable by anon under RLS and the column grants, so a signed-out
--- reader gets the same rows a signed-in one does. Rows come back in club
--- order so the client's per-club grouping is a single pass.
+-- reader gets the same rows a signed-in one does. The one privileged step is
+-- the next-occurrence arithmetic, private.public_event_next_occurrence, a
+-- SECURITY DEFINER wrapper over private.recurrence_occurrences that takes
+-- only the event's own (already readable) columns as arguments and reads no
+-- table, so granting it to anon exposes nothing.
 --
 -- Creating a function takes no lock on any table (migration_locks.md).
 
 set search_path = public, extensions;
+
+-- The first occurrence of a series (or the one-off itself) at or after
+-- p_from and no later than p_to, by the same rule as private.event_occurrences
+-- (a series with no timezone has none). Arguments only: no table is read.
+create or replace function private.public_event_next_occurrence(
+  p_starts_at timestamptz,
+  p_freq      text,
+  p_byday     text[],
+  p_until     timestamptz,
+  p_count     integer,
+  p_timezone  text,
+  p_from      timestamptz,
+  p_to        timestamptz
+)
+returns timestamptz
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select case
+    when p_freq is null then
+      case when p_starts_at >= p_from and p_starts_at <= p_to then p_starts_at end
+    when p_timezone is null then null
+    else (
+      select min(o.at)
+        from private.recurrence_occurrences(
+          p_starts_at, p_freq, p_byday, p_until, p_count,
+          private.recurrence_zone(p_timezone), p_from, p_to, 1) as o(at)
+    )
+  end;
+$$;
+
+revoke execute on function private.public_event_next_occurrence(
+  timestamptz, text, text[], timestamptz, integer, text, timestamptz, timestamptz
+) from public, anon;
+grant execute on function private.public_event_next_occurrence(
+  timestamptz, text, text[], timestamptz, integer, text, timestamptz, timestamptz
+) to anon, authenticated, service_role;
 
 create or replace function public_events_in_bbox(
   p_min_lng double precision,
@@ -51,39 +98,47 @@ stable
 security invoker
 set search_path = public, extensions
 as $$
+  with candidates as (
+    select
+      e.id,
+      e.title,
+      e.category,
+      e.starts_at,
+      e.timezone,
+      e.duration_min,
+      e.recurrence_freq,
+      e.recurrence_byday,
+      e.recurrence_until,
+      e.recurrence_count,
+      c.id as club_id,
+      c.name as club_name,
+      c.slug as club_slug,
+      ST_X(c.location_point::geometry) as lng,
+      ST_Y(c.location_point::geometry) as lat,
+      private.public_event_next_occurrence(
+        e.starts_at, e.recurrence_freq, e.recurrence_byday, e.recurrence_until,
+        e.recurrence_count, e.timezone, now(),
+        now() + make_interval(days => least(greatest(coalesce(p_days, 183), 1), 366))
+      ) as next_at
+    from events e
+    join clubs c
+      on c.id = e.club_id
+     and c.is_public = true
+     and c.shadow_hidden = false
+     and c.location_point is not null
+    where e.is_public = true
+      and c.location_point::geometry
+          && ST_MakeEnvelope(p_min_lng, p_min_lat, p_max_lng, p_max_lat, 4326)
+      and (e.recurrence_freq is not null or e.starts_at >= now())
+      and (e.recurrence_until is null or e.recurrence_until >= now())
+  )
   select
-    e.id,
-    e.title,
-    e.category,
-    e.starts_at,
-    e.timezone,
-    e.duration_min,
-    e.recurrence_freq,
-    e.recurrence_byday,
-    e.recurrence_until,
-    e.recurrence_count,
-    c.id,
-    c.name,
-    c.slug,
-    ST_X(c.location_point::geometry),
-    ST_Y(c.location_point::geometry)
-  from events e
-  join clubs c
-    on c.id = e.club_id
-   and c.is_public = true
-   and c.shadow_hidden = false
-   and c.location_point is not null
-  where e.is_public = true
-    and c.location_point::geometry
-        && ST_MakeEnvelope(p_min_lng, p_min_lat, p_max_lng, p_max_lat, 4326)
-    and (
-      (e.recurrence_freq is null
-        and e.starts_at >= now()
-        and e.starts_at <= now() + make_interval(days => least(greatest(coalesce(p_days, 183), 1), 366)))
-      or (e.recurrence_freq is not null
-        and (e.recurrence_until is null or e.recurrence_until >= now()))
-    )
-  order by c.id, e.starts_at, e.id
+    k.id, k.title, k.category, k.starts_at, k.timezone, k.duration_min,
+    k.recurrence_freq, k.recurrence_byday, k.recurrence_until, k.recurrence_count,
+    k.club_id, k.club_name, k.club_slug, k.lng, k.lat
+  from candidates k
+  where k.next_at is not null
+  order by k.next_at, k.id
   limit least(greatest(coalesce(p_limit, 200), 1), 500);
 $$;
 
@@ -92,9 +147,10 @@ comment on function public_events_in_bbox(
 ) is
   'Explore''s Events layer (issue #1596): public events of public, not '
   'shadow-hidden clubs whose public location_point is inside the bbox, pinned '
-  'at that point. Upcoming one-offs within p_days and recurring series not yet '
-  'past recurrence_until; the client expands a series to its next occurrence. '
-  'The meeting point is never read. Security invoker, anon-safe.';
+  'at that point. Events with an occurrence within p_days (a series that has '
+  'ended by date or count is dropped), soonest next occurrence first, then '
+  'capped; the client expands a series itself. The meeting point is never '
+  'read. Security invoker, anon-safe.';
 
 revoke execute on function public_events_in_bbox(
   double precision, double precision, double precision, double precision, integer, integer

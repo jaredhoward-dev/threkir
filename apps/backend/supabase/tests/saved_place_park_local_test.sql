@@ -1,7 +1,8 @@
 -- The saved place and the park_local badge family (migration 20280202100000,
 -- issue #1586 S7, decisions § 2953): owner-only, coarse, writable only through
 -- set_saved_place behind the saved_place flag, cleared without the flag, gone
--- with the account; park_local counts parks with a counted effort within
+-- with the account, and clearing it deletes the caller's park_local badges
+-- (and no one else's, and no other family); park_local counts parks with a counted effort within
 -- 25 km of the place, graded 1 / 3 / 5, and only while the flag is on.
 --
 -- Fixture region US-ZL is fictional, so no seeded park is in these rules.
@@ -13,7 +14,7 @@
 
 begin;
 
-select plan(19);
+select plan(22);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -133,12 +134,26 @@ select throws_ok(
 reset role;
 
 -- ── Clear without the flag, and account deletion ──
+insert into achievements (user_id, badge_key, tier, source_kind, value_num)
+values ('00000000-0000-0000-0000-0000000d5002', 'park_local', 'bronze', 'segment', 1),
+       ('00000000-0000-0000-0000-0000000d5001', 'streak', 'bronze', 'streak', 7)
+on conflict do nothing;
 update private.feature_flags set enabled = false where name = 'saved_place';
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000d5001","role":"authenticated"}';
 select lives_ok($$ select public.clear_saved_place() $$, 'clearing works with the flag off');
 select is((select count(*)::int from user_saved_places), 0, 'the place is gone');
 reset role;
+select is(pg_temp.held('00000000-0000-0000-0000-0000000d5001'), '',
+  'clearing the place deletes the caller''s park_local badges');
+select is(
+  (select count(*)::int from achievements
+    where user_id = '00000000-0000-0000-0000-0000000d5002' and badge_key = 'park_local'),
+  1, 'and leaves another runner''s park_local badge alone');
+select is(
+  (select count(*)::int from achievements
+    where user_id = '00000000-0000-0000-0000-0000000d5001' and badge_key = 'streak'),
+  1, 'and the caller''s other badges stay');
 
 insert into user_saved_places (user_id, lat, lng) values ('00000000-0000-0000-0000-0000000d5002', 10.00, 10.00);
 delete from auth.users where id = '00000000-0000-0000-0000-0000000d5002';

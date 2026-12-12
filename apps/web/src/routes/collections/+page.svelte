@@ -260,14 +260,17 @@
 
 	async function loadSaved() {
 		if (!auth.loggedIn) return;
-		saveAllowed = await savedPlaceEnabled();
-		if (!saveAllowed) return;
+		const enabled = await savedPlaceEnabled();
+		if (!enabled) return;
 		try {
 			saved = await fetchMySavedPlace();
 		} catch (e) {
+			// The controls stay hidden: with the stored place unknown, Save could
+			// overwrite it without the runner seeing what was there.
 			console.error('saved place read failed', e);
 			return;
 		}
+		saveAllowed = true;
 		if (saved && !place && !locating) useSaved();
 	}
 
@@ -287,7 +290,8 @@
 		if (!place) return;
 		saveState = 'saving';
 		try {
-			saved = await saveMyPlace(place.lat, place.lng, placeName);
+			saved = await saveMyPlace(place.lat, place.lng);
+			placeName = saved.label;
 			fromSaved = true;
 			saveState = 'saved';
 		} catch (e) {

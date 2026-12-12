@@ -13,7 +13,10 @@
  * server refuses the write. Fail-closed: a failed read is "off" and is not
  * cached, so a later mount can find out. Clearing is never gated.
  *
- * The mobile twin is `apps/mobile_android/lib/saved_place.dart`.
+ * The mobile twin is `ApiClient.saveMyPlace` / `fetchMySavedPlace` /
+ * `clearMySavedPlace` / `savedPlaceEnabled` in
+ * `packages/api_client/lib/src/api_client.dart`, called from
+ * `apps/mobile_android/lib/screens/collections_screen.dart`.
  */
 import { supabase } from '../core/supabase';
 import { dbError } from '../core/supabase_error';
@@ -52,11 +55,14 @@ export async function fetchMySavedPlace(): Promise<SavedPlace | null> {
 
 /// Saves (or moves) the runner's place. The server rounds it to two decimals
 /// and refuses it while the gate is shut. Throws on a failed write.
-export async function saveMyPlace(lat: number, lng: number, label: string | null): Promise<SavedPlace> {
+///
+/// It sends no label: the page's place name is a geocoded search result,
+/// which can be a street address, and the stored place must stay coarse.
+export async function saveMyPlace(lat: number, lng: number): Promise<SavedPlace> {
 	const { data, error } = await supabase.rpc('set_saved_place', {
 		p_lat: lat,
 		p_lng: lng,
-		p_label: label ?? null,
+		p_label: null,
 	});
 	if (error) throw dbError(error);
 	return data as SavedPlace;

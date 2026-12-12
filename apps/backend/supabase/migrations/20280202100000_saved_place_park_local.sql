@@ -18,6 +18,9 @@
 --     insert / update / delete policy and those privileges are revoked: the
 --     only writers are `set_saved_place` (gated, rounds) and
 --     `clear_saved_place` (never gated, so a runner can always remove it).
+--     Clearing also deletes the caller's `park_local` badges: a badge another
+--     reader can see says roughly where its holder lives, so forgetting the
+--     place takes that back too. Every other family keeps its tiers.
 --     No view, RPC or share page returns the row to anyone but its owner.
 --   * The row cascades with auth.users, so account deletion removes it, and
 --     both export paths (export-data EF + the Go worker) ship it as
@@ -146,13 +149,15 @@ security definer
 set search_path = public
 as $$
   delete from public.user_saved_places where user_id = auth.uid();
+  delete from public.achievements where user_id = auth.uid() and badge_key = 'park_local';
 $$;
 
 revoke execute on function public.clear_saved_place() from public, anon;
 grant execute on function public.clear_saved_place() to authenticated;
 
 comment on function public.clear_saved_place() is
-  'Remove the caller''s saved place. Never gated on the flag (decisions § 2953).';
+  'Remove the caller''s saved place and their park_local badges, which hint '
+  'where it was. Never gated on the flag (decisions § 2953).';
 
 -- ───────────────────────── the badge awarder ─────────────────────────
 

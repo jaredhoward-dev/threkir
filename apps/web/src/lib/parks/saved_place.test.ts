@@ -33,10 +33,10 @@ test('the Collections page renders every saved-place control only under the gate
 	const page = read('src/routes/collections/+page.svelte');
 	assert.match(page, /let saveAllowed = \$state\(false\);/, 'the page must start with the gate shut');
 	const script = page.slice(0, page.indexOf('</script>'));
-	const gateAt = script.indexOf('saveAllowed = await savedPlaceEnabled();');
+	const gateAt = script.indexOf('const enabled = await savedPlaceEnabled();');
 	const readAt = script.indexOf('fetchMySavedPlace()');
 	assert.ok(gateAt > 0 && readAt > gateAt, 'the saved place is read only after the gate is asked');
-	assert.match(script.slice(gateAt, readAt), /if \(!saveAllowed\) return;/);
+	assert.match(script.slice(gateAt, readAt), /if \(!enabled\) return;/);
 	const template = page.slice(page.indexOf('</script>'));
 	const guarded = insideIfBranch(template, 'saveAllowed');
 	for (const needle of [
@@ -48,4 +48,28 @@ test('the Collections page renders every saved-place control only under the gate
 		assert.notEqual(at, -1, `${needle} is no longer rendered — the guard is stale`);
 		assert.ok(guarded(at), `${needle} renders with the server gate shut`);
 	}
+});
+
+test('the save sends no label, so a looked-up street address is never stored', () => {
+	const source = read('src/lib/parks/saved_place.ts');
+	assert.match(source, /export async function saveMyPlace\(lat: number, lng: number\): Promise<SavedPlace>/);
+	assert.match(source, /p_label: null,/);
+	const page = read('src/routes/collections/+page.svelte');
+	assert.match(page, /saveMyPlace\(place\.lat, place\.lng\)/);
+	assert.doesNotMatch(page, /saveMyPlace\([^)]*placeName/);
+});
+
+test('a failed saved-place read leaves every saved-place control hidden', () => {
+	const page = read('src/routes/collections/+page.svelte');
+	const script = page.slice(0, page.indexOf('</script>'));
+	const fn = script.slice(script.indexOf('async function loadSaved()'), script.indexOf('function useSaved()'));
+	assert.notEqual(fn, '', 'loadSaved is gone — the guard is stale');
+	const writes = [...fn.matchAll(/saveAllowed = ([^;]+);/g)].map((m) => m[1]);
+	assert.deepEqual(writes, ['true'], 'loadSaved opens the controls in one place only');
+	const readAt = fn.indexOf('fetchMySavedPlace()');
+	const catchAt = fn.indexOf('} catch', readAt);
+	const openAt = fn.indexOf('saveAllowed = true;');
+	assert.ok(readAt > 0 && catchAt > readAt, 'the read sits in a try');
+	assert.match(fn.slice(catchAt, openAt), /return;/, 'the catch returns before the controls open');
+	assert.ok(openAt > catchAt, 'the controls open only after the read succeeded');
 });

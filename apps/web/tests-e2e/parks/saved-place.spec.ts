@@ -6,11 +6,26 @@ import { USER_A } from '../fixtures/users';
 /**
  * The saved place on `/collections` (issue #1586 S7, decisions § 2953). Seed
  * opens the `saved_place` gate, so the controls render: the runner saves the
- * device's fix, the database keeps it to two decimals, the next visit starts
- * from it, and forgetting it removes the row. The gate-shut half (no control,
+ * device's fix, the database keeps it to two decimals with no label, the next
+ * visit starts from it, and forgetting it removes the row. A looked-up place
+ * saves no label either: its name is a geocoded result that can be a street
+ * address. The gate-shut half (no control,
  * no read) is pinned from source by `src/lib/parks/saved_place.test.ts` and
  * on the server by `saved_place_park_local_test.sql`.
  */
+
+// The planted park for the looked-up case sits at (63.55, -145.8), which no
+// seed row or other spec touches; the geocoder is answered in the shape of the
+// provider the build asks (MapTiler with a key, Nominatim without).
+const GEOCODER = /^https:\/\/(nominatim\.openstreetmap\.org\/search|api\.maptiler\.com\/geocoding\/)/;
+const PARK_AT = { lat: 63.55, lng: -145.8 };
+const STREET = { name: '12 Elm Street, Zzyzxburg, Alaska, United States', lat: 63.5612, lng: -145.7834 };
+
+function geocoderBody(url: string): string {
+	return new URL(url).hostname === 'api.maptiler.com'
+		? JSON.stringify({ features: [{ place_name: STREET.name, center: [STREET.lng, STREET.lat] }] })
+		: JSON.stringify([{ display_name: STREET.name, lat: String(STREET.lat), lon: String(STREET.lng) }]);
+}
 
 test.describe('saved place on Collections (web)', () => {
 	test.use({
@@ -32,8 +47,57 @@ test.describe('saved place on Collections (web)', () => {
 			.gte('earned_at', specStartedAt);
 	}
 
-	test.beforeAll(clear);
+	test.beforeEach(clear);
 	test.afterAll(clear);
+
+	const parkSlug = `e2e-saved-place-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+	let parkId: string | null = null;
+
+	test.beforeAll(async () => {
+		const { data, error } = await getAdminClient()
+			.from('parks')
+			.insert({
+				slug: parkSlug,
+				name: `E2E Saved Place Park ${parkSlug}`,
+				agency: 'state',
+				region_code: 'US-AK',
+				country_code: 'US',
+				timezone: 'America/Anchorage',
+				centroid_lat: PARK_AT.lat,
+				centroid_lng: PARK_AT.lng,
+			})
+			.select('id')
+			.single();
+		if (error) throw error;
+		parkId = data.id;
+	});
+
+	test.afterAll(async () => {
+		if (parkId) await getAdminClient().from('parks').delete().eq('id', parkId).then(() => {}, () => {});
+	});
+
+	test('a looked-up street address is saved coarse and with no label', async ({ page, mockRoute }) => {
+		await mockRoute(page, GEOCODER, (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: geocoderBody(route.request().url()) }),
+		);
+		await page.goto('/collections');
+		const near = page.getByTestId('collections-near');
+		await near.getByTestId('collections-near-place').fill('12 elm street');
+		await near.getByTestId('collections-near-place-suggestion').getByRole('button').click();
+		await expect(near.getByTestId('collections-near-from')).toContainText('Elm Street');
+
+		await page.getByTestId('collections-saved-place-save').click();
+		await expect(page.getByTestId('collections-saved-place-saved')).toHaveText('Place saved.');
+		await expect(near.getByTestId('collections-near-from')).not.toContainText('Elm Street');
+
+		const { data: row, error } = await getAdminClient()
+			.from('user_saved_places')
+			.select('lat, lng, label')
+			.eq('user_id', USER_A.id)
+			.single();
+		expect(error).toBeNull();
+		expect(row).toEqual({ lat: 63.56, lng: -145.78, label: null });
+	});
 
 	test('save the fix, come back to it, then forget it', async ({ page }) => {
 		await page.goto('/collections');
@@ -51,6 +115,7 @@ test.describe('saved place on Collections (web)', () => {
 			.single();
 		expect(error).toBeNull();
 		expect(row).toEqual({ lat: 37.33, lng: -78.2, label: null });
+		await expect(page.getByTestId('collections-near-from')).toContainText('From your saved place');
 
 		await page.reload();
 		await expect(page.getByTestId('collections-near-from')).toContainText('From your saved place');
