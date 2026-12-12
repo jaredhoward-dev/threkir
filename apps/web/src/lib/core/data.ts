@@ -10635,7 +10635,8 @@ export async function fetchUpcomingRacesInBbox(bbox: {
 /// Public events of public clubs whose public point is inside the viewport
 /// bbox, for Explore's Events layer (`public_events_in_bbox`, migration
 /// 20280202120000, security invoker and anon-safe). Each row is pinned at the
-/// club's point; the meeting point is never returned. A recurring series
+/// club's point; the meeting point is never returned. Rows come soonest next
+/// occurrence first, with ended series already dropped; a recurring series
 /// comes back as its definition, for `groupClubEvents` to expand.
 export async function fetchPublicEventsInBbox(bbox: {
 	minLng: number;

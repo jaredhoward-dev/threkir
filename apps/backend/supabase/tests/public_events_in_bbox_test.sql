@@ -5,20 +5,22 @@
 --   * the meeting point: an event is pinned at its club's public point and the
 --     function has no meet_* column to return one through;
 --   * the bbox: a club point outside the box is not named;
---   * security invoker, and a logged-out caller reads the same rows.
+--   * security invoker, and a logged-out caller reads the same rows;
+--   * a series ended by recurrence_count is dropped on the server;
+--   * the cap keeps the soonest next occurrences, not the lowest club ids.
 --
 -- Everything sits in the Southern Ocean (-61, -150), far from seed data and
 -- the happening_near suite.
 
 begin;
-select plan(8);
+select plan(10);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('0e580000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'pe-owner@pe.local', '', now(), now())
 on conflict (id) do nothing;
 
--- A public, B private, C public but shadow-hidden, all inside the box; F
--- public but outside it.
+-- A public, B private, C public but shadow-hidden, D public (its id sorts
+-- after A's), all inside the box; F public but outside it.
 insert into clubs (id, owner_id, name, slug, is_public, location_point) values
   ('0e581111-0000-0000-0000-000000000001', '0e580000-0000-0000-0000-000000000001', 'PE A', 'pe-a', true,
    ST_SetSRID(ST_MakePoint(-150.00, -61.00), 4326)::geography),
@@ -27,7 +29,9 @@ insert into clubs (id, owner_id, name, slug, is_public, location_point) values
   ('0e581111-0000-0000-0000-000000000003', '0e580000-0000-0000-0000-000000000001', 'PE C', 'pe-c', true,
    ST_SetSRID(ST_MakePoint(-150.02, -61.02), 4326)::geography),
   ('0e581111-0000-0000-0000-000000000004', '0e580000-0000-0000-0000-000000000001', 'PE F', 'pe-f', true,
-   ST_SetSRID(ST_MakePoint(-151.00, -61.00), 4326)::geography);
+   ST_SetSRID(ST_MakePoint(-151.00, -61.00), 4326)::geography),
+  ('0e581111-0000-0000-0000-000000000005', '0e580000-0000-0000-0000-000000000001', 'PE D', 'pe-d', true,
+   ST_SetSRID(ST_MakePoint(-150.03, -61.03), 4326)::geography);
 
 set local role service_role;
 set local "request.jwt.claims" = '{"role":"service_role"}';
@@ -58,6 +62,16 @@ values
   ('0e582222-0000-0000-0000-000000000008', '0e581111-0000-0000-0000-000000000004', '0e580000-0000-0000-0000-000000000001',
    'Out of view', 'run', 'run', now() + interval '2 days', 'UTC', null, null, null, true, null, null);
 
+-- On A, a weekly series that ran its three occurrences two months ago (9);
+-- on D, a one-off a minute from now, the soonest event in the box (10).
+insert into events (id, club_id, author_id, title, category, discipline, starts_at, timezone,
+                    recurrence_freq, recurrence_count, is_public)
+values
+  ('0e582222-0000-0000-0000-000000000009', '0e581111-0000-0000-0000-000000000001', '0e580000-0000-0000-0000-000000000001',
+   'Three-week block', 'run', 'run', now() - interval '90 days', 'UTC', 'weekly', 3, true),
+  ('0e582222-0000-0000-0000-000000000010', '0e581111-0000-0000-0000-000000000005', '0e580000-0000-0000-0000-000000000001',
+   'Right now', 'run', 'run', now() + interval '1 minute', 'UTC', null, null, true);
+
 create temp table pe_rows as
 select * from public_events_in_bbox(-150.5, -61.5, -149.5, -60.5);
 grant select on pe_rows to anon;
@@ -65,7 +79,8 @@ grant select on pe_rows to anon;
 -- 1. Only the public club's public upcoming events and live series.
 select results_eq(
   $$ select id from pe_rows order by id $$,
-  $$ values ('0e582222-0000-0000-0000-000000000001'::uuid), ('0e582222-0000-0000-0000-000000000002'::uuid) $$,
+  $$ values ('0e582222-0000-0000-0000-000000000001'::uuid), ('0e582222-0000-0000-0000-000000000002'::uuid),
+            ('0e582222-0000-0000-0000-000000000010'::uuid) $$,
   'only a public, not hidden club''s public upcoming events and live series are named'
 );
 
@@ -121,6 +136,20 @@ select results_eq(
   $$ select id from public_events_in_bbox(-151.1, -61.1, -150.9, -60.9) $$,
   $$ values ('0e582222-0000-0000-0000-000000000008'::uuid) $$,
   'the box bounds the result'
+);
+
+-- 9. A series whose recurrence_count has run out takes no row (and so no
+-- place under the cap).
+select ok(
+  not exists (select 1 from pe_rows where id = '0e582222-0000-0000-0000-000000000009'),
+  'a series ended by recurrence_count is not named'
+);
+
+-- 10. The cap keeps the soonest next occurrence, not the lowest club id.
+select results_eq(
+  $$ select id from public_events_in_bbox(-150.5, -61.5, -149.5, -60.5, 1) $$,
+  $$ values ('0e582222-0000-0000-0000-000000000010'::uuid) $$,
+  'the cap keeps the soonest event, whichever club holds it'
 );
 
 select * from finish();
