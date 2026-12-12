@@ -1604,7 +1604,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,834 declared tests across 725 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,835 declared tests across 725 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3336,6 +3336,10 @@ The stored walk to a course's start on the recorder's map widget (issue #1584, d
 ### `apps/mobile_android/test/followed_course_walk_test.dart` — 4 tests
 
 `followedCourseWalk` (issue #1584, decisions § 2936), the reading the Run page keeps beside a followed course's timing geometry: the stored line as lat and lng from where the runner arrives; a seasonal course keeps it; a closed course has none; no value, a string and a one-point line are none.
+
+### `apps/web/tests-e2e/parks/park-course-where-i-am.spec.ts` — 4 tests
+
+Show my location on the web course and park maps (issue #1584, decisions § 2938), with the browser's geolocation replaced by one the test answers. Course page: the click marks the reader's place with a dot, keeps a closer zoom, and Whole course returns with the dot kept; a refusal is a note under the map with no dot. Park page: the click draws the dot; on a phone-size screen with a course picked, a refusal is a note above the map, clear of the floating card, and gone when the card closes.
 
 ### `apps/web/tests-e2e/parks/park-preview-directions.spec.ts` — 5 tests
 
