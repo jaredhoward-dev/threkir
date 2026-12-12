@@ -3244,3 +3244,13 @@ insert into private.feature_flags (name, enabled) values ('dm_images', true)
 -- slice 2 and 3 surfaces and their specs exercise it.
 insert into private.feature_flags (name, enabled) values ('group_messages', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────────── Saved place gate (20280202100000) ───────────────────
+--
+-- Saving a place to the account and the park_local badge are fail-closed
+-- behind a private.feature_flags row no migration writes, so prod stays off
+-- until the CISO / security analyst and counsel review in
+-- docs/features/park_courses.md § Saved place (decisions § 2953). Local stacks
+-- and CI open it so the Collections save control and its specs exercise it.
+insert into private.feature_flags (name, enabled) values ('saved_place', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

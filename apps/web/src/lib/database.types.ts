@@ -7023,6 +7023,30 @@ export type Database = {
         }
         Relationships: []
       }
+      user_saved_places: {
+        Row: {
+          label: string | null
+          lat: number
+          lng: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          label?: string | null
+          lat: number
+          lng: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          label?: string | null
+          lat?: number
+          lng?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_settings: {
         Row: {
           discoverable_area: unknown
@@ -8235,6 +8259,7 @@ export type Database = {
         Args: { p_device_id: string; p_user_id: string }
         Returns: undefined
       }
+      clear_saved_place: { Args: never; Returns: undefined }
       clip_route_for_viewer: { Args: { p_route_id: string }; Returns: Json }
       clip_track_for_user: {
         Args: { points: Json; target_user_id: string }
@@ -10204,6 +10229,7 @@ export type Database = {
           started_at: string
         }[]
       }
+      saved_place_enabled: { Args: never; Returns: boolean }
       search_clubs: {
         Args: {
           p_center_lat?: number
@@ -10506,6 +10532,22 @@ export type Database = {
       set_safety_sms_opt_in: {
         Args: { p_id: string; p_opt_in: boolean }
         Returns: boolean
+      }
+      set_saved_place: {
+        Args: { p_label?: string; p_lat: number; p_lng: number }
+        Returns: {
+          label: string | null
+          lat: number
+          lng: number
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_saved_places"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       share_attribution_enabled: { Args: never; Returns: boolean }
       share_coach_message: {

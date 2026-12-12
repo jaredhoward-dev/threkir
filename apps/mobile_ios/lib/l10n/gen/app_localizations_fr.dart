@@ -17398,6 +17398,27 @@ class AppLocalizationsFr extends AppLocalizations {
       'Un parcours de parc couru dans chaque parc d\'une collection';
 
   @override
+  String get badgesParkLocal1Label => 'Parc du coin';
+
+  @override
+  String get badgesParkLocal1Desc =>
+      'Un parcours de parc couru près de votre lieu enregistré';
+
+  @override
+  String get badgesParkLocal3Label => 'Trois parcs du coin';
+
+  @override
+  String get badgesParkLocal3Desc =>
+      'Des parcours de parc courus dans 3 parcs près de votre lieu enregistré';
+
+  @override
+  String get badgesParkLocal5Label => 'Cinq parcs du coin';
+
+  @override
+  String get badgesParkLocal5Desc =>
+      'Des parcours de parc courus dans 5 parcs près de votre lieu enregistré';
+
+  @override
   String get racePredictorTitle => 'Prédicteur de temps en compétition';
 
   @override
@@ -25788,6 +25809,41 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get collectionsNearParksFailed => 'Impossible de charger les parcs.';
+
+  @override
+  String get collectionsSavedPlaceSave => 'Enregistrer ce lieu';
+
+  @override
+  String get collectionsSavedPlaceUseUnnamed => 'Utiliser mon lieu enregistré';
+
+  @override
+  String get collectionsSavedPlaceUseDevice => 'Utiliser ma position';
+
+  @override
+  String collectionsSavedPlaceFrom(String place) {
+    return 'Depuis votre lieu enregistré : $place';
+  }
+
+  @override
+  String get collectionsSavedPlaceFromUnnamed => 'Depuis votre lieu enregistré';
+
+  @override
+  String get collectionsSavedPlaceForget => 'Oublier le lieu enregistré';
+
+  @override
+  String get collectionsSavedPlaceNote =>
+      'Un lieu enregistré est conservé sur votre compte à environ 1 km près, et vous seul pouvez le voir. Les badges des parcs du coin comptent les parcs autour.';
+
+  @override
+  String get collectionsSavedPlaceSaved => 'Lieu enregistré.';
+
+  @override
+  String get collectionsSavedPlaceSaveFailed =>
+      'Impossible d\'enregistrer le lieu. Réessayez.';
+
+  @override
+  String get collectionsSavedPlaceForgetFailed =>
+      'Impossible d\'oublier le lieu enregistré. Réessayez.';
 
   @override
   String get exploreShowAllParks => 'Afficher tous les parcs';

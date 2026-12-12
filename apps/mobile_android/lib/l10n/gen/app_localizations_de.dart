@@ -17352,6 +17352,27 @@ class AppLocalizationsDe extends AppLocalizations {
       'In jedem Park einer Parksammlung eine Parkstrecke gelaufen';
 
   @override
+  String get badgesParkLocal1Label => 'Park in der Nähe';
+
+  @override
+  String get badgesParkLocal1Desc =>
+      'Eine Parkstrecke in der Nähe deines gespeicherten Orts gelaufen';
+
+  @override
+  String get badgesParkLocal3Label => 'Drei Parks in der Nähe';
+
+  @override
+  String get badgesParkLocal3Desc =>
+      'Parkstrecken in 3 Parks in der Nähe deines gespeicherten Orts gelaufen';
+
+  @override
+  String get badgesParkLocal5Label => 'Fünf Parks in der Nähe';
+
+  @override
+  String get badgesParkLocal5Desc =>
+      'Parkstrecken in 5 Parks in der Nähe deines gespeicherten Orts gelaufen';
+
+  @override
   String get racePredictorTitle => 'Wettkampfzeit-Prognose';
 
   @override
@@ -25726,6 +25747,41 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get collectionsNearParksFailed =>
       'Die Parks konnten nicht geladen werden.';
+
+  @override
+  String get collectionsSavedPlaceSave => 'Diesen Ort speichern';
+
+  @override
+  String get collectionsSavedPlaceUseUnnamed => 'Gespeicherten Ort verwenden';
+
+  @override
+  String get collectionsSavedPlaceUseDevice => 'Meinen Standort verwenden';
+
+  @override
+  String collectionsSavedPlaceFrom(String place) {
+    return 'Ab deinem gespeicherten Ort: $place';
+  }
+
+  @override
+  String get collectionsSavedPlaceFromUnnamed => 'Ab deinem gespeicherten Ort';
+
+  @override
+  String get collectionsSavedPlaceForget => 'Gespeicherten Ort löschen';
+
+  @override
+  String get collectionsSavedPlaceNote =>
+      'Ein gespeicherter Ort wird in deinem Konto auf etwa 1 km genau aufbewahrt, und nur du kannst ihn sehen. Die Abzeichen für Parks in der Nähe zählen die Parks um ihn herum.';
+
+  @override
+  String get collectionsSavedPlaceSaved => 'Ort gespeichert.';
+
+  @override
+  String get collectionsSavedPlaceSaveFailed =>
+      'Der Ort konnte nicht gespeichert werden. Versuche es erneut.';
+
+  @override
+  String get collectionsSavedPlaceForgetFailed =>
+      'Der gespeicherte Ort konnte nicht gelöscht werden. Versuche es erneut.';
 
   @override
   String get exploreShowAllParks => 'Alle Parks anzeigen';

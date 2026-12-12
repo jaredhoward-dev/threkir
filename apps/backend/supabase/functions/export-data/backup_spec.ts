@@ -36,6 +36,7 @@ const ORDER_BY_TABLE: Record<string, string> = {
 	sign_in_devices: 'user_id,browser,platform',
 	user_blocks: 'blocker_id,blocked_id',
 	user_coach_usage: 'user_id,usage_date',
+	user_saved_places: 'user_id',
 	user_device_settings: 'user_id,device_id',
 	user_follows: 'follower_id,followee_id',
 	user_settings: 'user_id',
@@ -237,6 +238,10 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		{ entry: 'user_settings.json', table: 'user_settings', filter: uidEq, select: '*' },
 		{ entry: 'user_device_settings.json', table: 'user_device_settings', filter: uidEq, select: '*' },
 		{ entry: 'user_coach_usage.json', table: 'user_coach_usage', filter: uidEq, select: '*' },
+		// user_saved_places — the subject's saved place (two decimals) and its
+		// label, behind the saved_place flag (migration 20280202100000,
+		// decisions § 2953). Owner-scoped, shipped unredacted.
+		{ entry: 'user_saved_places.json', table: 'user_saved_places', filter: uidEq, select: '*' },
 		{
 			entry: 'reports.json',
 			table: 'reports',

@@ -1,6 +1,11 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart'
-    show ParkCollection, ParkCollectionTickRow, ParkCollectionUnitRow, ParkListing;
+    show
+        ParkCollection,
+        ParkCollectionTickRow,
+        ParkCollectionUnitRow,
+        ParkListing,
+        UserSavedPlaceRow;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSpace, AsyncView, EmptyState, ListCard, LoadingState, PageHeader, PushedPage, SectionHeader;
@@ -21,6 +26,9 @@ import 'park_courses_screen.dart' show ParkScreen;
 /// the progress could not load (conventions § Layered resilience). Parks near
 /// you closes the list (decisions § 2912): the parks read and the place are
 /// two more auxiliary steps, each failing into its own line under the heading.
+/// With the server's `saved_place` gate open (decisions § 2953), a signed-in
+/// runner may keep the place on their account, coarse and owner-only, and the
+/// list starts from it; with the gate shut no saved-place control renders.
 class CollectionsScreen extends StatefulWidget {
   final ApiClient api;
 
@@ -47,12 +55,91 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
   bool _locating = true;
   int _radiusKm = nearYouDefaultRadiusKm;
 
+  bool _saveAllowed = false;
+  UserSavedPlaceRow? _saved;
+  // True while the list is measured from the saved place itself.
+  bool _fromSaved = false;
+  // 'saving' | 'saved' | 'saveFailed' | 'forgetFailed', null when quiet.
+  String? _saveState;
+
   @override
   void initState() {
     super.initState();
     _load();
     _loadParks();
     _locate();
+    _loadSaved();
+  }
+
+  Future<void> _loadSaved() async {
+    final allowed = await widget.api.savedPlaceEnabled();
+    if (!mounted || !allowed) return;
+    UserSavedPlaceRow? saved;
+    try {
+      saved = await widget.api.fetchMySavedPlace();
+    } catch (e) {
+      debugPrint('collections: saved place failed: $e');
+    }
+    if (!mounted) return;
+    setState(() {
+      _saveAllowed = true;
+      _saved = saved;
+    });
+    if (saved != null) _useSaved();
+  }
+
+  void _useSaved() {
+    final saved = _saved;
+    if (saved == null) return;
+    setState(() {
+      _place = (lat: saved.lat, lng: saved.lng);
+      _fromSaved = true;
+      _locating = false;
+      _saveState = null;
+    });
+  }
+
+  void _useDevice() {
+    setState(() {
+      _fromSaved = false;
+      _saveState = null;
+    });
+    _locate();
+  }
+
+  Future<void> _savePlace() async {
+    final place = _place;
+    if (place == null) return;
+    setState(() => _saveState = 'saving');
+    try {
+      final saved = await widget.api.saveMyPlace(place.lat, place.lng, null);
+      if (!mounted) return;
+      setState(() {
+        _saved = saved;
+        _fromSaved = true;
+        _saveState = 'saved';
+      });
+    } catch (e) {
+      debugPrint('collections: saving the place failed: $e');
+      if (!mounted) return;
+      setState(() => _saveState = 'saveFailed');
+    }
+  }
+
+  Future<void> _forgetSaved() async {
+    try {
+      await widget.api.clearMySavedPlace();
+      if (!mounted) return;
+      setState(() {
+        _saved = null;
+        _saveState = null;
+      });
+      if (_fromSaved) _useDevice();
+    } catch (e) {
+      debugPrint('collections: forgetting the saved place failed: $e');
+      if (!mounted) return;
+      setState(() => _saveState = 'forgetFailed');
+    }
   }
 
   Future<void> _loadParks() async {
@@ -80,9 +167,73 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _place = place;
+      // A saved place read while the fix was pending wins: the runner chose it.
+      if (!_fromSaved) _place = place;
       _locating = false;
     });
+  }
+
+  Widget _savedPlaceControls(AppLocalizations l10n, TextStyle? muted) {
+    final saved = _saved;
+    final place = _place;
+    final status = switch (_saveState) {
+      'saved' => l10n.collectionsSavedPlaceSaved,
+      'saveFailed' => l10n.collectionsSavedPlaceSaveFailed,
+      'forgetFailed' => l10n.collectionsSavedPlaceForgetFailed,
+      _ => null,
+    };
+    return Column(
+      key: const Key('collections-saved-place'),
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (_fromSaved)
+          Text(
+            saved?.label != null
+                ? l10n.collectionsSavedPlaceFrom(saved!.label!)
+                : l10n.collectionsSavedPlaceFromUnnamed,
+            key: const Key('collections-saved-place-from'),
+            style: muted,
+          ),
+        Wrap(
+          spacing: AppSpace.sm,
+          children: [
+            if (place != null && !_fromSaved && !_locating)
+              OutlinedButton.icon(
+                key: const Key('collections-saved-place-save'),
+                onPressed: _saveState == 'saving' ? null : _savePlace,
+                icon: const Icon(Icons.bookmark_outline),
+                label: Text(l10n.collectionsSavedPlaceSave),
+              ),
+            if (saved != null && !_fromSaved)
+              OutlinedButton.icon(
+                key: const Key('collections-saved-place-use'),
+                onPressed: _useSaved,
+                icon: const Icon(Icons.bookmark_outline),
+                label: Text(l10n.collectionsSavedPlaceUseUnnamed),
+              ),
+            if (_fromSaved)
+              TextButton(
+                key: const Key('collections-saved-place-device'),
+                onPressed: _useDevice,
+                child: Text(l10n.collectionsSavedPlaceUseDevice),
+              ),
+            if (saved != null)
+              TextButton(
+                key: const Key('collections-saved-place-forget'),
+                onPressed: _forgetSaved,
+                child: Text(l10n.collectionsSavedPlaceForget),
+              ),
+          ],
+        ),
+        Text(l10n.collectionsSavedPlaceNote, style: muted),
+        if (status != null)
+          Semantics(
+            liveRegion: true,
+            child: Text(status,
+                key: const Key('collections-saved-place-status'), style: muted),
+          ),
+      ],
+    );
   }
 
   void _openPark(ParkListing listing) {
@@ -171,6 +322,10 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
           ),
         ),
         const SizedBox(height: AppSpace.sm),
+        if (_saveAllowed) ...[
+          _savedPlaceControls(l10n, muted),
+          const SizedBox(height: AppSpace.sm),
+        ],
         body,
       ],
     );

@@ -3017,6 +3017,53 @@ pin chip) and `races_courses_screen_test.dart` cover the ticks.
   a collection, not its title; showing the title (a join on `source_id`) is the
   mobile and web screens' slice. pgTAP `park_collection_badge_test.sql`.
 
+### Saved place (issue #1586 S7, decisions § 2953)
+
+Default off. A signed-in runner may keep the place "Parks near you" measures
+from on their account, and the `park_local` badges count parks near it.
+
+- **The gate.** The `saved_place` row of `private.feature_flags`, which no
+  migration writes (seed opens it for local and CI; `prod_config.json` holds
+  it `false`). `public.saved_place_enabled()` is the clients' reader; web
+  `parks/saved_place.ts` and mobile `ApiClient.savedPlaceEnabled` read a
+  failure as off. With the gate shut no saved-place control renders, no saved
+  place is read, `set_saved_place` refuses (42501) and `park_local` grades
+  nothing even for a row left behind. `clear_saved_place()` is never gated.
+- **Storage.** `user_saved_places` (migration `20280202100000`), one row per
+  user: `lat` / `lng` as `numeric(5,2)`, so the database keeps two decimals
+  (about 1.1 km north-south) whatever a client sends, an optional label of at
+  most 80 characters (web saves a picked place's short name; a device fix and
+  every mobile save have none) and `updated_at`. RLS lets the owner read their
+  own row; insert, update and delete are revoked from every client role, so
+  `set_saved_place(p_lat, p_lng, p_label)` (SECURITY DEFINER, rounds, range
+  and label checks 22023) and `clear_saved_place()` are the only writers. No
+  view, RPC, share page or other table returns the row to anyone else, and
+  the badge stores only a count. It is a separate table from
+  `user_settings.discoverable_area` (the runners-nearby area, decisions
+  § 466), so saving a place for park badges never opts anyone into discovery.
+- **Erasure and export.** The row cascades with `auth.users`, so account
+  deletion removes it; both export paths (the `export-data` Edge Function's
+  `backup_spec.ts` and the Go worker's `exportPersonalDataSpecs`) ship it as
+  `user_saved_places.json`.
+- **Badge: `park_local`.** Distinct parks with a counted effort (the same
+  effort `park_courses` counts, through `private.park_efforts_for`) whose
+  centroid is within 25 km of the saved place, by the haversine distance:
+  1 / 3 / 5 for bronze / silver / gold. A save or move re-derives the owner's
+  badges (`user_saved_places_award_achievements`). The awarder only inserts,
+  so moving the place or shutting the gate takes no tier back.
+- **Surfaces.** Web `/collections`: with the gate open the saved place is
+  where the list starts ("From your saved place: Home"), "Save this place"
+  under a looked-up place or the device's fix, "Use my saved place" and
+  "Forget saved place", with the note that it is kept to about 1 km and only
+  the runner sees it. Mobile `CollectionsScreen` the same, plus "Use my
+  location" to go back to `bestKnownPlace`; it has no place search, so it
+  saves the place it measured from.
+- pgTAP `saved_place_park_local_test.sql`; web `parks/saved_place.test.ts`
+  (the gate is the server row and every control sits under it),
+  `social/badges.test.ts`, Playwright `parks/saved-place.spec.ts` (save the
+  fix, come back to it, forget it); mobile `collections_screens_test.dart`,
+  `badges_test.dart`.
+
 ## Pre-deploy checklist
 
 These gate going live, not the code:
@@ -3033,6 +3080,14 @@ These gate going live, not the code:
       floor, aggregates only, one sentence in the privacy policy), then
       `park_course_line_survey` on in `apps/backend/ops/prod_config.json`
       with the sign-off link.
+- [ ] Saved place and `park_local` (issue #1586 S7, decisions § 2953): privacy
+      review with the CISO or security analyst, and counsel, of keeping a
+      runner's coarse home area (two decimals, owner-only, exported and
+      erased with the account, a separate store from the runners-nearby
+      area), of what a public `park_local` badge says about where a runner
+      lives, and of the one sentence the privacy policy needs; then
+      `saved_place` on in `apps/backend/ops/prod_config.json` with the
+      sign-off link.
 - [ ] Owner check of the park course report defaults (decisions § 2449): the
       30-day contact-email retention, the hand reply in place of an
       acknowledgement email, and the caps (10 an hour per user or address,

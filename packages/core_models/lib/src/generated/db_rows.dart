@@ -8967,6 +8967,61 @@ class UserProfileRow {
   );
 }
 
+/// Row shape for the `user_saved_places` table. Mirrors the Supabase schema
+/// exactly — field names are snake_case to match the JSON wire format.
+class UserSavedPlaceRow {
+  static const String table = 'user_saved_places';
+  static const String colUserId = 'user_id';
+  static const String colLat = 'lat';
+  static const String colLng = 'lng';
+  static const String colLabel = 'label';
+  static const String colUpdatedAt = 'updated_at';
+
+  final String userId;
+  final double lat;
+  final double lng;
+  final String? label;
+  final DateTime updatedAt;
+
+  const UserSavedPlaceRow({
+    required this.userId,
+    required this.lat,
+    required this.lng,
+    this.label,
+    required this.updatedAt,
+  });
+
+  factory UserSavedPlaceRow.fromJson(Map<String, dynamic> json) => UserSavedPlaceRow(
+    userId: json['user_id'] as String,
+    lat: _toDouble(json['lat']),
+    lng: _toDouble(json['lng']),
+    label: json['label'] as String?,
+    updatedAt: parseIsoStrictRequired(json['updated_at'], 'updated_at'),
+  );
+
+  Map<String, dynamic> toJson() => <String, dynamic>{
+    colUserId: userId,
+    colLat: lat,
+    colLng: lng,
+    colLabel: label,
+    colUpdatedAt: updatedAt.toIso8601String(),
+  };
+
+  UserSavedPlaceRow copyWith({
+    String? userId,
+    double? lat,
+    double? lng,
+    String? label,
+    DateTime? updatedAt,
+  }) => UserSavedPlaceRow(
+    userId: userId ?? this.userId,
+    lat: lat ?? this.lat,
+    lng: lng ?? this.lng,
+    label: label ?? this.label,
+    updatedAt: updatedAt ?? this.updatedAt,
+  );
+}
+
 /// Row shape for the `user_settings` table. Mirrors the Supabase schema
 /// exactly — field names are snake_case to match the JSON wire format.
 class UserSettingRow {

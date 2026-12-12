@@ -83,6 +83,8 @@ IconData badgeIconData(String name) {
       return Icons.event_available;
     case 'date_range':
       return Icons.date_range;
+    case 'near_me':
+      return Icons.near_me;
     default:
       return Icons.military_tech;
   }
@@ -239,6 +241,18 @@ String badgeText(AppLocalizations l10n, String key, String distance) {
       return l10n.badgesParkCollection100Label;
     case 'badgesParkCollection100Desc':
       return l10n.badgesParkCollection100Desc;
+    case 'badgesParkLocal1Label':
+      return l10n.badgesParkLocal1Label;
+    case 'badgesParkLocal1Desc':
+      return l10n.badgesParkLocal1Desc;
+    case 'badgesParkLocal3Label':
+      return l10n.badgesParkLocal3Label;
+    case 'badgesParkLocal3Desc':
+      return l10n.badgesParkLocal3Desc;
+    case 'badgesParkLocal5Label':
+      return l10n.badgesParkLocal5Label;
+    case 'badgesParkLocal5Desc':
+      return l10n.badgesParkLocal5Desc;
     default:
       return key;
   }

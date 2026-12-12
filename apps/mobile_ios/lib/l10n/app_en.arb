@@ -22300,6 +22300,30 @@
   "@badgesParkCollection100Desc": {
     "description": "Park collections (#1586) (badges.parkCollection100.desc)"
   },
+  "badgesParkLocal1Label": "Local park",
+  "@badgesParkLocal1Label": {
+    "description": "Saved place park badge, issue #1586 S7 (badges.parkLocal1.label)"
+  },
+  "badgesParkLocal1Desc": "Ran a park course near your saved place",
+  "@badgesParkLocal1Desc": {
+    "description": "Saved place park badge, issue #1586 S7 (badges.parkLocal1.desc)"
+  },
+  "badgesParkLocal3Label": "Three local parks",
+  "@badgesParkLocal3Label": {
+    "description": "Saved place park badge, issue #1586 S7 (badges.parkLocal3.label)"
+  },
+  "badgesParkLocal3Desc": "Ran park courses in 3 parks near your saved place",
+  "@badgesParkLocal3Desc": {
+    "description": "Saved place park badge, issue #1586 S7 (badges.parkLocal3.desc)"
+  },
+  "badgesParkLocal5Label": "Five local parks",
+  "@badgesParkLocal5Label": {
+    "description": "Saved place park badge, issue #1586 S7 (badges.parkLocal5.label)"
+  },
+  "badgesParkLocal5Desc": "Ran park courses in 5 parks near your saved place",
+  "@badgesParkLocal5Desc": {
+    "description": "Saved place park badge, issue #1586 S7 (badges.parkLocal5.desc)"
+  },
   "racePredictorTitle": "Race-time predictor",
   "@racePredictorTitle": {
     "description": "Title of the dashboard race-time predictor card"
@@ -33013,6 +33037,51 @@
   "collectionsNearParksFailed": "Couldn't load the parks.",
   "@collectionsNearParksFailed": {
     "description": "Collections list — Parks near you when the parks read failed; the collections above are unaffected"
+  },
+  "collectionsSavedPlaceSave": "Save this place",
+  "@collectionsSavedPlaceSave": {
+    "description": "Collections list — button that saves the Parks near you place to the account (issue #1586 S7). Web twin collections.savedPlaceSave"
+  },
+  "collectionsSavedPlaceUseUnnamed": "Use my saved place",
+  "@collectionsSavedPlaceUseUnnamed": {
+    "description": "Collections list — button that measures Parks near you from the saved place. Web twin collections.savedPlaceUseUnnamed"
+  },
+  "collectionsSavedPlaceUseDevice": "Use my location",
+  "@collectionsSavedPlaceUseDevice": {
+    "description": "Collections list — button that measures Parks near you from where the phone is instead of the saved place"
+  },
+  "collectionsSavedPlaceFrom": "From your saved place: {place}",
+  "@collectionsSavedPlaceFrom": {
+    "description": "Collections list — line saying Parks near you is measured from the saved place; {place} is the runner's own label for it. Web twin collections.savedPlaceFrom",
+    "placeholders": {
+      "place": {
+        "type": "String"
+      }
+    }
+  },
+  "collectionsSavedPlaceFromUnnamed": "From your saved place",
+  "@collectionsSavedPlaceFromUnnamed": {
+    "description": "Collections list — the same line when the saved place has no label. Web twin collections.savedPlaceFromUnnamed"
+  },
+  "collectionsSavedPlaceForget": "Forget saved place",
+  "@collectionsSavedPlaceForget": {
+    "description": "Collections list — button that removes the saved place from the account. Web twin collections.savedPlaceForget"
+  },
+  "collectionsSavedPlaceNote": "A saved place is kept on your account to about 1 km, and only you can see it. Local park badges count the parks near it.",
+  "@collectionsSavedPlaceNote": {
+    "description": "Collections list — note under the saved place controls: kept to about 1 km, only the runner sees it, and the Local park badges count parks near it. Web twin collections.savedPlaceNote"
+  },
+  "collectionsSavedPlaceSaved": "Place saved.",
+  "@collectionsSavedPlaceSaved": {
+    "description": "Collections list — confirmation after the place is saved. Web twin collections.savedPlaceSaved"
+  },
+  "collectionsSavedPlaceSaveFailed": "Couldn't save the place. Try again.",
+  "@collectionsSavedPlaceSaveFailed": {
+    "description": "Collections list — the place could not be saved. Web twin collections.savedPlaceSaveFailed"
+  },
+  "collectionsSavedPlaceForgetFailed": "Couldn't forget the saved place. Try again.",
+  "@collectionsSavedPlaceForgetFailed": {
+    "description": "Collections list — the saved place could not be removed. Web twin collections.savedPlaceForgetFailed"
   },
   "exploreShowAllParks": "Show all parks",
   "@exploreShowAllParks": {
