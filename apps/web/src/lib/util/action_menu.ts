@@ -17,8 +17,8 @@ export interface ActionMenuItem {
 }
 
 /// Whether `items` read better as labelled buttons than behind a menu: one or
-/// two of them, none destructive. The rule ui_kit's `fitsAsLabelledButtons`
-/// applies on mobile.
+/// two of them, none destructive. Web only: on mobile every occasional
+/// action is behind the menu (decisions § 2959).
 export function fitsAsButtons(items: readonly ActionMenuItem[]): boolean {
 	return items.length > 0 && items.length <= 2 && items.every((i) => !i.destructive);
 }
