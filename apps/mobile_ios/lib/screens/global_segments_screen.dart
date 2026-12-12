@@ -632,13 +632,6 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
           ),
       ],
       controls: [
-        MapControlButton(
-          key: const Key('segments-parks-link'),
-          icon: Icons.park_outlined,
-          label: l10n.parksBrowseLink,
-          compact: true,
-          onPressed: _openParks,
-        ),
         MapRoundButton(
           key: const Key('segments-locate'),
           icon: Icons.my_location,
@@ -656,6 +649,13 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
           icon: Icons.remove,
           label: l10n.exploreMapZoomOut,
           onPressed: () => _zoomBy(-1),
+        ),
+        MapControlButton(
+          key: const Key('segments-parks-link'),
+          icon: Icons.park_outlined,
+          label: l10n.parksBrowseLink,
+          compact: true,
+          onPressed: _openParks,
         ),
       ],
       footer: !ready

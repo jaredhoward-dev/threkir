@@ -896,7 +896,11 @@ void main() {
       expect(placed, inInclusiveRange(1, 4));
       // A pan settles a new view and a search filters the pins: both rebuild
       // the page, and neither reads a line again.
-      await tester.drag(find.byType(ParksMap), const Offset(-80, 40));
+      // From above the map's centre, where Show all parks sits.
+      await tester.dragFrom(
+        tester.getCenter(find.byType(ParksMap)) - const Offset(0, 100),
+        const Offset(-80, 40),
+      );
       await _settle(tester);
       await tester.enterText(find.byKey(const Key('parks-search')), 'Poca');
       await tester.pump(const Duration(milliseconds: 300));
