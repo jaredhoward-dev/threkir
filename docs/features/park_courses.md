@@ -1614,7 +1614,12 @@ platforms:
   direction arrows. An elevation profile, linked to the map, shows when every
   point has a height. The credit is one line (below). On the phone the
   filled primary action is "Run this course", which loads the course into the
-  recorder ready to start and does not start it (decisions § 2604); on the web,
+  recorder ready to start and does not start it (decisions § 2604). The Run
+  tab's route card then says so: "Course loaded and ready to run.", the
+  course page's own start-box sentence, and a directions button that goes
+  where every other directions button to the course goes and says where
+  (decisions § 2937, § 2947); a closed course gets no directions, and a route
+  that is no course, or a read that fails, shows the card as before. On the web,
   which records no runs, it is "See the route", opening the course's route
   page. "Download GPX" is the outline one (primary when there is no route).
   There is one filled action, and the platforms differ on purpose (decisions
