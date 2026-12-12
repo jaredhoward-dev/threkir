@@ -25,6 +25,7 @@ export const guide: Guide = {
 						'On the phone, select **Run this course** to open the recorder with the course loaded, then press Start when you\'re at the start line. On the web, **See the route** opens the course as a route. Neither is offered while the course is closed.',
 						'**Getting there** on the course page says where to park, when the course has a note about it, and gives the start and finish coordinates to copy. When the start is a short walk from where you arrive, it also says how far to walk, and the map draws that walk as a dashed line. Select **Get directions to the car park** (or **Get directions to the trail**, when no car park is known) for directions to where the walk begins, or **Get directions to the start** when the course starts where you arrive.',
 						'The course page\'s **Route guide** lists the start, which way to run and the main turns in order, by trail name. Select **Show all steps** for every step, with the bridges, fords, road crossings, surface changes and climbs on the way. It is drafted from map data; until someone has walked it at the park, it says so above the list. The same guide is in the course\'s GPX file.',
+						"On the phone, the parks and courses you have opened are kept on the phone, so a course page and **Run this course** still open in a park with no signal. The page then says when its copy was saved; select **Refresh** once you have signal to load the latest.",
 					],
 				},
 				{
