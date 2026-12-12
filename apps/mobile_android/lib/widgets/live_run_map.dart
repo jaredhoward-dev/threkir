@@ -383,6 +383,11 @@ Color mapHoverLine({required bool darkBasemap}) =>
 Color mapPinnedLine({required bool darkBasemap}) =>
     darkBasemap ? const Color(0xFFA78BFA) : const Color(0xFF6D28D9);
 
+/// Explore's club events pins. Twin of web's `mapClimbLine`, the rung web's
+/// `mapLayerColour('events')` draws in.
+Color mapClimbLine({required bool darkBasemap}) =>
+    darkBasemap ? const Color(0xFFF472B6) : const Color(0xFF9D174D);
+
 /// A park course's start and finish zones: the band's edge, the timing line
 /// and its arrow, and the key swatch. Twin of web's `mapStartZoneColour` /
 /// `mapFinishZoneColour` (`basemap_contrast.ts`, decisions § 2582). Not the

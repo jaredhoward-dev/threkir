@@ -57,6 +57,7 @@ import '../widgets/live_run_map.dart'
         currentBasemapIsDark,
         currentTileUrl,
         mapBoxInk,
+        mapClimbLine,
         mapPinnedLine;
 import '../widgets/map_attribution.dart';
 import '../widgets/sheet_note.dart';
@@ -1123,7 +1124,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MapLayerId.routes => scheme.primary,
         MapLayerId.parks => scheme.tertiary,
         MapLayerId.races => mapPinnedLine(darkBasemap: dark),
-        MapLayerId.events => dark ? const Color(0xFFF472B6) : const Color(0xFF9D174D),
+        MapLayerId.events => mapClimbLine(darkBasemap: dark),
         _ => scheme.secondary,
       };
 
