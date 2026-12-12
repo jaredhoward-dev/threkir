@@ -17186,6 +17186,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ran a park course in every park of a park collection';
 
   @override
+  String get badgesParkLocal1Label => 'Local park';
+
+  @override
+  String get badgesParkLocal1Desc => 'Ran a park course near your saved place';
+
+  @override
+  String get badgesParkLocal3Label => 'Three local parks';
+
+  @override
+  String get badgesParkLocal3Desc =>
+      'Ran park courses in 3 parks near your saved place';
+
+  @override
+  String get badgesParkLocal5Label => 'Five local parks';
+
+  @override
+  String get badgesParkLocal5Desc =>
+      'Ran park courses in 5 parks near your saved place';
+
+  @override
   String get racePredictorTitle => 'Race-time predictor';
 
   @override
@@ -25384,6 +25404,41 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionsNearParksFailed => 'Couldn\'t load the parks.';
+
+  @override
+  String get collectionsSavedPlaceSave => 'Save this place';
+
+  @override
+  String get collectionsSavedPlaceUseUnnamed => 'Use my saved place';
+
+  @override
+  String get collectionsSavedPlaceUseDevice => 'Use my location';
+
+  @override
+  String collectionsSavedPlaceFrom(String place) {
+    return 'From your saved place: $place';
+  }
+
+  @override
+  String get collectionsSavedPlaceFromUnnamed => 'From your saved place';
+
+  @override
+  String get collectionsSavedPlaceForget => 'Forget saved place';
+
+  @override
+  String get collectionsSavedPlaceNote =>
+      'A saved place is kept on your account to about 1 km, and only you can see it. Local park badges count the parks near it.';
+
+  @override
+  String get collectionsSavedPlaceSaved => 'Place saved.';
+
+  @override
+  String get collectionsSavedPlaceSaveFailed =>
+      'Couldn\'t save the place. Try again.';
+
+  @override
+  String get collectionsSavedPlaceForgetFailed =>
+      'Couldn\'t forget the saved place. Try again.';
 
   @override
   String get exploreShowAllParks => 'Show all parks';

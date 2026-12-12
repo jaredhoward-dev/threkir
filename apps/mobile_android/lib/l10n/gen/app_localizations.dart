@@ -27152,6 +27152,42 @@ abstract class AppLocalizations {
   /// **'Ran a park course in every park of a park collection'**
   String get badgesParkCollection100Desc;
 
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal1.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Local park'**
+  String get badgesParkLocal1Label;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal1.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course near your saved place'**
+  String get badgesParkLocal1Desc;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal3.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Three local parks'**
+  String get badgesParkLocal3Label;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal3.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran park courses in 3 parks near your saved place'**
+  String get badgesParkLocal3Desc;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal5.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Five local parks'**
+  String get badgesParkLocal5Label;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal5.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran park courses in 5 parks near your saved place'**
+  String get badgesParkLocal5Desc;
+
   /// Title of the dashboard race-time predictor card
   ///
   /// In en, this message translates to:
@@ -39743,6 +39779,66 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the parks.'**
   String get collectionsNearParksFailed;
+
+  /// Collections list — button that saves the Parks near you place to the account (issue #1586 S7). Web twin collections.savedPlaceSave
+  ///
+  /// In en, this message translates to:
+  /// **'Save this place'**
+  String get collectionsSavedPlaceSave;
+
+  /// Collections list — button that measures Parks near you from the saved place. Web twin collections.savedPlaceUseUnnamed
+  ///
+  /// In en, this message translates to:
+  /// **'Use my saved place'**
+  String get collectionsSavedPlaceUseUnnamed;
+
+  /// Collections list — button that measures Parks near you from where the phone is instead of the saved place
+  ///
+  /// In en, this message translates to:
+  /// **'Use my location'**
+  String get collectionsSavedPlaceUseDevice;
+
+  /// Collections list — line saying Parks near you is measured from the saved place; {place} is the runner's own label for it. Web twin collections.savedPlaceFrom
+  ///
+  /// In en, this message translates to:
+  /// **'From your saved place: {place}'**
+  String collectionsSavedPlaceFrom(String place);
+
+  /// Collections list — the same line when the saved place has no label. Web twin collections.savedPlaceFromUnnamed
+  ///
+  /// In en, this message translates to:
+  /// **'From your saved place'**
+  String get collectionsSavedPlaceFromUnnamed;
+
+  /// Collections list — button that removes the saved place from the account. Web twin collections.savedPlaceForget
+  ///
+  /// In en, this message translates to:
+  /// **'Forget saved place'**
+  String get collectionsSavedPlaceForget;
+
+  /// Collections list — note under the saved place controls: kept to about 1 km, only the runner sees it, and the Local park badges count parks near it. Web twin collections.savedPlaceNote
+  ///
+  /// In en, this message translates to:
+  /// **'A saved place is kept on your account to about 1 km, and only you can see it. Local park badges count the parks near it.'**
+  String get collectionsSavedPlaceNote;
+
+  /// Collections list — confirmation after the place is saved. Web twin collections.savedPlaceSaved
+  ///
+  /// In en, this message translates to:
+  /// **'Place saved.'**
+  String get collectionsSavedPlaceSaved;
+
+  /// Collections list — the place could not be saved. Web twin collections.savedPlaceSaveFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the place. Try again.'**
+  String get collectionsSavedPlaceSaveFailed;
+
+  /// Collections list — the saved place could not be removed. Web twin collections.savedPlaceForgetFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t forget the saved place. Try again.'**
+  String get collectionsSavedPlaceForgetFailed;
 
   /// Row at the end of the Explore map's list, under the parks in view, that opens the whole parks catalogue grouped by region.
   ///

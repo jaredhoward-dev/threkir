@@ -6184,6 +6184,45 @@ class ApiClient {
     return [for (final r in rows) ParkCollectionTickRow.fromJson(r)];
   }
 
+  /// Whether a runner may save a place to their account: the server's
+  /// `saved_place` gate, the same row `set_saved_place` enforces (issue #1586
+  /// S7, decisions § 2953). Mirror of web `savedPlaceEnabled`. Fail closed:
+  /// any read failure is "off".
+  Future<bool> savedPlaceEnabled() async {
+    try {
+      final result =
+          await _client.rpc('saved_place_enabled', params: const {}, get: true);
+      return result == true;
+    } catch (e) {
+      debugPrint('saved_place_enabled failed: $e');
+      return false;
+    }
+  }
+
+  /// The signed-in runner's saved place, or null. RLS returns only their own
+  /// row; signed out there is none. Throws on a failed read.
+  Future<UserSavedPlaceRow?> fetchMySavedPlace() async {
+    if (userId == null) return null;
+    final row =
+        await _client.from(UserSavedPlaceRow.table).select().maybeSingle();
+    return row == null ? null : UserSavedPlaceRow.fromJson(row);
+  }
+
+  /// Saves (or moves) the runner's place. The server rounds it to two
+  /// decimals (about 1 km) and refuses it while the gate is shut. Throws on a
+  /// failed write.
+  Future<UserSavedPlaceRow> saveMyPlace(
+      double lat, double lng, String? label) async {
+    final row = await _client.rpc<Map<String, dynamic>>('set_saved_place',
+        params: {'p_lat': lat, 'p_lng': lng, 'p_label': label});
+    return UserSavedPlaceRow.fromJson(row);
+  }
+
+  /// Removes the runner's saved place. Never gated. Throws on a failed write.
+  Future<void> clearMySavedPlace() async {
+    await _client.rpc<void>('clear_saved_place', params: const {});
+  }
+
   /// One park course by its park's slug and its own slug, with the park and
   /// its current season, for opening a course from a run's park course chip
   /// (the run only knows the slugs). Null when RLS hides either (a pulled park

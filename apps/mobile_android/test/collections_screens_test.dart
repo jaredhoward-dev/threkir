@@ -69,6 +69,9 @@ class _FakeApi extends ApiClient {
   final bool failTicks;
   final bool failParks;
   final List<ParkCollection> collections;
+  final bool savedPlaceGate;
+  UserSavedPlaceRow? savedPlace;
+  final List<String> savedPlaceCalls = [];
 
   _FakeApi({
     this.signedIn = true,
@@ -76,7 +79,39 @@ class _FakeApi extends ApiClient {
     this.failTicks = false,
     this.failParks = false,
     this.collections = const [_national, _virginia],
+    this.savedPlaceGate = false,
+    this.savedPlace,
   });
+
+  @override
+  Future<bool> savedPlaceEnabled() async => savedPlaceGate;
+
+  @override
+  Future<UserSavedPlaceRow?> fetchMySavedPlace() async {
+    savedPlaceCalls.add('read');
+    return savedPlace;
+  }
+
+  @override
+  Future<UserSavedPlaceRow> saveMyPlace(
+      double lat, double lng, String? label) async {
+    savedPlaceCalls.add('save $lat,$lng');
+    final row = UserSavedPlaceRow(
+      userId: 'u1',
+      lat: (lat * 100).round() / 100,
+      lng: (lng * 100).round() / 100,
+      label: label,
+      updatedAt: DateTime.utc(2026, 12, 12),
+    );
+    savedPlace = row;
+    return row;
+  }
+
+  @override
+  Future<void> clearMySavedPlace() async {
+    savedPlaceCalls.add('clear');
+    savedPlace = null;
+  }
 
   @override
   String? get userId => signedIn ? 'u1' : null;
@@ -229,10 +264,83 @@ void main() {
       expect(find.text("Couldn't load the parks."), findsOneWidget);
     });
 
+    testWidgets('with the saved-place gate shut, no saved-place control '
+        'renders and no saved place is read', (tester) async {
+      final api = _FakeApi(
+        savedPlace: UserSavedPlaceRow(
+            userId: 'u1', lat: 38.5, lng: -78.68, updatedAt: DateTime.utc(2026)),
+      );
+      await tester.pumpWidget(
+          _app(CollectionsScreen(api: api, locate: () async => (lat: 44.4, lng: -68.3))));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-saved-place'), skipOffstage: false),
+          findsNothing);
+      expect(api.savedPlaceCalls, isEmpty);
+    });
+
+    testWidgets('a saved place is where the list starts, and can be '
+        'forgotten', (tester) async {
+      final api = _FakeApi(
+        savedPlaceGate: true,
+        savedPlace: UserSavedPlaceRow(
+            userId: 'u1', lat: 38.5, lng: -78.68, label: 'Home', updatedAt: DateTime.utc(2026)),
+      );
+      await tester.pumpWidget(
+          _app(CollectionsScreen(api: api, locate: () async => (lat: 44.4, lng: -68.3))));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('collections-near-shen')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.text('From your saved place: Home'), findsOneWidget);
+      await tester.ensureVisible(find.byKey(const Key('collections-saved-place-forget')));
+      await tester.tap(find.byKey(const Key('collections-saved-place-forget')));
+      await tester.pumpAndSettle();
+      expect(api.savedPlaceCalls, ['read', 'clear']);
+      expect(find.byKey(const Key('collections-saved-place-forget')), findsNothing);
+      expect(find.text('From your saved place: Home'), findsNothing);
+    });
+
+    testWidgets('the place in use can be saved when the gate is open',
+        (tester) async {
+      final api = _FakeApi(savedPlaceGate: true);
+      await tester.pumpWidget(
+          _app(CollectionsScreen(api: api, locate: _nearShenandoah)));
+      await tester.pumpAndSettle();
+      final save = find.byKey(const Key('collections-saved-place-save'));
+      await tester.scrollUntilVisible(save, 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(api.savedPlaceCalls, ['read', 'save 38.5,-78.68']);
+      expect(find.text('Place saved.'), findsOneWidget);
+      expect(find.text('From your saved place'), findsOneWidget);
+    });
+
     worstCaseTestWidgets('Collections list', (tester, locale) async {
       await tester.pumpWidget(_app(
           CollectionsScreen(api: _FakeApi(), locate: _nearShenandoah),
           locale: locale));
+      await tester.pumpAndSettle();
+    });
+
+    worstCaseTestWidgets('Collections list with a saved place',
+        (tester, locale) async {
+      await tester.pumpWidget(_app(
+          CollectionsScreen(
+            api: _FakeApi(
+              savedPlaceGate: true,
+              savedPlace: UserSavedPlaceRow(
+                  userId: 'u1', lat: 38.5, lng: -78.68, label: 'Home', updatedAt: DateTime.utc(2026)),
+            ),
+            locate: _nearShenandoah,
+          ),
+          locale: locale));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('collections-saved-place-forget')), 200,
+          scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
     });
 
