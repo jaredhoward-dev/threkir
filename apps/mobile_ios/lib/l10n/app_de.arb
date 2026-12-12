@@ -608,6 +608,7 @@
   "runTapToCancel": "Zum Abbrechen tippen",
   "runLastRun": "Letzter Lauf",
   "runFollowing": "FOLGT",
+  "runCourseLoaded": "Strecke geladen und bereit zum Laufen.",
   "runClearRouteTooltip": "Route entfernen",
   "runRaceFallbackTitle": "Rennen",
   "runRaceArmed": "Rennen bereit",

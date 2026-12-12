@@ -100,9 +100,11 @@ import '../widgets/idle_setup_chip.dart';
 import '../widgets/pre_run_status.dart';
 import '../widgets/race_strategy_sheet.dart';
 import '../widgets/cutoff_card.dart';
+import '../widgets/course_loaded_note.dart';
 import '../widgets/course_timing_cue.dart';
 import '../gate_crossing.dart' show Gate, gateUsable;
 import '../live_course_timing.dart';
+import '../walk_in.dart' show DirectionsEnd;
 import '../long_course_rate.dart';
 import '../widgets/route_picker_sheet.dart';
 import '../background_location_nudge.dart';
@@ -258,6 +260,42 @@ double idleStartAreaHeight(double buttonSize, double dockInset) =>
 @visibleForTesting
 const Color kCountdownHintBacking = Color(0x99000000);
 
+/// A followed route's park course as the Run page holds it, from the course
+/// row the page reads when the route is chosen: what times it, and what the
+/// course card and the map show before Start. Null when the course cannot be
+/// timed live. Each part the card or the map alone reads is L4: a throw
+/// there costs that part, never the timing geometry.
+FollowedCourse? followedCourseOf(cm.ParkCourseListing listing) {
+  final geometry = liveCourseGeometry(listing);
+  if (geometry == null) return null;
+  final course = listing.course;
+  List<({double lat, double lng})>? walkIn;
+  try {
+    walkIn = followedCourseWalk(course);
+  } catch (e) {
+    debugPrint('course walk read failed: $e');
+  }
+  ({({double lat, double lng}) to, DirectionsEnd end})? directions;
+  try {
+    directions = followedCourseDirections(course, geometry);
+  } catch (e) {
+    debugPrint('course directions read failed: $e');
+  }
+  var hasTurn = false;
+  try {
+    hasTurn = followedCourseHasTurn(course, geometry);
+  } catch (e) {
+    debugPrint('course turn read failed: $e');
+  }
+  return FollowedCourse(
+    geometry: geometry,
+    walkIn: walkIn,
+    directions: directions,
+    hasTurn: hasTurn,
+    laps: course.laps,
+  );
+}
+
 /// Main run recording screen with GPS tracking, live stats, sync, audio cues,
 /// auto-pause, countdown, and optional route following.
 class RunScreen extends StatefulWidget {
@@ -324,6 +362,11 @@ class RunScreen extends StatefulWidget {
   @visibleForTesting
   final Future<FollowedCourse?> Function(String routeId)? liveCourseLookup;
 
+  /// Opens directions from the course card in the maps app. Defaults to the
+  /// platform's launcher; tests read the link instead.
+  @visibleForTesting
+  final Future<bool> Function(Uri uri)? courseDirectionsLaunch;
+
   /// Reads the park courses whose start is near ([lat], [lng]) for a run
   /// that follows no course (#1446). Defaults to
   /// [ApiClient.fetchParkCoursesStartingIn] over a box around the point;
@@ -364,6 +407,7 @@ class RunScreen extends StatefulWidget {
     this.shown,
     this.preRunProbe = const PlatformPreRunProbe(),
     this.liveCourseLookup,
+    this.courseDirectionsLaunch,
     this.liveCourseNearbyLookup,
     this.recorderFactory,
     this.reviewPrompter,
@@ -1394,15 +1438,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final api = widget.apiClient;
     if (api == null) return null;
     final listing = await api.fetchParkCourseForRoute(routeId);
-    final geometry = listing == null ? null : liveCourseGeometry(listing);
-    if (listing == null || geometry == null) return null;
-    List<({double lat, double lng})>? walkIn;
-    try {
-      walkIn = followedCourseWalk(listing.course);
-    } catch (e) {
-      debugPrint('course walk read failed: $e');
-    }
-    return FollowedCourse(geometry: geometry, walkIn: walkIn);
+    return listing == null ? null : followedCourseOf(listing);
   }
 
   /// The stored walk to the followed course's start line, for the map. A
@@ -6013,6 +6049,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                               padding: const EdgeInsets.only(bottom: 8),
                               child: _RoutePreviewCard(
                                 route: _selectedRoute!,
+                                // A race draws its own lines and says its
+                                // own start: the course card is a park
+                                // course's.
+                                course: _raceCourse != null
+                                    ? null
+                                    : _followedCourseFor(_selectedRoute!.id),
+                                launchDirections:
+                                    widget.courseDirectionsLaunch,
                                 onTap: _selectRoute,
                                 onClear: () => _setFollowedRoute(null),
                               ),
@@ -8295,10 +8339,17 @@ PostLiveVisibilityAction postLiveVisibilityActionOnStop({
 
 class _RoutePreviewCard extends StatelessWidget {
   final cm.Route route;
+
+  /// The route's park course, once read: the card then says it is loaded
+  /// and how to get to its start. Null shows the route alone, as before.
+  final FollowedCourse? course;
+  final Future<bool> Function(Uri uri)? launchDirections;
   final VoidCallback onTap;
   final VoidCallback onClear;
   const _RoutePreviewCard({
     required this.route,
+    this.course,
+    this.launchDirections,
     required this.onTap,
     required this.onClear,
   });
@@ -8314,28 +8365,41 @@ class _RoutePreviewCard extends StatelessWidget {
         side: BorderSide(color: theme.dividerColor),
       ),
       clipBehavior: Clip.antiAlias,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Expanded(
-            child: Semantics(
-              button: true,
-              onTapHint: l10n.runChangeRoute,
-              child: InkWell(
-                onTap: onTap,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
-                  child: _content(theme, l10n),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Semantics(
+                  button: true,
+                  onTapHint: l10n.runChangeRoute,
+                  child: InkWell(
+                    onTap: onTap,
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+                      child: _content(theme, l10n),
+                    ),
+                  ),
                 ),
               ),
+              IconButton(
+                key: const Key('runClearRoute'),
+                icon: const Icon(Icons.close),
+                tooltip: l10n.runClearRouteTooltip,
+                onPressed: onClear,
+              ),
+            ],
+          ),
+          if (course != null)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 14),
+              child: CourseLoadedNote(
+                course: course!,
+                launch: launchDirections,
+              ),
             ),
-          ),
-          IconButton(
-            key: const Key('runClearRoute'),
-            icon: const Icon(Icons.close),
-            tooltip: l10n.runClearRouteTooltip,
-            onPressed: onClear,
-          ),
         ],
       ),
     );

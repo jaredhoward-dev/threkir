@@ -2338,6 +2338,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runFollowing => 'SUIVI';
 
   @override
+  String get runCourseLoaded => 'Parcours chargé et prêt à courir.';
+
+  @override
   String get runClearRouteTooltip => 'Retirer le parcours';
 
   @override

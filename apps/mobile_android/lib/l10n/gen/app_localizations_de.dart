@@ -2335,6 +2335,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runFollowing => 'FOLGT';
 
   @override
+  String get runCourseLoaded => 'Strecke geladen und bereit zum Laufen.';
+
+  @override
   String get runClearRouteTooltip => 'Route entfernen';
 
   @override
