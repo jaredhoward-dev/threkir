@@ -23457,6 +23457,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreNearestRace => '最も近いレース';
 
   @override
+  String get exploreNearestEvent => '最も近いクラブのイベント';
+
+  @override
   String get exploreNearestSegment => '最も近いセグメント';
 
   @override

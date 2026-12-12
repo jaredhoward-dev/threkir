@@ -864,6 +864,32 @@ void main() {
     expect(find.byKey(const ValueKey('explore-card-open-race')), findsOneWidget);
   });
 
+  testWidgets('an empty view with Events on offers the closest club event '
+      'from the server (issue #1596)', (tester) async {
+    final api = _Api(
+      nearest: const [
+        cm.ExploreNearestHit(
+            layer: 'events',
+            id: 'far-club',
+            name: 'Far Harriers',
+            lat: 10,
+            lng: 100,
+            distanceM: 90000),
+      ],
+    );
+    await _pump(tester, api, layers: const [MapLayerId.events]);
+    await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
+        'the empty view');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    await _settle(tester, find.byKey(const ValueKey('explore-nearest-events')),
+        'the server nearest club event');
+    expect(api.lastNearestLayers, ['events']);
+    expect(find.text('Far Harriers'), findsOneWidget);
+    expect(find.textContaining('Nearest club event'), findsOneWidget);
+  });
+
   testWidgets('turning Races on over the same empty view asks for the closest '
       'race too', (tester) async {
     final api = _Api();

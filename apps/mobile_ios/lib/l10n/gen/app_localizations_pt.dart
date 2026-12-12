@@ -25202,6 +25202,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreNearestRace => 'Corrida mais próxima';
 
   @override
+  String get exploreNearestEvent => 'Evento de clube mais próximo';
+
+  @override
   String get exploreNearestSegment => 'Segmento mais próximo';
 
   @override
@@ -50997,6 +51000,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreNearestRace => 'Corrida mais próxima';
+
+  @override
+  String get exploreNearestEvent => 'Evento de clube mais próximo';
 
   @override
   String get exploreNearestSegment => 'Segmento mais próximo';

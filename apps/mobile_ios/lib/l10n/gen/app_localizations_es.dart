@@ -25179,6 +25179,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get exploreNearestRace => 'Carrera más cercana';
 
   @override
+  String get exploreNearestEvent => 'Evento de club más cercano';
+
+  @override
   String get exploreNearestSegment => 'Segmento más cercano';
 
   @override

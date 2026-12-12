@@ -761,7 +761,9 @@ class PublicEventPin {
 
 /// The closest thing per layer to a point, from `explore_nearest` (migration
 /// 20280126100000): Explore's empty view offers it instead of a bare "nothing
-/// here". [layer] is `routes` or `races`. Mirrors the web `ExploreNearestHit`.
+/// here". [layer] is `routes`, `races` or `events` (migration 20280202130000:
+/// the closest public club with an upcoming public event, by its public point,
+/// never a meeting point). Mirrors the web `ExploreNearest`.
 class ExploreNearestHit {
   final String layer;
   final String id;
