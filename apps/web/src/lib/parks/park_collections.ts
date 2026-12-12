@@ -172,16 +172,25 @@ export function parkPoints(parks: readonly UnitPark[]): { lat: number; lng: numb
 }
 
 /**
+ * How far a looked-up place may be from the nearest park and still be
+ * offered: the largest radius the list can be widened to. A place further
+ * than that would be offered as "Parks near …" and then list nothing at any
+ * radius.
+ */
+export const NEAR_YOU_PLACE_REACH_M = Math.max(...NEAR_YOU_RADII_KM) * 1000;
+
+/**
  * The places Parks near you offers for a search: the looked-up places that
- * have a park within reach, in the provider's order (the Courses view's own
- * rule, decisions § 2591). The place picked is kept in the page only, so
- * nothing about it is stored (issue #1586 S4).
+ * have a park within the largest radius, in the provider's order (the Courses
+ * view's rule, decisions § 2591, with this list's own reach). The place
+ * picked is kept in the page only, so nothing about it is stored (issue #1586
+ * S4).
  */
 export function nearYouPlaces<P extends { lat: number; lng: number; name: string }>(
 	places: readonly P[],
 	parks: readonly UnitPark[],
 ): P[] {
-	return placesNearCourses(places, parkPoints(parks));
+	return placesNearCourses(places, parkPoints(parks), NEAR_YOU_PLACE_REACH_M);
 }
 
 /** The bias Parks near you looks places up with: the parks' countries and centre. */
