@@ -3033,13 +3033,16 @@ from on their account, and the `park_local` badges count parks near it.
 - **Storage.** `user_saved_places` (migration `20280202100000`), one row per
   user: `lat` / `lng` as `numeric(5,2)`, so the database keeps two decimals
   (about 1.1 km north-south) whatever a client sends, an optional label of at
-  most 80 characters (web saves a picked place's short name; a device fix and
-  every mobile save have none) and `updated_at`. RLS lets the owner read their
+  most 80 characters (no client sends one: a looked-up place's name on web is
+  a geocoded result that can be a street address, so web saves the point
+  alone, as mobile does) and `updated_at`. RLS lets the owner read their
   own row; insert, update and delete are revoked from every client role, so
   `set_saved_place(p_lat, p_lng, p_label)` (SECURITY DEFINER, rounds, range
   and label checks 22023) and `clear_saved_place()` are the only writers. No
   view, RPC, share page or other table returns the row to anyone else, and
-  the badge stores only a count. It is a separate table from
+  the badge stores only a count. `clear_saved_place()` also deletes the
+  caller's `park_local` badges, since a public one hints where the place was;
+  their other badges stay. It is a separate table from
   `user_settings.discoverable_area` (the runners-nearby area, decisions
   § 466), so saving a place for park badges never opts anyone into discovery.
 - **Erasure and export.** The row cascades with `auth.users`, so account
@@ -3051,18 +3054,20 @@ from on their account, and the `park_local` badges count parks near it.
   centroid is within 25 km of the saved place, by the haversine distance:
   1 / 3 / 5 for bronze / silver / gold. A save or move re-derives the owner's
   badges (`user_saved_places_award_achievements`). The awarder only inserts,
-  so moving the place or shutting the gate takes no tier back.
+  so moving the place or shutting the gate takes no tier back; forgetting the
+  place does (`clear_saved_place` deletes them).
 - **Surfaces.** Web `/collections`: with the gate open the saved place is
-  where the list starts ("From your saved place: Home"), "Save this place"
+  where the list starts ("From your saved place"), "Save this place"
   under a looked-up place or the device's fix, "Use my saved place" and
   "Forget saved place", with the note that it is kept to about 1 km and only
   the runner sees it. Mobile `CollectionsScreen` the same, plus "Use my
   location" to go back to `bestKnownPlace`; it has no place search, so it
   saves the place it measured from.
 - pgTAP `saved_place_park_local_test.sql`; web `parks/saved_place.test.ts`
-  (the gate is the server row and every control sits under it),
-  `social/badges.test.ts`, Playwright `parks/saved-place.spec.ts` (save the
-  fix, come back to it, forget it); mobile `collections_screens_test.dart`,
+  (the gate is the server row and every control sits under it, and the save
+  sends no label), `social/badges.test.ts`, Playwright
+  `parks/saved-place.spec.ts` (a looked-up street address saves coarse with
+  no label; save the fix, come back to it, forget it); mobile `collections_screens_test.dart`,
   `badges_test.dart`.
 
 ## Pre-deploy checklist
@@ -3089,6 +3094,12 @@ These gate going live, not the code:
       lives, and of the one sentence the privacy policy needs; then
       `saved_place` on in `apps/backend/ops/prod_config.json` with the
       sign-off link.
+      Answered in code for that review: a public `park_local` badge said
+      roughly where its holder lives even after they forgot the place, so
+      `clear_saved_place` now deletes the caller's `park_local` badges with
+      it; and no client stores a label, so a looked-up street address never
+      reaches the table. Still for the review: moving the place keeps tiers
+      earned at the old one, and the badge is public by default while held.
 - [ ] Owner check of the park course report defaults (decisions § 2449): the
       30-day contact-email retention, the hand reply in place of an
       acknowledgement email, and the caps (10 an hour per user or address,
