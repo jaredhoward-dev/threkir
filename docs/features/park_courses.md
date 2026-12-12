@@ -2781,8 +2781,7 @@ done park is ticked on Explore's park pins, sheet rows and card and in the
 Parks map's sheet rows (`tickedParkIds` over the same owner-only read, an
 auxiliary read that leaves the map as it was signed out or on failure; a check
 icon read as Done, never colour alone; decisions § 2939). Still owed on mobile:
-the tick on `ParkCard` and on the Parks map's pins, and Parks near you
-(`parksNear` is ported, no screen reads it). `collections_screens_test.dart`
+the tick on `ParkCard` and on the Parks map's pins. `collections_screens_test.dart`
 and `collections_strip_test.dart` cover the screens, the strip and the line,
 with a `worstCaseTestWidgets` run for each screen; `explore_screen_test.dart`
 and `parks_sheet_ticks_test.dart` cover the ticks.
