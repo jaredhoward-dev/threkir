@@ -18,6 +18,7 @@ import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/routes_views.dart';
 import '../lib/screens/explore_screen.dart';
 import '../lib/screens/parks_screen.dart' show ParksListScreen;
+import '../lib/screens/race_detail_screen.dart' show RaceDetailScreen;
 import '../lib/screens/run_screen.dart' show RunScreen;
 import '../lib/widgets/explore_map_chrome.dart' show RoutesViewMenu;
 import 'pump_until.dart';
@@ -64,6 +65,18 @@ cm.ParkListing _park(String id, String name, {double lat = 30, double lng = 10})
       month: 6,
     );
 
+cm.UpcomingRacePin _race(String id, String name,
+        {double lat = 20, double lng = 5}) =>
+    cm.UpcomingRacePin(
+      id: id,
+      name: name,
+      raceDate: '2027-04-18',
+      distanceM: 21097,
+      locationLabel: 'Richmond, VA',
+      lat: lat,
+      lng: lng,
+    );
+
 Position _fix(double lat, double lng, {double accuracy = 50}) => Position(
       latitude: lat,
       longitude: lng,
@@ -88,18 +101,63 @@ class _Api extends ApiClient {
     this.parks = const [],
     this.nearest = const [],
     this.failRoutes = false,
+    this.tickedParks = const [],
+    this.failTicks = false,
+    this.signedIn = true,
+    this.races = const [],
+    this.failRaces = false,
   });
+
+  final List<cm.UpcomingRacePin> races;
+  final bool failRaces;
+  int raceReads = 0;
+  bool? lastOfficialOnly;
+  List<String>? lastNearestLayers;
+
+  @override
+  Future<List<cm.UpcomingRacePin>> fetchUpcomingRacesInBbox({
+    required double minLng,
+    required double minLat,
+    required double maxLng,
+    required double maxLat,
+    int limit = 100,
+    bool officialOnly = false,
+  }) async {
+    raceReads++;
+    lastOfficialOnly = officialOnly;
+    if (failRaces) throw StateError('offline');
+    return races;
+  }
 
   final List<cm.DiscoverableRoutePin> pins;
   final List<cm.ParkListing> parks;
   final List<cm.ExploreNearestHit> nearest;
   final bool failRoutes;
+  final List<String> tickedParks;
+  final bool failTicks;
+  final bool signedIn;
   int routeReads = 0;
   int nearestReads = 0;
+  int tickReads = 0;
   String? lastFilter;
 
   @override
-  String? get userId => 'u1';
+  String? get userId => signedIn ? 'u1' : null;
+
+  @override
+  Future<List<cm.ParkCollectionTickRow>> fetchParkCollectionTicks() async {
+    tickReads++;
+    if (failTicks) throw StateError('offline');
+    return [
+      for (final id in tickedParks)
+        cm.ParkCollectionTickRow(
+          collectionId: 'c1',
+          unitKey: 'unit-$id',
+          doneAt: '2026-06-01',
+          parkId: id,
+        ),
+    ];
+  }
 
   @override
   Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async =>
@@ -142,6 +200,7 @@ class _Api extends ApiClient {
     double? distMax,
   }) async {
     nearestReads++;
+    lastNearestLayers = layers;
     return nearest;
   }
 
@@ -513,5 +572,272 @@ void main() {
     expect(find.byType(ParksListScreen), findsOneWidget);
     expect(find.text('Far Park'), findsOneWidget);
     expect(find.text('Beaver Lake Park'), findsOneWidget);
+  });
+
+  // Decisions § 2945: Show all parks hands Explore's ticks to the full list.
+  testWidgets('Show all parks carries the ticks into the whole catalogue',
+      (tester) async {
+    final api = _Api(
+      parks: [
+        _park('p1', 'Beaver Lake Park'),
+        _park('p2', 'Far Park', lat: 30, lng: 60),
+      ],
+      tickedParks: ['p1'],
+    );
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-done-p1')),
+        'the tick on the done park');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.tap(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ParksListScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('park-card-done-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('park-card-done-p2')), findsNothing);
+  });
+
+  // Decisions § 2939: a park the reader has a collection tick in carries a
+  // check on its pin, its row and its card, never colour alone.
+  testWidgets('a ticked park has a check on its pin, its row and its card, '
+      'and is read as done', (tester) async {
+    final api = _Api(
+      parks: [
+        _park('p1', 'Beaver Lake Park'),
+        _park('p2', 'Far Park', lat: 30, lng: 60),
+      ],
+      tickedParks: ['p1'],
+    );
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-done-p1')),
+        'the tick on the done park');
+    expect(find.byKey(const ValueKey('explore-pin-done-p2')), findsNothing);
+    expect(find.bySemanticsLabel('Beaver Lake Park, Done'), findsOneWidget);
+    expect(find.bySemanticsLabel('Far Park'), findsOneWidget);
+
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-row-done-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-row-done-p2')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('explore-pin-p1')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-done')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-done-p1')), findsOneWidget,
+        reason: 'the selected pin keeps its tick');
+    await tester.tap(find.byKey(const ValueKey('explore-card-close')));
+    await tester.pump();
+    // The raised sheet covers the far pin; its row opens the same card.
+    await tester.tap(find.byKey(const ValueKey('explore-row-p2')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-done')), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a failed ticks read leaves the parks as they are, with no tick',
+      (tester) async {
+    final api = _Api(
+      parks: [_park('p1', 'Beaver Lake Park')],
+      tickedParks: ['p1'],
+      failTicks: true,
+    );
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, _count(1), 'the park in view');
+    await pumpUntil(tester, () => api.tickReads > 0,
+        describe: 'the ticks read was made');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-done-p1')), findsNothing);
+    expect(find.byKey(const ValueKey('explore-load-failed')), findsNothing,
+        reason: 'an auxiliary read is not the map failing');
+    await tester.tap(find.byKey(const ValueKey('explore-pin-p1')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-done')), findsNothing);
+  });
+
+  testWidgets('Races is a switch in Filters with its colour and note, and '
+      'turning it on reads the view and draws flagged race pins and rows',
+      (tester) async {
+    final api = _Api(
+      pins: [_pin('a', 'Alpha')],
+      races: [_race('r1', 'River Half'), _race('r2', '  ')],
+    );
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, _count(1), 'a route in view');
+    expect(api.raceReads, 0, reason: 'the layer is off');
+
+    await tester.tap(find.byKey(const ValueKey('explore-filters')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('map-layer-races')), findsOneWidget);
+    expect(find.text('Upcoming races with a location'), findsOneWidget);
+    expect(find.byKey(const ValueKey('map-layer-colour-races')), findsOneWidget);
+    expect(find.byKey(const ValueKey('map-layer-heat')), findsNothing,
+        reason: 'Heat is not drawn here yet, so it has no switch');
+    await tester.tap(find.byKey(const ValueKey('map-layer-races')));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(const ValueKey('map-layer-races'))))
+        .pop();
+    await tester.pumpAndSettle();
+
+    await _settle(tester, _count(2), 'the route and the named race');
+    expect(api.raceReads, greaterThan(0));
+    expect(api.lastOfficialOnly, isFalse);
+    expect(_summary('Routes · Races'), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-r1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-r2')), findsNothing,
+        reason: 'a race with no name is left out, as on web');
+    expect(find.byKey(const ValueKey('explore-pin-glyph-r1')), findsOneWidget,
+        reason: 'a race pin carries a flag, never colour alone');
+    expect(find.bySemanticsLabel('River Half, Race'), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget);
+
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-row-r1')), findsOneWidget);
+    expect(find.textContaining('Richmond, VA'), findsOneWidget);
+    semantics.dispose();
+  });
+
+  testWidgets('a race pin is a card with Race page and Zoom to it, and Race '
+      'page opens the race', (tester) async {
+    final api = _Api(races: [_race('r1', 'River Half')]);
+    await _pump(tester, api, layers: const [MapLayerId.races]);
+    await _settle(tester, _count(1), 'a race in view');
+    expect(_summary('Races'), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('explore-pin-r1')));
+    await tester.pump();
+    await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-card-r1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-open-race')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-zoom')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-run')), findsNothing);
+
+    final map = _mapOf(tester);
+    await tester.tap(find.byKey(const ValueKey('explore-card-zoom')));
+    await tester.pump();
+    expect(map.camera.zoom, 13);
+    expect(map.camera.center.latitude, closeTo(20, 1e-6));
+    expect(map.camera.center.longitude, closeTo(5, 1e-6));
+
+    await tester.tap(find.byKey(const ValueKey('explore-card-open-race')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(RaceDetailScreen), findsOneWidget);
+    expect(
+        tester.widget<RaceDetailScreen>(find.byType(RaceDetailScreen)).listingId,
+        'r1');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('a failed races read is a note in the sheet with Retry, and the '
+      'routes stay drawn', (tester) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')], failRaces: true);
+    await _pump(tester, api,
+        layers: const [MapLayerId.routes, MapLayerId.races]);
+    await _settle(tester, find.byKey(const ValueKey('explore-load-failed')),
+        'the failed note');
+    expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget,
+        reason: 'a failed races read leaves the other layers drawing');
+    await _raised(tester);
+    final reads = api.raceReads;
+    final routeReads = api.routeReads;
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-retry')));
+    await tester.tap(find.byKey(const ValueKey('explore-retry')));
+    await tester.pump();
+    expect(api.raceReads, reads + 1);
+    expect(api.routeReads, routeReads, reason: 'only the failed read is retried');
+  });
+
+  testWidgets('the Official lens narrows races to official organisers',
+      (tester) async {
+    final api = _Api(races: [_race('r1', 'River Half')]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.routes, MapLayerId.races]);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-r1')),
+        'the race pin');
+    final reads = api.raceReads;
+    await tester.tap(find.byKey(const ValueKey('explore-filters')));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-lens-official')));
+    await tester.tap(find.byKey(const ValueKey('explore-lens-official')));
+    await tester.pumpAndSettle();
+    expect(api.raceReads, reads + 1);
+    expect(api.lastOfficialOnly, isTrue);
+  });
+
+  testWidgets('an empty view with Races on offers the closest race from the '
+      'server, which opens as its card', (tester) async {
+    final api = _Api(
+      nearest: const [
+        cm.ExploreNearestHit(
+            layer: 'races',
+            id: 'far-race',
+            name: 'Far Marathon',
+            lat: 10,
+            lng: 100,
+            distanceM: 90000),
+      ],
+    );
+    await _pump(tester, api, layers: const [MapLayerId.races]);
+    await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
+        'the empty view');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    await _settle(tester, find.byKey(const ValueKey('explore-nearest-races')),
+        'the server nearest race');
+    expect(api.lastNearestLayers, ['races']);
+    expect(find.text('Far Marathon'), findsOneWidget);
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-nearest-races')));
+    await tester.tap(find.byKey(const ValueKey('explore-nearest-races')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-far-race')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-open-race')), findsOneWidget);
+  });
+
+  testWidgets('turning Races on over the same empty view asks for the closest '
+      'race too', (tester) async {
+    final api = _Api();
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
+        'the empty view');
+    await pumpUntil(tester, () => api.nearestReads == 1,
+        describe: 'the closest route asked for');
+    expect(api.lastNearestLayers, ['routes']);
+
+    await tester.tap(find.byKey(const ValueKey('explore-filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('map-layer-races')));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(const ValueKey('map-layer-races'))))
+        .pop();
+    await tester.pumpAndSettle();
+
+    await pumpUntil(tester, () => api.nearestReads == 2,
+        describe: 'the closest route and race asked for again');
+    expect(api.lastNearestLayers, ['routes', 'races'],
+        reason: 'the map did not move, but what is asked for did');
+  });
+
+  testWidgets('signed out, ticks are not asked for and no park is ticked',
+      (tester) async {
+    final api = _Api(
+      parks: [_park('p1', 'Beaver Lake Park')],
+      tickedParks: ['p1'],
+      signedIn: false,
+    );
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, _count(1), 'the park in view');
+    expect(api.tickReads, 0);
+    expect(find.byKey(const ValueKey('explore-pin-done-p1')), findsNothing);
   });
 }

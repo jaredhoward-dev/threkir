@@ -157,6 +157,7 @@ const builders: Array<{ name: string; head: () => Record<string, unknown> }> = [
 					route_guide: null,
 					route_guide_checked_at: null,
 					shared_use: null,
+					walk_in: null,
 					segment: {
 						name: HUGE,
 						description: HUGE,
@@ -168,6 +169,7 @@ const builders: Array<{ name: string; head: () => Record<string, unknown> }> = [
 						end_gate: null,
 					},
 					park: {
+						id: 'park-1',
 						slug: 'fixture-park',
 						name: HUGE,
 						region_code: 'US-VA',
@@ -175,6 +177,7 @@ const builders: Array<{ name: string; head: () => Record<string, unknown> }> = [
 						agency: 'state',
 						website_url: null,
 					},
+					collections: [],
 				},
 				siteUrl: SITE,
 			}) as unknown as Record<string, unknown>,

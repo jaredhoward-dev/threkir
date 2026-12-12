@@ -51,8 +51,8 @@ export const translation: GuideTranslation = {
 		{
 			heading: "Parques perto de você",
 			blocks: [
-				{ type: 'p', text: "No fim de [[route:/collections|Coleções de parques]], **Parques perto de você** lista os parques com percurso mais próximos de um lugar que o app já conhece. Na web, selecione **Usar minha localização** e o navegador pede a posição; no app, a lista parte da última vista do mapa que você olhou ou de uma localização que o app já tem, sem perguntar. Escolha depois um raio sob **Em um raio de**: 25, 50, 100 ou 200 km. Cada parque leva à sua página e mostra a que distância fica." },
-				{ type: 'note', tone: 'tip', text: "A lista é calculada no seu aparelho e o lugar serve só para ordená-la. Ele não é enviado a lugar nenhum e nada fica salvo, por isso não há distintivo para ela e não é uma coleção que você possa marcar." },
+				{ type: 'p', text: "No fim de [[route:/collections|Coleções de parques]], **Parques perto de você** lista os parques com percurso mais próximos de um lugar. Na web, selecione **Usar minha localização** e o navegador pede a posição, ou digite uma cidade ou CEP em **Cidade ou CEP** e escolha um dos lugares oferecidos; só são oferecidos lugares com um parque ao alcance. No app, a lista parte da última vista do mapa que você olhou ou de uma localização que o app já tem, sem perguntar. Escolha depois um raio sob **Em um raio de**: 25, 50, 100 ou 200 km. Cada parque leva à sua página e mostra a que distância fica." },
+				{ type: 'note', tone: 'tip', text: "A lista é calculada no seu aparelho e o lugar serve só para ordená-la. Sua localização não é enviada a lugar nenhum; uma cidade ou CEP que você digitar é buscado no provedor de mapas, como qualquer busca de lugares no app. Nada fica salvo, por isso não há distintivo para ela e não é uma coleção que você possa marcar." },
 			],
 		},
 	],
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 		"s2.b1.i1": "59ac5c9ffafb2a54",
 		"s2.b1.i2": "2f6994c9f75a77a4",
 		"s3.heading": "9955cd5f6584476f",
-		"s3.b0": "8605ce423de80e77",
-		"s3.b1": "c389d37bbcc6714a",
+		"s3.b0": "614283446814924a",
+		"s3.b1": "3a0454d49986641a",
 	},
 };

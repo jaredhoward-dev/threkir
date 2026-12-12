@@ -510,11 +510,13 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   is nothing to recompute. The owner reads it through
   `run_park_courses_scored`: true when `courses_scored_at >= scored_at`, or
   when `scored_at` is over five minutes old; a rewritten track reads false
-  until its own pass (decisions § 2927).
+  until its own pass (decisions § 2927). Both run details read it, the phone
+  and the web (decisions § 2933).
 - **Authoritative recompute:** the owner's stored track (plus the smoothed
   sidecar the run's metadata names for those bytes), scored against
-  `global_segments_in_bbox(extent, 50 m)` minus courses whose checkpoints do not
-  parse. For each such candidate, the effort row must exist iff the matcher
+  `global_segments_in_bbox(extent, 50 m)` plus the segments the run already
+  holds an effort on (`global_segments_held_by_run`, decisions § 2944), minus
+  courses whose checkpoints do not parse. For each such candidate, the effort row must exist iff the matcher
   times the run, with that time and start. A park course that is `closed` is
   no candidate and its rows are frozen as they were when it closed: no writer
   inserts, corrects or deletes one (`private.global_segment_course_closed`,

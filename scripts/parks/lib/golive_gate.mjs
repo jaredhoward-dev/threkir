@@ -37,7 +37,7 @@ export const ROAD_SHARE_MAX = 0.15;
 /** The share of one lap (or of a whole loop or point-to-point course) that may re-run ground the same lap already covered. */
 export const BACKTRACK_MAX = 0.15;
 /** The most laps a lapped race course may take, by distance. */
-export const MAX_LAPS = Object.freeze({ '5k': 1, '10k': 2, half: 3, marathon: 3, '50k': 3, '50mi': 3, '100k': 3 });
+export const MAX_LAPS = Object.freeze({ '5k': 1, '10k': 2, '15k': 2, half: 3, marathon: 3, '50k': 3, '50mi': 3, '100k': 3 });
 /** From the marathon up, each lap must be at least this long. */
 export const LONG_LAP_MIN_M = 14000;
 /** The race distances `LONG_LAP_MIN_M` applies to. */

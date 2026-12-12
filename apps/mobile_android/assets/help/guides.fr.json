@@ -3832,12 +3832,12 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Au bas de [[route:/collections|Collections de parcs]], **Parcs près de vous** liste les parcs avec un parcours les plus proches d'un lieu que l'application connaît déjà. Sur le web, sélectionnez **Utiliser ma position** et votre navigateur la demande ; dans l'application, la liste part de la dernière vue de carte consultée ou d'une position que l'application a déjà, sans rien demander. Choisissez ensuite un rayon sous **Dans un rayon de** : 25, 50, 100 ou 200 km. Chaque parc mène à sa page et indique à quelle distance il se trouve."
+            "text": "Au bas de [[route:/collections|Collections de parcs]], **Parcs près de vous** liste les parcs avec un parcours les plus proches d'un lieu. Sur le web, sélectionnez **Utiliser ma position** et votre navigateur la demande, ou saisissez une ville ou un code postal sous **Ville ou code postal** et choisissez l'un des lieux proposés ; seuls les lieux avec un parc à portée sont proposés. Dans l'application, la liste part de la dernière vue de carte consultée ou d'une position que l'application a déjà, sans rien demander. Choisissez ensuite un rayon sous **Dans un rayon de** : 25, 50, 100 ou 200 km. Chaque parc mène à sa page et indique à quelle distance il se trouve."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "La liste est calculée sur votre appareil, et le lieu ne sert qu'à la trier. Il n'est envoyé nulle part et rien n'est conservé ; il n'y a donc pas de badge pour cela, et ce n'est pas une collection que vous pouvez cocher."
+            "text": "La liste est calculée sur votre appareil, et le lieu ne sert qu'à la trier. Votre position n'est envoyée nulle part ; une ville ou un code postal que vous saisissez est recherché auprès du fournisseur de cartes, comme toute recherche de lieu dans l'application. Rien n'est conservé ; il n'y a donc pas de badge pour cela, et ce n'est pas une collection que vous pouvez cocher."
           }
         ]
       }
@@ -3884,7 +3884,7 @@
               "C'est un contre-la-montre, pas une compétition. Le sentier reste ouvert à tous et personne ne l'encadre : respectez le règlement du parc et cédez le passage aux autres usagers du sentier.",
               "Chaque page de parcours indique la distance, le dénivelé positif, la forme, le revêtement et la difficulté, l'origine du tracé et si le parcours est ouvert.",
               "Sur le téléphone, sélectionnez **Courir ce parcours** pour ouvrir l'enregistreur avec le parcours chargé, puis appuyez sur Démarrer une fois sur la ligne de départ. Sur le web, **Voir l'itinéraire** ouvre le parcours comme un itinéraire. Aucun des deux n'est proposé tant que le parcours est fermé.",
-              "La rubrique **Accès** de la page du parcours indique où se garer, lorsqu'une note le précise pour ce parcours, ainsi que les coordonnées du départ et de l'arrivée, à copier. Sélectionnez **Itinéraire jusqu'au départ** pour obtenir l'itinéraire jusqu'à la ligne de départ.",
+              "La rubrique **Accès** de la page du parcours indique où se garer, lorsqu'une note le précise pour ce parcours, ainsi que les coordonnées du départ et de l'arrivée, à copier. Lorsque le départ se trouve à quelques minutes de marche de l'endroit où vous arrivez, elle indique aussi la distance à parcourir à pied, et la carte trace ce trajet en pointillés. Sélectionnez **Itinéraire jusqu'au parking** (ou **Itinéraire jusqu'au sentier**, lorsqu'aucun parking n'est connu) pour obtenir l'itinéraire jusqu'au début de ce trajet à pied, ou **Itinéraire jusqu'au départ** lorsque le parcours commence là où vous arrivez.",
               "La rubrique **Description du parcours** de la page du parcours indique le départ, le sens de course et les principaux changements de direction dans l'ordre, par nom de sentier. Sélectionnez **Afficher toutes les étapes** pour voir chaque étape, avec les ponts, les gués, les routes à traverser, les changements de revêtement et les montées. Elle est rédigée à partir des données cartographiques ; tant que personne ne l'a vérifiée sur place, c'est indiqué au-dessus de la liste. La même description figure dans le fichier GPX du parcours."
             ]
           },

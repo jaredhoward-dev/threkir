@@ -28,6 +28,8 @@
 		mapTrackLine,
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
+	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
 	import { OverlayDrawState, type OverlayStep } from '#lib/routes/overlay_draw.ts';
 	import { minMax } from '#lib/util/min_max.ts';
 	import type { CourseJumpTarget } from '#lib/parks/course_jump.ts';
@@ -175,6 +177,13 @@
 			names: Record<CourseJumpTarget, string>;
 			onJump: (target: CourseJumpTarget) => void;
 		} | null;
+		/// A Where I am button under the zoom controls, for a map the reader
+		/// uses to find something now (a park course). It asks the browser for
+		/// the reader's place on the click, marks it and never zooms out.
+		whereIAm?: boolean;
+		/// Bindable: why Where I am could not answer, for the page to say
+		/// beside the map. Null once it answers or is asked again.
+		locateNote?: string | null;
 		/// Bindable: whether the map draws at least one km / mile badge, read
 		/// once each render settles (after a zoom, a style swap or the first
 		/// load), so a map key can name the badges only while they are there.
@@ -205,6 +214,8 @@
 		walkIn = null,
 		courseOverview = null,
 		courseJump = null,
+		whereIAm = false,
+		locateNote = $bindable(null),
 		distanceBadgesShown = $bindable(false),
 	}: Props = $props();
 
@@ -369,10 +380,11 @@
 		);
 	}
 
-	/// The Whole course button under the zoom and compass buttons: a MapLibre
-	/// control group, so it takes their size, focus ring and stacking. The
-	/// title is the pointer's tooltip; the label is its name.
-	function wholeCourseControl(name: string, run: () => void): maplibregl.IControl {
+	/// An icon button of our own under the zoom and compass buttons (Whole
+	/// course, Where I am): a MapLibre control group, so it takes their size,
+	/// focus ring and stacking. The title is the pointer's tooltip; the label
+	/// is its name.
+	function iconControl(id: string, icon: string, name: string, run: () => void): maplibregl.IControl {
 		let group: HTMLDivElement | null = null;
 		return {
 			onAdd() {
@@ -380,16 +392,16 @@
 				group.className = 'maplibregl-ctrl maplibregl-ctrl-group';
 				const button = document.createElement('button');
 				button.type = 'button';
-				button.className = 'map-whole-course';
-				button.dataset.testid = 'map-whole-course';
+				button.className = `map-icon-control ${id}`;
+				button.dataset.testid = id;
 				button.title = name;
 				button.setAttribute('aria-label', name);
-				const icon = document.createElement('span');
-				icon.className = 'material-symbols';
-				icon.setAttribute('aria-hidden', 'true');
-				icon.textContent = 'zoom_out_map';
-				icon.style.color = MAP_CONTROL_INK;
-				button.appendChild(icon);
+				const glyph = document.createElement('span');
+				glyph.className = 'material-symbols';
+				glyph.setAttribute('aria-hidden', 'true');
+				glyph.textContent = icon;
+				glyph.style.color = MAP_CONTROL_INK;
+				button.appendChild(glyph);
 				button.addEventListener('click', run);
 				group.appendChild(button);
 				return group;
@@ -399,6 +411,40 @@
 				group = null;
 			},
 		};
+	}
+
+	let placeMarker: maplibregl.Marker | undefined;
+
+	function setLocating(busy: boolean) {
+		const button = mapContainer?.querySelector<HTMLButtonElement>('.map-where-i-am');
+		if (!button) return;
+		button.disabled = busy;
+		button.setAttribute('aria-busy', String(busy));
+	}
+
+	let destroyed = false;
+	async function showWhereIAm() {
+		locateNote = null;
+		setLocating(true);
+		const found = await locateReader(navigator);
+		if (destroyed) return;
+		setLocating(false);
+		if (!found.at) {
+			locateNote = m(found.note);
+			return;
+		}
+		if (!map) return;
+		const at: [number, number] = [found.at.lng, found.at.lat];
+		placeMarker ??= new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map);
+		placeMarker.setLngLat(at);
+		overlayDraw.readerMoved();
+		map.stop();
+		mapContainer?.removeAttribute('data-map-target');
+		map.once('moveend', () => {
+			mapContainer?.setAttribute('data-map-target', 'me');
+			mapContainer?.setAttribute('data-map-zoom', map.getZoom().toFixed(2));
+		});
+		map.easeTo({ center: at, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), animate: !motion.reduced });
 	}
 
 	let startMarker: maplibregl.Marker | undefined;
@@ -1082,17 +1128,23 @@
 		const jumpControl = courseJump;
 		if (jumpControl) {
 			map.addControl(
-				wholeCourseControl(jumpControl.names.course, () => jumpControl.onJump('course')),
+				iconControl('map-whole-course', 'zoom_out_map', jumpControl.names.course, () => jumpControl.onJump('course')),
 				'top-right',
 			);
 		} else {
 			map.addControl(
-				wholeCourseControl(m('runMap.wholeRoute'), () => {
+				iconControl('map-whole-course', 'zoom_out_map', m('runMap.wholeRoute'), () => {
 					const b = trackBounds;
 					if (!b) return;
 					const [[west, south], [east, north]] = b as [[number, number], [number, number]];
 					jumpTo('course', { south, west, north, east });
 				}),
+				'top-right',
+			);
+		}
+		if (whereIAm) {
+			map.addControl(
+				iconControl('map-where-i-am', 'near_me', m('mapBrowse.locate'), () => void showWhereIAm()),
 				'top-right',
 			);
 		}
@@ -1315,6 +1367,7 @@
 	});
 
 	onDestroy(() => {
+		destroyed = true;
 		cancelAnimationFrame(animationFrame);
 		stopResizeWatch?.();
 		previewMarker?.remove();
@@ -1325,6 +1378,8 @@
 		boxMarkers = [];
 		draftMk?.remove();
 		draftMk = undefined;
+		placeMarker?.remove();
+		placeMarker = undefined;
 		map?.remove();
 	});
 </script>
@@ -1593,9 +1648,12 @@
 		outline: 3px solid var(--color-primary);
 		outline-offset: 2px;
 	}
-	:global(.map-whole-course .material-symbols) {
+	:global(.map-icon-control .material-symbols) {
 		font-size: 1.25rem;
 		line-height: 29px;
+	}
+	:global(.map-icon-control[aria-busy='true']) {
+		opacity: 0.5;
 	}
 	:global(.segment-pin) {
 		width: 14px;

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -26,6 +26,7 @@
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
 	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
+	import { courseDirections, parseWalkIn, WALK_DIRECTIONS_LABEL } from '#lib/parks/walk_in.ts';
 	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 	import { BACK_PLACE_KEY } from '#lib/util/back_target.ts';
 	import {
@@ -167,6 +168,23 @@
 	// Whether the map is drawn; its key shows only under a drawn map.
 	let mapShown = $state(hasAcceptedConsent());
 
+	// Why Show my location could not answer. It reads above the map, not
+	// under it: below 64rem a picked course's card floats over everything
+	// under the map (decisions § 2934), and a note there would not be seen.
+	let locateNote = $state<string | null>(null);
+	let locateNoteEl = $state<HTMLElement | null>(null);
+	$effect(() => {
+		locateNoteEl?.scrollIntoView({ block: 'nearest' });
+	});
+	// A pick brings the map above the card (`revealMap`), measured without
+	// the note, so the note goes when the picked course changes.
+	$effect(() => {
+		void selectedSlug;
+		untrack(() => {
+			locateNote = null;
+		});
+	});
+
 	function courseHref(slug: string): string {
 		return `/parks/${data.region}/${data.park}/${slug}`;
 	}
@@ -189,16 +207,26 @@
 		});
 		await tick();
 		previewHeading?.focus({ preventScroll: true });
-		// On a phone the map is above the list, so bring the highlighted line
-		// into view; the floating card keeps the course's name in sight.
-		if (mapFrame && window.matchMedia('(max-width: 63.99rem)').matches) {
-			const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-			const box = mapFrame.getBoundingClientRect();
-			if (box.top < 0 || box.bottom > window.innerHeight) {
-				mapFrame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
-			}
-		}
 	}
+
+	// On a phone the card floats over the foot of the screen, so a picked
+	// course's map is brought into the space above it. The page's foot is
+	// cleared first: a short park has nowhere to scroll to without it.
+	async function revealMap() {
+		const card = previewHeading?.closest<HTMLElement>('.preview');
+		if (!mapFrame || !card || !window.matchMedia('(max-width: 63.99rem)').matches) return;
+		previewHeight = card.offsetHeight;
+		await tick();
+		const box = mapFrame.getBoundingClientRect();
+		if (box.top >= 0 && box.bottom <= card.getBoundingClientRect().top + 1) return;
+		const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+		mapFrame.scrollIntoView({ block: 'start', behavior: reduce ? 'auto' : 'smooth' });
+	}
+
+	$effect(() => {
+		void mapShown;
+		if (selected?.slug && mapFrame) void tick().then(revealMap);
+	});
 
 	function selectById(id: string) {
 		const c = sorted.find((x) => x.id === id);
@@ -343,7 +371,10 @@
 				<div class="side">
 					{#if hasLines}
 						<section class="overview" aria-label={m('parks.overviewMapLabel', { park: park.name })}>
-							<div class="map-frame" bind:this={mapFrame}>
+							{#if locateNote}
+								<p class="locate-note" role="status" data-testid="park-locate-note" bind:this={locateNoteEl}>{locateNote}</p>
+							{/if}
+							<div class="map-frame" class:drawn={mapShown} bind:this={mapFrame}>
 								<ParkCoursesMap
 									courses={mapCourses}
 									{highlightId}
@@ -353,6 +384,7 @@
 									label={m('parks.overviewMapLabel', { park: park.name })}
 									twoFingerHint={m('parks.mapTwoFingers')}
 									bind:consented={mapShown}
+									bind:locateNote
 									testid="park-overview-map"
 								/>
 							</div>
@@ -370,7 +402,10 @@
 						{@const statusKey = selected.status === 'open' ? null : labelKey(STATUS_LABEL, selected.status)}
 						{@const closed = selected.status === 'closed'}
 						{@const record = recordLine(selected.id)}
-						{@const directionsTo = courseOffersWayfinding(selected.status) ? selectedEnds?.start : null}
+						{@const directions =
+							courseOffersWayfinding(selected.status) && selectedEnds
+								? courseDirections(selectedEnds.start, parseWalkIn(selected.walk_in))
+								: null}
 						<section
 							class="preview card-elevated"
 							aria-labelledby="park-preview-title"
@@ -443,22 +478,22 @@
 								</p>
 							{/if}
 							<div class="preview-actions">
-								{#if directionsTo}
+								{#if directions}
 									<a
 										class="btn btn-primary preview-action"
-										href={mapsStartUrl('google', directionsTo)}
+										href={mapsStartUrl('google', directions.to)}
 										target="_blank"
 										rel="noopener noreferrer"
 										data-testid="park-course-preview-directions"
 									>
 										<span class="material-symbols" aria-hidden="true">directions</span>
-										{m('parks.endsDirectionsStart')}
+										{m(directions.end === 'start' ? 'parks.endsDirectionsStart' : WALK_DIRECTIONS_LABEL[directions.end])}
 									</a>
 								{/if}
 								<a
 									class="btn preview-action"
-									class:btn-primary={!directionsTo}
-									class:btn-outline={!!directionsTo}
+									class:btn-primary={!directions}
+									class:btn-outline={!!directions}
 									href={courseHref(selected.slug)}
 									data-testid="park-course-preview-open"
 								>
@@ -643,9 +678,27 @@
 		grid-template-columns: minmax(0, 1fr);
 		gap: var(--space-lg);
 	}
-	/* About two fifths of a phone's screen, so the courses start under it. */
+	/* About two fifths of a phone's screen, so the courses start under it.
+	   The floor is in px: a map does not grow with the reader's text size,
+	   and a rem floor at large text left no room above the floating card. */
+	.page {
+		--park-map-height: clamp(224px, 40dvh, 28rem);
+	}
+	.locate-note {
+		margin: 0 0 var(--space-sm);
+		color: var(--color-text-secondary);
+	}
 	.map-frame {
-		height: clamp(14rem, 40dvh, 28rem);
+		min-height: var(--park-map-height);
+	}
+	/* The consent notice is text and takes the room it needs; a drawn map
+	   is held to the height the card leaves clear. */
+	.map-frame.drawn {
+		height: var(--park-map-height);
+	}
+	.map-frame :global(.park-courses-frame),
+	.map-frame :global(.park-courses-map) {
+		min-height: 0;
 	}
 	@media (min-width: 64rem) {
 		.park-layout.with-map {
@@ -662,7 +715,9 @@
 			grid-column: 1;
 			grid-row: 1;
 		}
-		.map-frame {
+		.map-frame,
+		.map-frame.drawn {
+			min-height: 0;
 			height: min(32rem, 60vh);
 		}
 	}
@@ -814,13 +869,14 @@
 		line-height: 1.5;
 	}
 	/* Below 64rem the preview floats over the foot of the screen: the list
-	   stays where it was and a tap on another card swaps the course. */
+	   stays where it was and a tap on another card swaps the course. It is
+	   as tall as the screen less the map, and scrolls inside past that. */
 	@media (max-width: 63.99rem) {
 		.preview {
 			position: fixed;
 			inset: auto 0 0 0;
 			z-index: var(--z-modal);
-			max-height: 70dvh;
+			max-height: max(50dvh, calc(100dvh - var(--park-map-height)));
 			overflow-y: auto;
 			padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom));
 			border-radius: var(--radius-lg) var(--radius-lg) 0 0;

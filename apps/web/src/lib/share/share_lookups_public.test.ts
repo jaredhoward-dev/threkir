@@ -5,7 +5,7 @@ import { lookupSharedClub } from './share_club_lookup';
 import { lookupSharedEvent } from './share_event_lookup';
 import { lookupSharedBadge } from './share_badge_lookup';
 import { lookupSharedRace } from './share_race_lookup';
-import { lookupSharedCourse } from './share_course_lookup';
+import { lookupSharedCourse, sharedCourseCollections } from './share_course_lookup';
 
 // The club / event / badge / race lookups serve logged-out /share/* pages.
 // RLS is the first wall; these pin the second one the lookups themselves
@@ -235,6 +235,14 @@ test('course: a row maps onto the course, its segment geometry and its park', as
 					},
 					route_guide_checked_at: '2026-12-01',
 					shared_use: 'saturday_morning_group',
+					walk_in: {
+						line: [
+							[-77.503, 37.1],
+							[-77.5, 37.1],
+						],
+						distance_m: 270,
+						car_park: { lat: 37.0995, lng: -77.503 },
+					},
 					global_segments: {
 						name: 'Lake Loop',
 						description: null,
@@ -281,4 +289,142 @@ test('course: a row maps onto the course, its segment geometry and its park', as
 	assert.equal(course?.shared_use, 'saturday_morning_group');
 	const select = requests.at(-1)?.searchParams.get('select') ?? '';
 	assert.ok(select.split(/,\s*/).includes('shared_use'), select);
+	assert.ok(select.split(/,\s*/).includes('walk_in'), select);
+	assert.deepEqual(course?.walk_in, {
+		line: [
+			[-77.503, 37.1],
+			[-77.5, 37.1],
+		],
+		distanceM: 270,
+		carPark: { lat: 37.0995, lng: -77.503 },
+		arriveAt: { lat: 37.0995, lng: -77.503 },
+	});
+});
+
+test('course: a missing or malformed walk is no walk, and the course still loads', async () => {
+	const row = (walk_in: unknown) => ({
+		slug: 'lake-loop',
+		course_shape: 'loop',
+		status: 'open',
+		geometry_source: 'osm',
+		walk_in,
+		global_segments: { name: 'Lake Loop', distance_m: 5120, waypoints: [] },
+		parks: { slug: 'p', name: 'P', region_code: 'US-VA', country_code: 'US', agency: 'state' },
+	});
+	for (const walk of [null, undefined, 'x', { line: [[-77.5, 37.1]], distance_m: 270 }, { line: [[1, 2], [3, 4]] }]) {
+		stubPostgrest({ '/rest/v1/park_courses': { body: [row(walk)] } });
+		const { course } = await lookupSharedCourse('us-va/p/lake-loop', CONFIG);
+		assert.equal(course?.segment.name, 'Lake Loop');
+		assert.equal(course?.walk_in, null);
+	}
+});
+
+const PARK_ID = '33333333-3333-4333-8333-333333333333';
+const OTHER_PARK = '44444444-4444-4444-8444-444444444444';
+const NP = '55555555-5555-4555-8555-555555555555';
+const VA = '66666666-6666-4666-8666-666666666666';
+
+const courseRow = (parkId: string | undefined) => ({
+	slug: 'lake-loop',
+	course_shape: 'loop',
+	status: 'open',
+	geometry_source: 'osm',
+	global_segments: { name: 'Lake Loop', distance_m: 5120, waypoints: [] },
+	parks: { id: parkId, slug: 'p', name: 'P', region_code: 'US-VA', country_code: 'US', agency: 'state' },
+});
+
+/// PostgREST stub that tells the membership read (one park's rows) from the
+/// count read (every member of the park's collections) by their filters.
+function stubCollections(opts: { unitsStatus?: number; collectionsStatus?: number; own?: unknown[] } = {}) {
+	requests = [];
+	errors = [];
+	console.error = (...args: unknown[]) => {
+		errors.push(args.map(String).join(' '));
+	};
+	const all = [
+		{ collection_id: NP, collection_slug: 'national-parks', unit_key: 'park:a', park_id: PARK_ID, has_open_course: true },
+		{ collection_id: NP, collection_slug: 'national-parks', unit_key: 'park:b', park_id: OTHER_PARK, has_open_course: true },
+		{ collection_id: NP, collection_slug: 'national-parks', unit_key: 'park:c', park_id: 'x', has_open_course: false },
+		{ collection_id: VA, collection_slug: 'virginia', unit_key: 'park:a', park_id: PARK_ID, has_open_course: true },
+	];
+	globalThis.fetch = (async (input: RequestInfo | URL) => {
+		const url = new URL(input instanceof Request ? input.url : String(input));
+		requests.push(url);
+		const json = (body: unknown, status = 200) =>
+			new Response(JSON.stringify(body), { status, headers: { 'content-type': 'application/json' } });
+		if (url.pathname.endsWith('/park_courses')) return json([courseRow(PARK_ID)]);
+		if (url.pathname.endsWith('/park_collection_units')) {
+			if (opts.unitsStatus) return json({ code: 'PGRST', message: 'bad' }, opts.unitsStatus);
+			if (url.searchParams.get('park_id')) return json(opts.own ?? [{ collection_id: NP }, { collection_id: VA }]);
+			return json(all);
+		}
+		if (url.pathname.endsWith('/park_collections')) {
+			if (opts.collectionsStatus) return json({ code: 'PGRST', message: 'bad' }, opts.collectionsStatus);
+			// Out of order, as two chunks could hand them back.
+			return json([
+				{ id: VA, slug: 'virginia', title: 'Virginia state parks', sort_order: 20 },
+				{ id: NP, slug: 'national-parks', title: 'National parks', sort_order: 10 },
+			]);
+		}
+		return json([]);
+	}) as typeof fetch;
+}
+
+test('course: the park\'s collections ride along, named with the units they count', async () => {
+	stubCollections();
+	const { course } = await lookupSharedCourse('us-va/p/lake-loop', CONFIG);
+	assert.equal(course?.park.id, PARK_ID);
+	// In sort order, and the closed unit is outside the total, as on the park page signed out.
+	assert.deepEqual(course?.collections, [
+		{ slug: 'national-parks', title: 'National parks', units: 2 },
+		{ slug: 'virginia', title: 'Virginia state parks', units: 1 },
+	]);
+	const own = requests.find((u) => u.pathname.endsWith('/park_collection_units') && u.searchParams.get('park_id'));
+	assert.equal(own?.searchParams.get('park_id'), `eq.${PARK_ID}`);
+	const cols = requests.find((u) => u.pathname.endsWith('/park_collections'));
+	assert.equal(cols?.searchParams.get('id'), `in.(${NP},${VA})`);
+	// Never the owner-only ticks: nothing about a reader is read.
+	assert.equal(requests.some((u) => /park_collection_ticks|rpc/.test(u.pathname)), false);
+});
+
+test('course: a park in no collection reads no more; a row without a park id reads none', async () => {
+	stubCollections({ own: [] });
+	let { course } = await lookupSharedCourse('us-va/p/lake-loop', CONFIG);
+	assert.deepEqual(course?.collections, []);
+	assert.equal(requests.some((u) => u.pathname.endsWith('/park_collections')), false);
+
+	stubPostgrest({ '/rest/v1/park_courses': { body: [courseRow(undefined)] } });
+	({ course } = await lookupSharedCourse('us-va/p/lake-loop', CONFIG));
+	assert.deepEqual(course?.collections, []);
+	assert.equal(requests.length, 1);
+});
+
+test('course: an unreadable collection leaves the line out, keeps the course and does not page', async () => {
+	for (const opts of [{ unitsStatus: 400 }, { collectionsStatus: 500 }]) {
+		stubCollections(opts);
+		const { course } = await lookupSharedCourse('us-va/p/lake-loop', CONFIG);
+		assert.equal(course?.segment.name, 'Lake Loop');
+		assert.deepEqual(course?.collections, []);
+		assert.equal(alarmed(), false);
+		assert.ok(errors.some((e) => e.includes('collections_unreadable')));
+	}
+});
+
+test('sharedCourseCollections keeps the collections the park is in, in the order given', () => {
+	const units = [
+		{ collection_id: 'b', collection_slug: 'b', unit_key: 'u1', park_id: 'p', has_open_course: true },
+		{ collection_id: 'b', collection_slug: 'b', unit_key: 'u2', park_id: 'q', has_open_course: true },
+		{ collection_id: 'a', collection_slug: 'a', unit_key: 'u1', park_id: 'p', has_open_course: true },
+		{ collection_id: 'c', collection_slug: 'c', unit_key: 'u3', park_id: 'q', has_open_course: true },
+	];
+	const cols = [
+		{ id: 'b', slug: 'b', title: 'B' },
+		{ id: 'a', slug: 'a', title: 'A' },
+		{ id: 'c', slug: 'c', title: 'C' },
+	];
+	assert.deepEqual(sharedCourseCollections('p', cols, units), [
+		{ slug: 'b', title: 'B', units: 2 },
+		{ slug: 'a', title: 'A', units: 1 },
+	]);
+	assert.deepEqual(sharedCourseCollections('none', cols, units), []);
 });

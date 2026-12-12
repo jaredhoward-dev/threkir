@@ -477,6 +477,7 @@ void main() {
       double lng, {
       double lat = 37.4,
       String region = 'US-VA',
+      bool done = false,
     }) =>
         ParkMapPin(
           id: id,
@@ -484,6 +485,7 @@ void main() {
           regionCode: region,
           courseCount: courses,
           point: (lat: lat, lng: lng),
+          done: done,
         );
 
     final mapKey = GlobalKey<ParksMapState>();
@@ -543,6 +545,27 @@ void main() {
       expect(name.didExceedMaxLines, isTrue);
       expect(find.text('12 courses'), findsOneWidget);
       expect(find.bySemanticsLabel('$longName, 12 courses'), findsOneWidget);
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    // Decisions § 2945: a done park's chip carries a check and is read as
+    // Done, as web's ParksMap pill; never colour alone.
+    testWidgets("a done park's chip carries a check and Done in its name, "
+        'still one line within 168 dp', (tester) async {
+      final semantics = tester.ensureSemantics();
+      await pumpParks(tester, [
+        pin('a', longName, 12, -78.4, done: true),
+        pin('b', 'Douthat', 3, -79.8, lat: 37.9),
+      ]);
+      expect(find.byKey(const ValueKey('parks-map-pin-done-a')), findsOneWidget);
+      expect(find.byKey(const ValueKey('parks-map-pin-done-b')), findsNothing);
+      expect(tester.getSize(chip('a')).width, lessThanOrEqualTo(168));
+      expect(tester.getSize(chip('a')).height, 48);
+      expect(find.bySemanticsLabel('$longName, 12 courses, Done'),
+          findsOneWidget);
+      expect(find.bySemanticsLabel('Douthat, 3 courses'), findsOneWidget);
+      expect(tester.takeException(), isNull);
       semantics.dispose();
       await _unmount(tester);
     });

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -35,11 +35,17 @@
 	let isAdmin = $state<boolean | null>(null);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let retrying = $state(false);
+	let retryButton = $state<HTMLButtonElement | null>(null);
+	let summaryHeading = $state<HTMLHeadingElement | null>(null);
 	let summary = $state<SignalQualityMetricRow[]>([]);
 	let runs = $state<SignalQualityFlaggedRun[]>([]);
 	let flagFilter = $state<SignalFlag | ''>('');
 	let runsLoading = $state(false);
 	let runsError = $state<string | null>(null);
+	let runsAppend = false;
+	let runsRetryButton = $state<HTMLButtonElement | null>(null);
+	let runsHeading = $state<HTMLHeadingElement | null>(null);
 	let hasMore = $state(false);
 
 	// The version the summary resolved; every flagged-runs page is pinned to it
@@ -100,6 +106,7 @@
 	async function loadRuns(append: boolean) {
 		runsLoading = true;
 		runsError = null;
+		runsAppend = append;
 		const result = await loader.runsPage(flagFilter || null, append);
 		if (result.kind === 'stale') return;
 		runsLoading = false;
@@ -123,6 +130,27 @@
 			return;
 		}
 		await loadRuns(false);
+	}
+
+	// A Retry button leaves the page while its read is out, so focus goes to
+	// whatever replaced it: the button again on a second failure, the section
+	// heading once the figures are back.
+	async function retry() {
+		if (retrying) return;
+		retrying = true;
+		await load();
+		retrying = false;
+		await tick();
+		(loadError ? retryButton : summaryHeading)?.focus();
+	}
+
+	// A failed "load more" keeps the pages already read, so its retry asks for
+	// the same next page rather than starting the list again.
+	async function retryRuns() {
+		if (runsLoading) return;
+		await loadRuns(runsAppend);
+		await tick();
+		(runsError ? runsRetryButton : runsHeading)?.focus();
 	}
 
 	onMount(async () => {
@@ -155,8 +183,16 @@
 			{/if}
 		</PageHeader>
 
-		{#if loadError}
-			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="signal-quality-load-error" />
+		{#if retrying}
+			<p class="muted" role="status">{t('admin.reports.loading')}</p>
+		{:else if loadError}
+			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="signal-quality-load-error">
+				{#snippet actions()}
+					<button type="button" class="btn btn-outline" bind:this={retryButton} onclick={retry} data-testid="signal-quality-load-retry">
+						{t('admin.reports.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
 		{:else if version === null}
 			<EmptyState
 				icon="satellite_alt"
@@ -166,7 +202,7 @@
 			/>
 		{:else}
 			<section class="card-elevated" aria-labelledby="signal-quality-summary-heading">
-				<h2 id="signal-quality-summary-heading">{t('admin.signalQuality.summaryHeading')}</h2>
+				<h2 id="signal-quality-summary-heading" tabindex="-1" bind:this={summaryHeading}>{t('admin.signalQuality.summaryHeading')}</h2>
 				<p class="muted hint">{t('admin.signalQuality.summaryHint')}</p>
 				{#if thresholds === null}
 					<p class="hint unknown" role="status" data-testid="signal-quality-thresholds-unknown">
@@ -209,7 +245,7 @@
 			</section>
 
 			<section class="card-elevated" aria-labelledby="signal-quality-runs-heading">
-				<h2 id="signal-quality-runs-heading">{t('admin.signalQuality.runsHeading')}</h2>
+				<h2 id="signal-quality-runs-heading" tabindex="-1" bind:this={runsHeading}>{t('admin.signalQuality.runsHeading')}</h2>
 				<p class="muted hint">{t('admin.signalQuality.runsHint')}</p>
 				<label class="filter">
 					<span>{t('admin.signalQuality.filterLabel')}</span>
@@ -233,7 +269,13 @@
 						title={runsError}
 						role="alert"
 						data-testid="signal-quality-runs-error"
-					/>
+					>
+						{#snippet actions()}
+							<button type="button" class="btn btn-outline" bind:this={runsRetryButton} onclick={retryRuns} data-testid="signal-quality-runs-retry">
+								{t('admin.reports.retry')}
+							</button>
+						{/snippet}
+					</EmptyState>
 				{:else if runs.length === 0 && !runsLoading}
 					<EmptyState
 						icon="check_circle"

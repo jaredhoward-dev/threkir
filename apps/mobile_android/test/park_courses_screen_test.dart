@@ -37,6 +37,7 @@ import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
 import 'pump_until.dart';
+import 'store_write_watch.dart' show pumpUntilStoreWritesSettle;
 import 'shell_harness.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -138,6 +139,7 @@ ParkCourseListing _course({
   String surface = 'trail',
   ({double lat, double lng, double bearing, double halfWidth})? startGate,
   ({double lat, double lng, double bearing, double halfWidth})? endGate,
+  Object? walkIn,
 }) => ParkCourseListing(
   course: ParkCourseRow(
     id: id,
@@ -157,6 +159,7 @@ ParkCourseListing _course({
     routeGuide: routeGuide,
     routeGuideCheckedAt: routeGuideCheckedAt,
     sharedUse: sharedUse,
+    walkIn: walkIn,
     createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
   ),
   segment: GlobalSegmentRow(
@@ -318,6 +321,15 @@ class _ParksApi extends ApiClient {
       ),
       ownerId: 'official',
     );
+  }
+
+  /// The Run tab's read of the course a followed route belongs to.
+  @override
+  Future<ParkCourseListing?> fetchParkCourseForRoute(String routeId) async {
+    for (final c in courses) {
+      if (c.course.routeId == routeId) return c;
+    }
+    return null;
   }
 
   @override
@@ -623,6 +635,9 @@ void main() {
           },
           search: search,
           onSearch: (_) {},
+          // A done card at the worst case too: the check beside a long
+          // name must not overflow (decisions § 2945).
+          ticked: const {'p1'},
         ),
       ));
       await _settle(tester);
@@ -1321,6 +1336,7 @@ void main() {
     Widget card({
       List<ParkCourseListing>? courses,
       required VoidCallback onTap,
+      bool done = false,
     }) =>
         _host(
           Scaffold(
@@ -1330,6 +1346,7 @@ void main() {
                   listing: _park(id: 'p1', name: 'Pocahontas State Park'),
                   courses: courses?.map(_summary).toList(),
                   onTap: onTap,
+                  done: done,
                 ),
               ],
             ),
@@ -1404,6 +1421,34 @@ void main() {
         ),
       );
       expect(find.bySemanticsLabel(RegExp('Map of')), findsNothing);
+      handle.dispose();
+    });
+
+    // Decisions § 2945: a done park's card carries a check after its name
+    // and is read as Done; never colour alone.
+    testWidgets("a done park's card carries a check and reads Done after "
+        'the name', (tester) async {
+      phoneView(tester);
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(card(
+        courses: [_course(id: 'a', distanceM: 5000)],
+        onTap: () {},
+        done: true,
+      ));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('park-card-done-p1')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+            'Pocahontas State Park, Done, State park, 1 course · 5 km'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(card(
+        courses: [_course(id: 'a', distanceM: 5000)],
+        onTap: () {},
+      ));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('park-card-done-p1')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Done')), findsNothing);
       handle.dispose();
     });
 
@@ -2289,6 +2334,70 @@ void main() {
       );
       expect(pendingArmRunWithRoute.value, isNull);
       expect(starts, isEmpty, reason: 'loaded, not started');
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        "after Run this course the Run tab's card says the course is loaded, "
+        "with the course page's own start-box sentence and directions",
+        (tester) async {
+      tallView(tester);
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final course = _course(
+        routeId: 'route-1',
+        startGate: (lat: 37.0, lng: -77.0, bearing: 0, halfWidth: 15),
+        endGate: (lat: 37.0, lng: -77.0, bearing: 180, halfWidth: 15),
+        walkIn: const {
+          'line': [
+            [-77.003, 37.0],
+            [-77.0, 37.0],
+          ],
+          'distance_m': 270,
+          'car_park': {'lat': 37.0003, 'lng': -77.0033},
+        },
+      );
+      final api = _ParksApi(courses: [course]);
+      await pumpShell(tester, await makeShellStores(), api: api);
+      await pushOverShell(
+        tester,
+        ParkCourseScreen(
+          api: api,
+          listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+          course: course,
+        ),
+      );
+      await _settle(tester);
+      final pageSentence =
+          tester.widget<Text>(find.byKey(const Key('course-ends-instruction')));
+      final pageDirections = find.descendant(
+        of: find.byKey(const Key('course-ends-get-directions')),
+        matching: find.byType(Text),
+      );
+      final pageLabel = tester.widget<Text>(pageDirections).data;
+      expect(pageLabel, 'Get directions to the car park');
+
+      await tester.tap(find.byKey(const Key('park-course-run')));
+      await settleShell(tester);
+      expect(shellPage(tester), shellRunPage);
+      await pumpUntil(
+        tester,
+        () => find.byKey(const Key('run-course-loaded')).evaluate().isNotEmpty,
+        describe: "the Run tab's card to read the course",
+      );
+      expect(find.text('Course loaded and ready to run.'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('run-course-boxes'))).data,
+        pageSentence.data,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('run-course-directions')),
+          matching: find.text(pageLabel!),
+        ),
+        findsOneWidget,
+      );
+      // A shell with an api hydrates Today's caches from it on mount.
+      await pumpUntilStoreWritesSettle(tester);
       await _unmount(tester);
     });
 
@@ -3389,6 +3498,93 @@ void main() {
       await _settle(tester);
       expect(opened, hasLength(1));
       expect(opened.single.toString(), contains('37.00000%2C-77.00000'));
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        'a stored walk to the start is dashed on the map and in its key, said '
+        'in one sentence, and directions go to the car park (issue #1584)',
+        (tester) async {
+      tallView(tester);
+      final opened = <Uri>[];
+      Widget page({required String status, Object? walkIn}) => _host(
+            ParkCourseScreen(
+              api: _ParksApi(),
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: _course(status: status, walkIn: walkIn),
+              launch: (uri) async {
+                opened.add(uri);
+                return true;
+              },
+            ),
+          );
+      const walkIn = {
+        'line': [
+          [-77.003, 37.0],
+          [-77.0, 37.0],
+        ],
+        'distance_m': 270,
+        'car_park': {'lat': 37.0003, 'lng': -77.0033},
+      };
+      final layer = find.byKey(const ValueKey('park-course-walk-in'));
+      final keyEntry = find.byKey(const Key('park-course-legend-walk-in'));
+      final sentence = find.byKey(const Key('course-ends-walk-in'));
+      final go = find.byKey(const Key('course-ends-get-directions'));
+
+      await tester.pumpWidget(page(status: 'open', walkIn: walkIn));
+      await _settle(tester);
+      expect(layer, findsOneWidget);
+      expect(keyEntry, findsOneWidget);
+      expect(
+        tester.widget<Text>(sentence).data,
+        'Park in the car park, then walk 270 m along the trail from where it '
+        'begins to the start.',
+      );
+      expect(
+        find.descendant(
+            of: go, matching: find.text('Get directions to the car park')),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(go);
+      await tester.tap(go);
+      await _settle(tester);
+      expect(Uri.decodeFull('${opened.single}'), contains('37.00030,-77.00330'));
+      // The full-screen map draws it too, and its Directions go the same way.
+      await tester.ensureVisible(
+          find.byKey(const ValueKey('park-course-look-around')));
+      await tester.tap(find.byKey(const ValueKey('park-course-look-around')));
+      await _settle(tester);
+      expect(
+        find.descendant(of: find.byType(ParkCourseMapScreen), matching: layer),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const Key('park-course-map-directions')));
+      await _settle(tester);
+      expect(opened, hasLength(2));
+      expect(opened.last, opened.first);
+      await _unmount(tester);
+
+      // No walk stored, or one this app cannot read: the page as it was.
+      for (final none in <Object?>[null, {'line': 'x'}]) {
+        await tester.pumpWidget(page(status: 'open', walkIn: none));
+        await _settle(tester);
+        expect(layer, findsNothing);
+        expect(keyEntry, findsNothing);
+        expect(sentence, findsNothing);
+        expect(
+          find.descendant(
+              of: go, matching: find.text('Get directions to the start')),
+          findsOneWidget,
+        );
+        await _unmount(tester);
+      }
+
+      // A closed course invites nobody to its start, by any way in.
+      await tester.pumpWidget(page(status: 'closed', walkIn: walkIn));
+      await _settle(tester);
+      expect(layer, findsNothing);
+      expect(keyEntry, findsNothing);
+      expect(sentence, findsNothing);
       await _unmount(tester);
     });
 

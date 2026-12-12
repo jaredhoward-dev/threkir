@@ -650,3 +650,25 @@ test('a lapped race course is corrected on its first lap, then trimmed to its di
 	assert.deepEqual(find(read('manifest.json'), 'swift-creek-10k'), find(committed('manifest.json'), 'swift-creek-10k'), 'the 10k on the same lap is another course and is not moved');
 	assert.deepEqual(read('manifest.json').release, committed('manifest.json').release);
 });
+
+test('nothing a corrected loop carries is measured on the line from before the correction', () => {
+	const { read, committed } = pocahontasWith('courses', 'beaver-lake-trail', [{ ...correction, from_m: 700, to_m: 800, shift_m: 5 }]);
+	const find = (/** @type {any} */ m) => m.courses.find((/** @type {any} */ c) => c.slug === 'beaver-lake-trail');
+	const [loop, loop0] = [find(read('manifest.json')), find(committed('manifest.json'))];
+	assert.notEqual(loop.distance_m, loop0.distance_m);
+	const steps = loop.route_guide.steps;
+	assert.equal(steps.at(-1).kind, 'finish');
+	assert.equal(steps.at(-1).at_m, loop.distance_m, 'the route guide finishes at the corrected distance');
+	assert.notEqual(steps.at(-1).at_m, loop0.route_guide.steps.at(-1).at_m);
+	const pct = ((loop.distance_m - loop.published_distance_m) / loop.published_distance_m) * 100;
+	assert.ok(Math.abs(loop.published_deviation_pct - pct) <= 0.1, 'the published-distance check reads the corrected distance');
+	assert.notEqual(loop.published_deviation_pct, loop0.published_deviation_pct);
+	const line = read('beaver-lake-trail.geojson').features;
+	const drawn = line.filter((/** @type {any} */ f) => f.properties.kind === 'checkpoint').map((/** @type {any} */ f) => f.geometry.coordinates);
+	assert.deepEqual(drawn, loop.checkpoints.map((/** @type {{ lat: number, lng: number }} */ c) => [c.lng, c.lat]), 'the drawn checkpoints are the manifest\'s');
+	const start = line.find((/** @type {any} */ f) => f.properties.kind === 'start_finish').geometry.coordinates;
+	assert.deepEqual(start, line[0].geometry.coordinates[0].slice(0, 2), 'the start line is the corrected line\'s first point');
+	const corrected = steps.filter((/** @type {any} */ s) => s.kind === 'checkpoint').map((/** @type {any} */ s) => s.at_m);
+	const before = loop0.route_guide.steps.filter((/** @type {any} */ s) => s.kind === 'checkpoint').map((/** @type {any} */ s) => s.at_m);
+	assert.deepEqual(corrected, before, 'curated checkpoint metres are placed along the corrected line, where the drawn points above sit');
+});

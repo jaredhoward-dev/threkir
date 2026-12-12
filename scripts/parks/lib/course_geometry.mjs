@@ -626,6 +626,7 @@ function edgeKey(a, b) {
 export const RACE_DISTANCES_M = Object.freeze({
 	'5k': 5000,
 	'10k': 10000,
+	'15k': 15000,
 	half: 21097.5,
 	marathon: 42195,
 	'50k': 50000,

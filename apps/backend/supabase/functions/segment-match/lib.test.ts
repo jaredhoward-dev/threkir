@@ -5,7 +5,7 @@
 /// Run with `cd apps/backend && deno test --allow-read supabase/functions/segment-match/lib.test.ts`.
 
 import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { attemptRows, parsePayload, readPoints, scorableGeometries, serviceGate, serviceKeys, withMockedAttempts } from './lib.ts';
+import { attemptRows, parsePayload, readPoints, scorableGeometries, serviceGate, serviceKeys, withHeldSegments, withMockedAttempts } from './lib.ts';
 
 const RUN = '5b000000-0000-4000-8000-000000000001';
 const SEG = '5a5a0000-0000-4000-8000-0000000000d1';
@@ -140,4 +140,18 @@ Deno.test('withMockedAttempts records a whole-course mocked_location attempt for
     { outcome: 'mocked_location', progressM: 5000, courseM: 5000, missedCheckpoint: null, checkpointCount: 2 },
     null,
   ]);
+});
+
+Deno.test('withHeldSegments adds the segments a run holds an effort on, once each, by id (decisions § 2944)', () => {
+  const a = { id: '5a5a0000-0000-4000-8000-0000000000a1', from: 'near' };
+  const b = { id: '5a5a0000-0000-4000-8000-0000000000b2', from: 'near' };
+  const bHeld = { id: b.id, from: 'held' };
+  const c = { id: '5a5a0000-0000-4000-8000-0000000000c3', from: 'held' };
+  const z = { id: '5a5a0000-0000-4000-8000-000000000001', from: 'held' };
+  // A held segment the bbox also found is the bbox's row; one it did not is
+  // added; the union is ordered by id, as both lookups are.
+  assertEquals(withHeldSegments([a, b], [c, bHeld, z]), [z, a, b, c]);
+  assertEquals(withHeldSegments([a, b], []), [a, b]);
+  assertEquals(withHeldSegments([], [c]), [c]);
+  assertEquals(withHeldSegments([], []), []);
 });

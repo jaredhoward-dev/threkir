@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boundsWithWalk, parseWalkIn } from './walk_in';
+import { boundsWithWalk, courseDirections, parseWalkIn, WALK_DIRECTIONS_LABEL } from './walk_in';
 
 const stored = {
 	line: [
@@ -49,6 +49,23 @@ test('parseWalkIn is null for anything that is not a walk, so the page shows the
 		{ ...stored, car_park: 'lot' },
 	];
 	for (const raw of bad) assert.equal(parseWalkIn(raw), null, JSON.stringify(raw));
+});
+
+test('courseDirections ends at the car park, else where the trail begins, else the start, and names which', () => {
+	const start = { lat: 37.5892, lng: -77.2856 };
+	assert.deepEqual(courseDirections(start, null), { to: start, end: 'start' });
+	assert.deepEqual(courseDirections(start, parseWalkIn(stored)), {
+		to: { lat: 37.5895, lng: -77.2841 },
+		end: 'carPark',
+	});
+	assert.deepEqual(courseDirections(start, parseWalkIn({ ...stored, car_park: null })), {
+		to: { lat: 37.5892, lng: -77.2844 },
+		end: 'trail',
+	});
+	assert.deepEqual(WALK_DIRECTIONS_LABEL, {
+		carPark: 'parks.endsGetDirectionsCarPark',
+		trail: 'parks.endsGetDirectionsTrail',
+	});
 });
 
 test('boundsWithWalk grows the course bounds to hold a walk that leaves them, and leaves them alone otherwise', () => {

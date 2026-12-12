@@ -5,8 +5,9 @@
 /// The head is canonical English and names only the course and its park:
 /// no runner, no time, no board (share_course_lookup reads none).
 
-import { formatKmStable, normaliseSiteUrl } from './share_meta';
+import { englishCount, formatKmStable, normaliseSiteUrl } from './share_meta';
 import { escapeHtml } from '../util/html_escape';
+import { formatList } from '../i18n/list_format';
 import { serialiseJsonLd } from '../util/json_ld';
 import { collapseAndClip } from '../util/clip_text';
 import { courseOffersWayfinding, regionName } from '../parks/park_courses';
@@ -60,14 +61,53 @@ export function buildCourseGuideText(course: SharedCourse | null | undefined): s
 	return routeGuideEnglish(course.route_guide, course.route_guide_checked_at).join(' ');
 }
 
-/// The course's summary followed by its whole route guide: the JSON-LD
-/// description and the page body's text. The guide opens with its own draft
-/// or checked line, so the summary goes in without the short description's
-/// draft caveat, which would otherwise say the same thing twice.
+/// The English catalogue's two walk sentences (`parks.walkInFromCarPark`,
+/// `parks.walkInFromTrail`), kept here so the Lambda does not bundle a locale.
+export const WALK_IN_EN = {
+	fromCarPark: 'Park in the car park, then walk {distance} along the trail from where it begins to the start.',
+	fromTrail: 'From where the trail begins, walk {distance} along it to the start.',
+} as const;
+
+/// The walk to the start as one canonical-English sentence, in metric like
+/// the rest of the head. Empty when the course has none, or is closed.
+export function buildCourseWalkInText(course: SharedCourse | null | undefined): string {
+	if (!course?.walk_in || !courseOffersWayfinding(course.status)) return '';
+	const sentence = course.walk_in.carPark ? WALK_IN_EN.fromCarPark : WALK_IN_EN.fromTrail;
+	return sentence.replace('{distance}', formatKmStable(course.walk_in.distanceM));
+}
+
+/// The course's summary followed by the walk to its start and its whole route
+/// guide: the JSON-LD description and the page body's text. The guide opens
+/// with its own draft or checked line, so the summary goes in without the
+/// short description's draft caveat, which would otherwise say the same thing
+/// twice.
 export function buildCourseLongDescription(course: SharedCourse | null | undefined): string {
 	const guide = buildCourseGuideText(course);
-	if (!course || !guide) return buildCourseShareDescription(course);
-	return `${buildCourseSummary(course)} Route guide: ${lowerFirst(guide)}`;
+	const walk = buildCourseWalkInText(course);
+	if (!course || (!guide && !walk)) return buildCourseShareDescription(course);
+	return [
+		guide ? buildCourseSummary(course) : buildCourseShareDescription(course),
+		walk,
+		guide ? `Route guide: ${lowerFirst(guide)}` : '',
+	]
+		.filter(Boolean)
+		.join(' ');
+}
+
+/// The English catalogue's `collections.partOf`, kept here so the Lambda does
+/// not bundle a locale.
+export const PART_OF_EN = 'Part of';
+
+/// The park's collections as one canonical-English sentence for the served
+/// body's no-JS text: "Part of: National parks (34 parks)." Each is named with
+/// its size, as a signed-out reader sees the line on the page; nothing about a
+/// reader. Empty when the park is in none.
+export function buildCoursePartOfText(course: SharedCourse | null | undefined): string {
+	if (!course?.collections.length) return '';
+	const items = course.collections.map(
+		(c) => `${collapseAndClip(c.title, 80)} (${englishCount(c.units, 'park', 'parks')})`,
+	);
+	return `${PART_OF_EN}: ${formatList(items, 'and', 'en')}.`;
 }
 
 export function buildCourseShareCanonical(

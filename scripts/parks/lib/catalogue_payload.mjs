@@ -68,6 +68,7 @@ const US_STATES = Object.freeze({
 export const RACE_DISTANCE_WORDS = Object.freeze({
 	'5k': '5 km',
 	'10k': '10 km',
+	'15k': '15 km',
 	half: 'the half-marathon distance (21.1 km)',
 	marathon: 'the marathon distance (42.2 km)',
 	'50k': '50 km',

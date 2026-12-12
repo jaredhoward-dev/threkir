@@ -299,6 +299,7 @@ import {
 	stampGlobalSegmentsScored,
 	GLOBAL_SEGMENT_CANDIDATE_LIMIT,
 	GLOBAL_SEGMENT_CANDIDATE_PAD_M,
+	withHeldSegments,
 } from './data_normalise';
 import { dashboardRunsWindowStart } from './dashboard_runs';
 import {
@@ -873,6 +874,17 @@ export async function fetchParkCourseAttempts(runId: string): Promise<ParkCourse
 		const a = parkCourseAttemptFromRow(r);
 		return a ? [a] : [];
 	});
+}
+
+/// Whether the server has scored one of the caller's own runs against park
+/// courses for the track stored now (`run_park_courses_scored`, decisions
+/// § 2927): its times and its attempts are both written. False for a run not
+/// scored yet; throws on a failed read, so a caller never takes a failure for
+/// "not scored". Mirrors the phone's `fetchRunParkCoursesScored`.
+export async function fetchRunParkCoursesScored(runId: string): Promise<boolean> {
+	const { data, error } = await supabase.rpc('run_park_courses_scored', { p_run_id: runId }, { get: true });
+	if (error) throw dbError(error);
+	return data === true;
 }
 
 /// Publish (or re-publish) a recap as a public, OG-unfurlable snapshot and
@@ -11804,6 +11816,22 @@ export async function fetchGlobalSegmentsInBbox(
 	return { segments: (data ?? []).map(asGlobalSegment), error: null };
 }
 
+/// The active catalogue segments this run already holds an effort on whose
+/// course is not closed (`global_segments_held_by_run`, decisions § 2944): the
+/// scorer judges them as well as the bbox candidates, so an effort timed on a
+/// line that has since moved away from the track is re-judged, not kept. The
+/// RPC answers only the caller's own runs.
+export async function fetchGlobalSegmentsHeldByRun(
+	runId: string,
+): Promise<{ segments: GlobalSegment[]; error: Error | null }> {
+	const { data, error } = await supabase.rpc('global_segments_held_by_run', { p_run_id: runId }, { get: true });
+	if (error) {
+		console.warn('fetchGlobalSegmentsHeldByRun failed', error);
+		return { segments: [], error: dbError(error) };
+	}
+	return { segments: (data ?? []).map(asGlobalSegment), error: null };
+}
+
 /// What one fallback scoring pass came to. `ok` false means a read the
 /// efforts depend on, or a write of the efforts themselves, failed, so the
 /// run's efforts may not say what the matcher would. `ok` true covers a pass
@@ -11829,7 +11857,8 @@ function scoringEnd(step: GlobalSegmentScoringStep, inserted = 0): GlobalSegment
 /// server-side when its track lands (decisions § 2392), and this stays until
 /// that job has run in production, then goes (issue #1313). It scores the
 /// run's track against the catalogue segments near it (the bbox lookup, not
-/// the whole catalogue) via the pure `computeGlobalSegmentEfforts`, then makes
+/// the whole catalogue) and those it already holds an effort on (§ 2944) via
+/// the pure `computeGlobalSegmentEfforts`, then makes
 /// the run's stored effort on every segment it scored say what the matcher
 /// said, as the server's `record_segment_match` does: a new match is
 /// inserted, an effort the run no longer earns is deleted, and one whose time
@@ -11880,9 +11909,13 @@ export async function computeGlobalSegmentEffortsForRun(input: {
 
 	const extent = trackExtent(input.track);
 	if (!extent) return scoringDone();
-	const { segments, error: candidatesError } = await fetchGlobalSegmentsInBbox(extent);
-	const candidatesEnd = scoringEnd({ at: 'candidates_read', error: candidatesError });
+	const [near, held] = await Promise.all([
+		fetchGlobalSegmentsInBbox(extent),
+		fetchGlobalSegmentsHeldByRun(input.run_id),
+	]);
+	const candidatesEnd = scoringEnd({ at: 'candidates_read', error: near.error ?? held.error });
 	if (candidatesEnd) return candidatesEnd;
+	const segments = withHeldSegments(near.segments, held.segments);
 
 	// A park course's checkpoints are part of its match rule. Without them the
 	// matcher would time a run that cut the course, so a failed read scores
@@ -17220,6 +17253,37 @@ export async function fetchPlanCompletionWeeks(): Promise<PlanCompletionWeek[]> 
 		scheduled_days: Number(r.scheduled_days ?? 0),
 		completed_days: Number(r.completed_days ?? 0),
 		completed_pct: nullableNumber(r.completed_pct),
+	}));
+}
+
+/// One signup week's cohort (issue #1596): the accounts created in the ISO
+/// week and how many of them did each thing within 7 days of signing up.
+/// Counts only. Admin-only, 42501 otherwise.
+export interface NewAccountActivationWeek {
+	week_start: string;
+	/** False until 7 days have passed since the week ended: the counts are
+	 *  still rising and are not a rate yet. */
+	complete: boolean;
+	new_accounts: number;
+	rsvped: number;
+	joined_club: number;
+	saved_route: number;
+	recorded_run: number;
+	any_action: number;
+}
+
+export async function fetchNewAccountActivationWeeks(): Promise<NewAccountActivationWeek[]> {
+	const { data, error } = await supabase.rpc('admin_new_account_activation_weeks', undefined, { get: true });
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
+		week_start: r.week_start,
+		complete: r.complete === true,
+		new_accounts: Number(r.new_accounts ?? 0),
+		rsvped: Number(r.rsvped ?? 0),
+		joined_club: Number(r.joined_club ?? 0),
+		saved_route: Number(r.saved_route ?? 0),
+		recorded_run: Number(r.recorded_run ?? 0),
+		any_action: Number(r.any_action ?? 0),
 	}));
 }
 

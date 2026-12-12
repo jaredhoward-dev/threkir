@@ -3832,12 +3832,12 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Al final de [[route:/collections|Colecciones de parques]], **Parques cerca de ti** enumera los parques con un recorrido más cercanos a un lugar que la app ya conoce. En la web, selecciona **Usar mi ubicación** y se le pedirá a tu navegador; en la app la lista parte de la última vista del mapa que miraste o de una ubicación que la app ya tiene, sin preguntar. Elige luego un radio bajo **En un radio de**: 25, 50, 100 o 200 km. Cada parque enlaza a su página y muestra a qué distancia está."
+            "text": "Al final de [[route:/collections|Colecciones de parques]], **Parques cerca de ti** enumera los parques con un recorrido más cercanos a un lugar. En la web, selecciona **Usar mi ubicación** y se le pedirá a tu navegador, o escribe una ciudad o un código postal en **Ciudad o código postal** y elige uno de los lugares que se ofrecen; solo se ofrecen lugares con un parque al alcance. En la app la lista parte de la última vista del mapa que miraste o de una ubicación que la app ya tiene, sin preguntar. Elige luego un radio bajo **En un radio de**: 25, 50, 100 o 200 km. Cada parque enlaza a su página y muestra a qué distancia está."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "La lista se calcula en tu dispositivo y el lugar solo sirve para ordenarla. No se envía a ningún sitio y no se guarda nada, por eso no hay insignia por ello y no es una colección que puedas marcar."
+            "text": "La lista se calcula en tu dispositivo y el lugar solo sirve para ordenarla. Tu ubicación no se envía a ningún sitio; una ciudad o un código postal que escribas se busca con el proveedor de mapas, como cualquier búsqueda de lugares en la app. No se guarda nada, por eso no hay insignia por ello y no es una colección que puedas marcar."
           }
         ]
       }
@@ -3884,7 +3884,7 @@
               "Es una contrarreloj, no una prueba organizada. El sendero sigue abierto para todos y nadie lo controla, así que respeta las normas del parque y cede el paso a los demás en el sendero.",
               "Cada página de recorrido muestra la distancia, el desnivel positivo, la forma, la superficie y la dificultad, de dónde viene la línea del recorrido y si está abierto.",
               "En el teléfono, selecciona **Correr este recorrido** para abrir el grabador con el recorrido cargado y pulsa Iniciar cuando estés en la línea de salida. En la web, **Ver la ruta** abre el recorrido como una ruta. Ninguno de los dos se ofrece mientras el recorrido está cerrado.",
-              "En **Cómo llegar**, en la página del recorrido, se indica dónde aparcar, cuando el recorrido tiene una nota sobre ello, y las coordenadas de la salida y la meta para copiarlas. Selecciona **Cómo llegar a la salida** para ver las indicaciones hasta la línea de salida.",
+              "En **Cómo llegar**, en la página del recorrido, se indica dónde aparcar, cuando el recorrido tiene una nota sobre ello, y las coordenadas de la salida y la meta para copiarlas. Cuando la salida queda a un corto paseo de donde llegas, también dice cuánto hay que caminar, y el mapa dibuja ese tramo a pie con una línea discontinua. Selecciona **Cómo llegar al aparcamiento** (o **Cómo llegar al sendero**, cuando no se conoce ningún aparcamiento) para ver las indicaciones hasta donde empieza el tramo a pie, o **Cómo llegar a la salida** cuando el recorrido empieza donde llegas.",
               "La **Guía del recorrido** de la página del recorrido indica la salida, el sentido en que se corre y los giros principales en orden, con el nombre del sendero. Selecciona **Mostrar todos los pasos** para ver cada paso, con los puentes, vados, carreteras que cruzar, cambios de superficie y subidas. Está redactada con datos del mapa; hasta que alguien la recorra en el parque, lo indica encima de la lista. La misma guía va en el archivo GPX del recorrido."
             ]
           },

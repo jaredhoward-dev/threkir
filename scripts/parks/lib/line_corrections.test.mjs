@@ -3,7 +3,10 @@
 // Run: node --test scripts/parks/lib/line_corrections.test.mjs
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { lapCourse, pathLengthM, toPoints, traceVia } from './course_geometry.mjs';
 import * as rules from './line_corrections.mjs';
@@ -276,4 +279,61 @@ test('a correction cannot move a node of a join, a connector or a realignment', 
 		);
 		assert.equal(correctGround({ ...line, ways, corrections: [entry({ from_m: 600, to_m: 800 })] }).applied.length, 1, 'clear of it by the taper');
 	}
+});
+
+test('a corrected line stays inside the pads the release re-score finds stored efforts by', () => {
+	// A run that went round the old line ran within the matcher's tolerance
+	// of it, and every edge of the corrected line sits at most the largest
+	// shift from it, so its track is within their sum of the new line. A run
+	// that already holds an effort on the course is re-judged whatever the
+	// distance (decisions § 2944, asserted below). One that holds none, say
+	// one the old line refused for a checkpoint the correction moved, is
+	// reached only by the pads: the load's backfill admits it by its extent
+	// against the line padded by `segment_backfill_runs`' pad, and the
+	// re-score scores the segment only when the run's padded extent finds it.
+	// Both pads must cover that sum, or the corrected course would never time
+	// such a run.
+	const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+	const backend = path.join(root, 'apps', 'backend', 'supabase');
+	const read = (/** @type {string} */ file) => fs.readFileSync(file, 'utf8');
+	const number = (/** @type {string} */ text, /** @type {RegExp} */ re, /** @type {string} */ what) => {
+		const m = text.match(re);
+		assert.ok(m, `${what} not found`);
+		return Number(m[1]);
+	};
+	const migrations = path.join(backend, 'migrations');
+	const latest = fs
+		.readdirSync(migrations)
+		.filter((f) => f.endsWith('.sql'))
+		.sort()
+		.filter((f) => read(path.join(migrations, f)).includes('function public.segment_backfill_runs('))
+		.pop();
+	assert.ok(latest, 'no migration defines segment_backfill_runs');
+	const backfillPadM = number(read(path.join(migrations, latest)), /pad_box\(private\.waypoints_box\(gs\.waypoints\),\s*(\d+)\)/, 'the backfill pad');
+	const fn = path.join(backend, 'functions');
+	const candidatePadM = number(read(path.join(fn, 'segment-match', 'lib.ts')), /export const CANDIDATE_PAD_M = (\d+);/, 'CANDIDATE_PAD_M');
+	assert.doesNotMatch(read(path.join(fn, 'segment-match', 'lib.ts')), /computeGlobalSegmentEfforts\([^)]*,[^)]*,/, 'the re-score uses the matcher\'s default tolerance');
+	const toleranceM = number(
+		read(path.join(fn, '_shared', 'segment_matcher.generated.js')),
+		/function computeGlobalSegmentEfforts\(track, segments, toleranceM = (\d+)\)/,
+		'the matcher tolerance',
+	);
+	const reach = rules.CORRECTION_MAX_SHIFT_M + toleranceM;
+	assert.ok(backfillPadM >= reach, `segment_backfill_runs pads ${backfillPadM} m, under the ${reach} m a corrected line can sit from a timed track`);
+	assert.ok(candidatePadM >= reach, `CANDIDATE_PAD_M is ${candidatePadM} m, under the ${reach} m a corrected line can sit from a timed track`);
+
+	// The run holding an effort is not left to the pads (§ 2944): the backfill
+	// admits it by its effort, and the re-score adds the segments it holds an
+	// effort on to its candidates, so a line moved any distance still has its
+	// stored efforts judged and the stale ones removed.
+	assert.match(
+		read(path.join(migrations, latest)),
+		/r\.id in \(select e\.run_id\s+from global_segment_efforts e\s+where e\.global_segment_id = p_segment_id\)/,
+		'segment_backfill_runs admits every run holding an effort on the segment',
+	);
+	assert.match(
+		read(path.join(fn, 'segment-match', 'lib.ts')),
+		/rpc\('global_segments_held_by_run'[\s\S]*?withHeldSegments\(/,
+		'the re-score adds the segments the run holds an effort on to its candidates',
+	);
 });

@@ -60,6 +60,7 @@ import '../quiet_location.dart'
 import '../route_guide.dart';
 import '../route_surface_label.dart';
 import '../share_sheet.dart';
+import '../walk_in.dart' show DirectionsEnd, courseDirections, parseWalkIn;
 import '../watch_park_courses.dart' show WatchParkCourses;
 import '../widgets/verified_effort_badge.dart';
 import '../widgets/course_ends_card.dart';
@@ -98,11 +99,17 @@ class ParkCard extends StatelessWidget {
   final List<ParkCourseSummary>? courses;
   final VoidCallback onTap;
 
+  /// The signed-in reader has a collection tick in this park
+  /// (`tickedParkIds`, decisions § 2939): a check after the name, and Done
+  /// in the card's name, never the colour alone.
+  final bool done;
+
   const ParkCard({
     super.key,
     required this.listing,
     required this.courses,
     required this.onTap,
+    this.done = false,
   });
 
   @override
@@ -135,8 +142,11 @@ class ParkCard extends StatelessWidget {
     final type = parkTypeLabel(l10n, park.kind, park.agency);
     return ListCard.flush(
       onTap: onTap,
-      semanticLabel:
-          formatList(l10n, [park.name, type, ?summary], kind: ListKind.plain),
+      semanticLabel: formatList(
+        l10n,
+        [park.name, if (done) l10n.collectionsUnitDone, type, ?summary],
+        kind: ListKind.plain,
+      ),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -158,7 +168,25 @@ class ParkCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(park.name, style: theme.textTheme.titleMedium),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                park.name,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                            if (done) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.check_circle,
+                                key: ValueKey('park-card-done-${park.id}'),
+                                size: 20,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ],
+                          ],
+                        ),
                         Text(type, style: muted),
                         if (summary != null)
                           Text(
@@ -838,7 +866,7 @@ class _ParkScreenState extends State<ParkScreen> {
           child: contentColumn(
             context,
             maxWidth: 960,
-            _PickedCourseCard(
+            ParkPickedCourseCard(
               key: const Key('park-picked-course'),
               course: pickedCourse,
               title: title,
@@ -858,8 +886,8 @@ class _ParkScreenState extends State<ParkScreen> {
               start: courseOffersWayfinding(pickedCourse.course.status)
                   ? _startOf(pickedCourse)
                   : null,
-              onDirections: (start) =>
-                  openCourseDirections(context, start, widget.launch),
+              onDirections: (to) =>
+                  openCourseDirections(context, to, widget.launch),
               onDetails: () => _openCourse(pickedCourse),
               onClose: _unpick,
             ),
@@ -1196,9 +1224,10 @@ class _ParkCourseCard extends StatelessWidget {
 }
 
 /// The picked course, as the park page's sheet shows it: its whole name, its
-/// stats, this season's fastest time, Run this course, Directions to the
-/// start, Course details and a close that returns to every course.
-class _PickedCourseCard extends StatelessWidget {
+/// stats, this season's fastest time, Run this course, Directions (to where
+/// the course's page sends them, [courseDirections]), Course details and a
+/// close that returns to every course.
+class ParkPickedCourseCard extends StatelessWidget {
   final ParkCourseListing course;
   final String title;
   final Color colour;
@@ -1214,7 +1243,7 @@ class _PickedCourseCard extends StatelessWidget {
   final VoidCallback onDetails;
   final VoidCallback onClose;
 
-  const _PickedCourseCard({
+  const ParkPickedCourseCard({
     super.key,
     required this.course,
     required this.title,
@@ -1251,20 +1280,33 @@ class _PickedCourseCard extends StatelessWidget {
           )
         : null;
     final start = this.start;
-    final directions = start == null
+    final where = start == null
         ? null
-        // The short word, named in full for a screen reader: at a large text
-        // size the long label pushed Course details off the card.
+        : courseDirections(start, parseWalkIn(course.course.walkIn));
+    final directions = where == null
+        ? null
+        // To the start, the short word, named in full for a screen reader: at
+        // a large text size the long label pushed Course details off the
+        // card. Anywhere else the button says where, since the map marks only
+        // the start.
         : Semantics(
-            label: l10n.parksEndsDirectionsStart,
+            label: courseDirectionsLabel(
+              l10n,
+              where.end,
+              start: l10n.parksEndsDirectionsStart,
+            ),
             button: true,
             excludeSemantics: true,
-            onTap: () => onDirections(start),
+            onTap: () => onDirections(where.to),
             child: OutlinedButton.icon(
               key: const Key('park-picked-directions'),
-              onPressed: () => onDirections(start),
+              onPressed: () => onDirections(where.to),
               icon: const Icon(Icons.directions),
-              label: Text(l10n.parksEndsDirections),
+              label: Text(courseDirectionsLabel(
+                l10n,
+                where.end,
+                start: l10n.parksEndsDirections,
+              )),
             ),
           );
     // One filled action: Run this course, else the course's own page.
@@ -1688,8 +1730,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     required List<Waypoint> line,
     required List<CourseCheckpoint> checkpoints,
     required ({Gate start, Gate finish})? zones,
+    required List<({double lat, double lng})>? walkIn,
     required VoidCallback? onRun,
-    required ({double lat, double lng})? directionsTo,
+    required ({({double lat, double lng}) to, DirectionsEnd end})? directions,
   }) {
     final course = _c.course;
     Navigator.of(context).push(
@@ -1704,8 +1747,10 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
           zones: zones,
           distanceM: _c.segment.distanceM,
           laps: course.laps,
+          walkIn: walkIn,
           onRun: onRun,
-          directionsTo: directionsTo,
+          directionsTo: directions?.to,
+          directionsEnd: directions?.end ?? DirectionsEnd.start,
           launch: widget.launch,
         ),
       ),
@@ -1783,6 +1828,10 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       line: [for (final w in geometry) (lat: w.lat, lng: w.lng)],
       gates: zones,
     );
+    // The walk from the car park or the trail's beginning to the start line
+    // (issue #1584). A closed course invites nobody to its start.
+    final walkIn =
+        ends != null && wayfinding ? parseWalkIn(course.walkIn) : null;
     // An out-and-back's last checkpoint is its turn, and checkpoints close
     // enough to hide each other share a marker.
     final marks = checkpointMarks(
@@ -1934,6 +1983,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                       zones: zones,
                       distanceM: segment.distanceM,
                       laps: course.laps,
+                      walkIn: walkIn?.line,
                       onLookAround: () => _openFullMap(
                         meta: [
                           courseDistanceForPref(segment.distanceM),
@@ -1947,11 +1997,13 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                         line: geometry,
                         checkpoints: checkpoints,
                         zones: zones,
+                        walkIn: walkIn?.line,
                         onRun: canNavigate
                             ? () => _runThisCourse(api, routeId)
                             : null,
-                        directionsTo:
-                            ends != null && wayfinding ? ends.start : null,
+                        directions: ends != null && wayfinding
+                            ? courseDirections(ends.start, walkIn)
+                            : null,
                       ),
                     ),
                   ),
@@ -1961,6 +2013,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                     checkpointCount: marks.where((k) => !k.isTurn).length,
                     hasTurn: hasTurn,
                     zones: zones,
+                    hasWalkIn: walkIn != null,
                     onJump: (target) => _map.currentState?.jumpTo(target),
                   ),
                   const SizedBox(height: 8),
@@ -1987,6 +2040,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                     ends: ends,
                     launch: widget.launch,
                     gettingThere: guide?.gettingThere,
+                    walkIn: walkIn,
                     // One filled action: Run this course when there is
                     // one, the way to the start otherwise.
                     primary: !canNavigate,

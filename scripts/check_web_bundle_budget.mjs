@@ -332,6 +332,27 @@
 // messages, and the club-verification error copy the club page and the admin
 // review page share, a two-area set too small to be a group. ~10% over 14,
 // the per-catalogue convention (decisions § 2109, § 2410).
+// Raised to 2835 for the parks rounds folded into PR #1610, measured in CI at
+// 2824 KB on main (run 48924749890) -> 2830 KB on the PR head (672 files on
+// both sides), and locally, summed exactly, 2463.4 -> 2469.1 KB against
+// origin/main a962843326 with the CI build's placeholder env. Attributed by
+// vite's client manifest, gzip per entry: /collections +1.1 (the place search
+// for Parks near you, decisions § 2940), /admin/home-metrics +0.9 (the signup
+// cohorts, § 2935), /parks/[region]/[park] +0.45 (Show my location, § 2938),
+// Retry on five more admin pages ~0.8 (club verification, signal quality,
+// park alerts, reports, earnings), /runs/[id] +0.2 (the scored-course read,
+// § 2933), and the English admin and collections parts ~0.5. No dependency
+// changed and no module is duplicated; it is route-split feature code, so the
+// ceiling moves by the 6 KB CI measured and keeps main's 5 KB of cover
+// (decisions § 2950).
+// MAX_CORE_CATALOGUE_KB is 17 since the same PR: CI read the ja core at 16 KB
+// (main reads 15, at the old ceiling; locally 14.85 -> 14.96 KB exact). The
+// keys that joined core are mapBrowse.locationRefused, locationUnsupported and
+// locationFailed, the one locate flow's messages that Explore, the park page and
+// the course page now share (§ 2938): three unregistered segments, a set too
+// small to be a group, so core by the plugin's own rule. Registering /parks,
+// /explore or /collections as areas moved nothing out of core (measured). ~10%
+// over 16, the per-catalogue convention (decisions § 2109, § 2410, § 2950).
 // MAX_LARGEST_CHUNK_KB stays 350, unchanged: 245 KB * the 33% headroom that
 // number was always justified by is 326, so the existing figure still states
 // the rule. What changed is the population it measures, not the ceiling.
@@ -459,8 +480,8 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // links under a course's start sentence. Route-level code only, no dependency
 // change, and the largest chunk stayed 296 KB. CI measured 2823 KB across 672
 // files on the branch (run 48801062601). 2823 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2829;
-export const MAX_CORE_CATALOGUE_KB = 15;
+export const MAX_CODE_KB = 2835;
+export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
 export const MAX_ASSET_KB = 100;

@@ -3832,12 +3832,12 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die einem Ort am nächsten liegen, den die App schon kennt. Im Web wählst du **Meinen Standort verwenden**, und dein Browser wird danach gefragt; in der App beginnt die Liste bei der zuletzt angesehenen Kartenansicht oder einem Standort, den die App bereits hat, ohne Nachfrage. Wähle dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist."
+            "text": "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die einem Ort am nächsten liegen. Im Web wählst du **Meinen Standort verwenden**, und dein Browser wird danach gefragt, oder du gibst unter **Ort oder Postleitzahl** einen Ort oder eine Postleitzahl ein und wählst einen der angebotenen Orte; angeboten werden nur Orte mit einem Park in Reichweite. In der App beginnt die Liste bei der zuletzt angesehenen Kartenansicht oder einem Standort, den die App bereits hat, ohne Nachfrage. Wähle dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Die Liste wird auf deinem Gerät berechnet, und der Ort dient nur zum Sortieren. Er wird nirgendwohin gesendet und nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst."
+            "text": "Die Liste wird auf deinem Gerät berechnet, und der Ort dient nur zum Sortieren. Dein Standort wird nirgendwohin gesendet; einen Ort oder eine Postleitzahl, die du eingibst, sucht der Kartenanbieter, wie bei jeder Ortssuche in der App. Nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst."
           }
         ]
       }
@@ -3884,7 +3884,7 @@
               "Es ist ein Zeitlauf, kein Rennen. Der Weg bleibt für alle offen und niemand sichert ihn ab, also halte dich an die Regeln des Parks und lass anderen auf dem Weg den Vortritt.",
               "Jede Streckenseite zeigt Distanz, Anstieg, Form, Untergrund und Schwierigkeit, woher die Streckenlinie stammt und ob die Strecke geöffnet ist.",
               "Wähle in der App **Diese Strecke laufen**, um den Rekorder mit geladener Strecke zu öffnen, und drücke Start, wenn du an der Startlinie stehst. Im Web öffnet **Route ansehen** die Strecke als Route. Solange die Strecke gesperrt ist, wird beides nicht angeboten.",
-              "Unter **Anfahrt** auf der Streckenseite steht, wo du parkst, sofern es für die Strecke einen Hinweis dazu gibt, dazu die Koordinaten von Start und Ziel zum Kopieren. Wähle **Weg zum Start**, um dir den Weg zur Startlinie anzeigen zu lassen.",
+              "Unter **Anfahrt** auf der Streckenseite steht, wo du parkst, sofern es für die Strecke einen Hinweis dazu gibt, dazu die Koordinaten von Start und Ziel zum Kopieren. Liegt der Start ein kurzes Stück zu Fuß von dort entfernt, wo du ankommst, steht dort auch, wie weit du gehst, und die Karte zeigt diesen Fußweg als gestrichelte Linie. Wähle **Weg zum Parkplatz** (oder **Weg zum Anfang des Wegs**, wenn kein Parkplatz bekannt ist), um dir den Weg dorthin anzeigen zu lassen, wo der Fußweg beginnt, oder **Weg zum Start**, wenn die Strecke dort beginnt, wo du ankommst.",
               "Die **Streckenbeschreibung** auf der Streckenseite nennt den Start, die Laufrichtung und die wichtigsten Abzweigungen der Reihe nach mit Wegnamen. Wähle **Alle Schritte zeigen** für jeden Schritt, mit Brücken, Furten, Straßen, die du überquerst, Wechseln des Untergrunds und Anstiegen. Sie ist aus Kartendaten erstellt; solange niemand sie im Park abgelaufen ist, steht das über der Liste. Dieselbe Beschreibung steht in der GPX-Datei der Strecke."
             ]
           },

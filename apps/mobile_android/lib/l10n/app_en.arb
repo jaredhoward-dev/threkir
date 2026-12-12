@@ -2934,6 +2934,10 @@
   "@runFollowing": {
     "description": "Uppercase label on the route-preview card indicating the run will follow this route"
   },
+  "runCourseLoaded": "Course loaded and ready to run.",
+  "@runCourseLoaded": {
+    "description": "One plain sentence on the Run tab's route card when the followed route is a park course (after Run this course): the course is in the recorder and the runner can press Start once at its start. Above the course page's start-box sentence and its directions button (#1584)."
+  },
   "runClearRouteTooltip": "Remove route",
   "@runClearRouteTooltip": {
     "description": "Tooltip and screen-reader label for the x on the idle screen's route card; stops following the route"
@@ -6832,6 +6836,15 @@
   "heatmapRouteCount": "{count, plural, one{{count} route} other{{count} routes}}",
   "@heatmapRouteCount": {
     "description": "Route-count text on the heatmap results pill and list header",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exploreRaceCount": "{count, plural, one{{count} race} other{{count} races}}",
+  "@exploreRaceCount": {
+    "description": "Screen-reader label of a bubble of race pins on the Explore map.",
     "placeholders": {
       "count": {
         "type": "int"
@@ -32169,6 +32182,14 @@
   "@exploreLayerRoutes":   {
     "description": "Explore layer switch: public routes."
   },
+  "exploreLayerRaces": "Races",
+  "@exploreLayerRaces": {
+    "description": "Explore layer switch: upcoming races."
+  },
+  "exploreTagRace": "Race",
+  "@exploreTagRace": {
+    "description": "Names a race pin or row on the Explore map for a screen reader, beside the race's name."
+  },
   "exploreLayerSegments": "Segments",
   "@exploreLayerSegments":   {
     "description": "Explore layer switch: the segment catalogue."
@@ -32180,6 +32201,22 @@
   "exploreShowOnMap": "Show on the map",
   "@exploreShowOnMap":   {
     "description": "Heading over the layer switches at the top of the Explore Filters sheet."
+  },
+  "exploreLayerRoutesNote": "Public routes runners shared",
+  "@exploreLayerRoutesNote": {
+    "description": "One-line note under the Routes layer switch in the Explore Filters sheet."
+  },
+  "exploreLayerParksNote": "Timed courses with season boards",
+  "@exploreLayerParksNote": {
+    "description": "One-line note under the Park courses layer switch in the Explore Filters sheet."
+  },
+  "exploreLayerRacesNote": "Upcoming races with a location",
+  "@exploreLayerRacesNote": {
+    "description": "One-line note under the Races layer switch in the Explore Filters sheet."
+  },
+  "exploreLayerSegmentsNote": "Timed stretches with leaderboards",
+  "@exploreLayerSegmentsNote": {
+    "description": "One-line note under the Segments layer switch in the Explore Filters sheet."
   },
   "exploreInView": "{count, plural, one {{count} in view} other {{count} in view}}",
   "@exploreInView":   {
@@ -32218,6 +32255,10 @@
   "@exploreNearestPark":   {
     "description": "Explore empty view: label over the closest park's name."
   },
+  "exploreNearestRace": "Nearest race",
+  "@exploreNearestRace": {
+    "description": "Explore empty view: label over the closest upcoming race's name."
+  },
   "exploreNearestSegment": "Nearest segment",
   "@exploreNearestSegment":   {
     "description": "Explore empty view: label over the closest segment's name."
@@ -32237,6 +32278,14 @@
   "exploreOpenSegment": "Open segment",
   "@exploreOpenSegment":   {
     "description": "Action on a segment's card on the Explore map."
+  },
+  "exploreOpenRace": "Race page",
+  "@exploreOpenRace": {
+    "description": "Action on a race's card on the Explore map: opens the race."
+  },
+  "exploreZoomTo": "Zoom to it",
+  "@exploreZoomTo": {
+    "description": "Second action on a race's card on the Explore map: moves the map close in on the race."
   },
   "exploreWhichPark": "Which park?",
   "@exploreWhichPark":   {
@@ -32316,6 +32365,10 @@
   "exploreMapWhichRoute": "Which route?",
   "@exploreMapWhichRoute": {
     "description": "Title of the list shown when a map tap hits several routes."
+  },
+  "exploreMapWhichRace": "Which race?",
+  "@exploreMapWhichRace": {
+    "description": "Title of the list shown when a map tap hits several races."
   },
   "exploreMapWhichSegment": "Which segment?",
   "@exploreMapWhichSegment": {
@@ -32904,5 +32957,37 @@
   "exploreYourPlace": "Your location",
   "@exploreYourPlace": {
     "description": "Accessible name of the reader's own place marker (blue dot) on the Explore map."
+  },
+  "parksEndsGetDirectionsCarPark": "Get directions to the car park",
+  "@parksEndsGetDirectionsCarPark": {
+    "description": "The main button in the Getting there block when the course stores a walk to its start that begins at a public car park: opens the maps app with directions to that car park."
+  },
+  "parksEndsGetDirectionsTrail": "Get directions to the trail",
+  "@parksEndsGetDirectionsTrail": {
+    "description": "The main button in the Getting there block when the course stores a walk to its start and no car park is known: opens the maps app with directions to where the trail begins."
+  },
+  "parksWalkInFromCarPark": "Park in the car park, then walk {distance} along the trail from where it begins to the start.",
+  "@parksWalkInFromCarPark": {
+    "description": "One sentence in the Getting there block of a park course: where to park and how far to walk along the trail to the start line. {distance} is a formatted distance with its unit.",
+    "placeholders": {
+      "distance": {
+        "type": "String",
+        "example": "270 m"
+      }
+    }
+  },
+  "parksWalkInFromTrail": "From where the trail begins, walk {distance} along it to the start.",
+  "@parksWalkInFromTrail": {
+    "description": "One sentence in the Getting there block of a park course with no known car park: how far to walk along the trail to the start line. {distance} is a formatted distance with its unit.",
+    "placeholders": {
+      "distance": {
+        "type": "String",
+        "example": "270 m"
+      }
+    }
+  },
+  "parksLegendWalkIn": "Walk to the start",
+  "@parksLegendWalkIn": {
+    "description": "Map key entry for the dashed line a park course map draws from the car park or the trail's beginning to the start line."
   }
 }

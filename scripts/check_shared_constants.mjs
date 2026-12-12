@@ -174,8 +174,15 @@ const READS_RUNS = /\b(?:from|join|update|into)\s+(?:public\.)?runs\b/i;
 // - private.effort_is_verified: the verified tier is "recorded live by the
 //   phone or a watch" (decisions § 2639), so it names `app` and `watch` only;
 //   a new live-recording source is added there by hand, on purpose.
+// - admin_new_account_activation_weeks: a new account "recorded a run" in its
+//   first 7 days only when it recorded one with the phone or a watch
+//   (decisions § 2935); an import or a manual entry says nothing about
+//   whether the app got someone running, so `app` and `watch` only, on purpose.
 /** @type {readonly string[]} */
-export const NARROWED_RUN_SOURCE_FILTERS = ['private.effort_is_verified'];
+export const NARROWED_RUN_SOURCE_FILTERS = [
+	'private.effort_is_verified',
+	'admin_new_account_activation_weeks',
+];
 
 /** @param {Ctx} ctx @returns {Site[]} */
 function runsSourceCheckSites(ctx) {

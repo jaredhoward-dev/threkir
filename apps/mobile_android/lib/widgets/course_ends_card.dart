@@ -8,6 +8,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../course_drive.dart' show MapsApp, mapsStartUrl;
 import '../l10n/gen/app_localizations.dart';
 import '../park_courses.dart' show CourseEnds, formatLatLng;
+import '../preferences.dart' show UnitFormat, activeDistanceUnit;
+import '../walk_in.dart' show CourseWalkIn, DirectionsEnd, courseDirections;
 import 'top_banner.dart';
 
 /// Getting to a course's start: the route guide's own note on where to park
@@ -27,19 +29,31 @@ class CourseEndsCard extends StatelessWidget {
   /// not when the screen has Run this course.
   final bool primary;
 
+  /// The walk to the start: directions then end where it begins, and one
+  /// sentence says the rest.
+  final CourseWalkIn? walkIn;
+
   const CourseEndsCard({
     super.key,
     required this.ends,
     this.launch,
     this.gettingThere,
     this.primary = true,
+    this.walkIn,
   });
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final note = gettingThere;
-    void directions() => openCourseDirections(context, ends.start, launch);
+    final walk = walkIn;
+    final where = courseDirections(ends.start, walk);
+    void directions() => openCourseDirections(context, where.to, launch);
+    final directionsLabel = courseDirectionsLabel(
+      l10n,
+      where.end,
+      start: l10n.parksEndsGetDirections,
+    );
     return Column(
       key: const Key('course-ends'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -50,19 +64,32 @@ class CourseEndsCard extends StatelessWidget {
           Text(note, key: const Key('park-course-guide-getting-there')),
           const SizedBox(height: 8),
         ],
+        if (walk != null) ...[
+          Text(
+            () {
+              final distance =
+                  UnitFormat.shortDistance(walk.distanceM, activeDistanceUnit);
+              return walk.carPark != null
+                  ? l10n.parksWalkInFromCarPark(distance)
+                  : l10n.parksWalkInFromTrail(distance);
+            }(),
+            key: const Key('course-ends-walk-in'),
+          ),
+          const SizedBox(height: 8),
+        ],
         if (primary)
           FilledButton.icon(
             key: const Key('course-ends-get-directions'),
             onPressed: directions,
             icon: const Icon(Icons.directions),
-            label: Text(l10n.parksEndsGetDirections),
+            label: Text(directionsLabel),
           )
         else
           OutlinedButton.icon(
             key: const Key('course-ends-get-directions'),
             onPressed: directions,
             icon: const Icon(Icons.directions),
-            label: Text(l10n.parksEndsGetDirections),
+            label: Text(directionsLabel),
           ),
         const SizedBox(height: 8),
         ..._points(l10n),
@@ -101,6 +128,20 @@ class CourseEndsCard extends StatelessWidget {
     ];
   }
 }
+
+/// What a directions button to a course says: where a walk to the start
+/// begins when directions end there, else [start], the place's own words for
+/// the start line.
+String courseDirectionsLabel(
+  AppLocalizations l10n,
+  DirectionsEnd end, {
+  required String start,
+}) =>
+    switch (end) {
+      DirectionsEnd.start => start,
+      DirectionsEnd.carPark => l10n.parksEndsGetDirectionsCarPark,
+      DirectionsEnd.trail => l10n.parksEndsGetDirectionsTrail,
+    };
 
 /// Opens directions to [point] in the platform's own maps app, with the Drive
 /// this course hand-off's link; says so when no maps app takes it.

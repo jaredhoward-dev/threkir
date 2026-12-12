@@ -21,20 +21,26 @@ import 'package:ui_kit/ui_kit.dart'
         showFilterSheet;
 
 import '../auth_error.dart';
+import '../backend_timeout.dart';
 import '../explore_viewport.dart'
     show DistanceBucket, ExploreSort, LatLngPoint, ViewBounds, distanceBucketBounds, inBounds;
 import '../fab_clearance.dart';
 import '../heatmap_clustering.dart';
+import '../l10n/date_format.dart' show formatDateMed;
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/locale_support.dart' show localeToTag;
 import '../main.dart' show pendingArmRunWithRoute;
 import '../map_browse.dart';
 import '../map_view_memory.dart';
+import '../l10n/list_format.dart';
 import '../official_distance.dart';
+import '../park_collections.dart' show tickedParkIds;
 import '../park_courses.dart' show regionName;
 import '../preferences.dart';
 import '../park_map.dart'
     show ParkMapPoint, coursePreviewExtent, parkMarkerPoint, parseCoursePreview;
 import '../quiet_location.dart';
+import '../race_service.dart';
 import '../route_surface_label.dart';
 import '../routes_views.dart';
 import '../run_stats.dart' show haversineMetres;
@@ -42,7 +48,13 @@ import '../screen_names.dart';
 import '../widgets/explore_map_chrome.dart'
     show ExploreSelectedCard, showExplorePicker, showExploreSearch;
 import '../widgets/live_run_map.dart'
-    show basemapTileLayer, basemapVoidColour, currentBasemapIsDark, currentTileUrl;
+    show
+        basemapTileLayer,
+        basemapVoidColour,
+        currentBasemapIsDark,
+        currentTileUrl,
+        mapBoxInk,
+        mapPinnedLine;
 import '../widgets/map_attribution.dart';
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
@@ -50,21 +62,23 @@ import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
 import 'park_courses_screen.dart' show ParkScreen;
 import 'parks_screen.dart' show ParksListScreen;
 import 'public_route_screen.dart';
+import 'race_detail_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
 
 /// The preferences key for where Explore was last left.
 const String kExploreViewKey = 'explore_last_view';
 
-/// The layers this screen draws. The web page has five; Races and Heat are
-/// still owed here, so the Filters sheet does not offer a switch that would
-/// draw nothing.
+/// The layers this screen draws. The web page has five; Heat is still owed
+/// here, so the Filters sheet does not offer a switch that would draw nothing.
 const List<MapLayerId> exploreBuiltLayers = [
   MapLayerId.routes,
   MapLayerId.parks,
+  MapLayerId.races,
   MapLayerId.segments,
 ];
 
-/// One thing on the Explore map: a route's start, a park, a segment's start.
+/// One thing on the Explore map: a route's start, a park, a race, a
+/// segment's start.
 sealed class ExploreItem implements BrowseItem {
   const ExploreItem();
 
@@ -107,6 +121,27 @@ class ExploreParkItem extends ExploreItem {
   double get lat => point.lat;
   @override
   double get lng => point.lng;
+  @override
+  int? get runCount => null;
+}
+
+/// An upcoming race from `upcoming_races_in_bbox`: its pin sits at a public
+/// course's start, else the listing's location.
+class ExploreRaceItem extends ExploreItem {
+  const ExploreRaceItem(this.race);
+
+  final cm.UpcomingRacePin race;
+
+  @override
+  MapLayerId get layer => MapLayerId.races;
+  @override
+  String get id => race.id;
+  @override
+  String get name => race.name;
+  @override
+  double get lat => race.lat;
+  @override
+  double get lng => race.lng;
   @override
   int? get runCount => null;
 }
@@ -160,7 +195,8 @@ ExploreParkItem? exploreParkItem(
 /// The Explore map (issue #1558, decisions § 2886): one map whose layers are
 /// switches at the top of Filters, on `ui_kit`'s [MapBrowsePage]. Routes come
 /// per view from `discoverable_routes_in_bbox` through the lens and distance
-/// band; the park and segment catalogues load once. A tapped pin is a card in
+/// band, races per view from `upcoming_races_in_bbox`; the park and segment
+/// catalogues load once. A tapped pin is a card in
 /// the sheet; the empty view offers the closest thing per layer, routes from
 /// `explore_nearest`. It is the Routes tab's Explore view; mounted on its own
 /// (a test) it is a page titled Explore.
@@ -230,6 +266,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _parksLoading = false;
   bool _parksFailed = false;
 
+  /// The parks the signed-in reader has a collection tick in (decisions
+  /// § 2939). An auxiliary read: signed out, or when it fails, it stays empty
+  /// and the pins and cards draw exactly as they would without it.
+  Set<String> _tickedParks = const {};
+  bool _ticksAsked = false;
+
+  List<cm.UpcomingRacePin> _races = const [];
+  bool _racesLoading = false;
+  bool _racesFailed = false;
+  int _racesGeneration = 0;
+
   List<ExploreSegmentItem>? _segments;
   bool _segmentsLoading = false;
   bool _segmentsFailed = false;
@@ -250,7 +297,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   ({cm.Route? route, List<cm.Waypoint> waypoints, bool isOwner})? _viewable;
 
   List<cm.ExploreNearestHit> _nearest = const [];
-  LatLngPoint? _nearestFor;
+  String? _nearestFor;
 
   String? _locateNote;
   bool _locateOffersSettings = false;
@@ -344,6 +391,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (_layers.contains(MapLayerId.parks) && _parks == null && !_parksLoading) {
       unawaited(_loadParks());
     }
+    if (_layers.contains(MapLayerId.parks) && !_ticksAsked) {
+      unawaited(_loadTicks());
+    }
     if (_layers.contains(MapLayerId.segments) &&
         _segments == null &&
         !_segmentsLoading) {
@@ -391,6 +441,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  Future<void> _loadTicks() async {
+    final api = widget.apiClient;
+    if (api == null || api.userId == null) return;
+    _ticksAsked = true;
+    try {
+      final ticks =
+          await api.fetchParkCollectionTicks().timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      setState(() => _tickedParks = tickedParkIds(ticks));
+    } catch (e) {
+      // L4: the map and its cards draw as they would signed out.
+      debugPrint('explore park ticks read failed: ${safeErrorLabel(e)}');
+      _ticksAsked = false;
+    }
+  }
+
+  bool _done(ExploreItem item) =>
+      item is ExploreParkItem && _tickedParks.contains(item.id);
+
   Future<void> _loadSegments() async {
     final api = widget.apiClient;
     if (api == null) return;
@@ -437,7 +506,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
       unawaited(widget.memory
           .save((lat: center.lat, lng: center.lng, zoom: camera.zoom)));
     }
-    if (_layers.contains(MapLayerId.routes)) await _loadRoutes();
+    await Future.wait([
+      if (_layers.contains(MapLayerId.routes)) _loadRoutes(),
+      if (_layers.contains(MapLayerId.races)) _loadRaces(),
+    ]);
   }
 
   Future<void> _loadRoutes() async {
@@ -475,8 +547,51 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
+  /// The view's upcoming races; the Official lens narrows them to official
+  /// organisers' races, as on web. Its own generation and failure flag, so a
+  /// failed races read leaves every other layer drawing.
+  Future<void> _loadRaces() async {
+    final api = widget.apiClient;
+    final bounds = _bounds;
+    if (api == null || bounds == null) return;
+    final generation = ++_racesGeneration;
+    setState(() => _racesLoading = true);
+    try {
+      final pins = await api.fetchUpcomingRacesInBbox(
+        minLng: bounds.west,
+        minLat: bounds.south,
+        maxLng: bounds.east,
+        maxLat: bounds.north,
+        officialOnly: _facets.lens == 'official',
+      );
+      if (!mounted || generation != _racesGeneration) return;
+      setState(() {
+        _races = [for (final r in pins) if (r.name.trim().isNotEmpty) r];
+        _racesLoading = false;
+        _racesFailed = false;
+        // A card opened from the empty view's closest race carries only its
+        // name until the view's read brings the rest.
+        if (_selected case ExploreRaceItem(:final id)) {
+          for (final r in _races) {
+            if (r.id == id) _selected = ExploreRaceItem(r);
+          }
+        }
+      });
+    } catch (e) {
+      // L4: a failed read keeps the pins already shown and says so in the
+      // sheet.
+      debugPrint('explore races read failed: ${safeErrorLabel(e)}');
+      if (!mounted || generation != _racesGeneration) return;
+      setState(() {
+        _racesLoading = false;
+        _racesFailed = true;
+      });
+    }
+  }
+
   void _retry() {
     if (_routesFailed) unawaited(_loadRoutes());
+    if (_racesFailed) unawaited(_loadRaces());
     if (_parksFailed) unawaited(_loadParks());
     if (_segmentsFailed) unawaited(_loadSegments());
   }
@@ -484,11 +599,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool get _loading =>
       _bounds == null ||
       (_layers.contains(MapLayerId.routes) && _routesLoading) ||
+      (_layers.contains(MapLayerId.races) && _racesLoading) ||
       (_layers.contains(MapLayerId.parks) && _parksLoading) ||
       (_layers.contains(MapLayerId.segments) && _segmentsLoading);
 
   bool get _failed =>
       (_layers.contains(MapLayerId.routes) && _routesFailed) ||
+      (_layers.contains(MapLayerId.races) && _racesFailed) ||
       (_layers.contains(MapLayerId.parks) && _parksFailed) ||
       (_layers.contains(MapLayerId.segments) && _segmentsFailed);
 
@@ -520,6 +637,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
         if (inBounds(p.lat, p.lng, bounds)) out.add(p);
       }
     }
+    if (_layers.contains(MapLayerId.races)) {
+      for (final r in _races) {
+        out.add(ExploreRaceItem(r));
+      }
+    }
     if (_layers.contains(MapLayerId.segments)) {
       for (final s in _segments ?? const <ExploreSegmentItem>[]) {
         if (inBounds(s.lat, s.lng, bounds) &&
@@ -534,16 +656,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void _setLayers(List<MapLayerId> next) {
     final routesOn = !_layers.contains(MapLayerId.routes) &&
         next.contains(MapLayerId.routes);
+    final racesOn = !_layers.contains(MapLayerId.races) &&
+        next.contains(MapLayerId.races);
     setState(() => _layers = next);
     _ensureCatalogues();
     if (routesOn) unawaited(_loadRoutes());
+    if (racesOn) unawaited(_loadRaces());
   }
 
   void _setFacets(MapFacets next) {
     if (next == _facets) return;
     final reread = next.lens != _facets.lens || next.distance != _facets.distance;
+    final officialChanged =
+        (next.lens == 'official') != (_facets.lens == 'official');
     setState(() => _facets = next);
-    if (reread) unawaited(_loadRoutes());
+    if (reread && _layers.contains(MapLayerId.routes)) unawaited(_loadRoutes());
+    if (officialChanged && _layers.contains(MapLayerId.races)) {
+      unawaited(_loadRaces());
+    }
   }
 
   void _claim() => _moved = true;
@@ -686,6 +816,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       title: switch (c.first.layer) {
         MapLayerId.routes => l10n.exploreMapWhichRoute,
         MapLayerId.parks => l10n.exploreWhichPark,
+        MapLayerId.races => l10n.exploreMapWhichRace,
         _ => l10n.exploreMapWhichSegment,
       },
       items: [
@@ -738,6 +869,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         api: widget.apiClient,
         parks: [for (final p in _parks ?? const <ExploreParkItem>[]) p.listing],
         coursesByPark: _coursesByPark,
+        ticked: _tickedParks,
         search: _parksSearch,
         onSearch: (_) {},
       ),
@@ -760,6 +892,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
         nav.push(MaterialPageRoute<void>(
           settings: ScreenName.park.settings,
           builder: (_) => ParkScreen(api: api, listing: item.listing),
+        ));
+      case ExploreRaceItem():
+        nav.push(MaterialPageRoute<void>(
+          settings: ScreenName.raceDetail.settings,
+          builder: (_) => RaceDetailScreen(
+            service: RaceService(api: api),
+            listingId: item.id,
+          ),
         ));
       case ExploreSegmentItem():
         nav.push(MaterialPageRoute<void>(
@@ -813,8 +953,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
   String _layerLabel(AppLocalizations l10n, MapLayerId id) => switch (id) {
         MapLayerId.routes => l10n.exploreLayerRoutes,
         MapLayerId.parks => l10n.parksTitle,
+        MapLayerId.races => l10n.exploreLayerRaces,
         MapLayerId.segments => l10n.exploreLayerSegments,
-        MapLayerId.races || MapLayerId.heat => id.name,
+        MapLayerId.heat => id.name,
+      };
+
+  String? _layerNote(AppLocalizations l10n, MapLayerId id) => switch (id) {
+        MapLayerId.routes => l10n.exploreLayerRoutesNote,
+        MapLayerId.parks => l10n.exploreLayerParksNote,
+        MapLayerId.races => l10n.exploreLayerRacesNote,
+        MapLayerId.segments => l10n.exploreLayerSegmentsNote,
+        MapLayerId.heat => null,
+      };
+
+  /// The glyph a layer's pins and rows carry beside its colour, where the
+  /// colour alone would be the only thing telling two layers apart.
+  IconData? _layerGlyph(MapLayerId id) => switch (id) {
+        MapLayerId.races => Icons.flag_outlined,
+        _ => null,
       };
 
   /// "12.50 km · 80 m ↑ · Trail". Every space inside a fact is non-breaking,
@@ -837,12 +993,30 @@ class _ExploreScreenState extends State<ExploreScreen> {
           l10n.parksCourseCount(courseCount),
           regionName(listing.park.regionCode),
         ].join(' · '),
+      ExploreRaceItem(:final race) => [
+          if (_raceDay(race.raceDate) case final day?)
+            glued(formatDateMed(day, localeToTag(Localizations.localeOf(context)))),
+          if (race.distanceM case final d? when d > 0)
+            glued(UnitFormat.distance(d.toDouble(), unit)),
+          if (race.locationLabel case final l? when l.trim().isNotEmpty) l,
+        ].join(' · '),
     };
   }
 
-  Color _layerColour(ColorScheme scheme, MapLayerId id) => switch (id) {
+  /// A race's `YYYY-MM-DD` as a local calendar day, so the day shown is the
+  /// race's own in every zone.
+  static DateTime? _raceDay(String iso) {
+    final d = DateTime.tryParse(iso);
+    return d == null ? null : DateTime(d.year, d.month, d.day);
+  }
+
+  /// Races wear web's violet (`mapLayerColour('races')`, the pinned-line
+  /// rung), held to the basemap's contrast floor like the other map lines.
+  Color _layerColour(ColorScheme scheme, MapLayerId id, {required bool dark}) =>
+      switch (id) {
         MapLayerId.routes => scheme.primary,
         MapLayerId.parks => scheme.tertiary,
+        MapLayerId.races => mapPinnedLine(darkBasemap: dark),
         _ => scheme.secondary,
       };
 
@@ -886,6 +1060,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       onReset: () => _setFacets(anyFacets),
       builder: (sheetContext, setSheet) {
         final theme = Theme.of(sheetContext);
+        final dark = currentBasemapIsDark(context);
         Widget group(String heading, List<Widget> chips) => Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.md),
               child: Column(
@@ -918,6 +1093,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     MapLayerSwitch(
                       id: id.name,
                       label: _layerLabel(l10n, id),
+                      note: _layerNote(l10n, id),
+                      colour: _layerColour(theme.colorScheme, id, dark: dark),
                       on: _layers.contains(id),
                     ),
                 ],
@@ -988,7 +1165,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
       search: (q) async {
         final needle = q.trim().toLowerCase();
         final hits = <({String id, String name, String meta})>[];
-        for (final item in _catalogueItems) {
+        for (final item in [
+          ..._catalogueItems,
+          if (_layers.contains(MapLayerId.races))
+            for (final r in _races) ExploreRaceItem(r),
+        ]) {
           if (item.name.toLowerCase().contains(needle)) {
             found[item.id] = item;
             hits.add((id: item.id, name: item.name, meta: _stats(l10n, item)));
@@ -1033,30 +1214,34 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (item != null) await _select(item, frame: true);
   }
 
-  /// The closest route to the map's centre, asked once per empty view.
+  /// The closest route and race to the map's centre, asked once per empty
+  /// view.
   void _askNearest() {
     final api = widget.apiClient;
     final center = _center;
-    if (api == null || center == null || !_layers.contains(MapLayerId.routes)) {
-      return;
-    }
-    final asked = _nearestFor;
-    if (asked != null && asked.lat == center.lat && asked.lng == center.lng) {
-      return;
-    }
-    _nearestFor = center;
+    final layers = [
+      if (_layers.contains(MapLayerId.routes)) 'routes',
+      if (_layers.contains(MapLayerId.races)) 'races',
+    ];
+    if (api == null || center == null || layers.isEmpty) return;
     final band = distanceBucketBounds(_facets.distance, widget.preferences.useMiles);
+    // What is asked depends on the layers, the lens and the band as well as
+    // the place, so turning Races on over the same empty view asks again.
+    final key = '${center.lat},${center.lng}|${layers.join(',')}|'
+        '${_facets.lens}|${band.min}-${band.max}';
+    if (_nearestFor == key) return;
+    _nearestFor = key;
     unawaited(() async {
       try {
         final hits = await api.fetchExploreNearest(
           lat: center.lat,
           lng: center.lng,
-          layers: const ['routes'],
+          layers: layers,
           filter: _facets.lens,
           distMin: band.min,
           distMax: band.max,
         );
-        if (!mounted || _nearestFor != center) return;
+        if (!mounted || _nearestFor != key) return;
         setState(() => _nearest = hits);
       } catch (e) {
         debugPrint('explore nearest read failed: ${safeErrorLabel(e)}');
@@ -1092,13 +1277,18 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   List<Widget> _emptySlivers(AppLocalizations l10n, ThemeData theme) {
     final center = _center;
+    final dark = currentBasemapIsDark(context);
     final unit = widget.preferences.unit;
     final rows = <Widget>[];
     void nearest(String label, String name, double distanceM, MapLayerId layer,
         VoidCallback onTap) {
       rows.add(ListTile(
         key: ValueKey('explore-nearest-${layer.name}'),
-        leading: _LayerDot(colour: _layerColour(theme.colorScheme, layer)),
+        leading: _LayerDot(
+          colour: _layerColour(theme.colorScheme, layer, dark: dark),
+          glyph: _layerGlyph(layer),
+          ink: mapBoxInk(darkBasemap: dark),
+        ),
         title: Text(name),
         subtitle: Text('$label · ${UnitFormat.distance(distanceM, unit)}'),
         onTap: onTap,
@@ -1106,8 +1296,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
 
     if (center != null) {
-      if (_layers.contains(MapLayerId.routes)) {
+      if (_layers.contains(MapLayerId.routes) ||
+          _layers.contains(MapLayerId.races)) {
         _askNearest();
+      }
+      if (_layers.contains(MapLayerId.routes)) {
         for (final h in _nearest) {
           if (h.layer != 'routes') continue;
           nearest(l10n.exploreNearestRoute, h.name, h.distanceM, MapLayerId.routes,
@@ -1119,6 +1312,23 @@ class _ExploreScreenState extends State<ExploreScreen> {
               distanceM: 0,
               surface: '',
               runCount: 0,
+              lat: h.lat,
+              lng: h.lng,
+            ));
+            _moveTo(LatLngPoint(h.lat, h.lng), _pickZoom);
+            unawaited(_select(item));
+          });
+        }
+      }
+      if (_layers.contains(MapLayerId.races)) {
+        for (final h in _nearest) {
+          if (h.layer != 'races') continue;
+          nearest(l10n.exploreNearestRace, h.name, h.distanceM, MapLayerId.races,
+              () {
+            final item = ExploreRaceItem(cm.UpcomingRacePin(
+              id: h.id,
+              name: h.name,
+              raceDate: '',
               lat: h.lat,
               lng: h.lng,
             ));
@@ -1176,6 +1386,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<Widget> _sheetSlivers(AppLocalizations l10n, ThemeData theme,
       SheetState state, List<ExploreItem> inView) {
     final note = _locateNote;
+    final dark = currentBasemapIsDark(context);
     final locate = note == null
         ? null
         : SliverToBoxAdapter(
@@ -1227,9 +1438,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ListTile(
                 key: ValueKey('explore-row-${item.id}'),
                 leading: _LayerDot(
-                    colour: _layerColour(theme.colorScheme, item.layer)),
+                  colour: _layerColour(theme.colorScheme, item.layer, dark: dark),
+                  glyph: _layerGlyph(item.layer),
+                  ink: mapBoxInk(darkBasemap: dark),
+                ),
                 title: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text(_stats(l10n, item)),
+                trailing: _done(item)
+                    ? Icon(
+                        Icons.check_circle,
+                        key: ValueKey('explore-row-done-${item.id}'),
+                        color: theme.colorScheme.primary,
+                        semanticLabel: l10n.collectionsUnitDone,
+                      )
+                    : null,
                 onTap: () => _select(item),
               ),
             ..._showAllRows(l10n),
@@ -1275,6 +1497,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
             label: Text(l10n.exploreOpenPark),
           ),
         ],
+      ExploreRaceItem() => [
+          FilledButton.icon(
+            key: const ValueKey('explore-card-open-race'),
+            onPressed: () => _openItem(item),
+            icon: const Icon(Icons.flag_outlined),
+            label: Text(l10n.exploreOpenRace),
+          ),
+          OutlinedButton(
+            key: const ValueKey('explore-card-zoom'),
+            onPressed: () => _moveTo(LatLngPoint(item.lat, item.lng), _pickZoom),
+            child: Text(l10n.exploreZoomTo),
+          ),
+        ],
       ExploreSegmentItem() => [
           FilledButton.icon(
             key: const ValueKey('explore-card-open-segment'),
@@ -1288,6 +1523,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       key: ValueKey('explore-card-${item.id}'),
       name: item.name,
       official: item is ExploreRouteItem && item.pin.official,
+      done: _done(item),
       stats: _stats(l10n, item),
       onClose: _close,
       actions: actions,
@@ -1337,7 +1573,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
           final markers = <Marker>[];
           for (final layer in _layers) {
             final items = [for (final i in inView) if (i.layer == layer) i];
-            final colour = _layerColour(theme.colorScheme, layer);
+            final colour =
+                _layerColour(theme.colorScheme, layer, dark: darkBasemap);
+            final glyph = _layerGlyph(layer);
             for (final c in clusterPins<ExploreItem>(
               items: items,
               latOf: (i) => i.lat,
@@ -1349,6 +1587,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
               radiusPx: _clusterRadiusPx,
             )) {
               final isSelected = !c.isCluster && c.first.id == selected?.id;
+              final done = !c.isCluster && _done(c.first);
+              final tick = done
+                  ? Icon(
+                      Icons.check,
+                      key: ValueKey('explore-pin-done-${c.first.id}'),
+                      size: isSelected ? 18 : 14,
+                      color: theme.colorScheme.onTertiary,
+                    )
+                  : glyph == null
+                      ? null
+                      : Icon(
+                          glyph,
+                          key: ValueKey('explore-pin-glyph-${c.first.id}'),
+                          size: isSelected ? 16 : 13,
+                          color: isSelected
+                              ? theme.colorScheme.onTertiary
+                              : mapBoxInk(darkBasemap: darkBasemap),
+                        );
               markers.add(Marker(
                 point: LatLng(c.lat, c.lng),
                 width: 48,
@@ -1358,9 +1614,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         excludeSemantics: true,
                         onTap: () => _onTapCluster(c),
                         button: true,
-                        label: layer == MapLayerId.routes
-                            ? l10n.heatmapRouteCount(c.count)
-                            : '${c.count}',
+                        label: switch (layer) {
+                          MapLayerId.routes => l10n.heatmapRouteCount(c.count),
+                          MapLayerId.races => l10n.exploreRaceCount(c.count),
+                          _ => '${c.count}',
+                        },
                         child: GestureDetector(
                           key: ValueKey('explore-cluster-${c.first.id}'),
                           behavior: HitTestBehavior.opaque,
@@ -1388,16 +1646,32 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     : Semantics(
                         button: true,
                         selected: isSelected,
-                        label: c.first.name,
+                        label: done
+                            ? formatList(
+                                l10n, [c.first.name, l10n.collectionsUnitDone],
+                                kind: ListKind.plain)
+                            : layer == MapLayerId.races
+                                ? formatList(
+                                    l10n, [c.first.name, l10n.exploreTagRace],
+                                    kind: ListKind.plain)
+                                : c.first.name,
                         child: GestureDetector(
                           key: ValueKey('explore-pin-${c.first.id}'),
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _onTapCluster(c),
                           child: isSelected
-                              ? _Dot(size: 28, color: theme.colorScheme.tertiary)
+                              ? _Dot(
+                                  size: 28,
+                                  color: theme.colorScheme.tertiary,
+                                  child: tick,
+                                )
                               : Opacity(
                                   opacity: selected != null ? 0.4 : 1,
-                                  child: _Dot(size: 20, color: colour),
+                                  child: _Dot(
+                                    size: done || glyph != null ? 24 : 20,
+                                    color: colour,
+                                    child: tick,
+                                  ),
                                 ),
                         ),
                       ),
@@ -1557,9 +1831,11 @@ class _CardBackState extends State<_CardBack> {
 }
 
 class _LayerDot extends StatelessWidget {
-  const _LayerDot({required this.colour});
+  const _LayerDot({required this.colour, this.glyph, this.ink});
 
   final Color colour;
+  final IconData? glyph;
+  final Color? ink;
 
   @override
   Widget build(BuildContext context) => SizedBox(
@@ -1567,9 +1843,11 @@ class _LayerDot extends StatelessWidget {
         height: 24,
         child: Center(
           child: Container(
-            width: 14,
-            height: 14,
+            width: glyph == null ? 14 : 22,
+            height: glyph == null ? 14 : 22,
+            alignment: Alignment.center,
             decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
+            child: glyph == null ? null : Icon(glyph, size: 14, color: ink),
           ),
         ),
       );

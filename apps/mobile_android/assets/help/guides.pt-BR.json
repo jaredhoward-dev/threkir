@@ -3832,12 +3832,12 @@
         "blocks": [
           {
             "type": "p",
-            "text": "No fim de [[route:/collections|Coleções de parques]], **Parques perto de você** lista os parques com percurso mais próximos de um lugar que o app já conhece. Na web, selecione **Usar minha localização** e o navegador pede a posição; no app, a lista parte da última vista do mapa que você olhou ou de uma localização que o app já tem, sem perguntar. Escolha depois um raio sob **Em um raio de**: 25, 50, 100 ou 200 km. Cada parque leva à sua página e mostra a que distância fica."
+            "text": "No fim de [[route:/collections|Coleções de parques]], **Parques perto de você** lista os parques com percurso mais próximos de um lugar. Na web, selecione **Usar minha localização** e o navegador pede a posição, ou digite uma cidade ou CEP em **Cidade ou CEP** e escolha um dos lugares oferecidos; só são oferecidos lugares com um parque ao alcance. No app, a lista parte da última vista do mapa que você olhou ou de uma localização que o app já tem, sem perguntar. Escolha depois um raio sob **Em um raio de**: 25, 50, 100 ou 200 km. Cada parque leva à sua página e mostra a que distância fica."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "A lista é calculada no seu aparelho e o lugar serve só para ordená-la. Ele não é enviado a lugar nenhum e nada fica salvo, por isso não há distintivo para ela e não é uma coleção que você possa marcar."
+            "text": "A lista é calculada no seu aparelho e o lugar serve só para ordená-la. Sua localização não é enviada a lugar nenhum; uma cidade ou CEP que você digitar é buscado no provedor de mapas, como qualquer busca de lugares no app. Nada fica salvo, por isso não há distintivo para ela e não é uma coleção que você possa marcar."
           }
         ]
       }
@@ -3884,7 +3884,7 @@
               "É um contrarrelógio, não uma corrida. A trilha continua aberta a todos e ninguém faz o controle, então siga as regras do parque e dê passagem às outras pessoas na trilha.",
               "Cada página de percurso mostra a distância, o ganho de elevação, o formato, o piso e a dificuldade, de onde veio a linha do percurso e se ele está aberto.",
               "No celular, selecione **Correr este percurso** para abrir o gravador com o percurso carregado e toque em Iniciar quando estiver na linha de largada. Na web, **Ver a rota** abre o percurso como uma rota. Nenhuma das opções aparece enquanto o percurso estiver fechado.",
-              "Em **Como chegar**, na página do percurso, você vê onde estacionar, quando o percurso tem uma nota sobre isso, e as coordenadas da largada e da chegada para copiar. Selecione **Como chegar à largada** para ver o caminho até a linha de largada.",
+              "Em **Como chegar**, na página do percurso, você vê onde estacionar, quando o percurso tem uma nota sobre isso, e as coordenadas da largada e da chegada para copiar. Quando a largada fica a uma curta caminhada de onde você chega, também diz quanto caminhar, e o mapa desenha essa caminhada com uma linha tracejada. Selecione **Como chegar ao estacionamento** (ou **Como chegar à trilha**, quando não há estacionamento conhecido) para ver o caminho até onde a caminhada começa, ou **Como chegar à largada** quando o percurso começa onde você chega.",
               "O **Guia do percurso** na página do percurso mostra a largada, o sentido da corrida e as principais conversões na ordem, com o nome da trilha. Selecione **Mostrar todas as etapas** para ver cada etapa, com as pontes, vaus, estradas a atravessar, mudanças de piso e subidas. Ele é feito a partir de dados do mapa; enquanto ninguém o conferir no parque, isso aparece acima da lista. O mesmo guia vai no arquivo GPX do percurso."
             ]
           },

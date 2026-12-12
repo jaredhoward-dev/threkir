@@ -71,6 +71,12 @@ export const MAP_ARROW_OUTLINE = '#FFFFFF';
 /// the stock zoom and compass glyphs.
 export const MAP_CONTROL_INK = '#333333';
 
+/// The reader's own place on a map: the dot Where I am leaves, ringed in
+/// `MAP_ARROW_OUTLINE` and edged in `MAP_ARROW_INK`, because the blue alone
+/// is 2.8:1 on the light basemap's water and the white ring less.
+/// Twin of mobile's `ReaderPlaceDot.dotColour`.
+export const MAP_READER_PLACE = '#1A73E8';
+
 /// Transient amber accent — the selected-segment highlight, the animated
 /// replay trace, and a coarse (privacy-clipped) last-seen position. Twin of
 /// mobile's `mapAccentColour`, same two rungs.

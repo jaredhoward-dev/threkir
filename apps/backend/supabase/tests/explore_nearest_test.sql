@@ -12,7 +12,7 @@
 -- and other suites' rows, so the nearest of each is always one of these.
 
 begin;
-select plan(9);
+select plan(11);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('0e510000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'en-owner@en.local', '', now(), now())
@@ -101,6 +101,28 @@ select is(
   (select id from explore_nearest(-60.00, -130.00, array['routes'])),
   '0e512222-0000-0000-0000-000000000005'::uuid,
   'a private route is never the closest'
+);
+
+-- 10-11. The Official lens names only a race an official organiser claims,
+-- as the in-view races under that lens are (decisions § 2949).
+select is(
+  (select count(*)::int from explore_nearest(-60.00, -130.00, array['races'], 'official')),
+  0,
+  'under the Official lens a race no official organiser claims is not the closest'
+);
+insert into clubs (id, owner_id, name, slug, is_public)
+values ('0e514444-0000-0000-0000-000000000001', '0e510000-0000-0000-0000-000000000001',
+        'Southern Org', 'en-southern-org', true);
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
+update clubs set is_verified = true where id = '0e514444-0000-0000-0000-000000000001';
+reset role;
+update race_listings set organiser_club_id = '0e514444-0000-0000-0000-000000000001'
+ where id = '0e513333-0000-0000-0000-000000000003';
+select is(
+  (select id from explore_nearest(-60.00, -130.00, array['races'], 'official')),
+  '0e513333-0000-0000-0000-000000000003'::uuid,
+  'once a verified public organiser claims it, the Official lens names it'
 );
 
 -- 8-9. A logged-out caller reads it.

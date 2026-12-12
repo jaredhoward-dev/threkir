@@ -2335,6 +2335,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runFollowing => 'FOLGT';
 
   @override
+  String get runCourseLoaded => 'Strecke geladen und bereit zum Laufen.';
+
+  @override
   String get runClearRouteTooltip => 'Route entfernen';
 
   @override
@@ -5341,6 +5344,17 @@ class AppLocalizationsDe extends AppLocalizations {
       locale: localeName,
       other: '$count Routen',
       one: '$count Route',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreRaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Rennen',
+      one: '$count Rennen',
     );
     return '$_temp0';
   }
@@ -25022,6 +25036,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreLayerRoutes => 'Routen';
 
   @override
+  String get exploreLayerRaces => 'Rennen';
+
+  @override
+  String get exploreTagRace => 'Rennen';
+
+  @override
   String get exploreLayerSegments => 'Segmente';
 
   @override
@@ -25029,6 +25049,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreShowOnMap => 'Auf der Karte anzeigen';
+
+  @override
+  String get exploreLayerRoutesNote =>
+      'Öffentliche Strecken von Läuferinnen und Läufern';
+
+  @override
+  String get exploreLayerParksNote =>
+      'Zeitgemessene Strecken mit Saisonranglisten';
+
+  @override
+  String get exploreLayerRacesNote => 'Anstehende Rennen mit Ort';
+
+  @override
+  String get exploreLayerSegmentsNote =>
+      'Zeitgemessene Abschnitte mit Bestenlisten';
 
   @override
   String exploreInView(int count) {
@@ -25065,6 +25100,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreNearestPark => 'Nächster Park';
 
   @override
+  String get exploreNearestRace => 'Nächstes Rennen';
+
+  @override
   String get exploreNearestSegment => 'Nächstes Segment';
 
   @override
@@ -25078,6 +25116,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreOpenSegment => 'Segment öffnen';
+
+  @override
+  String get exploreOpenRace => 'Rennseite';
+
+  @override
+  String get exploreZoomTo => 'Heranzoomen';
 
   @override
   String get exploreWhichPark => 'Welcher Park?';
@@ -25144,6 +25188,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreMapWhichRoute => 'Welche Route?';
+
+  @override
+  String get exploreMapWhichRace => 'Welches Rennen?';
 
   @override
   String get exploreMapWhichSegment => 'Welches Segment?';
@@ -25630,4 +25677,23 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreYourPlace => 'Dein Standort';
+
+  @override
+  String get parksEndsGetDirectionsCarPark => 'Weg zum Parkplatz';
+
+  @override
+  String get parksEndsGetDirectionsTrail => 'Weg zum Anfang des Wegs';
+
+  @override
+  String parksWalkInFromCarPark(String distance) {
+    return 'Parke auf dem Parkplatz und geh dann vom Anfang des Wegs $distance den Weg entlang bis zum Start.';
+  }
+
+  @override
+  String parksWalkInFromTrail(String distance) {
+    return 'Geh vom Anfang des Wegs $distance den Weg entlang bis zum Start.';
+  }
+
+  @override
+  String get parksLegendWalkIn => 'Fußweg zum Start';
 }

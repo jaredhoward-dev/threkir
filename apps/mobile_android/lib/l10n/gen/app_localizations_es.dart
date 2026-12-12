@@ -2328,6 +2328,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runFollowing => 'SIGUIENDO';
 
   @override
+  String get runCourseLoaded => 'Recorrido cargado y listo para correr.';
+
+  @override
   String get runClearRouteTooltip => 'Quitar ruta';
 
   @override
@@ -5327,6 +5330,17 @@ class AppLocalizationsEs extends AppLocalizations {
       locale: localeName,
       other: '$count rutas',
       one: '$count ruta',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreRaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carreras',
+      one: '$count carrera',
     );
     return '$_temp0';
   }
@@ -25022,6 +25036,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get exploreLayerRoutes => 'Rutas';
 
   @override
+  String get exploreLayerRaces => 'Carreras';
+
+  @override
+  String get exploreTagRace => 'Carrera';
+
+  @override
   String get exploreLayerSegments => 'Segmentos';
 
   @override
@@ -25029,6 +25049,21 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exploreShowOnMap => 'Mostrar en el mapa';
+
+  @override
+  String get exploreLayerRoutesNote =>
+      'Rutas públicas compartidas por corredores';
+
+  @override
+  String get exploreLayerParksNote =>
+      'Recorridos cronometrados con clasificaciones de temporada';
+
+  @override
+  String get exploreLayerRacesNote => 'Próximas carreras con ubicación';
+
+  @override
+  String get exploreLayerSegmentsNote =>
+      'Tramos cronometrados con clasificaciones';
 
   @override
   String exploreInView(int count) {
@@ -25065,6 +25100,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get exploreNearestPark => 'Parque más cercano';
 
   @override
+  String get exploreNearestRace => 'Carrera más cercana';
+
+  @override
   String get exploreNearestSegment => 'Segmento más cercano';
 
   @override
@@ -25078,6 +25116,12 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exploreOpenSegment => 'Abrir segmento';
+
+  @override
+  String get exploreOpenRace => 'Página de la carrera';
+
+  @override
+  String get exploreZoomTo => 'Acercar';
 
   @override
   String get exploreWhichPark => '¿Qué parque?';
@@ -25144,6 +25188,9 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exploreMapWhichRoute => '¿Qué ruta?';
+
+  @override
+  String get exploreMapWhichRace => '¿Qué carrera?';
 
   @override
   String get exploreMapWhichSegment => '¿Qué segmento?';
@@ -25624,4 +25671,23 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exploreYourPlace => 'Tu ubicación';
+
+  @override
+  String get parksEndsGetDirectionsCarPark => 'Cómo llegar al aparcamiento';
+
+  @override
+  String get parksEndsGetDirectionsTrail => 'Cómo llegar al sendero';
+
+  @override
+  String parksWalkInFromCarPark(String distance) {
+    return 'Aparca en el aparcamiento y, desde el inicio del sendero, camina $distance por él hasta la salida.';
+  }
+
+  @override
+  String parksWalkInFromTrail(String distance) {
+    return 'Desde el inicio del sendero, camina $distance por él hasta la salida.';
+  }
+
+  @override
+  String get parksLegendWalkIn => 'Camino a pie hasta la salida';
 }

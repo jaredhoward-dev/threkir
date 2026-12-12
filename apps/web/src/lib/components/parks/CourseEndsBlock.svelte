@@ -3,7 +3,7 @@
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { formatLatLng, type CourseEnds } from '#lib/parks/park_courses.ts';
 	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
-	import type { CourseWalkIn } from '#lib/parks/walk_in.ts';
+	import { courseDirections, WALK_DIRECTIONS_LABEL, type CourseWalkIn } from '#lib/parks/walk_in.ts';
 	import { formatShortDistance } from '#lib/format/short_distance.ts';
 	import { getUnit } from '#lib/format/units.svelte.ts';
 
@@ -47,6 +47,8 @@
 			: [{ which: 'startFinish', point: ends.start }],
 	);
 
+	const directions = $derived(courseDirections(ends.start, walkIn));
+
 	let copied = $state<Which | null>(null);
 	let failed = $state<Which | null>(null);
 
@@ -82,13 +84,13 @@
 		class:btn-primary={primary}
 		class:btn-outline={!primary}
 		class:btn-sm={!primary}
-		href={mapsStartUrl('google', walkIn?.arriveAt ?? ends.start)}
+		href={mapsStartUrl('google', directions.to)}
 		target="_blank"
 		rel="noopener noreferrer"
 		data-testid="{testidPrefix}-ends-get-directions"
 	>
 		<span class="material-symbols" aria-hidden="true">directions</span>
-		{m(walkIn ? (walkIn.carPark ? 'parks.endsGetDirectionsCarPark' : 'parks.endsGetDirectionsTrail') : 'parks.endsGetDirections')}
+		{m(directions.end === 'start' ? 'parks.endsGetDirections' : WALK_DIRECTIONS_LABEL[directions.end])}
 	</a>
 	<ul>
 		{#each rows as { which, point } (which)}

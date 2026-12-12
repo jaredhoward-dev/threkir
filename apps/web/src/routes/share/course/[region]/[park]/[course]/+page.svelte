@@ -12,6 +12,7 @@
 	import CourseEndsBlock from '#lib/components/parks/CourseEndsBlock.svelte';
 	import ParkCourseRouteGuide from '#lib/components/parks/ParkCourseRouteGuide.svelte';
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
+	import CollectionsPartOf from '#lib/components/parks/CollectionsPartOf.svelte';
 	import { courseEnds, courseOffersWayfinding, parkKindOf, regionName } from '#lib/parks/park_courses.ts';
 	import { DIFFICULTY_LABEL, SHAPE_LABEL, courseCredit, labelKey } from '#lib/parks/park_labels.ts';
 	import { courseLapsChip, courseShapeShown } from '#lib/parks/park_course_distance.ts';
@@ -44,6 +45,11 @@
 	let track = $derived<TrackPoint[]>(
 		(course?.segment.waypoints ?? []).map((w) => ({ lat: w.lat, lng: w.lng, ele: w.ele ?? undefined })),
 	);
+	// The park's collections, named with their size: the lookup reads no
+	// ticks, so a signed-in reader sees the same line as the index does.
+	let partOf = $derived(
+		(course?.collections ?? []).map((c) => ({ slug: c.slug, title: c.title, total: c.units, done: null })),
+	);
 	let distanceLabel = $derived(course ? fmtCourseDistance(course.segment.distance_m) : '');
 	const shapeKey = $derived(courseShapeShown(course?.course_shape) ? labelKey(SHAPE_LABEL, course?.course_shape) : null);
 	const laps = $derived(courseLapsChip(course?.laps));
@@ -55,9 +61,10 @@
 	// lines, and a course's line ends on their centres). A closed course
 	// invites nobody to it.
 	const ends = $derived(course && courseOffersWayfinding(course.status) ? courseEnds({ line: track }) : null);
+	const walkIn = $derived(ends ? (course?.walk_in ?? null) : null);
 	// Checkpoints are not on the public lookup, so this key names only what
 	// the share map draws: the start and finish, the distance badges and the
-	// direction arrows.
+	// direction arrows, and the walk to the start when the course has one.
 	const legendItems = $derived.by<ParkMapLegendItem[]>(() => {
 		const items: ParkMapLegendItem[] = startFinishShareSpot({ line: track })
 			? [{ kind: 'startFinish', label: m('parks.legendStartFinish') }]
@@ -65,6 +72,7 @@
 					{ kind: 'start', label: m('parks.legendStart') },
 					{ kind: 'finish', label: m('parks.legendFinish') },
 				];
+		if (walkIn) items.push({ kind: 'walkIn', label: m('parks.legendWalkIn') });
 		const unitM = getUnit() === 'mi' ? 1609.344 : 1000;
 		if ((course?.segment.distance_m ?? 0) >= unitM) {
 			items.push({
@@ -118,6 +126,11 @@
 			<p class="kicker">{m('shareCourse.subtitle')}</p>
 			<h1>{course.segment.name}</h1>
 			<p class="host">{course.park.name} · {regionName(course.park.region_code)}</p>
+			{#if partOf.length > 0}
+				<div class="part-of-slot">
+					<CollectionsPartOf items={partOf} testid="share-course-part-of" />
+				</div>
+			{/if}
 			{#if course.status === 'closed'}
 				<p class="closed-banner" role="status" data-testid="share-course-closed">
 					{m('parks.closedBanner')}
@@ -168,7 +181,7 @@
 		<section class="content">
 			{#if mounted && track.length >= 2}
 				<div class="map-container">
-					<RunMap {track} requireExplicitConsent hoverIdx={chartHoverIdx} />
+					<RunMap {track} requireExplicitConsent hoverIdx={chartHoverIdx} walkIn={walkIn?.line ?? null} />
 				</div>
 				<ParkMapLegend items={legendItems} testid="share-course-legend" />
 			{/if}
@@ -185,6 +198,7 @@
 							? { text: course.route_guide.gettingThere, lang: course.route_guide.lang }
 							: null}
 						primary
+						{walkIn}
 						testidPrefix="share-course"
 					/>
 				</div>
@@ -278,6 +292,9 @@
 		font-size: 0.9rem;
 		color: var(--color-text-secondary);
 		margin: 0 0 var(--space-md);
+	}
+	.part-of-slot {
+		margin: calc(-1 * var(--space-sm)) 0 var(--space-md);
 	}
 	.closed-banner {
 		max-width: 34rem;

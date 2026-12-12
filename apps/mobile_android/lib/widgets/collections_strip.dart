@@ -17,7 +17,13 @@ import '../screens/collections_screen.dart';
 class CollectionsStrip extends StatefulWidget {
   final ApiClient api;
 
-  const CollectionsStrip({super.key, required this.api});
+  /// The reader's ticks, read once by the section that also ticks its park
+  /// cards with them (decisions § 2945). Null while that read is out or after
+  /// it failed: each chip then shows its title alone rather than a count
+  /// that would read as "none done".
+  final List<ParkCollectionTickRow>? ticks;
+
+  const CollectionsStrip({super.key, required this.api, required this.ticks});
 
   @override
   State<CollectionsStrip> createState() => _CollectionsStripState();
@@ -26,8 +32,6 @@ class CollectionsStrip extends StatefulWidget {
 class _CollectionsStripState extends State<CollectionsStrip> {
   List<ParkCollection> _collections = const [];
   List<ParkCollectionUnitRow> _units = const [];
-  List<ParkCollectionTickRow> _ticks = const [];
-  bool _ticksFailed = false;
   bool _ready = false;
 
   @override
@@ -42,20 +46,10 @@ class _CollectionsStripState extends State<CollectionsStrip> {
         widget.api.fetchParkCollections(),
         widget.api.fetchParkCollectionUnits(),
       ]);
-      var ticks = const <ParkCollectionTickRow>[];
-      var ticksFailed = false;
-      try {
-        ticks = await widget.api.fetchParkCollectionTicks();
-      } catch (e) {
-        debugPrint('collections strip: ticks failed: $e');
-        ticksFailed = true;
-      }
       if (!mounted) return;
       setState(() {
         _collections = results[0] as List<ParkCollection>;
         _units = results[1] as List<ParkCollectionUnitRow>;
-        _ticks = ticks;
-        _ticksFailed = ticksFailed;
         _ready = true;
       });
     } catch (e) {
@@ -88,6 +82,7 @@ class _CollectionsStripState extends State<CollectionsStrip> {
   Widget build(BuildContext context) {
     if (!_ready || _collections.isEmpty) return const SizedBox.shrink();
     final l10n = AppLocalizations.of(context);
+    final ticks = widget.ticks;
     return SingleChildScrollView(
       key: const Key('collections-strip'),
       scrollDirection: Axis.horizontal,
@@ -98,9 +93,9 @@ class _CollectionsStripState extends State<CollectionsStrip> {
             ActionChip(
               key: Key('collections-strip-${c.slug}'),
               avatar: const Icon(Icons.park_outlined, size: 18),
-              label: Text(_ticksFailed
+              label: Text(ticks == null
                   ? c.title
-                  : '${c.title} · ${_progress(l10n, c)}'),
+                  : '${c.title} · ${_progress(l10n, c, ticks)}'),
               onPressed: () => _open(c),
             ),
             const SizedBox(width: 8),
@@ -115,8 +110,12 @@ class _CollectionsStripState extends State<CollectionsStrip> {
     );
   }
 
-  String _progress(AppLocalizations l10n, ParkCollection c) {
-    final p = progressFromRows(c.id, _units, _ticks);
+  String _progress(
+    AppLocalizations l10n,
+    ParkCollection c,
+    List<ParkCollectionTickRow> ticks,
+  ) {
+    final p = progressFromRows(c.id, _units, ticks);
     return l10n.collectionsProgress(p.done, p.total);
   }
 }

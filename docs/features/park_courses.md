@@ -44,7 +44,7 @@ decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); and a run that follows no course finds one whose start box it leaves (`fetchParkCoursesStartingIn`, a 400 m box on the start line) and says "Timing started: {course}". See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
-| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. The pointer is a straight line: the walk from the car park is not stored, which #1584 tracks | Shipped, Android + iOS; web records no runs |
+| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
@@ -102,7 +102,7 @@ decisions § 2383.
 | **Mount Vernon Trail: Belle Haven 5 km and Roosevelt Island 10 km out and back, Gravelly Point to Fort Hunt half point to point, and Roosevelt Island marathon out and back** (NPS `gwmp`, `kind` trail; issue #1432): built from OSM route relation 1161688 under `scripts/parks/catalogue/us-va/mount-vernon-trail/`. OSM routes the trail along about 1.6 km of Old Town Alexandria streets and about 400 m of Northdown Road and Alexandria Avenue, listed as `road_connectors` (decisions § 2651). The 5K is an out-and-back from Belle Haven rather than the issue's Belle Haven to Chadwick Avenue, which runs the Northdown Road stretch; the 10K is an out-and-back from 100 m south of the Roosevelt Island lot, turning just south of Gravelly Point about 2 km short of the airport ramp, rather than the issue's Roosevelt Island to Slaters Lane, which the gate held on that ramp's unsignalled crossing and on Slaters Lane having no mapped car park within 800 m; the half finishes about 200 m past the parkway lot near Fort Hunt | **Live** once a backend release loads it, 2 of 4 courses; **held** by the go-live gate: `mvt-gravelly-point-to-fort-hunt-half` (`major_road_crossing`, `road_connector`) and `mvt-roosevelt-island-marathon` (`major_road_crossing`, `road_connector`) |
 | **Huckleberry Trail: York Drive to Merrimac 5 km and Merrimac to Heritage Park 10 km, both point to point** (Blacksburg, Christiansburg and Montgomery County, `kind` trail, paved; issue #1432): built from OSM route relation 9193693 under `scripts/parks/catalogue/us-va/huckleberry-trail/`, every walked way tagged `foot=designated` or `foot=yes` and open on foot per the Friends of the Huckleberry Trail map page. The issue measured the 5K at 4.96 km between lots; the course starts about 60 m north of the trail's Cambria Street crossing by the York Drive access (clear of the road for the start runout) and finishes about 280 m past the Coal Mining Heritage Park lot to make 5.0 km. The 10K starts about 75 m north of the Merrimac Road crossing by the same lot, joins the Huckleberry Trail North and finishes about 300 m past the Glade Road crossing, short of the Heritage Park lot. It crosses ten roads at grade, Prices Fork Road and Heather Drive at a signal; the 5K crosses Merrimac Road. | **Live** once a backend release loads it: both courses pass the go-live gate |
 | **Virginia Creeper Trail: Abingdon half, marathon and 50 km, out and back** (the towns of Abingdon and Damascus on the open section, USFS Mount Rogers NRA past Damascus; `kind` trail, `agency` other; issue #1432): built from OSM route relation 1715009 under `scripts/parks/catalogue/us-va/virginia-creeper-trail/`, both starting 100 m east of the Abingdon trailhead and turning toward Damascus (the half at 10.5 km, the marathon at 21.1 km). Only the open Abingdon to Damascus section is designated: Damascus (from Trestle 16) to Whitetop has been closed since Hurricane Helene and reopens on 2027-03-31, recorded in the park spec's `trail_review` notes (`seasonal_closures` and `access_notes`), which no pipeline step reads; the courses stay on the open section by their geometry. The 50K (Abingdon to Damascus and back) starts 30 m east of the trail's Abingdon end and turns on Trestle 16, 1 m short of its east end: the open trail from the Abingdon end to the far side of Trestle 16 is 25,031 m in OSM, so no other start fits, and the course's dated `seasonal_closures` entry keeps it closed until 2027-03-31 in case the Helene closure, which its sources say runs "from Trestle 16", takes in the trestle (decisions § 2690). At Alvarado (SR 710, about 13.7 km out) OSM maps the trail through the trailhead car park as a parking aisle, a road open to cars, so the marathon's and the 50K's guides carry a 105 m road step there each way (decisions § 2826) | **Live** once a backend release loads it, 2 of 3 courses; **held** by the go-live gate: `creeper-abingdon-50k` (`major_road_crossing`) |
-| **Fall Line Trail: Ashland 5 km and 10 km out and back** (`kind` trail, agency `other`; Town of Ashland, Hanover and Henrico counties; issue #1432): built from OSM route relation 17953307 under `scripts/parks/catalogue/us-va/fall-line-trail/`, every walked way paved and tagged `foot=designated`. Both start on one line 50 m south of the trail's north end in Ashland (by Ashcake Road and Maple Street, beside unnamed OSM car parks about 70 m away) and run south on the Ashland Trolley Line and Hanover Power Line sections; the 5K turns 2.5 km out, between Gwathmey Church Road and Cobbs Road, and the 10K 5 km out, short of the open section's end at Woodman Road. The 10K's route guide names five road crossings each way (Giddy-Up Lane, Maple Street, Gwathmey Church Road, Cobbs Road, Cedar Lane), the 5K's the first three, none a trunk or unsignalled primary road. The open section measures 8.0 km from the start, so a 15K turning at 7.5 km would fit, but 15K is not a catalogue distance (`RACE_DISTANCES_M`; decisions § 2904) | **Live** once a backend release loads it: both courses pass the go-live gate |
+| **Fall Line Trail: Ashland 5 km, 10 km and 15 km out and back** (`kind` trail, agency `other`; Town of Ashland, Hanover and Henrico counties; issue #1432): built from OSM route relation 17953307 under `scripts/parks/catalogue/us-va/fall-line-trail/`, every walked way paved and tagged `foot=designated`. All three start on one line 50 m south of the trail's north end in Ashland (by Ashcake Road and Maple Street, beside unnamed OSM car parks about 70 m away) and run south on the Ashland Trolley Line and Hanover Power Line sections; the 5K turns 2.5 km out, between Gwathmey Church Road and Cobbs Road, the 10K 5 km out, and the 15K 7.5 km out, about 470 m short of the open section's end at Woodman Road. The 10K's route guide names five road crossings each way (Giddy-Up Lane, Maple Street, Gwathmey Church Road, Cobbs Road, Cedar Lane), the 5K's the first three, none a trunk or unsignalled primary road. The 15K's guide adds Holly Hill Road, six crossings each way. The open section measures 8.0 km (snapshot 2026-12-12), so the 15K fits with about 470 m to spare (decisions § 2904, § 2943) | **Live** once a backend release loads it: all three courses pass the go-live gate |
 | **Great Dismal Swamp National Wildlife Refuge: Washington Ditch 10 km out and back** (USFWS, `agency` usfws, the catalogue's first wildlife refuge; Suffolk; issue #1432): built from OSM under `scripts/parks/catalogue/us-va/great-dismal-swamp/` on Washington Ditch Road (ways 20615842, 828685843, 828685844, OSM route relation 11340473, the refuge's Washington Ditch Trail: a dirt and gravel ditch road closed to vehicles, open on foot). Starts at the road's east end by the Washington Ditch entrance and turns 5 km out, about 2 km short of Lake Drummond; the turn is the guide's turnaround step and the fourth checkpoint (decisions § 2655). Refuge hours (sunrise to sunset), the special use permit for organised events and the autumn hunt days are in the park spec's `trail_review` notes (undated, so they close nothing). The 14.5 km Washington Ditch to Lake Drummond and back is not built: it is not a standard race distance | **Staged** by the go-live gate (every course fails: `gds-washington-ditch-10k` (`parking`)) |
 | **Chincoteague National Wildlife Refuge: Wildlife Loop 5 km** (USFWS, `agency` usfws; Accomack County, Assateague Island; issue #1434): built from OSM under `scripts/parks/catalogue/us-va/chincoteague/`. OSM draws the refuge's paved Wildlife Loop as the road Wildlife Drive (`highway=unclassified`, foot and bikes yes, ways 415336977 and 52276225, 4,836 m), not as a path, so the course lists it and the gravel access road from the Wildlife Loop car park (way 75009342) as `road_connectors`, not `designated`: one lap the way the one-way stretch runs, behind a lead-in from the car park, 5.0 km in all and flat. The refuge's hiking page (checked 2026-12-01) opens the loop to hikers and cyclists, and to cars from 3 pm to dusk, and bars pets; the issue's nesting closures and 2-week event permit are in the spec's `trail_review` notes (undated, so they close nothing) | **Staged** by the go-live gate (every course fails: `chincoteague-wildlife-loop-5k` (`road_connector`, `road_share`)) |
 | **Acadia National Park: Carriage Roads 5 km, 10 km, half-marathon distance and marathon distance (2 laps); Schoodic 10 km and half-marathon distance (3 laps)** (NPS `acad`, Mount Desert Island and the Schoodic Peninsula, ME; issue #1542): built from OSM under `scripts/parks/catalogue/us-me/acadia-carriage-roads/` and `us-me/acadia-schoodic/`; the Mount Desert Island courses keep to the NPS carriage roads, leaving out the privately owned ones (decisions § 2729), and the Schoodic courses run on the gravel bike paths (§ 2746); every walked way checked against the NPS Public Trails layer and the Carriage Road User's Map (§ 2730). Gravel, no cars, shared with bikes and horses; entrance pass required | Acadia National Park: Carriage Roads: **Live** once a backend release loads it: all 4 courses pass the go-live gate. Acadia National Park: Schoodic Peninsula: **Live** once a backend release loads it: both courses pass the go-live gate |
@@ -207,9 +207,9 @@ decisions § 2383.
   a course that starts within 20 m of its trailhead and for every trail,
   out-and-back and point-to-point course, which have no lead-in. The build
   writes it (`scripts/parks/lib/walk_in.mjs`), the load stores it, and the
-  course row carries it to any reader. The web course page draws it (see The
-  pages); the phone's course page, the Run tab and the recording map are
-  still owed (#1584).
+  course row carries it to any reader. The web course page, the
+  `/share/course` page, the phone's course page, its Run tab and its
+  recording map draw it (see The pages).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -274,7 +274,9 @@ Every run is scored on the server (decisions § 2392):
   `segments` pair (decisions § 2393).
 - **What.** The owner's stored track, with the smoothed sidecar merged when the
   run names it, exactly the line run detail draws for the owner. Candidates come
-  from `global_segments_in_bbox` (the track's extent padded 50 m). The result is
+  from `global_segments_in_bbox` (the track's extent padded 50 m) plus every
+  segment the run already holds an effort on (`global_segments_held_by_run`,
+  decisions § 2944). The result is
   written by `record_segment_match` as the service role, refused for bytes that
   are no longer stored, and read through the unchanged visibility rule.
 - **The rule: leave the start box, enter the finish box.** A course inherits
@@ -685,7 +687,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
      is not ready yet. It shows here once this run has uploaded and been
      checked."
 - **Scored** is the caller's to say. Web: its own on-view scorer ended for
-  this run and the pass held. `computeGlobalSegmentEffortsForRun` returns
+  this run and the pass held, or the server says its pass has scored the run
+  (`courseTimeScored` in `parks/course_time_line.ts`; see "Web reads the
+  server's answer too" below). `computeGlobalSegmentEffortsForRun` returns
   `{ ok, inserted }`, `RunSegmentEfforts` hands `onscored(runId, ok)` to the
   page whether the pass returned or threw, and the page keeps the outcome with
   the run id the scorer ran for. The phone asks the server
@@ -723,6 +727,25 @@ attempt card either). The owner's run detail now shows one line in that gap.
   unreadable or the pass never ran, where "on its way" would otherwise stay
   for good. The phone reads the answer before the times and attempts it
   vouches for, and only for a run whose hint is `started` or `finished`.
+- **Web reads the server's answer too (decisions § 2933).** The owner's run
+  detail calls `run_park_courses_scored` (`fetchRunParkCoursesScored` in
+  `core/data.ts`) when the page opens, only for a run whose hint is `started`
+  or `finished` (`courseTimeNeedsScoredRead`, the phone's rule), and a yes
+  counts as scored beside the page's own pass. So a run the server has scored
+  shows neither the pending line nor "We could not check your course time"
+  when the page's own pass is slow or fails, and the reader never has to press
+  Retry for a time the server already settled. A yes also has the chips and
+  the attempt cards read again, since what the page read before the answer may
+  predate the server's writes; that replaces the phone's ordering (answer
+  first, then times and attempts) without holding the chips back on every
+  view. A no, a failed read and an answer not yet back all leave the run
+  waiting: a failed read is unknown, logged, and never "scored" or "not
+  scored" (L4). While the line is still up (pending, or could not check) the
+  page asks again every 30 s, at most 20 times, the phone's cadence
+  (`COURSE_TIME_RECHECK_INTERVAL_MS`, `COURSE_TIME_RECHECK_CAP`; a unit test
+  reads the Dart constants and fails when the two drift). Web keeps no
+  24-hour backstop: its own pass runs on every view and ends the pending line
+  either way, held or failed, so the line never promises a time for good.
 - **What a pass that held means.** `ok` is false when a read the efforts
   depend on failed (the run row, the candidates, the checkpoints, the stored
   efforts) or the efforts' own delete or write failed. The bookkeeping is not
@@ -738,7 +761,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   (web `courseReadsLanded` in `parks/course_time_line.ts`; the phone's
   `_timesRead && _attemptsRead`).
 - **A pass that failed (web).** A failed read or write in the scorer is not
-  "nothing matched": while the helper says pending and the pass failed, the
+  "nothing matched": while the helper says pending (so the server has not
+  said the run is scored either) and the pass failed, the
   line reads "We could not check your course time. Try again." with a Retry
   button that runs the pass again (`courseTimeLineView` in
   `parks/course_time_line.ts`, web-only: the phone scores nothing, so the
@@ -762,10 +786,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   about the second. A run saved by crash recovery writes no `course_timing`.
   A run whose track the server cannot read, or whose pass never runs, still
   reads "not ready yet" on the phone for up to 24 hours (the backstop above);
-  the pass records nothing for it, so there is no fact to read. Web run
-  detail still goes by its own on-view scorer and does not read
-  `run_park_courses_scored`: its pass is a fact already, and reading the
-  server's answer there needs the attempts read ordered after it.
+  the pass records nothing for it, so there is no fact to read. On the web
+  such a run whose own pass also fails keeps "We could not check your course
+  time" with Retry, and stops asking the server after ten minutes.
   `course_timing` is owner-only: migration
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
@@ -1454,16 +1477,18 @@ platforms:
   course has an official route and is not closed), **Directions to the
   start** (labelled Directions on the phone's card, named in full for a
   screen reader; the maps app at the course's start, `courseEnds`; not for a
-  closed course) and **Course details**, which opens the course page. A second tap
+  closed course; for a course with a stored walk, "Get directions to the car
+  park" or "Get directions to the trail", ending there, see *The walk to the
+  start*) and **Course details**, which opens the course page. A second tap
   on the picked card (web) or a tap on the phone's picked card opens it too.
   On Android the system back closes the
   card before it leaves the park; iOS keeps its edge swipe, which leaves the
   park (a route that blocks its pop loses the swipe there). Close returns to
   every course, framed again above the sheet where the pick left it. The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
-  buttons top-right), because below 64rem the floating card covers the
+  buttons top-right), because below 64rem the floating card used to cover the
   map's lower part and took MapLibre's default bottom-right credit with it
-  (issue #1484); on the phone the credit rides the sheet's top edge as
+  (issue #1484, before § 2934 kept the card off the map); on the phone the credit rides the sheet's top edge as
   `MapFirstPage` places it. Both park maps are in the every-map inventory in [explore_map.md § The "Every map" baseline](explore_map.md): the phone's park page meets it (decisions § 2919); the course page's movable preview is the `course_preview` work of issue #1601.
 - **About this park** folds the description, the Website link and both
   notices (not affiliated, group permit) into one row at the end of the park
@@ -1525,13 +1550,23 @@ platforms:
     a course that is not open, distance, elevation gain, laps as "2 × 5 km",
     shape, difficulty, this season's fastest time, one sentence of where to
     start (the route guide's own getting-there note, else its first line,
-    `startSentence`; not for a closed course), **Directions to the start** and
-    **Course details** (decisions § 2889; See the route is on the course
+    `startSentence`; not for a closed course), **Directions to the start**
+    (to the car park or the trail, and labelled so, when the course stores a
+    walk; decisions § 2937) and **Course details** (decisions § 2889; See the route is on the course
     page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
     of the screen, the list staying where it was, and the page keeps its
-    height clear at the end; on a phone a pick from a card below the map
-    scrolls the map back into view. Focus moves to the panel's heading and back to the card
+    height clear at the end. The floating panel never covers the map it
+    describes (decisions § 2934): the drawn map is two fifths of the screen
+    with a floor of 224 px, in px because a map does not grow with the
+    reader's text size, the panel is at most the screen less the map (never
+    under half the screen, which only a screen shorter than 448 px reaches)
+    and scrolls inside past that, and a picked course, from a card, from a
+    line on the map or from a `?course=` link, scrolls the map into the
+    space above the panel whenever any of it is outside that space
+    (`revealMap`). The consent notice in the map's place is text and grows
+    with it. `park-preview-small-phone.spec.ts` holds this at 320 × 568 and
+    360 × 640, at 100% to 200% text. Focus moves to the panel's heading and back to the card
     when it closes; the card's button carries `aria-pressed`. On a touch
     screen the map takes two fingers to move (MapLibre's cooperative
     gestures, its hint in the reader's language), so a thumb scrolling the
@@ -1579,7 +1614,12 @@ platforms:
   direction arrows. An elevation profile, linked to the map, shows when every
   point has a height. The credit is one line (below). On the phone the
   filled primary action is "Run this course", which loads the course into the
-  recorder ready to start and does not start it (decisions § 2604); on the web,
+  recorder ready to start and does not start it (decisions § 2604). The Run
+  tab's route card then says so: "Course loaded and ready to run.", the
+  course page's own start-box sentence, and a directions button that goes
+  where every other directions button to the course goes and says where
+  (decisions § 2937, § 2947); a closed course gets no directions, and a route
+  that is no course, or a read that fails, shows the card as before. On the web,
   which records no runs, it is "See the route", opening the course's route
   page. "Download GPX" is the outline one (primary when there is no route).
   There is one filled action, and the platforms differ on purpose (decisions
@@ -1638,7 +1678,34 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
-- **The walk to the start** (web only so far; issue #1584, decisions § 2928):
+- **Where I am on the web course and park pages** (issue #1584, decisions
+  § 2938): a **Show my location** button on both maps, under Whole course on
+  the course page (`RunMap`'s `whereIAm`, which only the course page passes)
+  and as the round button of the park page map's control stack
+  (`ParkCoursesMap`). The click asks the browser through the one flow
+  Explore's locate uses (`locateReader` in `lib/explore/map_browse.ts`: a
+  refusal already recorded never asks again, and the answer is the place or
+  the `mapBrowse.*` note saying why not). The fix leaves a blue dot
+  (`readerPlaceElement`: `MAP_READER_PLACE`, ringed white and edged navy so
+  it reads on water) and the camera eases there without zooming out from a
+  closer view (`LOCATE_ZOOM`, 12, at least). The move counts as the reader's
+  own, so a line or a course landing later does not re-frame; Whole course
+  on the course page, or a pick on the park page, frames again with the dot
+  kept. A refused, unsupported or failed location is a note in the page,
+  never a toast over the map: under the map on the course page
+  (`park-course-locate-note`), and above the map on the park page
+  (`park-locate-note`), because below 64rem a picked course's card floats
+  over everything under the map (decisions § 2934). The park page scrolls
+  the note into view and drops it when the picked course changes, so every
+  pick still measures the map against the card without it. The phone has
+  the same on its park page and its full-screen course map (Look around);
+  its inline course map stays fixed by decisions § 2920. The share page's
+  map does not have it. Pinned in
+  `tests-e2e/parks/park-course-where-i-am.spec.ts`, `map_browse.test.ts`
+  (the flow) and `basemap_contrast.test.ts` (the dot's contrast).
+- **The walk to the start** (web, the share page, and the phone's course
+  page, Run tab and recording map; issue #1584, decisions § 2928, § 2931,
+  § 2932, § 2936):
   when the course stores a `walk_in` (see Model), the web course map draws it
   as a dashed line from where the runner arrives to the start, under the solid
   course line and in the same colour, so it reads apart by its dashes and not
@@ -1654,9 +1721,60 @@ platforms:
   place of the start line. `parseWalkIn` (`apps/web/src/lib/parks/walk_in.ts`)
   reads the stored value and returns null for anything malformed, so the page
   falls back to what it showed before. A closed course shows none of it, as
-  it shows no Getting there. Still owed: the phone's course page (with which
-  `parseWalkIn` becomes a parity pair), the Run tab, the recording map and the
-  `/share/course` page, whose lookup does not carry the column.
+  it shows no Getting there. The `/share/course` page shows the same to a
+  visitor with no account: `share_course_lookup.ts` selects `walk_in` with the
+  course row and hands the page `parseWalkIn`'s reading, and the page gives it
+  to the same `RunMap`, `ParkMapLegend` and `CourseEndsBlock`, so the dashed
+  line, the key entry, the sentence and the directions button cannot differ
+  between the two pages. Its served text carries the sentence too (see SEO).
+  The phone's course page (Android and iOS) does the same from the same
+  reading, the `walk_in` parity pair
+  (`apps/mobile_android/lib/walk_in.dart`): `courseWalkInLayer` draws the
+  dashed line under the course on the page's map and on the full-screen map
+  Look around opens, both of which open with the walk in view and return to
+  it on Whole course; `ParkCourseMapLegend` gains "Walk to the start" with a
+  dashed swatch; and `CourseEndsCard` says the same sentence
+  (`UnitFormat.shortDistance`, the twin of web's `formatShortDistance`) and
+  sends its button, relabelled the same way, to the car park or the walk's
+  first point. The wording is the web catalogues' in all seven locales.
+  **One rule for every directions button** (decisions § 2937):
+  `courseDirections(start, walkIn)` in the `walk_in` pair answers where
+  directions to a course end and which of three places that is (`start`,
+  `carPark`, `trail`), and every button that offers them reads it instead of
+  working it out: web's `CourseEndsBlock` (course page and share page) and the
+  park page's picked-course card; the phone's `CourseEndsCard`, the park
+  page's picked-course card (`ParkPickedCourseCard`) and the full-screen
+  map's Directions button. Where directions end at a car park or the trail,
+  each says "Get directions to the car park" or "Get directions to the trail"
+  (`WALK_DIRECTIONS_LABEL` on web, `courseDirectionsLabel` on the phone); a
+  course with no walk keeps each place's own words for the start line
+  ("Get directions to the start" in Getting there, "Directions to the start"
+  on web's card, "Directions" on the phone's card and full-screen map). The
+  caller decides whether there are directions at all, so a closed course
+  still has none anywhere. Before this the two picked-course cards sent a
+  runner to the start line of a course whose own page sent them to the car
+  park.
+  The phone's Run tab and recording map draw it too
+  (decisions § 2936). The course read with the followed route
+  (`fetchParkCourseForRoute`, the read live timing already makes) carries
+  the walk beside the timing geometry as a `FollowedCourse`
+  (`followedCourseWalk` in `live_course_timing.dart`: `parseWalkIn`'s line,
+  and none for a closed course, as on its page), and both of the recorder's
+  maps hand it to `LiveRunMap.courseWalkIn`, which draws the same
+  `courseWalkInLayer` under the course line. Before Start, with the runner
+  outside the start box and within 5 km, the walk takes the place of the
+  straight dashed pointer and the frame holds the runner, the start box and
+  the whole walk; in the box the map returns to the runner and the walk
+  stays drawn. After Start it stays on the recording map for the whole run,
+  as the course line and the boxes do: a runner who pressed Start at the car
+  park follows it in, and it is the way back afterwards. It is drawn and
+  nothing else. It is no part of the timing geometry or the followed route,
+  so the distance, the clock, the top chip (still the straight line to the
+  start line), the tracker, the off-course and off-route warnings and the
+  turn cues never read it, and the follow camera is not held on it once the
+  run is recording. A course the run adopts without following its route
+  draws no walk: the runner was already at its start. A walk that cannot be
+  read or drawn leaves both maps as they were (L4). No wording was added.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it
@@ -1728,7 +1846,7 @@ platforms:
   inline.
 - **`/share/course/…`** takes the same distance label, laps chip, credit line,
   map key (without checkpoints, which the public lookup does not carry),
-  elevation profile and notices callout.
+  walk to the start, elevation profile and notices callout.
 
 **Phone map markers (issue #1508, decisions § 2663).** On mobile the parks
 map's markers are design B's one chip family (`ParksMap` in
@@ -1816,8 +1934,10 @@ request:
   and centres on it without zooming out, as Explore's locate does; a refused
   location is a note under the map, never a toast) and a **Whole course**
   button at the bottom-left that frames the course again; under the map, Run
-  this course and Directions as the course page offers them (a course that
-  offers no wayfinding shows no Directions; no route, no Run), running the
+  this course and Directions as the course page offers them (to the car park
+  or the trail and labelled so for a course with a stored walk, decisions
+  § 2937; a course that offers no wayfinding shows no Directions; no route,
+  no Run), running the
   page's own handlers. Once the reader has moved the map (drag, pinch, fling,
   a zoom button, Where I am) nothing re-frames it until Whole course; a line
   arriving later never moves the camera. North-up, like every map. Back
@@ -2264,7 +2384,7 @@ A linear race course on a rail trail (the Virginia Capital Trail's, decisions
 `out_and_back`, with one line at the start and its checkpoints on the way out
 only, the last on the turn (the way back passes the same places, so a second
 set would overlap the first). Neither has `laps`.
-The race distances run from `5k` to the ultra distances `50k`, `50mi`
+The race distances run from `5k` (with `15k` between `10k` and the half, for linear trails shorter than a half; decisions § 2943) to the ultra distances `50k`, `50mi`
 (80,467.2 m) and `100k` (decisions § 2593); a 50 mile or 100K course is
 expected to be a linear one on a long rail trail. The database stores only
 the metres, so a new distance needs no migration.
@@ -2458,7 +2578,10 @@ the stretch replaces that way's own geometry between them.
 ## Line survey
 
 A course line traced from OSM can sit metres off the ground (Cold Harbor's
-5 km, 2026-12-08), and the runs recorded on a course show where. Issue
+5 km, 2026-12-08), and the runs recorded on a course show where. The rule all
+of this follows, in one place: public runs only, five distinct runners per
+station, a stretch flagged at a median offset of 4 m or more with a spread of
+6 m or less held for 50 m, and OpenStreetMap fixed first (decisions § 2941). Issue
 [#1588](https://github.com/jaredhoward-dev/threkir/issues/1588) measures
 rather than corrects: `Survey` in
 `apps/job_worker/internal/linesurvey/survey.go` walks a line in 10 m
@@ -2557,9 +2680,26 @@ a list of `{ from_m, to_m, shift_m, reason, surveyed_on, runners }`.
   already show a park's `attribution` text wherever they credit its geometry
   (the course page, the share page, GPX and other exports), so no schema or
   client change carries it. The wording waits on the licence review on #1588.
-- **Loading.** A corrected course is a course change like any other: the
-  catalogue sync loads it on a backend release and stored efforts are
-  re-scored there (`catalogue_effort_rescore`).
+- **Rebuilding and loading** (decisions § 2942). Whatever changed the line
+  (an OpenStreetMap fix and re-fetch, or a correction), the rebuild derives
+  everything from the line as it now runs: distance, gain, the
+  published-distance check, start and finish lines, checkpoints (curated
+  `checkpoint_at_m` metres are read along the new line), route guide and
+  walk-in, and the go-live gate checks that same line. On the next backend
+  release the catalogue sync loads it: `load_park_catalogue` reports the
+  course `updated`, files it under a new line version, keeps its stored
+  efforts, and queues one `segment_match` backfill for its segment, which
+  re-scores each run and removes an effort the new line no longer times.
+  This is not `catalogue_effort_rescore`, the owner-approved one-off
+  re-score of every catalogue effort. Every run holding an effort on the
+  course is re-scored whatever the distance the line moved: the backfill
+  admits it by its effort, and the re-score adds the segments it holds an
+  effort on to its candidates (`global_segments_held_by_run`, decisions
+  § 2944), so an OpenStreetMap fix that moves a line any distance removes the
+  efforts the new line no longer times. The 50 m pads still decide which runs
+  holding no effort the backfill reads; a correction's 15 m cap sits inside
+  them (pinned by `line_corrections.test.mjs` and
+  `park_course_line_correction_rescore_test.sql`).
 
 No committed course carries a correction: no survey has been pulled yet.
 
@@ -2573,11 +2713,18 @@ canonicals onto it, and the sitemap lists every course
 "<course> at <park> — Threkir", a description with distance, shape, park and
 region that says *time trial* and never *race* (a closed course says so), and
 a `SportsActivityLocation` JSON-LD placed at the course start and contained
-in its `Park`.
+in its `Park`. A course with a walk to its start says so in the JSON-LD
+`description` and the served body's text, between the summary and the route
+guide (`buildCourseWalkInText`, decisions § 2932): the English catalogue's
+sentence with the distance in metric, "Park in the car park, then walk 270 m
+along the trail from where it begins to the start." The meta description, the
+line a search result shows, stays the course in a sentence. A closed course
+carries no walk, as it carries no guide.
 
 The page names the course and its park and never a runner.
-`share_course_lookup.ts` reads `park_courses` inner-joined to its park and
-catalogue segment and nothing else; the boards stay signed-in only, behind a
+`share_course_lookup.ts` reads `park_courses` (with its `walk_in`, catalogue
+geometry like the line itself) inner-joined to its park and catalogue segment
+and nothing else; the boards stay signed-in only, behind a
 link to the in-app course. The course map waits for an explicit consent tap.
 
 `/parks` and the park pages are anon-allowed (`+layout.svelte`) but stay CSR
@@ -2722,22 +2869,34 @@ unless already done, matching the view's `has_open_course`), and
 `partOfCollections` builds the "Part of" line. Races & courses carries a strip
 of chips under *Run any time* (`CollectionsStrip`) with the same progress,
 the park page's and the course page's header say "Part of: National parks,
-4 of 34" with a link per collection (`ParkPartOf`), and a park card on the
+4 of 34" with a link per collection (`ParkPartOf`, drawing
+`CollectionsPartOf`), the public `/share/course/…` page says the same with
+each collection's size instead of progress, from its anon lookup (decisions
+§ 2946), and a park card on the
 parks list and on Races & courses carries a tick when the signed-in reader
 has a collection tick in that park (`tickedParkIds`), as does the park's pin
 on Explore (a check in the chip, "done" in its name). Every one of these is an
 auxiliary read: a failure leaves the line, strip, tick or progress out and
 says so, never a broken page.
 **Parks near you** sits at the foot of `/collections`: from the device's own
-fix (`navigator.geolocation`, never sent anywhere), a radius of 25 / 50 /
-100 / 200 km (default 50) and `parksNear` over the park centroids, nearest
-first, linking each park; nothing is stored and no badge reads it (the
-`near-you` slug is reserved for it in § 2890). Still owed by S4: the "Part
-of" line on the share-course page (SSR by the share-entity Lambda, which
-reads no ticks), a place search beside the device fix, and a Playwright spec
-for the Explore pin tick. `park-collections-pages.spec.ts` drives the list, the checklist,
-the line and the strip against a planted collection; the unit tests in
-`park_collections.test.ts` cover the helpers.
+fix (`navigator.geolocation`, never sent anywhere) or from a town or postcode
+the runner looks up and picks (decisions § 2940), a radius of 25 / 50 / 100 /
+200 km (default 50) and `parksNear` over the park centroids, nearest first,
+linking each park; nothing is stored and no badge reads it (the `near-you`
+slug is reserved for it in § 2890). The lookup goes through the app's one
+geocoder (`searchPlaces`) with `nearYouPlaceBias` (the parks' countries and
+centre) and offers only `nearYouPlaces`, places with a park within the
+largest radius (`NEAR_YOU_PLACE_REACH_M`, derived from `NEAR_YOU_RADII_KM`;
+the Courses view's rule, § 2591, with this list's own reach); a failed lookup
+says so with Retry. The picked place lives in the page's state only, and the
+latest of Use my location, a pick and Clear wins: a late fix sets nothing, and
+a failed locate clears the place it was replacing. Still owed by S4: the "Part of"
+line on the share-course page (SSR by the share-entity Lambda, which reads no
+ticks) and a Playwright spec for the Explore pin tick.
+`park-collections-pages.spec.ts` drives the list, the checklist, the line and
+the strip against a planted collection; `park-collections-near-place.spec.ts`
+drives the place search (offer and pick, no match, failure and Retry, a
+failed locate after a pick, a late fix after a pick) against a planted park; the unit tests in `park_collections.test.ts` cover the helpers.
 
 **Mobile (S5, both twins).** `CollectionsScreen` (`screens/collections_screen.dart`)
 and `CollectionChecklistScreen` (`screens/collection_checklist_screen.dart`) are
@@ -2753,12 +2912,22 @@ the folding and counting is `lib/park_collections.dart`, the Dart twin of the
 web helper (`park_collections` parity pair, nine cases each). Races & courses
 carries `CollectionsStrip` under *Run any time* (a chip per collection with
 progress, "All collections" opening the list) and the park and course pages
-`ParkPartOf` under the hero; both own their read and render nothing while
-loading, after a failure or with no collection. There is no nav slot. Still
-owed on mobile: the tick on a park card and on the parks map's pins, and Parks
-near you (`parksNear` is ported, no screen reads it). `collections_screens_test.dart`
-and `collections_strip_test.dart` cover the screens, the strip and the line,
-with a `worstCaseTestWidgets` run for each screen.
+`ParkPartOf` under the hero; `ParkPartOf` owns its read, and the strip owns
+its collections read and takes the ticks from the section (§ 2945); both
+render nothing while loading, after a failure or with no collection. There is
+no nav slot. A done park is ticked on Explore's park pins, sheet rows and card,
+on the Parks map's sheet rows and pins, and on `ParkCard` in the full parks
+list and on Races & courses (`tickedParkIds` over the same owner-only read, an
+auxiliary read that leaves the map and lists as they were signed out or on
+failure; a check icon read as Done, never colour alone; decisions § 2939,
+§ 2945). Races & courses makes that read once in `RunAnyTimeSection` and
+hands it to both its park cards and `CollectionsStrip`, which shows its titles
+alone until the ticks are known. `collections_screens_test.dart` and
+`collections_strip_test.dart` cover the screens, the strip and the line, with
+a `worstCaseTestWidgets` run for each screen; `explore_screen_test.dart`,
+`parks_sheet_ticks_test.dart`, `park_courses_screen_test.dart` (`ParkCard`, and
+a done card in the park cards' worst case), `park_course_map_test.dart` (the
+pin chip) and `races_courses_screen_test.dart` cover the ticks.
 
 - **A collection is a rule, not a list.** `park_collections` holds a slug, a
   title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,
@@ -2934,6 +3103,14 @@ These gate going live, not the code:
   checked against the picked course's start, Run this course from the picked
   card, and 320 x 640 at 2x with a course picked through the sheet;
   worst-case harness runs for the map, the sheet and the list page.
+  `park_picked_course_directions_test.dart` pins where the picked card's
+  directions go (decisions § 2937): the car park and its label, the trail
+  and its label, the start line under the short word for a course with no
+  walk or an unreadable one, none when the page withholds the start, and the
+  full-screen map's three labels. Web: `park-preview-directions.spec.ts`
+  plants a park with a car-park walk, a trail walk, no walk and a closed
+  course with a walk, and checks the picked card's link and label for each,
+  and that the card's link is the course page's.
   `park_course_map_test.dart` pins the park map's camera (decisions § 2919):
   opening frames every course above the cover, a pick frames one alone and
   an unpick every course, Whole course after a drag, a late line framing only
@@ -3174,8 +3351,9 @@ These gate going live, not the code:
 - SEO: `share/share_course_meta.test.ts`, the course cases in
   `share_lookups_public.test.ts`, `sitemap.test.ts` and
   `share_entity_handler.test.ts`, and Playwright
-  `tests-e2e/share/course.spec.ts` (share page head and JSON-LD, the
-  not-found head, the in-app canonical, the course GPX download).
+  `tests-e2e/share/course.spec.ts` (share page head and JSON-LD, the walk to
+  the start from a car park and from where the trail begins, the not-found
+  head, the in-app canonical, the course GPX download).
 - Web: `data.test.ts` pins the scorer's fail-closed checkpoint read;
   Playwright `tests-e2e/parks/park-courses.spec.ts` covers the three pages, both
   boards and seasons, the signed-out view, a run that skips a checkpoint, the

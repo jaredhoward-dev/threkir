@@ -181,6 +181,35 @@ void main() {
     expect(find.text('Layers'), findsOneWidget);
   });
 
+  testWidgets("a layer's switch carries its colour as a dot and its one-line "
+      'note under the label', (tester) async {
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: MapLayersSection(
+          title: 'Layers',
+          layers: const [
+            MapLayerSwitch(
+              id: 'races',
+              label: 'Races',
+              on: true,
+              note: 'Upcoming races with a location',
+              colour: Color(0xFF6D28D9),
+            ),
+            MapLayerSwitch(id: 'heat', label: 'Heat', on: false),
+          ],
+          onChanged: (_, _) {},
+        ),
+      ),
+    ));
+    expect(find.text('Races'), findsOneWidget);
+    expect(find.text('Upcoming races with a location'), findsOneWidget);
+    final dot = tester.widget<Container>(
+        find.byKey(const ValueKey('map-layer-colour-races')));
+    expect((dot.decoration! as BoxDecoration).color, const Color(0xFF6D28D9));
+    expect(find.byKey(const ValueKey('map-layer-colour-heat')), findsNothing);
+  });
+
   testWidgets('ReaderPlaceDot is a fixed-size blue dot in a halo, whatever the '
       'text scale', (tester) async {
     await tester.pumpWidget(MaterialApp(

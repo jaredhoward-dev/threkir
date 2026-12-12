@@ -3832,12 +3832,12 @@
         "blocks": [
           {
             "type": "p",
-            "text": "At the foot of [[route:/collections|Park collections]], **Parks near you** lists the parks with a course closest to a place the app already knows. On the web, select **Use my location** and your browser is asked for it; in the app the list starts from the map view you last looked at, or a location the app already has, with no prompt. Choose a radius under **Within**: 25, 50, 100 or 200 km. Each park links to its page and shows how far away it is."
+            "text": "At the foot of [[route:/collections|Park collections]], **Parks near you** lists the parks with a course closest to a place. On the web, select **Use my location** and your browser is asked for it, or type a town or postcode under **Town or postcode** and pick one of the places offered; only places with a park in reach are offered. In the app the list starts from the map view you last looked at, or a location the app already has, with no prompt. Choose a radius under **Within**: 25, 50, 100 or 200 km. Each park links to its page and shows how far away it is."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "The list is worked out on your device, and the place is used only to sort it. It is not sent anywhere and nothing is stored, so there is no badge for it and it is not a collection you can tick off."
+            "text": "The list is worked out on your device, and the place is used only to sort it. Your location is not sent anywhere; a town or postcode you type is looked up with the map provider, as any place search in the app is. Nothing is stored, so there is no badge for it and it is not a collection you can tick off."
           }
         ]
       }
@@ -3884,7 +3884,7 @@
               "It is a time trial, not a race. The trail stays open to everyone and nobody marshals it, so follow the park's rules and give way to other people on the trail.",
               "Each course page shows the distance, elevation gain, shape, surface and difficulty, where the course line came from, and whether the course is open.",
               "On the phone, select **Run this course** to open the recorder with the course loaded, then press Start when you're at the start line. On the web, **See the route** opens the course as a route. Neither is offered while the course is closed.",
-              "**Getting there** on the course page says where to park, when the course has a note about it, and gives the start and finish coordinates to copy. Select **Get directions to the start** for directions to the start line.",
+              "**Getting there** on the course page says where to park, when the course has a note about it, and gives the start and finish coordinates to copy. When the start is a short walk from where you arrive, it also says how far to walk, and the map draws that walk as a dashed line. Select **Get directions to the car park** (or **Get directions to the trail**, when no car park is known) for directions to where the walk begins, or **Get directions to the start** when the course starts where you arrive.",
               "The course page's **Route guide** lists the start, which way to run and the main turns in order, by trail name. Select **Show all steps** for every step, with the bridges, fords, road crossings, surface changes and climbs on the way. It is drafted from map data; until someone has walked it at the park, it says so above the list. The same guide is in the course's GPX file."
             ]
           },

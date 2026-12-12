@@ -7791,6 +7791,19 @@ export type Database = {
           upcoming_verified_races: number
         }[]
       }
+      admin_new_account_activation_weeks: {
+        Args: never
+        Returns: {
+          any_action: number
+          complete: boolean
+          joined_club: number
+          new_accounts: number
+          recorded_run: number
+          rsvped: number
+          saved_route: number
+          week_start: string
+        }[]
+      }
       admin_park_nps_alerts: {
         Args: { p_status?: string }
         Returns: {
@@ -8912,6 +8925,40 @@ export type Database = {
           user_id: string
           verified: boolean
         }[]
+      }
+      global_segments_held_by_run: {
+        Args: { p_run_id: string }
+        Returns: {
+          country_code: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          distance_m: number
+          elevation_m: number | null
+          end_gate_bearing_deg: number | null
+          end_gate_half_width_m: number | null
+          end_gate_lat: number | null
+          end_gate_lng: number | null
+          end_gate_source: string | null
+          id: string
+          is_active: boolean
+          name: string
+          preview: Json | null
+          region: string | null
+          start_gate_bearing_deg: number | null
+          start_gate_half_width_m: number | null
+          start_gate_lat: number | null
+          start_gate_lng: number | null
+          start_gate_source: string | null
+          surface: string
+          waypoints: Json
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "global_segments"
+          isOneToOne: false
+          isSetofReturn: true
+        }
       }
       global_segments_in_bbox: {
         Args: {

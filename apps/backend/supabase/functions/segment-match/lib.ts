@@ -171,6 +171,20 @@ export interface CheckpointRow {
 
 export type Geometry = ReturnType<typeof globalSegmentGeometry>;
 
+/// The candidates one pass scores: the segments near the track's extent, and
+/// every segment the run already holds an effort on (`global_segments_held_by_run`,
+/// decisions § 2944), once each, ordered by id as both lookups are. A course
+/// line can move further from the track than the extent pad reaches; its
+/// stored effort is then judged against the new line, and the write removes
+/// it when the new line no longer times it, rather than the pass leaving it
+/// untouched on the board.
+export function withHeldSegments<T extends { id: string }>(near: readonly T[], held: readonly T[]): T[] {
+  const byId = new Map<string, T>();
+  for (const row of near) byId.set(row.id, row);
+  for (const row of held) if (!byId.has(row.id)) byId.set(row.id, row);
+  return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 /// The candidates the matcher may score, each with its geometry built by the
 /// web module's own `globalSegmentGeometry` (polyline, length and the start
 /// and end lines, decisions § 2402), as the web fallback builds it. A park
@@ -368,7 +382,11 @@ export async function scoreRun(
     p_limit: CANDIDATE_LIMIT,
   });
   if (candErr) throw new Error(`candidate read failed (${candErr.code ?? 'unknown'})`);
-  const rows = (candidates ?? []) as CandidateRow[];
+  // Fail closed: without the held segments a moved line's stale effort would
+  // stay on the board, so the job retries instead.
+  const { data: held, error: heldErr } = await client.rpc('global_segments_held_by_run', { p_run_id: runId });
+  if (heldErr) throw new Error(`held segment read failed (${heldErr.code ?? 'unknown'})`);
+  const rows = withHeldSegments((candidates ?? []) as CandidateRow[], (held ?? []) as CandidateRow[]);
 
   const checkpointRows: CheckpointRow[] = [];
   if (rows.length > 0) {
