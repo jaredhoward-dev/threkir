@@ -56,14 +56,10 @@ export async function fetchMySavedPlace(): Promise<SavedPlace | null> {
 /// Saves (or moves) the runner's place. The server rounds it to two decimals
 /// and refuses it while the gate is shut. Throws on a failed write.
 ///
-/// It sends no label: the page's place name is a geocoded search result,
-/// which can be a street address, and the stored place must stay coarse.
+/// The place is coordinates only: the page's place name is a geocoded search
+/// result, which can be a street address, so there is nowhere to send it.
 export async function saveMyPlace(lat: number, lng: number): Promise<SavedPlace> {
-	const { data, error } = await supabase.rpc('set_saved_place', {
-		p_lat: lat,
-		p_lng: lng,
-		p_label: null,
-	});
+	const { data, error } = await supabase.rpc('set_saved_place', { p_lat: lat, p_lng: lng });
 	if (error) throw dbError(error);
 	return data as SavedPlace;
 }

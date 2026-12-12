@@ -12,8 +12,9 @@
 --
 --   * `user_saved_places` holds one row per user, coarse by construction:
 --     `lat` / `lng` are numeric(5,2), so the database keeps a point to two
---     decimals (about 1.1 km north-south) whatever a client sends. The label
---     is the runner's own words ("Home"), at most 80 characters.
+--     decimals (about 1.1 km north-south) whatever a client sends. The row
+--     is coordinates only: no name or label, so nothing a runner types (a
+--     street address) can be stored beside it.
 --   * RLS lets the owner read their own row and nobody else's. There is no
 --     insert / update / delete policy and those privileges are revoked: the
 --     only writers are `set_saved_place` (gated, rounds) and
@@ -74,7 +75,6 @@ create table public.user_saved_places (
   user_id    uuid primary key references auth.users (id) on delete cascade,
   lat        numeric(5, 2) not null check (lat between -90 and 90),
   lng        numeric(5, 2) not null check (lng between -180 and 180),
-  label      text check (label is null or char_length(label) between 1 and 80),
   updated_at timestamptz not null default now()
 );
 
@@ -94,9 +94,8 @@ grant select on public.user_saved_places to authenticated;
 grant all on public.user_saved_places to service_role;
 
 create or replace function public.set_saved_place(
-  p_lat   double precision,
-  p_lng   double precision,
-  p_label text default null
+  p_lat double precision,
+  p_lng double precision
 )
 returns public.user_saved_places
 language plpgsql
@@ -104,9 +103,8 @@ security definer
 set search_path = public, private
 as $$
 declare
-  v_user  uuid := auth.uid();
-  v_label text := nullif(btrim(p_label), '');
-  v_row   public.user_saved_places;
+  v_user uuid := auth.uid();
+  v_row  public.user_saved_places;
 begin
   if v_user is null then
     raise exception using errcode = 'insufficient_privilege',
@@ -121,24 +119,19 @@ begin
     raise exception using errcode = 'invalid_parameter_value',
       message = 'set_saved_place: the place is out of range';
   end if;
-  if v_label is not null and char_length(v_label) > 80 then
-    raise exception using errcode = 'invalid_parameter_value',
-      message = 'set_saved_place: the label is longer than 80 characters';
-  end if;
-
-  insert into public.user_saved_places as sp (user_id, lat, lng, label, updated_at)
-  values (v_user, round(p_lat::numeric, 2), round(p_lng::numeric, 2), v_label, now())
+  insert into public.user_saved_places as sp (user_id, lat, lng, updated_at)
+  values (v_user, round(p_lat::numeric, 2), round(p_lng::numeric, 2), now())
   on conflict (user_id) do update
-     set lat = excluded.lat, lng = excluded.lng, label = excluded.label, updated_at = now()
+     set lat = excluded.lat, lng = excluded.lng, updated_at = now()
   returning sp.* into v_row;
   return v_row;
 end;
 $$;
 
-revoke execute on function public.set_saved_place(double precision, double precision, text) from public, anon;
-grant execute on function public.set_saved_place(double precision, double precision, text) to authenticated;
+revoke execute on function public.set_saved_place(double precision, double precision) from public, anon;
+grant execute on function public.set_saved_place(double precision, double precision) to authenticated;
 
-comment on function public.set_saved_place(double precision, double precision, text) is
+comment on function public.set_saved_place(double precision, double precision) is
   'Save the caller''s place, rounded to two decimals. Refused (42501) while '
   'the saved_place flag is off (decisions § 2953).';
 

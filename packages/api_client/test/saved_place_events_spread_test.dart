@@ -54,6 +54,7 @@ const _eventsPath = '/rest/v1/rpc/public_events_in_bbox';
 const _gatePath = '/rest/v1/rpc/saved_place_enabled';
 const _setPath = '/rest/v1/rpc/set_saved_place';
 const _clearPath = '/rest/v1/rpc/clear_saved_place';
+const _rowPath = '/rest/v1/user_saved_places';
 const _spreadPath = '/rest/v1/rpc/park_course_line_spread';
 
 void main() {
@@ -143,26 +144,24 @@ void main() {
       expect(await api.savedPlaceEnabled(), isFalse);
     });
 
-    test('saveMyPlace sends p_lat, p_lng and p_label and reads the row back',
+    test('saveMyPlace sends only p_lat and p_lng and reads the row back',
         () async {
       fake.bodyByPath[_setPath] = {
         'user_id': 'u1',
         'lat': 37.33,
         'lng': -78.2,
-        'label': null,
         'updated_at': '2026-12-12T12:00:00Z',
       };
-      final row = await api.saveMyPlace(37.33412, -78.20367, null);
+      final row = await api.saveMyPlace(37.33412, -78.20367);
       final req = fake.to(_setPath).single;
       expect(req.method, 'POST');
-      expect(jsonDecode(req.body),
-          {'p_lat': 37.33412, 'p_lng': -78.20367, 'p_label': null});
-      expect([row.userId, row.lat, row.lng, row.label], ['u1', 37.33, -78.2, null]);
+      expect(jsonDecode(req.body), {'p_lat': 37.33412, 'p_lng': -78.20367});
+      expect([row.userId, row.lat, row.lng], ['u1', 37.33, -78.2]);
     });
 
     test('saveMyPlace throws when the server refuses it', () async {
       fake.failPaths.add(_setPath);
-      await expectLater(api.saveMyPlace(1, 2, null), throwsA(isA<PostgrestException>()));
+      await expectLater(api.saveMyPlace(1, 2), throwsA(isA<PostgrestException>()));
     });
 
     test('clearMySavedPlace calls clear_saved_place and throws on failure',
@@ -178,6 +177,52 @@ void main() {
         () async {
       expect(await api.fetchMySavedPlace(), isNull);
       expect(fake.requests, isEmpty);
+    });
+
+    group('signed in', () {
+      setUp(() async {
+        await client.auth.setInitialSession(jsonEncode({
+          'access_token': 'fake-token',
+          'token_type': 'bearer',
+          'user': {
+            'id': 'u1',
+            'aud': 'authenticated',
+            'app_metadata': <String, dynamic>{},
+            'user_metadata': <String, dynamic>{},
+            'created_at': '2026-01-01T00:00:00Z',
+          },
+        }));
+      });
+
+      test('fetchMySavedPlace reads the owner\'s row and maps it', () async {
+        fake.bodyByPath[_rowPath] = [
+          {
+            'user_id': 'u1',
+            'lat': 38.5,
+            'lng': '-78.68',
+            'updated_at': '2026-12-12T12:00:00Z',
+          },
+        ];
+        final row = await api.fetchMySavedPlace();
+        final req = fake.to(_rowPath).single;
+        expect(req.method, 'GET');
+        expect(req.url.queryParameters['select'], '*');
+        expect([row!.userId, row.lat, row.lng, row.updatedAt],
+            ['u1', 38.5, -78.68, DateTime.utc(2026, 12, 12, 12)]);
+      });
+
+      test('fetchMySavedPlace is null when the runner saved none', () async {
+        fake.bodyByPath[_rowPath] = <Object>[];
+        expect(await api.fetchMySavedPlace(), isNull);
+        expect(fake.to(_rowPath), hasLength(1));
+      });
+
+      test('fetchMySavedPlace throws on a failed read rather than reading '
+          'as no place', () async {
+        fake.failPaths.add(_rowPath);
+        await expectLater(
+            api.fetchMySavedPlace(), throwsA(isA<PostgrestException>()));
+      });
     });
   });
 

@@ -238,9 +238,9 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 		{ entry: 'user_settings.json', table: 'user_settings', filter: uidEq, select: '*' },
 		{ entry: 'user_device_settings.json', table: 'user_device_settings', filter: uidEq, select: '*' },
 		{ entry: 'user_coach_usage.json', table: 'user_coach_usage', filter: uidEq, select: '*' },
-		// user_saved_places — the subject's saved place (two decimals) and its
-		// label, behind the saved_place flag (migration 20280202100000,
-		// decisions § 2953). Owner-scoped, shipped unredacted.
+		// user_saved_places — the subject's saved place (two decimals,
+		// coordinates only), behind the saved_place flag (migration
+		// 20280202100000, decisions § 2953). Owner-scoped, shipped unredacted.
 		{ entry: 'user_saved_places.json', table: 'user_saved_places', filter: uidEq, select: '*' },
 		{
 			entry: 'reports.json',

@@ -6254,12 +6254,12 @@ class ApiClient {
   }
 
   /// Saves (or moves) the runner's place. The server rounds it to two
-  /// decimals (about 1 km) and refuses it while the gate is shut. Throws on a
-  /// failed write.
-  Future<UserSavedPlaceRow> saveMyPlace(
-      double lat, double lng, String? label) async {
+  /// decimals (about 1 km) and refuses it while the gate is shut. The place
+  /// is coordinates only, so no name a runner looked up is ever stored.
+  /// Throws on a failed write.
+  Future<UserSavedPlaceRow> saveMyPlace(double lat, double lng) async {
     final row = await _client.rpc<Map<String, dynamic>>('set_saved_place',
-        params: {'p_lat': lat, 'p_lng': lng, 'p_label': label});
+        params: {'p_lat': lat, 'p_lng': lng});
     return UserSavedPlaceRow.fromJson(row);
   }
 

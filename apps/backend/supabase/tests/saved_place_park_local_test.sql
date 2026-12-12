@@ -1,6 +1,6 @@
 -- The saved place and the park_local badge family (migration 20280202100000,
 -- issue #1586 S7, decisions § 2953): owner-only, coarse, writable only through
--- set_saved_place behind the saved_place flag, cleared without the flag, gone
+-- set_saved_place behind the saved_place flag, coordinates only, cleared without the flag, gone
 -- with the account, and clearing it deletes the caller's park_local badges
 -- (and no one else's, and no other family); park_local counts parks with a counted effort within
 -- 25 km of the place, graded 1 / 3 / 5, and only while the flag is on.
@@ -72,7 +72,7 @@ set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000d5001","role":"authenticated"}';
 select is(public.saved_place_enabled(), false, 'the reader reports the flag off');
 select throws_ok(
-  $$ select public.set_saved_place(35.004, -79.003, 'Home') $$,
+  $$ select public.set_saved_place(35.004, -79.003) $$,
   '42501', null, 'saving is refused while the flag is off');
 reset role;
 
@@ -88,18 +88,17 @@ set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000d5001","role":"authenticated"}';
 select is(public.saved_place_enabled(), true, 'the reader reports the flag on');
 select lives_ok(
-  $$ select public.set_saved_place(35.004, -79.003, '  Home  ') $$,
+  $$ select public.set_saved_place(35.004, -79.003) $$,
   'the owner saves a place');
 select results_eq(
-  $$ select lat, lng, label from user_saved_places $$,
-  $$ values (35.00::numeric, -79.00::numeric, 'Home'::text) $$,
-  'stored to two decimals, label trimmed, and the owner reads it back');
+  $$ select lat, lng from user_saved_places $$,
+  $$ values (35.00::numeric, -79.00::numeric) $$,
+  'stored to two decimals, and the owner reads it back');
 select throws_ok(
   $$ select public.set_saved_place(95, 0) $$,
   '22023', null, 'a latitude out of range is refused');
-select throws_ok(
-  $$ select public.set_saved_place(35, -79, repeat('x', 81)) $$,
-  '22023', null, 'a label over 80 characters is refused');
+select hasnt_column('public', 'user_saved_places', 'label',
+  'the row is coordinates only: nothing a runner types is stored beside it');
 select throws_ok(
   $$ update user_saved_places set lat = 10 $$,
   '42501', null, 'the owner cannot write the row past the RPC');
