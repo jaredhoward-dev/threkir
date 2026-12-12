@@ -363,7 +363,13 @@ class MapRoundButton extends StatelessWidget {
 /// One layer row of [MapLayersSection].
 @immutable
 class MapLayerSwitch {
-  const MapLayerSwitch({required this.id, required this.label, required this.on});
+  const MapLayerSwitch({
+    required this.id,
+    required this.label,
+    required this.on,
+    this.note,
+    this.colour,
+  });
 
   /// The layer's wire name; also its test key, `map-layer-<id>`.
   final String id;
@@ -371,6 +377,14 @@ class MapLayerSwitch {
   /// Already localized.
   final String label;
   final bool on;
+
+  /// One line under the label saying what the layer shows. Already localized.
+  final String? note;
+
+  /// The colour the layer's pins wear, as a dot before the label, so the
+  /// sheet is the map's key. The label names the layer; the dot never
+  /// stands alone.
+  final Color? colour;
 }
 
 /// The layer switches at the top of a browse map's Filters sheet: one
@@ -404,7 +418,19 @@ class MapLayersSection extends StatelessWidget {
             contentPadding: EdgeInsets.zero,
             shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(AppRadius.sm)),
+            secondary: layer.colour == null
+                ? null
+                : ExcludeSemantics(
+                    child: Container(
+                      key: ValueKey('map-layer-colour-${layer.id}'),
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                          color: layer.colour, shape: BoxShape.circle),
+                    ),
+                  ),
             title: Text(layer.label),
+            subtitle: layer.note == null ? null : Text(layer.note!),
             value: layer.on,
             onChanged: (v) => onChanged(layer.id, v),
           ),
