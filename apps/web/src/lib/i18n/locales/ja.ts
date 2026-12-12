@@ -4100,7 +4100,7 @@ export const messages = {
 	"explore.openPark": "公園のページ",
 	"explore.openRace": "レースのページ",
 	"explore.eventCount": "{n, plural, other {#件のイベント}}",
-	"explore.eventNext": "次回: {when}",
+	"explore.eventNext": "次回：{when}",
 	"explore.openSegment": "セグメントのページ",
 	"explore.zoomTo": "ズーム",
 	"explore.which": "どれですか？",

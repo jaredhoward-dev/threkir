@@ -6630,7 +6630,7 @@
   "exploreLayerEventsNote": "公開のクラブ練習会。クラブの場所に表示",
   "exploreTagEvents": "クラブのイベント",
   "exploreEventCount": "{count}件のイベント",
-  "exploreEventNext": "次回: {when}",
+  "exploreEventNext": "次回：{when}",
   "exploreWhichClub": "どのクラブ？",
   "exploreClubCount": "{count}件のクラブ",
   "exploreLayerSegmentsNote": "ランキング付きの計測区間",

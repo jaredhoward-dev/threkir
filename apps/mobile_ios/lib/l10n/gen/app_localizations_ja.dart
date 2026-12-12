@@ -23374,7 +23374,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String exploreEventNext(String when) {
-    return '次回: $when';
+    return '次回：$when';
   }
 
   @override
