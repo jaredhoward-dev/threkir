@@ -574,6 +574,30 @@ void main() {
     expect(find.text('Beaver Lake Park'), findsOneWidget);
   });
 
+  // Decisions § 2945: Show all parks hands Explore's ticks to the full list.
+  testWidgets('Show all parks carries the ticks into the whole catalogue',
+      (tester) async {
+    final api = _Api(
+      parks: [
+        _park('p1', 'Beaver Lake Park'),
+        _park('p2', 'Far Park', lat: 30, lng: 60),
+      ],
+      tickedParks: ['p1'],
+    );
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-done-p1')),
+        'the tick on the done park');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.tap(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ParksListScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('park-card-done-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('park-card-done-p2')), findsNothing);
+  });
+
   // Decisions § 2939: a park the reader has a collection tick in carries a
   // check on its pin, its row and its card, never colour alone.
   testWidgets('a ticked park has a check on its pin, its row and its card, '

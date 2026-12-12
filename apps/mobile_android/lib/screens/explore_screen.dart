@@ -869,6 +869,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         api: widget.apiClient,
         parks: [for (final p in _parks ?? const <ExploreParkItem>[]) p.listing],
         coursesByPark: _coursesByPark,
+        ticked: _tickedParks,
         search: _parksSearch,
         onSearch: (_) {},
       ),
