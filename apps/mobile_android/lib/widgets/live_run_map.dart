@@ -706,8 +706,16 @@ class LiveRunMap extends StatefulWidget {
     this.onMarkerTap,
     this.offlinePackRouteId,
     this.interactive = true,
+    this.controlStack = false,
     this.tileHealth,
   });
+
+  /// Draws the shared map control stack (issue #1558, explore_map.md): the
+  /// round Re-centre in the locate seat above the zoom pair, ui_kit's
+  /// [MapRoundButton], with the map held north-up because the stack has no
+  /// compass. The spectator's map takes it; the recording map keeps its
+  /// heading-up toggle and its small Re-centre.
+  final bool controlStack;
 
   /// False for a map that is only a glance inside a scrolling page (the idle
   /// Run page), so a drag over it scrolls the page rather than the map.
@@ -1191,6 +1199,17 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     cb(seg);
   }
 
+  /// The control stack's zoom pair. A zoom is the reader's move, so the
+  /// follow stops (it would put the camera back at street zoom on the next
+  /// fix) until Re-centre.
+  void _zoomBy(double delta) {
+    if (!_mapReady) return;
+    setState(() => _userPanned = true);
+    final camera = _mapController.camera;
+    _mapController.move(
+        camera.center, (camera.zoom + delta).clamp(2, 19).toDouble());
+  }
+
   void _moveCamera(LatLng target, {double? zoom}) {
     if (!_mapReady) return;
     final also = widget.keepInView;
@@ -1494,9 +1513,11 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                   )
                 : null,
             interactionOptions: InteractionOptions(
-              flags: widget.interactive
-                  ? InteractiveFlag.all
-                  : InteractiveFlag.none,
+              flags: !widget.interactive
+                  ? InteractiveFlag.none
+                  : widget.controlStack
+                  ? InteractiveFlag.all & ~InteractiveFlag.rotate
+                  : InteractiveFlag.all,
             ),
             onMapReady: () {
               _mapReady = true;
@@ -1816,9 +1837,45 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             ),
           ),
 
+        if (widget.controlStack)
+          Positioned(
+            right: 12,
+            bottom: widget.bottomPadding + 12,
+            child: Column(
+              key: const ValueKey('live-run-map-control-stack'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (currentLatLng != null) ...[
+                  MapRoundButton(
+                    key: const ValueKey('live-run-map-recentre'),
+                    icon: Icons.my_location,
+                    label: AppLocalizations.of(context).liveRunMapRecentre,
+                    onPressed: () {
+                      setState(() => _userPanned = false);
+                      _moveCamera(currentLatLng);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                MapRoundButton(
+                  key: const ValueKey('live-run-map-zoom-in'),
+                  icon: Icons.add,
+                  label: AppLocalizations.of(context).exploreMapZoomIn,
+                  onPressed: () => _zoomBy(1),
+                ),
+                const SizedBox(height: 8),
+                MapRoundButton(
+                  key: const ValueKey('live-run-map-zoom-out'),
+                  icon: Icons.remove,
+                  label: AppLocalizations.of(context).exploreMapZoomOut,
+                  onPressed: () => _zoomBy(-1),
+                ),
+              ],
+            ),
+          )
         // After a pan, the one tap back: to the whole line on a map that
         // opened framed on it, to the runner on a map that follows one.
-        if (_userPanned && fitBounds)
+        else if (_userPanned && fitBounds)
           Positioned(
             right: 12,
             bottom: widget.bottomPadding + 12,

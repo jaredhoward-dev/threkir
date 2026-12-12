@@ -297,6 +297,24 @@ void main() {
             'Locate draws no dot for the reader\'s place');
       }
     }
+    // A tool map drawn by LiveRunMap takes the stack through its
+    // controlStack flag, which draws the round Re-centre and zoom pair and
+    // holds the map north-up; the recording map keeps its own controls.
+    const viaLiveRunMap = ['lib/screens/live_spectator_screen.dart'];
+    final live = _code(File('lib/widgets/live_run_map.dart').readAsStringSync());
+    if (!RegExp(r'controlStack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
+            .hasMatch(live) ||
+        !live.contains("ValueKey('live-run-map-zoom-in')") ||
+        !live.contains("ValueKey('live-run-map-zoom-out')")) {
+      problems.add('lib/widgets/live_run_map.dart: controlStack no longer '
+          'draws the round zoom pair or holds the map north-up');
+    }
+    for (final path in viaLiveRunMap) {
+      final code = _code(File(path).readAsStringSync());
+      if (!code.contains('controlStack: true')) {
+        problems.add('$path: its LiveRunMap is off the control stack');
+      }
+    }
     expect(problems, isEmpty);
   });
 
