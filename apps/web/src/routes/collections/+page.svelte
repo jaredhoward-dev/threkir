@@ -31,13 +31,16 @@
 		progressFromRows,
 		type NearYouRadiusKm,
 	} from '#lib/parks/park_collections.ts';
+	import { clearMySavedPlace, fetchMySavedPlace, saveMyPlace, savedPlaceEnabled, type SavedPlace } from '#lib/parks/saved_place.ts';
 
 	// Every collection as a card with its rule summary, how many units it has
 	// and, signed in, the reader's progress. Below it, "Parks near you" is
 	// computed here from the device's own fix, or from a place the runner
 	// looks up and picks, and never stored: the place lives in this page's
 	// state only (decisions § 2890 reserves the `near-you` slug for exactly
-	// that list; § 2940 for the place search).
+	// that list; § 2940 for the place search). With the `saved_place` server
+	// gate open, a signed-in runner may keep one place on their account, coarse
+	// and owner-only, which the list then starts from (§ 2953).
 
 	let collections = $state<ParkCollection[]>([]);
 	let units = $state<ParkCollectionUnit[]>([]);
@@ -55,6 +58,12 @@
 	let locating = $state(false);
 	let locateFailed = $state(false);
 	let radiusKm = $state<NearYouRadiusKm>(NEAR_YOU_DEFAULT_RADIUS_KM);
+
+	let saveAllowed = $state(false);
+	let saved = $state<SavedPlace | null>(null);
+	// True while the list is measured from the saved place itself.
+	let fromSaved = $state(false);
+	let saveState = $state<'idle' | 'saving' | 'saved' | 'saveFailed' | 'forgetFailed'>('idle');
 
 	const nearParks = $derived(place ? parksNear(parks, place, radiusKm) : []);
 
@@ -154,6 +163,8 @@
 				if (seq !== nearSeq) return;
 				place = { lat: pos.coords.latitude, lng: pos.coords.longitude };
 				placeName = null;
+				fromSaved = false;
+				saveState = 'idle';
 				locating = false;
 				void loadParks();
 			},
@@ -231,6 +242,8 @@
 		locating = false;
 		place = { lat: picked.lat, lng: picked.lng };
 		placeName = placeLabel(picked.name);
+		fromSaved = false;
+		saveState = 'idle';
 		locateFailed = false;
 		placeQuery = '';
 		placeLookup = { status: 'idle' };
@@ -242,11 +255,62 @@
 		locateFailed = false;
 		place = null;
 		placeName = null;
+		fromSaved = false;
+	}
+
+	async function loadSaved() {
+		if (!auth.loggedIn) return;
+		saveAllowed = await savedPlaceEnabled();
+		if (!saveAllowed) return;
+		try {
+			saved = await fetchMySavedPlace();
+		} catch (e) {
+			console.error('saved place read failed', e);
+			return;
+		}
+		if (saved && !place && !locating) useSaved();
+	}
+
+	function useSaved() {
+		if (!saved) return;
+		nearSeq += 1;
+		locating = false;
+		locateFailed = false;
+		place = { lat: saved.lat, lng: saved.lng };
+		placeName = saved.label;
+		fromSaved = true;
+		void loadParks();
+	}
+
+	async function savePlace() {
+		if (!place) return;
+		saveState = 'saving';
+		try {
+			saved = await saveMyPlace(place.lat, place.lng, placeName);
+			fromSaved = true;
+			saveState = 'saved';
+		} catch (e) {
+			console.error('saving the place failed', e);
+			saveState = 'saveFailed';
+		}
+	}
+
+	async function forgetSaved() {
+		try {
+			await clearMySavedPlace();
+			saved = null;
+			fromSaved = false;
+			saveState = 'idle';
+		} catch (e) {
+			console.error('forgetting the saved place failed', e);
+			saveState = 'forgetFailed';
+		}
 	}
 
 	onMount(async () => {
 		await auth.ready();
 		await load();
+		await loadSaved();
 	});
 </script>
 
@@ -351,11 +415,52 @@
 		{/if}
 		{#if place}
 			<p class="from" data-testid="collections-near-from">
-				<span>{placeName ? m('collections.nearFromPlace', { place: placeName }) : m('collections.nearFromYou')}</span>
+				<span>
+					{#if fromSaved}
+						{placeName ? m('collections.savedPlaceFrom', { place: placeName }) : m('collections.savedPlaceFromUnnamed')}
+					{:else}
+						{placeName ? m('collections.nearFromPlace', { place: placeName }) : m('collections.nearFromYou')}
+					{/if}
+				</span>
 				<button type="button" class="btn btn-outline" onclick={clearPlace} data-testid="collections-near-clear">
 					{m('collections.nearClear')}
 				</button>
 			</p>
+		{/if}
+		{#if saveAllowed}
+			<div class="saved-place" data-testid="collections-saved-place">
+				{#if place && !fromSaved}
+					<button
+						type="button"
+						class="btn btn-outline"
+						onclick={savePlace}
+						disabled={saveState === 'saving'}
+						aria-describedby="collections-saved-place-note"
+						data-testid="collections-saved-place-save"
+					>
+						<span class="material-symbols" aria-hidden="true">bookmark</span>
+						{m('collections.savedPlaceSave')}
+					</button>
+				{:else if saved && !place}
+					<button type="button" class="btn btn-outline" onclick={useSaved} data-testid="collections-saved-place-use">
+						<span class="material-symbols" aria-hidden="true">bookmark</span>
+						{saved.label ? m('collections.savedPlaceUse', { place: saved.label }) : m('collections.savedPlaceUseUnnamed')}
+					</button>
+				{/if}
+				{#if saved}
+					<button type="button" class="btn btn-outline" onclick={forgetSaved} data-testid="collections-saved-place-forget">
+						{m('collections.savedPlaceForget')}
+					</button>
+				{/if}
+				<p class="intro" id="collections-saved-place-note">{m('collections.savedPlaceNote')}</p>
+				{#if saveState === 'saved'}
+					<p class="state-msg" role="status" data-testid="collections-saved-place-saved">{m('collections.savedPlaceSaved')}</p>
+				{:else if saveState === 'saveFailed'}
+					<p class="state-msg" role="alert" data-testid="collections-saved-place-failed">{m('collections.savedPlaceSaveFailed')}</p>
+				{:else if saveState === 'forgetFailed'}
+					<p class="state-msg" role="alert" data-testid="collections-saved-place-forget-failed">{m('collections.savedPlaceForgetFailed')}</p>
+				{/if}
+			</div>
 		{/if}
 		{#if locateFailed}
 			<p class="state-msg" role="alert" data-testid="collections-near-locate-failed">{m('collections.nearLocateFailed')}</p>
@@ -436,6 +541,17 @@
 		gap: 0.5rem;
 		align-items: center;
 		margin: 0.75rem 0 0;
+	}
+	.saved-place {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		align-items: center;
+		margin: 0.75rem 0 0;
+	}
+	.saved-place .intro {
+		flex-basis: 100%;
+		margin: 0;
 	}
 	.near-list {
 		list-style: none;
