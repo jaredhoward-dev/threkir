@@ -25758,4 +25758,8 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Marche jusqu\'au départ';
+
+  @override
+  String get racesSubmitRaceDescription =>
+      'Une épreuve qui n\'est pas encore dans la liste';
 }

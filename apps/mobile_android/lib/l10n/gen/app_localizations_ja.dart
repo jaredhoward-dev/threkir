@@ -23918,4 +23918,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'スタートまで歩く道';
+
+  @override
+  String get racesSubmitRaceDescription => 'まだ一覧にないレース';
 }

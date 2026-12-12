@@ -25690,4 +25690,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Camino a pie hasta la salida';
+
+  @override
+  String get racesSubmitRaceDescription => 'Una prueba que aún no aparece aquí';
 }

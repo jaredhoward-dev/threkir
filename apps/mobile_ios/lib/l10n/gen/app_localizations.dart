@@ -39785,6 +39785,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Walk to the start'**
   String get parksLegendWalkIn;
+
+  /// Menu row description under Add a race on the Races & courses tab
+  ///
+  /// In en, this message translates to:
+  /// **'A race that is not listed here yet'**
+  String get racesSubmitRaceDescription;
 }
 
 class _AppLocalizationsDelegate

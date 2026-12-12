@@ -785,8 +785,8 @@ void main() {
   // Issue #666 C5: the list reserved nothing at all for the Submit-race FAB,
   // so the last card sat under it — worst on a 3-button nav bar, which lifts
   // the button another ~48dp into the list.
-  testWidgets('the last race card clears the nav bar, and Add a race is a '
-      'labelled button rather than a FAB', (tester) async {
+  testWidgets('the last race card clears the nav bar, and Add a race is in '
+      'the menu rather than a FAB', (tester) async {
     tester.view.physicalSize = const Size(360, 700);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
@@ -811,9 +811,16 @@ void main() {
     expect(tester.getRect(lastCard).bottom, lessThanOrEqualTo(700 - 48),
         reason: 'the last card must end above the 3-button nav bar');
 
-    // One occasional action is a labelled button under the controls, not a
-    // ⋮ (issue #1561), so it scrolls away with them.
-    expect(find.byKey(const Key('hub-menu')), findsNothing);
+    // The one occasional action is behind the ⋮, as on every other tab
+    // (decisions § 2959), so it takes no row above the list.
+    expect(find.byKey(const Key('racesMenuSubmit')), findsNothing);
+    await tester.tap(find.byKey(const Key('hub-menu')));
+    await tester.pumpAndSettle();
+    expect(
+        find.descendant(
+            of: find.byType(PopupMenuItem<int>),
+            matching: find.text('Add a race')),
+        findsOneWidget);
   });
 
   group('RacesScreen — the runner\'s distance unit', () {

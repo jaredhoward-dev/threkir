@@ -6794,5 +6794,6 @@
   "parksEndsGetDirectionsTrail": "トレイル入口への行き方",
   "parksWalkInFromCarPark": "駐車場に車を停めて、トレイルの入口から{distance}歩くとスタートです。",
   "parksWalkInFromTrail": "トレイルの入口から{distance}歩くとスタートです。",
-  "parksLegendWalkIn": "スタートまで歩く道"
+  "parksLegendWalkIn": "スタートまで歩く道",
+  "racesSubmitRaceDescription": "まだ一覧にないレース"
 }
