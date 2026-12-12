@@ -258,6 +258,7 @@ void main() {
     const onTheStack = <String, ({bool locate})>{
       'lib/screens/park_course_map_screen.dart': (locate: true),
       'lib/screens/run_heatmap_screen.dart': (locate: false),
+      'lib/screens/privacy_zones_screen.dart': (locate: true),
     };
     final problems = <String>[];
     for (final e in onTheStack.entries) {

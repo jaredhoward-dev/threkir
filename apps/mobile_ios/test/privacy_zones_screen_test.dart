@@ -7,6 +7,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
+import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/screens/privacy_zones_screen.dart';
 import '../lib/widgets/map_attribution.dart';
 import '../lib/settings_sync.dart';
@@ -149,7 +150,7 @@ void main() {
       expect(find.text('Save'), findsOneWidget);
     });
 
-    testWidgets('renders a place-search field + a Locate-me FAB', (
+    testWidgets('renders a place-search field + the round Locate button', (
       tester,
     ) async {
       // Both were missing — the picker had no way to navigate to the
@@ -159,7 +160,7 @@ void main() {
       await _pump(tester, sync: s.sync);
       await tester.pump();
       expect(find.widgetWithText(TextField, 'Search places…'), findsOneWidget);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byKey(const ValueKey('privacy-zones-locate')), findsOneWidget);
       expect(find.byIcon(Icons.my_location), findsOneWidget);
     });
 
@@ -194,7 +195,7 @@ void main() {
       await tester.pump(const Duration(seconds: 1));
     });
 
-    testWidgets('Locate FAB invokes the locate seam without crashing', (
+    testWidgets('Locate invokes the locate seam without crashing', (
       tester,
     ) async {
       final s = await _makeSync();
@@ -213,9 +214,61 @@ void main() {
         ),
       );
       await tester.pump();
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-locate')));
       await tester.pump();
       expect(calls, greaterThanOrEqualTo(1));
+      await tester.pump(const Duration(seconds: 1));
+    });
+  });
+
+  group('PrivacyZonesScreen — the shared control stack', () {
+    Future<MapController> pumpWith(WidgetTester tester,
+        Future<Position> Function() locateFn) async {
+      final s = await _makeSync();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: PrivacyZonesScreen(settingsSync: s.sync, locateFn: locateFn),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      return tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+    }
+
+    testWidgets('the zoom pair zooms, the map is north-up, and Locate marks '
+        'the place and never zooms out', (tester) async {
+      final map = await pumpWith(tester, () async => _fakePosition());
+      final options = tester.widget<FlutterMap>(find.byType(FlutterMap)).options;
+      expect(options.interactionOptions.flags & InteractiveFlag.rotate, 0);
+      final start = map.camera.zoom;
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-zoom-in')));
+      await tester.pump();
+      expect(map.camera.zoom, start + 1);
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-zoom-in')));
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-zoom-in')));
+      await tester.pump();
+      final close = map.camera.zoom;
+      expect(close, greaterThan(15));
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-locate')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(map.camera.zoom, close, reason: 'a closer view keeps its zoom');
+      expect(find.byKey(const ValueKey('privacy-zones-reader-place')),
+          findsOneWidget);
+      await tester.pump(const Duration(seconds: 1));
+    });
+
+    testWidgets('a refused location is a note under the map with Open '
+        'settings, not a banner', (tester) async {
+      await pumpWith(tester,
+          () async => throw const LocationPermanentlyDeniedException());
+      await tester.tap(find.byKey(const ValueKey('privacy-zones-locate')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const Key('privacy-zones-locate-note')), findsOneWidget);
+      expect(find.text('Open settings'), findsOneWidget);
       await tester.pump(const Duration(seconds: 1));
     });
   });
@@ -346,7 +399,8 @@ void main() {
       await tester.pump();
       expect(clear.hitTestable(), findsOneWidget);
       final rect = tester.getRect(clear);
-      final locate = tester.getRect(find.byType(FloatingActionButton));
+      final locate =
+          tester.getRect(find.byKey(const ValueKey('privacy-zones-locate')));
       expect(locate.overlaps(rect), isFalse,
           reason: 'Locate me $locate covers Clear all $rect');
       expect(rect.bottom, lessThanOrEqualTo(size.height - bottomBar));
