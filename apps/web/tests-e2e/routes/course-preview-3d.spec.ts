@@ -199,9 +199,19 @@ test.describe('/routes/[id] 3D course preview', () => {
 			const max = Number(await scrub.getAttribute('max'));
 			await scrub.fill(String(Math.round(max - 200)));
 			await expect(dialog.getByTestId('course-preview-play')).toHaveText(/Play/);
+			// Out on the course, one tap shows the whole of it; the press is
+			// the viewer's, so the flight stays paused until Play.
+			const whole = dialog.getByTestId('course-preview-whole-course');
+			await expect(whole).toBeVisible();
+			await whole.click();
+			await expect(whole).toBeHidden();
+			await expect(dialog.getByTestId('course-preview-play')).toHaveText(/Play/);
 			await dialog.getByTestId('course-preview-play').click();
 			await expect(preview).toHaveAttribute('data-flyover-overview', '');
 			await expect(dialog.getByTestId('course-preview-play')).toHaveText(/Play/);
+			await expect(whole).toBeHidden();
+			await dialog.getByTestId('course-preview-zoom-in').click();
+			await expect(whole).toBeVisible();
 
 			await dialog.getByTestId('course-preview-play').click();
 			await expect(preview).not.toHaveAttribute('data-flyover-overview', '');

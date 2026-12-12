@@ -11,7 +11,8 @@
 //   * a site built without gestures (`interactive: false`, or dragPan /
 //     scrollZoom / touchZoomRotate off) names either the one-tap way to a
 //     movable map or the issue line that owes one, and the entry fails when
-//     the option is gone, so the exemption can never go stale.
+//     the option is gone, so the exemption can never go stale;
+//   * a tool map that opens framed on something keeps its one tap back.
 // The control column and north-up are map_control_stack_guard.test.ts's.
 //
 // Invocation:
@@ -45,6 +46,16 @@ const REGISTER: Record<string, Site> = {
 			opener: 'not a map on screen: the 3D preview it renders beside pans and zooms',
 		},
 	},
+};
+
+/// Maps that open framed on something: each keeps its one tap back to that
+/// frame, offered through FramedView only once the reader has moved the map
+/// (lib/routes/map_whole_view.ts, whose suite pins the latch).
+const BACK_TO_FRAME: Record<string, RegExp> = {
+	'lib/components/CourseLinesMap.svelte': /wholeViewControl\('course-lines-whole-view'/,
+	'lib/components/CoursePreview3D.svelte': /data-testid="course-preview-whole-course"/,
+	'lib/components/parks/ParkCoursesMap.svelte': /wholeViewControl\('park-map-whole-view'/,
+	'routes/live/event/[id]/[instance]/+page.svelte': /wholeViewControl\('live-event-whole-view'/,
 };
 
 const GESTURES_OFF = /\binteractive:\s*false|\b(?:dragPan|scrollZoom|touchZoomRotate|doubleClickZoom):\s*false/;
@@ -128,4 +139,15 @@ test('the guard reads the export renderer as still and a browse map as movable',
 	const byPath = new Map(sites.map((s) => [s.path, s.still]));
 	assert.equal(byPath.get('lib/components/course_preview/flyover_video_export.ts'), true);
 	assert.equal(byPath.get('lib/components/parks/ParksMap.svelte'), false);
+});
+
+test('a map that opens framed keeps its one tap back, latched through FramedView', () => {
+	for (const [path, control] of Object.entries(BACK_TO_FRAME)) {
+		assert.ok(REGISTER[path], `${path} is not a registered map; drop it from BACK_TO_FRAME`);
+		const code = readFileSync(join(SRC, path), 'utf8');
+		assert.match(code, control, `${path} lost its one tap back to the framed view`);
+		assert.match(code, /new FramedView\(/, `${path} no longer latches the reader's move through FramedView`);
+		assert.match(code, /\.wentBack\(\)/, `${path}: a press on the way back must count as the reader's own move`);
+		assert.doesNotMatch(code, /NavigationControl/, `${path} adds MapLibre's NavigationControl beside its tap back`);
+	}
 });

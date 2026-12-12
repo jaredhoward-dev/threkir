@@ -24,7 +24,7 @@ test.describe('/live/event/[id]/[instance] — the zoom pair is the control stac
 		await acceptCookieConsent(context);
 	});
 
-	test('zoom in and zoom out are the stack buttons, and they zoom the race map', async ({ page }) => {
+	test('zoom in and zoom out are the stack buttons, and Show everyone comes once the map has moved', async ({ page }) => {
 		const startsAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
 		const eventId = await insertEvent({
 			club_id: SYDNEY_RUN_CLUB_ID,
@@ -61,8 +61,14 @@ test.describe('/live/event/[id]/[instance] — the zoom pair is the control stac
 			await expect(page.locator('.race-map .maplibregl-ctrl-zoom-in')).toHaveCount(0);
 			await expect(page.locator('.race-map .maplibregl-ctrl-compass')).toHaveCount(0);
 
+			const everyone = page.getByTestId('live-event-whole-view');
+			await expect(everyone).toBeHidden();
 			await zoomIn.click();
+			await expect(everyone).toBeVisible();
+			await expect(everyone).toHaveAccessibleName('Show everyone');
 			await zoomOut.click();
+			await everyone.click();
+			await expect(everyone).toBeHidden();
 			await expect(page.locator('.race-map .maplibregl-canvas')).toBeVisible();
 			await expect(zoomIn).toBeEnabled();
 			await expect(zoomOut).toBeEnabled();
