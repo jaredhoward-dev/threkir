@@ -7025,21 +7025,18 @@ export type Database = {
       }
       user_saved_places: {
         Row: {
-          label: string | null
           lat: number
           lng: number
           updated_at: string
           user_id: string
         }
         Insert: {
-          label?: string | null
           lat: number
           lng: number
           updated_at?: string
           user_id: string
         }
         Update: {
-          label?: string | null
           lat?: number
           lng?: number
           updated_at?: string
@@ -10534,9 +10531,8 @@ export type Database = {
         Returns: boolean
       }
       set_saved_place: {
-        Args: { p_label?: string; p_lat: number; p_lng: number }
+        Args: { p_lat: number; p_lng: number }
         Returns: {
-          label: string | null
           lat: number
           lng: number
           updated_at: string

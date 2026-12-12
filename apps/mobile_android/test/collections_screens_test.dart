@@ -96,14 +96,12 @@ class _FakeApi extends ApiClient {
   }
 
   @override
-  Future<UserSavedPlaceRow> saveMyPlace(
-      double lat, double lng, String? label) async {
+  Future<UserSavedPlaceRow> saveMyPlace(double lat, double lng) async {
     savedPlaceCalls.add('save $lat,$lng');
     final row = UserSavedPlaceRow(
       userId: 'u1',
       lat: (lat * 100).round() / 100,
       lng: (lng * 100).round() / 100,
-      label: label,
       updatedAt: DateTime.utc(2026, 12, 12),
     );
     savedPlace = row;
@@ -286,7 +284,7 @@ void main() {
       final api = _FakeApi(
         savedPlaceGate: true,
         savedPlace: UserSavedPlaceRow(
-            userId: 'u1', lat: 38.5, lng: -78.68, label: 'Home', updatedAt: DateTime.utc(2026)),
+            userId: 'u1', lat: 38.5, lng: -78.68, updatedAt: DateTime.utc(2026)),
       );
       await tester.pumpWidget(
           _app(CollectionsScreen(api: api, locate: () async => (lat: 44.4, lng: -68.3))));
@@ -295,13 +293,13 @@ void main() {
           find.byKey(const Key('collections-near-shen')), 200,
           scrollable: find.byType(Scrollable).first);
       await tester.pumpAndSettle();
-      expect(find.text('From your saved place: Home'), findsOneWidget);
+      expect(find.text('From your saved place'), findsOneWidget);
       await tester.ensureVisible(find.byKey(const Key('collections-saved-place-forget')));
       await tester.tap(find.byKey(const Key('collections-saved-place-forget')));
       await tester.pumpAndSettle();
       expect(api.savedPlaceCalls, ['read', 'clear']);
       expect(find.byKey(const Key('collections-saved-place-forget')), findsNothing);
-      expect(find.text('From your saved place: Home'), findsNothing);
+      expect(find.text('From your saved place'), findsNothing);
     });
 
     testWidgets('the place in use can be saved when the gate is open',
@@ -355,7 +353,7 @@ void main() {
             api: _FakeApi(
               savedPlaceGate: true,
               savedPlace: UserSavedPlaceRow(
-                  userId: 'u1', lat: 38.5, lng: -78.68, label: 'Home', updatedAt: DateTime.utc(2026)),
+                  userId: 'u1', lat: 38.5, lng: -78.68, updatedAt: DateTime.utc(2026)),
             ),
             locate: _nearShenandoah,
           ),

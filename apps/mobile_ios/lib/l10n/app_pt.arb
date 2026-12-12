@@ -6808,7 +6808,6 @@
   "collectionsSavedPlaceSave": "Guardar este local",
   "collectionsSavedPlaceUseUnnamed": "Usar o meu local guardado",
   "collectionsSavedPlaceUseDevice": "Usar a minha localização",
-  "collectionsSavedPlaceFrom": "A partir do seu local guardado: {place}",
   "collectionsSavedPlaceFromUnnamed": "A partir do seu local guardado",
   "collectionsSavedPlaceForget": "Esquecer o local guardado",
   "collectionsSavedPlaceNote": "Um local guardado fica na sua conta com precisão de cerca de 1 km, e só pode ser visto por si. As medalhas de parques da zona contam os parques perto dele.",

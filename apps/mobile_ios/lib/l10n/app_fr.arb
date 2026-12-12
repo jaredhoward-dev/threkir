@@ -6808,7 +6808,6 @@
   "collectionsSavedPlaceSave": "Enregistrer ce lieu",
   "collectionsSavedPlaceUseUnnamed": "Utiliser mon lieu enregistré",
   "collectionsSavedPlaceUseDevice": "Utiliser ma position",
-  "collectionsSavedPlaceFrom": "Depuis votre lieu enregistré : {place}",
   "collectionsSavedPlaceFromUnnamed": "Depuis votre lieu enregistré",
   "collectionsSavedPlaceForget": "Oublier le lieu enregistré",
   "collectionsSavedPlaceNote": "Un lieu enregistré est conservé sur votre compte à environ 1 km près, et vous seul pouvez le voir. Les badges des parcs du coin comptent les parcs autour.",

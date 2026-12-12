@@ -6808,7 +6808,6 @@
   "collectionsSavedPlaceSave": "この場所を保存",
   "collectionsSavedPlaceUseUnnamed": "保存した場所を使う",
   "collectionsSavedPlaceUseDevice": "現在地を使う",
-  "collectionsSavedPlaceFrom": "保存した場所から：{place}",
   "collectionsSavedPlaceFromUnnamed": "保存した場所から",
   "collectionsSavedPlaceForget": "保存した場所を削除",
   "collectionsSavedPlaceNote": "保存した場所は約1 kmの精度でアカウントに保存され、あなただけが見られます。近所の公園バッジはその周辺の公園を数えます。",

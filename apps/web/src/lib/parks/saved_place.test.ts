@@ -50,10 +50,13 @@ test('the Collections page renders every saved-place control only under the gate
 	}
 });
 
-test('the save sends no label, so a looked-up street address is never stored', () => {
+test('the save sends coordinates only, so a looked-up street address is never stored', () => {
 	const source = read('src/lib/parks/saved_place.ts');
 	assert.match(source, /export async function saveMyPlace\(lat: number, lng: number\): Promise<SavedPlace>/);
-	assert.match(source, /p_label: null,/);
+	assert.match(source, /rpc\('set_saved_place', \{ p_lat: lat, p_lng: lng \}\)/);
+	const types = read('src/lib/database.types.ts');
+	const table = types.slice(types.indexOf('      user_saved_places: {'), types.indexOf('      user_settings: {'));
+	assert.doesNotMatch(table, /label/, 'user_saved_places has a label column again');
 	const page = read('src/routes/collections/+page.svelte');
 	assert.match(page, /saveMyPlace\(place\.lat, place\.lng\)/);
 	assert.doesNotMatch(page, /saveMyPlace\([^)]*placeName/);

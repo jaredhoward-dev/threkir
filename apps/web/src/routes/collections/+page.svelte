@@ -280,7 +280,7 @@
 		locating = false;
 		locateFailed = false;
 		place = { lat: saved.lat, lng: saved.lng };
-		placeName = saved.label;
+		placeName = null;
 		fromSaved = true;
 		saveState = 'idle';
 		void loadParks();
@@ -291,7 +291,7 @@
 		saveState = 'saving';
 		try {
 			saved = await saveMyPlace(place.lat, place.lng);
-			placeName = saved.label;
+			placeName = null;
 			fromSaved = true;
 			saveState = 'saved';
 		} catch (e) {
@@ -422,7 +422,7 @@
 			<p class="from" data-testid="collections-near-from">
 				<span>
 					{#if fromSaved}
-						{placeName ? m('collections.savedPlaceFrom', { place: placeName }) : m('collections.savedPlaceFromUnnamed')}
+						{m('collections.savedPlaceFromUnnamed')}
 					{:else}
 						{placeName ? m('collections.nearFromPlace', { place: placeName }) : m('collections.nearFromYou')}
 					{/if}
@@ -450,7 +450,7 @@
 				{#if saved && !fromSaved}
 					<button type="button" class="btn btn-outline" onclick={useSaved} data-testid="collections-saved-place-use">
 						<span class="material-symbols" aria-hidden="true">bookmark</span>
-						{saved.label ? m('collections.savedPlaceUse', { place: saved.label }) : m('collections.savedPlaceUseUnnamed')}
+						{m('collections.savedPlaceUseUnnamed')}
 					</button>
 				{/if}
 				{#if saved}

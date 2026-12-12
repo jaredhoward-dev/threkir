@@ -39864,13 +39864,7 @@ abstract class AppLocalizations {
   /// **'Use my location'**
   String get collectionsSavedPlaceUseDevice;
 
-  /// Collections list — line saying Parks near you is measured from the saved place; {place} is the runner's own label for it. Web twin collections.savedPlaceFrom
-  ///
-  /// In en, this message translates to:
-  /// **'From your saved place: {place}'**
-  String collectionsSavedPlaceFrom(String place);
-
-  /// Collections list — the same line when the saved place has no label. Web twin collections.savedPlaceFromUnnamed
+  /// Collections list — line saying Parks near you is measured from the saved place, which is coordinates only (no name). Web twin collections.savedPlaceFromUnnamed
   ///
   /// In en, this message translates to:
   /// **'From your saved place'**

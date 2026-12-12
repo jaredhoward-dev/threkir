@@ -3032,13 +3032,13 @@ from on their account, and the `park_local` badges count parks near it.
   nothing even for a row left behind. `clear_saved_place()` is never gated.
 - **Storage.** `user_saved_places` (migration `20280202100000`), one row per
   user: `lat` / `lng` as `numeric(5,2)`, so the database keeps two decimals
-  (about 1.1 km north-south) whatever a client sends, an optional label of at
-  most 80 characters (no client sends one: a looked-up place's name on web is
-  a geocoded result that can be a street address, so web saves the point
-  alone, as mobile does) and `updated_at`. RLS lets the owner read their
-  own row; insert, update and delete are revoked from every client role, so
-  `set_saved_place(p_lat, p_lng, p_label)` (SECURITY DEFINER, rounds, range
-  and label checks 22023) and `clear_saved_place()` are the only writers. No
+  (about 1.1 km north-south) whatever a client sends, and `updated_at`.
+  Coordinates only: there is no name or label column, because a looked-up
+  place's name on web is a geocoded result that can be a street address, so
+  nothing a runner types or looks up can be stored beside the point. RLS lets
+  the owner read their own row; insert, update and delete are revoked from
+  every client role, so `set_saved_place(p_lat, p_lng)` (SECURITY DEFINER,
+  rounds, range check 22023) and `clear_saved_place()` are the only writers. No
   view, RPC, share page or other table returns the row to anyone else, and
   the badge stores only a count. `clear_saved_place()` also deletes the
   caller's `park_local` badges, since a public one hints where the place was;
@@ -3065,9 +3065,9 @@ from on their account, and the `park_local` badges count parks near it.
   saves the place it measured from.
 - pgTAP `saved_place_park_local_test.sql`; web `parks/saved_place.test.ts`
   (the gate is the server row and every control sits under it, and the save
-  sends no label), `social/badges.test.ts`, Playwright
-  `parks/saved-place.spec.ts` (a looked-up street address saves coarse with
-  no label; save the fix, come back to it, forget it); mobile `collections_screens_test.dart`,
+  sends coordinates only), `social/badges.test.ts`, Playwright
+  `parks/saved-place.spec.ts` (a looked-up street address saves coarse and
+  without its name; save the fix, come back to it, forget it); mobile `collections_screens_test.dart`,
   `badges_test.dart`.
 
 ## Pre-deploy checklist

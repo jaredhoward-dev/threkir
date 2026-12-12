@@ -25758,11 +25758,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get collectionsSavedPlaceUseDevice => 'Meinen Standort verwenden';
 
   @override
-  String collectionsSavedPlaceFrom(String place) {
-    return 'Von deinem gespeicherten Ort aus: $place';
-  }
-
-  @override
   String get collectionsSavedPlaceFromUnnamed =>
       'Von deinem gespeicherten Ort aus';
 

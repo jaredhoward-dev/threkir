@@ -25771,11 +25771,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get collectionsSavedPlaceUseDevice => 'Usar a minha localização';
 
   @override
-  String collectionsSavedPlaceFrom(String place) {
-    return 'A partir do seu local guardado: $place';
-  }
-
-  @override
   String get collectionsSavedPlaceFromUnnamed =>
       'A partir do seu local guardado';
 
@@ -51566,11 +51561,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get collectionsSavedPlaceUseDevice => 'Usar minha localização';
-
-  @override
-  String collectionsSavedPlaceFrom(String place) {
-    return 'A partir do seu local salvo: $place';
-  }
 
   @override
   String get collectionsSavedPlaceFromUnnamed => 'A partir do seu local salvo';
