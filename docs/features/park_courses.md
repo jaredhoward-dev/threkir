@@ -3038,7 +3038,8 @@ from on their account, and the `park_local` badges count parks near it.
   saves the place it measured from.
 - pgTAP `saved_place_park_local_test.sql`; web `parks/saved_place.test.ts`
   (the gate is the server row and every control sits under it),
-  `social/badges.test.ts`; mobile `collections_screens_test.dart`,
+  `social/badges.test.ts`, Playwright `parks/saved-place.spec.ts` (save the
+  fix, come back to it, forget it); mobile `collections_screens_test.dart`,
   `badges_test.dart`.
 
 ## Pre-deploy checklist
