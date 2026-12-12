@@ -1094,7 +1094,7 @@ void main() {
         (tester) async {
       // The only path from a route surface into the recorder. The callback
       // chain that used to carry the route up through RoutesScreen /
-      // ExploreRoutesScreen / FitnessHubScreen was dead — this screen never
+      // FitnessHubScreen was dead — this screen never
       // pops a Route — so this notifier is what "Start with this route" is.
       await _pump(
         tester,

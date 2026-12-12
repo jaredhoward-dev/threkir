@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart' show FlutterMap, MarkerLayer;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -608,6 +609,56 @@ void main() {
           describe: 'the retry');
       expect(find.byKey(const ValueKey('explore-segments-map')), findsOneWidget);
       expect(find.byType(EmptyState), findsNothing);
+    });
+
+    testWidgets('the zoom pair steps the map, and Locate marks the place '
+        'without zooming out', (tester) async {
+      await tester.pumpWidget(_host(GlobalSegmentsScreen(
+        api: _CatalogueApi(_catalogue),
+        locate: () async => Position(
+          latitude: 35.9,
+          longitude: -78.7,
+          timestamp: DateTime.utc(2026),
+          accuracy: 10,
+          altitude: 0,
+          altitudeAccuracy: 0,
+          heading: 0,
+          headingAccuracy: 0,
+          speed: 0,
+          speedAccuracy: 0,
+        ),
+      )));
+      await settle(tester);
+      final map =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+      final framed = map.camera.zoom;
+      await tester.tap(find.byKey(const Key('segments-zoom-in')));
+      await tester.pump();
+      expect(map.camera.zoom, closeTo(framed + 1, 0.001));
+      await tester.tap(find.byKey(const Key('segments-zoom-out')));
+      await tester.pump();
+      expect(map.camera.zoom, closeTo(framed, 0.001));
+      for (var i = 0; i < 16; i++) {
+        await tester.tap(find.byKey(const Key('segments-zoom-in')));
+        await tester.pump();
+      }
+      final before = map.camera.zoom;
+      expect(before, greaterThan(12));
+      expect(find.byKey(const ValueKey('segments-reader-place')), findsNothing);
+      await tester.tap(find.byKey(const Key('segments-locate')));
+      await pumpUntil(
+        tester,
+        () => find
+            .byKey(const ValueKey('segments-reader-place'))
+            .evaluate()
+            .isNotEmpty,
+        describe: 'the reader place dot',
+      );
+      // Closer in than a locate's own zoom, so it stays where it was.
+      expect(map.camera.zoom, before);
+      expect(map.camera.center.latitude, closeTo(35.9, 0.0001));
+      expect(map.camera.center.longitude, closeTo(-78.7, 0.0001));
+      await tester.pump(const Duration(milliseconds: 300));
     });
 
     testWidgets('a chrome puts the view menu on the map', (tester) async {

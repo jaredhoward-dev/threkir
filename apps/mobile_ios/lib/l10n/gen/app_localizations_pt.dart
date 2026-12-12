@@ -5184,18 +5184,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesTitle => 'Explorar rotas';
-
-  @override
-  String get exploreRoutesModeNearMe => 'Perto de mim';
-
-  @override
-  String get exploreRoutesSearchHint => 'Pesquisar rotas por nome…';
-
-  @override
-  String get exploreRoutesFeatured => 'Destaque';
-
-  @override
   String get exploreRoutesTimeout =>
       'A ligação expirou. Verifique a sua rede e tente novamente.';
 
@@ -5223,10 +5211,6 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get exploreRoutesEmptyNoMatch =>
       'Nenhuma rota corresponde à sua pesquisa';
-
-  @override
-  String get exploreRoutesSignInToExplore =>
-      'Inicie sessão para explorar rotas que outras pessoas partilharam.';
 
   @override
   String get exploreRoutesLocationOff =>
@@ -5260,9 +5244,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exploreRoutesSurfaceMixed => 'Mista';
-
-  @override
-  String get exploreRoutesSortMostRun => 'Mais percorridas';
 
   @override
   String get exploreRoutesSortNewest => 'Mais recentes';
@@ -25246,17 +25227,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreMapBackToMap => 'Voltar ao mapa';
 
   @override
-  String exploreMapListRoutes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count rotas',
-      one: '$count rota',
-    );
-    return 'Lista · $_temp0';
-  }
-
-  @override
   String exploreMapListSegments(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -25268,9 +25238,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get exploreMapListRoutesTitle => 'Rotas no mapa';
-
-  @override
   String get exploreMapListSegmentsTitle => 'Segmentos no mapa';
 
   @override
@@ -25278,12 +25245,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exploreMapSortLabel => 'Ordenar';
-
-  @override
-  String get exploreMapSortNearest => 'Mais próximas primeiro';
-
-  @override
-  String get exploreMapSortName => 'A–Z';
 
   @override
   String get exploreMapOfficialCourse => 'Percurso oficial';
@@ -25296,9 +25257,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exploreMapWhichSegment => 'Que segmento?';
-
-  @override
-  String get exploreMapEmptyRoutes => 'Não há rotas aqui';
 
   @override
   String get exploreMapEmptyRoutesHint =>
@@ -30999,18 +30957,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get exploreRoutesTitle => 'Explorar rotas';
-
-  @override
-  String get exploreRoutesModeNearMe => 'Perto de mim';
-
-  @override
-  String get exploreRoutesSearchHint => 'Buscar rotas por nome…';
-
-  @override
-  String get exploreRoutesFeatured => 'Destaque';
-
-  @override
   String get exploreRoutesTimeout =>
       'A conexão expirou. Verifique sua rede e tente novamente.';
 
@@ -31038,10 +30984,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get exploreRoutesEmptyNoMatch =>
       'Nenhuma rota corresponde à sua busca';
-
-  @override
-  String get exploreRoutesSignInToExplore =>
-      'Faça login para explorar rotas que outras pessoas compartilharam.';
 
   @override
   String get exploreRoutesLocationOff =>
@@ -31075,9 +31017,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreRoutesSurfaceMixed => 'Mista';
-
-  @override
-  String get exploreRoutesSortMostRun => 'Mais percorridas';
 
   @override
   String get exploreRoutesSortNewest => 'Mais recentes';
@@ -51041,17 +50980,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreMapBackToMap => 'Voltar ao mapa';
 
   @override
-  String exploreMapListRoutes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count rotas',
-      one: '$count rota',
-    );
-    return 'Lista · $_temp0';
-  }
-
-  @override
   String exploreMapListSegments(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -51063,9 +50991,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get exploreMapListRoutesTitle => 'Rotas no mapa';
-
-  @override
   String get exploreMapListSegmentsTitle => 'Segmentos no mapa';
 
   @override
@@ -51073,12 +50998,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreMapSortLabel => 'Ordenar';
-
-  @override
-  String get exploreMapSortNearest => 'Mais próximas primeiro';
-
-  @override
-  String get exploreMapSortName => 'A–Z';
 
   @override
   String get exploreMapOfficialCourse => 'Percurso oficial';
@@ -51091,9 +51010,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreMapWhichSegment => 'Qual segmento?';
-
-  @override
-  String get exploreMapEmptyRoutes => 'Não há rotas aqui';
 
   @override
   String get exploreMapEmptyRoutesHint =>

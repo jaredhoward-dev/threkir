@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart' show CameraFit, LatLngBounds, MapController;
+import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
@@ -18,6 +19,7 @@ import 'package:ui_kit/ui_kit.dart'
         ListSkeleton,
         MapControlButton,
         MapFirstPage,
+        MapRoundButton,
         SkeletonBlock,
         StatGrid,
         StatTile,
@@ -31,6 +33,7 @@ import '../fitness_surface_requests.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../park_map.dart' show coursePreviewExtent, parseCoursePreview;
 import '../preferences.dart';
+import '../quiet_location.dart' show browseLocateErrorText, locateForBrowse;
 import '../race_service.dart';
 import '../route_surface_label.dart';
 import '../routes_views.dart';
@@ -43,6 +46,7 @@ import 'park_courses_screen.dart';
 import 'races_screen.dart';
 import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
 import '../widgets/sign_in_required_state.dart';
+import '../widgets/top_banner.dart';
 import '../widgets/track_preview.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/old_match_note.dart';
@@ -119,7 +123,10 @@ class GlobalSegmentsScreen extends StatefulWidget {
   /// The Routes tab's view menu. Null on its own.
   final RoutesExploreChrome? chrome;
 
-  const GlobalSegmentsScreen({super.key, this.api, this.chrome});
+  /// Test seam for Locate; production asks for a browse fix.
+  final Future<Position> Function()? locate;
+
+  const GlobalSegmentsScreen({super.key, this.api, this.chrome, this.locate});
 
   @override
   State<GlobalSegmentsScreen> createState() => _GlobalSegmentsScreenState();
@@ -139,12 +146,57 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
   ViewBounds? _bounds;
   LatLngPoint? _center;
   String? _selectedId;
+  ({LatLng at, double accuracyM})? _reader;
+  bool _locating = false;
+  bool _claimed = false;
 
   @override
   void initState() {
     super.initState();
     _load();
   }
+
+  void _zoomBy(double delta) {
+    try {
+      final camera = _map.camera;
+      setState(() => _claimed = true);
+      _map.move(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());
+    } catch (e) {
+      debugPrint('explore segments map not ready to zoom: $e');
+    }
+  }
+
+  /// Marks the reader's place and moves the map to it, no further out than
+  /// it is.
+  Future<void> _locate() async {
+    if (_locating) return;
+    final l10n = AppLocalizations.of(context);
+    _locating = true;
+    try {
+      final pos = await (widget.locate ?? locateForBrowse)();
+      if (!mounted) return;
+      final at = LatLng(pos.latitude, pos.longitude);
+      setState(() {
+        _claimed = true;
+        _reader = (at: at, accuracyM: pos.accuracy);
+      });
+      _map.move(at, _map.camera.zoom < _locateZoom ? _locateZoom : _map.camera.zoom);
+    } catch (e) {
+      debugPrint('explore segments: locate failed: $e');
+      if (mounted) {
+        showTopBanner(
+          context,
+          l10n.exploreRoutesNearbyLocationUnavailable(
+            browseLocateErrorText(l10n, e),
+          ),
+        );
+      }
+    } finally {
+      _locating = false;
+    }
+  }
+
+  static const _locateZoom = 12.0;
 
   @override
   void dispose() {
@@ -550,6 +602,8 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
         selectedId: _selectedId,
         onMove: _onMove,
         onTap: _onTap,
+        reader: _reader,
+        claimed: _claimed,
       ),
       overlays: [
         ExploreTopBar(
@@ -578,6 +632,24 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
           ),
       ],
       controls: [
+        MapRoundButton(
+          key: const Key('segments-locate'),
+          icon: Icons.my_location,
+          label: l10n.heatmapLocateMe,
+          onPressed: _locate,
+        ),
+        MapRoundButton(
+          key: const Key('segments-zoom-in'),
+          icon: Icons.add,
+          label: l10n.exploreMapZoomIn,
+          onPressed: () => _zoomBy(1),
+        ),
+        MapRoundButton(
+          key: const Key('segments-zoom-out'),
+          icon: Icons.remove,
+          label: l10n.exploreMapZoomOut,
+          onPressed: () => _zoomBy(-1),
+        ),
         MapControlButton(
           key: const Key('segments-parks-link'),
           icon: Icons.park_outlined,

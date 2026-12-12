@@ -4771,18 +4771,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesTitle => 'ルートを探索';
-
-  @override
-  String get exploreRoutesModeNearMe => '近くで探す';
-
-  @override
-  String get exploreRoutesSearchHint => '名前でルートを検索…';
-
-  @override
-  String get exploreRoutesFeatured => 'おすすめ';
-
-  @override
   String get exploreRoutesTimeout => '接続がタイムアウトしました。ネットワークを確認して再試行してください。';
 
   @override
@@ -4806,9 +4794,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreRoutesEmptyNoMatch => '検索に一致するルートはありません';
-
-  @override
-  String get exploreRoutesSignInToExplore => 'サインインすると、ほかの人が共有したルートを探せます。';
 
   @override
   String get exploreRoutesLocationOff =>
@@ -4840,9 +4825,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreRoutesSurfaceMixed => 'ミックス';
-
-  @override
-  String get exploreRoutesSortMostRun => '走行回数が多い順';
 
   @override
   String get exploreRoutesSortNewest => '新しい順';
@@ -23501,16 +23483,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreMapBackToMap => '地図に戻る';
 
   @override
-  String exploreMapListRoutes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count件のルート',
-    );
-    return 'リスト · $_temp0';
-  }
-
-  @override
   String exploreMapListSegments(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -23521,9 +23493,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get exploreMapListRoutesTitle => '地図上のルート';
-
-  @override
   String get exploreMapListSegmentsTitle => '地図上のセグメント';
 
   @override
@@ -23531,12 +23500,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreMapSortLabel => '並べ替え';
-
-  @override
-  String get exploreMapSortNearest => '近い順';
-
-  @override
-  String get exploreMapSortName => '名前順';
 
   @override
   String get exploreMapOfficialCourse => '公式コース';
@@ -23549,9 +23512,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreMapWhichSegment => 'どのセグメントですか？';
-
-  @override
-  String get exploreMapEmptyRoutes => 'ここにはルートがありません';
 
   @override
   String get exploreMapEmptyRoutesHint => '地図を動かすか縮小すると、さらに表示されます。';

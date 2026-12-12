@@ -5,7 +5,7 @@ import 'package:latlong2/latlong.dart';
 import 'local_run_store.dart';
 import 'map_view_memory.dart';
 import 'quiet_location.dart';
-import 'widgets/explore_routes_map.dart' show kExploreRoutesViewKey;
+import 'screens/explore_screen.dart' show kExploreViewKey;
 
 typedef KnownPlace = ({double lat, double lng});
 
@@ -15,7 +15,7 @@ typedef KnownPlace = ({double lat, double lng});
 /// already granted, else where their newest run with a track started. Null
 /// when it knows nothing; every rung's failure falls through to the next.
 Future<KnownPlace?> bestKnownPlace({
-  MapViewMemory memory = const MapViewMemory(kExploreRoutesViewKey),
+  MapViewMemory memory = const MapViewMemory(kExploreViewKey),
   Stream<Position> Function() quietFix = quietPositionFixes,
   LatLng? Function() runStart = _noRunStart,
 }) async {

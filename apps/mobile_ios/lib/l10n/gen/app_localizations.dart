@@ -8030,30 +8030,6 @@ abstract class AppLocalizations {
   /// **'{location} · {count, plural, one{{count} member} other{{count} members}}'**
   String routeDetailClubMemberCount(String location, int count);
 
-  /// AppBar title for the explore-public-routes screen
-  ///
-  /// In en, this message translates to:
-  /// **'Explore Routes'**
-  String get exploreRoutesTitle;
-
-  /// Mode-toggle label for the near-me mode
-  ///
-  /// In en, this message translates to:
-  /// **'Near me'**
-  String get exploreRoutesModeNearMe;
-
-  /// Placeholder in the explore search field
-  ///
-  /// In en, this message translates to:
-  /// **'Search routes by name…'**
-  String get exploreRoutesSearchHint;
-
-  /// Featured-only filter-chip label on the explore screen
-  ///
-  /// In en, this message translates to:
-  /// **'Featured'**
-  String get exploreRoutesFeatured;
-
   /// Error state shown when an explore search times out
   ///
   /// In en, this message translates to:
@@ -8095,12 +8071,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No routes match your search'**
   String get exploreRoutesEmptyNoMatch;
-
-  /// Explore's signed-out state, above a Sign in button
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to explore routes others have shared.'**
-  String get exploreRoutesSignInToExplore;
 
   /// Explore's Near me when location was refused for good, above an Open settings button
   ///
@@ -8161,12 +8131,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mixed'**
   String get exploreRoutesSurfaceMixed;
-
-  /// Sort option: most-run routes first on the explore screen
-  ///
-  /// In en, this message translates to:
-  /// **'Most run'**
-  String get exploreRoutesSortMostRun;
 
   /// Sort option: newest routes first on the explore screen
   ///
@@ -39018,23 +38982,11 @@ abstract class AppLocalizations {
   /// **'Back to the map'**
   String get exploreMapBackToMap;
 
-  /// Pill on the Explore map opening the list of the routes in view.
-  ///
-  /// In en, this message translates to:
-  /// **'List · {count, plural, one {{count} route} other {{count} routes}}'**
-  String exploreMapListRoutes(int count);
-
   /// Pill on the Explore segments map opening the list of the segments in view.
   ///
   /// In en, this message translates to:
   /// **'List · {count, plural, one {{count} segment} other {{count} segments}}'**
   String exploreMapListSegments(int count);
-
-  /// Title of the list of the routes in the map's view.
-  ///
-  /// In en, this message translates to:
-  /// **'Routes on the map'**
-  String get exploreMapListRoutesTitle;
 
   /// Title of the list of the segments in the map's view.
   ///
@@ -39053,18 +39005,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Sort'**
   String get exploreMapSortLabel;
-
-  /// Sort option: closest to the runner first.
-  ///
-  /// In en, this message translates to:
-  /// **'Nearest first'**
-  String get exploreMapSortNearest;
-
-  /// Sort option: alphabetical by name.
-  ///
-  /// In en, this message translates to:
-  /// **'A–Z'**
-  String get exploreMapSortName;
 
   /// Line under a route's name when an official organiser published it.
   ///
@@ -39089,12 +39029,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Which segment?'**
   String get exploreMapWhichSegment;
-
-  /// Shown over the Explore map when no route is in view.
-  ///
-  /// In en, this message translates to:
-  /// **'No routes here'**
-  String get exploreMapEmptyRoutes;
 
   /// Explains how to find routes when none is in view.
   ///
