@@ -274,7 +274,9 @@ Every run is scored on the server (decisions § 2392):
   `segments` pair (decisions § 2393).
 - **What.** The owner's stored track, with the smoothed sidecar merged when the
   run names it, exactly the line run detail draws for the owner. Candidates come
-  from `global_segments_in_bbox` (the track's extent padded 50 m). The result is
+  from `global_segments_in_bbox` (the track's extent padded 50 m) plus every
+  segment the run already holds an effort on (`global_segments_held_by_run`,
+  decisions § 2944). The result is
   written by `record_segment_match` as the service role, refused for bytes that
   are no longer stored, and read through the unchanged visibility rule.
 - **The rule: leave the start box, enter the finish box.** A course inherits
@@ -2684,11 +2686,15 @@ a list of `{ from_m, to_m, shift_m, reason, surveyed_on, runners }`.
   efforts, and queues one `segment_match` backfill for its segment, which
   re-scores each run and removes an effort the new line no longer times.
   This is not `catalogue_effort_rescore`, the owner-approved one-off
-  re-score of every catalogue effort. A correction moves a line at most
-  15 m, inside the backfill's and the candidate read's 50 m pads (pinned by
-  `line_corrections.test.mjs` and `park_course_line_correction_rescore_test.sql`);
-  an OpenStreetMap fix that moves a line further is not yet guaranteed to
-  reach every stored effort (decisions § 2942, known gap).
+  re-score of every catalogue effort. Every run holding an effort on the
+  course is re-scored whatever the distance the line moved: the backfill
+  admits it by its effort, and the re-score adds the segments it holds an
+  effort on to its candidates (`global_segments_held_by_run`, decisions
+  § 2944), so an OpenStreetMap fix that moves a line any distance removes the
+  efforts the new line no longer times. The 50 m pads still decide which runs
+  holding no effort the backfill reads; a correction's 15 m cap sits inside
+  them (pinned by `line_corrections.test.mjs` and
+  `park_course_line_correction_rescore_test.sql`).
 
 No committed course carries a correction: no survey has been pulled yet.
 
@@ -2858,7 +2864,10 @@ unless already done, matching the view's `has_open_course`), and
 `partOfCollections` builds the "Part of" line. Races & courses carries a strip
 of chips under *Run any time* (`CollectionsStrip`) with the same progress,
 the park page's and the course page's header say "Part of: National parks,
-4 of 34" with a link per collection (`ParkPartOf`), and a park card on the
+4 of 34" with a link per collection (`ParkPartOf`, drawing
+`CollectionsPartOf`), the public `/share/course/…` page says the same with
+each collection's size instead of progress, from its anon lookup (decisions
+§ 2946), and a park card on the
 parks list and on Races & courses carries a tick when the signed-in reader
 has a collection tick in that park (`tickedParkIds`), as does the park's pin
 on Explore (a check in the chip, "done" in its name). Every one of these is an
@@ -2898,16 +2907,22 @@ the folding and counting is `lib/park_collections.dart`, the Dart twin of the
 web helper (`park_collections` parity pair, nine cases each). Races & courses
 carries `CollectionsStrip` under *Run any time* (a chip per collection with
 progress, "All collections" opening the list) and the park and course pages
-`ParkPartOf` under the hero; both own their read and render nothing while
-loading, after a failure or with no collection. There is no nav slot. A
-done park is ticked on Explore's park pins, sheet rows and card and in the
-Parks map's sheet rows (`tickedParkIds` over the same owner-only read, an
-auxiliary read that leaves the map as it was signed out or on failure; a check
-icon read as Done, never colour alone; decisions § 2939). Still owed on mobile:
-the tick on `ParkCard` and on the Parks map's pins. `collections_screens_test.dart`
-and `collections_strip_test.dart` cover the screens, the strip and the line,
-with a `worstCaseTestWidgets` run for each screen; `explore_screen_test.dart`
-and `parks_sheet_ticks_test.dart` cover the ticks.
+`ParkPartOf` under the hero; `ParkPartOf` owns its read, and the strip owns
+its collections read and takes the ticks from the section (§ 2945); both
+render nothing while loading, after a failure or with no collection. There is
+no nav slot. A done park is ticked on Explore's park pins, sheet rows and card,
+on the Parks map's sheet rows and pins, and on `ParkCard` in the full parks
+list and on Races & courses (`tickedParkIds` over the same owner-only read, an
+auxiliary read that leaves the map and lists as they were signed out or on
+failure; a check icon read as Done, never colour alone; decisions § 2939,
+§ 2945). Races & courses makes that read once in `RunAnyTimeSection` and
+hands it to both its park cards and `CollectionsStrip`, which shows its titles
+alone until the ticks are known. `collections_screens_test.dart` and
+`collections_strip_test.dart` cover the screens, the strip and the line, with
+a `worstCaseTestWidgets` run for each screen; `explore_screen_test.dart`,
+`parks_sheet_ticks_test.dart`, `park_courses_screen_test.dart` (`ParkCard`, and
+a done card in the park cards' worst case), `park_course_map_test.dart` (the
+pin chip) and `races_courses_screen_test.dart` cover the ticks.
 
 - **A collection is a rule, not a list.** `park_collections` holds a slug, a
   title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,

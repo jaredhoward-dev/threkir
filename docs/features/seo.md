@@ -169,6 +169,12 @@ Two rows above are easy to misread, and both were wrong in this table before:
   columns; it is trail geometry and a public car park's position, nothing
   about a runner, so the privacy line above is unmoved. The meta description
   does not carry it.
+  The park's collections (issue #1586 S4, decisions § 2946) show under the
+  park's name as links to `/collections/<slug>`, each named with the units it
+  counts and never a reader's progress; the lookup reads them from the
+  anon-readable `park_collections` and `park_collection_units`, never the
+  owner-only ticks. The served body's no-JS text adds one English sentence for
+  them (`buildCoursePartOfText`); the meta description and JSON-LD do not.
   The `/parks` index and the park pages stay CSR and out of the sitemap for
   now; a park page is the next surface if search traffic says so.
 - **`/share/session/[id]` + `/share/workout/[id]` are NOT in the sitemap**,
