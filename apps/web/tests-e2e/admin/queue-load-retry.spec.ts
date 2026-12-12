@@ -37,4 +37,40 @@ test.describe('admin queues: a failed read', () => {
 			await expect(page.getByTestId(`${queue.id}-tab-pending`)).toBeFocused();
 		});
 	}
+
+	test('club verification: a slow read that fails after a tab switch does not replace the newer read', async ({
+		page,
+		mockRoute,
+	}) => {
+		const RPC = '/rest/v1/rpc/club_verification_queue';
+		let hold = false;
+		let caught!: () => void;
+		const held = new Promise<void>((resolve) => (caught = resolve));
+		let release!: () => void;
+		const released = new Promise<void>((resolve) => (release = resolve));
+		await mockRoute(page, `**${RPC}*`, async (route) => {
+			if (!hold) return route.continue();
+			hold = false;
+			caught();
+			await released;
+			await route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' });
+		});
+		await page.goto('/admin/club-verification');
+		const pending = page.getByTestId('club-verification-tab-pending');
+		await expect(pending).toBeVisible({ timeout: 15_000 });
+
+		hold = true;
+		await page.getByTestId('club-verification-tab-verified').click();
+		await held;
+		const newer = page.waitForResponse((r) => r.url().includes(RPC) && r.status() === 200);
+		await pending.click();
+		await newer;
+		const late = page.waitForResponse((r) => r.url().includes(RPC) && r.status() === 500);
+		release();
+		await late;
+		await page.evaluate(() => new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done))));
+
+		await expect(pending).toHaveAttribute('aria-pressed', 'true');
+		await expect(page.getByTestId('club-verification-load-error')).toHaveCount(0);
+	});
 });
