@@ -639,9 +639,13 @@ user logs**, not a fixed grid. The ordering algorithm:
 > failed load the same way: `/admin/earnings`, `/admin/signal-quality` (the
 > summary, and the flagged runs in their own section, where a failed "load
 > more" retries the same next page), and the `/admin/club-verification` and
-> `/admin/park-alerts` queues, which put focus on the selected tab.
+> `/admin/park-alerts` queues, which put focus on the selected tab, and the
+> `/admin/reports` pending queue, whose failed read used to show a toast over
+> the empty-queue state and now has its own error state.
 > `tests-e2e/admin/home-metrics.spec.ts`, `earnings.spec.ts`,
-> `signal-quality.spec.ts`, `queue-load-retry.spec.ts`.
+> `signal-quality.spec.ts`, `queue-load-retry.spec.ts`, `reports.spec.ts`;
+> `read_failure_guards.test.ts` keeps the reports failure ahead of the empty
+> queue.
 
 ```
   Home                                    (today)
