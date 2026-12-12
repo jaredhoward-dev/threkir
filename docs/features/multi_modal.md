@@ -635,9 +635,13 @@ user logs**, not a fixed grid. The ordering algorithm:
 > (the page-level one also re-reads the cohorts when they failed too), shows
 > "Loading…" in place of that part while the read is out, ignores a second
 > press until it answers, and then moves focus to the section heading on
-> success or back to Retry on another failure. `/admin/earnings` has the same
-> Retry on its one load. `tests-e2e/admin/home-metrics.spec.ts`,
-> `tests-e2e/admin/earnings.spec.ts`.
+> success or back to Retry on another failure. The other admin pages retry a
+> failed load the same way: `/admin/earnings`, `/admin/signal-quality` (the
+> summary, and the flagged runs in their own section, where a failed "load
+> more" retries the same next page), and the `/admin/club-verification` and
+> `/admin/park-alerts` queues, which put focus on the selected tab.
+> `tests-e2e/admin/home-metrics.spec.ts`, `earnings.spec.ts`,
+> `signal-quality.spec.ts`, `queue-load-retry.spec.ts`.
 
 ```
   Home                                    (today)
