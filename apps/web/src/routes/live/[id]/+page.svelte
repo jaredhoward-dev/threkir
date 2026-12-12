@@ -3,6 +3,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
+	import MapSheet from '#lib/components/MapSheet.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -272,6 +273,8 @@
 	// so the per-ping follow-cam stops yanking the view back while the
 	// viewer explores the course. The re-center button clears it.
 	let userPanned = $state(false);
+	let sheetOpen = $state(false);
+	let sheetCover = $state(0);
 
 	// Default centre before the first ping arrives so the map isn't
 	// blank while `connecting`.
@@ -984,7 +987,12 @@
 			new maplibregl.LngLatBounds(traceCoords[0], traceCoords[0]),
 		);
 		try {
-			map.fitBounds(bounds, { padding: 48, maxZoom: 16, duration: 600 });
+			const beside = window.matchMedia('(min-width: 64rem)').matches;
+			map.fitBounds(bounds, {
+				padding: { top: 48, left: 48, right: 48, bottom: 48 + (beside ? 0 : sheetCover) },
+				maxZoom: 16,
+				duration: 600,
+			});
 		} catch {
 			// A degenerate bounds (all points coincident) can throw; the
 			// last-fix centre from map load is a fine fallback.
@@ -1166,7 +1174,62 @@
 				</span>
 			</p>
 		{/if}
-		<section class="live-strip" aria-label={m('live.liveStatusAria')}>
+		<div class="live-body" style:--sheet-cover="{sheetCover}px">
+		<div class="live-map-wrap">
+			{#if mapConsented}
+				<div class="live-map" bind:this={mapContainer}></div>
+				{#if status === 'connecting' || status === 'waiting-gps'}
+					<div class="map-veil" aria-hidden="true">
+						<div class="map-veil-card">
+							<span class="badge-spinner" aria-hidden="true"></span>
+							<p>
+								{status === 'waiting-gps'
+									? m('live.subWaitingGps')
+									: m('live.waitingToStartBroadcasting')}
+							</p>
+						</div>
+					</div>
+				{/if}
+				<MapControlStack
+					idPrefix="live"
+					onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
+					onlocate={userPanned && latestPosition ? recentreOnRunner : undefined}
+					holdLocateSeat
+					locateLabel={m('live.recentre')}
+				/>
+			{:else}
+				<!--
+					audit/cookie-consent (2026-05-25): MapTiler logs the
+					requester IP per tile fetch. Anonymous visitors on a
+					shared-link page must opt in explicitly before the
+					map mounts (ePrivacy / GDPR). A "Load map" tap is the
+					affirmative act that satisfies the disclosure.
+				-->
+				<div class="map-consent-veil">
+					<div class="map-consent-card">
+						<h2>{m('live.consentTitle')}</h2>
+						<p>
+							{m('live.consentBodyPrefix')}<strong>MapTiler</strong>{m('live.consentBodyMid')}<strong
+								>{m('live.loadMap')}</strong
+							>{m('live.consentBodyBeforeLink')}<a href="/cookie-notice">{m('live.consentCookieNoticeLink')}</a>{m('live.consentBodySuffix')}
+						</p>
+						<button type="button" class="btn btn-primary" onclick={loadMapNow}>
+							{m('live.loadMap')}
+						</button>
+					</div>
+				</div>
+			{/if}
+		</div>
+		<MapSheet
+			idPrefix="live"
+			label={m('live.liveStatusAria')}
+			state={status}
+			expanded={sheetOpen}
+			gripLabel={sheetOpen ? m('exploreMap.backToMap') : m('live.liveStatsAria')}
+			ongrip={() => (sheetOpen = !sheetOpen)}
+			bind:cover={sheetCover}
+		>
+		<div class="live-strip">
 			<div class="live-runner">
 				<span class="avatar" aria-hidden="true">{initials(runnerName ?? 'R')}</span>
 				<div class="live-runner-text">
@@ -1256,7 +1319,7 @@
 					>
 				</div>
 			{/if}
-		</section>
+		</div>
 
 			{#if status === 'finished'}
 				<section class="conclusion-card" data-testid="conclusion-card">
@@ -1375,51 +1438,7 @@
 					{/if}
 				</section>
 			{/if}
-
-		<div class="live-map-wrap">
-			{#if mapConsented}
-				<div class="live-map" bind:this={mapContainer}></div>
-				{#if status === 'connecting' || status === 'waiting-gps'}
-					<div class="map-veil" aria-hidden="true">
-						<div class="map-veil-card">
-							<span class="badge-spinner" aria-hidden="true"></span>
-							<p>
-								{status === 'waiting-gps'
-									? m('live.subWaitingGps')
-									: m('live.waitingToStartBroadcasting')}
-							</p>
-						</div>
-					</div>
-				{/if}
-				<MapControlStack
-					idPrefix="live"
-					onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
-					onlocate={userPanned && latestPosition ? recentreOnRunner : undefined}
-					holdLocateSeat
-					locateLabel={m('live.recentre')}
-				/>
-			{:else}
-				<!--
-					audit/cookie-consent (2026-05-25): MapTiler logs the
-					requester IP per tile fetch. Anonymous visitors on a
-					shared-link page must opt in explicitly before the
-					map mounts (ePrivacy / GDPR). A "Load map" tap is the
-					affirmative act that satisfies the disclosure.
-				-->
-				<div class="map-consent-veil">
-					<div class="map-consent-card">
-						<h2>{m('live.consentTitle')}</h2>
-						<p>
-							{m('live.consentBodyPrefix')}<strong>MapTiler</strong>{m('live.consentBodyMid')}<strong
-								>{m('live.loadMap')}</strong
-							>{m('live.consentBodyBeforeLink')}<a href="/cookie-notice">{m('live.consentCookieNoticeLink')}</a>{m('live.consentBodySuffix')}
-						</p>
-						<button type="button" class="btn btn-primary" onclick={loadMapNow}>
-							{m('live.loadMap')}
-						</button>
-					</div>
-				</div>
-			{/if}
+		</MapSheet>
 		</div>
 	{/if}
 	</main>
@@ -1583,7 +1602,7 @@
 		align-items: center;
 		justify-content: space-between;
 		gap: var(--space-lg);
-		padding: var(--space-md) var(--space-xl);
+		padding: var(--space-sm) 0 var(--space-md);
 		background: var(--color-surface);
 		border-bottom: 1px solid var(--color-border);
 		flex-wrap: wrap;
@@ -1722,7 +1741,7 @@
 		align-items: center;
 		gap: var(--space-xs);
 		margin: 0;
-		padding: 0 var(--space-2xl) var(--space-md);
+		padding: 0 0 var(--space-md);
 		font-size: 0.8125rem;
 		font-weight: 600;
 		color: var(--color-text-secondary);
@@ -1736,7 +1755,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-md);
-		padding: 0 var(--space-2xl) var(--space-md);
+		padding: 0 0 var(--space-md);
 		flex-wrap: wrap;
 		min-width: 0;
 	}
@@ -1765,7 +1784,7 @@
 		display: flex;
 		align-items: center;
 		gap: var(--space-lg);
-		padding: var(--space-lg) var(--space-2xl);
+		padding: var(--space-md);
 		background: var(--color-surface);
 		border-bottom: 1px solid var(--color-border);
 		border-inline-start: 4px solid var(--color-success);
@@ -1806,7 +1825,7 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-xs);
-		padding: var(--space-md) var(--space-xl);
+		padding: var(--space-md);
 		background: var(--color-surface);
 		border-bottom: 1px solid var(--color-border);
 		border-inline-start: 4px solid var(--color-border);
@@ -1930,7 +1949,7 @@
 	}
 
 	.return-card {
-		margin: 0 var(--space-md) var(--space-md);
+		margin: 0 0 var(--space-md);
 		padding: var(--space-md) var(--space-lg);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg, 12px);
@@ -1977,10 +1996,33 @@
 		color: var(--color-primary);
 	}
 
-	.live-map-wrap {
+	.live-body {
 		flex: 1;
 		position: relative;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr);
 		min-height: 0;
+	}
+	.live-map-wrap {
+		position: relative;
+		min-height: 0;
+	}
+	.live-map-wrap :global(.maplibregl-ctrl-bottom-left),
+	.live-map-wrap :global(.maplibregl-ctrl-bottom-right) {
+		bottom: var(--sheet-cover, 0px);
+	}
+	@media (min-width: 64rem) {
+		.live-body {
+			grid-template-columns: minmax(20rem, 26rem) minmax(0, 1fr);
+			gap: var(--space-md);
+			padding: var(--space-md);
+		}
+		.live-map-wrap {
+			grid-column: 2;
+			grid-row: 1;
+			--sheet-cover: 0px;
+		}
 	}
 	.live-map {
 		position: absolute;
@@ -2018,6 +2060,7 @@
 		justify-content: center;
 		background: var(--color-bg);
 		padding: var(--space-md);
+		padding-block-end: calc(var(--sheet-cover, 0px) + var(--space-md));
 	}
 	.map-consent-card {
 		max-width: 30rem;

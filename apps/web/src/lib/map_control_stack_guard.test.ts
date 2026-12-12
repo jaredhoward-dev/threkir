@@ -38,6 +38,10 @@ const NORTH_UP = [...ON_THE_STACK, 'lib/components/parks/ParksMap.svelte'];
 /// only shrink: an adopter removes itself, nothing joins.
 const DRAWS_OWN_CHROME: Record<string, string> = {};
 
+/// Maps whose stats, notes and cards are MapSheet's content, with the stack
+/// and the credit lifted above what the sheet covers.
+const ON_THE_SHEET = ['lib/components/MapBrowsePage.svelte', 'routes/live/[id]/+page.svelte'];
+
 /// Maps that keep MapLibre's own control group, each with the reason.
 const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
 	'lib/components/RunMap.svelte':
@@ -130,4 +134,42 @@ test("a park course's RunMap is on the stack: the stack inside the map, no Navig
 	);
 	assert.match(source, /if \(jumpControl\) lockNorthUp\(map\);\s*else map\.addControl\(new maplibregl\.NavigationControl\(\)/);
 	assert.doesNotMatch(source, /iconControl\('map-where-i-am'/, 'locate is the stack\'s round button, not a MapLibre one');
+});
+
+test('a map on the sheet renders MapSheet and lifts the stack and the credit by what it covers', () => {
+	for (const path of ON_THE_SHEET) {
+		const source = byPath.get(path);
+		assert.ok(source, `${path} is registered but missing; update ON_THE_SHEET`);
+		assert.match(source, /<MapSheet\b[^>]*bind:cover=\{(\w+)\}/, `${path} does not bind MapSheet's cover`);
+		const cover = /<MapSheet\b[^>]*bind:cover=\{(\w+)\}/.exec(source)![1];
+		assert.ok(
+			source.includes(`style:--sheet-cover="{${cover}}px"`),
+			`${path} does not hand the sheet's cover to the map as --sheet-cover`,
+		);
+		assert.match(
+			source,
+			/maplibregl-ctrl-bottom-right\)[^{]*\{\s*bottom:\s*var\(--sheet-cover/,
+			`${path} leaves the basemap credit under the sheet`,
+		);
+		assert.match(
+			source,
+			/@media \(min-width: 64rem\)[\s\S]*--sheet-cover:\s*0px/,
+			`${path} lifts the stack on a wide screen, where the sheet stands beside the map`,
+		);
+	}
+});
+
+test("the live page's runner, stats and cards are the sheet's content, not blocks above the map", () => {
+	const source = byPath.get('routes/live/[id]/+page.svelte');
+	assert.ok(source);
+	const markup = source.slice(source.indexOf('</script>'), source.indexOf('<style>'));
+	const open = markup.indexOf('<MapSheet');
+	const close = markup.indexOf('</MapSheet>');
+	assert.ok(open > 0 && close > open, 'the live page renders no MapSheet');
+	for (const part of ['class="live-strip"', 'class="conclusion-card"', 'class="cutoff-card"', 'class="return-card"']) {
+		const at = markup.indexOf(part);
+		assert.ok(at > open && at < close, `${part} is outside the live page's sheet`);
+		assert.equal(markup.indexOf(part, at + 1), -1, `${part} is drawn twice`);
+	}
+	assert.ok(markup.indexOf('class="live-map-wrap"') < open, 'the map pane comes first, as on the template');
 });
