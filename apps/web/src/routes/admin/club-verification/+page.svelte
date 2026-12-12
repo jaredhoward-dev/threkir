@@ -2,7 +2,7 @@
 	// Site-admin review of club verification requests (issue #1190 § 2,
 	// decisions § 2398). Every RPC hard-denies a non-admin at the database;
 	// amIAdmin only picks the page chrome.
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -30,6 +30,9 @@
 	let view = $state<ClubVerificationQueueView>('pending');
 	let rows = $state<ClubVerificationQueueRow[]>([]);
 	let loadError = $state<string | null>(null);
+	let retrying = $state(false);
+	let retryButton = $state<HTMLButtonElement | null>(null);
+	let tabs = $state<HTMLDivElement | null>(null);
 
 	let action = $state<Action | null>(null);
 	let text = $state('');
@@ -81,6 +84,19 @@
 				error: errorCopy(e, t, 'club verification queue failed'),
 			});
 		}
+	}
+
+	// The Retry button leaves the page while the read is out, so focus goes to
+	// whatever replaced it: the button again on a second failure, the selected
+	// tab once the queue is back.
+	async function retry() {
+		if (retrying) return;
+		retrying = true;
+		await load();
+		retrying = false;
+		await tick();
+		if (loadError) retryButton?.focus();
+		else tabs?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
 	}
 
 	async function selectView(next: ClubVerificationQueueView) {
@@ -173,7 +189,7 @@
 	{:else}
 		<PageHeader flush title={t('admin.clubVerification.title')} subtitle={t('admin.clubVerification.subtitle')} />
 
-		<div class="tabs" role="group" aria-label={t('admin.clubVerification.title')}>
+		<div class="tabs" role="group" aria-label={t('admin.clubVerification.title')} bind:this={tabs}>
 			{#each views as v (v)}
 				<button
 					type="button"
@@ -188,8 +204,16 @@
 			{/each}
 		</div>
 
-		{#if loadError}
-			<EmptyState icon="error" tone="danger" title={loadError} role="alert" />
+		{#if retrying}
+			<p class="muted" role="status">{t('admin.reports.loading')}</p>
+		{:else if loadError}
+			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="club-verification-load-error">
+				{#snippet actions()}
+					<button type="button" class="btn btn-outline" bind:this={retryButton} onclick={retry} data-testid="club-verification-load-retry">
+						{t('admin.reports.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
 		{:else if rows.length === 0}
 			<EmptyState icon="verified" title={t('admin.clubVerification.empty')} data-testid="club-verification-empty" />
 		{:else}

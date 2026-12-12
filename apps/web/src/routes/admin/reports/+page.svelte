@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -74,6 +74,10 @@
 	let loading = $state(true);
 	let view = $state<'pending' | 'resolved'>('pending');
 	let queue = $state<PendingReportTarget[]>([]);
+	let queueError = $state<string | null>(null);
+	let queueRetrying = $state(false);
+	let queueRetryButton = $state<HTMLButtonElement | null>(null);
+	let pendingTab = $state<HTMLButtonElement | null>(null);
 	let resolved = $state<ResolvedReportTarget[]>([]);
 	let resolvedLoaded = $state(false);
 	let resolvedLoading = $state(false);
@@ -206,9 +210,22 @@
 	async function loadQueue() {
 		try {
 			queue = await fetchPendingReports();
+			queueError = null;
 		} catch (e) {
-			showToast(t('admin.reports.loadFailed', { error: errorCopy(e, t, 'admin.reports.loadFailed') }), 'error');
+			queueError = t('admin.reports.loadFailed', { error: errorCopy(e, t, 'admin.reports.loadFailed') });
 		}
+	}
+
+	// The Retry button leaves the page while the read is out, so focus goes to
+	// whatever replaced it: the button again on a second failure, the Pending
+	// tab once the queue is back.
+	async function retryQueue() {
+		if (queueRetrying) return;
+		queueRetrying = true;
+		await loadQueue();
+		queueRetrying = false;
+		await tick();
+		(queueError ? queueRetryButton : pendingTab)?.focus();
 	}
 
 	async function loadResolved() {
@@ -489,6 +506,7 @@
 				class:active={view === 'pending'}
 				aria-pressed={view === 'pending'}
 				data-testid="admin-tab-pending"
+				bind:this={pendingTab}
 				onclick={() => showView('pending')}
 			>{t('admin.reports.tabPending')}</button>
 			<button
@@ -570,6 +588,22 @@
 					</table>
 				</div>
 			{/if}
+		{:else if queueRetrying}
+			<p class="muted" role="status">{t('admin.reports.loading')}</p>
+		{:else if queueError}
+			<EmptyState icon="error" tone="danger" title={queueError} role="alert" data-testid="admin-queue-error">
+				{#snippet actions()}
+					<button
+						type="button"
+						class="btn btn-outline"
+						bind:this={queueRetryButton}
+						onclick={retryQueue}
+						data-testid="admin-queue-retry"
+					>
+						{t('admin.reports.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
 		{:else if queue.length === 0}
 			<EmptyState icon="check_circle" title={t('admin.reports.empty')} data-testid="admin-queue-empty" />
 		{:else}

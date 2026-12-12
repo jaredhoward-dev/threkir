@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -32,11 +32,17 @@
 	let isAdmin = $state<boolean | null>(null);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let olderLoading = $state(false);
 	let coachWeeks = $state<CoachEngagementWeek[]>([]);
 	let planWeeks = $state<PlanCompletionWeek[]>([]);
 	let supply = $state<NearYouSupply | null>(null);
 	let activationWeeks = $state<NewAccountActivationWeek[]>([]);
 	let activationError = $state<string | null>(null);
+	let activationLoading = $state(false);
+	let olderRetry = $state<HTMLButtonElement | null>(null);
+	let olderHeading = $state<HTMLHeadingElement | null>(null);
+	let activationRetry = $state<HTMLButtonElement | null>(null);
+	let activationHeading = $state<HTMLHeadingElement | null>(null);
 	const now = new Date();
 
 	const coachEmpty = $derived(coachWeeks.every((w) => w.active_runners === 0));
@@ -55,19 +61,14 @@
 		return weekContains(weekStart, HOME_REDESIGN_DATE);
 	}
 
-	async function load() {
+	function failed(e: unknown): string {
+		return t('admin.homeMetrics.loadFailed', { error: errorCopy(e, t, 'admin.homeMetrics.loadFailed') });
+	}
+
+	async function loadOlder() {
+		if (olderLoading) return;
+		olderLoading = true;
 		loadError = null;
-		activationError = null;
-		const failed = (e: unknown) =>
-			t('admin.homeMetrics.loadFailed', { error: errorCopy(e, t, 'admin.homeMetrics.loadFailed') });
-		const activation = fetchNewAccountActivationWeeks().then(
-			(weeks) => {
-				activationWeeks = weeks;
-			},
-			(e) => {
-				activationError = failed(e);
-			},
-		);
 		try {
 			[coachWeeks, planWeeks, supply] = await Promise.all([
 				fetchCoachEngagementWeeks(),
@@ -76,14 +77,45 @@
 			]);
 		} catch (e) {
 			loadError = failed(e);
+		} finally {
+			olderLoading = false;
 		}
-		await activation;
+	}
+
+	async function loadActivation() {
+		if (activationLoading) return;
+		activationLoading = true;
+		activationError = null;
+		try {
+			activationWeeks = await fetchNewAccountActivationWeeks();
+		} catch (e) {
+			activationError = failed(e);
+		} finally {
+			activationLoading = false;
+		}
+	}
+
+	// The Retry button leaves the page while its read is out, so focus goes
+	// to whatever replaced it: the button again on a second failure, the
+	// section heading once the figures are back.
+	async function retryOlder() {
+		const cohorts = activationError ? loadActivation() : null;
+		await loadOlder();
+		await tick();
+		(loadError ? olderRetry : olderHeading)?.focus();
+		await cohorts;
+	}
+
+	async function retryActivation() {
+		await loadActivation();
+		await tick();
+		(activationError ? activationRetry : activationHeading)?.focus();
 	}
 
 	onMount(async () => {
 		await auth.ready();
 		isAdmin = await amIAdmin();
-		if (isAdmin) await load();
+		if (isAdmin) await Promise.all([loadOlder(), loadActivation()]);
 		loading = false;
 	});
 </script>
@@ -116,11 +148,25 @@
 			</p>
 		</PageHeader>
 
-		{#if loadError}
-			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="home-metrics-load-error" />
+		{#if olderLoading}
+			<p class="muted" role="status" data-testid="home-metrics-loading">{t('admin.reports.loading')}</p>
+		{:else if loadError}
+			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="home-metrics-load-error">
+				{#snippet actions()}
+					<button
+						type="button"
+						class="btn btn-outline"
+						bind:this={olderRetry}
+						onclick={retryOlder}
+						data-testid="home-metrics-load-retry"
+					>
+						{t('admin.reports.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
 		{:else}
 			<section class="card-elevated" aria-labelledby="home-metrics-coach-heading">
-				<h2 id="home-metrics-coach-heading">{t('admin.homeMetrics.coachHeading')}</h2>
+				<h2 id="home-metrics-coach-heading" tabindex="-1" bind:this={olderHeading}>{t('admin.homeMetrics.coachHeading')}</h2>
 				<p class="muted hint">{t('admin.homeMetrics.coachHint')}</p>
 				<p class="muted hint" data-testid="home-metrics-coach-note">{t('admin.homeMetrics.coachEntryNote')}</p>
 				{#if coachEmpty}
@@ -230,10 +276,12 @@
 		{/if}
 
 		<section class="card-elevated" aria-labelledby="home-metrics-activation-heading">
-			<h2 id="home-metrics-activation-heading">{t('admin.homeMetrics.activationHeading')}</h2>
+			<h2 id="home-metrics-activation-heading" tabindex="-1" bind:this={activationHeading}>{t('admin.homeMetrics.activationHeading')}</h2>
 			<p class="muted hint">{t('admin.homeMetrics.activationHint')}</p>
 			<p class="muted hint">{t('admin.homeMetrics.activationOpenNote')}</p>
-			{#if activationError}
+			{#if activationLoading}
+				<p class="muted" role="status" data-testid="home-metrics-activation-loading">{t('admin.reports.loading')}</p>
+			{:else if activationError}
 				<EmptyState
 					icon="error"
 					tone="danger"
@@ -241,7 +289,19 @@
 					title={activationError}
 					role="alert"
 					data-testid="home-metrics-activation-error"
-				/>
+				>
+					{#snippet actions()}
+						<button
+							type="button"
+							class="btn btn-outline"
+							bind:this={activationRetry}
+							onclick={retryActivation}
+							data-testid="home-metrics-activation-retry"
+						>
+							{t('admin.reports.retry')}
+						</button>
+					{/snippet}
+				</EmptyState>
 			{:else if activationEmpty}
 				<EmptyState
 					icon="person_add"

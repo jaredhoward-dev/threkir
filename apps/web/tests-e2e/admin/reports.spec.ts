@@ -175,6 +175,31 @@ test.describe('admin moderation — admin can triage the queue', () => {
 		});
 });
 
+test.describe('admin moderation — a failed pending read', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	test('the queue shows the failure, not the empty state, and Retry brings it back', async ({ page, mockRoute }) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/fetch_pending_reports*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue(),
+		);
+		await page.goto('/admin/reports');
+		const retry = page.getByTestId('admin-queue-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('admin-queue-error')).toBeVisible();
+		await expect(page.getByTestId('admin-queue-empty')).toHaveCount(0);
+		await expect(page.getByTestId('admin-queue')).toHaveCount(0);
+
+		fail = false;
+		await retry.click();
+		await expect(page.getByTestId('admin-queue-error')).toHaveCount(0, { timeout: 15_000 });
+		await expect(page.getByTestId('admin-queue').or(page.getByTestId('admin-queue-empty'))).toBeVisible();
+		await expect(page.getByTestId('admin-tab-pending')).toBeFocused();
+	});
+});
+
 test.describe('admin moderation — a comment report names its kind and opens its run', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
