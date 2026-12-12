@@ -377,13 +377,13 @@ test.describe('Explore does what the old map pages did', () => {
 		await expect(page.getByTestId('explore-build-here')).toHaveAttribute('href', /^\/routes\/new\?at=30%2C-45%2C9$/);
 	});
 
-	test('with the Events layer on, an empty view names the closest club event (issue #1596)', async ({ context, page }) => {
+	test('with the Events layer on, an empty view names the closest club event (issue #1596)', async ({ context, page, mockRoute }) => {
 		await setStorageOnLoad(context, { local: { explore_map_last_view: '30,-45,9' } });
 		const asked: unknown[] = [];
 		await page.route('**/rest/v1/rpc/public_events_in_bbox*', (route) =>
 			route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
 		);
-		await page.route('**/rest/v1/rpc/explore_nearest*', (route) => {
+		await mockRoute(page, '**/rest/v1/rpc/explore_nearest*', (route) => {
 			asked.push(route.request().postDataJSON()?.p_layers);
 			return route.fulfill({
 				status: 200,

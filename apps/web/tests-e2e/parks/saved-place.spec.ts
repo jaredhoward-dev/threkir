@@ -1,5 +1,6 @@
 import { expect, test } from '../fixtures/test';
 
+import { readCount } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 
@@ -127,10 +128,13 @@ test.describe('saved place on Collections (web)', () => {
 		await page.getByTestId('collections-saved-place-forget').click();
 		await expect(page.getByTestId('collections-saved-place-forget')).toHaveCount(0);
 		await expect(page.getByTestId('collections-near-from')).toHaveCount(0);
-		const { count } = await getAdminClient()
-			.from('user_saved_places')
-			.select('user_id', { count: 'exact', head: true })
-			.eq('user_id', USER_A.id);
+		const count = await readCount(
+			'saved places left for the runner',
+			getAdminClient()
+				.from('user_saved_places')
+				.select('user_id', { count: 'exact', head: true })
+				.eq('user_id', USER_A.id),
+		);
 		expect(count).toBe(0);
 	});
 
