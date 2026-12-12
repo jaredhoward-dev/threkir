@@ -7,6 +7,7 @@
 
 import type { Event } from '#lib/types.ts';
 import { nextInstanceAfter } from '#lib/social/recurrence.ts';
+import { compareFoldedNames } from '../segments/catalogue_browse';
 
 export interface ClubEventRow {
 	id: string;
@@ -77,12 +78,11 @@ export function groupClubEvents(rows: readonly ClubEventRow[], now: Date = new D
 		pin.events.push({ id: r.id, title: r.title, next, timezone: r.timezone, recurring: r.recurrence_freq != null });
 	}
 	const pins = [...byClub.values()];
-	for (const p of pins) p.events.sort((a, b) => a.next.getTime() - b.next.getTime() || a.id.localeCompare(b.id));
+	for (const p of pins) p.events.sort((a, b) => a.next.getTime() - b.next.getTime() || (a.id === b.id ? 0 : a.id < b.id ? -1 : 1));
 	return pins.sort(
 		(a, b) =>
 			a.events[0].next.getTime() - b.events[0].next.getTime() ||
-			a.clubName.localeCompare(b.clubName) ||
-			a.clubId.localeCompare(b.clubId),
+			compareFoldedNames(a.clubName, a.clubId, b.clubName, b.clubId),
 	);
 }
 

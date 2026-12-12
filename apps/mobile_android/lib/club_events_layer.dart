@@ -7,6 +7,7 @@
 
 import 'package:core_models/core_models.dart' as cm;
 
+import 'catalogue_browse.dart' show compareFoldedNames;
 import 'recurrence.dart';
 
 class ClubEvent {
@@ -103,8 +104,7 @@ List<ClubEventsPin> groupClubEvents(List<cm.PublicEventPin> rows,
   pins.sort((a, b) {
     final c = a.events.first.next.compareTo(b.events.first.next);
     if (c != 0) return c;
-    final n = a.clubName.compareTo(b.clubName);
-    return n != 0 ? n : a.clubId.compareTo(b.clubId);
+    return compareFoldedNames(a.clubName, a.clubId, b.clubName, b.clubId);
   });
   return pins;
 }
