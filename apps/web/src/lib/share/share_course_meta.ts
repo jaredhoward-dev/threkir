@@ -7,6 +7,7 @@
 
 import { englishCount, formatKmStable, normaliseSiteUrl } from './share_meta';
 import { escapeHtml } from '../util/html_escape';
+import { formatList } from '../i18n/list_format';
 import { serialiseJsonLd } from '../util/json_ld';
 import { collapseAndClip } from '../util/clip_text';
 import { courseOffersWayfinding, regionName } from '../parks/park_courses';
@@ -106,7 +107,7 @@ export function buildCoursePartOfText(course: SharedCourse | null | undefined): 
 	const items = course.collections.map(
 		(c) => `${collapseAndClip(c.title, 80)} (${englishCount(c.units, 'park', 'parks')})`,
 	);
-	return `${PART_OF_EN}: ${items.join(', ')}.`;
+	return `${PART_OF_EN}: ${formatList(items, 'and', 'en')}.`;
 }
 
 export function buildCourseShareCanonical(

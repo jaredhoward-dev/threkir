@@ -360,9 +360,10 @@ function stubCollections(opts: { unitsStatus?: number; collectionsStatus?: numbe
 		}
 		if (url.pathname.endsWith('/park_collections')) {
 			if (opts.collectionsStatus) return json({ code: 'PGRST', message: 'bad' }, opts.collectionsStatus);
+			// Out of order, as two chunks could hand them back.
 			return json([
-				{ id: NP, slug: 'national-parks', title: 'National parks' },
-				{ id: VA, slug: 'virginia', title: 'Virginia state parks' },
+				{ id: VA, slug: 'virginia', title: 'Virginia state parks', sort_order: 20 },
+				{ id: NP, slug: 'national-parks', title: 'National parks', sort_order: 10 },
 			]);
 		}
 		return json([]);
@@ -373,7 +374,7 @@ test('course: the park\'s collections ride along, named with the units they coun
 	stubCollections();
 	const { course } = await lookupSharedCourse('us-va/p/lake-loop', CONFIG);
 	assert.equal(course?.park.id, PARK_ID);
-	// The closed unit is outside the total, as on the park page signed out.
+	// In sort order, and the closed unit is outside the total, as on the park page signed out.
 	assert.deepEqual(course?.collections, [
 		{ slug: 'national-parks', title: 'National parks', units: 2 },
 		{ slug: 'virginia', title: 'Virginia state parks', units: 1 },
@@ -382,7 +383,6 @@ test('course: the park\'s collections ride along, named with the units they coun
 	assert.equal(own?.searchParams.get('park_id'), `eq.${PARK_ID}`);
 	const cols = requests.find((u) => u.pathname.endsWith('/park_collections'));
 	assert.equal(cols?.searchParams.get('id'), `in.(${NP},${VA})`);
-	assert.match(cols?.searchParams.get('order') ?? '', /^sort_order\.asc/);
 	// Never the owner-only ticks: nothing about a reader is read.
 	assert.equal(requests.some((u) => /park_collection_ticks|rpc/.test(u.pathname)), false);
 });
