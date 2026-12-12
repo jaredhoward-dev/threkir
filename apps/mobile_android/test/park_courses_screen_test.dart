@@ -5,6 +5,7 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
+import 'package:connectivity_plus/connectivity_plus.dart' show ConnectivityResult;
 import 'package:core_models/core_models.dart';
 import 'package:core_models/core_models.dart' as cm show Route;
 import 'package:flutter/foundation.dart' show debugDefaultTargetPlatformOverride;
@@ -26,6 +27,7 @@ import 'package:ui_kit/ui_kit.dart' show EmptyState;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/park_course_cache.dart';
+import '../lib/saved_copy_refresher.dart';
 import '../lib/screens/run_screen.dart' show RunScreen, runRecordingActive;
 import '../lib/park_courses.dart' show BoardPeriod;
 import '../lib/screens/park_course_map_screen.dart';
@@ -656,6 +658,13 @@ void main() {
   // Every screen here keeps what it loaded; in memory, so no test reads
   // another's copy or waits on the disk.
   setUp(() => ParkCourseCache.instance = _MemoryCache());
+  // Connectivity is driven by hand; no test reaches the platform plugin.
+  late StreamController<List<ConnectivityResult>> connectivity;
+  setUp(() {
+    connectivity = StreamController<List<ConnectivityResult>>.broadcast();
+    SavedCopyRefresher.connectivity = () => connectivity.stream;
+  });
+  tearDown(() => connectivity.close());
 
   group('ListCard surfaces at the worst case', () {
     worstCaseTestWidgets('the parks map', (tester, locale) async {
@@ -2772,6 +2781,163 @@ void main() {
       expect(cache.courses.keys, ['c1']);
       expect(find.byKey(const Key('park-saved-copy')), findsNothing);
       await _unmount(tester);
+    });
+
+    testWidgets(
+        'a park page on its saved copy reads again by itself when signal '
+        'comes back, and the fresh courses replace the copy', (tester) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      await cache.saveParkCourses('p1', [
+        _course(id: 'c1', name: 'Lake Loop'),
+      ], now: DateTime(2026, 11, 2, 9));
+      final api = _ParksApi(
+        courses: [
+          _course(id: 'c1', name: 'Lake Loop'),
+          _course(id: 'c2', name: 'River Trail'),
+        ],
+      )..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-course-c2')), findsNothing);
+      connectivity.add([ConnectivityResult.none]);
+      await _settle(tester);
+      api.offline = false;
+      connectivity.add([ConnectivityResult.mobile]);
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+      expect(find.byKey(const ValueKey('park-course-c2')), findsOneWidget);
+      expect(
+        find.text('Still no connection. Showing the saved copy.'),
+        findsNothing,
+      );
+      // Fresh data: the page stops listening.
+      expect(connectivity.hasListener, isFalse);
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        'a course page on its saved copy keeps it, with no banner, when signal '
+        'comes back but the read still fails', (tester) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      final course = _course(id: 'c1', name: 'Lake Loop');
+      await cache.saveCourse(course, now: DateTime(2026, 11, 2, 9));
+      final api = _ParksApi(courses: [course])..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'c1',
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(api.courseByIdReads, ['c1']);
+      // The first state is the baseline: already "online" reads nothing.
+      connectivity.add([ConnectivityResult.wifi]);
+      await _settle(tester);
+      expect(api.courseByIdReads, ['c1']);
+      for (var i = 0; i < 2; i++) {
+        connectivity.add([ConnectivityResult.none]);
+        await _settle(tester);
+        connectivity.add([ConnectivityResult.wifi]);
+        await _settle(tester);
+      }
+      expect(api.courseByIdReads, ['c1', 'c1', 'c1']);
+      expect(find.byKey(const Key('park-saved-copy')), findsOneWidget);
+      expect(find.byKey(const Key('course-ends')), findsOneWidget);
+      expect(
+        find.text('Still no connection. Showing the saved copy.'),
+        findsNothing,
+      );
+      // Refresh pressed by hand still says so.
+      await tester.tap(find.byKey(const Key('park-saved-copy-refresh')));
+      await _settle(tester);
+      expect(
+        find.text('Still no connection. Showing the saved copy.'),
+        findsOneWidget,
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        'a course page on its saved copy reads again when the app comes back '
+        'to the foreground', (tester) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      final course = _course(id: 'c1', name: 'Lake Loop');
+      final api = _ParksApi(courses: [course])..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            course: course,
+            savedAt: DateTime(2026, 11, 2, 9),
+            fromPark: true,
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsOneWidget);
+      api.offline = false;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await _settle(tester);
+      expect(api.courseByIdReads, ['c1']);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+      await _unmount(tester);
+      // Resuming starts supabase_flutter's token refresh ticker; pausing
+      // stops it, so the test does not end with a timer pending.
+      await tester.pump(const Duration(milliseconds: 1));
+      for (final s in [
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(s);
+      }
+    });
+
+    testWidgets('leaving a page on its saved copy stops listening', (
+      tester,
+    ) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      final course = _course(id: 'c1', name: 'Lake Loop');
+      await cache.saveCourse(course);
+      final api = _ParksApi(courses: [course])..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'c1',
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(connectivity.hasListener, isTrue);
+      await _unmount(tester);
+      expect(connectivity.hasListener, isFalse);
+      connectivity.add([ConnectivityResult.none]);
+      connectivity.add([ConnectivityResult.wifi]);
+      await tester.pump();
+      expect(api.courseByIdReads, ['c1']);
     });
 
     testWidgets('a park page keeps the courses it loaded', (tester) async {

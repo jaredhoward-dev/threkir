@@ -61,6 +61,7 @@ import '../quiet_location.dart'
         locateForBrowse;
 import '../route_guide.dart';
 import '../route_surface_label.dart';
+import '../saved_copy_refresher.dart';
 import '../share_sheet.dart';
 import '../walk_in.dart' show DirectionsEnd, courseDirections, parseWalkIn;
 import '../watch_park_courses.dart' show WatchParkCourses;
@@ -622,8 +623,26 @@ class _ParkScreenState extends State<ParkScreen> {
 
   @override
   void dispose() {
+    _autoRefresh?.dispose();
     _sheet.dispose();
     super.dispose();
+  }
+
+  /// Re-reads the courses when signal or the app comes back, while the page
+  /// shows the saved copy; gone once fresh courses land.
+  SavedCopyRefresher? _autoRefresh;
+
+  void _syncAutoRefresh() {
+    if (_savedAt == null) {
+      _autoRefresh?.dispose();
+      _autoRefresh = null;
+      return;
+    }
+    _autoRefresh ??= SavedCopyRefresher(() async {
+      if (!mounted || _refreshing) return;
+      await _refresh(quiet: true);
+    });
+    _autoRefresh!.start();
   }
 
   Future<void> _loadMonthRunners() async {
@@ -641,7 +660,9 @@ class _ParkScreenState extends State<ParkScreen> {
     }
   }
 
-  Future<void> _load() async {
+  /// [quiet] is a re-read nobody asked for (signal came back): a failure
+  /// keeps the saved copy without saying so.
+  Future<void> _load({bool quiet = false}) async {
     final api = widget.api;
     final parkId = widget.listing.park.id;
     // A reload over a saved copy keeps it on screen until the read lands.
@@ -657,11 +678,20 @@ class _ParkScreenState extends State<ParkScreen> {
       unawaited(_cache.saveParkCourses(parkId, courses));
       if (!mounted) return;
       setState(() {
+        // Fresh courses replacing the saved copy keep the reader's pick
+        // when that course is still there.
+        final pickedId = _savedAt != null && _picked != null
+            ? _courses.elementAtOrNull(_picked!)?.course.id
+            : null;
         _courses = sortedParkCourses(courses);
-        _picked = null;
+        final kept = pickedId == null
+            ? -1
+            : _courses.indexWhere((c) => c.course.id == pickedId);
+        _picked = kept < 0 ? null : kept;
         _loading = false;
         _savedAt = null;
       });
+      _syncAutoRefresh();
     } catch (e) {
       debugPrint('park page: courses read failed: $e');
       // No signal: the courses this phone saw last time, said as such.
@@ -680,7 +710,8 @@ class _ParkScreenState extends State<ParkScreen> {
         }
         _loading = false;
       });
-      if (stillOffline) {
+      _syncAutoRefresh();
+      if (stillOffline && !quiet) {
         showTopBanner(
           context,
           AppLocalizations.of(context).parksSavedCopyStillOffline,
@@ -843,11 +874,11 @@ class _ParkScreenState extends State<ParkScreen> {
 
   bool _refreshing = false;
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool quiet = false}) async {
     setState(() => _refreshing = true);
     try {
-      await _load();
-      if (_savedAt == null) {
+      await _load(quiet: quiet);
+      if (mounted && _savedAt == null) {
         unawaited(_loadRecords());
         unawaited(_loadMonthRunners());
       }
@@ -1672,13 +1703,36 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     }
   }
 
-  Future<void> _refresh() async {
+  Future<void> _refresh({bool quiet = false}) async {
     setState(() => _refreshing = true);
     try {
-      await _loadCourse();
+      await _loadCourse(quiet: quiet);
     } finally {
       if (mounted) setState(() => _refreshing = false);
     }
+  }
+
+  /// Re-reads the course when signal or the app comes back, while the page
+  /// shows the saved copy; gone once a fresh course lands.
+  SavedCopyRefresher? _autoRefresh;
+
+  void _syncAutoRefresh() {
+    if (_savedAt == null) {
+      _autoRefresh?.dispose();
+      _autoRefresh = null;
+      return;
+    }
+    _autoRefresh ??= SavedCopyRefresher(() async {
+      if (!mounted || _refreshing) return;
+      await _refresh(quiet: true);
+    });
+    _autoRefresh!.start();
+  }
+
+  @override
+  void dispose() {
+    _autoRefresh?.dispose();
+    super.dispose();
   }
 
   /// Only read once [_course] is set; the build shows a placeholder before.
@@ -1692,7 +1746,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     _loadCourse();
   }
 
-  Future<void> _loadCourse() async {
+  /// [quiet] is a re-read nobody asked for (signal came back): a failure
+  /// keeps the saved copy without saying so.
+  Future<void> _loadCourse({bool quiet = false}) async {
     final api = widget.api;
     try {
       if (api == null) throw StateError('no backend');
@@ -1705,6 +1761,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
         _courseGone = found == null;
         _savedAt = null;
       });
+      _syncAutoRefresh();
       if (found != null) {
         unawaited(_cache.saveCourse(found.course));
         _refreshBoard();
@@ -1713,7 +1770,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     } catch (e) {
       debugPrint('park course: course read failed: $e');
       if (_savedAt != null) {
-        if (mounted) {
+        if (mounted && !quiet) {
           showTopBanner(
             context,
             AppLocalizations.of(context).parksSavedCopyStillOffline,
@@ -1732,6 +1789,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
         _course = saved.value;
         _savedAt = saved.savedAt;
       });
+      _syncAutoRefresh();
       _refreshBoard();
       unawaited(_readRoute());
     }
@@ -1779,6 +1837,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     // the course is opened by id with no signal. A saved copy is not saved
     // again: stamped now, old data would later read as today's.
     if (widget.savedAt == null) unawaited(_cache.saveCourse(given));
+    _syncAutoRefresh();
     _refreshBoard();
     unawaited(_readRoute());
   }
