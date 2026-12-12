@@ -55,6 +55,8 @@ Or skip typing: under `vite dev` against the local stack, `/login` shows a **Dev
 
 See [../backend/local_testing.md](../backend/local_testing.md) for details on what the seed includes.
 
+**Gated park features.** Seed opens the `saved_place` row of `private.feature_flags`, so `/collections` shows the save-place controls and the `park_local` badge grades locally while production keeps it off until its privacy review ([park_courses.md § Saved place](../../docs/features/park_courses.md#saved-place-issue-1586-s7-decisions--2953)). The line spread that widens the off-course warning is gated by `park_course_line_survey`, which seed leaves off as production does: set it on in `private.feature_flags` to try it.
+
 ---
 
 ## Running
