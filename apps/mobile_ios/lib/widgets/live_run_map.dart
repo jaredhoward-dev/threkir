@@ -10,6 +10,7 @@ import '../map_heading.dart';
 import '../map_tile_readiness.dart' show BasemapHealth;
 import 'package:core_models/core_models.dart' show ActivityType;
 import '../preferences.dart' show activeMapStyle;
+import '../map_zoom_step.dart';
 import '../tile_cache.dart';
 import '../course_gates.dart' show CourseGate;
 import '../gate_crossing.dart' show Gate;
@@ -1245,13 +1246,12 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
         !_userPanned &&
         widget.keepInView == null &&
         pos != null) {
-      _followZoom =
-          _clampFollowZoom(camera.zoom.clamp(2, 19).toDouble() + delta);
+      _followZoom = _clampFollowZoom(mapZoomStep(camera, delta));
       _moveCamera(pos, zoom: _followZoom);
       return;
     }
     setState(() => _userPanned = true);
-    final z = (camera.zoom + delta).clamp(3, 22).toDouble();
+    final z = mapZoomStep(camera, delta);
     _followZoom = _clampFollowZoom(z);
     _mapController.move(camera.center, z);
   }

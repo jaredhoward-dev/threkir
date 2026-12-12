@@ -8,6 +8,7 @@ import '../widgets/course_lines_map.dart'
     show courseGateLayers, courseLinesFit, courseLinesMapLabel;
 import '../widgets/live_run_map.dart'
     show basemapTileLayer, basemapVoidColour, currentBasemapIsDark, currentTileUrl;
+import '../map_zoom_step.dart';
 import '../widgets/map_attribution.dart';
 import '../widgets/park_course_map.dart' show animateCameraFit;
 
@@ -59,7 +60,7 @@ class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
   void _zoomBy(double delta) {
     _move.stop();
     final camera = _map.camera;
-    _map.move(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());
+    _map.move(camera.center, mapZoomStep(camera, delta));
   }
 
   @override

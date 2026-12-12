@@ -13,6 +13,7 @@ import '../course_jump.dart';
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
+import '../map_zoom_step.dart';
 import '../park_courses.dart'
     show CheckpointMark, CourseCheckpoint, checkpointMarks, regionName;
 import '../park_map.dart'
@@ -1091,7 +1092,7 @@ class ParksMapState extends State<ParksMap> {
     _readerMoved = true;
     _gestured = true;
     final c = _map.camera;
-    _map.move(c.center, (c.zoom + delta).clamp(2, 18).toDouble());
+    _map.move(c.center, mapZoomStep(c, delta));
     _report();
   }
 
@@ -2176,7 +2177,7 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
     _readerMoved = true;
     _move.stop();
     final c = _map.camera;
-    _map.move(c.center, (c.zoom + delta).clamp(2, 18).toDouble());
+    _map.move(c.center, mapZoomStep(c, delta));
   }
 
   /// Marks the reader's place and moves the map to it, no further out than
