@@ -120,3 +120,54 @@ test('/og/challenge/<id>.png answers a cacheable PNG even when the challenge is 
 		globalThis.fetch = realFetch;
 	}
 });
+
+/// A park course's served body names the park's collections for a reader that
+/// runs no JavaScript, in the no-JS block the client removes as it starts, and
+/// the head stays the course's own.
+test('/share/course answers the park\'s collections in the no-JS body, not in the head', async () => {
+	const realFetch = globalThis.fetch;
+	const parkId = '33333333-3333-4333-8333-333333333333';
+	const np = '55555555-5555-4555-8555-555555555555';
+	globalThis.fetch = (async (input: string | URL | Request) => {
+		const url = new URL(typeof input === 'string' ? input : input instanceof URL ? input.href : input.url);
+		const json = (body: unknown) =>
+			new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json' } });
+		if (url.pathname.endsWith('/park_courses')) {
+			return json([
+				{
+					slug: 'lake-loop',
+					course_shape: 'loop',
+					status: 'open',
+					geometry_source: 'osm',
+					global_segments: { name: 'Lake Loop', distance_m: 5120, waypoints: [] },
+					parks: { id: parkId, slug: 'p', name: 'P', region_code: 'US-VA', country_code: 'US', agency: 'state' },
+				},
+			]);
+		}
+		if (url.pathname.endsWith('/park_collection_units')) {
+			return json(
+				url.searchParams.get('park_id')
+					? [{ collection_id: np }]
+					: [
+							{ collection_id: np, collection_slug: 'national-parks', unit_key: 'a', park_id: parkId, has_open_course: true },
+							{ collection_id: np, collection_slug: 'national-parks', unit_key: 'b', park_id: 'q', has_open_course: true },
+						],
+			);
+		}
+		if (url.pathname.endsWith('/park_collections')) {
+			return json([{ id: np, slug: 'national-parks', title: 'National <parks>' }]);
+		}
+		return json([]);
+	}) as typeof fetch;
+	try {
+		const res = (await handler(urlEvent('/share/course/us-va/p/lake-loop'))) as { statusCode: number; body?: string };
+		assert.equal(res.statusCode, 200);
+		const body = res.body ?? '';
+		const fallback = body.slice(body.indexOf('<main id="share-fallback">'), body.indexOf('</main>'));
+		assert.match(fallback, /<p>Part of: National &lt;parks&gt; \(2 parks\)\.<\/p>/);
+		const head = body.slice(0, body.indexOf('</head>'));
+		assert.doesNotMatch(head, /Part of/);
+	} finally {
+		globalThis.fetch = realFetch;
+	}
+});

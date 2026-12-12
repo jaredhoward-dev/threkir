@@ -3,6 +3,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { fetchParkCollectionTicks, fetchParkCollectionUnits, fetchParkCollections } from '#lib/core/data.ts';
 	import { partOfCollections, type PartOfLine } from '#lib/parks/park_collections.ts';
+	import CollectionsPartOf from './CollectionsPartOf.svelte';
 
 	// "Part of: National parks, 4 of 34" under a park's or a course's name
 	// (issue #1586 S4): the collections the park is a member of, each linking
@@ -13,6 +14,14 @@
 	let { parkId }: { parkId: string } = $props();
 
 	let lines = $state<PartOfLine[]>([]);
+	const items = $derived(
+		lines.map((l) => ({
+			slug: l.slug,
+			title: l.title,
+			total: l.progress.total,
+			done: auth.loggedIn ? l.progress.done : null,
+		})),
+	);
 
 	$effect(() => {
 		const id = parkId;
@@ -37,26 +46,4 @@
 	});
 </script>
 
-{#if lines.length > 0}
-	<p class="part-of" data-testid="park-part-of">
-		{m('collections.partOf')}:
-		{#each lines as line, i (line.slug)}
-			{#if i > 0}·{/if}
-			<a href="/collections/{line.slug}" data-testid="park-part-of-link">
-				{#if auth.loggedIn}
-					{m('collections.partOfItem', { title: line.title, done: line.progress.done, total: line.progress.total })}
-				{:else}
-					{line.title}, {m('collections.unitCount', { n: line.progress.total })}
-				{/if}
-			</a>
-		{/each}
-	</p>
-{/if}
-
-<style>
-	.part-of {
-		margin: var(--space-xs) 0 0;
-		color: var(--color-text-secondary);
-		font-size: 0.9rem;
-	}
-</style>
+<CollectionsPartOf {items} testid="park-part-of" />

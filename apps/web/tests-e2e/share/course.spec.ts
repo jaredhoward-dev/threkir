@@ -255,6 +255,62 @@ test.describe('park course SEO', () => {
 			}
 		});
 
+		test('names the collections its park is in, as links, with their size and no progress', async ({ page }) => {
+			let planted: Planted | null = null;
+			let collectionId: string | null = null;
+			try {
+				planted = await plantCourse(36.1, -77.2);
+				const tag = planted.parkSlug.replace('e2e-seo-park-', '');
+				const slug = `e2e-share-col-${tag}`;
+				const title = `E2E share collection ${tag}`;
+				const { data: col, error } = await getAdminClient()
+					.from('park_collections')
+					.insert({ slug, title, rule_park_slugs: [planted.parkSlug] })
+					.select('id')
+					.single();
+				if (error) throw error;
+				collectionId = col.id;
+				await page.goto(`/share/course/us-va/${planted.parkSlug}/lake-loop`);
+				await expect(page.getByRole('heading', { level: 1, name: planted.courseName })).toBeVisible();
+				const partOf = page.getByTestId('share-course-part-of');
+				await expect(partOf).toContainText('Part of:');
+				// A planted Virginia park may also join an official list, so this
+				// finds its own collection rather than counting the line.
+				const link = partOf.getByTestId('share-course-part-of-link').filter({ hasText: title });
+				await expect(link).toHaveAttribute('href', `/collections/${slug}`);
+				await expect(link).toHaveText(`${title}, 1 park`);
+				// The indexable head stays the course's own.
+				const ld = JSON.parse(
+					(await page.locator('script[type="application/ld+json"]').first().textContent()) as string,
+				);
+				expect(ld.description).not.toContain('Part of');
+			} finally {
+				if (collectionId) {
+					await getAdminClient().from('park_collections').delete().eq('id', collectionId).then(() => {}, () => {});
+				}
+				await teardown(planted);
+			}
+		});
+
+		test('a park in no collection shows no "Part of" line', async ({ page }) => {
+			let planted: Planted | null = null;
+			try {
+				planted = await plantCourse(36.05, -77.15);
+				// The official Virginia list counts parks, not trails, so a trail is
+				// in no collection unless one names it.
+				const { error } = await getAdminClient()
+					.from('parks')
+					.update({ kind: 'trail' })
+					.eq('id', planted.parkId);
+				if (error) throw error;
+				await page.goto(`/share/course/us-va/${planted.parkSlug}/lake-loop`);
+				await expect(page.getByRole('heading', { level: 1, name: planted.courseName })).toBeVisible();
+				await expect(page.getByTestId('share-course-part-of')).toHaveCount(0);
+			} finally {
+				await teardown(planted);
+			}
+		});
+
 		test('a course over 15 km carries the long-course notice', async ({ page }) => {
 			let planted: Planted | null = null;
 			try {

@@ -69,6 +69,7 @@ import {
 } from '../../../src/lib/share/share_challenge_meta';
 import {
 	buildCourseLongDescription,
+	buildCoursePartOfText,
 	buildShareCourseHead,
 	renderShareCourseHeadTags,
 } from '../../../src/lib/share/share_course_meta';
@@ -209,6 +210,7 @@ const ROUTES: Array<{
 			return entityPage(renderShareCourseHeadTags, head, {
 				title: head.title,
 				description: buildCourseLongDescription(course),
+				paragraphs: [buildCoursePartOfText(course)],
 			});
 		},
 	},

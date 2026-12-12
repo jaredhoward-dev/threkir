@@ -5,7 +5,7 @@
 /// The head is canonical English and names only the course and its park:
 /// no runner, no time, no board (share_course_lookup reads none).
 
-import { formatKmStable, normaliseSiteUrl } from './share_meta';
+import { englishCount, formatKmStable, normaliseSiteUrl } from './share_meta';
 import { escapeHtml } from '../util/html_escape';
 import { serialiseJsonLd } from '../util/json_ld';
 import { collapseAndClip } from '../util/clip_text';
@@ -91,6 +91,22 @@ export function buildCourseLongDescription(course: SharedCourse | null | undefin
 	]
 		.filter(Boolean)
 		.join(' ');
+}
+
+/// The English catalogue's `collections.partOf`, kept here so the Lambda does
+/// not bundle a locale.
+export const PART_OF_EN = 'Part of';
+
+/// The park's collections as one canonical-English sentence for the served
+/// body's no-JS text: "Part of: National parks (34 parks)." Each is named with
+/// its size, as a signed-out reader sees the line on the page; nothing about a
+/// reader. Empty when the park is in none.
+export function buildCoursePartOfText(course: SharedCourse | null | undefined): string {
+	if (!course?.collections.length) return '';
+	const items = course.collections.map(
+		(c) => `${collapseAndClip(c.title, 80)} (${englishCount(c.units, 'park', 'parks')})`,
+	);
+	return `${PART_OF_EN}: ${items.join(', ')}.`;
 }
 
 export function buildCourseShareCanonical(

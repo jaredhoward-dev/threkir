@@ -165,6 +165,7 @@ const REGISTER: Record<string, Record<string, () => string>> = {
 						end_gate: null,
 					},
 					park: {
+						id: 'park-1',
 						slug: 'p',
 						name: INJ,
 						region_code: INJ,
@@ -172,6 +173,7 @@ const REGISTER: Record<string, Record<string, () => string>> = {
 						agency: 'state',
 						website_url: `https://x.test/${INJ}`,
 					},
+					collections: [{ slug: 'c', title: INJ, units: 1 }],
 				},
 				{ key: INJ, base },
 			),
