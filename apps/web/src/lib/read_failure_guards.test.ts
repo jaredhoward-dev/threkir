@@ -484,3 +484,20 @@ test('the following feed\'s badge highlights keep a failed read apart from no ba
 		'the failure line must offer a retry',
 	);
 });
+
+test('/admin/reports keeps a failed pending-queue read apart from an empty queue', () => {
+	// Reason: the catch used to toast and leave `queue` as it was, which on a
+	// first load is `[]`, so the page said there was nothing to review over a
+	// read that had failed. The failure gets its own branch, ahead of the
+	// empty one, with a retry that reads again.
+	const source = stripComments(read('src/routes/admin/reports/+page.svelte'));
+	const loader = source.match(/async function loadQueue[\s\S]*?\n\t\}/);
+	assert.ok(loader, 'loadQueue body missing — rename?');
+	assert.match(loader![0], /catch \(e\) \{\s*queueError = /, 'the catch must record the failure');
+	assert.match(loader![0], /queue = await fetchPendingReports\(\);\s*queueError = null;/, 'a good read clears it');
+	assert.match(
+		source,
+		/\{:else if queueError\}[\s\S]*?onclick=\{retryQueue\}[\s\S]*?\{:else if queue\.length === 0\}/,
+		'the failure branch must come before the empty queue and offer a retry',
+	);
+});

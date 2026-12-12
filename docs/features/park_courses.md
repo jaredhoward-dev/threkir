@@ -44,7 +44,7 @@ decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); and a run that follows no course finds one whose start box it leaves (`fetchParkCoursesStartingIn`, a 400 m box on the start line) and says "Timing started: {course}". See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
-| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. The pointer is a straight line: the walk from the car park is not stored, which #1584 tracks | Shipped, Android + iOS; web records no runs |
+| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
@@ -207,9 +207,9 @@ decisions § 2383.
   a course that starts within 20 m of its trailhead and for every trail,
   out-and-back and point-to-point course, which have no lead-in. The build
   writes it (`scripts/parks/lib/walk_in.mjs`), the load stores it, and the
-  course row carries it to any reader. The web course page draws it (see The
-  pages); the phone's course page, the Run tab and the recording map are
-  still owed (#1584).
+  course row carries it to any reader. The web course page, the
+  `/share/course` page, the phone's course page, its Run tab and its
+  recording map draw it (see The pages).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -685,7 +685,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
      is not ready yet. It shows here once this run has uploaded and been
      checked."
 - **Scored** is the caller's to say. Web: its own on-view scorer ended for
-  this run and the pass held. `computeGlobalSegmentEffortsForRun` returns
+  this run and the pass held, or the server says its pass has scored the run
+  (`courseTimeScored` in `parks/course_time_line.ts`; see "Web reads the
+  server's answer too" below). `computeGlobalSegmentEffortsForRun` returns
   `{ ok, inserted }`, `RunSegmentEfforts` hands `onscored(runId, ok)` to the
   page whether the pass returned or threw, and the page keeps the outcome with
   the run id the scorer ran for. The phone asks the server
@@ -723,6 +725,25 @@ attempt card either). The owner's run detail now shows one line in that gap.
   unreadable or the pass never ran, where "on its way" would otherwise stay
   for good. The phone reads the answer before the times and attempts it
   vouches for, and only for a run whose hint is `started` or `finished`.
+- **Web reads the server's answer too (decisions § 2933).** The owner's run
+  detail calls `run_park_courses_scored` (`fetchRunParkCoursesScored` in
+  `core/data.ts`) when the page opens, only for a run whose hint is `started`
+  or `finished` (`courseTimeNeedsScoredRead`, the phone's rule), and a yes
+  counts as scored beside the page's own pass. So a run the server has scored
+  shows neither the pending line nor "We could not check your course time"
+  when the page's own pass is slow or fails, and the reader never has to press
+  Retry for a time the server already settled. A yes also has the chips and
+  the attempt cards read again, since what the page read before the answer may
+  predate the server's writes; that replaces the phone's ordering (answer
+  first, then times and attempts) without holding the chips back on every
+  view. A no, a failed read and an answer not yet back all leave the run
+  waiting: a failed read is unknown, logged, and never "scored" or "not
+  scored" (L4). While the line is still up (pending, or could not check) the
+  page asks again every 30 s, at most 20 times, the phone's cadence
+  (`COURSE_TIME_RECHECK_INTERVAL_MS`, `COURSE_TIME_RECHECK_CAP`; a unit test
+  reads the Dart constants and fails when the two drift). Web keeps no
+  24-hour backstop: its own pass runs on every view and ends the pending line
+  either way, held or failed, so the line never promises a time for good.
 - **What a pass that held means.** `ok` is false when a read the efforts
   depend on failed (the run row, the candidates, the checkpoints, the stored
   efforts) or the efforts' own delete or write failed. The bookkeeping is not
@@ -738,7 +759,8 @@ attempt card either). The owner's run detail now shows one line in that gap.
   (web `courseReadsLanded` in `parks/course_time_line.ts`; the phone's
   `_timesRead && _attemptsRead`).
 - **A pass that failed (web).** A failed read or write in the scorer is not
-  "nothing matched": while the helper says pending and the pass failed, the
+  "nothing matched": while the helper says pending (so the server has not
+  said the run is scored either) and the pass failed, the
   line reads "We could not check your course time. Try again." with a Retry
   button that runs the pass again (`courseTimeLineView` in
   `parks/course_time_line.ts`, web-only: the phone scores nothing, so the
@@ -762,10 +784,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   about the second. A run saved by crash recovery writes no `course_timing`.
   A run whose track the server cannot read, or whose pass never runs, still
   reads "not ready yet" on the phone for up to 24 hours (the backstop above);
-  the pass records nothing for it, so there is no fact to read. Web run
-  detail still goes by its own on-view scorer and does not read
-  `run_park_courses_scored`: its pass is a fact already, and reading the
-  server's answer there needs the attempts read ordered after it.
+  the pass records nothing for it, so there is no fact to read. On the web
+  such a run whose own pass also fails keeps "We could not check your course
+  time" with Retry, and stops asking the server after ten minutes.
   `course_timing` is owner-only: migration
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
@@ -1454,16 +1475,18 @@ platforms:
   course has an official route and is not closed), **Directions to the
   start** (labelled Directions on the phone's card, named in full for a
   screen reader; the maps app at the course's start, `courseEnds`; not for a
-  closed course) and **Course details**, which opens the course page. A second tap
+  closed course; for a course with a stored walk, "Get directions to the car
+  park" or "Get directions to the trail", ending there, see *The walk to the
+  start*) and **Course details**, which opens the course page. A second tap
   on the picked card (web) or a tap on the phone's picked card opens it too.
   On Android the system back closes the
   card before it leaves the park; iOS keeps its edge swipe, which leaves the
   park (a route that blocks its pop loses the swipe there). Close returns to
   every course, framed again above the sheet where the pick left it. The web choice stays in
   `?course=` as before. On web the park map's credit sits top-left (zoom
-  buttons top-right), because below 64rem the floating card covers the
+  buttons top-right), because below 64rem the floating card used to cover the
   map's lower part and took MapLibre's default bottom-right credit with it
-  (issue #1484); on the phone the credit rides the sheet's top edge as
+  (issue #1484, before § 2934 kept the card off the map); on the phone the credit rides the sheet's top edge as
   `MapFirstPage` places it. Both park maps are in the every-map inventory in [explore_map.md § The "Every map" baseline](explore_map.md): the phone's park page meets it (decisions § 2919); the course page's movable preview is the `course_preview` work of issue #1601.
 - **About this park** folds the description, the Website link and both
   notices (not affiliated, group permit) into one row at the end of the park
@@ -1525,13 +1548,23 @@ platforms:
     a course that is not open, distance, elevation gain, laps as "2 × 5 km",
     shape, difficulty, this season's fastest time, one sentence of where to
     start (the route guide's own getting-there note, else its first line,
-    `startSentence`; not for a closed course), **Directions to the start** and
-    **Course details** (decisions § 2889; See the route is on the course
+    `startSentence`; not for a closed course), **Directions to the start**
+    (to the car park or the trail, and labelled so, when the course stores a
+    walk; decisions § 2937) and **Course details** (decisions § 2889; See the route is on the course
     page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
     of the screen, the list staying where it was, and the page keeps its
-    height clear at the end; on a phone a pick from a card below the map
-    scrolls the map back into view. Focus moves to the panel's heading and back to the card
+    height clear at the end. The floating panel never covers the map it
+    describes (decisions § 2934): the drawn map is two fifths of the screen
+    with a floor of 224 px, in px because a map does not grow with the
+    reader's text size, the panel is at most the screen less the map (never
+    under half the screen, which only a screen shorter than 448 px reaches)
+    and scrolls inside past that, and a picked course, from a card, from a
+    line on the map or from a `?course=` link, scrolls the map into the
+    space above the panel whenever any of it is outside that space
+    (`revealMap`). The consent notice in the map's place is text and grows
+    with it. `park-preview-small-phone.spec.ts` holds this at 320 × 568 and
+    360 × 640, at 100% to 200% text. Focus moves to the panel's heading and back to the card
     when it closes; the card's button carries `aria-pressed`. On a touch
     screen the map takes two fingers to move (MapLibre's cooperative
     gestures, its hint in the reader's language), so a thumb scrolling the
@@ -1638,7 +1671,34 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
-- **The walk to the start** (web only so far; issue #1584, decisions § 2928):
+- **Where I am on the web course and park pages** (issue #1584, decisions
+  § 2938): a **Show my location** button on both maps, under Whole course on
+  the course page (`RunMap`'s `whereIAm`, which only the course page passes)
+  and as the round button of the park page map's control stack
+  (`ParkCoursesMap`). The click asks the browser through the one flow
+  Explore's locate uses (`locateReader` in `lib/explore/map_browse.ts`: a
+  refusal already recorded never asks again, and the answer is the place or
+  the `mapBrowse.*` note saying why not). The fix leaves a blue dot
+  (`readerPlaceElement`: `MAP_READER_PLACE`, ringed white and edged navy so
+  it reads on water) and the camera eases there without zooming out from a
+  closer view (`LOCATE_ZOOM`, 12, at least). The move counts as the reader's
+  own, so a line or a course landing later does not re-frame; Whole course
+  on the course page, or a pick on the park page, frames again with the dot
+  kept. A refused, unsupported or failed location is a note in the page,
+  never a toast over the map: under the map on the course page
+  (`park-course-locate-note`), and above the map on the park page
+  (`park-locate-note`), because below 64rem a picked course's card floats
+  over everything under the map (decisions § 2934). The park page scrolls
+  the note into view and drops it when the picked course changes, so every
+  pick still measures the map against the card without it. The phone has
+  the same on its park page and its full-screen course map (Look around);
+  its inline course map stays fixed by decisions § 2920. The share page's
+  map does not have it. Pinned in
+  `tests-e2e/parks/park-course-where-i-am.spec.ts`, `map_browse.test.ts`
+  (the flow) and `basemap_contrast.test.ts` (the dot's contrast).
+- **The walk to the start** (web, the share page, and the phone's course
+  page, Run tab and recording map; issue #1584, decisions § 2928, § 2931,
+  § 2932, § 2936):
   when the course stores a `walk_in` (see Model), the web course map draws it
   as a dashed line from where the runner arrives to the start, under the solid
   course line and in the same colour, so it reads apart by its dashes and not
@@ -1654,9 +1714,60 @@ platforms:
   place of the start line. `parseWalkIn` (`apps/web/src/lib/parks/walk_in.ts`)
   reads the stored value and returns null for anything malformed, so the page
   falls back to what it showed before. A closed course shows none of it, as
-  it shows no Getting there. Still owed: the phone's course page (with which
-  `parseWalkIn` becomes a parity pair), the Run tab, the recording map and the
-  `/share/course` page, whose lookup does not carry the column.
+  it shows no Getting there. The `/share/course` page shows the same to a
+  visitor with no account: `share_course_lookup.ts` selects `walk_in` with the
+  course row and hands the page `parseWalkIn`'s reading, and the page gives it
+  to the same `RunMap`, `ParkMapLegend` and `CourseEndsBlock`, so the dashed
+  line, the key entry, the sentence and the directions button cannot differ
+  between the two pages. Its served text carries the sentence too (see SEO).
+  The phone's course page (Android and iOS) does the same from the same
+  reading, the `walk_in` parity pair
+  (`apps/mobile_android/lib/walk_in.dart`): `courseWalkInLayer` draws the
+  dashed line under the course on the page's map and on the full-screen map
+  Look around opens, both of which open with the walk in view and return to
+  it on Whole course; `ParkCourseMapLegend` gains "Walk to the start" with a
+  dashed swatch; and `CourseEndsCard` says the same sentence
+  (`UnitFormat.shortDistance`, the twin of web's `formatShortDistance`) and
+  sends its button, relabelled the same way, to the car park or the walk's
+  first point. The wording is the web catalogues' in all seven locales.
+  **One rule for every directions button** (decisions § 2937):
+  `courseDirections(start, walkIn)` in the `walk_in` pair answers where
+  directions to a course end and which of three places that is (`start`,
+  `carPark`, `trail`), and every button that offers them reads it instead of
+  working it out: web's `CourseEndsBlock` (course page and share page) and the
+  park page's picked-course card; the phone's `CourseEndsCard`, the park
+  page's picked-course card (`ParkPickedCourseCard`) and the full-screen
+  map's Directions button. Where directions end at a car park or the trail,
+  each says "Get directions to the car park" or "Get directions to the trail"
+  (`WALK_DIRECTIONS_LABEL` on web, `courseDirectionsLabel` on the phone); a
+  course with no walk keeps each place's own words for the start line
+  ("Get directions to the start" in Getting there, "Directions to the start"
+  on web's card, "Directions" on the phone's card and full-screen map). The
+  caller decides whether there are directions at all, so a closed course
+  still has none anywhere. Before this the two picked-course cards sent a
+  runner to the start line of a course whose own page sent them to the car
+  park.
+  The phone's Run tab and recording map draw it too
+  (decisions § 2936). The course read with the followed route
+  (`fetchParkCourseForRoute`, the read live timing already makes) carries
+  the walk beside the timing geometry as a `FollowedCourse`
+  (`followedCourseWalk` in `live_course_timing.dart`: `parseWalkIn`'s line,
+  and none for a closed course, as on its page), and both of the recorder's
+  maps hand it to `LiveRunMap.courseWalkIn`, which draws the same
+  `courseWalkInLayer` under the course line. Before Start, with the runner
+  outside the start box and within 5 km, the walk takes the place of the
+  straight dashed pointer and the frame holds the runner, the start box and
+  the whole walk; in the box the map returns to the runner and the walk
+  stays drawn. After Start it stays on the recording map for the whole run,
+  as the course line and the boxes do: a runner who pressed Start at the car
+  park follows it in, and it is the way back afterwards. It is drawn and
+  nothing else. It is no part of the timing geometry or the followed route,
+  so the distance, the clock, the top chip (still the straight line to the
+  start line), the tracker, the off-course and off-route warnings and the
+  turn cues never read it, and the follow camera is not held on it once the
+  run is recording. A course the run adopts without following its route
+  draws no walk: the runner was already at its start. A walk that cannot be
+  read or drawn leaves both maps as they were (L4). No wording was added.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it
@@ -1728,7 +1839,7 @@ platforms:
   inline.
 - **`/share/course/…`** takes the same distance label, laps chip, credit line,
   map key (without checkpoints, which the public lookup does not carry),
-  elevation profile and notices callout.
+  walk to the start, elevation profile and notices callout.
 
 **Phone map markers (issue #1508, decisions § 2663).** On mobile the parks
 map's markers are design B's one chip family (`ParksMap` in
@@ -1816,8 +1927,10 @@ request:
   and centres on it without zooming out, as Explore's locate does; a refused
   location is a note under the map, never a toast) and a **Whole course**
   button at the bottom-left that frames the course again; under the map, Run
-  this course and Directions as the course page offers them (a course that
-  offers no wayfinding shows no Directions; no route, no Run), running the
+  this course and Directions as the course page offers them (to the car park
+  or the trail and labelled so for a course with a stored walk, decisions
+  § 2937; a course that offers no wayfinding shows no Directions; no route,
+  no Run), running the
   page's own handlers. Once the reader has moved the map (drag, pinch, fling,
   a zoom button, Where I am) nothing re-frames it until Whole course; a line
   arriving later never moves the camera. North-up, like every map. Back
@@ -2573,11 +2686,18 @@ canonicals onto it, and the sitemap lists every course
 "<course> at <park> — Threkir", a description with distance, shape, park and
 region that says *time trial* and never *race* (a closed course says so), and
 a `SportsActivityLocation` JSON-LD placed at the course start and contained
-in its `Park`.
+in its `Park`. A course with a walk to its start says so in the JSON-LD
+`description` and the served body's text, between the summary and the route
+guide (`buildCourseWalkInText`, decisions § 2932): the English catalogue's
+sentence with the distance in metric, "Park in the car park, then walk 270 m
+along the trail from where it begins to the start." The meta description, the
+line a search result shows, stays the course in a sentence. A closed course
+carries no walk, as it carries no guide.
 
 The page names the course and its park and never a runner.
-`share_course_lookup.ts` reads `park_courses` inner-joined to its park and
-catalogue segment and nothing else; the boards stay signed-in only, behind a
+`share_course_lookup.ts` reads `park_courses` (with its `walk_in`, catalogue
+geometry like the line itself) inner-joined to its park and catalogue segment
+and nothing else; the boards stay signed-in only, behind a
 link to the in-app course. The course map waits for an explicit consent tap.
 
 `/parks` and the park pages are anon-allowed (`+layout.svelte`) but stay CSR
@@ -2934,6 +3054,14 @@ These gate going live, not the code:
   checked against the picked course's start, Run this course from the picked
   card, and 320 x 640 at 2x with a course picked through the sheet;
   worst-case harness runs for the map, the sheet and the list page.
+  `park_picked_course_directions_test.dart` pins where the picked card's
+  directions go (decisions § 2937): the car park and its label, the trail
+  and its label, the start line under the short word for a course with no
+  walk or an unreadable one, none when the page withholds the start, and the
+  full-screen map's three labels. Web: `park-preview-directions.spec.ts`
+  plants a park with a car-park walk, a trail walk, no walk and a closed
+  course with a walk, and checks the picked card's link and label for each,
+  and that the card's link is the course page's.
   `park_course_map_test.dart` pins the park map's camera (decisions § 2919):
   opening frames every course above the cover, a pick frames one alone and
   an unpick every course, Whole course after a drag, a late line framing only
@@ -3174,8 +3302,9 @@ These gate going live, not the code:
 - SEO: `share/share_course_meta.test.ts`, the course cases in
   `share_lookups_public.test.ts`, `sitemap.test.ts` and
   `share_entity_handler.test.ts`, and Playwright
-  `tests-e2e/share/course.spec.ts` (share page head and JSON-LD, the
-  not-found head, the in-app canonical, the course GPX download).
+  `tests-e2e/share/course.spec.ts` (share page head and JSON-LD, the walk to
+  the start from a car park and from where the trail begins, the not-found
+  head, the in-app canonical, the course GPX download).
 - Web: `data.test.ts` pins the scorer's fail-closed checkpoint read;
   Playwright `tests-e2e/parks/park-courses.spec.ts` covers the three pages, both
   boards and seasons, the signed-out view, a run that skips a checkpoint, the

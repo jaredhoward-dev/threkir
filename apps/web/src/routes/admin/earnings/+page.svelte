@@ -24,6 +24,9 @@
 	let isAdmin = $state<boolean | null>(null);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
+	let retrying = $state(false);
+	let retryButton = $state<HTMLButtonElement | null>(null);
+	let totalsHeading = $state<HTMLHeadingElement | null>(null);
 	let months = $state<PlatformFeeMonthSummary[]>([]);
 	let totals = $state<PlatformFeeCurrencyTotal[]>([]);
 
@@ -64,6 +67,18 @@
 		}
 	}
 
+	// The Retry button leaves the page while the read is out, so focus goes to
+	// whatever replaced it: the button again on a second failure, the first
+	// heading once the figures are back.
+	async function retry() {
+		if (retrying) return;
+		retrying = true;
+		await load();
+		retrying = false;
+		await tick();
+		(loadError ? retryButton : totalsHeading)?.focus();
+	}
+
 	async function openMonth(month: string) {
 		selectedMonth = month;
 		hosts = [];
@@ -100,13 +115,27 @@
 	{:else}
 		<PageHeader flush title={t('admin.earnings.title')} subtitle={t('admin.earnings.subtitle')} />
 
-		{#if loadError}
-			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="earnings-load-error" />
+		{#if retrying}
+			<p class="muted" role="status">{t('admin.reports.loading')}</p>
+		{:else if loadError}
+			<EmptyState icon="error" tone="danger" title={loadError} role="alert" data-testid="earnings-load-error">
+				{#snippet actions()}
+					<button
+						type="button"
+						class="btn btn-outline"
+						bind:this={retryButton}
+						onclick={retry}
+						data-testid="earnings-load-retry"
+					>
+						{t('admin.reports.retry')}
+					</button>
+				{/snippet}
+			</EmptyState>
 		{:else if months.length === 0}
 			<EmptyState icon="payments" title={t('admin.earnings.empty')} data-testid="earnings-empty" />
 		{:else}
 			<section class="card-elevated" aria-labelledby="earnings-totals-heading">
-				<h2 id="earnings-totals-heading">{t('admin.earnings.totalsHeading')}</h2>
+				<h2 id="earnings-totals-heading" tabindex="-1" bind:this={totalsHeading}>{t('admin.earnings.totalsHeading')}</h2>
 				<ul class="totals" data-testid="earnings-totals">
 					{#each totals as total (total.currency)}
 						<li data-testid="earnings-total" data-currency={total.currency}>

@@ -38,7 +38,7 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 	'src/lib/share/share_badge_meta.ts': { count: 2, reason: SHARE_HEAD },
 	'src/lib/share/share_challenge_meta.ts': { count: 1, reason: SHARE_HEAD },
 	'src/lib/share/share_club_meta.ts': { count: 1, reason: SHARE_HEAD },
-	'src/lib/share/share_course_meta.ts': { count: 1, reason: SHARE_HEAD },
+	'src/lib/share/share_course_meta.ts': { count: 3, reason: SHARE_HEAD },
 	'src/lib/share/share_event_meta.ts': { count: 1, reason: SHARE_HEAD },
 	'src/lib/share/share_meta.ts': { count: 5, reason: SHARE_HEAD },
 	'src/lib/share/share_plan_meta.ts': { count: 3, reason: SHARE_HEAD },

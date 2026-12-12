@@ -7791,6 +7791,19 @@ export type Database = {
           upcoming_verified_races: number
         }[]
       }
+      admin_new_account_activation_weeks: {
+        Args: never
+        Returns: {
+          any_action: number
+          complete: boolean
+          joined_club: number
+          new_accounts: number
+          recorded_run: number
+          rsvped: number
+          saved_route: number
+          week_start: string
+        }[]
+      }
       admin_park_nps_alerts: {
         Args: { p_status?: string }
         Returns: {

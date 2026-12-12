@@ -32904,5 +32904,37 @@
   "exploreYourPlace": "Your location",
   "@exploreYourPlace": {
     "description": "Accessible name of the reader's own place marker (blue dot) on the Explore map."
+  },
+  "parksEndsGetDirectionsCarPark": "Get directions to the car park",
+  "@parksEndsGetDirectionsCarPark": {
+    "description": "The main button in the Getting there block when the course stores a walk to its start that begins at a public car park: opens the maps app with directions to that car park."
+  },
+  "parksEndsGetDirectionsTrail": "Get directions to the trail",
+  "@parksEndsGetDirectionsTrail": {
+    "description": "The main button in the Getting there block when the course stores a walk to its start and no car park is known: opens the maps app with directions to where the trail begins."
+  },
+  "parksWalkInFromCarPark": "Park in the car park, then walk {distance} along the trail from where it begins to the start.",
+  "@parksWalkInFromCarPark": {
+    "description": "One sentence in the Getting there block of a park course: where to park and how far to walk along the trail to the start line. {distance} is a formatted distance with its unit.",
+    "placeholders": {
+      "distance": {
+        "type": "String",
+        "example": "270 m"
+      }
+    }
+  },
+  "parksWalkInFromTrail": "From where the trail begins, walk {distance} along it to the start.",
+  "@parksWalkInFromTrail": {
+    "description": "One sentence in the Getting there block of a park course with no known car park: how far to walk along the trail to the start line. {distance} is a formatted distance with its unit.",
+    "placeholders": {
+      "distance": {
+        "type": "String",
+        "example": "270 m"
+      }
+    }
+  },
+  "parksLegendWalkIn": "Walk to the start",
+  "@parksLegendWalkIn": {
+    "description": "Map key entry for the dashed line a park course map draws from the car park or the trail's beginning to the start line."
   }
 }

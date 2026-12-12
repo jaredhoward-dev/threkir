@@ -369,9 +369,10 @@ void main() {
     WidgetTester tester, {
     bool throwOnCue = false,
     GlobalSegmentGeometry? course,
+    List<({double lat, double lng})>? walkIn,
     bool followRoute = true,
     Future<List<LiveCourseCandidate>> Function(double lat, double lng)? nearby,
-    Future<GlobalSegmentGeometry?> Function(String routeId)? lookup,
+    Future<FollowedCourse?> Function(String routeId)? lookup,
     cm.Route? route,
     bool miles = false,
     Map<String, bool> voiceCues = const {},
@@ -415,7 +416,9 @@ void main() {
         liveCourseLookup: lookup ??
             (id) async {
               looked.add(id);
-              return id == _routeId ? course : null;
+              return id == _routeId && course != null
+                  ? FollowedCourse(geometry: course, walkIn: walkIn)
+                  : null;
             },
         liveCourseNearbyLookup: nearby ?? (lat, lng) async => const [],
         recorderFactory: recorderFactory,
@@ -683,7 +686,7 @@ void main() {
       tester,
       lookup: (id) async {
         if (reads++ > 0) throw const SocketException('offline');
-        return _course;
+        return FollowedCourse(geometry: _course);
       },
     );
     await tester.pump();
@@ -727,6 +730,151 @@ void main() {
     expect(find.textContaining('Finished!'), findsOneWidget);
     expect(find.byKey(const ValueKey('run-top-chip')), findsNothing,
         reason: 'not the walk on past the finish counted as to go');
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      "a followed course's stored walk is on the map before Start and while "
+      'recording, and the run is timed and warned as it is without one',
+      (tester) async {
+    const walk = [
+      (lat: _lat + 0.002, lng: _lng - 0.001),
+      (lat: _lat, lng: _lng),
+    ];
+    final walkLayer = find.byKey(const ValueKey('park-course-walk-in'));
+    final s = await pumpRunScreen(tester,
+        course: _course, route: _routeWithWalkIn, walkIn: walk);
+    await tester.pump();
+    expect(
+        tester
+            .widget<PreRunStatusSliver>(find.byType(PreRunStatusSliver))
+            .courseWalkIn,
+        walk);
+
+    await startRecording(tester);
+    await runEast(tester, -100, -60);
+    expect(walkLayer, findsOneWidget);
+    expect(chipText(tester), '60 m to the start');
+    expect(find.byKey(const ValueKey('route-off-route')), findsNothing);
+    expect(find.byKey(const ValueKey('course-off-course')), findsNothing);
+    expect(s.cues.offRouteCues, 0);
+
+    await runEast(tester, -56, 100);
+    expect(find.text('Timing started'), findsOneWidget);
+    expect(walkLayer, findsOneWidget);
+    final left = RegExp(r'^(\d+) m to go$').firstMatch(chipText(tester));
+    expect(left, isNotNull, reason: chipText(tester));
+    expect(int.parse(left!.group(1)!), inInclusiveRange(96, 108),
+        reason: 'the 200 m course less about 100 m run: the walk adds none');
+
+    await runEast(tester, 104, 240);
+    expect(find.textContaining('Finished!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('course-off-course')), findsNothing);
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'pressing Start where the stored walk begins and walking in along it, '
+      'off the route and off the course line, the run is warned, counted '
+      'down and timed exactly as it is without a stored walk', (tester) async {
+    // 237 m of trail from the north-west, joining the course line 20 m
+    // short of the start line: up to 220 m from the route and the course.
+    const legs = [(-90.0, 220.0), (-20.0, 0.0), (100.0, 0.0)];
+    final walk = [
+      for (final (e, n) in legs.take(2))
+        (lat: _lat + n / 111320, lng: _lng + e / _metrePerDegLng),
+      (lat: _lat, lng: _lng),
+    ];
+
+    Future<
+        ({
+          List<String> steps,
+          List<String> spoken,
+          int offRouteCues,
+          List<String> haptics,
+        })> walkInAndRun(List<({double lat, double lng})>? walkIn) async {
+      clock = 0;
+      haptics.clear();
+      final s = await pumpRunScreen(tester,
+          course: _course, route: _routeWithWalkIn, walkIn: walkIn);
+      await tester.pump();
+      await startRecording(tester);
+      expect(find.byKey(const ValueKey('park-course-walk-in')),
+          walkIn == null ? findsNothing : findsOneWidget);
+      final steps = <String>[];
+      for (var k = 0; k + 1 < legs.length; k++) {
+        final (e0, n0) = legs[k];
+        final (e1, n1) = legs[k + 1];
+        final count = (Offset(e1 - e0, n1 - n0).distance / 4).ceil();
+        for (var j = k == 0 ? 0 : 1; j <= count; j++) {
+          final f = j / count;
+          geolocator
+              .emit(_posAt(e0 + (e1 - e0) * f, n0 + (n1 - n0) * f, clock++));
+          await tester.pump(const Duration(milliseconds: 50));
+          final chip = find.byKey(const ValueKey('run-top-chip-label'));
+          steps.add([
+            chip.evaluate().isEmpty ? 'no chip' : chipText(tester),
+            if (find
+                .byKey(const ValueKey('route-off-route'))
+                .evaluate()
+                .isNotEmpty)
+              'off route',
+            if (find
+                .byKey(const ValueKey('course-off-course'))
+                .evaluate()
+                .isNotEmpty)
+              'off course',
+            if (find.text('Timing started').evaluate().isNotEmpty)
+              'timing started',
+          ].join(' | '));
+        }
+      }
+      tester.takeException();
+      final seen = (
+        steps: steps,
+        spoken: [...s.cues.spoken],
+        offRouteCues: s.cues.offRouteCues,
+        haptics: [...haptics],
+      );
+      await holdFinish(tester);
+      await unmount(tester);
+      return seen;
+    }
+
+    final withWalk = await walkInAndRun(walk);
+    final without = await walkInAndRun(null);
+
+    expect(withWalk.steps, without.steps);
+    expect(withWalk.spoken, without.spoken);
+    expect(withWalk.offRouteCues, without.offRouteCues);
+    expect(withWalk.haptics, without.haptics);
+
+    expect(withWalk.steps.first, '237 m to the start');
+    expect(withWalk.steps, contains('In the start box'));
+    expect(withWalk.steps.last, '100 m to go | timing started');
+    expect(withWalk.steps.where((s) => s.contains('off ')), isEmpty,
+        reason: 'heading to the start, neither warning shows on the way in');
+    expect(withWalk.offRouteCues, 0);
+    expect(withWalk.spoken, [hint, 'Timing started']);
+  });
+
+  testWidgets('a followed course with no stored walk draws none',
+      (tester) async {
+    await pumpRunScreen(tester, course: _course, route: _routeWithWalkIn);
+    await tester.pump();
+    expect(
+        tester
+            .widget<PreRunStatusSliver>(find.byType(PreRunStatusSliver))
+            .courseWalkIn,
+        isNull);
+
+    await startRecording(tester);
+    await runEast(tester, -100, -60);
+    expect(find.byKey(const ValueKey('park-course-walk-in')), findsNothing);
 
     await holdFinish(tester);
     await unmount(tester);

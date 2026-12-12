@@ -133,6 +133,47 @@ test.describe('admin signal quality — operator view', () => {
 			await deleteRun(unknownRunId);
 		}
 	});
+
+	test('a failed summary read offers Retry, which brings the page back', async ({ page, mockRoute }) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/admin_signal_quality_summary*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue(),
+		);
+		await page.goto('/admin/signal-quality');
+		const retry = page.getByTestId('signal-quality-load-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('signal-quality-summary')).toHaveCount(0);
+
+		fail = false;
+		await retry.click();
+		await expect(page.getByTestId('signal-quality-summary')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('signal-quality-load-error')).toHaveCount(0);
+		await expect(page.locator('#signal-quality-summary-heading')).toBeFocused();
+	});
+
+	test('a failed flagged-runs read offers Retry in its own section and keeps the summary', async ({
+		page,
+		mockRoute,
+	}) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/admin_signal_quality_flagged*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue(),
+		);
+		await page.goto('/admin/signal-quality');
+		const retry = page.getByTestId('signal-quality-runs-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('signal-quality-summary')).toBeVisible();
+
+		fail = false;
+		await retry.click();
+		await expect(page.getByTestId('signal-quality-runs')).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('signal-quality-runs-error')).toHaveCount(0);
+		await expect(page.locator('#signal-quality-runs-heading')).toBeFocused();
+	});
 });
 
 test.describe('admin signal quality — non-admin', () => {

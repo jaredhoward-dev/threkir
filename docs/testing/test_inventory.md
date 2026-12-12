@@ -662,7 +662,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1008 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1013 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1604,7 +1604,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,806 declared tests across 721 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,835 declared tests across 725 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -2105,7 +2105,7 @@ fix, and a companion case proves it reads all of them and bites on a bump.
 
 The client bounds on a catalogue effort (`20271224000500`, corrected by `20271225000200`, decisions § 2474): a forged 1 s effort and one starting hours before its run are refused; the 60 s start slack refuses 61 s and admits 60 s; on a paused run (`duration_s` 3000 over a 3600 s span) an effort starting after `started_at + duration_s` and one longer than `duration_s` both land; a ride admits 16 m/s and a walk, a hike and a stroller run refuse it on the foot cap; a client UPDATE is refused by privilege, and with one admitted inside the test the trigger still refuses a forged time; the service role is not held to any of it.
 
-### `apps/web/src/lib/core/data.test.ts` — 68 tests
+### `apps/web/src/lib/core/data.test.ts` — 69 tests
 
 Source guards on the data layer, plus three for the catalogue fallback's client bounds: each effort is screened by the trigger's rule before the stale delete, one refused row in a batch costs only that row (`writeEffortsIsolatingRefusals`, a non-refusal failure still withholds the stamp), and `globalSegmentEffortRefusal` mirrors the trigger (paused-run efforts admitted, the 60 s slack, the foot cap on walk / hike / stroller, the ride cap).
 
@@ -3297,6 +3297,10 @@ Pins migration `20280130100000` (issue #1596, decisions § 2902): the `happening
 
 Pins migrations `20280130100100` and `20280130120100` (issue #1596): the supply read behind `/admin/home-metrics` for the Near you section. Anon has no EXECUTE, a signed-in non-admin is refused 42501, an admin reads one row of five counts and no id; each count moves by one for a row its `happening_near` arm draws on and not for one that read cannot show (a private club's event, a recurring series with no timezone, an unverified race, a race past today + 183, a closed course, an un-run route).
 
+### `apps/backend/supabase/tests/admin_new_account_activation_test.sql` — 11 tests
+
+Pins migration `20280131160000` (issue #1596, decisions § 2935): the weekly new-account cohort read behind `/admin/home-metrics`. Anon has no EXECUTE, a signed-in non-admin is refused 42501, the result is a week, a flag and six counts with no id, and an admin reads 26 weeks from the current ISO Monday (UTC) back 25. On a cohort whose 7 days are over, five planted accounts move the week by exactly 5 accounts, 1 RSVP, 1 club join, 1 saved route, 2 recordings and 3 who did anything: an RSVP one second inside the 7 days counts and one at exactly 7 days does not, a watch run one second inside counts and a phone run at exactly 7 days does not, and a decline, a pending join request, a Strava import and a manual entry count for nothing. An account planted in last week's cohort is counted so far; the last two weeks are `complete = false` and every earlier week is true; `any_action` is never above the cohort, below the largest single action or above their sum.
+
 ### `apps/backend/supabase/tests/segment_match_activity_type_rematch_test.sql` — 10 tests
 
 Pins migration `20280108081455` (issue #1455, decisions § 2616). The owner changing a ride with a track to a run queues one `segment_match` job with the track trigger's payload, so its efforts are re-scored under the on-foot physics check before they count on a board; a metadata-only update, an update naming the same activity type and a run with no track queue nothing, a second change while the job is queued is absorbed by it, a failing enqueue still saves the change, and the trigger function is not executable by a client role.
@@ -3312,6 +3316,38 @@ Whether a course's start and finish read as one place or two (issue #1584, decis
 ### `apps/web/tests-e2e/parks/park-course-walk-in.spec.ts` — 3 tests
 
 The walk to a course's start on the park course page (issue #1584, decisions § 2928), over three planted courses in one park: a walk that begins at a car park reads "Park in the car park, then walk ... along the trail from where it begins to the start.", its button is Get directions to the car park ending at the car park, and the map key gains Walk to the start; a walk with no car park reads "From where the trail begins, walk ... along it to the start." with Get directions to the trail ending at the walk's first point; a course with no walk has no sentence, no key entry and Get directions to the start at the start line. The dashed line on the map is not asserted.
+
+### `apps/web/tests-e2e/parks/park-preview-small-phone.spec.ts` — 2 tests
+
+Two declarations inside a loop over two screens and four text scales, ten cases when run. The park page's floating course card and the map on a small phone (issue #1584, decisions § 2934): a picked course's map stays clear of the card at 320 × 568 and 360 × 640 at 100 / 125 / 150 / 200% text, the card's actions and Close are reached by scrolling inside it, and a `?course=` link opens with the map clear.
+
+### `apps/mobile_android/test/walk_in_test.dart` — 6 tests
+
+The Dart half of the `walk_in` parity pair (issue #1584, decisions § 2931), the same six cases as web's `parks/walk_in.test.ts`: `parseWalkIn` reads the line, the distance and the car park and sends directions to the car park; with no car park (null or absent) directions go to the walk's first point; null for a course without a walk; null for eleven values that are not a walk (a string, a list, a one-point line, a latitude of 91, a three-number point, a non-list line, a zero or string distance, a car park missing its longitude, out of range, or not an object); `courseDirections` ends at the car park, else where the trail begins, else the start, and names which (decisions § 2937); `boundsWithWalk` grows a course's bounds to hold a walk that leaves them and leaves them alone otherwise.
+
+### `apps/mobile_android/test/park_course_walk_in_test.dart` — 8 tests
+
+The walk to a course's start on the phone's course widgets (issue #1584, decisions § 2931). The course page map: a stored walk is a two-line layer under the course line, the top one dashed, the key gains "Walk to the start", and the map opens centred on course and walk together; Whole course returns to that frame after a jump to the start; a course with no walk draws no layer, has no key entry and opens on the course alone. The full-screen map: the same dashed layer and frame, and neither without a walk. Getting there (`CourseEndsCard`): from a car park the sentence reads "Park in the car park, then walk 270 m along the trail from where it begins to the start." and the button "Get directions to the car park" opens the car park's coordinates; with no car park "From where the trail begins, walk 1.70 km along it to the start." and "Get directions to the trail" opens the walk's first point; with no walk there is no sentence and "Get directions to the start" opens the start.
+
+### `apps/mobile_android/test/live_run_map_walk_in_test.dart` — 4 tests
+
+The stored walk to a course's start on the recorder's map widget (issue #1584, decisions § 2936). With a place to keep in view, `LiveRunMap.courseWalkIn` draws the course page's dashed walk layer under the planned route, draws no straight pointer, and the camera holds the runner, the start and every point of a walk that bends outside the frame the two alone would get; with no walk the pointer and that narrower frame are as before; a one-point walk is no walk; with nothing to keep in view (a recording) the walk is drawn and the camera stays on the runner at its follow zoom.
+
+### `apps/mobile_android/test/followed_course_walk_test.dart` — 4 tests
+
+`followedCourseWalk` (issue #1584, decisions § 2936), the reading the Run page keeps beside a followed course's timing geometry: the stored line as lat and lng from where the runner arrives; a seasonal course keeps it; a closed course has none; no value, a string and a one-point line are none.
+
+### `apps/web/tests-e2e/parks/park-course-where-i-am.spec.ts` — 4 tests
+
+Show my location on the web course and park maps (issue #1584, decisions § 2938), with the browser's geolocation replaced by one the test answers. Course page: the click marks the reader's place with a dot, keeps a closer zoom, and Whole course returns with the dot kept; a refusal is a note under the map with no dot. Park page: the click draws the dot; on a phone-size screen with a course picked, a refusal is a note above the map, clear of the floating card, and gone when the card closes.
+
+### `apps/web/tests-e2e/parks/park-preview-directions.spec.ts` — 5 tests
+
+The park page's picked-course card sends directions where the course page does (issue #1584, decisions § 2937). One planted park at (38.6, -78.9) with four courses. A walk from a car park: the card's link reads "Get directions to the car park", ends at the car park, and no "Directions to the start" link exists. A walk with no car park: "Get directions to the trail", ending at the walk's first point. No walk: "Directions to the start", ending at the start line. The card's link and the course page's Getting there button carry the same href. A closed course with a stored walk shows its closed note and Course details and no directions link.
+
+### `apps/mobile_android/test/park_picked_course_directions_test.dart` — 5 tests
+
+Where the phone's directions buttons to a park course go, outside the course page (issue #1584, decisions § 2937). `ParkPickedCourseCard` alone: from a car park the button reads and is named "Get directions to the car park" and opens the maps link at the car park, with no "Directions to the start" name left; with no car park it reads "Get directions to the trail" and opens the walk's first point; with no walk, or a stored value that is not one, it reads "Directions", is named "Directions to the start" and opens the start line; with the start withheld (a closed course) there is no button, stored walk or not. `ParkCourseMapScreen`: its Directions button reads "Get directions to the car park", "Get directions to the trail" or "Directions" by `directionsEnd`.
 
 ### `apps/web/tests-e2e/parks/park-course-real-run.spec.ts` — 1 test
 

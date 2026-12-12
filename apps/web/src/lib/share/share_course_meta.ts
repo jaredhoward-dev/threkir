@@ -60,14 +60,37 @@ export function buildCourseGuideText(course: SharedCourse | null | undefined): s
 	return routeGuideEnglish(course.route_guide, course.route_guide_checked_at).join(' ');
 }
 
-/// The course's summary followed by its whole route guide: the JSON-LD
-/// description and the page body's text. The guide opens with its own draft
-/// or checked line, so the summary goes in without the short description's
-/// draft caveat, which would otherwise say the same thing twice.
+/// The English catalogue's two walk sentences (`parks.walkInFromCarPark`,
+/// `parks.walkInFromTrail`), kept here so the Lambda does not bundle a locale.
+export const WALK_IN_EN = {
+	fromCarPark: 'Park in the car park, then walk {distance} along the trail from where it begins to the start.',
+	fromTrail: 'From where the trail begins, walk {distance} along it to the start.',
+} as const;
+
+/// The walk to the start as one canonical-English sentence, in metric like
+/// the rest of the head. Empty when the course has none, or is closed.
+export function buildCourseWalkInText(course: SharedCourse | null | undefined): string {
+	if (!course?.walk_in || !courseOffersWayfinding(course.status)) return '';
+	const sentence = course.walk_in.carPark ? WALK_IN_EN.fromCarPark : WALK_IN_EN.fromTrail;
+	return sentence.replace('{distance}', formatKmStable(course.walk_in.distanceM));
+}
+
+/// The course's summary followed by the walk to its start and its whole route
+/// guide: the JSON-LD description and the page body's text. The guide opens
+/// with its own draft or checked line, so the summary goes in without the
+/// short description's draft caveat, which would otherwise say the same thing
+/// twice.
 export function buildCourseLongDescription(course: SharedCourse | null | undefined): string {
 	const guide = buildCourseGuideText(course);
-	if (!course || !guide) return buildCourseShareDescription(course);
-	return `${buildCourseSummary(course)} Route guide: ${lowerFirst(guide)}`;
+	const walk = buildCourseWalkInText(course);
+	if (!course || (!guide && !walk)) return buildCourseShareDescription(course);
+	return [
+		guide ? buildCourseSummary(course) : buildCourseShareDescription(course),
+		walk,
+		guide ? `Route guide: ${lowerFirst(guide)}` : '',
+	]
+		.filter(Boolean)
+		.join(' ');
 }
 
 export function buildCourseShareCanonical(

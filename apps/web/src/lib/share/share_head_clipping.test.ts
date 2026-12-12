@@ -157,6 +157,7 @@ const builders: Array<{ name: string; head: () => Record<string, unknown> }> = [
 					route_guide: null,
 					route_guide_checked_at: null,
 					shared_use: null,
+					walk_in: null,
 					segment: {
 						name: HUGE,
 						description: HUGE,

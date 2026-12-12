@@ -613,12 +613,39 @@ user logs**, not a fixed grid. The ordering algorithm:
 >   with `completed_run_id` set or `manually_completed`. Templates, abandoned
 >   plans and a paused plan's days from its `paused_at` are left out. Read
 >   beside the hero's plan states.
+> - **New accounts' first 7 days** (issue #1596, decisions § 2935) —
+>   `admin_new_account_activation_weeks()`: of the accounts created in each
+>   of the last 26 ISO weeks, how many, within 7 days of signing up, RSVP'd to
+>   an event, joined a club, saved a course or route, recorded a run, or did
+>   any of the four. This is the measure for the Near you section: compare the
+>   weeks before it ships with the weeks after. A week whose accounts have not
+>   all had their 7 days is marked "still counting" and shows counts with no
+>   share.
 >
 > `user_coach_usage` records no entry point, so the first number measures
 > Coach use as a whole, not the Home row against the sidebar or Messages; the
 > page says so. The baseline is whatever the page reports for the weeks before
 > 2026-11-08. Schema and rules: [api_database.md](../backend/api_database.md)
 > § Home metrics.
+>
+> The page makes two independent loads, each with its own failure state and
+> its own Retry: the three older reads (Coach engagement, plan completion,
+> Near you supply) fail and retry together, and the cohort read fails and
+> retries inside its own section. A Retry re-runs only the load that failed
+> (the page-level one also re-reads the cohorts when they failed too), shows
+> "Loading…" in place of that part while the read is out, ignores a second
+> press until it answers, and then moves focus to the section heading on
+> success or back to Retry on another failure. The other admin pages retry a
+> failed load the same way: `/admin/earnings`, `/admin/signal-quality` (the
+> summary, and the flagged runs in their own section, where a failed "load
+> more" retries the same next page), and the `/admin/club-verification` and
+> `/admin/park-alerts` queues, which put focus on the selected tab, and the
+> `/admin/reports` pending queue, whose failed read used to show a toast over
+> the empty-queue state and now has its own error state.
+> `tests-e2e/admin/home-metrics.spec.ts`, `earnings.spec.ts`,
+> `signal-quality.spec.ts`, `queue-load-retry.spec.ts`, `reports.spec.ts`;
+> `read_failure_guards.test.ts` keeps the reports failure ahead of the empty
+> queue.
 
 ```
   Home                                    (today)

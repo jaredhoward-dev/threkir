@@ -40,10 +40,11 @@ import 'package:core_models/core_models.dart';
 import 'course_gates.dart'
     show GateBoxLayout, GateTimingEdges, bearingDelta, gateTimingEdges;
 import 'gate_crossing.dart';
-import 'park_courses.dart' show parseCourseCheckpoints;
+import 'park_courses.dart' show courseOffersWayfinding, parseCourseCheckpoints;
 import 'route_snap.dart' show snapToPolyline;
 import 'run_stats.dart' show haversineMetres;
 import 'segments.dart';
+import 'walk_in.dart' show parseWalkIn;
 
 /// Further than this from the course line, a runner can pass the next
 /// checkpoint outside its circle and the board will not time the run, so the
@@ -97,6 +98,25 @@ GlobalSegmentGeometry? liveCourseGeometry(ParkCourseListing listing) {
     endGate: end,
   );
 }
+
+/// A followed route's park course as the Run page holds it: what the course
+/// is timed by, and the stored walk to its start line for the map. The walk
+/// is drawn and nothing else: it is no part of [geometry], so the tracker,
+/// the off-course warning and the distance never see it.
+class FollowedCourse {
+  const FollowedCourse({required this.geometry, this.walkIn});
+
+  final GlobalSegmentGeometry geometry;
+  final List<({double lat, double lng})>? walkIn;
+}
+
+/// The stored walk to [course]'s start line ([parseWalkIn]), for the Run
+/// page's maps. Null when the course stores none, the value cannot be read,
+/// or the course is closed and invites nobody to its start, as on its page.
+List<({double lat, double lng})>? followedCourseWalk(ParkCourseRow course) =>
+    courseOffersWayfinding(course.status)
+        ? parseWalkIn(course.walkIn)?.line
+        : null;
 
 enum LiveCoursePhase {
   /// Not yet out of the start box going forward.

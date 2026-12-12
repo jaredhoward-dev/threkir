@@ -19,7 +19,9 @@ import '../quiet_location.dart'
         LocationPermanentlyDeniedException,
         browseLocateErrorText,
         locateForBrowse;
-import '../widgets/course_ends_card.dart' show openCourseDirections;
+import '../walk_in.dart' show DirectionsEnd;
+import '../widgets/course_ends_card.dart'
+    show courseDirectionsLabel, openCourseDirections;
 import '../widgets/course_line.dart';
 import '../widgets/live_run_map.dart'
     show
@@ -30,7 +32,11 @@ import '../widgets/live_run_map.dart'
         mapTrackLine;
 import '../widgets/map_attribution.dart';
 import '../widgets/park_course_map.dart'
-    show animateCameraFit, courseGateBoxLayers, courseLineCheckpoints;
+    show
+        animateCameraFit,
+        courseGateBoxLayers,
+        courseLineCheckpoints,
+        courseWalkInLayer;
 
 /// A park course on a map the runner can pan and zoom (issue #1601, decisions
 /// § 2920): the course page's map, full screen, opened from its Look around
@@ -53,11 +59,18 @@ class ParkCourseMapScreen extends StatefulWidget {
   final double? distanceM;
   final int? laps;
 
+  /// The walk to the start, drawn dashed and held in the whole-course view;
+  /// null draws none.
+  final List<({double lat, double lng})>? walkIn;
+
   /// Run this course; null shows no button (no backend, no route, closed).
   final VoidCallback? onRun;
 
   /// Where Directions goes; null shows no button.
   final ({double lat, double lng})? directionsTo;
+
+  /// Which of the course's places [directionsTo] is, for the button's words.
+  final DirectionsEnd directionsEnd;
 
   /// Test seam for the directions link; production opens the maps app.
   final Future<bool> Function(Uri uri)? launch;
@@ -75,8 +88,10 @@ class ParkCourseMapScreen extends StatefulWidget {
     this.zones,
     this.distanceM,
     this.laps,
+    this.walkIn,
     this.onRun,
     this.directionsTo,
+    this.directionsEnd = DirectionsEnd.start,
     this.launch,
     this.locateFn,
   });
@@ -91,10 +106,7 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
   static const _nearZoom = 12.0;
 
   final MapController _map = MapController();
-  late final AnimationController _move = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 450),
-  );
+  late final AnimationController _move;
   bool _ready = false;
 
   /// Set by a drag, pinch, fling, a zoom button or Where I am; cleared by
@@ -104,6 +116,15 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
   String? _locateNote;
   bool _locateOffersSettings = false;
   ({LatLng at, double accuracyM})? _readerPlace;
+
+  @override
+  void initState() {
+    super.initState();
+    _move = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
+  }
 
   @override
   void didUpdateWidget(ParkCourseMapScreen oldWidget) {
@@ -124,7 +145,11 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
       [for (final w in widget.line) LatLng(w.lat, w.lng)];
 
   CameraFit _wholeCourse() => CameraFit.coordinates(
-        coordinates: _points,
+        coordinates: [
+          ..._points,
+          if (widget.walkIn case final walk?)
+            for (final p in walk) LatLng(p.lat, p.lng),
+        ],
         padding: const EdgeInsets.all(28),
         maxZoom: 17,
       );
@@ -215,6 +240,8 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
         ),
         children: [
           basemapTileLayer(urlTemplate: currentTileUrl(context)),
+          if (widget.walkIn case final walk?)
+            courseWalkInLayer(walk, darkBasemap: darkBasemap),
           CourseLine(
             points: pts,
             colour: mapTrackLine(darkBasemap: darkBasemap),
@@ -316,7 +343,11 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
                       onPressed: () =>
                           openCourseDirections(context, to, widget.launch),
                       icon: const Icon(Icons.directions),
-                      label: Text(l10n.parksEndsDirections),
+                      label: Text(courseDirectionsLabel(
+                        l10n,
+                        widget.directionsEnd,
+                        start: l10n.parksEndsDirections,
+                      )),
                     ),
                   ),
               ],

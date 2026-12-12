@@ -875,6 +875,17 @@ export async function fetchParkCourseAttempts(runId: string): Promise<ParkCourse
 	});
 }
 
+/// Whether the server has scored one of the caller's own runs against park
+/// courses for the track stored now (`run_park_courses_scored`, decisions
+/// § 2927): its times and its attempts are both written. False for a run not
+/// scored yet; throws on a failed read, so a caller never takes a failure for
+/// "not scored". Mirrors the phone's `fetchRunParkCoursesScored`.
+export async function fetchRunParkCoursesScored(runId: string): Promise<boolean> {
+	const { data, error } = await supabase.rpc('run_park_courses_scored', { p_run_id: runId }, { get: true });
+	if (error) throw dbError(error);
+	return data === true;
+}
+
 /// Publish (or re-publish) a recap as a public, OG-unfurlable snapshot and
 /// return its share id (the uuid in the /recap/share/[id] link). Owner-only:
 /// RLS rejects writes for any other user. The snapshot is FROZEN aggregate
@@ -17220,6 +17231,37 @@ export async function fetchPlanCompletionWeeks(): Promise<PlanCompletionWeek[]> 
 		scheduled_days: Number(r.scheduled_days ?? 0),
 		completed_days: Number(r.completed_days ?? 0),
 		completed_pct: nullableNumber(r.completed_pct),
+	}));
+}
+
+/// One signup week's cohort (issue #1596): the accounts created in the ISO
+/// week and how many of them did each thing within 7 days of signing up.
+/// Counts only. Admin-only, 42501 otherwise.
+export interface NewAccountActivationWeek {
+	week_start: string;
+	/** False until 7 days have passed since the week ended: the counts are
+	 *  still rising and are not a rate yet. */
+	complete: boolean;
+	new_accounts: number;
+	rsvped: number;
+	joined_club: number;
+	saved_route: number;
+	recorded_run: number;
+	any_action: number;
+}
+
+export async function fetchNewAccountActivationWeeks(): Promise<NewAccountActivationWeek[]> {
+	const { data, error } = await supabase.rpc('admin_new_account_activation_weeks', undefined, { get: true });
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
+		week_start: r.week_start,
+		complete: r.complete === true,
+		new_accounts: Number(r.new_accounts ?? 0),
+		rsvped: Number(r.rsvped ?? 0),
+		joined_club: Number(r.joined_club ?? 0),
+		saved_route: Number(r.saved_route ?? 0),
+		recorded_run: Number(r.recorded_run ?? 0),
+		any_action: Number(r.any_action ?? 0),
 	}));
 }
 
