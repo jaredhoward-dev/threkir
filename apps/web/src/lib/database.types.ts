@@ -8926,6 +8926,40 @@ export type Database = {
           verified: boolean
         }[]
       }
+      global_segments_held_by_run: {
+        Args: { p_run_id: string }
+        Returns: {
+          country_code: string | null
+          created_at: string
+          created_by: string | null
+          description: string | null
+          distance_m: number
+          elevation_m: number | null
+          end_gate_bearing_deg: number | null
+          end_gate_half_width_m: number | null
+          end_gate_lat: number | null
+          end_gate_lng: number | null
+          end_gate_source: string | null
+          id: string
+          is_active: boolean
+          name: string
+          preview: Json | null
+          region: string | null
+          start_gate_bearing_deg: number | null
+          start_gate_half_width_m: number | null
+          start_gate_lat: number | null
+          start_gate_lng: number | null
+          start_gate_source: string | null
+          surface: string
+          waypoints: Json
+        }[]
+        SetofOptions: {
+          from: "*"
+          to: "global_segments"
+          isOneToOne: false
+          isSetofReturn: true
+        }
+      }
       global_segments_in_bbox: {
         Args: {
           p_limit?: number
