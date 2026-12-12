@@ -42,6 +42,27 @@ export function parseWalkIn(raw: unknown): CourseWalkIn | null {
 	};
 }
 
+export type DirectionsEnd = 'start' | 'carPark' | 'trail';
+
+/**
+ * Where directions to a course end and which label says so, for every button
+ * that offers them: the start line for a course with no walk, else where the
+ * walk begins. `start` is the caller's to withhold (a closed course).
+ */
+export function courseDirections(
+	start: { lat: number; lng: number },
+	walkIn: CourseWalkIn | null,
+): { to: { lat: number; lng: number }; end: DirectionsEnd } {
+	if (!walkIn) return { to: start, end: 'start' };
+	return { to: walkIn.arriveAt, end: walkIn.carPark ? 'carPark' : 'trail' };
+}
+
+/** The button's words when directions end where a walk begins; a course with no walk keeps its place's own. */
+export const WALK_DIRECTIONS_LABEL = {
+	carPark: 'parks.endsGetDirectionsCarPark',
+	trail: 'parks.endsGetDirectionsTrail',
+} as const;
+
 export interface WalkBounds {
 	south: number;
 	west: number;
