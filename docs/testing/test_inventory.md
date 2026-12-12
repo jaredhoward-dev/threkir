@@ -311,7 +311,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 76 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 78 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -336,6 +336,8 @@ Standing still (issue #1300, decisions § 2370), three more: 60 s at 3 m/s then 
 Timing by the lines (#1307), four more, on a 100 m course with a start line at 6 m and a finish line at 90 m: before the start line the screen shows the distance to it, and the committed crossing hides it, speaks "Start line crossed, timing" and plays the `step_work` haptic; a finish-line crossing files the auto finish at once, plays `workout_complete` and holds the run open behind Not finished? Resume, and when the 60 s window closes the run saves and files the same finish again with its run; the ordinary Resume control inside the window is the undo, so the window no longer stops the run; tapping Resume deletes the filed row, records on past the window, and a later Stop opens Resume race / Finish race and files a manual finish.
 
 Idle GPS preview handoff (decisions § 2520), one more: the idle page's preview has let go of geolocator's shared position stream by the time the recorder asks for one at the countdown, so the recorder is never handed the preview's settings.
+
+The map control stack (decisions § 2956), two more: the stack is off during the countdown, whose tap-anywhere would discard the start, and back once the run records; with the race-undo card over the stats panel the zoom pair and Re-centre lie above the card and a tap at their centre lands on them.
 
 ### `apps/mobile_android/test/run_screen_idle_setup_test.dart` — 13 tests
 

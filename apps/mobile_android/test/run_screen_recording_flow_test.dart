@@ -706,6 +706,28 @@ void main() {
       expect(find.text('START'), findsNothing);
     });
 
+    recordingWidgetTest('the map control stack stays off the countdown, whose '
+        'tap-anywhere would discard the start', (tester) async {
+      await pumpRunScreen(tester);
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('3'), findsOneWidget);
+      expect(find.byKey(const ValueKey('live-run-map-zoom-out')), findsNothing);
+      expect(find.byKey(const ValueKey('live-run-map-recentre')), findsNothing);
+
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      expect(find.byKey(const ValueKey('live-run-map-zoom-out')), findsOneWidget,
+          reason: 'the stack is back once the run records');
+    });
+
     recordingWidgetTest('countdown ticks 3 → 2 → 1 over three seconds', (tester) async {
       await pumpRunScreen(tester);
       await tester.tap(find.text('START'));
@@ -3236,6 +3258,42 @@ void main() {
           reason: 'the distance goes once the start is timed');
       expect(cues.spoken, contains('Start line crossed, timing'));
       expect(haptics, contains(RunHapticPattern.stepWork.wireName));
+      await unmount(tester);
+    });
+
+    recordingWidgetTest('a card over the stats panel lifts the map control stack '
+        'above it, so the zoom pair stays tappable', (tester) async {
+      final social = _UndoableRaceSocial();
+      await pumpLined(tester, social, _SpokenCues());
+      await runEast(tester, 0, 96);
+      await pumpUntil(tester, () => social.submitted.isNotEmpty,
+          describe: 'the line finish to be filed');
+      // One frame adopts the column's height, the next runs the slide.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('race-undo')), findsOneWidget);
+
+      bool lands(Finder f) {
+        final target = tester.renderObject(f);
+        return tester
+            .hitTestOnBinding(tester.getCenter(f))
+            .path
+            .any((e) => e.target == target);
+      }
+
+      for (final key in const [
+        'live-run-map-zoom-out',
+        'live-run-map-zoom-in',
+        'live-run-map-recentre',
+      ]) {
+        expect(lands(find.byKey(ValueKey(key))), isTrue,
+            reason: '$key is not under the card');
+      }
+      expect(
+          tester.getBottomLeft(find.byKey(const ValueKey('live-run-map-zoom-out'))).dy,
+          lessThanOrEqualTo(
+              tester.getTopLeft(find.byKey(const ValueKey('race-undo'))).dy),
+          reason: 'the stack sits above the card');
       await unmount(tester);
     });
 

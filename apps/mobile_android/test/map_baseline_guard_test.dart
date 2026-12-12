@@ -310,11 +310,12 @@ void main() {
     // controlStack flag, which draws the round Re-centre and zoom pair and
     // turns the rotate gesture off. The recording map's heading-up toggle is
     // the stack's top round button (the stack's compass), never a control
-    // of its own beside it.
-    const viaLiveRunMap = [
-      'lib/screens/live_spectator_screen.dart',
-      'lib/screens/run_screen.dart',
-    ];
+    // of its own beside it. The recording map leaves it off during the
+    // countdown, whose tap-anywhere cancel would take a tap on the stack.
+    const viaLiveRunMap = {
+      'lib/screens/live_spectator_screen.dart': 'controlStack: true',
+      'lib/screens/run_screen.dart': 'controlStack: !isCountdown',
+    };
     final live = _code(File('lib/widgets/live_run_map.dart').readAsStringSync());
     if (!RegExp(r'controlStack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
             .hasMatch(live) ||
@@ -335,9 +336,9 @@ void main() {
       problems.add('lib/widgets/live_run_map.dart: a control off the stack '
           '(the square MapControlButton or the small Re-centre FAB)');
     }
-    for (final path in viaLiveRunMap) {
+    for (final MapEntry(key: path, value: flag) in viaLiveRunMap.entries) {
       final code = _code(File(path).readAsStringSync());
-      if (!code.contains('controlStack: true')) {
+      if (!code.contains(flag)) {
         problems.add('$path: its LiveRunMap is off the control stack');
       }
     }

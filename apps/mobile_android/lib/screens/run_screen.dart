@@ -1000,6 +1000,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // initial value only lasts until the panel's first layout reports in.
   double _statsOverlayHeight = 300;
 
+  /// The laid-out height of the bottom utility column (cutoff, treadmill,
+  /// race undo) over the stats panel; the map's control stack sits above it.
+  double _utilityColumnHeight = 0;
+
   // Replaces geolocator's "Run in progress" foreground-service notification
   // with live time / distance / pace so the lock screen is useful mid-run.
   final RunNotificationBridge _lockScreen = RunNotificationBridge();
@@ -6252,6 +6256,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // two controls for one act. Anywhere else the panel keeps its own.
     final dockedStop =
         RunStopDock.of(context) && _state == _ScreenState.recording;
+    final hasUtilityColumn = !isCountdown &&
+        (_phasePlan.isNotEmpty ||
+            _cutoffLegs.isNotEmpty ||
+            _treadmillPaired ||
+            widget.raceController != null);
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
@@ -6282,7 +6291,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               headingUp: widget.preferences.mapHeadingUp,
               onHeadingUpChanged:
                   isCountdown ? null : widget.preferences.setMapHeadingUp,
-              controlStack: true,
+              // Not under the countdown's scrim: a tap there falls to its
+              // tap-anywhere cancel, so Re-centre in the 3-2-1 would
+              // discard the start.
+              controlStack: !isCountdown,
+              controlStackLift: hasUtilityColumn ? _utilityColumnHeight : 0,
             ),
           ),
         ),
@@ -6467,15 +6480,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // treadmill live-mode toggle compose in one Column so their real
         // heights stack — fixed per-widget offsets overlapped the moment a
         // card grew (a11y text scaling, long labels).
-        if (_phasePlan.isNotEmpty ||
-            _cutoffLegs.isNotEmpty ||
-            _treadmillPaired ||
-            widget.raceController != null)
+        if (hasUtilityColumn)
           Positioned(
             left: 12,
             right: 12,
             bottom: _statsOverlayHeight + 12,
-            child: Column(
+            child: _LaidOutSizeReporter(
+              onSize: _onUtilityColumnSized,
+              child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -6573,6 +6585,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 // distance-source override.
                 if (_treadmillPaired) _buildTreadmillToggle(context, l10n),
               ],
+            ),
             ),
           ),
 
@@ -6680,6 +6693,16 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if ((h - _statsOverlayHeight).abs() <= 1) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _statsOverlayHeight = h);
+    });
+  }
+
+  /// Adopts the utility column's laid-out height, post-frame for the same
+  /// reason as [_onStatsOverlaySized].
+  void _onUtilityColumnSized(Size size) {
+    final h = size.height;
+    if ((h - _utilityColumnHeight).abs() <= 1) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _utilityColumnHeight = h);
     });
   }
 

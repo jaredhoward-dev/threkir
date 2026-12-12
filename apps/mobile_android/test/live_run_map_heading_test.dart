@@ -157,26 +157,24 @@ void main() {
       expect(find.byKey(const ValueKey('live-run-map-zoom-in')), findsNothing);
     });
 
-    testWidgets('a zoom button stops the follow, and Re-centre resumes it '
-        'facing the heading', (tester) async {
+    testWidgets('a zoom button keeps the follow at the new zoom, facing the '
+        'heading', (tester) async {
       await _pumpMap(tester, position: _origin, onHeadingUpChanged: (_) {});
       await _pumpMap(tester, position: _east(30), onHeadingUpChanged: (_) {});
       expect(_rotation(tester), closeTo(270, 1));
 
+      MapCamera camera() => MapCamera.of(tester
+          .element(find.byKey(const ValueKey('current-position-marker'))));
+      final before = camera().zoom;
       await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-out')));
       await tester.pump();
-      final camera = MapCamera.of(tester
-          .element(find.byKey(const ValueKey('current-position-marker'))));
-      final zoomed = camera.zoom;
-      final centre = camera.center;
+      expect(camera().zoom, before - 1);
+      final centre = camera().center;
       await _pumpMap(tester, position: _east(60), onHeadingUpChanged: (_) {});
-      final after = MapCamera.of(tester
-          .element(find.byKey(const ValueKey('current-position-marker'))));
-      expect(after.zoom, zoomed, reason: 'the next fix keeps the zoom');
-      expect(after.center, centre, reason: 'and does not move the camera');
-
-      await tester.tap(find.byKey(const ValueKey('live-run-map-recentre')));
       await tester.pump(const Duration(milliseconds: 1000));
+      expect(camera().zoom, before - 1, reason: 'the next fix keeps the zoom');
+      expect(camera().center, isNot(centre),
+          reason: 'and the camera still follows the runner');
       expect(_rotation(tester), closeTo(270, 1));
     });
 
