@@ -723,7 +723,8 @@ class UpcomingRacePin {
 /// 20280202120000) for Explore's Events layer. [lat]/[lng] are the CLUB's
 /// public point; the meeting point is never returned. A recurring series
 /// comes back as its definition, for the client to expand to its next
-/// occurrence. Mirrors the web `ClubEventRow`.
+/// occurrence, skipping [cancelledStarts] (the occurrences called off, from
+/// now on). Mirrors the web `ClubEventRow`.
 class PublicEventPin {
   final String id;
   final String title;
@@ -733,6 +734,7 @@ class PublicEventPin {
   final List<String>? recurrenceByday;
   final DateTime? recurrenceUntil;
   final int? recurrenceCount;
+  final List<DateTime> cancelledStarts;
   final String clubId;
   final String clubName;
   final String? clubSlug;
@@ -748,6 +750,7 @@ class PublicEventPin {
     this.recurrenceByday,
     this.recurrenceUntil,
     this.recurrenceCount,
+    this.cancelledStarts = const [],
     required this.clubId,
     required this.clubName,
     this.clubSlug,

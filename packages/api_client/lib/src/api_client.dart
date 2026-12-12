@@ -2971,6 +2971,11 @@ class ApiClient {
               (r['recurrence_byday'] as List?)?.whereType<String>().toList(),
           recurrenceUntil: until == null ? null : DateTime.parse(until),
           recurrenceCount: (r['recurrence_count'] as num?)?.toInt(),
+          cancelledStarts: (r['cancelled_starts'] as List?)
+                  ?.whereType<String>()
+                  .map(DateTime.parse)
+                  .toList() ??
+              const [],
           clubId: r['club_id'] as String,
           clubName: (r['club_name'] as String?) ?? '',
           clubSlug: r['club_slug'] as String?,

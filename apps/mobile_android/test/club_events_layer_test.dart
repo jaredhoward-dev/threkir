@@ -14,6 +14,7 @@ cm.PublicEventPin _row({
   String? freq,
   List<String>? byday,
   int? count,
+  List<DateTime> cancelled = const [],
   double lat = 40.7,
   double lng = -73.9,
 }) =>
@@ -25,6 +26,7 @@ cm.PublicEventPin _row({
       recurrenceFreq: freq,
       recurrenceByday: byday,
       recurrenceCount: count,
+      cancelledStarts: cancelled,
       clubId: clubId,
       clubName: clubName,
       clubSlug: clubId,
@@ -83,5 +85,44 @@ void main() {
           startsAt: DateTime.utc(2026, 12, 13, 9)),
     ], now: _now);
     expect([for (final p in pins) p.clubId], ['c2']);
+  });
+
+  test('a cancelled occurrence is skipped: the series shows its next date left',
+      () {
+    final pins = groupClubEvents([
+      _row(
+        id: 'sat',
+        startsAt: DateTime.utc(2025, 12, 6, 13), // Saturday 08:00 New York
+        timezone: 'America/New_York',
+        freq: 'weekly',
+        byday: ['SA'],
+        cancelled: [
+          DateTime.utc(2026, 12, 12, 13),
+          DateTime.utc(2026, 12, 19, 13)
+        ],
+      ),
+    ], now: _now);
+    expect(pins.single.events.single.next.toUtc(),
+        DateTime.utc(2026, 12, 26, 13));
+  });
+
+  test('an event whose every remaining occurrence is cancelled is dropped',
+      () {
+    final pins = groupClubEvents([
+      _row(
+          id: 'off',
+          startsAt: DateTime.utc(2026, 12, 14, 18),
+          cancelled: [DateTime.utc(2026, 12, 14, 18)]),
+      _row(
+          id: 'block',
+          startsAt: DateTime.utc(2026, 12, 5, 9),
+          freq: 'weekly',
+          count: 3,
+          cancelled: [
+            DateTime.utc(2026, 12, 19, 9),
+            DateTime.utc(2026, 12, 12, 9)
+          ]),
+    ], now: _now);
+    expect(pins, isEmpty);
   });
 }

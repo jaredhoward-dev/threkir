@@ -9651,6 +9651,7 @@ export type Database = {
           p_min_lng: number
         }
         Returns: {
+          cancelled_starts: string[]
           category: string
           club_id: string
           club_name: string

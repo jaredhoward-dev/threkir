@@ -314,6 +314,7 @@ test.describe('Explore does what the old map pages did', () => {
 						duration_min: 60,
 						recurrence_until: null,
 						recurrence_count: null,
+						cancelled_starts: [],
 						club_id: CLUB_ID,
 						club_name: 'E2E Riverside Runners',
 						club_slug: 'e2e-riverside',
