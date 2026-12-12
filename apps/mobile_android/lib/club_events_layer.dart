@@ -1,14 +1,16 @@
 // Explore's Events layer (issue #1596): `public_events_in_bbox` rows grouped
 // into one pin per club, at the club's public point (never the meeting point,
 // which the read does not return). Each club lists its upcoming public events
-// soonest first, a recurring series as its next occurrence in its own
-// timezone (the `recurrence` parity pair), skipping an occurrence the
-// organiser called off, as the server's ordering does. Web groups the same
-// way in `apps/web/src/lib/explore/club_events.ts`.
+// soonest first, a recurring series as its next occurrence in its own timezone
+// (the `recurrence` parity pair), skipping an occurrence the organiser called
+// off as the server's ordering does (`nextLiveInstance`, the
+// `event_occurrence` pair). Web groups the same way in
+// `apps/web/src/lib/explore/club_events.ts`.
 
 import 'package:core_models/core_models.dart' as cm;
 
 import 'catalogue_browse.dart' show compareFoldedNames;
+import 'event_occurrence.dart' show nextLiveInstance;
 import 'recurrence.dart';
 
 class ClubEvent {
@@ -53,21 +55,6 @@ class ClubEventsPin {
 /// A pin's events are capped so a club with a long calendar stays one short card.
 const int clubEventsShown = 5;
 
-/// The first occurrence at or after [now] that is not in [cancelled]. At most
-/// `cancelled.length` occurrences can be skipped, so expanding one more than
-/// that finds it. Mirrors web's `nextUncancelledInstance`.
-DateTime? nextUncancelledInstance(
-    EventRecurrence e, List<DateTime> cancelled, DateTime now) {
-  final skip = cancelled.map((d) => d.millisecondsSinceEpoch).toSet();
-  // elapsed-time: a ten-year search horizon, mirroring web's TEN_YEARS_MS.
-  final xs = expandInstances(e, now, now.add(const Duration(days: 365 * 10)),
-      max: skip.length + 1);
-  for (final d in xs) {
-    if (!skip.contains(d.millisecondsSinceEpoch)) return d;
-  }
-  return null;
-}
-
 /// One pin per club with at least one upcoming event. An event whose series
 /// has ended (by `recurrence_until` or `recurrence_count`), whose one-off
 /// start has passed, or whose every remaining occurrence is called off is
@@ -79,7 +66,7 @@ List<ClubEventsPin> groupClubEvents(List<cm.PublicEventPin> rows,
   final byClub = <String, List<ClubEvent>>{};
   final first = <String, cm.PublicEventPin>{};
   for (final r in rows) {
-    final next = nextUncancelledInstance(
+    final next = nextLiveInstance(
       EventRecurrence(
         startsAt: r.startsAt,
         freq: recurrenceFromString(r.recurrenceFreq),
