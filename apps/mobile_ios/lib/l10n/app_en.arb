@@ -7009,6 +7009,10 @@
   "@runHeatmapRetry": {
     "description": "Retry button on the personal run-track heatmap error state"
   },
+  "runHeatmapShowAll": "All my runs",
+  "@runHeatmapShowAll": {
+    "description": "Button at the foot of the personal run-track heatmap that frames every mapped run again after the reader has panned or zoomed the map"
+  },
   "runHeatmapLegendTitle": "Your heatmap",
   "@runHeatmapLegendTitle": {
     "description": "Legend title on the personal run-track heatmap"

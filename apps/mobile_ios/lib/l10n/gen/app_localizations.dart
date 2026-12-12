@@ -8498,6 +8498,12 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get runHeatmapRetry;
 
+  /// Button at the foot of the personal run-track heatmap that frames every mapped run again after the reader has panned or zoomed the map
+  ///
+  /// In en, this message translates to:
+  /// **'All my runs'**
+  String get runHeatmapShowAll;
+
   /// Legend title on the personal run-track heatmap
   ///
   /// In en, this message translates to:

@@ -20,6 +20,7 @@ Future<void> _pump(
   bool followRunner = true,
   bool approximateLocation = false,
   List<LiveCheckpointMark> liveCheckpoints = const [],
+  bool controlStack = false,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -35,6 +36,7 @@ Future<void> _pump(
             followRunner: followRunner,
             approximateLocation: approximateLocation,
             liveCheckpoints: liveCheckpoints,
+            controlStack: controlStack,
           ),
         ),
       ),
@@ -154,6 +156,40 @@ void main() {
       // FAB only appears after _userPanned is set by a gesture; at load it
       // is not present.
       expect(find.byIcon(Icons.my_location), findsNothing);
+    });
+
+    testWidgets('the spectator\'s control stack: Re-centre in the locate '
+        'seat over the zoom pair, north-up, and a zoom stops the follow '
+        'until Re-centre', (tester) async {
+      final pos = _w(51.5, -0.1);
+      await _pump(tester,
+          track: const [], currentPosition: pos, controlStack: true);
+      expect(find.byKey(const ValueKey('live-run-map-control-stack')),
+          findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      expect(map.options.interactionOptions.flags & InteractiveFlag.rotate, 0);
+      final controller = map.mapController!;
+      final before = controller.camera.zoom;
+      await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-out')));
+      await tester.pump();
+      expect(controller.camera.zoom, before - 1);
+      await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-out')));
+      await tester.pump();
+      expect(controller.camera.zoom, before - 2);
+      await tester.tap(find.byKey(const ValueKey('live-run-map-recentre')));
+      await tester.pump();
+      expect(controller.camera.center.latitude, closeTo(51.5, 0.01));
+      expect(controller.camera.zoom, greaterThanOrEqualTo(17),
+          reason: 'Re-centre resumes the follow at street zoom');
+    });
+
+    testWidgets('without the control stack the map rotates and shows no '
+        'zoom pair (the recording map)', (tester) async {
+      await _pump(tester, track: const [], currentPosition: _w(51.5, -0.1));
+      expect(find.byKey(const ValueKey('live-run-map-zoom-in')), findsNothing);
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      expect(map.options.interactionOptions.flags, InteractiveFlag.all);
     });
 
     testWidgets('renders the map widget when only a planned route is provided',

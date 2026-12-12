@@ -247,6 +247,78 @@ void main() {
         reason: 'options built before the call are read from the class body');
   });
 
+  // The tool maps that have adopted the shared parts (issue #1558,
+  // explore_map.md § Page list): the control stack is ui_kit's round
+  // MapRoundButton for the zoom pair (and for Locate, where the map has
+  // one), the page is MapFirstPage so the credit and the controls sit above
+  // whatever the bottom holds, and the map is north-up because the stack has
+  // no compass. An adopter may not drift back to a Scaffold FAB or the older
+  // square MapControlButton. The list only grows.
+  test('an adopted tool map keeps the shared control stack', () {
+    const onTheStack = <String, ({bool locate})>{
+      'lib/screens/park_course_map_screen.dart': (locate: true),
+      'lib/screens/run_heatmap_screen.dart': (locate: false),
+      'lib/screens/privacy_zones_screen.dart': (locate: true),
+      'lib/screens/route_builder_screen.dart': (locate: true),
+    };
+    final problems = <String>[];
+    for (final e in onTheStack.entries) {
+      final f = File(e.key);
+      if (!f.existsSync()) {
+        problems.add('${e.key}: registered but missing');
+        continue;
+      }
+      final code = _code(f.readAsStringSync());
+      void need(bool ok, String what) {
+        if (!ok) problems.add('${e.key}: $what');
+      }
+
+      need(code.contains('MapFirstPage('), 'not on MapFirstPage');
+      need(
+          RegExp(r'MapRoundButton\([^;]*?Icons\.add[^;]*?exploreMapZoomIn',
+                  dotAll: true)
+              .hasMatch(code),
+          'no zoom-in round button');
+      need(
+          RegExp(r'MapRoundButton\([^;]*?Icons\.remove[^;]*?exploreMapZoomOut',
+                  dotAll: true)
+              .hasMatch(code),
+          'no zoom-out round button');
+      need(code.contains('~InteractiveFlag.rotate'), 'not held north-up');
+      need(!code.contains('FloatingActionButton'),
+          'a FAB over the map, not the round control stack');
+      need(!code.contains('MapControlButton('),
+          'the older square MapControlButton, not MapRoundButton');
+      if (e.value.locate) {
+        need(
+            RegExp(r'MapRoundButton\([^;]*?Icons\.my_location', dotAll: true)
+                .hasMatch(code),
+            'Locate is not the round button');
+        need(code.contains('ReaderPlaceDot'),
+            'Locate draws no dot for the reader\'s place');
+      }
+    }
+    // A tool map drawn by LiveRunMap takes the stack through its
+    // controlStack flag, which draws the round Re-centre and zoom pair and
+    // holds the map north-up; the recording map keeps its own controls.
+    const viaLiveRunMap = ['lib/screens/live_spectator_screen.dart'];
+    final live = _code(File('lib/widgets/live_run_map.dart').readAsStringSync());
+    if (!RegExp(r'controlStack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
+            .hasMatch(live) ||
+        !live.contains("ValueKey('live-run-map-zoom-in')") ||
+        !live.contains("ValueKey('live-run-map-zoom-out')")) {
+      problems.add('lib/widgets/live_run_map.dart: controlStack no longer '
+          'draws the round zoom pair or holds the map north-up');
+    }
+    for (final path in viaLiveRunMap) {
+      final code = _code(File(path).readAsStringSync());
+      if (!code.contains('controlStack: true')) {
+        problems.add('$path: its LiveRunMap is off the control stack');
+      }
+    }
+    expect(problems, isEmpty);
+  });
+
   test('the span reader stops at the call\'s own close paren, past strings '
       'holding parens', () {
     const code = "FlutterMap(options: MapOptions(a: ')'), x: f('(')) tail";

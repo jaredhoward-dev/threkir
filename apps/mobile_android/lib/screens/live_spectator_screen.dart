@@ -697,6 +697,7 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
                   currentPosition: _newestPoint,
                   coarsePosition: coarse,
                   weakPosition: weak,
+                  controlStack: true,
                 ),
         ),
         panel: Padding(

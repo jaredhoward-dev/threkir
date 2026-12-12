@@ -5463,6 +5463,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runHeatmapRetry => 'Reintentar';
 
   @override
+  String get runHeatmapShowAll => 'Todas mis carreras';
+
+  @override
   String get runHeatmapLegendTitle => 'Tu mapa de calor';
 
   @override

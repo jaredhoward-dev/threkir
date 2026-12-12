@@ -1437,6 +1437,7 @@
   "runHeatmapErrorTitle": "Deine Heatmap konnte nicht geladen werden",
   "runHeatmapErrorBody": "Beim Laden deiner Läufe ist etwas schiefgelaufen. Prüfe deine Verbindung und versuche es erneut.",
   "runHeatmapRetry": "Erneut versuchen",
+  "runHeatmapShowAll": "Alle meine Läufe",
   "runHeatmapLegendTitle": "Deine Heatmap",
   "runHeatmapLegendSummary": "{n, plural, one{{n} Lauf auf der Karte – heller, wo du am häufigsten läufst.} other{{n} Läufe auf der Karte – heller, wo du am häufigsten läufst.}}",
   "runHeatmapScaleLess": "weniger",

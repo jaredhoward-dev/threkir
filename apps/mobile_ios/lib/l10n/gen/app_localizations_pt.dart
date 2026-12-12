@@ -5471,6 +5471,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runHeatmapRetry => 'Tentar novamente';
 
   @override
+  String get runHeatmapShowAll => 'Todas as minhas corridas';
+
+  @override
   String get runHeatmapLegendTitle => 'O seu mapa de calor';
 
   @override
@@ -31174,6 +31177,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runHeatmapRetry => 'Tentar novamente';
+
+  @override
+  String get runHeatmapShowAll => 'Todas as minhas corridas';
 
   @override
   String get runHeatmapLegendTitle => 'Seu mapa de calor';
