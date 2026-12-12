@@ -3239,7 +3239,7 @@ The GeoJSON the maps draw: a start line is one segment with no arrow; a finish l
 
 The editor's numeric form (#1358, decisions § 2432): a refetched row with the same values is the same line; a refresh mid-edit, a moved line while dirty and a late first load all keep what was typed, while a clean form takes a moved line and a switch to the other line always re-seeds; a cleared width keeps the last valid one; the seed's rounding and default; and two source checks that `CourseGateEditor` goes through these helpers and binds neither width input to the width directly.
 
-### `apps/mobile_android/test/course_lines_map_test.dart` — 10 tests
+### `apps/mobile_android/test/course_lines_map_test.dart` — 12 tests
 
 The phone's course map draws the start and the finish line with its arrow, and the Arm preflight dialog: warnings offer Arm anyway or Cancel, an error offers only OK.
 
@@ -3371,6 +3371,6 @@ The mock-location flag (issue #1455, [decisions § 2624](../architecture/decisio
 
 The every-map baseline's registry (issue #1601, [decisions § 2915](../architecture/decisions.md), [explore_map.md § The "Every map" baseline](../features/explore_map.md)). Scans `lib/` and `ui_kit` for every `FlutterMap(` build site, keyed by file and the class that builds it: an unregistered site fails, a registration whose site is gone fails, and a site that can be built without pan or zoom (`InteractiveFlag.none`, or drag or pinch masked out; options built before the call are read from the class body, as the run share card's are) must name the one-tap way to a movable map or the issue line that owes one, with the entry failing when the flag goes. Two more cases pin the reader itself: the two park maps the owner found read as still and the browse maps as movable, and the span reader stops at the call's own paren past strings holding parens. A fifth holds the tool maps that adopted the shared control stack (issue #1558): the park course map, run heatmap, privacy zones and route builder stay on `MapFirstPage` with ui_kit's round `MapRoundButton` zoom pair (and round Locate with `ReaderPlaceDot` where the map has one), north-up, with no FAB or square `MapControlButton`; `LiveRunMap`'s `controlStack` flag keeps drawing that stack north-up, and the live spectator screen keeps passing it.
 
-### `apps/web/src/lib/map_baseline_guard.test.ts` — 3 tests
+### `apps/web/src/lib/map_baseline_guard.test.ts` — 4 tests
 
 The web half: every `maplibregl.Map(` site under `src/` is registered, a registration whose site is gone fails, a site built without gestures (`interactive: false`, or dragPan / scrollZoom / touchZoomRotate off) names its way out or its owner and fails when the option goes, and the flyover video export's offscreen renderer reads as still while the Explore canvas reads as movable.
