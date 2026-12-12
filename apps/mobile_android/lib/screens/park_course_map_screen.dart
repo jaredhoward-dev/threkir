@@ -19,7 +19,9 @@ import '../quiet_location.dart'
         LocationPermanentlyDeniedException,
         browseLocateErrorText,
         locateForBrowse;
-import '../widgets/course_ends_card.dart' show openCourseDirections;
+import '../walk_in.dart' show DirectionsEnd;
+import '../widgets/course_ends_card.dart'
+    show courseDirectionsLabel, openCourseDirections;
 import '../widgets/course_line.dart';
 import '../widgets/live_run_map.dart'
     show
@@ -67,6 +69,9 @@ class ParkCourseMapScreen extends StatefulWidget {
   /// Where Directions goes; null shows no button.
   final ({double lat, double lng})? directionsTo;
 
+  /// Which of the course's places [directionsTo] is, for the button's words.
+  final DirectionsEnd directionsEnd;
+
   /// Test seam for the directions link; production opens the maps app.
   final Future<bool> Function(Uri uri)? launch;
 
@@ -86,6 +91,7 @@ class ParkCourseMapScreen extends StatefulWidget {
     this.walkIn,
     this.onRun,
     this.directionsTo,
+    this.directionsEnd = DirectionsEnd.start,
     this.launch,
     this.locateFn,
   });
@@ -337,7 +343,11 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
                       onPressed: () =>
                           openCourseDirections(context, to, widget.launch),
                       icon: const Icon(Icons.directions),
-                      label: Text(l10n.parksEndsDirections),
+                      label: Text(courseDirectionsLabel(
+                        l10n,
+                        widget.directionsEnd,
+                        start: l10n.parksEndsDirections,
+                      )),
                     ),
                   ),
               ],

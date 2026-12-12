@@ -85,6 +85,21 @@ void main() {
   });
 
   test(
+      'courseDirections ends at the car park, else where the trail begins, else the start, and names which',
+      () {
+    const start = (lat: 37.5892, lng: -77.2856);
+    expect(courseDirections(start, null), (to: start, end: DirectionsEnd.start));
+    expect(
+      courseDirections(start, parseWalkIn(_stored())),
+      (to: (lat: 37.5895, lng: -77.2841), end: DirectionsEnd.carPark),
+    );
+    expect(
+      courseDirections(start, parseWalkIn(_stored({'car_park': null}))),
+      (to: (lat: 37.5892, lng: -77.2844), end: DirectionsEnd.trail),
+    );
+  });
+
+  test(
       'boundsWithWalk grows the course bounds to hold a walk that leaves them, and leaves them alone otherwise',
       () {
     const course =

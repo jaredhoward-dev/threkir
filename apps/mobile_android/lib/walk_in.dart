@@ -71,6 +71,22 @@ CourseWalkIn? parseWalkIn(Object? raw) {
   );
 }
 
+enum DirectionsEnd { start, carPark, trail }
+
+/// Where directions to a course end and which label says so, for every button
+/// that offers them: the start line for a course with no walk, else where the
+/// walk begins. [start] is the caller's to withhold (a closed course).
+({({double lat, double lng}) to, DirectionsEnd end}) courseDirections(
+  ({double lat, double lng}) start,
+  CourseWalkIn? walkIn,
+) {
+  if (walkIn == null) return (to: start, end: DirectionsEnd.start);
+  return (
+    to: walkIn.arriveAt,
+    end: walkIn.carPark != null ? DirectionsEnd.carPark : DirectionsEnd.trail,
+  );
+}
+
 /// [bounds] grown to hold the walk, so a whole-course view shows the way in
 /// too.
 JumpBounds boundsWithWalk(

@@ -26,6 +26,7 @@
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { parseRouteGuide } from '#lib/parks/route_guide.ts';
 	import { mapsStartUrl } from '#lib/routes/course_drive.ts';
+	import { courseDirections, parseWalkIn, WALK_DIRECTIONS_LABEL } from '#lib/parks/walk_in.ts';
 	import { referrerBack } from '#lib/util/referrer_back.svelte.ts';
 	import { BACK_PLACE_KEY } from '#lib/util/back_target.ts';
 	import {
@@ -380,7 +381,10 @@
 						{@const statusKey = selected.status === 'open' ? null : labelKey(STATUS_LABEL, selected.status)}
 						{@const closed = selected.status === 'closed'}
 						{@const record = recordLine(selected.id)}
-						{@const directionsTo = courseOffersWayfinding(selected.status) ? selectedEnds?.start : null}
+						{@const directions =
+							courseOffersWayfinding(selected.status) && selectedEnds
+								? courseDirections(selectedEnds.start, parseWalkIn(selected.walk_in))
+								: null}
 						<section
 							class="preview card-elevated"
 							aria-labelledby="park-preview-title"
@@ -453,22 +457,22 @@
 								</p>
 							{/if}
 							<div class="preview-actions">
-								{#if directionsTo}
+								{#if directions}
 									<a
 										class="btn btn-primary preview-action"
-										href={mapsStartUrl('google', directionsTo)}
+										href={mapsStartUrl('google', directions.to)}
 										target="_blank"
 										rel="noopener noreferrer"
 										data-testid="park-course-preview-directions"
 									>
 										<span class="material-symbols" aria-hidden="true">directions</span>
-										{m('parks.endsDirectionsStart')}
+										{m(directions.end === 'start' ? 'parks.endsDirectionsStart' : WALK_DIRECTIONS_LABEL[directions.end])}
 									</a>
 								{/if}
 								<a
 									class="btn preview-action"
-									class:btn-primary={!directionsTo}
-									class:btn-outline={!!directionsTo}
+									class:btn-primary={!directions}
+									class:btn-outline={!!directions}
 									href={courseHref(selected.slug)}
 									data-testid="park-course-preview-open"
 								>
