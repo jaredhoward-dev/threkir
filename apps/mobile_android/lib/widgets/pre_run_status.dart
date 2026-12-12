@@ -54,6 +54,7 @@ class PreRunStatusSliver extends StatefulWidget {
     this.plannedRoute,
     this.offlinePackRouteId,
     this.courseBoxes,
+    this.courseWalkIn,
     this.bottomPadding = 0,
     this.minStageHeight = 200,
     this.clock = DateTime.now,
@@ -76,6 +77,10 @@ class PreRunStatusSliver extends StatefulWidget {
   /// The followed park course's start and finish boxes, so the runner can
   /// see the green box to start in before pressing Start.
   final ({Gate start, Gate finish})? courseBoxes;
+
+  /// The followed course's stored walk to its start line, drawn in place of
+  /// the straight pointer to the start box.
+  final List<({double lat, double lng})>? courseWalkIn;
 
   /// Space under the stage for whatever floats over the bottom of the page.
   final double bottomPadding;
@@ -462,6 +467,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               plannedRoute: widget.plannedRoute,
               offlinePackRouteId: widget.offlinePackRouteId,
               courseBoxes: widget.courseBoxes,
+              courseWalkIn: widget.courseWalkIn,
               keepInView: startInView
                   ? Waypoint(lat: boxes!.start.lat, lng: boxes.start.lng)
                   : null,

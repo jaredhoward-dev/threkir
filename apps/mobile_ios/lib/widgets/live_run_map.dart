@@ -14,7 +14,7 @@ import '../tile_cache.dart';
 import '../course_gates.dart' show CourseGate;
 import '../gate_crossing.dart' show Gate;
 import 'course_lines_map.dart' show courseGateLayers;
-import 'park_course_map.dart' show courseGateBoxLayers;
+import 'park_course_map.dart' show courseGateBoxLayers, courseWalkInLayer;
 import 'map_attribution.dart';
 import 'pace_segments.dart';
 import 'track_decorations.dart';
@@ -698,6 +698,7 @@ class LiveRunMap extends StatefulWidget {
     this.courseStartGate,
     this.courseFinishGate,
     this.courseBoxes,
+    this.courseWalkIn,
     this.keepInView,
     this.liveCheckpoints = const [],
     this.markerPlacing = false,
@@ -732,6 +733,12 @@ class LiveRunMap extends StatefulWidget {
 
   /// A park course's start and finish boxes, drawn as its course page does.
   final ({Gate start, Gate finish})? courseBoxes;
+
+  /// A park course's stored walk to its start line, drawn dashed under the
+  /// course as its page draws it. It takes the place of the straight pointer
+  /// to [keepInView] and is framed with it. Fewer than two points draw
+  /// nothing.
+  final List<({double lat, double lng})>? courseWalkIn;
 
   /// A place the follow camera frames together with the runner, with a
   /// dashed pointer between the two: a followed course's start while the
@@ -875,6 +882,22 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     _positionController.dispose();
     _mapController.dispose();
     super.dispose();
+  }
+
+  List<({double lat, double lng})>? get _walkIn {
+    final walk = widget.courseWalkIn;
+    return walk == null || walk.length < 2 ? null : walk;
+  }
+
+  List<Widget> _walkInLayers(bool darkBasemap) {
+    final walk = _walkIn;
+    if (walk == null) return const [];
+    try {
+      return [courseWalkInLayer(walk, darkBasemap: darkBasemap)];
+    } catch (e) {
+      debugPrint('live run map: course walk failed: $e');
+      return const [];
+    }
   }
 
   List<Widget> _courseBoxLayers(BuildContext context, bool darkBasemap) {
@@ -1174,7 +1197,12 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     if (also != null && zoom == null) {
       _mapController.fitCamera(
         CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints([target, LatLng(also.lat, also.lng)]),
+          bounds: LatLngBounds.fromPoints([
+            target,
+            LatLng(also.lat, also.lng),
+            for (final p in _walkIn ?? const <({double lat, double lng})>[])
+              LatLng(p.lat, p.lng),
+          ]),
           padding: const EdgeInsets.fromLTRB(40, 88, 40, 40),
           maxZoom: 19,
         ),
@@ -1513,6 +1541,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               tileBuilder: widget.tileHealth?.observe,
             ),
 
+            ..._walkInLayers(darkBasemap),
+
             // On a detail surface the route is the subject and takes the
             // track's coral; under a live recording it is the guide the
             // coral track is laid over.
@@ -1527,7 +1557,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 ),
               ),
 
-            if (widget.keepInView != null && currentLatLng != null)
+            if (widget.keepInView != null &&
+                currentLatLng != null &&
+                _walkIn == null)
               PolylineLayer(
                 key: const ValueKey('keep-in-view-pointer'),
                 polylines: [

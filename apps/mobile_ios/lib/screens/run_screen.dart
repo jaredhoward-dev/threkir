@@ -104,7 +104,6 @@ import '../widgets/course_timing_cue.dart';
 import '../gate_crossing.dart' show Gate, gateUsable;
 import '../live_course_timing.dart';
 import '../long_course_rate.dart';
-import '../segments.dart' show GlobalSegmentGeometry;
 import '../widgets/route_picker_sheet.dart';
 import '../background_location_nudge.dart';
 import '../battery_optimisation_hint.dart';
@@ -323,8 +322,7 @@ class RunScreen extends StatefulWidget {
   /// timing (#1446). Defaults to [ApiClient.fetchParkCourseForRoute]; tests
   /// hand a course in without a backend.
   @visibleForTesting
-  final Future<GlobalSegmentGeometry?> Function(String routeId)?
-      liveCourseLookup;
+  final Future<FollowedCourse?> Function(String routeId)? liveCourseLookup;
 
   /// Reads the park courses whose start is near ([lat], [lng]) for a run
   /// that follows no course (#1446). Defaults to
@@ -1379,22 +1377,39 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// The followed route's park course, read as the route is chosen so its
   /// start and finish boxes are on the map before Start; null when the route
   /// is no course's or the read failed.
-  ({String routeId, GlobalSegmentGeometry geometry})? _followedCourse;
+  ({String routeId, FollowedCourse course})? _followedCourse;
   int _followedCourseLoad = 0;
 
-  GlobalSegmentGeometry? _followedCourseFor(String? routeId) {
-    final course = _followedCourse;
-    return course != null && course.routeId == routeId ? course.geometry : null;
+  FollowedCourse? _followedCourseFor(String? routeId) {
+    final followed = _followedCourse;
+    return followed != null && followed.routeId == routeId
+        ? followed.course
+        : null;
   }
 
-  Future<GlobalSegmentGeometry?> _readCourseForRoute(String routeId) async {
+  Future<FollowedCourse?> _readCourseForRoute(String routeId) async {
     final lookup = widget.liveCourseLookup;
     if (lookup != null) return lookup(routeId);
     final api = widget.apiClient;
     if (api == null) return null;
     final listing = await api.fetchParkCourseForRoute(routeId);
-    return listing == null ? null : liveCourseGeometry(listing);
+    final geometry = listing == null ? null : liveCourseGeometry(listing);
+    if (listing == null || geometry == null) return null;
+    List<({double lat, double lng})>? walkIn;
+    try {
+      walkIn = followedCourseWalk(listing.course);
+    } catch (e) {
+      debugPrint('course walk read failed: $e');
+    }
+    return FollowedCourse(geometry: geometry, walkIn: walkIn);
   }
+
+  /// The stored walk to the followed course's start line, for the map. A
+  /// course the run adopted without following its route has none: the runner
+  /// was already at its start.
+  List<({double lat, double lng})>? get _courseWalkIn => _raceCourse != null
+      ? null
+      : _followedCourseFor(_selectedRoute?.id)?.walkIn;
 
   /// Reads the followed route's park course for the map. L4: a failure
   /// leaves the map without boxes and nothing else.
@@ -1407,14 +1422,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
     if (_followedCourseFor(routeId) != null) return;
     try {
-      final geometry = await _readCourseForRoute(routeId);
+      final course = await _readCourseForRoute(routeId);
       if (!mounted ||
           load != _followedCourseLoad ||
           _selectedRoute?.id != routeId) {
         return;
       }
       setState(() => _followedCourse =
-          geometry == null ? null : (routeId: routeId, geometry: geometry));
+          course == null ? null : (routeId: routeId, course: course));
     } catch (e) {
       debugPrint('followed course lookup failed: $e');
     }
@@ -1425,7 +1440,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   ({Gate start, Gate finish})? get _courseBoxes {
     if (_raceCourse != null) return null;
     final segment =
-        _liveCourse?.segment ?? _followedCourseFor(_selectedRoute?.id);
+        _liveCourse?.segment ?? _followedCourseFor(_selectedRoute?.id)?.geometry;
     final s = segment?.startGate;
     final e = segment?.endGate;
     if (s == null || e == null || !gateUsable(s) || !gateUsable(e)) {
@@ -1449,11 +1464,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     try {
       // Read when the route was chosen, so a start with no signal still
       // times the course.
-      final geometry =
+      final followed =
           _followedCourseFor(routeId) ?? await _readCourseForRoute(routeId);
-      if (!mounted || load != _liveCourseLoad || geometry == null) return;
-      _followedCourse = (routeId: routeId, geometry: geometry);
-      final course = LiveCourseTracker.forSegment(geometry,
+      if (!mounted || load != _liveCourseLoad || followed == null) return;
+      _followedCourse = (routeId: routeId, course: followed);
+      final course = LiveCourseTracker.forSegment(followed.geometry,
           activityType: _activityType.name);
       if (course != null && _resumedLine.isNotEmpty) {
         course.offer(_resumedLine);
@@ -6011,6 +6026,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       plannedRoute: _selectedRoute?.waypoints,
                       offlinePackRouteId: _selectedRoute?.id,
                       courseBoxes: _courseBoxes,
+                      courseWalkIn: _courseWalkIn,
                       bottomPadding: 8 + startArea,
                     ),
                   ),
@@ -6179,6 +6195,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               courseStartGate: _raceCourse?.startGate,
               courseFinishGate: _raceCourse?.finishGate,
               courseBoxes: _courseBoxes,
+              courseWalkIn: _courseWalkIn,
               headingUp: widget.preferences.mapHeadingUp,
               onHeadingUpChanged:
                   isCountdown ? null : widget.preferences.setMapHeadingUp,

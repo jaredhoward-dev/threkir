@@ -125,6 +125,7 @@ Future<void> _pump(
   ValueListenable<bool>? fixesAllowed,
   _Clock? clock,
   ({Gate start, Gate finish})? courseBoxes,
+  List<({double lat, double lng})>? courseWalkIn,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -134,7 +135,8 @@ Future<void> _pump(
             shown: shown,
             fixesAllowed: fixesAllowed,
             clock: clock,
-            courseBoxes: courseBoxes)),
+            courseBoxes: courseBoxes,
+            courseWalkIn: courseWalkIn)),
   ));
   await _settleChecks(tester);
 }
@@ -143,7 +145,8 @@ Widget _host(_FakeProbe probe,
         {ValueListenable<bool>? shown,
         ValueListenable<bool>? fixesAllowed,
         _Clock? clock,
-        ({Gate start, Gate finish})? courseBoxes}) =>
+        ({Gate start, Gate finish})? courseBoxes,
+        List<({double lat, double lng})>? courseWalkIn}) =>
     CustomScrollView(
       slivers: [
         const SliverToBoxAdapter(child: SizedBox(height: 120)),
@@ -155,6 +158,7 @@ Widget _host(_FakeProbe probe,
             fixesAllowed: fixesAllowed,
             unit: DistanceUnit.km,
             courseBoxes: courseBoxes,
+            courseWalkIn: courseWalkIn,
             clock: (clock ?? _Clock()).call,
           ),
         ),
@@ -401,6 +405,51 @@ void main() {
       final view = MapCamera.of(tester.element(find.byKey(const ValueKey('keep-in-view-pointer')))).visibleBounds;
       expect(view.contains(const LatLng(37.42, -122.08)), isTrue);
       expect(view.contains(const LatLng(37.423, -122.08)), isTrue);
+    });
+
+    testWidgets(
+        'away from the start of a course with a stored walk: the walk in '
+        'place of the pointer, framed with the runner and the start',
+        (tester) async {
+      const walk = [
+        (lat: 37.426, lng: -122.083),
+        (lat: 37.423, lng: -122.08),
+      ];
+      final probe = _FakeProbe();
+      await _pump(tester, probe,
+          courseBoxes: loopAt(37.423), courseWalkIn: walk);
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      final chip = find.byKey(const ValueKey('pre-run-course-chip'));
+      expect(
+          find.descendant(of: chip, matching: find.text('334 m to the start')),
+          findsOneWidget);
+      final layer = find.byKey(const ValueKey('park-course-walk-in'));
+      expect(layer, findsOneWidget);
+      expect(find.byKey(const ValueKey('keep-in-view-pointer')), findsNothing);
+
+      await _settleChecks(tester);
+      final view = MapCamera.of(tester.element(layer)).visibleBounds;
+      expect(view.contains(const LatLng(37.42, -122.08)), isTrue);
+      expect(view.contains(const LatLng(37.426, -122.083)), isTrue);
+    });
+
+    testWidgets(
+        'in the start box of a course with a stored walk: the walk stays '
+        'drawn and the map stays on the runner', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe, courseBoxes: loopAt(37.42), courseWalkIn: [
+        (lat: 37.423, lng: -122.083),
+        (lat: 37.42, lng: -122.08),
+      ]);
+      probe.emit(_position());
+      await _settleChecks(tester);
+
+      expect(find.text('In the start box'), findsOneWidget);
+      expect(map(tester).keepInView, isNull);
+      expect(
+          find.byKey(const ValueKey('park-course-walk-in')), findsOneWidget);
     });
 
     testWidgets('in the start box: says so and stays on the runner',

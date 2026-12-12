@@ -369,9 +369,10 @@ void main() {
     WidgetTester tester, {
     bool throwOnCue = false,
     GlobalSegmentGeometry? course,
+    List<({double lat, double lng})>? walkIn,
     bool followRoute = true,
     Future<List<LiveCourseCandidate>> Function(double lat, double lng)? nearby,
-    Future<GlobalSegmentGeometry?> Function(String routeId)? lookup,
+    Future<FollowedCourse?> Function(String routeId)? lookup,
     cm.Route? route,
     bool miles = false,
     Map<String, bool> voiceCues = const {},
@@ -415,7 +416,9 @@ void main() {
         liveCourseLookup: lookup ??
             (id) async {
               looked.add(id);
-              return id == _routeId ? course : null;
+              return id == _routeId && course != null
+                  ? FollowedCourse(geometry: course, walkIn: walkIn)
+                  : null;
             },
         liveCourseNearbyLookup: nearby ?? (lat, lng) async => const [],
         recorderFactory: recorderFactory,
@@ -683,7 +686,7 @@ void main() {
       tester,
       lookup: (id) async {
         if (reads++ > 0) throw const SocketException('offline');
-        return _course;
+        return FollowedCourse(geometry: _course);
       },
     );
     await tester.pump();
@@ -727,6 +730,66 @@ void main() {
     expect(find.textContaining('Finished!'), findsOneWidget);
     expect(find.byKey(const ValueKey('run-top-chip')), findsNothing,
         reason: 'not the walk on past the finish counted as to go');
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      "a followed course's stored walk is on the map before Start and while "
+      'recording, and the run is timed and warned as it is without one',
+      (tester) async {
+    const walk = [
+      (lat: _lat + 0.002, lng: _lng - 0.001),
+      (lat: _lat, lng: _lng),
+    ];
+    final walkLayer = find.byKey(const ValueKey('park-course-walk-in'));
+    final s = await pumpRunScreen(tester,
+        course: _course, route: _routeWithWalkIn, walkIn: walk);
+    await tester.pump();
+    expect(
+        tester
+            .widget<PreRunStatusSliver>(find.byType(PreRunStatusSliver))
+            .courseWalkIn,
+        walk);
+
+    await startRecording(tester);
+    await runEast(tester, -100, -60);
+    expect(walkLayer, findsOneWidget);
+    expect(chipText(tester), '60 m to the start');
+    expect(find.byKey(const ValueKey('route-off-route')), findsNothing);
+    expect(find.byKey(const ValueKey('course-off-course')), findsNothing);
+    expect(s.cues.offRouteCues, 0);
+
+    await runEast(tester, -56, 100);
+    expect(find.text('Timing started'), findsOneWidget);
+    expect(walkLayer, findsOneWidget);
+    final left = RegExp(r'^(\d+) m to go$').firstMatch(chipText(tester));
+    expect(left, isNotNull, reason: chipText(tester));
+    expect(int.parse(left!.group(1)!), inInclusiveRange(96, 108),
+        reason: 'the 200 m course less about 100 m run: the walk adds none');
+
+    await runEast(tester, 104, 240);
+    expect(find.textContaining('Finished!'), findsOneWidget);
+    expect(find.byKey(const ValueKey('course-off-course')), findsNothing);
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets('a followed course with no stored walk draws none',
+      (tester) async {
+    await pumpRunScreen(tester, course: _course, route: _routeWithWalkIn);
+    await tester.pump();
+    expect(
+        tester
+            .widget<PreRunStatusSliver>(find.byType(PreRunStatusSliver))
+            .courseWalkIn,
+        isNull);
+
+    await startRecording(tester);
+    await runEast(tester, -100, -60);
+    expect(find.byKey(const ValueKey('park-course-walk-in')), findsNothing);
 
     await holdFinish(tester);
     await unmount(tester);
