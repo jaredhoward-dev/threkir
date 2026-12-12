@@ -15,6 +15,9 @@ import { USER_A } from '../fixtures/users';
  * in its control stack, with the note above the map, where a picked course's
  * floating card on a phone cannot cover it.
  *
+ * The course map draws the shared control stack (zoom pair, then Show my
+ * location) and no MapLibre navigation group, so it has no compass.
+ *
  * The course is planted (service role) at (36.1, -81.3), which no seed row or
  * other spec uses, and removed afterwards.
  */
@@ -28,12 +31,22 @@ const COURSE_NAME = `Where I am 5 km ${TAG}`;
 let parkId: string | null = null;
 let segmentId: string | null = null;
 
-async function answerGeolocation(page: Page, answer: { lat: number; lng: number } | 'refused') {
+/// `held` leaves the request open until the test calls `window.__answerLocation()`,
+/// so the button can be seen while it waits.
+async function answerGeolocation(page: Page, answer: { lat: number; lng: number } | 'refused' | 'held') {
 	await page.addInitScript((given) => {
 		Object.defineProperty(navigator, 'geolocation', {
 			configurable: true,
 			value: {
 				getCurrentPosition(ok: PositionCallback, fail?: PositionErrorCallback) {
+					if (given === 'held') {
+						(window as unknown as { __answerLocation: () => void }).__answerLocation = () =>
+							ok({
+								coords: { latitude: 36.1, longitude: -81.3, accuracy: 10 },
+								timestamp: Date.now(),
+							} as GeolocationPosition);
+						return;
+					}
 					if (given === 'refused') {
 						fail?.({ code: 1, PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3, message: 'refused' } as GeolocationPositionError);
 						return;
@@ -130,6 +143,44 @@ test.describe('park course map: where I am', () => {
 		await map.getByRole('button', { name: 'Show the whole course' }).click();
 		await expect(map).toHaveAttribute('data-map-target', 'course', { timeout: 10_000 });
 		await expect(map.getByTestId('map-reader-place')).toBeVisible();
+	});
+
+	test('the zoom pair zooms the course map, which has no MapLibre compass or zoom group', async ({ page }) => {
+		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
+		await expect(page.getByRole('heading', { level: 1, name: COURSE_NAME })).toBeVisible({ timeout: 15_000 });
+		const map = page.locator('.run-map');
+		const startTag = map.getByRole('button', { name: 'Show the start on the map' });
+		await expect(startTag).toBeVisible({ timeout: 15_000 });
+		await expect(map.locator('.maplibregl-ctrl-compass')).toHaveCount(0);
+		await expect(map.locator('.maplibregl-ctrl-zoom-in')).toHaveCount(0);
+		await expect(map.getByTestId('run-map-controls')).toBeVisible();
+
+		await startTag.click();
+		await expect(map).toHaveAttribute('data-map-target', 'start', { timeout: 10_000 });
+		const start = Number(await map.getAttribute('data-map-zoom'));
+
+		await map.getByTestId('run-map-zoom-out').click();
+		await expect.poll(async () => Number(await map.getAttribute('data-map-zoom')), { timeout: 10_000 }).toBeLessThan(start);
+		const out = Number(await map.getAttribute('data-map-zoom'));
+		await map.getByTestId('run-map-zoom-in').click();
+		await expect.poll(async () => Number(await map.getAttribute('data-map-zoom')), { timeout: 10_000 }).toBeGreaterThan(out);
+	});
+
+	test('Show my location is busy while the browser answers', async ({ page }) => {
+		await answerGeolocation(page, 'held');
+		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
+		await expect(page.getByRole('heading', { level: 1, name: COURSE_NAME })).toBeVisible({ timeout: 15_000 });
+		const map = page.locator('.run-map');
+		const locate = map.getByTestId('run-map-locate');
+		await expect(locate).toHaveAccessibleName('Show my location', { timeout: 15_000 });
+		await expect(locate).toHaveAttribute('aria-busy', 'false');
+		await locate.click();
+		await expect(locate).toHaveAttribute('aria-busy', 'true');
+		await expect(locate).toBeDisabled();
+		await page.evaluate(() => (window as unknown as { __answerLocation: () => void }).__answerLocation());
+		await expect(map.getByTestId('map-reader-place')).toBeVisible({ timeout: 10_000 });
+		await expect(locate).toHaveAttribute('aria-busy', 'false');
+		await expect(locate).toBeEnabled();
 	});
 
 	test('a refused location is a note under the map, and no dot', async ({ page }) => {
