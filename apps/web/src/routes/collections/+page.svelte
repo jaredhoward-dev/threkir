@@ -106,16 +106,26 @@
 		}
 	}
 
-	async function loadParks() {
-		if (parksState === 'ok') return;
+	// One read at a time: the fix and the place search both wait on it, and a
+	// failed read is tried again by whichever asks next.
+	let parksRead: Promise<void> | null = null;
+	function loadParks(): Promise<void> {
+		if (parksState === 'ok') return Promise.resolve();
+		if (parksRead) return parksRead;
 		parksState = 'loading';
-		try {
-			parks = await fetchParks();
-			parksState = 'ok';
-		} catch (e) {
-			console.error('fetchParks failed', e);
-			parksState = 'failed';
-		}
+		parksRead = fetchParks()
+			.then((rows) => {
+				parks = rows;
+				parksState = 'ok';
+			})
+			.catch((e) => {
+				console.error('fetchParks failed', e);
+				parksState = 'failed';
+			})
+			.finally(() => {
+				parksRead = null;
+			});
+		return parksRead;
 	}
 
 	function locate() {
