@@ -35600,12 +35600,6 @@ abstract class AppLocalizations {
   /// **'Park courses'**
   String get parksTitle;
 
-  /// Park courses (#1313): web key parks.intro.
-  ///
-  /// In en, this message translates to:
-  /// **'Standing time-trial courses in state and national parks. Run one whenever the park is open and your time lands on this year\'s board.'**
-  String get parksIntro;
-
   /// Park courses (#1313): web key parks.loading.
   ///
   /// In en, this message translates to:
@@ -35635,12 +35629,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Still no connection. Showing the saved copy.'**
   String get parksSavedCopyStillOffline;
-
-  /// Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t load the courses, so they aren\'t counted or found by search.'**
-  String get parksCoursesFailed;
 
   /// Park courses (#1313): web key parks.retry.
   ///
@@ -36314,107 +36302,11 @@ abstract class AppLocalizations {
   /// **'{n, plural, one {Map of the park\'s course} other {Map of the park\'s {n} courses}}'**
   String parksMapParkLabel(int n);
 
-  /// Park courses map (decisions § 2612): the info button in the top bar and the title of the sheet holding the intro. Web key parks.howItWorks.
-  ///
-  /// In en, this message translates to:
-  /// **'How park courses work'**
-  String get parksHowItWorks;
-
   /// Screen-reader label of the parks map (decisions § 2612). Web key parks.mapLabel.
   ///
   /// In en, this message translates to:
   /// **'Map of park courses'**
   String get parksMapLabel;
-
-  /// Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park here. Zoom in to see it} other {{n} parks here. Zoom in to see them}}'**
-  String parksMapGroupLabel(int n);
-
-  /// Screen-reader name of a park's pin on the parks map: the park's name and its course count (parksCourseCount, already formatted). Web key parks.markerLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{park}, {count}'**
-  String parksMapMarkerLabel(String park, String count);
-
-  /// Parks map (issue #1548): the US Census Bureau region Northeast, named on a group marker and over the list sheet. Web key parks.place.northeast.
-  ///
-  /// In en, this message translates to:
-  /// **'Northeast'**
-  String get parksPlaceNortheast;
-
-  /// Parks map (issue #1548): the US Census Bureau region Midwest, named on a group marker and over the list sheet. Web key parks.place.midwest.
-  ///
-  /// In en, this message translates to:
-  /// **'Midwest'**
-  String get parksPlaceMidwest;
-
-  /// Parks map (issue #1548): the US Census Bureau region South (it includes DC), named on a group marker and over the list sheet. Web key parks.place.south.
-  ///
-  /// In en, this message translates to:
-  /// **'South'**
-  String get parksPlaceSouth;
-
-  /// Parks map (issue #1548): the US Census Bureau region West (it includes Alaska and Hawaii), named on a group marker and over the list sheet. Web key parks.place.west.
-  ///
-  /// In en, this message translates to:
-  /// **'West'**
-  String get parksPlaceWest;
-
-  /// Parks map (issue #1548): the country United States, named on the marker standing for every US park and over the list sheet. Web key parks.place.US.
-  ///
-  /// In en, this message translates to:
-  /// **'United States'**
-  String get parksPlaceUs;
-
-  /// Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park in {place}. Zoom in to see it} other {{n} parks in {place}. Zoom in to see them}}'**
-  String parksMapPlaceGroupLabel(int n, String place);
-
-  /// Screen-reader name of a parks map marker standing for n parks on one spot, which zooming cannot part; tapping it lists them in the sheet under the map. Web key parks.mapGroupListLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park here. Show it in the list} other {{n} parks here. Show them in the list}}'**
-  String parksMapGroupListLabel(int n);
-
-  /// Parks map list sheet (issue #1548): its heading, how many parks the map shows now. Web key parks.sheetInView.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, =0 {No parks in view} one {{n} park in view} other {{n} parks in view}}'**
-  String parksSheetInView(int n);
-
-  /// Parks map list sheet (issue #1548): its heading while it lists the n parks of one spot the reader tapped on the map. Web key parks.sheetHere.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park here} other {{n} parks here}}'**
-  String parksSheetHere(int n);
-
-  /// Parks map list sheet title after a state's row is tapped (issue #1556): the n parks of that state, which the sheet then lists. place is the state's name. Web key parks.sheetInPlace.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park in {place}} other {{n} parks in {place}}}'**
-  String parksSheetInPlace(int n, String place);
-
-  /// Parks map list sheet (issue #1548): the button that goes back from one spot's parks to every park in view. Web key parks.sheetAllInView.
-  ///
-  /// In en, this message translates to:
-  /// **'All parks in view'**
-  String get parksSheetAllInView;
-
-  /// Parks map list sheet (issue #1548): how many parks a state row stands for. Web key parks.parkCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park} other {{n} parks}}'**
-  String parksParkCount(int n);
-
-  /// Parks map list sheet (issue #1548): the button that opens every park the search finds as a full list of cards. Web key parks.sheetFullList.
-  ///
-  /// In en, this message translates to:
-  /// **'Full list'**
-  String get parksSheetFullList;
 
   /// Park page (decisions § 2612): the folded row at the end holding the description, website and notices. Web key parks.aboutPark.
   ///

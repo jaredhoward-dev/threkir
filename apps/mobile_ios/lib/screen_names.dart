@@ -38,6 +38,7 @@ final class ScreenName {
   static const courseLinesMap = ScreenName._('event/course_lines_map');
   static const eventDetail = ScreenName._('event/detail');
   static const eventForm = ScreenName._('event/form');
+  static const explore = ScreenName._('explore');
   static const exploreSegmentsList = ScreenName._('explore/segments_list');
   static const gear = ScreenName._('gear');
   static const gearForm = ScreenName._('gear/form');
@@ -78,7 +79,6 @@ final class ScreenName {
   static const park = ScreenName._('park');
   static const parkCourse = ScreenName._('park/course');
   static const parkCourseMap = ScreenName._('park/course_map');
-  static const parks = ScreenName._('parks');
   static const parksList = ScreenName._('parks/list');
   static const people = ScreenName._('people');
   static const planDetail = ScreenName._('plan/detail');

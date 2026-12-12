@@ -14,7 +14,6 @@ import 'package:ui_kit/ui_kit.dart' show EmptyState, PageHeading;
 import '../lib/fitness_surface_requests.dart';
 import '../lib/screens/global_segments_screen.dart';
 import '../lib/screens/park_courses_screen.dart';
-import '../lib/screens/parks_screen.dart';
 import '../lib/screens/races_screen.dart';
 import '../lib/routes_views.dart';
 import '../lib/widgets/explore_segments_map.dart' show segmentPinNearView;
@@ -679,7 +678,6 @@ void main() {
           of: find.byType(EmptyState), matching: find.text('Park courses')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(ParksScreen), findsNothing);
       expect(tester.widget<RacesScreen>(find.byType(RacesScreen)).initialShow,
           RacesShow.courses);
     });

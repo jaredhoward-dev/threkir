@@ -22922,10 +22922,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksTitle => 'Parcours des parcs';
 
   @override
-  String get parksIntro =>
-      'Des parcours chronométrés permanents dans les parcs d\'État et nationaux. Courez-en un quand le parc est ouvert et votre temps entre dans le classement de l\'année.';
-
-  @override
   String get parksLoading => 'Chargement des parcours…';
 
   @override
@@ -22942,10 +22938,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get parksSavedCopyStillOffline =>
       'Toujours pas de connexion. La copie enregistrée reste affichée.';
-
-  @override
-  String get parksCoursesFailed =>
-      'Impossible de charger les parcours : ils ne sont ni comptés ni trouvés par la recherche.';
 
   @override
   String get parksRetry => 'Réessayer';
@@ -23408,114 +23400,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get parksHowItWorks => 'Comment fonctionnent les parcours des parcs';
-
-  @override
   String get parksMapLabel => 'Carte des parcours des parcs';
-
-  @override
-  String parksMapGroupLabel(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parcs ici. Zoomez pour les voir',
-      one: '$n parc ici. Zoomez pour le voir',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksMapMarkerLabel(String park, String count) {
-    return '$park, $count';
-  }
-
-  @override
-  String get parksPlaceNortheast => 'Nord-Est';
-
-  @override
-  String get parksPlaceMidwest => 'Midwest';
-
-  @override
-  String get parksPlaceSouth => 'Sud';
-
-  @override
-  String get parksPlaceWest => 'Ouest';
-
-  @override
-  String get parksPlaceUs => 'États-Unis';
-
-  @override
-  String parksMapPlaceGroupLabel(int n, String place) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$place, $n parcs. Zoomez pour les voir',
-      one: '$place, $n parc. Zoomez pour le voir',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksMapGroupListLabel(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parcs ici. Les afficher dans la liste',
-      one: '$n parc ici. L\'afficher dans la liste',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetInView(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parcs dans la vue',
-      one: '$n parc dans la vue',
-      zero: 'Aucun parc dans la vue',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetHere(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parcs ici',
-      one: '$n parc ici',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetInPlace(int n, String place) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parcs : $place',
-      one: '$n parc : $place',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get parksSheetAllInView => 'Tous les parcs de la vue';
-
-  @override
-  String parksParkCount(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parcs',
-      one: '$n parc',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get parksSheetFullList => 'Liste complète';
 
   @override
   String get parksAboutPark => 'À propos de ce parc';

@@ -49,7 +49,6 @@ const _maps = <String, _MapSite>{
   'lib/screens/run_heatmap_screen.dart::_RunHeatmapScreenState': _MapSite(),
   'lib/widgets/explore_segments_map.dart::_ExploreSegmentsMapState':
       _MapSite(),
-  'lib/widgets/park_course_map.dart::ParksMapState': _MapSite(),
   'lib/widgets/course_lines_map.dart::CourseLinesMap': _MapSite(
     still: (
       why: "an event's start and finish lines, a 160 dp glance inside the "
@@ -245,8 +244,6 @@ void main() {
         reason: "the park page's map pans and zooms since decisions § 2919");
     expect(byKey['lib/widgets/park_course_map.dart::ParkCourseMapState'],
         isTrue);
-    expect(byKey['lib/widgets/park_course_map.dart::ParksMapState'], isFalse,
-        reason: 'masking out rotate alone leaves pan and zoom');
     expect(byKey['lib/screens/explore_screen.dart::_ExploreScreenState'],
         isFalse);
     expect(byKey['lib/widgets/run_share_card.dart::RunShareCard'], isTrue,
@@ -267,8 +264,6 @@ void main() {
     const onTheStack = <String, ({bool locate, String? map})>{
       'lib/screens/park_course_map_screen.dart': (locate: true, map: null),
       'lib/screens/park_courses_screen.dart':
-          (locate: true, map: 'lib/widgets/park_course_map.dart'),
-      'lib/screens/parks_screen.dart':
           (locate: true, map: 'lib/widgets/park_course_map.dart'),
       'lib/screens/routes_heatmap_screen.dart': (locate: true, map: null),
       'lib/screens/run_heatmap_screen.dart': (locate: false, map: null),

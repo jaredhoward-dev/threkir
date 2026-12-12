@@ -29230,10 +29230,6 @@
   "@parksTitle": {
     "description": "Park courses (#1313): web key parks.title."
   },
-  "parksIntro": "Standing time-trial courses in state and national parks. Run one whenever the park is open and your time lands on this year's board.",
-  "@parksIntro": {
-    "description": "Park courses (#1313): web key parks.intro."
-  },
   "parksLoading": "Loading park courses…",
   "@parksLoading": {
     "description": "Park courses (#1313): web key parks.loading."
@@ -29258,10 +29254,6 @@
   "parksSavedCopyStillOffline": "Still no connection. Showing the saved copy.",
   "@parksSavedCopyStillOffline": {
     "description": "Park and course pages, mobile only (#1584): banner when Refresh on a saved copy still finds no connection."
-  },
-  "parksCoursesFailed": "Couldn't load the courses, so they aren't counted or found by search.",
-  "@parksCoursesFailed": {
-    "description": "Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed."
   },
   "parksRetry": "Retry",
   "@parksRetry": {
@@ -29781,122 +29773,9 @@
       }
     }
   },
-  "parksHowItWorks": "How park courses work",
-  "@parksHowItWorks": {
-    "description": "Park courses map (decisions § 2612): the info button in the top bar and the title of the sheet holding the intro. Web key parks.howItWorks."
-  },
   "parksMapLabel": "Map of park courses",
   "@parksMapLabel": {
     "description": "Screen-reader label of the parks map (decisions § 2612). Web key parks.mapLabel."
-  },
-  "parksMapGroupLabel": "{n, plural, one {{n} park here. Zoom in to see it} other {{n} parks here. Zoom in to see them}}",
-  "@parksMapGroupLabel": {
-    "description": "Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksMapMarkerLabel": "{park}, {count}",
-  "@parksMapMarkerLabel": {
-    "description": "Screen-reader name of a park's pin on the parks map: the park's name and its course count (parksCourseCount, already formatted). Web key parks.markerLabel.",
-    "placeholders": {
-      "park": {
-        "type": "String"
-      },
-      "count": {
-        "type": "String"
-      }
-    }
-  },
-  "parksPlaceNortheast": "Northeast",
-  "@parksPlaceNortheast": {
-    "description": "Parks map (issue #1548): the US Census Bureau region Northeast, named on a group marker and over the list sheet. Web key parks.place.northeast."
-  },
-  "parksPlaceMidwest": "Midwest",
-  "@parksPlaceMidwest": {
-    "description": "Parks map (issue #1548): the US Census Bureau region Midwest, named on a group marker and over the list sheet. Web key parks.place.midwest."
-  },
-  "parksPlaceSouth": "South",
-  "@parksPlaceSouth": {
-    "description": "Parks map (issue #1548): the US Census Bureau region South (it includes DC), named on a group marker and over the list sheet. Web key parks.place.south."
-  },
-  "parksPlaceWest": "West",
-  "@parksPlaceWest": {
-    "description": "Parks map (issue #1548): the US Census Bureau region West (it includes Alaska and Hawaii), named on a group marker and over the list sheet. Web key parks.place.west."
-  },
-  "parksPlaceUs": "United States",
-  "@parksPlaceUs": {
-    "description": "Parks map (issue #1548): the country United States, named on the marker standing for every US park and over the list sheet. Web key parks.place.US."
-  },
-  "parksMapPlaceGroupLabel": "{n, plural, one {{n} park in {place}. Zoom in to see it} other {{n} parks in {place}. Zoom in to see them}}",
-  "@parksMapPlaceGroupLabel": {
-    "description": "Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "parksMapGroupListLabel": "{n, plural, one {{n} park here. Show it in the list} other {{n} parks here. Show them in the list}}",
-  "@parksMapGroupListLabel": {
-    "description": "Screen-reader name of a parks map marker standing for n parks on one spot, which zooming cannot part; tapping it lists them in the sheet under the map. Web key parks.mapGroupListLabel.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksSheetInView": "{n, plural, =0 {No parks in view} one {{n} park in view} other {{n} parks in view}}",
-  "@parksSheetInView": {
-    "description": "Parks map list sheet (issue #1548): its heading, how many parks the map shows now. Web key parks.sheetInView.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksSheetHere": "{n, plural, one {{n} park here} other {{n} parks here}}",
-  "parksSheetInPlace": "{n, plural, one {{n} park in {place}} other {{n} parks in {place}}}",
-  "@parksSheetHere": {
-    "description": "Parks map list sheet (issue #1548): its heading while it lists the n parks of one spot the reader tapped on the map. Web key parks.sheetHere.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "@parksSheetInPlace": {
-    "description": "Parks map list sheet title after a state's row is tapped (issue #1556): the n parks of that state, which the sheet then lists. place is the state's name. Web key parks.sheetInPlace.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "parksSheetAllInView": "All parks in view",
-  "@parksSheetAllInView": {
-    "description": "Parks map list sheet (issue #1548): the button that goes back from one spot's parks to every park in view. Web key parks.sheetAllInView."
-  },
-  "parksParkCount": "{n, plural, one {{n} park} other {{n} parks}}",
-  "@parksParkCount": {
-    "description": "Parks map list sheet (issue #1548): how many parks a state row stands for. Web key parks.parkCount.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksSheetFullList": "Full list",
-  "@parksSheetFullList": {
-    "description": "Parks map list sheet (issue #1548): the button that opens every park the search finds as a full list of cards. Web key parks.sheetFullList."
   },
   "parksAboutPark": "About this park",
   "@parksAboutPark": {
