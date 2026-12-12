@@ -6889,6 +6889,26 @@
   "@heatmapLensShow": {
     "description": "Filter-group label for the discovery-lens chips in the heatmap filter sheet"
   },
+  "exploreLayerHeat": "Heat",
+  "@exploreLayerHeat": {
+    "description": "Explore Filters: name of the Heat layer switch, also in the search bar's layer summary"
+  },
+  "exploreLayerHeatNote": "Where people run most",
+  "@exploreLayerHeatNote": {
+    "description": "Explore Filters: note under the Heat layer switch"
+  },
+  "exploreHeatSource": "Heat from",
+  "@exploreHeatSource": {
+    "description": "Explore Filters: heading over the choice of whose heat the Heat layer draws"
+  },
+  "exploreHeatPopular": "Everyone's public routes",
+  "@exploreHeatPopular": {
+    "description": "Explore Filters: Heat source choice drawing everyone's public routes"
+  },
+  "exploreHeatClubsNote": "Public running clubs, in the Heat colour",
+  "@exploreHeatClubsNote": {
+    "description": "Explore Filters: note under the Clubs switch of the Heat group"
+  },
   "heatmapLensDistance": "Distance",
   "@heatmapLensDistance": {
     "description": "Filter-group label for the race-distance chips in the heatmap filter sheet"

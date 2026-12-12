@@ -5383,6 +5383,22 @@ class AppLocalizationsFr extends AppLocalizations {
   String get heatmapLensShow => 'Afficher';
 
   @override
+  String get exploreLayerHeat => 'Carte de chaleur';
+
+  @override
+  String get exploreLayerHeatNote => 'Là où l\'on court le plus';
+
+  @override
+  String get exploreHeatSource => 'Chaleur selon';
+
+  @override
+  String get exploreHeatPopular => 'Les parcours publics de tous';
+
+  @override
+  String get exploreHeatClubsNote =>
+      'Les clubs de course publics, à la couleur de la carte de chaleur';
+
+  @override
   String get heatmapLensDistance => 'Distance';
 
   @override

@@ -8330,6 +8330,36 @@ abstract class AppLocalizations {
   /// **'Show'**
   String get heatmapLensShow;
 
+  /// Explore Filters: name of the Heat layer switch, also in the search bar's layer summary
+  ///
+  /// In en, this message translates to:
+  /// **'Heat'**
+  String get exploreLayerHeat;
+
+  /// Explore Filters: note under the Heat layer switch
+  ///
+  /// In en, this message translates to:
+  /// **'Where people run most'**
+  String get exploreLayerHeatNote;
+
+  /// Explore Filters: heading over the choice of whose heat the Heat layer draws
+  ///
+  /// In en, this message translates to:
+  /// **'Heat from'**
+  String get exploreHeatSource;
+
+  /// Explore Filters: Heat source choice drawing everyone's public routes
+  ///
+  /// In en, this message translates to:
+  /// **'Everyone\'s public routes'**
+  String get exploreHeatPopular;
+
+  /// Explore Filters: note under the Clubs switch of the Heat group
+  ///
+  /// In en, this message translates to:
+  /// **'Public running clubs, in the Heat colour'**
+  String get exploreHeatClubsNote;
+
   /// Filter-group label for the race-distance chips in the heatmap filter sheet
   ///
   /// In en, this message translates to:

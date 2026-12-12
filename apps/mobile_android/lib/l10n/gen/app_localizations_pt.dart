@@ -5379,6 +5379,22 @@ class AppLocalizationsPt extends AppLocalizations {
   String get heatmapLensShow => 'Mostrar';
 
   @override
+  String get exploreLayerHeat => 'Mapa de calor';
+
+  @override
+  String get exploreLayerHeatNote => 'Onde mais se corre';
+
+  @override
+  String get exploreHeatSource => 'Calor de';
+
+  @override
+  String get exploreHeatPopular => 'Percursos públicos de todos';
+
+  @override
+  String get exploreHeatClubsNote =>
+      'Clubes de corrida públicos, na cor do mapa de calor';
+
+  @override
   String get heatmapLensDistance => 'Distância';
 
   @override
@@ -31150,6 +31166,22 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get heatmapLensShow => 'Mostrar';
+
+  @override
+  String get exploreLayerHeat => 'Mapa de calor';
+
+  @override
+  String get exploreLayerHeatNote => 'Onde mais se corre';
+
+  @override
+  String get exploreHeatSource => 'Calor de';
+
+  @override
+  String get exploreHeatPopular => 'Rotas públicas de todos';
+
+  @override
+  String get exploreHeatClubsNote =>
+      'Clubes de corrida públicos, na cor do mapa de calor';
 
   @override
   String get heatmapLensDistance => 'Distância';

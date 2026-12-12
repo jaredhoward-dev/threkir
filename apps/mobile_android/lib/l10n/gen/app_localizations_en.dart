@@ -5313,6 +5313,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get heatmapLensShow => 'Show';
 
   @override
+  String get exploreLayerHeat => 'Heat';
+
+  @override
+  String get exploreLayerHeatNote => 'Where people run most';
+
+  @override
+  String get exploreHeatSource => 'Heat from';
+
+  @override
+  String get exploreHeatPopular => 'Everyone\'s public routes';
+
+  @override
+  String get exploreHeatClubsNote => 'Public running clubs, in the Heat colour';
+
+  @override
   String get heatmapLensDistance => 'Distance';
 
   @override

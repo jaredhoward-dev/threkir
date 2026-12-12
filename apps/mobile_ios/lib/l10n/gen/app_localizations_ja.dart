@@ -4940,6 +4940,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get heatmapLensShow => '表示';
 
   @override
+  String get exploreLayerHeat => 'ヒートマップ';
+
+  @override
+  String get exploreLayerHeatNote => 'よく走られている場所';
+
+  @override
+  String get exploreHeatSource => 'ヒートマップの元';
+
+  @override
+  String get exploreHeatPopular => 'みんなの公開ルート';
+
+  @override
+  String get exploreHeatClubsNote => '公開ランニングクラブ（ヒートマップの色）';
+
+  @override
   String get heatmapLensDistance => '距離';
 
   @override

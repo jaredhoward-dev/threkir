@@ -48,6 +48,7 @@ import '../routes_views.dart';
 import '../run_stats.dart' show haversineMetres;
 import '../screen_names.dart';
 import '../social_service.dart' show SocialService;
+import '../widgets/explore_heat.dart';
 import '../widgets/explore_map_chrome.dart'
     show ExploreSelectedCard, showExplorePicker, showExploreSearch;
 import '../widgets/live_run_map.dart'
@@ -70,13 +71,13 @@ import 'public_route_screen.dart';
 import 'race_detail_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
 
-/// The layers this screen draws. The web page has five; Heat is still owed
-/// here, so the Filters sheet does not offer a switch that would draw nothing.
+/// The layers the Filters sheet offers a switch for.
 const List<MapLayerId> exploreBuiltLayers = [
   MapLayerId.routes,
   MapLayerId.parks,
   MapLayerId.races,
   MapLayerId.segments,
+  MapLayerId.heat,
 ];
 
 /// One thing on the Explore map: a route's start, a park, a race, a
@@ -305,6 +306,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _eventsFailed = false;
   int _eventsGeneration = 0;
 
+  late final ExploreHeat _heat = ExploreHeat()..addListener(_heatChanged);
+  bool _mineFramed = false;
+
   List<ExploreSegmentItem>? _segments;
   bool _segmentsLoading = false;
   bool _segmentsFailed = false;
@@ -356,6 +360,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void dispose() {
     _debounce?.cancel();
     _fixes?.cancel();
+    _heat.dispose();
     _map.dispose();
     _sheet.dispose();
     _parksSearch.dispose();
@@ -538,7 +543,40 @@ class _ExploreScreenState extends State<ExploreScreen> {
       if (_layers.contains(MapLayerId.routes)) _loadRoutes(),
       if (_layers.contains(MapLayerId.races)) _loadRaces(),
       if (_layers.contains(MapLayerId.events)) _loadEvents(),
+      if (_layers.contains(MapLayerId.heat)) _readHeat(),
     ]);
+  }
+
+  /// "Where you've run" is the signed-in runner's own; signed out, Heat is
+  /// everyone's.
+  HeatSource get _heatSource => _facets.heat == HeatSource.mine && _signedIn
+      ? HeatSource.mine
+      : HeatSource.popular;
+
+  Future<void> _readHeat() async {
+    final api = widget.apiClient;
+    if (api == null) return;
+    await _heat.read(api, _bounds, source: _heatSource, clubs: _facets.clubs);
+  }
+
+  /// Redraws on a Heat read. A failed or empty read of the runner's own
+  /// tracks raises the sheet's note into view; the first time the tracks
+  /// arrive the map frames them: they asked for their runs, wherever the
+  /// view was.
+  void _heatChanged() {
+    if (!mounted) return;
+    setState(() {});
+    if (_heatSource != HeatSource.mine) return;
+    final b = _heat.mine?.bounds;
+    if ((_heat.mineFailed || (_heat.mine != null && b == null)) &&
+        _sheet.isAttached &&
+        _sheet.size < MapBrowseSheet.listSize) {
+      _sheet.animateTo(MapBrowseSheet.listSize,
+          duration: AppMotion.brief, curve: AppMotion.curveStandard);
+    }
+    if (b == null || _mineFramed) return;
+    _mineFramed = true;
+    _frame([LatLng(b[0][1], b[0][0]), LatLng(b[1][1], b[1][0])]);
   }
 
   /// The view's public club events, one pin per club at its public point,
@@ -731,11 +769,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
         next.contains(MapLayerId.races);
     final eventsOn = !_layers.contains(MapLayerId.events) &&
         next.contains(MapLayerId.events);
+    final heatOn =
+        !_layers.contains(MapLayerId.heat) && next.contains(MapLayerId.heat);
     setState(() => _layers = next);
     _ensureCatalogues();
     if (routesOn) unawaited(_loadRoutes());
     if (racesOn) unawaited(_loadRaces());
     if (eventsOn) unawaited(_loadEvents());
+    if (heatOn) unawaited(_readHeat());
   }
 
   void _setFacets(MapFacets next) {
@@ -743,7 +784,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final reread = next.lens != _facets.lens || next.distance != _facets.distance;
     final officialChanged =
         (next.lens == 'official') != (_facets.lens == 'official');
+    final heatChanged = next.heat != _facets.heat || next.clubs != _facets.clubs;
     setState(() => _facets = next);
+    if (heatChanged && _layers.contains(MapLayerId.heat)) unawaited(_readHeat());
     if (reread && _layers.contains(MapLayerId.routes)) unawaited(_loadRoutes());
     if (officialChanged && _layers.contains(MapLayerId.races)) {
       unawaited(_loadRaces());
@@ -1051,7 +1094,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MapLayerId.races => l10n.exploreLayerRaces,
         MapLayerId.events => l10n.exploreLayerEvents,
         MapLayerId.segments => l10n.exploreLayerSegments,
-        MapLayerId.heat => id.name,
+        MapLayerId.heat => l10n.exploreLayerHeat,
       };
 
   String? _layerNote(AppLocalizations l10n, MapLayerId id) => switch (id) {
@@ -1060,7 +1103,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MapLayerId.races => l10n.exploreLayerRacesNote,
         MapLayerId.events => l10n.exploreLayerEventsNote,
         MapLayerId.segments => l10n.exploreLayerSegmentsNote,
-        MapLayerId.heat => null,
+        MapLayerId.heat => l10n.exploreLayerHeatNote,
       };
 
   /// The glyph a layer's pins and rows carry beside its colour, where the
@@ -1248,6 +1291,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     },
                   ),
               ]),
+            if (_layers.contains(MapLayerId.heat))
+              ExploreHeatFilters(
+                source: _heatSource,
+                clubs: _facets.clubs,
+                signedIn: _signedIn,
+                onSource: (source) {
+                  _setFacets(_facets.copyWith(heat: source));
+                  setSheet(() {});
+                },
+                onClubs: (on) {
+                  _setFacets(_facets.copyWith(clubs: on));
+                  setSheet(() {});
+                },
+              ),
           ],
         );
       },
@@ -1575,7 +1632,20 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ]),
         ],
     };
-    return [?locate, ...body];
+    final heat = _layers.contains(MapLayerId.heat) &&
+            _heatSource == HeatSource.mine &&
+            state != SheetState.selected
+        ? SliverToBoxAdapter(
+            child: ExploreHeatNote(
+              heat: _heat,
+              onRetry: () {
+                final api = widget.apiClient;
+                if (api != null) unawaited(_heat.loadMine(api));
+              },
+            ),
+          )
+        : null;
+    return [?locate, ?heat, ...body];
   }
 
   Widget _card(AppLocalizations l10n, ExploreItem item) {
@@ -1695,6 +1765,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
       ),
       children: [
         basemapTileLayer(urlTemplate: currentTileUrl(context)),
+        if (_layers.contains(MapLayerId.heat))
+          ...exploreHeatLayers(
+            _heat,
+            source: _heatSource,
+            clubs: _facets.clubs,
+            darkBasemap: darkBasemap,
+          ),
         if (selected != null && _selectedLine.length > 1)
           PolylineLayer(polylines: [
             Polyline(

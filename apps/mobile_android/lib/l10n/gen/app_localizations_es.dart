@@ -5372,6 +5372,22 @@ class AppLocalizationsEs extends AppLocalizations {
   String get heatmapLensShow => 'Mostrar';
 
   @override
+  String get exploreLayerHeat => 'Mapa de calor';
+
+  @override
+  String get exploreLayerHeatNote => 'Donde más se corre';
+
+  @override
+  String get exploreHeatSource => 'Calor de';
+
+  @override
+  String get exploreHeatPopular => 'Las rutas públicas de todos';
+
+  @override
+  String get exploreHeatClubsNote =>
+      'Clubes de running públicos, con el color del mapa de calor';
+
+  @override
   String get heatmapLensDistance => 'Distancia';
 
   @override
