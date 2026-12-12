@@ -3,7 +3,10 @@
 // Run: node --test scripts/parks/lib/line_corrections.test.mjs
 
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import test from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import { lapCourse, pathLengthM, toPoints, traceVia } from './course_geometry.mjs';
 import * as rules from './line_corrections.mjs';
@@ -276,4 +279,43 @@ test('a correction cannot move a node of a join, a connector or a realignment', 
 		);
 		assert.equal(correctGround({ ...line, ways, corrections: [entry({ from_m: 600, to_m: 800 })] }).applied.length, 1, 'clear of it by the taper');
 	}
+});
+
+test('a corrected line stays inside the pads the release re-score finds stored efforts by', () => {
+	// A stored effort's track ran within the matcher's tolerance of the old
+	// line, and every edge of the corrected line sits at most the largest
+	// shift from it, so the track is within their sum of the new line. The
+	// load's backfill admits a scored run by its extent against the line
+	// padded by `segment_backfill_runs`' pad, and the re-score only judges
+	// (and so only removes) an effort on a segment the run's padded extent
+	// finds as a candidate. Both pads must cover that sum, or a corrected
+	// course would keep efforts timed on the line it no longer has.
+	const root = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', '..', '..');
+	const backend = path.join(root, 'apps', 'backend', 'supabase');
+	const read = (/** @type {string} */ file) => fs.readFileSync(file, 'utf8');
+	const number = (/** @type {string} */ text, /** @type {RegExp} */ re, /** @type {string} */ what) => {
+		const m = text.match(re);
+		assert.ok(m, `${what} not found`);
+		return Number(m[1]);
+	};
+	const migrations = path.join(backend, 'migrations');
+	const latest = fs
+		.readdirSync(migrations)
+		.filter((f) => f.endsWith('.sql'))
+		.sort()
+		.filter((f) => read(path.join(migrations, f)).includes('function public.segment_backfill_runs('))
+		.pop();
+	assert.ok(latest, 'no migration defines segment_backfill_runs');
+	const backfillPadM = number(read(path.join(migrations, latest)), /pad_box\(private\.waypoints_box\(gs\.waypoints\),\s*(\d+)\)/, 'the backfill pad');
+	const fn = path.join(backend, 'functions');
+	const candidatePadM = number(read(path.join(fn, 'segment-match', 'lib.ts')), /export const CANDIDATE_PAD_M = (\d+);/, 'CANDIDATE_PAD_M');
+	assert.doesNotMatch(read(path.join(fn, 'segment-match', 'lib.ts')), /computeGlobalSegmentEfforts\([^)]*,[^)]*,/, 'the re-score uses the matcher\'s default tolerance');
+	const toleranceM = number(
+		read(path.join(fn, '_shared', 'segment_matcher.generated.js')),
+		/function computeGlobalSegmentEfforts\(track, segments, toleranceM = (\d+)\)/,
+		'the matcher tolerance',
+	);
+	const reach = rules.CORRECTION_MAX_SHIFT_M + toleranceM;
+	assert.ok(backfillPadM >= reach, `segment_backfill_runs pads ${backfillPadM} m, under the ${reach} m a corrected line can sit from a timed track`);
+	assert.ok(candidatePadM >= reach, `CANDIDATE_PAD_M is ${candidatePadM} m, under the ${reach} m a corrected line can sit from a timed track`);
 });
