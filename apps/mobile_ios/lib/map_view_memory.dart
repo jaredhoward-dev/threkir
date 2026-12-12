@@ -49,6 +49,9 @@ LatLng? newestRunStart(Iterable<Run> newestFirst) {
   return null;
 }
 
+/// The preferences key for where Explore was last left.
+const String kExploreViewKey = 'explore_last_view';
+
 /// The least zoom worth remembering: the world view a map opens on when it
 /// knows nothing is not a place the runner chose.
 const double kRememberedMinZoom = 4;

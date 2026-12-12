@@ -70,9 +70,6 @@ import 'public_route_screen.dart';
 import 'race_detail_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
 
-/// The preferences key for where Explore was last left.
-const String kExploreViewKey = 'explore_last_view';
-
 /// The layers this screen draws. The web page has five; Heat is still owed
 /// here, so the Filters sheet does not offer a switch that would draw nothing.
 const List<MapLayerId> exploreBuiltLayers = [

@@ -5,7 +5,6 @@ import 'package:latlong2/latlong.dart';
 import 'local_run_store.dart';
 import 'map_view_memory.dart';
 import 'quiet_location.dart';
-import 'screens/explore_screen.dart' show kExploreViewKey;
 
 typedef KnownPlace = ({double lat, double lng});
 
