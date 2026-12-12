@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
+import 'package:ui_kit/ui_kit.dart' show ReaderPlaceDot;
 
 import '../explore_viewport.dart' show ExplorePin, LatLngPoint, ViewBounds;
 import '../heatmap_clustering.dart';
@@ -26,6 +27,8 @@ class ExploreSegmentsMap extends StatefulWidget {
     required this.onMove,
     required this.onTap,
     this.selectedId,
+    this.reader,
+    this.claimed = false,
   });
 
   final MapController controller;
@@ -36,6 +39,14 @@ class ExploreSegmentsMap extends StatefulWidget {
   final void Function(ViewBounds bounds, LatLngPoint center) onMove;
   final void Function(List<ExplorePin> pins) onTap;
   final String? selectedId;
+
+  /// The reader's place once Locate has a fix, drawn as the blue dot with
+  /// its accuracy as a ring.
+  final ({LatLng at, double accuracyM})? reader;
+
+  /// The reader has moved the map through the page's controls, so the
+  /// catalogue landing later must not frame it.
+  final bool claimed;
 
   static const pickClusterMax = 6;
 
@@ -81,7 +92,7 @@ class _ExploreSegmentsMapState extends State<ExploreSegmentsMap> {
   }
 
   void _frame() {
-    if (!_ready || _framed || widget.pins.isEmpty) return;
+    if (!_ready || _framed || widget.claimed || widget.pins.isEmpty) return;
     _framed = true;
     final points = [for (final p in widget.pins) LatLng(p.lat, p.lng)];
     try {
@@ -114,6 +125,7 @@ class _ExploreSegmentsMapState extends State<ExploreSegmentsMap> {
     final darkBasemap = currentBasemapIsDark(context);
     final selected = widget.selectedId;
     final dim = selected != null;
+    final reader = widget.reader;
     return FlutterMap(
       key: const ValueKey('explore-segments-map'),
       mapController: widget.controller,
@@ -122,12 +134,16 @@ class _ExploreSegmentsMapState extends State<ExploreSegmentsMap> {
         initialCenter: const LatLng(20, 0),
         initialZoom: 2,
         minZoom: 2,
+        interactionOptions: const InteractionOptions(
+          flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+        ),
         onMapReady: () {
           _ready = true;
           _frame();
           _report();
         },
-        onPositionChanged: (_, _) {
+        onPositionChanged: (_, hasGesture) {
+          if (hasGesture) _framed = true;
           _debounce?.cancel();
           _debounce = Timer(const Duration(milliseconds: 200), _report);
         },
@@ -220,6 +236,38 @@ class _ExploreSegmentsMapState extends State<ExploreSegmentsMap> {
               ),
           ]);
         }),
+        if (reader != null)
+          IgnorePointer(
+            child: Stack(
+              children: [
+                if (reader.accuracyM > 0)
+                  CircleLayer(circles: [
+                    CircleMarker(
+                      point: reader.at,
+                      radius: reader.accuracyM,
+                      useRadiusInMeter: true,
+                      color: ReaderPlaceDot.dotColour.withValues(alpha: 0.15),
+                      borderColor:
+                          ReaderPlaceDot.dotColour.withValues(alpha: 0.4),
+                      borderStrokeWidth: 1,
+                    ),
+                  ]),
+                MarkerLayer(markers: [
+                  Marker(
+                    point: reader.at,
+                    width: 24,
+                    height: 24,
+                    child: Semantics(
+                      label: l10n.exploreYourPlace,
+                      excludeSemantics: true,
+                      child: const ReaderPlaceDot(
+                          key: ValueKey('segments-reader-place')),
+                    ),
+                  ),
+                ]),
+              ],
+            ),
+          ),
       ],
     );
   }
