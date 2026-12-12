@@ -287,7 +287,8 @@
 		if (!place) return;
 		saveState = 'saving';
 		try {
-			saved = await saveMyPlace(place.lat, place.lng, placeName);
+			saved = await saveMyPlace(place.lat, place.lng);
+			placeName = saved.label;
 			fromSaved = true;
 			saveState = 'saved';
 		} catch (e) {

@@ -49,3 +49,12 @@ test('the Collections page renders every saved-place control only under the gate
 		assert.ok(guarded(at), `${needle} renders with the server gate shut`);
 	}
 });
+
+test('the save sends no label, so a looked-up street address is never stored', () => {
+	const source = read('src/lib/parks/saved_place.ts');
+	assert.match(source, /export async function saveMyPlace\(lat: number, lng: number\): Promise<SavedPlace>/);
+	assert.match(source, /p_label: null,/);
+	const page = read('src/routes/collections/+page.svelte');
+	assert.match(page, /saveMyPlace\(place\.lat, place\.lng\)/);
+	assert.doesNotMatch(page, /saveMyPlace\([^)]*placeName/);
+});
