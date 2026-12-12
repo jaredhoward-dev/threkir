@@ -625,6 +625,9 @@ void main() {
           },
           search: search,
           onSearch: (_) {},
+          // A done card at the worst case too: the check beside a long
+          // name must not overflow (decisions § 2945).
+          ticked: const {'p1'},
         ),
       ));
       await _settle(tester);
@@ -1323,6 +1326,7 @@ void main() {
     Widget card({
       List<ParkCourseListing>? courses,
       required VoidCallback onTap,
+      bool done = false,
     }) =>
         _host(
           Scaffold(
@@ -1332,6 +1336,7 @@ void main() {
                   listing: _park(id: 'p1', name: 'Pocahontas State Park'),
                   courses: courses?.map(_summary).toList(),
                   onTap: onTap,
+                  done: done,
                 ),
               ],
             ),
@@ -1406,6 +1411,34 @@ void main() {
         ),
       );
       expect(find.bySemanticsLabel(RegExp('Map of')), findsNothing);
+      handle.dispose();
+    });
+
+    // Decisions § 2945: a done park's card carries a check after its name
+    // and is read as Done; never colour alone.
+    testWidgets("a done park's card carries a check and reads Done after "
+        'the name', (tester) async {
+      phoneView(tester);
+      final handle = tester.ensureSemantics();
+      await tester.pumpWidget(card(
+        courses: [_course(id: 'a', distanceM: 5000)],
+        onTap: () {},
+        done: true,
+      ));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('park-card-done-p1')), findsOneWidget);
+      expect(
+        find.bySemanticsLabel(
+            'Pocahontas State Park, Done, State park, 1 course · 5 km'),
+        findsOneWidget,
+      );
+      await tester.pumpWidget(card(
+        courses: [_course(id: 'a', distanceM: 5000)],
+        onTap: () {},
+      ));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('park-card-done-p1')), findsNothing);
+      expect(find.bySemanticsLabel(RegExp('Done')), findsNothing);
       handle.dispose();
     });
 

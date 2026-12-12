@@ -7,7 +7,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/parks_screen.dart'
-    show ParksScreen, parksViewSheetSlivers;
+    show ParksListScreen, ParksScreen, parksViewSheetSlivers;
 import '../lib/widgets/error_state.dart' show AppErrorState;
 import '../lib/widgets/park_course_map.dart' show ParkMapPin;
 import 'supabase_test_init.dart';
@@ -149,6 +149,39 @@ void main() {
           findsOneWidget);
       expect(find.byKey(const ValueKey('parks-sheet-park-done-p2')),
           findsNothing);
+      await _unmount(tester);
+    });
+
+    // Decisions § 2945: the same set ticks the map's pins and, through
+    // ParksListScreen, the full list's cards.
+    testWidgets("a done park's map pin carries the check and is read as Done",
+        (tester) async {
+      final semantics = tester.ensureSemantics();
+      final api = _Api(ticked: ['p1']);
+      await _pumpScreen(tester, api);
+      expect(find.byKey(const ValueKey('parks-map-pin-done-p1')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('parks-map-pin-done-p2')),
+          findsNothing);
+      expect(find.bySemanticsLabel(RegExp(r'^Pocahontas, .*Done$')),
+          findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp(r'^Douthat.*Done')), findsNothing);
+      semantics.dispose();
+      await _unmount(tester);
+    });
+
+    testWidgets("Full list ticks a done park's card from the same read",
+        (tester) async {
+      final api = _Api(ticked: ['p1']);
+      await _pumpScreen(tester, api);
+      await tester.tap(find.byKey(const Key('parks-full-list')));
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+      expect(find.byType(ParksListScreen), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-card-done-p1')), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-card-done-p2')), findsNothing);
+      expect(api.tickReads, 1);
       await _unmount(tester);
     });
 
