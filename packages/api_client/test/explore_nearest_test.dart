@@ -5,8 +5,8 @@ import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
 
-/// `fetchExploreNearest` asks `explore_nearest` for the closest route and race
-/// to a point (issue #1558): every argument reaches the RPC under its name, a
+/// `fetchExploreNearest` asks `explore_nearest` for the closest route, race
+/// and club event to a point (issues #1558, #1596): every argument reaches the RPC under its name, a
 /// row becomes a typed hit, and a failed read is thrown rather than read as
 /// "nothing near". The fake sits at the http boundary; the PostgREST builders
 /// and ApiClient above it are real.
@@ -90,6 +90,34 @@ void main() {
     expect(sent['p_filter'], 'official');
     expect(sent['p_dist_min'], 5000);
     expect(sent['p_dist_max'], 10000);
+  });
+
+  test('asks for club events alongside routes and races, and types an events '
+      'row (#1596)', () async {
+    fake.body = [
+      {
+        'layer': 'events',
+        'id': 'ev1',
+        'name': 'Saturday long run',
+        'lng': -77.45,
+        'lat': 37.52,
+        'distance_m': 640,
+      },
+    ];
+    final hits = await api.fetchExploreNearest(
+      lat: 37.5,
+      lng: -77.5,
+      layers: const ['routes', 'races', 'events'],
+    );
+    final sent = jsonDecode(fake.bodies.single) as Map<String, dynamic>;
+    expect(sent['p_layers'], ['routes', 'races', 'events']);
+    final hit = hits.single;
+    expect(hit.layer, 'events');
+    expect(hit.id, 'ev1');
+    expect(hit.name, 'Saturday long run');
+    expect(hit.lat, 37.52);
+    expect(hit.lng, -77.45);
+    expect(hit.distanceM, 640);
   });
 
   test('defaults to both layers, the Popular lens and no length range',
