@@ -15,6 +15,7 @@ import '../live_course_timing.dart'
 import '../map_tile_readiness.dart';
 import '../pre_run_status.dart';
 import '../preferences.dart' show UnitFormat;
+import '../screens/run_glance_map_screen.dart';
 import 'live_run_map.dart';
 
 /// How often the page re-reads location services and permissions while it
@@ -43,6 +44,10 @@ const Duration kPreRunRecheckInterval = Duration(seconds: 5);
 /// The idle map frames the runner and a followed course's start together
 /// up to this far apart; further off, the chip alone says how far.
 const double kPreRunStartInViewM = 5000;
+
+/// The map credit's strip at the foot of the glance: its 24 dp tap floor and
+/// the 4 dp under it (map_attribution.dart).
+const double _creditStripHeight = 28;
 
 class PreRunStatusSliver extends StatefulWidget {
   const PreRunStatusSliver({
@@ -116,6 +121,9 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
   BasemapHealth _tiles = BasemapHealth();
   int _mapGeneration = 0;
 
+  /// What the glance shows, for the full-screen map opened from it.
+  final ValueNotifier<RunGlanceView?> _glance = ValueNotifier(null);
+
   @override
   void initState() {
     super.initState();
@@ -169,6 +177,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     _stop();
     _tiles.removeListener(_onTiles);
     _tiles.dispose();
+    _glance.dispose();
     super.dispose();
   }
 
@@ -421,6 +430,34 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     );
   }
 
+  void _publishGlance(RunGlanceView view) {
+    if (_glance.value == view) return;
+    // After the frame: the opened map listens from another route, which
+    // cannot be marked dirty while this one builds.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _glance.value = view;
+    });
+  }
+
+  void _lookAround(RunGlanceView view) {
+    // Opening the larger map is an extra: a failure leaves the Run page, and
+    // its Start, as they were.
+    try {
+      _glance.value = view;
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) => RunGlanceMapScreen(
+          view: _glance,
+          plannedRoute: widget.plannedRoute,
+          offlinePackRouteId: widget.offlinePackRouteId,
+          courseBoxes: widget.courseBoxes,
+          courseWalkIn: widget.courseWalkIn,
+        ),
+      ));
+    } catch (e) {
+      debugPrint('PreRunStatusSliver look around failed: $e');
+    }
+  }
+
   Widget _mapStage(BuildContext context, AppLocalizations l10n, PreRunGps gps,
       Position position) {
     final accuracy = _fix?.accuracy;
@@ -455,6 +492,15 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     };
     final startInView =
         approach is CourseToStart && approach.metres <= kPreRunStartInViewM;
+    final RunGlanceView view = (
+      lat: position.latitude,
+      lng: position.longitude,
+      current: current,
+      weak: gps == PreRunGps.weak,
+      keepInView:
+          startInView ? (lat: boxes!.start.lat, lng: boxes.start.lng) : null,
+    );
+    _publishGlance(view);
     return _StageFrame(
       child: Stack(
         children: [
@@ -475,6 +521,22 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               tileHealth: _tiles,
               coarsePosition: !current,
               weakPosition: gps == PreRunGps.weak,
+            ),
+          ),
+          // Over the map, because flutter_map's own tap recogniser beats a
+          // detector wrapped around it. It stops above the credit line, whose
+          // links must stay tappable; the chip below is the same action
+          // there and for a screen reader.
+          Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            bottom: _creditStripHeight,
+            child: GestureDetector(
+              key: const ValueKey('pre-run-map-tap'),
+              behavior: HitTestBehavior.opaque,
+              excludeFromSemantics: true,
+              onTap: () => _lookAround(view),
             ),
           ),
           Positioned(
@@ -507,6 +569,17 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               ],
             ),
           ),
+          if (!_tiles.unavailable)
+            PositionedDirectional(
+              end: AppSpace.sm,
+              bottom: AppSpace.sm,
+              child: ActionChip(
+                key: const ValueKey('pre-run-look-around'),
+                onPressed: () => _lookAround(view),
+                avatar: const Icon(Icons.open_in_full, size: 18),
+                label: Text(l10n.parksMapLookAround),
+              ),
+            ),
           if (_tiles.unavailable)
             Positioned(
               key: const ValueKey('pre-run-map-failed'),

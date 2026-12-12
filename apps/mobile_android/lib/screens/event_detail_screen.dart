@@ -2324,6 +2324,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               padding: const EdgeInsets.only(bottom: 8),
               child: CourseLinesMap(
                 key: Key('course-lines-map-${c.id}'),
+                title: c.name,
                 start: start,
                 finish: finish,
               ),

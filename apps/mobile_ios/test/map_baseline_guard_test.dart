@@ -54,18 +54,25 @@ const _maps = <String, _MapSite>{
   'lib/widgets/course_lines_map.dart::CourseLinesMap': _MapSite(
     still: (
       why: "an event's start and finish lines, a 160 dp glance inside the "
-          'scrolling event page; nothing opens a larger map',
-      opener: null,
-      owed: '#1558, the mobile tool maps owed in explore_map.md § Page list',
+          'scrolling event page',
+      opener: 'the Look around chip, and a tap anywhere on the map, push '
+          'CourseLinesMapScreen: the same lines full screen with pan, pinch, '
+          'the zoom pair and Whole course',
+      owed: null,
     ),
   ),
+  'lib/screens/course_lines_map_screen.dart::_CourseLinesMapScreenState':
+      _MapSite(),
   'lib/widgets/live_run_map.dart::_LiveRunMapState': _MapSite(
     still: (
       why: 'with interactive: false it is the idle Run page\'s glance at the '
           'planned route and the fix (pre_run_status.dart), under which the '
           'page scrolls; every other host builds it with gestures',
-      opener: null,
-      owed: '#1558, the mobile tool maps owed in explore_map.md § Page list',
+      opener: 'the Look around chip, and a tap on the glance above its '
+          'credit line, push RunGlanceMapScreen: the same place, route and '
+          'course boxes on a LiveRunMap with gestures and the control stack '
+          '(Re-centre and the zoom pair), following the Run page\'s fixes',
+      owed: null,
     ),
   ),
   'lib/screens/park_course_map_screen.dart::_ParkCourseMapScreenState':
@@ -265,6 +272,7 @@ void main() {
       'lib/screens/run_heatmap_screen.dart': (locate: false, map: null),
       'lib/screens/privacy_zones_screen.dart': (locate: true, map: null),
       'lib/screens/route_builder_screen.dart': (locate: true, map: null),
+      'lib/screens/course_lines_map_screen.dart': (locate: false, map: null),
     };
     final problems = <String>[];
     for (final e in onTheStack.entries) {
@@ -318,6 +326,7 @@ void main() {
     const viaLiveRunMap = [
       ('lib/screens/live_spectator_screen.dart', 'controlStack: true'),
       ('lib/screens/run_screen.dart', 'controlStack: !isCountdown'),
+      ('lib/screens/run_glance_map_screen.dart', 'controlStack: true'),
       (
         'lib/screens/run_screen.dart',
         'LiveRunMap(track: track, followRunner: false)',

@@ -16,6 +16,7 @@ import 'package:permission_handler/permission_handler.dart' as ph;
 import '../lib/gate_crossing.dart' show Gate;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/pre_run_status.dart';
+import '../lib/screens/run_glance_map_screen.dart';
 import '../lib/tile_cache.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/pre_run_status.dart';
@@ -307,6 +308,92 @@ void main() {
       expect(find.byType(LiveRunMap), findsNothing);
       expect(find.byType(CircularProgressIndicator), findsNothing);
       expect(probe.listening, isTrue);
+    });
+
+    // #1558: the glance takes no gestures, so one tap opens the same place
+    // on a map that does, and the Run page keeps feeding it fixes.
+    Future<void> settleRoute(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    Future<void> unmount(WidgetTester tester) async {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
+    }
+
+    LiveRunMap fullMap(WidgetTester tester) => tester.widget<LiveRunMap>(
+        find.byKey(const ValueKey('run-glance-full-map')));
+
+    testWidgets('the Look around chip opens the glance on a movable map that '
+        'follows new fixes, and back returns to the Run page', (tester) async {
+      final probe = _FakeProbe();
+      await _pump(tester, probe);
+      probe.emit(_position());
+      await _settleChecks(tester);
+      final chip = find.byKey(const ValueKey('pre-run-look-around'));
+      expect(find.text(_l10n.parksMapLookAround), findsOneWidget);
+      expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+      await tester.tap(chip);
+      await settleRoute(tester);
+
+      expect(find.byType(RunGlanceMapScreen), findsOneWidget);
+      var map = fullMap(tester);
+      expect(map.interactive, isTrue);
+      expect(map.controlStack, isTrue);
+      expect(map.currentPosition!.lat, 37.42);
+      expect(map.coarsePosition, isFalse);
+      expect(find.byKey(const ValueKey('live-run-map-zoom-in')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('live-run-map-zoom-out')),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('live-run-map-recentre')),
+          findsOneWidget);
+
+      final inner = find.descendant(
+          of: find.byKey(const ValueKey('run-glance-full-map')),
+          matching: find.byType(FlutterMap));
+      MapCamera camera() =>
+          tester.widget<FlutterMap>(inner).mapController!.camera;
+      final framed = camera();
+      await tester.drag(inner, const Offset(-120, 60));
+      await tester.pump();
+      expect(camera().center.longitude,
+          isNot(closeTo(framed.center.longitude, 1e-9)));
+      await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-out')));
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(camera().zoom, lessThan(framed.zoom));
+
+      expect(probe.listening, isTrue,
+          reason: 'the Run page under the map keeps reading fixes');
+      probe.emit(_position(lat: 37.43));
+      await _settleChecks(tester);
+      map = fullMap(tester);
+      expect(map.currentPosition!.lat, 37.43);
+
+      await tester.pageBack();
+      await settleRoute(tester);
+      expect(find.byType(RunGlanceMapScreen), findsNothing);
+      expect(chip, findsOneWidget);
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).interactive,
+          isFalse);
+      await unmount(tester);
+    });
+
+    testWidgets('a tap on the glance opens the movable map; a tap on the '
+        'credit line does not', (tester) async {
+      final probe = _FakeProbe()..lastKnown = _position();
+      await _pump(tester, probe);
+      final stage = tester.getRect(find.byType(LiveRunMap));
+      await tester.tapAt(stage.bottomLeft + const Offset(8, -8));
+      await settleRoute(tester);
+      expect(find.byType(RunGlanceMapScreen), findsNothing);
+      await tester.tapAt(stage.center);
+      await settleRoute(tester);
+      expect(find.byType(RunGlanceMapScreen), findsOneWidget);
+      expect(fullMap(tester).coarsePosition, isTrue,
+          reason: 'a cached place stays marked as not current');
+      await unmount(tester);
     });
 
     testWidgets('the last known place shows the map while still searching',
