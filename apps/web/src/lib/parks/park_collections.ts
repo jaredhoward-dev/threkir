@@ -1,4 +1,6 @@
 import { haversineMetres } from '#lib/geo/haversine.ts';
+import type { PlaceBias } from '#lib/routes/geocoding_math.ts';
+import { coursePlaceBias, placesNearCourses } from './course_place_search.ts';
 
 /// A collection's membership and progress on the client (issue #1586 S4,
 /// decisions § 2901). What a collection ticks is a park UNIT, not a `parks`
@@ -157,4 +159,36 @@ export function parksNear<P extends UnitPark>(
 		if (d <= limit) out.push({ park, distanceM: d });
 	}
 	return out.sort((a, b) => a.distanceM - b.distanceM);
+}
+
+/** Where the catalogue's parks are, for ranking and filtering looked-up places. */
+export function parkPoints(parks: readonly UnitPark[]): { lat: number; lng: number }[] {
+	const out: { lat: number; lng: number }[] = [];
+	for (const park of parks) {
+		if (park.centroid_lat == null || park.centroid_lng == null) continue;
+		out.push({ lat: park.centroid_lat, lng: park.centroid_lng });
+	}
+	return out;
+}
+
+/**
+ * The places Parks near you offers for a search: the looked-up places that
+ * have a park within reach, in the provider's order (the Courses view's own
+ * rule, decisions § 2591). The place picked is kept in the page only, so
+ * nothing about it is stored (issue #1586 S4).
+ */
+export function nearYouPlaces<P extends { lat: number; lng: number; name: string }>(
+	places: readonly P[],
+	parks: readonly UnitPark[],
+): P[] {
+	return placesNearCourses(places, parkPoints(parks));
+}
+
+/** The bias Parks near you looks places up with: the parks' countries and centre. */
+export function nearYouPlaceBias(parks: readonly UnitPark[], locale?: string | null): PlaceBias {
+	return coursePlaceBias(
+		parks.map((p) => p.region_code),
+		parkPoints(parks),
+		locale,
+	);
 }
