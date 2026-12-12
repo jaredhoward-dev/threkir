@@ -42,6 +42,15 @@ const DRAWS_OWN_CHROME: Record<string, string> = {};
 /// and the credit lifted above what the sheet covers.
 const ON_THE_SHEET = ['lib/components/MapBrowsePage.svelte', 'routes/live/[id]/+page.svelte'];
 
+/// Tool maps the sheet does not fit, each with the reason
+/// (docs/features/explore_map.md § Page list).
+const NO_SHEET: Record<string, string> = {
+	'lib/components/RouteBuilder.svelte':
+		"the builder's panel is the /routes/new form column (name, draw and generate controls, coordinates, the point list, Save), beside the map in a split pane and under it on a phone, never over it; a sheet over the canvas would cover the line being drawn",
+	'lib/components/PrivacyZonePicker.svelte':
+		'a map framed inside the settings form, with its radius and Save rows in the form under it; nothing floats over the map',
+};
+
 /// Maps that keep MapLibre's own control group, each with the reason.
 const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
 	'lib/components/RunMap.svelte':
@@ -177,4 +186,14 @@ test("the live page's runner, stats and cards are the sheet's content, not block
 		'every move to the runner centres them above the sheet; jumpTo takes no offset',
 	);
 	assert.ok(markup.indexOf('class="live-map-wrap"') < open, 'the map pane comes first, as on the template');
+});
+
+test('a tool map the sheet does not fit says why, and the list is live', () => {
+	for (const [path, reason] of Object.entries(NO_SHEET)) {
+		const source = byPath.get(path);
+		assert.ok(source, `${path} is listed but missing; drop it from NO_SHEET`);
+		assert.ok(reason.length > 40, `${path} needs a reason`);
+		assert.ok(ON_THE_STACK.includes(path) && !ON_THE_SHEET.includes(path), `${path} is listed twice`);
+		assert.doesNotMatch(source, /<MapSheet\b/, `${path} renders MapSheet now; move it to ON_THE_SHEET`);
+	}
 });
