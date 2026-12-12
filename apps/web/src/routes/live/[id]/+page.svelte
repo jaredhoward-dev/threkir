@@ -1245,6 +1245,7 @@
 			gripLabel={sheetOpen ? m('exploreMap.backToMap') : m('live.liveStatsAria')}
 			ongrip={() => (sheetOpen = !sheetOpen)}
 			bind:cover={sheetCover}
+			peekMax="45%"
 		>
 		<div class="live-strip">
 			<div class="live-runner">
@@ -2020,7 +2021,6 @@
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
 		min-height: 0;
-		--sheet-peek-max: 45%;
 	}
 	.live-map-wrap {
 		position: relative;
