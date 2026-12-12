@@ -180,7 +180,11 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
         _claimed = true;
         _reader = (at: at, accuracyM: pos.accuracy);
       });
-      _map.move(at, _map.camera.zoom < _locateZoom ? _locateZoom : _map.camera.zoom);
+      try {
+        _map.move(at, _map.camera.zoom < _locateZoom ? _locateZoom : _map.camera.zoom);
+      } catch (e) {
+        debugPrint('explore segments: camera move failed: $e');
+      }
     } catch (e) {
       debugPrint('explore segments: locate failed: $e');
       if (mounted) {

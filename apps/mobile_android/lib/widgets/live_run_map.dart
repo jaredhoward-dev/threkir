@@ -1251,7 +1251,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       return;
     }
     setState(() => _userPanned = true);
-    final z = (camera.zoom + delta).clamp(2, 19).toDouble();
+    final z = (camera.zoom + delta).clamp(3, 22).toDouble();
     _followZoom = _clampFollowZoom(z);
     _mapController.move(camera.center, z);
   }

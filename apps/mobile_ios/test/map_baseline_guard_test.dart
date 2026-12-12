@@ -365,7 +365,9 @@ void main() {
     }
     for (final (path, flag) in viaLiveRunMap) {
       final code = _code(File(path).readAsStringSync());
-      if (!code.contains(flag)) {
+      if (!code.contains(flag) ||
+          (flag == 'followRunner: false' &&
+              code.contains('interactive: false'))) {
         problems.add('$path: its LiveRunMap is off the control stack');
       }
     }
