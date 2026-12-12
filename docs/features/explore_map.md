@@ -112,7 +112,7 @@ admits anon).
 | Routes | `discoverable_routes_in_bbox` per view, with the lens and the distance range, at most 100 ("100+" when full) | coral start pins, clustered | `/routes/[id]`; signed in, the card saves the route |
 | Park courses | `fetchParks` + `fetchAllParkCourses` once | the parks map's own markers: grouped by place, count bubbles (`groupByPlace`, decisions § 2875) | the park page |
 | Races | `upcoming_races_in_bbox` per view | violet pins, clustered | `/races/[id]` |
-| Club events | `public_events_in_bbox` per view (security invoker, anon-safe; issue #1596) | magenta pins at the **club's** public point, one per club, clustered; grouped by `groupClubEvents` (`lib/explore/club_events.ts`), a series as its next occurrence on its own clock | the card lists the club's upcoming public events, soonest first (at most five), each opening `/clubs/[slug]/events/[id]`; the card's button opens the club page |
+| Club events | `public_events_in_bbox` per view (security invoker, anon-safe; issue #1596) | magenta pins at the **club's** public point, one per club, clustered; grouped by `groupClubEvents` (`lib/explore/club_events.ts`), a series as its next occurrence on its own clock, skipping an occurrence called off (`cancelled_starts`) | the card lists the club's upcoming public events, soonest first (at most five), each opening `/clubs/[slug]/events/[id]`; the card's button opens the club page |
 | Segments | `fetchGlobalSegmentSummaries` once (previews only) | cyan start pins; the selected one's preview line | `/segments/[id]` |
 | Heat | `heatmap_points_in_bbox` per view, or signed in "Where you've run" (the runner's own tracks, `lib/explore/personal_heat.ts`); club pins (`clubs_in_bbox`) when on | a heatmap layer on the personal-heatmap ramp; own tracks fade into lines close in; club pins in the Heat colour | a club's page |
 
@@ -128,7 +128,7 @@ link; `onready` hands the map over), with the other layers painted onto it by
 
 **Facets.** Routes: the lens (`?route_lens=`, not `?lens=` because the icon-font scanner reads a quoted `'lens'` as an icon; Popular by default; Friends only signed in), distance (`?distance=`) and surface (`?surface=`), the last two also narrowing Segments. Heat: the source (`?heat=mine`, signed in only) and club pins (`?clubs=1`). Each group shows only while its layer is on. The list sorts by nearest to the map's centre, most run or name (`?sort=`).
 
-**Empty view.** The closest item per layer with its distance: parks and segments from the loaded catalogues, routes and races from `explore_nearest` (migration `20280126100000`, same visibility and lens as the viewport reads), and "Build a route here", which opens `/routes/new?at=lat,lng,zoom`. Club events have no closest row yet: `explore_nearest` has no events arm (owed, issue #1596).
+**Empty view.** The closest item per layer with its distance: parks and segments from the loaded catalogues, routes, races and club events from `explore_nearest` (migration `20280126100000`, same visibility and lens as the viewport reads; the events arm since `20280202130000`, asked for only while the Events layer is on, names the closest public club with an upcoming public event not called off, at the club's public point), and "Build a route here", which opens `/routes/new?at=lat,lng,zoom`.
 
 **Club events (issue #1596, decisions § 2955).** Off by default: club supply is thin today (most views would hold no event), and the default map stays Routes and Park courses. A meeting point is never read; the pin, the bbox test and any distance are the club's public `location_point`. Public, not shadow-hidden clubs and public events only, and the read works signed out. The search narrows the layer by club name or event title. The phone draws the same layer (`explore_screen.dart`, `club_events_layer.dart`), with the event time on the reader's clock where web shows it on the event's own.
 
@@ -172,5 +172,5 @@ redirect (Page list below).
   stack, the lens and distance sent to the server, "100+", search anywhere
   with save, sort, Heat's source and club pins, and the empty view's server
   nearest and "Build a route here" in the same `page.spec.ts`.
-- pgtap: `apps/backend/supabase/tests/explore_nearest_test.sql`, `public_events_in_bbox_test.sql` (the Events layer's visibility).
+- pgtap: `apps/backend/supabase/tests/explore_nearest_test.sql`, `explore_nearest_events_test.sql` (the closest club event: visibility, cancelled dates, never the meeting point), `public_events_in_bbox_test.sql` (the Events layer's visibility and cancelled occurrences).
 - Club events: `apps/web/src/lib/explore/club_events.test.ts`, `apps/mobile_android/test/club_events_layer_test.dart`, the Events widget test in `explore_screen_test.dart`, and the Events case in `tests-e2e/explore/page.spec.ts`.
