@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
 import '../course_gates.dart' show CourseGate, gateArrowTip, gateLineEnds, offsetPoint, GatePoint;
 import '../l10n/gen/app_localizations.dart';
+import '../screens/course_lines_map_screen.dart';
 import 'live_run_map.dart'
     show basemapTileLayer, basemapVoidColour, currentBasemapIsDark, currentTileUrl;
 import 'map_attribution.dart';
@@ -81,41 +82,74 @@ List<Widget> courseGateLayers({
   ];
 }
 
-/// A compact, non-interactive map of one course's start and finish lines.
-/// It draws the lines only, never the route: a racer reads the course row,
-/// not a route they may not own (decisions § 1845).
+/// What a lines map says it is, by which lines the course has.
+String courseLinesMapLabel(
+        AppLocalizations l10n, CourseGate? start, CourseGate? finish) =>
+    start != null && finish != null
+        ? l10n.eventCourseLinesMapBoth
+        : start != null
+            ? l10n.eventCourseLinesMapStart
+            : l10n.eventCourseLinesMapFinish;
+
+/// The view that holds every line and the finish arrow, for the event page's
+/// map and the full-screen one alike.
+CameraFit courseLinesFit(CourseGate? start, CourseGate? finish) =>
+    CameraFit.coordinates(
+      coordinates: [
+        for (final g in [?start, ?finish]) ...[
+          _ll(gateLineEnds(g).$1),
+          _ll(gateLineEnds(g).$2),
+          _ll(gateArrowTip(g)),
+        ],
+      ],
+      padding: const EdgeInsets.all(28),
+      maxZoom: 18,
+    );
+
+/// A compact map of one course's start and finish lines. The page scrolls
+/// past it under one finger, so it takes no pan or pinch; its Look around
+/// chip, or a tap anywhere on it, opens the same lines on a full-screen map
+/// that does ([CourseLinesMapScreen]). It draws the lines only, never the
+/// route: a racer reads the course row, not a route they may not own
+/// (decisions § 1845).
 class CourseLinesMap extends StatelessWidget {
   const CourseLinesMap({
     super.key,
+    required this.title,
     required this.start,
     required this.finish,
     this.height = 160,
   });
 
+  /// The course's name, the full-screen map's title.
+  final String title;
   final CourseGate? start;
   final CourseGate? finish;
   final double height;
 
+  void _lookAround(BuildContext context) {
+    // Opening the larger map is an extra: a failure leaves the event page as
+    // it was.
+    try {
+      Navigator.of(context).push(MaterialPageRoute<void>(
+        builder: (_) =>
+            CourseLinesMapScreen(title: title, start: start, finish: finish),
+      ));
+    } catch (e) {
+      debugPrint('CourseLinesMap look around failed: $e');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final gates = [?start, ?finish];
-    if (gates.isEmpty) return const SizedBox.shrink();
+    if (start == null && finish == null) return const SizedBox.shrink();
     final darkBasemap = currentBasemapIsDark(context);
-    final points = <LatLng>[
-      for (final g in gates) ...[
-        _ll(gateLineEnds(g).$1),
-        _ll(gateLineEnds(g).$2),
-        _ll(gateArrowTip(g)),
-      ],
-    ];
     final l10n = AppLocalizations.of(context);
-    // semantics-children: the map's credit line keeps its own node
+    // semantics-children: the map's credit line and its Look around chip
+    // keep their own nodes
     return Semantics(
-      label: start != null && finish != null
-          ? l10n.eventCourseLinesMapBoth
-          : start != null
-              ? l10n.eventCourseLinesMapStart
-              : l10n.eventCourseLinesMapFinish,
+      container: true,
+      label: courseLinesMapLabel(l10n, start, finish),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(12),
         child: SizedBox(
@@ -123,18 +157,27 @@ class CourseLinesMap extends StatelessWidget {
           child: FlutterMap(
             options: MapOptions(
               backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
-              initialCameraFit: CameraFit.coordinates(
-                coordinates: points,
-                padding: const EdgeInsets.all(28),
-                maxZoom: 18,
-              ),
+              initialCameraFit: courseLinesFit(start, finish),
               interactionOptions:
                   const InteractionOptions(flags: InteractiveFlag.none),
+              onTap: (_, __) => _lookAround(context),
             ),
             children: [
               basemapTileLayer(urlTemplate: currentTileUrl(context)),
               ...courseGateLayers(
                   start: start, finish: finish, darkBasemap: darkBasemap),
+              Align(
+                alignment: AlignmentDirectional.bottomEnd,
+                child: Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: ActionChip(
+                    key: const ValueKey('course-lines-look-around'),
+                    onPressed: () => _lookAround(context),
+                    avatar: const Icon(Icons.open_in_full, size: 18),
+                    label: Text(l10n.parksMapLookAround),
+                  ),
+                ),
+              ),
               MapAttribution(darkBasemap: darkBasemap),
             ],
           ),
