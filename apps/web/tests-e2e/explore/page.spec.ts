@@ -291,6 +291,58 @@ test.describe('Explore does what the old map pages did', () => {
 		await expect(list.locator('.row-name').first()).toHaveText('Zed loop');
 	});
 
+	test('the Events layer is off by default; on, a club pin lists its upcoming events and each opens its page (issue #1596)', async ({
+		page,
+	}) => {
+		const CLUB_ID = '0e590000-0000-4000-8000-000000000001';
+		const reads: string[] = [];
+		page.on('request', (r) => {
+			if (r.url().includes('/rpc/public_events_in_bbox')) reads.push(r.url());
+		});
+		await page.route('**/rest/v1/rpc/public_events_in_bbox*', (route) =>
+			route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify(
+					[
+						{ id: '0e590000-0000-4000-8000-0000000000e1', title: 'Saturday long run', recurrence_freq: 'weekly', recurrence_byday: ['SA'], starts_at: '2025-12-06T13:00:00Z' },
+						{ id: '0e590000-0000-4000-8000-0000000000e2', title: 'Track night', recurrence_freq: null, recurrence_byday: null, starts_at: new Date(Date.now() + 2 * 86_400_000).toISOString() },
+					].map((e) => ({
+						...e,
+						category: 'run',
+						timezone: 'America/New_York',
+						duration_min: 60,
+						recurrence_until: null,
+						recurrence_count: null,
+						club_id: CLUB_ID,
+						club_name: 'E2E Riverside Runners',
+						club_slug: 'e2e-riverside',
+						lat: LAT + 0.005,
+						lng: LNG,
+					})),
+				),
+			}),
+		);
+		await page.goto('/explore');
+		await page.getByTestId('explore-filters-toggle').click();
+		await expect(page.getByTestId('explore-layer-events')).not.toBeChecked();
+		expect(reads).toHaveLength(0);
+		await page.goto('/explore?show=events&view=list');
+		const row = page.getByTestId(`explore-row-events-${CLUB_ID}`);
+		await expect(row).toBeVisible({ timeout: 15_000 });
+		await expect(row).toContainText('2 events');
+		await row.click();
+		const events = page.getByTestId('explore-card-events');
+		await expect(events.getByRole('link')).toHaveCount(2);
+		await expect(page.getByTestId('explore-card-event-0e590000-0000-4000-8000-0000000000e1')).toHaveAttribute(
+			'href',
+			'/clubs/e2e-riverside/events/0e590000-0000-4000-8000-0000000000e1',
+		);
+		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', '/clubs/e2e-riverside');
+		await page.reload();
+		await expect(page).toHaveURL(/show=events/);
+	});
+
 	test('Heat offers "Where you\'ve run" when signed in, and club pins', async ({ page }) => {
 		const clubReads: string[] = [];
 		page.on('request', (r) => {

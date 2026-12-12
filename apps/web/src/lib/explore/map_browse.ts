@@ -10,11 +10,11 @@ import { compareFoldedNames } from '#lib/segments/catalogue_browse.ts';
 import { haversineMetres } from '#lib/geo/haversine.ts';
 import type { DistanceBucket, ExploreSort } from '#lib/routes/explore_viewport.ts';
 
-export type MapLayerId = 'routes' | 'parks' | 'races' | 'segments' | 'heat';
+export type MapLayerId = 'routes' | 'parks' | 'races' | 'events' | 'segments' | 'heat';
 
 /** Every layer, in the order the Filters sheet lists them and the summary
  *  names them. */
-export const MAP_LAYERS: readonly MapLayerId[] = ['routes', 'parks', 'races', 'segments', 'heat'];
+export const MAP_LAYERS: readonly MapLayerId[] = ['routes', 'parks', 'races', 'events', 'segments', 'heat'];
 
 /** What Explore shows when the URL names no layers. */
 export const DEFAULT_LAYERS: readonly MapLayerId[] = ['routes', 'parks'];

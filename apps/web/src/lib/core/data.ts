@@ -44,6 +44,7 @@ import {
 import { probeSaysConfigured } from './provider_probe';
 import { loadSettings, effective } from '../settings/settings';
 import type { Modality } from '../settings/modality_visibility';
+import type { ClubEventRow } from '../explore/club_events';
 import {
 	audienceColumns,
 	levelRevokesGrants,
@@ -10629,6 +10630,34 @@ export async function fetchUpcomingRacesInBbox(bbox: {
 	}
 	if (!data) return [];
 	return data as UpcomingRacePin[];
+}
+
+/// Public events of public clubs whose public point is inside the viewport
+/// bbox, for Explore's Events layer (`public_events_in_bbox`, migration
+/// 20280202120000, security invoker and anon-safe). Each row is pinned at the
+/// club's point; the meeting point is never returned. A recurring series
+/// comes back as its definition, for `groupClubEvents` to expand.
+export async function fetchPublicEventsInBbox(bbox: {
+	minLng: number;
+	minLat: number;
+	maxLng: number;
+	maxLat: number;
+}): Promise<ClubEventRow[]> {
+	const { data, error } = await supabase.rpc(
+		'public_events_in_bbox',
+		{
+			p_min_lng: bbox.minLng,
+			p_min_lat: bbox.minLat,
+			p_max_lng: bbox.maxLng,
+			p_max_lat: bbox.maxLat,
+		},
+		{ get: true },
+	);
+	if (error) {
+		console.warn('fetchPublicEventsInBbox failed', error);
+		throw dbError(error);
+	}
+	return (data ?? []) as ClubEventRow[];
 }
 
 /// The closest route and the closest race to a point, for Explore's empty

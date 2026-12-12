@@ -255,7 +255,7 @@ export function mapLabelHalo(darkBasemap: boolean): string {
 /// and the dot beside its switch in the Filters sheet, so the sheet's key and
 /// the map agree. Every one is a rung already held to the floor above.
 export function mapLayerColour(
-	layer: 'routes' | 'parks' | 'races' | 'segments' | 'heat',
+	layer: 'routes' | 'parks' | 'races' | 'events' | 'segments' | 'heat',
 	darkBasemap: boolean,
 ): string {
 	switch (layer) {
@@ -265,6 +265,8 @@ export function mapLayerColour(
 			return mapStartColour(darkBasemap);
 		case 'races':
 			return mapPinnedLine(darkBasemap);
+		case 'events':
+			return mapClimbLine(darkBasemap);
 		case 'segments':
 			return mapHoverLine(darkBasemap);
 		case 'heat':
