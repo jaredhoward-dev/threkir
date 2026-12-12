@@ -2965,16 +2965,16 @@ class ApiClient {
         return PublicEventPin(
           id: r['id'] as String,
           title: (r['title'] as String?) ?? '',
-          startsAt: DateTime.parse(r['starts_at'] as String),
+          startsAt: parseIsoStrictRequired(r['starts_at'], 'starts_at'),
           timezone: r['timezone'] as String?,
           recurrenceFreq: r['recurrence_freq'] as String?,
           recurrenceByday:
               (r['recurrence_byday'] as List?)?.whereType<String>().toList(),
-          recurrenceUntil: until == null ? null : DateTime.parse(until),
+          recurrenceUntil: parseIsoStrictValue(until),
           recurrenceCount: (r['recurrence_count'] as num?)?.toInt(),
           cancelledStarts: (r['cancelled_starts'] as List?)
-                  ?.whereType<String>()
-                  .map(DateTime.parse)
+                  ?.map(parseIsoStrictValue)
+                  .whereType<DateTime>()
                   .toList() ??
               const [],
           clubId: r['club_id'] as String,
