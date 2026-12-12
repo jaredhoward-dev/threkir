@@ -36,10 +36,16 @@ class CourseLinesMapScreen extends StatefulWidget {
 class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
     with SingleTickerProviderStateMixin {
   final MapController _map = MapController();
-  late final AnimationController _move = AnimationController(
-    vsync: this,
-    duration: const Duration(milliseconds: 450),
-  );
+  late final AnimationController _move;
+
+  @override
+  void initState() {
+    super.initState();
+    _move = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 450),
+    );
+  }
 
   @override
   void dispose() {
