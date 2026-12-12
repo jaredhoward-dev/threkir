@@ -99,7 +99,7 @@ sheet). Mobile is `apps/mobile_android`, mirrored to iOS.
 | Course lines editor (`CourseLinesMap.svelte`, in a dialog) | met | met: NavigationControl | n/a | gap: fits on load, no tap back (#1558 owed, its stack) | n/a | met: `located` |
 | 3D course preview (`CoursePreview3D.svelte`) | met | gap: gestures, no pair (#1558 owed) | n/a | gap: the flight's scrub only, no one tap to the whole course (#1558 owed) | n/a | met: `viewerDrove` stops the flight's camera |
 | Live run tracker (`routes/live/[id]`) | met | met: stack pair | n/a | met: Re-centre in the locate seat | met: GeolocateControl | met: `userPanned` stops the follow and, since 2026-12-10, the frame when the run finishes |
-| Live event hub (`routes/live/event/[id]/[instance]`) | met | met: stack pair | n/a | gap: fits once on the first pings, no tap back (#1558 owed) | n/a | met: `didFitBounds` once |
+| Live event hub (`routes/live/event/[id]/[instance]`) | met | met: stack pair | n/a | met: Show everyone appears in the map's top-right corner once the reader has moved the map and frames every runner's pings again (`FramedView`, `wholeViewControl`) | n/a | met: `didFitBounds` once, and never after the reader has claimed the camera |
 | Flyover video export (`course_preview/flyover_video_export.ts`) | exempt: an offscreen renderer the export records | | | | | |
 
 ## Explore (`/explore`)
