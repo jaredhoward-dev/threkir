@@ -9,7 +9,7 @@ import '../course_drive.dart' show MapsApp, mapsStartUrl;
 import '../l10n/gen/app_localizations.dart';
 import '../park_courses.dart' show CourseEnds, formatLatLng;
 import '../preferences.dart' show UnitFormat, activeDistanceUnit;
-import '../walk_in.dart' show CourseWalkIn;
+import '../walk_in.dart' show CourseWalkIn, DirectionsEnd, courseDirections;
 import 'top_banner.dart';
 
 /// Getting to a course's start: the route guide's own note on where to park
@@ -47,13 +47,13 @@ class CourseEndsCard extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final note = gettingThere;
     final walk = walkIn;
-    void directions() =>
-        openCourseDirections(context, walk?.arriveAt ?? ends.start, launch);
-    final directionsLabel = walk == null
-        ? l10n.parksEndsGetDirections
-        : walk.carPark != null
-            ? l10n.parksEndsGetDirectionsCarPark
-            : l10n.parksEndsGetDirectionsTrail;
+    final where = courseDirections(ends.start, walk);
+    void directions() => openCourseDirections(context, where.to, launch);
+    final directionsLabel = courseDirectionsLabel(
+      l10n,
+      where.end,
+      start: l10n.parksEndsGetDirections,
+    );
     return Column(
       key: const Key('course-ends'),
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -128,6 +128,20 @@ class CourseEndsCard extends StatelessWidget {
     ];
   }
 }
+
+/// What a directions button to a course says: where a walk to the start
+/// begins when directions end there, else [start], the place's own words for
+/// the start line.
+String courseDirectionsLabel(
+  AppLocalizations l10n,
+  DirectionsEnd end, {
+  required String start,
+}) =>
+    switch (end) {
+      DirectionsEnd.start => start,
+      DirectionsEnd.carPark => l10n.parksEndsGetDirectionsCarPark,
+      DirectionsEnd.trail => l10n.parksEndsGetDirectionsTrail,
+    };
 
 /// Opens directions to [point] in the platform's own maps app, with the Drive
 /// this course hand-off's link; says so when no maps app takes it.
