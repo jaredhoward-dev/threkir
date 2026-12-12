@@ -8165,7 +8165,7 @@ export const messages = {
 	"collections.ruleDistanceAtLeast": "Recorridos desde {min}",
 	"collections.ruleDistanceUpTo": "Recorridos hasta {max}",
 	"collections.nearTitle": "Parques cerca de ti",
-	"collections.nearIntro": "Calculado en este dispositivo a partir de tu ubicación o de una ciudad o código postal que busques. No se guarda nada.",
+	"collections.nearIntro": "Calculado en este dispositivo. Tu ubicación no se envía a ningún sitio; una ciudad o código postal que busques se envía a nuestro proveedor de mapas para encontrarlo. No se guarda nada.",
 	"collections.nearUseLocation": "Usar mi ubicación",
 	"collections.nearLocating": "Buscando tu ubicación…",
 	"collections.nearRadius": "En un radio de",

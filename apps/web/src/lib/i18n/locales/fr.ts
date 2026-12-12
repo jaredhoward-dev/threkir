@@ -8165,7 +8165,7 @@ export const messages = {
 	"collections.ruleDistanceAtLeast": "Parcours à partir de {min}",
 	"collections.ruleDistanceUpTo": "Parcours jusqu'à {max}",
 	"collections.nearTitle": "Parcs près de vous",
-	"collections.nearIntro": "Calculé sur cet appareil à partir de votre position ou d'une ville ou d'un code postal que vous recherchez. Rien n'est enregistré.",
+	"collections.nearIntro": "Calculé sur cet appareil. Votre position n'est envoyée nulle part ; une ville ou un code postal que vous recherchez est envoyé à notre fournisseur de cartes pour le trouver. Rien n'est enregistré.",
 	"collections.nearUseLocation": "Utiliser ma position",
 	"collections.nearLocating": "Localisation…",
 	"collections.nearRadius": "Dans un rayon de",

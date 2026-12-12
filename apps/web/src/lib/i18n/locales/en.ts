@@ -8197,7 +8197,7 @@ export const en = {
 	"collections.ruleDistanceAtLeast": "Courses from {min}",
 	"collections.ruleDistanceUpTo": "Courses up to {max}",
 	"collections.nearTitle": "Parks near you",
-	"collections.nearIntro": "Worked out on this device, from your location or a town or postcode you look up. Nothing is stored.",
+	"collections.nearIntro": "Worked out on this device. Your location is not sent anywhere; a town or postcode you look up is sent to our map provider to find it. Nothing is stored.",
 	"collections.nearUseLocation": "Use my location",
 	"collections.nearLocating": "Finding you…",
 	"collections.nearRadius": "Within",
