@@ -320,8 +320,8 @@ class ExploreEmptyOverlay extends StatelessWidget {
 
 /// The card a tapped route or segment opens over the map's foot: the whole
 /// name, wrapping, an "Official course" line under it rather than a badge on
-/// the title line, one stats line, then the actions. Close returns to the
-/// plain map.
+/// the title line, a "Done" line for a park the reader has ticked, one stats
+/// line, then the actions. Close returns to the plain map.
 class ExploreSelectedCard extends StatelessWidget {
   const ExploreSelectedCard({
     super.key,
@@ -330,11 +330,13 @@ class ExploreSelectedCard extends StatelessWidget {
     required this.actions,
     required this.onClose,
     this.official = false,
+    this.done = false,
     this.detail,
   });
 
   final String name;
   final bool official;
+  final bool done;
   final String? detail;
   final String stats;
   final List<Widget> actions;
@@ -395,6 +397,12 @@ class ExploreSelectedCard extends StatelessWidget {
                 children: [
                   if (official)
                     ExploreOfficialLine(label: l10n.exploreMapOfficialCourse),
+                  if (done)
+                    ExploreOfficialLine(
+                      key: const ValueKey('explore-card-done'),
+                      label: l10n.collectionsUnitDone,
+                      icon: Icons.check_circle,
+                    ),
                   if (detail case final d? when d.trim().isNotEmpty)
                     Text(d, style: muted),
                   Text(stats, style: muted),
@@ -415,11 +423,17 @@ class ExploreSelectedCard extends StatelessWidget {
   }
 }
 
-/// "Official course", with its mark, on a line of its own under a name.
+/// "Official course", with its mark, on a line of its own under a name; with
+/// [icon], another mark worded the same way ("Done" on a ticked park).
 class ExploreOfficialLine extends StatelessWidget {
-  const ExploreOfficialLine({super.key, required this.label});
+  const ExploreOfficialLine({
+    super.key,
+    required this.label,
+    this.icon = Icons.verified,
+  });
 
   final String label;
+  final IconData icon;
 
   @override
   Widget build(BuildContext context) {
@@ -434,7 +448,7 @@ class ExploreOfficialLine extends StatelessWidget {
               alignment: PlaceholderAlignment.middle,
               child: Padding(
                 padding: const EdgeInsetsDirectional.only(end: 4),
-                child: Icon(Icons.verified, size: 16, color: color),
+                child: Icon(icon, size: 16, color: color),
               ),
             ),
             TextSpan(text: label),

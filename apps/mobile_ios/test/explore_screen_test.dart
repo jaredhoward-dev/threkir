@@ -88,18 +88,40 @@ class _Api extends ApiClient {
     this.parks = const [],
     this.nearest = const [],
     this.failRoutes = false,
+    this.tickedParks = const [],
+    this.failTicks = false,
+    this.signedIn = true,
   });
 
   final List<cm.DiscoverableRoutePin> pins;
   final List<cm.ParkListing> parks;
   final List<cm.ExploreNearestHit> nearest;
   final bool failRoutes;
+  final List<String> tickedParks;
+  final bool failTicks;
+  final bool signedIn;
   int routeReads = 0;
   int nearestReads = 0;
+  int tickReads = 0;
   String? lastFilter;
 
   @override
-  String? get userId => 'u1';
+  String? get userId => signedIn ? 'u1' : null;
+
+  @override
+  Future<List<cm.ParkCollectionTickRow>> fetchParkCollectionTicks() async {
+    tickReads++;
+    if (failTicks) throw StateError('offline');
+    return [
+      for (final id in tickedParks)
+        cm.ParkCollectionTickRow(
+          collectionId: 'c1',
+          unitKey: 'unit-$id',
+          doneAt: '2026-06-01',
+          parkId: id,
+        ),
+    ];
+  }
 
   @override
   Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async =>
@@ -513,5 +535,80 @@ void main() {
     expect(find.byType(ParksListScreen), findsOneWidget);
     expect(find.text('Far Park'), findsOneWidget);
     expect(find.text('Beaver Lake Park'), findsOneWidget);
+  });
+
+  // Decisions § 2939: a park the reader has a collection tick in carries a
+  // check on its pin, its row and its card, never colour alone.
+  testWidgets('a ticked park has a check on its pin, its row and its card, '
+      'and is read as done', (tester) async {
+    final api = _Api(
+      parks: [
+        _park('p1', 'Beaver Lake Park'),
+        _park('p2', 'Far Park', lat: 30, lng: 60),
+      ],
+      tickedParks: ['p1'],
+    );
+    final semantics = tester.ensureSemantics();
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-done-p1')),
+        'the tick on the done park');
+    expect(find.byKey(const ValueKey('explore-pin-done-p2')), findsNothing);
+    expect(find.bySemanticsLabel('Beaver Lake Park, Done'), findsOneWidget);
+    expect(find.bySemanticsLabel('Far Park'), findsOneWidget);
+
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-row-done-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-row-done-p2')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('explore-pin-p1')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-done')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-done-p1')), findsOneWidget,
+        reason: 'the selected pin keeps its tick');
+    await tester.tap(find.byKey(const ValueKey('explore-card-close')));
+    await tester.pump();
+    // The raised sheet covers the far pin; its row opens the same card.
+    await tester.tap(find.byKey(const ValueKey('explore-row-p2')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-done')), findsNothing);
+    semantics.dispose();
+  });
+
+  testWidgets('a failed ticks read leaves the parks as they are, with no tick',
+      (tester) async {
+    final api = _Api(
+      parks: [_park('p1', 'Beaver Lake Park')],
+      tickedParks: ['p1'],
+      failTicks: true,
+    );
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, _count(1), 'the park in view');
+    await pumpUntil(tester, () => api.tickReads > 0,
+        describe: 'the ticks read was made');
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-done-p1')), findsNothing);
+    expect(find.byKey(const ValueKey('explore-load-failed')), findsNothing,
+        reason: 'an auxiliary read is not the map failing');
+    await tester.tap(find.byKey(const ValueKey('explore-pin-p1')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-done')), findsNothing);
+  });
+
+  testWidgets('signed out, ticks are not asked for and no park is ticked',
+      (tester) async {
+    final api = _Api(
+      parks: [_park('p1', 'Beaver Lake Park')],
+      tickedParks: ['p1'],
+      signedIn: false,
+    );
+    await _pump(tester, api, layers: const [MapLayerId.parks]);
+    await _settle(tester, _count(1), 'the park in view');
+    expect(api.tickReads, 0);
+    expect(find.byKey(const ValueKey('explore-pin-done-p1')), findsNothing);
   });
 }
