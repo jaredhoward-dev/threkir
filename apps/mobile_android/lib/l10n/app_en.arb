@@ -32347,6 +32347,10 @@
   "@exploreNearestRace": {
     "description": "Explore empty view: label over the closest upcoming race's name."
   },
+  "exploreNearestEvent": "Nearest club event",
+  "@exploreNearestEvent": {
+    "description": "Explore empty view: label under the name of the closest club with an upcoming public event."
+  },
   "exploreNearestSegment": "Nearest segment",
   "@exploreNearestSegment":   {
     "description": "Explore empty view: label over the closest segment's name."

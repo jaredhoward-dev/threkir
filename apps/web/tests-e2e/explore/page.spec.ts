@@ -314,6 +314,7 @@ test.describe('Explore does what the old map pages did', () => {
 						duration_min: 60,
 						recurrence_until: null,
 						recurrence_count: null,
+						cancelled_starts: [],
 						club_id: CLUB_ID,
 						club_name: 'E2E Riverside Runners',
 						club_slug: 'e2e-riverside',
@@ -374,6 +375,28 @@ test.describe('Explore does what the old map pages did', () => {
 		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'empty', { timeout: 15_000 });
 		await expect(page.getByTestId('explore-closest-routes')).toContainText('Far Loop');
 		await expect(page.getByTestId('explore-build-here')).toHaveAttribute('href', /^\/routes\/new\?at=30%2C-45%2C9$/);
+	});
+
+	test('with the Events layer on, an empty view names the closest club event (issue #1596)', async ({ context, page }) => {
+		await setStorageOnLoad(context, { local: { explore_map_last_view: '30,-45,9' } });
+		const asked: unknown[] = [];
+		await page.route('**/rest/v1/rpc/public_events_in_bbox*', (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: '[]' }),
+		);
+		await page.route('**/rest/v1/rpc/explore_nearest*', (route) => {
+			asked.push(route.request().postDataJSON()?.p_layers);
+			return route.fulfill({
+				status: 200,
+				contentType: 'application/json',
+				body: JSON.stringify([
+					{ layer: 'events', id: '0e590000-0000-4000-8000-000000000002', name: 'Far Harriers', lng: -44, lat: 30, distance_m: 96_000 },
+				]),
+			});
+		});
+		await page.goto('/explore?show=events');
+		await expect(page.getByTestId('explore-sheet')).toHaveAttribute('data-state', 'empty', { timeout: 15_000 });
+		await expect(page.getByTestId('explore-closest-events')).toContainText('Far Harriers');
+		expect(asked.some((l) => Array.isArray(l) && l.includes('events'))).toBe(true);
 	});
 });
 

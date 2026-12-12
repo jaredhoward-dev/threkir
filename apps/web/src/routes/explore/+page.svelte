@@ -605,7 +605,7 @@
 		const gen = ++nearestGen;
 		const local = [nearestLocal(parkItems, c), nearestLocal(segmentItems, c)].filter((x): x is Closest => !!x);
 		closest = local;
-		const layers = (['routes', 'races'] as const).filter((l) => r.layers.includes(l));
+		const layers = (['routes', 'races', 'events'] as const).filter((l) => r.layers.includes(l));
 		if (layers.length === 0) return;
 		try {
 			const rows = await fetchExploreNearest({ ...c, layers: [...layers], filter: r.lens, range: r.range });

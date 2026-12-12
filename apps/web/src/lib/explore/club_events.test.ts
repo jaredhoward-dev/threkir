@@ -16,6 +16,7 @@ function row(over: Partial<ClubEventRow>): ClubEventRow {
 		recurrence_byday: null,
 		recurrence_until: null,
 		recurrence_count: null,
+		cancelled_starts: null,
 		club_id: 'c1',
 		club_name: 'Riverside',
 		club_slug: 'riverside',
@@ -82,6 +83,38 @@ test('a past one-off and an ended series are dropped, and a club left with none 
 		pins.map((p) => p.clubId),
 		['c2'],
 	);
+});
+
+test('a cancelled occurrence is skipped: the series shows its next date left', () => {
+	const series = {
+		id: 'sat',
+		starts_at: '2025-12-06T13:00:00Z', // Saturday 08:00 New York
+		timezone: 'America/New_York',
+		recurrence_freq: 'weekly',
+		recurrence_byday: ['SA'],
+	};
+	const [pin] = groupClubEvents(
+		[row({ ...series, cancelled_starts: ['2026-12-12T13:00:00Z', '2026-12-19T13:00:00Z'] })],
+		NOW,
+	);
+	assert.equal(pin.events[0].next.toISOString(), '2026-12-26T13:00:00.000Z');
+});
+
+test('an event whose every remaining occurrence is cancelled is dropped', () => {
+	const pins = groupClubEvents(
+		[
+			row({ id: 'off', starts_at: '2026-12-14T18:00:00Z', cancelled_starts: ['2026-12-14T18:00:00Z'] }),
+			row({
+				id: 'block',
+				starts_at: '2026-12-05T09:00:00Z',
+				recurrence_freq: 'weekly',
+				recurrence_count: 3,
+				cancelled_starts: ['2026-12-19T09:00:00Z', '2026-12-12T09:00:00Z'],
+			}),
+		],
+		NOW,
+	);
+	assert.deepEqual(pins, []);
 });
 
 test('an event page link uses the club slug, else its id', () => {

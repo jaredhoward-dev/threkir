@@ -2861,9 +2861,10 @@ class ApiClient {
     }
   }
 
-  /// The closest route and race to a point, for Explore's empty view
-  /// (issue #1558). Same visibility and lens as [fetchDiscoverableRoutesInBbox]
-  /// and [fetchUpcomingRacesInBbox]; [distMin] inclusive and [distMax]
+  /// The closest route, race and club event to a point, for Explore's empty
+  /// view (issue #1558, #1596). Same visibility and lens as
+  /// [fetchDiscoverableRoutesInBbox], [fetchUpcomingRacesInBbox] and
+  /// [fetchPublicEventsInBbox]; [distMin] inclusive and [distMax]
   /// exclusive narrow the route arm to a length range. Mirror of the web
   /// `fetchExploreNearest`. Throws on a failed read.
   Future<List<ExploreNearestHit>> fetchExploreNearest({
@@ -2971,6 +2972,11 @@ class ApiClient {
               (r['recurrence_byday'] as List?)?.whereType<String>().toList(),
           recurrenceUntil: until == null ? null : DateTime.parse(until),
           recurrenceCount: (r['recurrence_count'] as num?)?.toInt(),
+          cancelledStarts: (r['cancelled_starts'] as List?)
+                  ?.whereType<String>()
+                  .map(DateTime.parse)
+                  .toList() ??
+              const [],
           clubId: r['club_id'] as String,
           clubName: (r['club_name'] as String?) ?? '',
           clubSlug: r['club_slug'] as String?,

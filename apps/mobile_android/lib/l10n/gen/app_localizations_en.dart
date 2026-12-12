@@ -24914,6 +24914,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreNearestRace => 'Nearest race';
 
   @override
+  String get exploreNearestEvent => 'Nearest club event';
+
+  @override
   String get exploreNearestSegment => 'Nearest segment';
 
   @override

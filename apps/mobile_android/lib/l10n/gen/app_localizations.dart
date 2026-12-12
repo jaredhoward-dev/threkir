@@ -38934,6 +38934,12 @@ abstract class AppLocalizations {
   /// **'Nearest race'**
   String get exploreNearestRace;
 
+  /// Explore empty view: label under the name of the closest club with an upcoming public event.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest club event'**
+  String get exploreNearestEvent;
+
   /// Explore empty view: label over the closest segment's name.
   ///
   /// In en, this message translates to:

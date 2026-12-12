@@ -6653,6 +6653,7 @@
   "exploreNearestRoute": "最も近いルート",
   "exploreNearestPark": "最も近い公園",
   "exploreNearestRace": "最も近いレース",
+  "exploreNearestEvent": "最も近いクラブのイベント",
   "exploreNearestSegment": "最も近いセグメント",
   "exploreBuildRouteHere": "ここでルートを作る",
   "exploreMapZoomIn": "拡大",

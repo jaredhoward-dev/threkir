@@ -10661,12 +10661,18 @@ export async function fetchPublicEventsInBbox(bbox: {
 	return (data ?? []) as ClubEventRow[];
 }
 
-/// The closest route and the closest race to a point, for Explore's empty
-/// view (`explore_nearest`, migration 20280126100000). Each layer keeps its
-/// viewport read's visibility; routes follow the same lens and length range.
-/// At most one row per layer asked for, with its distance in metres.
+/// The closest route, race and club event to a point, for Explore's empty
+/// view (`explore_nearest`, migrations 20280126100000 and 20280202130000).
+/// Each layer keeps its viewport read's visibility; routes follow the same
+/// lens and length range. An `events` row is the closest public club with an
+/// upcoming public event not called off: its id, name and public point, never
+/// a meeting point. At most one row per layer asked for, with its distance in
+/// metres.
+export type ExploreNearestLayer = 'routes' | 'races' | 'events';
+const EXPLORE_NEAREST_LAYERS: readonly string[] = ['routes', 'races', 'events'];
+
 export interface ExploreNearest {
-	layer: 'routes' | 'races';
+	layer: ExploreNearestLayer;
 	id: string;
 	name: string;
 	lng: number;
@@ -10677,7 +10683,7 @@ export interface ExploreNearest {
 export async function fetchExploreNearest(at: {
 	lat: number;
 	lng: number;
-	layers: ('routes' | 'races')[];
+	layers: ExploreNearestLayer[];
 	filter?: DiscoverFilter;
 	range?: { min: number | null; max: number | null };
 }): Promise<ExploreNearest[]> {
@@ -10694,7 +10700,7 @@ export async function fetchExploreNearest(at: {
 		console.warn('fetchExploreNearest failed', error);
 		throw dbError(error);
 	}
-	return ((data ?? []) as ExploreNearest[]).filter((r) => r.layer === 'routes' || r.layer === 'races');
+	return ((data ?? []) as ExploreNearest[]).filter((r) => EXPLORE_NEAREST_LAYERS.includes(r.layer));
 }
 
 // --- Gear tracking (decisions backlog item #7) ---

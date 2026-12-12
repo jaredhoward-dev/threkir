@@ -6653,6 +6653,7 @@
   "exploreNearestRoute": "Rota mais próxima",
   "exploreNearestPark": "Parque mais próximo",
   "exploreNearestRace": "Corrida mais próxima",
+  "exploreNearestEvent": "Evento de clube mais próximo",
   "exploreNearestSegment": "Segmento mais próximo",
   "exploreBuildRouteHere": "Criar uma rota aqui",
   "exploreMapZoomIn": "Aumentar o zoom",

@@ -1322,14 +1322,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (item != null) await _select(item, frame: true);
   }
 
-  /// The closest route and race to the map's centre, asked once per empty
-  /// view.
+  /// The closest route, race and club event to the map's centre, asked once
+  /// per empty view.
   void _askNearest() {
     final api = widget.apiClient;
     final center = _center;
     final layers = [
       if (_layers.contains(MapLayerId.routes)) 'routes',
       if (_layers.contains(MapLayerId.races)) 'races',
+      if (_layers.contains(MapLayerId.events)) 'events',
     ];
     if (api == null || center == null || layers.isEmpty) return;
     final band = distanceBucketBounds(_facets.distance, widget.preferences.useMiles);
@@ -1405,7 +1406,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
     if (center != null) {
       if (_layers.contains(MapLayerId.routes) ||
-          _layers.contains(MapLayerId.races)) {
+          _layers.contains(MapLayerId.races) ||
+          _layers.contains(MapLayerId.events)) {
         _askNearest();
       }
       if (_layers.contains(MapLayerId.routes)) {
@@ -1443,6 +1445,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
             _moveTo(LatLngPoint(h.lat, h.lng), _pickZoom);
             unawaited(_select(item));
           });
+        }
+      }
+      if (_layers.contains(MapLayerId.events)) {
+        // The club's public point, which is where its Events pin sits; moving
+        // there loads the pin.
+        for (final h in _nearest) {
+          if (h.layer != 'events') continue;
+          nearest(l10n.exploreNearestEvent, h.name, h.distanceM,
+              MapLayerId.events,
+              () => _moveTo(LatLngPoint(h.lat, h.lng), _pickZoom));
         }
       }
       if (_layers.contains(MapLayerId.parks)) {

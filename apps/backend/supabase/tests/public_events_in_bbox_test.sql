@@ -7,13 +7,17 @@
 --   * the bbox: a club point outside the box is not named;
 --   * security invoker, and a logged-out caller reads the same rows;
 --   * a series ended by recurrence_count is dropped on the server;
---   * the cap keeps the soonest next occurrences, not the lowest club ids.
+--   * the cap keeps the soonest next occurrences, not the lowest club ids;
+--   * a cancelled occurrence (event_exceptions) is not a next occurrence: a
+--     one-off called off is not named, and a series whose next date is called
+--     off sorts by the date after it and carries the cancelled date for the
+--     client to skip.
 --
 -- Everything sits in the Southern Ocean (-61, -150), far from seed data and
 -- the happening_near suite.
 
 begin;
-select plan(10);
+select plan(13);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('0e580000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'pe-owner@pe.local', '', now(), now())
@@ -72,6 +76,26 @@ values
   ('0e582222-0000-0000-0000-000000000010', '0e581111-0000-0000-0000-000000000005', '0e580000-0000-0000-0000-000000000001',
    'Right now', 'run', 'run', now() + interval '1 minute', 'UTC', null, null, true);
 
+-- On A: a one-off tomorrow that was called off (11); a weekly UTC series whose
+-- next occurrence, two hours from now, was called off, so its next date left
+-- is a week after that (12). On D: a one-off in a day and a half (13), which
+-- sorts before 12 only because 12's next date is skipped.
+insert into events (id, club_id, author_id, title, category, discipline, starts_at, timezone,
+                    recurrence_freq, is_public)
+values
+  ('0e582222-0000-0000-0000-000000000011', '0e581111-0000-0000-0000-000000000001', '0e580000-0000-0000-0000-000000000001',
+   'Called off', 'run', 'run', date_trunc('hour', now()) + interval '1 day', 'UTC', null, true),
+  ('0e582222-0000-0000-0000-000000000012', '0e581111-0000-0000-0000-000000000001', '0e580000-0000-0000-0000-000000000001',
+   'Weekly with a gap', 'run', 'run', date_trunc('hour', now()) - interval '7 days' + interval '2 hours', 'UTC', 'weekly', true),
+  ('0e582222-0000-0000-0000-000000000013', '0e581111-0000-0000-0000-000000000005', '0e580000-0000-0000-0000-000000000001',
+   'Day and a half', 'run', 'run', date_trunc('hour', now()) + interval '36 hours', 'UTC', null, true);
+
+insert into event_exceptions (event_id, instance_start, cancelled_by, reason) values
+  ('0e582222-0000-0000-0000-000000000011', date_trunc('hour', now()) + interval '1 day',
+   '0e580000-0000-0000-0000-000000000001', 'flooded'),
+  ('0e582222-0000-0000-0000-000000000012', date_trunc('hour', now()) + interval '2 hours',
+   '0e580000-0000-0000-0000-000000000001', 'flooded');
+
 create temp table pe_rows as
 select * from public_events_in_bbox(-150.5, -61.5, -149.5, -60.5);
 grant select on pe_rows to anon;
@@ -80,7 +104,8 @@ grant select on pe_rows to anon;
 select results_eq(
   $$ select id from pe_rows order by id $$,
   $$ values ('0e582222-0000-0000-0000-000000000001'::uuid), ('0e582222-0000-0000-0000-000000000002'::uuid),
-            ('0e582222-0000-0000-0000-000000000010'::uuid) $$,
+            ('0e582222-0000-0000-0000-000000000010'::uuid), ('0e582222-0000-0000-0000-000000000012'::uuid),
+            ('0e582222-0000-0000-0000-000000000013'::uuid) $$,
   'only a public, not hidden club''s public upcoming events and live series are named'
 );
 
@@ -150,6 +175,28 @@ select results_eq(
   $$ select id from public_events_in_bbox(-150.5, -61.5, -149.5, -60.5, 1) $$,
   $$ values ('0e582222-0000-0000-0000-000000000010'::uuid) $$,
   'the cap keeps the soonest event, whichever club holds it'
+);
+
+-- 11. A one-off whose only occurrence was called off is not named.
+select ok(
+  not exists (select 1 from pe_rows where id = '0e582222-0000-0000-0000-000000000011'),
+  'a cancelled one-off is not named'
+);
+
+-- 12. The series' cancelled date is skipped: it sorts by the date after it,
+-- so the one-off a day and a half out comes first.
+select results_eq(
+  $$ select id from public_events_in_bbox(-150.5, -61.5, -149.5, -60.5)
+      where id in ('0e582222-0000-0000-0000-000000000012', '0e582222-0000-0000-0000-000000000013') $$,
+  $$ values ('0e582222-0000-0000-0000-000000000013'::uuid), ('0e582222-0000-0000-0000-000000000012'::uuid) $$,
+  'a series sorts by its next occurrence that is not cancelled'
+);
+
+-- 13. The row carries the cancelled date for the client to skip.
+select is(
+  (select cancelled_starts from pe_rows where id = '0e582222-0000-0000-0000-000000000012'),
+  array[date_trunc('hour', now()) + interval '2 hours']::timestamptz[],
+  'a series row carries its cancelled occurrences'
 );
 
 select * from finish();
