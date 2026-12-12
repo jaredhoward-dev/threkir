@@ -44,7 +44,7 @@ decisions § 2383.
 | Indexable course page `/share/course/<region>/<park>/<course>` + sitemap | Shipped (decisions § 2394); live with the next `terraform apply` + `web@*` deploy. See *SEO* |
 | Indexable park pages | Not built; see *SEO* |
 | Live start and finish on the phone (#1446): following a course's route, the run screen says "Timing started" on leaving the start box and "Finished! 8:42:10" with a buzz when the board would time the run (the same `computeGlobalSegmentEffort`, then the same physics check, decisions § 2705), and a stop between the two says on the summary that it won't count and the run is still saved. The pre-run and live maps draw the course's green and red boxes; the top chip says how far it is to the start line, then "In the start box", then counts the course itself down from the start (not the route's walk-in); Start says once "Timing starts when you leave the start box." (decisions § 2606). Off the line by more than the 35 m checkpoint tolerance it says "You're off the course. Head back to checkpoint 3." (voice, buzz, banner, once until back within 25 m); the live map numbers each checkpoint and ticks it when passed (the matcher's own `advanceCheckpointWalk`); and a run that follows no course finds one whose start box it leaves (`fetchParkCoursesStartingIn`, a 400 m box on the start line) and says "Timing started: {course}". See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) (decisions § 2597) | Shipped, Android + iOS; web records no runs |
-| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. The pointer is a straight line to the start box: the Run tab does not draw the stored walk from the car park (`park_courses.walk_in`), which #1584 still owes | Shipped, Android + iOS; web records no runs |
+| The start before Start on the phone (#1584): with a course loaded and a fix outside its start box, the idle Run page's map says how far the start line is under the GPS chip, frames the runner and the start box together and joins them with a dashed pointer (`courseApproach` in `live_course_timing.dart`, the tracker's own waiting rule; `LiveRunMap.keepInView`). In the box the chip reads "In the start box" and the map returns to the runner; past 5 km (`kPreRunStartInViewM`) only the chip shows. A last-known position is not measured from. When the course stores a walk to its start (`park_courses.walk_in`), the map draws that walk dashed, as the course page does, in place of the straight pointer and frames it with the runner and the start box; the recording map keeps drawing it after Start (see The walk to the start, decisions § 2936). With no walk, or one that cannot be read, the pointer is the straight line as before | Shipped, Android + iOS; web records no runs |
 | Checkpoint voice cues on the phone (#1438): while a course is timed live, "Checkpoint 2 of 6" with a buzz as the matcher's checkpoint walk passes each one, once each; a runner who gets past a checkpoint without passing it (or enters the finish box without it) hears once "Missed checkpoint 3. Go back to it, or this run won't count.", by the attempt card's own `skipped_checkpoint` rule (`CourseLinePlacer`, decisions § 2642); every spoken course cue sits behind its own Voice cues toggle, Park courses (`park_course`), on by default. See [run_recording.md § Live park course timing](run_recording.md#live-park-course-timing-1446) | Built, Android + iOS; both watches too (rows above, decisions § 2646), not yet run on a device |
 | Geometry credit in GPX / KML exports, course GPX (web download, mobile share) | Shipped (decisions § 2395); see *Attribution* |
 | Help guide `park-courses`, Learn page `/learn/park-courses-how-timing-works` | Shipped |
@@ -208,8 +208,8 @@ decisions § 2383.
   out-and-back and point-to-point course, which have no lead-in. The build
   writes it (`scripts/parks/lib/walk_in.mjs`), the load stores it, and the
   course row carries it to any reader. The web course page, the
-  `/share/course` page and the phone's course page draw it (see The pages);
-  the Run tab and the recording map are still owed (#1584).
+  `/share/course` page, the phone's course page, its Run tab and its
+  recording map draw it (see The pages).
 - **Parks:** `slug`, `name`, `kind` (`park` / `trail`: a long trail through
   several parks that belongs to none, such as the Virginia Capital Trail, is
   its own catalogue entry; cards and the park page call it "Trail" in place of
@@ -1668,8 +1668,9 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
-- **The walk to the start** (web, the share page and the phone's course
-  page; issue #1584, decisions § 2928, § 2931, § 2932):
+- **The walk to the start** (web, the share page, and the phone's course
+  page, Run tab and recording map; issue #1584, decisions § 2928, § 2931,
+  § 2932, § 2936):
   when the course stores a `walk_in` (see Model), the web course map draws it
   as a dashed line from where the runner arrives to the start, under the solid
   course line and in the same colour, so it reads apart by its dashes and not
@@ -1702,7 +1703,27 @@ platforms:
   sends its button, relabelled the same way, to the car park or the walk's
   first point. The full-screen map's Directions button goes to the same
   place under its one-word label. The wording is the web catalogues' in all
-  seven locales. Still owed: the Run tab and the recording map.
+  seven locales. The phone's Run tab and recording map draw it too
+  (decisions § 2936). The course read with the followed route
+  (`fetchParkCourseForRoute`, the read live timing already makes) carries
+  the walk beside the timing geometry as a `FollowedCourse`
+  (`followedCourseWalk` in `live_course_timing.dart`: `parseWalkIn`'s line,
+  and none for a closed course, as on its page), and both of the recorder's
+  maps hand it to `LiveRunMap.courseWalkIn`, which draws the same
+  `courseWalkInLayer` under the course line. Before Start, with the runner
+  outside the start box and within 5 km, the walk takes the place of the
+  straight dashed pointer and the frame holds the runner, the start box and
+  the whole walk; in the box the map returns to the runner and the walk
+  stays drawn. After Start it stays on the recording map for the whole run,
+  as the course line and the boxes do: a runner who pressed Start at the car
+  park follows it in, and it is the way back afterwards. It is drawn and
+  nothing else. It is no part of the timing geometry or the followed route,
+  so the distance, the clock, the top chip (still the straight line to the
+  start line), the tracker, the off-course and off-route warnings and the
+  turn cues never read it, and the follow camera is not held on it once the
+  run is recording. A course the run adopts without following its route
+  draws no walk: the runner was already at its start. A walk that cannot be
+  read or drawn leaves both maps as they were (L4). No wording was added.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it
