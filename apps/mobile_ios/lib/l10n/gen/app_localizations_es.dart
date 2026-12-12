@@ -22868,6 +22868,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get parksLoadFailed => 'No se pudieron cargar los recorridos.';
 
   @override
+  String parksSavedCopy(String date) {
+    return 'Copia guardada del $date. Sin conexión, así que puede no estar al día.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Actualizar';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Sigue sin haber conexión. Se muestra la copia guardada.';
+
+  @override
   String get parksCoursesFailed =>
       'No se pudieron cargar los recorridos, así que no se cuentan ni aparecen en la búsqueda.';
 

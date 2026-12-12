@@ -22874,6 +22874,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksLoadFailed => 'Parkstrecken konnten nicht geladen werden.';
 
   @override
+  String parksSavedCopy(String date) {
+    return 'Gespeicherte Kopie vom $date. Keine Verbindung, daher eventuell nicht aktuell.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Aktualisieren';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Immer noch keine Verbindung. Die gespeicherte Kopie wird angezeigt.';
+
+  @override
   String get parksCoursesFailed =>
       'Die Strecken konnten nicht geladen werden. Sie werden daher weder gezählt noch von der Suche gefunden.';
 

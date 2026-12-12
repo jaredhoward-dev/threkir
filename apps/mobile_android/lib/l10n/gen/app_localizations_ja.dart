@@ -21297,6 +21297,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksLoadFailed => '公園コースを読み込めませんでした。';
 
   @override
+  String parksSavedCopy(String date) {
+    return '$dateに保存したコピーです。接続がないため、最新ではない可能性があります。';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => '更新';
+
+  @override
+  String get parksSavedCopyStillOffline => 'まだ接続がありません。保存したコピーを表示しています。';
+
+  @override
   String get parksCoursesFailed => 'コースを読み込めなかったため、コース数の表示とコース名での検索ができません。';
 
   @override
