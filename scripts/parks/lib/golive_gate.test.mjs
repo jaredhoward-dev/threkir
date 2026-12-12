@@ -312,7 +312,7 @@ test('backtrack: the share a lap re-runs, capped at 15 %; an out-and-back is exe
 test('laps: the owner\'s caps per distance, and a 14 km floor from the marathon up', () => {
 	const race = (/** @type {string} */ d, /** @type {number} */ laps, /** @type {number} */ lapM) =>
 		checks(gateCourse(input({ raceDistance: d, laps, lapM, lapSequence: loopSeq })));
-	assert.deepEqual(MAX_LAPS, { '5k': 1, '10k': 2, half: 3, marathon: 3, '50k': 3, '50mi': 3, '100k': 3 });
+	assert.deepEqual(MAX_LAPS, { '5k': 1, '10k': 2, '15k': 2, half: 3, marathon: 3, '50k': 3, '50mi': 3, '100k': 3 });
 	assert.deepEqual(race('10k', 2, 4900), []);
 	assert.deepEqual(race('10k', 3, 3300), ['laps']);
 	assert.deepEqual(race('half', 3, 6900), []);
