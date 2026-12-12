@@ -21,6 +21,7 @@ Future<void> _pump(
   bool approximateLocation = false,
   List<LiveCheckpointMark> liveCheckpoints = const [],
   bool controlStack = false,
+  double controlStackLift = 0,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -37,6 +38,7 @@ Future<void> _pump(
             approximateLocation: approximateLocation,
             liveCheckpoints: liveCheckpoints,
             controlStack: controlStack,
+            controlStackLift: controlStackLift,
           ),
         ),
       ),
@@ -159,8 +161,8 @@ void main() {
     });
 
     testWidgets('the spectator\'s control stack: Re-centre in the locate '
-        'seat over the zoom pair, north-up, and a zoom stops the follow '
-        'until Re-centre', (tester) async {
+        'seat over the zoom pair, north-up, and a zoom keeps the follow at '
+        'its new zoom', (tester) async {
       final pos = _w(51.5, -0.1);
       await _pump(tester,
           track: const [], currentPosition: pos, controlStack: true);
@@ -177,11 +179,46 @@ void main() {
       await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-out')));
       await tester.pump();
       expect(controller.camera.zoom, before - 2);
+      expect(controller.camera.center.latitude, closeTo(51.5, 0.01),
+          reason: 'still on the runner');
       await tester.tap(find.byKey(const ValueKey('live-run-map-recentre')));
       await tester.pump();
       expect(controller.camera.center.latitude, closeTo(51.5, 0.01));
-      expect(controller.camera.zoom, greaterThanOrEqualTo(17),
-          reason: 'Re-centre resumes the follow at street zoom');
+      expect(controller.camera.zoom, before - 2,
+          reason: 'Re-centre keeps the zoom the reader chose');
+    });
+
+    testWidgets('the follow zoom is clamped: zooming out past the floor stops '
+        'at it', (tester) async {
+      await _pump(tester,
+          track: const [], currentPosition: _w(51.5, -0.1), controlStack: true);
+      final controller =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+      for (var i = 0; i < 12; i++) {
+        await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-out')));
+        await tester.pump();
+      }
+      expect(controller.camera.zoom, 12);
+    });
+
+    testWidgets('a lift raises the control stack by its height plus a gap',
+        (tester) async {
+      final pos = _w(51.5, -0.1);
+      await _pump(tester,
+          track: const [], currentPosition: pos, controlStack: true);
+      final low = tester
+          .getBottomLeft(find.byKey(const ValueKey('live-run-map-zoom-out')))
+          .dy;
+      await _pump(tester,
+          track: const [],
+          currentPosition: pos,
+          controlStack: true,
+          controlStackLift: 100);
+      await tester.pump(const Duration(seconds: 1));
+      final high = tester
+          .getBottomLeft(find.byKey(const ValueKey('live-run-map-zoom-out')))
+          .dy;
+      expect(low - high, 108);
     });
 
     testWidgets('without the control stack the map rotates and shows no '
