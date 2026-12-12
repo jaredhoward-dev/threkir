@@ -172,6 +172,70 @@ test.describe('admin home metrics — operator view', () => {
 		await expect(page.getByTestId('home-metrics-activation')).toBeVisible();
 		await expect(page.getByTestId('home-metrics-coach')).toHaveCount(0);
 	});
+
+	test('Retry on a failed cohort read re-reads only the cohorts', async ({ page, mockRoute }) => {
+		let fail = true;
+		const olderReads: string[] = [];
+		await mockRoute(page, '**/rest/v1/rpc/admin_new_account_activation_weeks*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue(),
+		);
+		page.on('request', (req) => {
+			const rpc = /\/rest\/v1\/rpc\/(admin_home_\w+|admin_near_you_supply)/.exec(req.url());
+			if (rpc) olderReads.push(rpc[1]);
+		});
+		await page.goto('/admin/home-metrics');
+		const retry = page.getByTestId('home-metrics-activation-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('home-metrics-coach')).toBeVisible();
+		const readsBefore = olderReads.length;
+
+		await retry.click();
+		await expect(page.getByTestId('home-metrics-activation-error')).toBeVisible();
+		await expect(retry).toBeFocused();
+
+		fail = false;
+		await retry.click();
+		await expect(page.getByTestId('home-metrics-activation')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-activation-error')).toHaveCount(0);
+		await expect(page.locator('#home-metrics-activation-heading')).toBeFocused();
+		await expect(page.getByTestId('home-metrics-coach')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-plan')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-supply')).toBeVisible();
+		expect(olderReads.length).toBe(readsBefore);
+	});
+
+	test('Retry on a failed older read brings the three tables back and leaves the cohorts', async ({
+		page,
+		mockRoute,
+	}) => {
+		let fail = true;
+		let cohortReads = 0;
+		await mockRoute(page, '**/rest/v1/rpc/admin_home_coach_engagement_weeks*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue(),
+		);
+		page.on('request', (req) => {
+			if (req.url().includes('/rest/v1/rpc/admin_new_account_activation_weeks')) cohortReads++;
+		});
+		await page.goto('/admin/home-metrics');
+		const retry = page.getByTestId('home-metrics-load-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('home-metrics-activation')).toBeVisible();
+		expect(cohortReads).toBe(1);
+
+		fail = false;
+		await retry.click();
+		await expect(page.getByTestId('home-metrics-coach')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-plan')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-supply')).toBeVisible();
+		await expect(page.getByTestId('home-metrics-load-error')).toHaveCount(0);
+		await expect(page.locator('#home-metrics-coach-heading')).toBeFocused();
+		await expect(page.getByTestId('home-metrics-activation')).toBeVisible();
+		expect(cohortReads).toBe(1);
+	});
 });
 
 test.describe('admin home metrics — non-admin', () => {
