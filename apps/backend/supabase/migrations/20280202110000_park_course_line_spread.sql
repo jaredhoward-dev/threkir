@@ -21,6 +21,9 @@
 -- Visibility: the course's own select policy (its park is active) and a
 -- segment that is still active, so this reads no course a client could not.
 --
+-- Who: signed-in callers only. The run screen that reads it is always signed
+-- in, and keeping it off anon keeps survey data off the logged-out surface.
+--
 -- Locks: a new function only; no table is touched.
 
 create function public.park_course_line_spread(p_course_id uuid)
@@ -54,8 +57,8 @@ as $$
    limit 20000;
 $$;
 
-revoke execute on function public.park_course_line_spread(uuid) from public;
-grant execute on function public.park_course_line_spread(uuid) to anon, authenticated, service_role;
+revoke execute on function public.park_course_line_spread(uuid) from public, anon;
+grant execute on function public.park_course_line_spread(uuid) to authenticated, service_role;
 
 comment on function public.park_course_line_spread(uuid) is
   'Per 10 m station of a park course''s current line: the spread (interquartile range, metres) of runners'' '

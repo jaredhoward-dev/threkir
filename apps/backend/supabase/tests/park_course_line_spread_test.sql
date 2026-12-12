@@ -7,8 +7,10 @@
 --   4.    A survey of an older line (another line_version) is not read.
 --   5.    Only the newest matcher version surveyed for the line is read.
 --   6.    A course in an inactive park returns nothing.
---   7-8.  anon and a signed-in runner may call it.
---   9.    anon still cannot read the table itself.
+--   7.    anon may not call it (42501): survey data stays off the
+--         logged-out surface.
+--   8.    anon still cannot read the table itself.
+--   9.    A signed-in runner may call it.
 
 begin;
 select plan(9);
@@ -75,9 +77,9 @@ select is(
   0::bigint, 'a course in an inactive park returns nothing');
 
 set local role anon;
-select is(
-  (select count(*) from public.park_course_line_spread('c15c0000-0000-0000-0000-0000000000f1')),
-  2::bigint, 'anon reads the spread');
+select throws_ok(
+  $$ select 1 from public.park_course_line_spread('c15c0000-0000-0000-0000-0000000000f1') $$,
+  '42501', null, 'anon cannot call the spread read');
 select throws_ok($$ select 1 from public.park_course_line_surveys $$, '42501', null,
   'anon still cannot read the survey table');
 reset role;

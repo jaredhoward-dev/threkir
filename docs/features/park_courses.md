@@ -2631,7 +2631,8 @@ The stored half is migrations `20280131120000`, `20280131120100` and
   and signed-in callers cannot read the table. The one client read is
   `park_course_line_spread(course)` (migration `20280202110000`, decisions
   § 2952): station and spread only, for the course's current line, behind the
-  same flag. Nothing in the apps shows it; the run screen uses it to widen
+  same flag, and for signed-in callers only (anon is refused, so no survey
+  data reaches the logged-out surface). Nothing in the apps shows it; the run screen uses it to widen
   its off-course warning (below).
 - **Flag off.** Job kind `course_line_survey` (payload `{course_id}`) is
   queued by the weekly `enqueue-course-line-surveys` cron (Monday 05:17 UTC,
