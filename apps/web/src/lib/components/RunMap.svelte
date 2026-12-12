@@ -1150,6 +1150,9 @@
 		}
 		map.on('moveend', (e) => {
 			if (e.originalEvent) overlayDraw.readerMoved();
+			// A course map's zoom pair moves the camera too; the zoom it leaves
+			// is on the container like a jump's, so a test can read it.
+			if (jumpControl) mapContainer?.setAttribute('data-map-zoom', map.getZoom().toFixed(2));
 		});
 
 		map.on('load', () => {

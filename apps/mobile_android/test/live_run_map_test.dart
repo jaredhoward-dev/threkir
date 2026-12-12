@@ -22,6 +22,7 @@ Future<void> _pump(
   List<LiveCheckpointMark> liveCheckpoints = const [],
   bool controlStack = false,
   double controlStackLift = 0,
+  Waypoint? keepInView,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -39,6 +40,7 @@ Future<void> _pump(
             liveCheckpoints: liveCheckpoints,
             controlStack: controlStack,
             controlStackLift: controlStackLift,
+            keepInView: keepInView,
           ),
         ),
       ),
@@ -199,6 +201,61 @@ void main() {
         await tester.pump();
       }
       expect(controller.camera.zoom, 12);
+    });
+
+    testWidgets('framing a course start, a zoom is about the centre, stops the '
+        'follow, and leaves the follow zoom clamped', (tester) async {
+      final start = _w(51.51, -0.1);
+      await _pump(tester,
+          track: const [],
+          currentPosition: _w(51.5, -0.1),
+          controlStack: true,
+          keepInView: start);
+      await tester.pump(const Duration(seconds: 1));
+      final controller =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+      final centre = controller.camera.center;
+      final framed = controller.camera.zoom;
+
+      await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-in')));
+      await tester.pump();
+      expect(controller.camera.zoom, framed + 1);
+      expect(controller.camera.center.latitude,
+          closeTo(centre.latitude, 1e-9),
+          reason: 'about the centre, not onto the runner');
+      expect(controller.camera.center.longitude,
+          closeTo(centre.longitude, 1e-9));
+
+      for (var i = 0; i < 12; i++) {
+        await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-out')));
+        await tester.pump();
+      }
+      final out = controller.camera.zoom;
+      expect(out, lessThan(12), reason: 'the map itself zooms past the floor');
+
+      // A fix that moves the runner no longer moves the camera.
+      await _pump(tester,
+          track: const [],
+          currentPosition: _w(51.52, -0.09),
+          controlStack: true,
+          keepInView: start);
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.camera.center.latitude,
+          closeTo(centre.latitude, 1e-9),
+          reason: 'the zoom stopped the follow');
+      expect(controller.camera.zoom, out);
+
+      // With the start reached, Re-centre comes back at the clamped follow
+      // zoom, not at the zoom the map was left at.
+      await _pump(tester,
+          track: const [],
+          currentPosition: _w(51.52, -0.09),
+          controlStack: true);
+      await tester.pump(const Duration(seconds: 1));
+      await tester.tap(find.byKey(const ValueKey('live-run-map-recentre')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(controller.camera.zoom, 12);
+      expect(controller.camera.center.latitude, closeTo(51.52, 0.01));
     });
 
     testWidgets('a lift raises the control stack by its height plus a gap',

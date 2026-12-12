@@ -728,6 +728,60 @@ void main() {
           reason: 'the stack is back once the run records');
     });
 
+    recordingWidgetTest('the heading-up toggle is off the countdown, and while '
+        'recording it flips the preference and the map follows', (tester) async {
+      final s = await makeStores();
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RunScreen(
+            apiClient: null,
+            runStore: s.runStore,
+            routeStore: s.routeStore,
+            preferences: s.prefs,
+            audioCues: s.audioCues,
+            social: s.social,
+            raceController: s.raceController,
+            training: s.training,
+            heartRate: s.heartRate,
+            treadmill: s.treadmill,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.byKey(const ValueKey('heading-up-toggle')), findsNothing,
+          reason: 'the countdown scrim owns every tap');
+      expect(find.byKey(const ValueKey('live-run-map-control-stack')),
+          findsNothing);
+      geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+
+      final before = s.prefs.mapHeadingUp;
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).headingUp,
+          before);
+      await tester.tap(find.byKey(const ValueKey('heading-up-toggle')));
+      await tester.pump();
+      expect(s.prefs.mapHeadingUp, !before);
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).headingUp,
+          !before,
+          reason: 'the map turns with the preference the toggle set');
+      await tester.tap(find.byKey(const ValueKey('heading-up-toggle')));
+      await tester.pump();
+      expect(s.prefs.mapHeadingUp, before);
+      expect(tester.widget<LiveRunMap>(find.byType(LiveRunMap)).headingUp,
+          before);
+      tester.takeException();
+    });
+
     recordingWidgetTest('countdown ticks 3 → 2 → 1 over three seconds', (tester) async {
       await pumpRunScreen(tester);
       await tester.tap(find.text('START'));
@@ -2666,6 +2720,29 @@ void main() {
               'hold the last speed as if it were current');
     });
 
+    recordingWidgetTest('the paired-belt card lifts the map control stack above '
+        'it, so Zoom out still lands', (tester) async {
+      await pumpWithPairedBelt(tester);
+      await reachRecording(tester);
+      geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+      await tester.pump(const Duration(milliseconds: 50));
+      // One frame adopts the column's height, the next runs the slide.
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+      final zoomOut = find.byKey(const ValueKey('live-run-map-zoom-out'));
+      final target = tester.renderObject(zoomOut);
+      expect(
+          tester
+              .hitTestOnBinding(tester.getCenter(zoomOut))
+              .path
+              .any((e) => e.target == target),
+          isTrue,
+          reason: 'Zoom out is not under the treadmill card');
+      expect(tester.getBottomLeft(zoomOut).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byType(SwitchListTile)).dy));
+    });
+
     recordingWidgetTest('a connect failure is disclosed on the toggle', (tester) async {
       final treadmill = await pumpWithPairedBelt(tester);
       await reachRecording(tester);
@@ -3294,6 +3371,40 @@ void main() {
           lessThanOrEqualTo(
               tester.getTopLeft(find.byKey(const ValueKey('race-undo'))).dy),
           reason: 'the stack sits above the card');
+      await unmount(tester);
+    });
+
+    recordingWidgetTest('the map control stack returns to rest when the card over '
+        'the stats panel goes', (tester) async {
+      final social = _UndoableRaceSocial();
+      await pumpLined(tester, social, _SpokenCues());
+      final zoomOut = find.byKey(const ValueKey('live-run-map-zoom-out'));
+      final map = find.byType(LiveRunMap);
+      // Where the stack rests with no card: 12 above the stats panel.
+      double rest() =>
+          tester.getBottomLeft(map).dy -
+          tester.widget<LiveRunMap>(map).bottomPadding -
+          12;
+
+      await runEast(tester, 0, 96);
+      await pumpUntil(tester, () => social.submitted.isNotEmpty,
+          describe: 'the line finish to be filed');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('race-undo')), findsOneWidget);
+      expect(tester.getBottomLeft(zoomOut).dy, lessThan(rest()),
+          reason: 'the undo card lifts the stack');
+
+      await tester.tap(find.byKey(const ValueKey('race-undo-resume')));
+      await pumpUntil(tester, () => social.deletes == 1,
+          describe: 'the filed finish to be withdrawn');
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('race-undo')), findsNothing);
+      expect(tester.widget<LiveRunMap>(map).controlStackLift, 0);
+      expect(tester.getBottomLeft(zoomOut).dy, rest(),
+          reason: 'with the card gone the stack sits where it rests');
       await unmount(tester);
     });
 
