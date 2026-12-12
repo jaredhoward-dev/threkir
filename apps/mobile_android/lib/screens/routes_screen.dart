@@ -772,7 +772,13 @@ class RoutesScreenState extends State<RoutesScreen> {
           GlobalSegmentsScreen(
             key: const PageStorageKey('routes-explore-segments'),
             api: widget.apiClient,
-            chrome: chrome,
+            preferences: widget.preferences,
+            chrome: RoutesExploreChrome(
+              menu: RoutesViewMenu(
+                show: show,
+                onSelected: (v) => _show.value = v,
+              ),
+            ),
           )
         else
           const SizedBox.shrink(),

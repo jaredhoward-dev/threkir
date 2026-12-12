@@ -47,8 +47,6 @@ const _maps = <String, _MapSite>{
   'lib/screens/routes_heatmap_screen.dart::_RoutesHeatmapScreenState':
       _MapSite(),
   'lib/screens/run_heatmap_screen.dart::_RunHeatmapScreenState': _MapSite(),
-  'lib/widgets/explore_segments_map.dart::_ExploreSegmentsMapState':
-      _MapSite(),
   'lib/widgets/park_course_map.dart::ParksMapState': _MapSite(),
   'lib/widgets/course_lines_map.dart::CourseLinesMap': _MapSite(
     still: (

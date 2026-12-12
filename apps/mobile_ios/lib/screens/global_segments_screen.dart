@@ -1,25 +1,23 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart' show CameraFit, LatLngBounds, MapController;
-import 'package:geolocator/geolocator.dart' show Position;
-import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        ActiveFilter,
         AppInsets,
+        AppSearchField,
         AppSemanticColors,
         AppSpace,
         DetailHero,
         DetailMeta,
         DetailPage,
         EmptyState,
+        FilterBar,
         ListCard,
         HubTabBody,
         IdentityAvatar,
         ListSkeleton,
-        MapControlButton,
-        MapFirstPage,
-        MapRoundButton,
+        ListSummary,
         SkeletonBlock,
         StatGrid,
         StatTile,
@@ -27,92 +25,37 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../backend_timeout.dart';
 import '../catalogue_browse.dart';
-import '../explore_viewport.dart';
 import '../fab_clearance.dart';
 import '../fitness_surface_requests.dart';
 import '../l10n/gen/app_localizations.dart';
-import '../park_map.dart' show coursePreviewExtent, parseCoursePreview;
+import '../map_browse.dart' show MapLayerId;
+import '../park_map.dart' show parseCoursePreview;
 import '../preferences.dart';
-import '../quiet_location.dart' show browseLocateErrorText, locateForBrowse;
 import '../race_service.dart';
 import '../route_surface_label.dart';
 import '../routes_views.dart';
 import '../widgets/verified_effort_badge.dart';
 import '../widgets/error_state.dart';
 import '../widgets/explore_map_chrome.dart';
-import '../widgets/explore_segments_map.dart';
 import '../widgets/help_button.dart';
+import 'explore_screen.dart';
 import 'park_courses_screen.dart';
 import 'races_screen.dart';
 import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
 import '../widgets/sign_in_required_state.dart';
-import '../widgets/top_banner.dart';
 import '../widgets/track_preview.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/old_match_note.dart';
 import '../widgets/segments_panel.dart' show SegmentTierFilters;
 import '../screen_names.dart';
 
-/// A catalogue segment on the Explore segments map: its start as an
-/// [ExplorePin], with what its card and list row show.
-class ExploreSegmentPin extends ExplorePin {
-  const ExploreSegmentPin({
-    required super.id,
-    required super.name,
-    required super.lat,
-    required super.lng,
-    super.distanceM,
-    super.surface,
-    this.region,
-    this.elevationM,
-    this.line = const [],
-    this.extent = const [],
-  });
-
-  final String? region;
-  final double? elevationM;
-
-  /// The segment's stored preview line (at most 60 points), never its whole
-  /// line: the detail screen reads that (decisions § 2728).
-  final List<Waypoint> line;
-
-  /// What frames the segment on the map: the corners of the preview's box,
-  /// which is round the whole line, else the preview line.
-  final List<LatLng> extent;
-}
-
-/// A catalogue summary as an Explore pin, from its stored preview, whose
-/// first point is the course start. Null when the preview keeps no point,
-/// which leaves the segment off the map, as a line with no readable point
-/// always did.
-ExploreSegmentPin? segmentPin(GlobalSegmentSummary s) {
-  final preview = parseCoursePreview(s.preview);
-  if (preview == null) return null;
-  final start = preview.line.first;
-  return ExploreSegmentPin(
-    id: s.id,
-    name: s.name,
-    lat: start.lat,
-    lng: start.lng,
-    distanceM: s.distanceM,
-    surface: s.surface,
-    region: s.region,
-    elevationM: s.elevationM,
-    line: [for (final p in preview.line) Waypoint(lat: p.lat, lng: p.lng)],
-    extent: [
-      for (final p in coursePreviewExtent(preview)) LatLng(p.lat, p.lng),
-    ],
-  );
-}
-
-/// The curated famous-segment catalogue (decisions § 233) on a map:
-/// Routes → Explore segments (decisions § 2611). Every segment is drawn with
-/// its start pin; a tapped one opens a card; the segments in view are a list
-/// of their own, searched with accent folding and filtered by region and
-/// surface through the `catalogue_browse.dart` parity pair over the whole
-/// fetched catalogue, so neither costs a round-trip. The catalogue is read
-/// whole, walked by keyset, each segment as its stored 60-point preview; the
-/// detail screen reads one segment's line (decisions § 2728).
+/// The curated famous-segment catalogue (decisions § 233) as a list: Routes →
+/// Segments, what web's `/segments` is. The whole catalogue is listed,
+/// searched with accent folding, filtered by region and surface and sorted
+/// through the `catalogue_browse.dart` parity pair, so none of it costs a
+/// round-trip. The catalogue is read whole, walked by keyset, each segment as
+/// its stored 60-point preview; the detail screen reads one segment's line
+/// (decisions § 2728). Its map is Explore's Segments layer.
 ///
 /// The catalogue is world-readable, so this screen works signed out, unlike
 /// the leaderboard on [GlobalSegmentDetailScreen]. Mounted on its own, where
@@ -120,35 +63,35 @@ ExploreSegmentPin? segmentPin(GlobalSegmentSummary s) {
 class GlobalSegmentsScreen extends StatefulWidget {
   final ApiClient? api;
 
+  /// What the Explore map reads units from; absent, the registered instance.
+  final Preferences? preferences;
+
   /// The Routes tab's view menu. Null on its own.
   final RoutesExploreChrome? chrome;
 
-  /// Test seam for Locate; production asks for a browse fix.
-  final Future<Position> Function()? locate;
-
-  const GlobalSegmentsScreen({super.key, this.api, this.chrome, this.locate});
+  const GlobalSegmentsScreen({
+    super.key,
+    this.api,
+    this.preferences,
+    this.chrome,
+  });
 
   @override
   State<GlobalSegmentsScreen> createState() => _GlobalSegmentsScreenState();
 }
 
 class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
-  final _map = MapController();
-  final _changes = ValueNotifier<int>(0);
+  final _searchCtl = TextEditingController();
 
-  List<ExploreSegmentPin> _pins = const [];
-  Map<String, List<LatLng>> _lines = const {};
+  List<GlobalSegmentSummary> _segments = const [];
+  Map<String, List<Waypoint>> _previews = const {};
   bool _loading = true;
   bool _error = false;
 
+  String _query = '';
   String? _region;
   String? _surface;
-  ViewBounds? _bounds;
-  LatLngPoint? _center;
-  String? _selectedId;
-  ({LatLng at, double accuracyM})? _reader;
-  bool _locating = false;
-  bool _claimed = false;
+  CatalogueSort _sort = CatalogueSort.name;
 
   @override
   void initState() {
@@ -156,62 +99,10 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
     _load();
   }
 
-  void _zoomBy(double delta) {
-    try {
-      final camera = _map.camera;
-      setState(() => _claimed = true);
-      _map.move(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());
-    } catch (e) {
-      debugPrint('explore segments map not ready to zoom: $e');
-    }
-  }
-
-  /// Marks the reader's place and moves the map to it, no further out than
-  /// it is.
-  Future<void> _locate() async {
-    if (_locating) return;
-    final l10n = AppLocalizations.of(context);
-    _locating = true;
-    try {
-      final pos = await (widget.locate ?? locateForBrowse)();
-      if (!mounted) return;
-      final at = LatLng(pos.latitude, pos.longitude);
-      setState(() {
-        _claimed = true;
-        _reader = (at: at, accuracyM: pos.accuracy);
-      });
-      try {
-        _map.move(at, _map.camera.zoom < _locateZoom ? _locateZoom : _map.camera.zoom);
-      } catch (e) {
-        debugPrint('explore segments: camera move failed: $e');
-      }
-    } catch (e) {
-      debugPrint('explore segments: locate failed: $e');
-      if (mounted) {
-        showTopBanner(
-          context,
-          l10n.exploreRoutesNearbyLocationUnavailable(
-            browseLocateErrorText(l10n, e),
-          ),
-        );
-      }
-    } finally {
-      _locating = false;
-    }
-  }
-
-  static const _locateZoom = 12.0;
-
   @override
   void dispose() {
-    _map.dispose();
-    _changes.dispose();
+    _searchCtl.dispose();
     super.dispose();
-  }
-
-  void _update(VoidCallback fn) {
-    setState(fn);
-    _changes.value++;
   }
 
   Future<void> _load() async {
@@ -232,17 +123,17 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
           .fetchGlobalSegmentSummaries()
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
-      final pins = <ExploreSegmentPin>[];
-      final lines = <String, List<LatLng>>{};
+      final previews = <String, List<Waypoint>>{};
       for (final s in segments) {
-        final pin = segmentPin(s);
-        if (pin == null) continue;
-        pins.add(pin);
-        lines[s.id] = [for (final w in pin.line) LatLng(w.lat, w.lng)];
+        final preview = parseCoursePreview(s.preview);
+        if (preview == null) continue;
+        previews[s.id] = [
+          for (final p in preview.line) Waypoint(lat: p.lat, lng: p.lng),
+        ];
       }
-      _update(() {
-        _pins = pins;
-        _lines = lines;
+      setState(() {
+        _segments = segments;
+        _previews = previews;
         _loading = false;
       });
     } catch (_) {
@@ -257,100 +148,51 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
     }
   }
 
-  List<CatalogueSegment> _catalogueOf(Iterable<ExploreSegmentPin> pins) => [
-        for (final p in pins)
+  List<CatalogueSegment> get _catalogue => [
+        for (final s in _segments)
           CatalogueSegment(
-            id: p.id,
-            name: p.name,
-            surface: p.surface,
-            region: p.region,
-            distanceM: p.distanceM,
-            elevationM: p.elevationM,
+            id: s.id,
+            name: s.name,
+            surface: s.surface,
+            region: s.region,
+            distanceM: s.distanceM,
+            elevationM: s.elevationM,
           ),
       ];
 
   /// The catalogue helpers answer in their own row type; this maps that
-  /// answer back onto the pins, in its order.
-  List<ExploreSegmentPin> _byIds(Iterable<CatalogueSegment> rows) {
-    final byId = {for (final p in _pins) p.id: p};
+  /// answer back onto the summaries, in its order.
+  List<GlobalSegmentSummary> get _listed {
+    final byId = {for (final s in _segments) s.id: s};
+    final rows = sortCatalogue(
+      filterCatalogue(
+        _catalogue,
+        query: _query,
+        region: _region,
+        surface: _surface,
+      ),
+      _sort,
+    );
     return [
       for (final r in rows) ?byId[r.id],
     ];
   }
 
-  List<ExploreSegmentPin> get _filtered => _byIds(filterCatalogue(
-        _catalogueOf(_pins),
-        region: _region,
-        surface: _surface,
-      ));
-
-  List<ExploreSegmentPin> get _inView {
-    final bounds = _bounds;
-    final filtered = _filtered;
-    if (bounds == null) return filtered;
-    return [for (final p in filtered) if (inBounds(p.lat, p.lng, bounds)) p];
-  }
-
-  ExploreSegmentPin? get _selected {
-    for (final p in _pins) {
-      if (p.id == _selectedId) return p;
-    }
-    return null;
-  }
-
   int get _filterCount => (_region != null ? 1 : 0) + (_surface != null ? 1 : 0);
 
-  void _reset() => _update(() {
-        _region = null;
-        _surface = null;
-      });
+  bool get _narrowed =>
+      _query.trim().isNotEmpty ||
+      _filterCount > 0 ||
+      _sort != CatalogueSort.name;
 
-  void _onMove(ViewBounds bounds, LatLngPoint center) => _update(() {
-        _bounds = bounds;
-        _center = center;
-      });
-
-  Future<void> _onTap(List<ExplorePin> pins) async {
-    if (pins.length == 1) {
-      _select(pins.first.id);
-      return;
-    }
-    final l10n = AppLocalizations.of(context);
-    final byId = {for (final p in _pins) p.id: p};
-    final id = await showExplorePicker(
-      context,
-      title: l10n.exploreMapWhichSegment,
-      items: [
-        for (final p in pins)
-          if (byId[p.id] case final s?)
-            (id: s.id, name: s.name, stats: _stats(l10n, s)),
-      ],
-    );
-    if (id != null && mounted) _select(id);
-  }
-
-  void _select(String id, {bool frame = false}) {
-    _update(() => _selectedId = id);
-    final extent = _selected?.extent;
-    if (!frame || extent == null || extent.isEmpty) return;
-    try {
-      _map.fitCamera(CameraFit.bounds(
-        bounds: LatLngBounds.fromPoints(extent),
-        padding: const EdgeInsets.fromLTRB(40, 96, 40, 260),
-        maxZoom: 16,
-      ));
-    } catch (e) {
-      debugPrint('explore segments map not ready to frame: $e');
-    }
-  }
-
-  void _zoomOut() {
-    try {
-      final camera = _map.camera;
-      _map.move(camera.center, (camera.zoom - 2).clamp(2, 18).toDouble());
-    } catch (e) {
-      debugPrint('explore segments map not ready to zoom: $e');
-    }
+  void _reset() {
+    _searchCtl.clear();
+    setState(() {
+      _query = '';
+      _region = null;
+      _surface = null;
+      _sort = CatalogueSort.name;
+    });
   }
 
   void _open(String segmentId) {
@@ -358,6 +200,17 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
       settings: ScreenName.segmentDetail.settings,
       builder: (_) =>
           GlobalSegmentDetailScreen(api: widget.api, segmentId: segmentId),
+    ));
+  }
+
+  void _openMap(Preferences preferences) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.exploreSegmentsMap.settings,
+      builder: (_) => ExploreScreen(
+        apiClient: widget.api,
+        preferences: preferences,
+        initialLayers: const [MapLayerId.segments],
+      ),
     ));
   }
 
@@ -386,19 +239,19 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
 
   /// "1.20 km · 85 m ↑ · Road", each fact glued so a raised text scale wraps
   /// between facts, never inside one.
-  String _stats(AppLocalizations l10n, ExploreSegmentPin p) {
-    String glued(String s) => s.replaceAll(' ', '\u00A0');
-    final climb = p.elevationM;
+  String _stats(AppLocalizations l10n, GlobalSegmentSummary s) {
+    String glued(String s) => s.replaceAll(' ', ' ');
+    final climb = s.elevationM;
     return [
-      glued(formatDistanceForPref(p.distanceM)),
+      glued(formatDistanceForPref(s.distanceM)),
       if (climb != null && climb > 0) glued('${formatElevationForPref(climb)} ↑'),
-      routeSurfaceLabel(l10n, p.surface),
+      routeSurfaceLabel(l10n, s.surface),
     ].join(' · ');
   }
 
-  Future<void> _openFilters(BuildContext context) {
+  Future<void> _openFilters() {
     final l10n = AppLocalizations.of(context);
-    final catalogue = _catalogueOf(_pins);
+    final catalogue = _catalogue;
     final regions = catalogueRegions(catalogue);
     final surfaces = catalogueSurfaces(catalogue);
     return showFilterSheet(
@@ -409,8 +262,8 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
       onReset: _reset,
       builder: (sheetContext, setSheet) {
         final theme = Theme.of(sheetContext);
-        Widget group(String heading, List<(String?, String)> options,
-                String? selected, ValueChanged<String?> onPick) =>
+        Widget group<T>(String heading, List<(T, String)> options, T selected,
+                ValueChanged<T> onPick) =>
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpace.md),
               child: Column(
@@ -430,7 +283,7 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
                             label: Text(label),
                             selected: value == selected,
                             onSelected: (_) {
-                              _update(() => onPick(value));
+                              setState(() => onPick(value));
                               setSheet(() {});
                             },
                           ),
@@ -444,8 +297,14 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            group<CatalogueSort>(
+              l10n.segmentCatalogueSort,
+              [for (final s in CatalogueSort.values) (s, _sortLabel(l10n, s))],
+              _sort,
+              (v) => _sort = v,
+            ),
             if (regions.length > 1)
-              group(
+              group<String?>(
                 l10n.filterBarRegion,
                 [
                   (null, l10n.segmentCatalogueAllRegions),
@@ -455,7 +314,7 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
                 (v) => _region = v,
               ),
             if (surfaces.length > 1)
-              group(
+              group<String?>(
                 l10n.filterBarSurface,
                 [
                   (null, l10n.segmentCatalogueAllSurfaces),
@@ -475,216 +334,168 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
     );
   }
 
-  Future<void> _openSearch() async {
-    final l10n = AppLocalizations.of(context);
-    final id = await showExploreSearch(
-      context,
-      hint: l10n.segmentCatalogueSearchHint,
-      emptyText: l10n.segmentCatalogueNoMatches,
-      failedText: l10n.segmentCatalogueLoadFailed,
-      search: (q) async => [
-        for (final p in _byIds(filterCatalogue(_catalogueOf(_filtered), query: q))
-            .take(30))
-          (id: p.id, name: p.name, meta: p.region ?? ''),
-      ],
-    );
-    if (id != null && mounted) _select(id, frame: true);
-  }
-
-  Future<void> _openList() async {
-    final l10n = AppLocalizations.of(context);
-    final id = await Navigator.of(context).push<String>(
-      MaterialPageRoute(
-        settings: ScreenName.exploreSegmentsList.settings,
-        builder: (_) => ExploreListPage<ExploreSegmentPin>(
-          title: l10n.exploreMapListSegmentsTitle,
-          changes: _changes,
-          items: () => _inView,
-          sorts: () => CatalogueSort.values,
-          sortLabel: (s) => _sortLabel(l10n, s as CatalogueSort),
-          initialSort: CatalogueSort.name,
-          sortBy: (items, s) =>
-              _byIds(sortCatalogue(_catalogueOf(items), s as CatalogueSort)),
-          onOpenFilters: _openFilters,
-          filterCount: () => _filterCount,
-          searchHint: l10n.exploreMapListSearchLabel,
-          emptyText: l10n.exploreMapEmptySegments,
-          cardBuilder: (context, p, onTap) => ExploreListCard(
-            key: ValueKey('segment-list-card-${p.id}'),
-            name: p.name,
-            detail: p.region,
-            stats: _stats(l10n, p),
-            onTap: onTap,
-            thumbnail: TrackPreview(points: p.line, aspect: 1),
+  /// The view menu at the row's start and the catalogue's two doors at its
+  /// end, the row Mine seats the menu on, so the control stays where it was
+  /// when the view changes.
+  FilterBar _viewBar(AppLocalizations l10n, {required bool last}) {
+    final preferences = widget.preferences ?? activePreferences;
+    return FilterBar(
+      key: const ValueKey('segments-view-bar'),
+      padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
+          AppInsets.gutter, last ? AppSpace.xs : 0),
+      views: Row(
+        children: [
+          Expanded(
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: widget.chrome?.menu,
+            ),
           ),
-        ),
+          if (preferences != null)
+            IconButton(
+              key: const ValueKey('segments-map'),
+              icon: const Icon(Icons.map_outlined),
+              tooltip: l10n.segmentCatalogueMap,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: () => _openMap(preferences),
+            ),
+          IconButton(
+            key: const ValueKey('segments-parks-link'),
+            icon: const Icon(Icons.park_outlined),
+            tooltip: l10n.parksBrowseLink,
+            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+            onPressed: _openParks,
+          ),
+        ],
       ),
     );
-    if (id != null && mounted) _select(id, frame: true);
   }
 
-  /// What covers the map's middle while there is nothing to browse: the read
-  /// in flight, a failed read with Retry, an empty catalogue with the way to
-  /// park courses. The map, its menu and Park courses stay around it.
-  Widget? _status(AppLocalizations l10n) {
-    final theme = Theme.of(context);
-    Widget card(Widget child) => Padding(
-          padding: const EdgeInsets.fromLTRB(
-              AppInsets.gutter, 64, AppInsets.gutter, 0),
-          child: Material(
-            color: theme.colorScheme.surface,
-            elevation: 2,
-            borderRadius: BorderRadius.circular(16),
-            child: child,
-          ),
+  FilterBar _filterBar(AppLocalizations l10n) {
+    ActiveFilter active(String label, VoidCallback onRemove) => ActiveFilter(
+          label: label,
+          onRemove: onRemove,
+          removeTooltip: l10n.filterBarRemoveFilter(label),
         );
+    final region = _region;
+    final surface = _surface;
+    final filters = [
+      if (region != null) active(region, () => setState(() => _region = null)),
+      if (surface != null)
+        active(routeSurfaceLabel(l10n, surface),
+            () => setState(() => _surface = null)),
+      if (_sort != CatalogueSort.name)
+        active(_sortLabel(l10n, _sort),
+            () => setState(() => _sort = CatalogueSort.name)),
+    ];
+    return FilterBar(
+      key: const ValueKey('segments-filter-bar'),
+      search: AppSearchField(
+        controller: _searchCtl,
+        hint: l10n.segmentCatalogueSearchHint,
+        clearTooltip: l10n.commonClearSearch,
+        onChanged: (v) => setState(() => _query = v),
+      ),
+      activeFilters: filters,
+      filtersLabel: l10n.filterBarFilters,
+      filtersSemanticLabel:
+          filters.isEmpty ? null : l10n.filterBarFiltersCount(filters.length),
+      activeFilterCount: filters.length,
+      onOpenFilters: _openFilters,
+    );
+  }
+
+  Widget _body(AppLocalizations l10n) {
     if (_loading) {
-      return card(Padding(
-        padding: const EdgeInsets.all(AppSpace.md),
-        child: Semantics(
-          liveRegion: true,
-          child: Row(
-            children: [
-              const SizedBox.square(
-                dimension: 20,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-              const SizedBox(width: AppSpace.smPlus),
-              Expanded(child: Text(l10n.segmentsPanelLoading)),
-            ],
-          ),
-        ),
-      ));
+      return ListSkeleton(label: l10n.segmentsPanelLoading);
     }
     if (_error) {
-      return card(AppErrorState(
+      return AppErrorState(
         message: l10n.segmentCatalogueLoadFailed,
         onRetry: _load,
-      ));
+      );
     }
-    if (_pins.isEmpty) {
-      return card(EmptyState(
+    if (_segments.isEmpty) {
+      return EmptyState(
         icon: Icons.terrain,
         title: l10n.segmentCatalogueEmpty,
         ctaLabel: l10n.parksBrowseLink,
         ctaIcon: Icons.park_outlined,
         onCta: _openParks,
-      ));
+      );
     }
-    return null;
+    final listed = _listed;
+    return ListView.builder(
+      key: const ValueKey('segments-list'),
+      padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
+          AppInsets.gutter, listEndClearance(context)),
+      itemCount: listed.isEmpty ? 1 : listed.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          // One live region whose contents swap, so emptying the list is
+          // announced too.
+          return Semantics(
+            liveRegion: true,
+            child: listed.isEmpty
+                ? EmptyState(
+                    icon: Icons.filter_alt_off,
+                    title: l10n.segmentCatalogueNoMatches,
+                    ctaLabel: l10n.routesClearFilters,
+                    ctaIcon: Icons.filter_alt_off,
+                    onCta: _reset,
+                  )
+                : ListSummary(
+                    key: const ValueKey('segments-summary'),
+                    text: l10n.segmentCatalogueCount(listed.length),
+                    action: _narrowed
+                        ? TextButton(
+                            onPressed: _reset,
+                            child: Text(l10n.routesClearFilters),
+                          )
+                        : null,
+                  ),
+          );
+        }
+        final s = listed[index - 1];
+        final preview = _previews[s.id];
+        return Padding(
+          padding: const EdgeInsets.only(bottom: AppInsets.itemGap),
+          child: ExploreListCard(
+            key: ValueKey('segment-list-card-${s.id}'),
+            name: s.name,
+            detail: s.region,
+            stats: _stats(l10n, s),
+            onTap: () => _open(s.id),
+            thumbnail: preview == null
+                ? Icon(
+                    Icons.terrain,
+                    color: Theme.of(context).colorScheme.secondary,
+                  )
+                : TrackPreview(points: preview, aspect: 1),
+          ),
+        );
+      },
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
+    final browsable = !_loading && !_error && _segments.isNotEmpty;
     return HubTabBody(
       // The view's own name: "Famous segments" under a tab reading
       // "Segments" was two names for one place (issue #1374 report 2).
       title: l10n.runSurfaceTabSegments,
-      // A map never scrolls the hub's large title away (decisions § 2610).
-      collapsesHubTitle: true,
-      onRefresh: _load,
-      body: _buildMap(context, l10n),
-    );
-  }
-
-  Widget _buildMap(BuildContext context, AppLocalizations l10n) {
-    final filtered = _filtered;
-    final inView = _inView;
-    final selected = _selected;
-    final center = _center;
-    final status = _status(l10n);
-    final ready = status == null;
-    final empty =
-        ready && _bounds != null && inView.isEmpty && selected == null;
-    final nearest = empty && center != null ? nearestTo(filtered, center) : null;
-    return MapFirstPage(
-      map: ExploreSegmentsMap(
-        controller: _map,
-        pins: filtered,
-        lines: _lines,
-        selectedId: _selectedId,
-        onMove: _onMove,
-        onTap: _onTap,
-        reader: _reader,
-        claimed: _claimed,
+      filters: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _viewBar(l10n, last: !browsable),
+          if (browsable) _filterBar(l10n),
+        ],
       ),
-      overlays: [
-        ExploreTopBar(
-          menu: widget.chrome?.menu ?? const SizedBox.shrink(),
-          searchLabel: l10n.segmentCatalogueSearchHint,
-          onSearch: _openSearch,
-          filtersLabel: _filterCount > 0
-              ? l10n.filterBarFiltersCount(_filterCount)
-              : l10n.filterBarFilters,
-          filterCount: _filterCount,
-          onFilters: () => _openFilters(context),
-        ),
-        ?status,
-        if (empty)
-          Padding(
-            padding: const EdgeInsets.only(top: 64),
-            child: ExploreEmptyOverlay(
-              title: l10n.exploreMapEmptySegments,
-              onZoomOut: _zoomOut,
-              onClearFilters: _filterCount > 0 ? _reset : null,
-              nearestName: nearest?.name,
-              onNearest: nearest == null
-                  ? null
-                  : () => _select(nearest.id, frame: true),
-            ),
-          ),
-      ],
-      controls: [
-        MapRoundButton(
-          key: const Key('segments-locate'),
-          icon: Icons.my_location,
-          label: l10n.heatmapLocateMe,
-          onPressed: _locate,
-        ),
-        MapRoundButton(
-          key: const Key('segments-zoom-in'),
-          icon: Icons.add,
-          label: l10n.exploreMapZoomIn,
-          onPressed: () => _zoomBy(1),
-        ),
-        MapRoundButton(
-          key: const Key('segments-zoom-out'),
-          icon: Icons.remove,
-          label: l10n.exploreMapZoomOut,
-          onPressed: () => _zoomBy(-1),
-        ),
-        MapControlButton(
-          key: const Key('segments-parks-link'),
-          icon: Icons.park_outlined,
-          label: l10n.parksBrowseLink,
-          compact: true,
-          onPressed: _openParks,
-        ),
-      ],
-      footer: !ready
-          ? null
-          : selected == null
-          ? ExploreListPill(
-              label: l10n.exploreMapListSegments(inView.length),
-              onPressed: _openList,
-            )
-          : ExploreSelectedCard(
-              key: ValueKey('explore-segment-card-${selected.id}'),
-              name: selected.name,
-              detail: selected.region,
-              stats: _stats(l10n, selected),
-              onClose: () => _update(() => _selectedId = null),
-              actions: [
-                FilledButton(
-                  key: const ValueKey('explore-card-details'),
-                  onPressed: () => _open(selected.id),
-                  child: Text(l10n.exploreMapDetails),
-                ),
-              ],
-            ),
-      attribution: ExploreSegmentsMap.credit(context),
-      bottomClearance: DockedFabInset.of(context),
+      onRefresh: _load,
+      body: _body(l10n),
     );
   }
 }

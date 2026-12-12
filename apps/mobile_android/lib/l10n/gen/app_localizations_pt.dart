@@ -18712,6 +18712,9 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nenhum segmento corresponde a estes filtros — tente ampliá-los.';
 
   @override
+  String get segmentCatalogueMap => 'Mapa';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Ver todos';
 
   @override
@@ -25227,26 +25230,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreMapBackToMap => 'Voltar ao mapa';
 
   @override
-  String exploreMapListSegments(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count segmentos',
-      one: '$count segmento',
-    );
-    return 'Lista · $_temp0';
-  }
-
-  @override
-  String get exploreMapListSegmentsTitle => 'Segmentos no mapa';
-
-  @override
-  String get exploreMapListSearchLabel => 'Pesquisar nesta lista';
-
-  @override
-  String get exploreMapSortLabel => 'Ordenar';
-
-  @override
   String get exploreMapOfficialCourse => 'Percurso oficial';
 
   @override
@@ -25263,15 +25246,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'Mova o mapa ou afaste o zoom para ver mais.';
 
   @override
-  String get exploreMapEmptySegments => 'Não há segmentos aqui';
-
-  @override
   String get exploreMapZoomOut => 'Afastar';
-
-  @override
-  String exploreMapNearest(String name) {
-    return 'Mais próxima: $name';
-  }
 
   @override
   String get exploreMapLoadFailed =>
@@ -44467,6 +44442,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Nenhum segmento corresponde a estes filtros — tente ampliá-los.';
 
   @override
+  String get segmentCatalogueMap => 'Mapa';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Ver todos';
 
   @override
@@ -50980,26 +50958,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreMapBackToMap => 'Voltar ao mapa';
 
   @override
-  String exploreMapListSegments(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count segmentos',
-      one: '$count segmento',
-    );
-    return 'Lista · $_temp0';
-  }
-
-  @override
-  String get exploreMapListSegmentsTitle => 'Segmentos no mapa';
-
-  @override
-  String get exploreMapListSearchLabel => 'Pesquisar nesta lista';
-
-  @override
-  String get exploreMapSortLabel => 'Ordenar';
-
-  @override
   String get exploreMapOfficialCourse => 'Percurso oficial';
 
   @override
@@ -51016,15 +50974,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Mova o mapa ou diminua o zoom para ver mais.';
 
   @override
-  String get exploreMapEmptySegments => 'Não há segmentos aqui';
-
-  @override
   String get exploreMapZoomOut => 'Diminuir o zoom';
-
-  @override
-  String exploreMapNearest(String name) {
-    return 'Mais próxima: $name';
-  }
 
   @override
   String get exploreMapLoadFailed =>

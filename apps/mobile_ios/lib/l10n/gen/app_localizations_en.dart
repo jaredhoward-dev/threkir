@@ -18505,6 +18505,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'No segments match these filters — try widening them.';
 
   @override
+  String get segmentCatalogueMap => 'Map';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Browse all';
 
   @override
@@ -24939,26 +24942,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreMapBackToMap => 'Back to the map';
 
   @override
-  String exploreMapListSegments(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count segments',
-      one: '$count segment',
-    );
-    return 'List · $_temp0';
-  }
-
-  @override
-  String get exploreMapListSegmentsTitle => 'Segments on the map';
-
-  @override
-  String get exploreMapListSearchLabel => 'Search this list';
-
-  @override
-  String get exploreMapSortLabel => 'Sort';
-
-  @override
   String get exploreMapOfficialCourse => 'Official course';
 
   @override
@@ -24975,15 +24958,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Move the map or zoom out to see more.';
 
   @override
-  String get exploreMapEmptySegments => 'No segments here';
-
-  @override
   String get exploreMapZoomOut => 'Zoom out';
-
-  @override
-  String exploreMapNearest(String name) {
-    return 'Nearest: $name';
-  }
 
   @override
   String get exploreMapLoadFailed => 'Couldn\'t load the routes on the map.';
