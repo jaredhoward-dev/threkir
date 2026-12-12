@@ -25,7 +25,8 @@
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
-	import { FramedView, wholeViewControl } from '#lib/routes/map_whole_view.ts';
+	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { queryChunked } from '#lib/social/feed_merge.ts';
 	import {
@@ -591,7 +592,7 @@
 	let mapConsented = $state(false);
 	let didFitBounds = false;
 	// Everyone in view again, in one tap, once the reader has moved the map.
-	const everyone = wholeViewControl('live-event-whole-view', m('liveEvent.showEveryone'), () => {
+	const everyone = wholeViewControl('live-event-whole-view', () => m('liveEvent.showEveryone'), () => {
 		view.wentBack();
 		fitEveryone(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 	});

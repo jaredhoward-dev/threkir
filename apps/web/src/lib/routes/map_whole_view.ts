@@ -42,14 +42,33 @@ export class FramedView {
 	}
 }
 
-export type WholeViewControl = maplibregl.IControl & { show(on: boolean): void; rename(name: string): void };
+export type WholeViewControl = maplibregl.IControl & { show(on: boolean): void };
 
-/// RunMap's "Show the whole route" button, hidden until `show(true)`.
-export function wholeViewControl(id: string, name: string, run: () => void): WholeViewControl {
+/// Runs `apply` again whenever what it read has changed, until the returned
+/// stop is called.
+export type LabelWatch = (apply: () => void) => () => void;
+
+/// The one whole-view button every map draws, in MapLibre's control column:
+/// a control group, so it takes the size, focus ring and stacking of the zoom
+/// and compass buttons beside it. Hidden until `show(true)`. Components take
+/// it as `wholeViewControl` from map_whole_view.svelte.ts, which supplies the
+/// `watch` that keeps the name in the reader's language.
+export function buildWholeViewControl(
+	id: string,
+	name: () => string,
+	run: () => void,
+	watch: LabelWatch,
+): WholeViewControl {
 	let group: HTMLDivElement | null = null;
 	let button: HTMLButtonElement | null = null;
+	let stop: (() => void) | null = null;
 	let shown = false;
-	let label = name;
+	const label = () => {
+		if (!button) return;
+		const text = name();
+		button.title = text;
+		button.setAttribute('aria-label', text);
+	};
 	return {
 		onAdd() {
 			group = document.createElement('div');
@@ -59,8 +78,6 @@ export function wholeViewControl(id: string, name: string, run: () => void): Who
 			button.type = 'button';
 			button.className = `map-icon-control ${id}`;
 			button.dataset.testid = id;
-			button.title = label;
-			button.setAttribute('aria-label', label);
 			const glyph = document.createElement('span');
 			glyph.className = 'material-symbols';
 			glyph.setAttribute('aria-hidden', 'true');
@@ -71,9 +88,13 @@ export function wholeViewControl(id: string, name: string, run: () => void): Who
 			button.appendChild(glyph);
 			button.addEventListener('click', run);
 			group.appendChild(button);
+			label();
+			stop = watch(label);
 			return group;
 		},
 		onRemove() {
+			stop?.();
+			stop = null;
 			group?.remove();
 			group = null;
 			button = null;
@@ -81,12 +102,6 @@ export function wholeViewControl(id: string, name: string, run: () => void): Who
 		show(on: boolean) {
 			shown = on;
 			if (group) group.style.display = on ? '' : 'none';
-		},
-		rename(next: string) {
-			label = next;
-			if (!button) return;
-			button.title = next;
-			button.setAttribute('aria-label', next);
 		},
 	};
 }

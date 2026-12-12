@@ -34,6 +34,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../l10n/number_format.dart';
 import '../local_route_store.dart';
+import '../map_zoom_step.dart';
 import '../preferences.dart';
 import '../quiet_location.dart';
 import '../rate_limit_errors.dart';
@@ -948,7 +949,7 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
     if (!_mapReady) return;
     _cameraClaimed = true;
     final camera = _map.camera;
-    _map.move(camera.center, (camera.zoom + delta).clamp(3, 22).toDouble());
+    _map.move(camera.center, mapZoomStep(camera, delta));
   }
 
   Future<void> _onSearchChanged(String query) async {

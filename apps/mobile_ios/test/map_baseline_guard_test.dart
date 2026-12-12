@@ -110,6 +110,11 @@ final _gesturesOff = RegExp(
   r'InteractiveFlag\.none|~\s*InteractiveFlag\.(drag|pinchZoom|pinchMove)\b',
 );
 
+/// A camera zoom clamped to two number literals.
+final _literalZoomClamp = RegExp(
+  r'\.zoom\b[^;]{0,40}?\.clamp\(\s*\d[\d.]*\s*,\s*\d[\d.]*\s*\)',
+);
+
 String _code(String s) => s
     .split('\n')
     .map((l) => l.trimLeft().startsWith('//') ? '' : l)
@@ -372,6 +377,59 @@ void main() {
       }
     }
     expect(problems, isEmpty);
+  });
+
+  // A zoom button steps through mapZoomStep (lib/map_zoom_step.dart), which
+  // holds the step inside the map's own min and max zoom and never moves the
+  // camera the wrong way. A literal clamp of its own sent a camera pinched
+  // past 18 back out to 18 on Zoom in (issue #1558, decisions § 2968).
+  test('a zoom button steps through mapZoomStep, never a literal clamp of '
+      'its own', () {
+    const owed = <String, String>{
+      'lib/screens/explore_screen.dart': 'moved by the lead after the merge',
+      'lib/screens/global_segments_screen.dart':
+          'moved by the lead after the merge',
+      'lib/screens/routes_heatmap_screen.dart':
+          'moved by the lead after the merge',
+      'lib/screens/run_heatmap_screen.dart':
+          'moved by the lead after the merge',
+    };
+    final found = <String>{};
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart') && !f.path.contains('/l10n/gen/'));
+    for (final f in files) {
+      if (_literalZoomClamp.hasMatch(_code(f.readAsStringSync()))) {
+        found.add(f.path.replaceAll(r'\', '/'));
+      }
+    }
+    expect(found.difference(owed.keys.toSet()), isEmpty,
+        reason: 'step the zoom with mapZoomStep(camera, delta) from '
+            'lib/map_zoom_step.dart');
+    expect(owed.keys.toSet().difference(found), isEmpty,
+        reason: 'the file no longer clamps a zoom by hand; drop its entry');
+  });
+
+  test('the literal zoom clamp pattern reads every shape the tree has held',
+      () {
+    for (final line in [
+      '_map.move(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());',
+      '_map.move(c.center, (c.zoom + delta).clamp(2, 18).toDouble());',
+      '_map.move(camera.center, (camera.zoom - 2).clamp(2, 18).toDouble());',
+      '_clampFollowZoom(camera.zoom.clamp(2, 19).toDouble() + delta);',
+      'final z = (camera.zoom + delta).clamp(3.0, 22.0).toDouble();',
+      'camera.center,\n      (camera.zoom + delta).clamp(2, 18).toDouble(),',
+    ]) {
+      expect(_literalZoomClamp.hasMatch(line), isTrue, reason: line);
+    }
+    for (final line in [
+      '_map.move(camera.center, mapZoomStep(camera, delta));',
+      'final t = ((zoom - framedZoom) / kGrow).clamp(0.0, 1.0);',
+      'z.clamp(_followZoomMin, _followZoomMax).toDouble();',
+    ]) {
+      expect(_literalZoomClamp.hasMatch(line), isFalse, reason: line);
+    }
   });
 
   test('the span reader stops at the call\'s own close paren, past strings '
