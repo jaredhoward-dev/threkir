@@ -730,6 +730,10 @@ class LiveRunMap extends StatefulWidget {
   /// heading-up toggle, which is the stack's compass. The spectator's map and
   /// the recording map take it. [onHeadingUpChanged] draws nothing without
   /// the stack.
+  ///
+  /// A framed map ([followRunner] false, [interactive]) takes the stack
+  /// without asking: the zoom pair, and beside it Show the whole route once
+  /// the reader has moved the map. It has no runner to re-centre on.
   final bool controlStack;
 
   /// False for a map that is only a glance inside a scrolling page (the idle
@@ -1221,12 +1225,16 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     cb(seg);
   }
 
+  bool get _stack =>
+      widget.controlStack || (widget.interactive && !widget.followRunner);
+
   /// The control stack's zoom pair. On a following map it changes the
   /// follow's zoom and keeps the follow: the runner stays where the camera
   /// puts them and the next fix keeps the new zoom. A map the reader has
   /// moved, one that does not follow, or one framing [LiveRunMap.keepInView]
   /// (the fit owns its zoom there) zooms about its centre and stops the
-  /// follow until Re-centre.
+  /// follow until Re-centre; on a framed map that is the reader's move, which
+  /// brings up Show the whole route.
   void _zoomBy(double delta) {
     if (!_mapReady) return;
     final camera = _mapController.camera;
@@ -1554,7 +1562,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             interactionOptions: InteractionOptions(
               flags: !widget.interactive
                   ? InteractiveFlag.none
-                  : widget.controlStack
+                  : _stack
                   ? InteractiveFlag.all & ~InteractiveFlag.rotate
                   : InteractiveFlag.all,
             ),
@@ -1866,7 +1874,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           ],
         ),
 
-        if (widget.controlStack)
+        if (_stack)
           AnimatedPositioned(
             key: const ValueKey('live-run-map-control-stack-seat'),
             duration: motionDuration(context, AppMotion.brief),
@@ -1875,73 +1883,76 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             bottom: widget.bottomPadding +
                 12 +
                 (widget.controlStackLift > 0 ? widget.controlStackLift + 8 : 0),
-            child: Column(
-              key: const ValueKey('live-run-map-control-stack'),
+            child: Row(
               mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.end,
               children: [
-                // The stack's compass: the one control that turns the map,
-                // so the map is north-up unless the reader asked otherwise.
-                if (widget.onHeadingUpChanged != null) ...[
+                // After a pan or a zoom button, the one tap back to the
+                // whole line on a map that opened framed on it. Beside the
+                // pair, not above it: a detail page's map is short.
+                if (_userPanned && fitBounds) ...[
                   MapRoundButton(
-                    key: const ValueKey('heading-up-toggle'),
-                    icon: Icons.explore,
-                    selectedIcon: Icons.navigation,
-                    label: AppLocalizations.of(context).liveRunMapHeadingUp,
-                    selected: widget.headingUp,
-                    onPressed: () =>
-                        widget.onHeadingUpChanged!(!widget.headingUp),
-                  ),
-                  const SizedBox(height: 8),
-                ],
-                if (currentLatLng != null) ...[
-                  MapRoundButton(
-                    key: const ValueKey('live-run-map-recentre'),
-                    icon: Icons.my_location,
-                    label: AppLocalizations.of(context).liveRunMapRecentre,
+                    key: const ValueKey('live-run-map-whole-route'),
+                    icon: Icons.zoom_out_map,
+                    label: AppLocalizations.of(context).liveRunMapWholeRoute,
                     onPressed: () {
                       setState(() => _userPanned = false);
-                      _moveCamera(currentLatLng);
+                      _mapController.fitCamera(
+                        CameraFit.bounds(
+                          bounds: LatLngBounds.fromPoints(allPoints),
+                          padding: const EdgeInsets.all(32),
+                        ),
+                      );
                     },
                   ),
-                  const SizedBox(height: 8),
+                  const SizedBox(width: 8),
                 ],
-                MapRoundButton(
-                  key: const ValueKey('live-run-map-zoom-in'),
-                  icon: Icons.add,
-                  label: AppLocalizations.of(context).exploreMapZoomIn,
-                  onPressed: () => _zoomBy(1),
-                ),
-                const SizedBox(height: 8),
-                MapRoundButton(
-                  key: const ValueKey('live-run-map-zoom-out'),
-                  icon: Icons.remove,
-                  label: AppLocalizations.of(context).exploreMapZoomOut,
-                  onPressed: () => _zoomBy(-1),
+                Column(
+                  key: const ValueKey('live-run-map-control-stack'),
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // The stack's compass: the one control that turns the map,
+                    // so the map is north-up unless the reader asked otherwise.
+                    if (widget.onHeadingUpChanged != null) ...[
+                      MapRoundButton(
+                        key: const ValueKey('heading-up-toggle'),
+                        icon: Icons.explore,
+                        selectedIcon: Icons.navigation,
+                        label: AppLocalizations.of(context).liveRunMapHeadingUp,
+                        selected: widget.headingUp,
+                        onPressed: () =>
+                            widget.onHeadingUpChanged!(!widget.headingUp),
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    if (widget.followRunner && currentLatLng != null) ...[
+                      MapRoundButton(
+                        key: const ValueKey('live-run-map-recentre'),
+                        icon: Icons.my_location,
+                        label: AppLocalizations.of(context).liveRunMapRecentre,
+                        onPressed: () {
+                          setState(() => _userPanned = false);
+                          _moveCamera(currentLatLng);
+                        },
+                      ),
+                      const SizedBox(height: 8),
+                    ],
+                    MapRoundButton(
+                      key: const ValueKey('live-run-map-zoom-in'),
+                      icon: Icons.add,
+                      label: AppLocalizations.of(context).exploreMapZoomIn,
+                      onPressed: () => _zoomBy(1),
+                    ),
+                    const SizedBox(height: 8),
+                    MapRoundButton(
+                      key: const ValueKey('live-run-map-zoom-out'),
+                      icon: Icons.remove,
+                      label: AppLocalizations.of(context).exploreMapZoomOut,
+                      onPressed: () => _zoomBy(-1),
+                    ),
+                  ],
                 ),
               ],
-            ),
-          )
-        // After a pan, the one tap back to the whole line on a map that
-        // opened framed on it. A map that follows a runner has the stack's
-        // Re-centre.
-        else if (_userPanned && fitBounds)
-          Positioned(
-            right: 12,
-            bottom: widget.bottomPadding + 12,
-            child: FloatingActionButton.small(
-              key: const ValueKey('live-run-map-whole-route'),
-              heroTag: 'whole-route',
-              tooltip: AppLocalizations.of(context).liveRunMapWholeRoute,
-              onPressed: () {
-                setState(() => _userPanned = false);
-                _mapController.fitCamera(
-                  CameraFit.bounds(
-                    bounds: LatLngBounds.fromPoints(allPoints),
-                    padding: const EdgeInsets.all(32),
-                  ),
-                );
-              },
-              child: const Icon(Icons.zoom_out_map),
             ),
           ),
       ],

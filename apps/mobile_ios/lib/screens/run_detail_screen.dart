@@ -1404,6 +1404,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   ? _linkedRoute?.waypoints
                   : null,
               followRunner: false,
+              // Above the replay button, which keeps the map's corner.
+              controlStackLift: run.track.length >= 2 ? 48 : 0,
               finishedRun: true,
               colourByPace: _colourByPace,
               currentPosition:

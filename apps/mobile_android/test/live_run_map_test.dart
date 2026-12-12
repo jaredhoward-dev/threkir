@@ -443,6 +443,88 @@ void main() {
       expect(wholeRoute, findsNothing);
     });
 
+    testWidgets(
+        'a framed map takes the zoom pair, north-up, with no Re-centre; a '
+        'zoom button is the reader\'s move and Show the whole route sits '
+        'beside the pair', (tester) async {
+      final track = [_w(51.5, -0.1), _w(51.6, -0.05)];
+      await _pump(tester,
+          track: track, currentPosition: track.last, followRunner: false);
+      final zoomIn = find.byKey(const ValueKey('live-run-map-zoom-in'));
+      final zoomOut = find.byKey(const ValueKey('live-run-map-zoom-out'));
+      final wholeRoute = find.byKey(const ValueKey('live-run-map-whole-route'));
+      expect(zoomIn, findsOneWidget);
+      expect(zoomOut, findsOneWidget);
+      expect(wholeRoute, findsNothing);
+      expect(find.byKey(const ValueKey('live-run-map-recentre')), findsNothing,
+          reason: 'a replay dot is not a runner to follow');
+      final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+      expect(map.options.interactionOptions.flags,
+          InteractiveFlag.all & ~InteractiveFlag.rotate);
+
+      final controller = map.mapController!;
+      final framedCentre = controller.camera.center;
+      final framedZoom = controller.camera.zoom;
+      await tester.tap(zoomIn);
+      await tester.pump();
+      expect(controller.camera.zoom, closeTo(framedZoom + 1, 1e-9));
+      expect(controller.camera.center.latitude,
+          closeTo(framedCentre.latitude, 1e-9));
+      expect(wholeRoute, findsOneWidget);
+      expect(tester.getRect(wholeRoute).right,
+          lessThanOrEqualTo(tester.getRect(zoomOut).left));
+      expect(tester.getRect(wholeRoute).bottom, tester.getRect(zoomOut).bottom);
+      expect(tester.getRect(zoomIn).bottom,
+          lessThanOrEqualTo(tester.getRect(zoomOut).top));
+
+      await tester.tap(zoomOut);
+      await tester.pump();
+      expect(controller.camera.zoom, closeTo(framedZoom, 1e-9));
+      expect(wholeRoute, findsOneWidget,
+          reason: 'the reader moved the map; it stays theirs until they ask');
+
+      await tester.tap(zoomIn);
+      await tester.pump();
+      await tester.tap(wholeRoute);
+      await tester.pump();
+      expect(controller.camera.zoom, closeTo(framedZoom, 1e-6));
+      expect(wholeRoute, findsNothing);
+      expect(zoomIn, findsOneWidget);
+    });
+
+    testWidgets('a glance map (interactive: false) takes no stack, framed or '
+        'following', (tester) async {
+      final track = [_w(51.5, -0.1), _w(51.6, -0.05)];
+      for (final follow in [false, true]) {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: SizedBox(
+                width: 400,
+                height: 600,
+                child: LiveRunMap(
+                  key: ValueKey('glance-$follow'),
+                  track: track,
+                  currentPosition: track.last,
+                  followRunner: follow,
+                  interactive: false,
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(Duration.zero);
+        expect(find.byKey(const ValueKey('live-run-map-control-stack')),
+            findsNothing);
+        expect(find.byKey(const ValueKey('live-run-map-zoom-in')), findsNothing);
+        final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+        expect(map.options.interactionOptions.flags, InteractiveFlag.none);
+      }
+    });
+
     // ─── Linked-cursor hover marker ────────────────────────────────
     //
     // Mirrors the web RunMap.svelte `hover-marker` (chart-driven
