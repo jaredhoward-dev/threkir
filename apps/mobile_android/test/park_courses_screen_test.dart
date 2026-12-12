@@ -2688,6 +2688,92 @@ void main() {
       await _unmount(tester);
     });
 
+    testWidgets(
+        'a course opened from a park\'s saved copy says its date and is not '
+        'saved again as today\'s', (tester) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      final course = _course(id: 'c1', name: 'Lake Loop');
+      final api = _ParksApi(courses: [course])..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            course: course,
+            savedAt: DateTime(2026, 11, 2, 9),
+            fromPark: true,
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(cache.courses, isEmpty);
+      expect(
+        find.text(
+          'Saved copy from Nov 2, 2026. No connection, so it may be '
+          'out of date.',
+        ),
+        findsOneWidget,
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets('a park\'s saved copy hands its date to the course it opens',
+        (tester) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      await cache.saveParkCourses('p1', [
+        _course(id: 'c1', name: 'Lake Loop'),
+      ], now: DateTime(2026, 11, 2, 9));
+      final api = _ParksApi(
+        courses: [_course(id: 'c1', name: 'Lake Loop')],
+      )..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.byKey(const ValueKey('park-course-c1')));
+      await _settle(tester);
+      await tester.tap(find.byKey(const Key('park-picked-details')));
+      await _settle(tester);
+      expect(
+        tester.widget<ParkCourseScreen>(find.byType(ParkCourseScreen)).savedAt,
+        DateTime(2026, 11, 2, 9),
+      );
+      expect(cache.courses, isEmpty);
+      await _unmount(tester);
+    });
+
+    testWidgets('a course handed over fresh is kept for next time', (
+      tester,
+    ) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      final course = _course(id: 'c1', name: 'Lake Loop');
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen(
+            api: _ParksApi(courses: [course]),
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            course: course,
+            fromPark: true,
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(cache.courses.keys, ['c1']);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+      await _unmount(tester);
+    });
+
     testWidgets('a park page keeps the courses it loaded', (tester) async {
       tallView(tester);
       final cache = _MemoryCache();

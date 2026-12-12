@@ -476,6 +476,14 @@ class LiveCourseTracker {
 
   bool _offCourse = false;
 
+  /// The spread allowance in force when the runner went off course. The
+  /// back-on test uses it rather than the allowance where the runner stands
+  /// now: the allowance changes station to station by up to
+  /// [kLiveCourseSpreadCapM], more than the 10 m between the two thresholds,
+  /// so reading it fresh lets one steady offset flap off and on, and each
+  /// flip is spoken.
+  double _offExtraM = 0;
+
   /// The course line's measured spread; null until read, and on any course
   /// with no survey. Read after the tracker exists, so it is settable.
   CourseLineSpread? lineSpread;
@@ -590,6 +598,7 @@ class LiveCourseTracker {
     _walkFrom = 0;
     _offsetM = null;
     _offCourse = false;
+    _offExtraM = 0;
     _placer = null;
     _placeFrom = 0;
     _missedWarned = 0;
@@ -624,8 +633,9 @@ class LiveCourseTracker {
     final extra = lineSpread?.extraAt(snap.alongM) ?? 0;
     if (!_offCourse && offset > kLiveCourseOffCourseM + extra) {
       _offCourse = true;
+      _offExtraM = extra;
       events.add(const LiveCourseEvent.offCourse());
-    } else if (_offCourse && offset < kLiveCourseBackOnCourseM + extra) {
+    } else if (_offCourse && offset < kLiveCourseBackOnCourseM + _offExtraM) {
       _offCourse = false;
       events.add(const LiveCourseEvent.backOnCourse());
     }

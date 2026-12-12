@@ -68,6 +68,7 @@ class _FakeApi extends ApiClient {
   final bool failCollections;
   final bool failTicks;
   final bool failParks;
+  final bool failSavedPlace;
   final List<ParkCollection> collections;
   final bool savedPlaceGate;
   UserSavedPlaceRow? savedPlace;
@@ -78,6 +79,7 @@ class _FakeApi extends ApiClient {
     this.failCollections = false,
     this.failTicks = false,
     this.failParks = false,
+    this.failSavedPlace = false,
     this.collections = const [_national, _virginia],
     this.savedPlaceGate = false,
     this.savedPlace,
@@ -89,6 +91,7 @@ class _FakeApi extends ApiClient {
   @override
   Future<UserSavedPlaceRow?> fetchMySavedPlace() async {
     savedPlaceCalls.add('read');
+    if (failSavedPlace) throw StateError('down');
     return savedPlace;
   }
 
@@ -316,6 +319,26 @@ void main() {
       expect(api.savedPlaceCalls, ['read', 'save 38.5,-78.68']);
       expect(find.text('Place saved.'), findsOneWidget);
       expect(find.text('From your saved place'), findsOneWidget);
+    });
+
+    testWidgets('a saved place that could not be read shows no saved-place '
+        'control, so Save cannot overwrite it', (tester) async {
+      final api = _FakeApi(
+        savedPlaceGate: true,
+        failSavedPlace: true,
+        savedPlace: UserSavedPlaceRow(
+            userId: 'u1', lat: 38.5, lng: -78.68, updatedAt: DateTime.utc(2026)),
+      );
+      await tester.pumpWidget(
+          _app(CollectionsScreen(api: api, locate: _nearShenandoah)));
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+          find.byKey(const Key('collections-near-shen')), 200,
+          scrollable: find.byType(Scrollable).first);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const Key('collections-saved-place'), skipOffstage: false),
+          findsNothing);
+      expect(api.savedPlaceCalls, ['read']);
     });
 
     worstCaseTestWidgets('Collections list', (tester, locale) async {
