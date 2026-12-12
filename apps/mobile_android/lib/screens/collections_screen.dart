@@ -78,7 +78,9 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     try {
       saved = await widget.api.fetchMySavedPlace();
     } catch (e) {
+      // Unread, a stored place looks like none, and Save would overwrite it.
       debugPrint('collections: saved place failed: $e');
+      return;
     }
     if (!mounted) return;
     setState(() {
