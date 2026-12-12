@@ -3832,12 +3832,12 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die einem Ort am nächsten liegen, den die App schon kennt. Im Web wählst du **Meinen Standort verwenden**, und dein Browser wird danach gefragt; in der App beginnt die Liste bei der zuletzt angesehenen Kartenansicht oder einem Standort, den die App bereits hat, ohne Nachfrage. Wähle dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist."
+            "text": "Am Ende von [[route:/collections|Park-Sammlungen]] listet **Parks in deiner Nähe** die Parks mit einer Strecke auf, die einem Ort am nächsten liegen. Im Web wählst du **Meinen Standort verwenden**, und dein Browser wird danach gefragt, oder du gibst unter **Ort oder Postleitzahl** einen Ort oder eine Postleitzahl ein und wählst einen der angebotenen Orte; angeboten werden nur Orte mit einem Park in Reichweite. In der App beginnt die Liste bei der zuletzt angesehenen Kartenansicht oder einem Standort, den die App bereits hat, ohne Nachfrage. Wähle dann einen Radius unter **Im Umkreis von**: 25, 50, 100 oder 200 km. Jeder Park verlinkt auf seine Seite und zeigt, wie weit er entfernt ist."
           },
           {
             "type": "note",
             "tone": "tip",
-            "text": "Die Liste wird auf deinem Gerät berechnet, und der Ort dient nur zum Sortieren. Er wird nirgendwohin gesendet und nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst."
+            "text": "Die Liste wird auf deinem Gerät berechnet, und der Ort dient nur zum Sortieren. Dein Standort wird nirgendwohin gesendet; einen Ort oder eine Postleitzahl, die du eingibst, sucht der Kartenanbieter, wie bei jeder Ortssuche in der App. Nichts wird gespeichert, deshalb gibt es dafür kein Abzeichen, und es ist keine Sammlung, die du abhaken kannst."
           }
         ]
       }

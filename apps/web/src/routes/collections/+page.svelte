@@ -4,6 +4,9 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
+	import AppSearchField from '#lib/components/AppSearchField.svelte';
+	import type { PlaceSearchResult } from '#lib/routes/geocoding_math.ts';
+	import { PLACE_LOOKUP_MIN_CHARS, placeLabel } from '#lib/parks/course_place_search.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
@@ -22,6 +25,8 @@
 	import {
 		NEAR_YOU_DEFAULT_RADIUS_KM,
 		NEAR_YOU_RADII_KM,
+		nearYouPlaceBias,
+		nearYouPlaces,
 		parksNear,
 		progressFromRows,
 		type NearYouRadiusKm,
@@ -29,8 +34,10 @@
 
 	// Every collection as a card with its rule summary, how many units it has
 	// and, signed in, the reader's progress. Below it, "Parks near you" is
-	// computed here from the device's own fix and never stored (decisions
-	// § 2890 reserves the `near-you` slug for exactly that list).
+	// computed here from the device's own fix, or from a place the runner
+	// looks up and picks, and never stored: the place lives in this page's
+	// state only (decisions § 2890 reserves the `near-you` slug for exactly
+	// that list; § 2940 for the place search).
 
 	let collections = $state<ParkCollection[]>([]);
 	let units = $state<ParkCollectionUnit[]>([]);
@@ -42,6 +49,9 @@
 	let parks = $state<Park[]>([]);
 	let parksState = $state<'idle' | 'loading' | 'ok' | 'failed'>('idle');
 	let place = $state<{ lat: number; lng: number } | null>(null);
+	// What the list is measured from, for the line above it: a picked place's
+	// short name, or null for the device's own fix.
+	let placeName = $state<string | null>(null);
 	let locating = $state(false);
 	let locateFailed = $state(false);
 	let radiusKm = $state<NearYouRadiusKm>(NEAR_YOU_DEFAULT_RADIUS_KM);
@@ -96,37 +106,142 @@
 		}
 	}
 
-	async function loadParks() {
-		if (parksState === 'ok' || parksState === 'loading') return;
+	// One read at a time: the fix and the place search both wait on it, and a
+	// failed read is tried again by whichever asks next.
+	let parksRead: Promise<void> | null = null;
+	function loadParks(): Promise<void> {
+		if (parksState === 'ok') return Promise.resolve();
+		if (parksRead) return parksRead;
 		parksState = 'loading';
-		try {
-			parks = await fetchParks();
-			parksState = 'ok';
-		} catch (e) {
-			console.error('fetchParks failed', e);
-			parksState = 'failed';
-		}
+		parksRead = fetchParks()
+			.then((rows) => {
+				parks = rows;
+				parksState = 'ok';
+			})
+			.catch((e) => {
+				console.error('fetchParks failed', e);
+				parksState = 'failed';
+			})
+			.finally(() => {
+				parksRead = null;
+			});
+		return parksRead;
+	}
+
+	// The latest of locate, pick and clear decides where the list is measured
+	// from: a fix that answers after a later pick or clear sets nothing.
+	let nearSeq = 0;
+
+	// A failed locate was the runner's latest choice, so the place it was
+	// meant to replace goes too; the alert stands alone, never beside a From
+	// line it contradicts.
+	function locateFailedNow() {
+		place = null;
+		placeName = null;
+		locateFailed = true;
 	}
 
 	function locate() {
+		const seq = ++nearSeq;
 		locateFailed = false;
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			locateFailed = true;
+			locateFailedNow();
 			return;
 		}
 		locating = true;
 		navigator.geolocation.getCurrentPosition(
 			(pos) => {
+				if (seq !== nearSeq) return;
 				place = { lat: pos.coords.latitude, lng: pos.coords.longitude };
+				placeName = null;
 				locating = false;
 				void loadParks();
 			},
 			() => {
+				if (seq !== nearSeq) return;
 				locating = false;
-				locateFailed = true;
+				locateFailedNow();
 			},
 			{ maximumAge: 300_000, timeout: 15_000 },
 		);
+	}
+
+	// The place search. A term is looked up once typing pauses, ranked near
+	// the parks and held to their countries, and only places with a park in
+	// reach are offered; one is applied when the runner picks it.
+	type PlaceLookup =
+		| { status: 'idle' }
+		| { status: 'loading' }
+		| { status: 'ok'; places: PlaceSearchResult[] }
+		| { status: 'unavailable' };
+	let placeQuery = $state('');
+	let placeLookup = $state<PlaceLookup>({ status: 'idle' });
+	let placeTimer: ReturnType<typeof setTimeout> | undefined;
+	let placeController: AbortController | null = null;
+
+	function onPlaceInput(value: string) {
+		placeQuery = value;
+		clearTimeout(placeTimer);
+		placeController?.abort();
+		placeController = null;
+		if (value.trim().length < PLACE_LOOKUP_MIN_CHARS) {
+			placeLookup = { status: 'idle' };
+			return;
+		}
+		placeLookup = { status: 'loading' };
+		placeTimer = setTimeout(lookUpPlace, 350);
+	}
+
+	async function lookUpPlace() {
+		const term = placeQuery.trim();
+		if (term.length < PLACE_LOOKUP_MIN_CHARS) return;
+		placeController?.abort();
+		const controller = new AbortController();
+		placeController = controller;
+		placeLookup = { status: 'loading' };
+		await loadParks();
+		if (controller.signal.aborted) return;
+		// Without the parks there is nothing to measure a place against, so
+		// "no place found" would be a lie; it is a failed lookup.
+		if (parksState !== 'ok') {
+			placeLookup = { status: 'unavailable' };
+			return;
+		}
+		try {
+			const { searchPlaces } = await import('#lib/routes/geocoding.ts');
+			const bias = nearYouPlaceBias(parks, typeof navigator === 'undefined' ? null : navigator.language);
+			const outcome = await searchPlaces(term, 8, controller.signal, bias);
+			if (controller.signal.aborted || outcome.status === 'aborted') return;
+			placeLookup =
+				outcome.status === 'ok'
+					? { status: 'ok', places: nearYouPlaces(outcome.results, parks) }
+					: { status: 'unavailable' };
+		} catch (e) {
+			if (controller.signal.aborted) return;
+			console.error('near-you place lookup failed', e);
+			placeLookup = { status: 'unavailable' };
+		}
+	}
+
+	function pickPlace(picked: PlaceSearchResult) {
+		clearTimeout(placeTimer);
+		placeController?.abort();
+		placeController = null;
+		nearSeq += 1;
+		locating = false;
+		place = { lat: picked.lat, lng: picked.lng };
+		placeName = placeLabel(picked.name);
+		locateFailed = false;
+		placeQuery = '';
+		placeLookup = { status: 'idle' };
+	}
+
+	function clearPlace() {
+		nearSeq += 1;
+		locating = false;
+		locateFailed = false;
+		place = null;
+		placeName = null;
 	}
 
 	onMount(async () => {
@@ -184,7 +299,7 @@
 
 	<section class="near" aria-labelledby="collections-near-heading" data-testid="collections-near">
 		<SectionHeader title label={m('collections.nearTitle')} id="collections-near-heading" />
-		<p class="intro">{m('collections.nearIntro')}</p>
+		<p class="intro" id="collections-near-intro">{m('collections.nearIntro')}</p>
 		<div class="near-controls">
 			<button type="button" class="btn btn-outline" onclick={locate} disabled={locating} data-testid="collections-near-locate">
 				<span class="material-symbols" aria-hidden="true">my_location</span>
@@ -198,14 +313,60 @@
 					{/each}
 				</select>
 			</label>
+			<div class="place-search">
+				<AppSearchField
+					value={placeQuery}
+					oninput={onPlaceInput}
+					label={m('collections.nearPlaceLabel')}
+					describedby="collections-near-intro"
+					testid="collections-near-place"
+				/>
+			</div>
 		</div>
+		{#if placeLookup.status === 'loading'}
+			<p class="state-msg" role="status" data-testid="collections-near-place-loading">{m('collections.nearPlaceLoading')}</p>
+		{:else if placeLookup.status === 'unavailable'}
+			<div class="place-failed" role="alert" data-testid="collections-near-place-failed">
+				<p class="state-msg">{m('collections.nearPlaceFailed')}</p>
+				<button type="button" class="btn btn-outline" onclick={lookUpPlace} data-testid="collections-near-place-retry">{m('parks.retry')}</button>
+			</div>
+		{:else if placeLookup.status === 'ok' && placeLookup.places.length === 0}
+			<p class="state-msg" role="status" data-testid="collections-near-place-empty">{m('collections.nearPlaceEmpty')}</p>
+		{:else if placeLookup.status === 'ok'}
+			<ul class="near-list" aria-label={m('collections.nearPlaceResults')} data-testid="collections-near-place-results">
+				{#each placeLookup.places as result (result.name)}
+					<li>
+						<ListCard
+							onclick={() => pickPlace(result)}
+							title={m('collections.nearPlaceSuggestion', { place: placeLabel(result.name) })}
+							dense
+							chevron
+							testid="collections-near-place-suggestion"
+						>
+							{#snippet leading()}<span class="material-symbols" aria-hidden="true">near_me</span>{/snippet}
+						</ListCard>
+					</li>
+				{/each}
+			</ul>
+		{/if}
+		{#if place}
+			<p class="from" data-testid="collections-near-from">
+				<span>{placeName ? m('collections.nearFromPlace', { place: placeName }) : m('collections.nearFromYou')}</span>
+				<button type="button" class="btn btn-outline" onclick={clearPlace} data-testid="collections-near-clear">
+					{m('collections.nearClear')}
+				</button>
+			</p>
+		{/if}
 		{#if locateFailed}
 			<p class="state-msg" role="alert" data-testid="collections-near-locate-failed">{m('collections.nearLocateFailed')}</p>
 		{:else if place}
 			{#if parksState === 'loading'}
 				<p class="state-msg">{m('parks.loading')}</p>
 			{:else if parksState === 'failed'}
-				<p class="state-msg" role="alert">{m('parks.loadFailed')}</p>
+				<div class="place-failed" role="alert" data-testid="collections-near-parks-failed">
+					<p class="state-msg">{m('parks.loadFailed')}</p>
+					<button type="button" class="btn btn-outline" onclick={loadParks}>{m('parks.retry')}</button>
+				</div>
 			{:else if nearParks.length === 0}
 				<p class="state-msg" data-testid="collections-near-empty">{m('collections.nearEmpty', { radius: formatDistance(radiusKm * 1000) })}</p>
 			{:else}
@@ -259,6 +420,22 @@
 		display: inline-flex;
 		gap: 0.5rem;
 		align-items: center;
+	}
+	.place-search {
+		flex: 1 1 16rem;
+		min-width: 0;
+	}
+	.place-failed {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.75rem;
+		align-items: center;
+	}
+	.from {
+		display: flex;
+		gap: 0.5rem;
+		align-items: center;
+		margin: 0.75rem 0 0;
 	}
 	.near-list {
 		list-style: none;

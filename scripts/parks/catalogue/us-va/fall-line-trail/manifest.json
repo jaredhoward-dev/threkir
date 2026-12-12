@@ -33,7 +33,7 @@
     "park_failures": []
   },
   "attribution": "© OpenStreetMap contributors (ODbL); elevation: USGS 3DEP",
-  "snapshot_fetched_at": "2026-11-30",
+  "snapshot_fetched_at": "2026-12-12",
   "courses": [],
   "race_courses": [
     {
@@ -50,7 +50,7 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/96284745,way/610557809,way/790755518,way/1236075348,way/1328267704,way/1328267705,way/1418422730,way/1419573364,way/1419573365,way/1448676650,way/1448676651,way/1448676652,way/1448676653,way/1448676656,way/1448676657,way/1448676658,way/1448676659,way/1448676660,way/1448676661,way/1448676662,way/1448676663,way/1448676664,way/1449494694,way/1449494695,way/1449494696,way/1449494697",
-      "source_checked_at": "2026-11-30",
+      "source_checked_at": "2026-12-12",
       "geojson": "flt-ashland-5k.geojson",
       "elevation_m": 10,
       "checkpoints": [
@@ -173,7 +173,7 @@
       "surface": "road",
       "geometry_source": "osm",
       "source_ref": "way/96284745,way/610557809,way/790755518,way/1236075348,way/1328267704,way/1328267705,way/1418422730,way/1419573364,way/1419573365,way/1448676650,way/1448676651,way/1448676652,way/1448676653,way/1448676656,way/1448676657,way/1448676658,way/1448676659,way/1448676660,way/1448676661,way/1448676662,way/1448676663,way/1448676664,way/1449494694,way/1449494695,way/1449494696,way/1449494697",
-      "source_checked_at": "2026-11-30",
+      "source_checked_at": "2026-12-12",
       "geojson": "flt-ashland-10k.geojson",
       "elevation_m": 17,
       "checkpoints": [
@@ -320,6 +320,205 @@
           {
             "kind": "finish",
             "at_m": 10000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": []
+    },
+    {
+      "slug": "flt-ashland-15k",
+      "name": "Ashland, 15 km",
+      "race_distance": "15k",
+      "course_shape": "out_and_back",
+      "distance_m": 15000,
+      "start_finish": {
+        "lat": 37.74617,
+        "lng": -77.481944
+      },
+      "turn_at_m": 7500,
+      "surface": "road",
+      "geometry_source": "osm",
+      "source_ref": "way/96284745,way/610557809,way/790755518,way/1236075348,way/1328267704,way/1328267705,way/1418422730,way/1419573364,way/1419573365,way/1448676650,way/1448676651,way/1448676652,way/1448676653,way/1448676656,way/1448676657,way/1448676658,way/1448676659,way/1448676660,way/1448676661,way/1448676662,way/1448676663,way/1448676664,way/1449494694,way/1449494695,way/1449494696,way/1449494697",
+      "source_checked_at": "2026-12-12",
+      "geojson": "flt-ashland-15k.geojson",
+      "elevation_m": 38,
+      "checkpoints": [
+        {
+          "lat": 37.735254,
+          "lng": -77.485152
+        },
+        {
+          "lat": 37.724228,
+          "lng": -77.487743
+        },
+        {
+          "lat": 37.713263,
+          "lng": -77.488882
+        },
+        {
+          "lat": 37.702513,
+          "lng": -77.485012
+        },
+        {
+          "lat": 37.692302,
+          "lng": -77.48146
+        },
+        {
+          "lat": 37.681575,
+          "lng": -77.47782
+        }
+      ],
+      "waypoint_count": 195,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park in the lots beside the trail's north end off Maple Street in Ashland (unnamed in OSM, about 70 m from the start line). The trail's site lists Carter Park (1112 Maple St, limited during pool season) and the Ashland Library lot (201 S Railroad Ave) as access points.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "way": "path"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Giddy-Up Lane",
+            "at_m": 97
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Maple Street",
+            "at_m": 221
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Ashland Trolley Line Trail",
+            "at_m": 662
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 1250,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Fall Line Trail",
+            "at_m": 1416
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Gwathmey Church Road",
+            "at_m": 1416
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cobbs Road",
+            "at_m": 3653
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3750,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cedar Lane",
+            "at_m": 4694
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 6250,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Holly Hill Road",
+            "at_m": 6964
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 7500
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Holly Hill Road",
+            "at_m": 8036
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cedar Lane",
+            "at_m": 10306
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Cobbs Road",
+            "at_m": 11347
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "name": "Ashland Trolley Line Trail",
+            "at_m": 13584
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Gwathmey Church Road",
+            "at_m": 13584
+          },
+          {
+            "kind": "junction",
+            "turn": "straight",
+            "way": "path",
+            "at_m": 14323
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Maple Street",
+            "at_m": 14779
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Giddy-Up Lane",
+            "at_m": 14903
+          },
+          {
+            "kind": "finish",
+            "at_m": 15000
           }
         ]
       },

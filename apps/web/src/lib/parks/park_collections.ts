@@ -1,4 +1,6 @@
 import { haversineMetres } from '#lib/geo/haversine.ts';
+import type { PlaceBias } from '#lib/routes/geocoding_math.ts';
+import { coursePlaceBias, placesNearCourses } from './course_place_search.ts';
 
 /// A collection's membership and progress on the client (issue #1586 S4,
 /// decisions § 2901). What a collection ticks is a park UNIT, not a `parks`
@@ -157,4 +159,45 @@ export function parksNear<P extends UnitPark>(
 		if (d <= limit) out.push({ park, distanceM: d });
 	}
 	return out.sort((a, b) => a.distanceM - b.distanceM);
+}
+
+/** Where the catalogue's parks are, for ranking and filtering looked-up places. */
+export function parkPoints(parks: readonly UnitPark[]): { lat: number; lng: number }[] {
+	const out: { lat: number; lng: number }[] = [];
+	for (const park of parks) {
+		if (park.centroid_lat == null || park.centroid_lng == null) continue;
+		out.push({ lat: park.centroid_lat, lng: park.centroid_lng });
+	}
+	return out;
+}
+
+/**
+ * How far a looked-up place may be from the nearest park and still be
+ * offered: the largest radius the list can be widened to. A place further
+ * than that would be offered as "Parks near …" and then list nothing at any
+ * radius.
+ */
+export const NEAR_YOU_PLACE_REACH_M = Math.max(...NEAR_YOU_RADII_KM) * 1000;
+
+/**
+ * The places Parks near you offers for a search: the looked-up places that
+ * have a park within the largest radius, in the provider's order (the Courses
+ * view's rule, decisions § 2591, with this list's own reach). The place
+ * picked is kept in the page only, so nothing about it is stored (issue #1586
+ * S4).
+ */
+export function nearYouPlaces<P extends { lat: number; lng: number; name: string }>(
+	places: readonly P[],
+	parks: readonly UnitPark[],
+): P[] {
+	return placesNearCourses(places, parkPoints(parks), NEAR_YOU_PLACE_REACH_M);
+}
+
+/** The bias Parks near you looks places up with: the parks' countries and centre. */
+export function nearYouPlaceBias(parks: readonly UnitPark[], locale?: string | null): PlaceBias {
+	return coursePlaceBias(
+		parks.map((p) => p.region_code),
+		parkPoints(parks),
+		locale,
+	);
 }

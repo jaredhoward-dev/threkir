@@ -5,6 +5,10 @@ import {
 	NEAR_YOU_RADII_KM,
 	checklistUnits,
 	collectionProgress,
+	NEAR_YOU_PLACE_REACH_M,
+	nearYouPlaceBias,
+	nearYouPlaces,
+	parkPoints,
 	parksNear,
 	partOfCollections,
 	progressFromRows,
@@ -147,4 +151,47 @@ test('tickedParkIds names the parks the ticks were earned in, once each', () => 
 	]);
 	assert.deepEqual([...ids].sort(), ['shen', 'yell-1']);
 	assert.equal(tickedParkIds([]).size, 0);
+});
+
+test('parkPoints keeps each park with a centroid, in order', () => {
+	assert.deepEqual(parkPoints([park('a', 'A', null, 37.5, -77.4), park('b', 'B'), park('c', 'C', null, 38, -78)]), [
+		{ lat: 37.5, lng: -77.4 },
+		{ lat: 38, lng: -78 },
+	]);
+});
+
+test('nearYouPlaces offers only places with a park within reach, one per name, at most three', () => {
+	const parks = [park('a', 'A', null, 37.54, -77.43), park('b', 'B')];
+	const places = [
+		{ name: 'Richmond, Virginia, United States', lat: 37.54, lng: -77.44 },
+		{ name: 'Richmond, North Yorkshire, United Kingdom', lat: 54.4, lng: -1.74 },
+		{ name: 'richmond, virginia, united states', lat: 37.55, lng: -77.45 },
+		{ name: 'Petersburg, Virginia', lat: 37.23, lng: -77.4 },
+		{ name: 'Charlottesville, Virginia', lat: 38.03, lng: -78.48 },
+		{ name: 'Roanoke, Virginia', lat: 37.27, lng: -79.94 },
+	];
+	assert.deepEqual(
+		nearYouPlaces(places, parks).map((p) => p.name),
+		['Richmond, Virginia, United States', 'Petersburg, Virginia', 'Charlottesville, Virginia'],
+	);
+	assert.deepEqual(nearYouPlaces(places, [park('b', 'B')]), [], 'no park with a point: nothing to offer');
+});
+
+test('nearYouPlaces reaches as far as the largest radius and no further', () => {
+	assert.equal(NEAR_YOU_PLACE_REACH_M, Math.max(...NEAR_YOU_RADII_KM) * 1000);
+	const parks = [park('a', 'A', null, 37.54, -77.43)];
+	// 111.32 km to a degree of latitude, due north of the only park.
+	const at = (km: number, name: string) => ({ name, lat: 37.54 + km / 111.32, lng: -77.43 });
+	assert.deepEqual(
+		nearYouPlaces([at(300, 'Three hundred km'), at(150, 'One fifty km')], parks).map((p) => p.name),
+		['One fifty km'],
+		'a place whose nearest park is past every radius is not offered',
+	);
+});
+
+test('nearYouPlaceBias holds the lookup to the parks\' countries and ranks near their centre', () => {
+	const bias = nearYouPlaceBias([park('a', 'A', null, 37, -77), park('b', 'B', null, 39, -79), park('c', 'C')], 'en-GB');
+	assert.deepEqual(bias.countries, ['gb', 'us']);
+	assert.deepEqual(bias.proximity, { lat: 38, lng: -78 });
+	assert.deepEqual(nearYouPlaceBias([], null), {});
 });
