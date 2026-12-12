@@ -6261,6 +6261,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             _cutoffLegs.isNotEmpty ||
             _treadmillPaired ||
             widget.raceController != null);
+    // No setState: the lift is already 0 while the column is absent. The
+    // reset keeps a remounted column from lifting the stack by its old
+    // height for the frame before it reports its new one.
+    if (!hasUtilityColumn) _utilityColumnHeight = 0;
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
