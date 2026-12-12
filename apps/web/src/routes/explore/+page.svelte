@@ -62,7 +62,8 @@
 		filtersBadgeCount,
 		layerSummary,
 		LENSES,
-		locateAction,
+		LOCATE_ZOOM,
+		locateReader,
 		parseFacets,
 		parseLayers,
 		parseSort,
@@ -70,7 +71,6 @@
 		routesCapped,
 		sheetState,
 		sortBrowseItems,
-		type LocatePermission,
 		type MapAt,
 		type MapFacets,
 		type MapLayerId,
@@ -727,39 +727,13 @@
 	let locating = $state(false);
 	let locateNote = $state<string | null>(null);
 
-	async function permission(): Promise<LocatePermission> {
-		if (typeof navigator === 'undefined' || !navigator.geolocation) return 'unsupported';
-		try {
-			const status = await navigator.permissions?.query({ name: 'geolocation' });
-			return (status?.state as LocatePermission | undefined) ?? 'prompt';
-		} catch {
-			return 'prompt';
-		}
-	}
-
 	async function locate() {
 		locateNote = null;
-		const action = locateAction(await permission());
-		if (action === 'refused') {
-			locateNote = m('mapBrowse.locationRefused');
-			return;
-		}
-		if (action === 'unsupported') {
-			locateNote = m('mapBrowse.locationUnsupported');
-			return;
-		}
 		locating = true;
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				locating = false;
-				mapRef?.focus({ lat: pos.coords.latitude, lng: pos.coords.longitude }, 12);
-			},
-			(err) => {
-				locating = false;
-				locateNote = err.code === err.PERMISSION_DENIED ? m('mapBrowse.locationRefused') : m('mapBrowse.locationFailed');
-			},
-			{ enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 },
-		);
+		const found = await locateReader(navigator);
+		locating = false;
+		if (found.at) mapRef?.focus(found.at, LOCATE_ZOOM);
+		else locateNote = m(found.note);
 	}
 
 	const sheet = $derived(

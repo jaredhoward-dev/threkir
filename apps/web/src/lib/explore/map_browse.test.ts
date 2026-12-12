@@ -11,6 +11,9 @@ import {
 	layerSummary,
 	layersParam,
 	locateAction,
+	locatePermission,
+	locateReader,
+	type LocateNavigator,
 	mapAtParam,
 	openCamera,
 	parseFacets,
@@ -155,6 +158,55 @@ test('locateAction: a refusal or no geolocation says how, anything else locates'
 	assert.equal(locateAction('prompt'), 'locate');
 	assert.equal(locateAction('denied'), 'refused');
 	assert.equal(locateAction('unsupported'), 'unsupported');
+});
+
+function fakeNavigator(input: {
+	state?: string | 'throws' | 'none';
+	answer?: { lat: number; lng: number } | { code: number };
+}): LocateNavigator & { asked: number } {
+	const nav: LocateNavigator & { asked: number } = {
+		asked: 0,
+		geolocation: {
+			getCurrentPosition(ok, fail) {
+				nav.asked += 1;
+				const a = input.answer ?? { code: 2 };
+				if ('code' in a) fail?.({ code: a.code } as GeolocationPositionError);
+				else ok({ coords: { latitude: a.lat, longitude: a.lng } } as GeolocationPosition);
+			},
+		},
+	};
+	if (input.state === 'throws') {
+		nav.permissions = { query: () => Promise.reject(new TypeError('no such permission')) };
+	} else if (input.state !== 'none') {
+		const state = input.state ?? 'prompt';
+		nav.permissions = { query: () => Promise.resolve({ state }) };
+	}
+	return nav;
+}
+
+test('locatePermission: no geolocation is unsupported, a browser that cannot say may still ask', async () => {
+	assert.equal(await locatePermission(undefined), 'unsupported');
+	assert.equal(await locatePermission({}), 'unsupported');
+	assert.equal(await locatePermission(fakeNavigator({ state: 'granted' })), 'granted');
+	assert.equal(await locatePermission(fakeNavigator({ state: 'denied' })), 'denied');
+	assert.equal(await locatePermission(fakeNavigator({ state: 'prompt' })), 'prompt');
+	assert.equal(await locatePermission(fakeNavigator({ state: 'none' })), 'prompt');
+	assert.equal(await locatePermission(fakeNavigator({ state: 'throws' })), 'prompt');
+	assert.equal(await locatePermission(fakeNavigator({ state: 'something-new' })), 'prompt');
+});
+
+test('locateReader: the place, or the note that says why not', async () => {
+	assert.deepEqual(await locateReader(fakeNavigator({ answer: { lat: 37.5, lng: -77.5 } })), { at: { lat: 37.5, lng: -77.5 } });
+	assert.deepEqual(await locateReader(undefined), { note: 'mapBrowse.locationUnsupported' });
+	assert.deepEqual(await locateReader(fakeNavigator({ answer: { code: 1 } })), { note: 'mapBrowse.locationRefused' });
+	assert.deepEqual(await locateReader(fakeNavigator({ answer: { code: 2 } })), { note: 'mapBrowse.locationFailed' });
+	assert.deepEqual(await locateReader(fakeNavigator({ answer: { code: 3 } })), { note: 'mapBrowse.locationFailed' });
+});
+
+test('locateReader: a refusal already recorded never asks the browser again', async () => {
+	const nav = fakeNavigator({ state: 'denied', answer: { lat: 1, lng: 2 } });
+	assert.deepEqual(await locateReader(nav), { note: 'mapBrowse.locationRefused' });
+	assert.equal(nav.asked, 0);
 });
 
 test('sheetState: selected wins, then every-layer-off, then error, then empty', () => {

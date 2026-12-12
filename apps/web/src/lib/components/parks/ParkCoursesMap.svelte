@@ -30,6 +30,8 @@
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { distinctStarts, overviewDrawOrder, tappedCourse, type LatLng } from '#lib/parks/course_map.ts';
 	import { boundsOf } from '#lib/parks/course_preview.ts';
+	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
+	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -48,6 +50,8 @@
 		twoFingerHint?: string;
 		/** Whether the map is drawn rather than waiting for consent; bind it to show a key only for a map. */
 		consented?: boolean;
+		/** Bindable: why Show my location could not answer, for the page to say beside the map. */
+		locateNote?: string | null;
 		testid?: string;
 	}
 
@@ -59,6 +63,7 @@
 		label,
 		twoFingerHint,
 		consented = $bindable(untrack(() => hasAcceptedConsent())),
+		locateNote = $bindable(null),
 		testid,
 		onselect,
 	}: Props = $props();
@@ -73,6 +78,8 @@
 	// Set once the reader drags, zooms or rotates; from then on the camera is theirs.
 	let readerMoved = false;
 	let endMarkers: maplibregl.Marker[] = [];
+	let placeMarker: maplibregl.Marker | null = null;
+	let locating = $state(false);
 	const reducedMotion =
 		typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
@@ -263,11 +270,30 @@
 		});
 	});
 
+	// The reader's place, marked; the camera goes there without zooming out
+	// and is theirs from then on, so courses landing later do not re-frame.
+	async function showWhereIAm() {
+		locateNote = null;
+		locating = true;
+		const found = await locateReader(navigator);
+		locating = false;
+		if (!found.at) {
+			locateNote = m(found.note);
+			return;
+		}
+		if (!map) return;
+		const at: [number, number] = [found.at.lng, found.at.lat];
+		placeMarker ??= new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map);
+		placeMarker.setLngLat(at);
+		readerMoved = true;
+		map.easeTo({ center: at, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: reducedMotion ? 0 : 600 });
+	}
+
 	$effect(() => {
 		void courses;
 		untrack(() => {
 			draw();
-			frame(false);
+			if (!readerMoved) frame(false);
 		});
 	});
 
@@ -290,6 +316,7 @@
 	onDestroy(() => {
 		stopResize?.();
 		for (const marker of endMarkers) marker.remove();
+		placeMarker?.remove();
 		map?.remove();
 	});
 </script>
@@ -304,7 +331,7 @@
 			data-testid={testid}
 			data-selected={selectedId ?? undefined}
 		></div>
-		<MapControlStack idPrefix={testid ?? 'park-courses'} edge="top" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} />
+		<MapControlStack idPrefix={testid ?? 'park-courses'} edge="top" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} onlocate={() => void showWhereIAm()} {locating} />
 	</div>
 {:else}
 	<!-- audit/cookie-consent: MapTiler logs the requester IP per tile fetch, so

@@ -258,6 +258,52 @@ export function locateAction(permission: LocatePermission): 'locate' | 'refused'
 	return 'locate';
 }
 
+/** The zoom a locate goes in to; a closer view keeps its own. */
+export const LOCATE_ZOOM = 12;
+
+/** The browser as a locate reads it; `undefined` where there is none. */
+export type LocateNavigator = {
+	geolocation?: Pick<Geolocation, 'getCurrentPosition'>;
+	permissions?: { query(descriptor: { name: 'geolocation' }): Promise<{ state: string }> };
+};
+
+/** What the browser says about location before it is asked. A browser that
+ *  cannot say (no Permissions API, or one that throws on the name) may still
+ *  ask, so it reads as `prompt`. */
+export async function locatePermission(nav: LocateNavigator | undefined): Promise<LocatePermission> {
+	if (!nav?.geolocation) return 'unsupported';
+	try {
+		const status = await nav.permissions?.query({ name: 'geolocation' });
+		const state = status?.state;
+		return state === 'granted' || state === 'denied' ? state : 'prompt';
+	} catch {
+		return 'prompt';
+	}
+}
+
+export type LocateNote = 'mapBrowse.locationRefused' | 'mapBrowse.locationUnsupported' | 'mapBrowse.locationFailed';
+export type LocateResult = { at: { lat: number; lng: number }; note?: undefined } | { at?: undefined; note: LocateNote };
+
+/**
+ * One locate for every map's Show my location: the reader's place, or the
+ * message key of the note that says why not. A refusal already recorded
+ * never asks again; it must be called from the reader's click, since a
+ * browser that has not been asked prompts here.
+ */
+export async function locateReader(nav: LocateNavigator | undefined): Promise<LocateResult> {
+	const action = locateAction(await locatePermission(nav));
+	if (action === 'refused') return { note: 'mapBrowse.locationRefused' };
+	const geolocation = nav?.geolocation;
+	if (action === 'unsupported' || !geolocation) return { note: 'mapBrowse.locationUnsupported' };
+	return new Promise((resolve) => {
+		geolocation.getCurrentPosition(
+			(pos) => resolve({ at: { lat: pos.coords.latitude, lng: pos.coords.longitude } }),
+			(err) => resolve({ note: err.code === 1 ? 'mapBrowse.locationRefused' : 'mapBrowse.locationFailed' }),
+			{ enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 },
+		);
+	});
+}
+
 /** What the bottom sheet shows. A selected item wins over everything; a map
  *  with every layer off says so before it counts anything. */
 export type SheetState = 'selected' | 'nothing' | 'error' | 'empty' | 'peek';
