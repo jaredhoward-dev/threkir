@@ -2779,3 +2779,22 @@ test('fetchParkCourseAttempts reads the owner-only RPC, throws on a failed read 
 	assert.match(body, /parkCourseAttemptFromRow\(r\)/);
 	assert.doesNotMatch(body, /\.from\(/, 'the cards read through the RPC, never the table');
 });
+
+test('fetchPublicEventsInBbox reads the anon-safe RPC by GET with the p_* bbox names and throws on a failed read', () => {
+	// Reason: Explore's Events layer (issue #1596) reads a stable function by
+	// GET like the other bbox layers, and the RPC's parameters are p_min_lng /
+	// p_min_lat / p_max_lng / p_max_lat; a renamed key is a PostgREST 404 the
+	// layer would show as "no events". A swallowed error would read the same.
+	const source = stripComments(read('src/lib/core/data.ts'));
+	const start = source.indexOf('export async function fetchPublicEventsInBbox');
+	assert.ok(start >= 0, 'Could not locate fetchPublicEventsInBbox — rename?');
+	const next = source.indexOf('\nexport ', start + 1);
+	const body = source.slice(start, next > start ? next : undefined);
+	assert.match(body, /supabase\.rpc\(\s*'public_events_in_bbox',/);
+	for (const name of ['p_min_lng', 'p_min_lat', 'p_max_lng', 'p_max_lat']) {
+		assert.match(body, new RegExp(`${name}: bbox\\.`), `${name} must be sent from the bbox`);
+	}
+	assert.match(body, /\{ get: true \},?\s*\)/, 'the read is a GET');
+	assert.match(body, /if \(error\) \{[^}]*throw dbError\(error\);/s);
+	assert.doesNotMatch(body, /\.from\(/, 'events are read through the RPC, never the table');
+});
