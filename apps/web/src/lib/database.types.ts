@@ -9479,6 +9479,13 @@ export type Database = {
           unit_key: string
         }[]
       }
+      park_course_line_spread: {
+        Args: { p_course_id: string }
+        Returns: {
+          iqr_m: number
+          station_m: number
+        }[]
+      }
       park_course_month_runners: {
         Args: { p_park_id: string }
         Returns: {

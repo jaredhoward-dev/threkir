@@ -6396,6 +6396,34 @@ class ApiClient {
     };
   }
 
+  /// How widely runners' GPS spreads sideways of a park course's current
+  /// line, per 10 m station (`park_course_line_spread`, issue #1588): the
+  /// station's distance along the line and the spread (IQR, metres). Only
+  /// stations with five or more runners exist; empty when the course has no
+  /// survey or the survey gate is off. Walked by `station_m`, so a course
+  /// longer than one page of stations is read whole. Throws on a failed read.
+  Future<List<({int stationM, double iqrM})>> fetchParkCourseLineSpread(
+    String courseId,
+  ) async {
+    final rows = await _walk(
+      _stationOrder,
+      () => _client.rpc<PostgrestList>('park_course_line_spread',
+          params: {'p_course_id': courseId}, get: true),
+    );
+    return [
+      for (final r in rows)
+        if (r['station_m'] is num && r['iqr_m'] is num)
+          (
+            stationM: (r['station_m'] as num).toInt(),
+            iqrM: (r['iqr_m'] as num).toDouble(),
+          ),
+    ];
+  }
+
+  static const List<KeysetKey> _stationOrder = [
+    KeysetKey('station_m', ascending: true, nullsFirst: false),
+  ];
+
   /// Region then name, the park index order; `id` makes it total. Mirrors
   /// web `PARK_ORDER`.
   static const List<KeysetKey> _parkOrder = [

@@ -62,6 +62,66 @@ const double kLiveCourseOffCourseM = kGlobalSegmentToleranceM;
 /// and re-say it.
 const double kLiveCourseBackOnCourseM = kGlobalSegmentToleranceM - 10;
 
+/// The course line survey's station step (`course_line_survey`, issue
+/// #1588): one station every 10 m of the line.
+const double kLineSurveyStationM = 10;
+
+/// The most a station's spread widens the off-course warning. Past this,
+/// a wide spread says more about the line than about GPS, and the warning
+/// would stop guarding the checkpoints at all (decisions § 2952).
+const double kLiveCourseSpreadCapM = 15;
+
+/// Per station of a course line, how widely runners' GPS spreads sideways
+/// of it (the survey's interquartile range, `park_course_line_spread`).
+/// Where it is wide (trees, a canyon), the off-course warning allows that
+/// much more, up to [kLiveCourseSpreadCapM], before it speaks. A point with
+/// no surveyed station within half a step gets nothing extra, so a course
+/// with no survey warns exactly as before.
+class CourseLineSpread {
+  CourseLineSpread(Iterable<({int stationM, double iqrM})> stations) {
+    final sorted = [
+      for (final s in stations)
+        if (s.stationM >= 0 && s.iqrM.isFinite && s.iqrM >= 0) s,
+    ]..sort((a, b) => a.stationM.compareTo(b.stationM));
+    for (final s in sorted) {
+      _stationM.add(s.stationM);
+      _iqrM.add(s.iqrM);
+    }
+  }
+
+  final List<int> _stationM = [];
+  final List<double> _iqrM = [];
+
+  bool get isEmpty => _stationM.isEmpty;
+
+  /// The metres the warning widens by at [alongM] along the course line.
+  double extraAt(double alongM) {
+    if (_stationM.isEmpty || !alongM.isFinite) return 0;
+    var lo = 0;
+    var hi = _stationM.length;
+    while (lo < hi) {
+      final mid = (lo + hi) >> 1;
+      if (_stationM[mid] < alongM) {
+        lo = mid + 1;
+      } else {
+        hi = mid;
+      }
+    }
+    var best = -1;
+    var bestGap = double.infinity;
+    for (final k in [lo - 1, lo]) {
+      if (k < 0 || k >= _stationM.length) continue;
+      final gap = (_stationM[k] - alongM).abs();
+      if (gap < bestGap) {
+        bestGap = gap;
+        best = k;
+      }
+    }
+    if (best < 0 || bestGap > kLineSurveyStationM / 2) return 0;
+    return math.min(_iqrM[best], kLiveCourseSpreadCapM);
+  }
+}
+
 /// A runner back in the start box who got no further than this from the
 /// start line was jitter across it, or a stride out and back, so leaving the
 /// box again restarts the timing without saying "Timing started" twice. The
@@ -115,9 +175,13 @@ class FollowedCourse {
     this.directions,
     this.hasTurn = false,
     this.laps,
+    this.courseId,
   });
 
   final GlobalSegmentGeometry geometry;
+
+  /// The park course's id, for its line spread ([CourseLineSpread]).
+  final String? courseId;
   final List<({double lat, double lng})>? walkIn;
 
   /// Where the Run page's course card sends the runner for directions
@@ -412,6 +476,10 @@ class LiveCourseTracker {
 
   bool _offCourse = false;
 
+  /// The course line's measured spread; null until read, and on any course
+  /// with no survey. Read after the tracker exists, so it is settable.
+  CourseLineSpread? lineSpread;
+
   /// Timing and off the course line: the run screen's warning.
   bool get offCourse => _offCourse;
 
@@ -549,13 +617,15 @@ class LiveCourseTracker {
     _watchForMissed(at, events);
     final lat = _line[at].lineLat;
     final lng = _line[at].lineLng;
-    final offset = snapToPolyline((lng: lng, lat: lat), _courseCoords)?.offsetM;
+    final snap = snapToPolyline((lng: lng, lat: lat), _courseCoords);
+    final offset = snap?.offsetM;
     _offsetM = offset;
-    if (offset == null) return;
-    if (!_offCourse && offset > kLiveCourseOffCourseM) {
+    if (snap == null || offset == null) return;
+    final extra = lineSpread?.extraAt(snap.alongM) ?? 0;
+    if (!_offCourse && offset > kLiveCourseOffCourseM + extra) {
       _offCourse = true;
       events.add(const LiveCourseEvent.offCourse());
-    } else if (_offCourse && offset < kLiveCourseBackOnCourseM) {
+    } else if (_offCourse && offset < kLiveCourseBackOnCourseM + extra) {
       _offCourse = false;
       events.add(const LiveCourseEvent.backOnCourse());
     }
@@ -737,9 +807,13 @@ const double kLiveCourseSecondLookM = 200;
 /// A park course near the runner that they did not pick (#1446): its name
 /// and the geometry it is timed by.
 class LiveCourseCandidate {
-  const LiveCourseCandidate({required this.name, required this.segment});
+  const LiveCourseCandidate(
+      {required this.name, required this.segment, this.courseId});
 
   final String name;
+
+  /// The park course's id, for its line spread ([CourseLineSpread]).
+  final String? courseId;
   final GlobalSegmentGeometry segment;
 }
 
@@ -760,7 +834,10 @@ List<LiveCourseCandidate> nearbyCourseCandidates(
         kLiveCourseDetectRadiusM) {
       continue;
     }
-    out.add(LiveCourseCandidate(name: listing.segment.name, segment: geometry));
+    out.add(LiveCourseCandidate(
+        name: listing.segment.name,
+        segment: geometry,
+        courseId: listing.course.id));
   }
   return out;
 }

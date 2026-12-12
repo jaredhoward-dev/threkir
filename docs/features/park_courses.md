@@ -2627,7 +2627,11 @@ The stored half is migrations `20280131120000`, `20280131120100` and
   version, line version (the md5 of the stored polyline) and station: the
   runner count, the median offset, the spread and when it was surveyed. No run
   id, no user id, no fix. RLS is on with no policy and no client grant: anon
-  and signed-in callers read nothing, and nothing in the apps shows it.
+  and signed-in callers cannot read the table. The one client read is
+  `park_course_line_spread(course)` (migration `20280202110000`, decisions
+  § 2952): station and spread only, for the course's current line, behind the
+  same flag. Nothing in the apps shows it; the run screen uses it to widen
+  its off-course warning (below).
 - **Flag off.** Job kind `course_line_survey` (payload `{course_id}`) is
   queued by the weekly `enqueue-course-line-surveys` cron (Monday 05:17 UTC,
   every open course) and by a new board-counted effort on a public run, an
@@ -2638,6 +2642,23 @@ The stored half is migrations `20280131120000`, `20280131120100` and
 
 pgTAP `park_course_line_surveys_test.sql` pins the gate, the floor, the
 one-run-per-runner public source and the grants.
+
+### Off-course warning where GPS spreads wide
+
+While a park course is timing, the phone's "You're off the course" warning
+speaks at 35 m from the line (the checkpoint tolerance) and clears under
+25 m. Where the survey measured a wide spread at a station (trees, a canyon),
+the warning allows that much more there: both thresholds widen by the spread
+(IQR) of the nearest surveyed station within 5 m along the line, capped at
+15 m (`CourseLineSpread`, `kLiveCourseSpreadCapM` in
+`live_course_timing.dart`). A stretch, or a course, with no station keeps the
+35 m warning exactly. The run screen reads the spread
+(`ApiClient.fetchParkCourseLineSpread`) once a course is followed or
+adopted, as an L4 effect: offline, a failed read or no survey leaves the
+warning as it was. The runner is never drawn onto the line while within GPS
+error of it: that would hide the very case the survey looks for (#1588).
+Recording is phone-only, so there is no web twin; the watches' course timers
+carry no off-course warning (decisions § 2952).
 
 ### Line corrections
 
