@@ -293,6 +293,7 @@ FollowedCourse? followedCourseOf(cm.ParkCourseListing listing) {
     directions: directions,
     hasTurn: hasTurn,
     laps: course.laps,
+    courseId: course.id,
   );
 }
 
@@ -1512,10 +1513,28 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }
       _liveCourse = course;
       if (course?.phase == LiveCoursePhase.waiting) _onCourseArmed();
+      if (course != null) unawaited(_loadLineSpread(followed.courseId, course));
     } catch (e) {
       debugPrint('live course lookup failed: $e');
     } finally {
       if (load == _liveCourseLoad) _liveCourseSettled = true;
+    }
+  }
+
+  /// Reads how widely runners' GPS spreads sideways of [tracker]'s course
+  /// line, so its off-course warning allows that much more where the line
+  /// runs under trees or down a canyon (#1588). L4: offline, a failed read
+  /// or a course with no survey leaves the warning as it was.
+  Future<void> _loadLineSpread(
+      String? courseId, LiveCourseTracker tracker) async {
+    final api = widget.apiClient;
+    if (courseId == null || api == null) return;
+    try {
+      final spread =
+          CourseLineSpread(await api.fetchParkCourseLineSpread(courseId));
+      if (!spread.isEmpty) tracker.lineSpread = spread;
+    } catch (e) {
+      debugPrint('course line spread read failed: $e');
     }
   }
 
@@ -1555,6 +1574,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       if (adopted != null) {
         _liveCourse = adopted.tracker;
         _liveCourseName = adopted.candidate.name;
+        unawaited(
+            _loadLineSpread(adopted.candidate.courseId, adopted.tracker));
       } else {
         _courseDetector = detector;
       }
@@ -1577,6 +1598,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           _courseDetector = null;
           _liveCourse = adoption.tracker;
           _liveCourseName = adoption.candidate.name;
+          unawaited(
+              _loadLineSpread(adoption.candidate.courseId, adoption.tracker));
           for (final event in adoption.events) {
             _onLiveCourseEvent(event);
           }

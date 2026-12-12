@@ -766,6 +766,45 @@ void main() {
       expect(kinds(fed.events), isNot(contains(LiveCourseEventKind.backOnCourse)));
     });
 
+    group('where the survey measured a wide spread (#1588)', () {
+      CourseLineSpread stations(int from, int to, double iqrM) =>
+          CourseLineSpread([
+            for (var s = from; s <= to; s += 10) (stationM: s, iqrM: iqrM),
+          ]);
+      final wander = [(-10.0, 0.0), (100.0, 0.0), (110.0, 40.0), (150.0, 40.0),
+        (160.0, 0.0), (350.0, 0.0)];
+
+      test('40 m off warns where nothing was surveyed', () {
+        final tracker = LiveCourseTracker.forSegment(segment)!
+          ..lineSpread = stations(400, 450, 10);
+        final fed = _feed(tracker, path(wander));
+        expect(kinds(fed.events), contains(LiveCourseEventKind.offCourse));
+      });
+
+      test('40 m off is quiet where the spread is 10 m', () {
+        final tracker = LiveCourseTracker.forSegment(segment)!
+          ..lineSpread = stations(90, 170, 10);
+        final fed = _feed(tracker, path(wander));
+        expect(kinds(fed.events), isNot(contains(LiveCourseEventKind.offCourse)));
+        expect(fed.tracker.offsetFromLineM, lessThan(kLiveCourseBackOnCourseM));
+      });
+
+      test('a huge spread widens it by the cap only', () {
+        final tracker = LiveCourseTracker.forSegment(segment)!
+          ..lineSpread = stations(90, 170, 200);
+        final fed = _feed(
+            tracker,
+            path([(-10, 0), (100, 0), (110, 60), (150, 60), (160, 0),
+              (350, 0)]));
+        expect(
+            kinds(fed.events),
+            containsAllInOrder([
+              LiveCourseEventKind.offCourse,
+              LiveCourseEventKind.backOnCourse,
+            ]));
+      });
+    });
+
     test('after the last checkpoint, it points back to the course line', () {
       final fed = _feed(LiveCourseTracker.forSegment(segment)!,
           path([(-10, 0), (450, 0), (470, 80)]));
@@ -1221,6 +1260,47 @@ void main() {
           closeTo(2 * kLiveCourseDetectRadiusM, 1));
       expect((b.maxLng - b.minLng) * mPerDegLng,
           closeTo(2 * kLiveCourseDetectRadiusM, 1));
+    });
+  });
+
+  group('CourseLineSpread (#1588)', () {
+    final spread = CourseLineSpread([
+      (stationM: 20, iqrM: 8),
+      (stationM: 0, iqrM: 2),
+      (stationM: 10, iqrM: 4),
+      (stationM: 30, iqrM: 40),
+      (stationM: 60, iqrM: 6),
+      (stationM: 70, iqrM: double.nan),
+      (stationM: -10, iqrM: 9),
+    ]);
+
+    test('reads the nearest station, in any order given', () {
+      expect(spread.extraAt(0), 2);
+      expect(spread.extraAt(11), 4);
+      expect(spread.extraAt(16), 8);
+      expect(spread.extraAt(61), 6);
+    });
+
+    test('caps a wide spread', () {
+      expect(spread.extraAt(30), kLiveCourseSpreadCapM);
+    });
+
+    test('adds nothing more than half a station from any station', () {
+      expect(spread.extraAt(45), 0);
+      expect(spread.extraAt(500), 0);
+      expect(spread.extraAt(-6), 0);
+      expect(spread.extraAt(double.nan), 0);
+    });
+
+    test('drops a station it cannot read', () {
+      expect(spread.extraAt(70), 0);
+      expect(spread.extraAt(-9), 0);
+    });
+
+    test('an empty survey changes nothing', () {
+      final none = CourseLineSpread(const []);
+      expect(none.isEmpty, isTrue);
+      expect(none.extraAt(0), 0);
     });
   });
 }
