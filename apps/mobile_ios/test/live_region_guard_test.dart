@@ -16,6 +16,7 @@ import 'package:flutter_test/flutter_test.dart';
 /// clock. A new one fails until it is registered with its reason, and one
 /// that goes away fails until its entry is removed.
 const _registered = <String, (int, String)>{
+  'lib/screens/collections_screen.dart': (1, 'the saved-place result after a save or forget'),
   'lib/screens/global_segments_screen.dart': (1, 'the result count after a search or filter change'),
   'lib/screens/park_courses_screen.dart': (1, 'the board month after a previous / next month tap'),
   'lib/screens/plan_new_screen.dart': (6, 'validation errors and the computed preview after an input change'),
