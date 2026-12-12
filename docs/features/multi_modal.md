@@ -627,6 +627,17 @@ user logs**, not a fixed grid. The ordering algorithm:
 > page says so. The baseline is whatever the page reports for the weeks before
 > 2026-11-08. Schema and rules: [api_database.md](../backend/api_database.md)
 > § Home metrics.
+>
+> The page makes two independent loads, each with its own failure state and
+> its own Retry: the three older reads (Coach engagement, plan completion,
+> Near you supply) fail and retry together, and the cohort read fails and
+> retries inside its own section. A Retry re-runs only the load that failed
+> (the page-level one also re-reads the cohorts when they failed too), shows
+> "Loading…" in place of that part while the read is out, ignores a second
+> press until it answers, and then moves focus to the section heading on
+> success or back to Retry on another failure. `/admin/earnings` has the same
+> Retry on its one load. `tests-e2e/admin/home-metrics.spec.ts`,
+> `tests-e2e/admin/earnings.spec.ts`.
 
 ```
   Home                                    (today)
