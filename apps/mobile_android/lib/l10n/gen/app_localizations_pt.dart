@@ -25784,7 +25784,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get collectionsSavedPlaceNote =>
-      'Um local guardado fica na sua conta com precisão de cerca de 1 km, e só o utilizador o pode ver. Os emblemas de parques da zona contam os parques perto dele.';
+      'Um local guardado fica na sua conta com precisão de cerca de 1 km, e só pode ser visto por si. As medalhas de parques da zona contam os parques perto dele.';
 
   @override
   String get collectionsSavedPlaceSaved => 'Local guardado.';
@@ -51580,7 +51580,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get collectionsSavedPlaceNote =>
-      'Um local salvo fica na sua conta com precisão de cerca de 1 km, e só você pode vê-lo. Os selos de parques do bairro contam os parques perto dele.';
+      'Um local salvo fica na sua conta com precisão de cerca de 1 km, e só você pode vê-lo. As medalhas de parques do bairro contam os parques perto dele.';
 
   @override
   String get collectionsSavedPlaceSaved => 'Local salvo.';

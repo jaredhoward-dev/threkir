@@ -17402,21 +17402,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get badgesParkLocal1Desc =>
-      'Un parcours de parc couru près de votre lieu enregistré';
+      'Parcours de parc couru près de votre lieu enregistré';
 
   @override
   String get badgesParkLocal3Label => 'Trois parcs du coin';
 
   @override
   String get badgesParkLocal3Desc =>
-      'Des parcours de parc courus dans 3 parcs près de votre lieu enregistré';
+      'Parcours de parc courus dans 3 parcs près de votre lieu enregistré';
 
   @override
   String get badgesParkLocal5Label => 'Cinq parcs du coin';
 
   @override
   String get badgesParkLocal5Desc =>
-      'Des parcours de parc courus dans 5 parcs près de votre lieu enregistré';
+      'Parcours de parc courus dans 5 parcs près de votre lieu enregistré';
 
   @override
   String get racePredictorTitle => 'Prédicteur de temps en compétition';
@@ -25165,7 +25165,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreLayerEventsNote =>
-      'Sorties publiques des clubs, placées au club';
+      'Sorties publiques des clubs, épinglées au club';
 
   @override
   String get exploreTagEvents => 'Événements du club';

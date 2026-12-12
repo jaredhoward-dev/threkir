@@ -25102,7 +25102,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get exploreLayerEventsNote =>
-      'Quedadas públicas de clubes, en el punto del club';
+      'Quedadas públicas de clubes, marcadas en el club';
 
   @override
   String get exploreTagEvents => 'Eventos del club';

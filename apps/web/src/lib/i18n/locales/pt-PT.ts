@@ -8208,7 +8208,7 @@ export const messages = {
 	"collections.savedPlaceFrom": "A partir do seu local guardado: {place}",
 	"collections.savedPlaceFromUnnamed": "A partir do seu local guardado",
 	"collections.savedPlaceForget": "Esquecer o local guardado",
-	"collections.savedPlaceNote": "Um local guardado fica na sua conta com precisão de cerca de 1 km, e só o utilizador o pode ver. Os emblemas de parques da zona contam os parques perto dele.",
+	"collections.savedPlaceNote": "Um local guardado fica na sua conta com precisão de cerca de 1 km, e só pode ser visto por si. As medalhas de parques da zona contam os parques perto dele.",
 	"collections.savedPlaceSaved": "Local guardado.",
 	"collections.savedPlaceSaveFailed": "Não foi possível guardar o local. Tente novamente.",
 	"collections.savedPlaceForgetFailed": "Não foi possível esquecer o local guardado. Tente novamente.",

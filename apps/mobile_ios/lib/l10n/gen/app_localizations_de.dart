@@ -25098,41 +25098,41 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreLayerRacesNote => 'Anstehende Rennen mit Ort';
 
   @override
-  String get exploreLayerEvents => 'Vereinstermine';
+  String get exploreLayerEvents => 'Club-Events';
 
   @override
   String get exploreLayerEventsNote =>
-      'Öffentliche Vereinsläufe, am Verein verortet';
+      'Öffentliche Clubläufe, am Club angezeigt';
 
   @override
-  String get exploreTagEvents => 'Vereinstermine';
+  String get exploreTagEvents => 'Club-Events';
 
   @override
   String exploreEventCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Termine',
-      one: '$count Termin',
+      other: '$count Events',
+      one: '$count Event',
     );
     return '$_temp0';
   }
 
   @override
   String exploreEventNext(String when) {
-    return 'Nächster: $when';
+    return 'Nächstes: $when';
   }
 
   @override
-  String get exploreWhichClub => 'Welcher Verein?';
+  String get exploreWhichClub => 'Welcher Club?';
 
   @override
   String exploreClubCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Vereine',
-      one: '$count Verein',
+      other: '$count Clubs',
+      one: '$count Club',
     );
     return '$_temp0';
   }
@@ -25759,11 +25759,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String collectionsSavedPlaceFrom(String place) {
-    return 'Ab deinem gespeicherten Ort: $place';
+    return 'Von deinem gespeicherten Ort aus: $place';
   }
 
   @override
-  String get collectionsSavedPlaceFromUnnamed => 'Ab deinem gespeicherten Ort';
+  String get collectionsSavedPlaceFromUnnamed =>
+      'Von deinem gespeicherten Ort aus';
 
   @override
   String get collectionsSavedPlaceForget => 'Gespeicherten Ort löschen';
