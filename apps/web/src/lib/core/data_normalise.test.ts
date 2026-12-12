@@ -13,6 +13,7 @@ import {
 	fitnessSnapshotDue,
 	publicRouteListFill,
 	globalSegmentScoringVerdict,
+	withHeldSegments,
 } from './data_normalise.js';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -653,4 +654,38 @@ test('no bookkeeping step can fail a pass, and no step the efforts depend on can
 		globalSegmentScoringVerdict({ at: 'stale_delete', error: boom }),
 	];
 	assert.deepEqual(new Set(depended), new Set(['failed']));
+});
+
+// ---------------------------------------------------------------------------
+// withHeldSegments — the candidates a scoring pass judges (decisions § 2944)
+// ---------------------------------------------------------------------------
+
+test('withHeldSegments adds the segments a run holds an effort on, once each, ordered by id', () => {
+	const a = { id: '5a5a0000-0000-4000-8000-0000000000a1', from: 'near' };
+	const b = { id: '5a5a0000-0000-4000-8000-0000000000b2', from: 'near' };
+	const bHeld = { id: b.id, from: 'held' };
+	const c = { id: '5a5a0000-0000-4000-8000-0000000000c3', from: 'held' };
+	const z = { id: '5a5a0000-0000-4000-8000-000000000001', from: 'held' };
+	// A held segment the bbox also found is the bbox's row; one it did not
+	// (its line moved out of the pad) is added.
+	assert.deepEqual(withHeldSegments([a, b], [c, bHeld, z]), [z, a, b, c]);
+	assert.deepEqual(withHeldSegments([a, b], []), [a, b]);
+	assert.deepEqual(withHeldSegments([], [c]), [c]);
+	assert.deepEqual(withHeldSegments([], []), []);
+});
+
+test('withHeldSegments is the same rule as the segment-match Edge Function', () => {
+	// The server and the fallback must judge one candidate set, or one keeps an
+	// effort the other removes.
+	const edge = readFileSync(
+		resolve('../backend/supabase/functions/segment-match/lib.ts'),
+		'utf8',
+	);
+	const web = readFileSync(resolve('src/lib/core/data_normalise.ts'), 'utf8');
+	const body = (src: string) => {
+		const m = /export function withHeldSegments[\s\S]*?\): T\[\] \{([\s\S]*?)\n\}/.exec(src);
+		assert.ok(m, 'withHeldSegments not found');
+		return m[1].replace(/\s+/g, ' ').trim();
+	};
+	assert.equal(body(web), body(edge));
 });

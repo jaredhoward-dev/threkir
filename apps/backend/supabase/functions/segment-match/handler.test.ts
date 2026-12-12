@@ -49,6 +49,8 @@ function fakeClient(opts: {
       calls.push({ name, args });
       const r = opts.rpcs?.[name];
       const res = typeof r === 'function' ? r(args) : r;
+      // A run holds no effort unless a test says so (decisions § 2944).
+      if (!res && name === 'global_segments_held_by_run') return Promise.resolve({ data: [], error: null });
       return Promise.resolve(res ?? { data: null, error: { code: 'unscripted' } });
     },
     storage: {
@@ -182,6 +184,62 @@ Deno.test('a segment with lines is timed by its crossings, off-track fixes exclu
   // Lines at 37.501 and 37.505, crossed 40 fixes (200 s) apart.
   assert(Math.abs(effort.time_seconds - 200) < 0.01, `time ${effort.time_seconds}`);
 });
+
+Deno.test('a segment the run holds an effort on is judged even when its line moved out of the pad (decisions § 2944)', async () => {
+  // The stored effort was timed on this segment's old line; an OpenStreetMap
+  // fix moved it ~1.1 km east, so the bbox lookup no longer finds it. The held
+  // read does, the matcher times nothing on it, and record_segment_match is
+  // told it was a candidate with no effort, which is what removes the row.
+  const MOVED = '5a5a0000-0000-4000-8000-0000000000d3';
+  const moved = { id: MOVED, waypoints: [{ lat: 37.501, lng: -77.4875 }, { lat: 37.505, lng: -77.4875 }], distance_m: 445 };
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: ONE_SEGMENT_NEAR,
+      global_segments_held_by_run: (args) => {
+        assertEquals(args, { p_run_id: RUN });
+        // The near segment is held too: it must be scored once, not twice.
+        return { data: [moved, (ONE_SEGMENT_NEAR.data as unknown[])[0]], error: null };
+      },
+      record_segment_match: { data: 'recorded', error: null },
+      record_park_course_attempts: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  assertEquals(await scoreRun(fake.client, RUN), { outcome: 'recorded', matched: 1 });
+  assertEquals(fake.inLists, [[SEG, MOVED]]);
+  const rec = fake.calls.find((c) => c.name === 'record_segment_match')!.args;
+  assertEquals(rec.p_candidates, [SEG, MOVED]);
+  assertEquals((rec.p_efforts as { global_segment_id: string }[]).map((e) => e.global_segment_id), [SEG]);
+});
+
+Deno.test('a failed held-segment read is transient and writes nothing (decisions § 2944)', async () => {
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      global_segments_in_bbox: ONE_SEGMENT_NEAR,
+      global_segments_held_by_run: { data: null, error: { code: '57014' } },
+      record_segment_match: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  let threw = false;
+  try {
+    await scoreRun(fake.client, RUN);
+  } catch (e) {
+    threw = true;
+    assertEquals((e as Error).message, 'held segment read failed (57014)');
+  }
+  assert(threw, 'a pass without the held segments must not write');
+  assertEquals(fake.calls.some((c) => c.name === 'record_segment_match'), false);
+  const res = await handlerWith(fake.client)(request({ run_id: RUN }));
+  assertEquals([res.status, await res.json()], [500, { error: 'pass_failed' }], 'a failed read is retried');
+});
+
+const ONE_SEGMENT_NEAR: Res = {
+  data: [{ id: SEG, waypoints: [{ lat: 37.501, lng: -77.5 }, { lat: 37.505, lng: -77.5 }], distance_m: 445 }],
+  error: null,
+};
 
 /// A drive north along -77.5 from 37.5: one fix every 2.5 s and 55.6 m, 22 m/s.
 function driveTrack(): unknown[] {

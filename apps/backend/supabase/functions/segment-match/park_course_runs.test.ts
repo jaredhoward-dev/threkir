@@ -102,6 +102,7 @@ function fakeClient(track: Blob) {
         });
       }
       if (name === 'global_segments_in_bbox') return Promise.resolve({ data: candidates, error: null });
+      if (name === 'global_segments_held_by_run') return Promise.resolve({ data: [], error: null });
       if (name === 'record_segment_match') return Promise.resolve({ data: 'recorded', error: null });
       if (name === 'record_park_course_attempts') return Promise.resolve({ data: 'recorded', error: null });
       return Promise.resolve({ data: null, error: { code: 'unscripted' } });
