@@ -25077,6 +25077,46 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreLayerRacesNote => 'Anstehende Rennen mit Ort';
 
   @override
+  String get exploreLayerEvents => 'Vereinstermine';
+
+  @override
+  String get exploreLayerEventsNote =>
+      'Öffentliche Vereinsläufe, am Verein verortet';
+
+  @override
+  String get exploreTagEvents => 'Vereinstermine';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Termine',
+      one: '$count Termin',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Nächster: $when';
+  }
+
+  @override
+  String get exploreWhichClub => 'Welcher Verein?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Vereine',
+      one: '$count Verein',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exploreLayerSegmentsNote =>
       'Zeitgemessene Abschnitte mit Bestenlisten';
 

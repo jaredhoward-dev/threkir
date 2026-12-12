@@ -25100,6 +25100,46 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreLayerRacesNote => 'Próximas corridas com local';
 
   @override
+  String get exploreLayerEvents => 'Eventos de clubes';
+
+  @override
+  String get exploreLayerEventsNote =>
+      'Treinos públicos de clubes, no local do clube';
+
+  @override
+  String get exploreTagEvents => 'Eventos do clube';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eventos',
+      one: '$count evento',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Próximo: $when';
+  }
+
+  @override
+  String get exploreWhichClub => 'Qual clube?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clubes',
+      one: '$count clube',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exploreLayerSegmentsNote =>
       'Troços cronometrados com classificações';
 
@@ -50799,6 +50839,46 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreLayerRacesNote => 'Próximas corridas com local';
+
+  @override
+  String get exploreLayerEvents => 'Eventos de clubes';
+
+  @override
+  String get exploreLayerEventsNote =>
+      'Treinos públicos de clubes, no local do clube';
+
+  @override
+  String get exploreTagEvents => 'Eventos do clube';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eventos',
+      one: '$count evento',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Próximo: $when';
+  }
+
+  @override
+  String get exploreWhichClub => 'Qual clube?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clubes',
+      one: '$count clube',
+    );
+    return '$_temp0';
+  }
 
   @override
   String get exploreLayerSegmentsNote => 'Trechos cronometrados com rankings';

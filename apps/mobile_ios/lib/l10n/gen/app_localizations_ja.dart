@@ -23373,6 +23373,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreLayerRacesNote => '開催地のある今後のレース';
 
   @override
+  String get exploreLayerEvents => 'クラブのイベント';
+
+  @override
+  String get exploreLayerEventsNote => '公開のクラブ練習会。クラブの場所に表示';
+
+  @override
+  String get exploreTagEvents => 'クラブのイベント';
+
+  @override
+  String exploreEventCount(int count) {
+    return '$count件のイベント';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return '次回：$when';
+  }
+
+  @override
+  String get exploreWhichClub => 'どのクラブ？';
+
+  @override
+  String exploreClubCount(int count) {
+    return '$count件のクラブ';
+  }
+
+  @override
   String get exploreLayerSegmentsNote => 'ランキング付きの計測区間';
 
   @override

@@ -32,10 +32,17 @@ const LABELS: Record<MapLayerId, string> = {
 	routes: 'Routes',
 	parks: 'Park courses',
 	races: 'Races',
+	events: 'Club events',
 	segments: 'Segments',
 	heat: 'Heat',
 };
 const label = (id: MapLayerId) => LABELS[id];
+
+test('the Events layer is off by default and rides in ?show= after Races (issue #1596)', () => {
+	assert.ok(!parseLayers(null).includes('events'));
+	assert.deepEqual(parseLayers('events,races'), ['races', 'events']);
+	assert.equal(layersParam(['routes', 'parks', 'events']), 'routes,parks,events');
+});
 
 test('parseLayers: absent is the defaults, none is empty, unknown names drop', () => {
 	assert.deepEqual(parseLayers(null), [...DEFAULT_LAYERS]);
@@ -50,7 +57,7 @@ test('layersParam round-trips and leaves the defaults out of the URL', () => {
 	assert.equal(layersParam(['parks', 'routes']), null);
 	assert.equal(layersParam([]), 'none');
 	assert.equal(layersParam(['races', 'parks']), 'parks,races');
-	for (const on of [[], ['heat'], ['routes', 'parks', 'races', 'segments', 'heat']] as MapLayerId[][]) {
+	for (const on of [[], ['heat'], ['routes', 'parks', 'races', 'events', 'segments', 'heat']] as MapLayerId[][]) {
 		assert.deepEqual(parseLayers(layersParam(on)), canonicalLayers(on));
 	}
 });

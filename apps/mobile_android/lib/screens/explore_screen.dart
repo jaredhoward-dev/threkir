@@ -6,6 +6,7 @@ import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
+import 'package:intl/intl.dart' show DateFormat;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
@@ -22,6 +23,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../auth_error.dart';
 import '../backend_timeout.dart';
+import '../club_events_layer.dart';
 import '../explore_viewport.dart'
     show DistanceBucket, ExploreSort, LatLngPoint, ViewBounds, distanceBucketBounds, inBounds;
 import '../fab_clearance.dart';
@@ -45,6 +47,7 @@ import '../route_surface_label.dart';
 import '../routes_views.dart';
 import '../run_stats.dart' show haversineMetres;
 import '../screen_names.dart';
+import '../social_service.dart' show SocialService;
 import '../widgets/explore_map_chrome.dart'
     show ExploreSelectedCard, showExplorePicker, showExploreSearch;
 import '../widgets/live_run_map.dart'
@@ -54,11 +57,13 @@ import '../widgets/live_run_map.dart'
         currentBasemapIsDark,
         currentTileUrl,
         mapBoxInk,
+        mapClimbLine,
         mapPinnedLine;
 import '../widgets/map_attribution.dart';
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
+import 'event_detail_screen.dart' show EventDetailScreen;
 import 'park_courses_screen.dart' show ParkScreen;
 import 'parks_screen.dart' show ParksListScreen;
 import 'public_route_screen.dart';
@@ -142,6 +147,27 @@ class ExploreRaceItem extends ExploreItem {
   double get lat => race.lat;
   @override
   double get lng => race.lng;
+  @override
+  int? get runCount => null;
+}
+
+/// A club's upcoming public events (`public_events_in_bbox`), one pin at the
+/// club's public point (issue #1596).
+class ExploreEventsItem extends ExploreItem {
+  const ExploreEventsItem(this.club);
+
+  final ClubEventsPin club;
+
+  @override
+  MapLayerId get layer => MapLayerId.events;
+  @override
+  String get id => club.clubId;
+  @override
+  String get name => club.clubName;
+  @override
+  double get lat => club.lat;
+  @override
+  double get lng => club.lng;
   @override
   int? get runCount => null;
 }
@@ -276,6 +302,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _racesLoading = false;
   bool _racesFailed = false;
   int _racesGeneration = 0;
+
+  List<ClubEventsPin> _clubEvents = const [];
+  bool _eventsLoading = false;
+  bool _eventsFailed = false;
+  int _eventsGeneration = 0;
 
   List<ExploreSegmentItem>? _segments;
   bool _segmentsLoading = false;
@@ -509,7 +540,42 @@ class _ExploreScreenState extends State<ExploreScreen> {
     await Future.wait([
       if (_layers.contains(MapLayerId.routes)) _loadRoutes(),
       if (_layers.contains(MapLayerId.races)) _loadRaces(),
+      if (_layers.contains(MapLayerId.events)) _loadEvents(),
     ]);
+  }
+
+  /// The view's public club events, one pin per club at its public point,
+  /// a series as its next occurrence (issue #1596). Its own generation and
+  /// failure flag, so a failed read leaves every other layer drawing.
+  Future<void> _loadEvents() async {
+    final api = widget.apiClient;
+    final bounds = _bounds;
+    if (api == null || bounds == null) return;
+    final generation = ++_eventsGeneration;
+    setState(() => _eventsLoading = true);
+    try {
+      final rows = await api.fetchPublicEventsInBbox(
+        minLng: bounds.west,
+        minLat: bounds.south,
+        maxLng: bounds.east,
+        maxLat: bounds.north,
+      );
+      if (!mounted || generation != _eventsGeneration) return;
+      setState(() {
+        _clubEvents = groupClubEvents(rows);
+        _eventsLoading = false;
+        _eventsFailed = false;
+      });
+    } catch (e) {
+      // L4: a failed read keeps the pins already shown and says so in the
+      // sheet.
+      debugPrint('explore events read failed: ${safeErrorLabel(e)}');
+      if (!mounted || generation != _eventsGeneration) return;
+      setState(() {
+        _eventsLoading = false;
+        _eventsFailed = true;
+      });
+    }
   }
 
   Future<void> _loadRoutes() async {
@@ -592,6 +658,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void _retry() {
     if (_routesFailed) unawaited(_loadRoutes());
     if (_racesFailed) unawaited(_loadRaces());
+    if (_eventsFailed) unawaited(_loadEvents());
     if (_parksFailed) unawaited(_loadParks());
     if (_segmentsFailed) unawaited(_loadSegments());
   }
@@ -600,12 +667,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _bounds == null ||
       (_layers.contains(MapLayerId.routes) && _routesLoading) ||
       (_layers.contains(MapLayerId.races) && _racesLoading) ||
+      (_layers.contains(MapLayerId.events) && _eventsLoading) ||
       (_layers.contains(MapLayerId.parks) && _parksLoading) ||
       (_layers.contains(MapLayerId.segments) && _segmentsLoading);
 
   bool get _failed =>
       (_layers.contains(MapLayerId.routes) && _routesFailed) ||
       (_layers.contains(MapLayerId.races) && _racesFailed) ||
+      (_layers.contains(MapLayerId.events) && _eventsFailed) ||
       (_layers.contains(MapLayerId.parks) && _parksFailed) ||
       (_layers.contains(MapLayerId.segments) && _segmentsFailed);
 
@@ -642,6 +711,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
         out.add(ExploreRaceItem(r));
       }
     }
+    if (_layers.contains(MapLayerId.events)) {
+      for (final c in _clubEvents) {
+        if (inBounds(c.lat, c.lng, bounds)) out.add(ExploreEventsItem(c));
+      }
+    }
     if (_layers.contains(MapLayerId.segments)) {
       for (final s in _segments ?? const <ExploreSegmentItem>[]) {
         if (inBounds(s.lat, s.lng, bounds) &&
@@ -658,10 +732,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
         next.contains(MapLayerId.routes);
     final racesOn = !_layers.contains(MapLayerId.races) &&
         next.contains(MapLayerId.races);
+    final eventsOn = !_layers.contains(MapLayerId.events) &&
+        next.contains(MapLayerId.events);
     setState(() => _layers = next);
     _ensureCatalogues();
     if (routesOn) unawaited(_loadRoutes());
     if (racesOn) unawaited(_loadRaces());
+    if (eventsOn) unawaited(_loadEvents());
   }
 
   void _setFacets(MapFacets next) {
@@ -817,6 +894,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MapLayerId.routes => l10n.exploreMapWhichRoute,
         MapLayerId.parks => l10n.exploreWhichPark,
         MapLayerId.races => l10n.exploreMapWhichRace,
+        MapLayerId.events => l10n.exploreWhichClub,
         _ => l10n.exploreMapWhichSegment,
       },
       items: [
@@ -906,7 +984,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
           settings: ScreenName.segmentDetail.settings,
           builder: (_) => GlobalSegmentDetailScreen(api: api, segmentId: item.id),
         ));
+      case ExploreEventsItem(:final club):
+        _openEvent(club, club.events.first);
     }
+  }
+
+  void _openEvent(ClubEventsPin club, ClubEvent event) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.eventDetail.settings,
+      builder: (_) => EventDetailScreen(
+        social: SocialService(),
+        clubSlug: club.clubSlug ?? club.clubId,
+        eventId: event.id,
+        api: widget.apiClient,
+      ),
+    ));
+  }
+
+  /// "Sat, Dec 19 8:00 AM" on the reader's clock.
+  String _eventWhen(ClubEvent e) {
+    final tag = localeToTag(Localizations.localeOf(context));
+    return DateFormat.MMMEd(tag).add_jm().format(e.next.toLocal());
   }
 
   /// Saving a public route is a `saved_routes` reference (decisions § 30); a
@@ -954,6 +1052,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MapLayerId.routes => l10n.exploreLayerRoutes,
         MapLayerId.parks => l10n.parksTitle,
         MapLayerId.races => l10n.exploreLayerRaces,
+        MapLayerId.events => l10n.exploreLayerEvents,
         MapLayerId.segments => l10n.exploreLayerSegments,
         MapLayerId.heat => id.name,
       };
@@ -962,6 +1061,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MapLayerId.routes => l10n.exploreLayerRoutesNote,
         MapLayerId.parks => l10n.exploreLayerParksNote,
         MapLayerId.races => l10n.exploreLayerRacesNote,
+        MapLayerId.events => l10n.exploreLayerEventsNote,
         MapLayerId.segments => l10n.exploreLayerSegmentsNote,
         MapLayerId.heat => null,
       };
@@ -970,6 +1070,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// colour alone would be the only thing telling two layers apart.
   IconData? _layerGlyph(MapLayerId id) => switch (id) {
         MapLayerId.races => Icons.flag_outlined,
+        MapLayerId.events => Icons.event_outlined,
         _ => null,
       };
 
@@ -1000,6 +1101,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
             glued(UnitFormat.distance(d.toDouble(), unit)),
           if (race.locationLabel case final l? when l.trim().isNotEmpty) l,
         ].join(' · '),
+      ExploreEventsItem(:final club) => [
+          l10n.exploreEventCount(club.events.length),
+          l10n.exploreEventNext(_eventWhen(club.events.first)),
+        ].join(' · '),
     };
   }
 
@@ -1011,12 +1116,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   /// Races wear web's violet (`mapLayerColour('races')`, the pinned-line
-  /// rung), held to the basemap's contrast floor like the other map lines.
+  /// rung) and club events its magenta (`mapLayerColour('events')`, the
+  /// climb-line rung), held to the basemap's contrast floor like the other
+  /// map lines.
   Color _layerColour(ColorScheme scheme, MapLayerId id, {required bool dark}) =>
       switch (id) {
         MapLayerId.routes => scheme.primary,
         MapLayerId.parks => scheme.tertiary,
         MapLayerId.races => mapPinnedLine(darkBasemap: dark),
+        MapLayerId.events => mapClimbLine(darkBasemap: dark),
         _ => scheme.secondary,
       };
 
@@ -1510,6 +1618,26 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: Text(l10n.exploreZoomTo),
           ),
         ],
+      ExploreEventsItem(:final club) => [
+          for (final e in club.events.take(clubEventsShown))
+            SizedBox(
+              width: double.infinity,
+              child: ListTile(
+                key: ValueKey('explore-card-event-${e.id}'),
+                contentPadding: EdgeInsets.zero,
+                leading: const Icon(Icons.event_outlined),
+                title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
+                subtitle: Text(_eventWhen(e)),
+                trailing: const Icon(Icons.chevron_right),
+                onTap: () => _openEvent(club, e),
+              ),
+            ),
+          OutlinedButton(
+            key: const ValueKey('explore-card-zoom'),
+            onPressed: () => _moveTo(LatLngPoint(item.lat, item.lng), _pickZoom),
+            child: Text(l10n.exploreZoomTo),
+          ),
+        ],
       ExploreSegmentItem() => [
           FilledButton.icon(
             key: const ValueKey('explore-card-open-segment'),
@@ -1617,6 +1745,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         label: switch (layer) {
                           MapLayerId.routes => l10n.heatmapRouteCount(c.count),
                           MapLayerId.races => l10n.exploreRaceCount(c.count),
+                          MapLayerId.events => l10n.exploreClubCount(c.count),
                           _ => '${c.count}',
                         },
                         child: GestureDetector(
@@ -1654,7 +1783,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                 ? formatList(
                                     l10n, [c.first.name, l10n.exploreTagRace],
                                     kind: ListKind.plain)
-                                : c.first.name,
+                                : layer == MapLayerId.events
+                                    ? formatList(l10n,
+                                        [c.first.name, l10n.exploreTagEvents],
+                                        kind: ListKind.plain)
+                                    : c.first.name,
                         child: GestureDetector(
                           key: ValueKey('explore-pin-${c.first.id}'),
                           behavior: HitTestBehavior.opaque,

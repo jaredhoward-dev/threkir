@@ -107,6 +107,7 @@ insert into anon_callable (fn, why) values
   ('park_season',                     'computed field on parks; the logged-out park and course pages read the current season'),
   ('popular_route_tags',              'logged-out route discovery'),
   ('public_plan_share',               '/share/plan; null while the public_plan_share gate is closed'),
+  ('public_events_in_bbox',           'logged-out map discovery: the Explore Events layer (issue #1596)'),
   ('public_plan_share_enabled',       '/share/plan decides whether the gate is open'),
   ('public_profile_by_id',            '/share/profile and the logged-out /live/[id]'),
   ('public_recap_by_id',              '/share/recap'),

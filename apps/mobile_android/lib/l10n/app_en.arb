@@ -32235,6 +32235,49 @@
   "@exploreLayerRacesNote": {
     "description": "One-line note under the Races layer switch in the Explore Filters sheet."
   },
+  "exploreLayerEvents": "Club events",
+  "@exploreLayerEvents": {
+    "description": "Name of the club events layer switch in the Explore Filters sheet."
+  },
+  "exploreLayerEventsNote": "Public club runs, pinned at the club",
+  "@exploreLayerEventsNote": {
+    "description": "One-line note under the club events layer switch in the Explore Filters sheet."
+  },
+  "exploreTagEvents": "Club events",
+  "@exploreTagEvents": {
+    "description": "Screen-reader tag after a club's name on its club events pin on the Explore map."
+  },
+  "exploreEventCount": "{count, plural, one{{count} event} other{{count} events}}",
+  "@exploreEventCount": {
+    "description": "How many upcoming public events a club pin on the Explore map holds.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "exploreEventNext": "Next: {when}",
+  "@exploreEventNext": {
+    "description": "When a club's soonest upcoming event on the Explore map starts; when is a formatted date and time.",
+    "placeholders": {
+      "when": {
+        "type": "String"
+      }
+    }
+  },
+  "exploreWhichClub": "Which club?",
+  "@exploreWhichClub": {
+    "description": "Title of the picker listing the clubs under one bubble of club event pins on the Explore map."
+  },
+  "exploreClubCount": "{count, plural, one{{count} club} other{{count} clubs}}",
+  "@exploreClubCount": {
+    "description": "Screen-reader label of a bubble of club event pins on the Explore map.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "exploreLayerSegmentsNote": "Timed stretches with leaderboards",
   "@exploreLayerSegmentsNote": {
     "description": "One-line note under the Segments layer switch in the Explore Filters sheet."

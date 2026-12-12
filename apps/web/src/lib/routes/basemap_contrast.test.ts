@@ -446,7 +446,7 @@ test('a box name tag reads AA: its ink on its own box colour', () => {
 });
 
 test('every Explore layer has its own colour on each basemap', () => {
-	const layers = ['routes', 'parks', 'races', 'segments', 'heat'] as const;
+	const layers = ['routes', 'parks', 'races', 'events', 'segments', 'heat'] as const;
 	for (const dark of [true, false]) {
 		const colours = layers.map((l) => mapLayerColour(l, dark));
 		assert.equal(new Set(colours).size, layers.length, colours.join(' '));

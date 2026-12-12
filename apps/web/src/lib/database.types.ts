@@ -9616,6 +9616,33 @@ export type Database = {
         Returns: string
       }
       prune_sign_in_devices: { Args: never; Returns: number }
+      public_events_in_bbox: {
+        Args: {
+          p_days?: number
+          p_limit?: number
+          p_max_lat: number
+          p_max_lng: number
+          p_min_lat: number
+          p_min_lng: number
+        }
+        Returns: {
+          category: string
+          club_id: string
+          club_name: string
+          club_slug: string
+          duration_min: number
+          id: string
+          lat: number
+          lng: number
+          recurrence_byday: string[]
+          recurrence_count: number
+          recurrence_freq: string
+          recurrence_until: string
+          starts_at: string
+          timezone: string
+          title: string
+        }[]
+      }
       public_plan_share: { Args: { p_id: string }; Returns: Json }
       public_plan_share_enabled: { Args: never; Returns: boolean }
       public_profile_by_id: {

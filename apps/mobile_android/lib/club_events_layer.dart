@@ -1,0 +1,110 @@
+// Explore's Events layer (issue #1596): `public_events_in_bbox` rows grouped
+// into one pin per club, at the club's public point (never the meeting point,
+// which the read does not return). Each club lists its upcoming public events
+// soonest first, a recurring series as its next occurrence in its own
+// timezone (the `recurrence` parity pair). Web groups the same way in
+// `apps/web/src/lib/explore/club_events.ts`.
+
+import 'package:core_models/core_models.dart' as cm;
+
+import 'recurrence.dart';
+
+class ClubEvent {
+  const ClubEvent({
+    required this.id,
+    required this.title,
+    required this.next,
+    required this.timezone,
+    required this.recurring,
+  });
+
+  final String id;
+  final String title;
+
+  /// The next occurrence: the one-off's start, or a series' next instance.
+  final DateTime next;
+  final String? timezone;
+  final bool recurring;
+}
+
+class ClubEventsPin {
+  const ClubEventsPin({
+    required this.clubId,
+    required this.clubName,
+    required this.clubSlug,
+    required this.lat,
+    required this.lng,
+    required this.events,
+  });
+
+  final String clubId;
+  final String clubName;
+  final String? clubSlug;
+  final double lat;
+  final double lng;
+
+  /// Soonest first; never empty.
+  final List<ClubEvent> events;
+}
+
+/// A pin's events are capped so a club with a long calendar stays one short card.
+const int clubEventsShown = 5;
+
+/// One pin per club with at least one upcoming event. An event whose series
+/// has ended (by `recurrence_until` or `recurrence_count`) or whose one-off
+/// start has passed is dropped; a club left with none is not pinned. Clubs
+/// come back soonest-next first, ties by name then id.
+List<ClubEventsPin> groupClubEvents(List<cm.PublicEventPin> rows,
+    {DateTime? now}) {
+  final at = now ?? DateTime.now();
+  final byClub = <String, List<ClubEvent>>{};
+  final first = <String, cm.PublicEventPin>{};
+  for (final r in rows) {
+    final next = nextInstanceAfter(
+      EventRecurrence(
+        startsAt: r.startsAt,
+        freq: recurrenceFromString(r.recurrenceFreq),
+        byday: r.recurrenceByday
+            ?.map(weekdayFromCode)
+            .whereType<Weekday>()
+            .toList(),
+        until: r.recurrenceUntil,
+        count: r.recurrenceCount,
+        timezone: r.timezone,
+      ),
+      at,
+    );
+    if (next == null) continue;
+    first.putIfAbsent(r.clubId, () => r);
+    byClub.putIfAbsent(r.clubId, () => []).add(ClubEvent(
+          id: r.id,
+          title: r.title,
+          next: next,
+          timezone: r.timezone,
+          recurring: r.recurrenceFreq != null,
+        ));
+  }
+  final pins = <ClubEventsPin>[];
+  byClub.forEach((clubId, events) {
+    events.sort((a, b) {
+      final c = a.next.compareTo(b.next);
+      return c != 0 ? c : a.id.compareTo(b.id);
+    });
+    final r = first[clubId]!;
+    pins.add(ClubEventsPin(
+      clubId: clubId,
+      clubName: r.clubName,
+      clubSlug: r.clubSlug,
+      lat: r.lat,
+      lng: r.lng,
+      events: events,
+    ));
+  });
+  pins.sort((a, b) {
+    final c = a.events.first.next.compareTo(b.events.first.next);
+    if (c != 0) return c;
+    final n = a.clubName.compareTo(b.clubName);
+    return n != 0 ? n : a.clubId.compareTo(b.clubId);
+  });
+  return pins;
+}

@@ -106,7 +106,22 @@ class _Api extends ApiClient {
     this.signedIn = true,
     this.races = const [],
     this.failRaces = false,
+    this.events = const [],
   });
+
+  final List<cm.PublicEventPin> events;
+  int eventReads = 0;
+
+  @override
+  Future<List<cm.PublicEventPin>> fetchPublicEventsInBbox({
+    required double minLng,
+    required double minLat,
+    required double maxLng,
+    required double maxLat,
+  }) async {
+    eventReads++;
+    return events;
+  }
 
   final List<cm.UpcomingRacePin> races;
   final bool failRaces;
@@ -703,6 +718,51 @@ void main() {
     expect(find.byKey(const ValueKey('explore-row-r1')), findsOneWidget);
     expect(find.textContaining('Richmond, VA'), findsOneWidget);
     semantics.dispose();
+  });
+
+  testWidgets('the Events layer is off by default; on, a club pin is a card '
+      'listing its upcoming events (issue #1596)', (tester) async {
+    final soon = DateTime.now().toUtc().add(const Duration(days: 2));
+    cm.PublicEventPin ev(String id, String title, DateTime at) =>
+        cm.PublicEventPin(
+          id: id,
+          title: title,
+          startsAt: at,
+          timezone: 'UTC',
+          clubId: 'club1',
+          clubName: 'Riverside Runners',
+          clubSlug: 'riverside',
+          lat: 20,
+          lng: 5,
+        );
+    final api = _Api(events: [
+      ev('e2', 'Track night', soon.add(const Duration(days: 1))),
+      ev('e1', 'Saturday long run', soon),
+    ]);
+    await _pump(tester, api, layers: defaultLayers);
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(api.eventReads, 0, reason: 'the layer is off by default');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
+
+    await _pump(tester, api, layers: const [MapLayerId.events]);
+    await _settle(tester, _count(1), 'a club in view');
+    expect(_summary('Club events'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('explore-pin-club1')));
+    await tester.pump();
+    await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-card-club1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-event-e1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-event-e2')), findsOneWidget);
+    expect(
+        tester.getTopLeft(find.byKey(const ValueKey('explore-card-event-e1'))).dy,
+        lessThan(tester
+            .getTopLeft(find.byKey(const ValueKey('explore-card-event-e2')))
+            .dy),
+        reason: 'soonest first');
+    expect(find.byKey(const ValueKey('explore-card-zoom')), findsOneWidget);
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 5));
   });
 
   testWidgets('a race pin is a card with Race page and Zoom to it, and Race '

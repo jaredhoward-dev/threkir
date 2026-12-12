@@ -2939,6 +2939,51 @@ class ApiClient {
     }
   }
 
+  /// Public events of public clubs whose public point is inside the viewport
+  /// bbox, for Explore's Events layer (`public_events_in_bbox`, security
+  /// invoker and anon-safe). Pinned at the club's point; the meeting point is
+  /// never returned. Mirror of the web `fetchPublicEventsInBbox`. Throws on a
+  /// failed read.
+  Future<List<PublicEventPin>> fetchPublicEventsInBbox({
+    required double minLng,
+    required double minLat,
+    required double maxLng,
+    required double maxLat,
+  }) async {
+    try {
+      final data = await _client.rpc('public_events_in_bbox', params: {
+        'p_min_lng': minLng,
+        'p_min_lat': minLat,
+        'p_max_lng': maxLng,
+        'p_max_lat': maxLat,
+      }, get: true);
+      if (data is! List) return const [];
+      return data.map<PublicEventPin>((row) {
+        final r = row as Map<String, dynamic>;
+        final until = r['recurrence_until'] as String?;
+        return PublicEventPin(
+          id: r['id'] as String,
+          title: (r['title'] as String?) ?? '',
+          startsAt: DateTime.parse(r['starts_at'] as String),
+          timezone: r['timezone'] as String?,
+          recurrenceFreq: r['recurrence_freq'] as String?,
+          recurrenceByday:
+              (r['recurrence_byday'] as List?)?.whereType<String>().toList(),
+          recurrenceUntil: until == null ? null : DateTime.parse(until),
+          recurrenceCount: (r['recurrence_count'] as num?)?.toInt(),
+          clubId: r['club_id'] as String,
+          clubName: (r['club_name'] as String?) ?? '',
+          clubSlug: r['club_slug'] as String?,
+          lat: (r['lat'] as num).toDouble(),
+          lng: (r['lng'] as num).toDouble(),
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('fetchPublicEventsInBbox failed: ${safeErrorLabel(e)}');
+      rethrow;
+    }
+  }
+
   /// Upcoming verified races inside the viewport bbox, for the discovery
   /// map's race pins. Mirror of the web `fetchUpcomingRacesInBbox`;
   /// [officialOnly] narrows to official organisers' races for the Official

@@ -21,6 +21,7 @@
 		fetchHeatmapPoints,
 		fetchParkCollectionTicks,
 		fetchParks,
+		fetchPublicEventsInBbox,
 		fetchUpcomingRacesInBbox,
 		searchPublicRoutes,
 		unbookmarkRoute,
@@ -54,7 +55,15 @@
 	import { basemapIsDarkFromEnv } from '#lib/routes/map-style.svelte.ts';
 	import { haversineMetres } from '#lib/geo/haversine.ts';
 	import { formatDistance, formatElevation, getUnit } from '#lib/format/units.svelte.ts';
-	import { formatDate } from '#lib/format/time.ts';
+	import { activeFormatLocale, formatDate } from '#lib/format/time.ts';
+	import {
+		CLUB_EVENTS_SHOWN,
+		clubEventHref,
+		formatClubEventStart,
+		groupClubEvents,
+		type ClubEvent,
+		type ClubEventRow,
+	} from '#lib/explore/club_events.ts';
 	import {
 		browseHref,
 		buildRouteHref,
@@ -79,8 +88,8 @@
 	import { loadPersonalHeat, type PersonalHeat } from '#lib/explore/personal_heat.ts';
 
 	// Explore (issue #1558, owner decision 2026-12-05): one map with layers on
-	// the shared MapBrowsePage template. Routes, Park courses, Races, Segments
-	// and Heat are switches in Filters; the URL carries the layers, the facets,
+	// the shared MapBrowsePage template. Routes, Park courses, Races, Club
+	// events, Segments and Heat are switches in Filters; the URL carries the layers, the facets,
 	// the search, the list and its order, so back, forward and a shared link
 	// reopen the same map. Park courses are the parks map's own markers
 	// (grouped by place, count bubbles); the rest are drawn over the same map.
@@ -116,6 +125,7 @@
 		routes: () => m('explore.layerRoutes'),
 		parks: () => m('explore.layerParks'),
 		races: () => m('explore.layerRaces'),
+		events: () => m('explore.layerEvents'),
 		segments: () => m('explore.layerSegments'),
 		heat: () => m('explore.layerHeat'),
 	};
@@ -123,6 +133,7 @@
 		{ id: 'routes', label: layerLabel.routes(), note: m('explore.layerRoutesNote'), colour: pinColour('routes', dark) },
 		{ id: 'parks', label: layerLabel.parks(), note: m('explore.layerParksNote'), colour: pinColour('parks', dark) },
 		{ id: 'races', label: layerLabel.races(), note: m('explore.layerRacesNote'), colour: pinColour('races', dark) },
+		{ id: 'events', label: layerLabel.events(), note: m('explore.layerEventsNote'), colour: pinColour('events', dark) },
 		{ id: 'segments', label: layerLabel.segments(), note: m('explore.layerSegmentsNote'), colour: pinColour('segments', dark) },
 		{ id: 'heat', label: layerLabel.heat(), note: m('explore.layerHeatNote'), colour: pinColour('clubs', dark) },
 	]);
@@ -163,6 +174,7 @@
 	let routes = $state<DiscoverableRoutePin[]>([]);
 	let routesFull = $state(false);
 	let races = $state<UpcomingRacePin[]>([]);
+	let eventRows = $state<ClubEventRow[]>([]);
 	let clubs = $state<ClubPin[]>([]);
 	let heat = $state<{ id: string; lat: number; lng: number }[]>([]);
 	let loading = $state(true);
@@ -231,6 +243,7 @@
 			});
 		if (read.layers.includes('races'))
 			guard(fetchUpcomingRacesInBbox({ ...bbox, officialOnly: read.lens === 'official' }), (v) => (races = v));
+		if (read.layers.includes('events')) guard(fetchPublicEventsInBbox(bbox), (v) => (eventRows = v));
 		if (read.layers.includes('heat') && read.heat === 'popular')
 			guard(fetchHeatmapPoints(bbox), (v) => (heat = v.map((p) => ({ id: '', lat: p.lat, lng: p.lng }))));
 		if (read.layers.includes('heat') && read.clubs) guard(fetchClubsInBbox(bbox), (v) => (clubs = v));
@@ -400,6 +413,9 @@
 		line?: [number, number][];
 		runCount?: number;
 		official?: boolean;
+		/** A club pin's upcoming events (the Events layer), soonest first. */
+		events?: ClubEvent[];
+		clubSlug?: string | null;
 	}
 
 	function narrow(pin: ExplorePin): boolean {
@@ -456,6 +472,32 @@
 			: [],
 	);
 
+	/// One pin per club at the club's public point (issue #1596). The search
+	/// narrows by club name or any of its event titles.
+	const eventItems = $derived.by<Item[]>(() => {
+		if (!on.includes('events')) return [];
+		const out: Item[] = [];
+		for (const c of groupClubEvents(eventRows)) {
+			const events = terms.length === 0 || named(c.clubName) ? c.events : c.events.filter((e) => named(e.title));
+			if (events.length === 0) continue;
+			out.push({
+				layer: 'events',
+				id: c.clubId,
+				name: c.clubName,
+				meta: [
+					m('explore.eventCount', { n: events.length }),
+					m('explore.eventNext', { when: formatClubEventStart(events[0], activeFormatLocale()) }),
+				].join(' · '),
+				href: `/clubs/${c.clubSlug ?? c.clubId}`,
+				lat: c.lat,
+				lng: c.lng,
+				events,
+				clubSlug: c.clubSlug,
+			});
+		}
+		return out;
+	});
+
 	const segmentItems = $derived.by<Item[]>(() => {
 		if (!on.includes('segments')) return [];
 		const out: Item[] = [];
@@ -511,7 +553,7 @@
 	);
 
 	const allItems = $derived.by(() => {
-		const out = [...parkItems, ...routeItems, ...raceItems, ...segmentItems, ...clubItems];
+		const out = [...parkItems, ...routeItems, ...raceItems, ...eventItems, ...segmentItems, ...clubItems];
 		const x = extra;
 		if (x && !out.some((i) => i.layer === x.layer && i.id === x.id)) out.push(x);
 		return out;
@@ -530,6 +572,7 @@
 		const extraRoute = extra && !routeItems.some((r) => r.id === extra?.id) ? [extra] : [];
 		o.setPins('routes', [...routeItems, ...extraRoute], on.includes('routes'));
 		o.setPins('races', raceItems, on.includes('races'));
+		o.setPins('events', eventItems, on.includes('events'));
 		o.setPins('segments', segmentItems, on.includes('segments'));
 		o.setPins('clubs', clubItems, clubItems.length > 0);
 		o.setHeat(heat, on.includes('heat') && heatSource === 'popular');
@@ -764,6 +807,7 @@
 		routes: () => m('explore.tagRoute'),
 		parks: () => m('explore.tagPark'),
 		races: () => m('explore.tagRace'),
+		events: () => m('explore.tagEvents'),
 		segments: () => m('explore.tagSegment'),
 		clubs: () => m('explore.tagClub'),
 	};
@@ -771,6 +815,7 @@
 		routes: () => m('explore.openRoute'),
 		parks: () => m('explore.openPark'),
 		races: () => m('explore.openRace'),
+		events: () => m('explore.openClub'),
 		segments: () => m('explore.openSegment'),
 		clubs: () => m('explore.openClub'),
 	};
@@ -968,6 +1013,21 @@
 				<p class="card-official" data-testid="explore-card-official">{m('exploreMap.officialCourse')}</p>
 			{/if}
 			{#if selected.meta}<p class="card-meta">{selected.meta}</p>{/if}
+			{#if selected.events}
+				{@const club = { clubId: selected.id, clubSlug: selected.clubSlug ?? null }}
+				<ul class="rows" data-testid="explore-card-events">
+					{#each selected.events.slice(0, CLUB_EVENTS_SHOWN) as ev (ev.id)}
+						<li>
+							<a class="row" href={clubEventHref(club, ev.id)} data-testid="explore-card-event-{ev.id}">
+								<span class="row-text">
+									<span class="row-name">{ev.title}</span>
+									<span class="row-meta">{formatClubEventStart(ev, activeFormatLocale())}</span>
+								</span>
+							</a>
+						</li>
+					{/each}
+				</ul>
+			{/if}
 			<div class="actions">
 				{#if selected.layer === 'routes' && signedIn}
 					{@const saved = savedIds.has(selected.id)}
@@ -1108,6 +1168,9 @@
 		font: inherit;
 		text-align: start;
 		cursor: pointer;
+	}
+	a.row {
+		text-decoration: none;
 	}
 	.row:focus-visible {
 		outline: 2px solid var(--color-primary);
