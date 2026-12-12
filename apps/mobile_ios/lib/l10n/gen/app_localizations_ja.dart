@@ -23963,11 +23963,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get collectionsSavedPlaceUseDevice => '現在地を使う';
 
   @override
-  String collectionsSavedPlaceFrom(String place) {
-    return '保存した場所から：$place';
-  }
-
-  @override
   String get collectionsSavedPlaceFromUnnamed => '保存した場所から';
 
   @override

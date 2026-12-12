@@ -33050,18 +33050,9 @@
   "@collectionsSavedPlaceUseDevice": {
     "description": "Collections list — button that measures Parks near you from where the phone is instead of the saved place"
   },
-  "collectionsSavedPlaceFrom": "From your saved place: {place}",
-  "@collectionsSavedPlaceFrom": {
-    "description": "Collections list — line saying Parks near you is measured from the saved place; {place} is the runner's own label for it. Web twin collections.savedPlaceFrom",
-    "placeholders": {
-      "place": {
-        "type": "String"
-      }
-    }
-  },
   "collectionsSavedPlaceFromUnnamed": "From your saved place",
   "@collectionsSavedPlaceFromUnnamed": {
-    "description": "Collections list — the same line when the saved place has no label. Web twin collections.savedPlaceFromUnnamed"
+    "description": "Collections list — line saying Parks near you is measured from the saved place, which is coordinates only (no name). Web twin collections.savedPlaceFromUnnamed"
   },
   "collectionsSavedPlaceForget": "Forget saved place",
   "@collectionsSavedPlaceForget": {

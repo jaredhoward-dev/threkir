@@ -114,7 +114,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     if (place == null) return;
     setState(() => _saveState = 'saving');
     try {
-      final saved = await widget.api.saveMyPlace(place.lat, place.lng, null);
+      final saved = await widget.api.saveMyPlace(place.lat, place.lng);
       if (!mounted) return;
       setState(() {
         _saved = saved;
@@ -190,9 +190,7 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
       children: [
         if (_fromSaved)
           Text(
-            saved?.label != null
-                ? l10n.collectionsSavedPlaceFrom(saved!.label!)
-                : l10n.collectionsSavedPlaceFromUnnamed,
+            l10n.collectionsSavedPlaceFromUnnamed,
             key: const Key('collections-saved-place-from'),
             style: muted,
           ),

@@ -6808,7 +6808,6 @@
   "collectionsSavedPlaceSave": "Diesen Ort speichern",
   "collectionsSavedPlaceUseUnnamed": "Gespeicherten Ort verwenden",
   "collectionsSavedPlaceUseDevice": "Meinen Standort verwenden",
-  "collectionsSavedPlaceFrom": "Ab deinem gespeicherten Ort: {place}",
   "collectionsSavedPlaceFromUnnamed": "Ab deinem gespeicherten Ort",
   "collectionsSavedPlaceForget": "Gespeicherten Ort löschen",
   "collectionsSavedPlaceNote": "Ein gespeicherter Ort wird in deinem Konto auf etwa 1 km genau aufbewahrt, und nur du kannst ihn sehen. Die Abzeichen für Parks in der Nähe zählen die Parks um ihn herum.",

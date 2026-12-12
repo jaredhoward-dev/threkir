@@ -25469,11 +25469,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get collectionsSavedPlaceUseDevice => 'Use my location';
 
   @override
-  String collectionsSavedPlaceFrom(String place) {
-    return 'From your saved place: $place';
-  }
-
-  @override
   String get collectionsSavedPlaceFromUnnamed => 'From your saved place';
 
   @override

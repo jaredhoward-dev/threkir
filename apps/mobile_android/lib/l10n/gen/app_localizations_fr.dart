@@ -25820,11 +25820,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get collectionsSavedPlaceUseDevice => 'Utiliser ma position';
 
   @override
-  String collectionsSavedPlaceFrom(String place) {
-    return 'Depuis votre lieu enregistré : $place';
-  }
-
-  @override
   String get collectionsSavedPlaceFromUnnamed => 'Depuis votre lieu enregistré';
 
   @override

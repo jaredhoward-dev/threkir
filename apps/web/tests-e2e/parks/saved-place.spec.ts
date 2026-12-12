@@ -6,12 +6,13 @@ import { USER_A } from '../fixtures/users';
 /**
  * The saved place on `/collections` (issue #1586 S7, decisions § 2953). Seed
  * opens the `saved_place` gate, so the controls render: the runner saves the
- * device's fix, the database keeps it to two decimals with no label, the next
- * visit starts from it, and forgetting it removes the row. A looked-up place
- * saves no label either: its name is a geocoded result that can be a street
- * address. With the gate shut (production today) the page shows no saved-place
- * control and never reads the row; the browser half is the last case here, the
- * source half is `src/lib/parks/saved_place.test.ts` and the server half
+ * device's fix, the database keeps it to two decimals and nothing else, the
+ * next visit starts from it, and forgetting it removes the row. A looked-up
+ * place keeps only its coordinates too: its name is a geocoded result that can
+ * be a street address, and the row has nowhere to hold it. With the gate shut
+ * (production today) the page shows no saved-place control and never reads
+ * the row; the browser half is the last case here, the source half is
+ * `src/lib/parks/saved_place.test.ts` and the server half
  * `saved_place_park_local_test.sql`.
  */
 
@@ -77,7 +78,7 @@ test.describe('saved place on Collections (web)', () => {
 		if (parkId) await getAdminClient().from('parks').delete().eq('id', parkId).then(() => {}, () => {});
 	});
 
-	test('a looked-up street address is saved coarse and with no label', async ({ page, mockRoute }) => {
+	test('a looked-up street address is saved coarse and without its name', async ({ page, mockRoute }) => {
 		await mockRoute(page, GEOCODER, (route) =>
 			route.fulfill({ status: 200, contentType: 'application/json', body: geocoderBody(route.request().url()) }),
 		);
@@ -93,11 +94,12 @@ test.describe('saved place on Collections (web)', () => {
 
 		const { data: row, error } = await getAdminClient()
 			.from('user_saved_places')
-			.select('lat, lng, label')
+			.select('*')
 			.eq('user_id', USER_A.id)
 			.single();
 		expect(error).toBeNull();
-		expect(row).toEqual({ lat: 63.56, lng: -145.78, label: null });
+		expect(row).toMatchObject({ lat: 63.56, lng: -145.78 });
+		expect(Object.keys(row ?? {}).sort()).toEqual(['lat', 'lng', 'updated_at', 'user_id']);
 	});
 
 	test('save the fix, come back to it, then forget it', async ({ page }) => {
@@ -111,11 +113,11 @@ test.describe('saved place on Collections (web)', () => {
 
 		const { data: row, error } = await getAdminClient()
 			.from('user_saved_places')
-			.select('lat, lng, label')
+			.select('lat, lng')
 			.eq('user_id', USER_A.id)
 			.single();
 		expect(error).toBeNull();
-		expect(row).toEqual({ lat: 37.33, lng: -78.2, label: null });
+		expect(row).toEqual({ lat: 37.33, lng: -78.2 });
 		await expect(page.getByTestId('collections-near-from')).toContainText('From your saved place');
 
 		await page.reload();

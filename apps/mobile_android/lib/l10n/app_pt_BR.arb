@@ -6808,7 +6808,6 @@
   "collectionsSavedPlaceSave": "Salvar este local",
   "collectionsSavedPlaceUseUnnamed": "Usar meu local salvo",
   "collectionsSavedPlaceUseDevice": "Usar minha localização",
-  "collectionsSavedPlaceFrom": "A partir do seu local salvo: {place}",
   "collectionsSavedPlaceFromUnnamed": "A partir do seu local salvo",
   "collectionsSavedPlaceForget": "Esquecer o local salvo",
   "collectionsSavedPlaceNote": "Um local salvo fica na sua conta com precisão de cerca de 1 km, e só você pode vê-lo. Os selos de parques do bairro contam os parques perto dele.",
