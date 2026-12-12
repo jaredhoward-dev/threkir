@@ -74,11 +74,15 @@
 		return t(`admin.clubVerification.audit.${a}` as MessageKey);
 	}
 
+	let loadSeq = 0;
 	async function load() {
+		const seq = ++loadSeq;
 		loadError = null;
 		try {
-			rows = await fetchClubVerificationQueue(view);
+			const read = await fetchClubVerificationQueue(view);
+			if (seq === loadSeq) rows = read;
 		} catch (e) {
+			if (seq !== loadSeq) return;
 			rows = [];
 			loadError = t('admin.clubVerification.loadFailed', {
 				error: errorCopy(e, t, 'club verification queue failed'),

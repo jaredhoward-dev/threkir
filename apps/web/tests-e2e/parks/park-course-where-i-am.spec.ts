@@ -174,9 +174,13 @@ test.describe('park page map: where I am', () => {
 		const note = page.getByTestId('park-locate-note');
 		await expect(note).toContainText('Location is blocked for this site');
 		await expect(note).toBeInViewport({ ratio: 1 });
-		const noteBox = (await note.boundingBox())!;
-		const cardBox = (await card.boundingBox())!;
-		expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(cardBox.y);
+		await expect
+			.poll(async () => {
+				const noteBox = await note.boundingBox();
+				const cardBox = await card.boundingBox();
+				return noteBox && cardBox ? cardBox.y - (noteBox.y + noteBox.height) : -1;
+			})
+			.toBeGreaterThanOrEqual(0);
 		await expect(page.getByTestId('park-overview-map').getByTestId('map-reader-place')).toHaveCount(0);
 
 		await page.getByTestId('park-course-preview-close').click();

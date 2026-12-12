@@ -422,10 +422,12 @@
 		button.setAttribute('aria-busy', String(busy));
 	}
 
+	let destroyed = false;
 	async function showWhereIAm() {
 		locateNote = null;
 		setLocating(true);
 		const found = await locateReader(navigator);
+		if (destroyed) return;
 		setLocating(false);
 		if (!found.at) {
 			locateNote = m(found.note);
@@ -1365,6 +1367,7 @@
 	});
 
 	onDestroy(() => {
+		destroyed = true;
 		cancelAnimationFrame(animationFrame);
 		stopResizeWatch?.();
 		previewMarker?.remove();

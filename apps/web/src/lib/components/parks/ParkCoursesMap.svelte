@@ -272,10 +272,12 @@
 
 	// The reader's place, marked; the camera goes there without zooming out
 	// and is theirs from then on, so courses landing later do not re-frame.
+	let destroyed = false;
 	async function showWhereIAm() {
 		locateNote = null;
 		locating = true;
 		const found = await locateReader(navigator);
+		if (destroyed) return;
 		locating = false;
 		if (!found.at) {
 			locateNote = m(found.note);
@@ -314,6 +316,7 @@
 	});
 
 	onDestroy(() => {
+		destroyed = true;
 		stopResize?.();
 		for (const marker of endMarkers) marker.remove();
 		placeMarker?.remove();

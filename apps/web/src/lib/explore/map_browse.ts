@@ -282,6 +282,9 @@ export async function locatePermission(nav: LocateNavigator | undefined): Promis
 }
 
 export type LocateNote = 'mapBrowse.locationRefused' | 'mapBrowse.locationUnsupported' | 'mapBrowse.locationFailed';
+/** `GeolocationPositionError.PERMISSION_DENIED`, which a test's stand-in error does not carry. */
+const GEOLOCATION_PERMISSION_DENIED = 1;
+
 export type LocateResult = { at: { lat: number; lng: number }; note?: undefined } | { at?: undefined; note: LocateNote };
 
 /**
@@ -298,7 +301,10 @@ export async function locateReader(nav: LocateNavigator | undefined): Promise<Lo
 	return new Promise((resolve) => {
 		geolocation.getCurrentPosition(
 			(pos) => resolve({ at: { lat: pos.coords.latitude, lng: pos.coords.longitude } }),
-			(err) => resolve({ note: err.code === 1 ? 'mapBrowse.locationRefused' : 'mapBrowse.locationFailed' }),
+			(err) =>
+				resolve({
+					note: err.code === GEOLOCATION_PERMISSION_DENIED ? 'mapBrowse.locationRefused' : 'mapBrowse.locationFailed',
+				}),
 			{ enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 },
 		);
 	});
