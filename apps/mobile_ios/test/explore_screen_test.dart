@@ -804,6 +804,30 @@ void main() {
     expect(find.byKey(const ValueKey('explore-card-open-race')), findsOneWidget);
   });
 
+  testWidgets('turning Races on over the same empty view asks for the closest '
+      'race too', (tester) async {
+    final api = _Api();
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, find.byKey(const ValueKey('explore-empty-view')),
+        'the empty view');
+    await pumpUntil(tester, () => api.nearestReads == 1,
+        describe: 'the closest route asked for');
+    expect(api.lastNearestLayers, ['routes']);
+
+    await tester.tap(find.byKey(const ValueKey('explore-filters')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('map-layer-races')));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(const ValueKey('map-layer-races'))))
+        .pop();
+    await tester.pumpAndSettle();
+
+    await pumpUntil(tester, () => api.nearestReads == 2,
+        describe: 'the closest route and race asked for again');
+    expect(api.lastNearestLayers, ['routes', 'races'],
+        reason: 'the map did not move, but what is asked for did');
+  });
+
   testWidgets('signed out, ticks are not asked for and no park is ticked',
       (tester) async {
     final api = _Api(

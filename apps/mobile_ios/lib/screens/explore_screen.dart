@@ -297,7 +297,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   ({cm.Route? route, List<cm.Waypoint> waypoints, bool isOwner})? _viewable;
 
   List<cm.ExploreNearestHit> _nearest = const [];
-  LatLngPoint? _nearestFor;
+  String? _nearestFor;
 
   String? _locateNote;
   bool _locateOffersSettings = false;
@@ -1224,12 +1224,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
       if (_layers.contains(MapLayerId.races)) 'races',
     ];
     if (api == null || center == null || layers.isEmpty) return;
-    final asked = _nearestFor;
-    if (asked != null && asked.lat == center.lat && asked.lng == center.lng) {
-      return;
-    }
-    _nearestFor = center;
     final band = distanceBucketBounds(_facets.distance, widget.preferences.useMiles);
+    // What is asked depends on the layers, the lens and the band as well as
+    // the place, so turning Races on over the same empty view asks again.
+    final key = '${center.lat},${center.lng}|${layers.join(',')}|'
+        '${_facets.lens}|${band.min}-${band.max}';
+    if (_nearestFor == key) return;
+    _nearestFor = key;
     unawaited(() async {
       try {
         final hits = await api.fetchExploreNearest(
@@ -1240,7 +1241,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           distMin: band.min,
           distMax: band.max,
         );
-        if (!mounted || _nearestFor != center) return;
+        if (!mounted || _nearestFor != key) return;
         setState(() => _nearest = hits);
       } catch (e) {
         debugPrint('explore nearest read failed: ${safeErrorLabel(e)}');
