@@ -279,6 +279,7 @@
 		place = { lat: saved.lat, lng: saved.lng };
 		placeName = saved.label;
 		fromSaved = true;
+		saveState = 'idle';
 		void loadParks();
 	}
 
@@ -299,7 +300,7 @@
 		try {
 			await clearMySavedPlace();
 			saved = null;
-			fromSaved = false;
+			if (fromSaved) clearPlace();
 			saveState = 'idle';
 		} catch (e) {
 			console.error('forgetting the saved place failed', e);
@@ -441,7 +442,8 @@
 						<span class="material-symbols" aria-hidden="true">bookmark</span>
 						{m('collections.savedPlaceSave')}
 					</button>
-				{:else if saved && !place}
+				{/if}
+				{#if saved && !fromSaved}
 					<button type="button" class="btn btn-outline" onclick={useSaved} data-testid="collections-saved-place-use">
 						<span class="material-symbols" aria-hidden="true">bookmark</span>
 						{saved.label ? m('collections.savedPlaceUse', { place: saved.label }) : m('collections.savedPlaceUseUnnamed')}
