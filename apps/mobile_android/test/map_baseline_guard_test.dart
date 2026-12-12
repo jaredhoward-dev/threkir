@@ -312,17 +312,32 @@ void main() {
     // the stack's top round button (the stack's compass), never a control
     // of its own beside it. The recording map leaves it off during the
     // countdown, whose tap-anywhere cancel would take a tap on the stack.
-    const viaLiveRunMap = {
-      'lib/screens/live_spectator_screen.dart': 'controlStack: true',
-      'lib/screens/run_screen.dart': 'controlStack: !isCountdown',
-    };
+    // A framed LiveRunMap (followRunner: false, with gestures) takes the
+    // stack without a flag: the zoom pair, and Show the whole route beside
+    // it instead of a Re-centre.
+    const viaLiveRunMap = [
+      ('lib/screens/live_spectator_screen.dart', 'controlStack: true'),
+      ('lib/screens/run_screen.dart', 'controlStack: !isCountdown'),
+      (
+        'lib/screens/run_screen.dart',
+        'LiveRunMap(track: track, followRunner: false)',
+      ),
+      ('lib/screens/run_detail_screen.dart', 'followRunner: false'),
+      ('lib/screens/route_detail_screen.dart', 'followRunner: false'),
+      ('lib/screens/public_run_screen.dart', 'followRunner: false'),
+      ('lib/screens/public_route_screen.dart', 'followRunner: false'),
+    ];
     final live = _code(File('lib/widgets/live_run_map.dart').readAsStringSync());
-    if (!RegExp(r'controlStack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
+    if (!RegExp(r'_stack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
             .hasMatch(live) ||
+        !RegExp(r'bool get _stack =>\s*widget\.controlStack \|\| '
+                r'\(widget\.interactive && !widget\.followRunner\);')
+            .hasMatch(live) ||
+        !RegExp(r'if \(_stack\)\s*AnimatedPositioned\(').hasMatch(live) ||
         !live.contains("ValueKey('live-run-map-zoom-in')") ||
         !live.contains("ValueKey('live-run-map-zoom-out')")) {
-      problems.add('lib/widgets/live_run_map.dart: controlStack no longer '
-          'draws the round zoom pair or holds the map north-up');
+      problems.add('lib/widgets/live_run_map.dart: a control-stack or framed '
+          'map no longer draws the round zoom pair or holds the map north-up');
     }
     if (!RegExp(
             r"MapRoundButton\(\s*key: const ValueKey\('heading-up-toggle'\)[^;]*?selected: widget\.headingUp",
@@ -332,11 +347,12 @@ void main() {
           'not a round toggle in the control stack');
     }
     if (live.contains('MapControlButton(') ||
+        live.contains('FloatingActionButton') ||
         live.contains("heroTag: 'recenter'")) {
       problems.add('lib/widgets/live_run_map.dart: a control off the stack '
-          '(the square MapControlButton or the small Re-centre FAB)');
+          '(the square MapControlButton, or a Re-centre or whole-route FAB)');
     }
-    for (final MapEntry(key: path, value: flag) in viaLiveRunMap.entries) {
+    for (final (path, flag) in viaLiveRunMap) {
       final code = _code(File(path).readAsStringSync());
       if (!code.contains(flag)) {
         problems.add('$path: its LiveRunMap is off the control stack');
