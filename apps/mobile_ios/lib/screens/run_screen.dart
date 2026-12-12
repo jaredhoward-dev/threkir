@@ -1010,6 +1010,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _rebuildTurnAnnouncer();
     _loadCutoffLegs();
     _maybePreloadWorkoutRunner();
+    _showSavedPlanOverview();
     _refreshPlanOverview();
     unawaited(_probeSafetyAudience());
     unawaited(_probeLiveOverlay());
@@ -2036,9 +2037,24 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     );
   }
 
+  /// Set once the server's plan read answers, so the saved copy drawn on
+  /// mount never overwrites a fresher answer that landed first.
+  bool _planFromServer = false;
+
+  Future<void> _showSavedPlanOverview() async {
+    try {
+      final saved = await widget.training.savedActiveOverview();
+      if (!mounted || _planFromServer || saved == null) return;
+      setState(() => _planOverview = saved);
+    } catch (e) {
+      debugPrint('run: saved plan read failed: $e');
+    }
+  }
+
   Future<void> _refreshPlanOverview() async {
     try {
       final p = await widget.training.fetchActiveOverview();
+      _planFromServer = true;
       if (mounted) setState(() => _planOverview = p);
     } catch (e) {
       // Non-critical — leave the chip on its default if the fetch fails, and

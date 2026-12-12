@@ -180,6 +180,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
     widget.gymStore.addListener(_onChange);
     widget.settingsSync?.addListener(_onSettingsChange);
     widget.training?.addListener(_refreshPlanOverview);
+    _showSavedPlanOverview();
     _refreshAll();
     _loadTrendOpen();
   }
@@ -225,11 +226,28 @@ class _ProgressScreenState extends State<ProgressScreen> {
     }
   }
 
+  /// Set once the server's plan read answers, so the saved copy drawn on
+  /// mount never overwrites a fresher answer that landed first.
+  bool _planFromServer = false;
+
+  Future<void> _showSavedPlanOverview() async {
+    final svc = widget.training;
+    if (svc == null) return;
+    try {
+      final saved = await svc.savedActiveOverview();
+      if (!mounted || _planFromServer || saved == null) return;
+      setState(() => _planOverview = saved);
+    } catch (e) {
+      debugPrint('progress: saved plan read failed: $e');
+    }
+  }
+
   Future<void> _refreshPlanOverview() async {
     final svc = widget.training;
     if (svc == null) return;
     try {
       final overview = await svc.fetchActiveOverview();
+      _planFromServer = true;
       if (mounted) setState(() => _planOverview = overview);
     } catch (e) {
       debugPrint('progress: plan-overview fetch failed: $e');

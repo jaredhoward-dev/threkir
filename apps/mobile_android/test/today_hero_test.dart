@@ -6,6 +6,7 @@
 // #1374). Web twin:
 // `apps/web/tests-e2e/dashboard/today-hero.spec.ts`.
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
@@ -32,6 +33,17 @@ class _FakeTraining extends TrainingService {
   _FakeTraining(this.overview);
   @override
   Future<ActivePlanOverview?> fetchActiveOverview() async => overview;
+}
+
+/// Both plan reads held open until the test answers them, so it decides
+/// which lands first.
+class _HeldTraining extends TrainingService {
+  final saved = Completer<ActivePlanOverview?>();
+  final server = Completer<ActivePlanOverview?>();
+  @override
+  Future<ActivePlanOverview?> savedActiveOverview() => saved.future;
+  @override
+  Future<ActivePlanOverview?> fetchActiveOverview() => server.future;
 }
 
 class _Service extends SettingsService {
@@ -206,6 +218,51 @@ void _expectHeroFirst(WidgetTester tester) {
 Finder _inHero(Finder f) => find.descendant(of: _hero, matching: f);
 
 void main() {
+  group('the saved plan', () {
+    testWidgets('draws today\'s workout before the server answers, and the '
+        'answer replaces it', (tester) async {
+      final training = _HeldTraining();
+      training.saved.complete(_overview(today: _workout('easy')));
+      await _mount(
+        tester,
+        runs: _pastRuns,
+        training: training,
+        ready: () =>
+            _hero.evaluate().isNotEmpty &&
+            _state(tester) == TodayHeroState.planToday,
+      );
+      expect(training.server.isCompleted, isFalse,
+          reason: 'the card came from the saved copy, not the server');
+      expect(_inHero(find.byKey(const Key('todaysWorkoutStart'))),
+          findsOneWidget);
+
+      training.server.complete(_overview());
+      await pumpUntil(tester, () => _state(tester) == TodayHeroState.restDay,
+          describe: "the server's answer to replace the saved copy");
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('arriving after the server never overwrites its answer',
+        (tester) async {
+      final training = _HeldTraining();
+      training.server.complete(_overview());
+      await _mount(
+        tester,
+        runs: _pastRuns,
+        training: training,
+        ready: () =>
+            _hero.evaluate().isNotEmpty &&
+            _state(tester) == TodayHeroState.restDay,
+      );
+
+      training.saved.complete(_overview(today: _workout('easy')));
+      await tester.pump();
+      await tester.pump();
+      expect(_state(tester), TodayHeroState.restDay);
+      expect(tester.takeException(), isNull);
+    });
+  });
+
   for (final scale in [1.0, 2.0]) {
     group('at ${scale}x text', () {
       testWidgets('a plan workout today leads, with its Start and readiness',
