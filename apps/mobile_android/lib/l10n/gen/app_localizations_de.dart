@@ -5346,6 +5346,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String exploreRaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Rennen',
+      one: '$count Rennen',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get heatmapNoRoutesHere => 'Hier keine Routen';
 
   @override
@@ -25022,6 +25033,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreLayerRoutes => 'Routen';
 
   @override
+  String get exploreLayerRaces => 'Rennen';
+
+  @override
+  String get exploreTagRace => 'Rennen';
+
+  @override
   String get exploreLayerSegments => 'Segmente';
 
   @override
@@ -25029,6 +25046,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreShowOnMap => 'Auf der Karte anzeigen';
+
+  @override
+  String get exploreLayerRoutesNote =>
+      'Öffentliche Strecken von Läuferinnen und Läufern';
+
+  @override
+  String get exploreLayerParksNote =>
+      'Zeitgemessene Strecken mit Saisonranglisten';
+
+  @override
+  String get exploreLayerRacesNote => 'Anstehende Rennen mit Ort';
+
+  @override
+  String get exploreLayerSegmentsNote =>
+      'Zeitgemessene Abschnitte mit Bestenlisten';
 
   @override
   String exploreInView(int count) {
@@ -25065,6 +25097,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreNearestPark => 'Nächster Park';
 
   @override
+  String get exploreNearestRace => 'Nächstes Rennen';
+
+  @override
   String get exploreNearestSegment => 'Nächstes Segment';
 
   @override
@@ -25078,6 +25113,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreOpenSegment => 'Segment öffnen';
+
+  @override
+  String get exploreOpenRace => 'Rennseite';
+
+  @override
+  String get exploreZoomTo => 'Heranzoomen';
 
   @override
   String get exploreWhichPark => 'Welcher Park?';
@@ -25144,6 +25185,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get exploreMapWhichRoute => 'Welche Route?';
+
+  @override
+  String get exploreMapWhichRace => 'Welches Rennen?';
 
   @override
   String get exploreMapWhichSegment => 'Welches Segment?';

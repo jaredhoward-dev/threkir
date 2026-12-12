@@ -8276,6 +8276,12 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} route} other{{count} routes}}'**
   String heatmapRouteCount(int count);
 
+  /// Screen-reader label of a bubble of race pins on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} race} other{{count} races}}'**
+  String exploreRaceCount(int count);
+
   /// Pill text shown when no routes are in view on the heatmap
   ///
   /// In en, this message translates to:
@@ -38712,6 +38718,18 @@ abstract class AppLocalizations {
   /// **'Routes'**
   String get exploreLayerRoutes;
 
+  /// Explore layer switch: upcoming races.
+  ///
+  /// In en, this message translates to:
+  /// **'Races'**
+  String get exploreLayerRaces;
+
+  /// Names a race pin or row on the Explore map for a screen reader, beside the race's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Race'**
+  String get exploreTagRace;
+
   /// Explore layer switch: the segment catalogue.
   ///
   /// In en, this message translates to:
@@ -38729,6 +38747,30 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Show on the map'**
   String get exploreShowOnMap;
+
+  /// One-line note under the Routes layer switch in the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Public routes runners shared'**
+  String get exploreLayerRoutesNote;
+
+  /// One-line note under the Park courses layer switch in the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed courses with season boards'**
+  String get exploreLayerParksNote;
+
+  /// One-line note under the Races layer switch in the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Upcoming races with a location'**
+  String get exploreLayerRacesNote;
+
+  /// One-line note under the Segments layer switch in the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Timed stretches with leaderboards'**
+  String get exploreLayerSegmentsNote;
 
   /// The Explore sheet's peek line: how many pins are in view.
   ///
@@ -38778,6 +38820,12 @@ abstract class AppLocalizations {
   /// **'Nearest park'**
   String get exploreNearestPark;
 
+  /// Explore empty view: label over the closest upcoming race's name.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest race'**
+  String get exploreNearestRace;
+
   /// Explore empty view: label over the closest segment's name.
   ///
   /// In en, this message translates to:
@@ -38807,6 +38855,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Open segment'**
   String get exploreOpenSegment;
+
+  /// Action on a race's card on the Explore map: opens the race.
+  ///
+  /// In en, this message translates to:
+  /// **'Race page'**
+  String get exploreOpenRace;
+
+  /// Second action on a race's card on the Explore map: moves the map close in on the race.
+  ///
+  /// In en, this message translates to:
+  /// **'Zoom to it'**
+  String get exploreZoomTo;
 
   /// Title of the picker when a tap lands on several overlapping park pins.
   ///
@@ -38903,6 +38963,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Which route?'**
   String get exploreMapWhichRoute;
+
+  /// Title of the list shown when a map tap hits several races.
+  ///
+  /// In en, this message translates to:
+  /// **'Which race?'**
+  String get exploreMapWhichRace;
 
   /// Title of the list shown when a map tap hits several segments.
   ///

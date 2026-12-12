@@ -5343,6 +5343,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String exploreRaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses',
+      one: '$count course',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get heatmapNoRoutesHere => 'Aucun itinéraire ici';
 
   @override
@@ -25085,6 +25096,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreLayerRoutes => 'Itinéraires';
 
   @override
+  String get exploreLayerRaces => 'Courses';
+
+  @override
+  String get exploreTagRace => 'Course';
+
+  @override
   String get exploreLayerSegments => 'Segments';
 
   @override
@@ -25092,6 +25109,21 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreShowOnMap => 'Afficher sur la carte';
+
+  @override
+  String get exploreLayerRoutesNote =>
+      'Parcours publics partagés par des coureurs';
+
+  @override
+  String get exploreLayerParksNote =>
+      'Parcours chronométrés avec classements de saison';
+
+  @override
+  String get exploreLayerRacesNote => 'Courses à venir avec un lieu';
+
+  @override
+  String get exploreLayerSegmentsNote =>
+      'Tronçons chronométrés avec classements';
 
   @override
   String exploreInView(int count) {
@@ -25128,6 +25160,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreNearestPark => 'Parc le plus proche';
 
   @override
+  String get exploreNearestRace => 'Course la plus proche';
+
+  @override
   String get exploreNearestSegment => 'Segment le plus proche';
 
   @override
@@ -25141,6 +25176,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreOpenSegment => 'Ouvrir le segment';
+
+  @override
+  String get exploreOpenRace => 'Page de la course';
+
+  @override
+  String get exploreZoomTo => 'Zoomer dessus';
 
   @override
   String get exploreWhichPark => 'Quel parc ?';
@@ -25207,6 +25248,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreMapWhichRoute => 'Quel itinéraire ?';
+
+  @override
+  String get exploreMapWhichRace => 'Quelle course ?';
 
   @override
   String get exploreMapWhichSegment => 'Quel segment ?';

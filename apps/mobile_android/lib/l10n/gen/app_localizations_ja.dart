@@ -4907,6 +4907,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String exploreRaceCount(int count) {
+    return '$count件のレース';
+  }
+
+  @override
   String get heatmapNoRoutesHere => 'ここにルートはありません';
 
   @override
@@ -23327,6 +23332,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreLayerRoutes => 'ルート';
 
   @override
+  String get exploreLayerRaces => 'レース';
+
+  @override
+  String get exploreTagRace => 'レース';
+
+  @override
   String get exploreLayerSegments => 'セグメント';
 
   @override
@@ -23334,6 +23345,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreShowOnMap => '地図に表示';
+
+  @override
+  String get exploreLayerRoutesNote => 'ランナーが公開したルート';
+
+  @override
+  String get exploreLayerParksNote => 'シーズンランキング付きの計測コース';
+
+  @override
+  String get exploreLayerRacesNote => '開催地のある今後のレース';
+
+  @override
+  String get exploreLayerSegmentsNote => 'ランキング付きの計測区間';
 
   @override
   String exploreInView(int count) {
@@ -23369,6 +23392,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreNearestPark => '最も近い公園';
 
   @override
+  String get exploreNearestRace => '最も近いレース';
+
+  @override
   String get exploreNearestSegment => '最も近いセグメント';
 
   @override
@@ -23382,6 +23408,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreOpenSegment => 'セグメントを開く';
+
+  @override
+  String get exploreOpenRace => 'レースのページ';
+
+  @override
+  String get exploreZoomTo => 'ズーム';
 
   @override
   String get exploreWhichPark => 'どの公園ですか？';
@@ -23446,6 +23478,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreMapWhichRoute => 'どのルートですか？';
+
+  @override
+  String get exploreMapWhichRace => 'どのレースですか？';
 
   @override
   String get exploreMapWhichSegment => 'どのセグメントですか？';

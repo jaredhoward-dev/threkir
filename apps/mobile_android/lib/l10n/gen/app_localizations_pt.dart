@@ -5339,6 +5339,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String exploreRaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas',
+      one: '$count corrida',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get heatmapNoRoutesHere => 'Nenhuma rota aqui';
 
   @override
@@ -25045,6 +25056,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreLayerRoutes => 'Rotas';
 
   @override
+  String get exploreLayerRaces => 'Corridas';
+
+  @override
+  String get exploreTagRace => 'Corrida';
+
+  @override
   String get exploreLayerSegments => 'Segmentos';
 
   @override
@@ -25052,6 +25069,21 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exploreShowOnMap => 'Mostrar no mapa';
+
+  @override
+  String get exploreLayerRoutesNote =>
+      'Percursos públicos partilhados por corredores';
+
+  @override
+  String get exploreLayerParksNote =>
+      'Percursos cronometrados com classificações da época';
+
+  @override
+  String get exploreLayerRacesNote => 'Próximas corridas com local';
+
+  @override
+  String get exploreLayerSegmentsNote =>
+      'Troços cronometrados com classificações';
 
   @override
   String exploreInView(int count) {
@@ -25088,6 +25120,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreNearestPark => 'Parque mais próximo';
 
   @override
+  String get exploreNearestRace => 'Corrida mais próxima';
+
+  @override
   String get exploreNearestSegment => 'Segmento mais próximo';
 
   @override
@@ -25101,6 +25136,12 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exploreOpenSegment => 'Abrir segmento';
+
+  @override
+  String get exploreOpenRace => 'Página da corrida';
+
+  @override
+  String get exploreZoomTo => 'Aproximar';
 
   @override
   String get exploreWhichPark => 'Qual parque?';
@@ -25167,6 +25208,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exploreMapWhichRoute => 'Que rota?';
+
+  @override
+  String get exploreMapWhichRace => 'Que corrida?';
 
   @override
   String get exploreMapWhichSegment => 'Que segmento?';
@@ -30992,6 +31036,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       locale: localeName,
       other: '$count rotas',
       one: '$count rota',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreRaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas',
+      one: '$count corrida',
     );
     return '$_temp0';
   }
@@ -50684,6 +50739,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreLayerRoutes => 'Rotas';
 
   @override
+  String get exploreLayerRaces => 'Corridas';
+
+  @override
+  String get exploreTagRace => 'Corrida';
+
+  @override
   String get exploreLayerSegments => 'Segmentos';
 
   @override
@@ -50691,6 +50752,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreShowOnMap => 'Mostrar no mapa';
+
+  @override
+  String get exploreLayerRoutesNote =>
+      'Rotas públicas compartilhadas por corredores';
+
+  @override
+  String get exploreLayerParksNote =>
+      'Percursos cronometrados com rankings da temporada';
+
+  @override
+  String get exploreLayerRacesNote => 'Próximas corridas com local';
+
+  @override
+  String get exploreLayerSegmentsNote => 'Trechos cronometrados com rankings';
 
   @override
   String exploreInView(int count) {
@@ -50727,6 +50802,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreNearestPark => 'Parque mais próximo';
 
   @override
+  String get exploreNearestRace => 'Corrida mais próxima';
+
+  @override
   String get exploreNearestSegment => 'Segmento mais próximo';
 
   @override
@@ -50740,6 +50818,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreOpenSegment => 'Abrir segmento';
+
+  @override
+  String get exploreOpenRace => 'Página da corrida';
+
+  @override
+  String get exploreZoomTo => 'Aproximar';
 
   @override
   String get exploreWhichPark => 'Qual parque?';
@@ -50806,6 +50890,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreMapWhichRoute => 'Qual rota?';
+
+  @override
+  String get exploreMapWhichRace => 'Qual corrida?';
 
   @override
   String get exploreMapWhichSegment => 'Qual segmento?';
