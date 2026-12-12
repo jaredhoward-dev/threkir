@@ -11,6 +11,7 @@ import '../any_time_courses.dart';
 import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../last_browse_fix.dart';
+import '../park_collections.dart' show tickedParkIds;
 import '../park_course_distance.dart' show courseLapsChip, courseShapeShown;
 import '../park_courses.dart' show regionName;
 import '../park_map.dart' show parseCoursePreview;
@@ -105,6 +106,14 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   /// than "No time yet", which would be untrue of a course that has one.
   /// Mirrors `recordsLoaded` on web `/races`.
   bool _recordsLoaded = false;
+
+  /// The reader's collection ticks, read once for the collections strip and
+  /// the park cards' checks (decisions § 2939, § 2945). Auxiliary: signed
+  /// out there is nothing to read and none is done; while the read is out or
+  /// after it failed it stays null, the cards carry no check and the strip
+  /// shows its titles alone.
+  List<ParkCollectionTickRow>? _ticks;
+  Set<String> _ticked = const {};
   ({double lat, double lng})? _origin;
   StreamSubscription<Position>? _fixes;
   late final AppLifecycleListener _lifecycle;
@@ -115,6 +124,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
     _recallOrigin();
     _loadCourses();
     _loadRecords();
+    _loadTicks();
     _readOrigin();
     _lifecycle = AppLifecycleListener(onResume: _readOrigin);
   }
@@ -222,6 +232,26 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
     }
   }
 
+  Future<void> _loadTicks() async {
+    if (widget.api.userId == null) {
+      _ticks = const [];
+      return;
+    }
+    try {
+      final ticks = await widget.api
+          .fetchParkCollectionTicks()
+          .timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      setState(() {
+        _ticks = ticks;
+        _ticked = tickedParkIds(ticks);
+      });
+    } catch (e) {
+      // L4: the parks list as they would without it.
+      debugPrint('run any time: collection ticks read failed: $e');
+    }
+  }
+
   AnyTimeCourseKey _key(_Entry e) => AnyTimeCourseKey(
         regionCode: e.park.park.regionCode,
         parkName: e.park.park.name,
@@ -294,7 +324,9 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
             ),
           ),
         ),
-        SliverToBoxAdapter(child: CollectionsStrip(api: widget.api)),
+        SliverToBoxAdapter(
+          child: CollectionsStrip(api: widget.api, ticks: _ticks),
+        ),
         SliverList(
           delegate: SliverChildListDelegate(_body(l10n, theme, listing)),
         ),
@@ -437,6 +469,7 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
               ParkCard(
                 listing: row.park.park,
                 courses: row.park.courses,
+                done: _ticked.contains(row.park.park.park.id),
                 onTap: () => _openPark(row.park.park),
               ),
               if (row.awayM case final away?)

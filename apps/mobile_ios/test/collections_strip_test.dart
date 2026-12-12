@@ -37,6 +37,11 @@ ParkCollectionUnitRow _unit(String key, String parkId) => ParkCollectionUnitRow(
       hasOpenCourse: true,
     );
 
+const _ticks = [
+  ParkCollectionTickRow(
+      collectionId: 'c1', unitKey: 'park:shen', doneAt: '2026-01-01T00:00:00Z', parkId: 'shen'),
+];
+
 class _FakeApi extends ApiClient {
   final bool fail;
   final bool empty;
@@ -56,10 +61,8 @@ class _FakeApi extends ApiClient {
       [_unit('park:shen', 'shen'), _unit('park:acad', 'acad')];
 
   @override
-  Future<List<ParkCollectionTickRow>> fetchParkCollectionTicks() async => const [
-        ParkCollectionTickRow(
-            collectionId: 'c1', unitKey: 'park:shen', doneAt: '2026-01-01T00:00:00Z', parkId: 'shen'),
-      ];
+  Future<List<ParkCollectionTickRow>> fetchParkCollectionTicks() async =>
+      _ticks;
 
   @override
   Future<List<ParkListing>> fetchParks() async =>
@@ -76,7 +79,7 @@ void main() {
   group('CollectionsStrip', () {
     testWidgets('shows each collection with progress and an All collections chip',
         (tester) async {
-      await tester.pumpWidget(_app(CollectionsStrip(api: _FakeApi())));
+      await tester.pumpWidget(_app(CollectionsStrip(api: _FakeApi(), ticks: _ticks)));
       await tester.pumpAndSettle();
       expect(find.text('National parks · 1 of 2'), findsOneWidget);
       await tester.tap(find.byKey(const Key('collections-strip-all')));
@@ -84,8 +87,21 @@ void main() {
       expect(find.byType(CollectionsScreen), findsOneWidget);
     });
 
+    testWidgets('until the ticks are known each chip shows its title alone',
+        (tester) async {
+      await tester.pumpWidget(
+          _app(CollectionsStrip(api: _FakeApi(), ticks: null)));
+      await tester.pumpAndSettle();
+      expect(find.text('National parks'), findsOneWidget);
+      expect(find.textContaining(' of '), findsNothing);
+      await tester.pumpWidget(
+          _app(CollectionsStrip(api: _FakeApi(), ticks: _ticks)));
+      await tester.pumpAndSettle();
+      expect(find.text('National parks · 1 of 2'), findsOneWidget);
+    });
+
     testWidgets('a chip opens its checklist', (tester) async {
-      await tester.pumpWidget(_app(CollectionsStrip(api: _FakeApi())));
+      await tester.pumpWidget(_app(CollectionsStrip(api: _FakeApi(), ticks: _ticks)));
       await tester.pumpAndSettle();
       await tester.tap(find.byKey(const Key('collections-strip-national-parks')));
       await tester.pumpAndSettle();
@@ -94,10 +110,10 @@ void main() {
 
     testWidgets('renders nothing with no collection or after a failed read',
         (tester) async {
-      await tester.pumpWidget(_app(CollectionsStrip(api: _FakeApi(empty: true))));
+      await tester.pumpWidget(_app(CollectionsStrip(api: _FakeApi(empty: true), ticks: _ticks)));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('collections-strip')), findsNothing);
-      await tester.pumpWidget(_app(CollectionsStrip(api: _FakeApi(fail: true))));
+      await tester.pumpWidget(_app(CollectionsStrip(api: _FakeApi(fail: true), ticks: _ticks)));
       await tester.pumpAndSettle();
       expect(find.byKey(const Key('collections-strip')), findsNothing);
     });
