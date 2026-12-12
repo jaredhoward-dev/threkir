@@ -153,6 +153,45 @@ void main() {
     expect(find.text(l10n.runHeatmapLegendSummary(2)), findsOneWidget);
   });
 
+  testWidgets('the zoom pair zooms, and All my runs frames every run again '
+      'after the reader moved the map', (tester) async {
+    await _pump(
+      tester,
+      fetchRunsFn: () async => [_run('a', trackUrl: 'u/a.json.gz')],
+      fetchTrackFn: (_) async => _track(),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    await tester.pump(const Duration(milliseconds: 50));
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    final controller = map.mapController!;
+    final framed = controller.camera.zoom;
+
+    await tester.tap(find.byKey(const ValueKey('run-heatmap-zoom-out')));
+    await tester.pump();
+    expect(controller.camera.zoom, framed - 1);
+    await tester.tap(find.byKey(const ValueKey('run-heatmap-zoom-in')));
+    await tester.tap(find.byKey(const ValueKey('run-heatmap-zoom-in')));
+    await tester.pump();
+    expect(controller.camera.zoom, framed + 1);
+
+    await tester.tap(find.byKey(const ValueKey('run-heatmap-show-all')));
+    await tester.pump();
+    expect(controller.camera.zoom, closeTo(framed, 1e-6));
+    expect(map.options.interactionOptions.flags & InteractiveFlag.rotate, 0,
+        reason: 'north-up: the control stack has no compass');
+  });
+
+  testWidgets('All my runs waits for a run to frame', (tester) async {
+    await _pump(
+      tester,
+      fetchRunsFn: () async => [_run('a'), _run('b')],
+      fetchTrackFn: (_) async => _track(),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(find.byKey(const ValueKey('run-heatmap-show-all')), findsNothing);
+    expect(find.byKey(const ValueKey('run-heatmap-zoom-in')), findsOneWidget);
+  });
+
   testWidgets('cells and legend paint the basemap\'s heat ramp, not one '
       'fixed set', (tester) async {
     await _pump(

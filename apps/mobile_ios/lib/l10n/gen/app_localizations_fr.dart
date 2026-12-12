@@ -5475,6 +5475,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runHeatmapRetry => 'Réessayer';
 
   @override
+  String get runHeatmapShowAll => 'Toutes mes courses';
+
+  @override
   String get runHeatmapLegendTitle => 'Votre carte de chaleur';
 
   @override

@@ -5027,6 +5027,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runHeatmapRetry => '再試行';
 
   @override
+  String get runHeatmapShowAll => 'すべてのラン';
+
+  @override
   String get runHeatmapLegendTitle => 'あなたのヒートマップ';
 
   @override

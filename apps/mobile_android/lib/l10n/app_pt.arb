@@ -1437,6 +1437,7 @@
   "runHeatmapErrorTitle": "Não foi possível carregar o seu mapa de calor",
   "runHeatmapErrorBody": "Algo correu mal ao carregar as suas corridas. Verifique a sua ligação e tente novamente.",
   "runHeatmapRetry": "Tentar novamente",
+  "runHeatmapShowAll": "Todas as minhas corridas",
   "runHeatmapLegendTitle": "O seu mapa de calor",
   "runHeatmapLegendSummary": "{n, plural, one{{n} corrida mapeada — mais brilhante onde corre mais.} other{{n} corridas mapeadas — mais brilhante onde corre mais.}}",
   "runHeatmapScaleLess": "menos",

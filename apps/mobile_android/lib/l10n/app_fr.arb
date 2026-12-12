@@ -1437,6 +1437,7 @@
   "runHeatmapErrorTitle": "Impossible de charger votre carte de chaleur",
   "runHeatmapErrorBody": "Une erreur s'est produite lors du chargement de vos courses. Vérifiez votre connexion et réessayez.",
   "runHeatmapRetry": "Réessayer",
+  "runHeatmapShowAll": "Toutes mes courses",
   "runHeatmapLegendTitle": "Votre carte de chaleur",
   "runHeatmapLegendSummary": "{n, plural, one{{n} course cartographiée — plus lumineux là où vous courez le plus.} other{{n} courses cartographiées — plus lumineux là où vous courez le plus.}}",
   "runHeatmapScaleLess": "moins",
