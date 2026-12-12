@@ -243,19 +243,62 @@ void main() {
       await _pump(tester, api);
       expectCreditsAboveNavBar(tester);
       final strip = tester.getRect(find.byType(MapAttribution));
-      final fab = tester.getRect(find.byType(FloatingActionButton));
-      expect(strip.top, greaterThanOrEqualTo(fab.bottom));
+      final stack = tester
+          .getRect(find.byKey(const ValueKey('routes-heatmap-zoom-out')));
+      expect(strip.top, greaterThanOrEqualTo(stack.bottom));
     });
 
-    testWidgets('shows the Locate-me FAB with my_location icon',
-        (tester) async {
+    testWidgets('the control stack is the round Locate over the zoom pair, '
+        'never a FAB', (tester) async {
       final api = _FakeApiClient();
       await _pump(tester, api);
-      expect(find.byType(FloatingActionButton), findsOneWidget);
+      expect(find.byType(FloatingActionButton), findsNothing);
+      final locate =
+          tester.getRect(find.byKey(const ValueKey('routes-heatmap-locate')));
+      final zoomIn =
+          tester.getRect(find.byKey(const ValueKey('routes-heatmap-zoom-in')));
+      final zoomOut =
+          tester.getRect(find.byKey(const ValueKey('routes-heatmap-zoom-out')));
       expect(find.byIcon(Icons.my_location), findsOneWidget);
+      expect(locate.bottom, lessThanOrEqualTo(zoomIn.top));
+      expect(zoomIn.bottom, lessThanOrEqualTo(zoomOut.top));
     });
 
-    testWidgets('tapping the Locate FAB calls locateFn + refetches',
+    testWidgets('the zoom pair steps the map and refetches, and Locate marks '
+        'the place without zooming out', (tester) async {
+      final api = _FakeApiClient();
+      await _pump(tester, api,
+          locateFn: () async => _fakePosition(),
+          backgroundLocateFn: () async => null);
+      await tester.pump(const Duration(milliseconds: 100));
+      final map =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+      final opened = map.camera.zoom;
+      final fetches = api.discoverCalls;
+      await tester.tap(find.byKey(const ValueKey('routes-heatmap-zoom-in')));
+      await tester.pump();
+      expect(map.camera.zoom, closeTo(opened + 1, 0.001));
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(api.discoverCalls, greaterThan(fetches));
+      for (var i = 0; i < 18; i++) {
+        await tester.tap(find.byKey(const ValueKey('routes-heatmap-zoom-in')));
+        await tester.pump();
+      }
+      final before = map.camera.zoom;
+      expect(before, greaterThan(14));
+      expect(find.byKey(const ValueKey('routes-heatmap-reader-place')),
+          findsNothing);
+      await tester.tap(find.byKey(const ValueKey('routes-heatmap-locate')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.byKey(const ValueKey('routes-heatmap-reader-place')),
+          findsOneWidget);
+      // Closer in than a locate's own zoom, so it stays where it was.
+      expect(map.camera.zoom, before);
+      expect(map.camera.center.latitude, closeTo(40.7128, 0.0001));
+    });
+
+    testWidgets('tapping Locate calls locateFn + refetches',
         (tester) async {
       final api = _FakeApiClient();
       var locateCalls = 0;
@@ -270,7 +313,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
       final initialFetches = api.discoverCalls;
 
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byKey(const ValueKey('routes-heatmap-locate')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
 
@@ -290,7 +333,7 @@ void main() {
             throw const PermissionDeniedException('Location permission denied'),
       );
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(find.byType(FloatingActionButton));
+      await tester.tap(find.byKey(const ValueKey('routes-heatmap-locate')));
       await tester.pump();
       expect(find.text('Location unavailable: location permission is off'),
           findsOneWidget);
@@ -861,7 +904,7 @@ void main() {
         );
 
     testWidgets('320 dp, 2x text, 3-button bar: the selection card and '
-        'Locate me sit above the bar, Locate above the card', (tester) async {
+        'the control stack sit above the bar, the stack above the card', (tester) async {
       setView(tester, const Size(320, 640), const FakeViewPadding(bottom: 48));
       final api = _FakeApiClient()
         ..nextPins = [_pin()]
@@ -876,9 +919,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(tester.takeException(), isNull);
       final view = tester.getRect(find.text('View route'));
-      final locate = tester.getRect(find.byType(FloatingActionButton));
+      final stack = tester
+          .getRect(find.byKey(const ValueKey('routes-heatmap-zoom-out')));
       expect(view.bottom, lessThanOrEqualTo(640 - 48));
-      expect(locate.bottom, lessThanOrEqualTo(view.top));
+      expect(stack.bottom, lessThanOrEqualTo(view.top));
       expect(find.text('View route').hitTestable(), findsOneWidget);
     });
 
@@ -889,7 +933,10 @@ void main() {
       await _pump(tester, api);
       await tester.pump(const Duration(milliseconds: 100));
       expect(tester.takeException(), isNull);
-      expect(tester.getRect(find.byType(FloatingActionButton)).right,
+      expect(
+          tester
+              .getRect(find.byKey(const ValueKey('routes-heatmap-locate')))
+              .right,
           lessThanOrEqualTo(780 - 48));
       expect(tester.getRect(find.text('1 route')).right,
           lessThanOrEqualTo(780 - 48));

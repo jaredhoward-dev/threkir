@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
@@ -12,6 +13,8 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppSemanticColors,
         MapFirstPage,
+        MapRoundButton,
+        ReaderPlaceDot,
         SectionHeader,
         SheetScaffold,
         StatusPill,
@@ -671,6 +674,15 @@ class _RoutesHeatmapScreenState extends State<RoutesHeatmapScreen> {
     _debounce = Timer(const Duration(milliseconds: 250), _refresh);
   }
 
+  void _zoomBy(double delta) {
+    if (!_mapReady) return;
+    _userMovedMap = true;
+    final camera = _mapController.camera;
+    _mapController.move(
+        camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());
+    _scheduleRefresh();
+  }
+
   Future<void> _locate() async {
     try {
       final pos = widget.locateFn != null
@@ -678,7 +690,7 @@ class _RoutesHeatmapScreenState extends State<RoutesHeatmapScreen> {
           : await locateForBrowse();
       if (!mounted) return;
       final ll = LatLng(pos.latitude, pos.longitude);
-      _mapController.move(ll, 14);
+      _mapController.move(ll, math.max(_mapController.camera.zoom, 14));
       _didInitialFit = true;
       setState(() => _userLatLng = ll);
       _scheduleRefresh();
@@ -704,14 +716,14 @@ class _RoutesHeatmapScreenState extends State<RoutesHeatmapScreen> {
         setState(() => _userLatLng = LatLng(pos.latitude, pos.longitude));
         _maybeAutoCenter();
       } catch (_) {
-        // The FAB is the user-initiated retry; fall back to the data view.
+        // Locate is the user-initiated retry; fall back to the data view.
         _giveUpOnLocate();
       }
       return;
     }
     // The cached fix lands first, so the map does not open on the default
     // view and then jump once the fresh fix arrives. No fix at all (denied,
-    // services off, timed out): the FAB is the user-initiated retry, and the
+    // services off, timed out): Locate is the user-initiated retry, and the
     // map falls back to the data view.
     var located = false;
     await for (final pos in quietPositionFixes()) {
@@ -893,6 +905,9 @@ class _RoutesHeatmapScreenState extends State<RoutesHeatmapScreen> {
           backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
           initialCenter: const LatLng(51.5074, -0.1276),
           initialZoom: widget.initialZoom ?? 11,
+          interactionOptions: const InteractionOptions(
+            flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+          ),
           onMapReady: () {
             _mapReady = true;
             _lastCamera = _mapController.camera;
@@ -1038,9 +1053,14 @@ class _RoutesHeatmapScreenState extends State<RoutesHeatmapScreen> {
               markers: [
                 Marker(
                   point: _userLatLng!,
-                  width: 22,
-                  height: 22,
-                  child: const _UserLocationDot(),
+                  width: 24,
+                  height: 24,
+                  child: Semantics(
+                    label: l10n.exploreYourPlace,
+                    excludeSemantics: true,
+                    child: const ReaderPlaceDot(
+                        key: ValueKey('routes-heatmap-reader-place')),
+                  ),
                 ),
               ],
             ),
@@ -1059,16 +1079,27 @@ class _RoutesHeatmapScreenState extends State<RoutesHeatmapScreen> {
             ),
           ),
       ],
-      // Clean map by default: Locate me floats above a "N routes" pill
-      // (opens the list as a dismissible modal) or, once a route is picked,
-      // a compact dismissible card. Neither permanently covers the map — the
-      // user's complaint about the old always-present draggable sheet.
+      // Clean map by default: the control stack floats above a "N routes"
+      // pill (opens the list as a dismissible modal) or, once a route is
+      // picked, a compact dismissible card. Neither permanently covers the map.
       controls: [
-        FloatingActionButton.small(
-          heroTag: 'routes_heatmap_locate_fab',
-          tooltip: l10n.heatmapLocateMe,
+        MapRoundButton(
+          key: const ValueKey('routes-heatmap-locate'),
+          icon: Icons.my_location,
+          label: l10n.heatmapLocateMe,
           onPressed: _locate,
-          child: const Icon(Icons.my_location),
+        ),
+        MapRoundButton(
+          key: const ValueKey('routes-heatmap-zoom-in'),
+          icon: Icons.add,
+          label: l10n.exploreMapZoomIn,
+          onPressed: () => _zoomBy(1),
+        ),
+        MapRoundButton(
+          key: const ValueKey('routes-heatmap-zoom-out'),
+          icon: Icons.remove,
+          label: l10n.exploreMapZoomOut,
+          onPressed: () => _zoomBy(-1),
         ),
       ],
       footer: _selectedPin != null
@@ -1518,40 +1549,6 @@ class _OfficialMark extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(right: 6),
       child: OfficialRouteBadge(routeId: routeId, lookup: lookup, size: 12),
-    );
-  }
-}
-
-/// Blue dot with a white halo + outline — the mobile twin of MapLibre's
-/// `GeolocateControl` user-position marker.
-class _UserLocationDot extends StatelessWidget {
-  const _UserLocationDot();
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: Colors.white.withValues(alpha: 0.6),
-      ),
-      child: Center(
-        child: Container(
-          width: 14,
-          height: 14,
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xFF1A73E8),
-            border: Border.all(color: Colors.white, width: 2),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x66000000),
-                blurRadius: 4,
-                offset: Offset(0, 1),
-              ),
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
