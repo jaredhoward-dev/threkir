@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { BRAND_URLS } from '#lib/assets/brand.ts';
-	import { onMount, onDestroy } from 'svelte';
+	import { onMount, onDestroy, untrack } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import MapSheet from '#lib/components/MapSheet.svelte';
@@ -1004,6 +1004,16 @@
 			// A degenerate bounds (all points coincident) can throw; the
 			// last-fix centre from map load is a fine fallback.
 		}
+	});
+
+	// The sheet changes height on its grip and when a card lands, with no ping
+	// to move the camera: keep the runner in the part of the map still showing.
+	$effect(() => {
+		void sheetCover;
+		untrack(() => {
+			if (!map || userPanned || !latestPosition) return;
+			map.easeTo({ center: [latestPosition.lng, latestPosition.lat], offset: aboveSheet(), duration: 0 });
+		});
 	});
 
 	function recentreOnRunner() {
@@ -2010,7 +2020,7 @@
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
 		min-height: 0;
-		--sheet-peek-max: 60%;
+		--sheet-peek-max: 45%;
 	}
 	.live-map-wrap {
 		position: relative;

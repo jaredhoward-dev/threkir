@@ -595,7 +595,7 @@
 		view.wentBack();
 		fitEveryone(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 	});
-	const view = new FramedView((away) => everyone.show(away));
+	const view = new FramedView((away) => everyone.show(away && pings.length > 0));
 
 	function fitEveryone(animate: boolean) {
 		if (!map || pings.length === 0) return;
@@ -733,6 +733,7 @@
 			fitEveryone(false);
 			didFitBounds = true;
 		}
+		everyone.show(view.away && pings.length > 0);
 	}
 
 	$effect(() => {
