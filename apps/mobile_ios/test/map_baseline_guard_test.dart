@@ -255,11 +255,16 @@ void main() {
   // no compass. An adopter may not drift back to a Scaffold FAB or the older
   // square MapControlButton. The list only grows.
   test('an adopted tool map keeps the shared control stack', () {
-    const onTheStack = <String, ({bool locate})>{
-      'lib/screens/park_course_map_screen.dart': (locate: true),
-      'lib/screens/run_heatmap_screen.dart': (locate: false),
-      'lib/screens/privacy_zones_screen.dart': (locate: true),
-      'lib/screens/route_builder_screen.dart': (locate: true),
+    // `map` names the file that builds the FlutterMap when the page draws it
+    // through a widget of its own (the park page's ParkCoursesOverviewMap):
+    // the north-up flags and the reader's dot are read there.
+    const onTheStack = <String, ({bool locate, String? map})>{
+      'lib/screens/park_course_map_screen.dart': (locate: true, map: null),
+      'lib/screens/park_courses_screen.dart':
+          (locate: true, map: 'lib/widgets/park_course_map.dart'),
+      'lib/screens/run_heatmap_screen.dart': (locate: false, map: null),
+      'lib/screens/privacy_zones_screen.dart': (locate: true, map: null),
+      'lib/screens/route_builder_screen.dart': (locate: true, map: null),
     };
     final problems = <String>[];
     for (final e in onTheStack.entries) {
@@ -269,6 +274,9 @@ void main() {
         continue;
       }
       final code = _code(f.readAsStringSync());
+      final mapPath = e.value.map;
+      final mapCode =
+          mapPath == null ? code : _code(File(mapPath).readAsStringSync());
       void need(bool ok, String what) {
         if (!ok) problems.add('${e.key}: $what');
       }
@@ -284,7 +292,7 @@ void main() {
                   dotAll: true)
               .hasMatch(code),
           'no zoom-out round button');
-      need(code.contains('~InteractiveFlag.rotate'), 'not held north-up');
+      need(mapCode.contains('~InteractiveFlag.rotate'), 'not held north-up');
       need(!code.contains('FloatingActionButton'),
           'a FAB over the map, not the round control stack');
       need(!code.contains('MapControlButton('),
@@ -294,14 +302,19 @@ void main() {
             RegExp(r'MapRoundButton\([^;]*?Icons\.my_location', dotAll: true)
                 .hasMatch(code),
             'Locate is not the round button');
-        need(code.contains('ReaderPlaceDot'),
+        need(mapCode.contains('ReaderPlaceDot'),
             'Locate draws no dot for the reader\'s place');
       }
     }
     // A tool map drawn by LiveRunMap takes the stack through its
     // controlStack flag, which draws the round Re-centre and zoom pair and
-    // holds the map north-up; the recording map keeps its own controls.
-    const viaLiveRunMap = ['lib/screens/live_spectator_screen.dart'];
+    // turns the rotate gesture off. The recording map's heading-up toggle is
+    // the stack's top round button (the stack's compass), never a control
+    // of its own beside it.
+    const viaLiveRunMap = [
+      'lib/screens/live_spectator_screen.dart',
+      'lib/screens/run_screen.dart',
+    ];
     final live = _code(File('lib/widgets/live_run_map.dart').readAsStringSync());
     if (!RegExp(r'controlStack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
             .hasMatch(live) ||
@@ -309,6 +322,18 @@ void main() {
         !live.contains("ValueKey('live-run-map-zoom-out')")) {
       problems.add('lib/widgets/live_run_map.dart: controlStack no longer '
           'draws the round zoom pair or holds the map north-up');
+    }
+    if (!RegExp(
+            r"MapRoundButton\(\s*key: const ValueKey\('heading-up-toggle'\)[^;]*?selected: widget\.headingUp",
+            dotAll: true)
+        .hasMatch(live)) {
+      problems.add('lib/widgets/live_run_map.dart: the heading-up toggle is '
+          'not a round toggle in the control stack');
+    }
+    if (live.contains('MapControlButton(') ||
+        live.contains("heroTag: 'recenter'")) {
+      problems.add('lib/widgets/live_run_map.dart: a control off the stack '
+          '(the square MapControlButton or the small Re-centre FAB)');
     }
     for (final path in viaLiveRunMap) {
       final code = _code(File(path).readAsStringSync());

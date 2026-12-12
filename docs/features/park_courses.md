@@ -1680,10 +1680,11 @@ platforms:
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
 - **Where I am on the web course and park pages** (issue #1584, decisions
-  § 2938): a **Show my location** button on both maps, under Whole course on
-  the course page (`RunMap`'s `whereIAm`, which only the course page passes)
-  and as the round button of the park page map's control stack
-  (`ParkCoursesMap`). The click asks the browser through the one flow
+  § 2938): a **Show my location** button on both maps, the round button of
+  the shared control stack on each: on the course page `RunMap`'s
+  `whereIAm`, which only the course page passes, whose map has drawn the
+  stack since issue #1558's tool-map line (decisions § 2956), and on the
+  park page `ParkCoursesMap`'s. The click asks the browser through the one flow
   Explore's locate uses (`locateReader` in `lib/explore/map_browse.ts`: a
   refusal already recorded never asks again, and the answer is the place or
   the `mapBrowse.*` note saying why not). The fix leaves a blue dot

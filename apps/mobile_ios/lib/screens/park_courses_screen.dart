@@ -26,7 +26,6 @@ import 'package:ui_kit/ui_kit.dart'
         DetailParentChip,
         ListCard,
         ListSkeleton,
-        MapControlButton,
         MapFirstPage,
         MapFirstSheet,
         MapRoundButton,
@@ -1179,12 +1178,11 @@ class _ParkScreenState extends State<ParkScreen> {
         ],
         footer: Align(
           alignment: AlignmentDirectional.centerStart,
-          child: MapControlButton(
+          child: FilledButton.tonalIcon(
             key: const Key('park-map-whole-course'),
-            label: l10n.parksMapWholeCourse,
-            icon: Icons.zoom_out_map,
-            compact: true,
             onPressed: () => _map.currentState?.frame(),
+            icon: const Icon(Icons.zoom_out_map, size: 18),
+            label: Text(l10n.parksMapWholeCourse),
           ),
         ),
         attribution: MapAttribution(darkBasemap: darkBasemap),
