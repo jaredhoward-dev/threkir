@@ -3,7 +3,8 @@
 
 	// The one sheet frame a map page draws for everything that is not the map
 	// (decisions § 2891). On a phone it floats over the map's foot, collapsed
-	// to its peek and taller when `expanded`; from 64rem it stands as a column
+	// to its peek (30% of the map, or the owner's `--sheet-peek-max`) and
+	// taller when `expanded`; from 64rem it stands as a column
 	// beside the map in the owner's grid, grip hidden. The owner binds `cover`
 	// and sets `--sheet-cover` on an ancestor of the map, so the control stack
 	// and the basemap credit stand above the sheet rather than under it.
@@ -51,7 +52,7 @@
 		inset-inline: 0;
 		inset-block-end: 0;
 		z-index: 3;
-		max-height: 30%;
+		max-height: var(--sheet-peek-max, 30%);
 		display: flex;
 		flex-direction: column;
 		padding: 0 var(--space-md) var(--space-md);

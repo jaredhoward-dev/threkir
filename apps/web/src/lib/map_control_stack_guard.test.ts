@@ -171,5 +171,10 @@ test("the live page's runner, stats and cards are the sheet's content, not block
 		assert.ok(at > open && at < close, `${part} is outside the live page's sheet`);
 		assert.equal(markup.indexOf(part, at + 1), -1, `${part} is drawn twice`);
 	}
+	assert.equal(
+		(source.match(/offset: aboveSheet\(\)/g) ?? []).length,
+		(source.match(/\bmap\.(easeTo|panTo|jumpTo)\(/g) ?? []).length,
+		'every move to the runner centres them above the sheet; jumpTo takes no offset',
+	);
 	assert.ok(markup.indexOf('class="live-map-wrap"') < open, 'the map pane comes first, as on the template');
 });

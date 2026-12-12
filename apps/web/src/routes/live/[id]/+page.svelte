@@ -275,6 +275,14 @@
 	let userPanned = $state(false);
 	let sheetOpen = $state(false);
 	let sheetCover = $state(0);
+	// On a phone the sheet covers the map's foot, so the runner is centred in
+	// the part of the map still showing; from 64rem it stands beside the map.
+	function sheetOverMap(): number {
+		return window.matchMedia('(min-width: 64rem)').matches ? 0 : sheetCover;
+	}
+	function aboveSheet(): [number, number] {
+		return [0, -sheetOverMap() / 2];
+	}
 
 	// Default centre before the first ping arrives so the map isn't
 	// blank while `connecting`.
@@ -411,10 +419,10 @@
 		if (result !== 'newest') return;
 		ensureMarker(newest.lat, newest.lng);
 		if (!centred) {
-			map.jumpTo({ center: [newest.lng, newest.lat], zoom: 15 });
+			map.easeTo({ center: [newest.lng, newest.lat], zoom: 15, duration: 0, offset: aboveSheet() });
 			centred = true;
 		} else if (!userPanned) {
-			map.panTo([newest.lng, newest.lat], { animate: true });
+			map.panTo([newest.lng, newest.lat], { animate: true, offset: aboveSheet() });
 		}
 	}
 
@@ -987,9 +995,8 @@
 			new maplibregl.LngLatBounds(traceCoords[0], traceCoords[0]),
 		);
 		try {
-			const beside = window.matchMedia('(min-width: 64rem)').matches;
 			map.fitBounds(bounds, {
-				padding: { top: 48, left: 48, right: 48, bottom: 48 + (beside ? 0 : sheetCover) },
+				padding: { top: 48, left: 48, right: 48, bottom: 48 + sheetOverMap() },
 				maxZoom: 16,
 				duration: 600,
 			});
@@ -1002,7 +1009,7 @@
 	function recentreOnRunner() {
 		userPanned = false;
 		if (map && latestPosition) {
-			map.easeTo({ center: [latestPosition.lng, latestPosition.lat] });
+			map.easeTo({ center: [latestPosition.lng, latestPosition.lat], offset: aboveSheet() });
 		}
 	}
 
@@ -1070,7 +1077,7 @@
 			const newest = tracePings[tracePings.length - 1];
 			if (newest) {
 				ensureMarker(newest.lat, newest.lng);
-				map.jumpTo({ center: [newest.lng, newest.lat], zoom: 15 });
+				map.easeTo({ center: [newest.lng, newest.lat], zoom: 15, duration: 0, offset: aboveSheet() });
 				centred = true;
 			}
 			// Let the fit-to-trace effect run now that the map exists — it
@@ -2003,6 +2010,7 @@
 		grid-template-columns: minmax(0, 1fr);
 		grid-template-rows: minmax(0, 1fr);
 		min-height: 0;
+		--sheet-peek-max: 60%;
 	}
 	.live-map-wrap {
 		position: relative;
