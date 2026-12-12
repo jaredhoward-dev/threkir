@@ -64,8 +64,8 @@ class AppBarAction {
 /// another menu without nesting one) and count against [maxVisible]; the
 /// first of [actions] fill whatever budget is left, in the order given, and
 /// the rest go to a single [AppMenuButton]. A toolbar has no room for a
-/// label beside the title, so an action here is an icon or a menu row, never
-/// a [LabelledActionButtons] row. Order [actions] by how often the
+/// label beside the title, so an action here is an icon or a menu row.
+/// Order [actions] by how often the
 /// screen's user reaches for them: the head of the list is what earns a
 /// toolbar slot.
 ///
