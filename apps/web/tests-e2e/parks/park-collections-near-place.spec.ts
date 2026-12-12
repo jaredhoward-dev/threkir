@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 import type { MockRoute } from '../fixtures/mock-route';
 import { getAdminClient } from '../fixtures/local-supabase';
+import { USER_A } from '../fixtures/users';
 
 /**
  * Parks near you from a place the runner looks up (issue #1586 S4, decisions
@@ -90,6 +91,8 @@ async function pickAlaskaTown(page: Page) {
 }
 
 test.describe('park collections: Parks near a place (web)', () => {
+	// /collections is a signed-in page; signed out it sends the reader to sign in.
+	test.use({ storageState: USER_A.storageStatePath });
 	const tag = uniq();
 	const parkSlug = `e2e-near-place-${tag}`;
 	const parkName = `E2E Near Place Park ${tag}`;

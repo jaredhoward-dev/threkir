@@ -176,7 +176,9 @@ test.describe('the picked-course card on a park page: where directions go', () =
 		const fromCard = await preview.getByTestId('park-course-preview-directions').getAttribute('href');
 		await preview.getByTestId('park-course-preview-open').click();
 		const onPage = page.getByTestId('park-course-ends').getByTestId('park-course-ends-get-directions');
-		await expect(onPage).toHaveText('Get directions to the car park', { timeout: 15_000 });
+		// The link carries an aria-hidden icon ligature, so its accessible name is
+		// the label, as the card's links are matched above.
+		await expect(onPage).toHaveAccessibleName('Get directions to the car park', { timeout: 15_000 });
 		expect(await onPage.getAttribute('href')).toBe(fromCard);
 	});
 
