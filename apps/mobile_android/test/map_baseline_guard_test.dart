@@ -261,6 +261,8 @@ void main() {
       'lib/screens/park_course_map_screen.dart': (locate: true, map: null),
       'lib/screens/park_courses_screen.dart':
           (locate: true, map: 'lib/widgets/park_course_map.dart'),
+      'lib/screens/parks_screen.dart':
+          (locate: true, map: 'lib/widgets/park_course_map.dart'),
       'lib/screens/run_heatmap_screen.dart': (locate: false, map: null),
       'lib/screens/privacy_zones_screen.dart': (locate: true, map: null),
       'lib/screens/route_builder_screen.dart': (locate: true, map: null),

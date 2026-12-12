@@ -5187,9 +5187,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesModeNearMe => 'À proximité';
-
-  @override
   String get exploreRoutesTimeout =>
       'Délai de connexion dépassé. Vérifiez votre réseau et réessayez.';
 

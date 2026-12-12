@@ -6649,10 +6649,6 @@
       }
     }
   },
-  "exploreRoutesModeNearMe": "Near me",
-  "@exploreRoutesModeNearMe": {
-    "description": "Mode-toggle label for the near-me mode"
-  },
   "exploreRoutesTimeout": "Connection timed out. Check your network and try again.",
   "@exploreRoutesTimeout": {
     "description": "Error state shown when an explore search times out"

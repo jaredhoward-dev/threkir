@@ -1038,11 +1038,46 @@ void main() {
         },
       )));
       await _settle(tester);
+      final map = tester.state<ParksMapState>(find.byType(ParksMap));
+      for (var i = 0; i < 8; i++) {
+        await tester.tap(find.byKey(const Key('parks-zoom-in')));
+      }
+      await _settle(tester);
+      final before = map.camera.zoom;
+      expect(before, greaterThan(12));
+      expect(find.byKey(const ValueKey('parks-reader-place')), findsNothing);
       await tester.tap(find.byKey(const Key('parks-near-me')));
       await _settle(tester);
       expect(asked, 1);
       // The map moved away from the Virginia pin to the fix in North Carolina.
       expect(find.text('No parks in view'), findsOneWidget);
+      expect(find.byKey(const ValueKey('parks-reader-place')), findsOneWidget);
+      // Closer in than a locate's own zoom, so it stays where it was.
+      expect(map.camera.zoom, before);
+      await _unmount(tester);
+    });
+
+    testWidgets('the zoom pair steps the map in and out, and Show all parks '
+        'frames every park again', (tester) async {
+      phoneView(tester);
+      await tester.pumpWidget(_host(ParksScreen(api: _ParksApi(parks: twoParks))));
+      await _settle(tester);
+      final map = tester.state<ParksMapState>(find.byType(ParksMap));
+      final framed = map.camera;
+      await tester.tap(find.byKey(const Key('parks-zoom-in')));
+      await _settle(tester);
+      expect(map.camera.zoom, closeTo(framed.zoom + 1, 0.001));
+      await tester.tap(find.byKey(const Key('parks-zoom-out')));
+      await tester.tap(find.byKey(const Key('parks-zoom-out')));
+      await _settle(tester);
+      expect(map.camera.zoom, closeTo(framed.zoom - 1, 0.001));
+      await tester.tap(find.byKey(const Key('parks-all-parks')));
+      await _settle(tester);
+      expect(map.camera.zoom, closeTo(framed.zoom, 0.001));
+      expect(map.camera.center.latitude,
+          closeTo(framed.center.latitude, 0.0001));
+      expect(map.camera.center.longitude,
+          closeTo(framed.center.longitude, 0.0001));
       await _unmount(tester);
     });
 

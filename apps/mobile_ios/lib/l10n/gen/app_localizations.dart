@@ -8030,12 +8030,6 @@ abstract class AppLocalizations {
   /// **'{location} · {count, plural, one{{count} member} other{{count} members}}'**
   String routeDetailClubMemberCount(String location, int count);
 
-  /// Mode-toggle label for the near-me mode
-  ///
-  /// In en, this message translates to:
-  /// **'Near me'**
-  String get exploreRoutesModeNearMe;
-
   /// Error state shown when an explore search times out
   ///
   /// In en, this message translates to:

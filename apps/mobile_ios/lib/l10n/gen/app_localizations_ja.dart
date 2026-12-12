@@ -4771,9 +4771,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesModeNearMe => '近くで探す';
-
-  @override
   String get exploreRoutesTimeout => '接続がタイムアウトしました。ネットワークを確認して再試行してください。';
 
   @override

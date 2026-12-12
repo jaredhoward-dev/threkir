@@ -1359,7 +1359,6 @@
   "routeDetailNoAdminClubs": "まだ所有または管理しているクラブはありません。",
   "routeDetailCurrentClub": "現在のクラブ",
   "routeDetailClubMemberCount": "{location} · {count}人のメンバー",
-  "exploreRoutesModeNearMe": "近くで探す",
   "exploreRoutesTimeout": "接続がタイムアウトしました。ネットワークを確認して再試行してください。",
   "exploreRoutesSearchFailed": "検索に失敗しました。再試行をタップしてもう一度試してください。",
   "exploreRoutesLoadMoreFailed": "これ以上読み込めませんでした — 接続を確認してください",

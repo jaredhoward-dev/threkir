@@ -50,13 +50,9 @@ const _roots = ['lib', '../../packages/ui_kit/lib'];
 /// it filled while the club is verified and outlined while it is not, so the
 /// variant IS the state.
 ///
-/// `near_me` is two controls: the parks map's Near me `MapControlButton` in
-/// `parks_screen.dart` is outlined and People's nearby action is filled.
-///
 const _selectionPairs = <String>{
   'cloud_upload',
   'emoji_events',
-  'near_me',
   'push_pin',
   'verified',
 };

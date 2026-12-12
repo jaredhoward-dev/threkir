@@ -5184,9 +5184,6 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesModeNearMe => 'Perto de mim';
-
-  @override
   String get exploreRoutesTimeout =>
       'A ligação expirou. Verifique a sua rede e tente novamente.';
 
@@ -30958,9 +30955,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$location · $_temp0';
   }
-
-  @override
-  String get exploreRoutesModeNearMe => 'Perto de mim';
 
   @override
   String get exploreRoutesTimeout =>

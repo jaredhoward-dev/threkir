@@ -1067,13 +1067,39 @@ class ParksMapState extends State<ParksMap> {
 
   /// Whether the reader has moved the map since the last report.
   bool _gestured = false;
+  ({LatLng at, double accuracyM})? _reader;
 
-  /// Centres the map on a place the reader asked for (Near me).
-  void showPlace(ParkMapPoint point) {
+  /// Where the camera is: what a widget test reads after a frame.
+  @visibleForTesting
+  MapCamera get camera => _map.camera;
+
+  /// Marks the reader's place and moves the map to it, no further out than
+  /// it is.
+  void showPlace(ParkMapPoint point, {double accuracyM = 0}) {
     if (!_ready) return;
     _readerMoved = true;
     _gestured = true;
-    _centre(point, 9);
+    setState(
+        () => _reader = (at: LatLng(point.lat, point.lng), accuracyM: accuracyM));
+    _centre(point, math.max(_map.camera.zoom, _kParksLocateZoom));
+    _report();
+  }
+
+  /// One zoom step in ([delta] 1) or out (-1) about the map's centre.
+  void zoomBy(double delta) {
+    if (!_ready) return;
+    _readerMoved = true;
+    _gestured = true;
+    final c = _map.camera;
+    _map.move(c.center, (c.zoom + delta).clamp(2, 18).toDouble());
+    _report();
+  }
+
+  /// Back to every park the map holds, after the reader has moved it.
+  void frameAll() {
+    if (!_ready) return;
+    _gestured = true;
+    _frame();
     _report();
   }
 
@@ -1223,6 +1249,7 @@ class ParksMapState extends State<ParksMap> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final darkBasemap = currentBasemapIsDark(context);
+    final reader = _reader;
     // semantics-children: each pin is its own button inside the map's name
     return Semantics(
       container: true,
@@ -1271,11 +1298,46 @@ class ParksMapState extends State<ParksMap> {
             onOpen: widget.onOpen,
             onOpenGroup: _openGroup,
           ),
+          if (reader != null)
+            IgnorePointer(
+              child: Stack(
+                children: [
+                  if (reader.accuracyM > 0)
+                    CircleLayer(circles: [
+                      CircleMarker(
+                        point: reader.at,
+                        radius: reader.accuracyM,
+                        useRadiusInMeter: true,
+                        color: ReaderPlaceDot.dotColour.withValues(alpha: 0.15),
+                        borderColor:
+                            ReaderPlaceDot.dotColour.withValues(alpha: 0.4),
+                        borderStrokeWidth: 1,
+                      ),
+                    ]),
+                  MarkerLayer(markers: [
+                    Marker(
+                      point: reader.at,
+                      width: 24,
+                      height: 24,
+                      child: Semantics(
+                        label: l10n.exploreYourPlace,
+                        excludeSemantics: true,
+                        child: const ReaderPlaceDot(
+                            key: ValueKey('parks-reader-place')),
+                      ),
+                    ),
+                  ]),
+                ],
+              ),
+            ),
         ],
       ),
     );
   }
 }
+
+/// The template's nearby zoom for a locate (`openCamera` 'here').
+const double _kParksLocateZoom = 12;
 
 /// From this zoom up every park gets its own chip, even two on one spot: a
 /// crowded group's tap zooms to here at most, so it always parts.

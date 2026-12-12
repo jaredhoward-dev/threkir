@@ -5177,9 +5177,6 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesModeNearMe => 'Cerca de mí';
-
-  @override
   String get exploreRoutesTimeout =>
       'Se agotó el tiempo de conexión. Comprueba tu red e inténtalo de nuevo.';
 

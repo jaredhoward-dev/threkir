@@ -1359,7 +1359,6 @@
   "routeDetailNoAdminClubs": "Vous ne possédez ni n'administrez encore aucun club.",
   "routeDetailCurrentClub": "Club actuel",
   "routeDetailClubMemberCount": "{location} · {count, plural, one{{count} membre} other{{count} membres}}",
-  "exploreRoutesModeNearMe": "À proximité",
   "exploreRoutesTimeout": "Délai de connexion dépassé. Vérifiez votre réseau et réessayez.",
   "exploreRoutesSearchFailed": "Échec de la recherche. Touchez Réessayer pour recommencer.",
   "exploreRoutesLoadMoreFailed": "Impossible de charger plus — vérifiez votre connexion",

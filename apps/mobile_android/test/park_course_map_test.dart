@@ -878,8 +878,9 @@ void main() {
     testWidgets('a park off screen keeps its chip off screen, and one far '
         'off is not drawn', (tester) async {
       await pumpParks(tester, [pin('a', longName, 12, -78.4)]);
-      // At zoom 9 a degree of longitude is 256 * 512 / 360 dp wide.
-      const dpPerDeg = 256 * 512 / 360;
+      // A locate comes in to zoom 12, where a degree of longitude is
+      // 256 * 4096 / 360 dp wide.
+      const dpPerDeg = 256 * 4096 / 360;
       mapKey.currentState!.showPlace((lat: 37.4, lng: -78.4 + 300 / dpPerDeg));
       await _settle(tester);
       // The point is 120 dp left of the screen: the chip slides only 68 dp,
@@ -905,7 +906,7 @@ void main() {
 
     testWidgets('zoomed in on a catalogue of 2,500 parks, only the parks near '
         'the view are grouped and marked (decisions § 2699)', (tester) async {
-      // A degree apart on a 50 x 50 grid: at zoom 9 a degree is ~364 dp, so
+      // A degree apart on a 50 x 50 grid: at zoom 12 a degree is ~2,913 dp, so
       // no two chips touch and every park grouped would be a marker of its
       // own. Within a map of the 360 x 640 screen there are at most four
       // columns by four rows of them.

@@ -10,9 +10,9 @@ import 'package:ui_kit/ui_kit.dart'
         EmptyState,
         ListRow,
         ListSkeleton,
-        MapControlButton,
         MapFirstPage,
         MapFirstSheet,
+        MapRoundButton,
         PageHeader,
         PushedPage,
         SectionHeader;
@@ -307,7 +307,10 @@ class _ParksScreenState extends State<ParksScreen> {
     setState(() => _locating = true);
     try {
       final pos = await (widget.locate ?? locateForBrowse)();
-      _map.currentState?.showPlace((lat: pos.latitude, lng: pos.longitude));
+      _map.currentState?.showPlace(
+        (lat: pos.latitude, lng: pos.longitude),
+        accuracyM: pos.accuracy,
+      );
     } catch (e) {
       debugPrint('parks index: locate failed: $e');
       if (mounted) {
@@ -474,13 +477,40 @@ class _ParksScreenState extends State<ParksScreen> {
         coveredBottom: _sheetCover,
       ),
       controls: [
-        MapControlButton(
+        MapRoundButton(
           key: const Key('parks-near-me'),
-          label: l10n.exploreRoutesModeNearMe,
-          icon: Icons.near_me_outlined,
-          onPressed: _locating ? null : _nearMe,
+          icon: Icons.my_location,
+          label: l10n.parksMapWhereIAm,
+          onPressed: _nearMe,
+        ),
+        MapRoundButton(
+          key: const Key('parks-zoom-in'),
+          icon: Icons.add,
+          label: l10n.exploreMapZoomIn,
+          onPressed: () => _map.currentState?.zoomBy(1),
+        ),
+        MapRoundButton(
+          key: const Key('parks-zoom-out'),
+          icon: Icons.remove,
+          label: l10n.exploreMapZoomOut,
+          onPressed: () => _map.currentState?.zoomBy(-1),
         ),
       ],
+      footer: Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: FilledButton.tonalIcon(
+          key: const Key('parks-all-parks'),
+          onPressed: () {
+            setState(() {
+              _spot = null;
+              _spotRegion = null;
+            });
+            _map.currentState?.frameAll();
+          },
+          icon: const Icon(Icons.zoom_out_map, size: 18),
+          label: Text(l10n.exploreShowAllParks),
+        ),
+      ),
       sheet: MapFirstSheet(
         controller: _sheet,
         initialSize: 0.4,
