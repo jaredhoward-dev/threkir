@@ -28,6 +28,7 @@ const ON_THE_STACK = [
 	'routes/live/[id]/+page.svelte',
 	'routes/live/event/[id]/[instance]/+page.svelte',
 	'lib/components/parks/ParkCoursesMap.svelte',
+	'lib/components/CourseLinesMap.svelte',
 ];
 
 /// The Explore canvas is on the stack through MapBrowsePage, so it is held
@@ -42,7 +43,6 @@ const DRAWS_OWN_CHROME: Record<string, string> = {};
 const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
 	'lib/components/RunMap.svelte':
 		"a run's or a route's read-only track, whose compass stays; a park course's map (courseJump) takes the stack instead, pinned below",
-	'lib/components/CourseLinesMap.svelte': 'a course editor in a dialog; its stack is owed with the mobile tool maps',
 	'lib/components/parks/ParksMap.svelte':
 		'the Explore canvas, which adds the control only when rendered outside MapBrowsePage (no memory key)',
 };

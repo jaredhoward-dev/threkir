@@ -52,6 +52,7 @@ const REGISTER: Record<string, Site> = {
 /// frame, offered through FramedView only once the reader has moved the map
 /// (lib/routes/map_whole_view.ts, whose suite pins the latch).
 const BACK_TO_FRAME: Record<string, RegExp> = {
+	'lib/components/CourseLinesMap.svelte': /wholeViewControl\('course-lines-whole-view'/,
 	'lib/components/parks/ParkCoursesMap.svelte': /wholeViewControl\('park-map-whole-view'/,
 	'routes/live/event/[id]/[instance]/+page.svelte': /wholeViewControl\('live-event-whole-view'/,
 };
