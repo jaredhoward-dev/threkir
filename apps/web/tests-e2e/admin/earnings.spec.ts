@@ -78,6 +78,27 @@ test.describe('admin earnings — operator view', () => {
 		await expect(hostRow).toContainText('CHF');
 		await expect(hostRow).toContainText('2.00');
 	});
+
+	test('a failed load offers Retry, which brings the months back', async ({ page, mockRoute }) => {
+		let fail = true;
+		await mockRoute(page, '**/rest/v1/rpc/admin_platform_fee_months*', (route) =>
+			fail
+				? route.fulfill({ status: 500, contentType: 'application/json', body: '{"message":"boom"}' })
+				: route.continue(),
+		);
+		await page.goto('/admin/earnings');
+		const retry = page.getByTestId('earnings-load-retry');
+		await expect(retry).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('earnings-load-error')).toBeVisible();
+
+		fail = false;
+		await retry.click();
+		await expect(
+			page.locator(`[data-testid="earnings-month-row"][data-month="${MONTH}"][data-currency="${CURRENCY}"]`),
+		).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('earnings-load-error')).toHaveCount(0);
+		await expect(page.locator('#earnings-totals-heading')).toBeFocused();
+	});
 });
 
 test.describe('admin earnings — non-admin', () => {
