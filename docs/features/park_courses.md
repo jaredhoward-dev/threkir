@@ -2745,15 +2745,21 @@ on Explore (a check in the chip, "done" in its name). Every one of these is an
 auxiliary read: a failure leaves the line, strip, tick or progress out and
 says so, never a broken page.
 **Parks near you** sits at the foot of `/collections`: from the device's own
-fix (`navigator.geolocation`, never sent anywhere), a radius of 25 / 50 /
-100 / 200 km (default 50) and `parksNear` over the park centroids, nearest
-first, linking each park; nothing is stored and no badge reads it (the
-`near-you` slug is reserved for it in § 2890). Still owed by S4: the "Part
-of" line on the share-course page (SSR by the share-entity Lambda, which
-reads no ticks), a place search beside the device fix, and a Playwright spec
-for the Explore pin tick. `park-collections-pages.spec.ts` drives the list, the checklist,
-the line and the strip against a planted collection; the unit tests in
-`park_collections.test.ts` cover the helpers.
+fix (`navigator.geolocation`, never sent anywhere) or from a town or postcode
+the runner looks up and picks (decisions § 2940), a radius of 25 / 50 / 100 /
+200 km (default 50) and `parksNear` over the park centroids, nearest first,
+linking each park; nothing is stored and no badge reads it (the `near-you`
+slug is reserved for it in § 2890). The lookup goes through the app's one
+geocoder (`searchPlaces`) with `nearYouPlaceBias` (the parks' countries and
+centre) and offers only `nearYouPlaces`, places with a park within 1,000 km
+(the Courses view's rule, § 2591); a failed lookup says so with Retry. The
+picked place lives in the page's state only. Still owed by S4: the "Part of"
+line on the share-course page (SSR by the share-entity Lambda, which reads no
+ticks) and a Playwright spec for the Explore pin tick.
+`park-collections-pages.spec.ts` drives the list, the checklist, the line and
+the strip against a planted collection; `park-collections-near-place.spec.ts`
+drives the place search (offer and pick, no match, failure and Retry) against
+a planted park; the unit tests in `park_collections.test.ts` cover the helpers.
 
 **Mobile (S5, both twins).** `CollectionsScreen` (`screens/collections_screen.dart`)
 and `CollectionChecklistScreen` (`screens/collection_checklist_screen.dart`) are
