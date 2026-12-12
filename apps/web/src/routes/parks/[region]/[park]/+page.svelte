@@ -1,7 +1,7 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import ListCard from '#lib/components/ListCard.svelte';
-	import { tick } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -167,6 +167,23 @@
 	let mapFrame = $state<HTMLElement | null>(null);
 	// Whether the map is drawn; its key shows only under a drawn map.
 	let mapShown = $state(hasAcceptedConsent());
+
+	// Why Show my location could not answer. It reads above the map, not
+	// under it: below 64rem a picked course's card floats over everything
+	// under the map (decisions § 2934), and a note there would not be seen.
+	let locateNote = $state<string | null>(null);
+	let locateNoteEl = $state<HTMLElement | null>(null);
+	$effect(() => {
+		locateNoteEl?.scrollIntoView({ block: 'nearest' });
+	});
+	// A pick brings the map above the card (`revealMap`), measured without
+	// the note, so the note goes when the picked course changes.
+	$effect(() => {
+		void selectedSlug;
+		untrack(() => {
+			locateNote = null;
+		});
+	});
 
 	function courseHref(slug: string): string {
 		return `/parks/${data.region}/${data.park}/${slug}`;
@@ -354,6 +371,9 @@
 				<div class="side">
 					{#if hasLines}
 						<section class="overview" aria-label={m('parks.overviewMapLabel', { park: park.name })}>
+							{#if locateNote}
+								<p class="locate-note" role="status" data-testid="park-locate-note" bind:this={locateNoteEl}>{locateNote}</p>
+							{/if}
 							<div class="map-frame" class:drawn={mapShown} bind:this={mapFrame}>
 								<ParkCoursesMap
 									courses={mapCourses}
@@ -364,6 +384,7 @@
 									label={m('parks.overviewMapLabel', { park: park.name })}
 									twoFingerHint={m('parks.mapTwoFingers')}
 									bind:consented={mapShown}
+									bind:locateNote
 									testid="park-overview-map"
 								/>
 							</div>
@@ -662,6 +683,10 @@
 	   and a rem floor at large text left no room above the floating card. */
 	.page {
 		--park-map-height: clamp(224px, 40dvh, 28rem);
+	}
+	.locate-note {
+		margin: 0 0 var(--space-sm);
+		color: var(--color-text-secondary);
 	}
 	.map-frame {
 		min-height: var(--park-map-height);

@@ -11,7 +11,9 @@ import { USER_A } from '../fixtures/users';
  * the click, marks the place with a dot and never zooms out from a closer
  * view; Whole course still returns to the course. A browser that refuses says
  * so in a note under the map, with no dot. The browser's geolocation is
- * replaced by one the test answers.
+ * replaced by one the test answers. The park page's map has the same button
+ * in its control stack, with the note above the map, where a picked course's
+ * floating card on a phone cannot cover it.
  *
  * The course is planted (service role) at (36.1, -81.3), which no seed row or
  * other spec uses, and removed afterwards.
@@ -139,5 +141,45 @@ test.describe('park course map: where I am', () => {
 		await expect(page.getByTestId('park-course-locate-note')).toContainText('Location is blocked for this site');
 		await expect(map.getByTestId('map-reader-place')).toHaveCount(0);
 		await expect(map.getByRole('button', { name: 'Show my location' })).toBeEnabled();
+	});
+});
+
+test.describe('park page map: where I am', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	test('Show my location marks the place on the park map without zooming out', async ({ page }) => {
+		await answerGeolocation(page, { lat: LAT + 400 / M_PER_DEG_LAT, lng: LNG });
+		await page.goto(`/parks/us-va/${PARK_SLUG}`);
+		const map = page.getByTestId('park-overview-map');
+		await expect(map).toBeVisible({ timeout: 15_000 });
+		await expect(map.locator('canvas')).toBeVisible({ timeout: 15_000 });
+		await expect(map.getByTestId('map-reader-place')).toHaveCount(0);
+		const locate = page.getByTestId('park-overview-map-locate');
+		await expect(locate).toHaveAccessibleName('Show my location');
+		await locate.click();
+		await expect(map.getByTestId('map-reader-place')).toBeVisible({ timeout: 10_000 });
+		await expect(locate).toHaveAttribute('aria-busy', 'false');
+		await expect(page.getByTestId('park-locate-note')).toHaveCount(0);
+	});
+
+	test('a refused location is a note above the map, clear of the floating card on a phone', async ({ page }) => {
+		await page.setViewportSize({ width: 390, height: 844 });
+		await answerGeolocation(page, 'refused');
+		await page.goto(`/parks/us-va/${PARK_SLUG}?course=5k`);
+		const card = page.getByTestId('park-course-preview');
+		await expect(card).toBeVisible({ timeout: 15_000 });
+		const locate = page.getByTestId('park-overview-map-locate');
+		await expect(locate).toBeVisible({ timeout: 15_000 });
+		await locate.click();
+		const note = page.getByTestId('park-locate-note');
+		await expect(note).toContainText('Location is blocked for this site');
+		await expect(note).toBeInViewport({ ratio: 1 });
+		const noteBox = (await note.boundingBox())!;
+		const cardBox = (await card.boundingBox())!;
+		expect(noteBox.y + noteBox.height).toBeLessThanOrEqual(cardBox.y);
+		await expect(page.getByTestId('park-overview-map').getByTestId('map-reader-place')).toHaveCount(0);
+
+		await page.getByTestId('park-course-preview-close').click();
+		await expect(note).toHaveCount(0);
 	});
 });

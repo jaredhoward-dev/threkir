@@ -22,14 +22,14 @@
 		mapStartZoneColour,
 		MAP_ARROW_INK,
 		MAP_CONTROL_INK,
-		MAP_READER_PLACE,
 		MAP_ARROW_OUTLINE,
 		mapOverlayOutline,
 		mapStartColour,
 		mapTrackLine,
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
-	import { locateAction, type LocatePermission } from '#lib/explore/map_browse.ts';
+	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
+	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
 	import { OverlayDrawState, type OverlayStep } from '#lib/routes/overlay_draw.ts';
 	import { minMax } from '#lib/util/min_max.ts';
 	import type { CourseJumpTarget } from '#lib/parks/course_jump.ts';
@@ -413,7 +413,6 @@
 		};
 	}
 
-	const WHERE_I_AM_ZOOM = 12;
 	let placeMarker: maplibregl.Marker | undefined;
 
 	function setLocating(busy: boolean) {
@@ -423,59 +422,27 @@
 		button.setAttribute('aria-busy', String(busy));
 	}
 
-	async function locatePermission(): Promise<LocatePermission> {
-		if (typeof navigator === 'undefined' || !navigator.geolocation) return 'unsupported';
-		try {
-			const status = await navigator.permissions?.query({ name: 'geolocation' });
-			return (status?.state as LocatePermission | undefined) ?? 'prompt';
-		} catch {
-			return 'prompt';
-		}
-	}
-
 	async function showWhereIAm() {
 		locateNote = null;
-		const action = locateAction(await locatePermission());
-		if (action === 'refused') {
-			locateNote = m('mapBrowse.locationRefused');
-			return;
-		}
-		if (action === 'unsupported') {
-			locateNote = m('mapBrowse.locationUnsupported');
-			return;
-		}
 		setLocating(true);
-		navigator.geolocation.getCurrentPosition(
-			(pos) => {
-				setLocating(false);
-				if (!map) return;
-				const at: [number, number] = [pos.coords.longitude, pos.coords.latitude];
-				if (!placeMarker) {
-					const dot = document.createElement('div');
-					dot.className = 'map-reader-place';
-					dot.dataset.testid = 'map-reader-place';
-					dot.style.background = MAP_READER_PLACE;
-					dot.style.borderColor = MAP_ARROW_OUTLINE;
-					dot.style.boxShadow = `0 0 0 1px ${MAP_ARROW_INK}`;
-					placeMarker = new maplibregl.Marker({ element: dot }).setLngLat(at).addTo(map);
-				} else {
-					placeMarker.setLngLat(at);
-				}
-				overlayDraw.readerMoved();
-				map.stop();
-				mapContainer?.removeAttribute('data-map-target');
-				map.once('moveend', () => {
-					mapContainer?.setAttribute('data-map-target', 'me');
-					mapContainer?.setAttribute('data-map-zoom', map.getZoom().toFixed(2));
-				});
-				map.easeTo({ center: at, zoom: Math.max(map.getZoom(), WHERE_I_AM_ZOOM), animate: !motion.reduced });
-			},
-			(err) => {
-				setLocating(false);
-				locateNote = err.code === err.PERMISSION_DENIED ? m('mapBrowse.locationRefused') : m('mapBrowse.locationFailed');
-			},
-			{ enableHighAccuracy: false, maximumAge: 60_000, timeout: 10_000 },
-		);
+		const found = await locateReader(navigator);
+		setLocating(false);
+		if (!found.at) {
+			locateNote = m(found.note);
+			return;
+		}
+		if (!map) return;
+		const at: [number, number] = [found.at.lng, found.at.lat];
+		placeMarker ??= new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map);
+		placeMarker.setLngLat(at);
+		overlayDraw.readerMoved();
+		map.stop();
+		mapContainer?.removeAttribute('data-map-target');
+		map.once('moveend', () => {
+			mapContainer?.setAttribute('data-map-target', 'me');
+			mapContainer?.setAttribute('data-map-zoom', map.getZoom().toFixed(2));
+		});
+		map.easeTo({ center: at, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), animate: !motion.reduced });
 	}
 
 	let startMarker: maplibregl.Marker | undefined;
@@ -1684,12 +1651,6 @@
 	}
 	:global(.map-icon-control[aria-busy='true']) {
 		opacity: 0.5;
-	}
-	:global(.map-reader-place) {
-		width: 16px;
-		height: 16px;
-		border-radius: 50%;
-		border: 3px solid;
 	}
 	:global(.segment-pin) {
 		width: 14px;
