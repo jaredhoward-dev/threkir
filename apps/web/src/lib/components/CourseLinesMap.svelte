@@ -15,7 +15,8 @@
 	import { mapTrackLine } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
-	import { FramedView, wholeViewControl } from '#lib/routes/map_whole_view.ts';
+	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { addCourseGateLayers, courseGateBounds, type DrawnGate } from '#lib/races/course_gate_layers.ts';
 	import { bearingTo, gateArrowTip, type GatePoint, type GateWhich } from '#lib/races/course_gates.ts';
@@ -54,7 +55,7 @@
 	// at 0,0, which is not a place to put a line (#1358).
 	let located = false;
 	// The lines and the route again, in one tap, once the organiser has moved the map.
-	const wholeView = wholeViewControl('course-lines-whole-view', m('parks.mapJumpWholeCourse'), () => {
+	const wholeView = wholeViewControl('course-lines-whole-view', () => m('parks.mapJumpWholeCourse'), () => {
 		view.wentBack();
 		fit();
 	});

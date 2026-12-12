@@ -32,7 +32,8 @@
 	import { boundsOf } from '#lib/parks/course_preview.ts';
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
 	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
-	import { FramedView, wholeViewControl } from '#lib/routes/map_whole_view.ts';
+	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -79,7 +80,7 @@
 	const wholeViewName = () => m(selectedId ? 'parks.mapJumpWholeCourse' : 'parks.mapEveryCourse');
 	// Every course again, or the previewed one, in one tap once the reader has
 	// moved the map. It sits under the credit: the stack has the other top corner.
-	const wholeView = wholeViewControl('park-map-whole-view', untrack(wholeViewName), () => {
+	const wholeView = wholeViewControl('park-map-whole-view', wholeViewName, () => {
 		view.wentBack();
 		frame(true);
 	});
@@ -325,7 +326,6 @@
 		void selectedEnds;
 		untrack(() => {
 			view.reframed();
-			wholeView.rename(wholeViewName());
 			paintHighlight();
 			pinEnds();
 			frame(true);

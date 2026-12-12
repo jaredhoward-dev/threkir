@@ -151,7 +151,7 @@ test('every whole-view button in MapLibre\'s control column is the shared wholeV
 	assert.deepEqual(builders, [], 'a control group built by hand: add the button with wholeViewControl (lib/routes/map_whole_view.ts)');
 	const runMap = readFileSync(join(SRC, 'lib/components/RunMap.svelte'), 'utf8');
 	assert.equal(
-		runMap.match(/wholeViewControl\('map-whole-course'/g)?.length,
+		runMap.match(/wholeViewControl\(\s*'map-whole-course'/g)?.length,
 		2,
 		'RunMap draws Show the whole route, and a park course\'s Whole course, with the shared control under the one test id',
 	);

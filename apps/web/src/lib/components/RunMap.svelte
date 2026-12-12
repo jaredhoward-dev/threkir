@@ -30,7 +30,7 @@
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
 	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
 	import { OverlayDrawState, type OverlayStep } from '#lib/routes/overlay_draw.ts';
-	import { wholeViewControl } from '#lib/routes/map_whole_view.ts';
+	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 	import { minMax } from '#lib/util/min_max.ts';
 	import type { CourseJumpTarget } from '#lib/parks/course_jump.ts';
 	import { motion } from '#lib/motion/motion.svelte.ts';
@@ -1101,8 +1101,12 @@
 		else map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		// Shown from the start on this map, not only once the reader has moved it.
 		const wholeView = jumpControl
-			? wholeViewControl('map-whole-course', jumpControl.names.course, () => jumpControl.onJump('course'))
-			: wholeViewControl('map-whole-course', m('runMap.wholeRoute'), () => {
+			? wholeViewControl(
+					'map-whole-course',
+					() => (courseJump ?? jumpControl).names.course,
+					() => jumpControl.onJump('course'),
+				)
+			: wholeViewControl('map-whole-course', () => m('runMap.wholeRoute'), () => {
 					const b = trackBounds;
 					if (!b) return;
 					const [[west, south], [east, north]] = b as [[number, number], [number, number]];
