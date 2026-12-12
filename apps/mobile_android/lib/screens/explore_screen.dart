@@ -1070,7 +1070,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// colour alone would be the only thing telling two layers apart.
   IconData? _layerGlyph(MapLayerId id) => switch (id) {
         MapLayerId.races => Icons.flag_outlined,
-        MapLayerId.events => Icons.event_outlined,
+        MapLayerId.events => Icons.event,
         _ => null,
       };
 
@@ -1625,7 +1625,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               child: ListTile(
                 key: ValueKey('explore-card-event-${e.id}'),
                 contentPadding: EdgeInsets.zero,
-                leading: const Icon(Icons.event_outlined),
+                leading: const Icon(Icons.event),
                 title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text(_eventWhen(e)),
                 trailing: const Icon(Icons.chevron_right),
