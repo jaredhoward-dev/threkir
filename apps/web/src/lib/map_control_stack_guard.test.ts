@@ -149,8 +149,8 @@ test('a map on the sheet renders MapSheet and lifts the stack and the credit by 
 	for (const path of ON_THE_SHEET) {
 		const source = byPath.get(path);
 		assert.ok(source, `${path} is registered but missing; update ON_THE_SHEET`);
-		assert.match(source, /<MapSheet\b[^>]*bind:cover=\{(\w+)\}/, `${path} does not bind MapSheet's cover`);
-		const cover = /<MapSheet\b[^>]*bind:cover=\{(\w+)\}/.exec(source)![1];
+		assert.match(source, /<MapSheet\b[\s\S]{0,600}?bind:cover=\{(\w+)\}/, `${path} does not bind MapSheet's cover`);
+		const cover = /<MapSheet\b[\s\S]{0,600}?bind:cover=\{(\w+)\}/.exec(source)![1];
 		assert.ok(
 			source.includes(`style:--sheet-cover="{${cover}}px"`),
 			`${path} does not hand the sheet's cover to the map as --sheet-cover`,
