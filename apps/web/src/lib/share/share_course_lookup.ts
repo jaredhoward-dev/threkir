@@ -26,6 +26,7 @@ import { parseSharedUse, regionCodeFromSlug, type SharedUse } from '../parks/par
 import { parseRouteGuide, type RouteGuide } from '../parks/route_guide';
 import { parseWalkIn, type CourseWalkIn } from '../parks/walk_in';
 import { TABLES } from '../core/schema';
+import { queryChunked } from '../social/feed_merge';
 import { partOfCollections, type CollectionUnitRow } from '../parks/park_collections';
 
 export interface SharedCoursePoint {
@@ -257,25 +258,30 @@ async function lookupParkCollections(
 			),
 		];
 		if (ids.length === 0) return [];
+		// Chunked like every other id list: the park's own membership rows
+		// give the ids, and nothing upstream caps how many lists one park is in.
 		const [cols, units] = await Promise.all([
-			supabase
-				.from(TABLES.park_collections)
-				.select('id, slug, title')
-				.in('id', ids)
-				.order('sort_order', { ascending: true })
-				.order('title', { ascending: true }),
-			supabase
-				.from('park_collection_units')
-				.select('collection_id, collection_slug, unit_key, park_id, has_open_course')
-				.in('collection_id', ids),
+			queryChunked(ids, (part) =>
+				supabase.from(TABLES.park_collections).select('id, slug, title, sort_order').in('id', part),
+			),
+			queryChunked(ids, (part) =>
+				supabase
+					.from('park_collection_units')
+					.select('collection_id, collection_slug, unit_key, park_id, has_open_course')
+					.in('collection_id', part),
+			),
 		]);
 		if (cols.error || units.error) {
 			console.error('[share-course] collections_unreadable');
 			return [];
 		}
+		// Ordered here, not by the query: each chunk is ordered only within itself.
+		const ordered = ((cols.data ?? []) as { id: string; slug: string; title: string; sort_order: number }[])
+			.slice()
+			.sort((a, b) => a.sort_order - b.sort_order || (a.title < b.title ? -1 : a.title > b.title ? 1 : 0));
 		return sharedCourseCollections(
 			parkId,
-			(cols.data ?? []) as { id: string; slug: string; title: string }[],
+			ordered,
 			(units.data ?? []) as CollectionUnitRow[],
 		);
 	} catch (err) {

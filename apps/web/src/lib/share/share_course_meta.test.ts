@@ -314,7 +314,7 @@ test('the park\'s collections read as one English sentence, each with its size, 
 				],
 			}),
 		),
-		'Part of: National parks (34 parks), Virginia state parks (1 park).',
+		'Part of: National parks (34 parks) and Virginia state parks (1 park).',
 	);
 	// Membership is park data, so the search snippet and the JSON-LD stay the course's own.
 	const inOne = c({ collections: [{ slug: 'us-national-parks', title: 'National parks', units: 34 }] });
