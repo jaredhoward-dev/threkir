@@ -2829,6 +2829,76 @@ void main() {
       await _unmount(tester);
     });
 
+    Future<_ParksApi> pickOnSavedCopy(WidgetTester tester) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      await cache.saveParkCourses('p1', [
+        _course(id: 'c1', name: 'Lake Loop'),
+        _course(id: 'c2', name: 'River Trail', distanceM: 3000),
+      ], now: DateTime(2026, 11, 2, 9));
+      final api = _ParksApi(courses: [])..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('park-course-c2')));
+      await _settle(tester);
+      await _settleMotion(tester);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('park-picked-name'))).data,
+        'River Trail',
+      );
+      return api;
+    }
+
+    testWidgets(
+        'a course picked on the saved copy stays picked when fresh courses '
+        'replace it, though a new course now sorts ahead of it', (tester) async {
+      final api = await pickOnSavedCopy(tester);
+      api.courses.addAll([
+        _course(id: 'c0', name: 'Short Spur', distanceM: 400),
+        _course(id: 'c1', name: 'Lake Loop'),
+        _course(id: 'c2', name: 'River Trail', distanceM: 3000),
+      ]);
+      api.offline = false;
+      connectivity.add([ConnectivityResult.none]);
+      await _settle(tester);
+      connectivity.add([ConnectivityResult.wifi]);
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('park-picked-name'))).data,
+        'River Trail',
+      );
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        'a course picked on the saved copy is let go when the fresh courses '
+        'no longer have it', (tester) async {
+      final api = await pickOnSavedCopy(tester);
+      api.courses.addAll([
+        _course(id: 'c0', name: 'Short Spur', distanceM: 400),
+        _course(id: 'c1', name: 'Lake Loop'),
+      ]);
+      api.offline = false;
+      connectivity.add([ConnectivityResult.none]);
+      await _settle(tester);
+      connectivity.add([ConnectivityResult.wifi]);
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+      expect(find.byKey(const Key('park-picked-course')), findsNothing);
+      expect(find.byKey(const ValueKey('park-course-c0')), findsOneWidget);
+      await _unmount(tester);
+    });
+
     testWidgets(
         'a course page on its saved copy keeps it, with no banner, when signal '
         'comes back but the read still fails', (tester) async {
