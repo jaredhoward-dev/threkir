@@ -1668,6 +1668,22 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
+- **Where I am on the web course page** (issue #1584, decisions § 2938): a
+  **Show my location** icon button under Whole course (`RunMap`'s `whereIAm`,
+  which only the course page passes). The click asks the browser, as
+  Explore's locate does (`locateAction`, the `mapBrowse.*` strings); the fix
+  leaves a blue dot (`MAP_READER_PLACE`, ringed white and edged navy so it
+  reads on water) and the camera eases there without zooming out from a
+  closer view (zoom 12 at least). The move counts as the reader's own, so a
+  line landing later does not re-frame, and Whole course returns to the
+  course with the dot kept. A refused, unsupported or failed location is a
+  note under the map (`park-course-locate-note`), never a toast over it. The
+  phone's course page has the same on its full-screen map (Look around); its
+  inline map stays fixed by decisions § 2920. The share page's map and the
+  web park page's map do not have it; the park page's is recorded as a gap
+  in [explore_map.md § Inventory](explore_map.md). Pinned in
+  `tests-e2e/parks/park-course-where-i-am.spec.ts` and, for the dot's
+  contrast, `basemap_contrast.test.ts`.
 - **The walk to the start** (web, the share page, and the phone's course
   page, Run tab and recording map; issue #1584, decisions § 2928, § 2931,
   § 2932, § 2936):

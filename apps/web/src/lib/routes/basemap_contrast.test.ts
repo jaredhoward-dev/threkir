@@ -38,6 +38,7 @@ import {
 	mapTrackLine,
 	MAP_ARROW_INK,
 	MAP_ARROW_OUTLINE,
+	MAP_READER_PLACE,
 	MAP_HEAT_OPACITY,
 	mapHeatRamp,
 	mapZoneBoundary,
@@ -322,6 +323,15 @@ test('a direction arrow keeps a 3:1 edge on the track line of either basemap', (
 });
 
 const LIGHT_GROUNDS = [LIGHT_BASEMAP_SAMPLE, LIGHT_BASEMAP_WATER_SAMPLE, OSM_FALLBACK_BACKDROP];
+
+test("the reader's place dot keeps a 3:1 edge on its ring and on every ground", () => {
+	assert.ok(contrast(MAP_READER_PLACE, MAP_ARROW_OUTLINE) >= MAP_OVERLAY_FLOOR);
+	assert.ok(contrast(MAP_READER_PLACE, LIGHT_BASEMAP_WATER_SAMPLE) < MAP_OVERLAY_FLOOR, 'the navy edge is why water passes');
+	for (const ground of [...LIGHT_GROUNDS, DARK_BASEMAP_SAMPLE]) {
+		const best = Math.max(contrast(MAP_ARROW_INK, ground), contrast(MAP_ARROW_OUTLINE, ground));
+		assert.ok(best >= MAP_OVERLAY_FLOOR, `${ground}: best edge ${best.toFixed(2)}:1`);
+	}
+});
 
 test('every heat rung and the track line it fades into clear the floor at the opacity they rest at', () => {
 	const graded: Array<[string, boolean, string]> = [];
