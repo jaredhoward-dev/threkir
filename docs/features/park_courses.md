@@ -1475,7 +1475,9 @@ platforms:
   course has an official route and is not closed), **Directions to the
   start** (labelled Directions on the phone's card, named in full for a
   screen reader; the maps app at the course's start, `courseEnds`; not for a
-  closed course) and **Course details**, which opens the course page. A second tap
+  closed course; for a course with a stored walk, "Get directions to the car
+  park" or "Get directions to the trail", ending there, see *The walk to the
+  start*) and **Course details**, which opens the course page. A second tap
   on the picked card (web) or a tap on the phone's picked card opens it too.
   On Android the system back closes the
   card before it leaves the park; iOS keeps its edge swipe, which leaves the
@@ -1546,8 +1548,9 @@ platforms:
     a course that is not open, distance, elevation gain, laps as "2 × 5 km",
     shape, difficulty, this season's fastest time, one sentence of where to
     start (the route guide's own getting-there note, else its first line,
-    `startSentence`; not for a closed course), **Directions to the start** and
-    **Course details** (decisions § 2889; See the route is on the course
+    `startSentence`; not for a closed course), **Directions to the start**
+    (to the car park or the trail, and labelled so, when the course stores a
+    walk; decisions § 2937) and **Course details** (decisions § 2889; See the route is on the course
     page). From 64rem
     the panel sits under the sticky map; narrower, it floats over the bottom
     of the screen, the list staying where it was, and the page keeps its
@@ -1700,9 +1703,24 @@ platforms:
   dashed swatch; and `CourseEndsCard` says the same sentence
   (`UnitFormat.shortDistance`, the twin of web's `formatShortDistance`) and
   sends its button, relabelled the same way, to the car park or the walk's
-  first point. The full-screen map's Directions button goes to the same
-  place under its one-word label. The wording is the web catalogues' in all
-  seven locales. Still owed: the Run tab and the recording map.
+  first point. The wording is the web catalogues' in all seven locales.
+  **One rule for every directions button** (decisions § 2937):
+  `courseDirections(start, walkIn)` in the `walk_in` pair answers where
+  directions to a course end and which of three places that is (`start`,
+  `carPark`, `trail`), and every button that offers them reads it instead of
+  working it out: web's `CourseEndsBlock` (course page and share page) and the
+  park page's picked-course card; the phone's `CourseEndsCard`, the park
+  page's picked-course card (`ParkPickedCourseCard`) and the full-screen
+  map's Directions button. Where directions end at a car park or the trail,
+  each says "Get directions to the car park" or "Get directions to the trail"
+  (`WALK_DIRECTIONS_LABEL` on web, `courseDirectionsLabel` on the phone); a
+  course with no walk keeps each place's own words for the start line
+  ("Get directions to the start" in Getting there, "Directions to the start"
+  on web's card, "Directions" on the phone's card and full-screen map). The
+  caller decides whether there are directions at all, so a closed course
+  still has none anywhere. Before this the two picked-course cards sent a
+  runner to the start line of a course whose own page sent them to the car
+  park. Still owed: the Run tab and the recording map.
 - **Start and finish points** (decisions § 2551, § 2582): a block on the
   course page (web `CourseEndsBlock`, at the top of the notices column;
   mobile `CourseEndsCard`, under the map). When the course has its boxes it
@@ -1862,8 +1880,10 @@ request:
   and centres on it without zooming out, as Explore's locate does; a refused
   location is a note under the map, never a toast) and a **Whole course**
   button at the bottom-left that frames the course again; under the map, Run
-  this course and Directions as the course page offers them (a course that
-  offers no wayfinding shows no Directions; no route, no Run), running the
+  this course and Directions as the course page offers them (to the car park
+  or the trail and labelled so for a course with a stored walk, decisions
+  § 2937; a course that offers no wayfinding shows no Directions; no route,
+  no Run), running the
   page's own handlers. Once the reader has moved the map (drag, pinch, fling,
   a zoom button, Where I am) nothing re-frames it until Whole course; a line
   arriving later never moves the camera. North-up, like every map. Back
@@ -2987,6 +3007,14 @@ These gate going live, not the code:
   checked against the picked course's start, Run this course from the picked
   card, and 320 x 640 at 2x with a course picked through the sheet;
   worst-case harness runs for the map, the sheet and the list page.
+  `park_picked_course_directions_test.dart` pins where the picked card's
+  directions go (decisions § 2937): the car park and its label, the trail
+  and its label, the start line under the short word for a course with no
+  walk or an unreadable one, none when the page withholds the start, and the
+  full-screen map's three labels. Web: `park-preview-directions.spec.ts`
+  plants a park with a car-park walk, a trail walk, no walk and a closed
+  course with a walk, and checks the picked card's link and label for each,
+  and that the card's link is the course page's.
   `park_course_map_test.dart` pins the park map's camera (decisions § 2919):
   opening frames every course above the cover, a pick frames one alone and
   an unpick every course, Whole course after a drag, a late line framing only
