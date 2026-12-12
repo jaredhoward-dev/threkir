@@ -44,7 +44,9 @@ export class FramedView {
 
 export type WholeViewControl = maplibregl.IControl & { show(on: boolean): void; rename(name: string): void };
 
-/// RunMap's "Show the whole route" button, hidden until `show(true)`.
+/// The one whole-view button every map draws, in MapLibre's control column:
+/// a control group, so it takes the size, focus ring and stacking of the zoom
+/// and compass buttons beside it. Hidden until `show(true)`.
 export function wholeViewControl(id: string, name: string, run: () => void): WholeViewControl {
 	let group: HTMLDivElement | null = null;
 	let button: HTMLButtonElement | null = null;

@@ -141,6 +141,23 @@ test('the guard reads the export renderer as still and a browse map as movable',
 	assert.equal(byPath.get('lib/components/parks/ParksMap.svelte'), false);
 });
 
+test('every whole-view button in MapLibre\'s control column is the shared wholeViewControl', () => {
+	const builders: string[] = [];
+	for (const file of walk(SRC)) {
+		const path = relative(SRC, file);
+		if (path === 'lib/routes/map_whole_view.ts') continue;
+		if (/className\s*=\s*['"`][^'"`]*maplibregl-ctrl-group/.test(readFileSync(file, 'utf8'))) builders.push(path);
+	}
+	assert.deepEqual(builders, [], 'a control group built by hand: add the button with wholeViewControl (lib/routes/map_whole_view.ts)');
+	const runMap = readFileSync(join(SRC, 'lib/components/RunMap.svelte'), 'utf8');
+	assert.equal(
+		runMap.match(/wholeViewControl\('map-whole-course'/g)?.length,
+		2,
+		'RunMap draws Show the whole route, and a park course\'s Whole course, with the shared control under the one test id',
+	);
+	assert.match(runMap, /wholeView\.show\(true\);\s*map\.addControl\(wholeView, 'top-right'\)/);
+});
+
 test('a map that opens framed keeps its one tap back, latched through FramedView', () => {
 	for (const [path, control] of Object.entries(BACK_TO_FRAME)) {
 		assert.ok(REGISTER[path], `${path} is not a registered map; drop it from BACK_TO_FRAME`);
