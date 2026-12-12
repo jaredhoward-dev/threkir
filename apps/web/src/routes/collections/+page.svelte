@@ -128,23 +128,39 @@
 		return parksRead;
 	}
 
+	// The latest of locate, pick and clear decides where the list is measured
+	// from: a fix that answers after a later pick or clear sets nothing.
+	let nearSeq = 0;
+
+	// A failed locate was the runner's latest choice, so the place it was
+	// meant to replace goes too; the alert stands alone, never beside a From
+	// line it contradicts.
+	function locateFailedNow() {
+		place = null;
+		placeName = null;
+		locateFailed = true;
+	}
+
 	function locate() {
+		const seq = ++nearSeq;
 		locateFailed = false;
 		if (typeof navigator === 'undefined' || !navigator.geolocation) {
-			locateFailed = true;
+			locateFailedNow();
 			return;
 		}
 		locating = true;
 		navigator.geolocation.getCurrentPosition(
 			(pos) => {
+				if (seq !== nearSeq) return;
 				place = { lat: pos.coords.latitude, lng: pos.coords.longitude };
 				placeName = null;
 				locating = false;
 				void loadParks();
 			},
 			() => {
+				if (seq !== nearSeq) return;
 				locating = false;
-				locateFailed = true;
+				locateFailedNow();
 			},
 			{ maximumAge: 300_000, timeout: 15_000 },
 		);
@@ -211,6 +227,8 @@
 		clearTimeout(placeTimer);
 		placeController?.abort();
 		placeController = null;
+		nearSeq += 1;
+		locating = false;
 		place = { lat: picked.lat, lng: picked.lng };
 		placeName = placeLabel(picked.name);
 		locateFailed = false;
@@ -219,6 +237,9 @@
 	}
 
 	function clearPlace() {
+		nearSeq += 1;
+		locating = false;
+		locateFailed = false;
 		place = null;
 		placeName = null;
 	}

@@ -44,6 +44,51 @@ async function answerPlaces(page: Page, mockRoute: MockRoute, answer: () => Fake
 
 const uniq = () => `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
 
+type FixCallbacks = { ok: (pos: GeolocationPosition) => void; fail: (err: GeolocationPositionError) => void };
+type FixWindow = Window & { __pendingFixes: FixCallbacks[] };
+
+// A geolocation the case answers by hand, so a fix can fail, or land after
+// the runner has already picked a place, exactly when the case says.
+async function heldGeolocation(page: Page) {
+	await page.addInitScript(() => {
+		const pending: FixCallbacks[] = [];
+		(window as unknown as FixWindow).__pendingFixes = pending;
+		Object.defineProperty(navigator, 'geolocation', {
+			configurable: true,
+			value: {
+				getCurrentPosition: (ok: FixCallbacks['ok'], fail: FixCallbacks['fail']) => pending.push({ ok, fail }),
+				watchPosition: () => 0,
+				clearWatch: () => {},
+			},
+		});
+	});
+}
+
+async function pendingFixes(page: Page): Promise<number> {
+	return page.evaluate(() => (window as unknown as FixWindow).__pendingFixes.length);
+}
+
+async function answerFix(page: Page, fix: { lat: number; lng: number } | 'fail') {
+	await expect.poll(() => pendingFixes(page)).toBe(1);
+	await page.evaluate((f) => {
+		const next = (window as unknown as FixWindow).__pendingFixes.shift()!;
+		if (f === 'fail') {
+			next.fail({ code: 1, message: 'denied', PERMISSION_DENIED: 1, POSITION_UNAVAILABLE: 2, TIMEOUT: 3 } as GeolocationPositionError);
+		} else {
+			next.ok({ coords: { latitude: f.lat, longitude: f.lng, accuracy: 10 }, timestamp: Date.now() } as GeolocationPosition);
+		}
+	}, fix);
+}
+
+const ALASKA_TOWN = { name: 'Zzyzxville, Alaska, United States', lat: PARK_AT.lat + 0.1, lng: PARK_AT.lng };
+
+async function pickAlaskaTown(page: Page) {
+	const near = page.getByTestId('collections-near');
+	await near.getByTestId('collections-near-place').fill('zzyzxville');
+	await near.getByTestId('collections-near-place-suggestion').getByRole('button').click();
+	await expect(near.getByTestId('collections-near-from')).toContainText('From Zzyzxville, Alaska');
+}
+
 test.describe('park collections: Parks near a place (web)', () => {
 	const tag = uniq();
 	const parkSlug = `e2e-near-place-${tag}`;
@@ -124,5 +169,36 @@ test.describe('park collections: Parks near a place (web)', () => {
 		down = false;
 		await near.getByTestId('collections-near-place-retry').click();
 		await expect(near.getByTestId('collections-near-place-suggestion')).toContainText('Parks near Zzyzxville, Alaska');
+	});
+
+	test('Use my location failing after a pick drops the picked place, so the alert stands alone', async ({ page, mockRoute }) => {
+		await heldGeolocation(page);
+		await answerPlaces(page, mockRoute, () => [ALASKA_TOWN]);
+		await page.goto('/collections');
+		const near = page.getByTestId('collections-near');
+		await pickAlaskaTown(page);
+
+		await near.getByTestId('collections-near-locate').click();
+		await answerFix(page, 'fail');
+		await expect(near.getByTestId('collections-near-locate-failed')).toBeVisible();
+		await expect(near.getByTestId('collections-near-from')).toHaveCount(0);
+		await expect(near.getByTestId('collections-near-park')).toHaveCount(0);
+	});
+
+	test('a fix that lands after a later pick changes nothing: the pick wins', async ({ page, mockRoute }) => {
+		await heldGeolocation(page);
+		await answerPlaces(page, mockRoute, () => [ALASKA_TOWN]);
+		await page.goto('/collections');
+		const near = page.getByTestId('collections-near');
+		await near.getByTestId('collections-near-locate').click();
+		await expect.poll(() => pendingFixes(page)).toBe(1);
+
+		await pickAlaskaTown(page);
+		await expect(near.getByTestId('collections-near-locate')).toBeEnabled();
+		// Sydney: no planted park near it, so a fix that won would empty the list.
+		await answerFix(page, { lat: -33.9, lng: 151.2 });
+		await expect(near.getByTestId('collections-near-from')).toContainText('From Zzyzxville, Alaska');
+		await expect(near.getByTestId('collections-near-park').filter({ hasText: parkName })).toBeVisible();
+		await expect(near.getByTestId('collections-near-locate-failed')).toHaveCount(0);
 	});
 });
