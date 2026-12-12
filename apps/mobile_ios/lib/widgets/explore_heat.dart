@@ -16,7 +16,8 @@ import 'live_run_map.dart' show mapHeatOpacity, mapHeatRamp, mapTrackLine;
 import 'sheet_note.dart';
 
 /// What Explore's Heat layer has read (issue #1558): everyone's heat points
-/// and the club pins per view, the runner's own tracks once per visit. Every
+/// and the club pins per view, the runner's own tracks (the device's and,
+/// signed in, the synced ones) once per visit. Every
 /// read fails on its own and keeps what it last drew, so Heat never takes
 /// another layer down with it.
 class ExploreHeat extends ChangeNotifier {
@@ -47,11 +48,13 @@ class ExploreHeat extends ChangeNotifier {
     ViewBounds? bounds, {
     required HeatSource source,
     required bool clubs,
+    List<cm.Run> localRuns = const [],
   }) async {
     final generation = ++_generation;
     await Future.wait([
       if (source == HeatSource.mine)
-        if (mine == null && !mineLoading && !mineFailed) loadMine(api),
+        if (mine == null && !mineLoading && !mineFailed)
+          loadMine(api, localRuns: localRuns),
       if (source == HeatSource.popular && bounds != null)
         () async {
           try {
@@ -87,14 +90,16 @@ class ExploreHeat extends ChangeNotifier {
     ]);
   }
 
-  Future<void> loadMine(ApiClient api) async {
+  Future<void> loadMine(ApiClient api,
+      {List<cm.Run> localRuns = const []}) async {
     mineLoading = true;
     mineFailed = false;
     mineDone = 0;
     mineTotal = 0;
     _changed();
     try {
-      final heat = await loadPersonalHeat(api, onProgress: (done, total) {
+      final heat = await loadPersonalHeat(api, localRuns: localRuns,
+          onProgress: (done, total) {
         mineDone = done;
         mineTotal = total;
         _changed();
@@ -227,21 +232,21 @@ class _ClubPinDot extends StatelessWidget {
 }
 
 /// The Filters sheet's Heat group, shown while the Heat layer is on: whose
-/// heat it draws (signed in only; signed out it is everyone's) and the club
-/// pins switch.
+/// heat it draws (offered only to a reader with runs of their own to draw)
+/// and the club pins switch.
 class ExploreHeatFilters extends StatelessWidget {
   const ExploreHeatFilters({
     super.key,
     required this.source,
     required this.clubs,
-    required this.signedIn,
+    required this.mineOffered,
     required this.onSource,
     required this.onClubs,
   });
 
   final HeatSource source;
   final bool clubs;
-  final bool signedIn;
+  final bool mineOffered;
   final ValueChanged<HeatSource> onSource;
   final ValueChanged<bool> onClubs;
 
@@ -254,7 +259,7 @@ class ExploreHeatFilters extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (signedIn) ...[
+          if (mineOffered) ...[
             Text(l10n.exploreHeatSource, style: theme.textTheme.titleSmall),
             const SizedBox(height: AppSpace.sm),
             // semantics-children: a group name, read once before the controls inside it

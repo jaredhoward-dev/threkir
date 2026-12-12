@@ -31,6 +31,7 @@ import '../heatmap_clustering.dart';
 import '../l10n/date_format.dart' show formatDateMed;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart' show localeToTag;
+import '../local_run_store.dart';
 import '../main.dart' show pendingArmRunWithRoute;
 import '../map_browse.dart';
 import '../map_view_memory.dart';
@@ -38,6 +39,7 @@ import '../l10n/list_format.dart';
 import '../official_distance.dart';
 import '../park_collections.dart' show tickedParkIds;
 import '../park_courses.dart' show regionName;
+import '../personal_heat.dart' show localHeatTracks;
 import '../preferences.dart';
 import '../park_map.dart'
     show ParkMapPoint, coursePreviewExtent, parkMarkerPoint, parseCoursePreview;
@@ -229,6 +231,7 @@ class ExploreScreen extends StatefulWidget {
     super.key,
     required this.apiClient,
     required this.preferences,
+    this.runStore,
     this.chrome,
     this.initialLayers = defaultLayers,
     this.controls = const [],
@@ -241,6 +244,10 @@ class ExploreScreen extends StatefulWidget {
 
   final ApiClient? apiClient;
   final Preferences preferences;
+
+  /// The device's runs, which "Where you've run" draws beside the synced
+  /// ones and, signed out, on their own (issue #239).
+  final LocalRunStore? runStore;
 
   /// The Routes tab's view menu, floating at the search bar's start. Null on
   /// its own.
@@ -547,16 +554,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ]);
   }
 
-  /// "Where you've run" is the signed-in runner's own; signed out, Heat is
-  /// everyone's.
-  HeatSource get _heatSource => _facets.heat == HeatSource.mine && _signedIn
+  List<cm.Run> get _localRuns => widget.runStore?.runs ?? const [];
+
+  /// "Where you've run" needs runs of the reader's own: a session, or a
+  /// track recorded on this device. Without either, Heat is everyone's.
+  bool get _mineOffered => _signedIn || localHeatTracks(_localRuns).isNotEmpty;
+
+  HeatSource get _heatSource => _facets.heat == HeatSource.mine && _mineOffered
       ? HeatSource.mine
       : HeatSource.popular;
 
   Future<void> _readHeat() async {
     final api = widget.apiClient;
     if (api == null) return;
-    await _heat.read(api, _bounds, source: _heatSource, clubs: _facets.clubs);
+    await _heat.read(api, _bounds,
+        source: _heatSource, clubs: _facets.clubs, localRuns: _localRuns);
   }
 
   /// Redraws on a Heat read. A failed or empty read of the runner's own
@@ -1295,7 +1307,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ExploreHeatFilters(
                 source: _heatSource,
                 clubs: _facets.clubs,
-                signedIn: _signedIn,
+                mineOffered: _mineOffered,
                 onSource: (source) {
                   _setFacets(_facets.copyWith(heat: source));
                   setSheet(() {});
@@ -1640,7 +1652,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
               heat: _heat,
               onRetry: () {
                 final api = widget.apiClient;
-                if (api != null) unawaited(_heat.loadMine(api));
+                if (api != null) {
+                  unawaited(_heat.loadMine(api, localRuns: _localRuns));
+                }
               },
             ),
           )

@@ -6,6 +6,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/local_run_store.dart';
 import '../lib/map_browse.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/explore_screen.dart';
@@ -128,8 +129,18 @@ cm.Run _run(String id) => cm.Run(
       metadata: {'track_url': 'u1/$id.json.gz'},
     );
 
+class _Store extends LocalRunStore {
+  _Store(this._runs);
+
+  final List<cm.Run> _runs;
+
+  @override
+  List<cm.Run> get runs => _runs;
+}
+
 Future<void> _pump(WidgetTester tester, ApiClient api,
-    {List<MapLayerId> layers = const [MapLayerId.heat]}) async {
+    {List<MapLayerId> layers = const [MapLayerId.heat],
+    LocalRunStore? runStore}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
   await prefs.init();
@@ -142,6 +153,7 @@ Future<void> _pump(WidgetTester tester, ApiClient api,
     home: ExploreScreen(
       apiClient: api,
       preferences: prefs,
+      runStore: runStore,
       initialLayers: layers,
       quietFixes: () => const Stream.empty(),
     ),
@@ -258,6 +270,33 @@ void main() {
     expect(find.byKey(_clubsSwitch), findsOneWidget);
     expect(find.byKey(_sourceMine), findsNothing);
     expect(find.text('Heat from'), findsNothing);
+    expect(api.runReads, 0);
+  });
+
+  testWidgets("signed out with a run on this device, Where you've run is "
+      'offered and draws it without asking the server', (tester) async {
+    final api = _Api(signedIn: false);
+    final local = cm.Run(
+      id: 'local-1',
+      startedAt: DateTime.utc(2026, 6, 1),
+      duration: const Duration(minutes: 30),
+      distanceMetres: 5000,
+      track: const [
+        cm.Waypoint(lat: 20, lng: 0),
+        cm.Waypoint(lat: 20.001, lng: 0.001),
+      ],
+      source: cm.RunSource.app,
+    );
+    await _pump(tester, api, runStore: _Store([local]));
+    await _settle(tester, find.byKey(_popular), "everyone's heat");
+    await _openFilters(tester);
+    await tester.ensureVisible(find.byKey(_sourceMine));
+    await tester.tap(find.byKey(_sourceMine));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(_sourceMine))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(_mine), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-heat-mine-summary')), findsOneWidget);
     expect(api.runReads, 0);
   });
 

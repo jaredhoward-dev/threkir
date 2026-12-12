@@ -1,9 +1,10 @@
-// "Where you've run", Explore's personal Heat (issue #1558): the signed-in
-// runner's own GPS tracks as a heat grid and, close in, the tracks
-// themselves. Read once per visit from the runner's own runs (RLS scopes
-// them), newest first, at most [personalHeatMaxTracks] so a long history
+// "Where you've run", Explore's personal Heat (issue #1558): the runner's own
+// GPS tracks as a heat grid and, close in, the tracks themselves. Read once
+// per visit, newest first, at most [personalHeatMaxTracks] so a long history
 // stays a bounded download. The grid is the pure run_heatmap.dart. Dart twin
-// of apps/web/src/lib/explore/personal_heat.ts.
+// of apps/web/src/lib/explore/personal_heat.ts, with one source web has not:
+// the runs on this device, which carry their tracks inline, need no session
+// and save a synced run's download (issue #239).
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
@@ -33,18 +34,37 @@ class PersonalHeat {
   final int runs;
 }
 
+/// The device's runs that have a line to draw, newest first as the store
+/// holds them.
+List<List<cm.Waypoint>> localHeatTracks(Iterable<cm.Run> localRuns) => [
+      for (final r in localRuns)
+        if (cm.trackLine(r.track) case final line when line.length >= 2) line,
+    ];
+
 Future<PersonalHeat> loadPersonalHeat(
   ApiClient api, {
+  List<cm.Run> localRuns = const [],
   void Function(int done, int total)? onProgress,
 }) async {
-  final runs = await api.getRuns(limit: personalHeatMaxTracks);
-  final paths = <String>[];
-  for (final r in runs) {
-    final url = r.metadata?['track_url'] as String?;
-    if (url != null && url.isNotEmpty) paths.add(url);
-    if (paths.length >= personalHeatMaxTracks) break;
-  }
   final tracks = <List<cm.Waypoint>>[];
+  final localIds = <String>{};
+  for (final r in localRuns) {
+    final line = cm.trackLine(r.track);
+    if (line.length < 2) continue;
+    tracks.add(line);
+    localIds.add(r.id);
+    if (tracks.length >= personalHeatMaxTracks) break;
+  }
+  final local = tracks.length;
+  final paths = <String>[];
+  if (api.userId != null) {
+    for (final r in await api.getRuns(limit: personalHeatMaxTracks)) {
+      if (local + paths.length >= personalHeatMaxTracks) break;
+      if (localIds.contains(r.id)) continue;
+      final url = r.metadata?['track_url'] as String?;
+      if (url != null && url.isNotEmpty) paths.add(url);
+    }
+  }
   var cursor = 0;
   Future<void> worker() async {
     while (cursor < paths.length) {
@@ -56,7 +76,7 @@ Future<PersonalHeat> loadPersonalHeat(
         // L4: one missing or corrupt blob must not abort the whole heat.
         debugPrint('personal heat: track download failed: ${safeErrorLabel(e)}');
       }
-      onProgress?.call(tracks.length, paths.length);
+      onProgress?.call(tracks.length, local + paths.length);
     }
   }
 
