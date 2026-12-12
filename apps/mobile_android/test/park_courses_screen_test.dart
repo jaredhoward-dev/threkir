@@ -37,6 +37,7 @@ import '../lib/widgets/live_run_map.dart' show mapStartZoneColour;
 import '../lib/widgets/park_course_lines_thumb.dart';
 import '../lib/widgets/park_course_map.dart';
 import 'pump_until.dart';
+import 'store_write_watch.dart' show pumpUntilStoreWritesSettle;
 import 'shell_harness.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
@@ -320,6 +321,15 @@ class _ParksApi extends ApiClient {
       ),
       ownerId: 'official',
     );
+  }
+
+  /// The Run tab's read of the course a followed route belongs to.
+  @override
+  Future<ParkCourseListing?> fetchParkCourseForRoute(String routeId) async {
+    for (final c in courses) {
+      if (c.course.routeId == routeId) return c;
+    }
+    return null;
   }
 
   @override
@@ -2324,6 +2334,70 @@ void main() {
       );
       expect(pendingArmRunWithRoute.value, isNull);
       expect(starts, isEmpty, reason: 'loaded, not started');
+      await _unmount(tester);
+    });
+
+    testWidgets(
+        "after Run this course the Run tab's card says the course is loaded, "
+        "with the course page's own start-box sentence and directions",
+        (tester) async {
+      tallView(tester);
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final course = _course(
+        routeId: 'route-1',
+        startGate: (lat: 37.0, lng: -77.0, bearing: 0, halfWidth: 15),
+        endGate: (lat: 37.0, lng: -77.0, bearing: 180, halfWidth: 15),
+        walkIn: const {
+          'line': [
+            [-77.003, 37.0],
+            [-77.0, 37.0],
+          ],
+          'distance_m': 270,
+          'car_park': {'lat': 37.0003, 'lng': -77.0033},
+        },
+      );
+      final api = _ParksApi(courses: [course]);
+      await pumpShell(tester, await makeShellStores(), api: api);
+      await pushOverShell(
+        tester,
+        ParkCourseScreen(
+          api: api,
+          listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+          course: course,
+        ),
+      );
+      await _settle(tester);
+      final pageSentence =
+          tester.widget<Text>(find.byKey(const Key('course-ends-instruction')));
+      final pageDirections = find.descendant(
+        of: find.byKey(const Key('course-ends-get-directions')),
+        matching: find.byType(Text),
+      );
+      final pageLabel = tester.widget<Text>(pageDirections).data;
+      expect(pageLabel, 'Get directions to the car park');
+
+      await tester.tap(find.byKey(const Key('park-course-run')));
+      await settleShell(tester);
+      expect(shellPage(tester), shellRunPage);
+      await pumpUntil(
+        tester,
+        () => find.byKey(const Key('run-course-loaded')).evaluate().isNotEmpty,
+        describe: "the Run tab's card to read the course",
+      );
+      expect(find.text('Course loaded and ready to run.'), findsOneWidget);
+      expect(
+        tester.widget<Text>(find.byKey(const Key('run-course-boxes'))).data,
+        pageSentence.data,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const Key('run-course-directions')),
+          matching: find.text(pageLabel!),
+        ),
+        findsOneWidget,
+      );
+      // A shell with an api hydrates Today's caches from it on mount.
+      await pumpUntilStoreWritesSettle(tester);
       await _unmount(tester);
     });
 

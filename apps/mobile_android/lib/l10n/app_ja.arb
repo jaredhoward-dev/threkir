@@ -608,6 +608,7 @@
   "runTapToCancel": "タップしてキャンセル",
   "runLastRun": "前回のラン",
   "runFollowing": "フォロー中",
+  "runCourseLoaded": "コースを読み込みました。いつでも走れます。",
   "runClearRouteTooltip": "ルートを外す",
   "runRaceFallbackTitle": "レース",
   "runRaceArmed": "レース準備完了",

@@ -2197,6 +2197,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runFollowing => 'フォロー中';
 
   @override
+  String get runCourseLoaded => 'コースを読み込みました。いつでも走れます。';
+
+  @override
   String get runClearRouteTooltip => 'ルートを外す';
 
   @override

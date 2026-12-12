@@ -2337,6 +2337,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runFollowing => 'A seguir';
 
   @override
+  String get runCourseLoaded => 'Percurso carregado e pronto a correr.';
+
+  @override
   String get runClearRouteTooltip => 'Remover rota';
 
   @override
@@ -28039,6 +28042,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runFollowing => 'SEGUINDO';
+
+  @override
+  String get runCourseLoaded => 'Percurso carregado e pronto para correr.';
 
   @override
   String get runClearRouteTooltip => 'Remover rota';

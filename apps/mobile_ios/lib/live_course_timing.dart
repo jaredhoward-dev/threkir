@@ -40,11 +40,16 @@ import 'package:core_models/core_models.dart';
 import 'course_gates.dart'
     show GateBoxLayout, GateTimingEdges, bearingDelta, gateTimingEdges;
 import 'gate_crossing.dart';
-import 'park_courses.dart' show courseOffersWayfinding, parseCourseCheckpoints;
+import 'park_courses.dart'
+    show
+        checkpointMarks,
+        courseEnds,
+        courseOffersWayfinding,
+        parseCourseCheckpoints;
 import 'route_snap.dart' show snapToPolyline;
 import 'run_stats.dart' show haversineMetres;
 import 'segments.dart';
-import 'walk_in.dart' show parseWalkIn;
+import 'walk_in.dart' show DirectionsEnd, courseDirections, parseWalkIn;
 
 /// Further than this from the course line, a runner can pass the next
 /// checkpoint outside its circle and the board will not time the run, so the
@@ -104,11 +109,62 @@ GlobalSegmentGeometry? liveCourseGeometry(ParkCourseListing listing) {
 /// is drawn and nothing else: it is no part of [geometry], so the tracker,
 /// the off-course warning and the distance never see it.
 class FollowedCourse {
-  const FollowedCourse({required this.geometry, this.walkIn});
+  const FollowedCourse({
+    required this.geometry,
+    this.walkIn,
+    this.directions,
+    this.hasTurn = false,
+    this.laps,
+  });
 
   final GlobalSegmentGeometry geometry;
   final List<({double lat, double lng})>? walkIn;
+
+  /// Where the Run page's course card sends the runner for directions
+  /// ([followedCourseDirections]); null when it offers none.
+  final ({({double lat, double lng}) to, DirectionsEnd end})? directions;
+
+  /// For the card's start-box sentence, as the course page says it: whether
+  /// the course marks a Turn around, and its laps.
+  final bool hasTurn;
+  final int? laps;
 }
+
+/// Where directions to a followed course end, by the one rule every
+/// directions button reads ([courseDirections], decisions § 2937), from the
+/// same start the course page gives it: the centre of the start line the
+/// Run page's map draws its box on. Null for a closed course, which invites
+/// nobody to its start, as on its page.
+({({double lat, double lng}) to, DirectionsEnd end})? followedCourseDirections(
+  ParkCourseRow course,
+  GlobalSegmentGeometry geometry,
+) {
+  if (!courseOffersWayfinding(course.status)) return null;
+  final start = geometry.startGate;
+  final finish = geometry.endGate;
+  final ends = courseEnds(
+    line: [for (final w in geometry.points) (lat: w.lat, lng: w.lng)],
+    gates: start == null || finish == null
+        ? null
+        : (start: start, finish: finish),
+  );
+  if (ends == null) return null;
+  return courseDirections(ends.start, parseWalkIn(course.walkIn));
+}
+
+/// Whether a followed course's map marks a Turn around, by the course
+/// page's own rule ([checkpointMarks]).
+bool followedCourseHasTurn(
+  ParkCourseRow course,
+  GlobalSegmentGeometry geometry,
+) =>
+    checkpointMarks(
+      checkpoints: [
+        for (final c in geometry.checkpoints) (lat: c.lat, lng: c.lng),
+      ],
+      line: [for (final w in geometry.points) (lat: w.lat, lng: w.lng)],
+      shape: course.courseShape,
+    ).any((m) => m.isTurn);
 
 /// The stored walk to [course]'s start line ([parseWalkIn]), for the Run
 /// page's maps. Null when the course stores none, the value cannot be read,

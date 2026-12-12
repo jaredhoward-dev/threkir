@@ -2328,6 +2328,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runFollowing => 'SIGUIENDO';
 
   @override
+  String get runCourseLoaded => 'Recorrido cargado y listo para correr.';
+
+  @override
   String get runClearRouteTooltip => 'Quitar ruta';
 
   @override

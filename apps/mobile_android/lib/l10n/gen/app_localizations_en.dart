@@ -2301,6 +2301,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runFollowing => 'FOLLOWING';
 
   @override
+  String get runCourseLoaded => 'Course loaded and ready to run.';
+
+  @override
   String get runClearRouteTooltip => 'Remove route';
 
   @override

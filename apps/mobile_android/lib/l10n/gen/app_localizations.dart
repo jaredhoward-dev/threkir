@@ -3797,6 +3797,12 @@ abstract class AppLocalizations {
   /// **'FOLLOWING'**
   String get runFollowing;
 
+  /// One plain sentence on the Run tab's route card when the followed route is a park course (after Run this course): the course is in the recorder and the runner can press Start once at its start. Above the course page's start-box sentence and its directions button (#1584).
+  ///
+  /// In en, this message translates to:
+  /// **'Course loaded and ready to run.'**
+  String get runCourseLoaded;
+
   /// Tooltip and screen-reader label for the x on the idle screen's route card; stops following the route
   ///
   /// In en, this message translates to:
