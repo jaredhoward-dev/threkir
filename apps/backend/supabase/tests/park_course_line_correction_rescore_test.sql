@@ -21,7 +21,7 @@
 
 begin;
 
-select plan(12);
+select plan(14);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -223,6 +223,21 @@ select is(
   'anyone else reads nothing about the run');
 reset role;
 set local "request.jwt.claims" = '{}';
+
+select ok(
+  not has_function_privilege('anon', 'public.global_segments_held_by_run(uuid)', 'execute'),
+  'a signed-out caller cannot ask which segments a run holds efforts on');
+
+update global_segments set is_active = false where id = (select id from moved);
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
+select is(
+  (select count(*)::int from global_segments_held_by_run('5c000000-0000-0000-0000-000000000001')),
+  0,
+  'a pulled segment is no candidate, as in the bbox lookup');
+reset role;
+set local "request.jwt.claims" = '{}';
+update global_segments set is_active = true where id = (select id from moved);
 
 update park_courses set status = 'closed' where global_segment_id = (select id from moved);
 set local role service_role;

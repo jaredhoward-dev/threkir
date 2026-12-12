@@ -662,6 +662,44 @@ $neutralised$;`,
     },
   ],
   [
+    'global_segments_held_by_run',
+    {
+      why: 'the held-segment candidates both scorers add to the bbox lookup (decisions § 2944): drops `auth.uid() is null or e.user_id = auth.uid()`, the one rule that keeps a signed-in caller to runs of their own; keeps the run id, `gs.is_active` and the closed-course filter, which are the candidate lookup\'s own rules and the query the caller asked for',
+      sql: `create or replace function public.global_segments_held_by_run(p_run_id uuid)
+ returns setof public.global_segments
+ language sql stable security definer set search_path to 'public', 'private', 'pg_temp'
+as $neutralised$
+  select gs.*
+    from public.global_segments gs
+   where gs.is_active = true
+     and gs.id in (select e.global_segment_id
+                     from public.global_segment_efforts e
+                    where e.run_id = p_run_id
+                      and ${mine('e')})
+     and not private.global_segment_course_closed(gs.id)
+   order by gs.id;
+$neutralised$;`,
+      subject: 'global_segment_efforts e',
+      witness: {
+        setup: `insert into global_segments (id, name, waypoints, distance_m, is_active)
+                 values ('00000000-0000-0000-0000-0000000f0006', 'guard witness',
+                         '[{"lat":-62.0,"lng":-142.0},{"lat":-62.002,"lng":-142.0}]', 400, true);
+                insert into global_segment_efforts
+                       (global_segment_id, run_id, user_id, time_seconds, started_at)
+                 values ('00000000-0000-0000-0000-0000000f0006',
+                         (select id from runs order by id limit 1),
+                         (select user_id from runs order by id limit 1), 100, now());
+                select set_config('request.jwt.claims',
+                         json_build_object('sub', (select id from auth.users
+                                                    where id <> (select user_id from runs order by id limit 1)
+                                                    order by id desc limit 1))::text,
+                         true);`,
+        probe: `select count(*) from global_segments_held_by_run(
+                  (select id from runs order by id limit 1));`,
+      },
+    },
+  ],
+  [
     'segment_backfill_runs',
     {
       why: 'the launch-backfill batch (decisions § 2392): drops `gs.is_active`, which hides a pulled segment from any backfill; keeps the cursor, the stored-track and half-length prefilters, the extent overlap and the limit, which say which runs the batch is asking about',
