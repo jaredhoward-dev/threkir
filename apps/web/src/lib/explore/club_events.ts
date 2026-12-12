@@ -1,13 +1,14 @@
 // Explore's Events layer (issue #1596): `public_events_in_bbox` rows grouped
-// into one pin per club, at the club's public point (never the meeting
-// point, which the read does not return). Each club lists its upcoming public
-// events soonest first, a recurring series as its next occurrence in its own
-// timezone (the `recurrence` parity pair), skipping an occurrence the
-// organiser called off, as the server's ordering does. The phone groups the same way in
+// into one pin per club, at the club's public point (never the meeting point,
+// which the read does not return). Each club lists its upcoming public events
+// soonest first, a recurring series as its next occurrence in its own timezone
+// (the `recurrence` parity pair), skipping an occurrence the organiser called
+// off as the server's ordering does (`nextLiveInstance`, the
+// `event_occurrence` pair). The phone groups the same way in
 // `apps/mobile_android/lib/club_events_layer.dart`.
 
 import type { Event } from '#lib/types.ts';
-import { expandInstances } from '#lib/social/recurrence.ts';
+import { nextLiveInstance } from '#lib/social/event_occurrence.ts';
 import { compareFoldedNames } from '../segments/catalogue_browse';
 
 export interface ClubEventRow {
@@ -52,19 +53,6 @@ export interface ClubEventsPin {
 /** A pin's events are capped so a club with a long calendar stays one short card. */
 export const CLUB_EVENTS_SHOWN = 5;
 
-const TEN_YEARS_MS = 10 * 365 * 24 * 3600 * 1000;
-
-/**
- * The first occurrence at or after `now` that is not in `cancelled`. At most
- * `cancelled.length` occurrences can be skipped, so expanding one more than
- * that finds it.
- */
-export function nextUncancelledInstance(event: Event, cancelled: readonly string[] | null, now: Date): Date | null {
-	const skip = new Set((cancelled ?? []).map((s) => new Date(s).getTime()));
-	const xs = expandInstances(event, now, new Date(now.getTime() + TEN_YEARS_MS), skip.size + 1);
-	return xs.find((d) => !skip.has(d.getTime())) ?? null;
-}
-
 /**
  * One pin per club with at least one upcoming event. An event whose series
  * has ended (by `recurrence_until` or `recurrence_count`), whose one-off
@@ -75,7 +63,7 @@ export function nextUncancelledInstance(event: Event, cancelled: readonly string
 export function groupClubEvents(rows: readonly ClubEventRow[], now: Date = new Date()): ClubEventsPin[] {
 	const byClub = new Map<string, ClubEventsPin>();
 	for (const r of rows) {
-		const next = nextUncancelledInstance(
+		const next = nextLiveInstance(
 			{
 				starts_at: r.starts_at,
 				timezone: r.timezone,
@@ -84,7 +72,7 @@ export function groupClubEvents(rows: readonly ClubEventRow[], now: Date = new D
 				recurrence_until: r.recurrence_until,
 				recurrence_count: r.recurrence_count,
 			} as unknown as Event,
-			r.cancelled_starts,
+			r.cancelled_starts ?? [],
 			now,
 		);
 		if (!next) continue;

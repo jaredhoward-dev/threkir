@@ -663,6 +663,10 @@ void main() {
   setUp(() {
     connectivity = StreamController<List<ConnectivityResult>>.broadcast();
     SavedCopyRefresher.connectivity = () => connectivity.stream;
+    // The radio says connected; the reads fail anyway (the server or a
+    // captive portal), which is when a page lands on its saved copy.
+    SavedCopyRefresher.checkConnectivity =
+        () async => [ConnectivityResult.wifi];
   });
   tearDown(() => connectivity.close());
 
@@ -2845,7 +2849,7 @@ void main() {
       );
       await _settle(tester);
       expect(api.courseByIdReads, ['c1']);
-      // The first state is the baseline: already "online" reads nothing.
+      // Online at start, so the same state again is not a return.
       connectivity.add([ConnectivityResult.wifi]);
       await _settle(tester);
       expect(api.courseByIdReads, ['c1']);
