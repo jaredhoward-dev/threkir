@@ -37,7 +37,7 @@ select md5('[{"lat":37.0,"lng":-77.0},{"lat":37.004,"lng":-77.0}]'::jsonb::text)
 
 insert into public.park_course_line_surveys
   (park_course_id, matcher_version, line_version, station_m, runners, median_offset_m, iqr_m)
-select 'c15c0000-0000-0000-0000-0000000000f1', 4, v, 0, 6, 1.5, 3.0 from clsp_line
+select 'c15c0000-0000-0000-0000-0000000000f1'::uuid, 4, v, 0, 6, 1.5, 3.0 from clsp_line
 union all
 select 'c15c0000-0000-0000-0000-0000000000f1', 4, v, 10, 9, -2.0, 12.5 from clsp_line
 union all
