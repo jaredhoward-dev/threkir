@@ -717,6 +717,7 @@ class _ParkScreenState extends State<ParkScreen> {
             api: widget.api,
             listing: widget.listing,
             course: c,
+            savedAt: _savedAt,
             fromPark: true,
             launch: widget.launch,
             cache: widget.cache,
@@ -1574,6 +1575,10 @@ class ParkCourseScreen extends StatefulWidget {
   /// opened by [courseId] and reads it itself.
   final ParkCourseListing? course;
 
+  /// When [course] is the park page's saved copy, the time that copy was
+  /// saved; null when it came from the server.
+  final DateTime? savedAt;
+
   /// The course's id, which the screen reads it by when [course] is null.
   final String courseId;
 
@@ -1601,6 +1606,7 @@ class ParkCourseScreen extends StatefulWidget {
     required this.api,
     required this.listing,
     required ParkCourseListing this.course,
+    this.savedAt,
     this.fromPark = false,
     this.initialPeriod,
     this.launch,
@@ -1623,7 +1629,8 @@ class ParkCourseScreen extends StatefulWidget {
     this.initialPeriod,
     this.launch,
     this.cache,
-  }) : course = null;
+  })  : course = null,
+        savedAt = null;
 
   @override
   State<ParkCourseScreen> createState() => _ParkCourseScreenState();
@@ -1638,8 +1645,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
 
   /// When the course shown is the phone's copy because the read failed: the
   /// time that copy was saved. Null when it came from the server or the
-  /// screen was handed it.
-  DateTime? _savedAt;
+  /// screen was handed a fresh one.
+  late DateTime? _savedAt = widget.savedAt;
   bool _refreshing = false;
   ParkCourseCache get _cache => widget.cache ?? ParkCourseCache.instance;
 
@@ -1769,8 +1776,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       return;
     }
     // Handed the course whole (from its park's page): keep it for next time
-    // the course is opened by id with no signal.
-    unawaited(_cache.saveCourse(given));
+    // the course is opened by id with no signal. A saved copy is not saved
+    // again: stamped now, old data would later read as today's.
+    if (widget.savedAt == null) unawaited(_cache.saveCourse(given));
     _refreshBoard();
     unawaited(_readRoute());
   }
