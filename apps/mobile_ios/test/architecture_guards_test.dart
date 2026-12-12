@@ -5951,7 +5951,6 @@ void main() {
       // as its bottomClearance and owns the insets.
       const mapFirst = {
         'lib/screens/explore_screen.dart',
-        'lib/screens/global_segments_screen.dart',
       };
       final offenders = <String>[];
       for (final f in Directory('lib')

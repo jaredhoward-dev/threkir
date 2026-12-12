@@ -23671,6 +23671,10 @@
   "@segmentCatalogueNoMatches": {
     "description": "Empty state when the active filters match no segment"
   },
+  "segmentCatalogueMap": "Map",
+  "@segmentCatalogueMap": {
+    "description": "Segments list action: opens the Explore map with the Segments layer on. Mirrors web parks.showMap on /segments"
+  },
   "segmentCatalogueBrowseAll": "Browse all",
   "@segmentCatalogueBrowseAll": {
     "description": "Link from a run’s catalogue efforts to the whole catalogue"
@@ -32384,27 +32388,6 @@
   "@exploreMapBackToMap": {
     "description": "Back button on the Routes on the map list page."
   },
-  "exploreMapListSegments": "List · {count, plural, one {{count} segment} other {{count} segments}}",
-  "@exploreMapListSegments": {
-    "description": "Pill on the Explore segments map opening the list of the segments in view.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreMapListSegmentsTitle": "Segments on the map",
-  "@exploreMapListSegmentsTitle": {
-    "description": "Title of the list of the segments in the map's view."
-  },
-  "exploreMapListSearchLabel": "Search this list",
-  "@exploreMapListSearchLabel": {
-    "description": "Search field on the on-the-map list page; narrows the list by name."
-  },
-  "exploreMapSortLabel": "Sort",
-  "@exploreMapSortLabel": {
-    "description": "Label of the sort control on the on-the-map list page."
-  },
   "exploreMapOfficialCourse": "Official course",
   "@exploreMapOfficialCourse": {
     "description": "Line under a route's name when an official organiser published it."
@@ -32425,22 +32408,9 @@
   "@exploreMapEmptyRoutesHint": {
     "description": "Explains how to find routes when none is in view."
   },
-  "exploreMapEmptySegments": "No segments here",
-  "@exploreMapEmptySegments": {
-    "description": "Shown over the Explore segments map when no segment is in view."
-  },
   "exploreMapZoomOut": "Zoom out",
   "@exploreMapZoomOut": {
     "description": "Button zooming the map out from an empty view."
-  },
-  "exploreMapNearest": "Nearest: {name}",
-  "@exploreMapNearest": {
-    "description": "Button moving the map to the nearest route or segment; {name} is its name.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "exploreMapLoadFailed": "Couldn't load the routes on the map.",
   "@exploreMapLoadFailed": {

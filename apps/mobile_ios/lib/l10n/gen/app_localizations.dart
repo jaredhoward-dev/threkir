@@ -29214,6 +29214,12 @@ abstract class AppLocalizations {
   /// **'No segments match these filters — try widening them.'**
   String get segmentCatalogueNoMatches;
 
+  /// Segments list action: opens the Explore map with the Segments layer on. Mirrors web parks.showMap on /segments
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get segmentCatalogueMap;
+
   /// Link from a run’s catalogue efforts to the whole catalogue
   ///
   /// In en, this message translates to:
@@ -38982,30 +38988,6 @@ abstract class AppLocalizations {
   /// **'Back to the map'**
   String get exploreMapBackToMap;
 
-  /// Pill on the Explore segments map opening the list of the segments in view.
-  ///
-  /// In en, this message translates to:
-  /// **'List · {count, plural, one {{count} segment} other {{count} segments}}'**
-  String exploreMapListSegments(int count);
-
-  /// Title of the list of the segments in the map's view.
-  ///
-  /// In en, this message translates to:
-  /// **'Segments on the map'**
-  String get exploreMapListSegmentsTitle;
-
-  /// Search field on the on-the-map list page; narrows the list by name.
-  ///
-  /// In en, this message translates to:
-  /// **'Search this list'**
-  String get exploreMapListSearchLabel;
-
-  /// Label of the sort control on the on-the-map list page.
-  ///
-  /// In en, this message translates to:
-  /// **'Sort'**
-  String get exploreMapSortLabel;
-
   /// Line under a route's name when an official organiser published it.
   ///
   /// In en, this message translates to:
@@ -39036,23 +39018,11 @@ abstract class AppLocalizations {
   /// **'Move the map or zoom out to see more.'**
   String get exploreMapEmptyRoutesHint;
 
-  /// Shown over the Explore segments map when no segment is in view.
-  ///
-  /// In en, this message translates to:
-  /// **'No segments here'**
-  String get exploreMapEmptySegments;
-
   /// Button zooming the map out from an empty view.
   ///
   /// In en, this message translates to:
   /// **'Zoom out'**
   String get exploreMapZoomOut;
-
-  /// Button moving the map to the nearest route or segment; {name} is its name.
-  ///
-  /// In en, this message translates to:
-  /// **'Nearest: {name}'**
-  String exploreMapNearest(String name);
 
   /// Shown on the Explore map when the routes in view could not be read.
   ///

@@ -17361,6 +17361,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'これらのフィルターに一致するセグメントはありません。条件を広げてみてください。';
 
   @override
+  String get segmentCatalogueMap => '地図';
+
+  @override
   String get segmentCatalogueBrowseAll => 'すべて見る';
 
   @override
@@ -23483,25 +23486,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreMapBackToMap => '地図に戻る';
 
   @override
-  String exploreMapListSegments(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count件のセグメント',
-    );
-    return 'リスト · $_temp0';
-  }
-
-  @override
-  String get exploreMapListSegmentsTitle => '地図上のセグメント';
-
-  @override
-  String get exploreMapListSearchLabel => 'このリストを検索';
-
-  @override
-  String get exploreMapSortLabel => '並べ替え';
-
-  @override
   String get exploreMapOfficialCourse => '公式コース';
 
   @override
@@ -23517,15 +23501,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreMapEmptyRoutesHint => '地図を動かすか縮小すると、さらに表示されます。';
 
   @override
-  String get exploreMapEmptySegments => 'ここにはセグメントがありません';
-
-  @override
   String get exploreMapZoomOut => '縮小';
-
-  @override
-  String exploreMapNearest(String name) {
-    return '最寄り：$name';
-  }
 
   @override
   String get exploreMapLoadFailed => '地図上のルートを読み込めませんでした。';

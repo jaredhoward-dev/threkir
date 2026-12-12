@@ -18732,6 +18732,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucun segment ne correspond à ces filtres — essayez de les élargir.';
 
   @override
+  String get segmentCatalogueMap => 'Carte';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Tout parcourir';
 
   @override
@@ -25267,26 +25270,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreMapBackToMap => 'Retour à la carte';
 
   @override
-  String exploreMapListSegments(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count segments',
-      one: '$count segment',
-    );
-    return 'Liste · $_temp0';
-  }
-
-  @override
-  String get exploreMapListSegmentsTitle => 'Segments sur la carte';
-
-  @override
-  String get exploreMapListSearchLabel => 'Rechercher dans cette liste';
-
-  @override
-  String get exploreMapSortLabel => 'Trier';
-
-  @override
   String get exploreMapOfficialCourse => 'Parcours officiel';
 
   @override
@@ -25303,15 +25286,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'Déplacez la carte ou dézoomez pour en voir plus.';
 
   @override
-  String get exploreMapEmptySegments => 'Aucun segment ici';
-
-  @override
   String get exploreMapZoomOut => 'Dézoomer';
-
-  @override
-  String exploreMapNearest(String name) {
-    return 'Le plus proche : $name';
-  }
 
   @override
   String get exploreMapLoadFailed =>
