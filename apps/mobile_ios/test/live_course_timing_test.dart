@@ -789,6 +789,27 @@ void main() {
         expect(fed.tracker.offsetFromLineM, lessThan(kLiveCourseBackOnCourseM));
       });
 
+      test('a steady offset over alternating spreads warns once', () {
+        // 38 m off: over 35 + 2 where the spread is 2 m, under 25 + 14 where
+        // it is 14 m. Read fresh at each station, that flips off and on every
+        // 10 m and says each flip.
+        final tracker = LiveCourseTracker.forSegment(segment)!
+          ..lineSpread = CourseLineSpread([
+            for (var s = 90; s <= 310; s += 10)
+              (stationM: s, iqrM: (s ~/ 10).isEven ? 2.0 : 14.0),
+          ]);
+        final fed = _feed(
+            tracker, path([(-10, 0), (100, 0), (104, 38), (300, 38)]));
+        expect(
+            kinds(fed.events)
+                .where((k) => k == LiveCourseEventKind.offCourse)
+                .length,
+            1);
+        expect(kinds(fed.events),
+            isNot(contains(LiveCourseEventKind.backOnCourse)));
+        expect(fed.tracker.offCourse, isTrue);
+      });
+
       test('a huge spread widens it by the cap only', () {
         final tracker = LiveCourseTracker.forSegment(segment)!
           ..lineSpread = stations(90, 170, 200);
