@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:io';
 
+import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
@@ -38,6 +39,32 @@ import 'supabase_test_init.dart';
 /// "Finished! 0:50" at the finish, each with a buzz and a voice cue, and the
 /// stopped-short line on the summary. Every cue is an L4 effect, so a TTS
 /// engine and a vibrator that both throw must leave the recording intact.
+
+/// Signed out, so the screen reaches only the reads a followed course makes:
+/// the route's markers (none) and the course's line spread, which answers
+/// [spread] or, when [spreadThrows], fails.
+class _SpreadApi extends ApiClient {
+  _SpreadApi({this.spread = const [], this.spreadThrows = false});
+
+  final List<({int stationM, double iqrM})> spread;
+  final bool spreadThrows;
+  final List<String> spreadReads = [];
+
+  @override
+  String? get userId => null;
+
+  @override
+  Future<List<cm.RouteMarkerRow>> fetchRouteMarkers(String routeId) async =>
+      const [];
+
+  @override
+  Future<List<({int stationM, double iqrM})>> fetchParkCourseLineSpread(
+      String courseId) async {
+    spreadReads.add(courseId);
+    if (spreadThrows) throw StateError('no signal');
+    return spread;
+  }
+}
 
 class _FakeGeolocatorPlatform extends GeolocatorPlatform {
   StreamController<Position>? _positions;
@@ -379,6 +406,8 @@ void main() {
     bool sparseFixes = false,
     RunRecorder Function()? recorderFactory,
     cm.Run? resumable,
+    ApiClient? api,
+    String? courseId,
   }) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
@@ -402,7 +431,7 @@ void main() {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: RunScreen(
-        apiClient: null,
+        apiClient: api,
         runStore: runStore,
         routeStore: routeStore,
         preferences: prefs,
@@ -417,7 +446,8 @@ void main() {
             (id) async {
               looked.add(id);
               return id == _routeId && course != null
-                  ? FollowedCourse(geometry: course, walkIn: walkIn)
+                  ? FollowedCourse(
+                      geometry: course, walkIn: walkIn, courseId: courseId)
                   : null;
             },
         liveCourseNearbyLookup: nearby ?? (lat, lng) async => const [],
@@ -1208,6 +1238,60 @@ void main() {
     expect(s.runStore.captured, hasLength(1));
     expect(s.runStore.captured.single.distanceMetres, greaterThan(300));
     await unmount(tester);
+  });
+
+  // #1588: a surveyed course's line spread widens the off-course allowance
+  // where runners' GPS wanders; no survey, or a failed read, leaves it at
+  // kLiveCourseOffCourseM and the recording as it was.
+  group('line spread', () {
+    // 42 m north of the line: past the 35 m base, inside 35 + 15.
+    const wide = 42.0;
+    final surveyed = [
+      for (var m = 0; m <= 200; m += 10) (stationM: m, iqrM: 15.0),
+    ];
+
+    Future<({bool warned, _SpreadApi api, int fixes})> strayFrom(
+        WidgetTester tester, _SpreadApi api) async {
+      final s = await pumpRunScreen(tester,
+          course: _course, api: api, courseId: 'course-1');
+      await startRecording(tester);
+      await runEast(tester, -20, 60);
+      expect(find.text('Timing started'), findsOneWidget);
+      await runThrough(tester, [(60, 0), (80, wide), (120, wide)]);
+      final warned =
+          find.byKey(const ValueKey('course-off-course')).evaluate().isNotEmpty;
+      await runThrough(tester, [(120, wide), (130, 0), (240, 0)]);
+      await holdFinish(tester);
+      expect(s.runStore.captured, hasLength(1));
+      final fixes = s.runStore.captured.single.track.length;
+      await unmount(tester);
+      return (warned: warned, api: api, fixes: fixes);
+    }
+
+    testWidgets('a surveyed spread keeps a 42 m stray inside the allowance',
+        (tester) async {
+      final r = await strayFrom(tester, _SpreadApi(spread: surveyed));
+      expect(r.api.spreadReads, ['course-1']);
+      expect(r.warned, isFalse);
+    });
+
+    testWidgets('no survey leaves the warning at its base', (tester) async {
+      final r = await strayFrom(tester, _SpreadApi());
+      expect(r.api.spreadReads, ['course-1']);
+      expect(r.warned, isTrue);
+    });
+
+    testWidgets(
+        'a failed spread read leaves the warning at its base and the '
+        'recording whole', (tester) async {
+      final failed = await strayFrom(tester, _SpreadApi(spreadThrows: true));
+      expect(failed.api.spreadReads, ['course-1']);
+      expect(failed.warned, isTrue);
+      clock = 0;
+      final ok = await strayFrom(tester, _SpreadApi(spread: surveyed));
+      expect(failed.fixes, ok.fixes,
+          reason: 'the failed read cost the recording no fix');
+    });
   });
 
   testWidgets(
