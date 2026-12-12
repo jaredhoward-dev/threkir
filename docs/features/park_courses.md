@@ -1381,7 +1381,10 @@ platforms:
   top edge in the solid header, because a floating field covered Near me
   at 2x text on a 320 dp phone). **Near me** centres the map on a browse
   fix (web `navigator.geolocation`, mobile `locateForBrowse`; no new
-  permission flow). A half-open **list sheet** over the map's foot
+  permission flow). On mobile it is the round Where I am on the control
+  stack, over the zoom pair: it marks the place with the reader's dot and
+  accuracy ring, comes in to zoom 12 and never zooms out, and Show all
+  parks at the map's foot frames every park again (decisions § 2962). A half-open **list sheet** over the map's foot
   (issue #1548) replaces the old List · N parks pill: "N parks in view"
   (ICU plural, "No parks in view" at none) and the place they all share
   (`summarisePlaces`: a state, else a census region, else a country); with
@@ -3181,7 +3184,8 @@ These gate going live, not the code:
   notices, and nothing scrolls sideways at 320 px. Flutter
   `park_courses_screen_test.dart`: pins and the List count, a centroid pin,
   How park courses work, a pin opens its park, the search filters the pins,
-  Near me, the list page and its shared search, the park page's single
+  Where I am (the dot, never zooming out), the zoom pair and Show all parks,
+  the list page and its shared search, the park page's single
   spoken title with the map above the cards and the sheet's peek under the
   zoom, Where I am and Whole course controls, a drag then Whole course and
   the zoom pair stepping one level, Where I am marking the place and a
