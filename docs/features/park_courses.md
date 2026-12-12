@@ -1671,22 +1671,31 @@ platforms:
   which waits for the entrance fit so it never undoes a jump) and makes the
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
-- **Where I am on the web course page** (issue #1584, decisions § 2938): a
-  **Show my location** icon button under Whole course (`RunMap`'s `whereIAm`,
-  which only the course page passes). The click asks the browser, as
-  Explore's locate does (`locateAction`, the `mapBrowse.*` strings); the fix
-  leaves a blue dot (`MAP_READER_PLACE`, ringed white and edged navy so it
-  reads on water) and the camera eases there without zooming out from a
-  closer view (zoom 12 at least). The move counts as the reader's own, so a
-  line landing later does not re-frame, and Whole course returns to the
-  course with the dot kept. A refused, unsupported or failed location is a
-  note under the map (`park-course-locate-note`), never a toast over it. The
-  phone's course page has the same on its full-screen map (Look around); its
-  inline map stays fixed by decisions § 2920. The share page's map and the
-  web park page's map do not have it; the park page's is recorded as a gap
-  in [explore_map.md § Inventory](explore_map.md). Pinned in
-  `tests-e2e/parks/park-course-where-i-am.spec.ts` and, for the dot's
-  contrast, `basemap_contrast.test.ts`.
+- **Where I am on the web course and park pages** (issue #1584, decisions
+  § 2938): a **Show my location** button on both maps, under Whole course on
+  the course page (`RunMap`'s `whereIAm`, which only the course page passes)
+  and as the round button of the park page map's control stack
+  (`ParkCoursesMap`). The click asks the browser through the one flow
+  Explore's locate uses (`locateReader` in `lib/explore/map_browse.ts`: a
+  refusal already recorded never asks again, and the answer is the place or
+  the `mapBrowse.*` note saying why not). The fix leaves a blue dot
+  (`readerPlaceElement`: `MAP_READER_PLACE`, ringed white and edged navy so
+  it reads on water) and the camera eases there without zooming out from a
+  closer view (`LOCATE_ZOOM`, 12, at least). The move counts as the reader's
+  own, so a line or a course landing later does not re-frame; Whole course
+  on the course page, or a pick on the park page, frames again with the dot
+  kept. A refused, unsupported or failed location is a note in the page,
+  never a toast over the map: under the map on the course page
+  (`park-course-locate-note`), and above the map on the park page
+  (`park-locate-note`), because below 64rem a picked course's card floats
+  over everything under the map (decisions § 2934). The park page scrolls
+  the note into view and drops it when the picked course changes, so every
+  pick still measures the map against the card without it. The phone has
+  the same on its park page and its full-screen course map (Look around);
+  its inline course map stays fixed by decisions § 2920. The share page's
+  map does not have it. Pinned in
+  `tests-e2e/parks/park-course-where-i-am.spec.ts`, `map_browse.test.ts`
+  (the flow) and `basemap_contrast.test.ts` (the dot's contrast).
 - **The walk to the start** (web, the share page, and the phone's course
   page, Run tab and recording map; issue #1584, decisions § 2928, § 2931,
   § 2932, § 2936):
