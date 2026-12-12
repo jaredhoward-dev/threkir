@@ -6282,6 +6282,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               headingUp: widget.preferences.mapHeadingUp,
               onHeadingUpChanged:
                   isCountdown ? null : widget.preferences.setMapHeadingUp,
+              controlStack: true,
             ),
           ),
         ),

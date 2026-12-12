@@ -230,4 +230,48 @@ void main() {
     expect((dot.decoration as BoxDecoration).color, ReaderPlaceDot.dotColour);
     expect((dot.decoration as BoxDecoration).shape, BoxShape.circle);
   });
+
+  testWidgets('a MapRoundButton given selected is a toggle: toggled state for '
+      'a screen reader, the selected icon when on, still 48 dp', (tester) async {
+    Future<void> pump({required bool? selected}) => tester.pumpWidget(
+          MaterialApp(
+            theme: AppTheme.light,
+            home: Scaffold(
+              body: Center(
+                child: MapRoundButton(
+                  key: const ValueKey('toggle'),
+                  icon: Icons.explore,
+                  selectedIcon: Icons.navigation,
+                  label: 'Heading up',
+                  selected: selected,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+    final handle = tester.ensureSemantics();
+
+    await pump(selected: true);
+    expect(find.byIcon(Icons.navigation), findsOneWidget);
+    expect(find.byIcon(Icons.explore), findsNothing);
+    expect(tester.getSemantics(find.byKey(const ValueKey('toggle'))),
+        containsSemantics(
+            hasToggledState: true,
+            isToggled: true,
+            isButton: true,
+            tooltip: 'Heading up'));
+    expect(tester.getSize(find.byType(IconButton)).height,
+        greaterThanOrEqualTo(48));
+
+    await pump(selected: false);
+    expect(find.byIcon(Icons.explore), findsOneWidget);
+    expect(tester.getSemantics(find.byKey(const ValueKey('toggle'))),
+        containsSemantics(hasToggledState: true, isToggled: false));
+
+    await pump(selected: null);
+    expect(tester.getSemantics(find.byKey(const ValueKey('toggle'))),
+        isNot(containsSemantics(hasToggledState: true)));
+    handle.dispose();
+  });
 }

@@ -579,7 +579,8 @@ class LiveRunMap extends StatefulWidget {
   /// two moving fixes have given a heading.
   final bool headingUp;
 
-  /// Shows the compass control that flips [headingUp]; null hides it.
+  /// Shows the heading-up toggle in the control stack's top seat (with
+  /// [controlStack]); null hides it.
   final ValueChanged<bool>? onHeadingUpChanged;
 
   /// Logical pixels at the bottom of the widget that are covered by an
@@ -717,9 +718,11 @@ class LiveRunMap extends StatefulWidget {
 
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
-  /// [MapRoundButton], with the map held north-up because the stack has no
-  /// compass. The spectator's map takes it; the recording map keeps its
-  /// heading-up toggle and its small Re-centre.
+  /// [MapRoundButton]. A rotate gesture is off, so the map turns only when
+  /// the reader asks: given [onHeadingUpChanged], the stack's top seat is the
+  /// heading-up toggle, which is the stack's compass. The spectator's map and
+  /// the recording map take it. [onHeadingUpChanged] draws nothing without
+  /// the stack.
   final bool controlStack;
 
   /// False for a map that is only a glance inside a scrolling page (the idle
@@ -1828,20 +1831,6 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           ],
         ),
 
-        if (widget.onHeadingUpChanged != null)
-          Positioned(
-            right: 12,
-            bottom: widget.bottomPadding + 64,
-            child: MapControlButton(
-              key: const ValueKey('heading-up-toggle'),
-              label: AppLocalizations.of(context).liveRunMapHeadingUp,
-              icon: Icons.explore,
-              selectedIcon: Icons.near_me,
-              selected: widget.headingUp,
-              onPressed: () => widget.onHeadingUpChanged!(!widget.headingUp),
-            ),
-          ),
-
         if (widget.controlStack)
           Positioned(
             right: 12,
@@ -1850,6 +1839,20 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               key: const ValueKey('live-run-map-control-stack'),
               mainAxisSize: MainAxisSize.min,
               children: [
+                // The stack's compass: the one control that turns the map,
+                // so the map is north-up unless the reader asked otherwise.
+                if (widget.onHeadingUpChanged != null) ...[
+                  MapRoundButton(
+                    key: const ValueKey('heading-up-toggle'),
+                    icon: Icons.explore,
+                    selectedIcon: Icons.navigation,
+                    label: AppLocalizations.of(context).liveRunMapHeadingUp,
+                    selected: widget.headingUp,
+                    onPressed: () =>
+                        widget.onHeadingUpChanged!(!widget.headingUp),
+                  ),
+                  const SizedBox(height: 8),
+                ],
                 if (currentLatLng != null) ...[
                   MapRoundButton(
                     key: const ValueKey('live-run-map-recentre'),
@@ -1878,8 +1881,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               ],
             ),
           )
-        // After a pan, the one tap back: to the whole line on a map that
-        // opened framed on it, to the runner on a map that follows one.
+        // After a pan, the one tap back to the whole line on a map that
+        // opened framed on it. A map that follows a runner has the stack's
+        // Re-centre.
         else if (_userPanned && fitBounds)
           Positioned(
             right: 12,
@@ -1898,20 +1902,6 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 );
               },
               child: const Icon(Icons.zoom_out_map),
-            ),
-          )
-        else if (_userPanned && currentLatLng != null)
-          Positioned(
-            right: 12,
-            bottom: widget.bottomPadding + 12,
-            child: FloatingActionButton.small(
-              heroTag: 'recenter',
-              tooltip: AppLocalizations.of(context).liveRunMapRecentre,
-              onPressed: () {
-                setState(() => _userPanned = false);
-                _moveCamera(currentLatLng, zoom: _mapController.camera.zoom);
-              },
-              child: const Icon(Icons.my_location),
             ),
           ),
       ],

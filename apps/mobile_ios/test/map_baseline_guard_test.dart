@@ -300,8 +300,13 @@ void main() {
     }
     // A tool map drawn by LiveRunMap takes the stack through its
     // controlStack flag, which draws the round Re-centre and zoom pair and
-    // holds the map north-up; the recording map keeps its own controls.
-    const viaLiveRunMap = ['lib/screens/live_spectator_screen.dart'];
+    // turns the rotate gesture off. The recording map's heading-up toggle is
+    // the stack's top round button (the stack's compass), never a control
+    // of its own beside it.
+    const viaLiveRunMap = [
+      'lib/screens/live_spectator_screen.dart',
+      'lib/screens/run_screen.dart',
+    ];
     final live = _code(File('lib/widgets/live_run_map.dart').readAsStringSync());
     if (!RegExp(r'controlStack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
             .hasMatch(live) ||
@@ -309,6 +314,18 @@ void main() {
         !live.contains("ValueKey('live-run-map-zoom-out')")) {
       problems.add('lib/widgets/live_run_map.dart: controlStack no longer '
           'draws the round zoom pair or holds the map north-up');
+    }
+    if (!RegExp(
+            r"MapRoundButton\(\s*key: const ValueKey\('heading-up-toggle'\)[^;]*?selected: widget\.headingUp",
+            dotAll: true)
+        .hasMatch(live)) {
+      problems.add('lib/widgets/live_run_map.dart: the heading-up toggle is '
+          'not a round toggle in the control stack');
+    }
+    if (live.contains('MapControlButton(') ||
+        live.contains("heroTag: 'recenter'")) {
+      problems.add('lib/widgets/live_run_map.dart: a control off the stack '
+          '(the square MapControlButton or the small Re-centre FAB)');
     }
     for (final path in viaLiveRunMap) {
       final code = _code(File(path).readAsStringSync());
