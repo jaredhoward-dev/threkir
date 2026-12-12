@@ -28,7 +28,7 @@ decisions § 2383.
 | Web `/parks`, `/parks/[region]/[park]`, `/parks/[region]/[park]/[course]` (the full index and the deep-link target; reached from **Run any time** on `/races` (its park cards, a searched course card and its park link, and the section heading's **Map**) and share pages, with a back-link to Races & courses and no run-surface strip of its own; decisions § 2436, superseding the Parks tab of § 2431) | Shipped |
 | Web **Run any time** on `/races` (Races & courses, issue #1352): up to eight parks, each a park card (course lines, agency, course count and distance range) opening its park page of courses, nearest first once the page has a place or the runner's location (the park's nearest course start), otherwise region then name; a park whose courses are all closed last (`orderAnyTimeParks` in `lib/parks/any_time_courses.ts`). A course is listed on its own, with distance, shape, its park and this season's record, only when the search finds it by its own name (`anyTimeSearchHits`, `orderAnyTimeCourses`; decisions § 2550). Its own loading, error and `EmptyState`, independent of the race calendar above it. An **All · Races · Courses** switch (`?show=`, `lib/races/races_show.ts`; decisions § 2480) shows either section alone, and Courses lists every park with the place control beside them; mobile has the same switch on the Races & courses tab | Shipped |
 | `park_course_records()`: this season's record on every course in one call, a security-invoker wrapper over `global_segment_leaderboard` (migration `20271129002436`); verified times only behind the off `park_course_records_verified` gate (`20280118140000`, decisions § 2702) | Shipped; the verified-only record is gated off |
-| Mobile `ParksScreen` → `ParkScreen` → `ParkCourseScreen` (from Races & courses: the park cards, a searched course card and its park link, and the section heading's **Map**; a course screen's park name links back to its park; decisions § 2480) | Shipped |
+| Mobile `ParkScreen` → `ParkCourseScreen`, with every park on Explore's Park courses layer and in `ParksListScreen` behind its Show all parks (from Races & courses: the park cards, a searched course card and its park link, and the section heading's **Map**, which opens Explore on Park courses and Races with the search carried, decisions § 2965; a course screen's park name links back to its park; decisions § 2480) | Shipped |
 | Park and course pages with no signal (mobile, issue #1584): the phone keeps the last 8 park pages, 16 course pages and 16 course routes it loaded (`park_course_cache.dart`, one JSON file in the app support folder, least recently used first out). A park or course page whose read fails shows that copy with "Saved copy from {date}. No connection, so it may be out of date." and Refresh; a page never viewed still says it could not load. While it shows the copy the page re-reads by itself once each time signal comes back (no network to some network, measured from the state `checkConnectivity` reads when the page lands on its copy: the plugin's shared stream sends its current state only to its first listener, the sync service, so this one hears only changes; decisions § 2958) and each time the app returns to the foreground (`saved_copy_refresher.dart`, on the `connectivity_plus` stream the sync service already uses and an `AppLifecycleListener`): fresh data replaces the copy and the note goes, keeping a picked course that is still there; a failed re-read keeps the copy and says nothing, while Refresh pressed by hand still says "Still no connection". One read at a time, the listener goes once fresh data lands or the page closes, and a listener or read that fails is logged and never touches the page. The course page reads its route once on opening (and the park page on a pick), so Run this course starts from the route already on screen, from the kept copy when the read fails. Public catalogue data only: the course list, the course with its segment, and the official route as a non-owner reads it, already clipped by `clipRouteForViewer`; nothing about the reader. The boards, records and runners this month still need signal | Built and widget-tested, Android + iOS; web out of scope |
 | Local fixture park (`seed.sql`, "Fixture State Park") | Shipped, local and CI only |
 | Geometry pipeline (`scripts/parks/`) and the load (`private.load_park_catalogue`, migrations `20271126002425` + `20271127002429`, last replaced by `20280101001431`; the full list is in [api_database.md](../backend/api_database.md); decisions § 2425, § 2429), run by the release's "Sync production state" step (`scripts/parks/sync.mjs`) | Shipped. Pocahontas (Beaver Lake Trail + the five Swift Creek distances) was loaded by hand on 2026-11-10; every backend release since re-syncs it. Since decisions § 2826 its Swift Creek half, marathon and 50K are held on `road_connector` (TIGER service roads open to cars, over 250 m in one go), but they are already loaded, so they stay open in production with their old route guides (`held_live`, § 2602) until the owner closes them with an ops task or the fire roads' OSM tags are corrected. The Virginia Capital Trail (a `trail`, nine point-to-point and out-and-back courses up to 50 miles, decisions § 2581) is staged by the go-live gate (every course crosses a trunk road, or a primary road with no signal, at grade; the Shiplock marathon and the Jamestown marathon also have no public car park within 800 m of an end; and since § 2826 six courses also fail `road_connector` on the Charles City on-road stretch: Herring Creek Road and State Route 640, 290 m each, and Courthouse Road, 574 m). High Bridge Trail State Park (a state park that is a rail trail, so a `park`: it has its own hours; six linear race courses, 10K to 100K) loads its 10K and 50K and holds the other four (§ 2602). Whether a park loads is the gate's call (decisions § 2600). See *Loading courses* |
@@ -1165,8 +1165,9 @@ because a course is something you go and do, not a stretch you happen to run.
   section is built and again each time the app comes back to the
   foreground, so turning location on after opening the tab reorders the
   list without a restart. Whenever any park is listed, the section heading carries **Map** to
-  `/parks` (mobile: `ParksScreen`), every park as a pin with its own list,
-  with the search carried over (`/parks?q=`), in the All view (which lists
+  `/parks` (mobile: Explore on its Park courses and Races layers, decisions
+  § 2965), every park as a pin with its own list,
+  with the search carried over (`/parks?q=`; mobile `ExploreScreen.initialQuery`), in the All view (which lists
   eight) and the Courses view (which lists every park) alike. It replaced a
   "See all N courses" link shown only when All cut the list short, which
   left the parks map unreachable from the Courses view and from any list of
@@ -1283,7 +1284,8 @@ because a course is something you go and do, not a stretch you happen to run.
   and posts, with a back-link to Races & courses and no strip. Since
   decisions § 2612 it is a map of parks with the list one tap away (see
   [The pages](#the-pages-web-issue-1352)). It has a search of its own (web
-  `?q=` opens it filled; mobile `ParksScreen.initialQuery`): a park shows when
+  `?q=` opens it filled; mobile `ExploreScreen.initialQuery`, which
+  `ParksListScreen` opens on and writes back): a park shows when
   its name or place matches, or any of its courses' names does, and no match
   says "No parks or courses match “…”" with Clear search.
 - **Segments**' Park courses action (web header link and empty state, mobile
@@ -1309,8 +1311,12 @@ because a course is something you go and do, not a stretch you happen to run.
 ## The pages (web, issue #1352)
 
 The owner's 2026-11-10 review found the pages primitive; this is what each
-one does now. Mobile matches it (`parks_screen.dart` for the map and the
-list, `park_courses_screen.dart` for a park and a course). The OS and
+one does now. Mobile matches it (Explore's Park courses layer for the map,
+`parks_screen.dart` for the list, `park_courses_screen.dart` for a park and a
+course; the phone's own parks map, `ParksScreen` and its `ParksMap`, was
+retired for Explore in decisions § 2965, and what this document says of the
+phone's parks map, its chips, sheet and framing, describes that retired
+screen). The OS and
 app-bar back pop the Navigator stack, so they already return to the screen
 the runner came from.
 
@@ -1325,6 +1331,9 @@ park-course segment on its Segments layer. Races & courses' **Map** opens
 Explore with Park courses and Races on. The parks map itself is Explore now:
 `/parks` redirects to `/explore?show=parks` (keeping `q`), while the list
 (`/parks?view=list`), the region and park pages stay (decisions § 2881).
+On mobile the same holds since decisions § 2965: Races & courses' **Map**
+pushes `ExploreScreen` with Park courses and Races on and the course search as
+its kept query, and `ParksListScreen` stays behind Explore's Show all parks.
 
 ### Map first (decisions § 2612)
 
@@ -1411,7 +1420,7 @@ platforms:
   consent (web) like every MapTiler map; the list is always reachable.
 - **At catalogue scale** (decisions § 2699): each park's pin point is worked
   out once per read of the parks or the courses, never per build (web: a
-  `$derived` on the data; mobile: `parkPinPoints`), because placing a park
+  `$derived` on the data; mobile, until § 2965 retired its parks map: `parkPinPoints`), because placing a park
   with no centroid reads its courses' previews; the mobile pins layer groups
   only the parks within one map of the view (`parkPinNearView`), since it
   regroups on every camera frame (web regroups on `zoomend`); and the mobile
@@ -1853,7 +1862,8 @@ platforms:
   map key (without checkpoints, which the public lookup does not carry),
   walk to the start, elevation profile and notices callout.
 
-**Phone map markers (issue #1508, decisions § 2663).** On mobile the parks
+**Phone map markers (issue #1508, decisions § 2663; retired with the phone's
+parks map in decisions § 2965, kept here as the record of the design).** On mobile the parks
 map's markers are design B's one chip family (`ParksMap` in
 `widgets/park_course_map.dart`): each marker is a 48 dp pill chip on the
 surface (hairline edge, soft shadow) over a 2 x 8 dp stem and a 10 dp dot on
@@ -1888,7 +1898,8 @@ grouping box's height matching the laid-out chip at 1x, 2x and 3.5x, the
 off-screen cull, grouping on clamped chips, and a 2x crowd beside an
 edge-clamped chip.
 
-**Phone map framing (issue #1598, decisions § 2916).** The phone's parks map
+**Phone map framing (issue #1598, decisions § 2916; retired with the phone's
+parks map in decisions § 2965).** The phone's parks map
 opens on a fixed view of the eastern US (38, -78 at zoom 5) and frames its
 pins once the map has its size: one frame after flutter_map's `onMapReady`,
 not in it. flutter_map tells its layers the map's size in a callback after
@@ -2952,9 +2963,8 @@ hands it to both its park cards and `CollectionsStrip`, which shows its titles
 alone until the ticks are known. `collections_screens_test.dart` and
 `collections_strip_test.dart` cover the screens, the strip and the line, with
 a `worstCaseTestWidgets` run for each screen; `explore_screen_test.dart`,
-`parks_sheet_ticks_test.dart`, `park_courses_screen_test.dart` (`ParkCard`, and
-a done card in the park cards' worst case), `park_course_map_test.dart` (the
-pin chip) and `races_courses_screen_test.dart` cover the ticks.
+`park_courses_screen_test.dart` (`ParkCard`, and a done card in the park
+cards' worst case) and `races_courses_screen_test.dart` cover the ticks.
 
 - **A collection is a rule, not a list.** `park_collections` holds a slug, a
   title and the rule: `rule_agencies`, `rule_kinds`, `rule_region_codes`,
