@@ -16149,19 +16149,19 @@ class AppLocalizationsJa extends AppLocalizations {
   String get badgesParkLocal1Label => '近所の公園';
 
   @override
-  String get badgesParkLocal1Desc => '保存した場所の近くで公園コースを走った';
+  String get badgesParkLocal1Desc => '保存した場所の近くで公園コースを完走';
 
   @override
   String get badgesParkLocal3Label => '近所の公園3か所';
 
   @override
-  String get badgesParkLocal3Desc => '保存した場所の近くの3つの公園で公園コースを走った';
+  String get badgesParkLocal3Desc => '保存した場所の近くの3つの公園で公園コースを完走';
 
   @override
   String get badgesParkLocal5Label => '近所の公園5か所';
 
   @override
-  String get badgesParkLocal5Desc => '保存した場所の近くの5つの公園で公園コースを走った';
+  String get badgesParkLocal5Desc => '保存した場所の近くの5つの公園で公園コースを完走';
 
   @override
   String get racePredictorTitle => 'レースタイム予測';
@@ -23410,7 +23410,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get exploreWhichClub => 'どのクラブ？';
+  String get exploreWhichClub => 'どのクラブですか？';
 
   @override
   String exploreClubCount(int count) {

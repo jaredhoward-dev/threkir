@@ -4086,7 +4086,7 @@ export const messages = {
 	"explore.layerRaces": "Carreras",
 	"explore.layerRacesNote": "Próximas carreras con ubicación",
 	"explore.layerEvents": "Eventos de clubes",
-	"explore.layerEventsNote": "Quedadas públicas de clubes, en el punto del club",
+	"explore.layerEventsNote": "Quedadas públicas de clubes, marcadas en el club",
 	"explore.layerSegments": "Segmentos",
 	"explore.layerSegmentsNote": "Tramos cronometrados con clasificaciones",
 	"explore.layerHeat": "Mapa de calor",
