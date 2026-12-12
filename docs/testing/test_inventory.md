@@ -662,7 +662,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1010 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1013 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -3321,13 +3321,29 @@ The walk to a course's start on the park course page (issue #1584, decisions § 
 
 Two declarations inside a loop over two screens and four text scales, ten cases when run. The park page's floating course card and the map on a small phone (issue #1584, decisions § 2934): a picked course's map stays clear of the card at 320 × 568 and 360 × 640 at 100 / 125 / 150 / 200% text, the card's actions and Close are reached by scrolling inside it, and a `?course=` link opens with the map clear.
 
-### `apps/mobile_android/test/walk_in_test.dart` — 5 tests
+### `apps/mobile_android/test/walk_in_test.dart` — 6 tests
 
-The Dart half of the `walk_in` parity pair (issue #1584, decisions § 2931), the same five cases as web's `parks/walk_in.test.ts`: `parseWalkIn` reads the line, the distance and the car park and sends directions to the car park; with no car park (null or absent) directions go to the walk's first point; null for a course without a walk; null for eleven values that are not a walk (a string, a list, a one-point line, a latitude of 91, a three-number point, a non-list line, a zero or string distance, a car park missing its longitude, out of range, or not an object); `boundsWithWalk` grows a course's bounds to hold a walk that leaves them and leaves them alone otherwise.
+The Dart half of the `walk_in` parity pair (issue #1584, decisions § 2931), the same six cases as web's `parks/walk_in.test.ts`: `parseWalkIn` reads the line, the distance and the car park and sends directions to the car park; with no car park (null or absent) directions go to the walk's first point; null for a course without a walk; null for eleven values that are not a walk (a string, a list, a one-point line, a latitude of 91, a three-number point, a non-list line, a zero or string distance, a car park missing its longitude, out of range, or not an object); `courseDirections` ends at the car park, else where the trail begins, else the start, and names which (decisions § 2937); `boundsWithWalk` grows a course's bounds to hold a walk that leaves them and leaves them alone otherwise.
 
 ### `apps/mobile_android/test/park_course_walk_in_test.dart` — 8 tests
 
 The walk to a course's start on the phone's course widgets (issue #1584, decisions § 2931). The course page map: a stored walk is a two-line layer under the course line, the top one dashed, the key gains "Walk to the start", and the map opens centred on course and walk together; Whole course returns to that frame after a jump to the start; a course with no walk draws no layer, has no key entry and opens on the course alone. The full-screen map: the same dashed layer and frame, and neither without a walk. Getting there (`CourseEndsCard`): from a car park the sentence reads "Park in the car park, then walk 270 m along the trail from where it begins to the start." and the button "Get directions to the car park" opens the car park's coordinates; with no car park "From where the trail begins, walk 1.70 km along it to the start." and "Get directions to the trail" opens the walk's first point; with no walk there is no sentence and "Get directions to the start" opens the start.
+
+### `apps/mobile_android/test/live_run_map_walk_in_test.dart` — 4 tests
+
+The stored walk to a course's start on the recorder's map widget (issue #1584, decisions § 2936). With a place to keep in view, `LiveRunMap.courseWalkIn` draws the course page's dashed walk layer under the planned route, draws no straight pointer, and the camera holds the runner, the start and every point of a walk that bends outside the frame the two alone would get; with no walk the pointer and that narrower frame are as before; a one-point walk is no walk; with nothing to keep in view (a recording) the walk is drawn and the camera stays on the runner at its follow zoom.
+
+### `apps/mobile_android/test/followed_course_walk_test.dart` — 4 tests
+
+`followedCourseWalk` (issue #1584, decisions § 2936), the reading the Run page keeps beside a followed course's timing geometry: the stored line as lat and lng from where the runner arrives; a seasonal course keeps it; a closed course has none; no value, a string and a one-point line are none.
+
+### `apps/web/tests-e2e/parks/park-preview-directions.spec.ts` — 5 tests
+
+The park page's picked-course card sends directions where the course page does (issue #1584, decisions § 2937). One planted park at (38.6, -78.9) with four courses. A walk from a car park: the card's link reads "Get directions to the car park", ends at the car park, and no "Directions to the start" link exists. A walk with no car park: "Get directions to the trail", ending at the walk's first point. No walk: "Directions to the start", ending at the start line. The card's link and the course page's Getting there button carry the same href. A closed course with a stored walk shows its closed note and Course details and no directions link.
+
+### `apps/mobile_android/test/park_picked_course_directions_test.dart` — 5 tests
+
+Where the phone's directions buttons to a park course go, outside the course page (issue #1584, decisions § 2937). `ParkPickedCourseCard` alone: from a car park the button reads and is named "Get directions to the car park" and opens the maps link at the car park, with no "Directions to the start" name left; with no car park it reads "Get directions to the trail" and opens the walk's first point; with no walk, or a stored value that is not one, it reads "Directions", is named "Directions to the start" and opens the start line; with the start withheld (a closed course) there is no button, stored walk or not. `ParkCourseMapScreen`: its Directions button reads "Get directions to the car park", "Get directions to the trail" or "Directions" by `directionsEnd`.
 
 ### `apps/web/tests-e2e/parks/park-course-real-run.spec.ts` — 1 test
 
