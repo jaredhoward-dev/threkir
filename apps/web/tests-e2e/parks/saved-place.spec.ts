@@ -9,9 +9,10 @@ import { USER_A } from '../fixtures/users';
  * device's fix, the database keeps it to two decimals with no label, the next
  * visit starts from it, and forgetting it removes the row. A looked-up place
  * saves no label either: its name is a geocoded result that can be a street
- * address. The gate-shut half (no control,
- * no read) is pinned from source by `src/lib/parks/saved_place.test.ts` and
- * on the server by `saved_place_park_local_test.sql`.
+ * address. With the gate shut (production today) the page shows no saved-place
+ * control and never reads the row; the browser half is the last case here, the
+ * source half is `src/lib/parks/saved_place.test.ts` and the server half
+ * `saved_place_park_local_test.sql`.
  */
 
 // The planted park for the looked-up case sits at (63.55, -145.8), which no
@@ -129,5 +130,24 @@ test.describe('saved place on Collections (web)', () => {
 			.select('user_id', { count: 'exact', head: true })
 			.eq('user_id', USER_A.id);
 		expect(count).toBe(0);
+	});
+
+	test('with the gate shut there is no save control and no saved-place read', async ({ page, mockRoute }) => {
+		// The gate is answered in the browser rather than flipped in the shared
+		// database, which every other worker's spec reads.
+		await mockRoute(page, /\/rest\/v1\/rpc\/saved_place_enabled/, (route) =>
+			route.fulfill({ status: 200, contentType: 'application/json', body: 'false' }),
+		);
+		const rowReads: string[] = [];
+		page.on('request', (req) => {
+			if (req.url().includes('/rest/v1/user_saved_places')) rowReads.push(req.url());
+		});
+		await page.goto('/collections');
+		await expect(page.getByTestId('collections-near')).toBeVisible();
+		await page.getByTestId('collections-near-locate').click();
+		await expect(page.getByTestId('collections-near-from')).toBeVisible();
+		await expect(page.getByTestId('collections-saved-place')).toHaveCount(0);
+		await expect(page.getByTestId('collections-saved-place-save')).toHaveCount(0);
+		expect(rowReads).toEqual([]);
 	});
 });

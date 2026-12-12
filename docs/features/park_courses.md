@@ -3100,6 +3100,7 @@ These gate going live, not the code:
       it; and no client stores a label, so a looked-up street address never
       reaches the table. Still for the review: moving the place keeps tiers
       earned at the old one, and the badge is public by default while held.
+      The help guide for the saved place ships with the flag.
 - [ ] Owner check of the park course report defaults (decisions § 2449): the
       30-day contact-email retention, the hand reply in place of an
       acknowledgement email, and the caps (10 an hour per user or address,
