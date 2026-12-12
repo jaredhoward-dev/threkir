@@ -21,6 +21,7 @@ import '../adaptive_width.dart';
 import '../any_time_courses.dart' show parkSearchMatches, parkSearchTerms;
 import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../park_collections.dart' show tickedParkIds;
 import '../park_courses.dart' show groupParksByRegion, regionName;
 import '../park_map.dart';
 import '../quiet_location.dart' show browseLocateErrorText, locateForBrowse;
@@ -173,11 +174,29 @@ class _ParksScreenState extends State<ParksScreen> {
   ParkMapBounds? _view;
   bool _locating = false;
 
+  /// The parks the signed-in reader has a collection tick in (decisions
+  /// § 2939). Auxiliary: signed out or after a failed read it stays empty
+  /// and the sheet lists the parks as it would without it.
+  Set<String> _ticked = const {};
+
   @override
   void initState() {
     super.initState();
     _load();
     _loadCourses();
+    _loadTicks();
+  }
+
+  Future<void> _loadTicks() async {
+    final api = widget.api;
+    if (api == null || api.userId == null) return;
+    try {
+      final ticks =
+          await api.fetchParkCollectionTicks().timeout(kBackendLoadTimeout);
+      if (mounted) setState(() => _ticked = tickedParkIds(ticks));
+    } catch (e) {
+      debugPrint('parks index: ticks read failed: $e');
+    }
   }
 
   @override
@@ -470,6 +489,7 @@ class _ParksScreenState extends State<ParksScreen> {
           inView: inView,
           spot: spot,
           spotRegion: _spotRegion,
+          ticked: _ticked,
           onFit: (regionCode) {
             final parks = [
               for (final p in pins)
@@ -500,12 +520,15 @@ class _ParksScreenState extends State<ParksScreen> {
 /// inside one state it lists the parks, each opening its page; a spot the
 /// reader tapped ([spot], parks no zoom parts) lists that spot's parks. A
 /// drag up shows every row; the top bar's Full list opens the parks as cards,
-/// reachable at any text size however little of the sheet shows.
+/// reachable at any text size however little of the sheet shows. A park in
+/// [ticked] (the reader's collection ticks) ends its row with a check read
+/// as Done.
 List<Widget> parksViewSheetSlivers(
   BuildContext context, {
   required List<ParkMapPin> inView,
   required List<ParkMapPin>? spot,
   String? spotRegion,
+  Set<String> ticked = const {},
   required ValueChanged<String> onFit,
   required ValueChanged<String> onOpenPark,
   required VoidCallback onClearSpot,
@@ -536,6 +559,14 @@ List<Widget> parksViewSheetSlivers(
           subtitle: p.courseCount == null
               ? null
               : l10n.parksCourseCount(p.courseCount!),
+          info: ticked.contains(p.id)
+              ? Icon(
+                  Icons.check_circle,
+                  key: ValueKey('parks-sheet-park-done-${p.id}'),
+                  color: theme.colorScheme.primary,
+                  semanticLabel: l10n.collectionsUnitDone,
+                )
+              : null,
           onTap: () => onOpenPark(p.id),
         )
     else

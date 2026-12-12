@@ -29,7 +29,9 @@ import '../l10n/gen/app_localizations.dart';
 import '../main.dart' show pendingArmRunWithRoute;
 import '../map_browse.dart';
 import '../map_view_memory.dart';
+import '../l10n/list_format.dart';
 import '../official_distance.dart';
+import '../park_collections.dart' show tickedParkIds;
 import '../park_courses.dart' show regionName;
 import '../preferences.dart';
 import '../park_map.dart'
@@ -230,6 +232,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _parksLoading = false;
   bool _parksFailed = false;
 
+  /// The parks the signed-in reader has a collection tick in (decisions
+  /// § 2939). An auxiliary read: signed out, or when it fails, it stays empty
+  /// and the pins and cards draw exactly as they would without it.
+  Set<String> _tickedParks = const {};
+  bool _ticksAsked = false;
+
   List<ExploreSegmentItem>? _segments;
   bool _segmentsLoading = false;
   bool _segmentsFailed = false;
@@ -344,6 +352,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (_layers.contains(MapLayerId.parks) && _parks == null && !_parksLoading) {
       unawaited(_loadParks());
     }
+    if (_layers.contains(MapLayerId.parks) && !_ticksAsked) {
+      unawaited(_loadTicks());
+    }
     if (_layers.contains(MapLayerId.segments) &&
         _segments == null &&
         !_segmentsLoading) {
@@ -390,6 +401,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
       });
     }
   }
+
+  Future<void> _loadTicks() async {
+    final api = widget.apiClient;
+    if (api == null || api.userId == null) return;
+    _ticksAsked = true;
+    try {
+      final ticks = await api.fetchParkCollectionTicks();
+      if (!mounted) return;
+      setState(() => _tickedParks = tickedParkIds(ticks));
+    } catch (e) {
+      // L4: the map and its cards draw as they would signed out.
+      debugPrint('explore park ticks read failed: ${safeErrorLabel(e)}');
+      _ticksAsked = false;
+    }
+  }
+
+  bool _done(ExploreItem item) =>
+      item is ExploreParkItem && _tickedParks.contains(item.id);
 
   Future<void> _loadSegments() async {
     final api = widget.apiClient;
@@ -1230,6 +1259,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     colour: _layerColour(theme.colorScheme, item.layer)),
                 title: Text(item.name, maxLines: 2, overflow: TextOverflow.ellipsis),
                 subtitle: Text(_stats(l10n, item)),
+                trailing: _done(item)
+                    ? Icon(
+                        Icons.check_circle,
+                        key: ValueKey('explore-row-done-${item.id}'),
+                        color: theme.colorScheme.primary,
+                        semanticLabel: l10n.collectionsUnitDone,
+                      )
+                    : null,
                 onTap: () => _select(item),
               ),
             ..._showAllRows(l10n),
@@ -1288,6 +1325,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       key: ValueKey('explore-card-${item.id}'),
       name: item.name,
       official: item is ExploreRouteItem && item.pin.official,
+      done: _done(item),
       stats: _stats(l10n, item),
       onClose: _close,
       actions: actions,
@@ -1349,6 +1387,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
               radiusPx: _clusterRadiusPx,
             )) {
               final isSelected = !c.isCluster && c.first.id == selected?.id;
+              final done = !c.isCluster && _done(c.first);
+              final tick = done
+                  ? Icon(
+                      Icons.check,
+                      key: ValueKey('explore-pin-done-${c.first.id}'),
+                      size: isSelected ? 18 : 14,
+                      color: theme.colorScheme.onTertiary,
+                    )
+                  : null;
               markers.add(Marker(
                 point: LatLng(c.lat, c.lng),
                 width: 48,
@@ -1388,16 +1435,28 @@ class _ExploreScreenState extends State<ExploreScreen> {
                     : Semantics(
                         button: true,
                         selected: isSelected,
-                        label: c.first.name,
+                        label: done
+                            ? formatList(
+                                l10n, [c.first.name, l10n.collectionsUnitDone],
+                                kind: ListKind.plain)
+                            : c.first.name,
                         child: GestureDetector(
                           key: ValueKey('explore-pin-${c.first.id}'),
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _onTapCluster(c),
                           child: isSelected
-                              ? _Dot(size: 28, color: theme.colorScheme.tertiary)
+                              ? _Dot(
+                                  size: 28,
+                                  color: theme.colorScheme.tertiary,
+                                  child: tick,
+                                )
                               : Opacity(
                                   opacity: selected != null ? 0.4 : 1,
-                                  child: _Dot(size: 20, color: colour),
+                                  child: _Dot(
+                                    size: done ? 24 : 20,
+                                    color: colour,
+                                    child: tick,
+                                  ),
                                 ),
                         ),
                       ),
