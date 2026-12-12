@@ -22638,6 +22638,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksLoadFailed => 'Couldn\'t load park courses.';
 
   @override
+  String parksSavedCopy(String date) {
+    return 'Saved copy from $date. No connection, so it may be out of date.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Refresh';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Still no connection. Showing the saved copy.';
+
+  @override
   String get parksCoursesFailed =>
       'Couldn\'t load the courses, so they aren\'t counted or found by search.';
 

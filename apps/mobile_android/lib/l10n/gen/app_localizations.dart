@@ -35612,6 +35612,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load park courses.'**
   String get parksLoadFailed;
 
+  /// Park and course pages, mobile only (#1584): the read failed, so the page shows the copy this phone saved the last time it loaded. date is a medium date.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved copy from {date}. No connection, so it may be out of date.'**
+  String parksSavedCopy(String date);
+
+  /// Park and course pages, mobile only (#1584): the button on the saved-copy note that reads the page again.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get parksSavedCopyRefresh;
+
+  /// Park and course pages, mobile only (#1584): banner when Refresh on a saved copy still finds no connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Still no connection. Showing the saved copy.'**
+  String get parksSavedCopyStillOffline;
+
   /// Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed.
   ///
   /// In en, this message translates to:

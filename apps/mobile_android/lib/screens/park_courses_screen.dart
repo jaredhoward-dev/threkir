@@ -3,6 +3,7 @@ import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:core_models/core_models.dart' as cm show Route, Waypoint;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -48,6 +49,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/list_format.dart';
 import '../l10n/locale_support.dart';
 import '../main.dart' show pendingArmRunWithRoute;
+import '../park_course_cache.dart';
 import '../park_course_distance.dart';
 import '../park_courses.dart';
 import '../park_map.dart' show ParkMapPoint, parseCoursePreview;
@@ -417,6 +419,66 @@ Future<void> _openParkWebsite(BuildContext context, String url) async {
   }
 }
 
+/// A park course's runnable route: read whole (through
+/// [loadViewableRoute], so a non-owner gets the clipped line) and kept on the
+/// phone, or, when the read fails, the copy kept the last time it loaded, so
+/// a course viewed with signal still runs with none (issue #1584). Null when
+/// the route has no line to follow and no copy is kept.
+Future<({cm.Route route, List<cm.Waypoint> waypoints})?> loadParkCourseRoute(
+  ApiClient api,
+  String routeId, {
+  ParkCourseCache? cache,
+}) async {
+  final store = cache ?? ParkCourseCache.instance;
+  try {
+    final viewable = await loadViewableRoute(
+      api,
+      routeId,
+    ).timeout(kBackendLoadTimeout);
+    final route = viewable.route;
+    if (route == null || viewable.waypoints.length < 2) return null;
+    unawaited(store.saveRoute(route, viewable.waypoints));
+    return (route: route, waypoints: viewable.waypoints);
+  } catch (e) {
+    debugPrint('park course route read failed, trying the saved copy: $e');
+    final saved = await store.readRoute(routeId);
+    if (saved == null) rethrow;
+    return saved;
+  }
+}
+
+/// Says the page shows the copy this phone saved when it last loaded, from
+/// [savedAt], because the read failed, with Refresh to read it again
+/// (issue #1584). Shared by the park page and the course page.
+class ParkSavedCopyNote extends StatelessWidget {
+  final DateTime savedAt;
+  final VoidCallback onRefresh;
+  final bool refreshing;
+
+  const ParkSavedCopyNote({
+    super.key,
+    required this.savedAt,
+    required this.onRefresh,
+    this.refreshing = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final tag = localeToTag(Localizations.localeOf(context));
+    return SheetNote(
+      key: const Key('park-saved-copy'),
+      icon: Icons.cloud_off,
+      title: l10n.parksSavedCopy(formatDateMed(savedAt, tag)),
+      action: TextButton(
+        key: const Key('park-saved-copy-refresh'),
+        onPressed: refreshing ? null : onRefresh,
+        child: Text(l10n.parksSavedCopyRefresh),
+      ),
+    );
+  }
+}
+
 /// Loads a park course into the recorder, ready for the runner to press
 /// Start at the start line: Run this course, from the course page and from
 /// the park page's picked course (decisions § 2604, § 2612). It doesn't start
@@ -428,6 +490,8 @@ Future<void> loadParkCourseIntoRecorder(
   required ParkCourseListing course,
   required String routeId,
   required ValueChanged<bool> busy,
+  ({cm.Route route, List<cm.Waypoint> waypoints})? loaded,
+  ParkCourseCache? cache,
 }) async {
   final l10n = AppLocalizations.of(context);
   // The recorder takes a new route only while idle, so mid-run this would
@@ -438,9 +502,10 @@ Future<void> loadParkCourseIntoRecorder(
   }
   busy(true);
   try {
-    final viewable = await loadViewableRoute(api, routeId);
-    final route = viewable.route;
-    if (route == null || viewable.waypoints.length < 2) {
+    final viewable =
+        loaded ?? await loadParkCourseRoute(api, routeId, cache: cache);
+    final route = viewable?.route;
+    if (viewable == null || route == null || viewable.waypoints.length < 2) {
       throw StateError('course route $routeId has no line to follow');
     }
     if (!context.mounted) return;
@@ -462,6 +527,7 @@ Future<void> loadParkCourseIntoRecorder(
         course: course,
         routeId: routeId,
         busy: busy,
+        cache: cache,
       ),
     );
   } finally {
@@ -492,12 +558,17 @@ class ParkScreen extends StatefulWidget {
   /// Test seam for Where I am; production asks for a browse fix.
   final Future<Position> Function()? locate;
 
+  /// The phone's copy of parks and courses viewed before; production uses
+  /// [ParkCourseCache.instance].
+  final ParkCourseCache? cache;
+
   const ParkScreen({
     super.key,
     required this.api,
     required this.listing,
     this.launch,
     this.locate,
+    this.cache,
   });
 
   @override
@@ -513,6 +584,11 @@ class _ParkScreenState extends State<ParkScreen> {
   List<ParkCourseListing> _courses = const [];
   bool _loading = true;
   bool _error = false;
+
+  /// When the courses shown are the phone's copy because the read failed:
+  /// the time that copy was saved. Null when they came from the server.
+  DateTime? _savedAt;
+  ParkCourseCache get _cache => widget.cache ?? ParkCourseCache.instance;
   Map<String, ParkCourseRecord> _records = const {};
   bool _recordsLoaded = false;
   bool _recordsFailed = false;
@@ -567,33 +643,49 @@ class _ParkScreenState extends State<ParkScreen> {
 
   Future<void> _load() async {
     final api = widget.api;
-    if (api == null) {
-      setState(() {
-        _error = true;
-        _loading = false;
-      });
-      return;
-    }
+    final parkId = widget.listing.park.id;
+    // A reload over a saved copy keeps it on screen until the read lands.
     setState(() {
-      _loading = true;
+      _loading = _savedAt == null;
       _error = false;
     });
     try {
+      if (api == null) throw StateError('no backend');
       final courses = await api
-          .fetchParkCourses(widget.listing.park.id)
+          .fetchParkCourses(parkId)
           .timeout(kBackendLoadTimeout);
+      unawaited(_cache.saveParkCourses(parkId, courses));
       if (!mounted) return;
       setState(() {
         _courses = sortedParkCourses(courses);
         _picked = null;
         _loading = false;
+        _savedAt = null;
       });
-    } catch (_) {
+    } catch (e) {
+      debugPrint('park page: courses read failed: $e');
+      // No signal: the courses this phone saw last time, said as such.
+      final saved = _savedAt == null
+          ? await _cache.readParkCourses(parkId)
+          : null;
       if (!mounted) return;
+      final stillOffline = saved == null && _savedAt != null;
       setState(() {
-        _error = true;
+        if (saved != null) {
+          _courses = sortedParkCourses(saved.value);
+          _picked = null;
+          _savedAt = saved.savedAt;
+        } else if (_savedAt == null) {
+          _error = true;
+        }
         _loading = false;
       });
+      if (stillOffline) {
+        showTopBanner(
+          context,
+          AppLocalizations.of(context).parksSavedCopyStillOffline,
+        );
+      }
     }
   }
 
@@ -627,15 +719,39 @@ class _ParkScreenState extends State<ParkScreen> {
             course: c,
             fromPark: true,
             launch: widget.launch,
+            cache: widget.cache,
           ),
         ),
       );
+
+  /// The runnable routes of the courses picked on this screen, read on the
+  /// pick, so Run this course starts from the one already here.
+  final Map<String, ({cm.Route route, List<cm.Waypoint> waypoints})> _routes =
+      {};
+
+  Future<void> _readRouteOf(ParkCourseListing c) async {
+    final api = widget.api;
+    final routeId = c.course.routeId;
+    if (api == null ||
+        routeId == null ||
+        _routes.containsKey(routeId) ||
+        !courseOffersWayfinding(c.course.status)) {
+      return;
+    }
+    try {
+      final loaded = await loadParkCourseRoute(api, routeId, cache: _cache);
+      if (loaded != null) _routes[routeId] = loaded;
+    } catch (e) {
+      debugPrint('park page: picked course route read failed: $e');
+    }
+  }
 
   /// Picks a course from its card or its line: the map frames it (its
   /// `selected` changing), and the sheet rises so the picked card's actions
   /// are in reach.
   void _pick(int index) {
     setState(() => _picked = index);
+    if (index < _courses.length) unawaited(_readRouteOf(_courses[index]));
     if (!_sheet.isAttached || _sheet.size >= _kParkSheetPickedSize) return;
     _sheetTarget = _kParkSheetPickedSize;
     final moved = MediaQuery.disableAnimationsOf(context)
@@ -713,7 +829,30 @@ class _ParkScreenState extends State<ParkScreen> {
           style: muted,
         ),
       ],
+      children: [
+        if (_savedAt case final at?)
+          ParkSavedCopyNote(
+            savedAt: at,
+            refreshing: _refreshing,
+            onRefresh: _refresh,
+          ),
+      ],
     );
+  }
+
+  bool _refreshing = false;
+
+  Future<void> _refresh() async {
+    setState(() => _refreshing = true);
+    try {
+      await _load();
+      if (_savedAt == null) {
+        unawaited(_loadRecords());
+        unawaited(_loadMonthRunners());
+      }
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
   }
 
   /// The sheet's one note: why Where I am found nothing.
@@ -879,6 +1018,8 @@ class _ParkScreenState extends State<ParkScreen> {
                 api: api,
                 course: pickedCourse,
                 routeId: routeId,
+                loaded: _routes[routeId],
+                cache: _cache,
                 busy: (v) {
                   if (mounted) setState(() => _loadingRun = v);
                 },
@@ -1451,6 +1592,10 @@ class ParkCourseScreen extends StatefulWidget {
   /// maps app.
   final Future<bool> Function(Uri uri)? launch;
 
+  /// The phone's copy of courses viewed before; production uses
+  /// [ParkCourseCache.instance].
+  final ParkCourseCache? cache;
+
   ParkCourseScreen({
     super.key,
     required this.api,
@@ -1459,6 +1604,7 @@ class ParkCourseScreen extends StatefulWidget {
     this.fromPark = false,
     this.initialPeriod,
     this.launch,
+    this.cache,
   })  : courseId = course.course.id,
         name = course.segment.name;
 
@@ -1476,6 +1622,7 @@ class ParkCourseScreen extends StatefulWidget {
     this.fromPark = false,
     this.initialPeriod,
     this.launch,
+    this.cache,
   }) : course = null;
 
   @override
@@ -1486,9 +1633,46 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
   /// The course whole: the one the screen was given, else the one it read.
   late ParkCourseListing? _course = widget.course;
 
-  /// With no backend there is nothing to read the course from.
-  late bool _courseFailed = widget.course == null && widget.api == null;
+  bool _courseFailed = false;
   bool _courseGone = false;
+
+  /// When the course shown is the phone's copy because the read failed: the
+  /// time that copy was saved. Null when it came from the server or the
+  /// screen was handed it.
+  DateTime? _savedAt;
+  bool _refreshing = false;
+  ParkCourseCache get _cache => widget.cache ?? ParkCourseCache.instance;
+
+  /// The course's runnable route, read once the course is here, so Run this
+  /// course starts from it instead of reading it again (issue #1584).
+  ({cm.Route route, List<cm.Waypoint> waypoints})? _route;
+
+  Future<void> _readRoute() async {
+    final api = widget.api;
+    final course = _course;
+    final routeId = course?.course.routeId;
+    if (api == null ||
+        course == null ||
+        routeId == null ||
+        !courseOffersWayfinding(course.course.status)) {
+      return;
+    }
+    try {
+      final loaded = await loadParkCourseRoute(api, routeId, cache: _cache);
+      if (mounted && loaded != null) _route = loaded;
+    } catch (e) {
+      debugPrint('park course: route read failed: $e');
+    }
+  }
+
+  Future<void> _refresh() async {
+    setState(() => _refreshing = true);
+    try {
+      await _loadCourse();
+    } finally {
+      if (mounted) setState(() => _refreshing = false);
+    }
+  }
 
   /// Only read once [_course] is set; the build shows a placeholder before.
   ParkCourseListing get _c => _course!;
@@ -1503,11 +1687,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
 
   Future<void> _loadCourse() async {
     final api = widget.api;
-    if (api == null) {
-      setState(() => _courseFailed = true);
-      return;
-    }
     try {
+      if (api == null) throw StateError('no backend');
       final found = await api
           .fetchParkCourseById(widget.courseId)
           .timeout(kBackendLoadTimeout);
@@ -1515,11 +1696,37 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       setState(() {
         _course = found?.course;
         _courseGone = found == null;
+        _savedAt = null;
       });
-      if (found != null) _refreshBoard();
+      if (found != null) {
+        unawaited(_cache.saveCourse(found.course));
+        _refreshBoard();
+        unawaited(_readRoute());
+      }
     } catch (e) {
       debugPrint('park course: course read failed: $e');
-      if (mounted) setState(() => _courseFailed = true);
+      if (_savedAt != null) {
+        if (mounted) {
+          showTopBanner(
+            context,
+            AppLocalizations.of(context).parksSavedCopyStillOffline,
+          );
+        }
+        return;
+      }
+      // No signal: the course as this phone last loaded it, said as such.
+      final saved = await _cache.readCourse(widget.courseId);
+      if (!mounted) return;
+      if (saved == null) {
+        setState(() => _courseFailed = true);
+        return;
+      }
+      setState(() {
+        _course = saved.value;
+        _savedAt = saved.savedAt;
+      });
+      _refreshBoard();
+      unawaited(_readRoute());
     }
   }
 
@@ -1556,11 +1763,16 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
   @override
   void initState() {
     super.initState();
-    if (_course == null) {
-      if (!_courseFailed) _loadCourse();
+    final given = _course;
+    if (given == null) {
+      _loadCourse();
       return;
     }
+    // Handed the course whole (from its park's page): keep it for next time
+    // the course is opened by id with no signal.
+    unawaited(_cache.saveCourse(given));
     _refreshBoard();
+    unawaited(_readRoute());
   }
 
   /// Bumped by every board read; a read that lands after a newer one began
@@ -1717,6 +1929,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       api: api,
       course: _c,
       routeId: routeId,
+      loaded: _route,
+      cache: _cache,
       busy: (v) {
         if (mounted) setState(() => _loadingRun = v);
       },
@@ -1901,6 +2115,14 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                   ),
                   badges: pills,
                 ),
+                if (_savedAt case final at?) ...[
+                  const SizedBox(height: 12),
+                  ParkSavedCopyNote(
+                    savedAt: at,
+                    refreshing: _refreshing,
+                    onRefresh: _refresh,
+                  ),
+                ],
                 if (widget.api case final api?) ...[
                   const SizedBox(height: 12),
                   ParkPartOf(api: api, parkId: park.id),

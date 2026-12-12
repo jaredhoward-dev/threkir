@@ -25,6 +25,7 @@ import 'package:ui_kit/ui_kit.dart' show EmptyState;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
+import '../lib/park_course_cache.dart';
 import '../lib/screens/run_screen.dart' show RunScreen, runRecordingActive;
 import '../lib/park_courses.dart' show BoardPeriod;
 import '../lib/screens/park_course_map_screen.dart';
@@ -301,11 +302,18 @@ class _ParksApi extends ApiClient {
   @override
   String? get userId => viewer;
 
+  /// Every course route read, in order.
+  final List<String> routeReads = [];
+
+  /// Every later course route read fails, as with no signal.
+  bool offline = false;
+
   @override
   Future<({cm.Route? route, String? ownerId})> fetchRouteById(
     String routeId,
   ) async {
-    if (failRoute) throw StateError('route network down');
+    routeReads.add(routeId);
+    if (failRoute || offline) throw StateError('route network down');
     return (
       route: cm.Route(
         id: routeId,
@@ -349,8 +357,10 @@ class _ParksApi extends ApiClient {
   }
 
   @override
-  Future<List<ParkCourseListing>> fetchParkCourses(String parkId) async =>
-      courses;
+  Future<List<ParkCourseListing>> fetchParkCourses(String parkId) async {
+    if (offline) throw StateError('park courses network down');
+    return courses;
+  }
 
   /// Every id [fetchParkCourseById] was asked for, in order.
   final List<String> courseByIdReads = [];
@@ -363,7 +373,7 @@ class _ParksApi extends ApiClient {
     String courseId,
   ) async {
     courseByIdReads.add(courseId);
-    if (failCourseById) throw StateError('course network down');
+    if (failCourseById || offline) throw StateError('course network down');
     for (final c in courses) {
       if (c.course.id == courseId) {
         return (park: _park(id: c.course.parkId, name: 'Deep Run Park'), course: c);
@@ -476,6 +486,54 @@ class _SlowAllTimeApi extends _ParksApi {
     if (season == null) await allTime.future;
     return board;
   }
+}
+
+/// The phone's copy of parks, courses and routes, kept in memory so a test
+/// can fill it, read it and look at what the screens saved.
+class _MemoryCache extends ParkCourseCache {
+  final parks = <String, SavedCopy<List<ParkCourseListing>>>{};
+  final courses = <String, SavedCopy<ParkCourseListing>>{};
+  final routes = <String, ({cm.Route route, List<Waypoint> waypoints})>{};
+
+  @override
+  Future<void> saveParkCourses(
+    String parkId,
+    List<ParkCourseListing> list, {
+    DateTime? now,
+  }) async {
+    parks[parkId] = (value: list, savedAt: now ?? DateTime(2026, 11, 2));
+  }
+
+  @override
+  Future<SavedCopy<List<ParkCourseListing>>?> readParkCourses(
+    String parkId,
+  ) async => parks[parkId];
+
+  @override
+  Future<void> saveCourse(ParkCourseListing course, {DateTime? now}) async {
+    courses[course.course.id] = (
+      value: course,
+      savedAt: now ?? DateTime(2026, 11, 2),
+    );
+  }
+
+  @override
+  Future<SavedCopy<ParkCourseListing>?> readCourse(String courseId) async =>
+      courses[courseId];
+
+  @override
+  Future<void> saveRoute(
+    cm.Route route,
+    List<Waypoint> waypoints, {
+    DateTime? now,
+  }) async {
+    routes[route.id] = (route: route, waypoints: waypoints);
+  }
+
+  @override
+  Future<({cm.Route route, List<Waypoint> waypoints})?> readRoute(
+    String routeId,
+  ) async => routes[routeId];
 }
 
 Widget _host(Widget child, {double textScale = 1}) => MaterialApp(
@@ -595,6 +653,9 @@ Position _fix(double lat, double lng) => Position(
 
 void main() {
   setUpAll(_ensureEnvironment);
+  // Every screen here keeps what it loaded; in memory, so no test reads
+  // another's copy or waits on the disk.
+  setUp(() => ParkCourseCache.instance = _MemoryCache());
 
   group('ListCard surfaces at the worst case', () {
     worstCaseTestWidgets('the parks map', (tester, locale) async {
@@ -2445,6 +2506,208 @@ void main() {
     });
   });
 
+  group('saved copies with no signal (#1584)', () {
+    testWidgets(
+      'a course viewed before opens from the saved copy, says so, and '
+      'Refresh reads it again once there is signal',
+      (tester) async {
+        tallView(tester);
+        final cache = _MemoryCache();
+        final course = _course(id: 'c1', name: 'Lake Loop');
+        await cache.saveCourse(course, now: DateTime(2026, 11, 2, 9));
+        final api = _ParksApi(courses: [course])..offline = true;
+        await tester.pumpWidget(
+          _host(
+            ParkCourseScreen.byId(
+              api: api,
+              listing: _park(id: 'p1', name: 'Deep Run Park'),
+              courseId: 'c1',
+              cache: cache,
+            ),
+          ),
+        );
+        await _settle(tester);
+        expect(find.byKey(const Key('park-course-read-failed')), findsNothing);
+        expect(find.byKey(const Key('course-ends')), findsOneWidget);
+        expect(find.byKey(const Key('park-saved-copy')), findsOneWidget);
+        expect(
+          find.text(
+            'Saved copy from Nov 2, 2026. No connection, so it may be '
+            'out of date.',
+          ),
+          findsOneWidget,
+        );
+        api.offline = false;
+        await tester.tap(find.byKey(const Key('park-saved-copy-refresh')));
+        await _settle(tester);
+        expect(api.courseByIdReads, ['c1', 'c1']);
+        expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+        await _unmount(tester);
+      },
+    );
+
+    testWidgets('a course never viewed still says it could not load', (
+      tester,
+    ) async {
+      tallView(tester);
+      final api = _ParksApi(courses: [_course(id: 'c1')])..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            courseId: 'c1',
+            cache: _MemoryCache(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-course-read-failed')), findsOneWidget);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+      await _unmount(tester);
+    });
+
+    testWidgets(
+      'a course page keeps its course and its route, and Run this course '
+      'loads the route already here with no signal',
+      (tester) async {
+        tallView(tester);
+        addTearDown(() => pendingArmRunWithRoute.value = null);
+        final cache = _MemoryCache();
+        final course = _course(id: 'c1', routeId: 'route-1');
+        final api = _ParksApi(courses: [course]);
+        await tester.pumpWidget(
+          _host(
+            ParkCourseScreen(
+              api: api,
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: course,
+              cache: cache,
+            ),
+          ),
+        );
+        await _settle(tester);
+        expect(api.routeReads, ['route-1']);
+        expect(cache.courses.keys, ['c1']);
+        expect(cache.routes.keys, ['route-1']);
+        // The signal goes; the route read when the page opened still runs.
+        api.offline = true;
+        await tester.tap(find.byKey(const Key('park-course-run')));
+        await _settle(tester);
+        expect(api.routeReads, ['route-1']);
+        expect(pendingArmRunWithRoute.value?.id, 'route-1');
+        expect(pendingArmRunWithRoute.value?.waypoints.map((w) => w.lat), [
+          37.0,
+          37.01,
+        ]);
+        expect(
+          find.text(
+            "Couldn't load this course. Check your connection and try again.",
+          ),
+          findsNothing,
+        );
+        await _unmount(tester);
+      },
+    );
+
+    testWidgets('a course opened from its saved copy runs on its saved route', (
+      tester,
+    ) async {
+      tallView(tester);
+      addTearDown(() => pendingArmRunWithRoute.value = null);
+      final cache = _MemoryCache();
+      final course = _course(id: 'c1', routeId: 'route-1');
+      await cache.saveCourse(course);
+      await cache.saveRoute(
+        cm.Route(
+          id: 'route-1',
+          name: 'Lake Loop',
+          waypoints: const [
+            Waypoint(lat: 37.0, lng: -77.0),
+            Waypoint(lat: 37.02, lng: -77.0),
+          ],
+          distanceMetres: 1100,
+        ),
+        const [
+          Waypoint(lat: 37.0, lng: -77.0),
+          Waypoint(lat: 37.02, lng: -77.0),
+        ],
+      );
+      final api = _ParksApi(courses: [course])..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkCourseScreen.byId(
+            api: api,
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            courseId: 'c1',
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsOneWidget);
+      await tester.tap(find.byKey(const Key('park-course-run')));
+      await _settle(tester);
+      expect(pendingArmRunWithRoute.value?.id, 'route-1');
+      expect(pendingArmRunWithRoute.value?.waypoints.map((w) => w.lat), [
+        37.0,
+        37.02,
+      ]);
+      await _unmount(tester);
+    });
+
+    testWidgets('a park viewed before opens from the saved copy and says so', (
+      tester,
+    ) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      await cache.saveParkCourses('p1', [
+        _course(id: 'c1', name: 'Lake Loop'),
+      ], now: DateTime(2026, 11, 2, 9));
+      final api = _ParksApi(
+        courses: [_course(id: 'c1', name: 'Lake Loop')],
+      )..offline = true;
+      await tester.pumpWidget(
+        _host(
+          ParkScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.text("Couldn't load park courses."), findsNothing);
+      expect(find.byKey(const Key('park-saved-copy')), findsOneWidget);
+      expect(find.byKey(const ValueKey('park-course-c1')), findsOneWidget);
+      // Refresh with signal back: the server's list, and no note.
+      api.offline = false;
+      await tester.tap(find.byKey(const Key('park-saved-copy-refresh')));
+      await _settle(tester);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+      await _unmount(tester);
+    });
+
+    testWidgets('a park page keeps the courses it loaded', (tester) async {
+      tallView(tester);
+      final cache = _MemoryCache();
+      final api = _ParksApi(courses: [_course(id: 'c1')]);
+      await tester.pumpWidget(
+        _host(
+          ParkScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Deep Run Park'),
+            cache: cache,
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(cache.parks['p1']?.value.map((c) => c.course.id), ['c1']);
+      expect(find.byKey(const Key('park-saved-copy')), findsNothing);
+      await _unmount(tester);
+    });
+  });
+
   group('ParkCourseScreen', () {
     testWidgets(
         'opened by id from a list row, it reads its own course whole before '
@@ -4115,10 +4378,13 @@ void main() {
         ),
       );
       await _settle(tester);
+      // The page reads the route once on opening (#1584); the press reads
+      // nothing more.
+      final readsBefore = api.routeReads.length;
       await tester.tap(find.byKey(const Key('park-course-run')));
       await _settle(tester);
       expect(pendingArmRunWithRoute.value, isNull);
-      expect(api.clippedRoutes, isEmpty);
+      expect(api.routeReads, hasLength(readsBefore));
       expect(
         find.text(
             "Finish the run you're recording first, then load this course."),

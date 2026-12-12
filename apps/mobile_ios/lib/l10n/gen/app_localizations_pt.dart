@@ -22890,6 +22890,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksLoadFailed => 'Não foi possível carregar os percursos.';
 
   @override
+  String parksSavedCopy(String date) {
+    return 'Cópia guardada em $date. Sem ligação, por isso pode estar desatualizada.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Atualizar';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Continua sem ligação. A mostrar a cópia guardada.';
+
+  @override
   String get parksCoursesFailed =>
       'Não foi possível carregar os percursos, por isso não são contados nem encontrados na pesquisa.';
 
@@ -48576,6 +48588,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksLoadFailed => 'Não foi possível carregar os percursos.';
+
+  @override
+  String parksSavedCopy(String date) {
+    return 'Cópia salva em $date. Sem conexão, então pode estar desatualizada.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Atualizar';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Ainda sem conexão. Mostrando a cópia salva.';
 
   @override
   String get parksCoursesFailed =>
