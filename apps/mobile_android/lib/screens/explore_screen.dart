@@ -969,7 +969,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// The glyph a layer's pins and rows carry beside its colour, where the
   /// colour alone would be the only thing telling two layers apart.
   IconData? _layerGlyph(MapLayerId id) => switch (id) {
-        MapLayerId.races => Icons.flag,
+        MapLayerId.races => Icons.flag_outlined,
         _ => null,
       };
 
@@ -1501,7 +1501,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           FilledButton.icon(
             key: const ValueKey('explore-card-open-race'),
             onPressed: () => _openItem(item),
-            icon: const Icon(Icons.flag),
+            icon: const Icon(Icons.flag_outlined),
             label: Text(l10n.exploreOpenRace),
           ),
           OutlinedButton(
