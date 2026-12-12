@@ -6838,6 +6838,15 @@
       }
     }
   },
+  "exploreRaceCount": "{count, plural, one{{count} race} other{{count} races}}",
+  "@exploreRaceCount": {
+    "description": "Screen-reader label of a bubble of race pins on the Explore map.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "heatmapNoRoutesHere": "No routes here",
   "@heatmapNoRoutesHere": {
     "description": "Pill text shown when no routes are in view on the heatmap"
@@ -32169,6 +32178,14 @@
   "@exploreLayerRoutes":   {
     "description": "Explore layer switch: public routes."
   },
+  "exploreLayerRaces": "Races",
+  "@exploreLayerRaces": {
+    "description": "Explore layer switch: upcoming races."
+  },
+  "exploreTagRace": "Race",
+  "@exploreTagRace": {
+    "description": "Names a race pin or row on the Explore map for a screen reader, beside the race's name."
+  },
   "exploreLayerSegments": "Segments",
   "@exploreLayerSegments":   {
     "description": "Explore layer switch: the segment catalogue."
@@ -32180,6 +32197,22 @@
   "exploreShowOnMap": "Show on the map",
   "@exploreShowOnMap":   {
     "description": "Heading over the layer switches at the top of the Explore Filters sheet."
+  },
+  "exploreLayerRoutesNote": "Public routes runners shared",
+  "@exploreLayerRoutesNote": {
+    "description": "One-line note under the Routes layer switch in the Explore Filters sheet."
+  },
+  "exploreLayerParksNote": "Timed courses with season boards",
+  "@exploreLayerParksNote": {
+    "description": "One-line note under the Park courses layer switch in the Explore Filters sheet."
+  },
+  "exploreLayerRacesNote": "Upcoming races with a location",
+  "@exploreLayerRacesNote": {
+    "description": "One-line note under the Races layer switch in the Explore Filters sheet."
+  },
+  "exploreLayerSegmentsNote": "Timed stretches with leaderboards",
+  "@exploreLayerSegmentsNote": {
+    "description": "One-line note under the Segments layer switch in the Explore Filters sheet."
   },
   "exploreInView": "{count, plural, one {{count} in view} other {{count} in view}}",
   "@exploreInView":   {
@@ -32218,6 +32251,10 @@
   "@exploreNearestPark":   {
     "description": "Explore empty view: label over the closest park's name."
   },
+  "exploreNearestRace": "Nearest race",
+  "@exploreNearestRace": {
+    "description": "Explore empty view: label over the closest upcoming race's name."
+  },
   "exploreNearestSegment": "Nearest segment",
   "@exploreNearestSegment":   {
     "description": "Explore empty view: label over the closest segment's name."
@@ -32237,6 +32274,14 @@
   "exploreOpenSegment": "Open segment",
   "@exploreOpenSegment":   {
     "description": "Action on a segment's card on the Explore map."
+  },
+  "exploreOpenRace": "Race page",
+  "@exploreOpenRace": {
+    "description": "Action on a race's card on the Explore map: opens the race."
+  },
+  "exploreZoomTo": "Zoom to it",
+  "@exploreZoomTo": {
+    "description": "Second action on a race's card on the Explore map: moves the map close in on the race."
   },
   "exploreWhichPark": "Which park?",
   "@exploreWhichPark":   {
@@ -32316,6 +32361,10 @@
   "exploreMapWhichRoute": "Which route?",
   "@exploreMapWhichRoute": {
     "description": "Title of the list shown when a map tap hits several routes."
+  },
+  "exploreMapWhichRace": "Which race?",
+  "@exploreMapWhichRace": {
+    "description": "Title of the list shown when a map tap hits several races."
   },
   "exploreMapWhichSegment": "Which segment?",
   "@exploreMapWhichSegment": {

@@ -5274,6 +5274,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String exploreRaceCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count races',
+      one: '$count race',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get heatmapNoRoutesHere => 'No routes here';
 
   @override
@@ -24762,6 +24773,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreLayerRoutes => 'Routes';
 
   @override
+  String get exploreLayerRaces => 'Races';
+
+  @override
+  String get exploreTagRace => 'Race';
+
+  @override
   String get exploreLayerSegments => 'Segments';
 
   @override
@@ -24769,6 +24786,18 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exploreShowOnMap => 'Show on the map';
+
+  @override
+  String get exploreLayerRoutesNote => 'Public routes runners shared';
+
+  @override
+  String get exploreLayerParksNote => 'Timed courses with season boards';
+
+  @override
+  String get exploreLayerRacesNote => 'Upcoming races with a location';
+
+  @override
+  String get exploreLayerSegmentsNote => 'Timed stretches with leaderboards';
 
   @override
   String exploreInView(int count) {
@@ -24805,6 +24834,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreNearestPark => 'Nearest park';
 
   @override
+  String get exploreNearestRace => 'Nearest race';
+
+  @override
   String get exploreNearestSegment => 'Nearest segment';
 
   @override
@@ -24818,6 +24850,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exploreOpenSegment => 'Open segment';
+
+  @override
+  String get exploreOpenRace => 'Race page';
+
+  @override
+  String get exploreZoomTo => 'Zoom to it';
 
   @override
   String get exploreWhichPark => 'Which park?';
@@ -24884,6 +24922,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exploreMapWhichRoute => 'Which route?';
+
+  @override
+  String get exploreMapWhichRace => 'Which race?';
 
   @override
   String get exploreMapWhichSegment => 'Which segment?';
