@@ -38772,6 +38772,48 @@ abstract class AppLocalizations {
   /// **'Upcoming races with a location'**
   String get exploreLayerRacesNote;
 
+  /// Name of the club events layer switch in the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Club events'**
+  String get exploreLayerEvents;
+
+  /// One-line note under the club events layer switch in the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Public club runs, pinned at the club'**
+  String get exploreLayerEventsNote;
+
+  /// Screen-reader tag after a club's name on its club events pin on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'Club events'**
+  String get exploreTagEvents;
+
+  /// How many upcoming public events a club pin on the Explore map holds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} event} other{{count} events}}'**
+  String exploreEventCount(int count);
+
+  /// When a club's soonest upcoming event on the Explore map starts; when is a formatted date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {when}'**
+  String exploreEventNext(String when);
+
+  /// Title of the picker listing the clubs under one bubble of club event pins on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'Which club?'**
+  String get exploreWhichClub;
+
+  /// Screen-reader label of a bubble of club event pins on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} club} other{{count} clubs}}'**
+  String exploreClubCount(int count);
+
   /// One-line note under the Segments layer switch in the Explore Filters sheet.
   ///
   /// In en, this message translates to:

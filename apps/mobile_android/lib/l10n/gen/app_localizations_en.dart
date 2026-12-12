@@ -24800,6 +24800,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreLayerRacesNote => 'Upcoming races with a location';
 
   @override
+  String get exploreLayerEvents => 'Club events';
+
+  @override
+  String get exploreLayerEventsNote => 'Public club runs, pinned at the club';
+
+  @override
+  String get exploreTagEvents => 'Club events';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count events',
+      one: '$count event',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Next: $when';
+  }
+
+  @override
+  String get exploreWhichClub => 'Which club?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clubs',
+      one: '$count club',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exploreLayerSegmentsNote => 'Timed stretches with leaderboards';
 
   @override

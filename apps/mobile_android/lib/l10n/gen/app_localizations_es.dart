@@ -25062,6 +25062,46 @@ class AppLocalizationsEs extends AppLocalizations {
   String get exploreLayerRacesNote => 'Próximas carreras con ubicación';
 
   @override
+  String get exploreLayerEvents => 'Eventos de clubes';
+
+  @override
+  String get exploreLayerEventsNote =>
+      'Quedadas públicas de clubes, en el punto del club';
+
+  @override
+  String get exploreTagEvents => 'Eventos del club';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eventos',
+      one: '$count evento',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Próximo: $when';
+  }
+
+  @override
+  String get exploreWhichClub => '¿Qué club?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clubes',
+      one: '$count club',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exploreLayerSegmentsNote =>
       'Tramos cronometrados con clasificaciones';
 
