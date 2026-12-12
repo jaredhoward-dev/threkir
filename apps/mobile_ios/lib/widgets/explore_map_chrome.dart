@@ -14,7 +14,7 @@ import 'package:ui_kit/ui_kit.dart'
         SheetScaffold;
 
 import '../catalogue_browse.dart' show fold;
-import '../explore_viewport.dart' show ExplorePin, ExploreSort;
+import '../explore_viewport.dart' show ExplorePin;
 import '../fab_clearance.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../routes_views.dart';
@@ -759,14 +759,6 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
     );
   }
 }
-
-/// The sort chip's choices on a list of routes in view.
-String exploreSortLabel(AppLocalizations l10n, ExploreSort sort) =>
-    switch (sort) {
-      ExploreSort.nearest => l10n.exploreMapSortNearest,
-      ExploreSort.mostRun => l10n.exploreRoutesSortMostRun,
-      ExploreSort.name => l10n.exploreMapSortName,
-    };
 
 /// The "on the map" list as a page of its own (decisions § 2611): what is in
 /// the map's view, with a sort chip, Filters and a search that narrows it by

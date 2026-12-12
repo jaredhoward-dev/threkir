@@ -5187,16 +5187,7 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesTitle => 'Explorer les itinéraires';
-
-  @override
   String get exploreRoutesModeNearMe => 'À proximité';
-
-  @override
-  String get exploreRoutesSearchHint => 'Rechercher des itinéraires par nom…';
-
-  @override
-  String get exploreRoutesFeatured => 'En vedette';
 
   @override
   String get exploreRoutesTimeout =>
@@ -5226,10 +5217,6 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get exploreRoutesEmptyNoMatch =>
       'Aucun itinéraire ne correspond à votre recherche';
-
-  @override
-  String get exploreRoutesSignInToExplore =>
-      'Connectez-vous pour explorer les itinéraires partagés par d\'autres.';
 
   @override
   String get exploreRoutesLocationOff =>
@@ -5264,9 +5251,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreRoutesSurfaceMixed => 'Mixte';
-
-  @override
-  String get exploreRoutesSortMostRun => 'Les plus parcourus';
 
   @override
   String get exploreRoutesSortNewest => 'Plus récents';
@@ -25286,17 +25270,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreMapBackToMap => 'Retour à la carte';
 
   @override
-  String exploreMapListRoutes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count itinéraires',
-      one: '$count itinéraire',
-    );
-    return 'Liste · $_temp0';
-  }
-
-  @override
   String exploreMapListSegments(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -25308,9 +25281,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get exploreMapListRoutesTitle => 'Itinéraires sur la carte';
-
-  @override
   String get exploreMapListSegmentsTitle => 'Segments sur la carte';
 
   @override
@@ -25318,12 +25288,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreMapSortLabel => 'Trier';
-
-  @override
-  String get exploreMapSortNearest => 'Les plus proches d\'abord';
-
-  @override
-  String get exploreMapSortName => 'A–Z';
 
   @override
   String get exploreMapOfficialCourse => 'Parcours officiel';
@@ -25336,9 +25300,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreMapWhichSegment => 'Quel segment ?';
-
-  @override
-  String get exploreMapEmptyRoutes => 'Aucun itinéraire ici';
 
   @override
   String get exploreMapEmptyRoutesHint =>
