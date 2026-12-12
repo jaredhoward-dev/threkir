@@ -945,7 +945,14 @@ test('computeGlobalSegmentEffortsForRun reads candidates by extent and stamps th
 	assert.ok(start >= 0, 'Could not locate computeGlobalSegmentEffortsForRun — rename?');
 	const next = source.indexOf('\nexport ', start + 1);
 	const body = source.slice(start, next > start ? next : undefined);
-	assert.match(body, /await fetchGlobalSegmentsInBbox\(extent\)/, 'candidates must come from the bbox lookup');
+	assert.match(body, /fetchGlobalSegmentsInBbox\(extent\)/, 'candidates must come from the bbox lookup');
+	// Decisions § 2944: a course line that moved further from the track than
+	// the pad reaches left the run's effort on it outside the candidates, so
+	// the pass never removed it. The segments the run holds an effort on join
+	// the candidates; a failed read of them fails the pass (the step list in
+	// the next test).
+	assert.match(body, /fetchGlobalSegmentsHeldByRun\(input\.run_id\)/, 'the held segments are read');
+	assert.match(body, /const segments = withHeldSegments\(near\.segments, held\.segments\)/);
 	assert.doesNotMatch(body, /fetchGlobalSegmentsWithError\(/, 'no whole-catalogue fetch in the scorer');
 	assert.match(
 		body,
@@ -960,6 +967,7 @@ test('computeGlobalSegmentEffortsForRun reads candidates by extent and stamps th
 	);
 	assert.match(lookup, /p_pad_m: GLOBAL_SEGMENT_CANDIDATE_PAD_M/);
 	assert.match(lookup, /p_limit: GLOBAL_SEGMENT_CANDIDATE_LIMIT/);
+	assert.match(lookup, /rpc\('global_segments_held_by_run', \{ p_run_id: runId \}/);
 });
 
 test('computeGlobalSegmentEffortsForRun says when a pass failed, and run detail hears it even on a throw', () => {
@@ -990,7 +998,7 @@ test('computeGlobalSegmentEffortsForRun says when a pass failed, and run detail 
 	);
 	const steps = [
 		"scoringEnd({ at: 'run_read', error: runErr, found: readRow != null })",
-		"scoringEnd({ at: 'candidates_read', error: candidatesError })",
+		"scoringEnd({ at: 'candidates_read', error: near.error ?? held.error })",
 		"scoringEnd({ at: 'checkpoints_read', unreadable: readCheckpoints === null })",
 		"scoringEnd({ at: 'stored_read', error: storedErr })",
 		"scoringEnd({ at: 'stale_delete', error })",

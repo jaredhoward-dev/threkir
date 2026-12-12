@@ -74,6 +74,20 @@ export const GLOBAL_SEGMENT_CANDIDATE_LIMIT = 1000;
 /// same figure as CANDIDATE_PAD_M in the `segment-match` Edge Function.
 export const GLOBAL_SEGMENT_CANDIDATE_PAD_M = 50;
 
+/// The candidates one scoring pass judges: the segments near the track's
+/// extent, and every segment the run already holds an effort on
+/// (`global_segments_held_by_run`, decisions § 2944), once each, ordered by id
+/// as both lookups are. A course line can move further from the track than
+/// the pad reaches; its stored effort is then judged against the new line and
+/// removed when the new line no longer times it. The same rule as
+/// `withHeldSegments` in the `segment-match` Edge Function.
+export function withHeldSegments<T extends { id: string }>(near: readonly T[], held: readonly T[]): T[] {
+	const byId = new Map<string, T>();
+	for (const row of near) byId.set(row.id, row);
+	for (const row of held) if (!byId.has(row.id)) byId.set(row.id, row);
+	return [...byId.values()].sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+}
+
 /// The `runs.metadata.global_segments_scored_count` stamp: the number
 /// of active `global_segments` a run's catalogue efforts were last
 /// computed against. Lets the run-detail backfill skip the expensive
