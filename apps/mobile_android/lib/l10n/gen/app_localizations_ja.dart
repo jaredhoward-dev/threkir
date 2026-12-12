@@ -5027,6 +5027,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runHeatmapRetry => '再試行';
 
   @override
+  String get runHeatmapShowAll => 'すべてのラン';
+
+  @override
   String get runHeatmapLegendTitle => 'あなたのヒートマップ';
 
   @override
@@ -16143,6 +16146,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get badgesParkCollection100Desc => '公園コレクションのすべての公園で公園コースを完走';
 
   @override
+  String get badgesParkLocal1Label => '近所の公園';
+
+  @override
+  String get badgesParkLocal1Desc => '保存した場所の近くで公園コースを完走';
+
+  @override
+  String get badgesParkLocal3Label => '近所の公園3か所';
+
+  @override
+  String get badgesParkLocal3Desc => '保存した場所の近くの3つの公園で公園コースを完走';
+
+  @override
+  String get badgesParkLocal5Label => '近所の公園5か所';
+
+  @override
+  String get badgesParkLocal5Desc => '保存した場所の近くの5つの公園で公園コースを完走';
+
+  @override
   String get racePredictorTitle => 'レースタイム予測';
 
   @override
@@ -21294,6 +21315,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksLoadFailed => '公園コースを読み込めませんでした。';
 
   @override
+  String parksSavedCopy(String date) {
+    return '$dateに保存したコピーです。接続がないため、最新ではない可能性があります。';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => '更新';
+
+  @override
+  String get parksSavedCopyStillOffline => 'まだ接続がありません。保存したコピーを表示しています。';
+
+  @override
   String get parksCoursesFailed => 'コースを読み込めなかったため、コース数の表示とコース名での検索ができません。';
 
   @override
@@ -23359,6 +23391,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreLayerRacesNote => '開催地のある今後のレース';
 
   @override
+  String get exploreLayerEvents => 'クラブのイベント';
+
+  @override
+  String get exploreLayerEventsNote => '公開のクラブ練習会。クラブの場所に表示';
+
+  @override
+  String get exploreTagEvents => 'クラブのイベント';
+
+  @override
+  String exploreEventCount(int count) {
+    return '$count件のイベント';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return '次回：$when';
+  }
+
+  @override
+  String get exploreWhichClub => 'どのクラブですか？';
+
+  @override
+  String exploreClubCount(int count) {
+    return '$count件のクラブ';
+  }
+
+  @override
   String get exploreLayerSegmentsNote => 'ランキング付きの計測区間';
 
   @override
@@ -23396,6 +23455,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreNearestRace => '最も近いレース';
+
+  @override
+  String get exploreNearestEvent => '最も近いクラブのイベント';
 
   @override
   String get exploreNearestSegment => '最も近いセグメント';
@@ -23893,6 +23955,35 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get collectionsNearParksFailed => '公園を読み込めませんでした。';
+
+  @override
+  String get collectionsSavedPlaceSave => 'この場所を保存';
+
+  @override
+  String get collectionsSavedPlaceUseUnnamed => '保存した場所を使う';
+
+  @override
+  String get collectionsSavedPlaceUseDevice => '現在地を使う';
+
+  @override
+  String get collectionsSavedPlaceFromUnnamed => '保存した場所から';
+
+  @override
+  String get collectionsSavedPlaceForget => '保存した場所を削除';
+
+  @override
+  String get collectionsSavedPlaceNote =>
+      '保存した場所は約1 kmの精度でアカウントに保存され、あなただけが見られます。近所の公園バッジはその周辺の公園を数えます。';
+
+  @override
+  String get collectionsSavedPlaceSaved => '場所を保存しました。';
+
+  @override
+  String get collectionsSavedPlaceSaveFailed => '場所を保存できませんでした。もう一度お試しください。';
+
+  @override
+  String get collectionsSavedPlaceForgetFailed =>
+      '保存した場所を削除できませんでした。もう一度お試しください。';
 
   @override
   String get exploreShowAllParks => 'すべての公園を表示';

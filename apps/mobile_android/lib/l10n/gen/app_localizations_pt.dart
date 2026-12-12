@@ -5471,6 +5471,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runHeatmapRetry => 'Tentar novamente';
 
   @override
+  String get runHeatmapShowAll => 'Todas as minhas corridas';
+
+  @override
   String get runHeatmapLegendTitle => 'O seu mapa de calor';
 
   @override
@@ -17382,6 +17385,27 @@ class AppLocalizationsPt extends AppLocalizations {
       'Correu um percurso de parque em todos os parques de uma coleção';
 
   @override
+  String get badgesParkLocal1Label => 'Parque da zona';
+
+  @override
+  String get badgesParkLocal1Desc =>
+      'Correu um percurso de parque perto do seu local guardado';
+
+  @override
+  String get badgesParkLocal3Label => 'Três parques da zona';
+
+  @override
+  String get badgesParkLocal3Desc =>
+      'Correu percursos de parque em 3 parques perto do seu local guardado';
+
+  @override
+  String get badgesParkLocal5Label => 'Cinco parques da zona';
+
+  @override
+  String get badgesParkLocal5Desc =>
+      'Correu percursos de parque em 5 parques perto do seu local guardado';
+
+  @override
   String get racePredictorTitle => 'Previsão de tempo de prova';
 
   @override
@@ -22890,6 +22914,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksLoadFailed => 'Não foi possível carregar os percursos.';
 
   @override
+  String parksSavedCopy(String date) {
+    return 'Cópia guardada em $date. Sem ligação, por isso pode estar desatualizada.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Atualizar';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Continua sem ligação. A mostrar a cópia guardada.';
+
+  @override
   String get parksCoursesFailed =>
       'Não foi possível carregar os percursos, por isso não são contados nem encontrados na pesquisa.';
 
@@ -25085,6 +25121,46 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreLayerRacesNote => 'Próximas corridas com local';
 
   @override
+  String get exploreLayerEvents => 'Eventos de clubes';
+
+  @override
+  String get exploreLayerEventsNote =>
+      'Treinos públicos de clubes, no local do clube';
+
+  @override
+  String get exploreTagEvents => 'Eventos do clube';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eventos',
+      one: '$count evento',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Próximo: $when';
+  }
+
+  @override
+  String get exploreWhichClub => 'Qual clube?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clubes',
+      one: '$count clube',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exploreLayerSegmentsNote =>
       'Troços cronometrados com classificações';
 
@@ -25124,6 +25200,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get exploreNearestRace => 'Corrida mais próxima';
+
+  @override
+  String get exploreNearestEvent => 'Evento de clube mais próximo';
 
   @override
   String get exploreNearestSegment => 'Segmento mais próximo';
@@ -25684,6 +25763,37 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get collectionsNearParksFailed =>
       'Não foi possível carregar os parques.';
+
+  @override
+  String get collectionsSavedPlaceSave => 'Guardar este local';
+
+  @override
+  String get collectionsSavedPlaceUseUnnamed => 'Usar o meu local guardado';
+
+  @override
+  String get collectionsSavedPlaceUseDevice => 'Usar a minha localização';
+
+  @override
+  String get collectionsSavedPlaceFromUnnamed =>
+      'A partir do seu local guardado';
+
+  @override
+  String get collectionsSavedPlaceForget => 'Esquecer o local guardado';
+
+  @override
+  String get collectionsSavedPlaceNote =>
+      'Um local guardado fica na sua conta com precisão de cerca de 1 km, e só pode ser visto por si. As medalhas de parques da zona contam os parques perto dele.';
+
+  @override
+  String get collectionsSavedPlaceSaved => 'Local guardado.';
+
+  @override
+  String get collectionsSavedPlaceSaveFailed =>
+      'Não foi possível guardar o local. Tente novamente.';
+
+  @override
+  String get collectionsSavedPlaceForgetFailed =>
+      'Não foi possível esquecer o local guardado. Tente novamente.';
 
   @override
   String get exploreShowAllParks => 'Mostrar todos os parques';
@@ -31174,6 +31284,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runHeatmapRetry => 'Tentar novamente';
+
+  @override
+  String get runHeatmapShowAll => 'Todas as minhas corridas';
 
   @override
   String get runHeatmapLegendTitle => 'Seu mapa de calor';
@@ -43071,6 +43184,27 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Correu um percurso de parque em todos os parques de uma coleção';
 
   @override
+  String get badgesParkLocal1Label => 'Parque do bairro';
+
+  @override
+  String get badgesParkLocal1Desc =>
+      'Correu um percurso de parque perto do seu local salvo';
+
+  @override
+  String get badgesParkLocal3Label => 'Três parques do bairro';
+
+  @override
+  String get badgesParkLocal3Desc =>
+      'Correu percursos de parque em 3 parques perto do seu local salvo';
+
+  @override
+  String get badgesParkLocal5Label => 'Cinco parques do bairro';
+
+  @override
+  String get badgesParkLocal5Desc =>
+      'Correu percursos de parque em 5 parques perto do seu local salvo';
+
+  @override
   String get racePredictorTitle => 'Previsão de tempo de prova';
 
   @override
@@ -48578,6 +48712,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get parksLoadFailed => 'Não foi possível carregar os percursos.';
 
   @override
+  String parksSavedCopy(String date) {
+    return 'Cópia salva em $date. Sem conexão, então pode estar desatualizada.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Atualizar';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Ainda sem conexão. Mostrando a cópia salva.';
+
+  @override
   String get parksCoursesFailed =>
       'Não foi possível carregar os percursos, então eles não são contados nem encontrados na busca.';
 
@@ -50771,6 +50917,46 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreLayerRacesNote => 'Próximas corridas com local';
 
   @override
+  String get exploreLayerEvents => 'Eventos de clubes';
+
+  @override
+  String get exploreLayerEventsNote =>
+      'Treinos públicos de clubes, no local do clube';
+
+  @override
+  String get exploreTagEvents => 'Eventos do clube';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count eventos',
+      one: '$count evento',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Próximo: $when';
+  }
+
+  @override
+  String get exploreWhichClub => 'Qual clube?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clubes',
+      one: '$count clube',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exploreLayerSegmentsNote => 'Trechos cronometrados com rankings';
 
   @override
@@ -50809,6 +50995,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get exploreNearestRace => 'Corrida mais próxima';
+
+  @override
+  String get exploreNearestEvent => 'Evento de clube mais próximo';
 
   @override
   String get exploreNearestSegment => 'Segmento mais próximo';
@@ -51369,6 +51558,36 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get collectionsNearParksFailed =>
       'Não foi possível carregar os parques.';
+
+  @override
+  String get collectionsSavedPlaceSave => 'Salvar este local';
+
+  @override
+  String get collectionsSavedPlaceUseUnnamed => 'Usar meu local salvo';
+
+  @override
+  String get collectionsSavedPlaceUseDevice => 'Usar minha localização';
+
+  @override
+  String get collectionsSavedPlaceFromUnnamed => 'A partir do seu local salvo';
+
+  @override
+  String get collectionsSavedPlaceForget => 'Esquecer o local salvo';
+
+  @override
+  String get collectionsSavedPlaceNote =>
+      'Um local salvo fica na sua conta com precisão de cerca de 1 km, e só você pode vê-lo. As medalhas de parques do bairro contam os parques perto dele.';
+
+  @override
+  String get collectionsSavedPlaceSaved => 'Local salvo.';
+
+  @override
+  String get collectionsSavedPlaceSaveFailed =>
+      'Não foi possível salvar o local. Tente novamente.';
+
+  @override
+  String get collectionsSavedPlaceForgetFailed =>
+      'Não foi possível esquecer o local salvo. Tente novamente.';
 
   @override
   String get exploreShowAllParks => 'Mostrar todos os parques';

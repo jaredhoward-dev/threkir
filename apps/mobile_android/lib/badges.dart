@@ -125,6 +125,11 @@ class BadgeInput {
   /// slug. One award per collection: its badge_key is `park_collection:<slug>`.
   final Map<String, double> parkCollectionPercents;
 
+  /// Distinct parks with a completed course within 25 km of the runner's
+  /// saved place. Zero while the `saved_place` gate is shut or no place is
+  /// saved (decisions § 2953).
+  final double parkLocalCount;
+
   const BadgeInput({
     this.longestRunM = 0,
     this.lifetimeDistanceM = 0,
@@ -136,6 +141,7 @@ class BadgeInput {
     this.passportRegionCount = 0,
     this.parkMonthCount = 0,
     this.parkCollectionPercents = const {},
+    this.parkLocalCount = 0,
   });
 }
 
@@ -241,6 +247,15 @@ const List<Badge> kBadgeCatalogue = [
       BadgeTier(tier: 'platinum', threshold: 100, icon: 'workspace_premium', labelKey: 'badgesParkCollection100Label', descKey: 'badgesParkCollection100Desc'),
     ],
   ),
+  Badge(
+    id: 'park_local',
+    sourceKind: 'segment',
+    tiers: [
+      BadgeTier(tier: 'bronze', threshold: 1, icon: 'near_me', labelKey: 'badgesParkLocal1Label', descKey: 'badgesParkLocal1Desc'),
+      BadgeTier(tier: 'silver', threshold: 3, icon: 'park', labelKey: 'badgesParkLocal3Label', descKey: 'badgesParkLocal3Desc'),
+      BadgeTier(tier: 'gold', threshold: 5, icon: 'forest', labelKey: 'badgesParkLocal5Label', descKey: 'badgesParkLocal5Desc'),
+    ],
+  ),
 ];
 
 /// The catalogue family of a stored `badge_key`. Every family's key is its
@@ -282,6 +297,8 @@ double _valueForBadge(Badge badge, BadgeInput input) {
       return input.passportRegionCount;
     case 'park_months':
       return input.parkMonthCount;
+    case 'park_local':
+      return input.parkLocalCount;
     default:
       return 0;
   }

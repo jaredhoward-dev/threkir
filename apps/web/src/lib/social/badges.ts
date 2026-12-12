@@ -93,6 +93,12 @@ export interface BadgeInput {
 	 * slug. One award per collection: its badge_key is `park_collection:<slug>`.
 	 */
 	parkCollectionPercents: Record<string, number>;
+	/**
+	 * Distinct parks with a completed course within 25 km of the runner's saved
+	 * place. Zero while the `saved_place` gate is shut or no place is saved
+	 * (decisions § 2953).
+	 */
+	parkLocalCount: number;
 }
 
 /**
@@ -199,6 +205,15 @@ export const BADGE_CATALOGUE: Badge[] = [
 			{ tier: 'platinum', threshold: 100, icon: 'workspace_premium', labelKey: 'badges.parkCollection100.label', descKey: 'badges.parkCollection100.desc' },
 		],
 	},
+	{
+		id: 'park_local',
+		sourceKind: 'segment',
+		tiers: [
+			{ tier: 'bronze', threshold: 1, icon: 'near_me', labelKey: 'badges.parkLocal1.label', descKey: 'badges.parkLocal1.desc' },
+			{ tier: 'silver', threshold: 3, icon: 'park', labelKey: 'badges.parkLocal3.label', descKey: 'badges.parkLocal3.desc' },
+			{ tier: 'gold', threshold: 5, icon: 'forest', labelKey: 'badges.parkLocal5.label', descKey: 'badges.parkLocal5.desc' },
+		],
+	},
 ];
 
 /**
@@ -240,6 +255,8 @@ function valueForBadge(badge: Badge, input: BadgeInput): number {
 			return input.passportRegionCount;
 		case 'park_months':
 			return input.parkMonthCount;
+		case 'park_local':
+			return input.parkLocalCount;
 		default:
 			return 0;
 	}

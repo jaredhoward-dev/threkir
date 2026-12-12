@@ -25,6 +25,7 @@ const ZERO: BadgeInput = {
 	passportRegionCount: 0,
 	parkMonthCount: 0,
 	parkCollectionPercents: {},
+	parkLocalCount: 0,
 };
 
 function earned(input: Partial<BadgeInput>) {
@@ -130,6 +131,15 @@ test('park months: 3 bronze, 6 silver, 12 gold, 24 platinum, nothing below 3', (
 	assert.equal(find({ parkMonthCount: 3 }, 'park_months')?.sourceKind, 'segment');
 });
 
+test('park local: 1 bronze, 3 silver, 5 gold, nothing at zero', () => {
+	assert.equal(find({ parkLocalCount: 0 }, 'park_local'), undefined);
+	assert.equal(find({ parkLocalCount: 1 }, 'park_local')?.tier, 'bronze');
+	assert.equal(find({ parkLocalCount: 3 }, 'park_local')?.tier, 'silver');
+	assert.equal(find({ parkLocalCount: 5 }, 'park_local')?.tier, 'gold');
+	assert.equal(find({ parkLocalCount: 20 }, 'park_local')?.tier, 'gold');
+	assert.equal(find({ parkLocalCount: 1 }, 'park_local')?.sourceKind, 'segment');
+});
+
 test('park passport tops out at gold', () => {
 	assert.equal(find({ passportRegionCount: 50 }, 'park_passport')?.tier, 'gold');
 });
@@ -146,6 +156,7 @@ test('a maxed-out user earns one badge per family at the top tier', () => {
 		passportRegionCount: 10,
 		parkMonthCount: 30,
 		parkCollectionPercents: { 'us-national-parks': 100 },
+		parkLocalCount: 8,
 	});
 	assert.equal(all.length, BADGE_CATALOGUE.length);
 	for (const b of BADGE_CATALOGUE) {
@@ -168,6 +179,7 @@ test('output order follows catalogue order', () => {
 		passportRegionCount: 1,
 		parkMonthCount: 3,
 		parkCollectionPercents: { 'virginia-parks': 25 },
+		parkLocalCount: 1,
 	});
 	assert.deepEqual(
 		all.map((e) => badgeFamily(e.badgeKey)),

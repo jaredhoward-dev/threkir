@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
@@ -20,6 +21,8 @@ import 'package:ui_kit/ui_kit.dart'
         FieldColumn,
         ListCard,
         MapFirstPage,
+        MapRoundButton,
+        ReaderPlaceDot,
         SheetScaffold,
         syncMotionLoop;
 import 'package:uuid/uuid.dart';
@@ -161,6 +164,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
   bool _cameraClaimed = false;
   bool _mapReady = false;
   LatLng? _pendingFix;
+
+  /// The reader's place from the round Locate, drawn as [ReaderPlaceDot].
+  LatLng? _readerPlace;
+
+  /// Why Locate could not place the reader: a note over the mode row,
+  /// never a banner over the map, with Open settings for a refusal for good.
+  String? _locateNote;
+  bool _locateOffersSettings = false;
   StreamSubscription<Position>? _openingFixes;
 
   // Waypoint + polyline state.
@@ -912,13 +923,32 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
           ? await widget.locateFn!()
           : await locateForBrowse();
       if (!mounted) return;
-      _map.move(LatLng(pos.latitude, pos.longitude), 15);
+      final at = LatLng(pos.latitude, pos.longitude);
+      setState(() {
+        _readerPlace = at;
+        _locateNote = null;
+        _locateOffersSettings = false;
+      });
+      // Never out: a closer view keeps its zoom, as Explore's locate does.
+      _map.move(at, math.max(_map.camera.zoom, 15));
     } catch (e) {
       debugPrint('route builder location unavailable: $e');
       if (!mounted) return;
-      showTopBanner(context,
-          AppLocalizations.of(context).routeBuilderLocationUnavailable(browseLocateErrorText(AppLocalizations.of(context), e)));
+      final l10n = AppLocalizations.of(context);
+      setState(() {
+        _locateNote = l10n.routeBuilderLocationUnavailable(
+            browseLocateErrorText(l10n, e));
+        _locateOffersSettings = e is LocationPermanentlyDeniedException;
+      });
     }
+  }
+
+  /// The control stack's zoom pair, the same round buttons as Explore's.
+  void _zoomBy(double delta) {
+    if (!_mapReady) return;
+    _cameraClaimed = true;
+    final camera = _map.camera;
+    _map.move(camera.center, (camera.zoom + delta).clamp(3, 22).toDouble());
   }
 
   Future<void> _onSearchChanged(String query) async {
@@ -1233,6 +1263,10 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
               initialZoom: _opening.zoom,
               minZoom: 3,
               maxZoom: 22,
+              // North-up: the control stack has no compass.
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+              ),
               onTap: _onMapTap,
               onMapReady: _onMapReady,
               onPositionChanged: (_, hasGesture) {
@@ -1323,6 +1357,24 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
                       ),
                   ],
                 ),
+              if (_readerPlace case final me?)
+                MarkerLayer(
+                  markers: [
+                    Marker(
+                      point: me,
+                      width: 24,
+                      height: 24,
+                      child: IgnorePointer(
+                        child: Semantics(
+                          label: l10n.exploreYourPlace,
+                          excludeSemantics: true,
+                          child: const ReaderPlaceDot(
+                              key: ValueKey('route-builder-reader-place')),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
             ],
           ),
           if (_drawing)
@@ -1374,6 +1426,32 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          if (_locateNote case final note?)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 8),
+              child: Material(
+                key: const Key('route-builder-locate-note'),
+                color: theme.colorScheme.surface,
+                elevation: 2,
+                borderRadius: BorderRadius.circular(12),
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 4, 4, 4),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(note, style: theme.textTheme.bodyMedium),
+                      ),
+                      if (_locateOffersSettings)
+                        TextButton(
+                          onPressed: () =>
+                              unawaited(Geolocator.openAppSettings()),
+                          child: Text(l10n.runOpenSettings),
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
           if (_drawing || _artFidelity != null)
             Padding(
               padding: const EdgeInsets.only(bottom: 8),
@@ -1405,17 +1483,30 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
                 selectedIcon: const Icon(Icons.edit_off),
                 onPressed: _routing || _saving ? null : _toggleDrawing,
               ),
-              const SizedBox(width: 12),
-              FloatingActionButton(
-                heroTag: 'route_builder_locate_fab',
-                tooltip: l10n.routeBuilderLocateMe,
-                onPressed: _routing || _saving ? null : _locate,
-                child: const Icon(Icons.my_location),
-              ),
             ],
           ),
         ],
       ),
+      controls: [
+        MapRoundButton(
+          key: const ValueKey('route-builder-locate'),
+          icon: Icons.my_location,
+          label: l10n.routeBuilderLocateMe,
+          onPressed: _locate,
+        ),
+        MapRoundButton(
+          key: const ValueKey('route-builder-zoom-in'),
+          icon: Icons.add,
+          label: l10n.exploreMapZoomIn,
+          onPressed: () => _zoomBy(1),
+        ),
+        MapRoundButton(
+          key: const ValueKey('route-builder-zoom-out'),
+          icon: Icons.remove,
+          label: l10n.exploreMapZoomOut,
+          onPressed: () => _zoomBy(-1),
+        ),
+      ],
       attribution: MapAttribution(darkBasemap: darkBasemap),
     );
     // Any placed waypoint is unsaved work (Save pops directly after

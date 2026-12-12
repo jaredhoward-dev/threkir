@@ -9,7 +9,7 @@ import 'run_stats.dart' show haversineMetres;
 
 /// Every layer, in the order the Filters sheet lists them and the summary
 /// names them.
-enum MapLayerId { routes, parks, races, segments, heat }
+enum MapLayerId { routes, parks, races, events, segments, heat }
 
 const List<MapLayerId> mapLayers = MapLayerId.values;
 

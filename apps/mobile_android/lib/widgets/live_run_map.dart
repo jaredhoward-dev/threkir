@@ -383,6 +383,11 @@ Color mapHoverLine({required bool darkBasemap}) =>
 Color mapPinnedLine({required bool darkBasemap}) =>
     darkBasemap ? const Color(0xFFA78BFA) : const Color(0xFF6D28D9);
 
+/// Explore's club events pins. Twin of web's `mapClimbLine`, the rung web's
+/// `mapLayerColour('events')` draws in.
+Color mapClimbLine({required bool darkBasemap}) =>
+    darkBasemap ? const Color(0xFFF472B6) : const Color(0xFF9D174D);
+
 /// A park course's start and finish zones: the band's edge, the timing line
 /// and its arrow, and the key swatch. Twin of web's `mapStartZoneColour` /
 /// `mapFinishZoneColour` (`basemap_contrast.ts`, decisions § 2582). Not the
@@ -574,7 +579,8 @@ class LiveRunMap extends StatefulWidget {
   /// two moving fixes have given a heading.
   final bool headingUp;
 
-  /// Shows the compass control that flips [headingUp]; null hides it.
+  /// Shows the heading-up toggle in the control stack's top seat (with
+  /// [controlStack]); null hides it.
   final ValueChanged<bool>? onHeadingUpChanged;
 
   /// Logical pixels at the bottom of the widget that are covered by an
@@ -706,8 +712,25 @@ class LiveRunMap extends StatefulWidget {
     this.onMarkerTap,
     this.offlinePackRouteId,
     this.interactive = true,
+    this.controlStack = false,
+    this.controlStackLift = 0,
     this.tileHealth,
   });
+
+  /// Logical pixels between [bottomPadding] and the control stack taken by
+  /// a host's own bottom-anchored cards (the recording screen's cutoff,
+  /// treadmill and race-undo column), so the stack sits above them rather
+  /// than under them. The stack slides to a new lift.
+  final double controlStackLift;
+
+  /// Draws the shared map control stack (issue #1558, explore_map.md): the
+  /// round Re-centre in the locate seat above the zoom pair, ui_kit's
+  /// [MapRoundButton]. A rotate gesture is off, so the map turns only when
+  /// the reader asks: given [onHeadingUpChanged], the stack's top seat is the
+  /// heading-up toggle, which is the stack's compass. The spectator's map and
+  /// the recording map take it. [onHeadingUpChanged] draws nothing without
+  /// the stack.
+  final bool controlStack;
 
   /// False for a map that is only a glance inside a scrolling page (the idle
   /// Run page), so a drag over it scrolls the page rather than the map.
@@ -764,6 +787,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   final MapController _mapController = MapController();
   bool _userPanned = false;
   bool _mapReady = false;
+
+  /// The zoom the follow camera keeps: street zoom until the reader picks
+  /// another with the zoom pair or a pinch (clamped to
+  /// [_followZoomMin]..[_followZoomMax]).
+  double _followZoom = _followZoomMax;
+  static const double _followZoomMin = 12;
+  static const double _followZoomMax = 19;
 
   final HeadingSmoother _heading = HeadingSmoother();
   double _rotationStart = 0;
@@ -1191,6 +1221,36 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     cb(seg);
   }
 
+  /// The control stack's zoom pair. On a following map it changes the
+  /// follow's zoom and keeps the follow: the runner stays where the camera
+  /// puts them and the next fix keeps the new zoom. A map the reader has
+  /// moved, one that does not follow, or one framing [LiveRunMap.keepInView]
+  /// (the fit owns its zoom there) zooms about its centre and stops the
+  /// follow until Re-centre.
+  void _zoomBy(double delta) {
+    if (!_mapReady) return;
+    final camera = _mapController.camera;
+    final here = widget.currentPosition;
+    final pos = _animatedLatLng ??
+        (here == null ? null : LatLng(here.lat, here.lng));
+    if (widget.followRunner &&
+        !_userPanned &&
+        widget.keepInView == null &&
+        pos != null) {
+      _followZoom =
+          _clampFollowZoom(camera.zoom.clamp(2, 19).toDouble() + delta);
+      _moveCamera(pos, zoom: _followZoom);
+      return;
+    }
+    setState(() => _userPanned = true);
+    final z = (camera.zoom + delta).clamp(2, 19).toDouble();
+    _followZoom = _clampFollowZoom(z);
+    _mapController.move(camera.center, z);
+  }
+
+  static double _clampFollowZoom(double z) =>
+      z.clamp(_followZoomMin, _followZoomMax).toDouble();
+
   void _moveCamera(LatLng target, {double? zoom}) {
     if (!_mapReady) return;
     final also = widget.keepInView;
@@ -1209,10 +1269,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       );
       return;
     }
-    final z =
-        zoom ??
-        (_mapController.camera.zoom < 17 ? 19.0 : _mapController.camera.zoom);
-    _mapController.move(target, z, offset: _cameraOffset);
+    _mapController.move(target, zoom ?? _followZoom, offset: _cameraOffset);
     _applyRotation();
   }
 
@@ -1271,6 +1328,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       _idxTweenStart = null;
       _idxTweenEnd = null;
       _userPanned = false;
+      _followZoom = _followZoomMax;
       _heading.reset();
       _rotationStart = 0;
       _rotationEnd = 0;
@@ -1494,9 +1552,11 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                   )
                 : null,
             interactionOptions: InteractionOptions(
-              flags: widget.interactive
-                  ? InteractiveFlag.all
-                  : InteractiveFlag.none,
+              flags: !widget.interactive
+                  ? InteractiveFlag.none
+                  : widget.controlStack
+                  ? InteractiveFlag.all & ~InteractiveFlag.rotate
+                  : InteractiveFlag.all,
             ),
             onMapReady: () {
               _mapReady = true;
@@ -1511,8 +1571,12 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 );
               }
             },
+            // Any gesture moves the centre off the runner, so it stops the
+            // follow; the zoom it leaves is the one Re-centre comes back at.
             onPositionChanged: (pos, hasGesture) {
-              if (hasGesture) setState(() => _userPanned = true);
+              if (!hasGesture) return;
+              _followZoom = _clampFollowZoom(pos.zoom);
+              setState(() => _userPanned = true);
             },
             onTap: (widget.onSegmentSelect == null && !widget.markerPlacing)
                 ? null
@@ -1802,23 +1866,65 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           ],
         ),
 
-        if (widget.onHeadingUpChanged != null)
-          Positioned(
+        if (widget.controlStack)
+          AnimatedPositioned(
+            key: const ValueKey('live-run-map-control-stack-seat'),
+            duration: motionDuration(context, AppMotion.brief),
+            curve: AppMotion.curveEmphasised,
             right: 12,
-            bottom: widget.bottomPadding + 64,
-            child: MapControlButton(
-              key: const ValueKey('heading-up-toggle'),
-              label: AppLocalizations.of(context).liveRunMapHeadingUp,
-              icon: Icons.explore,
-              selectedIcon: Icons.near_me,
-              selected: widget.headingUp,
-              onPressed: () => widget.onHeadingUpChanged!(!widget.headingUp),
+            bottom: widget.bottomPadding +
+                12 +
+                (widget.controlStackLift > 0 ? widget.controlStackLift + 8 : 0),
+            child: Column(
+              key: const ValueKey('live-run-map-control-stack'),
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // The stack's compass: the one control that turns the map,
+                // so the map is north-up unless the reader asked otherwise.
+                if (widget.onHeadingUpChanged != null) ...[
+                  MapRoundButton(
+                    key: const ValueKey('heading-up-toggle'),
+                    icon: Icons.explore,
+                    selectedIcon: Icons.navigation,
+                    label: AppLocalizations.of(context).liveRunMapHeadingUp,
+                    selected: widget.headingUp,
+                    onPressed: () =>
+                        widget.onHeadingUpChanged!(!widget.headingUp),
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                if (currentLatLng != null) ...[
+                  MapRoundButton(
+                    key: const ValueKey('live-run-map-recentre'),
+                    icon: Icons.my_location,
+                    label: AppLocalizations.of(context).liveRunMapRecentre,
+                    onPressed: () {
+                      setState(() => _userPanned = false);
+                      _moveCamera(currentLatLng);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                ],
+                MapRoundButton(
+                  key: const ValueKey('live-run-map-zoom-in'),
+                  icon: Icons.add,
+                  label: AppLocalizations.of(context).exploreMapZoomIn,
+                  onPressed: () => _zoomBy(1),
+                ),
+                const SizedBox(height: 8),
+                MapRoundButton(
+                  key: const ValueKey('live-run-map-zoom-out'),
+                  icon: Icons.remove,
+                  label: AppLocalizations.of(context).exploreMapZoomOut,
+                  onPressed: () => _zoomBy(-1),
+                ),
+              ],
             ),
-          ),
-
-        // After a pan, the one tap back: to the whole line on a map that
-        // opened framed on it, to the runner on a map that follows one.
-        if (_userPanned && fitBounds)
+          )
+        // After a pan, the one tap back to the whole line on a map that
+        // opened framed on it. A map that follows a runner has the stack's
+        // Re-centre.
+        else if (_userPanned && fitBounds)
           Positioned(
             right: 12,
             bottom: widget.bottomPadding + 12,
@@ -1836,20 +1942,6 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 );
               },
               child: const Icon(Icons.zoom_out_map),
-            ),
-          )
-        else if (_userPanned && currentLatLng != null)
-          Positioned(
-            right: 12,
-            bottom: widget.bottomPadding + 12,
-            child: FloatingActionButton.small(
-              heroTag: 'recenter',
-              tooltip: AppLocalizations.of(context).liveRunMapRecentre,
-              onPressed: () {
-                setState(() => _userPanned = false);
-                _moveCamera(currentLatLng, zoom: _mapController.camera.zoom);
-              },
-              child: const Icon(Icons.my_location),
             ),
           ),
       ],

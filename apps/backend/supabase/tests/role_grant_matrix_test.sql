@@ -78,7 +78,9 @@ select plan(12);
 -- park_course_line_surveys (20280131120000) holds per-station aggregates of
 -- how far runners stray from a course line; only the survey job and the
 -- operator pull read or write it, as the service role, so no client role
--- holds a grant (park_course_line_surveys_test.sql pins that side).
+-- holds a grant (park_course_line_surveys_test.sql pins that side); the run
+-- screen reads only station_m and iqr_m, through park_course_line_spread
+-- (park_course_line_spread_test.sql).
 select is(
   (select count(*)::int
      from pg_class c

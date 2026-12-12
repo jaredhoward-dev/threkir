@@ -23,8 +23,8 @@ import type { MapLayerId } from './map_browse.ts';
 import type { PersonalHeat } from './personal_heat.ts';
 
 /** Club pins are part of the Heat layer, so they wear its colour. */
-export type PinLayer = Extract<MapLayerId, 'routes' | 'races' | 'segments'> | 'clubs';
-export const PIN_LAYERS: readonly PinLayer[] = ['routes', 'races', 'segments', 'clubs'];
+export type PinLayer = Extract<MapLayerId, 'routes' | 'races' | 'events' | 'segments'> | 'clubs';
+export const PIN_LAYERS: readonly PinLayer[] = ['routes', 'races', 'events', 'segments', 'clubs'];
 
 export function pinColour(layer: PinLayer | 'parks', dark: boolean): string {
 	return mapLayerColour(layer === 'clubs' ? 'heat' : layer, dark);

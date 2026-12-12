@@ -1,11 +1,13 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
-import 'package:ui_kit/ui_kit.dart' show MapFirstPage;
+import 'package:ui_kit/ui_kit.dart'
+    show MapFirstPage, MapRoundButton, ReaderPlaceDot;
 
 import '../auth_error.dart';
 import '../geocoding.dart';
@@ -75,6 +77,11 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
   Timer? _searchDebounce;
 
   LatLng? _userLatLng;
+
+  /// Why Locate could not place the reader, shown under the map (never a
+  /// toast over it), with Open settings when the refusal is permanent.
+  String? _locateNote;
+  bool _locateOffersSettings = false;
   bool _mapReady = false;
   bool _centeredOnce = false;
 
@@ -113,8 +120,9 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
           .whereType<Map<String, dynamic>>()
           .map(PrivacyZone.fromJson)
           .toList();
-      _raisedToFloor =
-          stored.where((z) => effectiveZoneRadius(z) != z.radiusM).length;
+      _raisedToFloor = stored
+          .where((z) => effectiveZoneRadius(z) != z.radiusM)
+          .length;
       _zones = [
         for (final z in stored)
           PrivacyZone(lat: z.lat, lng: z.lng, radiusM: effectiveZoneRadius(z)),
@@ -137,7 +145,10 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     } catch (e) {
       debugPrint('[PrivacyZonesScreen] save failed: $e');
       if (!mounted) return;
-      showTopBanner(context, l10n.privacyZonesSaveFailed(friendlyError(l10n, e)));
+      showTopBanner(
+        context,
+        l10n.privacyZonesSaveFailed(friendlyError(l10n, e)),
+      );
     } finally {
       if (mounted) setState(() => _saving = false);
     }
@@ -260,16 +271,33 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       if (!mounted) return;
       final ll = LatLng(pos.latitude, pos.longitude);
       _centeredOnce = true;
-      setState(() => _userLatLng = ll);
-      _mapController.move(ll, 15);
+      setState(() {
+        _userLatLng = ll;
+        _locateNote = null;
+        _locateOffersSettings = false;
+      });
+      // Never out: a closer view keeps its zoom, as Explore's locate does.
+      _mapController.move(ll, math.max(_mapController.camera.zoom, 15));
     } catch (e) {
       if (!mounted) return;
-      showTopBanner(
-        context,
-        AppLocalizations.of(context).privacyZonesLocationUnavailable(
-            browseLocateErrorText(AppLocalizations.of(context), e)),
-      );
+      final l10n = AppLocalizations.of(context);
+      setState(() {
+        _locateNote = l10n.privacyZonesLocationUnavailable(
+          browseLocateErrorText(l10n, e),
+        );
+        _locateOffersSettings = e is LocationPermanentlyDeniedException;
+      });
     }
+  }
+
+  void _zoomBy(double delta) {
+    if (!_mapReady) return;
+    _centeredOnce = true;
+    final camera = _mapController.camera;
+    _mapController.move(
+      camera.center,
+      (camera.zoom + delta).clamp(2, 18).toDouble(),
+    );
   }
 
   // ── Place search ─────────────────────────────────────────────────────
@@ -284,8 +312,10 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       });
       return;
     }
-    _searchDebounce =
-        Timer(const Duration(milliseconds: 300), () => _runPlaceSearch(query));
+    _searchDebounce = Timer(
+      const Duration(milliseconds: 300),
+      () => _runPlaceSearch(query),
+    );
   }
 
   Future<void> _runPlaceSearch(String query) async {
@@ -366,7 +396,9 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                 padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
                 child: Text(
                   l10n.privacyZonesRaisedToFloor(
-                      _raisedToFloor, privacyZoneMinRadiusM.round()),
+                    _raisedToFloor,
+                    privacyZoneMinRadiusM.round(),
+                  ),
                   key: const ValueKey('privacy-zones-raised-to-floor'),
                   style: theme.textTheme.bodySmall,
                 ),
@@ -399,7 +431,8 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                   // The slider below reads the same value in metres.
                   ExcludeSemantics(
                     child: Text(
-                        l10n.privacyZonesRadiusMeters(_draftRadius.round())),
+                      l10n.privacyZonesRadiusMeters(_draftRadius.round()),
+                    ),
                   ),
                 ],
               ),
@@ -427,15 +460,16 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
         map: FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            backgroundColor:
-                basemapVoidColour(darkBasemap: darkBasemap),
+            backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
             initialCenter: initial,
             initialZoom: 14,
+            // North-up: the control stack has no compass.
+            interactionOptions: const InteractionOptions(
+              flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+            ),
             onMapReady: () {
               _mapReady = true;
-              if (_userLatLng != null &&
-                  !_centeredOnce &&
-                  _zones.isEmpty) {
+              if (_userLatLng != null && !_centeredOnce && _zones.isEmpty) {
                 _centeredOnce = true;
                 _mapController.move(_userLatLng!, 14);
               }
@@ -460,9 +494,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                     point: LatLng(z.lat, z.lng),
                     radius: z.radiusM,
                     useRadiusInMeter: true,
-                    color: theme.colorScheme.primary.withValues(
-                      alpha: 0.25,
-                    ),
+                    color: theme.colorScheme.primary.withValues(alpha: 0.25),
                     borderColor: theme.colorScheme.primary,
                     borderStrokeWidth: 2,
                   ),
@@ -494,6 +526,25 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                   ),
               ],
             ),
+            if (_userLatLng case final me?)
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: me,
+                    width: 24,
+                    height: 24,
+                    child: IgnorePointer(
+                      child: Semantics(
+                        label: l10n.exploreYourPlace,
+                        excludeSemantics: true,
+                        child: const ReaderPlaceDot(
+                          key: ValueKey('privacy-zones-reader-place'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
           ],
         ),
         overlays: [
@@ -509,36 +560,73 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
             ),
         ],
         controls: [
-          FloatingActionButton.small(
-            heroTag: 'privacy_zones_locate_fab',
-            tooltip: l10n.privacyZonesLocateMe,
+          MapRoundButton(
+            key: const ValueKey('privacy-zones-locate'),
+            icon: Icons.my_location,
+            label: l10n.privacyZonesLocateMe,
             onPressed: _locate,
-            child: const Icon(Icons.my_location),
+          ),
+          MapRoundButton(
+            key: const ValueKey('privacy-zones-zoom-in'),
+            icon: Icons.add,
+            label: l10n.exploreMapZoomIn,
+            onPressed: () => _zoomBy(1),
+          ),
+          MapRoundButton(
+            key: const ValueKey('privacy-zones-zoom-out'),
+            icon: Icons.remove,
+            label: l10n.exploreMapZoomOut,
+            onPressed: () => _zoomBy(-1),
           ),
         ],
         attribution: MapAttribution(darkBasemap: darkBasemap),
-        panel: _zones.isEmpty
+        panel: _zones.isEmpty && _locateNote == null
             ? null
             : Padding(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 16,
                   vertical: 8,
                 ),
-                // A Wrap, so at a large text size Clear all drops under the
-                // count instead of sitting beside a column of wrapped words.
-                child: Wrap(
-                  alignment: WrapAlignment.spaceBetween,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    Text(
-                      l10n.privacyZonesCount(_zones.length),
-                      style: theme.textTheme.bodySmall,
-                    ),
-                    TextButton.icon(
-                      onPressed: _confirmClearAll,
-                      icon: const Icon(Icons.delete_outline, size: 18),
-                      label: Text(l10n.privacyZonesClearAll),
-                    ),
+                    if (_locateNote case final note?)
+                      Row(
+                        key: const Key('privacy-zones-locate-note'),
+                        children: [
+                          Expanded(
+                            child: Text(
+                              note,
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                          ),
+                          if (_locateOffersSettings)
+                            TextButton(
+                              onPressed: () =>
+                                  unawaited(Geolocator.openAppSettings()),
+                              child: Text(l10n.runOpenSettings),
+                            ),
+                        ],
+                      ),
+                    if (_zones.isNotEmpty)
+                      // A Wrap, so at a large text size Clear all drops under the
+                      // count instead of sitting beside a column of wrapped words.
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        children: [
+                          Text(
+                            l10n.privacyZonesCount(_zones.length),
+                            style: theme.textTheme.bodySmall,
+                          ),
+                          TextButton.icon(
+                            onPressed: _confirmClearAll,
+                            icon: const Icon(Icons.delete_outline, size: 18),
+                            label: Text(l10n.privacyZonesClearAll),
+                          ),
+                        ],
+                      ),
                   ],
                 ),
               ),

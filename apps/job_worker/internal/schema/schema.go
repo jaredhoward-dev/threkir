@@ -42,6 +42,7 @@ const (
 	TableUserSettings             = "user_settings"
 	TableUserDeviceSettings       = "user_device_settings"
 	TableUserCoachUsage           = "user_coach_usage"
+	TableUserSavedPlaces          = "user_saved_places"
 	TableUserFollows              = "user_follows"
 	TableFollowRequests           = "follow_requests"
 	TableUserBlocks               = "user_blocks"

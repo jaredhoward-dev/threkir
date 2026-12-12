@@ -7,6 +7,7 @@ const _labels = {
   MapLayerId.routes: 'Routes',
   MapLayerId.parks: 'Park courses',
   MapLayerId.races: 'Races',
+  MapLayerId.events: 'Club events',
   MapLayerId.segments: 'Segments',
   MapLayerId.heat: 'Heat',
 };
@@ -29,6 +30,15 @@ class _Item implements BrowseItem {
 List<String> _ids(List<BrowseItem> xs) => [for (final x in xs) x.id];
 
 void main() {
+  test(
+      'the Events layer is off by default and rides in ?show= after Races (issue #1596)',
+      () {
+    expect(parseLayers(null), isNot(contains(MapLayerId.events)));
+    expect(parseLayers('events,races'), [MapLayerId.races, MapLayerId.events]);
+    expect(layersParam([MapLayerId.routes, MapLayerId.parks, MapLayerId.events]),
+        'routes,parks,events');
+  });
+
   test('parseLayers: absent is the defaults, none is empty, unknown names drop',
       () {
     expect(parseLayers(null), defaultLayers);

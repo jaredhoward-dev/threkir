@@ -41,7 +41,7 @@ const DRAWS_OWN_CHROME: Record<string, string> = {};
 /// Maps that keep MapLibre's own control group, each with the reason.
 const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
 	'lib/components/RunMap.svelte':
-		'a read-only track with a whole-course jump in the same MapLibre control group; its stack is owed with the mobile tool maps',
+		"a run's or a route's read-only track, whose compass stays; a park course's map (courseJump) takes the stack instead, pinned below",
 	'lib/components/CourseLinesMap.svelte': 'a course editor in a dialog; its stack is owed with the mobile tool maps',
 	'lib/components/parks/ParksMap.svelte':
 		'the Explore canvas, which adds the control only when rendered outside MapBrowsePage (no memory key)',
@@ -118,4 +118,16 @@ test('the floating search bar and the sheet frame are MapSearchBar and MapSheet 
 		assert.doesNotMatch(source, /class="grip"/, `${path} draws its own sheet grip; render MapSheet`);
 		assert.doesNotMatch(source, shell, `${path} positions its own sheet or search shell; render MapSheet or MapSearchBar`);
 	}
+});
+
+test("a park course's RunMap is on the stack: the stack inside the map, no NavigationControl, north-up", () => {
+	const source = byPath.get('lib/components/RunMap.svelte');
+	assert.ok(source);
+	assert.match(
+		source,
+		/class="run-map"[^>]*>\s*\{#if courseJump\}\s*<MapControlStack/,
+		'the course map renders MapControlStack inside the map element, so its buttons are the map\'s',
+	);
+	assert.match(source, /if \(jumpControl\) lockNorthUp\(map\);\s*else map\.addControl\(new maplibregl\.NavigationControl\(\)/);
+	assert.doesNotMatch(source, /iconControl\('map-where-i-am'/, 'locate is the stack\'s round button, not a MapLibre one');
 });

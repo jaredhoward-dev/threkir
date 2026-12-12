@@ -322,6 +322,10 @@ class _Peek extends StatelessWidget {
 
 /// A round 48 dp button over a map, named by [label] for a screen reader and
 /// a long press. [count] badges it.
+///
+/// Given [selected], it is a toggle in the same stack (the recording map's
+/// heading-up): a screen reader hears it as toggled on or off, and on it
+/// wears the primary container with [selectedIcon].
 class MapRoundButton extends StatelessWidget {
   const MapRoundButton({
     super.key,
@@ -329,6 +333,8 @@ class MapRoundButton extends StatelessWidget {
     required this.label,
     required this.onPressed,
     this.count = 0,
+    this.selected,
+    this.selectedIcon,
   });
 
   final IconData icon;
@@ -338,15 +344,20 @@ class MapRoundButton extends StatelessWidget {
   final VoidCallback onPressed;
   final int count;
 
+  /// Null for a plain button; true or false for a toggle.
+  final bool? selected;
+  final IconData? selectedIcon;
+
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
-    return IconButton(
+    final on = selected ?? false;
+    final button = IconButton(
       tooltip: label,
       onPressed: onPressed,
       style: IconButton.styleFrom(
-        backgroundColor: scheme.surface,
-        foregroundColor: scheme.onSurface,
+        backgroundColor: on ? scheme.primaryContainer : scheme.surface,
+        foregroundColor: on ? scheme.onPrimaryContainer : scheme.onSurface,
         elevation: 2,
         shadowColor: scheme.shadow,
         minimumSize: const Size.square(48),
@@ -354,9 +365,13 @@ class MapRoundButton extends StatelessWidget {
       icon: Badge(
         isLabelVisible: count > 0,
         label: Text('$count'),
-        child: Icon(icon),
+        child: Icon(on ? (selectedIcon ?? icon) : icon),
       ),
     );
+    if (selected == null) return button;
+    // Merged, so a screen reader hears one button that is named and toggled,
+    // not a bare toggled node around a separate button.
+    return MergeSemantics(child: Semantics(toggled: on, child: button));
   }
 }
 

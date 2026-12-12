@@ -26,6 +26,11 @@ const _exempt = <String, ({int count, String why})>{
     why: 'Post (the update composer) and Create event are inline actions on '
         'a detail page, not an editor',
   ),
+  'lib/screens/collections_screen.dart': (
+    count: 1,
+    why: "Save this place keeps the near-you centre on a list page with no "
+        'fields; there is no form for EditorPage to pin it to',
+  ),
   'lib/widgets/exercise_catalogue_picker.dart': (
     count: 1,
     why: "the picker's Create custom exercise row is a list action",

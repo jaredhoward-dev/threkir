@@ -72,8 +72,9 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 	// both legs of organiser_dispute_actions. Direct-message reactions and
 	// photos (migrations 20271213121602 + 20271213121604) added
 	// direct_message_reactions + direct_message_images. Park course attempts
-	// (migration 20280106001446) added park_course_attempts.
-	assertEquals(specs.length, 90, `expected 90 specs, got ${specs.length}`);
+	// (migration 20280106001446) added park_course_attempts. The saved place
+	// (migration 20280202100000) added user_saved_places.
+	assertEquals(specs.length, 91, `expected 91 specs, got ${specs.length}`);
 	const entries = new Set(specs.map((s) => s.entry));
 	for (const expected of [
 		'coach_messages.json',
@@ -113,6 +114,7 @@ Deno.test('buildBackupSpecs covers the Go worker table set', () => {
 		'user_settings.json',
 		'user_device_settings.json',
 		'user_coach_usage.json',
+		'user_saved_places.json',
 		'reports.json',
 		'reports_against_me.json',
 		'reports_against_my_messages.json',

@@ -311,7 +311,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 76 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 81 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -336,6 +336,8 @@ Standing still (issue #1300, decisions § 2370), three more: 60 s at 3 m/s then 
 Timing by the lines (#1307), four more, on a 100 m course with a start line at 6 m and a finish line at 90 m: before the start line the screen shows the distance to it, and the committed crossing hides it, speaks "Start line crossed, timing" and plays the `step_work` haptic; a finish-line crossing files the auto finish at once, plays `workout_complete` and holds the run open behind Not finished? Resume, and when the 60 s window closes the run saves and files the same finish again with its run; the ordinary Resume control inside the window is the undo, so the window no longer stops the run; tapping Resume deletes the filed row, records on past the window, and a later Stop opens Resume race / Finish race and files a manual finish.
 
 Idle GPS preview handoff (decisions § 2520), one more: the idle page's preview has let go of geolocator's shared position stream by the time the recorder asks for one at the countdown, so the recorder is never handed the preview's settings.
+
+The map control stack (decisions § 2956), two more: the stack is off during the countdown, whose tap-anywhere would discard the start, and back once the run records; with the race-undo card over the stats panel the zoom pair and Re-centre lie above the card and a tap at their centre lands on them.
 
 ### `apps/mobile_android/test/run_screen_idle_setup_test.dart` — 13 tests
 
@@ -662,7 +664,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1015 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1018 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1266,7 +1268,7 @@ Three source-level resilience guards were added on 2026-09-03 in the same idiom 
 
 The handful of Wear OS surfaces NOT covered (need instrumentation): `Pedometer` sensor binding itself, `HeartRateMonitor.MeasureCallback` registration with Health Services, `GpsRecorder`'s `GPS_PROVIDER` and `FusedLocationProviderClient` callbacks, foreground-service lifecycle, Compose UI behaviour (the store screenshot test renders four screens under Robolectric but asserts nothing about them; `ScreenWiringTest`'s source-grep approach is still how screen wiring is held).
 
-### `apps/job_worker/internal/**/*_test.go` — 1155 tests across 118 files (Go unit tests)
+### `apps/job_worker/internal/**/*_test.go` — 1156 tests across 119 files (Go unit tests)
 
 Run with `go test ./...` from `apps/job_worker`. No network or Postgres dependency — the worker tests use a fake `Backend`, the matcher tests use `httptest.Server` to stand in for OSRM. Gated in CI by the `test-worker` job (`go vet` + `go test ./...`), so a Go-side guard like `internal/personal_data_export_guard_test.go` (the GDPR Art 20 export-completeness tripwire — fails the build when a new `user_id`-bearing table isn't wired into `exportPersonalDataSpecs` or the reasoned exclusion list) now fails a PR, not just a local run. Files:
 
@@ -1604,7 +1606,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,842 declared tests across 726 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,849 declared tests across 727 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -2105,7 +2107,7 @@ fix, and a companion case proves it reads all of them and bites on a bump.
 
 The client bounds on a catalogue effort (`20271224000500`, corrected by `20271225000200`, decisions § 2474): a forged 1 s effort and one starting hours before its run are refused; the 60 s start slack refuses 61 s and admits 60 s; on a paused run (`duration_s` 3000 over a 3600 s span) an effort starting after `started_at + duration_s` and one longer than `duration_s` both land; a ride admits 16 m/s and a walk, a hike and a stroller run refuse it on the foot cap; a client UPDATE is refused by privilege, and with one admitted inside the test the trigger still refuses a forged time; the service role is not held to any of it.
 
-### `apps/web/src/lib/core/data.test.ts` — 69 tests
+### `apps/web/src/lib/core/data.test.ts` — 70 tests
 
 Source guards on the data layer, plus three for the catalogue fallback's client bounds: each effort is screened by the trigger's rule before the stale delete, one refused row in a batch costs only that row (`writeEffortsIsolatingRefusals`, a non-refusal failure still withholds the stamp), and `globalSegmentEffortRefusal` mirrors the trigger (paused-run efforts admitted, the 60 s slack, the foot cap on walk / hike / stroller, the ride cap).
 
@@ -3197,9 +3199,9 @@ The Dart half of the pair above, same cases, same evaluator.
 
 Two `collectStravaDedupeSet` cases rewritten for the walk: 2,500 runs over three cursor-filtered pages, the first unfiltered; an error page ends the walk without throwing.
 
-### `packages/api_client/test/keyset_walks_source_test.dart` — 5 tests
+### `packages/api_client/test/keyset_walks_source_test.dart` — 6 tests
 
-Replaces `paged_read_test.dart` with `readAllPages`. No `.range()` or `readAllPages` in the client; `_walk` filters after the cursor and sorts by `_orderBy(q, order)`; and each of `fetchRunRowsRaw`, `fetchRouteRowsRaw`, `getRouteReviews`, `fetchEventAttendees`, `fetchCheckpointCrossings`, `fetchExerciseCatalogue`, `fetchOwnedRunIds` and `fetchOwnedRouteIds` walks its named `KeysetKey` order, which must end on a unique column. The three owned-id readers the foreign-row reconcile leans on ([decisions § 1938](../architecture/decisions.md)) — those two and `fetchSavedRouteIds`, which walks `_savedRouteIdOrder` on `route_id` alone — filter by the caller explicitly and never `.limit(` the read.
+Replaces `paged_read_test.dart` with `readAllPages`. No `.range()` or `readAllPages` in the client; `_walk` filters after the cursor and sorts by `_orderBy(q, order)`; and each of `fetchRunRowsRaw`, `fetchRouteRowsRaw`, `getRouteReviews`, `fetchEventAttendees`, `fetchCheckpointCrossings`, `fetchExerciseCatalogue`, `fetchOwnedRunIds` and `fetchOwnedRouteIds` walks its named `KeysetKey` order, which must end on a unique column. The three owned-id readers the foreign-row reconcile leans on ([decisions § 1938](../architecture/decisions.md)) — those two and `fetchSavedRouteIds`, which walks `_savedRouteIdOrder` on `route_id` alone — filter by the caller explicitly and never `.limit(` the read. `fetchParkCourseLineSpread` walks `_stationOrder` (`station_m` alone, one row per 10 m station of one course); its paging and its skip of non-numeric rows are pinned at the http boundary by `saved_place_events_spread_test.dart`.
 
 ### `apps/mobile_android/test/social_attendees_walk_test.dart` — 1 test
 
@@ -3341,9 +3343,9 @@ The stored walk to a course's start on the recorder's map widget (issue #1584, d
 
 `followedCourseWalk` (issue #1584, decisions § 2936), the reading the Run page keeps beside a followed course's timing geometry: the stored line as lat and lng from where the runner arrives; a seasonal course keeps it; a closed course has none; no value, a string and a one-point line are none.
 
-### `apps/web/tests-e2e/parks/park-course-where-i-am.spec.ts` — 4 tests
+### `apps/web/tests-e2e/parks/park-course-where-i-am.spec.ts` — 6 tests
 
-Show my location on the web course and park maps (issue #1584, decisions § 2938), with the browser's geolocation replaced by one the test answers. Course page: the click marks the reader's place with a dot, keeps a closer zoom, and Whole course returns with the dot kept; a refusal is a note under the map with no dot. Park page: the click draws the dot; on a phone-size screen with a course picked, a refusal is a note above the map, clear of the floating card, and gone when the card closes.
+Show my location on the web course and park maps (issue #1584, decisions § 2938), with the browser's geolocation replaced by one the test answers. The course page's map is on the shared control stack (decisions § 2956): + and − change its zoom, it has no MapLibre compass or zoom group, and Show my location is `aria-busy` and disabled while the browser has not answered. Course page: the click marks the reader's place with a dot, keeps a closer zoom, and Whole course returns with the dot kept; a refusal is a note under the map with no dot. Park page: the click draws the dot; on a phone-size screen with a course picked, a refusal is a note above the map, clear of the floating card, and gone when the card closes.
 
 ### `apps/web/tests-e2e/parks/park-preview-directions.spec.ts` — 5 tests
 
@@ -3365,9 +3367,9 @@ Migration `20271230001390` ([decisions § 2542](../architecture/decisions.md)): 
 
 The mock-location flag (issue #1455, [decisions § 2624](../architecture/decisions.md)): `Waypoint.mocked` defaults to false and is serialised only when true, round-trips through JSON, reads false from a stored fix without the key or carrying anything but `true`, and survives every `with*` helper and `finiteWaypoints`. `heart_rate_consent_test.dart`'s field-preservation case also pins it through the HR strip, `TrackWriterTest` pins the Wear OS writer's `"mocked":true`, `segment-match/handler.test.ts` pins one mocked fix inside an effort refusing it (and one outside leaving it recorded), and five cases in `fixtures/segment_effort_physics_cases.json` pin the `mocked_location` refusal and its stretch on web and both Dart twins.
 
-### `apps/mobile_android/test/map_baseline_guard_test.dart` — 4 tests
+### `apps/mobile_android/test/map_baseline_guard_test.dart` — 5 tests
 
-The every-map baseline's registry (issue #1601, [decisions § 2915](../architecture/decisions.md), [explore_map.md § The "Every map" baseline](../features/explore_map.md)). Scans `lib/` and `ui_kit` for every `FlutterMap(` build site, keyed by file and the class that builds it: an unregistered site fails, a registration whose site is gone fails, and a site that can be built without pan or zoom (`InteractiveFlag.none`, or drag or pinch masked out; options built before the call are read from the class body, as the run share card's are) must name the one-tap way to a movable map or the issue line that owes one, with the entry failing when the flag goes. Two more cases pin the reader itself: the two park maps the owner found read as still and the browse maps as movable, and the span reader stops at the call's own paren past strings holding parens.
+The every-map baseline's registry (issue #1601, [decisions § 2915](../architecture/decisions.md), [explore_map.md § The "Every map" baseline](../features/explore_map.md)). Scans `lib/` and `ui_kit` for every `FlutterMap(` build site, keyed by file and the class that builds it: an unregistered site fails, a registration whose site is gone fails, and a site that can be built without pan or zoom (`InteractiveFlag.none`, or drag or pinch masked out; options built before the call are read from the class body, as the run share card's are) must name the one-tap way to a movable map or the issue line that owes one, with the entry failing when the flag goes. Two more cases pin the reader itself: the two park maps the owner found read as still and the browse maps as movable, and the span reader stops at the call's own paren past strings holding parens. A fifth holds the tool maps that adopted the shared control stack (issue #1558): the park course map, run heatmap, privacy zones and route builder stay on `MapFirstPage` with ui_kit's round `MapRoundButton` zoom pair (and round Locate with `ReaderPlaceDot` where the map has one), north-up, with no FAB or square `MapControlButton`; `LiveRunMap`'s `controlStack` flag keeps drawing that stack north-up, and the live spectator screen keeps passing it.
 
 ### `apps/web/src/lib/map_baseline_guard.test.ts` — 3 tests
 

@@ -5475,6 +5475,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runHeatmapRetry => 'Réessayer';
 
   @override
+  String get runHeatmapShowAll => 'Toutes mes courses';
+
+  @override
   String get runHeatmapLegendTitle => 'Votre carte de chaleur';
 
   @override
@@ -17395,6 +17398,27 @@ class AppLocalizationsFr extends AppLocalizations {
       'Un parcours de parc couru dans chaque parc d\'une collection';
 
   @override
+  String get badgesParkLocal1Label => 'Parc du coin';
+
+  @override
+  String get badgesParkLocal1Desc =>
+      'Parcours de parc couru près de votre lieu enregistré';
+
+  @override
+  String get badgesParkLocal3Label => 'Trois parcs du coin';
+
+  @override
+  String get badgesParkLocal3Desc =>
+      'Parcours de parc courus dans 3 parcs près de votre lieu enregistré';
+
+  @override
+  String get badgesParkLocal5Label => 'Cinq parcs du coin';
+
+  @override
+  String get badgesParkLocal5Desc =>
+      'Parcours de parc courus dans 5 parcs près de votre lieu enregistré';
+
+  @override
   String get racePredictorTitle => 'Prédicteur de temps en compétition';
 
   @override
@@ -22927,6 +22951,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksLoadFailed => 'Impossible de charger les parcours.';
 
   @override
+  String parksSavedCopy(String date) {
+    return 'Copie enregistrée le $date. Pas de connexion, elle n\'est peut-être plus à jour.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Actualiser';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Toujours pas de connexion. La copie enregistrée reste affichée.';
+
+  @override
   String get parksCoursesFailed =>
       'Impossible de charger les parcours : ils ne sont ni comptés ni trouvés par la recherche.';
 
@@ -25125,6 +25161,46 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreLayerRacesNote => 'Courses à venir avec un lieu';
 
   @override
+  String get exploreLayerEvents => 'Événements de clubs';
+
+  @override
+  String get exploreLayerEventsNote =>
+      'Sorties publiques des clubs, épinglées au club';
+
+  @override
+  String get exploreTagEvents => 'Événements du club';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count événements',
+      one: '$count événement',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Prochain : $when';
+  }
+
+  @override
+  String get exploreWhichClub => 'Quel club ?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clubs',
+      one: '$count club',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exploreLayerSegmentsNote =>
       'Tronçons chronométrés avec classements';
 
@@ -25164,6 +25240,9 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get exploreNearestRace => 'Course la plus proche';
+
+  @override
+  String get exploreNearestEvent => 'Événement de club le plus proche';
 
   @override
   String get exploreNearestSegment => 'Segment le plus proche';
@@ -25733,6 +25812,36 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get collectionsNearParksFailed => 'Impossible de charger les parcs.';
+
+  @override
+  String get collectionsSavedPlaceSave => 'Enregistrer ce lieu';
+
+  @override
+  String get collectionsSavedPlaceUseUnnamed => 'Utiliser mon lieu enregistré';
+
+  @override
+  String get collectionsSavedPlaceUseDevice => 'Utiliser ma position';
+
+  @override
+  String get collectionsSavedPlaceFromUnnamed => 'Depuis votre lieu enregistré';
+
+  @override
+  String get collectionsSavedPlaceForget => 'Oublier le lieu enregistré';
+
+  @override
+  String get collectionsSavedPlaceNote =>
+      'Un lieu enregistré est conservé sur votre compte à environ 1 km près, et vous seul pouvez le voir. Les badges des parcs du coin comptent les parcs autour.';
+
+  @override
+  String get collectionsSavedPlaceSaved => 'Lieu enregistré.';
+
+  @override
+  String get collectionsSavedPlaceSaveFailed =>
+      'Impossible d\'enregistrer le lieu. Réessayez.';
+
+  @override
+  String get collectionsSavedPlaceForgetFailed =>
+      'Impossible d\'oublier le lieu enregistré. Réessayez.';
 
   @override
   String get exploreShowAllParks => 'Afficher tous les parcs';

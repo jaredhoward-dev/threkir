@@ -29,6 +29,7 @@ decisions § 2383.
 | Web **Run any time** on `/races` (Races & courses, issue #1352): up to eight parks, each a park card (course lines, agency, course count and distance range) opening its park page of courses, nearest first once the page has a place or the runner's location (the park's nearest course start), otherwise region then name; a park whose courses are all closed last (`orderAnyTimeParks` in `lib/parks/any_time_courses.ts`). A course is listed on its own, with distance, shape, its park and this season's record, only when the search finds it by its own name (`anyTimeSearchHits`, `orderAnyTimeCourses`; decisions § 2550). Its own loading, error and `EmptyState`, independent of the race calendar above it. An **All · Races · Courses** switch (`?show=`, `lib/races/races_show.ts`; decisions § 2480) shows either section alone, and Courses lists every park with the place control beside them; mobile has the same switch on the Races & courses tab | Shipped |
 | `park_course_records()`: this season's record on every course in one call, a security-invoker wrapper over `global_segment_leaderboard` (migration `20271129002436`); verified times only behind the off `park_course_records_verified` gate (`20280118140000`, decisions § 2702) | Shipped; the verified-only record is gated off |
 | Mobile `ParksScreen` → `ParkScreen` → `ParkCourseScreen` (from Races & courses: the park cards, a searched course card and its park link, and the section heading's **Map**; a course screen's park name links back to its park; decisions § 2480) | Shipped |
+| Park and course pages with no signal (mobile, issue #1584): the phone keeps the last 8 park pages, 16 course pages and 16 course routes it loaded (`park_course_cache.dart`, one JSON file in the app support folder, least recently used first out). A park or course page whose read fails shows that copy with "Saved copy from {date}. No connection, so it may be out of date." and Refresh; a page never viewed still says it could not load. While it shows the copy the page re-reads by itself once each time signal comes back (no network to some network, measured from the state `checkConnectivity` reads when the page lands on its copy: the plugin's shared stream sends its current state only to its first listener, the sync service, so this one hears only changes; decisions § 2958) and each time the app returns to the foreground (`saved_copy_refresher.dart`, on the `connectivity_plus` stream the sync service already uses and an `AppLifecycleListener`): fresh data replaces the copy and the note goes, keeping a picked course that is still there; a failed re-read keeps the copy and says nothing, while Refresh pressed by hand still says "Still no connection". One read at a time, the listener goes once fresh data lands or the page closes, and a listener or read that fails is logged and never touches the page. The course page reads its route once on opening (and the park page on a pick), so Run this course starts from the route already on screen, from the kept copy when the read fails. Public catalogue data only: the course list, the course with its segment, and the official route as a non-owner reads it, already clipped by `clipRouteForViewer`; nothing about the reader. The boards, records and runners this month still need signal | Built and widget-tested, Android + iOS; web out of scope |
 | Local fixture park (`seed.sql`, "Fixture State Park") | Shipped, local and CI only |
 | Geometry pipeline (`scripts/parks/`) and the load (`private.load_park_catalogue`, migrations `20271126002425` + `20271127002429`, last replaced by `20280101001431`; the full list is in [api_database.md](../backend/api_database.md); decisions § 2425, § 2429), run by the release's "Sync production state" step (`scripts/parks/sync.mjs`) | Shipped. Pocahontas (Beaver Lake Trail + the five Swift Creek distances) was loaded by hand on 2026-11-10; every backend release since re-syncs it. Since decisions § 2826 its Swift Creek half, marathon and 50K are held on `road_connector` (TIGER service roads open to cars, over 250 m in one go), but they are already loaded, so they stay open in production with their old route guides (`held_live`, § 2602) until the owner closes them with an ops task or the fire roads' OSM tags are corrected. The Virginia Capital Trail (a `trail`, nine point-to-point and out-and-back courses up to 50 miles, decisions § 2581) is staged by the go-live gate (every course crosses a trunk road, or a primary road with no signal, at grade; the Shiplock marathon and the Jamestown marathon also have no public car park within 800 m of an end; and since § 2826 six courses also fail `road_connector` on the Charles City on-road stretch: Herring Creek Road and State Route 640, 290 m each, and Courthouse Road, 574 m). High Bridge Trail State Park (a state park that is a rail trail, so a `park`: it has its own hours; six linear race courses, 10K to 100K) loads its 10K and 50K and holds the other four (§ 2602). Whether a park loads is the gate's call (decisions § 2600). See *Loading courses* |
 | Live course timing on the Wear OS watch: "Timing started" / "Finished! 8:42:10" with a buzz (each lap announced with its own time; the screen and the summary keep the fastest, "Finished! Best 21:42", what the board keeps), fed every stored line fix at its stored `ts`, by the matcher's box rule ported to Kotlin (`LiveCourseTimer.kt`, the `live_course_timer` pair, held to `fixtures/park_course_runs.json`; issue #1446, decisions § 2595) (decisions § 2595, § 2599); a lap the matcher times is "Finished!" only when the board's effort (the fastest lap) also passes the physics check `segment-match` applies (`EffortPhysics.kt`, the `effort_physics` port, held to `fixtures/segment_effort_physics_cases.json`, the recording's activity type, every stored fix with its `mocked` and `offTrack` flags), and otherwise reads the phone's "This won't count as a course time. Your run is still saved." on the screen, the tile and the summary, with no buzz or voice (decisions § 2707); the active-run tile shows the same line in place of RUNNING (#1438, decisions § 2643); checkpoint cues (#1438, decisions § 2646): "Checkpoint 2 of 6" with the step buzz and once "Missed checkpoint 3. Go back to it, or this run won't count." with the "speed up" buzz, spoken only while `voice_feedback_enabled` and `voice_cue_types.park_course` are on (the start and finish lines too; the phone's own "Park courses" switch, a device-bag write the watch cannot read, rides the `/park_courses` item as `park_course_voice` and is re-sent when it changes, and wins over the universal bag, which still decides for a phone that does not send it, decisions § 2652; the master switch `voice_feedback_enabled` rides the same item and wins the same way, and the phone sends either key only once it knows the value, decisions § 2656; the buzzes always fire), on the screen and the tile, by the phone's rule over the pushed course line (`CourseLinePlacer.kt`; `LiveCourseCheckpointCuesTest`) | Built and unit-tested; the phone writes the `/park_courses` Data Layer item (row below), not yet run on a device |
@@ -1679,10 +1680,11 @@ platforms:
   key entries buttons once the map is loaded; Android/iOS tween the camera,
   which still does not pan or pinch. Both jump instead under reduced motion.
 - **Where I am on the web course and park pages** (issue #1584, decisions
-  § 2938): a **Show my location** button on both maps, under Whole course on
-  the course page (`RunMap`'s `whereIAm`, which only the course page passes)
-  and as the round button of the park page map's control stack
-  (`ParkCoursesMap`). The click asks the browser through the one flow
+  § 2938): a **Show my location** button on both maps, the round button of
+  the shared control stack on each: on the course page `RunMap`'s
+  `whereIAm`, which only the course page passes, whose map has drawn the
+  stack since issue #1558's tool-map line (decisions § 2956), and on the
+  park page `ParkCoursesMap`'s. The click asks the browser through the one flow
   Explore's locate uses (`locateReader` in `lib/explore/map_browse.ts`: a
   refusal already recorded never asks again, and the answer is the place or
   the `mapBrowse.*` note saying why not). The fix leaves a blue dot
@@ -2627,7 +2629,12 @@ The stored half is migrations `20280131120000`, `20280131120100` and
   version, line version (the md5 of the stored polyline) and station: the
   runner count, the median offset, the spread and when it was surveyed. No run
   id, no user id, no fix. RLS is on with no policy and no client grant: anon
-  and signed-in callers read nothing, and nothing in the apps shows it.
+  and signed-in callers cannot read the table. The one client read is
+  `park_course_line_spread(course)` (migration `20280202110000`, decisions
+  § 2952): station and spread only, for the course's current line, behind the
+  same flag, and for signed-in callers only (anon is refused, so no survey
+  data reaches the logged-out surface). Nothing in the apps shows it; the run screen uses it to widen
+  its off-course warning (below).
 - **Flag off.** Job kind `course_line_survey` (payload `{course_id}`) is
   queued by the weekly `enqueue-course-line-surveys` cron (Monday 05:17 UTC,
   every open course) and by a new board-counted effort on a public run, an
@@ -2638,6 +2645,23 @@ The stored half is migrations `20280131120000`, `20280131120100` and
 
 pgTAP `park_course_line_surveys_test.sql` pins the gate, the floor, the
 one-run-per-runner public source and the grants.
+
+### Off-course warning where GPS spreads wide
+
+While a park course is timing, the phone's "You're off the course" warning
+speaks at 35 m from the line (the checkpoint tolerance) and clears under
+25 m. Where the survey measured a wide spread at a station (trees, a canyon),
+the warning allows that much more there: both thresholds widen by the spread
+(IQR) of the nearest surveyed station within 5 m along the line, capped at
+15 m (`CourseLineSpread`, `kLiveCourseSpreadCapM` in
+`live_course_timing.dart`). A stretch, or a course, with no station keeps the
+35 m warning exactly. The run screen reads the spread
+(`ApiClient.fetchParkCourseLineSpread`) once a course is followed or
+adopted, as an L4 effect: offline, a failed read or no survey leaves the
+warning as it was. The runner is never drawn onto the line while within GPS
+error of it: that would hide the very case the survey looks for (#1588).
+Recording is phone-only, so there is no web twin; the watches' course timers
+carry no off-course warning (decisions § 2952).
 
 ### Line corrections
 
@@ -2995,6 +3019,58 @@ pin chip) and `races_courses_screen_test.dart` cover the ticks.
   a collection, not its title; showing the title (a join on `source_id`) is the
   mobile and web screens' slice. pgTAP `park_collection_badge_test.sql`.
 
+### Saved place (issue #1586 S7, decisions § 2953)
+
+Default off. A signed-in runner may keep the place "Parks near you" measures
+from on their account, and the `park_local` badges count parks near it.
+
+- **The gate.** The `saved_place` row of `private.feature_flags`, which no
+  migration writes (seed opens it for local and CI; `prod_config.json` holds
+  it `false`). `public.saved_place_enabled()` is the clients' reader; web
+  `parks/saved_place.ts` and mobile `ApiClient.savedPlaceEnabled` read a
+  failure as off. With the gate shut no saved-place control renders, no saved
+  place is read, `set_saved_place` refuses (42501) and `park_local` grades
+  nothing even for a row left behind. `clear_saved_place()` is never gated.
+- **Storage.** `user_saved_places` (migration `20280202100000`), one row per
+  user: `lat` / `lng` as `numeric(5,2)`, so the database keeps two decimals
+  (about 1.1 km north-south) whatever a client sends, and `updated_at`.
+  Coordinates only: there is no name or label column, because a looked-up
+  place's name on web is a geocoded result that can be a street address, so
+  nothing a runner types or looks up can be stored beside the point. RLS lets
+  the owner read their own row; insert, update and delete are revoked from
+  every client role, so `set_saved_place(p_lat, p_lng)` (SECURITY DEFINER,
+  rounds, range check 22023) and `clear_saved_place()` are the only writers. No
+  view, RPC, share page or other table returns the row to anyone else, and
+  the badge stores only a count. `clear_saved_place()` also deletes the
+  caller's `park_local` badges, since a public one hints where the place was;
+  their other badges stay. It is a separate table from
+  `user_settings.discoverable_area` (the runners-nearby area, decisions
+  § 466), so saving a place for park badges never opts anyone into discovery.
+- **Erasure and export.** The row cascades with `auth.users`, so account
+  deletion removes it; both export paths (the `export-data` Edge Function's
+  `backup_spec.ts` and the Go worker's `exportPersonalDataSpecs`) ship it as
+  `user_saved_places.json`.
+- **Badge: `park_local`.** Distinct parks with a counted effort (the same
+  effort `park_courses` counts, through `private.park_efforts_for`) whose
+  centroid is within 25 km of the saved place, by the haversine distance:
+  1 / 3 / 5 for bronze / silver / gold. A save or move re-derives the owner's
+  badges (`user_saved_places_award_achievements`). The awarder only inserts,
+  so moving the place or shutting the gate takes no tier back; forgetting the
+  place does (`clear_saved_place` deletes them).
+- **Surfaces.** Web `/collections`: with the gate open the saved place is
+  where the list starts ("From your saved place"), "Save this place"
+  under a looked-up place or the device's fix, "Use my saved place" and
+  "Forget saved place", with the note that it is kept to about 1 km and only
+  the runner sees it. Mobile `CollectionsScreen` the same, plus "Use my
+  location" to go back to `bestKnownPlace`; it has no place search, so it
+  saves the place it measured from.
+- pgTAP `saved_place_park_local_test.sql`; web `parks/saved_place.test.ts`
+  (the gate is the server row and every control sits under it, and the save
+  sends coordinates only), `social/badges.test.ts`, Playwright
+  `parks/saved-place.spec.ts` (a looked-up street address saves coarse and
+  without its name; save the fix, come back to it, forget it); mobile `collections_screens_test.dart`,
+  `badges_test.dart`.
+
 ## Pre-deploy checklist
 
 These gate going live, not the code:
@@ -3011,6 +3087,21 @@ These gate going live, not the code:
       floor, aggregates only, one sentence in the privacy policy), then
       `park_course_line_survey` on in `apps/backend/ops/prod_config.json`
       with the sign-off link.
+- [ ] Saved place and `park_local` (issue #1586 S7, decisions § 2953): privacy
+      review with the CISO or security analyst, and counsel, of keeping a
+      runner's coarse home area (two decimals, owner-only, exported and
+      erased with the account, a separate store from the runners-nearby
+      area), of what a public `park_local` badge says about where a runner
+      lives, and of the one sentence the privacy policy needs; then
+      `saved_place` on in `apps/backend/ops/prod_config.json` with the
+      sign-off link.
+      Answered in code for that review: a public `park_local` badge said
+      roughly where its holder lives even after they forgot the place, so
+      `clear_saved_place` now deletes the caller's `park_local` badges with
+      it; and no client stores a label, so a looked-up street address never
+      reaches the table. Still for the review: moving the place keeps tiers
+      earned at the old one, and the badge is public by default while held.
+      The help guide for the saved place ships with the flag.
 - [ ] Owner check of the park course report defaults (decisions § 2449): the
       30-day contact-email retention, the hand reply in place of an
       acknowledgement email, and the caps (10 an hour per user or address,

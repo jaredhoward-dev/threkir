@@ -88,6 +88,7 @@ const _tables = <String>{
   'race_sessions',
   'race_pings',
   'user_coach_usage',
+  'user_saved_places',
   'monthly_funding',
   'device_tokens',
   'fitness_snapshots',

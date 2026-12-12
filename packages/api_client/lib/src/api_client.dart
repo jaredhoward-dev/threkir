@@ -2861,9 +2861,10 @@ class ApiClient {
     }
   }
 
-  /// The closest route and race to a point, for Explore's empty view
-  /// (issue #1558). Same visibility and lens as [fetchDiscoverableRoutesInBbox]
-  /// and [fetchUpcomingRacesInBbox]; [distMin] inclusive and [distMax]
+  /// The closest route, race and club event to a point, for Explore's empty
+  /// view (issue #1558, #1596). Same visibility and lens as
+  /// [fetchDiscoverableRoutesInBbox], [fetchUpcomingRacesInBbox] and
+  /// [fetchPublicEventsInBbox]; [distMin] inclusive and [distMax]
   /// exclusive narrow the route arm to a length range. Mirror of the web
   /// `fetchExploreNearest`. Throws on a failed read.
   Future<List<ExploreNearestHit>> fetchExploreNearest({
@@ -2935,6 +2936,56 @@ class ApiClient {
       }).toList();
     } catch (e) {
       debugPrint('fetchClubsInBbox failed: ${safeErrorLabel(e)}');
+      rethrow;
+    }
+  }
+
+  /// Public events of public clubs whose public point is inside the viewport
+  /// bbox, for Explore's Events layer (`public_events_in_bbox`, security
+  /// invoker and anon-safe). Pinned at the club's point; the meeting point is
+  /// never returned. Mirror of the web `fetchPublicEventsInBbox`. Throws on a
+  /// failed read.
+  Future<List<PublicEventPin>> fetchPublicEventsInBbox({
+    required double minLng,
+    required double minLat,
+    required double maxLng,
+    required double maxLat,
+  }) async {
+    try {
+      final data = await _client.rpc('public_events_in_bbox', params: {
+        'p_min_lng': minLng,
+        'p_min_lat': minLat,
+        'p_max_lng': maxLng,
+        'p_max_lat': maxLat,
+      }, get: true);
+      if (data is! List) return const [];
+      return data.map<PublicEventPin>((row) {
+        final r = row as Map<String, dynamic>;
+        final until = r['recurrence_until'] as String?;
+        return PublicEventPin(
+          id: r['id'] as String,
+          title: (r['title'] as String?) ?? '',
+          startsAt: parseIsoStrictRequired(r['starts_at'], 'starts_at'),
+          timezone: r['timezone'] as String?,
+          recurrenceFreq: r['recurrence_freq'] as String?,
+          recurrenceByday:
+              (r['recurrence_byday'] as List?)?.whereType<String>().toList(),
+          recurrenceUntil: parseIsoStrictValue(until),
+          recurrenceCount: (r['recurrence_count'] as num?)?.toInt(),
+          cancelledStarts: (r['cancelled_starts'] as List?)
+                  ?.map(parseIsoStrictValue)
+                  .whereType<DateTime>()
+                  .toList() ??
+              const [],
+          clubId: r['club_id'] as String,
+          clubName: (r['club_name'] as String?) ?? '',
+          clubSlug: r['club_slug'] as String?,
+          lat: (r['lat'] as num).toDouble(),
+          lng: (r['lng'] as num).toDouble(),
+        );
+      }).toList();
+    } catch (e) {
+      debugPrint('fetchPublicEventsInBbox failed: ${safeErrorLabel(e)}');
       rethrow;
     }
   }
@@ -6184,6 +6235,45 @@ class ApiClient {
     return [for (final r in rows) ParkCollectionTickRow.fromJson(r)];
   }
 
+  /// Whether a runner may save a place to their account: the server's
+  /// `saved_place` gate, the same row `set_saved_place` enforces (issue #1586
+  /// S7, decisions § 2953). Mirror of web `savedPlaceEnabled`. Fail closed:
+  /// any read failure is "off".
+  Future<bool> savedPlaceEnabled() async {
+    try {
+      final result =
+          await _client.rpc('saved_place_enabled', params: const {}, get: true);
+      return result == true;
+    } catch (e) {
+      debugPrint('saved_place_enabled failed: $e');
+      return false;
+    }
+  }
+
+  /// The signed-in runner's saved place, or null. RLS returns only their own
+  /// row; signed out there is none. Throws on a failed read.
+  Future<UserSavedPlaceRow?> fetchMySavedPlace() async {
+    if (userId == null) return null;
+    final row =
+        await _client.from(UserSavedPlaceRow.table).select().maybeSingle();
+    return row == null ? null : UserSavedPlaceRow.fromJson(row);
+  }
+
+  /// Saves (or moves) the runner's place. The server rounds it to two
+  /// decimals (about 1 km) and refuses it while the gate is shut. The place
+  /// is coordinates only, so no name a runner looked up is ever stored.
+  /// Throws on a failed write.
+  Future<UserSavedPlaceRow> saveMyPlace(double lat, double lng) async {
+    final row = await _client.rpc<Map<String, dynamic>>('set_saved_place',
+        params: {'p_lat': lat, 'p_lng': lng});
+    return UserSavedPlaceRow.fromJson(row);
+  }
+
+  /// Removes the runner's saved place. Never gated. Throws on a failed write.
+  Future<void> clearMySavedPlace() async {
+    await _client.rpc<void>('clear_saved_place', params: const {});
+  }
+
   /// One park course by its park's slug and its own slug, with the park and
   /// its current season, for opening a course from a run's park course chip
   /// (the run only knows the slugs). Null when RLS hides either (a pulled park
@@ -6395,6 +6485,34 @@ class ApiClient {
           r['course_id'] as String: (r['runners'] as num).toInt(),
     };
   }
+
+  /// How widely runners' GPS spreads sideways of a park course's current
+  /// line, per 10 m station (`park_course_line_spread`, issue #1588): the
+  /// station's distance along the line and the spread (IQR, metres). Only
+  /// stations with five or more runners exist; empty when the course has no
+  /// survey or the survey gate is off. Walked by `station_m`, so a course
+  /// longer than one page of stations is read whole. Throws on a failed read.
+  Future<List<({int stationM, double iqrM})>> fetchParkCourseLineSpread(
+    String courseId,
+  ) async {
+    final rows = await _walk(
+      _stationOrder,
+      () => _client.rpc<PostgrestList>('park_course_line_spread',
+          params: {'p_course_id': courseId}, get: true),
+    );
+    return [
+      for (final r in rows)
+        if (r['station_m'] is num && r['iqr_m'] is num)
+          (
+            stationM: (r['station_m'] as num).toInt(),
+            iqrM: (r['iqr_m'] as num).toDouble(),
+          ),
+    ];
+  }
+
+  static const List<KeysetKey> _stationOrder = [
+    KeysetKey('station_m', ascending: true, nullsFirst: false),
+  ];
 
   /// Region then name, the park index order; `id` makes it total. Mirrors
   /// web `PARK_ORDER`.

@@ -2251,6 +2251,55 @@ $neutralised$;`,
     },
   ],
   [
+    'park_course_line_spread',
+    {
+      why: "drops the three gates on whether a caller may read a course's spread: the park's `is_active`, the segment's `is_active` and `private.course_line_survey_enabled()`; keeps the course asked about, its current line version, the newest matcher version and the five-runner floor, which say WHICH stations are read",
+      sql: `create or replace function public.park_course_line_spread(p_course_id uuid)
+ returns table(station_m integer, iqr_m numeric)
+ language sql stable security definer set search_path = public, private
+as $neutralised$
+  with course as (
+    select pc.id, private.course_line_version(gs.waypoints) as line_version
+      from public.park_courses pc
+      join public.global_segments gs on gs.id = pc.global_segment_id
+     where pc.id = p_course_id
+  ),
+  latest as (
+    select max(s.matcher_version) as matcher_version
+      from public.park_course_line_surveys s
+      join course c on c.id = s.park_course_id and s.line_version = c.line_version
+  )
+  select s.station_m, s.iqr_m
+    from public.park_course_line_surveys s
+    join course c on c.id = s.park_course_id and s.line_version = c.line_version
+    join latest l on l.matcher_version = s.matcher_version
+   where s.runners >= 5
+     and ${mine('s')}
+   order by s.station_m
+   limit 20000;
+$neutralised$;`,
+      subject: 'park_course_line_surveys s — the stations read; the dropped predicates guard the park, the segment and the feature gate',
+      witness: {
+        // A surveyed course in a park that is not active.
+        setup: `insert into global_segments (id, name, waypoints, distance_m, is_active)
+   values ('00000000-0000-0000-0000-00000000c5e1', 'Guard Witness Spread Loop',
+           '[{"lat":37.0,"lng":-77.0},{"lat":37.004,"lng":-77.0}]', 450, true);
+ insert into parks (id, slug, name, agency, region_code, country_code, timezone, is_active)
+   values ('00000000-0000-0000-0000-00000000c5a1', 'guard-witness-spread-park', 'Guard Witness Spread Park',
+           'state', 'US-VA', 'US', 'UTC', false);
+ insert into park_courses (id, park_id, global_segment_id, slug, course_shape, geometry_source)
+   values ('00000000-0000-0000-0000-00000000c5c1', '00000000-0000-0000-0000-00000000c5a1',
+           '00000000-0000-0000-0000-00000000c5e1', 'guard-witness-spread-loop', 'loop', 'osm');
+ insert into park_course_line_surveys
+   (park_course_id, matcher_version, line_version, station_m, runners, median_offset_m, iqr_m)
+   select '00000000-0000-0000-0000-00000000c5c1'::uuid, 4,
+          private.course_line_version(gs.waypoints), 0, 9, 0, 20
+     from global_segments gs where gs.id = '00000000-0000-0000-0000-00000000c5e1';`,
+        probe: `select count(*) from park_course_line_spread('00000000-0000-0000-0000-00000000c5c1');`,
+      },
+    },
+  ],
+  [
     'app_attest_key',
     {
       why: 'drops `k.user_id = p_user_id`, which binds an App Attest key to the account that attested it; keeps `k.key_id = p_key_id`, the key the caller is asking about',

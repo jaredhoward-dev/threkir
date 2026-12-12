@@ -177,9 +177,10 @@
 			names: Record<CourseJumpTarget, string>;
 			onJump: (target: CourseJumpTarget) => void;
 		} | null;
-		/// A Where I am button under the zoom controls, for a map the reader
-		/// uses to find something now (a park course). It asks the browser for
-		/// the reader's place on the click, marks it and never zooms out.
+		/// With `courseJump`, the control stack's round locate button, for a
+		/// map the reader uses to find something now (a park course). It asks
+		/// the browser for the reader's place on the click, marks it and never
+		/// zooms out.
 		whereIAm?: boolean;
 		/// Bindable: why Where I am could not answer, for the page to say
 		/// beside the map. Null once it answers or is asked again.
@@ -222,6 +223,8 @@
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { isTrackRenderable } from '#lib/routes/track_projection.ts';
 	import CourseSketch from './CourseSketch.svelte';
+	import MapControlStack from './MapControlStack.svelte';
+	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	// Drives the placeholder ↔ map swap, and is decided once, here, so the
 	// container is in the DOM by the time onMount reads it. MapTiler logs
 	// the requester IP per tile fetch, so nothing loads before the banner
@@ -380,9 +383,9 @@
 		);
 	}
 
-	/// An icon button of our own under the zoom and compass buttons (Whole
-	/// course, Where I am): a MapLibre control group, so it takes their size,
-	/// focus ring and stacking. The title is the pointer's tooltip; the label
+	/// An icon button of our own in MapLibre's top-right column (Whole
+	/// course): a MapLibre control group, so it takes the size, focus ring
+	/// and stacking of the zoom and compass buttons a track map has there. The title is the pointer's tooltip; the label
 	/// is its name.
 	function iconControl(id: string, icon: string, name: string, run: () => void): maplibregl.IControl {
 		let group: HTMLDivElement | null = null;
@@ -415,11 +418,9 @@
 
 	let placeMarker: maplibregl.Marker | undefined;
 
+	let locating = $state(false);
 	function setLocating(busy: boolean) {
-		const button = mapContainer?.querySelector<HTMLButtonElement>('.map-where-i-am');
-		if (!button) return;
-		button.disabled = busy;
-		button.setAttribute('aria-busy', String(busy));
+		locating = busy;
 	}
 
 	let destroyed = false;
@@ -1124,8 +1125,13 @@
 		// `#lib/routes/map_resize`.
 		stopResizeWatch = watchMapResize(mapContainer, map);
 
-		map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		const jumpControl = courseJump;
+		// A park course's map is a tool map: the shared control stack draws its
+		// zoom pair and locate (issue #1558), and it stays north-up because the
+		// stack has no compass. A run's or a route's track keeps MapLibre's
+		// group, compass included.
+		if (jumpControl) lockNorthUp(map);
+		else map.addControl(new maplibregl.NavigationControl(), 'top-right');
 		if (jumpControl) {
 			map.addControl(
 				iconControl('map-whole-course', 'zoom_out_map', jumpControl.names.course, () => jumpControl.onJump('course')),
@@ -1142,14 +1148,11 @@
 				'top-right',
 			);
 		}
-		if (whereIAm) {
-			map.addControl(
-				iconControl('map-where-i-am', 'near_me', m('mapBrowse.locate'), () => void showWhereIAm()),
-				'top-right',
-			);
-		}
 		map.on('moveend', (e) => {
 			if (e.originalEvent) overlayDraw.readerMoved();
+			// A course map's zoom pair moves the camera too; the zoom it leaves
+			// is on the container like a jump's, so a test can read it.
+			if (jumpControl) mapContainer?.setAttribute('data-map-zoom', map.getZoom().toFixed(2));
 		});
 
 		map.on('load', () => {
@@ -1406,7 +1409,16 @@
 	{#if mapConsented}
 		<!-- Hidden from screen readers, except where the map carries controls of
 		     its own (a park course's jump-to buttons), which they must reach. -->
-		<div bind:this={mapContainer} class="run-map" aria-hidden={courseJump ? undefined : 'true'}></div>
+		<div bind:this={mapContainer} class="run-map" aria-hidden={courseJump ? undefined : 'true'}>
+			{#if courseJump}
+				<MapControlStack
+					idPrefix="run-map"
+					onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
+					onlocate={whereIAm ? () => void showWhereIAm() : undefined}
+					{locating}
+				/>
+			{/if}
+		</div>
 		{#if animatable}
 			<button class="replay-btn" onclick={() => animating ? stopAnimation() : startAnimation()}>
 				<span class="material-symbols">{animating ? 'stop' : 'play_arrow'}</span>

@@ -9,7 +9,13 @@ import 'package:flutter/gestures.dart' show kDoubleTapTimeout;
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart'
-    show FlutterMap, MapCamera, Polyline, PolylineLayer, TileLayer;
+    show
+        FlutterMap,
+        InteractiveFlag,
+        MapCamera,
+        Polyline,
+        PolylineLayer,
+        TileLayer;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
@@ -24,6 +30,7 @@ import 'package:supabase_flutter/supabase_flutter.dart'
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/rate_limit_message.dart';
+import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/route_overlap.dart';
 import '../lib/screens/route_builder_screen.dart';
 import '../lib/widgets/app_bar_actions.dart';
@@ -203,13 +210,64 @@ void main() {
     expect(tester.widget<TextButton>(save).onPressed, isNull);
   });
 
-  testWidgets('AppBar hosts the place-search field + locate FAB',
+  testWidgets('AppBar hosts the place-search field; the map, the round locate',
       (tester) async {
     final store = await _store();
     await _pumpScreen(tester, store);
     expect(find.byType(TextField), findsOneWidget);
     expect(find.text('Search places…'), findsOneWidget);
     expect(find.byIcon(Icons.my_location), findsOneWidget);
+  });
+
+  testWidgets('the shared control stack: the zoom pair zooms, the map is '
+      'north-up, and Locate marks the place and never zooms out',
+      (tester) async {
+    final store = await _store();
+    await _pumpScreen(tester, store);
+    final map = tester.widget<FlutterMap>(find.byType(FlutterMap));
+    expect(map.options.interactionOptions.flags & InteractiveFlag.rotate, 0);
+    final controller = map.mapController!;
+    final start = controller.camera.zoom;
+    await tester.tap(find.byKey(const ValueKey('route-builder-zoom-in')));
+    await tester.pump();
+    expect(controller.camera.zoom, start + 1);
+    while (controller.camera.zoom <= 16) {
+      await tester.tap(find.byKey(const ValueKey('route-builder-zoom-in')));
+      await tester.pump();
+    }
+    final close = controller.camera.zoom;
+    await tester.tap(find.byKey(const ValueKey('route-builder-locate')));
+    await tester.pump();
+    await tester.pump(Duration.zero);
+    expect(controller.camera.zoom, close, reason: 'a closer view keeps its zoom');
+    expect(controller.camera.center.latitude, closeTo(51.5074, 1e-3));
+    expect(find.byKey(const ValueKey('route-builder-reader-place')),
+        findsOneWidget);
+  });
+
+  testWidgets('a refused location is a note over the mode row with Open '
+      'settings, not a banner', (tester) async {
+    final store = await _store();
+    await tester.pumpWidget(
+      MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: RouteBuilderScreen(
+          apiClient: ApiClient(),
+          routeStore: store,
+          osrmFetcher: _stubOsrm,
+          elevationFetcher: _stubElev,
+          geocodingFetcher: _stubGeocoding,
+          locateFn: () async => throw const LocationPermanentlyDeniedException(),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.byKey(const ValueKey('route-builder-locate')));
+    await tester.pump();
+    await tester.pump(Duration.zero);
+    expect(find.byKey(const Key('route-builder-locate-note')), findsOneWidget);
+    expect(find.text('Open settings'), findsOneWidget);
   });
 
   // a11y: the loop-dialog distance field's only visible label is the
@@ -470,14 +528,14 @@ void main() {
             reason: 'chips on different rows: $tops');
       });
 
-      testWidgets('${scale}x: the mode selector never meets the Locate FAB',
+      testWidgets('${scale}x: the mode selector never meets the round Locate',
           (tester) async {
         await pumpPhone(tester, scale);
         final selector = tester.getRect(find.ancestor(
           of: find.text('Trail'),
           matching: find.byType(SingleChildScrollView),
         ));
-        final fab = tester.getRect(find.byType(FloatingActionButton));
+        final fab = tester.getRect(find.byKey(const ValueKey('route-builder-locate')));
         expect(selector.overlaps(fab), isFalse,
             reason: 'selector $selector, FAB $fab');
         expect(selector.right, lessThanOrEqualTo(screen.width));
@@ -496,7 +554,7 @@ void main() {
           expect(rect.top, greaterThanOrEqualTo(0));
         }
         // And under the controls rather than beneath them.
-        final fab = tester.getRect(find.byType(FloatingActionButton));
+        final fab = tester.getRect(find.byKey(const ValueKey('route-builder-locate')));
         final strip = tester.getRect(find.byType(MapAttribution));
         expect(strip.top, greaterThanOrEqualTo(fab.bottom));
       });
@@ -539,7 +597,7 @@ void main() {
         (tester) async {
       await pumpPhone(tester, 2, size: const Size(320, 640));
       expect(tester.takeException(), isNull);
-      final fab = tester.getRect(find.byType(FloatingActionButton));
+      final fab = tester.getRect(find.byKey(const ValueKey('route-builder-locate')));
       expect(fab.bottom, lessThanOrEqualTo(640 - navBar));
       expect(fab.right, lessThanOrEqualTo(320));
       final strip = tester.getRect(find.byType(MapAttribution));
@@ -553,7 +611,7 @@ void main() {
           size: const Size(780, 360),
           inset: const FakeViewPadding(right: navBar));
       expect(tester.takeException(), isNull);
-      expect(tester.getRect(find.byType(FloatingActionButton)).right,
+      expect(tester.getRect(find.byKey(const ValueKey('route-builder-locate'))).right,
           lessThanOrEqualTo(780 - navBar));
       expect(
           tester

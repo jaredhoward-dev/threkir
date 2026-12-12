@@ -7023,6 +7023,27 @@ export type Database = {
         }
         Relationships: []
       }
+      user_saved_places: {
+        Row: {
+          lat: number
+          lng: number
+          updated_at: string
+          user_id: string
+        }
+        Insert: {
+          lat: number
+          lng: number
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          lat?: number
+          lng?: number
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       user_settings: {
         Row: {
           discoverable_area: unknown
@@ -8235,6 +8256,7 @@ export type Database = {
         Args: { p_device_id: string; p_user_id: string }
         Returns: undefined
       }
+      clear_saved_place: { Args: never; Returns: undefined }
       clip_route_for_viewer: { Args: { p_route_id: string }; Returns: Json }
       clip_track_for_user: {
         Args: { points: Json; target_user_id: string }
@@ -9479,6 +9501,13 @@ export type Database = {
           unit_key: string
         }[]
       }
+      park_course_line_spread: {
+        Args: { p_course_id: string }
+        Returns: {
+          iqr_m: number
+          station_m: number
+        }[]
+      }
       park_course_month_runners: {
         Args: { p_park_id: string }
         Returns: {
@@ -9609,6 +9638,34 @@ export type Database = {
         Returns: string
       }
       prune_sign_in_devices: { Args: never; Returns: number }
+      public_events_in_bbox: {
+        Args: {
+          p_days?: number
+          p_limit?: number
+          p_max_lat: number
+          p_max_lng: number
+          p_min_lat: number
+          p_min_lng: number
+        }
+        Returns: {
+          cancelled_starts: string[]
+          category: string
+          club_id: string
+          club_name: string
+          club_slug: string
+          duration_min: number
+          id: string
+          lat: number
+          lng: number
+          recurrence_byday: string[]
+          recurrence_count: number
+          recurrence_freq: string
+          recurrence_until: string
+          starts_at: string
+          timezone: string
+          title: string
+        }[]
+      }
       public_plan_share: { Args: { p_id: string }; Returns: Json }
       public_plan_share_enabled: { Args: never; Returns: boolean }
       public_profile_by_id: {
@@ -10170,6 +10227,7 @@ export type Database = {
           started_at: string
         }[]
       }
+      saved_place_enabled: { Args: never; Returns: boolean }
       search_clubs: {
         Args: {
           p_center_lat?: number
@@ -10472,6 +10530,21 @@ export type Database = {
       set_safety_sms_opt_in: {
         Args: { p_id: string; p_opt_in: boolean }
         Returns: boolean
+      }
+      set_saved_place: {
+        Args: { p_lat: number; p_lng: number }
+        Returns: {
+          lat: number
+          lng: number
+          updated_at: string
+          user_id: string
+        }
+        SetofOptions: {
+          from: "*"
+          to: "user_saved_places"
+          isOneToOne: true
+          isSetofReturn: false
+        }
       }
       share_attribution_enabled: { Args: never; Returns: boolean }
       share_coach_message: {

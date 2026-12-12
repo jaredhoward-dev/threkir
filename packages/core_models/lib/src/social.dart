@@ -719,9 +719,51 @@ class UpcomingRacePin {
   });
 }
 
+/// A public club event returned by `public_events_in_bbox` (migration
+/// 20280202120000) for Explore's Events layer. [lat]/[lng] are the CLUB's
+/// public point; the meeting point is never returned. A recurring series
+/// comes back as its definition, for the client to expand to its next
+/// occurrence, skipping [cancelledStarts] (the occurrences called off, from
+/// now on). Mirrors the web `ClubEventRow`.
+class PublicEventPin {
+  final String id;
+  final String title;
+  final DateTime startsAt;
+  final String? timezone;
+  final String? recurrenceFreq;
+  final List<String>? recurrenceByday;
+  final DateTime? recurrenceUntil;
+  final int? recurrenceCount;
+  final List<DateTime> cancelledStarts;
+  final String clubId;
+  final String clubName;
+  final String? clubSlug;
+  final double lat;
+  final double lng;
+
+  const PublicEventPin({
+    required this.id,
+    required this.title,
+    required this.startsAt,
+    this.timezone,
+    this.recurrenceFreq,
+    this.recurrenceByday,
+    this.recurrenceUntil,
+    this.recurrenceCount,
+    this.cancelledStarts = const [],
+    required this.clubId,
+    required this.clubName,
+    this.clubSlug,
+    required this.lat,
+    required this.lng,
+  });
+}
+
 /// The closest thing per layer to a point, from `explore_nearest` (migration
 /// 20280126100000): Explore's empty view offers it instead of a bare "nothing
-/// here". [layer] is `routes` or `races`. Mirrors the web `ExploreNearestHit`.
+/// here". [layer] is `routes`, `races` or `events` (migration 20280202130000:
+/// the closest public club with an upcoming public event, by its public point,
+/// never a meeting point). Mirrors the web `ExploreNearest`.
 class ExploreNearestHit {
   final String layer;
   final String id;

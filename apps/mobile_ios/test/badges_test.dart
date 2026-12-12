@@ -101,6 +101,7 @@ void main() {
       passportRegionCount: 12,
       parkMonthCount: 30,
       parkCollectionPercents: {'us-national-parks': 100},
+      parkLocalCount: 8,
     ));
     expect(all.length, kBadgeCatalogue.length);
     for (final b in kBadgeCatalogue) {
@@ -123,6 +124,7 @@ void main() {
       passportRegionCount: 1,
       parkMonthCount: 3,
       parkCollectionPercents: {'virginia-parks': 25},
+      parkLocalCount: 1,
     ));
     expect(all.map((e) => badgeFamily(e.badgeKey)).toList(),
         kBadgeCatalogue.map((b) => b.id).toList());
@@ -181,6 +183,15 @@ void main() {
     expect(_find(const BadgeInput(parkMonthCount: 12), 'park_months')?.tier, 'gold');
     expect(_find(const BadgeInput(parkMonthCount: 24), 'park_months')?.tier, 'platinum');
     expect(_find(const BadgeInput(parkMonthCount: 3), 'park_months')?.sourceKind, 'segment');
+  });
+
+  test('park local: 1 bronze, 3 silver, 5 gold, nothing at zero', () {
+    expect(_find(const BadgeInput(), 'park_local'), isNull);
+    expect(_find(const BadgeInput(parkLocalCount: 1), 'park_local')?.tier, 'bronze');
+    expect(_find(const BadgeInput(parkLocalCount: 3), 'park_local')?.tier, 'silver');
+    expect(_find(const BadgeInput(parkLocalCount: 5), 'park_local')?.tier, 'gold');
+    expect(_find(const BadgeInput(parkLocalCount: 20), 'park_local')?.tier, 'gold');
+    expect(_find(const BadgeInput(parkLocalCount: 1), 'park_local')?.sourceKind, 'segment');
   });
 
   test('park passport tops out at gold', () {

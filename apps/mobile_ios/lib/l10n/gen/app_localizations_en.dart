@@ -5403,6 +5403,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runHeatmapRetry => 'Try again';
 
   @override
+  String get runHeatmapShowAll => 'All my runs';
+
+  @override
   String get runHeatmapLegendTitle => 'Your heatmap';
 
   @override
@@ -17186,6 +17189,26 @@ class AppLocalizationsEn extends AppLocalizations {
       'Ran a park course in every park of a park collection';
 
   @override
+  String get badgesParkLocal1Label => 'Local park';
+
+  @override
+  String get badgesParkLocal1Desc => 'Ran a park course near your saved place';
+
+  @override
+  String get badgesParkLocal3Label => 'Three local parks';
+
+  @override
+  String get badgesParkLocal3Desc =>
+      'Ran park courses in 3 parks near your saved place';
+
+  @override
+  String get badgesParkLocal5Label => 'Five local parks';
+
+  @override
+  String get badgesParkLocal5Desc =>
+      'Ran park courses in 5 parks near your saved place';
+
+  @override
   String get racePredictorTitle => 'Race-time predictor';
 
   @override
@@ -22638,6 +22661,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksLoadFailed => 'Couldn\'t load park courses.';
 
   @override
+  String parksSavedCopy(String date) {
+    return 'Saved copy from $date. No connection, so it may be out of date.';
+  }
+
+  @override
+  String get parksSavedCopyRefresh => 'Refresh';
+
+  @override
+  String get parksSavedCopyStillOffline =>
+      'Still no connection. Showing the saved copy.';
+
+  @override
   String get parksCoursesFailed =>
       'Couldn\'t load the courses, so they aren\'t counted or found by search.';
 
@@ -24800,6 +24835,45 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreLayerRacesNote => 'Upcoming races with a location';
 
   @override
+  String get exploreLayerEvents => 'Club events';
+
+  @override
+  String get exploreLayerEventsNote => 'Public club runs, pinned at the club';
+
+  @override
+  String get exploreTagEvents => 'Club events';
+
+  @override
+  String exploreEventCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count events',
+      one: '$count event',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String exploreEventNext(String when) {
+    return 'Next: $when';
+  }
+
+  @override
+  String get exploreWhichClub => 'Which club?';
+
+  @override
+  String exploreClubCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count clubs',
+      one: '$count club',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String get exploreLayerSegmentsNote => 'Timed stretches with leaderboards';
 
   @override
@@ -24838,6 +24912,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exploreNearestRace => 'Nearest race';
+
+  @override
+  String get exploreNearestEvent => 'Nearest club event';
 
   @override
   String get exploreNearestSegment => 'Nearest segment';
@@ -25384,6 +25461,36 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get collectionsNearParksFailed => 'Couldn\'t load the parks.';
+
+  @override
+  String get collectionsSavedPlaceSave => 'Save this place';
+
+  @override
+  String get collectionsSavedPlaceUseUnnamed => 'Use my saved place';
+
+  @override
+  String get collectionsSavedPlaceUseDevice => 'Use my location';
+
+  @override
+  String get collectionsSavedPlaceFromUnnamed => 'From your saved place';
+
+  @override
+  String get collectionsSavedPlaceForget => 'Forget saved place';
+
+  @override
+  String get collectionsSavedPlaceNote =>
+      'A saved place is kept on your account to about 1 km, and only you can see it. Local park badges count the parks near it.';
+
+  @override
+  String get collectionsSavedPlaceSaved => 'Place saved.';
+
+  @override
+  String get collectionsSavedPlaceSaveFailed =>
+      'Couldn\'t save the place. Try again.';
+
+  @override
+  String get collectionsSavedPlaceForgetFailed =>
+      'Couldn\'t forget the saved place. Try again.';
 
   @override
   String get exploreShowAllParks => 'Show all parks';

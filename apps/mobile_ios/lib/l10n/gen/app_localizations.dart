@@ -8498,6 +8498,12 @@ abstract class AppLocalizations {
   /// **'Try again'**
   String get runHeatmapRetry;
 
+  /// Button at the foot of the personal run-track heatmap that frames every mapped run again after the reader has panned or zoomed the map
+  ///
+  /// In en, this message translates to:
+  /// **'All my runs'**
+  String get runHeatmapShowAll;
+
   /// Legend title on the personal run-track heatmap
   ///
   /// In en, this message translates to:
@@ -27152,6 +27158,42 @@ abstract class AppLocalizations {
   /// **'Ran a park course in every park of a park collection'**
   String get badgesParkCollection100Desc;
 
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal1.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Local park'**
+  String get badgesParkLocal1Label;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal1.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran a park course near your saved place'**
+  String get badgesParkLocal1Desc;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal3.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Three local parks'**
+  String get badgesParkLocal3Label;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal3.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran park courses in 3 parks near your saved place'**
+  String get badgesParkLocal3Desc;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal5.label)
+  ///
+  /// In en, this message translates to:
+  /// **'Five local parks'**
+  String get badgesParkLocal5Label;
+
+  /// Saved place park badge, issue #1586 S7 (badges.parkLocal5.desc)
+  ///
+  /// In en, this message translates to:
+  /// **'Ran park courses in 5 parks near your saved place'**
+  String get badgesParkLocal5Desc;
+
   /// Title of the dashboard race-time predictor card
   ///
   /// In en, this message translates to:
@@ -35612,6 +35654,24 @@ abstract class AppLocalizations {
   /// **'Couldn\'t load park courses.'**
   String get parksLoadFailed;
 
+  /// Park and course pages, mobile only (#1584): the read failed, so the page shows the copy this phone saved the last time it loaded. date is a medium date.
+  ///
+  /// In en, this message translates to:
+  /// **'Saved copy from {date}. No connection, so it may be out of date.'**
+  String parksSavedCopy(String date);
+
+  /// Park and course pages, mobile only (#1584): the button on the saved-copy note that reads the page again.
+  ///
+  /// In en, this message translates to:
+  /// **'Refresh'**
+  String get parksSavedCopyRefresh;
+
+  /// Park and course pages, mobile only (#1584): banner when Refresh on a saved copy still finds no connection.
+  ///
+  /// In en, this message translates to:
+  /// **'Still no connection. Showing the saved copy.'**
+  String get parksSavedCopyStillOffline;
+
   /// Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed.
   ///
   /// In en, this message translates to:
@@ -38772,6 +38832,48 @@ abstract class AppLocalizations {
   /// **'Upcoming races with a location'**
   String get exploreLayerRacesNote;
 
+  /// Name of the club events layer switch in the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Club events'**
+  String get exploreLayerEvents;
+
+  /// One-line note under the club events layer switch in the Explore Filters sheet.
+  ///
+  /// In en, this message translates to:
+  /// **'Public club runs, pinned at the club'**
+  String get exploreLayerEventsNote;
+
+  /// Screen-reader tag after a club's name on its club events pin on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'Club events'**
+  String get exploreTagEvents;
+
+  /// How many upcoming public events a club pin on the Explore map holds.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} event} other{{count} events}}'**
+  String exploreEventCount(int count);
+
+  /// When a club's soonest upcoming event on the Explore map starts; when is a formatted date and time.
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {when}'**
+  String exploreEventNext(String when);
+
+  /// Title of the picker listing the clubs under one bubble of club event pins on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'Which club?'**
+  String get exploreWhichClub;
+
+  /// Screen-reader label of a bubble of club event pins on the Explore map.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} club} other{{count} clubs}}'**
+  String exploreClubCount(int count);
+
   /// One-line note under the Segments layer switch in the Explore Filters sheet.
   ///
   /// In en, this message translates to:
@@ -38831,6 +38933,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Nearest race'**
   String get exploreNearestRace;
+
+  /// Explore empty view: label under the name of the closest club with an upcoming public event.
+  ///
+  /// In en, this message translates to:
+  /// **'Nearest club event'**
+  String get exploreNearestEvent;
 
   /// Explore empty view: label over the closest segment's name.
   ///
@@ -39743,6 +39851,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Couldn\'t load the parks.'**
   String get collectionsNearParksFailed;
+
+  /// Collections list — button that saves the Parks near you place to the account (issue #1586 S7). Web twin collections.savedPlaceSave
+  ///
+  /// In en, this message translates to:
+  /// **'Save this place'**
+  String get collectionsSavedPlaceSave;
+
+  /// Collections list — button that measures Parks near you from the saved place. Web twin collections.savedPlaceUseUnnamed
+  ///
+  /// In en, this message translates to:
+  /// **'Use my saved place'**
+  String get collectionsSavedPlaceUseUnnamed;
+
+  /// Collections list — button that measures Parks near you from where the phone is instead of the saved place
+  ///
+  /// In en, this message translates to:
+  /// **'Use my location'**
+  String get collectionsSavedPlaceUseDevice;
+
+  /// Collections list — line saying Parks near you is measured from the saved place, which is coordinates only (no name). Web twin collections.savedPlaceFromUnnamed
+  ///
+  /// In en, this message translates to:
+  /// **'From your saved place'**
+  String get collectionsSavedPlaceFromUnnamed;
+
+  /// Collections list — button that removes the saved place from the account. Web twin collections.savedPlaceForget
+  ///
+  /// In en, this message translates to:
+  /// **'Forget saved place'**
+  String get collectionsSavedPlaceForget;
+
+  /// Collections list — note under the saved place controls: kept to about 1 km, only the runner sees it, and the Local park badges count parks near it. Web twin collections.savedPlaceNote
+  ///
+  /// In en, this message translates to:
+  /// **'A saved place is kept on your account to about 1 km, and only you can see it. Local park badges count the parks near it.'**
+  String get collectionsSavedPlaceNote;
+
+  /// Collections list — confirmation after the place is saved. Web twin collections.savedPlaceSaved
+  ///
+  /// In en, this message translates to:
+  /// **'Place saved.'**
+  String get collectionsSavedPlaceSaved;
+
+  /// Collections list — the place could not be saved. Web twin collections.savedPlaceSaveFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the place. Try again.'**
+  String get collectionsSavedPlaceSaveFailed;
+
+  /// Collections list — the saved place could not be removed. Web twin collections.savedPlaceForgetFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t forget the saved place. Try again.'**
+  String get collectionsSavedPlaceForgetFailed;
 
   /// Row at the end of the Explore map's list, under the parks in view, that opens the whole parks catalogue grouped by region.
   ///

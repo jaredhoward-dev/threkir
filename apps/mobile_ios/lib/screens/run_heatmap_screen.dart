@@ -6,7 +6,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show MapFirstPage, PageBarTitle, PageBody, PageHeading, PageTitleScope;
+    show
+        MapFirstPage,
+        MapRoundButton,
+        PageBarTitle,
+        PageBody,
+        PageHeading,
+        PageTitleScope;
 
 import '../l10n/gen/app_localizations.dart';
 import '../local_run_store.dart';
@@ -249,6 +255,24 @@ class _RunHeatmapScreenState extends State<RunHeatmapScreen> {
     }
   }
 
+  /// All my runs: the reader's one tap back to the opening frame after a
+  /// pan or zoom (the "Every map" baseline, explore_map.md).
+  void _frameAll() {
+    _didFit = false;
+    _fitToBounds();
+  }
+
+  /// The control stack's zoom pair (WCAG 2.5.7's single-pointer zoom),
+  /// the same round buttons as Explore's and the park course maps'.
+  void _zoomBy(double delta) {
+    if (!_mapReady) return;
+    final camera = _mapController.camera;
+    _mapController.move(
+      camera.center,
+      (camera.zoom + delta).clamp(2, 18).toDouble(),
+    );
+  }
+
   /// Heat-cloud opacity: full below [_fadeMin], gone by [_fadeMax].
   double get _heatOpacity {
     if (_zoom <= _fadeMin) return 0.85;
@@ -396,6 +420,11 @@ class _RunHeatmapScreenState extends State<RunHeatmapScreen> {
               backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
               initialCenter: const LatLng(30, 0),
               initialZoom: 2,
+              // North-up like every map on the control stack: it has no
+              // compass to turn a rotated map back.
+              interactionOptions: const InteractionOptions(
+                flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
+              ),
               onMapReady: () {
                 _mapReady = true;
                 _zoom = _mapController.camera.zoom;
@@ -444,6 +473,31 @@ class _RunHeatmapScreenState extends State<RunHeatmapScreen> {
             child: Align(alignment: AlignmentDirectional.topStart, child: pill),
           ),
         ],
+        controls: [
+          MapRoundButton(
+            key: const ValueKey('run-heatmap-zoom-in'),
+            icon: Icons.add,
+            label: l10n.exploreMapZoomIn,
+            onPressed: () => _zoomBy(1),
+          ),
+          MapRoundButton(
+            key: const ValueKey('run-heatmap-zoom-out'),
+            icon: Icons.remove,
+            label: l10n.exploreMapZoomOut,
+            onPressed: () => _zoomBy(-1),
+          ),
+        ],
+        footer: _bounds == null
+            ? null
+            : Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: FilledButton.tonalIcon(
+                  key: const ValueKey('run-heatmap-show-all'),
+                  onPressed: _frameAll,
+                  icon: const Icon(Icons.zoom_out_map, size: 18),
+                  label: Text(l10n.runHeatmapShowAll),
+                ),
+              ),
         attribution: MapAttribution(darkBasemap: darkBasemap),
         panel: panel,
       ),

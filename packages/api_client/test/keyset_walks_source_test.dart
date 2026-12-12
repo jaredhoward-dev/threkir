@@ -129,4 +129,16 @@ void main() {
         reason: 'route_id is total only under the user_id filter, as the '
             'primary key (user_id, route_id)');
   });
+
+  test('fetchParkCourseLineSpread walks the stations by cursor', () {
+    final b = body('Future<List<({int stationM, double iqrM})>> '
+        'fetchParkCourseLineSpread(');
+    expect(b, isNotEmpty, reason: 'fetchParkCourseLineSpread moved or was renamed');
+    expect(b.contains('_walk(\n      _stationOrder,'), isTrue,
+        reason: 'a long course has more stations than one page; a capped '
+            'read would leave its far end at the base allowance');
+    expect(orderColumns('_stationOrder'), ["'station_m'"],
+        reason: 'station_m is total for one course: the RPC returns one row '
+            'per 10 m station');
+  });
 }

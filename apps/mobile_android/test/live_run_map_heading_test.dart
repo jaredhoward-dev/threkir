@@ -29,13 +29,18 @@ Future<void> _pumpMap(
   bool headingUp = true,
   bool followRunner = true,
   ValueChanged<bool>? onHeadingUpChanged,
+  bool controlStack = true,
 }) async {
+  // The recording map's own configuration (run_screen.dart): the shared
+  // control stack, whose rotate gesture is off, so every turn here is the
+  // heading-up camera's, not a pinch's.
   await tester.pumpWidget(_app(LiveRunMap(
     track: [_origin],
     currentPosition: position,
     followRunner: followRunner,
     headingUp: headingUp,
     onHeadingUpChanged: onHeadingUpChanged,
+    controlStack: controlStack,
   )));
   await tester.pump();
   await tester.pump(Duration.zero);
@@ -103,8 +108,8 @@ void main() {
       );
     });
 
-    testWidgets('the compass control shows only when given a callback',
-        (tester) async {
+    testWidgets('the compass control shows only when given a callback, as '
+        "the stack's top round button", (tester) async {
       await _pumpMap(tester, position: _origin);
       expect(find.byKey(const ValueKey('heading-up-toggle')), findsNothing);
 
@@ -112,14 +117,65 @@ void main() {
       await _pumpMap(tester, position: _origin, onHeadingUpChanged: flipped.add);
       final toggle = find.byKey(const ValueKey('heading-up-toggle'));
       expect(toggle, findsOneWidget);
-      expect(find.text('Heading up'), findsOneWidget);
-      expect(tester.getSemantics(find.byType(ElevatedButton)),
-          matchesSemantics(hasToggledState: true, isToggled: true,
-              hasTapAction: true, hasFocusAction: true, hasEnabledState: true,
-              isEnabled: true,
-              isFocusable: true, isButton: true, label: 'Heading up'));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('live-run-map-control-stack')),
+              matching: toggle),
+          findsOneWidget);
+      expect(find.byTooltip('Heading up'), findsOneWidget);
+      expect(find.byIcon(Icons.navigation), findsOneWidget,
+          reason: 'on, it shows the direction-of-travel icon');
+      expect(tester.getSemantics(toggle),
+          containsSemantics(hasToggledState: true, isToggled: true,
+              isButton: true, tooltip: 'Heading up'));
+      final top = tester.getTopLeft(toggle).dy;
+      for (final key in const [
+        'live-run-map-recentre',
+        'live-run-map-zoom-in',
+        'live-run-map-zoom-out',
+      ]) {
+        expect(tester.getTopLeft(find.byKey(ValueKey(key))).dy,
+            greaterThan(top), reason: '$key sits under the compass');
+      }
       await tester.tap(toggle);
       expect(flipped, [false]);
+
+      await _pumpMap(tester,
+          position: _origin,
+          headingUp: false,
+          onHeadingUpChanged: flipped.add);
+      expect(find.byIcon(Icons.explore), findsOneWidget);
+      expect(tester.getSemantics(toggle),
+          containsSemantics(hasToggledState: true, isToggled: false));
+    });
+
+    testWidgets('without the stack there is no toggle and no zoom pair',
+        (tester) async {
+      await _pumpMap(tester,
+          position: _origin, onHeadingUpChanged: (_) {}, controlStack: false);
+      expect(find.byKey(const ValueKey('heading-up-toggle')), findsNothing);
+      expect(find.byKey(const ValueKey('live-run-map-zoom-in')), findsNothing);
+    });
+
+    testWidgets('a zoom button keeps the follow at the new zoom, facing the '
+        'heading', (tester) async {
+      await _pumpMap(tester, position: _origin, onHeadingUpChanged: (_) {});
+      await _pumpMap(tester, position: _east(30), onHeadingUpChanged: (_) {});
+      expect(_rotation(tester), closeTo(270, 1));
+
+      MapCamera camera() => MapCamera.of(tester
+          .element(find.byKey(const ValueKey('current-position-marker'))));
+      final before = camera().zoom;
+      await tester.tap(find.byKey(const ValueKey('live-run-map-zoom-out')));
+      await tester.pump();
+      expect(camera().zoom, before - 1);
+      final centre = camera().center;
+      await _pumpMap(tester, position: _east(60), onHeadingUpChanged: (_) {});
+      await tester.pump(const Duration(milliseconds: 1000));
+      expect(camera().zoom, before - 1, reason: 'the next fix keeps the zoom');
+      expect(camera().center, isNot(centre),
+          reason: 'and the camera still follows the runner');
+      expect(_rotation(tester), closeTo(270, 1));
     });
 
     testWidgets('the choice is a device preference that survives a reload',
@@ -136,6 +192,7 @@ void main() {
           currentPosition: _origin,
           headingUp: prefs.mapHeadingUp,
           onHeadingUpChanged: prefs.setMapHeadingUp,
+          controlStack: true,
         ),
       )));
       await tester.pump();

@@ -1475,6 +1475,7 @@ var orderByTable = map[string]string{
 	schema.TableSignInDevices:            "user_id,browser,platform",
 	schema.TableUserBlocks:               "blocker_id,blocked_id",
 	schema.TableUserCoachUsage:           "user_id,usage_date",
+	schema.TableUserSavedPlaces:          "user_id",
 	schema.TableUserDeviceSettings:       "user_id,device_id",
 	schema.TableUserFollows:              "follower_id,followee_id",
 	schema.TableUserSettings:             "user_id",
@@ -2426,6 +2427,9 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 		// Small but personal; added per audit/data-export-completeness
 		// (2026-05-25).
 		{name: "user_coach_usage.json", table: schema.TableUserCoachUsage, filter: uidEq, sel: "*"},
+		// user_saved_places — the saved place behind the saved_place flag
+		// (migration 20280202100000, decisions § 2953).
+		{name: "user_saved_places.json", table: schema.TableUserSavedPlaces, filter: uidEq, sel: "*"},
 		// reports authored by the user (subject's own report history).
 		// reporter_id is the user; target rows belong to others and are
 		// out of scope of THIS subject's export.
