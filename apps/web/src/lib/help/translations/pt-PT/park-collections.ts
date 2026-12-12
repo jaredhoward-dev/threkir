@@ -51,8 +51,8 @@ export const translation: GuideTranslation = {
 		{
 			heading: "Parques perto de si",
 			blocks: [
-				{ type: 'p', text: "No fim de [[route:/collections|Coleções de parques]], **Parques perto de si** lista os parques com um percurso mais próximos de um lugar que a aplicação já conhece. Na web, selecione **Usar a minha localização** e o navegador pede-a; na aplicação, a lista parte da última vista do mapa que consultou ou de uma localização que a aplicação já tem, sem perguntar. Escolha depois um raio sob **Num raio de**: 25, 50, 100 ou 200 km. Cada parque liga à sua página e mostra a que distância fica." },
-				{ type: 'note', tone: 'tip', text: "A lista é calculada no seu dispositivo e o lugar serve apenas para a ordenar. Não é enviado para lado nenhum e nada fica guardado, por isso não há distintivo para ela e não é uma coleção que possa assinalar." },
+				{ type: 'p', text: "No fim de [[route:/collections|Coleções de parques]], **Parques perto de si** lista os parques com um percurso mais próximos de um lugar. Na web, selecione **Usar a minha localização** e o navegador pede-a, ou escreva uma localidade ou código postal em **Localidade ou código postal** e escolha um dos lugares oferecidos; só são oferecidos lugares com um parque ao alcance. Na aplicação, a lista parte da última vista do mapa que consultou ou de uma localização que a aplicação já tem, sem perguntar. Escolha depois um raio sob **Num raio de**: 25, 50, 100 ou 200 km. Cada parque liga à sua página e mostra a que distância fica." },
+				{ type: 'note', tone: 'tip', text: "A lista é calculada no seu dispositivo e o lugar serve apenas para a ordenar. A sua localização não é enviada para lado nenhum; uma localidade ou código postal que escrever é pesquisado no fornecedor de mapas, como qualquer pesquisa de lugares na aplicação. Nada fica guardado, por isso não há distintivo para ela e não é uma coleção que possa assinalar." },
 			],
 		},
 	],
@@ -76,7 +76,7 @@ export const translation: GuideTranslation = {
 		"s2.b1.i1": "59ac5c9ffafb2a54",
 		"s2.b1.i2": "2f6994c9f75a77a4",
 		"s3.heading": "9955cd5f6584476f",
-		"s3.b0": "8605ce423de80e77",
-		"s3.b1": "c389d37bbcc6714a",
+		"s3.b0": "614283446814924a",
+		"s3.b1": "3a0454d49986641a",
 	},
 };
