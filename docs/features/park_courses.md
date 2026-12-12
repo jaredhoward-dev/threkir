@@ -2751,15 +2751,18 @@ the runner looks up and picks (decisions § 2940), a radius of 25 / 50 / 100 /
 linking each park; nothing is stored and no badge reads it (the `near-you`
 slug is reserved for it in § 2890). The lookup goes through the app's one
 geocoder (`searchPlaces`) with `nearYouPlaceBias` (the parks' countries and
-centre) and offers only `nearYouPlaces`, places with a park within 1,000 km
-(the Courses view's rule, § 2591); a failed lookup says so with Retry. The
-picked place lives in the page's state only. Still owed by S4: the "Part of"
+centre) and offers only `nearYouPlaces`, places with a park within the
+largest radius (`NEAR_YOU_PLACE_REACH_M`, derived from `NEAR_YOU_RADII_KM`;
+the Courses view's rule, § 2591, with this list's own reach); a failed lookup
+says so with Retry. The picked place lives in the page's state only, and the
+latest of Use my location, a pick and Clear wins: a late fix sets nothing, and
+a failed locate clears the place it was replacing. Still owed by S4: the "Part of"
 line on the share-course page (SSR by the share-entity Lambda, which reads no
 ticks) and a Playwright spec for the Explore pin tick.
 `park-collections-pages.spec.ts` drives the list, the checklist, the line and
 the strip against a planted collection; `park-collections-near-place.spec.ts`
-drives the place search (offer and pick, no match, failure and Retry) against
-a planted park; the unit tests in `park_collections.test.ts` cover the helpers.
+drives the place search (offer and pick, no match, failure and Retry, a
+failed locate after a pick, a late fix after a pick) against a planted park; the unit tests in `park_collections.test.ts` cover the helpers.
 
 **Mobile (S5, both twins).** `CollectionsScreen` (`screens/collections_screen.dart`)
 and `CollectionChecklistScreen` (`screens/collection_checklist_screen.dart`) are
