@@ -53,6 +53,7 @@ const REGISTER: Record<string, Site> = {
 /// (lib/routes/map_whole_view.ts, whose suite pins the latch).
 const BACK_TO_FRAME: Record<string, RegExp> = {
 	'lib/components/CourseLinesMap.svelte': /wholeViewControl\('course-lines-whole-view'/,
+	'lib/components/CoursePreview3D.svelte': /data-testid="course-preview-whole-course"/,
 	'lib/components/parks/ParkCoursesMap.svelte': /wholeViewControl\('park-map-whole-view'/,
 	'routes/live/event/[id]/[instance]/+page.svelte': /wholeViewControl\('live-event-whole-view'/,
 };

@@ -29,11 +29,18 @@ const ON_THE_STACK = [
 	'routes/live/event/[id]/[instance]/+page.svelte',
 	'lib/components/parks/ParkCoursesMap.svelte',
 	'lib/components/CourseLinesMap.svelte',
+	'lib/components/CoursePreview3D.svelte',
 ];
+
+/// Stack maps that turn and tilt, each with the way back to north-up.
+const TURNS: Record<string, string> = {
+	'lib/components/CoursePreview3D.svelte':
+		'a 3D flight whose camera follows the course; Show the whole course puts it back north-up',
+};
 
 /// The Explore canvas is on the stack through MapBrowsePage, so it is held
 /// north-up with the rest.
-const NORTH_UP = [...ON_THE_STACK, 'lib/components/parks/ParksMap.svelte'];
+const NORTH_UP = [...ON_THE_STACK.filter((path) => !TURNS[path]), 'lib/components/parks/ParksMap.svelte'];
 
 /// Maps that still draw a sheet or search shell of their own. Empty, and may
 /// only shrink: an adopter removes itself, nothing joins.
@@ -97,6 +104,12 @@ test('every map on the stack is held north-up by lockNorthUp, and no map shows a
 		assert.ok(source, `${path} is registered but missing`);
 		if (!/maplibregl\.Map\(/.test(source)) continue;
 		assert.match(source, /lockNorthUp\(/, `${path} constructs a map without lockNorthUp`);
+	}
+	for (const path of Object.keys(TURNS)) {
+		const source = byPath.get(path);
+		assert.ok(source && ON_THE_STACK.includes(path), `${path} turns but is not on the stack; drop it from TURNS`);
+		assert.doesNotMatch(source, /lockNorthUp\(/, `${path} is held north-up now; drop it from TURNS`);
+		assert.match(source, /wholeCourseView\(/, `${path} turns with no way back to north-up`);
 	}
 	for (const [path, source] of files) {
 		assert.doesNotMatch(source, /showCompass:\s*true/, `${path} shows MapLibre's compass; the stack has none`);
