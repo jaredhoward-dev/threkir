@@ -4,12 +4,14 @@ import {
 	buildCourseGuideText,
 	buildCourseJsonLd,
 	buildCourseLongDescription,
+	buildCoursePartOfText,
 	buildCourseShareCanonical,
 	buildCourseShareDescription,
 	buildCourseShareTitle,
 	buildCourseWalkInText,
 	buildShareCourseHead,
 	renderShareCourseHeadTags,
+	PART_OF_EN,
 	WALK_IN_EN,
 } from './share_course_meta';
 import { courseShareKey, parseCourseKey, type SharedCourse } from './share_course_lookup';
@@ -55,6 +57,7 @@ function c(over: Partial<SharedCourse> = {}): SharedCourse {
 			end_gate: null,
 		},
 		park: {
+			id: 'park-1',
 			slug: 'fixture-state-park',
 			name: 'Fixture State Park',
 			region_code: 'US-VA',
@@ -62,6 +65,7 @@ function c(over: Partial<SharedCourse> = {}): SharedCourse {
 			agency: 'state',
 			website_url: 'https://example.gov/fixture',
 		},
+		collections: [],
 		...over,
 	};
 }
@@ -292,4 +296,28 @@ test('a closed course gives its walk to no description', () => {
 		buildCourseLongDescription(closed),
 		'5.1 km loop course at Fixture State Park, Virginia. Currently closed.',
 	);
+});
+
+test('PART_OF_EN is the English catalogue\'s "Part of"', () => {
+	assert.equal(PART_OF_EN, (en as Record<string, string>)['collections.partOf']);
+});
+
+test('the park\'s collections read as one English sentence, each with its size, and nothing without one', () => {
+	assert.equal(buildCoursePartOfText(null), '');
+	assert.equal(buildCoursePartOfText(c()), '');
+	assert.equal(
+		buildCoursePartOfText(
+			c({
+				collections: [
+					{ slug: 'us-national-parks', title: 'National parks', units: 34 },
+					{ slug: 'virginia-state-parks', title: 'Virginia state parks', units: 1 },
+				],
+			}),
+		),
+		'Part of: National parks (34 parks), Virginia state parks (1 park).',
+	);
+	// Membership is park data, so the search snippet and the JSON-LD stay the course's own.
+	const inOne = c({ collections: [{ slug: 'us-national-parks', title: 'National parks', units: 34 }] });
+	assert.doesNotMatch(buildCourseShareDescription(inOne), /Part of/);
+	assert.doesNotMatch(buildCourseLongDescription(inOne), /Part of/);
 });
