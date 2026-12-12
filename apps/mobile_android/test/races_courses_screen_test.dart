@@ -126,7 +126,29 @@ class _ParksApi extends ApiClient {
     this.failRecords = false,
     this.extraParks = 0,
     this.closed = const {},
+    this.ticked = const {},
+    this.failTicks = false,
   });
+
+  /// Parks the reader has a collection tick in.
+  final Set<String> ticked;
+  final bool failTicks;
+  int tickReads = 0;
+
+  @override
+  Future<List<ParkCollectionTickRow>> fetchParkCollectionTicks() async {
+    tickReads++;
+    if (failTicks) throw StateError('ticks down');
+    return [
+      for (final id in ticked)
+        ParkCollectionTickRow(
+          collectionId: 'c1',
+          unitKey: 'unit-$id',
+          doneAt: '2026-06-01',
+          parkId: id,
+        ),
+    ];
+  }
 
   final String? viewer;
   final bool failCourses;
@@ -639,6 +661,47 @@ void main() {
             slivers: [RunAnyTimeSection(api: api, positions: positions)],
           ),
         ));
+
+    // Decisions § 2945: a done park's card carries the check, from one ticks
+    // read the section shares with its collections strip; none signed out,
+    // none after a failed read.
+    testWidgets("a done park's card carries a check, from one read",
+        (tester) async {
+      tallView(tester);
+      final api = _ParksApi(ticked: const {'p1'});
+      await tester.pumpWidget(
+          section(api, positions: () => const Stream.empty()));
+      await coursesListed(tester);
+      await pumpUntil(
+        tester,
+        () => find
+            .byKey(const ValueKey('park-card-done-p1'))
+            .evaluate()
+            .isNotEmpty,
+        describe: 'the tick to land',
+      );
+      expect(find.byKey(const ValueKey('park-card-done-p2')), findsNothing);
+      expect(api.tickReads, 1);
+    });
+
+    testWidgets('signed out no ticks read; a failed one ticks nothing',
+        (tester) async {
+      tallView(tester);
+      final out = _ParksApi(viewer: null, ticked: const {'p1'});
+      await tester.pumpWidget(
+          section(out, positions: () => const Stream.empty()));
+      await coursesListed(tester);
+      expect(out.tickReads, 0);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+      final failed = _ParksApi(ticked: const {'p1'}, failTicks: true);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(
+          section(failed, positions: () => const Stream.empty()));
+      await coursesListed(tester);
+      expect(failed.tickReads, 1);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
+      expect(find.text('Pocahontas'), findsOneWidget);
+    });
 
     testWidgets('without a fix, a stable order: region, then park name',
         (tester) async {

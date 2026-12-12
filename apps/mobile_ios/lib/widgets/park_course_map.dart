@@ -1013,12 +1013,17 @@ class ParkMapPin {
   final int? courseCount;
   final ParkMapPoint point;
 
+  /// The signed-in reader has a collection tick here (decisions § 2939): a
+  /// check in the chip and Done in its name, as web's pill.
+  final bool done;
+
   const ParkMapPin({
     required this.id,
     required this.name,
     required this.regionCode,
     required this.courseCount,
     required this.point,
+    this.done = false,
   });
 }
 
@@ -1143,7 +1148,11 @@ class ParksMapState extends State<ParksMap> {
   static bool _samePins(List<ParkMapPin> a, List<ParkMapPin> b) {
     if (a.length != b.length) return false;
     for (var i = 0; i < a.length; i++) {
-      if (a[i].id != b[i].id || a[i].point != b[i].point) return false;
+      if (a[i].id != b[i].id ||
+          a[i].point != b[i].point ||
+          a[i].done != b[i].done) {
+        return false;
+      }
     }
     return true;
   }
@@ -1283,6 +1292,10 @@ const double kParkChipMaxWidth = 168;
 const double _kParkChipHeight = 48;
 const double _kParkStemHeight = 8;
 const double _kParkDotSize = 10;
+
+/// A done park's check in its chip (decisions § 2945), and the space after it.
+const double _kParkDoneSize = 18;
+const double _kParkDoneGap = 4;
 
 /// A chip stays at least this far inside the map's left and right edges; its
 /// stem and dot stay on the true point.
@@ -1830,13 +1843,17 @@ class _ParkPinChip extends StatelessWidget {
     final base = theme.textTheme.labelLarge;
     final count = pin.courseCount;
     final courses = count == null ? null : l10n.parksCourseCount(count);
+    final label = courses == null
+        ? pin.name
+        : l10n.parksMapMarkerLabel(pin.name, courses);
     return _MarkerChip(
       fill: scheme.surface,
       edge: parkChipEdge(scheme),
-      padding: const EdgeInsetsDirectional.only(start: 14, end: 6),
-      label: courses == null
-          ? pin.name
-          : l10n.parksMapMarkerLabel(pin.name, courses),
+      padding: EdgeInsetsDirectional.only(start: pin.done ? 10 : 14, end: 6),
+      label: pin.done
+          ? formatList(l10n, [label, l10n.collectionsUnitDone],
+              kind: ListKind.plain)
+          : label,
       onTap: onTap,
       // The name gives way first, the tag only once the name is gone, so
       // neither ever overflows the chip.
@@ -1845,6 +1862,15 @@ class _ParkPinChip extends StatelessWidget {
           builder: (context, box) => Row(
             mainAxisSize: MainAxisSize.min,
             children: [
+              if (pin.done) ...[
+                Icon(
+                  Icons.check_circle,
+                  key: ValueKey('parks-map-pin-done-${pin.id}'),
+                  size: _kParkDoneSize,
+                  color: semantic.success,
+                ),
+                const SizedBox(width: _kParkDoneGap),
+              ],
               Flexible(
                 child: Text(
                   pin.name,
@@ -1864,7 +1890,14 @@ class _ParkPinChip extends StatelessWidget {
                 Container(
                   constraints: BoxConstraints(
                     minHeight: 30,
-                    maxWidth: math.max(0.0, box.maxWidth - 8),
+                    // Less the gap, and the check when there is one, so the
+                    // tag never pushes the row past the chip.
+                    maxWidth: math.max(
+                      0.0,
+                      box.maxWidth -
+                          8 -
+                          (pin.done ? _kParkDoneSize + _kParkDoneGap : 0),
+                    ),
                   ),
                   padding: const EdgeInsets.symmetric(horizontal: 10),
                   decoration: ShapeDecoration(

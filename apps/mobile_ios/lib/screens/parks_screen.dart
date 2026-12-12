@@ -297,6 +297,7 @@ class _ParksScreenState extends State<ParksScreen> {
                   ? (_coursesByPark[listing.park.id] ?? const []).length
                   : null,
               point: point,
+              done: _ticked.contains(listing.park.id),
             ),
       ];
 
@@ -329,6 +330,7 @@ class _ParksScreenState extends State<ParksScreen> {
             api: widget.api,
             parks: _parks,
             coursesByPark: _coursesByPark,
+            ticked: _ticked,
             search: _searchCtl,
             onSearch: (value) {
               _debounce?.cancel();
@@ -648,6 +650,10 @@ class ParksListScreen extends StatefulWidget {
   final TextEditingController search;
   final ValueChanged<String> onSearch;
 
+  /// The parks the signed-in reader has a collection tick in, as the caller
+  /// already read them (decisions § 2939); their cards carry a check.
+  final Set<String> ticked;
+
   const ParksListScreen({
     super.key,
     required this.api,
@@ -655,6 +661,7 @@ class ParksListScreen extends StatefulWidget {
     required this.coursesByPark,
     required this.search,
     required this.onSearch,
+    this.ticked = const {},
   });
 
   @override
@@ -700,6 +707,7 @@ class _ParksListScreenState extends State<ParksListScreen> {
           key: ValueKey('parks-park-${listing.park.id}'),
           listing: listing,
           courses: widget.coursesByPark[listing.park.id],
+          done: widget.ticked.contains(listing.park.id),
           onTap: () => _pushPark(context, widget.api, listing),
         );
     // One row per region heading and per card (two cards a row when wide),

@@ -99,11 +99,17 @@ class ParkCard extends StatelessWidget {
   final List<ParkCourseSummary>? courses;
   final VoidCallback onTap;
 
+  /// The signed-in reader has a collection tick in this park
+  /// (`tickedParkIds`, decisions § 2939): a check after the name, and Done
+  /// in the card's name, never the colour alone.
+  final bool done;
+
   const ParkCard({
     super.key,
     required this.listing,
     required this.courses,
     required this.onTap,
+    this.done = false,
   });
 
   @override
@@ -136,8 +142,11 @@ class ParkCard extends StatelessWidget {
     final type = parkTypeLabel(l10n, park.kind, park.agency);
     return ListCard.flush(
       onTap: onTap,
-      semanticLabel:
-          formatList(l10n, [park.name, type, ?summary], kind: ListKind.plain),
+      semanticLabel: formatList(
+        l10n,
+        [park.name, if (done) l10n.collectionsUnitDone, type, ?summary],
+        kind: ListKind.plain,
+      ),
       child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -159,7 +168,25 @@ class ParkCard extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(park.name, style: theme.textTheme.titleMedium),
+                        Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                park.name,
+                                style: theme.textTheme.titleMedium,
+                              ),
+                            ),
+                            if (done) ...[
+                              const SizedBox(width: 6),
+                              Icon(
+                                Icons.check_circle,
+                                key: ValueKey('park-card-done-${park.id}'),
+                                size: 20,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ],
+                          ],
+                        ),
                         Text(type, style: muted),
                         if (summary != null)
                           Text(
