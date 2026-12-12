@@ -315,6 +315,8 @@ test('laps: the owner\'s caps per distance, and a 14 km floor from the marathon 
 	assert.deepEqual(MAX_LAPS, { '5k': 1, '10k': 2, '15k': 2, half: 3, marathon: 3, '50k': 3, '50mi': 3, '100k': 3 });
 	assert.deepEqual(race('10k', 2, 4900), []);
 	assert.deepEqual(race('10k', 3, 3300), ['laps']);
+	assert.deepEqual(race('15k', 2, 7400), [], 'a 15K may run two laps');
+	assert.deepEqual(race('15k', 3, 4900), ['laps'], 'but not three');
 	assert.deepEqual(race('half', 3, 6900), []);
 	assert.deepEqual(race('half', 4, 5200), ['laps']);
 	assert.deepEqual(race('marathon', 2, 20900), []);
