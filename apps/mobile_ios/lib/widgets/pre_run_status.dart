@@ -15,6 +15,7 @@ import '../live_course_timing.dart'
 import '../map_tile_readiness.dart';
 import '../pre_run_status.dart';
 import '../preferences.dart' show UnitFormat;
+import '../screen_names.dart';
 import '../screens/run_glance_map_screen.dart';
 import 'live_run_map.dart';
 
@@ -445,6 +446,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
     try {
       _glance.value = view;
       Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: ScreenName.runGlanceMap.settings,
         builder: (_) => RunGlanceMapScreen(
           view: _glance,
           plannedRoute: widget.plannedRoute,

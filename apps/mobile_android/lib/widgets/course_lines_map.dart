@@ -5,6 +5,7 @@ import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
 import '../course_gates.dart' show CourseGate, gateArrowTip, gateLineEnds, offsetPoint, GatePoint;
 import '../l10n/gen/app_localizations.dart';
+import '../screen_names.dart';
 import '../screens/course_lines_map_screen.dart';
 import 'live_run_map.dart'
     show basemapTileLayer, basemapVoidColour, currentBasemapIsDark, currentTileUrl;
@@ -132,6 +133,7 @@ class CourseLinesMap extends StatelessWidget {
     // it was.
     try {
       Navigator.of(context).push(MaterialPageRoute<void>(
+        settings: ScreenName.courseLinesMap.settings,
         builder: (_) =>
             CourseLinesMapScreen(title: title, start: start, finish: finish),
       ));
