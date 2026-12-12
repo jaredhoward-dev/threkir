@@ -207,6 +207,7 @@
 	// share a box), and the Whole course button among the zoom controls.
 	const jumps = $derived(courseJumps({ gates: boxGates, line: mapTrack }));
 	let runMap = $state<ReturnType<typeof RunMap>>();
+	let locateNote = $state<string | null>(null);
 	let mapLoaded = $state(false);
 	function jumpMap(target: CourseJumpTarget) {
 		const jump = jumps.find((j) => j.target === target);
@@ -534,8 +535,11 @@
 				{#if mapTrack.length >= 2}
 					<section class="map-block" aria-label={m('parks.courseMapLabel')}>
 						<div class="map-wrap">
-							<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} walkIn={walkInLine} {courseOverview} {courseJump} bind:distanceBadgesShown={badgesShown} />
+							<RunMap bind:this={runMap} bind:loaded={mapLoaded} track={mapTrack} markers={checkpointPins} hoverIdx={chartHoverIdx} {gateBoxes} {turnaround} walkIn={walkInLine} {courseOverview} {courseJump} whereIAm bind:locateNote bind:distanceBadgesShown={badgesShown} />
 						</div>
+						{#if locateNote}
+							<p class="locate-note" role="status" data-testid="park-course-locate-note">{locateNote}</p>
+						{/if}
 						<ParkMapLegend items={legendItems} testid="park-course-legend" />
 						{#if boxInstruction}
 							<p class="box-instruction" data-testid="park-course-ends-instruction">{boxInstruction}</p>
@@ -1099,6 +1103,10 @@
 		.with-map .map-wrap {
 			height: 26rem;
 		}
+	}
+	.locate-note {
+		margin: var(--space-sm) 0 0;
+		color: var(--color-text-secondary);
 	}
 	.box-instruction {
 		margin: var(--space-sm) 0 0;
