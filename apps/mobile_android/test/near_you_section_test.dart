@@ -128,9 +128,32 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('near-you-place-submit')));
     await tester.pump();
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
     expect(find.text('Near Richmond'), findsOneWidget);
     expect(find.byKey(const ValueKey('near-you-row-club-c1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsNothing);
+  });
+
+  testWidgets('a place nobody can find says so and keeps the field',
+      (tester) async {
+    await _pump(tester,
+        place: null, geocoder: (_) async => null, fetch: (_) async => const []);
+    await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
+    await tester.pump();
+    await tester.enterText(
+        find.byKey(const ValueKey('near-you-place-field')), 'zzzz');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("Couldn't find that place."), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsOneWidget);
+  });
+
+  testWidgets('Change opens the place field over the rows', (tester) async {
+    await _pump(tester, fetch: (_) async => [_row('route', 'r1', 10)]);
+    await tester.tap(find.byKey(const ValueKey('near-you-change')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-row-route-r1')), findsOneWidget);
   });
 
   testWidgets('rows come one per kind in order, each with its meta line',

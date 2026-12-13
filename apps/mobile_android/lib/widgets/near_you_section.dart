@@ -6,7 +6,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:intl/intl.dart' show DateFormat;
-import 'package:ui_kit/ui_kit.dart' show ListCard, SectionHeader;
+import 'package:ui_kit/ui_kit.dart'
+    show ListCard, ListSkeleton, SectionHeader;
 
 import '../geocoding.dart' show GeocodedPlace, geocodePlace;
 import '../known_place.dart';
@@ -85,6 +86,8 @@ class _NearYouSectionState extends State<NearYouSection> {
   String? _placeName;
   String? _notice;
   bool _busy = false;
+  bool _typing = false;
+  final _placeCtrl = TextEditingController();
   List<HappeningNearRow> _rows = const [];
   int _gen = 0;
 
@@ -94,6 +97,12 @@ class _NearYouSectionState extends State<NearYouSection> {
   void initState() {
     super.initState();
     _resolve();
+  }
+
+  @override
+  void dispose() {
+    _placeCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _resolve() async {
@@ -159,15 +168,18 @@ class _NearYouSectionState extends State<NearYouSection> {
     }
   }
 
-  Future<void> _typePlace() async {
+  void _typePlace() {
     if (_busy) return;
+    setState(() {
+      _typing = true;
+      _notice = null;
+    });
+  }
+
+  Future<void> _lookUp(String text) async {
+    final query = text.trim();
+    if (query.isEmpty || _busy) return;
     final l10n = AppLocalizations.of(context);
-    final text = await showDialog<String>(
-      context: context,
-      builder: (_) => const _PlaceDialog(),
-    );
-    final query = text?.trim() ?? '';
-    if (query.isEmpty || !mounted) return;
     setState(() {
       _busy = true;
       _notice = null;
@@ -185,8 +197,29 @@ class _NearYouSectionState extends State<NearYouSection> {
       setState(() => _notice = l10n.nearYouPlaceNotFound);
       return;
     }
+    _placeCtrl.clear();
+    setState(() => _typing = false);
     await _load((lat: found.lat, lng: found.lng), found.name);
   }
+
+  Widget _placeField(AppLocalizations l10n) => TextField(
+        key: const ValueKey('near-you-place-field'),
+        controller: _placeCtrl,
+        autofocus: true,
+        enabled: !_busy,
+        textInputAction: TextInputAction.search,
+        decoration: InputDecoration(
+          labelText: l10n.nearYouTypePlace,
+          hintText: l10n.nearYouPlaceHint,
+          suffixIcon: IconButton(
+            key: const ValueKey('near-you-place-submit'),
+            icon: const Icon(Icons.search),
+            tooltip: l10n.nearYouTypePlace,
+            onPressed: _busy ? null : () => _lookUp(_placeCtrl.text),
+          ),
+        ),
+        onSubmitted: _lookUp,
+      );
 
   Future<void> _push(ScreenName name, Widget Function() screen) =>
       Navigator.of(context).push(MaterialPageRoute<void>(
@@ -362,6 +395,11 @@ class _NearYouSectionState extends State<NearYouSection> {
               ),
             ],
           ),
+        if (_typing && _phase != _Phase.ask)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: _placeField(l10n),
+          ),
         if (_notice != null && _phase != _Phase.ask)
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
@@ -370,10 +408,9 @@ class _NearYouSectionState extends State<NearYouSection> {
           ),
         ...switch (_phase) {
           _Phase.locating || _Phase.loading => [
-              const Padding(
-                key: ValueKey('near-you-loading'),
-                padding: EdgeInsets.symmetric(vertical: 24),
-                child: Center(child: CircularProgressIndicator()),
+              ListSkeleton.section(
+                key: const ValueKey('near-you-loading'),
+                label: l10n.commonLoading,
               ),
             ],
           _Phase.ask => [_askCard(l10n, theme, muted)],
@@ -431,12 +468,15 @@ class _NearYouSectionState extends State<NearYouSection> {
               label: Text(l10n.nearYouUseLocation),
             ),
             const SizedBox(height: 8),
-            OutlinedButton.icon(
-              key: const ValueKey('near-you-type-place'),
-              onPressed: _busy ? null : _typePlace,
-              icon: const Icon(Icons.search),
-              label: Text(l10n.nearYouTypePlace),
-            ),
+            if (_typing)
+              _placeField(l10n)
+            else
+              OutlinedButton.icon(
+                key: const ValueKey('near-you-type-place'),
+                onPressed: _busy ? null : _typePlace,
+                icon: const Icon(Icons.search),
+                label: Text(l10n.nearYouTypePlace),
+              ),
           ],
         ),
       ),
@@ -521,50 +561,6 @@ class _KindBadge extends StatelessWidget {
       height: 40,
       decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
       child: ExcludeSemantics(child: Icon(icon, size: 22, color: ink)),
-    );
-  }
-}
-
-class _PlaceDialog extends StatefulWidget {
-  const _PlaceDialog();
-
-  @override
-  State<_PlaceDialog> createState() => _PlaceDialogState();
-}
-
-class _PlaceDialogState extends State<_PlaceDialog> {
-  final _ctrl = TextEditingController();
-
-  @override
-  void dispose() {
-    _ctrl.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    return AlertDialog(
-      title: Text(l10n.nearYouTypePlace),
-      content: TextField(
-        key: const ValueKey('near-you-place-field'),
-        controller: _ctrl,
-        autofocus: true,
-        textInputAction: TextInputAction.search,
-        decoration: InputDecoration(hintText: l10n.nearYouPlaceHint),
-        onSubmitted: (v) => Navigator.of(context).pop(v),
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(l10n.commonCancel),
-        ),
-        FilledButton(
-          key: const ValueKey('near-you-place-submit'),
-          onPressed: () => Navigator.of(context).pop(_ctrl.text),
-          child: Text(l10n.nearYouTypePlace),
-        ),
-      ],
     );
   }
 }
