@@ -24,6 +24,10 @@ select ('b2976000-0000-0000-0000-0000000000' || s)::uuid, 'evr-' || s || '@examp
        '00000000-0000-0000-0000-000000000000', 'authenticated', 'authenticated'
   from unnest(array['a0', 'a1', 'a2', 'ad']) as s;
 
+insert into user_profiles (id, display_name)
+values ('b2976000-0000-0000-0000-0000000000a0', 'Event Host')
+on conflict (id) do nothing;
+
 insert into app_admins (user_id) values ('b2976000-0000-0000-0000-0000000000ad');
 
 insert into clubs (id, owner_id, name, slug, is_public, shadow_hidden)
