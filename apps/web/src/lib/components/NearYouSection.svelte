@@ -15,6 +15,7 @@
 	import { fmtCompactDistance, formatDistance } from '#lib/format/units.svelte.ts';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from './SkeletonBlock.svelte';
+	import ListCard from './ListCard.svelte';
 
 	// What is happening around the runner (issue #1596). The centre is only
 	// ever the read's argument: nothing here writes it to the server. The
@@ -298,18 +299,13 @@
 		<ul class="near-you-rows">
 			{#each shown as row (`${row.kind}:${row.id}`)}
 				{@const kind = row.kind as NearYouKind}
-				<li>
-					<a class="near-you-row" href={nearYouHref(row)} data-testid="near-you-row" data-kind={row.kind}>
-						<span class="material-symbols near-you-icon" aria-hidden="true">{KIND_ICON[kind]}</span>
-						<span class="near-you-text">
-							<span class="near-you-name">
-								{#if kind === 'event'}<span class="visually-hidden">{m('nearYou.kindEvent')}</span>{/if}
-								{row.name}
-							</span>
-							<span class="near-you-meta">{metaLine(row)}</span>
-						</span>
-						<span class="material-symbols near-you-chevron" aria-hidden="true">chevron_right</span>
-					</a>
+				<li data-testid="near-you-row" data-kind={row.kind}>
+					<ListCard href={nearYouHref(row)} title={row.name ?? ''} subtitle={metaLine(row)} chevron dense>
+						{#snippet leading()}
+							<span class="material-symbols near-you-icon" aria-hidden="true">{KIND_ICON[kind]}</span>
+							{#if kind === 'event'}<span class="visually-hidden">{m('nearYou.kindEvent')}</span>{/if}
+						{/snippet}
+					</ListCard>
 				</li>
 			{/each}
 		</ul>
@@ -409,38 +405,8 @@
 		align-items: center;
 		min-height: 2.75rem;
 	}
-	.near-you-row {
-		display: flex;
-		align-items: center;
-		gap: var(--space-sm);
-		min-height: 3.5rem;
-		padding: var(--space-sm) var(--space-md);
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		color: var(--color-text);
-		text-decoration: none;
-	}
 	.near-you-icon {
 		font-size: 1.5rem;
-		color: var(--color-text-secondary);
-	}
-	.near-you-text {
-		display: flex;
-		flex-direction: column;
-		flex: 1;
-		min-width: 0;
-	}
-	.near-you-name {
-		font-weight: 600;
-		overflow-wrap: anywhere;
-	}
-	.near-you-meta {
-		font-size: 0.875rem;
-		color: var(--color-text-secondary);
-		overflow-wrap: anywhere;
-	}
-	.near-you-chevron {
 		color: var(--color-text-secondary);
 	}
 	.near-you-error {

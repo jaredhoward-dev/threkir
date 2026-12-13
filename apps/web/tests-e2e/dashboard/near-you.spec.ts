@@ -117,7 +117,7 @@ test.describe('Near you on the first-run Home', () => {
 			expect(firsts).toEqual(KIND_ORDER.filter((kind) => firsts.includes(kind)));
 			expect(kinds).toEqual(expect.arrayContaining(['event', 'club', 'park_course']));
 
-			const hrefs = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
+			const hrefs = await rows.evaluateAll((els) => els.map((el) => el.querySelector('a')?.getAttribute('href') ?? ''));
 			for (const href of hrefs) {
 				expect(href).toMatch(/^\//);
 				const response = await page.goto(href);
@@ -146,7 +146,7 @@ test.describe('Near you on the first-run Home', () => {
 			await expect(page.getByTestId('near-you-fallback')).toHaveCount(0);
 			expect(await locationAsks(page)).toBe(0);
 
-			const parkCourse = page.locator('[data-testid="near-you-row"][data-kind="park_course"]').first();
+			const parkCourse = page.locator('[data-testid="near-you-row"][data-kind="park_course"] a').first();
 			await expect(parkCourse).toBeVisible();
 			expect(await parkCourse.getAttribute('href')).toMatch(/^\/parks\/us-va\//);
 		} finally {
