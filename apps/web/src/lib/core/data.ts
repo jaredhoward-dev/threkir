@@ -10703,6 +10703,74 @@ export async function fetchExploreNearest(at: {
 	return ((data ?? []) as ExploreNearest[]).filter((r) => EXPLORE_NEAREST_LAYERS.includes(r.layer));
 }
 
+/// What is happening around a point, for the Near you section
+/// (`happening_near`, migration 20280130100000): club events, clubs, races,
+/// park courses and routes, nearest first within a kind, or one `fallback`
+/// row when nothing is within the widened radius. The point is the read's
+/// centre and is stored nowhere. A park course's page is addressed by its
+/// park's region, which the read does not return, so it is read from `parks`
+/// and added as `details.park_region_code`; a course whose region could not
+/// be read keeps its row and links to Explore.
+export type HappeningNearKind = 'event' | 'club' | 'race' | 'park_course' | 'route' | 'fallback';
+const HAPPENING_NEAR_KINDS: readonly string[] = ['event', 'club', 'race', 'park_course', 'route', 'fallback'];
+
+export interface HappeningNearRow {
+	kind: HappeningNearKind;
+	id: string | null;
+	name: string | null;
+	lat: number | null;
+	lng: number | null;
+	distance_m: number | null;
+	starts_at: string | null;
+	details: JsonObject;
+	search_radius_m: number;
+	widened: boolean;
+	fallback: boolean;
+}
+
+export async function fetchHappeningNear(at: { lat: number; lng: number }): Promise<HappeningNearRow[]> {
+	const { data, error } = await supabase.rpc('happening_near', {
+		p_lat: at.lat,
+		p_lng: at.lng,
+		p_radius_m: null,
+	});
+	if (error) {
+		console.warn('fetchHappeningNear failed', error);
+		throw dbError(error);
+	}
+	const rows: HappeningNearRow[] = [];
+	for (const r of (data ?? []) as unknown as HappeningNearRow[]) {
+		if (!HAPPENING_NEAR_KINDS.includes(r.kind)) continue;
+		const details =
+			r.details && typeof r.details === 'object' && !Array.isArray(r.details) ? { ...r.details } : {};
+		rows.push({ ...r, details });
+	}
+	const parkIds = [
+		...new Set(
+			rows
+				.filter((r) => r.kind === 'park_course')
+				.map((r) => r.details.park_id)
+				.filter((id): id is string => typeof id === 'string'),
+		),
+	];
+	if (parkIds.length > 0) {
+		const { data: parks, error: parksError } = await supabase
+			.from(TABLES.parks)
+			.select('id, region_code')
+			.in('id', parkIds);
+		if (parksError) {
+			console.warn('fetchHappeningNear: park regions failed', parksError);
+		} else {
+			const regions = new Map((parks ?? []).map((p) => [p.id, p.region_code]));
+			for (const r of rows) {
+				const region = typeof r.details.park_id === 'string' ? regions.get(r.details.park_id) : undefined;
+				if (r.kind === 'park_course' && region) r.details.park_region_code = region;
+			}
+		}
+	}
+	return rows;
+}
+
 // --- Gear tracking (decisions backlog item #7) ---
 
 export type GearKind = 'shoe' | 'bike';
