@@ -183,9 +183,6 @@ const _textLiteralAllowlist = <String, int>{
   // theme surface: #1E293B is 14.629:1 on white and 10.364:1 at the worst
   // backing (a black tile showing through the chip).
   'lib/widgets/live_run_map.dart': 2,
-  // The map cluster-count pin: #0F172A on the 95%-opaque coral disc, 7.2:1
-  // opaque and above 6.5:1 with a black tile behind it.
-  'lib/screens/routes_heatmap_screen.dart': 1,
 };
 
 /// `Color` declarations permitted to hold raw literals, with where the value

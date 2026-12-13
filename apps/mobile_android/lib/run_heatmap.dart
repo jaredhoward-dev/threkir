@@ -1,5 +1,5 @@
-/// Pure aggregation for the personal run-track heatmap (mobile mirror of
-/// web `/runs/heatmap`, persona-hunt finding #53). Flattens many of the
+/// Pure aggregation for the personal run-track heat, Explore's "Where
+/// you've run" (persona-hunt finding #53). Flattens many of the
 /// runner's own GPS tracks into weighted grid cells: repeated routes
 /// accumulate weight in the same cell instead of exploding the point
 /// count, so the flutter_map heat layer can render thousands of runs

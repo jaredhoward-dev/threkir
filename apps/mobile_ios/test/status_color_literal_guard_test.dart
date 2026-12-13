@@ -78,12 +78,6 @@ const _dataPalettes = <String, Map<String, int>>{
     'FACC15': 1,
     'DC2626': 1,
   },
-  // Heat-density dots and the featured map-pin ring. The kept route line
-  // now draws in `mapPinnedLine`'s basemap-keyed rungs.
-  'lib/screens/routes_heatmap_screen.dart': {
-    'Colors.red': 1,
-    'FACC15': 1,
-  },
   // Map-overlay accent (selected-segment highlight, coarse-position ring,
   // hover pointer) — one constant now, read by all three and paired with a
   // darker rung the ban list doesn't carry, because `#F59E0B` computes to

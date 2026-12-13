@@ -3865,9 +3865,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routesPublicRoutes => '公開ルート';
 
   @override
-  String get routesHeatmapTooltip => '人気のルート';
-
-  @override
   String get routesSearchHint => '名前でルートを検索…';
 
   @override
@@ -4876,17 +4873,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreRoutesDistanceUltraMi => '13マイル以上';
 
   @override
-  String get heatmapSearchHint => '場所を検索…';
-
-  @override
-  String get heatmapFilters => 'フィルター';
-
-  @override
-  String heatmapRoutesStartHere(int count) {
-    return '$count件のルートがここから始まります';
-  }
-
-  @override
   String heatmapRouteCount(int count) {
     return '$count件のルート';
   }
@@ -4897,44 +4883,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get heatmapNoRoutesHere => 'ここにルートはありません';
-
-  @override
-  String get heatmapLoadFailed => 'ルートを読み込めませんでした。タップして再試行';
-
-  @override
-  String get heatmapNoRoutesHint => 'ここにルートはありません。地図を移動するかフィルターを変更してください。';
-
-  @override
-  String heatmapClearKept(int count) {
-    return '保持中の$count件をクリア';
-  }
-
-  @override
-  String get heatmapUnpinFromMap => '地図から外す';
-
-  @override
-  String get heatmapKeepOnMap => '地図に残す';
-
-  @override
   String get heatmapLocateMe => '現在地を表示';
-
-  @override
-  String heatmapLocationUnavailable(String error) {
-    return '位置情報を取得できません：$error';
-  }
-
-  @override
-  String get heatmapBackToList => 'リストに戻る';
-
-  @override
-  String get heatmapViewRoute => 'ルートを見る';
-
-  @override
-  String get heatmapKept => '保持中';
-
-  @override
-  String get heatmapKeep => '残す';
 
   @override
   String get heatmapLensShow => '表示';
@@ -4953,27 +4902,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreHeatClubsNote => '公開ランニングクラブ（ヒートマップの色）';
-
-  @override
-  String get heatmapLensDistance => '距離';
-
-  @override
-  String get heatmapLensMap => '地図';
-
-  @override
-  String get heatmapHeatDensity => 'ヒート密度';
-
-  @override
-  String get heatmapUpcomingRaces => '今後のレース';
-
-  @override
-  String get heatmapViewRace => 'レースを見る';
-
-  @override
-  String get heatmapRaceFallbackName => 'レース';
-
-  @override
-  String get heatmapResetFilters => 'フィルターをリセット';
 
   @override
   String get heatmapLensPopular => '人気';
@@ -5008,26 +4936,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runHeatmapEmptyBody => 'GPSトラック付きのランを記録またはインポートすると、ここに表示されます。';
 
   @override
-  String get runHeatmapSignedOutTitle => 'サインインして同期済みのヒートマップを表示';
-
-  @override
-  String get runHeatmapSignedOutBody =>
-      'このデバイスで記録したランはここに表示されます。同期済みのランも含めるにはサインインしてください。';
-
-  @override
   String get runHeatmapErrorTitle => 'ヒートマップを読み込めませんでした';
-
-  @override
-  String get runHeatmapErrorBody => 'ランの読み込み中に問題が発生しました。接続を確認してもう一度お試しください。';
-
-  @override
-  String get runHeatmapRetry => '再試行';
-
-  @override
-  String get runHeatmapShowAll => 'すべてのラン';
-
-  @override
-  String get runHeatmapLegendTitle => 'あなたのヒートマップ';
 
   @override
   String runHeatmapLegendSummary(int n) {
@@ -5038,12 +4947,6 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get runHeatmapScaleLess => '少ない';
-
-  @override
-  String get runHeatmapScaleMore => '多い';
 
   @override
   String get publicRouteFallbackTitle => 'ルート';

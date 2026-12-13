@@ -58,10 +58,9 @@ const _allowlist = <String, int>{
   // Map overlay chips / pins / cartographic markers: drawn over basemap
   // tiles, not over a theme surface, so they carry bespoke values per §482.
   // `run_detail`'s is the map-match pill (black scrim + white type),
-  // `routes_heatmap`'s the cluster bubble, `live_run_map`'s the lap and
+  // `live_run_map`'s the lap and
   // course-marker pins, `route_builder`'s the draggable waypoint pin.
   'lib/screens/run_detail_screen.dart': 2,
-  'lib/screens/routes_heatmap_screen.dart': 1,
   'lib/widgets/live_run_map.dart': 2,
   'lib/screens/route_builder_screen.dart': 1,
   // Text inside a graphic whose size is load-bearing, both settled by §497:

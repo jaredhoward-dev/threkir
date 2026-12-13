@@ -44,9 +44,6 @@ const _maps = <String, _MapSite>{
       _MapSite(),
   'lib/screens/route_builder_screen.dart::_RouteBuilderScreenState':
       _MapSite(),
-  'lib/screens/routes_heatmap_screen.dart::_RoutesHeatmapScreenState':
-      _MapSite(),
-  'lib/screens/run_heatmap_screen.dart::_RunHeatmapScreenState': _MapSite(),
   'lib/widgets/explore_segments_map.dart::_ExploreSegmentsMapState':
       _MapSite(),
   'lib/widgets/park_course_map.dart::ParksMapState': _MapSite(),
@@ -270,8 +267,6 @@ void main() {
           (locate: true, map: 'lib/widgets/park_course_map.dart'),
       'lib/screens/parks_screen.dart':
           (locate: true, map: 'lib/widgets/park_course_map.dart'),
-      'lib/screens/routes_heatmap_screen.dart': (locate: true, map: null),
-      'lib/screens/run_heatmap_screen.dart': (locate: false, map: null),
       'lib/screens/privacy_zones_screen.dart': (locate: true, map: null),
       'lib/screens/route_builder_screen.dart': (locate: true, map: null),
       'lib/screens/course_lines_map_screen.dart': (locate: false, map: null),

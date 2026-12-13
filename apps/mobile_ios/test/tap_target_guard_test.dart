@@ -129,11 +129,6 @@ void main() {
           'l10n.routeDetailReportReview');
     });
 
-    test('routes_heatmap pin button', () {
-      _expectMin48After(
-          _read('screens/routes_heatmap_screen.dart'), 'trailing:IconButton(');
-    });
-
     test('runs_screen nav chevrons (both)', () {
       final c = _read('screens/runs_screen.dart');
       _expectMin48After(c, 'Icons.chevron_left');

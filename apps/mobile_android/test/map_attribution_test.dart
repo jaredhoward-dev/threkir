@@ -343,8 +343,6 @@ void main() {
       'lib/widgets/run_share_card.dart',
       'lib/screens/route_builder_screen.dart',
       'lib/screens/privacy_zones_screen.dart',
-      'lib/screens/routes_heatmap_screen.dart',
-      'lib/screens/run_heatmap_screen.dart',
       'lib/widgets/explore_segments_map.dart',
       'lib/screens/explore_screen.dart',
       'lib/screens/park_course_map_screen.dart',
