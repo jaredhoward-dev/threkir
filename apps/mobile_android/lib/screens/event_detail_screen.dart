@@ -54,6 +54,7 @@ import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 import '../widgets/race_preflight_dialog.dart';
+import '../widgets/report_sheet.dart';
 import '../widgets/section_scroll_view.dart';
 import '../training_service.dart' show TrainingService;
 import 'club_detail_screen.dart' show ClubDetailScreen;
@@ -1447,10 +1448,29 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
 
     final clubName = _club?.row.name;
     final locale = localeToTag(Localizations.localeOf(context));
+    final viewerId = widget.social.currentUserId;
+    final canReport = viewerId != null &&
+        viewerId != e.row.authorId &&
+        _club?.isEventOrganiser != true;
     return DetailPage(
       title: e.row.title,
+      moreTooltip: l10n.commonMore,
       pinned: const [
         HelpButton(routes: ['/clubs/[slug]/events/[id]']),
+      ],
+      actions: [
+        if (canReport)
+          AppBarAction(
+            icon: const Icon(Icons.flag_outlined),
+            label: l10n.reportTitleEvent,
+            destructive: true,
+            onPressed: () => showReportSheet(
+              context,
+              api: _api ??= ApiClient(),
+              targetKind: 'event',
+              targetId: e.row.id,
+            ),
+          ),
       ],
       body: contentColumn(
         context,

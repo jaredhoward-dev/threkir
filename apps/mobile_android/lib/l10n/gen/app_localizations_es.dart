@@ -12135,6 +12135,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get reportTitleGroupInvite => 'Denunciar invitación a grupo';
 
   @override
+  String get reportTitleEvent => 'Denunciar evento';
+
+  @override
   String get reportTitleContent => 'Denunciar contenido';
 
   @override

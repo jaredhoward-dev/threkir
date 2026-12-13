@@ -2069,4 +2069,83 @@ void main() {
       expect(inCard('Cat-Cow · flow 30s'), findsOneWidget);
     });
   });
+
+  group('EventDetailScreen — report', () {
+    Future<void> pumpReportable(
+      WidgetTester tester,
+      String? viewerRole,
+      _ReportApi api,
+    ) async {
+      await tester.binding.setSurfaceSize(const Size(400, 1200));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: EventDetailScreen(
+            social: _EventSocial(club: _club(viewerRole)),
+            clubSlug: 'club-1',
+            eventId: 'e1',
+            api: api,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    realtimeWidgetTest('the overflow reports the event by its id', (
+      tester,
+    ) async {
+      final api = _ReportApi();
+      await pumpReportable(tester, 'member', api);
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Report event'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(FilledButton, 'Submit report'));
+      await tester.pump();
+      await tester.pump();
+      expect(api.kind, 'event');
+      expect(api.id, 'e1');
+      expect(api.reason, 'spam');
+      await tester.pump(const Duration(seconds: 5));
+    });
+
+    realtimeWidgetTest('a visitor who is not a member is offered it too', (
+      tester,
+    ) async {
+      await pumpReportable(tester, null, _ReportApi());
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report event'), findsOneWidget);
+    });
+
+    realtimeWidgetTest('an organiser of the club is not offered it', (
+      tester,
+    ) async {
+      await pumpReportable(tester, 'event_organiser', _ReportApi());
+      expect(find.byTooltip('More'), findsNothing);
+      expect(find.text('Report event'), findsNothing);
+    });
+  });
+}
+
+class _ReportApi extends ApiClient {
+  String? kind;
+  String? id;
+  String? reason;
+
+  @override
+  Future<String> submitReport({
+    required String targetKind,
+    required String targetId,
+    required String reason,
+    String? notes,
+  }) async {
+    kind = targetKind;
+    id = targetId;
+    this.reason = reason;
+    return 'rep-1';
+  }
 }

@@ -134,6 +134,11 @@ void main() {
       expect(find.text('Report comment'), findsOneWidget);
     });
 
+    testWidgets('event target renders its own title', (tester) async {
+      await _openSheet(tester, _FakeApiClient(), kind: 'event');
+      expect(find.text('Report event'), findsOneWidget);
+    });
+
     testWidgets('Submit forwards a run targetKind to the RPC (E2)',
         (tester) async {
       final api = _FakeApiClient();

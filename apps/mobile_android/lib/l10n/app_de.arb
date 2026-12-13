@@ -3161,6 +3161,7 @@
   "reportTitleReview": "Bewertung melden",
   "reportTitleMessage": "Nachricht melden",
   "reportTitleGroupInvite": "Gruppeneinladung melden",
+  "reportTitleEvent": "Event melden",
   "reportTitleContent": "Inhalt melden",
   "reportDisclaimer": "Deine Meldung geht an einen Moderator. Auch falsche Meldungen werden geprüft — bitte melde nur Inhalte, die gegen unsere Community-Richtlinien verstoßen.",
   "reportReason": "Grund",
