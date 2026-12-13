@@ -24009,4 +24009,52 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'スタートまで歩く道';
+
+  @override
+  String get nearYouTitle => '近くの情報';
+
+  @override
+  String get nearYouSeeMap => '地図を見る';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return '$placeの近く';
+  }
+
+  @override
+  String get nearYouNearHere => '現在地の近く';
+
+  @override
+  String get nearYouChange => '変更';
+
+  @override
+  String get nearYouAskBody =>
+      '近くのラン、クラブ、レース、コースを表示します。位置情報は検索にのみ使用され、保存されません。';
+
+  @override
+  String get nearYouUseLocation => '現在地を使用';
+
+  @override
+  String get nearYouTypePlace => '場所を入力';
+
+  @override
+  String get nearYouPlaceHint => '市区町村';
+
+  @override
+  String get nearYouPlaceNotFound => 'その場所は見つかりませんでした。';
+
+  @override
+  String get nearYouLocationUnavailable => '現在地を取得できませんでした。';
+
+  @override
+  String get nearYouRunAnyTime => 'いつでも走れる';
+
+  @override
+  String get nearYouError => '近くの情報を読み込めませんでした。';
+
+  @override
+  String get nearYouFallbackBody => '近くにはまだ何もありません。どこからでも参加できるものはこちらです。';
+
+  @override
+  String get nearYouStartClub => 'クラブを作る';
 }

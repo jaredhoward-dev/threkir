@@ -6821,5 +6821,20 @@
   "parksEndsGetDirectionsTrail": "Weg zum Anfang des Wegs",
   "parksWalkInFromCarPark": "Parke auf dem Parkplatz und geh dann vom Anfang des Wegs {distance} den Weg entlang bis zum Start.",
   "parksWalkInFromTrail": "Geh vom Anfang des Wegs {distance} den Weg entlang bis zum Start.",
-  "parksLegendWalkIn": "Fußweg zum Start"
+  "parksLegendWalkIn": "Fußweg zum Start",
+  "nearYouTitle": "In deiner Nähe",
+  "nearYouSeeMap": "Karte ansehen",
+  "nearYouNearPlace": "In der Nähe von {place}",
+  "nearYouNearHere": "In der Nähe deines Standorts",
+  "nearYouChange": "Ändern",
+  "nearYouAskBody": "Sieh dir Läufe, Clubs, Rennen und Strecken in deiner Nähe an. Dein Standort wird nur für die Suche verwendet und nicht gespeichert.",
+  "nearYouUseLocation": "Meinen Standort verwenden",
+  "nearYouTypePlace": "Ort eingeben",
+  "nearYouPlaceHint": "Ort oder Stadt",
+  "nearYouPlaceNotFound": "Dieser Ort wurde nicht gefunden.",
+  "nearYouLocationUnavailable": "Dein Standort konnte nicht ermittelt werden.",
+  "nearYouRunAnyTime": "jederzeit laufen",
+  "nearYouError": "Was in deiner Nähe ist, konnte nicht geladen werden.",
+  "nearYouFallbackBody": "Noch nichts in deiner Nähe. Hier kannst du von überall mitmachen.",
+  "nearYouStartClub": "Club gründen"
 }

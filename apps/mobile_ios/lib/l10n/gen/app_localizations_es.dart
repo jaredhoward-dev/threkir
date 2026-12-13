@@ -25799,4 +25799,53 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Camino a pie hasta la salida';
+
+  @override
+  String get nearYouTitle => 'Cerca de ti';
+
+  @override
+  String get nearYouSeeMap => 'Ver el mapa';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'Cerca de $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'Cerca de tu ubicación';
+
+  @override
+  String get nearYouChange => 'Cambiar';
+
+  @override
+  String get nearYouAskBody =>
+      'Mira carreras, clubes, pruebas y recorridos cerca de ti. Tu ubicación se usa para buscar y no se guarda.';
+
+  @override
+  String get nearYouUseLocation => 'Usar mi ubicación';
+
+  @override
+  String get nearYouTypePlace => 'Escribir un lugar';
+
+  @override
+  String get nearYouPlaceHint => 'Pueblo o ciudad';
+
+  @override
+  String get nearYouPlaceNotFound => 'No se encontró ese lugar.';
+
+  @override
+  String get nearYouLocationUnavailable => 'No se pudo obtener tu ubicación.';
+
+  @override
+  String get nearYouRunAnyTime => 'corre cuando quieras';
+
+  @override
+  String get nearYouError => 'No se pudo cargar lo que hay cerca de ti.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Todavía no hay nada cerca de ti. Esto es a lo que puedes unirte desde cualquier lugar.';
+
+  @override
+  String get nearYouStartClub => 'Crear un club';
 }

@@ -25806,4 +25806,55 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Fußweg zum Start';
+
+  @override
+  String get nearYouTitle => 'In deiner Nähe';
+
+  @override
+  String get nearYouSeeMap => 'Karte ansehen';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'In der Nähe von $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'In der Nähe deines Standorts';
+
+  @override
+  String get nearYouChange => 'Ändern';
+
+  @override
+  String get nearYouAskBody =>
+      'Sieh dir Läufe, Clubs, Rennen und Strecken in deiner Nähe an. Dein Standort wird nur für die Suche verwendet und nicht gespeichert.';
+
+  @override
+  String get nearYouUseLocation => 'Meinen Standort verwenden';
+
+  @override
+  String get nearYouTypePlace => 'Ort eingeben';
+
+  @override
+  String get nearYouPlaceHint => 'Ort oder Stadt';
+
+  @override
+  String get nearYouPlaceNotFound => 'Dieser Ort wurde nicht gefunden.';
+
+  @override
+  String get nearYouLocationUnavailable =>
+      'Dein Standort konnte nicht ermittelt werden.';
+
+  @override
+  String get nearYouRunAnyTime => 'jederzeit laufen';
+
+  @override
+  String get nearYouError =>
+      'Was in deiner Nähe ist, konnte nicht geladen werden.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Noch nichts in deiner Nähe. Hier kannst du von überall mitmachen.';
+
+  @override
+  String get nearYouStartClub => 'Club gründen';
 }

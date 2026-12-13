@@ -25819,6 +25819,56 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Caminhada até à partida';
+
+  @override
+  String get nearYouTitle => 'Perto de si';
+
+  @override
+  String get nearYouSeeMap => 'Ver o mapa';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'Perto de $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'Perto da sua localização';
+
+  @override
+  String get nearYouChange => 'Alterar';
+
+  @override
+  String get nearYouAskBody =>
+      'Veja corridas, clubes, provas e percursos perto de si. A sua localização é usada para procurar e não é guardada.';
+
+  @override
+  String get nearYouUseLocation => 'Usar a minha localização';
+
+  @override
+  String get nearYouTypePlace => 'Escrever um local';
+
+  @override
+  String get nearYouPlaceHint => 'Vila ou cidade';
+
+  @override
+  String get nearYouPlaceNotFound => 'Não foi possível encontrar esse local.';
+
+  @override
+  String get nearYouLocationUnavailable =>
+      'Não foi possível obter a sua localização.';
+
+  @override
+  String get nearYouRunAnyTime => 'corra quando quiser';
+
+  @override
+  String get nearYouError => 'Não foi possível carregar o que há perto de si.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Ainda não há nada perto de si. Eis aquilo a que se pode juntar a partir de qualquer lugar.';
+
+  @override
+  String get nearYouStartClub => 'Criar um clube';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -51613,4 +51663,55 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksLegendWalkIn => 'Caminhada até a largada';
+
+  @override
+  String get nearYouTitle => 'Perto de você';
+
+  @override
+  String get nearYouSeeMap => 'Ver o mapa';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'Perto de $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'Perto da sua localização';
+
+  @override
+  String get nearYouChange => 'Alterar';
+
+  @override
+  String get nearYouAskBody =>
+      'Veja corridas, clubes, provas e percursos perto de você. Sua localização é usada para buscar e não é salva.';
+
+  @override
+  String get nearYouUseLocation => 'Usar minha localização';
+
+  @override
+  String get nearYouTypePlace => 'Digitar um lugar';
+
+  @override
+  String get nearYouPlaceHint => 'Cidade ou bairro';
+
+  @override
+  String get nearYouPlaceNotFound => 'Não foi possível encontrar esse lugar.';
+
+  @override
+  String get nearYouLocationUnavailable =>
+      'Não foi possível obter sua localização.';
+
+  @override
+  String get nearYouRunAnyTime => 'corra quando quiser';
+
+  @override
+  String get nearYouError =>
+      'Não foi possível carregar o que há perto de você.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Ainda não há nada perto de você. Veja do que você pode participar de qualquer lugar.';
+
+  @override
+  String get nearYouStartClub => 'Criar um clube';
 }
