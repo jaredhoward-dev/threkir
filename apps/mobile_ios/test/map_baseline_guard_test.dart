@@ -337,7 +337,9 @@ void main() {
         !RegExp(r'bool get _stack =>\s*widget\.controlStack \|\| '
                 r'\(widget\.interactive && !widget\.followRunner\);')
             .hasMatch(live) ||
-        !RegExp(r'if \(_stack\)\s*AnimatedPositioned\(').hasMatch(live) ||
+        !RegExp(r"if \(_stack\) \.\.\.\[[^\]]*?ValueKey\('live-run-map-zoom-in'\)",
+                dotAll: true)
+            .hasMatch(live) ||
         !live.contains("ValueKey('live-run-map-zoom-in')") ||
         !live.contains("ValueKey('live-run-map-zoom-out')")) {
       problems.add('lib/widgets/live_run_map.dart: a control-stack or framed '

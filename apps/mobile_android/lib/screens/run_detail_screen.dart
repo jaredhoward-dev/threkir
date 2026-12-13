@@ -1404,8 +1404,36 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   ? _linkedRoute?.waypoints
                   : null,
               followRunner: false,
-              // Above the replay button, which keeps the map's corner.
-              controlStackLift: run.track.length >= 2 ? 48 : 0,
+              topEndControl: _mapTrackHasTiming
+                  ? Column(
+                      crossAxisAlignment: CrossAxisAlignment.end,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        FilterChip(
+                          label: Text(l10n.runDetailMapPaceColours),
+                          selected: _colourByPace,
+                          onSelected: (v) => setState(() => _colourByPace = v),
+                          backgroundColor:
+                              Theme.of(context).colorScheme.surface,
+                        ),
+                        if (_colourByPace) const _MapPaceLegend(),
+                      ],
+                    )
+                  : null,
+              cornerControl: run.track.length >= 2
+                  ? FloatingActionButton.small(
+                      heroTag: 'run-trace-replay',
+                      onPressed: _toggleReplay,
+                      tooltip: _replayController?.isAnimating == true
+                          ? l10n.runDetailPauseReplay
+                          : l10n.runDetailReplay,
+                      child: Icon(
+                        _replayController?.isAnimating == true
+                            ? Icons.pause
+                            : Icons.play_arrow,
+                      ),
+                    )
+                  : null,
               finishedRun: true,
               colourByPace: _colourByPace,
               currentPosition:
@@ -1463,40 +1491,6 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             );
           },
         ),
-        if (_mapTrackHasTiming)
-          Positioned(
-            top: 12,
-            right: 12,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                FilterChip(
-                  label: Text(l10n.runDetailMapPaceColours),
-                  selected: _colourByPace,
-                  onSelected: (v) => setState(() => _colourByPace = v),
-                  backgroundColor: Theme.of(context).colorScheme.surface,
-                ),
-                if (_colourByPace) const _MapPaceLegend(),
-              ],
-            ),
-          ),
-        if (run.track.length >= 2)
-          Positioned(
-            bottom: 12,
-            right: 12,
-            child: FloatingActionButton.small(
-              heroTag: 'run-trace-replay',
-              onPressed: _toggleReplay,
-              tooltip: _replayController?.isAnimating == true
-                  ? l10n.runDetailPauseReplay
-                  : l10n.runDetailReplay,
-              child: Icon(
-                _replayController?.isAnimating == true
-                    ? Icons.pause
-                    : Icons.play_arrow,
-              ),
-            ),
-          ),
         if (_loadingTrack)
           Positioned(
             top: 12,

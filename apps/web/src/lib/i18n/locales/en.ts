@@ -3339,6 +3339,8 @@ export const en = {
 	"live.subRunFinished": "Run finished",
 	"live.subReconnecting": "Reconnecting",
 	"live.liveStatsAria": "Live stats",
+	"live.showStats": "Show the stats",
+	"live.hideStats": "Hide the stats",
 	"live.statDistance": "Distance",
 	"live.statRaceTime": "Race time",
 	"live.statTimer": "Timer",

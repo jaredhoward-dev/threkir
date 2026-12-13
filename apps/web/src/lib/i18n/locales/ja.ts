@@ -3318,6 +3318,8 @@ export const messages = {
 	"live.subRunFinished": "ランが終了しました",
 	"live.subReconnecting": "再接続中",
 	"live.liveStatsAria": "ライブ統計",
+	"live.showStats": "統計を表示",
+	"live.hideStats": "統計を非表示",
 	"live.statDistance": "距離",
 	"live.statRaceTime": "レース時間",
 	"live.statTimer": "タイマー",
