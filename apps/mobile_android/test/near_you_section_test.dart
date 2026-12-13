@@ -9,6 +9,10 @@ import 'package:geolocator/geolocator.dart' show Position;
 import '../lib/geocoding.dart' show GeocodedPlace;
 import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/screens/club_detail_screen.dart';
+import '../lib/screens/event_detail_screen.dart';
+import '../lib/screens/public_route_screen.dart';
+import '../lib/screens/race_detail_screen.dart';
 import '../lib/widgets/near_you_section.dart';
 
 class _Api extends ApiClient {
@@ -320,5 +324,35 @@ void main() {
     expect(
         find.byKey(const ValueKey('near-you-row-park_course-p1')), findsOneWidget);
     await tester.pump(const Duration(seconds: 10));
+  });
+
+  group('pressing a row lands on its screen', () {
+    final cases = <(String, String, Map<String, dynamic>, Type)>[
+      ('club', 'c1', {'slug': 'rrr'}, ClubDetailScreen),
+      ('route', 'r1', {}, PublicRouteScreen),
+      ('event', 'e1', {'club_slug': 'rrr'}, EventDetailScreen),
+      ('race', 'x1', {}, RaceDetailScreen),
+    ];
+    for (final (kind, id, details, screen) in cases) {
+      testWidgets('$kind row opens $screen', (tester) async {
+        await _pump(tester,
+            fetch: (_) async => [_row(kind, id, 900, details: details)]);
+        expect(find.byType(screen), findsNothing);
+        await tester.tap(find.byKey(ValueKey('near-you-row-$kind-$id')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+        expect(find.byType(screen), findsOneWidget);
+      });
+    }
+
+    testWidgets('a club row without a slug stays on the section',
+        (tester) async {
+      await _pump(tester, fetch: (_) async => [_row('club', 'c1', 900)]);
+      await tester.tap(find.byKey(const ValueKey('near-you-row-club-c1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(ClubDetailScreen), findsNothing);
+      expect(find.byKey(const ValueKey('near-you-row-club-c1')), findsOneWidget);
+    });
   });
 }
