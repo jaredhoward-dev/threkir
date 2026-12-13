@@ -474,6 +474,7 @@ void main() {
       );
       final explore = tester.widget<ExploreScreen>(find.byType(ExploreScreen));
       expect(explore.initialLayers, const [MapLayerId.segments]);
+      expect(explore.initialQuery, '');
       expect(explore.chrome, isNull);
       expect(
           ModalRoute.of(tester.element(find.byType(ExploreScreen)))!

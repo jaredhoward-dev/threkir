@@ -37,6 +37,7 @@ import '../any_time_courses.dart' show parkSearchMatches, parkSearchTerms;
 import '../catalogue_browse.dart' show fold;
 import '../map_browse.dart';
 import '../map_view_memory.dart';
+import '../map_zoom_step.dart';
 import '../l10n/list_format.dart';
 import '../official_distance.dart';
 import '../park_collections.dart' show tickedParkIds;
@@ -237,7 +238,6 @@ class ExploreScreen extends StatefulWidget {
     this.chrome,
     this.initialLayers = defaultLayers,
     this.initialQuery = '',
-    this.controls = const [],
     this.onBuildRoute,
     this.locateFn,
     this.quietFixes = quietPositionFixes,
@@ -259,9 +259,6 @@ class ExploreScreen extends StatefulWidget {
 
   /// The search the map opens narrowed by, as web's `?q=`.
   final String initialQuery;
-
-  /// More round buttons for the map's end-edge stack.
-  final List<Widget> controls;
 
   /// "Build a route here" on the empty view; absent, the button is not shown.
   final VoidCallback? onBuildRoute;
@@ -888,7 +885,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     _claim();
     try {
       final camera = _map.camera;
-      _map.move(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());
+      _map.move(camera.center, mapZoomStep(camera, delta));
     } catch (e) {
       debugPrint('ExploreScreen: map not ready to zoom: $e');
     }
@@ -2068,7 +2065,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
       onZoomIn: () => _zoomBy(1),
       zoomOutLabel: l10n.exploreMapZoomOut,
       onZoomOut: () => _zoomBy(-1),
-      controls: widget.controls,
       searchKey: const ValueKey('explore-search'),
       filtersKey: const ValueKey('explore-filters'),
       locateKey: const ValueKey('explore-locate'),

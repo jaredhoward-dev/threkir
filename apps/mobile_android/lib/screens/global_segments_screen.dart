@@ -210,6 +210,7 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
         apiClient: widget.api,
         preferences: preferences,
         initialLayers: const [MapLayerId.segments],
+        initialQuery: _query.trim(),
       ),
     ));
   }

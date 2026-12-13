@@ -373,7 +373,6 @@ void main() {
   // past 18 back out to 18 on Zoom in (issue #1558, decisions § 2968).
   test('a zoom button steps through mapZoomStep, never a literal clamp of '
       'its own', () {
-    const owed = <String, String>{};
     final found = <String>{};
     final files = Directory('lib')
         .listSync(recursive: true)
@@ -384,11 +383,9 @@ void main() {
         found.add(f.path.replaceAll(r'\', '/'));
       }
     }
-    expect(found.difference(owed.keys.toSet()), isEmpty,
+    expect(found, isEmpty,
         reason: 'step the zoom with mapZoomStep(camera, delta) from '
             'lib/map_zoom_step.dart');
-    expect(owed.keys.toSet().difference(found), isEmpty,
-        reason: 'the file no longer clamps a zoom by hand; drop its entry');
   });
 
   test('the literal zoom clamp pattern reads every shape the tree has held',
