@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { HappeningNearKind, HappeningNearRow } from '../core/data.ts';
-import { hasNearYouFallback, nearYouHref, nearYouMetaParts, nearYouStartZone, pickNearYouRows } from './near_you.ts';
+import {
+	hasNearYouFallback,
+	nearYouHref,
+	nearYouMetaParts,
+	nearYouStartZone,
+	pickNearYouRows,
+	pickThisWeekNearYou,
+} from './near_you.ts';
 
 function row(
 	kind: HappeningNearKind,
@@ -182,4 +189,81 @@ test('nearYouHref: each kind opens its existing page', () => {
 	);
 	assert.equal(nearYouHref(row('park_course', 'p1', 1, { park_slug: 'pocahontas', course_slug: 'lake-5k' })), '/explore');
 	assert.equal(nearYouHref(row('route', 't1', 1)), '/routes/t1');
+});
+
+const NOW = new Date('2026-12-13T10:30:00Z');
+
+function eventAt(id: string, starts_at: string, timezone: string | null = 'UTC', distance_m = 1000): HappeningNearRow {
+	return row('event', id, distance_m, timezone ? { timezone } : {}, starts_at);
+}
+
+function raceOn(id: string, race_date: string | null, distance_m = 1000): HappeningNearRow {
+	return row('race', id, distance_m, race_date ? { race_date } : {});
+}
+
+test('pickThisWeekNearYou: nothing, or only a fallback row, gives null', () => {
+	assert.equal(pickThisWeekNearYou([], NOW), null);
+	assert.equal(pickThisWeekNearYou([FALLBACK], NOW), null);
+});
+
+test('pickThisWeekNearYou: a result with nothing dated gives null', () => {
+	const rows = [
+		row('club', 'c1', 10),
+		row('park_course', 'p1', 20),
+		row('route', 't1', 30),
+		row('event', 'e0', 40),
+		raceOn('r0', null),
+	];
+	assert.equal(pickThisWeekNearYou(rows, NOW), null);
+});
+
+test('pickThisWeekNearYou: the window is today and the six days after it', () => {
+	assert.equal(pickThisWeekNearYou([eventAt('today', '2026-12-13T18:00:00Z')], NOW)?.id, 'today');
+	assert.equal(pickThisWeekNearYou([eventAt('day6', '2026-12-19T23:59:00Z')], NOW)?.id, 'day6');
+	assert.equal(pickThisWeekNearYou([eventAt('day7', '2026-12-20T00:00:00Z')], NOW), null);
+});
+
+test('pickThisWeekNearYou: an event that has already started is not picked', () => {
+	assert.equal(pickThisWeekNearYou([eventAt('gone', '2026-12-13T10:29:00Z')], NOW), null);
+	assert.equal(pickThisWeekNearYou([eventAt('bad', 'not a date')], NOW), null);
+});
+
+test('pickThisWeekNearYou: the day is counted in the event\'s own timezone', () => {
+	const at = '2026-12-19T11:30:00Z';
+	assert.equal(pickThisWeekNearYou([eventAt('akl', at, 'Pacific/Auckland')], NOW), null);
+	assert.equal(pickThisWeekNearYou([eventAt('lax', at, 'America/Los_Angeles')], NOW)?.id, 'lax');
+});
+
+test('pickThisWeekNearYou: an unknown or missing timezone still counts mid-window days', () => {
+	assert.equal(pickThisWeekNearYou([eventAt('odd', '2026-12-16T12:00:00Z', 'Mars/Olympus')], NOW)?.id, 'odd');
+	assert.equal(pickThisWeekNearYou([eventAt('none', '2026-12-16T12:00:00Z', null)], NOW)?.id, 'none');
+});
+
+test('pickThisWeekNearYou: a race is picked by its date', () => {
+	assert.equal(pickThisWeekNearYou([raceOn('soon', '2026-12-16')], NOW)?.id, 'soon');
+	assert.equal(pickThisWeekNearYou([raceOn('later', '2026-12-25')], NOW), null);
+	assert.equal(pickThisWeekNearYou([raceOn('past', '2026-12-10')], NOW), null);
+});
+
+test('pickThisWeekNearYou: the earliest day wins, then the nearest, then an event, then the id', () => {
+	const far = eventAt('far-soon', '2026-12-14T09:00:00Z', 'UTC', 40000);
+	const near = eventAt('near-late', '2026-12-17T09:00:00Z', 'UTC', 500);
+	assert.equal(pickThisWeekNearYou([near, far], NOW)?.id, 'far-soon');
+
+	const sameDayFar = eventAt('same-far', '2026-12-17T07:00:00Z', 'UTC', 900);
+	assert.equal(pickThisWeekNearYou([sameDayFar, near], NOW)?.id, 'near-late');
+
+	const race = raceOn('race', '2026-12-16', 500);
+	const event = eventAt('event', '2026-12-16T12:00:00Z', null, 500);
+	assert.equal(pickThisWeekNearYou([race, event], NOW)?.id, 'event');
+
+	const b = eventAt('b', '2026-12-16T12:00:00Z', 'UTC', 500);
+	const a = eventAt('a', '2026-12-16T15:00:00Z', 'UTC', 500);
+	assert.equal(pickThisWeekNearYou([b, a], NOW)?.id, 'a');
+});
+
+test('pickThisWeekNearYou: a row with no id, or a fallback-flagged row, is skipped', () => {
+	const noId = { ...eventAt('x', '2026-12-14T09:00:00Z'), id: null };
+	const flagged = { ...eventAt('y', '2026-12-14T09:00:00Z'), fallback: true };
+	assert.equal(pickThisWeekNearYou([noId, flagged], NOW), null);
 });
