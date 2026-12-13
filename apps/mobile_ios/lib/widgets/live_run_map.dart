@@ -717,6 +717,7 @@ class LiveRunMap extends StatefulWidget {
     this.interactive = true,
     this.controlStack = false,
     this.controlStackLift = 0,
+    this.controlStackTopInset,
     this.topEndControl,
     this.cornerControl,
     this.tileHealth,
@@ -738,6 +739,15 @@ class LiveRunMap extends StatefulWidget {
   /// treadmill and race-undo column), so the stack sits above them rather
   /// than under them. The stack slides to a new lift.
   final double controlStackLift;
+
+  /// Logical pixels from the map's top taken by a host's own top-anchored
+  /// overlay (the recording screen's band of badges and banners), 0 when it
+  /// draws nothing. The stack stays under it: given this or
+  /// [controlStackLift], a stack too tall for the room between the two stays
+  /// a column and drops the heading-up toggle, then the zoom pair, then
+  /// Re-centre, each control it still draws a whole 48 dp target. Null for a
+  /// host with no top overlay.
+  final double? controlStackTopInset;
 
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
@@ -1497,7 +1507,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
 
   /// The map's end edge under [LiveRunMap.topEndControl]: the control stack
   /// as a column with [LiveRunMap.cornerControl] under it when [height] holds
-  /// that, otherwise one row along the map's foot.
+  /// that, otherwise one row along the map's foot. A host that bounds the
+  /// stack ([LiveRunMap.controlStackLift], [LiveRunMap.controlStackTopInset])
+  /// keeps the column and loses the controls [height] cannot hold.
   Widget _controls(
     BuildContext context,
     double height, {
@@ -1507,11 +1519,21 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final l10n = AppLocalizations.of(context);
     final corner = widget.cornerControl;
     const gap = SizedBox.square(dimension: 8);
+    final fixed = (corner == null ? 0 : 56) +
+        (widget.topEndControl == null ? 0 : 8);
+    double columnOf(int count) => count * 48.0 + (count - 1) * 8 + fixed;
+    final bounded =
+        widget.controlStackLift > 0 || widget.controlStackTopInset != null;
+    final follows = widget.followRunner && currentLatLng != null;
+    final heading = widget.onHeadingUpChanged != null &&
+        (!bounded || height >= columnOf(follows ? 4 : 3));
+    final zoom = !bounded || height >= columnOf(follows ? 3 : 2);
+    final recentre = follows && (!bounded || height >= columnOf(1));
     final buttons = <Widget>[
       if (_stack) ...[
         // The stack's compass: the one control that turns the map, so the
         // map is north-up unless the reader asked otherwise.
-        if (widget.onHeadingUpChanged != null)
+        if (heading)
           MapRoundButton(
             key: const ValueKey('heading-up-toggle'),
             icon: Icons.explore,
@@ -1520,7 +1542,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             selected: widget.headingUp,
             onPressed: () => widget.onHeadingUpChanged!(!widget.headingUp),
           ),
-        if (widget.followRunner && currentLatLng != null)
+        if (recentre)
           MapRoundButton(
             key: const ValueKey('live-run-map-recentre'),
             icon: Icons.my_location,
@@ -1530,25 +1552,23 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               _moveCamera(currentLatLng);
             },
           ),
-        MapRoundButton(
-          key: const ValueKey('live-run-map-zoom-in'),
-          icon: Icons.add,
-          label: l10n.exploreMapZoomIn,
-          onPressed: () => _zoomBy(1),
-        ),
-        MapRoundButton(
-          key: const ValueKey('live-run-map-zoom-out'),
-          icon: Icons.remove,
-          label: l10n.exploreMapZoomOut,
-          onPressed: () => _zoomBy(-1),
-        ),
+        if (zoom) ...[
+          MapRoundButton(
+            key: const ValueKey('live-run-map-zoom-in'),
+            icon: Icons.add,
+            label: l10n.exploreMapZoomIn,
+            onPressed: () => _zoomBy(1),
+          ),
+          MapRoundButton(
+            key: const ValueKey('live-run-map-zoom-out'),
+            icon: Icons.remove,
+            label: l10n.exploreMapZoomOut,
+            onPressed: () => _zoomBy(-1),
+          ),
+        ],
       ],
     ];
-    final column = buttons.length * 48 +
-        (buttons.length - 1) * 8 +
-        (corner == null ? 0 : 56) +
-        (widget.topEndControl == null ? 0 : 8);
-    final tall = height >= column;
+    final tall = bounded || height >= columnOf(buttons.length);
     return Flex(
       direction: tall ? Axis.vertical : Axis.horizontal,
       mainAxisSize: MainAxisSize.min,
@@ -2002,7 +2022,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               duration: motionDuration(context, AppMotion.brief),
               curve: AppMotion.curveEmphasised,
               padding: EdgeInsets.only(
-                top: 12,
+                top: math.max(12, (widget.controlStackTopInset ?? 0) + 8),
                 bottom: widget.bottomPadding +
                     12 +
                     (widget.controlStackLift > 0

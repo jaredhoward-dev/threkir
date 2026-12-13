@@ -1003,6 +1003,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// The laid-out height of the bottom utility column (cutoff, treadmill,
   /// race undo) over the stats panel; the map's control stack sits above it.
   double _utilityColumnHeight = 0;
+  double _topOverlayHeight = 0;
 
   // Replaces geolocator's "Run in progress" foreground-service notification
   // with live time / distance / pace so the lock screen is useful mid-run.
@@ -6300,6 +6301,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               // discard the start.
               controlStack: !isCountdown,
               controlStackLift: hasUtilityColumn ? _utilityColumnHeight : 0,
+              controlStackTopInset: isCountdown
+                  ? null
+                  : _topOverlayHeight > RunTopOverlay.emptyHeight
+                      ? RunTopOverlay.topOf(context) + _topOverlayHeight
+                      : MediaQuery.paddingOf(context).top,
             ),
           ),
         ),
@@ -6403,6 +6409,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // Every top-anchored overlay in ONE column — see [RunTopOverlay].
         RunTopOverlay(
           bottomClearance: _statsOverlayHeight + 12,
+          onSized: _onTopOverlaySized,
           // Structured-workout band — only mounts when the run was
           // started from a planned workout. Reads through its own
           // ValueListenable so the band rebuilds on transitions /
@@ -6707,6 +6714,16 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if ((h - _utilityColumnHeight).abs() <= 1) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _utilityColumnHeight = h);
+    });
+  }
+
+  /// Adopts the top overlay's laid-out height, post-frame for the same
+  /// reason as [_onStatsOverlaySized].
+  void _onTopOverlaySized(Size size) {
+    final h = size.height;
+    if ((h - _topOverlayHeight).abs() <= 1) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _topOverlayHeight = h);
     });
   }
 
@@ -7535,7 +7552,12 @@ class RunTopOverlay extends StatelessWidget {
     required this.badges,
     required this.banners,
     required this.bottomClearance,
+    this.onSized,
   });
+
+  /// Told the size the band takes under [topOf], so the host can keep the
+  /// map's control stack below it.
+  final ValueChanged<Size>? onSized;
 
   /// The structured-workout band, or null when no workout is armed.
   final WorkoutExecutionBand? workoutBand;
@@ -7559,6 +7581,13 @@ class RunTopOverlay extends StatelessWidget {
   /// under a tall cutout.
   static const topInset = 56.0;
 
+  /// The band's height when it draws nothing: the gap under the badge row.
+  static const emptyHeight = 4.0;
+
+  /// Where the band starts, from the top of the screen.
+  static double topOf(BuildContext context) =>
+      math.max(topInset, MediaQuery.paddingOf(context).top);
+
   @override
   Widget build(BuildContext context) {
     // A top band, bounded below: it takes only its content's height, and
@@ -7567,22 +7596,25 @@ class RunTopOverlay extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.fromLTRB(
           12,
-          math.max(topInset, MediaQuery.of(context).padding.top),
+          topOf(context),
           12,
           bottomClearance,
         ),
         child: Align(
           alignment: Alignment.topCenter,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (workoutBand != null) workoutBand!,
-                badges,
-                const SizedBox(height: 4),
-                banners,
-              ],
+          child: _LaidOutSizeReporter(
+            onSize: (size) => onSized?.call(size),
+            child: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  if (workoutBand != null) workoutBand!,
+                  badges,
+                  const SizedBox(height: emptyHeight),
+                  banners,
+                ],
+              ),
             ),
           ),
         ),
