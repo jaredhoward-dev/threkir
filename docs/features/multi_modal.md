@@ -520,10 +520,10 @@ becomes an **action button**, not a tab.
 > mounts the row, so it and the full section are never on the page together.
 >
 > Home loaded no list of the runner's clubs, so the row brings one read with
-> it, made only when the soonest candidate is a club event: web
-> `fetchMyClubIds()` (active memberships, ids only), mobile
-> `SocialService.fetchMyClubs()` (every membership row). If that read fails
-> the row stays hidden. Web e2e
+> it, made only when the soonest candidate is a club event: the ids of the
+> clubs the runner is an active member of (web `fetchMyClubIds()`, mobile
+> `SocialService.fetchMyActiveClubIds()`). A pending request is not
+> membership. If that read fails the row stays hidden. Web e2e
 > `tests-e2e/dashboard/near-you-week.spec.ts`; mobile
 > `test/near_you_this_week_test.dart`.
 >

@@ -3485,9 +3485,9 @@ Four added. Three for `knownPlace`, the one resolver of a place a page already k
 
 The row on the dashboard of an account with runs: a remembered map view shows one row linking to the event of a club the runner is not in, after exactly one `happening_near` read; with no remembered view and no location permission there is no row, no read and no location call; an event of a club the runner is a member of is not the row.
 
-### `apps/mobile_android/test/near_you_this_week_test.dart` — 13 tests
+### `apps/mobile_android/test/near_you_this_week_test.dart` — 17 tests
 
-`NearYouThisWeek` with its place, read and clubs seams faked. Ten on the row alone: it shows the soonest event with its badge, title and meta; it draws nothing with no known place and never reads, when the place lookup throws, on a failed read, when nothing qualifies and when the clubs read fails; it skips an event of the runner's own club; a race needs no clubs read; a tap opens `EventDetailScreen`; and it fits a 320 dp phone at 1.5x text. Three on `TodayScreen`: a runner with runs gets the one row, low in the stack; a runner with runs and nothing this week sees no row; a runless runner gets the full section, not the row.
+`NearYouThisWeek` with its place, read and clubs seams faked. Fourteen on the row alone: it shows the soonest event with its badge, title and meta; it draws nothing with no known place and never reads, when the place lookup throws, on a failed read, when nothing qualifies and when the clubs read fails; it skips an event of the runner's own club; a pending membership is not membership and the event shows, an active one is and the event is skipped; it draws no event when nothing can read the clubs, and a race shows even then; a race needs no clubs read; a tap opens `EventDetailScreen`; and it fits a 320 dp phone at 1.5x text. Three on `TodayScreen`: a runner with runs gets the one row, low in the stack; a runner with runs and nothing this week sees no row; a runless runner gets the full section, not the row.
 
 ### `apps/backend/supabase/tests/report_event_test.sql` — 14 tests
 
