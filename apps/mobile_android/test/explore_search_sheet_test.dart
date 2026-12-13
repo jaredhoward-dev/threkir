@@ -139,4 +139,54 @@ void main() {
     expect(find.byKey(const ValueKey('explore-search-field')), findsNothing);
     expect(picked.single.name, 'Creekside');
   });
+
+  testWidgets('a sheet opening on a kept search lists its named hits and asks '
+      'the geocoder nothing until the reader types', (tester) async {
+    final searched = <String>[];
+    final geocoded = <String>[];
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showExploreSearch(
+              context,
+              hint: 'Search',
+              initialQuery: 'creek',
+              onQuery: (_) {},
+              search: (q) async {
+                searched.add(q);
+                return [(id: 'r1', name: 'Creek loop', meta: '')];
+              },
+              places: (q) async {
+                geocoded.add(q);
+                return const PlaceSearchOutcome.ok(
+                    [PlaceResult(name: 'Creekside', lat: 1, lng: 2)]);
+              },
+              emptyText: 'No routes match',
+              failedText: 'Search failed',
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+
+    expect(searched, ['creek']);
+    expect(find.byKey(const ValueKey('explore-search-hit-r1')), findsOneWidget);
+    expect(geocoded, isEmpty);
+    expect(find.text('Creekside'), findsNothing);
+
+    await tester.enterText(
+        find.byKey(const ValueKey('explore-search-field')), 'creeks');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(searched, ['creek', 'creeks']);
+    expect(geocoded, ['creeks']);
+    expect(find.text('Creekside'), findsOneWidget);
+  });
 }
