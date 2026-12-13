@@ -177,9 +177,9 @@ select results_eq(
 
 -- 8. Park courses: the open one, at the park's centroid.
 select is(
-  (select array[id::text, round(lat::numeric, 2)::text, details->>'park_slug'] from hn_here where kind = 'park_course'),
-  array['0e577777-0000-0000-0000-000000000001', '-58.20', 'hn-sea-park'],
-  'an open course is named at its park''s centroid; a closed one is not'
+  (select array[id::text, round(lat::numeric, 2)::text, details->>'park_slug', details->>'park_region_code'] from hn_here where kind = 'park_course'),
+  array['0e577777-0000-0000-0000-000000000001', '-58.20', 'hn-sea-park', 'XX-SEA'],
+  'an open course is named at its park''s centroid with the park''s region; a closed one is not'
 );
 
 -- 9. The blend order: events, clubs, races, park courses, routes.

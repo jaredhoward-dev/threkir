@@ -25267,4 +25267,71 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get racesSubmitRaceDescription => 'A race that is not listed here yet';
+
+  @override
+  String get nearYouTitle => 'Near you';
+
+  @override
+  String get nearYouSeeMap => 'See the map';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'Near $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'Near your location';
+
+  @override
+  String get nearYouNearLastMap => 'Near where you last looked on the map';
+
+  @override
+  String get nearYouNearLastRun => 'Near where your last run started';
+
+  @override
+  String get nearYouKindClub => 'Club';
+
+  @override
+  String get nearYouKindRace => 'Race';
+
+  @override
+  String get nearYouKindParkCourse => 'Park course';
+
+  @override
+  String get nearYouKindRoute => 'Route';
+
+  @override
+  String get nearYouChange => 'Change';
+
+  @override
+  String get nearYouAskBody =>
+      'See runs, clubs, races and courses close to you. Your location is used to look and is not saved.';
+
+  @override
+  String get nearYouUseLocation => 'Use my location';
+
+  @override
+  String get nearYouTypePlace => 'Type a place';
+
+  @override
+  String get nearYouPlaceHint => 'Town or city';
+
+  @override
+  String get nearYouPlaceNotFound => 'Couldn\'t find that place.';
+
+  @override
+  String get nearYouLocationUnavailable => 'Couldn\'t get your location.';
+
+  @override
+  String get nearYouRunAnyTime => 'run any time';
+
+  @override
+  String get nearYouError => 'Couldn\'t load what is near you.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Nothing near you yet. Here is what you can join from anywhere.';
+
+  @override
+  String get nearYouStartClub => 'Start a club';
 }

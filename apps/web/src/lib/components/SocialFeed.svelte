@@ -4,6 +4,7 @@
 	import ListCard from '#lib/components/ListCard.svelte';
 	import SkeletonBlock from '#lib/components/SkeletonBlock.svelte';
 	import EmptyState from '#lib/components/EmptyState.svelte';
+	import NearYouSection from '#lib/components/NearYouSection.svelte';
 	import { activeFormatLocale, formatDuration, formatRelativeTime } from '#lib/format/time.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -313,14 +314,23 @@
 		<p class="visually-hidden" role="status">{m('socialFeed.loadingFeed')}</p>
 	{:else if rows.length === 0}
 		{#if !followsAnyone}
-			<EmptyState icon="dynamic_feed" title={m('socialFeed.emptyTitle')} text={m('socialFeed.emptyText')} mascot>
-				{#snippet actions()}
-					<a href="/social?tab=people" class="btn btn-primary">
-						<span class="material-symbols" aria-hidden="true">person_search</span>
-						{m('socialFeed.findPeople')}
-					</a>
-				{/snippet}
-			</EmptyState>
+			<div class="feed-empty">
+				<EmptyState
+					icon="dynamic_feed"
+					title={m('socialFeed.emptyTitle')}
+					text={m('socialFeed.emptyText')}
+					data-testid="feed-empty"
+					mascot
+				>
+					{#snippet actions()}
+						<a href="/social?tab=people" class="btn btn-primary">
+							<span class="material-symbols" aria-hidden="true">person_search</span>
+							{m('socialFeed.findPeople')}
+						</a>
+					{/snippet}
+				</EmptyState>
+				<NearYouSection />
+			</div>
 		{:else if activityFilter !== 'all'}
 			<EmptyState
 				icon="filter_alt_off"
@@ -481,6 +491,15 @@
 </div>
 
 <style>
+	.feed-empty {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-lg);
+		min-width: 0;
+	}
+	.feed-empty :global(.empty-state) {
+		padding: var(--space-lg);
+	}
 	.social-feed {
 		display: flex;
 		flex-direction: column;

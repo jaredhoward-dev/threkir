@@ -25618,4 +25618,74 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get racesSubmitRaceDescription =>
       'Une épreuve qui n\'est pas encore dans la liste';
+
+  @override
+  String get nearYouTitle => 'Près de vous';
+
+  @override
+  String get nearYouSeeMap => 'Voir la carte';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'Près de $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'Près de votre position';
+
+  @override
+  String get nearYouNearLastMap =>
+      'Près du dernier endroit consulté sur la carte';
+
+  @override
+  String get nearYouNearLastRun => 'Près du départ de votre dernière course';
+
+  @override
+  String get nearYouKindClub => 'Club';
+
+  @override
+  String get nearYouKindRace => 'Épreuve';
+
+  @override
+  String get nearYouKindParkCourse => 'Parcours de parc';
+
+  @override
+  String get nearYouKindRoute => 'Itinéraire';
+
+  @override
+  String get nearYouChange => 'Modifier';
+
+  @override
+  String get nearYouAskBody =>
+      'Découvrez les courses, clubs, épreuves et parcours près de vous. Votre position sert à la recherche et n\'est pas enregistrée.';
+
+  @override
+  String get nearYouUseLocation => 'Utiliser ma position';
+
+  @override
+  String get nearYouTypePlace => 'Saisir un lieu';
+
+  @override
+  String get nearYouPlaceHint => 'Ville ou commune';
+
+  @override
+  String get nearYouPlaceNotFound => 'Lieu introuvable.';
+
+  @override
+  String get nearYouLocationUnavailable =>
+      'Impossible d\'obtenir votre position.';
+
+  @override
+  String get nearYouRunAnyTime => 'à courir quand vous voulez';
+
+  @override
+  String get nearYouError =>
+      'Impossible de charger ce qui se trouve près de vous.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Rien près de vous pour l\'instant. Voici ce que vous pouvez rejoindre où que vous soyez.';
+
+  @override
+  String get nearYouStartClub => 'Créer un club';
 }

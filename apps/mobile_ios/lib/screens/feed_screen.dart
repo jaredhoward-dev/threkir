@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../badges.dart';
+import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../preferences.dart';
@@ -19,6 +20,7 @@ import '../social_service.dart';
 import '../social_surface_requests.dart';
 import '../widgets/badge_grid.dart';
 import '../widgets/error_state.dart';
+import '../widgets/near_you_section.dart';
 import '../widgets/run_track_preview.dart';
 import '../widgets/sign_in_required_state.dart';
 import 'people_screen.dart';
@@ -39,7 +41,12 @@ import '../screen_names.dart';
 /// chip only, and the author filter narrows them as it narrows the activity.
 class FeedScreen extends StatefulWidget {
   final ApiClient api;
-  const FeedScreen({super.key, required this.api});
+
+  /// Test seam for the Near you section's place; production leaves it null
+  /// and the section reads the best place the app knows.
+  final Future<SourcedPlace?> Function()? nearYouPlace;
+
+  const FeedScreen({super.key, required this.api, this.nearYouPlace});
 
   @override
   State<FeedScreen> createState() => _FeedScreenState();
@@ -564,7 +571,7 @@ class _FeedScreenState extends State<FeedScreen> {
   Widget _buildEmpty(AppLocalizations l10n) {
     final hasFollows = _followees.isNotEmpty;
     final filtered = _activityFilter != 'all' || _authorFilter != 'all';
-    return EmptyState(
+    final state = EmptyState(
       icon: Icons.groups_outlined,
       illustration: hasFollows ? null : grisnirWaitingOrNull(),
       title: !hasFollows
@@ -590,6 +597,21 @@ class _FeedScreenState extends State<FeedScreen> {
                 fallbackName: ScreenName.people,
                 fallback: () => PeopleScreen(api: widget.api),
               ),
+    );
+    if (hasFollows) return state;
+    return SingleChildScrollView(
+      child: Column(
+        children: [
+          state,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: NearYouSection(
+              api: widget.api,
+              knownPlace: widget.nearYouPlace,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

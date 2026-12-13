@@ -109,6 +109,7 @@ import {
 	parseDmImageStatus,
 	type DmImageStatus,
 } from '../social/dm_image';
+import { narrowHappeningNearRows } from '../explore/near_you';
 import { courseReportErrorKey, type CourseReportReason } from '../parks/course_report';
 import { trimFlagNote } from '../parks/flag_time';
 import { boardEntriesFromRows, type GlobalSegmentBoardRow } from '../parks/board_rows';
@@ -10701,6 +10702,38 @@ export async function fetchExploreNearest(at: {
 		throw dbError(error);
 	}
 	return ((data ?? []) as ExploreNearest[]).filter((r) => EXPLORE_NEAREST_LAYERS.includes(r.layer));
+}
+
+/// What is happening around a point, for the Near you section
+/// (`happening_near`, migration 20280130100000): club events, clubs, races,
+/// park courses and routes, nearest first within a kind, or one `fallback`
+/// row when nothing is within the widened radius. The point is the read's
+/// centre and is stored nowhere. A park course row carries its park's
+/// region in `details.park_region_code` (migration 20280203100000); a row
+/// without one links to Explore.
+export type HappeningNearKind = 'event' | 'club' | 'race' | 'park_course' | 'route' | 'fallback';
+
+export interface HappeningNearRow {
+	kind: HappeningNearKind;
+	id: string | null;
+	name: string | null;
+	lat: number | null;
+	lng: number | null;
+	distance_m: number | null;
+	starts_at: string | null;
+	details: JsonObject;
+	search_radius_m: number;
+	widened: boolean;
+	fallback: boolean;
+}
+
+export async function fetchHappeningNear(at: { lat: number; lng: number }): Promise<HappeningNearRow[]> {
+	const { data, error } = await supabase.rpc('happening_near', { p_lat: at.lat, p_lng: at.lng }, { get: true });
+	if (error) {
+		console.warn('fetchHappeningNear failed', error);
+		throw dbError(error);
+	}
+	return narrowHappeningNearRows(data);
 }
 
 // --- Gear tracking (decisions backlog item #7) ---
