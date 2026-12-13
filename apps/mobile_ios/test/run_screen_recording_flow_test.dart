@@ -3310,7 +3310,8 @@ void main() {
         geolocator.emit(_pos(metresEast: x, secondsFromStart: s));
         await tester.pump(const Duration(milliseconds: 50));
       }
-      tester.takeException();
+      expect(tester.takeException(), isNull,
+          reason: 'a card the run brings up must fit the screen it is on');
     }
 
     Future<void> unmount(WidgetTester tester) async {
@@ -3452,9 +3453,18 @@ void main() {
       expect(tester.takeException(), isNull,
           reason: 'the undo card fits: its button drops under the sentence');
       expect(find.byKey(const ValueKey('race-undo')), findsOneWidget);
+      final undo = tester.getRect(find.byKey(const ValueKey('race-undo')));
+      final resume =
+          tester.getRect(find.byKey(const ValueKey('race-undo-resume')));
+      expect(resume.left, greaterThanOrEqualTo(undo.left));
+      expect(resume.right, lessThanOrEqualTo(undo.right),
+          reason: 'the Resume button stays inside its card');
+      expect(tester.getSize(find.text('Race finish recorded')).width,
+          greaterThan(0),
+          reason: 'the button does not squeeze the sentence out');
       map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
       expect(map.controlStackLift, greaterThan(0));
-      final card = tester.getRect(find.byKey(const ValueKey('race-undo'))).top;
+      final card = undo.top;
       final top = overlayBottom() > RunTopOverlay.topInset + 4
           ? overlayBottom() + 8
           : 12.0;
