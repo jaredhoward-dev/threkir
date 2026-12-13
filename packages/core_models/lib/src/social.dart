@@ -816,7 +816,6 @@ class HappeningNearRow {
 
   factory HappeningNearRow.fromRow(Map<String, dynamic> row) {
     final details = row['details'];
-    final startsAt = row['starts_at'];
     return HappeningNearRow(
       kind: row['kind'] as String,
       id: row['id'] as String?,
@@ -824,7 +823,7 @@ class HappeningNearRow {
       lat: (row['lat'] as num?)?.toDouble(),
       lng: (row['lng'] as num?)?.toDouble(),
       distanceM: (row['distance_m'] as num?)?.toDouble(),
-      startsAt: startsAt is String ? DateTime.tryParse(startsAt) : null,
+      startsAt: parseIsoStrictValue(row['starts_at']),
       details: details is Map ? details.cast<String, dynamic>() : const {},
       searchRadiusM: (row['search_radius_m'] as num?)?.toDouble(),
       widened: row['widened'] == true,
