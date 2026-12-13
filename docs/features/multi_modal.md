@@ -466,8 +466,7 @@ becomes an **action button**, not a tab.
 > without an `apiClient` the section is absent and the block stays centred.
 > The section adds no Start of its own, so the block's one primary action is
 > still the only one. It shows only in this state: an account with runs never
-> gets it (a single self-hiding "This week near you" row for those runners is
-> owed, not built).
+> gets it, and gets the one "This week near you" row described below instead.
 >
 > What it shows: up to five rows from `happening_near`
 > ([api_database.md](../backend/api_database.md), 50 km widened once to
@@ -496,6 +495,36 @@ becomes an **action button**, not a tab.
 > never blank. Web e2e `tests-e2e/dashboard/near-you.spec.ts`; mobile
 > `test/near_you_section_test.dart` and the Near you group in
 > `test/today_first_run_test.dart`.
+>
+> **"This week near you" for a runner with runs (web + mobile, 2026-12-13,
+> issue #1596, [decisions § 2975](../architecture/decisions.md)):** an
+> established runner's Home carries at most one row from the same read, and
+> only when there is something this week. The `near_you` pair's
+> `pickThisWeekNearYou` picks the soonest of: a club event starting in the
+> next seven days whose club the runner is not in (Home already shows their
+> own clubs' events), or a verified race dated today through six days on. On
+> a tie an event comes before a race. The row has the heading "This week near
+> you", a kind icon, the name and the section's meta line, and opens what
+> the section opens for that kind.
+>
+> It is self-hiding: no heading, skeleton, error or gap while loading, with
+> no known place, on a failed read, or when nothing qualifies. It never asks
+> for location; it reads only the place the app already knows, and with none
+> it makes no request. Web: `NearYouThisWeek.svelte`, mounted in
+> `DashboardView.svelte` for a runner with runs, after the progress summary
+> card and before the Coach row, inside a `<svelte:boundary>`. Mobile:
+> `widgets/near_you_this_week.dart`, in `today_screen.dart` after today's
+> blocks (last run, lift, meals) and before the goals strip; it reads once
+> per mount and pull-to-refresh does not re-read it. The runless state never
+> mounts the row, so it and the full section are never on the page together.
+>
+> Home loaded no list of the runner's clubs, so the row brings one read with
+> it: web `fetchMyClubIds()` (active memberships, ids only) beside every
+> `happening_near` read; mobile `SocialService.fetchMyClubs()` only when the
+> soonest candidate is a club event, counting every membership row. If that
+> read fails the row stays hidden. Web e2e
+> `tests-e2e/dashboard/near-you-week.spec.ts`; mobile
+> `test/near_you_this_week_test.dart`.
 >
 > **Status (mobile, run-only polish, 2026-10-04):** Home carries a **Last
 > run** section under the plan card — the Runs list's own `RunListTile`, so
