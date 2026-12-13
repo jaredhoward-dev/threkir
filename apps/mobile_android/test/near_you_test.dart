@@ -86,6 +86,10 @@ void main() {
 
   group('pickThisWeekNearYou', () {
     final now = DateTime.parse('2026-12-13T10:30:00Z');
+    // Noon on the machine's own clock, for the cases the device's zone
+    // decides.
+    final localNoon = DateTime(2026, 12, 13, 12);
+    final localDay3 = DateTime(2026, 12, 16, 12).toUtc().toIso8601String();
 
     HappeningNearRow eventAt(String id, String startsAt,
             {String? zone = 'UTC', double distanceM = 1000}) =>
@@ -110,6 +114,8 @@ void main() {
 
     String? pick(List<HappeningNearRow> rows) =>
         pickThisWeekNearYou(rows, now)?.id;
+    String? pickLocal(List<HappeningNearRow> rows) =>
+        pickThisWeekNearYou(rows, localNoon)?.id;
 
     test('nothing, or only a fallback row, gives null', () {
       expect(pickThisWeekNearYou(const [], now), isNull);
@@ -145,17 +151,16 @@ void main() {
     });
 
     test('an unknown or missing timezone still counts mid-window days', () {
-      expect(
-          pick([eventAt('odd', '2026-12-16T12:00:00Z', zone: 'Mars/Olympus')]),
+      expect(pickLocal([eventAt('odd', localDay3, zone: 'Mars/Olympus')]),
           'odd');
-      expect(pick([eventAt('none', '2026-12-16T12:00:00Z', zone: null)]),
-          'none');
+      expect(pickLocal([eventAt('none', localDay3, zone: null)]), 'none');
     });
 
     test('a race is picked by its date', () {
-      expect(pick([raceOn('soon', '2026-12-16')]), 'soon');
-      expect(pick([raceOn('later', '2026-12-25')]), isNull);
-      expect(pick([raceOn('past', '2026-12-10')]), isNull);
+      expect(pickLocal([raceOn('today', '2026-12-13')]), 'today');
+      expect(pickLocal([raceOn('day6', '2026-12-19')]), 'day6');
+      expect(pickLocal([raceOn('day7', '2026-12-20')]), isNull);
+      expect(pickLocal([raceOn('past', '2026-12-12')]), isNull);
     });
 
     test('the earliest day wins, then the nearest, then an event, then the id',
@@ -171,9 +176,9 @@ void main() {
       expect(pick([sameDayFar, near]), 'near-late');
 
       final race = raceOn('race', '2026-12-16', distanceM: 500);
-      final event = eventAt('event', '2026-12-16T12:00:00Z',
-          zone: null, distanceM: 500);
-      expect(pick([race, event]), 'event');
+      final event =
+          eventAt('event', localDay3, zone: null, distanceM: 500);
+      expect(pickLocal([race, event]), 'event');
 
       final b = eventAt('b', '2026-12-16T12:00:00Z', distanceM: 500);
       final a = eventAt('a', '2026-12-16T15:00:00Z', distanceM: 500);

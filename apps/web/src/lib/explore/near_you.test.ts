@@ -192,6 +192,9 @@ test('nearYouHref: each kind opens its existing page', () => {
 });
 
 const NOW = new Date('2026-12-13T10:30:00Z');
+// Noon on the machine's own clock, for the cases the device's zone decides.
+const LOCAL_NOON = new Date(2026, 11, 13, 12);
+const LOCAL_DAY_3 = new Date(2026, 11, 16, 12).toISOString();
 
 function eventAt(id: string, starts_at: string, timezone: string | null = 'UTC', distance_m = 1000): HappeningNearRow {
 	return row('event', id, distance_m, timezone ? { timezone } : {}, starts_at);
@@ -235,14 +238,15 @@ test('pickThisWeekNearYou: the day is counted in the event\'s own timezone', () 
 });
 
 test('pickThisWeekNearYou: an unknown or missing timezone still counts mid-window days', () => {
-	assert.equal(pickThisWeekNearYou([eventAt('odd', '2026-12-16T12:00:00Z', 'Mars/Olympus')], NOW)?.id, 'odd');
-	assert.equal(pickThisWeekNearYou([eventAt('none', '2026-12-16T12:00:00Z', null)], NOW)?.id, 'none');
+	assert.equal(pickThisWeekNearYou([eventAt('odd', LOCAL_DAY_3, 'Mars/Olympus')], LOCAL_NOON)?.id, 'odd');
+	assert.equal(pickThisWeekNearYou([eventAt('none', LOCAL_DAY_3, null)], LOCAL_NOON)?.id, 'none');
 });
 
 test('pickThisWeekNearYou: a race is picked by its date', () => {
-	assert.equal(pickThisWeekNearYou([raceOn('soon', '2026-12-16')], NOW)?.id, 'soon');
-	assert.equal(pickThisWeekNearYou([raceOn('later', '2026-12-25')], NOW), null);
-	assert.equal(pickThisWeekNearYou([raceOn('past', '2026-12-10')], NOW), null);
+	assert.equal(pickThisWeekNearYou([raceOn('today', '2026-12-13')], LOCAL_NOON)?.id, 'today');
+	assert.equal(pickThisWeekNearYou([raceOn('day6', '2026-12-19')], LOCAL_NOON)?.id, 'day6');
+	assert.equal(pickThisWeekNearYou([raceOn('day7', '2026-12-20')], LOCAL_NOON), null);
+	assert.equal(pickThisWeekNearYou([raceOn('past', '2026-12-12')], LOCAL_NOON), null);
 });
 
 test('pickThisWeekNearYou: the earliest day wins, then the nearest, then an event, then the id', () => {
@@ -254,8 +258,8 @@ test('pickThisWeekNearYou: the earliest day wins, then the nearest, then an even
 	assert.equal(pickThisWeekNearYou([sameDayFar, near], NOW)?.id, 'near-late');
 
 	const race = raceOn('race', '2026-12-16', 500);
-	const event = eventAt('event', '2026-12-16T12:00:00Z', null, 500);
-	assert.equal(pickThisWeekNearYou([race, event], NOW)?.id, 'event');
+	const event = eventAt('event', LOCAL_DAY_3, null, 500);
+	assert.equal(pickThisWeekNearYou([race, event], LOCAL_NOON)?.id, 'event');
 
 	const b = eventAt('b', '2026-12-16T12:00:00Z', 'UTC', 500);
 	const a = eventAt('a', '2026-12-16T15:00:00Z', 'UTC', 500);
