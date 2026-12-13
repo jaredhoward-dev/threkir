@@ -223,7 +223,7 @@ Future<void> _pump(
   ApiClient? api,
   TrainingService? training,
   VoidCallback? onLogLift,
-  Future<KnownPlace?> Function()? nearYouPlace,
+  Future<SourcedPlace?> Function()? nearYouPlace,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -481,7 +481,10 @@ void main() {
       final s = await _stores();
       final api = _HistoryApi(runs: 1);
       await _pump(tester, s,
-          api: api, nearYouPlace: () async => (lat: 37.5, lng: -77.5));
+          api: api, nearYouPlace: () async => (
+                place: (lat: 37.5, lng: -77.5),
+                source: KnownPlaceSource.fix,
+              ));
       await pumpUntil(tester, () => api.profileFetches > 0,
           describe: 'the mount-time loaders to finish');
       expect(find.byKey(const ValueKey('near-you')), findsNothing);
@@ -505,7 +508,10 @@ void main() {
       final s = await _stores();
       await _pump(tester, s,
           api: _HistoryApi(),
-          nearYouPlace: () async => (lat: 37.5, lng: -77.5));
+          nearYouPlace: () async => (
+                place: (lat: 37.5, lng: -77.5),
+                source: KnownPlaceSource.fix,
+              ));
       await pumpUntil(
           tester,
           () => find

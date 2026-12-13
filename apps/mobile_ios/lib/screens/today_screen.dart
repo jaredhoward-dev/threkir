@@ -128,7 +128,7 @@ class TodayScreen extends StatefulWidget {
 
   /// Test seam for the Near you section's place; production leaves it null
   /// and the section reads the best place the app knows.
-  final Future<KnownPlace?> Function()? nearYouPlace;
+  final Future<SourcedPlace?> Function()? nearYouPlace;
 
   /// Reads the runner's next club event for the Today block. Null (no social
   /// layer, as in most tests) leaves the card off.

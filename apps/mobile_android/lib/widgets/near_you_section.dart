@@ -19,7 +19,7 @@ import '../near_you.dart';
 import '../preferences.dart';
 import '../quiet_location.dart';
 import '../race_service.dart';
-import '../recurrence.dart' show wallTimeInZone;
+import '../recurrence.dart' show wallTimeInZoneOrLocal;
 import '../screen_names.dart';
 import '../screens/challenges_screen.dart';
 import '../screens/club_detail_screen.dart';
@@ -64,8 +64,9 @@ class NearYouSection extends StatefulWidget {
   final Preferences? preferences;
   final LocalRunStore? runStore;
 
-  /// Test seam; production reads [bestKnownPlace], which never prompts.
-  final Future<KnownPlace?> Function()? knownPlace;
+  /// Test seam; production reads [bestKnownPlaceWithSource], which never
+  /// prompts.
+  final Future<SourcedPlace?> Function()? knownPlace;
 
   /// Test seam for "Use my location", the one path that may prompt.
   final Future<Position> Function() locate;
@@ -84,6 +85,7 @@ class _NearYouSectionState extends State<NearYouSection> {
   _Phase _phase = _Phase.locating;
   KnownPlace? _place;
   String? _placeName;
+  KnownPlaceSource _source = KnownPlaceSource.fix;
   String? _notice;
   bool _busy = false;
   bool _typing = false;
@@ -106,10 +108,11 @@ class _NearYouSectionState extends State<NearYouSection> {
   }
 
   Future<void> _resolve() async {
-    KnownPlace? place;
+    SourcedPlace? place;
     try {
       place = await (widget.knownPlace ??
-          () => bestKnownPlace(runStart: runStartFrom(widget.runStore)))();
+          () => bestKnownPlaceWithSource(
+              runStart: runStartFrom(widget.runStore)))();
     } catch (e) {
       debugPrint('near you: no known place: $e');
     }
@@ -118,14 +121,19 @@ class _NearYouSectionState extends State<NearYouSection> {
       setState(() => _phase = _Phase.ask);
       return;
     }
-    await _load(place, null);
+    await _load(place.place, null, source: place.source);
   }
 
-  Future<void> _load(KnownPlace place, String? name) async {
+  Future<void> _load(
+    KnownPlace place,
+    String? name, {
+    KnownPlaceSource source = KnownPlaceSource.fix,
+  }) async {
     final gen = ++_gen;
     setState(() {
       _place = place;
       _placeName = name;
+      _source = source;
       _notice = null;
       _phase = _Phase.loading;
     });
@@ -156,7 +164,11 @@ class _NearYouSectionState extends State<NearYouSection> {
     try {
       final fix = await widget.locate();
       if (!mounted) return;
-      setState(() => _busy = false);
+      _placeCtrl.clear();
+      setState(() {
+        _busy = false;
+        _typing = false;
+      });
       await _load((lat: fix.latitude, lng: fix.longitude), null);
     } catch (e) {
       debugPrint('near you: locate failed: $e');
@@ -327,22 +339,22 @@ class _NearYouSectionState extends State<NearYouSection> {
             if (row.startsAt case final at?)
               DateFormat.E(tag)
                   .add_jm()
-                  .format(wallTimeInZone(at, d['timezone'] as String?)),
+                  .format(wallTimeInZoneOrLocal(at, d['timezone'] as String?)),
           ],
         'club' => [
-            l10n.raceCourseClaimClub,
+            l10n.nearYouKindClub,
             if (d['member_count'] case final num n)
               l10n.clubsMemberCount(n.toInt()),
           ],
         'race' => [
-            l10n.runRaceFallbackTitle,
+            l10n.nearYouKindRace,
             if (DateTime.tryParse('${d['race_date'] ?? ''}') case final day?)
               DateFormat.yMMMd(tag).format(day),
             if (length != null && length > 0) compactDistanceForPref(length),
           ],
-        'park_course' => [l10n.shareCardKindCourse, l10n.nearYouRunAnyTime],
+        'park_course' => [l10n.nearYouKindParkCourse, l10n.nearYouRunAnyTime],
         _ => [
-            l10n.publicRouteFallbackTitle,
+            l10n.nearYouKindRoute,
             if (length != null && length > 0) compactDistanceForPref(length),
           ],
       },
@@ -382,9 +394,12 @@ class _NearYouSectionState extends State<NearYouSection> {
             spacing: 4,
             children: [
               Text(
-                _placeName == null
-                    ? l10n.nearYouNearHere
-                    : l10n.nearYouNearPlace(_placeName!),
+                switch ((_placeName, _source)) {
+                  (final name?, _) => l10n.nearYouNearPlace(name),
+                  (_, KnownPlaceSource.mapView) => l10n.nearYouNearLastMap,
+                  (_, KnownPlaceSource.runStart) => l10n.nearYouNearLastRun,
+                  (_, KnownPlaceSource.fix) => l10n.nearYouNearHere,
+                },
                 key: const ValueKey('near-you-place'),
                 style: muted,
               ),
@@ -423,7 +438,7 @@ class _NearYouSectionState extends State<NearYouSection> {
                   if (place == null) {
                     _resolve();
                   } else {
-                    _load(place, _placeName);
+                    _load(place, _placeName, source: _source);
                   }
                 },
               ),

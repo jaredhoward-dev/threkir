@@ -12,8 +12,17 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/near_you_section.dart';
 
 class _Api extends ApiClient {
+  final courseReads = <String>[];
+
   @override
   String? get userId => 'u1';
+
+  @override
+  Future<({ParkListing park, ParkCourseListing course})?> fetchParkCourseById(
+      String courseId) async {
+    courseReads.add(courseId);
+    throw Exception('offline');
+  }
 }
 
 HappeningNearRow _row(String kind, String id, double distanceM,
@@ -43,6 +52,8 @@ Position _fix(double lat, double lng) => Position(
 Future<void> _pump(
   WidgetTester tester, {
   KnownPlace? place = (lat: 37.5, lng: -77.5),
+  KnownPlaceSource source = KnownPlaceSource.fix,
+  ApiClient? api,
   required Future<List<HappeningNearRow>> Function(KnownPlace) fetch,
   Future<Position> Function()? locate,
   Future<GeocodedPlace?> Function(String)? geocoder,
@@ -53,8 +64,9 @@ Future<void> _pump(
     home: Scaffold(
       body: SingleChildScrollView(
         child: NearYouSection(
-          api: _Api(),
-          knownPlace: () async => place,
+          api: api ?? _Api(),
+          knownPlace: () async =>
+              place == null ? null : (place: place, source: source),
           locate: locate ?? () async => throw StateError('no fix'),
           geocoder: geocoder,
           fetch: fetch,
@@ -238,5 +250,75 @@ void main() {
     expect(find.text('Challenges'), findsOneWidget);
     expect(find.text('Start a club'), findsOneWidget);
     expect(find.text('Add a race'), findsOneWidget);
+  });
+
+  testWidgets('the place line says where the place came from', (tester) async {
+    const lines = {
+      KnownPlaceSource.fix: 'Near your location',
+      KnownPlaceSource.mapView: 'Near where you last looked on the map',
+      KnownPlaceSource.runStart: 'Near where your last run started',
+    };
+    for (final MapEntry(key: source, value: line) in lines.entries) {
+      await _pump(tester,
+          source: source, fetch: (_) async => [_row('route', 'r1', 10)]);
+      expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('near-you-place')))
+              .data,
+          line,
+          reason: '$source');
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('Use my location after Type a place drops the place field',
+      (tester) async {
+    await _pump(
+      tester,
+      place: null,
+      locate: () async => _fix(51.5, -0.1),
+      fetch: (_) async => [_row('route', 'r1', 1200)],
+    );
+    await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
+    await tester.pump();
+    await tester.enterText(
+        find.byKey(const ValueKey('near-you-place-field')), 'rich');
+    await tester.tap(find.byKey(const ValueKey('near-you-use-location')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('near-you-row-route-r1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsNothing);
+    expect(find.text('Near your location'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('near-you-change')));
+    await tester.pump();
+    expect(
+        tester
+            .widget<TextField>(
+                find.byKey(const ValueKey('near-you-place-field')))
+            .controller
+            ?.text,
+        isEmpty);
+  });
+
+  testWidgets('a park course whose read fails says so and stays put',
+      (tester) async {
+    final api = _Api();
+    await _pump(tester, api: api, fetch: (_) async => [
+          _row('park_course', 'p1', 2500, details: const {
+            'park_id': 'park1',
+            'park_name': 'Pocahontas State Park',
+            'park_slug': 'pocahontas',
+            'park_region_code': 'US-VA',
+            'course_slug': 'lake-loop',
+          }),
+        ]);
+    await tester.tap(find.byKey(const ValueKey('near-you-row-park_course-p1')));
+    await tester.pump();
+    await tester.pump();
+    expect(api.courseReads, ['p1']);
+    expect(find.text("Couldn't open this course."), findsOneWidget);
+    expect(
+        find.byKey(const ValueKey('near-you-row-park_course-p1')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 10));
   });
 }
