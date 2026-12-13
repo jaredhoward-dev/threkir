@@ -468,7 +468,7 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
     super.initState();
     if (widget.initialQuery.trim().isNotEmpty) {
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _run(widget.initialQuery);
+        if (mounted) _run(widget.initialQuery, places: false);
       });
     }
   }
@@ -496,7 +496,9 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
     _typing = Timer(const Duration(milliseconds: 400), () => _run(text));
   }
 
-  Future<void> _run(String text) async {
+  /// [places] is false for the kept search the sheet opens on, so nothing
+  /// goes to the geocoder until the reader types.
+  Future<void> _run(String text, {bool places = true}) async {
     final q = text.trim();
     final read = ++_reads;
     widget.onQuery?.call(q);
@@ -515,7 +517,7 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
       _query = q;
       _busy = true;
     });
-    unawaited(_findPlaces(q, read));
+    if (places) unawaited(_findPlaces(q, read));
     try {
       final hits = await widget.search(q);
       if (!mounted || read != _reads) return;

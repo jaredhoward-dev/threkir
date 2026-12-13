@@ -463,7 +463,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         if (opening == SearchOpening.pick) {
           _map.move(points.single, _pickZoom);
         } else {
-          _fitTo(points, _pickZoom);
+          _fitTo(points, 12);
         }
         return;
       }
@@ -589,6 +589,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _parksLoading = false;
         _parksFailed = true;
       });
+      _fitAll();
     }
   }
 
@@ -633,6 +634,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _segmentsLoading = false;
         _segmentsFailed = true;
       });
+      _fitAll();
     }
   }
 
@@ -1492,7 +1494,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   String get _maptilerKey {
     try {
       return dotenv.env['MAPTILER_KEY'] ?? '';
-    } catch (_) {
+    } catch (e) {
+      debugPrint('explore: MAPTILER_KEY unreadable: $e');
       return '';
     }
   }
