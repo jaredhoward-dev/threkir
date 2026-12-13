@@ -122,7 +122,7 @@ test.describe('Near you on the first-run Home', () => {
 				expect(href).toMatch(/^\//);
 				const response = await page.goto(href);
 				expect(response?.status(), href).toBeLessThan(400);
-				await expect(page.locator('main')).toBeVisible();
+				await expect(page.locator('#main-content')).toBeVisible();
 				await expect(page.getByRole('heading', { name: /not found/i }), href).toHaveCount(0);
 			}
 		} finally {

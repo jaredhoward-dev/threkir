@@ -108,7 +108,7 @@ test.describe('This week near you on an established Home', () => {
 			expect(href).toMatch(/^\/(clubs\/[^/]+\/events|races)\//);
 			const response = await page.goto(href ?? '/');
 			expect(response?.status(), href ?? '').toBeLessThan(400);
-			await expect(page.locator('main')).toBeVisible();
+			await expect(page.locator('#main-content')).toBeVisible();
 			await expect(page.getByRole('heading', { name: /not found/i })).toHaveCount(0);
 		} finally {
 			await ctx.close();
