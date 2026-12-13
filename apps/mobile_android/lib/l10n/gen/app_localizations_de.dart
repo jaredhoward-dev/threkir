@@ -25179,7 +25179,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreNearestRace => 'Nächstes Rennen';
 
   @override
-  String get exploreNearestEvent => 'Nächster Vereinstermin';
+  String get exploreNearestEvent => 'Nächstes Club-Event';
 
   @override
   String get exploreNearestSegment => 'Nächstes Segment';
@@ -25578,11 +25578,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeDetailTransferToClubDescription =>
-      'Einem deiner Vereine übergeben';
+      'Einem deiner Clubs übergeben';
 
   @override
   String get routeDetailManageClubDescription =>
-      'Ändern, welchem Verein sie gehört';
+      'Ändern, welchem Club sie gehört';
 
   @override
   String get runDetailSharePrDescription =>
