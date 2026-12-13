@@ -15872,6 +15872,10 @@
   "@reportTitleGroupInvite": {
     "description": "Report sheet title when reporting a group invitation from the Requests list, before joining the group"
   },
+  "reportTitleEvent": "Report event",
+  "@reportTitleEvent": {
+    "description": "Report sheet title when reporting a club event, and the label of the Report action on the event screen"
+  },
   "reportTitleContent": "Report content",
   "@reportTitleContent": {
     "description": "Report sheet title fallback for generic content"

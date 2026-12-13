@@ -12,8 +12,8 @@ import 'form_sheet.dart';
 import 'top_banner.dart';
 
 /// Modal report sheet — entry point for the moderation flow on
-/// profiles, clubs, routes, comments, club posts, runs, route reviews and
-/// direct messages. Mirrors
+/// profiles, clubs, events, routes, comments, club posts, runs, route reviews
+/// and direct messages. Mirrors
 /// the web `submitReport` surface. The user picks a reason from a
 /// fixed list + optional free-text notes, then taps Submit.
 ///
@@ -352,6 +352,8 @@ class _ReportSheetState extends State<_ReportSheet> {
         return l10n.reportTitleMessage;
       case 'group_invite':
         return l10n.reportTitleGroupInvite;
+      case 'event':
+        return l10n.reportTitleEvent;
     }
     return l10n.reportTitleContent;
   }
