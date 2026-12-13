@@ -664,7 +664,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1018 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1020 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1606,7 +1606,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,849 declared tests across 727 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,855 declared tests across 729 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3374,3 +3374,39 @@ The every-map baseline's registry (issue #1601, [decisions § 2915](../architect
 ### `apps/web/src/lib/map_baseline_guard.test.ts` — 3 tests
 
 The web half: every `maplibregl.Map(` site under `src/` is registered, a registration whose site is gone fails, a site built without gestures (`interactive: false`, or dragPan / scrollZoom / touchZoomRotate off) names its way out or its owner and fails when the option goes, and the flyover video export's offscreen renderer reads as still while the Explore canvas reads as movable.
+
+## Near you on Home and the empty feed (#1596, 2026-12-13)
+
+The Near you section ([decisions § 2974](../architecture/decisions.md)). The Dart files below are mirrored byte for byte under `apps/mobile_ios/test/`.
+
+### `apps/web/src/lib/near_you.test.ts` — 9 tests
+
+The web half of the `near_you` parity pair. Six `pickNearYouRows` cases, each mirrored in Dart: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
+
+### `apps/mobile_android/test/near_you_test.dart` — 7 tests
+
+The Dart half: the same six `pickNearYouRows` cases, plus one web does not carry yet, a fallback row beside real rows is dropped.
+
+### `apps/mobile_android/test/near_you_section_test.dart` — 10 tests
+
+`NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
+
+### `apps/mobile_android/test/today_first_run_test.dart` — 18 tests
+
+Four added in the group "Near you on the runless Home (#1596)": the section sits under the welcome block and asks before it knows a place; it is not shown to a runner with runs; it is not shown without a client to read with; and the block with rows fits a 320 dp phone at 1.5x text.
+
+### `apps/mobile_android/test/feed_screen_test.dart` — 31 tests
+
+Two added: a runner who follows nobody gets Near you under the follow prompt, and one who follows someone with no activity gets no section.
+
+### `packages/api_client/test/happening_near_test.dart` — 3 tests
+
+`ApiClient.fetchHappeningNear`: it posts the point with a null radius (the RPC's default) and types the rows; it types the fallback row, which has no id, point or details; a failed read throws.
+
+### `apps/web/tests-e2e/dashboard/near-you.spec.ts` — 4 tests
+
+The section on a new account's `/dashboard` against the seeded stack. The ask card shows first and geolocation is not called before the press; after Use my location (a Richmond fix) at most five rows show, kinds unique and in order, an event, a club and a park course among them, and every row's link loads. A fix in the South Pacific gives the fallback and no error. `happening_near` answered 500 gives the error with the first-run card still drawn, and Retry recovers. An account with runs gets neither the section nor the first-run card.
+
+### `apps/web/tests-e2e/social/feed-near-you.spec.ts` — 2 tests
+
+The Social feed: a runner who follows nobody gets the empty-state block (heading and Find people) and then the section after it in the page, on its ask card; a runner who follows someone with no runs gets "No recent activity" and no section, and still none once that person has a public run and the feed has an entry.
