@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { modalityExplicit, revealOnNavigate } from '#lib/stores/modality_visibility.svelte.ts';
+	import NearYouSection from './NearYouSection.svelte';
 
 	interface Props {
 		/// Onboarding's closing CTA creates a training plan before any run
@@ -48,6 +49,13 @@
 	</ul>
 </section>
 
+<div class="first-run-near">
+	<svelte:boundary onerror={(e) => console.warn('[dashboard] Near you failed', e)}>
+		<NearYouSection />
+		{#snippet failed()}{/snippet}
+	</svelte:boundary>
+</div>
+
 <style>
 	.first-run {
 		display: flex;
@@ -59,6 +67,12 @@
 		background: var(--color-surface);
 		border: 1px solid var(--color-border);
 		border-radius: var(--radius-lg);
+	}
+	.first-run-near {
+		margin-top: var(--space-lg);
+	}
+	.first-run-near:empty {
+		display: none;
 	}
 	.first-run-icon {
 		font-size: 2.5rem;
