@@ -563,19 +563,19 @@ class _KindBadge extends StatelessWidget {
     final (icon, fill, ink) = switch (kind) {
       'event' => (Icons.event, scheme.primaryContainer, scheme.onPrimaryContainer),
       'club' => (
-          Icons.groups,
+          Icons.groups_outlined,
           scheme.secondaryContainer,
           scheme.onSecondaryContainer
         ),
-      'race' => (Icons.flag, scheme.tertiaryContainer, scheme.onTertiaryContainer),
-      'park_course' => (Icons.park, scheme.primary, scheme.onPrimary),
+      'race' => (Icons.flag_outlined, scheme.tertiaryContainer, scheme.onTertiaryContainer),
+      'park_course' => (Icons.park_outlined, scheme.primary, scheme.onPrimary),
       _ => (Icons.route, scheme.surfaceContainerHighest, scheme.onSurface),
     };
     return Container(
       width: 40,
       height: 40,
       decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-      child: ExcludeSemantics(child: Icon(icon, size: 22, color: ink)),
+      child: ExcludeSemantics(child: Icon(icon, size: 20, color: ink)),
     );
   }
 }

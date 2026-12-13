@@ -210,9 +210,9 @@ void main() {
         find.text('Park course · run any time · 2.5 km away'), findsOneWidget);
     expect(find.text('Route · 8 km · 1.5 km away'), findsOneWidget);
     expect(find.byIcon(Icons.event), findsOneWidget);
-    expect(find.byIcon(Icons.groups), findsOneWidget);
-    expect(find.byIcon(Icons.flag), findsOneWidget);
-    expect(find.byIcon(Icons.park), findsOneWidget);
+    expect(find.byIcon(Icons.groups_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.flag_outlined), findsOneWidget);
+    expect(find.byIcon(Icons.park_outlined), findsOneWidget);
     expect(find.byIcon(Icons.route), findsOneWidget);
   });
 
