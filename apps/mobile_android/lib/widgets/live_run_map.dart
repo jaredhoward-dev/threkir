@@ -717,6 +717,7 @@ class LiveRunMap extends StatefulWidget {
     this.interactive = true,
     this.controlStack = false,
     this.controlStackLift = 0,
+    this.controlStackTop = 0,
     this.topEndControl,
     this.cornerControl,
     this.tileHealth,
@@ -738,6 +739,16 @@ class LiveRunMap extends StatefulWidget {
   /// treadmill and race-undo column), so the stack sits above them rather
   /// than under them. The stack slides to a new lift.
   final double controlStackLift;
+
+  /// Logical pixels from the map's top edge to the foot of an overlay the
+  /// host draws over the map there (the recording screen's top band), 0 for
+  /// none. The stack's seat starts 8 dp under it, and [controlStackLift]
+  /// gives way before the stack's last row would cross it.
+  final double controlStackTop;
+
+  /// What one row of the stack needs under a host's top overlay: a 48 dp
+  /// button and the 8 dp gap above it.
+  static const double controlStackRow = 56;
 
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
@@ -1997,18 +2008,21 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             top: 0,
             bottom: 0,
             right: 12,
-            child: AnimatedPadding(
+            child: LayoutBuilder(builder: (context, map) {
+            final seatTop =
+                widget.controlStackTop > 0 ? widget.controlStackTop + 8 : 12.0;
+            final seatBase = widget.bottomPadding + 12;
+            // The lift is the part that gives way: one 48 dp row of the stack
+            // has to stay between the seat's top and its base.
+            final lift = math.min(
+              widget.controlStackLift > 0 ? widget.controlStackLift + 8 : 0.0,
+              math.max(0.0, map.maxHeight - seatTop - seatBase - 48),
+            );
+            return AnimatedPadding(
               key: const ValueKey('live-run-map-control-stack-seat'),
               duration: motionDuration(context, AppMotion.brief),
               curve: AppMotion.curveEmphasised,
-              padding: EdgeInsets.only(
-                top: 12,
-                bottom: widget.bottomPadding +
-                    12 +
-                    (widget.controlStackLift > 0
-                        ? widget.controlStackLift + 8
-                        : 0),
-              ),
+              padding: EdgeInsets.only(top: seatTop, bottom: seatBase + lift),
               child: LayoutBuilder(
                 builder: (context, edge) => Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -2044,7 +2058,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                   ],
                 ),
               ),
-            ),
+            );
+            }),
           ),
       ],
     );
