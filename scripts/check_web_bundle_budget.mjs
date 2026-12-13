@@ -488,7 +488,14 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // change; the largest chunk reads 297 KB against 296. CI measured 2838 KB
 // across 675 files on the branch (run 49125408544) against 2832 across 672 on
 // main (run 49022494582), so this PR adds 6 KB. 2838 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2844;
+// Raised for Near you, the board prompt and event reports (PR #1616, issues
+// #1596 and #1588, decisions § 2973 to § 2976): NearYouSection on the
+// first-run dashboard and the empty feed, NearYouWeekRow on Today, the board
+// prompt on run detail and the event report action. Route-level code only, no
+// dependency change; the largest chunk stayed 297 KB. CI measured 2845 KB
+// across 676 files on the branch (run 49145899235) against 2838 across 675 on
+// main, so this PR adds 7 KB. 2845 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2851;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
