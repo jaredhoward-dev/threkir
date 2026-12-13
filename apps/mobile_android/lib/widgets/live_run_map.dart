@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
@@ -715,8 +717,21 @@ class LiveRunMap extends StatefulWidget {
     this.interactive = true,
     this.controlStack = false,
     this.controlStackLift = 0,
+    this.topEndControl,
+    this.cornerControl,
     this.tileHealth,
   });
+
+  /// A host's control in the map's top end corner (run detail's pace-colours
+  /// chip). It shares the map's end edge with the control stack: on a map too
+  /// short for both, the stack lies in one row along the foot, and below
+  /// that this control is scaled to what is left.
+  final Widget? topEndControl;
+
+  /// A host's 48 dp control that keeps the map's bottom end corner (run
+  /// detail's replay button). The control stack sits above it, or beside it
+  /// on a map too short for the column.
+  final Widget? cornerControl;
 
   /// Logical pixels between [bottomPadding] and the control stack taken by
   /// a host's own bottom-anchored cards (the recording screen's cutoff,
@@ -1480,6 +1495,109 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     }
   }
 
+  /// The map's end edge under [LiveRunMap.topEndControl]: the control stack
+  /// as a column with [LiveRunMap.cornerControl] under it when [height] holds
+  /// that, otherwise one row along the map's foot.
+  Widget _controls(
+    BuildContext context,
+    double height, {
+    required LatLng? currentLatLng,
+    required List<LatLng>? wholeRoute,
+  }) {
+    final l10n = AppLocalizations.of(context);
+    final corner = widget.cornerControl;
+    const gap = SizedBox.square(dimension: 8);
+    final buttons = <Widget>[
+      if (_stack) ...[
+        // The stack's compass: the one control that turns the map, so the
+        // map is north-up unless the reader asked otherwise.
+        if (widget.onHeadingUpChanged != null)
+          MapRoundButton(
+            key: const ValueKey('heading-up-toggle'),
+            icon: Icons.explore,
+            selectedIcon: Icons.navigation,
+            label: l10n.liveRunMapHeadingUp,
+            selected: widget.headingUp,
+            onPressed: () => widget.onHeadingUpChanged!(!widget.headingUp),
+          ),
+        if (widget.followRunner && currentLatLng != null)
+          MapRoundButton(
+            key: const ValueKey('live-run-map-recentre'),
+            icon: Icons.my_location,
+            label: l10n.liveRunMapRecentre,
+            onPressed: () {
+              setState(() => _userPanned = false);
+              _moveCamera(currentLatLng);
+            },
+          ),
+        MapRoundButton(
+          key: const ValueKey('live-run-map-zoom-in'),
+          icon: Icons.add,
+          label: l10n.exploreMapZoomIn,
+          onPressed: () => _zoomBy(1),
+        ),
+        MapRoundButton(
+          key: const ValueKey('live-run-map-zoom-out'),
+          icon: Icons.remove,
+          label: l10n.exploreMapZoomOut,
+          onPressed: () => _zoomBy(-1),
+        ),
+      ],
+    ];
+    final column = buttons.length * 48 +
+        (buttons.length - 1) * 8 +
+        (corner == null ? 0 : 56) +
+        (widget.topEndControl == null ? 0 : 8);
+    final tall = height >= column;
+    return Flex(
+      direction: tall ? Axis.vertical : Axis.horizontal,
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        if (_stack)
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.end,
+            children: [
+              // After a pan or a zoom button, the one tap back to the
+              // whole line on a map that opened framed on it. Beside the
+              // pair, not above it: a detail page's map is short.
+              if (wholeRoute != null) ...[
+                MapRoundButton(
+                  key: const ValueKey('live-run-map-whole-route'),
+                  icon: Icons.zoom_out_map,
+                  label: l10n.liveRunMapWholeRoute,
+                  onPressed: () {
+                    setState(() => _userPanned = false);
+                    _mapController.fitCamera(
+                      CameraFit.bounds(
+                        bounds: LatLngBounds.fromPoints(wholeRoute),
+                        padding: const EdgeInsets.all(32),
+                      ),
+                    );
+                  },
+                ),
+                gap,
+              ],
+              Flex(
+                key: const ValueKey('live-run-map-control-stack'),
+                direction: tall ? Axis.vertical : Axis.horizontal,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  for (final (i, button) in buttons.indexed) ...[
+                    if (i > 0) gap,
+                    button,
+                  ],
+                ],
+              ),
+            ],
+          ),
+        if (_stack && corner != null) gap,
+        ?corner,
+      ],
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final trackLatLngs = _smoothedTrackFor(widget.track);
@@ -1874,85 +1992,58 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           ],
         ),
 
-        if (_stack)
-          AnimatedPositioned(
-            key: const ValueKey('live-run-map-control-stack-seat'),
-            duration: motionDuration(context, AppMotion.brief),
-            curve: AppMotion.curveEmphasised,
+        if (_stack || widget.topEndControl != null || widget.cornerControl != null)
+          Positioned(
+            top: 0,
+            bottom: 0,
             right: 12,
-            bottom: widget.bottomPadding +
-                12 +
-                (widget.controlStackLift > 0 ? widget.controlStackLift + 8 : 0),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                // After a pan or a zoom button, the one tap back to the
-                // whole line on a map that opened framed on it. Beside the
-                // pair, not above it: a detail page's map is short.
-                if (_userPanned && fitBounds) ...[
-                  MapRoundButton(
-                    key: const ValueKey('live-run-map-whole-route'),
-                    icon: Icons.zoom_out_map,
-                    label: AppLocalizations.of(context).liveRunMapWholeRoute,
-                    onPressed: () {
-                      setState(() => _userPanned = false);
-                      _mapController.fitCamera(
-                        CameraFit.bounds(
-                          bounds: LatLngBounds.fromPoints(allPoints),
-                          padding: const EdgeInsets.all(32),
-                        ),
-                      );
-                    },
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                Column(
-                  key: const ValueKey('live-run-map-control-stack'),
-                  mainAxisSize: MainAxisSize.min,
+            child: AnimatedPadding(
+              key: const ValueKey('live-run-map-control-stack-seat'),
+              duration: motionDuration(context, AppMotion.brief),
+              curve: AppMotion.curveEmphasised,
+              padding: EdgeInsets.only(
+                top: 12,
+                bottom: widget.bottomPadding +
+                    12 +
+                    (widget.controlStackLift > 0
+                        ? widget.controlStackLift + 8
+                        : 0),
+              ),
+              child: LayoutBuilder(
+                builder: (context, edge) => Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    // The stack's compass: the one control that turns the map,
-                    // so the map is north-up unless the reader asked otherwise.
-                    if (widget.onHeadingUpChanged != null) ...[
-                      MapRoundButton(
-                        key: const ValueKey('heading-up-toggle'),
-                        icon: Icons.explore,
-                        selectedIcon: Icons.navigation,
-                        label: AppLocalizations.of(context).liveRunMapHeadingUp,
-                        selected: widget.headingUp,
-                        onPressed: () =>
-                            widget.onHeadingUpChanged!(!widget.headingUp),
+                    // Scaled down only when the map is too short for it and
+                    // one row of controls, so the two never overlap.
+                    if (widget.topEndControl != null)
+                      ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxHeight: math.max(0, edge.maxHeight - 56),
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          alignment: Alignment.topRight,
+                          child: widget.topEndControl,
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                    ],
-                    if (widget.followRunner && currentLatLng != null) ...[
-                      MapRoundButton(
-                        key: const ValueKey('live-run-map-recentre'),
-                        icon: Icons.my_location,
-                        label: AppLocalizations.of(context).liveRunMapRecentre,
-                        onPressed: () {
-                          setState(() => _userPanned = false);
-                          _moveCamera(currentLatLng);
-                        },
+                    Expanded(
+                      child: LayoutBuilder(
+                        builder: (context, room) => Align(
+                          alignment: Alignment.bottomRight,
+                          child: _controls(
+                            context,
+                            room.maxHeight,
+                            currentLatLng: currentLatLng,
+                            wholeRoute: _userPanned && fitBounds
+                                ? allPoints
+                                : null,
+                          ),
+                        ),
                       ),
-                      const SizedBox(height: 8),
-                    ],
-                    MapRoundButton(
-                      key: const ValueKey('live-run-map-zoom-in'),
-                      icon: Icons.add,
-                      label: AppLocalizations.of(context).exploreMapZoomIn,
-                      onPressed: () => _zoomBy(1),
-                    ),
-                    const SizedBox(height: 8),
-                    MapRoundButton(
-                      key: const ValueKey('live-run-map-zoom-out'),
-                      icon: Icons.remove,
-                      label: AppLocalizations.of(context).exploreMapZoomOut,
-                      onPressed: () => _zoomBy(-1),
                     ),
                   ],
                 ),
-              ],
+              ),
             ),
           ),
       ],
