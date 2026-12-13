@@ -109,9 +109,9 @@ class MapBrowsePage extends StatelessWidget {
   final Key? filtersKey;
   final Key? locateKey;
 
-  /// The least the search bar keeps when [leading] is wide: its icon and a
-  /// few characters of each line.
-  static const double minSearchWidth = 96;
+  /// The least the search bar keeps when [leading] is wide: its icon, the
+  /// clear button a kept query brings, and a few characters of each line.
+  static const double minSearchWidth = 160;
   static const double _roundButtonSize = 48;
 
   @override

@@ -261,6 +261,7 @@ class ExploreScreen extends StatefulWidget {
     this.chrome,
     this.initialLayers = defaultLayers,
     this.initialQuery = '',
+    this.initialFacets = anyFacets,
     this.onBuildRoute,
     this.locateFn,
     this.quietFixes = quietPositionFixes,
@@ -283,6 +284,9 @@ class ExploreScreen extends StatefulWidget {
 
   /// The search the map opens narrowed by, as web's `?q=`.
   final String initialQuery;
+
+  /// The facets the map opens narrowed by, as web's `?surface=` and the rest.
+  final MapFacets initialFacets;
 
   /// "Build a route here" on the empty view; absent, the button is not shown.
   final VoidCallback? onBuildRoute;
@@ -314,7 +318,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final _sheet = DraggableScrollableController();
 
   late List<MapLayerId> _layers = canonicalLayers(widget.initialLayers);
-  MapFacets _facets = anyFacets;
+  late MapFacets _facets = widget.initialFacets;
 
   /// The kept search: every layer shows only what it names.
   late String _query = widget.initialQuery.trim();
@@ -363,6 +367,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _ready = false;
   bool _moved = false;
   bool _recalled = false;
+  bool _searchAnswered = false;
+  bool _openedOnSearch = false;
 
   ExploreItem? _selected;
   List<LatLng> _selectedLine = const [];
@@ -417,7 +423,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// Moves to [at] when [by] beats what the map opened on and the runner has
   /// not moved it (decisions § 2613); held until the map is ready.
   void _open(LatLng at, double zoom, MapOpening by) {
-    if (!mounted || !opensOn(_openedOn, by, touched: _moved)) return;
+    if (!mounted || _openedOnSearch) return;
+    if (!opensOn(_openedOn, by, touched: _moved)) return;
     final pending = _pending;
     if (pending != null && pending.by.index >= by.index) return;
     if (!_ready) {
@@ -428,20 +435,50 @@ class _ExploreScreenState extends State<ExploreScreen> {
     _map.move(at, zoom);
   }
 
-  /// Opening on nothing better, the map frames everything it shows.
+  /// A search handed over with the screen takes the map to what it names,
+  /// over the kept view and the reader's place (decisions § 2971); opening on
+  /// nothing better, the map frames everything it shows.
   void _fitAll() {
-    if (!_ready || _moved || _openedOn != MapOpening.world) return;
+    if (!_ready) return;
     final terms = parkSearchTerms(_query);
     final points = [
       for (final i in _catalogueItems)
-        if (_matches(terms, i)) LatLng(i.lat, i.lng),
+        if (_matches(terms, i) &&
+            (i is! ExploreSegmentItem ||
+                _fits(i.segment.distanceM, i.segment.surface)))
+          LatLng(i.lat, i.lng),
     ];
+    if (!_parksLoading && !_segmentsLoading) {
+      final opening = searchOpening(
+        handed: widget.initialQuery,
+        query: _query,
+        matches: points.length,
+        touched: _moved,
+        answered: _searchAnswered,
+      );
+      _searchAnswered = true;
+      if (opening != SearchOpening.none) {
+        _openedOnSearch = true;
+        _pending = null;
+        if (opening == SearchOpening.pick) {
+          _map.move(points.single, _pickZoom);
+        } else {
+          _fitTo(points, _pickZoom);
+        }
+        return;
+      }
+    }
+    if (_moved || _openedOnSearch || _openedOn != MapOpening.world) return;
     if (points.length < 2) return;
+    _fitTo(points, 10);
+  }
+
+  void _fitTo(List<LatLng> points, double maxZoom) {
     try {
       _map.fitCamera(CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(points),
         padding: const EdgeInsets.fromLTRB(40, 96, 40, 200),
-        maxZoom: 10,
+        maxZoom: maxZoom,
       ));
     } catch (e) {
       debugPrint('ExploreScreen: map not ready to fit: $e');

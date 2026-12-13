@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
@@ -14,6 +16,7 @@ import '../lib/geocoding.dart' show GeocodingFetcher;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/map_browse.dart';
+import '../lib/map_view_memory.dart' show kExploreViewKey;
 import '../lib/preferences.dart';
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/routes_views.dart';
@@ -285,13 +288,20 @@ Future<void> _pump(
   VoidCallback? onBuildRoute,
   String query = '',
   GeocodingFetcher? geocodingFetcher,
+  Map<String, Object> stored = const {},
+  Stream<Position> Function()? quietFixes,
+  Size size = const Size(412, 915),
+  MapFacets facets = anyFacets,
+  double textScale = 1,
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(stored);
   final prefs = Preferences();
   await prefs.init();
-  tester.view.physicalSize = const Size(412, 915);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -300,9 +310,10 @@ Future<void> _pump(
       preferences: prefs,
       initialLayers: layers,
       initialQuery: query,
+      initialFacets: facets,
       locateFn: locateFn,
       onBuildRoute: onBuildRoute,
-      quietFixes: () => const Stream.empty(),
+      quietFixes: quietFixes ?? () => const Stream.empty(),
       geocodingFetcher: geocodingFetcher ?? (_) async => '[]',
       chrome: RoutesExploreChrome(
         menu: RoutesViewMenu(
@@ -331,11 +342,12 @@ String? _barQuery(WidgetTester tester) => tester
     .widget<Text>(find.byKey(const ValueKey('map-browse-query')))
     .data;
 
-cm.GlobalSegmentSummary _segment(String id, String name, double lng) =>
+cm.GlobalSegmentSummary _segment(String id, String name, double lng,
+        {String surface = 'trail'}) =>
     cm.GlobalSegmentSummary(
       id: id,
       name: name,
-      surface: 'trail',
+      surface: surface,
       region: 'Virginia, US',
       distanceM: 900,
       preview: {
@@ -971,7 +983,11 @@ void main() {
         _race('r1', 'River Half'),
         _race('r2', 'Álpha Trail 10K', lng: 50),
       ],
-      segments: [_segment('s1', 'Alpha Hill', 0), _segment('s2', 'Harlem', 45)],
+      segments: [
+        _segment('s1', 'Alpha Hill', 0),
+        _segment('s2', 'Harlem', 45),
+        _segment('s3', 'Alpha Far', 60),
+      ],
     );
     await _pump(
       tester,
@@ -984,7 +1000,7 @@ void main() {
       ],
       query: ' alpha ',
     );
-    await _settle(tester, _count(3), 'a route, a race and a segment named');
+    await _settle(tester, _count(4), 'a route, a race and two segments named');
     expect(_barQuery(tester), 'alpha');
     expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget);
     expect(find.byKey(const ValueKey('explore-pin-r2')), findsOneWidget,
@@ -996,9 +1012,126 @@ void main() {
     }
 
     await tester.tap(find.byTooltip('Clear search'));
-    await _settle(tester, _count(7), 'every layer whole again');
+    await _settle(tester, _count(8), 'every layer whole again');
     expect(_barQuery(tester), 'Search by name or place…');
     expect(find.byKey(const ValueKey('map-browse-clear')), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets('the facets the map opens with narrow it, and count on Filters',
+      (tester) async {
+    final api = _Api(segments: [
+      _segment('s1', 'Trail Hill', 0),
+      _segment('s2', 'Road Hill', 0.02, surface: 'road'),
+    ]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.segments],
+        facets: const MapFacets(surface: 'trail'));
+    await _settle(tester, _count(1), 'the trail segment');
+    expect(find.byKey(const ValueKey('explore-pin-s1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-s2')), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('explore-filters')),
+            matching: find.text('1')),
+        findsOneWidget);
+    await _unmount(tester);
+  });
+
+  // Decisions § 2971: beside the Routes view menu a kept query stays readable.
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('at 320 dp and ${scale}x the bar keeps room to read a kept '
+        'query beside the view menu, and every control keeps 48 dp',
+        (tester) async {
+      await _pump(tester, _Api(),
+          query: 'pocahontas',
+          size: const Size(320, 640),
+          textScale: scale);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'no overflow stripe');
+      expect(
+          tester.getSize(find.byKey(const ValueKey('map-browse-query'))).width,
+          greaterThanOrEqualTo(72));
+      final menu = find.byKey(const ValueKey('routes-view-menu'));
+      expect(tester.widget<PopupMenuButton<RoutesShow>>(menu).tooltip,
+          'Explore routes, change view');
+      expect(find.descendant(of: menu, matching: find.byType(Text)),
+          findsNothing,
+          reason: "the menu is the view's icon; its name is the tooltip");
+      for (final control in [
+        menu,
+        find.byKey(const ValueKey('map-browse-clear')),
+        find.byKey(const ValueKey('explore-filters')),
+      ]) {
+        final rect = tester.getRect(control.hitTestable().first);
+        expect(rect.width, greaterThanOrEqualTo(48), reason: '$control');
+        expect(rect.height, greaterThanOrEqualTo(48), reason: '$control');
+        expect(rect.left, greaterThanOrEqualTo(0), reason: '$control');
+        expect(rect.right, lessThanOrEqualTo(320), reason: '$control');
+      }
+      await _unmount(tester);
+    });
+  }
+
+  // Decisions § 2971: a handed search outranks the kept view and the fix.
+  testWidgets('a search handed to the map frames what it names over the kept '
+      'view, and a later fix does not take the map back', (tester) async {
+    final fixes = StreamController<Position>();
+    addTearDown(fixes.close);
+    final api = _Api(parks: [
+      _park('p1', 'Alpha Park'),
+      _park('p2', 'Alpha Woods', lat: 31, lng: 12),
+      _park('p3', 'Bravo Park', lng: 100),
+    ]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks],
+        query: 'alpha',
+        stored: const {kExploreViewKey: '30.0,-45.0,9.0'},
+        quietFixes: () => fixes.stream);
+    await _settle(tester, _count(2), 'both parks the search names');
+    final map = _mapOf(tester);
+    expect(map.camera.center.longitude, closeTo(11, 0.5));
+    expect(map.camera.center.latitude, closeTo(30.5, 1.5));
+    expect(map.camera.zoom, greaterThan(4));
+    expect(map.camera.zoom, lessThanOrEqualTo(13));
+    final framed = map.camera;
+
+    fixes.add(_fix(0, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(map.camera.center, framed.center);
+    expect(map.camera.zoom, framed.zoom);
+    await _unmount(tester);
+  });
+
+  testWidgets('a handed search naming one thing opens on it at the pick zoom',
+      (tester) async {
+    final api = _Api(parks: [
+      _park('p1', 'Alpha Park'),
+      _park('p2', 'Bravo Park', lng: 100),
+    ]);
+    await _pump(tester, api, layers: const [MapLayerId.parks], query: 'alpha');
+    await _settle(tester, _count(1), 'the one park the search names');
+    final map = _mapOf(tester);
+    expect(map.camera.zoom, 13);
+    expect(map.camera.center.latitude, closeTo(30, 1e-6));
+    expect(map.camera.center.longitude, closeTo(10, 1e-6));
+    await _unmount(tester);
+  });
+
+  testWidgets('a handed search naming nothing in the catalogues opens on the '
+      'kept view, as a map with no search does', (tester) async {
+    final api = _Api(parks: [_park('p1', 'Alpha Park')]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks],
+        query: 'zulu',
+        stored: const {kExploreViewKey: '30.0,-45.0,9.0'});
+    final map = _mapOf(tester);
+    await pumpUntil(tester, () => map.camera.zoom == 9,
+        describe: 'the kept view');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(map.camera.zoom, 9);
+    expect(map.camera.center.longitude, closeTo(-45, 1e-6));
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsNothing);
     await _unmount(tester);
   });
 
@@ -1009,6 +1142,7 @@ void main() {
       parks: [
         _park('p1', 'Beaver Lake Park'),
         _park('p2', 'Far Park', lng: 60, region: 'US-NC'),
+        _park('p3', 'Third Park', lng: 70),
       ],
       courses: const [
         cm.ParkCourseSummary(
@@ -1025,9 +1159,10 @@ void main() {
     );
     await _pump(tester, api,
         layers: const [MapLayerId.parks], query: 'virginia');
-    await _settle(tester, _count(1), 'the park in Virginia');
+    await _settle(tester, _count(2), 'the parks in Virginia');
     expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
     expect(find.byKey(const ValueKey('explore-pin-p2')), findsNothing);
+    final opened = _mapOf(tester).camera;
 
     await tester.tap(find.byKey(const ValueKey('map-browse-query')));
     await tester.pumpAndSettle();
@@ -1045,6 +1180,9 @@ void main() {
     expect(field, findsNothing);
     expect(_barQuery(tester), 'swift cr');
     expect(_count(1), findsOneWidget);
+    expect(_mapOf(tester).camera.center, opened.center,
+        reason: 'a search typed here narrows in place');
+    expect(_mapOf(tester).camera.zoom, opened.zoom);
     expect(find.byKey(const ValueKey('explore-pin-p2')), findsOneWidget);
     expect(find.byKey(const ValueKey('explore-pin-p1')), findsNothing);
 
@@ -1064,9 +1202,10 @@ void main() {
     final api = _Api(parks: [
       _park('p1', 'Beaver Lake Park'),
       _park('p2', 'Far Park', lng: 60),
+      _park('p3', 'Far Side Park', lng: -40),
     ]);
     await _pump(tester, api, layers: const [MapLayerId.parks], query: 'far');
-    await _settle(tester, _count(1), 'the one park named');
+    await _settle(tester, _count(2), 'the two parks named');
     await tester.drag(
         find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
     await _raised(tester);

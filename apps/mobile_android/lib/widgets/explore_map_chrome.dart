@@ -42,7 +42,9 @@ class RoutesViewMenu extends StatelessWidget {
   final RoutesShow show;
   final ValueChanged<RoutesShow> onSelected;
 
-  /// Raised over a map rather than sitting in a control row.
+  /// Raised over a map, at the start of its search bar. The row is the
+  /// search's, so the menu shows the view's icon alone and its name is the
+  /// tooltip, which leaves a kept query room to be read on a narrow phone.
   final bool floating;
 
   static IconData _icon(RoutesShow v) => switch (v) {
@@ -84,23 +86,26 @@ class RoutesViewMenu extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpace.md,
+            padding: EdgeInsetsDirectional.fromSTEB(
+              floating ? AppSpace.smPlus : AppSpace.md,
               AppSpace.xs,
-              AppSpace.sm,
+              floating ? AppSpace.xs : AppSpace.sm,
               AppSpace.xs,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                if (floating)
+                  Icon(_icon(show))
+                else
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(width: AppSpace.xs),
                 const Icon(Icons.expand_more),
               ],

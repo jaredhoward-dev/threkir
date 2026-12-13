@@ -28,7 +28,7 @@ import '../catalogue_browse.dart';
 import '../fab_clearance.dart';
 import '../fitness_surface_requests.dart';
 import '../l10n/gen/app_localizations.dart';
-import '../map_browse.dart' show MapLayerId;
+import '../map_browse.dart' show MapFacets, MapLayerId;
 import '../park_map.dart' show parseCoursePreview;
 import '../preferences.dart';
 import '../race_service.dart';
@@ -211,6 +211,7 @@ class _GlobalSegmentsScreenState extends State<GlobalSegmentsScreen> {
         preferences: preferences,
         initialLayers: const [MapLayerId.segments],
         initialQuery: _query.trim(),
+        initialFacets: MapFacets(surface: _surface),
       ),
     ));
   }
