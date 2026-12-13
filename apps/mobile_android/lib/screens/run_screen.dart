@@ -1004,6 +1004,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// race undo) over the stats panel; the map's control stack sits above it.
   double _utilityColumnHeight = 0;
 
+  /// Where the top band ([RunTopOverlay]) ends, from the top of the map; 0
+  /// while it draws nothing. The map's control stack starts under it.
+  double _topOverlayBottom = 0;
+
   // Replaces geolocator's "Run in progress" foreground-service notification
   // with live time / distance / pace so the lock screen is useful mid-run.
   final RunNotificationBridge _lockScreen = RunNotificationBridge();
@@ -6265,6 +6269,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // reset keeps a remounted column from lifting the stack by its old
     // height for the frame before it reports its new one.
     if (!hasUtilityColumn) _utilityColumnHeight = 0;
+    if (isCountdown) _topOverlayBottom = 0;
+    final stackLift = hasUtilityColumn ? _utilityColumnHeight : 0.0;
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
@@ -6299,7 +6305,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               // tap-anywhere cancel, so Re-centre in the 3-2-1 would
               // discard the start.
               controlStack: !isCountdown,
-              controlStackLift: hasUtilityColumn ? _utilityColumnHeight : 0,
+              controlStackLift: stackLift,
+              controlStackTop: _topOverlayBottom,
             ),
           ),
         ),
@@ -6403,6 +6410,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // Every top-anchored overlay in ONE column — see [RunTopOverlay].
         RunTopOverlay(
           bottomClearance: _statsOverlayHeight + 12,
+          stackClearance: LiveRunMap.controlStackRow +
+              (stackLift > 0 ? stackLift + 8 : 0),
+          onBottom: _onTopOverlayBottom,
           // Structured-workout band — only mounts when the run was
           // started from a planned workout. Reads through its own
           // ValueListenable so the band rebuilds on transitions /
@@ -6707,6 +6717,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if ((h - _utilityColumnHeight).abs() <= 1) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) setState(() => _utilityColumnHeight = h);
+    });
+  }
+
+  /// Adopts the top band's bottom edge, post-frame for the same reason as
+  /// [_onStatsOverlaySized].
+  void _onTopOverlayBottom(double bottom) {
+    if ((bottom - _topOverlayBottom).abs() <= 1) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() => _topOverlayBottom = bottom);
     });
   }
 
@@ -7535,6 +7554,8 @@ class RunTopOverlay extends StatelessWidget {
     required this.badges,
     required this.banners,
     required this.bottomClearance,
+    this.stackClearance = 0,
+    this.onBottom,
   });
 
   /// The structured-workout band, or null when no workout is armed.
@@ -7553,6 +7574,19 @@ class RunTopOverlay extends StatelessWidget {
   /// the band scrolls, so every line and both actions stay reachable.
   final double bottomClearance;
 
+  /// The height above [bottomClearance] the map's control stack asks for:
+  /// one row of it ([LiveRunMap.controlStackRow]) plus its lift over the
+  /// bottom cards. The band scrolls, the stack cannot, so the band gives the
+  /// room up: the row first, then the lift for as long as the band keeps one
+  /// tap target of its own height.
+  final double stackClearance;
+
+  /// Called after layout with the band's bottom edge, measured from the top
+  /// of the screen, or 0 when the band draws nothing.
+  final ValueChanged<double>? onBottom;
+
+  static const _badgeGap = 4.0;
+
   /// Clearance from the top of the screen. The column carries the whole top
   /// band now, so it takes the larger of this and the device's status-bar
   /// inset — the band used to anchor on the inset itself and must not end up
@@ -7563,29 +7597,52 @@ class RunTopOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     // A top band, bounded below: it takes only its content's height, and
     // the space under it stays the map's, for taps as well as paint.
+    final top = math.max(topInset, MediaQuery.of(context).padding.top);
     return Positioned.fill(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          12,
-          math.max(topInset, MediaQuery.of(context).padding.top),
-          12,
-          bottomClearance,
-        ),
-        child: Align(
-          alignment: Alignment.topCenter,
-          child: SingleChildScrollView(
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (workoutBand != null) workoutBand!,
-                badges,
-                const SizedBox(height: 4),
-                banners,
-              ],
+      child: LayoutBuilder(
+        builder: (context, screen) {
+          final room =
+              math.max(0.0, screen.maxHeight - top - bottomClearance);
+          final height = stackClearance <= 0
+              ? room
+              : math.max(
+                  0.0,
+                  math.max(
+                    room - stackClearance,
+                    math.min(
+                      kMinInteractiveDimension,
+                      room - LiveRunMap.controlStackRow,
+                    ),
+                  ),
+                );
+          return Padding(
+            padding: EdgeInsets.fromLTRB(12, top, 12, 0),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxHeight: height),
+                child: _LaidOutSizeReporter(
+                  // The gap alone is a band with nothing in it.
+                  onSize: (size) => onBottom
+                      ?.call(size.height <= _badgeGap ? 0 : top + size.height),
+                  child: SingleChildScrollView(
+                    key: const ValueKey('run-top-overlay'),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (workoutBand != null) workoutBand!,
+                        badges,
+                        const SizedBox(height: _badgeGap),
+                        banners,
+                      ],
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
-        ),
+          );
+        },
       ),
     );
   }

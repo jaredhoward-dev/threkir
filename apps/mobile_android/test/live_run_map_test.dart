@@ -278,6 +278,54 @@ void main() {
       expect(low - high, 108);
     });
 
+    testWidgets('the stack starts under a host top overlay, and the lift '
+        'gives way before its last row would cross it', (tester) async {
+      tester.view.devicePixelRatio = 3;
+      tester.view.physicalSize = const Size(360, 640) * 3;
+      addTearDown(tester.view.reset);
+      Future<Rect> stackRect({required double top, required double lift}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: LiveRunMap(
+                track: const [],
+                currentPosition: _w(51.5, -0.1),
+                controlStack: true,
+                headingUp: false,
+                onHeadingUpChanged: (_) {},
+                bottomPadding: 420,
+                controlStackLift: lift,
+                controlStackTop: top,
+              ),
+            ),
+          ),
+        );
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        return tester
+            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+      }
+
+      // 640 - (104 + 8) - (420 + 12) leaves 96: the 48 dp row and 48 of the
+      // 108 the lift asks for.
+      final squeezed = await stackRect(top: 104, lift: 100);
+      expect(squeezed.top, 112);
+      expect(squeezed.height, 48);
+      expect(squeezed.bottom, 640 - 432 - 48);
+
+      // With no overlay the seat starts 12 dp down and the lift is whole.
+      final free = await stackRect(top: 0, lift: 100);
+      expect(free.bottom, 640 - 432 - 108);
+      expect(free.top, greaterThanOrEqualTo(12));
+
+      // No room for the lift at all: the row keeps its seat over the panel.
+      final none = await stackRect(top: 152, lift: 100);
+      expect(none.top, 160);
+      expect(none.bottom, 640 - 432);
+    });
+
     testWidgets('without the control stack the map rotates and shows no '
         'zoom pair (the recording map)', (tester) async {
       await _pump(tester, track: const [], currentPosition: _w(51.5, -0.1));
