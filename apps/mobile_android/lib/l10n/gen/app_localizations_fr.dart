@@ -24906,8 +24906,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreTitle => 'Explorer';
 
   @override
-  String get exploreSearchHint =>
-      'Rechercher des itinéraires, parcs et segments…';
+  String get exploreSearchHint => 'Rechercher un nom ou un lieu…';
+
+  @override
+  String get exploreSearchPlacesHeading => 'Lieux';
 
   @override
   String get exploreLayerRoutes => 'Itinéraires';

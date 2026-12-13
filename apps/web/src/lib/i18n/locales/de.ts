@@ -4078,7 +4078,7 @@ export const messages = {
 	"explore.nearestHeading": "Am nächsten",
 	"explore.buildHere": "Hier eine Strecke erstellen",
 	"explore.pageTitle": "Entdecken",
-	"explore.searchLabel": "Strecken, Parks und Rennen suchen",
+	"explore.searchLabel": "Nach Name oder Ort suchen",
 	"explore.mapLabel": "Entdecken-Karte",
 	"explore.layerRoutes": "Strecken",
 	"explore.layerRoutesNote": "Öffentliche Strecken von Läuferinnen und Läufern",

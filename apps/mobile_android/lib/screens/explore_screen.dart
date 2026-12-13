@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:intl/intl.dart' show DateFormat;
@@ -27,6 +28,7 @@ import '../club_events_layer.dart';
 import '../explore_viewport.dart'
     show DistanceBucket, ExploreSort, LatLngPoint, ViewBounds, distanceBucketBounds, inBounds;
 import '../fab_clearance.dart';
+import '../geocoding.dart' show GeocodingFetcher, searchPlaces;
 import '../heatmap_clustering.dart';
 import '../l10n/date_format.dart' show formatDateMed;
 import '../l10n/gen/app_localizations.dart';
@@ -242,6 +244,7 @@ class ExploreScreen extends StatefulWidget {
     this.quietFixes = quietPositionFixes,
     this.lastRunStart,
     this.memory = const MapViewMemory(kExploreViewKey),
+    this.geocodingFetcher,
   });
 
   final ApiClient? apiClient;
@@ -269,6 +272,9 @@ class ExploreScreen extends StatefulWidget {
   final Stream<Position> Function() quietFixes;
   final LatLng? lastRunStart;
   final MapViewMemory memory;
+
+  /// Test seam for the search's place lookup.
+  final GeocodingFetcher? geocodingFetcher;
 
   /// A cluster this small opens as a list; a bigger one zooms in.
   static const pickClusterMax = 6;
@@ -1389,10 +1395,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
+  /// An unloaded env reads as no key, which sends the place search to the
+  /// keyless provider instead of throwing.
+  String get _maptilerKey {
+    try {
+      return dotenv.env['MAPTILER_KEY'] ?? '';
+    } catch (_) {
+      return '';
+    }
+  }
+
   /// The search: what is typed is kept and narrows every layer behind the
   /// sheet, as web's `?q=` does. Its hits are routes anywhere and the parks,
   /// segments and races the query names; picking one opens it on the map and
-  /// lets the search go, as web does.
+  /// lets the search go, as web does. The same text is looked up as a place;
+  /// picking one moves the map there and lets the search go too, since a
+  /// place's name kept as the query would empty every layer.
   Future<void> _openSearch() async {
     final api = widget.apiClient;
     final l10n = AppLocalizations.of(context);
@@ -1406,6 +1424,16 @@ class _ExploreScreenState extends State<ExploreScreen> {
       onQuery: _setQuery,
       emptyText: l10n.exploreRoutesEmptyNoMatch,
       failedText: l10n.exploreRoutesSearchFailed,
+      places: (q) => searchPlaces(
+        q,
+        apiKey: _maptilerKey,
+        limit: 4,
+        fetcher: widget.geocodingFetcher,
+      ),
+      onPlace: (place) {
+        _setQuery('');
+        _moveTo(LatLngPoint(place.lat, place.lng), _pickZoom);
+      },
       search: (q) async {
         final terms = parkSearchTerms(q);
         final hits = <({String id, String name, String meta})>[];

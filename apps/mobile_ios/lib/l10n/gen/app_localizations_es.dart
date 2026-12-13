@@ -24844,7 +24844,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get exploreTitle => 'Explorar';
 
   @override
-  String get exploreSearchHint => 'Buscar rutas, parques y segmentos…';
+  String get exploreSearchHint => 'Buscar por nombre o lugar…';
+
+  @override
+  String get exploreSearchPlacesHeading => 'Lugares';
 
   @override
   String get exploreLayerRoutes => 'Rutas';

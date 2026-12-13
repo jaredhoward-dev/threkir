@@ -4077,7 +4077,7 @@ export const messages = {
 	"explore.nearestHeading": "Mais perto daqui",
 	"explore.buildHere": "Criar um percurso aqui",
 	"explore.pageTitle": "Explorar",
-	"explore.searchLabel": "Pesquisar percursos, parques e corridas",
+	"explore.searchLabel": "Pesquisar por nome ou local",
 	"explore.mapLabel": "Mapa Explorar",
 	"explore.layerRoutes": "Percursos",
 	"explore.layerRoutesNote": "Percursos públicos partilhados por corredores",
