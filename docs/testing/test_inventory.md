@@ -311,7 +311,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 81 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 82 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -672,7 +672,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1022 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1024 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1618,7 +1618,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,862 declared tests across 730 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,866 declared tests across 731 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3427,9 +3427,9 @@ The segments view as a list ([decisions § 2967](../architecture/decisions.md)).
 
 The Near you section ([decisions § 2974](../architecture/decisions.md)). The Dart files below are mirrored byte for byte under `apps/mobile_ios/test/`.
 
-### `apps/web/src/lib/explore/near_you.test.ts` — 12 tests
+### `apps/web/src/lib/explore/near_you.test.ts` — 21 tests
 
-The web half of the `near_you` parity pair. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
+The web half of the `near_you` parity pair; the nine `pickThisWeekNearYou` cases are listed in the section below. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
 
 ### `apps/web/src/lib/explore/near_you_narrow.test.ts` — 5 tests
 
@@ -3439,9 +3439,9 @@ The read boundary of `fetchHappeningNear` (`narrowHappeningNearRows` in `near_yo
 
 `HappeningNearRow.fromRow`: a full row; a `fallback` kind with no `fallback` field is a fallback; the `fallback` field alone marks one; an absent field on a real kind is not; a null name reads as empty; a non-string or unparseable `starts_at` reads as null; a non-map `details` reads as empty; integer `distance_m` and `search_radius_m` widen to doubles; a fallback row's nulls are kept.
 
-### `apps/mobile_android/test/near_you_test.dart` — 8 tests
+### `apps/mobile_android/test/near_you_test.dart` — 18 tests
 
-The Dart half: the same eight `pickNearYouRows` cases.
+The Dart half: the same eight `pickNearYouRows` cases, then ten in the group `pickThisWeekNearYou`, listed in the section below.
 
 ### `apps/mobile_android/test/near_you_section_test.dart` — 15 tests
 
@@ -3468,3 +3468,49 @@ The section on a new account's `/dashboard` against the seeded stack. The ask ca
 ### `apps/web/tests-e2e/social/feed-near-you.spec.ts` — 2 tests
 
 The Social feed: a runner who follows nobody gets the empty-state block (heading and Find people) and then the section after it in the page, on its ask card; a runner who follows someone with no runs gets "No recent activity" and no section, and still none once that person has a public run and the feed has an entry.
+
+## "This week near you", reporting an event, and the recording map's control stack (#1596, 2026-12-13)
+
+The one Home row for a runner with runs ([decisions § 2975](../architecture/decisions.md)), the `event` report kind ([§ 2976](../architecture/decisions.md)) and the bounded control stack ([§ 2977](../architecture/decisions.md)). The Dart files below are mirrored byte for byte under `apps/mobile_ios/test/`. Not run when this was written, so their counts are declarations only: `report_event_test.sql` and the two Playwright specs, which need the local stack.
+
+**The `pickThisWeekNearYou` cases in `near_you.test.ts`.** Nine of the file's 21, each mirrored in Dart: empty input gives null; an event in 3 days is picked; an event exactly 7 days out is not (one at 7 days less a millisecond is); a past event is not (one starting at `now` is); an event of a club the runner is in is skipped for the next candidate; a race on today's UTC date is picked and one 7 days out is not (day +6 is, yesterday is not); an event and a race on the same instant gives the event, then the lower id; a park course, a route, a club and a fallback row never qualify; a row with an unparseable date is skipped (an event with a bad `starts_at`, a `race_date` carrying a time, an impossible date, a number).
+
+**The `pickThisWeekNearYou` group in `near_you_test.dart`.** Ten of the file's 18: the nine above, and one Dart-only case, "the earliest wins, then the id by code unit", which web asserts inside its event-and-race tie case.
+
+### `apps/web/src/lib/routes/map_view_memory.test.ts` — 10 tests
+
+Three added for `knownPlace`, the one resolver of a place a page already knows: it gives the remembered view, then a granted fix; it never asks the browser without a grant and finds nothing with no remembered view either; and it leaves alone a place the reader has picked since.
+
+### `apps/web/tests-e2e/dashboard/near-you-week.spec.ts` — 3 tests
+
+The row on the dashboard of an account with runs: a remembered map view shows one row linking to the event of a club the runner is not in; with no remembered view and no location permission there is no row, no read and no location call; an event of a club the runner is a member of is not the row.
+
+### `apps/mobile_android/test/near_you_this_week_test.dart` — 13 tests
+
+`NearYouThisWeek` with its place, read and clubs seams faked. Ten on the row alone: it shows the soonest event with its badge, title and meta; it draws nothing with no known place and never reads, when the place lookup throws, on a failed read, when nothing qualifies and when the clubs read fails; it skips an event of the runner's own club; a race needs no clubs read; a tap opens `EventDetailScreen`; and it fits a 320 dp phone at 1.5x text. Three on `TodayScreen`: a runner with runs gets the one row, low in the stack; a runner with runs and nothing this week sees no row; a runless runner gets the full section, not the row.
+
+### `apps/backend/supabase/tests/report_event_test.sql` — 14 tests
+
+Pins migrations `20280203110000` and `20280203110001`: a signed-in runner reports a public event of a public club; the report snapshots the title, the author and the creation time; the admin queue lists the report with the event as its page and its detail carries the title and the author; a member reports a members-only event of their club; a non-member cannot, nor can anyone outside report an event of a private club or of a shadow-hidden club; the author cannot report their own event; a missing event is not found; an event takes the general reasons only; an unknown kind is still refused; a signed-out caller cannot report; and the widened kind constraint is validated.
+
+### `apps/web/src/routes/admin/reports/report_target.test.ts` — 6 tests
+
+One more kind in the per-kind loop: `event` is labelled "Event" and links `/events/{id}`. `apps/web/src/lib/i18n/locale_reach.test.ts` lists the same label among the queue's kinds; its count is unchanged.
+
+### `apps/web/tests-e2e/cross-cutting/reports.spec.ts` — 3 tests
+
+One added: reporting an event from its page lands a row of kind `event` with the title snapshotted.
+
+### `apps/mobile_android/test/event_detail_screen_test.dart` — 69 tests
+
+Three added in the group "EventDetailScreen — report": the overflow reports the event by its id; a visitor who is not a member is offered it too; an organiser of the club is not offered it.
+
+### `apps/mobile_android/test/report_sheet_test.dart` — 20 tests
+
+One added: the `event` target renders its own title.
+
+### `apps/mobile_android/test/live_run_map_control_stack_cap_test.dart` — 9 tests
+
+`LiveRunMap` alone, group "LiveRunMap control stack between the top overlay and its seat": a lift taller than the map leaves no control off the map; with plenty of room every control is in a column at the lifted seat; one control short, the heading-up toggle goes first; tighter, the zoom pair goes next and Re-centre stays; with no room for one 48 dp target nothing is drawn; the top overlay alone caps a stack that has no lift; a top overlay that draws nothing bounds the stack at 12 dp; with no lift and no top overlay the column is at its usual seat; and a host that gives neither bound keeps the row on a short map.
+
+**One case added to `run_screen_recording_flow_test.dart`** (82 tests, indexed above). In the group "RunScreen — timing by the lines (#1307)": on a small phone (320 x 568) at text scale 2, with the weak-GPS strip in the top overlay and first the race-to-start card and then the undo card as the lift, the control stack stays between the top overlay and its seat, whole or not at all.
