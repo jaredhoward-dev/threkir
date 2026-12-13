@@ -2983,12 +2983,22 @@ void main() {
           'on a 360 x 640 phone at ${scale}x text the map control stack, '
           'lifted over the treadmill card, stays under the top band',
           (tester) async {
-        // An approximate grant puts a strip in the top band and a paired
-        // belt puts a card in the bottom column, so the stack is squeezed
-        // from both ends.
-        GeolocatorPlatform.instance = _ReducedAccuracyGeolocatorPlatform();
+        // Weak fixes put a strip in the top band and a paired belt puts a
+        // card in the bottom column, so the stack is squeezed from both
+        // ends. Not an approximate grant: that takes the map away. The
+        // first fix is a good one because the stack waits for a position.
         await pumpWithPairedBelt(tester);
         await reachRecording(tester);
+        geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+        await tester.pump(const Duration(seconds: 1));
+        for (var i = 1; i < 6; i++) {
+          geolocator.emit(
+              _pos(metresEast: i * 3.0, secondsFromStart: i, accuracy: 2000));
+          await tester.pump(const Duration(seconds: 1));
+        }
+        await tester.pump();
+        tester.takeException();
+        expect(find.text('Weak GPS — distance paused'), findsOneWidget);
 
         final overflows = <String>[];
         final reportError = FlutterError.onError;
