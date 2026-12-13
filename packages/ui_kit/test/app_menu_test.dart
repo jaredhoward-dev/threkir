@@ -24,22 +24,6 @@ void main() {
         onPressed: onPressed ?? () {},
       );
 
-  group('fitsAsLabelledButtons', () {
-    test('one plain action fits', () {
-      expect(fitsAsLabelledButtons([action('a')]), isTrue);
-    });
-
-    test('none, two, a destructive or a menu-only action do not', () {
-      expect(fitsAsLabelledButtons(const []), isFalse);
-      expect(fitsAsLabelledButtons([action('a'), action('b')]), isFalse,
-          reason: 'two go behind the three dots, as on Today');
-      expect(fitsAsLabelledButtons([action('a', destructive: true)]),
-          isFalse,
-          reason: 'a destructive action is never a visible button');
-      expect(fitsAsLabelledButtons([action('a', menuOnly: true)]), isFalse);
-    });
-  });
-
   test('a menu puts destructive actions last, in the order given otherwise',
       () {
     final ordered = appMenuOrder([
@@ -178,94 +162,5 @@ void main() {
     await tester.tap(find.byKey(const Key('more')));
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
-  });
-
-  group('labelledButtonsFit', () {
-    Future<bool> fits(WidgetTester tester, List<AppBarAction> actions,
-        {double width = 328, double textScale = 1}) async {
-      late bool result;
-      await tester.pumpWidget(MaterialApp(
-        theme: AppTheme.light,
-        home: MediaQuery(
-          data: MediaQueryData(textScaler: TextScaler.linear(textScale)),
-          child: Builder(builder: (context) {
-            result = labelledButtonsFit(context, actions, width);
-            return const SizedBox();
-          }),
-        ),
-      ));
-      return result;
-    }
-
-    testWidgets('one short label fits at normal text, two go to the menu',
-        (tester) async {
-      expect(await fits(tester, [action('Add')]), isTrue);
-      expect(await fits(tester, [action('Add'), action('Import')]), isFalse);
-    });
-
-    testWidgets('a label that would wrap sends it to the menu',
-        (tester) async {
-      expect(
-          await fits(tester, [
-            action('Vergangenen Lauf hinzufügen und danach importieren'),
-          ], width: 200),
-          isFalse);
-    });
-
-    testWidgets('past the text-scale ceiling they go to the menu',
-        (tester) async {
-      expect(
-          await fits(tester, [action('Add')],
-              width: 600, textScale: LabelledActionButtons.maxTextScale + 0.5),
-          isFalse);
-    });
-
-    testWidgets('a destructive action is never a button', (tester) async {
-      expect(await fits(tester, [action('Delete', destructive: true)]),
-          isFalse);
-    });
-  });
-
-  group('LabelledActionButtons', () {
-    testWidgets('two actions share the width as labelled buttons',
-        (tester) async {
-      var tapped = '';
-      await tester.pumpWidget(MaterialApp(
-        home: Scaffold(
-          body: LabelledActionButtons(actions: [
-            action('Add past run', onPressed: () => tapped = 'add'),
-            action('Import runs'),
-          ]),
-        ),
-      ));
-      expect(find.byType(OutlinedButton), findsNWidgets(2));
-      final a = tester.getSize(find.byKey(const Key('a-Add past run')));
-      final b = tester.getSize(find.byKey(const Key('a-Import runs')));
-      expect(a.width, closeTo(b.width, 0.5));
-      await tester.tap(find.byKey(const Key('a-Add past run')));
-      expect(tapped, 'add');
-    });
-
-    testWidgets('labels wrap rather than overflow on a 320 dp phone at twice '
-        'the text size', (tester) async {
-      tester.view.physicalSize = const Size(320, 640);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(MaterialApp(
-        home: MediaQuery(
-          data: const MediaQueryData(
-            size: Size(320, 640),
-            textScaler: TextScaler.linear(2),
-          ),
-          child: Scaffold(
-            body: LabelledActionButtons(actions: [
-              action('Add past run from your memory'),
-              action('Import runs from another app'),
-            ]),
-          ),
-        ),
-      ));
-      expect(tester.takeException(), isNull);
-    });
   });
 }

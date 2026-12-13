@@ -12152,6 +12152,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reportTitleGroupInvite => 'Denunciar convite para grupo';
 
   @override
+  String get reportTitleEvent => 'Denunciar evento';
+
+  @override
   String get reportTitleContent => 'Denunciar conteúdo';
 
   @override
@@ -24751,6 +24754,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runDetailParkCourseAppealAction => 'Pedir uma revisão';
 
   @override
+  String get runDetailBoardPromptTitle =>
+      'Mostrar esta corrida na classificação?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'As outras pessoas não veem o seu tempo de $time em $course porque esta corrida é privada. Ao torná-la pública, qualquer pessoa pode ver a corrida e o seu trajeto, sem as partes dentro das suas zonas de privacidade.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Agora não';
+
+  @override
   String get runDetailParkCourseAppealTitle => 'Pedir uma revisão?';
 
   @override
@@ -25555,6 +25570,81 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Caminhada até à partida';
+
+  @override
+  String get racesSubmitRaceDescription =>
+      'Uma prova que ainda não está na lista';
+
+  @override
+  String get nearYouTitle => 'Perto de si';
+
+  @override
+  String get nearYouWeekTitle => 'Esta semana perto de si';
+
+  @override
+  String get nearYouSeeMap => 'Ver o mapa';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'Perto de $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'Perto da sua localização';
+
+  @override
+  String get nearYouNearLastMap => 'Perto do último local que viu no mapa';
+
+  @override
+  String get nearYouNearLastRun => 'Perto de onde começou a sua última corrida';
+
+  @override
+  String get nearYouKindClub => 'Clube';
+
+  @override
+  String get nearYouKindRace => 'Prova';
+
+  @override
+  String get nearYouKindParkCourse => 'Percurso de parque';
+
+  @override
+  String get nearYouKindRoute => 'Rota';
+
+  @override
+  String get nearYouChange => 'Alterar';
+
+  @override
+  String get nearYouAskBody =>
+      'Veja corridas, clubes, provas e percursos perto de si. A sua localização é usada para pesquisar e não é guardada.';
+
+  @override
+  String get nearYouUseLocation => 'Usar a minha localização';
+
+  @override
+  String get nearYouTypePlace => 'Escrever um lugar';
+
+  @override
+  String get nearYouPlaceHint => 'Cidade ou localidade';
+
+  @override
+  String get nearYouPlaceNotFound => 'Não foi possível encontrar esse lugar.';
+
+  @override
+  String get nearYouLocationUnavailable =>
+      'Não foi possível obter a sua localização.';
+
+  @override
+  String get nearYouRunAnyTime => 'corra quando quiser';
+
+  @override
+  String get nearYouError => 'Não foi possível carregar o que há perto de si.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Ainda não há nada perto de si. Eis aquilo a que pode aderir a partir de qualquer lugar.';
+
+  @override
+  String get nearYouStartClub => 'Criar um clube';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -37688,6 +37778,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get reportTitleGroupInvite => 'Denunciar convite para grupo';
+
+  @override
+  String get reportTitleEvent => 'Denunciar evento';
 
   @override
   String get reportTitleContent => 'Denunciar conteúdo';
@@ -50282,6 +50375,18 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get runDetailParkCourseAppealAction => 'Pedir uma revisão';
 
   @override
+  String get runDetailBoardPromptTitle =>
+      'Mostrar esta corrida na classificação?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'As outras pessoas não veem seu tempo de $time em $course porque esta corrida é privada. Ao torná-la pública, qualquer pessoa poderá ver a corrida e o trajeto dela, sem as partes dentro das suas zonas de privacidade.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Agora não';
+
+  @override
   String get runDetailParkCourseAppealTitle => 'Pedir uma revisão?';
 
   @override
@@ -51085,4 +51190,80 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksLegendWalkIn => 'Caminhada até a largada';
+
+  @override
+  String get racesSubmitRaceDescription =>
+      'Uma prova que ainda não está na lista';
+
+  @override
+  String get nearYouTitle => 'Perto de você';
+
+  @override
+  String get nearYouWeekTitle => 'Esta semana perto de você';
+
+  @override
+  String get nearYouSeeMap => 'Ver o mapa';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'Perto de $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'Perto da sua localização';
+
+  @override
+  String get nearYouNearLastMap => 'Perto do último local que você viu no mapa';
+
+  @override
+  String get nearYouNearLastRun => 'Perto de onde começou sua última corrida';
+
+  @override
+  String get nearYouKindClub => 'Clube';
+
+  @override
+  String get nearYouKindRace => 'Prova';
+
+  @override
+  String get nearYouKindParkCourse => 'Percurso de parque';
+
+  @override
+  String get nearYouKindRoute => 'Rota';
+
+  @override
+  String get nearYouChange => 'Alterar';
+
+  @override
+  String get nearYouAskBody =>
+      'Veja corridas, clubes, provas e percursos perto de você. Sua localização é usada para buscar e não é salva.';
+
+  @override
+  String get nearYouUseLocation => 'Usar minha localização';
+
+  @override
+  String get nearYouTypePlace => 'Digitar um lugar';
+
+  @override
+  String get nearYouPlaceHint => 'Cidade ou localidade';
+
+  @override
+  String get nearYouPlaceNotFound => 'Não foi possível encontrar esse lugar.';
+
+  @override
+  String get nearYouLocationUnavailable =>
+      'Não foi possível obter sua localização.';
+
+  @override
+  String get nearYouRunAnyTime => 'corra quando quiser';
+
+  @override
+  String get nearYouError =>
+      'Não foi possível carregar o que há perto de você.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Ainda não há nada perto de você. Veja do que você pode participar de qualquer lugar.';
+
+  @override
+  String get nearYouStartClub => 'Criar um clube';
 }

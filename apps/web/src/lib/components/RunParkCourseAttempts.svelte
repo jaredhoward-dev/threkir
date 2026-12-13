@@ -16,13 +16,45 @@
 		/// or change the run's activity type. Absent, the notes offer nothing.
 		onappeal?: (effortId: string, label: string) => void;
 		onactivity?: () => void;
+		/// The sentence asking the owner of a private run to show its counted
+		/// course time on the board (`boardPromptTime`, issue #1588); null for
+		/// no prompt. Make public opens the page's own confirm.
+		boardPrompt?: string | null;
+		onmakepublic?: () => void;
+		ondismissprompt?: () => void;
 	}
-	let { attempts, notes = [], appealed = new Set(), onappeal, onactivity }: Props = $props();
+	let {
+		attempts,
+		notes = [],
+		appealed = new Set(),
+		onappeal,
+		onactivity,
+		boardPrompt = null,
+		onmakepublic,
+		ondismissprompt,
+	}: Props = $props();
 
 	const cards = $derived(
 		attempts.map((a) => ({ id: a.parkCourseId, ...attemptCard(a, getUnit(), currentLocale(), m) })),
 	);
 </script>
+
+{#if boardPrompt && onmakepublic && ondismissprompt}
+	<section class="attempts" aria-labelledby="run-board-prompt-heading" data-testid="run-board-prompt">
+		<div class="note">
+			<h3 id="run-board-prompt-heading" class="prompt-title">{m('runDetail.boardPromptTitle')}</h3>
+			<span>{boardPrompt}</span>
+			<div class="prompt-actions">
+				<button type="button" class="btn btn-primary btn-sm fix" onclick={onmakepublic} data-testid="run-board-prompt-make-public"
+					>{m('runDetail.makePublic')}</button
+				>
+				<button type="button" class="btn btn-secondary btn-sm fix" onclick={ondismissprompt} data-testid="run-board-prompt-dismiss"
+					>{m('runDetail.boardPromptNotNow')}</button
+				>
+			</div>
+		</div>
+	</section>
+{/if}
 
 {#if notes.length > 0}
 	<section class="attempts" aria-labelledby="park-course-standing-heading" data-testid="run-park-course-standing">
@@ -128,6 +160,16 @@
 	}
 	.fix {
 		min-height: 44px;
+	}
+	.prompt-title {
+		margin: 0;
+		font-size: 1rem;
+		color: var(--color-text);
+	}
+	.prompt-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
 	}
 	.requested {
 		font-size: 0.85rem;

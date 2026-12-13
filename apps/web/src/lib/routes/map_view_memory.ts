@@ -29,6 +29,10 @@ export const REMEMBERED_MIN_ZOOM = 4;
 
 export const EXPLORE_ROUTES_VIEW_KEY = 'explore_routes_last_view';
 
+/// The Explore map's remembered view, which the Near you section also reads
+/// as the best place it knows before the reader names one.
+export const EXPLORE_MAP_VIEW_KEY = 'explore_map_last_view';
+
 export function encodeMapView(v: MapView): string {
 	return `${v.lat},${v.lng},${v.zoom}`;
 }

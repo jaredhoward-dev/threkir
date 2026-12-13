@@ -11320,6 +11320,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reportTitleGroupInvite => 'グループへの招待を報告';
 
   @override
+  String get reportTitleEvent => 'イベントを報告';
+
+  @override
   String get reportTitleContent => 'コンテンツを報告';
 
   @override
@@ -23047,6 +23050,17 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailParkCourseAppealAction => '確認を依頼する';
 
   @override
+  String get runDetailBoardPromptTitle => 'このランをランキングに表示しますか？';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'このランは非公開のため、$courseの$timeのタイムは他の人には表示されません。公開すると、ランとそのトラックを誰でも見られるようになります。プライバシーゾーン内の部分は表示されません。';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => '後で';
+
+  @override
   String get runDetailParkCourseAppealTitle => '確認を依頼しますか？';
 
   @override
@@ -23765,4 +23779,75 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'スタートまで歩く道';
+
+  @override
+  String get racesSubmitRaceDescription => 'まだ一覧にないレース';
+
+  @override
+  String get nearYouTitle => '近くの情報';
+
+  @override
+  String get nearYouWeekTitle => '今週の近くの情報';
+
+  @override
+  String get nearYouSeeMap => '地図を見る';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return '$placeの近く';
+  }
+
+  @override
+  String get nearYouNearHere => '現在地の近く';
+
+  @override
+  String get nearYouNearLastMap => '最後に見た地図の場所の近く';
+
+  @override
+  String get nearYouNearLastRun => '前回のランのスタート地点の近く';
+
+  @override
+  String get nearYouKindClub => 'クラブ';
+
+  @override
+  String get nearYouKindRace => 'レース';
+
+  @override
+  String get nearYouKindParkCourse => '公園コース';
+
+  @override
+  String get nearYouKindRoute => 'ルート';
+
+  @override
+  String get nearYouChange => '変更';
+
+  @override
+  String get nearYouAskBody => '近くのラン、クラブ、レース、コースを表示します。位置情報は検索に使用され、保存されません。';
+
+  @override
+  String get nearYouUseLocation => '現在地を使用';
+
+  @override
+  String get nearYouTypePlace => '場所を入力';
+
+  @override
+  String get nearYouPlaceHint => '市区町村';
+
+  @override
+  String get nearYouPlaceNotFound => 'その場所は見つかりませんでした。';
+
+  @override
+  String get nearYouLocationUnavailable => '現在地を取得できませんでした。';
+
+  @override
+  String get nearYouRunAnyTime => 'いつでも走れる';
+
+  @override
+  String get nearYouError => '近くの情報を読み込めませんでした。';
+
+  @override
+  String get nearYouFallbackBody => '近くにはまだ何もありません。どこからでも参加できるものはこちらです。';
+
+  @override
+  String get nearYouStartClub => 'クラブを作成';
 }

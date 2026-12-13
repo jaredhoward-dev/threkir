@@ -61,4 +61,32 @@ void main() {
     );
     expect(place, isNull);
   });
+
+  test('each rung names itself as the source', () async {
+    SharedPreferences.setMockInitialValues({key: '37.5,-77.4,12'});
+    final view = await bestKnownPlaceWithSource(
+      memory: const MapViewMemory(key),
+      quietFix: () => Stream.value(_fix(51.5, -0.1)),
+    );
+    expect(view, (
+      place: (lat: 37.5, lng: -77.4),
+      source: KnownPlaceSource.mapView,
+    ));
+    SharedPreferences.setMockInitialValues({});
+    final fix = await bestKnownPlaceWithSource(
+      memory: const MapViewMemory(key),
+      quietFix: () => Stream.value(_fix(51.5, -0.1)),
+      runStart: () => const LatLng(40.7, -74.0),
+    );
+    expect(fix?.source, KnownPlaceSource.fix);
+    final run = await bestKnownPlaceWithSource(
+      memory: const MapViewMemory(key),
+      quietFix: () => const Stream.empty(),
+      runStart: () => const LatLng(40.7, -74.0),
+    );
+    expect(run, (
+      place: (lat: 40.7, lng: -74.0),
+      source: KnownPlaceSource.runStart,
+    ));
+  });
 }

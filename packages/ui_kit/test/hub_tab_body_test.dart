@@ -728,7 +728,7 @@ void main() {
       expect(menuButton, findsOneWidget);
     });
 
-    testWidgets('one entry is a labelled button under the controls, with no ⋮',
+    testWidgets('one entry goes behind the ⋮ too, as every tab\'s do',
         (tester) async {
       var added = 0;
       await tester.pumpWidget(MaterialApp(
@@ -742,15 +742,16 @@ void main() {
       ));
       await tester.pump();
       await tester.pump();
-      expect(menuButton, findsNothing);
       expect(
         find.descendant(
-          of: find.byType(OutlinedButton),
-          matching: find.text('Add a race'),
-        ),
+            of: find.byKey(const Key('hub-bar')), matching: menuButton),
         findsOneWidget,
       );
-      await tester.tap(find.byKey(const Key('item-Add a race')));
+      expect(find.byType(OutlinedButton), findsNothing);
+      await tester.tap(menuButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Add a race'));
+      await tester.pumpAndSettle();
       expect(added, 1);
     });
 
@@ -784,7 +785,7 @@ void main() {
       expect((added, imported), (1, 1));
     });
 
-    testWidgets('on its own, one entry is a button too',
+    testWidgets('on its own, one entry is the app bar\'s ⋮ too',
         (tester) async {
       var imported = 0;
       await tester.pumpWidget(MaterialApp(
@@ -796,9 +797,13 @@ void main() {
       ));
       expect(
         find.descendant(of: find.byType(AppBar), matching: menuButton),
-        findsNothing,
+        findsOneWidget,
       );
-      await tester.tap(find.byKey(const Key('item-Import')));
+      expect(find.byType(OutlinedButton), findsNothing);
+      await tester.tap(menuButton);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Import'));
+      await tester.pumpAndSettle();
       expect(imported, 1);
     });
 

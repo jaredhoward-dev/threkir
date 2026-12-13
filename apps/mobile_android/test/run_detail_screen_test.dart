@@ -279,6 +279,37 @@ class _VisibilityApi extends _MakePrivateApi {
   }
 }
 
+/// A private run that holds one park course time the boards count, so run
+/// detail's "Show this run on the board?" prompt can be driven.
+class _BoardPromptApi extends _VisibilityApi {
+  @override
+  Future<List<ParkCourseAttempt>> fetchParkCourseAttempts(String runId) async =>
+      const [];
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchRunParkCourseTimes(
+    String runId,
+  ) async => [
+    {
+      'effort_id': 'effort-1',
+      'course_name': 'Beaver Lake Trail',
+      'course_slug': 'beaver-lake-trail',
+      'park_name': 'Pocahontas State Park',
+      'park_slug': 'pocahontas',
+      'region_code': 'US-VA',
+      'time_seconds': 1302,
+      'season': 2026,
+      'season_rank': null,
+      'month': 11,
+      'month_rank': null,
+      'state': 'ok',
+      'state_reason': null,
+      'counts_on_boards': true,
+      'appeal_status': null,
+    },
+  ];
+}
+
 /// Signed-in fake that records requestDistanceRecompute calls and throws
 /// [error] when set, so each refusal's banner can be driven without a
 /// backend. The track fetch answers empty so a `track_url` run never reaches
@@ -1146,6 +1177,82 @@ void main() {
         );
         expect(_sharePlatform.calls, isEmpty);
         await tester.pump(const Duration(seconds: 4));
+        await _dropTree(tester);
+      });
+
+      testWidgets('the board prompt makes the run public through the same '
+          'consent, then goes away', (tester) async {
+        final api = _BoardPromptApi();
+        await pumpVisibility(tester, api);
+        final prompt = find.byKey(const Key('run-board-prompt'));
+        await pumpUntil(
+          tester,
+          () => prompt.evaluate().isNotEmpty,
+          describe: 'the board prompt',
+        );
+        final makePublic =
+            find.byKey(const Key('run-board-prompt-make-public'));
+        await tester.ensureVisible(makePublic);
+        await tester.pump();
+
+        await tapAsync(tester, makePublic);
+        await pumpUntil(
+          tester,
+          () => consentConfirm.evaluate().isNotEmpty,
+          describe: 'the make-public consent',
+        );
+        expect(api.publicCalls, 0);
+
+        await tapAsync(tester, consentConfirm);
+        await pumpUntil(
+          tester,
+          () => api.publicCalls == 1,
+          describe: 'makeRunPublic being called',
+        );
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(prompt, findsNothing);
+        expect(_sharePlatform.calls, isEmpty);
+        await tester.pump(const Duration(seconds: 4));
+        await _dropTree(tester);
+      });
+
+      testWidgets('Not now on the board prompt hides it, keeps the run '
+          'private and is remembered for that run', (tester) async {
+        final api = _BoardPromptApi();
+        await pumpVisibility(tester, api);
+        final prompt = find.byKey(const Key('run-board-prompt'));
+        await pumpUntil(
+          tester,
+          () => prompt.evaluate().isNotEmpty,
+          describe: 'the board prompt',
+        );
+        final notNow = find.byKey(const Key('run-board-prompt-dismiss'));
+        await tester.ensureVisible(notNow);
+        await tester.pump();
+
+        await tapAsync(tester, notNow);
+        await pumpUntil(
+          tester,
+          () => prompt.evaluate().isEmpty,
+          describe: 'the board prompt going away',
+        );
+        expect(api.publicCalls, 0);
+        expect(find.byKey(const ValueKey('share-confirm-dialog')), findsNothing);
+        final stored = (await SharedPreferences.getInstance())
+            .getStringList('board_prompt_dismissed_runs');
+        expect(stored, hasLength(1));
+        await _dropTree(tester);
+      });
+
+      testWidgets('a public run shows no board prompt', (tester) async {
+        final api = _BoardPromptApi()..isPublic = true;
+        await pumpVisibility(tester, api);
+        await tester.pump(const Duration(milliseconds: 300));
+        expect(
+          find.bySemanticsLabel('Public. Make this run private'),
+          findsOneWidget,
+        );
+        expect(find.byKey(const Key('run-board-prompt')), findsNothing);
         await _dropTree(tester);
       });
 

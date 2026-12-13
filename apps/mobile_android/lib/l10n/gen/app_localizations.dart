@@ -18874,6 +18874,12 @@ abstract class AppLocalizations {
   /// **'Report group invitation'**
   String get reportTitleGroupInvite;
 
+  /// Report sheet title when reporting a club event, and the label of the Report action on the event screen
+  ///
+  /// In en, this message translates to:
+  /// **'Report event'**
+  String get reportTitleEvent;
+
   /// Report sheet title fallback for generic content
   ///
   /// In en, this message translates to:
@@ -38310,6 +38316,24 @@ abstract class AppLocalizations {
   /// **'Ask for a review'**
   String get runDetailParkCourseAppealAction;
 
+  /// Run detail: heading of the prompt asking the owner of a private run to show its park course time on the board
+  ///
+  /// In en, this message translates to:
+  /// **'Show this run on the board?'**
+  String get runDetailBoardPromptTitle;
+
+  /// Run detail: the sentence under the board prompt; time is the course time, course the course name
+  ///
+  /// In en, this message translates to:
+  /// **'Other runners cannot see your {time} on {course} because this run is private. Making it public shows the run and its track to anyone, with your privacy zones cut out.'**
+  String runDetailBoardPromptBody(String course, String time);
+
+  /// Run detail: dismisses the board prompt for this run
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get runDetailBoardPromptNotNow;
+
   /// Title of the dialog asking for a review of an off-board park course time
   ///
   /// In en, this message translates to:
@@ -39611,6 +39635,144 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Walk to the start'**
   String get parksLegendWalkIn;
+
+  /// Menu row description under Add a race on the Races & courses tab
+  ///
+  /// In en, this message translates to:
+  /// **'A race that is not listed here yet'**
+  String get racesSubmitRaceDescription;
+
+  /// Heading of the Near you section on a new runner's Home and the Social feed's no-follows state: events, clubs, races, park courses and routes close to the runner. Web twin nearYou.title
+  ///
+  /// In en, this message translates to:
+  /// **'Near you'**
+  String get nearYouTitle;
+
+  /// Heading of the one self-hiding row on an established runner's Home: the single club event or race close to the runner in the next seven days. Web twin nearYou.weekTitle
+  ///
+  /// In en, this message translates to:
+  /// **'This week near you'**
+  String get nearYouWeekTitle;
+
+  /// Near you section header action that opens the Explore map. Web twin nearYou.seeMap
+  ///
+  /// In en, this message translates to:
+  /// **'See the map'**
+  String get nearYouSeeMap;
+
+  /// Near you section — the line under the heading naming the typed place the rows were looked up around. Web twin nearYou.nearPlace
+  ///
+  /// In en, this message translates to:
+  /// **'Near {place}'**
+  String nearYouNearPlace(String place);
+
+  /// Near you section — the line under the heading when the rows were looked up around the device's position. Web twin nearYou.nearHere
+  ///
+  /// In en, this message translates to:
+  /// **'Near your location'**
+  String get nearYouNearHere;
+
+  /// Near you section — the line under the heading when the rows were looked up around the place the runner last left the Explore map. Web twin nearYou.nearLastMap
+  ///
+  /// In en, this message translates to:
+  /// **'Near where you last looked on the map'**
+  String get nearYouNearLastMap;
+
+  /// Near you section — the line under the heading when the rows were looked up around the start of the runner's newest run. Mobile only; web has no such source
+  ///
+  /// In en, this message translates to:
+  /// **'Near where your last run started'**
+  String get nearYouNearLastRun;
+
+  /// Near you section — the kind label that opens a club row's meta line. Web twin nearYou.kindClub
+  ///
+  /// In en, this message translates to:
+  /// **'Club'**
+  String get nearYouKindClub;
+
+  /// Near you section — the kind label that opens a race row's meta line. Web twin nearYou.kindRace
+  ///
+  /// In en, this message translates to:
+  /// **'Race'**
+  String get nearYouKindRace;
+
+  /// Near you section — the kind label that opens a park course row's meta line. Web twin nearYou.kindParkCourse
+  ///
+  /// In en, this message translates to:
+  /// **'Park course'**
+  String get nearYouKindParkCourse;
+
+  /// Near you section — the kind label that opens a route row's meta line. Web twin nearYou.kindRoute
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get nearYouKindRoute;
+
+  /// Near you section — button beside the place line that lets the runner type another place
+  ///
+  /// In en, this message translates to:
+  /// **'Change'**
+  String get nearYouChange;
+
+  /// Near you section — body of the card shown when the app knows no place yet, above the Use my location and Type a place buttons. The second sentence is a privacy promise: the position is sent to look things up and is not stored
+  ///
+  /// In en, this message translates to:
+  /// **'See runs, clubs, races and courses close to you. Your location is used to look and is not saved.'**
+  String get nearYouAskBody;
+
+  /// Near you section — filled button that asks for the device's location (this may raise the system permission prompt)
+  ///
+  /// In en, this message translates to:
+  /// **'Use my location'**
+  String get nearYouUseLocation;
+
+  /// Near you section — outlined button that opens a field to type a town or city instead of sharing location
+  ///
+  /// In en, this message translates to:
+  /// **'Type a place'**
+  String get nearYouTypePlace;
+
+  /// Near you section — hint inside the type-a-place field
+  ///
+  /// In en, this message translates to:
+  /// **'Town or city'**
+  String get nearYouPlaceHint;
+
+  /// Near you section — shown under the type-a-place field when the typed text matched no place
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find that place.'**
+  String get nearYouPlaceNotFound;
+
+  /// Near you section — shown in the ask card when Use my location was tapped and no position could be read (permission refused, location off, no fix)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t get your location.'**
+  String get nearYouLocationUnavailable;
+
+  /// Near you section — middle part of a park course row's meta line, lowercase because it sits between dot separators: the course has no start time
+  ///
+  /// In en, this message translates to:
+  /// **'run any time'**
+  String get nearYouRunAnyTime;
+
+  /// Near you section — shown with a Retry button when the read failed (offline, server error)
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t load what is near you.'**
+  String get nearYouError;
+
+  /// Near you section — shown above links to challenges, training plans, starting a club and adding a race when nothing is within 200 km of the runner
+  ///
+  /// In en, this message translates to:
+  /// **'Nothing near you yet. Here is what you can join from anywhere.'**
+  String get nearYouFallbackBody;
+
+  /// Near you section fallback — row that opens the new-club form
+  ///
+  /// In en, this message translates to:
+  /// **'Start a club'**
+  String get nearYouStartClub;
 }
 
 class _AppLocalizationsDelegate

@@ -1800,6 +1800,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
             if (mounted) setState(() => _parkCourseRefresh++);
           },
           onChangeActivityType: _changeActivityType,
+          isPrivate: _visibility == AudienceLevel.private,
+          boardPromptDismissed: widget.preferences.boardPromptDismissed(run.id),
+          onMakePublic: _makePublicFromControl,
+          onDismissBoardPrompt: _dismissBoardPrompt,
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: 16),
@@ -3250,6 +3254,17 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       _visibilityBusy = false;
       if (mounted) setState(() {});
     }
+  }
+
+  /// "Not now" on the board prompt (decisions § 2973). L4: a failed write
+  /// leaves the prompt up and nothing else.
+  Future<void> _dismissBoardPrompt() async {
+    try {
+      await widget.preferences.dismissBoardPrompt(run.id);
+    } catch (e) {
+      debugPrint('board prompt dismissal not saved: $e');
+    }
+    if (mounted) setState(() {});
   }
 
   /// Make public from the chip or the overflow menu. Unlike Share link it

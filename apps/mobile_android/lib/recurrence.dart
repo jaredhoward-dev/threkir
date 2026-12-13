@@ -74,6 +74,25 @@ class _NamedZone implements _Zone {
   int offset(int ms) => location.timeZone(ms).offset.inMilliseconds;
 }
 
+/// [instant] as the wall clock of [zone] (an IANA name; null is the device's
+/// zone), carried in a UTC [DateTime] so a formatter prints the zone's own
+/// weekday and time.
+DateTime wallTimeInZone(DateTime instant, String? zone) {
+  final ms = instant.millisecondsSinceEpoch;
+  return DateTime.fromMillisecondsSinceEpoch(
+      ms + _eventZone(zone).offset(ms),
+      isUtc: true);
+}
+
+/// As [wallTimeInZone], except a [zone] the tz database does not know reads
+/// in the device's zone, as web's `Intl` does for a display time. Series
+/// expansion keeps UTC for such a name (see [_eventZone]).
+DateTime wallTimeInZoneOrLocal(DateTime instant, String? zone) =>
+    wallTimeInZone(instant, _isNamedZone(zone) ? zone : null);
+
+bool _isNamedZone(String? name) =>
+    name != null && (name == 'UTC' || _eventZone(name) is _NamedZone);
+
 const _day = 86400000;
 
 var _tzReady = false;

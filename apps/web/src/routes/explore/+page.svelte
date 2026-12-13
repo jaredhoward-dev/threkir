@@ -39,6 +39,7 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import type { PublicRouteSummary } from '#lib/routes/route_list_columns.ts';
 	import { searchPlaces, type PlaceSearchResult } from '#lib/routes/geocoding.ts';
+	import { EXPLORE_MAP_VIEW_KEY } from '#lib/routes/map_view_memory.ts';
 	import { ParkCourseRouteLookup } from '#lib/parks/park_course_routes.svelte.ts';
 	import { parkMarkerPoint, coursePreviewExtent, pointInView, type MapBounds } from '#lib/parks/park_map.ts';
 	import { regionName, regionSlug } from '#lib/parks/park_courses.ts';
@@ -107,7 +108,7 @@
 	// and offers to build a route there.
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
-	const MEMORY_KEY = 'explore_map_last_view';
+	const MEMORY_KEY = EXPLORE_MAP_VIEW_KEY;
 	const prefersDark = typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
 	const dark = basemapIsDarkFromEnv(PUBLIC_MAPTILER_KEY, prefersDark);
 

@@ -1227,18 +1227,20 @@ class _RunsScreenState extends State<RunsScreen>
 
   /// Adding a run after the fact and importing history are occasional jobs,
   /// and the shell's centre button one row below already records a run, so
-  /// on a run list they are labelled buttons under the controls (issue
-  /// #1561) rather than a FAB over the list.
+  /// on a run list they are behind the hub's ⋮ rather than a FAB over
+  /// the list.
   List<HubMenuItem> _runMenu(AppLocalizations l10n) => [
         HubMenuItem(
           itemKey: const Key('runsMenuAddRun'),
           label: l10n.historyAddPastRun,
+          description: l10n.historyAddPastRunDescription,
           icon: Icons.add,
           onSelected: _openAddRun,
         ),
         HubMenuItem(
           itemKey: const Key('runsMenuImport'),
           label: l10n.dashboardImportRuns,
+          description: l10n.dashboardImportRunsDescription,
           icon: Icons.file_download_outlined,
           onSelected: _openImport,
         ),

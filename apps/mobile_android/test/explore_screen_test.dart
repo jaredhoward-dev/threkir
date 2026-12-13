@@ -280,6 +280,40 @@ class _ShellApi extends _Api {
       const [];
 }
 
+/// [_Api] whose two catalogue reads each wait for the test to let them go,
+/// and fail when told to, so the order they land in is the test's.
+class _CatalogueApi extends _Api {
+  _CatalogueApi({
+    super.parks,
+    super.segments,
+    this.failParks = false,
+    this.failSegments = false,
+  });
+
+  final bool failParks;
+  final bool failSegments;
+  final parksGate = Completer<void>();
+  final segmentsGate = Completer<void>();
+  bool parksAnswered = false;
+  bool segmentsAnswered = false;
+
+  @override
+  Future<List<cm.ParkListing>> fetchParks() async {
+    await parksGate.future;
+    parksAnswered = true;
+    if (failParks) throw StateError('offline');
+    return parks;
+  }
+
+  @override
+  Future<List<cm.GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async {
+    await segmentsGate.future;
+    segmentsAnswered = true;
+    if (failSegments) throw StateError('offline');
+    return segments;
+  }
+}
+
 Future<void> _pump(
   WidgetTester tester,
   ApiClient api, {
@@ -1118,6 +1152,87 @@ void main() {
     await _unmount(tester);
   });
 
+  testWidgets('several matches for a handed search are framed no closer than '
+      'zoom 12, as web frames them', (tester) async {
+    final api = _Api(parks: [
+      _park('p1', 'Alpha Park'),
+      _park('p2', 'Alpha Woods', lat: 30.0004, lng: 10.0004),
+      _park('p3', 'Bravo Park', lng: 100),
+    ]);
+    await _pump(tester, api, layers: const [MapLayerId.parks], query: 'alpha');
+    await _settle(tester, _count(2), 'both parks the search names');
+    final map = _mapOf(tester);
+    expect(map.camera.zoom, 12);
+    expect(map.camera.center.longitude, closeTo(10.0002, 0.01));
+    await _unmount(tester);
+  });
+
+  testWidgets('a handed search still gets its answer when the parks read '
+      'fails after the segments have loaded', (tester) async {
+    final api = _CatalogueApi(
+      failParks: true,
+      segments: [
+        _segment('s1', 'Alpha Climb', 20),
+        _segment('s2', 'Alpha Dash', 22),
+        _segment('s3', 'Bravo Climb', 100),
+      ],
+    );
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks, MapLayerId.segments],
+        query: 'alpha',
+        stored: const {kExploreViewKey: '30.0,-45.0,9.0'});
+    final map = _mapOf(tester);
+    await pumpUntil(tester, () => map.camera.zoom == 9,
+        describe: 'the kept view');
+
+    api.segmentsGate.complete();
+    await pumpUntil(tester, () => api.segmentsAnswered,
+        describe: 'the segments read');
+    await tester.pump();
+    expect(map.camera.center.longitude, closeTo(-45, 1e-6),
+        reason: 'the parks are still loading, so the search is not answered');
+
+    api.parksGate.complete();
+    await pumpUntil(tester, () => map.camera.center.longitude > 0,
+        describe: 'the map moving to what the search names');
+    expect(map.camera.center.longitude, closeTo(21, 1));
+    expect(map.camera.center.latitude, closeTo(10, 1));
+    await _unmount(tester);
+  });
+
+  testWidgets('a handed search still gets its answer when the segments read '
+      'fails after the parks have loaded', (tester) async {
+    final api = _CatalogueApi(
+      failSegments: true,
+      parks: [
+        _park('p1', 'Alpha Park'),
+        _park('p2', 'Alpha Woods', lat: 31, lng: 12),
+        _park('p3', 'Bravo Park', lng: 100),
+      ],
+    );
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks, MapLayerId.segments],
+        query: 'alpha',
+        stored: const {kExploreViewKey: '30.0,-45.0,9.0'});
+    final map = _mapOf(tester);
+    await pumpUntil(tester, () => map.camera.zoom == 9,
+        describe: 'the kept view');
+
+    api.parksGate.complete();
+    await pumpUntil(tester, () => api.parksAnswered,
+        describe: 'the parks read');
+    await tester.pump();
+    expect(map.camera.center.longitude, closeTo(-45, 1e-6),
+        reason: 'the segments are still loading, so the search is not answered');
+
+    api.segmentsGate.complete();
+    await pumpUntil(tester, () => map.camera.center.longitude > 0,
+        describe: 'the map moving to what the search names');
+    expect(map.camera.center.longitude, closeTo(11, 0.5));
+    expect(map.camera.center.latitude, closeTo(30.5, 1.5));
+    await _unmount(tester);
+  });
+
   testWidgets('a handed search naming nothing in the catalogues opens on the '
       'kept view, as a map with no search does', (tester) async {
     final api = _Api(parks: [_park('p1', 'Alpha Park')]);
@@ -1346,6 +1461,44 @@ void main() {
     await tester.tap(named);
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('explore-card-p1')), findsOneWidget);
+    await _unmount(tester);
+  });
+
+  testWidgets('with no .env loaded the place search runs keyless, and the '
+      'unreadable key is logged rather than thrown', (tester) async {
+    dotenv.clean();
+    addTearDown(() => dotenv.loadFromString(isOptional: true));
+    final logged = <String>[];
+    final print = debugPrint;
+    debugPrint = (String? message, {int? wrapWidth}) {
+      if (message != null) logged.add(message);
+    };
+    addTearDown(() => debugPrint = print);
+
+    final api = _Api(parks: [_park('p1', 'Beaver Lake Park')]);
+    final asked = <Uri>[];
+    await _pump(tester, api, layers: const [MapLayerId.parks],
+        geocodingFetcher: (url) async {
+      asked.add(url);
+      return '[{"display_name":"Beaver, Utah","lat":"30.001","lon":"60.001"}]';
+    });
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-p1')),
+        'the park on the map');
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('explore-search-field')), 'beaver');
+    await tester.pump(const Duration(milliseconds: 450));
+    await _settle(tester, find.text('Beaver, Utah'), 'the place the search finds');
+    debugPrint = print;
+
+    expect(tester.takeException(), isNull);
+    expect(asked.single.queryParameters.containsKey('key'), isFalse);
+    expect(logged.where((m) => m.contains('MAPTILER_KEY unreadable')),
+        isNotEmpty);
+    Navigator.of(tester.element(find.byKey(const ValueKey('explore-search-field')))).pop();
+    await tester.pumpAndSettle();
     await _unmount(tester);
   });
 }

@@ -49,7 +49,11 @@ test('the fixture waits on the settled hook and map handle the page still expose
 	const page = readFileSync(PAGE, 'utf8');
 	assert.match(page, /__exploreSettled\s*=/);
 	assert.match(page, /__exploreMap\s*=/);
-	assert.match(page, /const MEMORY_KEY = 'explore_map_last_view'/);
+	assert.match(page, /const MEMORY_KEY = EXPLORE_MAP_VIEW_KEY;/);
+	assert.match(
+		readFileSync(join(HERE, '..', '..', 'src', 'lib', 'routes', 'map_view_memory.ts'), 'utf8'),
+		/export const EXPLORE_MAP_VIEW_KEY = 'explore_map_last_view';/,
+	);
 });
 
 test('the camera-move pattern catches the shape that raced', () => {

@@ -27,6 +27,7 @@ const EXPECTED: Record<ReportTargetKind, { label: string; href: string | null }>
 	park_course: { label: 'Park course', href: null },
 	// The evidence is the snapshot on each report; the group is its members'.
 	group_invite: { label: 'Group invitation', href: null },
+	event: { label: 'Event', href: `/events/${PAGE}` },
 	// A flagged board time opens its exclude / restore panel here.
 	segment_effort: { label: 'Board time', href: `/admin/reports?effort=${PAGE}` },
 };

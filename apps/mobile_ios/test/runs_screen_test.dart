@@ -252,8 +252,7 @@ void main() {
     // The shell's centre button, a thumb away, is the one that records; this
     // list's add only ever adds a run that already happened, so it says so.
     // Like importing it is occasional, so neither holds a FAB over the list;
-    // two actions are labelled buttons under the controls, not a ⋮
-    // (issue #1561).
+    // both are behind the ⋮.
     testWidgets('Add past run and Import runs sit behind the ⋮, with no FAB '
         'and no buttons', (tester) async {
       final s = await _makeStores();

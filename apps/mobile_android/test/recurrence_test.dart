@@ -629,4 +629,28 @@ void main() {
       expect(weekdayLabel(Weekday.su, 'en_GB'), 'Sun');
     });
   });
+
+  group('wallTimeInZoneOrLocal', () {
+    final at = DateTime.utc(2026, 12, 19, 13);
+    DateTime deviceWall(DateTime t) {
+      final l = t.toLocal();
+      return DateTime.utc(l.year, l.month, l.day, l.hour, l.minute);
+    }
+
+    test('a known zone reads in that zone', () {
+      expect(wallTimeInZoneOrLocal(at, 'America/New_York'),
+          DateTime.utc(2026, 12, 19, 8));
+      expect(wallTimeInZoneOrLocal(at, 'UTC'), at);
+    });
+
+    test('an unknown or missing zone reads in the device zone', () {
+      expect(wallTimeInZoneOrLocal(at, 'Mars/Olympus_Mons'), deviceWall(at));
+      expect(wallTimeInZoneOrLocal(at, ''), deviceWall(at));
+      expect(wallTimeInZoneOrLocal(at, null), deviceWall(at));
+    });
+
+    test('wallTimeInZone still reads an unknown zone in UTC', () {
+      expect(wallTimeInZone(at, 'Mars/Olympus_Mons'), at);
+    });
+  });
 }

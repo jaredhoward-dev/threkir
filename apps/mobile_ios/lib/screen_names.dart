@@ -27,6 +27,7 @@ final class ScreenName {
   static const challengeDetail = ScreenName._('challenge/detail');
   static const challengeForm = ScreenName._('challenge/form');
   static const challengeInvite = ScreenName._('challenge/invite');
+  static const challenges = ScreenName._('challenges');
   static const clubDetail = ScreenName._('club/detail');
   static const clubForm = ScreenName._('club/form');
   static const clubInvite = ScreenName._('club/invite');

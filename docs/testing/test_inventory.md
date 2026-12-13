@@ -311,7 +311,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 81 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 82 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -632,6 +632,14 @@ The group error sentences (issue #1365 slice 3, decisions § 2468): each `GroupR
 
 "Flag this time" on a park course board entry (issue #1455, decisions § 2634): `canFlagEntry` offers the action to a signed-in runner on another runner's time only; `trimFlagNote` / `flagNoteValid` hold the server's 1-500 character rule after trimming, counted in code points; the dialog keeps Flag time disabled until a note is written, sends it trimmed and closes reporting a send; Cancel sends nothing; one looped declaration runs each refusal (23505 already flagged, P0002 no longer on the board, anything else) and requires its own sentence with the dialog still up. Nine declarations, 11 cases at run time. A flag in flight keeps the dialog up against the scrim and back, and shows the failure that lands after.
 
+### `apps/mobile_android/test/board_prompt_test.dart` — 9 tests
+
+The Dart half of the `board_prompt` parity pair (decisions § 2973), case for case with `parks/board_prompt.test.ts` less its web-only storage key case.
+
+### `apps/mobile_android/test/run_board_prompt_test.dart` — 10 tests
+
+Run detail's "Show this run on the board?" card over an in-file fake `ApiClient` (issue #1588): the card with the course and the time, Make public and Not now each calling the screen once, and no card for a run answered Not now, a run that is not private, a run with no time, a time with an off-board note, a signed-out viewer or a screen with no make-public path; the German strings; and `Preferences.dismissBoardPrompt` kept across a cold start, newest last.
+
 ### `apps/mobile_android/test/run_park_course_attempts_test.dart` — 35 tests
 
 Run detail's park course section over an in-file fake `ApiClient`: the "why no time" attempt cards (stopped short, missed checkpoint, off course, wrong way, GPS gap, mocked location) in the runner's unit, opening the course, and silent while loading, signed out or on a failed read; the off-board notes (issue #1455, decisions § 2629) for an excluded or under-review time and for an `ok` time the server says does not count, worded from the provenance or the activity type. The self-fixes (decisions § 2635): an excluded time's "Ask for a review" keeps Send disabled until a note is written, sends it trimmed through `appealSegmentEffort` and then reads "Review requested"; a ride offers "Change activity type" only with an edit path, offering the on-foot types only and handing back the chosen one; a run already on foot says its times are being checked again and offers nothing; a manual import offers neither; `kOnFootActivityTypes` / `isOnFootActivity` match the boards.
@@ -664,7 +672,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1018 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1023 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1178,6 +1186,10 @@ Who listed a race and where its course came from. `race_source.ts` takes the cat
 
 The signed-in runner's `show_mascot` outside the settings page. The reading rules live in the rune-free `mascot_pref_read.ts` with the user id and the settings cache passed in; `mascot_pref.ts` wires `auth.user?.id`, `peekCachedSettings` and `loadSettings` (pinned by a source-read case). Covers signed out and a cold cache as unknown, a stored true / false and the device override, the server answer winning, a failed read falling back to the cache, peek and load agreeing on one stored value, and storage that throws (a private window) reading as unknown rather than crashing the empty state or rejecting the load.
 
+### `apps/web/src/lib/parks/board_prompt.test.ts` — 10 tests
+
+Run detail's "Show this run on the board?" decision (issue #1588, decisions § 2973), a parity pair with `test/board_prompt_test.dart`: the owner of a private run with counted times is asked about the first one; nobody else, no run with a wider or unknown audience, no run answered Not now, no run without a time, and no run holding a time that is excluded, under review, blocked by the run-level rule or in a state this build does not know; the stored list keeps run ids once each, a dismissed run goes last and the oldest drop past 200. One web-only case pins the per-account storage key.
+
 ### `apps/web/src/lib/parks/park_course_standing.test.ts` — 17 tests
 
 Run detail's off-board notes (issue #1455, decisions § 2629 + § 2635): the provenance-or-activity block, the excluded and under-review sentences with and without a reason, an unknown state left out, the run note after the per-time notes; each excluded or under-review note offers an appeal naming the course and time, the activity note offers the activity change and a provenance note nothing, a run already on foot reads "being checked again" with no action, `ON_FOOT_ACTIVITY_TYPES` / `isOnFootActivity`, and `parkCourseTimesFor` never explains run B with run A's read.
@@ -1606,7 +1618,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,850 declared tests across 727 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,869 declared tests across 732 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3355,6 +3367,10 @@ The park page's picked-course card sends directions where the course page does (
 
 Where the phone's directions buttons to a park course go, outside the course page (issue #1584, decisions § 2937). `ParkPickedCourseCard` alone: from a car park the button reads and is named "Get directions to the car park" and opens the maps link at the car park, with no "Directions to the start" name left; with no car park it reads "Get directions to the trail" and opens the walk's first point; with no walk, or a stored value that is not one, it reads "Directions", is named "Directions to the start" and opens the start line; with the start withheld (a closed course) there is no button, stored walk or not. `ParkCourseMapScreen`: its Directions button reads "Get directions to the car park", "Get directions to the trail" or "Directions" by `directionsEnd`.
 
+### `apps/web/tests-e2e/parks/run-board-prompt.spec.ts` — 5 tests
+
+Run detail's board prompt on a real private run with the `run_park_course_times` answer fulfilled (issue #1588): the prompt names the course and time and Make public flips the run through the share confirm; Cancel keeps it private with the prompt in place; Not now survives a reload; a time with an off-board note and a run that is already public are not asked about.
+
 ### `apps/web/tests-e2e/parks/park-course-real-run.spec.ts` — 1 test
 
 The real Beaver Lake line planted, the fixture's clean run uploaded, the `segment-match` Edge Function called as the job worker calls it; the effort it writes is the board row on the course page, and the share page names no runner.
@@ -3387,13 +3403,13 @@ The `FramedView` latch (4), and the shared whole-view button ([decisions § 2968
 
 Explore's Heat layer on the phone ([decisions § 2966](../architecture/decisions.md) and [decisions § 2970](../architecture/decisions.md), `lib/widgets/explore_heat.dart`, `lib/personal_heat.dart`): the Heat switch and note in Filters and the popular heat read once it is on; signed in, Where you've run reads the runner's tracks once, draws them and gives the count; an empty history is a note; a failed runs read is a note with Retry while the route pins stay drawn, and Retry recovers; signed out with no local track no source is offered and no runs are read; signed out with a run on the device it is offered and drawn without asking the server; the Clubs switch reads the view's clubs once and draws each as a pin with a 48 dp target, a "name, Club" label, the verified glyph and a place in the count; a club pin opens a card with its name, member count and place, Club page and Zoom to it, marks the pin selected, and (hosted in a hub) Back closes the card; Club page opens `ClubDetailScreen` on the club's slug; a club that also has a Club events pin on the same point is one pin whose card lists the events and opens the club page; failed heat and club reads leave the route pin drawn, counted and still opening its card, with no failed note and no club pin. It takes the place of the two heatmap screens' suites, deleted with the screens. iOS twin: `apps/mobile_ios/test/explore_heat_test.dart`, byte-identical.
 
-### `apps/mobile_android/test/explore_screen_test.dart` — 33 tests
+### `apps/mobile_android/test/explore_screen_test.dart` — 37 tests
 
-The phone's Explore map. Since [decisions § 2965](../architecture/decisions.md) it also holds the kept search: an opening query narrowing routes, parks, races and segments by name with accents folded, the bar's clear, a park found by place and by a course's name, the sheet narrowing the map and the search key keeping the text, a pick clearing it, Show all parks sharing the search both ways, and club events by club name or event title. Since [decisions § 2969](../architecture/decisions.md) the search's places (2): places listed after the named hits under the Places heading, the lookup sending only the text and the limit, and a pick moving the camera to the place at zoom 13, clearing the query and leaving the layers drawn; a failed place lookup shown as its own row while a named hit still opens its card. Since [decisions § 2971](../architecture/decisions.md) (5 declarations): a handed search framing its matches over a kept view with a later fix ignored, one match at the pick zoom, no match opening on the kept view, the facets the map opens with, and (one declaration run at 1x and 2x text) the bar's query keeping at least 72 dp at 320 dp beside the icon-only view menu with every control at 48 dp; the existing sheet-search test also checks that a search typed inside Explore leaves the camera where it was. The clear button itself is pinned in `packages/ui_kit/test/map_browse_page_test.dart` (10 tests), which also reads `MapBrowsePage.minSearchWidth` (160). iOS twin byte-identical.
+The phone's Explore map. Since [decisions § 2965](../architecture/decisions.md) it also holds the kept search: an opening query narrowing routes, parks, races and segments by name with accents folded, the bar's clear, a park found by place and by a course's name, the sheet narrowing the map and the search key keeping the text, a pick clearing it, Show all parks sharing the search both ways, and club events by club name or event title. Since [decisions § 2969](../architecture/decisions.md) the search's places (2): places listed after the named hits under the Places heading, the lookup sending only the text and the limit, and a pick moving the camera to the place at zoom 13, clearing the query and leaving the layers drawn; a failed place lookup shown as its own row while a named hit still opens its card. Since [decisions § 2971](../architecture/decisions.md) (5 declarations): a handed search framing its matches over a kept view with a later fix ignored, one match at the pick zoom, no match opening on the kept view, the facets the map opens with, and (one declaration run at 1x and 2x text) the bar's query keeping at least 72 dp at 320 dp beside the icon-only view menu with every control at 48 dp; the existing sheet-search test also checks that a search typed inside Explore leaves the camera where it was. The clear button itself is pinned in `packages/ui_kit/test/map_browse_page_test.dart` (10 tests), which also reads `MapBrowsePage.minSearchWidth` (160). Four cases pin the handed-search fixes of [decisions § 2971](../architecture/decisions.md): several matches are framed no closer than zoom 12 (web's `ParksMap` frame uses the same literal), the search is still answered when the parks read fails after the segments have loaded and when the segments read fails after the parks have, and with no `.env` loaded the place search runs keyless and logs the unreadable key rather than throwing. iOS twin byte-identical.
 
-### `apps/mobile_android/test/explore_search_sheet_test.dart` — 3 tests
+### `apps/mobile_android/test/explore_search_sheet_test.dart` — 4 tests
 
-The Explore search sheet on its own (`showExploreSearch`). Since [decisions § 2969](../architecture/decisions.md) a place lookup that throws leaves the named hits and shows the unavailable row, Try again lists the place, and a picked place closes the sheet and reaches `onPlace`. iOS twin byte-identical.
+The Explore search sheet on its own (`showExploreSearch`). Since [decisions § 2969](../architecture/decisions.md) a place lookup that throws leaves the named hits and shows the unavailable row, Try again lists the place, and a picked place closes the sheet and reaches `onPlace`. A sheet opening on a kept search runs the named search and asks the geocoder nothing until the reader types (decisions § 2971). iOS twin byte-identical.
 
 ### `apps/mobile_android/test/run_detail_map_controls_test.dart` — 2 tests
 
@@ -3406,3 +3422,63 @@ The Dart half of the `park_map` pair, cut to the three functions the phone calls
 ### `apps/mobile_android/test/global_segments_screen_test.dart` — 30 tests
 
 The segments view as a list ([decisions § 2967](../architecture/decisions.md)). Browse (17): the whole catalogue listed by name with each preview and no map; a segment with no stored preview still listed; the search folding accents, reading the place, saying when nothing matches and Clear filters restoring the list; the region filter and its removable chip; the surface filter; the sort; a row opening `GlobalSegmentDetailScreen`; Map pushing `ExploreScreen` with `[MapLayerId.segments]` and the list's search text under `explore/segments_map`; Map carrying the surface filter into Explore (`initialFacets`, [decisions § 2971](../architecture/decisions.md)); no Map action without a `Preferences`; 1,500 segments building only the cards near the screen; the loading skeleton; the failed read's Retry; the view menu at the start of the view row with Map and Park courses at its end, above the search; the two Park courses doors; the signed-out catalogue. The other 13 are `GlobalSegmentDetailScreen`. iOS twin byte-identical.
+
+## Near you on Home and the empty feed (#1596, 2026-12-13)
+
+The Near you section ([decisions § 2974](../architecture/decisions.md)). The Dart files below are mirrored byte for byte under `apps/mobile_ios/test/`.
+
+### `apps/web/src/lib/explore/near_you.test.ts` — 21 tests
+
+The web half of the `near_you` parity pair. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
+
+### `apps/web/src/lib/explore/near_you_narrow.test.ts` — 5 tests
+
+The read boundary of `fetchHappeningNear` (`narrowHappeningNearRows` in `near_you.ts`; `data.ts` cannot be loaded under tsx): a row of an unknown kind is dropped and the rest keep their order; a `details` that is null, absent, a string, a number, a boolean or an array becomes `{}`; an object `details` is copied; null data gives no rows. One source-shape case pins that the RPC is called with the point and `p_radius_m: null` and that an error throws.
+
+### `packages/core_models/test/happening_near_row_test.dart` — 10 tests
+
+`HappeningNearRow.fromRow`: a full row; a `fallback` kind with no `fallback` field is a fallback; the `fallback` field alone marks one; an absent field on a real kind is not; a null name reads as empty; a non-string or unparseable `starts_at` reads as null; a non-map `details` reads as empty; integer `distance_m` and `search_radius_m` widen to doubles; a fallback row's nulls are kept.
+
+### `apps/mobile_android/test/near_you_test.dart` — 17 tests
+
+The Dart half: the same eight `pickNearYouRows` cases, then the same nine `pickThisWeekNearYou` cases as web (below).
+
+### `apps/mobile_android/test/near_you_section_test.dart` — 22 tests
+
+`NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
+
+Two `testWidgets` added in the group "pressing a row lands on its screen" (the first is a loop that runs four cases): a club, route, event and race row each push their detail screen (`ClubDetailScreen`, `PublicRouteScreen`, `EventDetailScreen`, `RaceDetailScreen`) over the mounted section, and a club row with no slug stays on the section.
+
+### `apps/mobile_android/test/today_first_run_test.dart` — 20 tests
+
+Four added in the group "Near you on the runless Home (#1596)": the section sits under the welcome block and asks before it knows a place; it is not shown to a runner with runs; it is not shown without a client to read with; and the block with rows fits a 320 dp phone at 1.5x text.
+
+### `apps/mobile_android/test/feed_screen_test.dart` — 31 tests
+
+Two added: a runner who follows nobody gets Near you under the follow prompt, and one who follows someone with no activity gets no section.
+
+### `packages/api_client/test/happening_near_test.dart` — 3 tests
+
+`ApiClient.fetchHappeningNear`: it posts the point with a null radius (the RPC's default) and types the rows; it types the fallback row, which has no id, point or details; a failed read throws.
+
+### `apps/web/tests-e2e/dashboard/near-you.spec.ts` — 5 tests
+
+The section on a new account's `/dashboard` against the seeded stack. The ask card shows first and geolocation is not called before the press; after Use my location (a Richmond fix) at most five rows show, kinds unique and in order, an event, a club and a park course among them, and every row's link loads. A fix in the South Pacific gives the fallback and no error. `happening_near` answered 500 gives the error with the first-run card still drawn, and Retry recovers. A remembered Explore map view (`EXPLORE_MAP_VIEW_KEY`, Richmond) with no location grant lists rows with no ask card and no geolocation call, and the park course row links under `/parks/us-va/`. An account with runs gets neither the section nor the first-run card.
+
+### `apps/web/tests-e2e/social/feed-near-you.spec.ts` — 2 tests
+
+The Social feed: a runner who follows nobody gets the empty-state block (heading and Find people) and then the section after it in the page, on its ask card; a runner who follows someone with no runs gets "No recent activity" and no section, and still none once that person has a public run and the feed has an entry.
+
+## This week near you on an established Home (#1596, 2026-12-13)
+
+The one self-hiding row for a runner with runs ([decisions § 2975](../architecture/decisions.md)). Its counts are in the headings of the suites above, which it extends; the Dart files are mirrored byte for byte under `apps/mobile_ios/test/`.
+
+`near_you.test.ts` and `near_you_test.dart`, nine `pickThisWeekNearYou` cases each: nothing or only a fallback row gives null; a result with nothing dated (a club, a park course, a route, an event with no start, a race with no date) gives null; the window is today and the six days after it, so day 6 is picked and day 7 is not; an event that has already started, or whose start does not parse, is not picked; the day is counted in the event's own timezone (one instant is day 7 in Auckland and day 6 in Los Angeles); an unknown or missing timezone still counts a mid-window day; a race is picked by its date, and one past the window or already past is not; the earliest day wins, then the nearest, then an event before a race, then the lower id; a row with no id or flagged as a fallback is skipped.
+
+`near_you_section_test.dart`, seven `testWidgets` in the group "This week near you row" for `NearYouWeekRow` with its place, read and clock seams faked: it shows the one dated item under its heading and none of the undated rows; pressing an event opens `EventDetailScreen` and pressing a race opens `RaceDetailScreen`; it builds nothing (no heading, no spinner, no height between its neighbours) when nothing dated falls in the week, when the read fails, with no known place (and never reads), and while the read is in flight, then shows the row once it answers.
+
+`today_first_run_test.dart`, two added: a runner with a saved run gets the row on Today and not the section or the welcome; a runless runner gets the section and no row, on the same read.
+
+### `apps/web/tests-e2e/dashboard/near-you-week.spec.ts` — 6 tests
+
+A seeded runner with runs on `/dashboard`, the place a remembered Explore map view. Against the seeded stack the row shows under the progress summary with its heading, no full section, no geolocation call, and a link that loads. With `happening_near` mocked: a race in two days beats an event in four and links to its page; a read with an event in nine days, a race in thirty and undated rows draws nothing; a 500 draws nothing, no error, and the progress summary still shows. With no known place nothing is read, drawn or asked. A new account with no runs gets the full section and no row.

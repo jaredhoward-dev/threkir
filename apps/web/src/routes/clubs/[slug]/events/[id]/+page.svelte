@@ -93,6 +93,7 @@
 	} from '#lib/core/data.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
+	import ReportDialog from '#lib/components/ReportDialog.svelte';
 	import Modal from '#lib/components/Modal.svelte';
 	import CourseLinesMap from '#lib/components/CourseLinesMap.svelte';
 	import RaceStartModePanel from '#lib/components/RaceStartModePanel.svelte';
@@ -1579,6 +1580,8 @@
 	}
 
 	let myUserId = $derived(auth.user?.id ?? null);
+	let canReportEvent = $derived(myUserId != null && event != null && event.author_id !== myUserId);
+	let showReportDialog = $state(false);
 
 	// Stable per-row key for the leaderboard. Account rows have a unique
 	// user_id per instance; bib-only imported rows (persona #43) have a
@@ -2786,6 +2789,19 @@
 						</button>
 					</div>
 				{/if}
+				{#if canReportEvent}
+					<div class="admin-actions">
+						<button
+							type="button"
+							class="btn-ghost"
+							onclick={() => (showReportDialog = true)}
+							data-testid="report-event"
+						>
+							<span class="material-symbols" aria-hidden="true">flag</span>
+							{m('reportDialog.titleEvent')}
+						</button>
+					</div>
+				{/if}
 			</div>
 		</header>
 
@@ -3641,6 +3657,16 @@
 	danger
 	data-testid="cancel-registration-dialog"
 />
+
+{#if event}
+	<ReportDialog
+		open={showReportDialog}
+		targetKind="event"
+		targetId={event.id}
+		targetLabel={event.title}
+		onclose={() => (showReportDialog = false)}
+	/>
+{/if}
 
 <Modal
 	open={showEditEvent && event != null && club != null}

@@ -73,6 +73,7 @@
 	import LoadRampCard from '#lib/components/LoadRampCard.svelte';
 	import ComebackCard from '#lib/components/ComebackCard.svelte';
 	import DashboardFirstRun from '#lib/components/DashboardFirstRun.svelte';
+	import NearYouWeekRow from '#lib/components/NearYouWeekRow.svelte';
 	import {
 		modalityExplicit,
 		modalityVisible,
@@ -1823,6 +1824,16 @@
 						</span>
 						<span class="material-symbols coach-row-arrow" aria-hidden="true">chevron_right</span>
 					</a>
+				{/if}
+
+				<!-- Last on Home and absent until it has something to show, so it
+				     never pushes the runner's own data down or leaves a gap
+				     (#1596, decisions § 2975). -->
+				{#if hasRuns}
+					<svelte:boundary onerror={(e) => console.warn('[dashboard] This week near you failed', e)}>
+						<NearYouWeekRow />
+						{#snippet failed()}{/snippet}
+					</svelte:boundary>
 				{/if}
 			{/if}
 		{:else if isNewAccount}

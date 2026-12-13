@@ -12147,6 +12147,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get reportTitleGroupInvite => 'Gruppeneinladung melden';
 
   @override
+  String get reportTitleEvent => 'Event melden';
+
+  @override
   String get reportTitleContent => 'Inhalt melden';
 
   @override
@@ -24728,6 +24731,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runDetailParkCourseAppealAction => 'Überprüfung anfragen';
 
   @override
+  String get runDetailBoardPromptTitle =>
+      'Diesen Lauf in der Bestenliste zeigen?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'Andere sehen deine $time auf $course nicht, weil dieser Lauf privat ist. Wenn du ihn öffentlich machst, können alle den Lauf und seine Aufzeichnung sehen. Deine Datenschutzzonen werden ausgeblendet.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Nicht jetzt';
+
+  @override
   String get runDetailParkCourseAppealTitle => 'Überprüfung anfragen?';
 
   @override
@@ -24966,7 +24981,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get exploreNearestRace => 'Nächstes Rennen';
 
   @override
-  String get exploreNearestEvent => 'Nächster Vereinstermin';
+  String get exploreNearestEvent => 'Nächstes Club-Event';
 
   @override
   String get exploreNearestSegment => 'Nächstes Segment';
@@ -25314,11 +25329,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeDetailTransferToClubDescription =>
-      'Einem deiner Vereine übergeben';
+      'Einem deiner Clubs übergeben';
 
   @override
   String get routeDetailManageClubDescription =>
-      'Ändern, welchem Verein sie gehört';
+      'Ändern, welchem Club sie gehört';
 
   @override
   String get runDetailSharePrDescription =>
@@ -25542,4 +25557,80 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Fußweg zum Start';
+
+  @override
+  String get racesSubmitRaceDescription => 'Ein Rennen, das hier noch fehlt';
+
+  @override
+  String get nearYouTitle => 'In deiner Nähe';
+
+  @override
+  String get nearYouWeekTitle => 'Diese Woche in deiner Nähe';
+
+  @override
+  String get nearYouSeeMap => 'Karte ansehen';
+
+  @override
+  String nearYouNearPlace(String place) {
+    return 'In der Nähe von $place';
+  }
+
+  @override
+  String get nearYouNearHere => 'In der Nähe deines Standorts';
+
+  @override
+  String get nearYouNearLastMap => 'In der Nähe deiner letzten Kartenansicht';
+
+  @override
+  String get nearYouNearLastRun =>
+      'In der Nähe des Startpunkts deines letzten Laufs';
+
+  @override
+  String get nearYouKindClub => 'Club';
+
+  @override
+  String get nearYouKindRace => 'Rennen';
+
+  @override
+  String get nearYouKindParkCourse => 'Parkstrecke';
+
+  @override
+  String get nearYouKindRoute => 'Route';
+
+  @override
+  String get nearYouChange => 'Ändern';
+
+  @override
+  String get nearYouAskBody =>
+      'Sieh dir Läufe, Clubs, Rennen und Strecken in deiner Nähe an. Dein Standort wird für die Suche verwendet und nicht gespeichert.';
+
+  @override
+  String get nearYouUseLocation => 'Meinen Standort verwenden';
+
+  @override
+  String get nearYouTypePlace => 'Ort eingeben';
+
+  @override
+  String get nearYouPlaceHint => 'Ort oder Stadt';
+
+  @override
+  String get nearYouPlaceNotFound => 'Dieser Ort wurde nicht gefunden.';
+
+  @override
+  String get nearYouLocationUnavailable =>
+      'Dein Standort konnte nicht ermittelt werden.';
+
+  @override
+  String get nearYouRunAnyTime => 'jederzeit laufen';
+
+  @override
+  String get nearYouError =>
+      'Was in deiner Nähe ist, konnte nicht geladen werden.';
+
+  @override
+  String get nearYouFallbackBody =>
+      'Noch nichts in deiner Nähe. Hier kannst du von überall mitmachen.';
+
+  @override
+  String get nearYouStartClub => 'Club erstellen';
 }

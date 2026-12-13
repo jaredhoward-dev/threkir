@@ -2977,6 +2977,79 @@ void main() {
           reason: '16.09344 km/h is exactly 10 mph — a runner set to miles '
               'must not read the belt in kilometres');
     });
+
+    for (final scale in [1.0, 1.5, 2.0]) {
+      recordingWidgetTest(
+          'on a 360 x 640 phone at ${scale}x text the map control stack, '
+          'lifted over the treadmill card, stays under the top band',
+          (tester) async {
+        // Weak fixes put a strip in the top band and a paired belt puts a
+        // card in the bottom column, so the stack is squeezed from both
+        // ends. Not an approximate grant: that takes the map away. The
+        // first fix is a good one because the stack waits for a position.
+        await pumpWithPairedBelt(tester);
+        await reachRecording(tester);
+        geolocator.emit(_pos(metresEast: 0, secondsFromStart: 0));
+        await tester.pump(const Duration(seconds: 1));
+        for (var i = 1; i < 6; i++) {
+          geolocator.emit(
+              _pos(metresEast: i * 3.0, secondsFromStart: i, accuracy: 2000));
+          await tester.pump(const Duration(seconds: 1));
+        }
+        await tester.pump();
+        tester.takeException();
+        expect(find.text('Weak GPS — distance paused'), findsOneWidget);
+
+        final overflows = <String>[];
+        final reportError = FlutterError.onError;
+        FlutterError.onError = (details) {
+          final text = details.toString();
+          if (text.contains('overflowed')) {
+            overflows.add(text);
+          } else {
+            reportError?.call(details);
+          }
+        };
+        try {
+          tester.view.devicePixelRatio = 3;
+          tester.view.physicalSize = const Size(360, 640) * 3;
+          addTearDown(tester.view.reset);
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          // Fixed frames: each measured height (stats panel, bottom column,
+          // top band) lands a frame after the layout it comes from, and the
+          // stack then slides to its seat.
+          for (var i = 0; i < 8; i++) {
+            await tester.pump(const Duration(milliseconds: 250));
+          }
+        } finally {
+          FlutterError.onError = reportError;
+        }
+
+        expect(find.text('Treadmill mode'), findsOneWidget);
+        final band =
+            tester.getRect(find.byKey(const ValueKey('run-top-overlay')));
+        final stack = tester
+            .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
+        final panel = tester.getRect(find.byType(CollapsiblePanel));
+        if (band.height > 0) {
+          expect(stack.top, greaterThanOrEqualTo(band.bottom),
+              reason: 'the stack (top ${stack.top}) crossed the top band '
+                  '(bottom ${band.bottom}); stats panel top ${panel.top}');
+        }
+        expect(stack.bottom, lessThanOrEqualTo(panel.top));
+        // Below this the stats panel has left no room for a row at all.
+        final room = panel.top - 12 - RunTopOverlay.topInset;
+        if (room >= LiveRunMap.controlStackRow) {
+          for (final key in ['live-run-map-zoom-in', 'live-run-map-zoom-out']) {
+            final size = tester.getSize(find.byKey(ValueKey(key)));
+            expect(size.width, greaterThanOrEqualTo(48), reason: key);
+            expect(size.height, greaterThanOrEqualTo(48), reason: key);
+          }
+        }
+        expect(overflows, isEmpty);
+      });
+    }
   });
 
   group('RunScreen — Stop during a live race is a pause (decisions § 1843)', () {

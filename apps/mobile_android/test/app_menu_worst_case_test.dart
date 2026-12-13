@@ -65,36 +65,4 @@ void main() {
     expect(find.byType(AppMenuRow), findsWidgets);
     expectNoOverflow(tester, 'the open menu');
   });
-
-  worstCaseTestWidgets('Add past run and Import runs as labelled buttons',
-      (tester, locale) async {
-    await tester.pumpWidget(worstCaseApp(
-      locale: locale,
-      home: Builder(
-        builder: (context) {
-          final l10n = AppLocalizations.of(context);
-          return Scaffold(
-            body: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 16),
-              child: LabelledActionButtons(actions: [
-                AppBarAction(
-                  icon: const Icon(Icons.add),
-                  label: l10n.historyAddPastRun,
-                  onPressed: () {},
-                ),
-                AppBarAction(
-                  icon: const Icon(Icons.file_download_outlined),
-                  label: l10n.dashboardImportRuns,
-                  onPressed: () {},
-                ),
-              ]),
-            ),
-          );
-        },
-      ),
-    ));
-    await tester.pump();
-    expect(find.byType(OutlinedButton), findsNWidgets(2));
-    expectNoOverflow(tester, 'the two buttons');
-  });
 }

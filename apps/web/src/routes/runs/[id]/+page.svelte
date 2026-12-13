@@ -106,6 +106,7 @@
 		parkCourseTimesFor,
 		type RunParkCourseTimesRead,
 	} from '#lib/parks/park_course_standing.ts';
+	import { boardPromptTime, dismissBoardPrompt, readDismissedRuns } from '#lib/parks/board_prompt.ts';
 	import type { AchievementTier, ParkCourseAttempt } from '#lib/types.ts';
 	import { lineLat, lineLng, trackLine } from '#lib/runs/track_line.ts';
 	import { computeElevationGain } from '#lib/routes/route_simplify.ts';
@@ -1107,6 +1108,27 @@
 				)
 			: [],
 	);
+	/// "Show this run on the board?" (issue #1588, decisions § 2973): asked of
+	/// the owner of an Only me run whose course times all count, until they
+	/// answer Not now for it. Make public goes through `requestMakePublic`, so
+	/// the privacy-zone confirm is the only way the run becomes public.
+	let boardPromptDismissed = $state<string[]>([]);
+	$effect(() => {
+		const userId = auth.user?.id;
+		boardPromptDismissed = userId ? readDismissedRuns(userId) : [];
+	});
+	const boardPrompt = $derived.by(() => {
+		if (!run) return null;
+		const time = boardPromptTime({
+			owner: parkCourseAttemptsRunId != null,
+			isPrivate: audienceLevel === 'private',
+			dismissed: boardPromptDismissed.includes(run.id),
+			times: parkCourseTimes,
+		});
+		return time
+			? m('runDetail.boardPromptBody', { course: time.course_name, time: formatDuration(time.time_seconds) })
+			: null;
+	});
 	/// L4: the line for a course time that is not there yet (decisions § 2922).
 	/// Owner-only, from what the chips and the attempt cards already read; the
 	/// run the on-view scorer finished for is kept so run A never answers for B.
@@ -2667,6 +2689,11 @@
 			appealed={appealedEfforts}
 			onappeal={(effortId, label) => (appealTarget = { effortId, label })}
 			onactivity={() => (activityDialogOpen = true)}
+			{boardPrompt}
+			onmakepublic={() => void requestMakePublic(false)}
+			ondismissprompt={() => {
+				if (run && auth.user) boardPromptDismissed = dismissBoardPrompt(auth.user.id, run.id);
+			}}
 		/>
 		{#if appealTarget}
 			<ParkCourseAppealDialog

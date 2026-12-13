@@ -8,6 +8,7 @@ import 'package:uuid/uuid.dart';
 
 import 'apple_watch_prefs_bridge.dart';
 import 'audience_level.dart';
+import 'board_prompt.dart';
 import 'column_limits.dart';
 import 'goals.dart';
 import 'l10n/locale_support.dart';
@@ -282,6 +283,12 @@ class Preferences extends ChangeNotifier {
   static const _kUpdatePromptDismissedVersion =
       'update_prompt_dismissed_version';
 
+  // The runs whose "Show this run on the board?" prompt was answered "Not
+  // now" on this device (decisions § 2973), newest last, capped at
+  // kBoardPromptDismissedMax. Device-local: the answer is about a prompt this
+  // phone showed, and a run id names one account's run.
+  static const _kBoardPromptDismissedRuns = 'board_prompt_dismissed_runs';
+
   // Legacy key — a single weekly distance goal in km. Migrated into the
   // richer [goals] list on first launch of the new build, then removed.
   static const _kLegacyWeeklyGoalKm = 'weekly_goal_km';
@@ -477,6 +484,22 @@ class Preferences extends ChangeNotifier {
   Future<void> setUpdatePromptDismissedVersion(String version) async {
     _updatePromptDismissedVersion = version;
     await _prefs.setString(_kUpdatePromptDismissedVersion, version);
+  }
+
+  /// Whether run detail's board prompt was answered "Not now" for [runId] on
+  /// this device (decisions § 2973).
+  bool boardPromptDismissed(String runId) =>
+      parseDismissedRuns(_prefs.getStringList(_kBoardPromptDismissedRuns))
+          .contains(runId);
+
+  Future<void> dismissBoardPrompt(String runId) async {
+    await _prefs.setStringList(
+      _kBoardPromptDismissedRuns,
+      withDismissedRun(
+        parseDismissedRuns(_prefs.getStringList(_kBoardPromptDismissedRuns)),
+        runId,
+      ),
+    );
   }
 
   /// Convenience: should newly-saved runs be marked `is_public=true`?

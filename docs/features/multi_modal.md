@@ -456,6 +456,71 @@ becomes an **action button**, not a tab.
 > Web's record-on-your-phone hint has no counterpart, since this is the phone.
 > `test/today_first_run_test.dart`.
 >
+> **Near you under the first-run block (web + mobile, 2026-12-13, issue #1596,
+> [decisions § 2974](../architecture/decisions.md)):** the first-run state
+> is the welcome first, then a **Near you** list. On web `DashboardFirstRun`
+> mounts `NearYouSection.svelte` below its card, inside a `<svelte:boundary>`
+> so a throw in the section leaves the card standing. On mobile
+> `_WelcomeEmpty` takes the section as its last child: with it the welcome
+> block sits at the top of the page instead of vertically centred, and
+> without an `apiClient` the section is absent and the block stays centred.
+> The section adds no Start of its own, so the block's one primary action is
+> still the only one. It shows only in this state: an account with runs never
+> gets it, and gets the one "This week near you" row below instead.
+>
+> What it shows: up to five rows from `happening_near`
+> ([api_database.md](../backend/api_database.md), 50 km widened once to
+> 200 km), chosen by the `near_you` parity pair's `pickNearYouRows`: the
+> first of each kind in the order event, club, race, park course, route, then
+> the nearest of the rest. Each row has a kind icon, the name, a meta line
+> (an event's club and start on the event's own clock; a club's member count;
+> a race's date and length; "Run any time" for a park course; a route's
+> length; then the distance away) and opens the page that kind already has.
+> A "See the map" link opens Explore.
+>
+> Where it looks: the best place the app already knows (decisions § 2613),
+> never a prompt. Web reads the Explore map's remembered view, then a fix the
+> browser has already granted; mobile calls `bestKnownPlace` (the remembered
+> Explore view, a quiet fix when location is already granted, then the newest
+> run's start). With no known place it shows a card with **Use my location**
+> (the only thing that asks the browser or the OS) and **Type a place**
+> (geocoded; web opens a form, mobile an inline field). A line above the rows
+> names the place with a **Change** action. The centre is only the read's
+> argument: nothing is written to the server and a typed place is not kept.
+>
+> Its other states: a skeleton while loading; an error with Retry (mobile
+> also treats a read with no answer in 20 s as failed); and, when the read
+> returns its fallback row or nothing listable, one sentence plus links to
+> Challenges, Training plans, Start a club and Add a race, so the section is
+> never blank. Web e2e `tests-e2e/dashboard/near-you.spec.ts`; mobile
+> `test/near_you_section_test.dart` and the Near you group in
+> `test/today_first_run_test.dart`.
+>
+> **This week near you, for a runner with runs (web + mobile, 2026-12-13,
+> issue #1596, decisions § 2975):** once the runner has a run, Home carries at
+> most one row from the same read, last on the page under the progress
+> summary and the Coach row, so it never sits above the runner's own data.
+> Web `NearYouWeekRow.svelte`, mounted by `DashboardView.svelte` inside its
+> own `<svelte:boundary>`; mobile `NearYouWeekRow` in
+> `widgets/near_you_section.dart`, the last child of Today's list. The row is
+> the `near_you` pair's `pickThisWeekNearYou`: the club event or race on the
+> earliest of the next seven calendar days, today included, an event's day
+> counted on the event's own clock and a race's date against the device's
+> today; on the same day the nearest, then an event before a race. It uses
+> the full section's row (kind icon, name, meta line) under the heading
+> "This week near you" and opens the same page.
+>
+> It hides itself completely: no heading, skeleton, empty card or error.
+> Nothing is drawn while the read is in flight, when it fails (logged, not
+> shown; mobile gives up after 20 s), when the read holds nothing dated in
+> the window, and when the app knows no place. It never asks for location and
+> has no "Use my location" of its own: web uses a fix the browser has already
+> granted, else the Explore map's remembered view; mobile uses
+> `bestKnownPlace`. Clubs, park courses and routes never fill it. Web e2e
+> `tests-e2e/dashboard/near-you-week.spec.ts`; mobile the "This week near
+> you row" group in `test/near_you_section_test.dart` and two cases in
+> `test/today_first_run_test.dart`.
+>
 > **Status (mobile, run-only polish, 2026-10-04):** Home carries a **Last
 > run** section under the plan card — the Runs list's own `RunListTile`, so
 > it is unit-aware and brings the unsynced / parked markers — tapping into
@@ -601,8 +666,9 @@ user logs**, not a fixed grid. The ordering algorithm:
 > Home exists: `happening_near(lat, lng, radius)` blends club events, clubs,
 > races, park courses and routes around a point with a widen-once fallback,
 > and `/admin/home-metrics` shows the supply behind it
-> (`admin_near_you_supply()`). No Home, Feed or Explore surface reads it yet;
-> the UI waits on the owner's mockups.
+> (`admin_near_you_supply()`). The section that reads it shipped on the
+> first-run Home and under the Social feed's follows-nobody state, web and
+> mobile (decisions § 2974; described under the first-run status above).
 >
 > - **Coach engagement** — `admin_home_coach_engagement_weeks()`: of the users
 >   with a run started in the week, the share with a `user_coach_usage` row
