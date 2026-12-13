@@ -289,6 +289,7 @@ Future<void> _pump(
   Map<String, Object> stored = const {},
   Stream<Position> Function()? quietFixes,
   Size size = const Size(412, 915),
+  MapFacets facets = anyFacets,
   double textScale = 1,
 }) async {
   SharedPreferences.setMockInitialValues(stored);
@@ -307,6 +308,7 @@ Future<void> _pump(
       preferences: prefs,
       initialLayers: layers,
       initialQuery: query,
+      initialFacets: facets,
       locateFn: locateFn,
       onBuildRoute: onBuildRoute,
       quietFixes: quietFixes ?? () => const Stream.empty(),
@@ -337,11 +339,12 @@ String? _barQuery(WidgetTester tester) => tester
     .widget<Text>(find.byKey(const ValueKey('map-browse-query')))
     .data;
 
-cm.GlobalSegmentSummary _segment(String id, String name, double lng) =>
+cm.GlobalSegmentSummary _segment(String id, String name, double lng,
+        {String surface = 'trail'}) =>
     cm.GlobalSegmentSummary(
       id: id,
       name: name,
-      surface: 'trail',
+      surface: surface,
       region: 'Virginia, US',
       distanceM: 900,
       preview: {
@@ -1009,6 +1012,26 @@ void main() {
     await _settle(tester, _count(8), 'every layer whole again');
     expect(_barQuery(tester), 'Search routes, parks and segments…');
     expect(find.byKey(const ValueKey('map-browse-clear')), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets('the facets the map opens with narrow it, and count on Filters',
+      (tester) async {
+    final api = _Api(segments: [
+      _segment('s1', 'Trail Hill', 0),
+      _segment('s2', 'Road Hill', 0.02, surface: 'road'),
+    ]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.segments],
+        facets: const MapFacets(surface: 'trail'));
+    await _settle(tester, _count(1), 'the trail segment');
+    expect(find.byKey(const ValueKey('explore-pin-s1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-s2')), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('explore-filters')),
+            matching: find.text('1')),
+        findsOneWidget);
     await _unmount(tester);
   });
 

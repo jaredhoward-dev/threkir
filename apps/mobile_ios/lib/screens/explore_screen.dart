@@ -237,6 +237,7 @@ class ExploreScreen extends StatefulWidget {
     this.chrome,
     this.initialLayers = defaultLayers,
     this.initialQuery = '',
+    this.initialFacets = anyFacets,
     this.onBuildRoute,
     this.locateFn,
     this.quietFixes = quietPositionFixes,
@@ -258,6 +259,9 @@ class ExploreScreen extends StatefulWidget {
 
   /// The search the map opens narrowed by, as web's `?q=`.
   final String initialQuery;
+
+  /// The facets the map opens narrowed by, as web's `?surface=` and the rest.
+  final MapFacets initialFacets;
 
   /// "Build a route here" on the empty view; absent, the button is not shown.
   final VoidCallback? onBuildRoute;
@@ -286,7 +290,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   final _sheet = DraggableScrollableController();
 
   late List<MapLayerId> _layers = canonicalLayers(widget.initialLayers);
-  MapFacets _facets = anyFacets;
+  late MapFacets _facets = widget.initialFacets;
 
   /// The kept search: every layer shows only what it names.
   late String _query = widget.initialQuery.trim();
@@ -411,7 +415,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final terms = parkSearchTerms(_query);
     final points = [
       for (final i in _catalogueItems)
-        if (_matches(terms, i)) LatLng(i.lat, i.lng),
+        if (_matches(terms, i) &&
+            (i is! ExploreSegmentItem ||
+                _fits(i.segment.distanceM, i.segment.surface)))
+          LatLng(i.lat, i.lng),
     ];
     if (!_parksLoading && !_segmentsLoading) {
       final opening = searchOpening(

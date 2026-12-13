@@ -12,7 +12,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton, PageHeading;
 
 import '../lib/fitness_surface_requests.dart';
-import '../lib/map_browse.dart' show MapLayerId;
+import '../lib/map_browse.dart' show MapFacets, MapLayerId, anyFacets;
 import '../lib/preferences.dart';
 import '../lib/screens/explore_screen.dart';
 import '../lib/screens/global_segments_screen.dart';
@@ -475,12 +475,28 @@ void main() {
       final explore = tester.widget<ExploreScreen>(find.byType(ExploreScreen));
       expect(explore.initialLayers, const [MapLayerId.segments]);
       expect(explore.initialQuery, '');
+      expect(explore.initialFacets, anyFacets);
       expect(explore.chrome, isNull);
       expect(
           ModalRoute.of(tester.element(find.byType(ExploreScreen)))!
               .settings
               .name,
           'explore/segments_map');
+    });
+
+    testWidgets('Map carries the surface filter into Explore, as web\'s link does',
+        (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue),
+          preferences: Preferences());
+      await pickFilter(tester, 'Trail');
+      await tester.tap(find.byTooltip('Map'));
+      await pumpUntil(
+        tester,
+        () => find.byType(ExploreScreen).evaluate().isNotEmpty,
+        describe: 'the Explore map',
+      );
+      final explore = tester.widget<ExploreScreen>(find.byType(ExploreScreen));
+      expect(explore.initialFacets, const MapFacets(surface: 'trail'));
     });
 
     testWidgets('with no preferences to hand the map, there is no Map action',
