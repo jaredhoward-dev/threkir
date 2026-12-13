@@ -60,17 +60,9 @@ const _barsLeft = <String, ({int count, String why})>{
     count: 1,
     why: 'a full-screen map whose place search is the bar title',
   ),
-  'lib/screens/routes_heatmap_screen.dart': (
-    count: 1,
-    why: 'a full-screen map whose place search is the bar title',
-  ),
   'lib/screens/run_glance_map_screen.dart': (
     count: 1,
     why: 'a MapFirstPage, which takes its bar as a slot over the map',
-  ),
-  'lib/screens/run_heatmap_screen.dart': (
-    count: 1,
-    why: 'a full-screen map: the map is the body, with no heading to hold',
   ),
   'lib/widgets/collapsing_tab_host.dart': (
     count: 1,

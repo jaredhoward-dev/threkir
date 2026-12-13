@@ -4092,9 +4092,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get routesPublicRoutes => 'Rotas públicas';
 
   @override
-  String get routesHeatmapTooltip => 'Rotas populares';
-
-  @override
   String get routesSearchHint => 'Pesquisar rotas por nome…';
 
   @override
@@ -5295,23 +5292,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreRoutesDistanceUltraMi => '13 mi+';
 
   @override
-  String get heatmapSearchHint => 'Pesquisar lugares…';
-
-  @override
-  String get heatmapFilters => 'Filtros';
-
-  @override
-  String heatmapRoutesStartHere(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count rotas começam aqui',
-      one: '$count rota começa aqui',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String heatmapRouteCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5334,70 +5314,26 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get heatmapNoRoutesHere => 'Nenhuma rota aqui';
-
-  @override
-  String get heatmapLoadFailed =>
-      'Não foi possível carregar as rotas. Toque para tentar novamente';
-
-  @override
-  String get heatmapNoRoutesHint =>
-      'Nenhuma rota aqui. Mova o mapa ou altere os filtros.';
-
-  @override
-  String heatmapClearKept(int count) {
-    return 'Limpar $count mantida(s)';
-  }
-
-  @override
-  String get heatmapUnpinFromMap => 'Desafixar do mapa';
-
-  @override
-  String get heatmapKeepOnMap => 'Manter no mapa';
-
-  @override
   String get heatmapLocateMe => 'Localizar-me';
-
-  @override
-  String heatmapLocationUnavailable(String error) {
-    return 'Localização indisponível: $error';
-  }
-
-  @override
-  String get heatmapBackToList => 'Voltar à lista';
-
-  @override
-  String get heatmapViewRoute => 'Ver rota';
-
-  @override
-  String get heatmapKept => 'Mantida';
-
-  @override
-  String get heatmapKeep => 'Manter';
 
   @override
   String get heatmapLensShow => 'Mostrar';
 
   @override
-  String get heatmapLensDistance => 'Distância';
+  String get exploreLayerHeat => 'Mapa de calor';
 
   @override
-  String get heatmapLensMap => 'Mapa';
+  String get exploreLayerHeatNote => 'Onde mais se corre';
 
   @override
-  String get heatmapHeatDensity => 'Densidade de calor';
+  String get exploreHeatSource => 'Calor de';
 
   @override
-  String get heatmapUpcomingRaces => 'Próximas provas';
+  String get exploreHeatPopular => 'Percursos públicos de todos';
 
   @override
-  String get heatmapViewRace => 'Ver prova';
-
-  @override
-  String get heatmapRaceFallbackName => 'Prova';
-
-  @override
-  String get heatmapResetFilters => 'Redefinir filtros';
+  String get exploreHeatClubsNote =>
+      'Clubes de corrida públicos, na cor do mapa de calor';
 
   @override
   String get heatmapLensPopular => 'Populares';
@@ -5433,29 +5369,8 @@ class AppLocalizationsPt extends AppLocalizations {
       'Grave ou importe corridas com trajetos de GPS e elas vão aparecer aqui.';
 
   @override
-  String get runHeatmapSignedOutTitle =>
-      'Inicie sessão para ver o seu mapa de calor sincronizado';
-
-  @override
-  String get runHeatmapSignedOutBody =>
-      'As corridas gravadas neste dispositivo aparecem aqui. Inicie sessão para incluir também as suas corridas sincronizadas.';
-
-  @override
   String get runHeatmapErrorTitle =>
       'Não foi possível carregar o seu mapa de calor';
-
-  @override
-  String get runHeatmapErrorBody =>
-      'Algo correu mal ao carregar as suas corridas. Verifique a sua ligação e tente novamente.';
-
-  @override
-  String get runHeatmapRetry => 'Tentar novamente';
-
-  @override
-  String get runHeatmapShowAll => 'Todas as minhas corridas';
-
-  @override
-  String get runHeatmapLegendTitle => 'O seu mapa de calor';
 
   @override
   String runHeatmapLegendSummary(int n) {
@@ -5467,12 +5382,6 @@ class AppLocalizationsPt extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get runHeatmapScaleLess => 'menos';
-
-  @override
-  String get runHeatmapScaleMore => 'mais';
 
   @override
   String get publicRouteFallbackTitle => 'Rota';
@@ -29725,9 +29634,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get routesPublicRoutes => 'Rotas públicas';
 
   @override
-  String get routesHeatmapTooltip => 'Rotas populares';
-
-  @override
   String get routesSearchHint => 'Buscar rotas por nome…';
 
   @override
@@ -30928,23 +30834,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreRoutesDistanceUltraMi => '13 mi+';
 
   @override
-  String get heatmapSearchHint => 'Buscar lugares…';
-
-  @override
-  String get heatmapFilters => 'Filtros';
-
-  @override
-  String heatmapRoutesStartHere(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count rotas começam aqui',
-      one: '$count rota começa aqui',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String heatmapRouteCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -30967,70 +30856,26 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get heatmapNoRoutesHere => 'Nenhuma rota aqui';
-
-  @override
-  String get heatmapLoadFailed =>
-      'Não foi possível carregar as rotas. Toque para tentar novamente';
-
-  @override
-  String get heatmapNoRoutesHint =>
-      'Nenhuma rota aqui. Mova o mapa ou altere os filtros.';
-
-  @override
-  String heatmapClearKept(int count) {
-    return 'Limpar $count mantida(s)';
-  }
-
-  @override
-  String get heatmapUnpinFromMap => 'Desafixar do mapa';
-
-  @override
-  String get heatmapKeepOnMap => 'Manter no mapa';
-
-  @override
   String get heatmapLocateMe => 'Localizar-me';
-
-  @override
-  String heatmapLocationUnavailable(String error) {
-    return 'Localização indisponível: $error';
-  }
-
-  @override
-  String get heatmapBackToList => 'Voltar à lista';
-
-  @override
-  String get heatmapViewRoute => 'Ver rota';
-
-  @override
-  String get heatmapKept => 'Mantida';
-
-  @override
-  String get heatmapKeep => 'Manter';
 
   @override
   String get heatmapLensShow => 'Mostrar';
 
   @override
-  String get heatmapLensDistance => 'Distância';
+  String get exploreLayerHeat => 'Mapa de calor';
 
   @override
-  String get heatmapLensMap => 'Mapa';
+  String get exploreLayerHeatNote => 'Onde mais se corre';
 
   @override
-  String get heatmapHeatDensity => 'Densidade de calor';
+  String get exploreHeatSource => 'Calor de';
 
   @override
-  String get heatmapUpcomingRaces => 'Próximas provas';
+  String get exploreHeatPopular => 'Rotas públicas de todos';
 
   @override
-  String get heatmapViewRace => 'Ver prova';
-
-  @override
-  String get heatmapRaceFallbackName => 'Prova';
-
-  @override
-  String get heatmapResetFilters => 'Redefinir filtros';
+  String get exploreHeatClubsNote =>
+      'Clubes de corrida públicos, na cor do mapa de calor';
 
   @override
   String get heatmapLensPopular => 'Populares';
@@ -31066,29 +30911,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Grave ou importe corridas com trajetos de GPS e elas vão aparecer aqui.';
 
   @override
-  String get runHeatmapSignedOutTitle =>
-      'Entre para ver seu mapa de calor sincronizado';
-
-  @override
-  String get runHeatmapSignedOutBody =>
-      'As corridas gravadas neste dispositivo aparecem aqui. Entre para incluir também suas corridas sincronizadas.';
-
-  @override
   String get runHeatmapErrorTitle =>
       'Não foi possível carregar seu mapa de calor';
-
-  @override
-  String get runHeatmapErrorBody =>
-      'Algo deu errado ao carregar suas corridas. Verifique sua conexão e tente novamente.';
-
-  @override
-  String get runHeatmapRetry => 'Tentar novamente';
-
-  @override
-  String get runHeatmapShowAll => 'Todas as minhas corridas';
-
-  @override
-  String get runHeatmapLegendTitle => 'Seu mapa de calor';
 
   @override
   String runHeatmapLegendSummary(int n) {
@@ -31100,12 +30924,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
     );
     return '$_temp0';
   }
-
-  @override
-  String get runHeatmapScaleLess => 'menos';
-
-  @override
-  String get runHeatmapScaleMore => 'mais';
 
   @override
   String get publicRouteFallbackTitle => 'Rota';

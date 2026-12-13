@@ -4097,9 +4097,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routesPublicRoutes => 'Itinéraires publics';
 
   @override
-  String get routesHeatmapTooltip => 'Itinéraires populaires';
-
-  @override
   String get routesSearchHint => 'Rechercher des itinéraires par nom…';
 
   @override
@@ -5299,23 +5296,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get exploreRoutesDistanceUltraMi => '13 mi+';
 
   @override
-  String get heatmapSearchHint => 'Rechercher des lieux…';
-
-  @override
-  String get heatmapFilters => 'Filtres';
-
-  @override
-  String heatmapRoutesStartHere(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count itinéraires commencent ici',
-      one: '$count itinéraire commence ici',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String heatmapRouteCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5338,70 +5318,26 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get heatmapNoRoutesHere => 'Aucun itinéraire ici';
-
-  @override
-  String get heatmapLoadFailed =>
-      'Impossible de charger les itinéraires. Touchez pour réessayer';
-
-  @override
-  String get heatmapNoRoutesHint =>
-      'Aucun itinéraire ici. Déplacez la carte ou modifiez les filtres.';
-
-  @override
-  String heatmapClearKept(int count) {
-    return 'Effacer $count conservé(s)';
-  }
-
-  @override
-  String get heatmapUnpinFromMap => 'Retirer de la carte';
-
-  @override
-  String get heatmapKeepOnMap => 'Conserver sur la carte';
-
-  @override
   String get heatmapLocateMe => 'Me localiser';
-
-  @override
-  String heatmapLocationUnavailable(String error) {
-    return 'Position indisponible : $error';
-  }
-
-  @override
-  String get heatmapBackToList => 'Retour à la liste';
-
-  @override
-  String get heatmapViewRoute => 'Voir l\'itinéraire';
-
-  @override
-  String get heatmapKept => 'Conservé';
-
-  @override
-  String get heatmapKeep => 'Conserver';
 
   @override
   String get heatmapLensShow => 'Afficher';
 
   @override
-  String get heatmapLensDistance => 'Distance';
+  String get exploreLayerHeat => 'Carte de chaleur';
 
   @override
-  String get heatmapLensMap => 'Carte';
+  String get exploreLayerHeatNote => 'Là où l\'on court le plus';
 
   @override
-  String get heatmapHeatDensity => 'Densité de chaleur';
+  String get exploreHeatSource => 'Chaleur selon';
 
   @override
-  String get heatmapUpcomingRaces => 'Épreuves à venir';
+  String get exploreHeatPopular => 'Les parcours publics de tous';
 
   @override
-  String get heatmapViewRace => 'Voir l\'épreuve';
-
-  @override
-  String get heatmapRaceFallbackName => 'Épreuve';
-
-  @override
-  String get heatmapResetFilters => 'Réinitialiser les filtres';
+  String get exploreHeatClubsNote =>
+      'Les clubs de course publics, à la couleur de la carte de chaleur';
 
   @override
   String get heatmapLensPopular => 'Populaire';
@@ -5437,29 +5373,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Enregistrez ou importez des courses avec des traces GPS et elles s\'illumineront ici.';
 
   @override
-  String get runHeatmapSignedOutTitle =>
-      'Connectez-vous pour voir votre carte de chaleur synchronisée';
-
-  @override
-  String get runHeatmapSignedOutBody =>
-      'Les courses enregistrées sur cet appareil apparaissent ici. Connectez-vous pour inclure aussi vos courses synchronisées.';
-
-  @override
   String get runHeatmapErrorTitle =>
       'Impossible de charger votre carte de chaleur';
-
-  @override
-  String get runHeatmapErrorBody =>
-      'Une erreur s\'est produite lors du chargement de vos courses. Vérifiez votre connexion et réessayez.';
-
-  @override
-  String get runHeatmapRetry => 'Réessayer';
-
-  @override
-  String get runHeatmapShowAll => 'Toutes mes courses';
-
-  @override
-  String get runHeatmapLegendTitle => 'Votre carte de chaleur';
 
   @override
   String runHeatmapLegendSummary(int n) {
@@ -5472,12 +5387,6 @@ class AppLocalizationsFr extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get runHeatmapScaleLess => 'moins';
-
-  @override
-  String get runHeatmapScaleMore => 'plus';
 
   @override
   String get publicRouteFallbackTitle => 'Itinéraire';

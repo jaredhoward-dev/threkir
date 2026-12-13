@@ -6639,12 +6639,6 @@ abstract class AppLocalizations {
   /// **'Public routes'**
   String get routesPublicRoutes;
 
-  /// Tooltip on the standalone-AppBar heatmap action in the routes list
-  ///
-  /// In en, this message translates to:
-  /// **'Popular routes'**
-  String get routesHeatmapTooltip;
-
   /// Placeholder in the routes-list search field
   ///
   /// In en, this message translates to:
@@ -8222,24 +8216,6 @@ abstract class AppLocalizations {
   /// **'13 mi+'**
   String get exploreRoutesDistanceUltraMi;
 
-  /// Placeholder in the heatmap place-search field
-  ///
-  /// In en, this message translates to:
-  /// **'Search places…'**
-  String get heatmapSearchHint;
-
-  /// Tooltip on the heatmap Filters button
-  ///
-  /// In en, this message translates to:
-  /// **'Filters'**
-  String get heatmapFilters;
-
-  /// Header of the cluster sheet listing routes that share a start point
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} route starts here} other{{count} routes start here}}'**
-  String heatmapRoutesStartHere(int count);
-
   /// Route-count text on the heatmap results pill and list header
   ///
   /// In en, this message translates to:
@@ -8252,77 +8228,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} race} other{{count} races}}'**
   String exploreRaceCount(int count);
 
-  /// Pill text shown when no routes are in view on the heatmap
-  ///
-  /// In en, this message translates to:
-  /// **'No routes here'**
-  String get heatmapNoRoutesHere;
-
-  /// Discovery map results pill (and results list) when the routes read failed; tapping retries. Replaces 'No routes here', which was false
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t load routes. Tap to retry'**
-  String get heatmapLoadFailed;
-
-  /// Empty-state shown in the heatmap results list
-  ///
-  /// In en, this message translates to:
-  /// **'No routes here. Pan the map or change the filters.'**
-  String get heatmapNoRoutesHint;
-
-  /// Button to clear the pinned (kept-on-map) routes in the heatmap results list
-  ///
-  /// In en, this message translates to:
-  /// **'Clear {count} kept'**
-  String heatmapClearKept(int count);
-
-  /// Tooltip on the keep-on-map toggle when a heatmap route is pinned
-  ///
-  /// In en, this message translates to:
-  /// **'Unpin from map'**
-  String get heatmapUnpinFromMap;
-
-  /// Tooltip on the keep-on-map toggle when a heatmap route is not pinned
-  ///
-  /// In en, this message translates to:
-  /// **'Keep on map'**
-  String get heatmapKeepOnMap;
-
   /// Tooltip on the heatmap Locate-me FAB
   ///
   /// In en, this message translates to:
   /// **'Locate me'**
   String get heatmapLocateMe;
-
-  /// Banner shown when the heatmap Locate-me FAB can't get a position
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable: {error}'**
-  String heatmapLocationUnavailable(String error);
-
-  /// Tooltip on the close button of the heatmap selection card
-  ///
-  /// In en, this message translates to:
-  /// **'Back to list'**
-  String get heatmapBackToList;
-
-  /// Label on the View-route button in the heatmap selection card
-  ///
-  /// In en, this message translates to:
-  /// **'View route'**
-  String get heatmapViewRoute;
-
-  /// Label on the keep button when a heatmap route is pinned
-  ///
-  /// In en, this message translates to:
-  /// **'Kept'**
-  String get heatmapKept;
-
-  /// Label on the keep button when a heatmap route is not pinned
-  ///
-  /// In en, this message translates to:
-  /// **'Keep'**
-  String get heatmapKeep;
 
   /// Filter-group label for the discovery-lens chips in the heatmap filter sheet
   ///
@@ -8330,47 +8240,35 @@ abstract class AppLocalizations {
   /// **'Show'**
   String get heatmapLensShow;
 
-  /// Filter-group label for the race-distance chips in the heatmap filter sheet
+  /// Explore Filters: name of the Heat layer switch, also in the search bar's layer summary
   ///
   /// In en, this message translates to:
-  /// **'Distance'**
-  String get heatmapLensDistance;
+  /// **'Heat'**
+  String get exploreLayerHeat;
 
-  /// Filter-group label for the map-display chips in the heatmap filter sheet
+  /// Explore Filters: note under the Heat layer switch
   ///
   /// In en, this message translates to:
-  /// **'Map'**
-  String get heatmapLensMap;
+  /// **'Where people run most'**
+  String get exploreLayerHeatNote;
 
-  /// Filter chip toggling the heat-density layer in the heatmap filter sheet
+  /// Explore Filters: heading over the choice of whose heat the Heat layer draws
   ///
   /// In en, this message translates to:
-  /// **'Heat density'**
-  String get heatmapHeatDensity;
+  /// **'Heat from'**
+  String get exploreHeatSource;
 
-  /// Filter chip toggling the upcoming verified race pins (races in the next six months) in the heatmap filter sheet
+  /// Explore Filters: Heat source choice drawing everyone's public routes
   ///
   /// In en, this message translates to:
-  /// **'Upcoming races'**
-  String get heatmapUpcomingRaces;
+  /// **'Everyone\'s public routes'**
+  String get exploreHeatPopular;
 
-  /// Button on a race pin's card on the heatmap that opens the race page
+  /// Explore Filters: note under the Clubs switch of the Heat group
   ///
   /// In en, this message translates to:
-  /// **'View race'**
-  String get heatmapViewRace;
-
-  /// Title shown on a heatmap race pin card when the race has no name
-  ///
-  /// In en, this message translates to:
-  /// **'Race'**
-  String get heatmapRaceFallbackName;
-
-  /// Button to reset all heatmap filters
-  ///
-  /// In en, this message translates to:
-  /// **'Reset filters'**
-  String get heatmapResetFilters;
+  /// **'Public running clubs, in the Heat colour'**
+  String get exploreHeatClubsNote;
 
   /// Discovery-lens label for popular routes on the heatmap
   ///
@@ -8432,65 +8330,17 @@ abstract class AppLocalizations {
   /// **'Record or import runs with GPS tracks and they\'ll light up here.'**
   String get runHeatmapEmptyBody;
 
-  /// Heatmap empty-state title for a signed-out viewer with no local tracks
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to see your synced heatmap'**
-  String get runHeatmapSignedOutTitle;
-
-  /// Heatmap empty-state body for a signed-out viewer — must not claim the user has never run
-  ///
-  /// In en, this message translates to:
-  /// **'Runs recorded on this device show up here. Sign in to include your synced runs too.'**
-  String get runHeatmapSignedOutBody;
-
   /// Error-state title on the personal run-track heatmap when the runs fetch fails
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t load your heatmap'**
   String get runHeatmapErrorTitle;
 
-  /// Error-state body on the personal run-track heatmap when the runs fetch fails
-  ///
-  /// In en, this message translates to:
-  /// **'Something went wrong loading your runs. Check your connection and try again.'**
-  String get runHeatmapErrorBody;
-
-  /// Retry button on the personal run-track heatmap error state
-  ///
-  /// In en, this message translates to:
-  /// **'Try again'**
-  String get runHeatmapRetry;
-
-  /// Button at the foot of the personal run-track heatmap that frames every mapped run again after the reader has panned or zoomed the map
-  ///
-  /// In en, this message translates to:
-  /// **'All my runs'**
-  String get runHeatmapShowAll;
-
-  /// Legend title on the personal run-track heatmap
-  ///
-  /// In en, this message translates to:
-  /// **'Your heatmap'**
-  String get runHeatmapLegendTitle;
-
   /// Heatmap legend: how many runs are drawn
   ///
   /// In en, this message translates to:
   /// **'{n, plural, one{{n} mapped run — brighter where you run most.} other{{n} mapped runs — brighter where you run most.}}'**
   String runHeatmapLegendSummary(int n);
-
-  /// Low end of the colour-scale legend on the personal heatmap
-  ///
-  /// In en, this message translates to:
-  /// **'less'**
-  String get runHeatmapScaleLess;
-
-  /// High end of the colour-scale legend on the personal heatmap
-  ///
-  /// In en, this message translates to:
-  /// **'more'**
-  String get runHeatmapScaleMore;
 
   /// AppBar title for the public route view before the route name loads
   ///

@@ -44,9 +44,6 @@ const _maps = <String, _MapSite>{
       _MapSite(),
   'lib/screens/route_builder_screen.dart::_RouteBuilderScreenState':
       _MapSite(),
-  'lib/screens/routes_heatmap_screen.dart::_RoutesHeatmapScreenState':
-      _MapSite(),
-  'lib/screens/run_heatmap_screen.dart::_RunHeatmapScreenState': _MapSite(),
   'lib/widgets/course_lines_map.dart::CourseLinesMap': _MapSite(
     still: (
       why: "an event's start and finish lines, a 160 dp glance inside the "
@@ -268,8 +265,6 @@ void main() {
       'lib/screens/park_course_map_screen.dart': (locate: true, map: null),
       'lib/screens/park_courses_screen.dart':
           (locate: true, map: 'lib/widgets/park_course_map.dart'),
-      'lib/screens/routes_heatmap_screen.dart': (locate: true, map: null),
-      'lib/screens/run_heatmap_screen.dart': (locate: false, map: null),
       'lib/screens/privacy_zones_screen.dart': (locate: true, map: null),
       'lib/screens/route_builder_screen.dart': (locate: true, map: null),
       'lib/screens/course_lines_map_screen.dart': (locate: false, map: null),
@@ -378,15 +373,7 @@ void main() {
   // past 18 back out to 18 on Zoom in (issue #1558, decisions § 2968).
   test('a zoom button steps through mapZoomStep, never a literal clamp of '
       'its own', () {
-    const owed = <String, String>{
-      'lib/screens/explore_screen.dart': 'moved by the lead after the merge',
-      'lib/screens/global_segments_screen.dart':
-          'moved by the lead after the merge',
-      'lib/screens/routes_heatmap_screen.dart':
-          'moved by the lead after the merge',
-      'lib/screens/run_heatmap_screen.dart':
-          'moved by the lead after the merge',
-    };
+    const owed = <String, String>{};
     final found = <String>{};
     final files = Directory('lib')
         .listSync(recursive: true)

@@ -102,13 +102,11 @@ final class ScreenName {
   static const routeDetail = ScreenName._('route/detail');
   static const publicRoute = ScreenName._('route/public');
   static const roadbook = ScreenName._('route/roadbook');
-  static const routesHeatmap = ScreenName._('routes/heatmap');
   static const addRun = ScreenName._('run/add');
   static const runDetail = ScreenName._('run/detail');
   static const runGlanceMap = ScreenName._('run/glance_map');
   static const publicRun = ScreenName._('run/public');
   static const runs = ScreenName._('runs');
-  static const runHeatmap = ScreenName._('runs/heatmap');
   static const segmentDetail = ScreenName._('segment/detail');
   static const segments = ScreenName._('segments');
   static const sessionDetail = ScreenName._('session/detail');

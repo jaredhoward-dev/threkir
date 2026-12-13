@@ -3470,8 +3470,9 @@ These gate going live, not the code:
 - Mobile: `test/park_courses_screen_test.dart` (incl. both notices).
 - Official label: Playwright `tests-e2e/routes/official-content.spec.ts` (a
   park course route reads "Official Threkir course" in the heatmap results and
-  on the route page); mobile `test/park_course_routes_test.dart` and the park
-  course case in `test/routes_heatmap_screen_test.dart`.
+  on the route page); mobile `test/park_course_routes_test.dart` (the phone's
+  routes heatmap screen, which carried a park course case, is retired onto
+  Explore, decisions § 2966).
 - Collections: pgTAP `park_course_badges_test.sql` (each family, the floors,
   the closed-course rule, the course-update trigger, DNF runs, notifications,
   the challenge metric and its region, `run_park_course_times` and its grants);

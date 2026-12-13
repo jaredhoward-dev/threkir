@@ -5577,9 +5577,6 @@ void main() {
         // The app's sign-in-required state: ui_kit has no sign-in action and
         // this widget is itself the shared one every gated screen uses.
         'sign_in_required_state.dart',
-        // The heatmap's map-overlay message, sized for a card over the map
-        // rather than a surface; not yet moved (follow-up on #1374).
-        'run_heatmap_screen.dart',
       };
       final offenders = <String>[
         for (final f in sources)

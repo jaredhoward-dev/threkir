@@ -724,8 +724,6 @@ void main() {
     expect(find.byKey(const ValueKey('map-layer-races')), findsOneWidget);
     expect(find.text('Upcoming races with a location'), findsOneWidget);
     expect(find.byKey(const ValueKey('map-layer-colour-races')), findsOneWidget);
-    expect(find.byKey(const ValueKey('map-layer-heat')), findsNothing,
-        reason: 'Heat is not drawn here yet, so it has no switch');
     await tester.tap(find.byKey(const ValueKey('map-layer-races')));
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.byKey(const ValueKey('map-layer-races'))))

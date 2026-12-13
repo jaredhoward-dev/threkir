@@ -4037,9 +4037,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routesPublicRoutes => 'Public routes';
 
   @override
-  String get routesHeatmapTooltip => 'Popular routes';
-
-  @override
   String get routesSearchHint => 'Search routes by name…';
 
   @override
@@ -5230,23 +5227,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreRoutesDistanceUltraMi => '13 mi+';
 
   @override
-  String get heatmapSearchHint => 'Search places…';
-
-  @override
-  String get heatmapFilters => 'Filters';
-
-  @override
-  String heatmapRoutesStartHere(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count routes start here',
-      one: '$count route starts here',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String heatmapRouteCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5269,69 +5249,25 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get heatmapNoRoutesHere => 'No routes here';
-
-  @override
-  String get heatmapLoadFailed => 'Couldn\'t load routes. Tap to retry';
-
-  @override
-  String get heatmapNoRoutesHint =>
-      'No routes here. Pan the map or change the filters.';
-
-  @override
-  String heatmapClearKept(int count) {
-    return 'Clear $count kept';
-  }
-
-  @override
-  String get heatmapUnpinFromMap => 'Unpin from map';
-
-  @override
-  String get heatmapKeepOnMap => 'Keep on map';
-
-  @override
   String get heatmapLocateMe => 'Locate me';
-
-  @override
-  String heatmapLocationUnavailable(String error) {
-    return 'Location unavailable: $error';
-  }
-
-  @override
-  String get heatmapBackToList => 'Back to list';
-
-  @override
-  String get heatmapViewRoute => 'View route';
-
-  @override
-  String get heatmapKept => 'Kept';
-
-  @override
-  String get heatmapKeep => 'Keep';
 
   @override
   String get heatmapLensShow => 'Show';
 
   @override
-  String get heatmapLensDistance => 'Distance';
+  String get exploreLayerHeat => 'Heat';
 
   @override
-  String get heatmapLensMap => 'Map';
+  String get exploreLayerHeatNote => 'Where people run most';
 
   @override
-  String get heatmapHeatDensity => 'Heat density';
+  String get exploreHeatSource => 'Heat from';
 
   @override
-  String get heatmapUpcomingRaces => 'Upcoming races';
+  String get exploreHeatPopular => 'Everyone\'s public routes';
 
   @override
-  String get heatmapViewRace => 'View race';
-
-  @override
-  String get heatmapRaceFallbackName => 'Race';
-
-  @override
-  String get heatmapResetFilters => 'Reset filters';
+  String get exploreHeatClubsNote => 'Public running clubs, in the Heat colour';
 
   @override
   String get heatmapLensPopular => 'Popular';
@@ -5367,27 +5303,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Record or import runs with GPS tracks and they\'ll light up here.';
 
   @override
-  String get runHeatmapSignedOutTitle => 'Sign in to see your synced heatmap';
-
-  @override
-  String get runHeatmapSignedOutBody =>
-      'Runs recorded on this device show up here. Sign in to include your synced runs too.';
-
-  @override
   String get runHeatmapErrorTitle => 'Couldn\'t load your heatmap';
-
-  @override
-  String get runHeatmapErrorBody =>
-      'Something went wrong loading your runs. Check your connection and try again.';
-
-  @override
-  String get runHeatmapRetry => 'Try again';
-
-  @override
-  String get runHeatmapShowAll => 'All my runs';
-
-  @override
-  String get runHeatmapLegendTitle => 'Your heatmap';
 
   @override
   String runHeatmapLegendSummary(int n) {
@@ -5399,12 +5315,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get runHeatmapScaleLess => 'less';
-
-  @override
-  String get runHeatmapScaleMore => 'more';
 
   @override
   String get publicRouteFallbackTitle => 'Route';

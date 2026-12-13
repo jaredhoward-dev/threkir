@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show EmptyState, FilterBar, MapControlButton;
+    show EmptyState, FilterBar;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/preferences.dart';
@@ -280,37 +280,20 @@ void main() {
     });
 
     testWidgets(
-        'Explore floats both other maps on its map, beside Near me, when an '
-        'api client is wired, and has none without one', (tester) async {
+        'Explore carries no other-map buttons: the heat maps are the Heat '
+        'layer in its Filters', (tester) async {
       final prefs = await _makePrefs();
       await _pump(tester,
           prefs: prefs, api: _FakeApi(), initialShow: RoutesShow.routes);
       await tester.pump();
-      // The community routes heatmap and the user's own, as labelled map
-      // buttons in plain words, stacked with Near me (decisions § 2610).
-      final routesMap = find.widgetWithText(ElevatedButton, 'Popular routes');
-      final runMap = find.widgetWithText(ElevatedButton, "Where you've run");
-      expect(routesMap, findsOneWidget);
-      expect(runMap, findsOneWidget);
-      final controls = find.byKey(const ValueKey('map-first-controls'));
-      expect(find.descendant(of: controls, matching: routesMap), findsOneWidget);
-      expect(find.descendant(of: controls, matching: runMap), findsOneWidget);
-      // Compact, so three stack over a map that is the whole page
-      // (decisions § 2611).
-      expect(
-          tester
-              .widget<MapControlButton>(find.ancestor(
-                  of: routesMap, matching: find.byType(MapControlButton)))
-              .compact,
-          isTrue);
+      expect(find.byKey(const ValueKey('routes-heatmap-link')), findsNothing);
+      expect(find.byKey(const ValueKey('run-heatmap-link')), findsNothing);
+      expect(find.text('Popular routes'), findsNothing);
 
-      await _pump(tester, prefs: prefs, initialShow: RoutesShow.mine);
-      await tester.pump();
-      await _pickView(tester, RoutesShow.routes);
-      expect(find.widgetWithText(ElevatedButton, 'Popular routes'),
-          findsNothing);
-      expect(find.widgetWithText(ElevatedButton, "Where you've run"),
-          findsNothing);
+      await tester.tap(find.byKey(const ValueKey('explore-filters')));
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('map-layer-heat')), findsOneWidget);
+      expect(find.text('Where people run most'), findsOneWidget);
     });
 
     testWidgets('hides the cloud-sync icon when apiClient is null',
@@ -903,34 +886,6 @@ void main() {
     }
 
     for (final scale in [1.3, 2.0]) {
-      testWidgets('at ${scale}x the Explore maps all sit on screen',
-          (tester) async {
-        usePhone(tester);
-        final prefs = await _makePrefs();
-        await _pump(tester,
-            prefs: prefs,
-            api: _FakeApi(),
-            initialShow: RoutesShow.routes,
-            textScale: scale);
-        await tester.pump();
-        expect(tester.takeException(), isNull, reason: 'no overflow stripe');
-
-        // The two other maps, stacked at the map's end edge above the
-        // template's round buttons: each whole on screen, a long label
-        // taking a second line rather than the screen's edge, each a
-        // full-height target.
-        final maps = find.descendant(
-            of: find.byKey(const ValueKey('map-first-controls')),
-            matching: find.byType(ElevatedButton));
-        expect(maps, findsNWidgets(2));
-        expectInsideScreen(tester, maps, 'map button');
-        for (var i = 0; i < 2; i++) {
-          expect(tester.getSize(maps.at(i)).height,
-              greaterThanOrEqualTo(kMinInteractiveDimension),
-              reason: 'map button #$i keeps a full-height target');
-        }
-      });
-
       testWidgets('at ${scale}x the view menu, Search and Filters sit on the '
           'map\'s top edge, on screen', (tester) async {
         usePhone(tester);
