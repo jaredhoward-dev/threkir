@@ -54,6 +54,57 @@ export function hasNearYouFallback(rows: readonly HappeningNearRow[]): boolean {
 	return rows.some((r) => r.kind === 'fallback' || r.fallback);
 }
 
+const DAY_MS = 86_400_000;
+
+/// The instant a row counts from when it is a candidate for the week row, else
+/// null: an event from `now` to under 7 days ahead whose club the runner is
+/// not in, or a race dated from today (UTC) through 6 days on, which counts
+/// from 00:00 UTC of its date.
+function weekInstant(row: HappeningNearRow, now: number, memberClubIds: ReadonlySet<string>): number | null {
+	if (row.fallback) return null;
+	if (row.kind === 'event') {
+		const club = text(row.details.club_id);
+		if (club && memberClubIds.has(club)) return null;
+		const t = row.starts_at ? Date.parse(row.starts_at) : NaN;
+		return Number.isFinite(t) && t >= now && t < now + 7 * DAY_MS ? t : null;
+	}
+	if (row.kind === 'race') {
+		const date = text(row.details.race_date);
+		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+		const t = Date.parse(`${date}T00:00:00Z`);
+		const today = Math.floor(now / DAY_MS) * DAY_MS;
+		return Number.isFinite(t) && t >= today && t <= today + 6 * DAY_MS ? t : null;
+	}
+	return null;
+}
+
+/// The one row an established runner's Home shows as "This week near you":
+/// the soonest candidate, an event before a race on the same instant, then
+/// the lower id by code unit. Null when nothing qualifies.
+export function pickThisWeekNearYou(
+	rows: readonly HappeningNearRow[],
+	now: Date,
+	memberClubIds: Iterable<string>,
+): HappeningNearRow | null {
+	const mine = new Set(memberClubIds);
+	const at = now.getTime();
+	let best: { row: HappeningNearRow; t: number } | null = null;
+	for (const row of rows) {
+		const t = weekInstant(row, at, mine);
+		if (t == null) continue;
+		if (
+			best == null ||
+			t < best.t ||
+			(t === best.t &&
+				(kindRank(row.kind) < kindRank(best.row.kind) ||
+					(row.kind === best.row.kind && (row.id ?? '') < (best.row.id ?? ''))))
+		) {
+			best = { row, t };
+		}
+	}
+	return best?.row ?? null;
+}
+
 /// One piece of a row's meta line, before translation and unit formatting.
 export type NearYouMetaPart =
 	| { type: 'kind'; kind: 'club' | 'race' | 'park_course' | 'route' }

@@ -2,7 +2,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { HappeningNearKind, HappeningNearRow } from '../core/data.ts';
-import { hasNearYouFallback, nearYouHref, nearYouMetaParts, nearYouStartZone, pickNearYouRows } from './near_you.ts';
+import {
+	hasNearYouFallback,
+	nearYouHref,
+	nearYouMetaParts,
+	nearYouStartZone,
+	pickNearYouRows,
+	pickThisWeekNearYou,
+} from './near_you.ts';
 
 function row(
 	kind: HappeningNearKind,
@@ -182,4 +189,74 @@ test('nearYouHref: each kind opens its existing page', () => {
 	);
 	assert.equal(nearYouHref(row('park_course', 'p1', 1, { park_slug: 'pocahontas', course_slug: 'lake-5k' })), '/explore');
 	assert.equal(nearYouHref(row('route', 't1', 1)), '/routes/t1');
+});
+
+const NOW = new Date('2026-12-13T15:30:00Z');
+const inDays = (days: number) => new Date(NOW.getTime() + days * 86_400_000).toISOString();
+const weekEvent = (id: string, starts_at: string | null, club_id = 'club-other') =>
+	row('event', id, 1000, { club_id }, starts_at);
+const weekRace = (id: string, race_date: unknown) => row('race', id, 1000, { race_date } as HappeningNearRow['details']);
+const weekPick = (rows: HappeningNearRow[], mine: string[] = []) => pickThisWeekNearYou(rows, NOW, mine)?.id ?? null;
+
+test('pickThisWeekNearYou: empty input gives null', () => {
+	assert.equal(pickThisWeekNearYou([], NOW, []), null);
+});
+
+test('pickThisWeekNearYou: an event in 3 days is picked', () => {
+	assert.equal(weekPick([weekEvent('e1', inDays(3))]), 'e1');
+	assert.equal(weekPick([weekEvent('now', NOW.toISOString())]), 'now');
+});
+
+test('pickThisWeekNearYou: an event exactly 7 days out is not picked', () => {
+	assert.equal(weekPick([weekEvent('e1', inDays(7))]), null);
+	assert.equal(weekPick([weekEvent('e2', new Date(NOW.getTime() + 7 * 86_400_000 - 1).toISOString())]), 'e2');
+});
+
+test('pickThisWeekNearYou: a past event is not picked', () => {
+	assert.equal(weekPick([weekEvent('e1', new Date(NOW.getTime() - 1).toISOString())]), null);
+});
+
+test('pickThisWeekNearYou: an event of a club the runner is in is skipped for the next candidate', () => {
+	const rows = [weekEvent('mine', inDays(1), 'club-mine'), weekEvent('later', inDays(4)), weekEvent('sooner', inDays(2))];
+	assert.equal(weekPick(rows, ['club-mine']), 'sooner');
+	assert.equal(weekPick(rows), 'mine');
+	assert.equal(weekPick([weekEvent('mine', inDays(1), 'club-mine')], ['club-mine']), null);
+});
+
+test('pickThisWeekNearYou: a race on today\'s UTC date is picked and a race 7 days out is not', () => {
+	assert.equal(weekPick([weekRace('today', '2026-12-13')]), 'today');
+	assert.equal(weekPick([weekRace('day6', '2026-12-19')]), 'day6');
+	assert.equal(weekPick([weekRace('day7', '2026-12-20')]), null);
+	assert.equal(weekPick([weekRace('yesterday', '2026-12-12')]), null);
+});
+
+test('pickThisWeekNearYou: an event and a race on the same instant gives the event, then the lower id', () => {
+	const midnight = '2026-12-15T00:00:00Z';
+	assert.equal(weekPick([weekRace('a-race', '2026-12-15'), weekEvent('z-event', midnight)]), 'z-event');
+	assert.equal(weekPick([weekEvent('b', midnight), weekEvent('a', midnight), weekEvent('B', midnight)]), 'B');
+	assert.equal(weekPick([weekEvent('later', inDays(5)), weekRace('sooner', '2026-12-14')]), 'sooner');
+});
+
+test('pickThisWeekNearYou: a park course, a route, a club and a fallback row never qualify', () => {
+	const rows = [
+		row('park_course', 'p1', 10, {}, inDays(1)),
+		row('route', 'r1', 10, {}, inDays(1)),
+		row('club', 'c1', 10, {}, inDays(1)),
+		FALLBACK,
+		{ ...weekEvent('flagged', inDays(1)), fallback: true },
+	];
+	assert.equal(weekPick(rows), null);
+});
+
+test('pickThisWeekNearYou: a row with an unparseable date is skipped', () => {
+	const rows = [
+		weekEvent('bad', 'next tuesday'),
+		weekEvent('none', null),
+		weekRace('worded', 'soon'),
+		weekRace('stamped', '2026-12-14T09:00:00Z'),
+		weekRace('impossible', '2026-13-40'),
+		weekRace('number', 20261214),
+		weekEvent('good', inDays(6)),
+	];
+	assert.equal(weekPick(rows), 'good');
 });
