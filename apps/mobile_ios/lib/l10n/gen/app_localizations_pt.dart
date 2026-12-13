@@ -24967,6 +24967,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runDetailParkCourseAppealAction => 'Pedir uma revisão';
 
   @override
+  String get runDetailBoardPromptTitle =>
+      'Mostrar esta atividade na classificação?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'As outras pessoas não veem o seu tempo de $time em $course porque esta atividade é privada. Ao torná-la pública, qualquer pessoa pode ver a atividade e o seu trajeto, sem as partes dentro das suas zonas de privacidade.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Agora não';
+
+  @override
   String get runDetailParkCourseAppealTitle => 'Pedir uma revisão?';
 
   @override
@@ -50760,6 +50772,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailParkCourseAppealAction => 'Pedir uma revisão';
+
+  @override
+  String get runDetailBoardPromptTitle => 'Mostrar esta atividade no ranking?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'As outras pessoas não veem seu tempo de $time em $course porque esta atividade é privada. Ao torná-la pública, qualquer pessoa poderá ver a atividade e o trajeto dela, sem as partes dentro das suas zonas de privacidade.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Agora não';
 
   @override
   String get runDetailParkCourseAppealTitle => 'Pedir uma revisão?';

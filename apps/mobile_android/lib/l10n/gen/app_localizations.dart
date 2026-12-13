@@ -38586,6 +38586,24 @@ abstract class AppLocalizations {
   /// **'Ask for a review'**
   String get runDetailParkCourseAppealAction;
 
+  /// Run detail: heading of the prompt asking the owner of a private run to show its park course time on the board
+  ///
+  /// In en, this message translates to:
+  /// **'Show this run on the board?'**
+  String get runDetailBoardPromptTitle;
+
+  /// Run detail: the sentence under the board prompt; time is the course time, course the course name
+  ///
+  /// In en, this message translates to:
+  /// **'Other runners cannot see your {time} on {course} because this run is private. Making it public shows the run and its track to anyone, with your privacy zones cut out.'**
+  String runDetailBoardPromptBody(String course, String time);
+
+  /// Run detail: dismisses the board prompt for this run
+  ///
+  /// In en, this message translates to:
+  /// **'Not now'**
+  String get runDetailBoardPromptNotNow;
+
   /// Title of the dialog asking for a review of an off-board park course time
   ///
   /// In en, this message translates to:

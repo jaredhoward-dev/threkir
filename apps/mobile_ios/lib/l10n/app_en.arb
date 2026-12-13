@@ -32053,6 +32053,26 @@
   "@runDetailParkCourseAppealAction": {
     "description": "Run detail: button on an off-board park course time asking a person to review it"
   },
+  "runDetailBoardPromptTitle": "Show this run on the board?",
+  "@runDetailBoardPromptTitle": {
+    "description": "Run detail: heading of the prompt asking the owner of a private run to show its park course time on the board"
+  },
+  "runDetailBoardPromptBody": "Other runners cannot see your {time} on {course} because this run is private. Making it public shows the run and its track to anyone, with your privacy zones cut out.",
+  "@runDetailBoardPromptBody": {
+    "description": "Run detail: the sentence under the board prompt; time is the course time, course the course name",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "runDetailBoardPromptNotNow": "Not now",
+  "@runDetailBoardPromptNotNow": {
+    "description": "Run detail: dismisses the board prompt for this run"
+  },
   "runDetailParkCourseAppealTitle": "Ask for a review?",
   "@runDetailParkCourseAppealTitle": {
     "description": "Title of the dialog asking for a review of an off-board park course time"

@@ -24683,6 +24683,17 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailParkCourseAppealAction => 'Ask for a review';
 
   @override
+  String get runDetailBoardPromptTitle => 'Show this run on the board?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'Other runners cannot see your $time on $course because this run is private. Making it public shows the run and its track to anyone, with your privacy zones cut out.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Not now';
+
+  @override
   String get runDetailParkCourseAppealTitle => 'Ask for a review?';
 
   @override
