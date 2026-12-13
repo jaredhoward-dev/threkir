@@ -3323,6 +3323,8 @@ export const messages = {
 	"live.subRunFinished": "Course terminée",
 	"live.subReconnecting": "Reconnexion",
 	"live.liveStatsAria": "Stats en direct",
+	"live.showStats": "Afficher les stats",
+	"live.hideStats": "Masquer les stats",
 	"live.statDistance": "Distance",
 	"live.statRaceTime": "Temps de course",
 	"live.statTimer": "Chrono",

@@ -201,6 +201,23 @@ test("the live page's runner, stats and cards are the sheet's content, not block
 	assert.ok(markup.indexOf('class="live-map-wrap"') < open, 'the map pane comes first, as on the template');
 });
 
+test("the live page's grip says what a tap does to the stats, in every locale", () => {
+	const source = byPath.get('routes/live/[id]/+page.svelte');
+	assert.ok(source);
+	assert.ok(
+		source.includes("gripLabel={sheetOpen ? m('live.hideStats') : m('live.showStats')}"),
+		'the grip is named by live.showStats / live.hideStats, not by the region or by Explore\'s list strings',
+	);
+	const dir = join(SRC, 'lib/i18n/locales');
+	for (const file of readdirSync(dir).filter((name) => name.endsWith('.ts'))) {
+		const catalogue = readFileSync(join(dir, file), 'utf8');
+		const value = (key: string) => new RegExp(`"${key.replace('.', '\\.')}": "([^"]+)"`).exec(catalogue)?.[1];
+		const labels = [value('live.showStats'), value('live.hideStats'), value('live.liveStatsAria')];
+		assert.ok(labels.every(Boolean), `${file} is missing a grip string`);
+		assert.equal(new Set(labels).size, 3, `${file} names the grip's two states and the stats group alike`);
+	}
+});
+
 test('a tool map the sheet does not fit says why, and the list is live', () => {
 	for (const [path, reason] of Object.entries(NO_SHEET)) {
 		const source = byPath.get(path);

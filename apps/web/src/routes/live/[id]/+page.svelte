@@ -1242,7 +1242,7 @@
 			label={m('live.liveStatusAria')}
 			state={status}
 			expanded={sheetOpen}
-			gripLabel={sheetOpen ? m('exploreMap.backToMap') : m('live.liveStatsAria')}
+			gripLabel={sheetOpen ? m('live.hideStats') : m('live.showStats')}
 			ongrip={() => (sheetOpen = !sheetOpen)}
 			bind:cover={sheetCover}
 			peekMax="45%"
