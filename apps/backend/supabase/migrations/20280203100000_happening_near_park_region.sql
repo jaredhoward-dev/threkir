@@ -3,6 +3,10 @@
 -- slug, and the row had only the last two, so the Near you section needed a
 -- second read of parks to build one link. The function is otherwise the one
 -- 20280130100000 created.
+--
+-- Creating a function takes no lock on any table (migration_locks.md).
+
+set search_path = public, extensions;
 
 create or replace function happening_near(
   p_lat double precision,

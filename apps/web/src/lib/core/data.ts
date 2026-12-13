@@ -10707,10 +10707,9 @@ export async function fetchExploreNearest(at: {
 /// (`happening_near`, migration 20280130100000): club events, clubs, races,
 /// park courses and routes, nearest first within a kind, or one `fallback`
 /// row when nothing is within the widened radius. The point is the read's
-/// centre and is stored nowhere. A park course's page is addressed by its
-/// park's region, which the read does not return, so it is read from `parks`
-/// and added as `details.park_region_code`; a course whose region could not
-/// be read keeps its row and links to Explore.
+/// centre and is stored nowhere. A park course row carries its park's
+/// region in `details.park_region_code` (migration 20280203100000); a row
+/// without one links to Explore.
 export type HappeningNearKind = 'event' | 'club' | 'race' | 'park_course' | 'route' | 'fallback';
 const HAPPENING_NEAR_KINDS: readonly string[] = ['event', 'club', 'race', 'park_course', 'route', 'fallback'];
 
