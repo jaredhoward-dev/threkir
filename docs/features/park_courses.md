@@ -3164,8 +3164,10 @@ These gate going live, not the code:
 ## Tests
 
 - Map first (decisions § 2612): the `park_map` pair's shared table
-  `fixtures/park_map_cases.json` (`parks/park_map.test.ts` ↔
-  `test/park_map_test.dart`, 63 each: centroid, course-box fallback, an
+  `fixtures/park_map_cases.json` (`parks/park_map.test.ts`, 65 tests;
+  `test/park_map_test.dart` reads its marker and preview tables only, 14
+  tests, since the phone's parks map was retired and the rest became
+  web-only, decisions § 2972: centroid, course-box fallback, an
   unusable centroid, skipped points, no point; edges and the antimeridian for
   the view count; apart, overlapping, touching, order and no-snowball for
   `groupOverlapping`; place grouping (regions only for the US, partial
