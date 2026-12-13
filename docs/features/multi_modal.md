@@ -466,8 +466,7 @@ becomes an **action button**, not a tab.
 > without an `apiClient` the section is absent and the block stays centred.
 > The section adds no Start of its own, so the block's one primary action is
 > still the only one. It shows only in this state: an account with runs never
-> gets it (a single self-hiding "This week near you" row for those runners is
-> owed, not built).
+> gets it, and gets the one "This week near you" row below instead.
 >
 > What it shows: up to five rows from `happening_near`
 > ([api_database.md](../backend/api_database.md), 50 km widened once to
@@ -495,6 +494,31 @@ becomes an **action button**, not a tab.
 > Challenges, Training plans, Start a club and Add a race, so the section is
 > never blank. Web e2e `tests-e2e/dashboard/near-you.spec.ts`; mobile
 > `test/near_you_section_test.dart` and the Near you group in
+> `test/today_first_run_test.dart`.
+>
+> **This week near you, for a runner with runs (web + mobile, 2026-12-13,
+> issue #1596, decisions § 2975):** once the runner has a run, Home carries at
+> most one row from the same read, last on the page under the progress
+> summary and the Coach row, so it never sits above the runner's own data.
+> Web `NearYouWeekRow.svelte`, mounted by `DashboardView.svelte` inside its
+> own `<svelte:boundary>`; mobile `NearYouWeekRow` in
+> `widgets/near_you_section.dart`, the last child of Today's list. The row is
+> the `near_you` pair's `pickThisWeekNearYou`: the club event or race on the
+> earliest of the next seven calendar days, today included, an event's day
+> counted on the event's own clock and a race's date against the device's
+> today; on the same day the nearest, then an event before a race. It uses
+> the full section's row (kind icon, name, meta line) under the heading
+> "This week near you" and opens the same page.
+>
+> It hides itself completely: no heading, skeleton, empty card or error.
+> Nothing is drawn while the read is in flight, when it fails (logged, not
+> shown; mobile gives up after 20 s), when the read holds nothing dated in
+> the window, and when the app knows no place. It never asks for location and
+> has no "Use my location" of its own: web uses a fix the browser has already
+> granted, else the Explore map's remembered view; mobile uses
+> `bestKnownPlace`. Clubs, park courses and routes never fill it. Web e2e
+> `tests-e2e/dashboard/near-you-week.spec.ts`; mobile the "This week near
+> you row" group in `test/near_you_section_test.dart` and two cases in
 > `test/today_first_run_test.dart`.
 >
 > **Status (mobile, run-only polish, 2026-10-04):** Home carries a **Last

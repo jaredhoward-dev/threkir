@@ -3427,7 +3427,7 @@ The segments view as a list ([decisions § 2967](../architecture/decisions.md)).
 
 The Near you section ([decisions § 2974](../architecture/decisions.md)). The Dart files below are mirrored byte for byte under `apps/mobile_ios/test/`.
 
-### `apps/web/src/lib/explore/near_you.test.ts` — 12 tests
+### `apps/web/src/lib/explore/near_you.test.ts` — 21 tests
 
 The web half of the `near_you` parity pair. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
 
@@ -3439,17 +3439,17 @@ The read boundary of `fetchHappeningNear` (`narrowHappeningNearRows` in `near_yo
 
 `HappeningNearRow.fromRow`: a full row; a `fallback` kind with no `fallback` field is a fallback; the `fallback` field alone marks one; an absent field on a real kind is not; a null name reads as empty; a non-string or unparseable `starts_at` reads as null; a non-map `details` reads as empty; integer `distance_m` and `search_radius_m` widen to doubles; a fallback row's nulls are kept.
 
-### `apps/mobile_android/test/near_you_test.dart` — 8 tests
+### `apps/mobile_android/test/near_you_test.dart` — 17 tests
 
-The Dart half: the same eight `pickNearYouRows` cases.
+The Dart half: the same eight `pickNearYouRows` cases, then the same nine `pickThisWeekNearYou` cases as web (below).
 
-### `apps/mobile_android/test/near_you_section_test.dart` — 15 tests
+### `apps/mobile_android/test/near_you_section_test.dart` — 22 tests
 
 `NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
 
 Two `testWidgets` added in the group "pressing a row lands on its screen" (the first is a loop that runs four cases): a club, route, event and race row each push their detail screen (`ClubDetailScreen`, `PublicRouteScreen`, `EventDetailScreen`, `RaceDetailScreen`) over the mounted section, and a club row with no slug stays on the section.
 
-### `apps/mobile_android/test/today_first_run_test.dart` — 18 tests
+### `apps/mobile_android/test/today_first_run_test.dart` — 20 tests
 
 Four added in the group "Near you on the runless Home (#1596)": the section sits under the welcome block and asks before it knows a place; it is not shown to a runner with runs; it is not shown without a client to read with; and the block with rows fits a 320 dp phone at 1.5x text.
 
@@ -3468,3 +3468,17 @@ The section on a new account's `/dashboard` against the seeded stack. The ask ca
 ### `apps/web/tests-e2e/social/feed-near-you.spec.ts` — 2 tests
 
 The Social feed: a runner who follows nobody gets the empty-state block (heading and Find people) and then the section after it in the page, on its ask card; a runner who follows someone with no runs gets "No recent activity" and no section, and still none once that person has a public run and the feed has an entry.
+
+## This week near you on an established Home (#1596, 2026-12-13)
+
+The one self-hiding row for a runner with runs ([decisions § 2975](../architecture/decisions.md)). Its counts are in the headings of the suites above, which it extends; the Dart files are mirrored byte for byte under `apps/mobile_ios/test/`.
+
+`near_you.test.ts` and `near_you_test.dart`, nine `pickThisWeekNearYou` cases each: nothing or only a fallback row gives null; a result with nothing dated (a club, a park course, a route, an event with no start, a race with no date) gives null; the window is today and the six days after it, so day 6 is picked and day 7 is not; an event that has already started, or whose start does not parse, is not picked; the day is counted in the event's own timezone (one instant is day 7 in Auckland and day 6 in Los Angeles); an unknown or missing timezone still counts a mid-window day; a race is picked by its date, and one past the window or already past is not; the earliest day wins, then the nearest, then an event before a race, then the lower id; a row with no id or flagged as a fallback is skipped.
+
+`near_you_section_test.dart`, seven `testWidgets` in the group "This week near you row" for `NearYouWeekRow` with its place, read and clock seams faked: it shows the one dated item under its heading and none of the undated rows; pressing an event opens `EventDetailScreen` and pressing a race opens `RaceDetailScreen`; it builds nothing (no heading, no spinner, no height between its neighbours) when nothing dated falls in the week, when the read fails, with no known place (and never reads), and while the read is in flight, then shows the row once it answers.
+
+`today_first_run_test.dart`, two added: a runner with a saved run gets the row on Today and not the section or the welcome; a runless runner gets the section and no row, on the same read.
+
+### `apps/web/tests-e2e/dashboard/near-you-week.spec.ts` — 6 tests
+
+A seeded runner with runs on `/dashboard`, the place a remembered Explore map view. Against the seeded stack the row shows under the progress summary with its heading, no full section, no geolocation call, and a link that loads. With `happening_near` mocked: a race in two days beats an event in four and links to its page; a read with an event in nine days, a race in thirty and undated rows draws nothing; a 500 draws nothing, no error, and the progress summary still shows. With no known place nothing is read, drawn or asked. A new account with no runs gets the full section and no row.
