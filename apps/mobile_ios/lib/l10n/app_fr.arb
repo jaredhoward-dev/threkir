@@ -6772,6 +6772,7 @@
   "parksLegendWalkIn": "Marche jusqu'au départ",
   "racesSubmitRaceDescription": "Une épreuve qui n'est pas encore dans la liste",
   "nearYouTitle": "Près de vous",
+  "nearYouWeekTitle": "Cette semaine près de vous",
   "nearYouSeeMap": "Voir la carte",
   "nearYouNearPlace": "Près de {place}",
   "nearYouNearHere": "Près de votre position",

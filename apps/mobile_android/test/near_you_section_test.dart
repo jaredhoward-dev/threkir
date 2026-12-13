@@ -355,4 +355,133 @@ void main() {
       expect(find.byKey(const ValueKey('near-you-row-club-c1')), findsOneWidget);
     });
   });
+
+  group('This week near you row', () {
+    final now = DateTime.parse('2026-12-13T10:30:00Z');
+    final tempo = _row('event', 'e7', 1800,
+        details: const {'club_slug': 'rrr', 'timezone': 'UTC'},
+        startsAt: DateTime.parse('2026-12-15T18:00:00Z'));
+
+    Future<void> pumpWeek(
+      WidgetTester tester, {
+      KnownPlace? place = (lat: 37.5, lng: -77.5),
+      required Future<List<HappeningNearRow>> Function(KnownPlace) fetch,
+    }) async {
+      await tester.pumpWidget(MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: SingleChildScrollView(
+            child: Column(
+              children: [
+                const SizedBox(key: ValueKey('above'), height: 40),
+                NearYouWeekRow(
+                  api: _Api(),
+                  margin: const EdgeInsets.only(top: 16),
+                  knownPlace: () async => place == null
+                      ? null
+                      : (place: place, source: KnownPlaceSource.fix),
+                  fetch: fetch,
+                  now: () => now,
+                ),
+                const SizedBox(key: ValueKey('below'), height: 40),
+              ],
+            ),
+          ),
+        ),
+      ));
+      await tester.pump();
+      await tester.pump();
+    }
+
+    void expectHidden(WidgetTester tester) {
+      expect(find.byKey(const ValueKey('near-you-week')), findsNothing);
+      expect(find.text('This week near you'), findsNothing);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(tester.getTopLeft(find.byKey(const ValueKey('below'))).dy,
+          tester.getBottomLeft(find.byKey(const ValueKey('above'))).dy);
+      expect(tester.takeException(), isNull);
+    }
+
+    testWidgets('shows the one dated item under its heading', (tester) async {
+      await pumpWeek(tester,
+          fetch: (_) async => [
+                _row('club', 'c1', 100, details: const {'slug': 'rrr'}),
+                _row('park_course', 'p1', 200),
+                tempo,
+                _row('race', 'x1', 50,
+                    details: const {'race_date': '2026-12-18'}),
+              ]);
+      expect(find.byKey(const ValueKey('near-you-week')), findsOneWidget);
+      expect(find.text('This week near you'), findsOneWidget);
+      expect(find.byKey(const ValueKey('near-you-week-row')), findsOneWidget);
+      expect(find.text('Name e7'), findsOneWidget);
+      expect(find.text('Name x1'), findsNothing);
+      expect(find.text('Name c1'), findsNothing);
+    });
+
+    testWidgets('pressing an event opens its page', (tester) async {
+      await pumpWeek(tester, fetch: (_) async => [tempo]);
+      await tester.tap(find.byKey(const ValueKey('near-you-week-row')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(EventDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('pressing a race opens its page', (tester) async {
+      await pumpWeek(tester,
+          fetch: (_) async => [
+                _row('race', 'x1', 900,
+                    details: const {'race_date': '2026-12-16'}),
+              ]);
+      expect(find.text('Name x1'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('near-you-week-row')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(RaceDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('builds nothing when nothing dated falls in the week',
+        (tester) async {
+      await pumpWeek(tester,
+          fetch: (_) async => [
+                _row('club', 'c1', 100, details: const {'slug': 'rrr'}),
+                _row('park_course', 'p1', 200),
+                _row('route', 'r1', 300),
+                _row('event', 'e9', 400,
+                    details: const {'club_slug': 'rrr', 'timezone': 'UTC'},
+                    startsAt: DateTime.parse('2026-12-22T18:00:00Z')),
+                _row('race', 'x9', 500,
+                    details: const {'race_date': '2027-01-20'}),
+              ]);
+      expectHidden(tester);
+    });
+
+    testWidgets('builds nothing when the read fails', (tester) async {
+      await pumpWeek(tester, fetch: (_) async => throw Exception('offline'));
+      expectHidden(tester);
+    });
+
+    testWidgets('with no known place it never reads and builds nothing',
+        (tester) async {
+      var reads = 0;
+      await pumpWeek(tester, place: null, fetch: (_) async {
+        reads++;
+        return [tempo];
+      });
+      expect(reads, 0);
+      expectHidden(tester);
+    });
+
+    testWidgets('builds nothing while the read is still in flight',
+        (tester) async {
+      final pending = Completer<List<HappeningNearRow>>();
+      await pumpWeek(tester, fetch: (_) => pending.future);
+      expectHidden(tester);
+      pending.complete([tempo]);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const ValueKey('near-you-week-row')), findsOneWidget);
+    });
+  });
 }

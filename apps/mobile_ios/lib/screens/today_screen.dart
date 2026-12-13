@@ -1492,6 +1492,17 @@ class _TodayScreenState extends State<TodayScreen>
             if (goalsStrip != null) ...[goalsStrip, _kSectionGap],
             summary,
             if (coach != null) ...[_kSectionGap, coach],
+            // Last, and nothing at all until it holds a row (decisions
+            // § 2975).
+            if (widget.apiClient case final api? when runs.isNotEmpty)
+              NearYouWeekRow(
+                api: api,
+                social: widget.social,
+                training: widget.training,
+                runStore: widget.runStore,
+                knownPlace: widget.nearYouPlace,
+                margin: const EdgeInsets.only(top: AppInsets.sectionGap),
+              ),
           ],
         ),
       );

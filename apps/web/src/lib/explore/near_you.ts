@@ -3,7 +3,7 @@
 
 import type { HappeningNearKind, HappeningNearRow } from '#lib/core/data.ts';
 import { regionSlug } from '#lib/parks/park_courses.ts';
-import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
+import { isKnownTimeZone, wallClockIn } from '#lib/social/zoned_time.ts';
 
 export type NearYouKind = Exclude<HappeningNearKind, 'fallback'>;
 
@@ -48,6 +48,63 @@ export function pickNearYouRows(rows: readonly HappeningNearRow[], limit = 5): H
 				((a.id ?? '') < (b.id ?? '') ? -1 : (a.id ?? '') > (b.id ?? '') ? 1 : 0),
 		);
 	return [...firsts, ...rest].slice(0, Math.max(0, limit));
+}
+
+export const NEAR_YOU_WEEK_DAYS = 7;
+
+const DAY_MS = 86400000;
+
+function dayNumberIn(instant: Date, timeZone: string | null): number {
+	if (isKnownTimeZone(timeZone)) {
+		const w = wallClockIn(instant, timeZone);
+		return Date.UTC(w.year, w.month - 1, w.day) / DAY_MS;
+	}
+	return Date.UTC(instant.getFullYear(), instant.getMonth(), instant.getDate()) / DAY_MS;
+}
+
+/// Whole calendar days from `now` to a dated row: an event's start read in
+/// the event's own zone (the device's when the zone is unknown), a race's
+/// date against the device's today. Null for a row with no date, and for an
+/// event that has already started.
+function daysUntil(row: HappeningNearRow, now: Date): number | null {
+	if (row.kind === 'event') {
+		if (!row.starts_at) return null;
+		const at = new Date(row.starts_at);
+		if (Number.isNaN(at.getTime()) || at.getTime() < now.getTime()) return null;
+		const zone = text(row.details.timezone);
+		return dayNumberIn(at, zone) - dayNumberIn(now, zone);
+	}
+	if (row.kind === 'race') {
+		const day = /^(\d{4})-(\d{2})-(\d{2})/.exec(text(row.details.race_date) ?? '');
+		if (!day) return null;
+		return Date.UTC(Number(day[1]), Number(day[2]) - 1, Number(day[3])) / DAY_MS - dayNumberIn(now, null);
+	}
+	return null;
+}
+
+/// The one row an established runner's Home shows under "This week near you":
+/// the event or race on the earliest of the next `NEAR_YOU_WEEK_DAYS` calendar
+/// days, today included; on the same day the nearest, then an event before a
+/// race, then the lower id. Null when nothing dated falls in the window.
+export function pickThisWeekNearYou(rows: readonly HappeningNearRow[], now: Date): HappeningNearRow | null {
+	let best: HappeningNearRow | null = null;
+	let bestDays = 0;
+	for (const row of rows) {
+		if (row.kind === 'fallback' || row.fallback || !row.id) continue;
+		const days = daysUntil(row, now);
+		if (days == null || days < 0 || days >= NEAR_YOU_WEEK_DAYS) continue;
+		if (
+			!best ||
+			(days - bestDays ||
+				(row.distance_m ?? Infinity) - (best.distance_m ?? Infinity) ||
+				kindRank(row.kind) - kindRank(best.kind) ||
+				(row.id < (best.id ?? '') ? -1 : 1)) < 0
+		) {
+			best = row;
+			bestDays = days;
+		}
+	}
+	return best;
 }
 
 export function hasNearYouFallback(rows: readonly HappeningNearRow[]): boolean {

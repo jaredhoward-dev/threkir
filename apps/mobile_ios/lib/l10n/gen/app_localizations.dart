@@ -39648,6 +39648,12 @@ abstract class AppLocalizations {
   /// **'Near you'**
   String get nearYouTitle;
 
+  /// Heading of the one self-hiding row on an established runner's Home: the single club event or race close to the runner in the next seven days. Web twin nearYou.weekTitle
+  ///
+  /// In en, this message translates to:
+  /// **'This week near you'**
+  String get nearYouWeekTitle;
+
   /// Near you section header action that opens the Explore map. Web twin nearYou.seeMap
   ///
   /// In en, this message translates to:

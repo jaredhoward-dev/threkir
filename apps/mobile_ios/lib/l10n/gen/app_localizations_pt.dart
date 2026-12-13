@@ -25579,6 +25579,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nearYouTitle => 'Perto de si';
 
   @override
+  String get nearYouWeekTitle => 'Esta semana perto de si';
+
+  @override
   String get nearYouSeeMap => 'Ver o mapa';
 
   @override
@@ -51193,6 +51196,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nearYouTitle => 'Perto de você';
+
+  @override
+  String get nearYouWeekTitle => 'Esta semana perto de você';
 
   @override
   String get nearYouSeeMap => 'Ver o mapa';

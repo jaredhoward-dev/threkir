@@ -545,6 +545,7 @@ export const messages = {
 	"dash.firstRunGymHintLink": "ジムのセッションを記録",
 	"dash.firstRunGymHintSuffix": "。",
 	"nearYou.title": "近くの情報",
+	"nearYou.weekTitle": "今週の近くの情報",
 	"nearYou.seeMap": "地図を見る",
 	"nearYou.nearPlace": "{place}の近く",
 	"nearYou.nearHere": "現在地の近く",

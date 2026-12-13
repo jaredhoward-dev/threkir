@@ -549,6 +549,7 @@ export const messages = {
 	"dash.firstRunGymHintLink": "Registre um treino de academia",
 	"dash.firstRunGymHintSuffix": ".",
 	"nearYou.title": "Perto de você",
+	"nearYou.weekTitle": "Esta semana perto de você",
 	"nearYou.seeMap": "Ver o mapa",
 	"nearYou.nearPlace": "Perto de {place}",
 	"nearYou.nearHere": "Perto da sua localização",
