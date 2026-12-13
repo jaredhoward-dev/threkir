@@ -121,11 +121,11 @@ class ExploreHeat extends ChangeNotifier {
 const double _fadeMin = 13;
 const double _fadeMax = 15.5;
 
-/// The Heat layer's map children, drawn under the pins.
+/// The Heat layer's map children, drawn under the pins. Its club pins are
+/// pins like any other layer's, so the screen draws those.
 List<Widget> exploreHeatLayers(
   ExploreHeat heat, {
   required HeatSource source,
-  required bool clubs,
   required bool darkBasemap,
 }) {
   final ramp = mapHeatRamp(darkBasemap: darkBasemap);
@@ -183,53 +183,15 @@ List<Widget> exploreHeatLayers(
           ]);
         },
       ),
-    if (clubs && heat.clubs.isNotEmpty)
-      MarkerLayer(
-        key: const ValueKey('explore-heat-clubs'),
-        markers: [
-          for (final club in heat.clubs)
-            Marker(
-              point: LatLng(club.lat, club.lng),
-              width: 18,
-              height: 18,
-              child: Semantics(
-                label: club.name,
-                excludeSemantics: true,
-                child: _ClubPinDot(
-                  key: ValueKey('explore-club-${club.id}'),
-                  verified: club.isVerified,
-                ),
-              ),
-            ),
-        ],
-      ),
   ];
 }
 
-/// A club pin in the Heat colour, ringed in the primary when the club is
-/// verified (verified clubs also rank first in `clubs_in_bbox`).
-class _ClubPinDot extends StatelessWidget {
-  const _ClubPinDot({super.key, required this.verified});
-
-  final bool verified;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: scheme.secondary,
-        border: Border.fromBorderSide(
-          BorderSide(
-            color: verified ? scheme.primary : scheme.surface,
-            width: verified ? 3 : 2,
-          ),
-        ),
-      ),
-    );
-  }
-}
+/// A club card's line under the name: "12 members · Richmond, VA".
+String exploreClubStats(AppLocalizations l10n, cm.ClubPin club) => [
+      l10n.clubsMemberCount(club.memberCount).replaceAll(' ', '\u00a0'),
+      if (club.locationLabel case final place? when place.trim().isNotEmpty)
+        place,
+    ].join(' · ');
 
 /// The Filters sheet's Heat group, shown while the Heat layer is on: whose
 /// heat it draws (offered only to a reader with runs of their own to draw)

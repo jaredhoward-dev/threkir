@@ -5329,6 +5329,12 @@ class AppLocalizationsEs extends AppLocalizations {
       'Clubes de running públicos, con el color del mapa de calor';
 
   @override
+  String get exploreOpenClub => 'Página del club';
+
+  @override
+  String get exploreTagClub => 'Club';
+
+  @override
   String get heatmapLensPopular => 'Populares';
 
   @override

@@ -1399,6 +1399,8 @@
   "exploreHeatSource": "Heatmap aus",
   "exploreHeatPopular": "Öffentliche Strecken aller",
   "exploreHeatClubsNote": "Öffentliche Laufclubs, in der Farbe der Heatmap",
+  "exploreOpenClub": "Clubseite",
+  "exploreTagClub": "Club",
   "heatmapLensPopular": "Beliebt",
   "heatmapLensOfficial": "Offiziell",
   "heatmapLensFriends": "Freunde",

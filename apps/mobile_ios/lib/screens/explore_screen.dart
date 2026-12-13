@@ -52,6 +52,7 @@ import '../routes_views.dart';
 import '../run_stats.dart' show haversineMetres;
 import '../screen_names.dart';
 import '../social_service.dart' show SocialService;
+import '../training_service.dart' show TrainingService;
 import '../widgets/explore_heat.dart';
 import '../widgets/explore_map_chrome.dart'
     show ExploreSelectedCard, showExplorePicker, showExploreSearch;
@@ -68,6 +69,7 @@ import '../widgets/map_attribution.dart';
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
+import 'club_detail_screen.dart' show ClubDetailScreen;
 import 'event_detail_screen.dart' show EventDetailScreen;
 import 'park_courses_screen.dart' show ParkScreen;
 import 'parks_screen.dart' show ParksListScreen;
@@ -84,8 +86,8 @@ const List<MapLayerId> exploreBuiltLayers = [
   MapLayerId.heat,
 ];
 
-/// One thing on the Explore map: a route's start, a park, a race, a
-/// segment's start.
+/// One thing on the Explore map: a route's start, a park, a race, a club's
+/// events, a segment's start, a club.
 sealed class ExploreItem implements BrowseItem {
   const ExploreItem();
 
@@ -166,6 +168,26 @@ class ExploreEventsItem extends ExploreItem {
   String get id => club.clubId;
   @override
   String get name => club.clubName;
+  @override
+  double get lat => club.lat;
+  @override
+  double get lng => club.lng;
+  @override
+  int? get runCount => null;
+}
+
+/// A public club from `clubs_in_bbox`, one of the Heat layer's club pins.
+class ExploreClubItem extends ExploreItem {
+  const ExploreClubItem(this.club);
+
+  final cm.ClubPin club;
+
+  @override
+  MapLayerId get layer => MapLayerId.heat;
+  @override
+  String get id => club.id;
+  @override
+  String get name => club.name;
   @override
   double get lat => club.lat;
   @override
@@ -448,7 +470,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
       case ExploreEventsItem(:final club):
         return _named(terms, club.clubName) ||
             club.events.any((e) => _named(terms, e.title));
-      case ExploreRouteItem() || ExploreRaceItem() || ExploreSegmentItem():
+      case ExploreRouteItem() ||
+            ExploreRaceItem() ||
+            ExploreSegmentItem() ||
+            ExploreClubItem():
         return _named(terms, item.name);
     }
   }
@@ -836,6 +861,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
         }
       }
     }
+    if (_layers.contains(MapLayerId.heat) && _facets.clubs) {
+      // A club with a Club events pin in view is that one pin, whose card
+      // carries Club page too: two pins on one point would hide one.
+      final withEvents = {
+        for (final i in out)
+          if (i is ExploreEventsItem) i.id,
+      };
+      for (final c in _heat.clubs) {
+        if (inBounds(c.lat, c.lng, bounds) &&
+            !withEvents.contains(c.id) &&
+            _named(terms, c.name)) {
+          out.add(ExploreClubItem(c));
+        }
+      }
+    }
     return out;
   }
 
@@ -1011,7 +1051,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         MapLayerId.routes => l10n.exploreMapWhichRoute,
         MapLayerId.parks => l10n.exploreWhichPark,
         MapLayerId.races => l10n.exploreMapWhichRace,
-        MapLayerId.events => l10n.exploreWhichClub,
+        MapLayerId.events || MapLayerId.heat => l10n.exploreWhichClub,
         _ => l10n.exploreMapWhichSegment,
       },
       items: [
@@ -1104,7 +1144,21 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ));
       case ExploreEventsItem(:final club):
         _openEvent(club, club.events.first);
+      case ExploreClubItem(:final club):
+        _openClub(club.slug ?? club.id);
     }
+  }
+
+  void _openClub(String slug) {
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.clubDetail.settings,
+      builder: (_) => ClubDetailScreen(
+        social: SocialService(),
+        training: TrainingService(),
+        apiClient: widget.apiClient,
+        slug: slug,
+      ),
+    ));
   }
 
   void _openEvent(ClubEventsPin club, ClubEvent event) {
@@ -1223,6 +1277,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
           l10n.exploreEventCount(club.events.length),
           l10n.exploreEventNext(_eventWhen(club.events.first)),
         ].join(' · '),
+      ExploreClubItem(:final club) => exploreClubStats(l10n, club),
     };
   }
 
@@ -1801,6 +1856,25 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 onTap: () => _openEvent(club, e),
               ),
             ),
+          FilledButton.icon(
+            key: const ValueKey('explore-card-open-club'),
+            onPressed: () => _openClub(club.clubSlug ?? club.clubId),
+            icon: const Icon(Icons.groups_outlined),
+            label: Text(l10n.exploreOpenClub),
+          ),
+          OutlinedButton(
+            key: const ValueKey('explore-card-zoom'),
+            onPressed: () => _moveTo(LatLngPoint(item.lat, item.lng), _pickZoom),
+            child: Text(l10n.exploreZoomTo),
+          ),
+        ],
+      ExploreClubItem() => [
+          FilledButton.icon(
+            key: const ValueKey('explore-card-open-club'),
+            onPressed: () => _openItem(item),
+            icon: const Icon(Icons.groups_outlined),
+            label: Text(l10n.exploreOpenClub),
+          ),
           OutlinedButton(
             key: const ValueKey('explore-card-zoom'),
             onPressed: () => _moveTo(LatLngPoint(item.lat, item.lng), _pickZoom),
@@ -1859,7 +1933,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
           ...exploreHeatLayers(
             _heat,
             source: _heatSource,
-            clubs: _facets.clubs,
             darkBasemap: darkBasemap,
           ),
         if (selected != null && _selectedLine.length > 1)
@@ -1879,7 +1952,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             final items = [for (final i in inView) if (i.layer == layer) i];
             final colour =
                 _layerColour(theme.colorScheme, layer, dark: darkBasemap);
-            final glyph = _layerGlyph(layer);
+            final layerGlyph = _layerGlyph(layer);
             for (final c in clusterPins<ExploreItem>(
               items: items,
               latOf: (i) => i.lat,
@@ -1892,6 +1965,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
             )) {
               final isSelected = !c.isCluster && c.first.id == selected?.id;
               final done = !c.isCluster && _done(c.first);
+              final first = c.first;
+              final glyph = !c.isCluster &&
+                      first is ExploreClubItem &&
+                      first.club.isVerified
+                  ? Icons.verified
+                  : layerGlyph;
               final tick = done
                   ? Icon(
                       Icons.check,
@@ -1921,7 +2000,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                         label: switch (layer) {
                           MapLayerId.routes => l10n.heatmapRouteCount(c.count),
                           MapLayerId.races => l10n.exploreRaceCount(c.count),
-                          MapLayerId.events => l10n.exploreClubCount(c.count),
+                          MapLayerId.events ||
+                          MapLayerId.heat =>
+                            l10n.exploreClubCount(c.count),
                           _ => '${c.count}',
                         },
                         child: GestureDetector(
@@ -1963,7 +2044,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                                     ? formatList(l10n,
                                         [c.first.name, l10n.exploreTagEvents],
                                         kind: ListKind.plain)
-                                    : c.first.name,
+                                    : layer == MapLayerId.heat
+                                        ? formatList(l10n,
+                                            [c.first.name, l10n.exploreTagClub],
+                                            kind: ListKind.plain)
+                                        : c.first.name,
                         child: GestureDetector(
                           key: ValueKey('explore-pin-${c.first.id}'),
                           behavior: HitTestBehavior.opaque,

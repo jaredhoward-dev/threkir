@@ -4904,6 +4904,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreHeatClubsNote => '公開ランニングクラブ（ヒートマップの色）';
 
   @override
+  String get exploreOpenClub => 'クラブのページ';
+
+  @override
+  String get exploreTagClub => 'クラブ';
+
+  @override
   String get heatmapLensPopular => '人気';
 
   @override
