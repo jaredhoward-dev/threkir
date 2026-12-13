@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import type { HappeningNearKind, HappeningNearRow } from './core/data.ts';
+import type { HappeningNearKind, HappeningNearRow } from '../core/data.ts';
 import { hasNearYouFallback, nearYouHref, nearYouMetaParts, nearYouStartZone, pickNearYouRows } from './near_you.ts';
 
 function row(
@@ -98,6 +98,10 @@ test('pickNearYouRows: a distance tie fills in kind order, then by id', () => {
 		row('club', 'c2', 500),
 	];
 	assert.deepEqual(ids(pickNearYouRows(rows, 5)), ['c1', 't1', 'c2', 'ta', 'tb']);
+});
+
+test('pickNearYouRows: a fallback row beside real rows is dropped', () => {
+	assert.deepEqual(ids(pickNearYouRows([FALLBACK, row('route', 'route1', 10)])), ['route1']);
 });
 
 test('pickNearYouRows: a limit of zero or less gives no rows', () => {

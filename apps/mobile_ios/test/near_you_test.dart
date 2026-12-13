@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/near_you.dart';
 
 /// `pickNearYouRows` is the Dart side of a parity pair with web
-/// `apps/web/src/lib/near_you.ts`; the cases match its suite.
+/// `apps/web/src/lib/explore/near_you.ts`; the cases match its suite.
 HappeningNearRow _row(String kind, String id, double distanceM) =>
     HappeningNearRow(kind: kind, id: id, name: id, distanceM: distanceM);
 

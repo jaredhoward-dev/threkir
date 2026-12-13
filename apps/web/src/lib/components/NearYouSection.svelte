@@ -10,7 +10,7 @@
 		pickNearYouRows,
 		type NearYouKind,
 		type NearYouMetaPart,
-	} from '#lib/near_you.ts';
+	} from '#lib/explore/near_you.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, opensOn, quietFix, type MapOpening } from '#lib/routes/map_view_memory.ts';
 	import { fmtCompactDistance, formatDistance } from '#lib/format/units.svelte.ts';
 	import AppSearchField from './AppSearchField.svelte';

@@ -1,7 +1,7 @@
 import 'package:core_models/core_models.dart' show HappeningNearRow;
 
 /// The order the Near you section lists kinds in (issue #1596). Mirrors web
-/// `NEAR_YOU_KIND_ORDER` in `apps/web/src/lib/near_you.ts`.
+/// `NEAR_YOU_KIND_ORDER` in `apps/web/src/lib/explore/near_you.ts`.
 const nearYouKinds = ['event', 'club', 'race', 'park_course', 'route'];
 
 /// The rows the Near you section shows: the first row of each kind in

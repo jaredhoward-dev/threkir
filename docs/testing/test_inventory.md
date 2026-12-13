@@ -3379,15 +3379,15 @@ The web half: every `maplibregl.Map(` site under `src/` is registered, a registr
 
 The Near you section ([decisions § 2974](../architecture/decisions.md)). The Dart files below are mirrored byte for byte under `apps/mobile_ios/test/`.
 
-### `apps/web/src/lib/near_you.test.ts` — 9 tests
+### `apps/web/src/lib/explore/near_you.test.ts` — 12 tests
 
-The web half of the `near_you` parity pair. Six `pickNearYouRows` cases, each mirrored in Dart: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
+The web half of the `near_you` parity pair. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
 
-### `apps/mobile_android/test/near_you_test.dart` — 7 tests
+### `apps/mobile_android/test/near_you_test.dart` — 8 tests
 
-The Dart half: the same six `pickNearYouRows` cases, plus one web does not carry yet, a fallback row beside real rows is dropped.
+The Dart half: the same eight `pickNearYouRows` cases.
 
-### `apps/mobile_android/test/near_you_section_test.dart` — 10 tests
+### `apps/mobile_android/test/near_you_section_test.dart` — 13 tests
 
 `NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
 
