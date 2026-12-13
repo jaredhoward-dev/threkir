@@ -3,8 +3,8 @@ import 'package:flutter/material.dart';
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
 
-/// The body of the place-search dropdown shared by the three map screens
-/// that carry one (privacy zones, routes heatmap, route builder).
+/// The body of the place-search dropdown shared by the three map surfaces
+/// that carry one (privacy zones, the route builder, Explore's search sheet).
 ///
 /// It exists to keep those three honest about the same distinction the
 /// web dropdown makes: a provider that failed is NOT a place that does

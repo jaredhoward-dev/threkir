@@ -16,6 +16,8 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/last_browse_fix.dart';
 import '../lib/race_service.dart';
 import '../lib/screens/park_courses_screen.dart';
+import '../lib/map_browse.dart' show MapLayerId;
+import '../lib/screens/explore_screen.dart' show ExploreScreen;
 import '../lib/screens/parks_screen.dart';
 import '../lib/screens/races_screen.dart';
 import '../lib/training.dart' show toIsoDate;
@@ -774,11 +776,21 @@ void main() {
     });
 
     testWidgets(
-        'a park opens its park page; Map in the heading opens the parks map',
+        'a park opens its park page; Map in the heading opens Explore on its '
+        'Park courses and Races layers, narrowed by the same search',
         (tester) async {
       tallView(tester);
-      await tester.pumpWidget(section(_ParksApi(extraParks: 8),
-          positions: () => const Stream.empty()));
+      await tester.pumpWidget(_app(Scaffold(
+        body: CustomScrollView(
+          slivers: [
+            RunAnyTimeSection(
+              api: _ParksApi(extraParks: 8),
+              positions: () => const Stream.empty(),
+              query: ' pocahontas ',
+            ),
+          ],
+        ),
+      )));
       await coursesListed(tester);
       await tester.tap(find.text('Pocahontas'));
       await pumpUntil(
@@ -795,9 +807,21 @@ void main() {
       await tester.tap(find.byKey(const Key('races-any-time-map')));
       await pumpUntil(
         tester,
-        () => find.byType(ParksScreen).evaluate().isNotEmpty,
-        describe: 'the parks map to open',
+        () => find.byType(ExploreScreen).evaluate().isNotEmpty,
+        describe: 'Explore to open',
       );
+      final explore = tester.widget<ExploreScreen>(find.byType(ExploreScreen));
+      expect(explore.initialLayers, [MapLayerId.parks, MapLayerId.races]);
+      expect(explore.initialQuery, ' pocahontas ');
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('map-browse-query')))
+            .data,
+        'pocahontas',
+      );
+      expect(find.byKey(const ValueKey('map-browse-clear')), findsOneWidget);
+      await tester.pumpWidget(const SizedBox());
+      await tester.pump(const Duration(seconds: 5));
     });
 
     testWidgets(
@@ -1113,18 +1137,26 @@ void main() {
   });
 
   group('All park courses', () {
-    // The index is a map; its List button opens the parks as a list, which
-    // shares the map's search (decisions § 2612).
+    // The parks as a list, which Explore's "Show all parks" opens on the
+    // map's search (decisions § 2965).
+    Future<Widget> index({String query = ''}) async {
+      final api = _ParksApi();
+      final byPark = <String, List<ParkCourseSummary>>{};
+      for (final c in await api.fetchAllParkCourses()) {
+        (byPark[c.parkId] ??= []).add(c);
+      }
+      return ParksListScreen(
+        api: api,
+        parks: await api.fetchParks(),
+        coursesByPark: byPark,
+        search: TextEditingController(text: query),
+        onSearch: (_) {},
+      );
+    }
+
     Future<void> openIndex(WidgetTester tester, {String query = ''}) async {
       tallView(tester);
-      await tester.pumpWidget(
-          _app(ParksScreen(api: _ParksApi(), initialQuery: query)));
-      await pumpUntil(
-        tester,
-        () => find.byKey(const Key('parks-full-list')).evaluate().isNotEmpty,
-        describe: 'the parks map',
-      );
-      await tester.tap(find.byKey(const Key('parks-full-list')));
+      await tester.pumpWidget(_app(await index(query: query)));
       await pumpUntil(
         tester,
         () => find
@@ -1135,8 +1167,6 @@ void main() {
             find.byKey(const ValueKey('parks-park-p2')).evaluate().isNotEmpty,
         describe: 'the parks to list',
       );
-      // The course read decorates the cards and feeds the course-name match.
-      await tester.pump();
     }
 
     testWidgets('finds a park by a course it holds, and says when none match',
@@ -1165,7 +1195,7 @@ void main() {
       expect(find.byKey(const ValueKey('parks-park-p2')), findsOneWidget);
     });
 
-    testWidgets('opens on the search See all carried', (tester) async {
+    testWidgets('opens on the search the map carried', (tester) async {
       await openIndex(tester, query: 'pocahontas');
       expect(find.byKey(const ValueKey('parks-park-p1')), findsOneWidget);
       expect(find.byKey(const ValueKey('parks-park-p2')), findsNothing);
@@ -1181,14 +1211,8 @@ void main() {
     worstCaseTestWidgets('the index with its search', (tester, locale) async {
       await tester.pumpWidget(worstCaseApp(
         locale: locale,
-        home: ParksScreen(api: _ParksApi(), initialQuery: 'zzz'),
+        home: await index(query: 'zzz'),
       ));
-      await pumpUntil(
-        tester,
-        () => find.byKey(const Key('parks-full-list')).evaluate().isNotEmpty,
-        describe: 'the parks map',
-      );
-      await tester.tap(find.byKey(const Key('parks-full-list')));
       await pumpUntil(
         tester,
         () => find.byKey(const Key('parks-no-match')).evaluate().isNotEmpty,

@@ -480,7 +480,15 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // links under a course's start sentence. Route-level code only, no dependency
 // change, and the largest chunk stayed 296 KB. CI measured 2823 KB across 672
 // files on the branch (run 48801062601). 2823 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2835;
+// Raised for the tool maps on the shared parts (PR #1613, issue #1558,
+// decisions § 2960 to § 2972): the shared whole-view control
+// (map_whole_view) on the park courses map, the live event hub, the course
+// lines editor and the 3D course preview, the live tracker's cards in
+// MapSheet, and searchOpening on Explore. Route-level code only, no dependency
+// change; the largest chunk reads 297 KB against 296. CI measured 2838 KB
+// across 675 files on the branch (run 49125408544) against 2832 across 672 on
+// main (run 49022494582), so this PR adds 6 KB. 2838 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2844;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

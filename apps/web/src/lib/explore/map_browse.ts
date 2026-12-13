@@ -245,6 +245,29 @@ export function openCamera(input: { remembered: boolean; locationGranted: boolea
 	return 'fit';
 }
 
+/** What a search another page handed the map does to its opening. */
+export type SearchOpening = 'frame' | 'pick' | 'none';
+
+/**
+ * A search handed over with the page (a link's `?q=`) outranks the kept view
+ * and the reader's place: the map opens framing the catalogue items it names,
+ * or on the one it names. It answers once, when the catalogues have loaded,
+ * and never for a search the reader typed here, a map the reader has moved,
+ * or a search naming nothing in the catalogues, which opens as `openCamera` says.
+ */
+export function searchOpening(input: {
+	handed: string;
+	query: string;
+	matches: number;
+	touched: boolean;
+	answered: boolean;
+}): SearchOpening {
+	const handed = input.handed.trim();
+	if (input.answered || input.touched || handed === '' || input.query.trim() !== handed) return 'none';
+	if (input.matches === 0) return 'none';
+	return input.matches === 1 ? 'pick' : 'frame';
+}
+
 export type LocatePermission = 'granted' | 'prompt' | 'denied' | 'unsupported';
 
 /**

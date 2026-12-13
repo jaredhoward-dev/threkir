@@ -6639,12 +6639,6 @@ abstract class AppLocalizations {
   /// **'Public routes'**
   String get routesPublicRoutes;
 
-  /// Tooltip on the standalone-AppBar heatmap action in the routes list
-  ///
-  /// In en, this message translates to:
-  /// **'Popular routes'**
-  String get routesHeatmapTooltip;
-
   /// Placeholder in the routes-list search field
   ///
   /// In en, this message translates to:
@@ -8030,30 +8024,6 @@ abstract class AppLocalizations {
   /// **'{location} · {count, plural, one{{count} member} other{{count} members}}'**
   String routeDetailClubMemberCount(String location, int count);
 
-  /// AppBar title for the explore-public-routes screen
-  ///
-  /// In en, this message translates to:
-  /// **'Explore Routes'**
-  String get exploreRoutesTitle;
-
-  /// Mode-toggle label for the near-me mode
-  ///
-  /// In en, this message translates to:
-  /// **'Near me'**
-  String get exploreRoutesModeNearMe;
-
-  /// Placeholder in the explore search field
-  ///
-  /// In en, this message translates to:
-  /// **'Search routes by name…'**
-  String get exploreRoutesSearchHint;
-
-  /// Featured-only filter-chip label on the explore screen
-  ///
-  /// In en, this message translates to:
-  /// **'Featured'**
-  String get exploreRoutesFeatured;
-
   /// Error state shown when an explore search times out
   ///
   /// In en, this message translates to:
@@ -8095,12 +8065,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'No routes match your search'**
   String get exploreRoutesEmptyNoMatch;
-
-  /// Explore's signed-out state, above a Sign in button
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to explore routes others have shared.'**
-  String get exploreRoutesSignInToExplore;
 
   /// Explore's Near me when location was refused for good, above an Open settings button
   ///
@@ -8161,12 +8125,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mixed'**
   String get exploreRoutesSurfaceMixed;
-
-  /// Sort option: most-run routes first on the explore screen
-  ///
-  /// In en, this message translates to:
-  /// **'Most run'**
-  String get exploreRoutesSortMostRun;
 
   /// Sort option: newest routes first on the explore screen
   ///
@@ -8258,24 +8216,6 @@ abstract class AppLocalizations {
   /// **'13 mi+'**
   String get exploreRoutesDistanceUltraMi;
 
-  /// Placeholder in the heatmap place-search field
-  ///
-  /// In en, this message translates to:
-  /// **'Search places…'**
-  String get heatmapSearchHint;
-
-  /// Tooltip on the heatmap Filters button
-  ///
-  /// In en, this message translates to:
-  /// **'Filters'**
-  String get heatmapFilters;
-
-  /// Header of the cluster sheet listing routes that share a start point
-  ///
-  /// In en, this message translates to:
-  /// **'{count, plural, one{{count} route starts here} other{{count} routes start here}}'**
-  String heatmapRoutesStartHere(int count);
-
   /// Route-count text on the heatmap results pill and list header
   ///
   /// In en, this message translates to:
@@ -8288,77 +8228,11 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} race} other{{count} races}}'**
   String exploreRaceCount(int count);
 
-  /// Pill text shown when no routes are in view on the heatmap
-  ///
-  /// In en, this message translates to:
-  /// **'No routes here'**
-  String get heatmapNoRoutesHere;
-
-  /// Discovery map results pill (and results list) when the routes read failed; tapping retries. Replaces 'No routes here', which was false
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t load routes. Tap to retry'**
-  String get heatmapLoadFailed;
-
-  /// Empty-state shown in the heatmap results list
-  ///
-  /// In en, this message translates to:
-  /// **'No routes here. Pan the map or change the filters.'**
-  String get heatmapNoRoutesHint;
-
-  /// Button to clear the pinned (kept-on-map) routes in the heatmap results list
-  ///
-  /// In en, this message translates to:
-  /// **'Clear {count} kept'**
-  String heatmapClearKept(int count);
-
-  /// Tooltip on the keep-on-map toggle when a heatmap route is pinned
-  ///
-  /// In en, this message translates to:
-  /// **'Unpin from map'**
-  String get heatmapUnpinFromMap;
-
-  /// Tooltip on the keep-on-map toggle when a heatmap route is not pinned
-  ///
-  /// In en, this message translates to:
-  /// **'Keep on map'**
-  String get heatmapKeepOnMap;
-
   /// Tooltip on the heatmap Locate-me FAB
   ///
   /// In en, this message translates to:
   /// **'Locate me'**
   String get heatmapLocateMe;
-
-  /// Banner shown when the heatmap Locate-me FAB can't get a position
-  ///
-  /// In en, this message translates to:
-  /// **'Location unavailable: {error}'**
-  String heatmapLocationUnavailable(String error);
-
-  /// Tooltip on the close button of the heatmap selection card
-  ///
-  /// In en, this message translates to:
-  /// **'Back to list'**
-  String get heatmapBackToList;
-
-  /// Label on the View-route button in the heatmap selection card
-  ///
-  /// In en, this message translates to:
-  /// **'View route'**
-  String get heatmapViewRoute;
-
-  /// Label on the keep button when a heatmap route is pinned
-  ///
-  /// In en, this message translates to:
-  /// **'Kept'**
-  String get heatmapKept;
-
-  /// Label on the keep button when a heatmap route is not pinned
-  ///
-  /// In en, this message translates to:
-  /// **'Keep'**
-  String get heatmapKeep;
 
   /// Filter-group label for the discovery-lens chips in the heatmap filter sheet
   ///
@@ -8366,47 +8240,47 @@ abstract class AppLocalizations {
   /// **'Show'**
   String get heatmapLensShow;
 
-  /// Filter-group label for the race-distance chips in the heatmap filter sheet
+  /// Explore Filters: name of the Heat layer switch, also in the search bar's layer summary
   ///
   /// In en, this message translates to:
-  /// **'Distance'**
-  String get heatmapLensDistance;
+  /// **'Heat'**
+  String get exploreLayerHeat;
 
-  /// Filter-group label for the map-display chips in the heatmap filter sheet
+  /// Explore Filters: note under the Heat layer switch
   ///
   /// In en, this message translates to:
-  /// **'Map'**
-  String get heatmapLensMap;
+  /// **'Where people run most'**
+  String get exploreLayerHeatNote;
 
-  /// Filter chip toggling the heat-density layer in the heatmap filter sheet
+  /// Explore Filters: heading over the choice of whose heat the Heat layer draws
   ///
   /// In en, this message translates to:
-  /// **'Heat density'**
-  String get heatmapHeatDensity;
+  /// **'Heat from'**
+  String get exploreHeatSource;
 
-  /// Filter chip toggling the upcoming verified race pins (races in the next six months) in the heatmap filter sheet
+  /// Explore Filters: Heat source choice drawing everyone's public routes
   ///
   /// In en, this message translates to:
-  /// **'Upcoming races'**
-  String get heatmapUpcomingRaces;
+  /// **'Everyone\'s public routes'**
+  String get exploreHeatPopular;
 
-  /// Button on a race pin's card on the heatmap that opens the race page
+  /// Explore Filters: note under the Clubs switch of the Heat group
   ///
   /// In en, this message translates to:
-  /// **'View race'**
-  String get heatmapViewRace;
+  /// **'Public running clubs, in the Heat colour'**
+  String get exploreHeatClubsNote;
 
-  /// Title shown on a heatmap race pin card when the race has no name
+  /// Explore: the button on a club's card that opens the club's screen
   ///
   /// In en, this message translates to:
-  /// **'Race'**
-  String get heatmapRaceFallbackName;
+  /// **'Club page'**
+  String get exploreOpenClub;
 
-  /// Button to reset all heatmap filters
+  /// Explore: what a Heat-layer club pin is, read after its name by a screen reader
   ///
   /// In en, this message translates to:
-  /// **'Reset filters'**
-  String get heatmapResetFilters;
+  /// **'Club'**
+  String get exploreTagClub;
 
   /// Discovery-lens label for popular routes on the heatmap
   ///
@@ -8468,65 +8342,17 @@ abstract class AppLocalizations {
   /// **'Record or import runs with GPS tracks and they\'ll light up here.'**
   String get runHeatmapEmptyBody;
 
-  /// Heatmap empty-state title for a signed-out viewer with no local tracks
-  ///
-  /// In en, this message translates to:
-  /// **'Sign in to see your synced heatmap'**
-  String get runHeatmapSignedOutTitle;
-
-  /// Heatmap empty-state body for a signed-out viewer — must not claim the user has never run
-  ///
-  /// In en, this message translates to:
-  /// **'Runs recorded on this device show up here. Sign in to include your synced runs too.'**
-  String get runHeatmapSignedOutBody;
-
   /// Error-state title on the personal run-track heatmap when the runs fetch fails
   ///
   /// In en, this message translates to:
   /// **'Couldn\'t load your heatmap'**
   String get runHeatmapErrorTitle;
 
-  /// Error-state body on the personal run-track heatmap when the runs fetch fails
-  ///
-  /// In en, this message translates to:
-  /// **'Something went wrong loading your runs. Check your connection and try again.'**
-  String get runHeatmapErrorBody;
-
-  /// Retry button on the personal run-track heatmap error state
-  ///
-  /// In en, this message translates to:
-  /// **'Try again'**
-  String get runHeatmapRetry;
-
-  /// Button at the foot of the personal run-track heatmap that frames every mapped run again after the reader has panned or zoomed the map
-  ///
-  /// In en, this message translates to:
-  /// **'All my runs'**
-  String get runHeatmapShowAll;
-
-  /// Legend title on the personal run-track heatmap
-  ///
-  /// In en, this message translates to:
-  /// **'Your heatmap'**
-  String get runHeatmapLegendTitle;
-
   /// Heatmap legend: how many runs are drawn
   ///
   /// In en, this message translates to:
   /// **'{n, plural, one{{n} mapped run — brighter where you run most.} other{{n} mapped runs — brighter where you run most.}}'**
   String runHeatmapLegendSummary(int n);
-
-  /// Low end of the colour-scale legend on the personal heatmap
-  ///
-  /// In en, this message translates to:
-  /// **'less'**
-  String get runHeatmapScaleLess;
-
-  /// High end of the colour-scale legend on the personal heatmap
-  ///
-  /// In en, this message translates to:
-  /// **'more'**
-  String get runHeatmapScaleMore;
 
   /// AppBar title for the public route view before the route name loads
   ///
@@ -29250,6 +29076,12 @@ abstract class AppLocalizations {
   /// **'No segments match these filters — try widening them.'**
   String get segmentCatalogueNoMatches;
 
+  /// Segments list action: opens the Explore map with the Segments layer on. Mirrors web parks.showMap on /segments
+  ///
+  /// In en, this message translates to:
+  /// **'Map'**
+  String get segmentCatalogueMap;
+
   /// Link from a run’s catalogue efforts to the whole catalogue
   ///
   /// In en, this message translates to:
@@ -35636,12 +35468,6 @@ abstract class AppLocalizations {
   /// **'Park courses'**
   String get parksTitle;
 
-  /// Park courses (#1313): web key parks.intro.
-  ///
-  /// In en, this message translates to:
-  /// **'Standing time-trial courses in state and national parks. Run one whenever the park is open and your time lands on this year\'s board.'**
-  String get parksIntro;
-
   /// Park courses (#1313): web key parks.loading.
   ///
   /// In en, this message translates to:
@@ -35671,12 +35497,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Still no connection. Showing the saved copy.'**
   String get parksSavedCopyStillOffline;
-
-  /// Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed.
-  ///
-  /// In en, this message translates to:
-  /// **'Couldn\'t load the courses, so they aren\'t counted or found by search.'**
-  String get parksCoursesFailed;
 
   /// Park courses (#1313): web key parks.retry.
   ///
@@ -36350,107 +36170,11 @@ abstract class AppLocalizations {
   /// **'{n, plural, one {Map of the park\'s course} other {Map of the park\'s {n} courses}}'**
   String parksMapParkLabel(int n);
 
-  /// Park courses map (decisions § 2612): the info button in the top bar and the title of the sheet holding the intro. Web key parks.howItWorks.
-  ///
-  /// In en, this message translates to:
-  /// **'How park courses work'**
-  String get parksHowItWorks;
-
   /// Screen-reader label of the parks map (decisions § 2612). Web key parks.mapLabel.
   ///
   /// In en, this message translates to:
   /// **'Map of park courses'**
   String get parksMapLabel;
-
-  /// Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park here. Zoom in to see it} other {{n} parks here. Zoom in to see them}}'**
-  String parksMapGroupLabel(int n);
-
-  /// Screen-reader name of a park's pin on the parks map: the park's name and its course count (parksCourseCount, already formatted). Web key parks.markerLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{park}, {count}'**
-  String parksMapMarkerLabel(String park, String count);
-
-  /// Parks map (issue #1548): the US Census Bureau region Northeast, named on a group marker and over the list sheet. Web key parks.place.northeast.
-  ///
-  /// In en, this message translates to:
-  /// **'Northeast'**
-  String get parksPlaceNortheast;
-
-  /// Parks map (issue #1548): the US Census Bureau region Midwest, named on a group marker and over the list sheet. Web key parks.place.midwest.
-  ///
-  /// In en, this message translates to:
-  /// **'Midwest'**
-  String get parksPlaceMidwest;
-
-  /// Parks map (issue #1548): the US Census Bureau region South (it includes DC), named on a group marker and over the list sheet. Web key parks.place.south.
-  ///
-  /// In en, this message translates to:
-  /// **'South'**
-  String get parksPlaceSouth;
-
-  /// Parks map (issue #1548): the US Census Bureau region West (it includes Alaska and Hawaii), named on a group marker and over the list sheet. Web key parks.place.west.
-  ///
-  /// In en, this message translates to:
-  /// **'West'**
-  String get parksPlaceWest;
-
-  /// Parks map (issue #1548): the country United States, named on the marker standing for every US park and over the list sheet. Web key parks.place.US.
-  ///
-  /// In en, this message translates to:
-  /// **'United States'**
-  String get parksPlaceUs;
-
-  /// Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park in {place}. Zoom in to see it} other {{n} parks in {place}. Zoom in to see them}}'**
-  String parksMapPlaceGroupLabel(int n, String place);
-
-  /// Screen-reader name of a parks map marker standing for n parks on one spot, which zooming cannot part; tapping it lists them in the sheet under the map. Web key parks.mapGroupListLabel.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park here. Show it in the list} other {{n} parks here. Show them in the list}}'**
-  String parksMapGroupListLabel(int n);
-
-  /// Parks map list sheet (issue #1548): its heading, how many parks the map shows now. Web key parks.sheetInView.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, =0 {No parks in view} one {{n} park in view} other {{n} parks in view}}'**
-  String parksSheetInView(int n);
-
-  /// Parks map list sheet (issue #1548): its heading while it lists the n parks of one spot the reader tapped on the map. Web key parks.sheetHere.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park here} other {{n} parks here}}'**
-  String parksSheetHere(int n);
-
-  /// Parks map list sheet title after a state's row is tapped (issue #1556): the n parks of that state, which the sheet then lists. place is the state's name. Web key parks.sheetInPlace.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park in {place}} other {{n} parks in {place}}}'**
-  String parksSheetInPlace(int n, String place);
-
-  /// Parks map list sheet (issue #1548): the button that goes back from one spot's parks to every park in view. Web key parks.sheetAllInView.
-  ///
-  /// In en, this message translates to:
-  /// **'All parks in view'**
-  String get parksSheetAllInView;
-
-  /// Parks map list sheet (issue #1548): how many parks a state row stands for. Web key parks.parkCount.
-  ///
-  /// In en, this message translates to:
-  /// **'{n, plural, one {{n} park} other {{n} parks}}'**
-  String parksParkCount(int n);
-
-  /// Parks map list sheet (issue #1548): the button that opens every park the search finds as a full list of cards. Web key parks.sheetFullList.
-  ///
-  /// In en, this message translates to:
-  /// **'Full list'**
-  String get parksSheetFullList;
 
   /// Park page (decisions § 2612): the folded row at the end holding the description, website and notices. Web key parks.aboutPark.
   ///
@@ -38772,11 +38496,17 @@ abstract class AppLocalizations {
   /// **'Explore'**
   String get exploreTitle;
 
-  /// Label on the Explore map's floating search bar.
+  /// Label on the Explore map's floating search bar. The search finds routes, parks, segments, races and club events by name, and places.
   ///
   /// In en, this message translates to:
-  /// **'Search routes, parks and segments…'**
+  /// **'Search by name or place…'**
   String get exploreSearchHint;
+
+  /// Heading over the place matches in the Explore search sheet, after the named matches. Web twin explore.searchPlacesHeading
+  ///
+  /// In en, this message translates to:
+  /// **'Places'**
+  String get exploreSearchPlacesHeading;
 
   /// Explore layer switch: public routes.
   ///
@@ -39018,54 +38748,6 @@ abstract class AppLocalizations {
   /// **'Back to the map'**
   String get exploreMapBackToMap;
 
-  /// Pill on the Explore map opening the list of the routes in view.
-  ///
-  /// In en, this message translates to:
-  /// **'List · {count, plural, one {{count} route} other {{count} routes}}'**
-  String exploreMapListRoutes(int count);
-
-  /// Pill on the Explore segments map opening the list of the segments in view.
-  ///
-  /// In en, this message translates to:
-  /// **'List · {count, plural, one {{count} segment} other {{count} segments}}'**
-  String exploreMapListSegments(int count);
-
-  /// Title of the list of the routes in the map's view.
-  ///
-  /// In en, this message translates to:
-  /// **'Routes on the map'**
-  String get exploreMapListRoutesTitle;
-
-  /// Title of the list of the segments in the map's view.
-  ///
-  /// In en, this message translates to:
-  /// **'Segments on the map'**
-  String get exploreMapListSegmentsTitle;
-
-  /// Search field on the on-the-map list page; narrows the list by name.
-  ///
-  /// In en, this message translates to:
-  /// **'Search this list'**
-  String get exploreMapListSearchLabel;
-
-  /// Label of the sort control on the on-the-map list page.
-  ///
-  /// In en, this message translates to:
-  /// **'Sort'**
-  String get exploreMapSortLabel;
-
-  /// Sort option: closest to the runner first.
-  ///
-  /// In en, this message translates to:
-  /// **'Nearest first'**
-  String get exploreMapSortNearest;
-
-  /// Sort option: alphabetical by name.
-  ///
-  /// In en, this message translates to:
-  /// **'A–Z'**
-  String get exploreMapSortName;
-
   /// Line under a route's name when an official organiser published it.
   ///
   /// In en, this message translates to:
@@ -39090,35 +38772,17 @@ abstract class AppLocalizations {
   /// **'Which segment?'**
   String get exploreMapWhichSegment;
 
-  /// Shown over the Explore map when no route is in view.
-  ///
-  /// In en, this message translates to:
-  /// **'No routes here'**
-  String get exploreMapEmptyRoutes;
-
   /// Explains how to find routes when none is in view.
   ///
   /// In en, this message translates to:
   /// **'Move the map or zoom out to see more.'**
   String get exploreMapEmptyRoutesHint;
 
-  /// Shown over the Explore segments map when no segment is in view.
-  ///
-  /// In en, this message translates to:
-  /// **'No segments here'**
-  String get exploreMapEmptySegments;
-
   /// Button zooming the map out from an empty view.
   ///
   /// In en, this message translates to:
   /// **'Zoom out'**
   String get exploreMapZoomOut;
-
-  /// Button moving the map to the nearest route or segment; {name} is its name.
-  ///
-  /// In en, this message translates to:
-  /// **'Nearest: {name}'**
-  String exploreMapNearest(String name);
 
   /// Shown on the Explore map when the routes in view could not be read.
   ///

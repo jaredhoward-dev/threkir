@@ -227,6 +227,32 @@ void main() {
         OpenCamera.fit);
   });
 
+  test(
+      'searchOpening: a handed search frames its matches or picks the one, '
+      'once, and never after a typed search or a moved map', () {
+    SearchOpening opening({
+      String handed = ' pocahontas ',
+      String query = 'pocahontas',
+      int matches = 3,
+      bool touched = false,
+      bool answered = false,
+    }) =>
+        searchOpening(
+          handed: handed,
+          query: query,
+          matches: matches,
+          touched: touched,
+          answered: answered,
+        );
+    expect(opening(), SearchOpening.frame);
+    expect(opening(matches: 1), SearchOpening.pick);
+    expect(opening(matches: 0), SearchOpening.none);
+    expect(opening(handed: '  ', query: ''), SearchOpening.none);
+    expect(opening(query: 'swift creek'), SearchOpening.none);
+    expect(opening(touched: true), SearchOpening.none);
+    expect(opening(answered: true), SearchOpening.none);
+  });
+
   test('locateAction: a refusal or no location says how, anything else '
       'locates', () {
     expect(locateAction(LocatePermission.granted), LocateAction.locate);

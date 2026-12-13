@@ -21,7 +21,6 @@
 		mapBoxInk,
 		mapStartZoneColour,
 		MAP_ARROW_INK,
-		MAP_CONTROL_INK,
 		MAP_ARROW_OUTLINE,
 		mapOverlayOutline,
 		mapStartColour,
@@ -31,6 +30,7 @@
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
 	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
 	import { OverlayDrawState, type OverlayStep } from '#lib/routes/overlay_draw.ts';
+	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 	import { minMax } from '#lib/util/min_max.ts';
 	import type { CourseJumpTarget } from '#lib/parks/course_jump.ts';
 	import { motion } from '#lib/motion/motion.svelte.ts';
@@ -381,39 +381,6 @@
 			// An undefined maxZoom would override the map's own and fit to NaN.
 			{ padding: 50, animate: !motion.reduced, ...(maxZoom === undefined ? {} : { maxZoom }) },
 		);
-	}
-
-	/// An icon button of our own in MapLibre's top-right column (Whole
-	/// course): a MapLibre control group, so it takes the size, focus ring
-	/// and stacking of the zoom and compass buttons a track map has there. The title is the pointer's tooltip; the label
-	/// is its name.
-	function iconControl(id: string, icon: string, name: string, run: () => void): maplibregl.IControl {
-		let group: HTMLDivElement | null = null;
-		return {
-			onAdd() {
-				group = document.createElement('div');
-				group.className = 'maplibregl-ctrl maplibregl-ctrl-group';
-				const button = document.createElement('button');
-				button.type = 'button';
-				button.className = `map-icon-control ${id}`;
-				button.dataset.testid = id;
-				button.title = name;
-				button.setAttribute('aria-label', name);
-				const glyph = document.createElement('span');
-				glyph.className = 'material-symbols';
-				glyph.setAttribute('aria-hidden', 'true');
-				glyph.textContent = icon;
-				glyph.style.color = MAP_CONTROL_INK;
-				button.appendChild(glyph);
-				button.addEventListener('click', run);
-				group.appendChild(button);
-				return group;
-			},
-			onRemove() {
-				group?.remove();
-				group = null;
-			},
-		};
 	}
 
 	let placeMarker: maplibregl.Marker | undefined;
@@ -1132,22 +1099,21 @@
 		// group, compass included.
 		if (jumpControl) lockNorthUp(map);
 		else map.addControl(new maplibregl.NavigationControl(), 'top-right');
-		if (jumpControl) {
-			map.addControl(
-				iconControl('map-whole-course', 'zoom_out_map', jumpControl.names.course, () => jumpControl.onJump('course')),
-				'top-right',
-			);
-		} else {
-			map.addControl(
-				iconControl('map-whole-course', 'zoom_out_map', m('runMap.wholeRoute'), () => {
+		// Shown from the start on this map, not only once the reader has moved it.
+		const wholeView = jumpControl
+			? wholeViewControl(
+					'map-whole-course',
+					() => (courseJump ?? jumpControl).names.course,
+					() => jumpControl.onJump('course'),
+				)
+			: wholeViewControl('map-whole-course', () => m('runMap.wholeRoute'), () => {
 					const b = trackBounds;
 					if (!b) return;
 					const [[west, south], [east, north]] = b as [[number, number], [number, number]];
 					jumpTo('course', { south, west, north, east });
-				}),
-				'top-right',
-			);
-		}
+				});
+		wholeView.show(true);
+		map.addControl(wholeView, 'top-right');
 		map.on('moveend', (e) => {
 			if (e.originalEvent) overlayDraw.readerMoved();
 			// A course map's zoom pair moves the camera too; the zoom it leaves

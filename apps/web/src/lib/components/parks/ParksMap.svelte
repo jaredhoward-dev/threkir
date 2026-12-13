@@ -99,6 +99,8 @@
 	let map: maplibregl.Map | null = null;
 	let ready = false;
 	let readerMoved = false;
+	// Unlike readerMoved, never set by the opening itself (a kept view, a quiet fix).
+	let touched = false;
 	let stopResize: (() => void) | null = null;
 	let markers: maplibregl.Marker[] = [];
 	/** Each marker's chip width and height, read once per layout (placing, a
@@ -186,6 +188,7 @@
 	function show(camera: { center: LatLng; zoom: number }) {
 		if (!map) return;
 		readerMoved = true;
+		touched = true;
 		map.easeTo({
 			center: [camera.center.lng, camera.center.lat],
 			zoom: camera.zoom,
@@ -313,19 +316,19 @@
 		});
 	}
 
-	function frame(animate: boolean) {
-		if (!map || parks.length === 0) return;
+	function frame(animate: boolean, points: LatLng[] = parks.map((p) => p.point)) {
+		if (!map || points.length === 0) return;
 		const box = map.getContainer();
 		if (box.clientWidth === 0 || box.clientHeight === 0) return;
 		let w = Infinity;
 		let s = Infinity;
 		let e = -Infinity;
 		let n = -Infinity;
-		for (const p of parks) {
-			w = Math.min(w, p.point.lng);
-			e = Math.max(e, p.point.lng);
-			s = Math.min(s, p.point.lat);
-			n = Math.max(n, p.point.lat);
+		for (const p of points) {
+			w = Math.min(w, p.lng);
+			e = Math.max(e, p.lng);
+			s = Math.min(s, p.lat);
+			n = Math.max(n, p.lat);
 		}
 		const pad = Math.max(24, Math.min(80, Math.round(Math.min(box.clientWidth, box.clientHeight) / 6)));
 		const covered = cover?.() ?? { top: 0, bottom: 0 };
@@ -369,6 +372,7 @@
 	export function focus(point: LatLng, zoom = 14) {
 		if (!map) return;
 		readerMoved = true;
+		touched = true;
 		gestured = true;
 		map.flyTo({ center: [point.lng, point.lat], zoom: Math.max(map.getZoom(), zoom), duration: reducedMotion ? 0 : 800 });
 	}
@@ -380,6 +384,7 @@
 	export function zoomBy(delta: number) {
 		if (!map) return;
 		readerMoved = true;
+		touched = true;
 		gestured = true;
 		const from = zoomTarget !== null && map.isMoving() ? zoomTarget : map.getZoom();
 		zoomTarget = Math.min(map.getMaxZoom(), Math.max(map.getMinZoom(), from + delta));
@@ -390,8 +395,24 @@
 	export function fitBox(box: [[number, number], [number, number]]) {
 		if (!map) return;
 		readerMoved = true;
+		touched = true;
 		gestured = true;
 		map.fitBounds(box, { padding: 48, maxZoom: 14, duration: reducedMotion ? 0 : 800 });
+	}
+
+	/** Whether the reader has moved the map, by a gesture or a control. */
+	export function readerTouched(): boolean {
+		return touched;
+	}
+
+	/** Opens on what a search handed to the page names (`searchOpening`):
+	 *  several are framed, one is centred at `pickZoom`. No later kept view,
+	 *  quiet fix or frame round the parks moves the map again. */
+	export function openOn(points: LatLng[], pickZoom: number) {
+		if (!map || points.length === 0) return;
+		readerMoved = true;
+		if (points.length === 1) map.jumpTo({ center: [points[0].lng, points[0].lat], zoom: pickZoom });
+		else frame(false, points);
 	}
 
 	/** Where the map looks now, for a link that opens another map there. */
@@ -405,6 +426,7 @@
 	export function showPlace(point: LatLng) {
 		if (!map) return;
 		readerMoved = true;
+		touched = true;
 		gestured = true;
 		map.flyTo({ center: [point.lng, point.lat], zoom: 9, duration: reducedMotion ? 0 : 800 });
 	}
@@ -445,6 +467,7 @@
 			map.on(kind, (e: { originalEvent?: Event }) => {
 				if (e.originalEvent) {
 					readerMoved = true;
+					touched = true;
 					gestured = true;
 				}
 			});

@@ -44,28 +44,28 @@ const _maps = <String, _MapSite>{
       _MapSite(),
   'lib/screens/route_builder_screen.dart::_RouteBuilderScreenState':
       _MapSite(),
-  'lib/screens/routes_heatmap_screen.dart::_RoutesHeatmapScreenState':
-      _MapSite(),
-  'lib/screens/run_heatmap_screen.dart::_RunHeatmapScreenState': _MapSite(),
-  'lib/widgets/explore_routes_map.dart::ExploreRoutesMapState': _MapSite(),
-  'lib/widgets/explore_segments_map.dart::_ExploreSegmentsMapState':
-      _MapSite(),
-  'lib/widgets/park_course_map.dart::ParksMapState': _MapSite(),
   'lib/widgets/course_lines_map.dart::CourseLinesMap': _MapSite(
     still: (
       why: "an event's start and finish lines, a 160 dp glance inside the "
-          'scrolling event page; nothing opens a larger map',
-      opener: null,
-      owed: '#1558, the mobile tool maps owed in explore_map.md § Page list',
+          'scrolling event page',
+      opener: 'the Look around chip, and a tap anywhere on the map, push '
+          'CourseLinesMapScreen: the same lines full screen with pan, pinch, '
+          'the zoom pair and Whole course',
+      owed: null,
     ),
   ),
+  'lib/screens/course_lines_map_screen.dart::_CourseLinesMapScreenState':
+      _MapSite(),
   'lib/widgets/live_run_map.dart::_LiveRunMapState': _MapSite(
     still: (
       why: 'with interactive: false it is the idle Run page\'s glance at the '
           'planned route and the fix (pre_run_status.dart), under which the '
           'page scrolls; every other host builds it with gestures',
-      opener: null,
-      owed: '#1558, the mobile tool maps owed in explore_map.md § Page list',
+      opener: 'the Look around chip, and a tap on the glance above its '
+          'credit line, push RunGlanceMapScreen: the same place, route and '
+          'course boxes on a LiveRunMap with gestures and the control stack '
+          '(Re-centre and the zoom pair), following the Run page\'s fixes',
+      owed: null,
     ),
   ),
   'lib/screens/park_course_map_screen.dart::_ParkCourseMapScreenState':
@@ -102,6 +102,11 @@ const _maps = <String, _MapSite>{
 /// Masked-out drag or pinch, or no flags at all.
 final _gesturesOff = RegExp(
   r'InteractiveFlag\.none|~\s*InteractiveFlag\.(drag|pinchZoom|pinchMove)\b',
+);
+
+/// A camera zoom clamped to two number literals.
+final _literalZoomClamp = RegExp(
+  r'\.zoom\b[^;]{0,40}?\.clamp\(\s*\d[\d.]*\s*,\s*\d[\d.]*\s*\)',
 );
 
 String _code(String s) => s
@@ -239,8 +244,6 @@ void main() {
         reason: "the park page's map pans and zooms since decisions § 2919");
     expect(byKey['lib/widgets/park_course_map.dart::ParkCourseMapState'],
         isTrue);
-    expect(byKey['lib/widgets/park_course_map.dart::ParksMapState'], isFalse,
-        reason: 'masking out rotate alone leaves pan and zoom');
     expect(byKey['lib/screens/explore_screen.dart::_ExploreScreenState'],
         isFalse);
     expect(byKey['lib/widgets/run_share_card.dart::RunShareCard'], isTrue,
@@ -262,9 +265,9 @@ void main() {
       'lib/screens/park_course_map_screen.dart': (locate: true, map: null),
       'lib/screens/park_courses_screen.dart':
           (locate: true, map: 'lib/widgets/park_course_map.dart'),
-      'lib/screens/run_heatmap_screen.dart': (locate: false, map: null),
       'lib/screens/privacy_zones_screen.dart': (locate: true, map: null),
       'lib/screens/route_builder_screen.dart': (locate: true, map: null),
+      'lib/screens/course_lines_map_screen.dart': (locate: false, map: null),
     };
     final problems = <String>[];
     for (final e in onTheStack.entries) {
@@ -312,17 +315,35 @@ void main() {
     // the stack's top round button (the stack's compass), never a control
     // of its own beside it. The recording map leaves it off during the
     // countdown, whose tap-anywhere cancel would take a tap on the stack.
-    const viaLiveRunMap = {
-      'lib/screens/live_spectator_screen.dart': 'controlStack: true',
-      'lib/screens/run_screen.dart': 'controlStack: !isCountdown',
-    };
+    // A framed LiveRunMap (followRunner: false, with gestures) takes the
+    // stack without a flag: the zoom pair, and Show the whole route beside
+    // it instead of a Re-centre.
+    const viaLiveRunMap = [
+      ('lib/screens/live_spectator_screen.dart', 'controlStack: true'),
+      ('lib/screens/run_screen.dart', 'controlStack: !isCountdown'),
+      ('lib/screens/run_glance_map_screen.dart', 'controlStack: true'),
+      (
+        'lib/screens/run_screen.dart',
+        'LiveRunMap(track: track, followRunner: false)',
+      ),
+      ('lib/screens/run_detail_screen.dart', 'followRunner: false'),
+      ('lib/screens/route_detail_screen.dart', 'followRunner: false'),
+      ('lib/screens/public_run_screen.dart', 'followRunner: false'),
+      ('lib/screens/public_route_screen.dart', 'followRunner: false'),
+    ];
     final live = _code(File('lib/widgets/live_run_map.dart').readAsStringSync());
-    if (!RegExp(r'controlStack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
+    if (!RegExp(r'_stack\s*\?\s*InteractiveFlag\.all\s*&\s*~InteractiveFlag\.rotate')
+            .hasMatch(live) ||
+        !RegExp(r'bool get _stack =>\s*widget\.controlStack \|\| '
+                r'\(widget\.interactive && !widget\.followRunner\);')
+            .hasMatch(live) ||
+        !RegExp(r"if \(_stack\) \.\.\.\[[^\]]*?ValueKey\('live-run-map-zoom-in'\)",
+                dotAll: true)
             .hasMatch(live) ||
         !live.contains("ValueKey('live-run-map-zoom-in')") ||
         !live.contains("ValueKey('live-run-map-zoom-out')")) {
-      problems.add('lib/widgets/live_run_map.dart: controlStack no longer '
-          'draws the round zoom pair or holds the map north-up');
+      problems.add('lib/widgets/live_run_map.dart: a control-stack or framed '
+          'map no longer draws the round zoom pair or holds the map north-up');
     }
     if (!RegExp(
             r"MapRoundButton\(\s*key: const ValueKey\('heading-up-toggle'\)[^;]*?selected: widget\.headingUp",
@@ -332,17 +353,62 @@ void main() {
           'not a round toggle in the control stack');
     }
     if (live.contains('MapControlButton(') ||
+        live.contains('FloatingActionButton') ||
         live.contains("heroTag: 'recenter'")) {
       problems.add('lib/widgets/live_run_map.dart: a control off the stack '
-          '(the square MapControlButton or the small Re-centre FAB)');
+          '(the square MapControlButton, or a Re-centre or whole-route FAB)');
     }
-    for (final MapEntry(key: path, value: flag) in viaLiveRunMap.entries) {
+    for (final (path, flag) in viaLiveRunMap) {
       final code = _code(File(path).readAsStringSync());
-      if (!code.contains(flag)) {
+      if (!code.contains(flag) ||
+          (flag == 'followRunner: false' &&
+              code.contains('interactive: false'))) {
         problems.add('$path: its LiveRunMap is off the control stack');
       }
     }
     expect(problems, isEmpty);
+  });
+
+  // A zoom button steps through mapZoomStep (lib/map_zoom_step.dart), which
+  // holds the step inside the map's own min and max zoom and never moves the
+  // camera the wrong way. A literal clamp of its own sent a camera pinched
+  // past 18 back out to 18 on Zoom in (issue #1558, decisions § 2968).
+  test('a zoom button steps through mapZoomStep, never a literal clamp of '
+      'its own', () {
+    final found = <String>{};
+    final files = Directory('lib')
+        .listSync(recursive: true)
+        .whereType<File>()
+        .where((f) => f.path.endsWith('.dart') && !f.path.contains('/l10n/gen/'));
+    for (final f in files) {
+      if (_literalZoomClamp.hasMatch(_code(f.readAsStringSync()))) {
+        found.add(f.path.replaceAll(r'\', '/'));
+      }
+    }
+    expect(found, isEmpty,
+        reason: 'step the zoom with mapZoomStep(camera, delta) from '
+            'lib/map_zoom_step.dart');
+  });
+
+  test('the literal zoom clamp pattern reads every shape the tree has held',
+      () {
+    for (final line in [
+      '_map.move(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());',
+      '_map.move(c.center, (c.zoom + delta).clamp(2, 18).toDouble());',
+      '_map.move(camera.center, (camera.zoom - 2).clamp(2, 18).toDouble());',
+      '_clampFollowZoom(camera.zoom.clamp(2, 19).toDouble() + delta);',
+      'final z = (camera.zoom + delta).clamp(3.0, 22.0).toDouble();',
+      'camera.center,\n      (camera.zoom + delta).clamp(2, 18).toDouble(),',
+    ]) {
+      expect(_literalZoomClamp.hasMatch(line), isTrue, reason: line);
+    }
+    for (final line in [
+      '_map.move(camera.center, mapZoomStep(camera, delta));',
+      'final t = ((zoom - framedZoom) / kGrow).clamp(0.0, 1.0);',
+      'z.clamp(_followZoomMin, _followZoomMax).toDouble();',
+    ]) {
+      expect(_literalZoomClamp.hasMatch(line), isFalse, reason: line);
+    }
   });
 
   test('the span reader stops at the call\'s own close paren, past strings '

@@ -3,26 +3,22 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppInsets,
         AppSearchField,
         AppSpace,
         EmptyState,
         ListCard,
         LoadingState,
-        PageHeader,
-        PushedPage,
+        SectionHeader,
         SheetScaffold;
 
-import '../catalogue_browse.dart' show fold;
-import '../explore_viewport.dart' show ExplorePin, ExploreSort;
-import '../fab_clearance.dart';
+import '../geocoding.dart' show PlaceResult, PlaceSearchOutcome;
 import '../l10n/gen/app_localizations.dart';
 import '../routes_views.dart';
 import 'error_state.dart';
+import 'place_search_panel.dart';
 
 /// The pieces Explore routes, Explore segments and Mine share (decisions
-/// § 2611): one menu for the three views, the bar that floats on a map's top
-/// edge, the List pill, the card a tapped route opens, the empty-view note,
+/// § 2611): one menu for the three views, the card a tapped route opens,
 /// "Which route?", the search sheet and the roomier list card.
 
 String routesShowLabel(AppLocalizations l10n, RoutesShow show) =>
@@ -46,7 +42,9 @@ class RoutesViewMenu extends StatelessWidget {
   final RoutesShow show;
   final ValueChanged<RoutesShow> onSelected;
 
-  /// Raised over a map rather than sitting in a control row.
+  /// Raised over a map, at the start of its search bar. The row is the
+  /// search's, so the menu shows the view's icon alone and its name is the
+  /// tooltip, which leaves a kept query room to be read on a narrow phone.
   final bool floating;
 
   static IconData _icon(RoutesShow v) => switch (v) {
@@ -88,227 +86,28 @@ class RoutesViewMenu extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: const EdgeInsetsDirectional.fromSTEB(
-              AppSpace.md,
+            padding: EdgeInsetsDirectional.fromSTEB(
+              floating ? AppSpace.smPlus : AppSpace.md,
               AppSpace.xs,
-              AppSpace.sm,
+              floating ? AppSpace.xs : AppSpace.sm,
               AppSpace.xs,
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Flexible(
-                  child: Text(
-                    label,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
+                if (floating)
+                  Icon(_icon(show))
+                else
+                  Flexible(
+                    child: Text(
+                      label,
+                      style: theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
-                ),
                 const SizedBox(width: AppSpace.xs),
                 const Icon(Icons.expand_more),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-/// A round 48 dp button on a map's top edge, named by [label] for a screen
-/// reader and a long press. [count] badges the filters that are on.
-class ExploreRoundButton extends StatelessWidget {
-  const ExploreRoundButton({
-    super.key,
-    required this.icon,
-    required this.label,
-    required this.onPressed,
-    this.count = 0,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onPressed;
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    return IconButton(
-      tooltip: label,
-      onPressed: onPressed,
-      style: IconButton.styleFrom(
-        backgroundColor: scheme.surface,
-        foregroundColor: scheme.onSurface,
-        elevation: 2,
-        shadowColor: scheme.shadow,
-        minimumSize: const Size.square(48),
-      ),
-      icon: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: Icon(icon),
-      ),
-    );
-  }
-}
-
-/// The bar that floats on a map's top edge: the view menu, then Search and
-/// Filters.
-class ExploreTopBar extends StatelessWidget {
-  const ExploreTopBar({
-    super.key,
-    required this.menu,
-    required this.searchLabel,
-    required this.onSearch,
-    required this.filtersLabel,
-    required this.onFilters,
-    this.filterCount = 0,
-  });
-
-  final Widget menu;
-  final String searchLabel;
-  final VoidCallback onSearch;
-  final String filtersLabel;
-  final VoidCallback onFilters;
-  final int filterCount;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppInsets.gutter,
-      AppSpace.sm,
-      AppInsets.gutter,
-      0,
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Expanded(
-          child: Align(alignment: AlignmentDirectional.topStart, child: menu),
-        ),
-        const SizedBox(width: AppSpace.xs),
-        ExploreRoundButton(
-          key: const ValueKey('explore-search'),
-          icon: Icons.search,
-          label: searchLabel,
-          onPressed: onSearch,
-        ),
-        ExploreRoundButton(
-          key: const ValueKey('explore-filters'),
-          icon: Icons.tune,
-          label: filtersLabel,
-          count: filterCount,
-          onPressed: onFilters,
-        ),
-      ],
-    ),
-  );
-}
-
-/// "List · 12 routes", centred at the map's foot: the routes in view as a
-/// page of their own.
-class ExploreListPill extends StatelessWidget {
-  const ExploreListPill({
-    super.key,
-    required this.label,
-    required this.onPressed,
-  });
-
-  final String label;
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: FilledButton.icon(
-      key: const ValueKey('explore-list-pill'),
-      onPressed: onPressed,
-      style: FilledButton.styleFrom(
-        minimumSize: const Size(0, 48),
-        elevation: 3,
-        shape: const StadiumBorder(),
-      ),
-      icon: const Icon(Icons.list),
-      label: Text(label, textAlign: TextAlign.center),
-    ),
-  );
-}
-
-/// What a map with nothing in view says instead of nothing at all, with the
-/// ways back to something.
-class ExploreEmptyOverlay extends StatelessWidget {
-  const ExploreEmptyOverlay({
-    super.key,
-    required this.title,
-    required this.onZoomOut,
-    this.nearestName,
-    this.onNearest,
-    this.onClearFilters,
-  });
-
-  final String title;
-  final VoidCallback onZoomOut;
-  final String? nearestName;
-  final VoidCallback? onNearest;
-  final VoidCallback? onClearFilters;
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(
-        horizontal: AppInsets.gutter,
-        vertical: AppSpace.sm,
-      ),
-      child: Center(
-        child: Material(
-          key: const ValueKey('explore-empty-view'),
-          color: theme.colorScheme.surface,
-          elevation: 2,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(AppSpace.md),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  title,
-                  textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium,
-                ),
-                const SizedBox(height: AppSpace.sm),
-                Wrap(
-                  alignment: WrapAlignment.center,
-                  spacing: AppSpace.sm,
-                  runSpacing: AppSpace.xs,
-                  children: [
-                    OutlinedButton.icon(
-                      key: const ValueKey('explore-zoom-out'),
-                      onPressed: onZoomOut,
-                      icon: const Icon(Icons.zoom_out),
-                      label: Text(l10n.exploreMapZoomOut),
-                    ),
-                    if (onClearFilters case final clear?)
-                      OutlinedButton(
-                        onPressed: clear,
-                        child: Text(l10n.routesClearFilters),
-                      ),
-                    if ((nearestName, onNearest) case (
-                      final String name,
-                      final VoidCallback go,
-                    ))
-                      OutlinedButton(
-                        key: const ValueKey('explore-nearest'),
-                        onPressed: go,
-                        child: Text(
-                          l10n.exploreMapNearest(name),
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                  ],
-                ),
               ],
             ),
           ),
@@ -594,11 +393,20 @@ typedef ExploreSearchHit = ({String id, String name, String meta});
 
 /// A tall sheet with a search field and its matches, for finding a route or
 /// segment anywhere rather than only in view. [search] runs a short pause
-/// after the last keystroke. Resolves to the chosen id.
+/// after the last keystroke. Resolves to the chosen id. With [onQuery] the
+/// sheet opens on [initialQuery] and hands each searched text back, so the
+/// host's map narrows behind it, and the keyboard's search key closes the
+/// sheet on that text. With [places] the same text is also looked up as a
+/// place, listed under its own heading after the named hits as web lists
+/// them; picking one closes the sheet and hands it to [onPlace].
 Future<String?> showExploreSearch(
   BuildContext context, {
   required String hint,
+  String initialQuery = '',
+  ValueChanged<String>? onQuery,
   required Future<List<ExploreSearchHit>> Function(String query) search,
+  Future<PlaceSearchOutcome> Function(String query)? places,
+  ValueChanged<PlaceResult>? onPlace,
   required String emptyText,
   required String failedText,
 }) {
@@ -608,7 +416,11 @@ Future<String?> showExploreSearch(
     useSafeArea: true,
     builder: (_) => _ExploreSearchSheet(
       hint: hint,
+      initialQuery: initialQuery,
+      onQuery: onQuery,
       search: search,
+      places: places,
+      onPlace: onPlace,
       emptyText: emptyText,
       failedText: failedText,
     ),
@@ -618,13 +430,21 @@ Future<String?> showExploreSearch(
 class _ExploreSearchSheet extends StatefulWidget {
   const _ExploreSearchSheet({
     required this.hint,
+    required this.initialQuery,
+    required this.onQuery,
     required this.search,
+    required this.places,
+    required this.onPlace,
     required this.emptyText,
     required this.failedText,
   });
 
   final String hint;
+  final String initialQuery;
+  final ValueChanged<String>? onQuery;
   final Future<List<ExploreSearchHit>> Function(String query) search;
+  final Future<PlaceSearchOutcome> Function(String query)? places;
+  final ValueChanged<PlaceResult>? onPlace;
   final String emptyText;
   final String failedText;
 
@@ -633,13 +453,36 @@ class _ExploreSearchSheet extends StatefulWidget {
 }
 
 class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialQuery);
   Timer? _typing;
   List<ExploreSearchHit> _hits = const [];
+  List<PlaceResult> _places = const [];
+  bool _placesUnavailable = false;
   bool _busy = false;
   bool _failed = false;
   String _query = '';
   int _reads = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialQuery.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _run(widget.initialQuery, places: false);
+      });
+    }
+  }
+
+  void _submit(String text) {
+    final onQuery = widget.onQuery;
+    if (onQuery == null) {
+      _run(text);
+      return;
+    }
+    _typing?.cancel();
+    onQuery(text.trim());
+    Navigator.of(context).pop();
+  }
 
   @override
   void dispose() {
@@ -653,13 +496,18 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
     _typing = Timer(const Duration(milliseconds: 400), () => _run(text));
   }
 
-  Future<void> _run(String text) async {
+  /// [places] is false for the kept search the sheet opens on, so nothing
+  /// goes to the geocoder until the reader types.
+  Future<void> _run(String text, {bool places = true}) async {
     final q = text.trim();
     final read = ++_reads;
+    widget.onQuery?.call(q);
     if (q.isEmpty) {
       setState(() {
         _query = '';
         _hits = const [];
+        _places = const [];
+        _placesUnavailable = false;
         _failed = false;
         _busy = false;
       });
@@ -669,6 +517,7 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
       _query = q;
       _busy = true;
     });
+    if (places) unawaited(_findPlaces(q, read));
     try {
       final hits = await widget.search(q);
       if (!mounted || read != _reads) return;
@@ -687,6 +536,34 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
     }
   }
 
+  /// The place lookup stands apart from the named one: when it fails, the
+  /// named hits stay.
+  Future<void> _findPlaces(String q, int read) async {
+    final places = widget.places;
+    if (places == null) return;
+    var found = const <PlaceResult>[];
+    var unavailable = false;
+    try {
+      final outcome = await places(q);
+      found = outcome.results;
+      unavailable = outcome.isUnavailable;
+    } catch (e) {
+      debugPrint('explore place search failed: $e');
+      unavailable = true;
+    }
+    if (!mounted || read != _reads) return;
+    setState(() {
+      _places = found;
+      _placesUnavailable = unavailable;
+    });
+  }
+
+  void _pickPlace(PlaceResult place) {
+    _typing?.cancel();
+    Navigator.of(context).pop();
+    widget.onPlace?.call(place);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -698,7 +575,7 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
         clearTooltip: l10n.commonClearSearch,
         autofocus: true,
         onChanged: _onChanged,
-        onSubmitted: _run,
+        onSubmitted: _submit,
       ),
       // The one-row state forms, though the hits are the sheet's main list:
       // the field autofocuses, so the keyboard covers most of the sheet and a
@@ -755,169 +632,27 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
             );
           },
         ),
-      ],
-    );
-  }
-}
-
-/// The sort chip's choices on a list of routes in view.
-String exploreSortLabel(AppLocalizations l10n, ExploreSort sort) =>
-    switch (sort) {
-      ExploreSort.nearest => l10n.exploreMapSortNearest,
-      ExploreSort.mostRun => l10n.exploreRoutesSortMostRun,
-      ExploreSort.name => l10n.exploreMapSortName,
-    };
-
-/// The "on the map" list as a page of its own (decisions § 2611): what is in
-/// the map's view, with a sort chip, Filters and a search that narrows it by
-/// name. It rebuilds when [changes] fires, so a filter set here is the
-/// filter the map shows on return. A card resolves the page to its id, and
-/// the map opens on it.
-class ExploreListPage<T extends ExplorePin> extends StatefulWidget {
-  const ExploreListPage({
-    super.key,
-    required this.title,
-    required this.changes,
-    required this.items,
-    required this.sorts,
-    required this.sortLabel,
-    required this.initialSort,
-    required this.sortBy,
-    required this.cardBuilder,
-    required this.onOpenFilters,
-    required this.filterCount,
-    required this.searchHint,
-    required this.emptyText,
-  });
-
-  final String title;
-  final Listenable changes;
-  final List<T> Function() items;
-  final List<Object> Function() sorts;
-  final String Function(Object sort) sortLabel;
-  final Object initialSort;
-  final List<T> Function(List<T> items, Object sort) sortBy;
-  final Widget Function(BuildContext context, T item, VoidCallback onTap)
-  cardBuilder;
-  final Future<void> Function(BuildContext context) onOpenFilters;
-  final int Function() filterCount;
-  final String searchHint;
-  final String emptyText;
-
-  @override
-  State<ExploreListPage<T>> createState() => _ExploreListPageState<T>();
-}
-
-class _ExploreListPageState<T extends ExplorePin>
-    extends State<ExploreListPage<T>> {
-  final _search = TextEditingController();
-  late Object _sort = widget.initialSort;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.changes.addListener(_changed);
-  }
-
-  @override
-  void dispose() {
-    widget.changes.removeListener(_changed);
-    _search.dispose();
-    super.dispose();
-  }
-
-  void _changed() {
-    if (mounted) setState(() {});
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final sorts = widget.sorts();
-    if (!sorts.contains(_sort)) _sort = sorts.first;
-    final q = fold(_search.text.trim());
-    final all = widget.items();
-    final narrowed = q.isEmpty
-        ? all
-        : [
-            for (final p in all)
-              if (fold(p.name).contains(q)) p,
-          ];
-    final listed = widget.sortBy(narrowed, _sort);
-    final filters = widget.filterCount();
-    return PushedPage(
-      title: widget.title,
-      body: ListView(
-        key: const ValueKey('explore-list-page'),
-        padding: EdgeInsets.fromLTRB(
-          AppInsets.gutter,
-          0,
-          AppInsets.gutter,
-          listEndClearance(context),
-        ),
-        children: [
-          PageHeader(
-            title: widget.title,
-            padding: const EdgeInsets.only(
-              top: AppSpace.md,
-              bottom: AppSpace.sm,
+        if (_places.isNotEmpty || _placesUnavailable) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xs),
+              child: SectionHeader(
+                key: const ValueKey('explore-search-places'),
+                label: l10n.exploreSearchPlacesHeading,
+              ),
             ),
           ),
-          Wrap(
-            spacing: AppSpace.sm,
-            runSpacing: AppSpace.xs,
-            crossAxisAlignment: WrapCrossAlignment.center,
-            children: [
-              PopupMenuButton<Object>(
-                key: const ValueKey('explore-list-sort'),
-                tooltip: l10n.exploreMapSortLabel,
-                onSelected: (v) => setState(() => _sort = v),
-                itemBuilder: (_) => [
-                  for (final s in sorts)
-                    CheckedPopupMenuItem<Object>(
-                      value: s,
-                      checked: s == _sort,
-                      child: Text(widget.sortLabel(s)),
-                    ),
-                ],
-                child: Chip(
-                  avatar: const Icon(Icons.sort, size: 18),
-                  label: Text(widget.sortLabel(_sort)),
-                ),
-              ),
-              ActionChip(
-                key: const ValueKey('explore-list-filters'),
-                avatar: const Icon(Icons.tune, size: 18),
-                label: Text(
-                  filters > 0
-                      ? l10n.filterBarFiltersCount(filters)
-                      : l10n.filterBarFilters,
-                ),
-                onPressed: () => widget.onOpenFilters(context),
-              ),
-            ],
+          SliverToBoxAdapter(
+            child: PlaceSearchPanel(
+              results: _places,
+              unavailable: _placesUnavailable,
+              onSelect: _pickPlace,
+              onRetry: () => _findPlaces(_query, _reads),
+            ),
           ),
-          const SizedBox(height: AppSpace.sm),
-          AppSearchField(
-            controller: _search,
-            hint: widget.searchHint,
-            clearTooltip: l10n.commonClearSearch,
-            onChanged: (_) => setState(() {}),
-          ),
-          const SizedBox(height: AppSpace.sm),
-          if (listed.isEmpty)
-            EmptyState(icon: Icons.explore, title: widget.emptyText)
-          else
-            for (final item in listed) ...[
-              widget.cardBuilder(
-                context,
-                item,
-                () => Navigator.of(context).pop(item.id),
-              ),
-              const SizedBox(height: AppInsets.itemGap),
-            ],
         ],
-      ),
+      ],
     );
   }
 }

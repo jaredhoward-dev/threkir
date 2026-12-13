@@ -74,7 +74,8 @@ const MAP_SURFACES: Record<string, ['shared' | 'unkeyed', string]> = {
 /// `dark` style keeps its dark-ground palette over the light fallback, a
 /// dev-only mismatch accepted over a second fallback style.
 /// The north-up lock imports MapLibre's types only, to turn rotation and
-/// pitch off on a map its caller made.
+/// pitch off on a map its caller made. The whole-view control is the same:
+/// a button added to a map its caller made, typed against MapLibre.
 const NOT_SURFACES = new Set([
 	'lib/routes/maplibre.ts',
 	'lib/routes/dev_basemap_fallback.ts',
@@ -83,6 +84,7 @@ const NOT_SURFACES = new Set([
 	'lib/races/course_gate_layers.ts',
 	'lib/explore/explore_overlays.ts',
 	'lib/geo/map_north_up.ts',
+	'lib/routes/map_whole_view.ts',
 ]);
 
 function sourceFiles(dir: string, out: string[] = []): string[] {

@@ -5,7 +5,6 @@ import 'package:latlong2/latlong.dart';
 import 'local_run_store.dart';
 import 'map_view_memory.dart';
 import 'quiet_location.dart';
-import 'widgets/explore_routes_map.dart' show kExploreRoutesViewKey;
 
 typedef KnownPlace = ({double lat, double lng});
 
@@ -20,7 +19,7 @@ typedef SourcedPlace = ({KnownPlace place, KnownPlaceSource source});
 /// already granted, else where their newest run with a track started. Null
 /// when it knows nothing; every rung's failure falls through to the next.
 Future<KnownPlace?> bestKnownPlace({
-  MapViewMemory memory = const MapViewMemory(kExploreRoutesViewKey),
+  MapViewMemory memory = const MapViewMemory(kExploreViewKey),
   Stream<Position> Function() quietFix = quietPositionFixes,
   LatLng? Function() runStart = _noRunStart,
 }) async =>
@@ -31,7 +30,7 @@ Future<KnownPlace?> bestKnownPlace({
 /// [bestKnownPlace] with the rung that answered, for a caller that tells the
 /// runner where the place came from.
 Future<SourcedPlace?> bestKnownPlaceWithSource({
-  MapViewMemory memory = const MapViewMemory(kExploreRoutesViewKey),
+  MapViewMemory memory = const MapViewMemory(kExploreViewKey),
   Stream<Position> Function() quietFix = quietPositionFixes,
   LatLng? Function() runStart = _noRunStart,
 }) async {

@@ -16,7 +16,6 @@ import 'package:ui_kit/ui_kit.dart'
         FilterToggle,
         HubSelection,
         HubTabBody,
-        MapControlButton,
         ListSummary,
         PrimaryAction,
         SelectionHint,
@@ -42,10 +41,8 @@ import '../widgets/error_state.dart';
 import '../widgets/route_track_preview.dart';
 import 'explore_screen.dart';
 import 'global_segments_screen.dart';
-import 'routes_heatmap_screen.dart';
 import 'route_builder_screen.dart';
 import 'route_detail_screen.dart';
-import 'run_heatmap_screen.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
 
@@ -89,16 +86,16 @@ bool shouldShowRoutesLoadMore({
 ///
 /// Mine is the route library, imported and synced routes plus the ones the
 /// runner saved, kept a list because people know their own routes by name.
-/// Explore routes is public routes on a map, with the discovery maps on it,
-/// and Explore segments the segment catalogue on a map; the catalogue was a
+/// Explore routes is the Explore map with its layers, and Segments the
+/// segment catalogue as a list whose Map opens that map; the catalogue was a
 /// Fitness tab of its own until then. Each view keeps its own controls and
 /// state while another is showing, and only Mine has a primary action (Build,
 /// or Import with no api client).
 class RoutesScreen extends StatefulWidget {
   final ApiClient? apiClient;
   final LocalRouteStore routeStore;
-  /// Only forwarded to [RunHeatmapScreen], whose tracks come from the
-  /// local store as well as the server (issue #239).
+  /// Where a new route's map opens, and the device's tracks for Explore's
+  /// "Where you've run" (issue #239).
   final LocalRunStore? runStore;
   final Preferences preferences;
   /// Optional social service. Threaded into [RouteBuilderScreen] so
@@ -761,8 +758,8 @@ class RoutesScreenState extends State<RoutesScreen> {
             apiClient: widget.apiClient,
             preferences: widget.preferences,
             chrome: chrome,
+            runStore: widget.runStore,
             initialLayers: const [MapLayerId.routes],
-            controls: _mapButtons(l10n),
             onBuildRoute: widget.apiClient == null ? null : _openBuilder,
             lastRunStart: lastRunStart(widget.runStore),
           )
@@ -772,7 +769,13 @@ class RoutesScreenState extends State<RoutesScreen> {
           GlobalSegmentsScreen(
             key: const PageStorageKey('routes-explore-segments'),
             api: widget.apiClient,
-            chrome: chrome,
+            preferences: widget.preferences,
+            chrome: RoutesExploreChrome(
+              menu: RoutesViewMenu(
+                show: show,
+                onSelected: (v) => _show.value = v,
+              ),
+            ),
           )
         else
           const SizedBox.shrink(),
@@ -1247,53 +1250,6 @@ class RoutesScreenState extends State<RoutesScreen> {
               )
             : null,
       );
-
-  /// The other maps on Explore → Routes, as map buttons stacked above Near
-  /// me: the routes people run (discoverable-route, club and race pins as
-  /// heat) and where the runner has run. Empty without an api client, which
-  /// both maps read from.
-  ///
-  /// They are other maps, so they sit on the map rather than heading the list
-  /// (decisions § 2609), and in plain words: "Routes heatmap" and "Run
-  /// heatmap" were jargon by the owner's bar, and as two wide pills across
-  /// the map's foot they covered pins. Each keeps its label, because
-  /// icon-only actions proved undiscoverable for both maps (§ 1954), and the
-  /// stack at the map's end edge takes a fraction of the width (§ 2610).
-  List<Widget> _mapButtons(AppLocalizations l10n) {
-    final api = widget.apiClient;
-    if (api == null) return const [];
-    return [
-      MapControlButton(
-        key: const ValueKey('routes-heatmap-link'),
-        icon: Icons.local_fire_department,
-        label: l10n.routesHeatmapTooltip,
-        compact: true,
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            settings: ScreenName.routesHeatmap.settings,
-            builder: (_) => RoutesHeatmapScreen(api: api),
-          ),
-        ),
-      ),
-      MapControlButton(
-        key: const ValueKey('run-heatmap-link'),
-        icon: Icons.person_pin_circle_outlined,
-        label: l10n.runHeatmapTitle,
-        compact: true,
-        onPressed: () => Navigator.push(
-          context,
-          MaterialPageRoute(
-            settings: ScreenName.runHeatmap.settings,
-            builder: (_) => RunHeatmapScreen(
-              api: api,
-              runStore: widget.runStore,
-            ),
-          ),
-        ),
-      ),
-    ];
-  }
 
   /// Import (when Build is the primary action) and the cloud sync, at the
   /// end of the view row ([_viewBar]).
