@@ -10728,11 +10728,7 @@ export interface HappeningNearRow {
 }
 
 export async function fetchHappeningNear(at: { lat: number; lng: number }): Promise<HappeningNearRow[]> {
-	const { data, error } = await supabase.rpc('happening_near', {
-		p_lat: at.lat,
-		p_lng: at.lng,
-		p_radius_m: null,
-	});
+	const { data, error } = await supabase.rpc('happening_near', { p_lat: at.lat, p_lng: at.lng }, { get: true });
 	if (error) {
 		console.warn('fetchHappeningNear failed', error);
 		throw dbError(error);

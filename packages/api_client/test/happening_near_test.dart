@@ -46,7 +46,7 @@ void main() {
 
   tearDown(() => client.dispose());
 
-  test('sends the point and a null radius, and types the rows', () async {
+  test('sends the point as a GET and leaves a null radius out, and types the rows', () async {
     fake.body = [
       {
         'kind': 'event',
@@ -89,11 +89,11 @@ void main() {
 
     final req = fake.requests.single;
     expect(req.url.path, endsWith('/rest/v1/rpc/happening_near'));
-    final sent = jsonDecode(fake.bodies.single) as Map<String, dynamic>;
-    expect(sent['p_lat'], 37.5);
-    expect(sent['p_lng'], -77.5);
-    expect(sent.containsKey('p_radius_m'), isTrue);
-    expect(sent['p_radius_m'], isNull);
+    expect(req.method, 'GET');
+    final sent = req.url.queryParameters;
+    expect(sent['p_lat'], '37.5');
+    expect(sent['p_lng'], '-77.5');
+    expect(sent.containsKey('p_radius_m'), isFalse);
   });
 
   test('types the fallback row, which has no id, point or details', () async {
@@ -118,8 +118,8 @@ void main() {
     expect(row.id, isNull);
     expect(row.name, '');
     expect(row.details, isEmpty);
-    final sent = jsonDecode(fake.bodies.single) as Map<String, dynamic>;
-    expect(sent['p_radius_m'], 25000);
+    final sent = fake.requests.single.url.queryParameters;
+    expect(double.parse(sent['p_radius_m']!), 25000);
   });
 
   test('a failed read throws', () async {

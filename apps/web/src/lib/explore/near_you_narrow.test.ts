@@ -48,13 +48,13 @@ test('narrowHappeningNearRows returns an empty list for null data', () => {
 	assert.deepEqual(narrowHappeningNearRows(null), [] as HappeningNearRow[]);
 });
 
-test('fetchHappeningNear asks happening_near with the point and a null radius, and throws on an error', () => {
+test('fetchHappeningNear asks happening_near with the point as a GET, the radius left to its default, and throws on an error', () => {
 	// data.ts cannot be imported under tsx (Svelte stores, Supabase client), so the call is pinned by shape.
 	const src = readFileSync(resolve(import.meta.dirname, '../core/data.ts'), 'utf-8');
 	const start = src.indexOf('export async function fetchHappeningNear(');
 	assert.ok(start >= 0);
 	const fn = src.slice(start, src.indexOf('\n}\n', start));
-	assert.match(fn, /rpc\('happening_near', \{\s*p_lat: at\.lat,\s*p_lng: at\.lng,\s*p_radius_m: null,\s*\}\)/);
+	assert.match(fn, /rpc\('happening_near', \{ p_lat: at\.lat, p_lng: at\.lng \}, \{ get: true \}\)/);
 	assert.match(fn, /if \(error\) \{[\s\S]*throw dbError\(error\);/);
 	assert.match(fn, /return narrowHappeningNearRows\(data\)/);
 });
