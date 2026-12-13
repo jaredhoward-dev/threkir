@@ -1606,7 +1606,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,855 declared tests across 729 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,856 declared tests across 729 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3383,13 +3383,23 @@ The Near you section ([decisions § 2974](../architecture/decisions.md)). The Da
 
 The web half of the `near_you` parity pair. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
 
+### `apps/web/src/lib/explore/near_you_narrow.test.ts` — 5 tests
+
+The read boundary of `fetchHappeningNear` (`narrowHappeningNearRows` in `near_you.ts`; `data.ts` cannot be loaded under tsx): a row of an unknown kind is dropped and the rest keep their order; a `details` that is null, absent, a string, a number, a boolean or an array becomes `{}`; an object `details` is copied; null data gives no rows. One source-shape case pins that the RPC is called with the point and `p_radius_m: null` and that an error throws.
+
+### `packages/core_models/test/happening_near_row_test.dart` — 10 tests
+
+`HappeningNearRow.fromRow`: a full row; a `fallback` kind with no `fallback` field is a fallback; the `fallback` field alone marks one; an absent field on a real kind is not; a null name reads as empty; a non-string or unparseable `starts_at` reads as null; a non-map `details` reads as empty; integer `distance_m` and `search_radius_m` widen to doubles; a fallback row's nulls are kept.
+
 ### `apps/mobile_android/test/near_you_test.dart` — 8 tests
 
 The Dart half: the same eight `pickNearYouRows` cases.
 
-### `apps/mobile_android/test/near_you_section_test.dart` — 13 tests
+### `apps/mobile_android/test/near_you_section_test.dart` — 15 tests
 
 `NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
+
+Two `testWidgets` added in the group "pressing a row lands on its screen" (the first is a loop that runs four cases): a club, route, event and race row each push their detail screen (`ClubDetailScreen`, `PublicRouteScreen`, `EventDetailScreen`, `RaceDetailScreen`) over the mounted section, and a club row with no slug stays on the section.
 
 ### `apps/mobile_android/test/today_first_run_test.dart` — 18 tests
 
@@ -3403,9 +3413,9 @@ Two added: a runner who follows nobody gets Near you under the follow prompt, an
 
 `ApiClient.fetchHappeningNear`: it posts the point with a null radius (the RPC's default) and types the rows; it types the fallback row, which has no id, point or details; a failed read throws.
 
-### `apps/web/tests-e2e/dashboard/near-you.spec.ts` — 4 tests
+### `apps/web/tests-e2e/dashboard/near-you.spec.ts` — 5 tests
 
-The section on a new account's `/dashboard` against the seeded stack. The ask card shows first and geolocation is not called before the press; after Use my location (a Richmond fix) at most five rows show, kinds unique and in order, an event, a club and a park course among them, and every row's link loads. A fix in the South Pacific gives the fallback and no error. `happening_near` answered 500 gives the error with the first-run card still drawn, and Retry recovers. An account with runs gets neither the section nor the first-run card.
+The section on a new account's `/dashboard` against the seeded stack. The ask card shows first and geolocation is not called before the press; after Use my location (a Richmond fix) at most five rows show, kinds unique and in order, an event, a club and a park course among them, and every row's link loads. A fix in the South Pacific gives the fallback and no error. `happening_near` answered 500 gives the error with the first-run card still drawn, and Retry recovers. A remembered Explore map view (`EXPLORE_MAP_VIEW_KEY`, Richmond) with no location grant lists rows with no ask card and no geolocation call, and the park course row links under `/parks/us-va/`. An account with runs gets neither the section nor the first-run card.
 
 ### `apps/web/tests-e2e/social/feed-near-you.spec.ts` — 2 tests
 
