@@ -24,9 +24,10 @@ import 'store_write_watch.dart';
 /// A signed-in client that answers the two history probes, and counts the PB
 /// fetch so a pull-to-refresh can be observed.
 class _HistoryApi extends ApiClient {
-  _HistoryApi({this.runs = 0});
+  _HistoryApi({this.runs = 0, this.near});
 
   final int runs;
+  final List<HappeningNearRow>? near;
   int profileFetches = 0;
 
   @override
@@ -75,6 +76,7 @@ class _HistoryApi extends ApiClient {
     required double lng,
     double? radiusM,
   }) async =>
+      near ??
       const [
         HappeningNearRow(
           kind: 'event',
@@ -184,6 +186,15 @@ class _NotStartedPlanTraining extends TrainingService {
 }
 
 final _dirs = <Directory>[];
+
+HappeningNearRow _thisWeekEvent() => HappeningNearRow(
+      kind: 'event',
+      id: 'e7',
+      name: 'Thursday tempo by the canal',
+      distanceM: 1800,
+      startsAt: DateTime.now().toUtc().add(const Duration(days: 2)),
+      details: const {'club_slug': 'rrr', 'timezone': 'UTC'},
+    );
 
 Future<Directory> _tmp(String tag) async {
   final d = Directory.systemTemp.createTempSync('dash_first_run_$tag');
@@ -488,6 +499,78 @@ void main() {
       await pumpUntil(tester, () => api.profileFetches > 0,
           describe: 'the mount-time loaders to finish');
       expect(find.byKey(const ValueKey('near-you')), findsNothing);
+      await pumpUntilStoreWritesSettle(tester);
+    });
+
+    testWidgets(
+        'a runner with runs gets the one This week row, not the section',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 3000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final s = await _stores();
+      late LocalRunStore runStore;
+      await tester.runAsync(() async {
+        final dir = await _tmp('seeded_runs');
+        final seed = LocalRunStore();
+        await seed.init(overrideDirectory: dir);
+        await seed.save(Run(
+          id: 'r1',
+          startedAt: DateTime.now().subtract(const Duration(days: 2)),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          source: RunSource.app,
+        ));
+        runStore = LocalRunStore();
+        await runStore.init(overrideDirectory: dir);
+      });
+      await _pump(
+        tester,
+        (
+          runStore: runStore,
+          routeStore: s.routeStore,
+          gymStore: s.gymStore,
+          foodStore: s.foodStore,
+          prefs: s.prefs,
+        ),
+        api: _HistoryApi(runs: 1, near: [_thisWeekEvent()]),
+        nearYouPlace: () async => (
+          place: (lat: 37.5, lng: -77.5),
+          source: KnownPlaceSource.fix,
+        ),
+      );
+      await pumpUntil(
+          tester,
+          () => find
+              .byKey(const ValueKey('near-you-week-row'))
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the This week near you row');
+      expect(find.text('This week near you'), findsOneWidget);
+      expect(find.text('Thursday tempo by the canal'), findsOneWidget);
+      expect(find.byKey(const ValueKey('near-you')), findsNothing);
+      expect(find.text('Welcome!'), findsNothing);
+      await pumpUntilStoreWritesSettle(tester);
+    });
+
+    testWidgets('a runless runner gets the section and no This week row',
+        (tester) async {
+      final s = await _stores();
+      await _pump(tester, s,
+          api: _HistoryApi(near: [_thisWeekEvent()]),
+          nearYouPlace: () async => (
+                place: (lat: 37.5, lng: -77.5),
+                source: KnownPlaceSource.fix,
+              ));
+      await pumpUntil(
+          tester,
+          () => find
+              .byKey(const ValueKey('near-you-row-event-e7'))
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the Near you rows');
+      expect(find.byKey(const ValueKey('near-you-week')), findsNothing);
+      expect(find.text('This week near you'), findsNothing);
       await pumpUntilStoreWritesSettle(tester);
     });
 

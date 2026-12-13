@@ -256,27 +256,13 @@ class _NearYouSectionState extends State<NearYouSection> {
     final api = widget.api;
     final d = row.details;
     switch (row.kind) {
-      case 'event':
-        final club = (d['club_slug'] ?? d['club_id']) as String?;
-        if (club == null) return;
-        await _push(
-          ScreenName.eventDetail,
-          () => EventDetailScreen(
-              social: _social, clubSlug: club, eventId: id, api: api),
-        );
+      case 'event' || 'race':
+        await _openDatedRow(context, row,
+            api: api, social: _social, training: widget.training);
       case 'club':
         final slug = d['slug'] as String?;
         if (slug == null) return;
         await _openClub(slug);
-      case 'race':
-        await _push(
-          ScreenName.raceDetail,
-          () => RaceDetailScreen(
-            service: RaceService(api: api),
-            listingId: id,
-            training: widget.training,
-          ),
-        );
       case 'park_course':
         await _openCourse(id);
       case 'route':
@@ -320,50 +306,6 @@ class _NearYouSectionState extends State<NearYouSection> {
     final slug = await showClubFormSheet(context, social: _social);
     if (slug == null || !mounted) return;
     await _openClub(slug);
-  }
-
-  String? _away(AppLocalizations l10n, HappeningNearRow row) {
-    final m = row.distanceM;
-    return m == null
-        ? null
-        : l10n.discoverDistanceAway(compactDistanceForPref(m));
-  }
-
-  String _meta(AppLocalizations l10n, String tag, HappeningNearRow row) {
-    final d = row.details;
-    final length = d['distance_m'] as num?;
-    final parts = <String?>[
-      ...switch (row.kind) {
-        'event' => [
-            d['club_name'] as String?,
-            if (row.startsAt case final at?)
-              DateFormat.E(tag)
-                  .add_jm()
-                  .format(wallTimeInZoneOrLocal(at, d['timezone'] as String?)),
-          ],
-        'club' => [
-            l10n.nearYouKindClub,
-            if (d['member_count'] case final num n)
-              l10n.clubsMemberCount(n.toInt()),
-          ],
-        'race' => [
-            l10n.nearYouKindRace,
-            if (DateTime.tryParse('${d['race_date'] ?? ''}') case final day?)
-              DateFormat.yMMMd(tag).format(day),
-            if (length != null && length > 0) compactDistanceForPref(length),
-          ],
-        'park_course' => [l10n.nearYouKindParkCourse, l10n.nearYouRunAnyTime],
-        _ => [
-            l10n.nearYouKindRoute,
-            if (length != null && length > 0) compactDistanceForPref(length),
-          ],
-      },
-      _away(l10n, row),
-    ];
-    return [
-      for (final p in parts)
-        if (p != null && p.isNotEmpty) p,
-    ].join(' · ');
   }
 
   @override
@@ -549,6 +491,182 @@ class _NearYouSectionState extends State<NearYouSection> {
             showRaceListingForm(context, RaceService(api: widget.api)),
       ),
     ];
+  }
+}
+
+Future<void> _openDatedRow(
+  BuildContext context,
+  HappeningNearRow row, {
+  required ApiClient api,
+  required SocialService social,
+  TrainingService? training,
+}) async {
+  final id = row.id;
+  if (id == null) return;
+  final Widget screen;
+  final ScreenName name;
+  if (row.kind == 'event') {
+    final club =
+        (row.details['club_slug'] ?? row.details['club_id']) as String?;
+    if (club == null) return;
+    name = ScreenName.eventDetail;
+    screen = EventDetailScreen(
+        social: social, clubSlug: club, eventId: id, api: api);
+  } else {
+    name = ScreenName.raceDetail;
+    screen = RaceDetailScreen(
+      service: RaceService(api: api),
+      listingId: id,
+      training: training,
+    );
+  }
+  await Navigator.of(context).push(MaterialPageRoute<void>(
+    settings: name.settings,
+    builder: (_) => screen,
+  ));
+}
+
+String? _away(AppLocalizations l10n, HappeningNearRow row) {
+  final m = row.distanceM;
+  return m == null
+      ? null
+      : l10n.discoverDistanceAway(compactDistanceForPref(m));
+}
+
+String _meta(AppLocalizations l10n, String tag, HappeningNearRow row) {
+  final d = row.details;
+  final length = d['distance_m'] as num?;
+  final parts = <String?>[
+    ...switch (row.kind) {
+      'event' => [
+          d['club_name'] as String?,
+          if (row.startsAt case final at?)
+            DateFormat.E(tag)
+                .add_jm()
+                .format(wallTimeInZoneOrLocal(at, d['timezone'] as String?)),
+        ],
+      'club' => [
+          l10n.nearYouKindClub,
+          if (d['member_count'] case final num n)
+            l10n.clubsMemberCount(n.toInt()),
+        ],
+      'race' => [
+          l10n.nearYouKindRace,
+          if (DateTime.tryParse('${d['race_date'] ?? ''}') case final day?)
+            DateFormat.yMMMd(tag).format(day),
+          if (length != null && length > 0) compactDistanceForPref(length),
+        ],
+      'park_course' => [l10n.nearYouKindParkCourse, l10n.nearYouRunAnyTime],
+      _ => [
+          l10n.nearYouKindRoute,
+          if (length != null && length > 0) compactDistanceForPref(length),
+        ],
+    },
+    _away(l10n, row),
+  ];
+  return [
+    for (final p in parts)
+      if (p != null && p.isNotEmpty) p,
+  ].join(' · ');
+}
+
+
+/// An established runner's one row of Near you (issue #1596, decisions
+/// § 2975): the single club event or race close by in the next seven days.
+/// It builds nothing until it holds a row, so no known place, nothing dated,
+/// a failed read and a read still in flight all leave its host as it was,
+/// and it never asks for location.
+class NearYouWeekRow extends StatefulWidget {
+  const NearYouWeekRow({
+    super.key,
+    required this.api,
+    this.social,
+    this.training,
+    this.runStore,
+    this.margin = EdgeInsets.zero,
+    this.knownPlace,
+    this.fetch,
+    this.now,
+  });
+
+  final ApiClient api;
+  final SocialService? social;
+  final TrainingService? training;
+  final LocalRunStore? runStore;
+
+  /// Around the row when it shows; a hidden row takes no space at all.
+  final EdgeInsetsGeometry margin;
+
+  /// Test seam; production reads [bestKnownPlaceWithSource], which never
+  /// prompts.
+  final Future<SourcedPlace?> Function()? knownPlace;
+
+  /// Test seam; production reads `happening_near`.
+  final Future<List<HappeningNearRow>> Function(KnownPlace place)? fetch;
+
+  /// Test seam for the clock the seven days count from.
+  final DateTime Function()? now;
+
+  @override
+  State<NearYouWeekRow> createState() => _NearYouWeekRowState();
+}
+
+class _NearYouWeekRowState extends State<NearYouWeekRow> {
+  HappeningNearRow? _row;
+
+  late final SocialService _social = widget.social ?? SocialService();
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    try {
+      final place = await (widget.knownPlace ??
+          () => bestKnownPlaceWithSource(
+              runStart: runStartFrom(widget.runStore)))();
+      if (place == null || !mounted) return;
+      final rows = await (widget.fetch ??
+              (p) => widget.api.fetchHappeningNear(lat: p.lat, lng: p.lng))(
+          place.place)
+          .timeout(const Duration(seconds: 20));
+      final picked =
+          pickThisWeekNearYou(rows, (widget.now ?? DateTime.now)());
+      if (picked == null || !mounted) return;
+      setState(() => _row = picked);
+    } catch (e) {
+      debugPrint('near you: this week read failed: $e');
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final row = _row;
+    if (row == null) return const SizedBox.shrink();
+    final l10n = AppLocalizations.of(context);
+    return Padding(
+      key: const ValueKey('near-you-week'),
+      padding: widget.margin,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SectionHeader.title(label: l10n.nearYouWeekTitle),
+          ListCard.row(
+            key: const ValueKey('near-you-week-row'),
+            leading: _KindBadge(kind: row.kind),
+            title: row.name,
+            subtitle: _meta(
+                l10n, localeToTag(Localizations.localeOf(context)), row),
+            chevron: true,
+            onTap: () => _openDatedRow(context, row,
+                api: widget.api, social: _social, training: widget.training),
+          ),
+        ],
+      ),
+    );
   }
 }
 
