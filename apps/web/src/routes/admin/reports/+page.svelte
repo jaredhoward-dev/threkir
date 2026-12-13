@@ -802,7 +802,7 @@
 							{#if r.snapshot_body !== null}
 								<blockquote class="snapshot" data-testid="admin-report-snapshot">
 									<p class="muted">
-										{t('admin.reports.snapshotBy', {
+										{t(selected.target_kind === 'event' ? 'admin.reports.snapshotEventBy' : 'admin.reports.snapshotBy', {
 											id: (r.snapshot_author_id ?? '').slice(0, 8),
 											when: r.snapshot_sent_at ? formatRelativeTime(r.snapshot_sent_at) : ''
 										})}

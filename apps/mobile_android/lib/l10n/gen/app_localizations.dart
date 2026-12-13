@@ -18874,6 +18874,12 @@ abstract class AppLocalizations {
   /// **'Report group invitation'**
   String get reportTitleGroupInvite;
 
+  /// Event page overflow action and the report sheet title when reporting a club event
+  ///
+  /// In en, this message translates to:
+  /// **'Report event'**
+  String get reportTitleEvent;
+
   /// Report sheet title fallback for generic content
   ///
   /// In en, this message translates to:

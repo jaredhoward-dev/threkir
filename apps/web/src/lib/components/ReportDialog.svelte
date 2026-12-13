@@ -39,6 +39,7 @@
 		route_review: 'reportDialog.titleReview',
 		direct_message: 'reportDialog.titleMessage',
 		group_invite: 'reportDialog.titleGroupInvite',
+		event: 'reportDialog.titleEvent',
 	};
 
 	// The organiser dispute reason is filed through OrganiserDisputeDialog,

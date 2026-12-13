@@ -11320,6 +11320,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get reportTitleGroupInvite => 'グループへの招待を報告';
 
   @override
+  String get reportTitleEvent => 'イベントを報告';
+
+  @override
   String get reportTitleContent => 'コンテンツを報告';
 
   @override

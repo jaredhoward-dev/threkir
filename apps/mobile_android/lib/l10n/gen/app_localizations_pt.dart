@@ -12152,6 +12152,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get reportTitleGroupInvite => 'Denunciar convite para grupo';
 
   @override
+  String get reportTitleEvent => 'Denunciar evento';
+
+  @override
   String get reportTitleContent => 'Denunciar conteúdo';
 
   @override
@@ -37775,6 +37778,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get reportTitleGroupInvite => 'Denunciar convite para grupo';
+
+  @override
+  String get reportTitleEvent => 'Denunciar evento';
 
   @override
   String get reportTitleContent => 'Denunciar conteúdo';

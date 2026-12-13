@@ -12019,6 +12019,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get reportTitleGroupInvite => 'Report group invitation';
 
   @override
+  String get reportTitleEvent => 'Report event';
+
+  @override
   String get reportTitleContent => 'Report content';
 
   @override

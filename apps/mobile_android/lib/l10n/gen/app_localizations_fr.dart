@@ -12177,6 +12177,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get reportTitleGroupInvite => 'Signaler l\'invitation de groupe';
 
   @override
+  String get reportTitleEvent => 'Signaler l\'événement';
+
+  @override
   String get reportTitleContent => 'Signaler le contenu';
 
   @override

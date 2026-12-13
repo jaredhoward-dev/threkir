@@ -892,11 +892,11 @@ test("a determiner agrees with the noun it governs", async () => {
 });
 
 test("every report-dialog target kind has its own title, and the guard reaches it", async () => {
-	// The seven titles are the strings the guard above exists for on five of the
+	// The eight titles are the strings the guard above exists for on five of the
 	// six non-English catalogues. If a kind's title went back to a `{noun}` slot
 	// — or a new target kind shipped without one — the determiner would leave
 	// this guard's reach without anything else noticing.
-	const kinds = ["Profile", "Club", "Route", "Comment", "Post", "Run", "Review"];
+	const kinds = ["Profile", "Club", "Route", "Comment", "Post", "Run", "Review", "Event"];
 	for (const tag of SUPPORTED_LOCALES) {
 		const messages = (await CATALOGUE_LOADERS[tag]()) as Record<string, string>;
 		for (const kind of kinds) {
