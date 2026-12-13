@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
 import { readMaybeRow } from '../fixtures/db-read';
+import { insertEvent } from '../fixtures/simulate';
 
 /**
  * User-submitted reports — anti-spam phase 3 (migration 20260908_001).
@@ -166,6 +167,68 @@ test.describe('reports — Report dialog wires up to submit_report', () => {
 			await expect(
 				dialog.getByText(/already reported this/i),
 			).toBeVisible({ timeout: 5_000 });
+		} finally {
+			await admin.from('clubs').delete().eq('id', clubId);
+		}
+	});
+
+	test('Report an event → row lands as kind event with the title snapshotted', async ({
+		page,
+	}) => {
+		const admin = getAdminClient();
+		const uniqueSuffix = `${Date.now()}-${Math.random().toString(36).slice(2, 6)}`;
+		const slug = `reportable-event-${uniqueSuffix}`;
+		const title = `Reportable Event ${uniqueSuffix}`;
+		const { data: club, error: insertErr } = await admin
+			.from('clubs')
+			.insert({
+				owner_id: USER_B.id,
+				name: `Event Host ${uniqueSuffix}`,
+				slug,
+				is_public: true,
+				join_policy: 'open',
+			})
+			.select('id')
+			.single();
+		if (insertErr || !club) {
+			throw new Error(`seed club insert failed: ${insertErr?.message}`);
+		}
+		const clubId = club.id as string;
+
+		try {
+			const eventId = await insertEvent({ club_id: clubId, author_id: USER_B.id, title });
+			await page.goto(`/clubs/${slug}/events/${eventId}`);
+			await expect(page.getByRole('heading', { name: title, level: 1 })).toBeVisible({
+				timeout: 10_000,
+			});
+
+			await page.getByTestId('report-event').click();
+
+			const dialog = page.locator('.modal', { hasText: /Report this event/ });
+			await expect(dialog).toBeVisible({ timeout: 5_000 });
+			await expect(dialog).toContainText(title);
+			await dialog.getByRole('radio', { name: /Inappropriate content/ }).check();
+			await dialog.getByRole('button', { name: 'Submit report' }).click();
+
+			await expect(page.getByText(/Report submitted/i)).toBeVisible({ timeout: 5_000 });
+			await expect(dialog).toBeHidden({ timeout: 5_000 });
+
+			const row = await readMaybeRow(
+				'reports by target_kind+target_id+reporter_id',
+				admin
+					.from('reports')
+					.select('id, target_kind, reason, status, snapshot_body, snapshot_author_id')
+					.eq('target_kind', 'event')
+					.eq('target_id', eventId)
+					.eq('reporter_id', USER_A.id)
+					.maybeSingle()
+			);
+			expect(row).not.toBeNull();
+			expect(row!.reason).toBe('inappropriate');
+			expect(row!.status).toBe('pending');
+			expect(row!.snapshot_body).toBe(title);
+			expect(row!.snapshot_author_id).toBe(USER_B.id);
+			plantedReportIds.push(row!.id as string);
 		} finally {
 			await admin.from('clubs').delete().eq('id', clubId);
 		}

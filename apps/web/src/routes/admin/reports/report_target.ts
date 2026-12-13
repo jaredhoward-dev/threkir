@@ -39,6 +39,8 @@ export const REPORT_TARGETS: Record<ReportTargetKind, ReportTargetSpec> = {
 	// A flagged board time opens its exclude / restore panel on this page
 	// (decisions § 2634).
 	segment_effort: { labelKey: 'admin.reports.kind.segmentEffort', path: adminEffortHref },
+	// /events/[id] forwards to the event's page under its club.
+	event: { labelKey: 'admin.reports.kind.event', path: (id) => `/events/${id}` },
 };
 
 export function reportTargetLabelKey(kind: ReportTargetKind): MessageKey | null {
