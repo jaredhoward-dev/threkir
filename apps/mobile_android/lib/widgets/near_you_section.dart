@@ -5,7 +5,6 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:geolocator/geolocator.dart' show Position;
-import 'package:intl/intl.dart' show DateFormat;
 import 'package:ui_kit/ui_kit.dart'
     show ListCard, ListSkeleton, SectionHeader;
 
@@ -19,16 +18,10 @@ import '../near_you.dart';
 import '../preferences.dart';
 import '../quiet_location.dart';
 import '../race_service.dart';
-import '../recurrence.dart' show wallTimeInZoneOrLocal;
 import '../screen_names.dart';
 import '../screens/challenges_screen.dart';
-import '../screens/club_detail_screen.dart';
-import '../screens/event_detail_screen.dart';
 import '../screens/explore_screen.dart';
-import '../screens/park_courses_screen.dart';
 import '../screens/plans_screen.dart';
-import '../screens/public_route_screen.dart';
-import '../screens/race_detail_screen.dart';
 import '../screens/races_screen.dart' show showRaceListingForm;
 import '../screens/social_screen.dart' show SocialTab;
 import '../social_service.dart';
@@ -36,7 +29,7 @@ import '../social_surface_requests.dart';
 import '../training_service.dart';
 import 'club_form_sheet.dart';
 import 'error_state.dart';
-import 'top_banner.dart';
+import 'near_you_row.dart';
 
 enum _Phase { locating, ask, loading, rows, fallback, error }
 
@@ -250,120 +243,19 @@ class _NearYouSectionState extends State<NearYouSection> {
     );
   }
 
-  Future<void> _openRow(HappeningNearRow row) async {
-    final id = row.id;
-    if (id == null) return;
-    final api = widget.api;
-    final d = row.details;
-    switch (row.kind) {
-      case 'event':
-        final club = (d['club_slug'] ?? d['club_id']) as String?;
-        if (club == null) return;
-        await _push(
-          ScreenName.eventDetail,
-          () => EventDetailScreen(
-              social: _social, clubSlug: club, eventId: id, api: api),
-        );
-      case 'club':
-        final slug = d['slug'] as String?;
-        if (slug == null) return;
-        await _openClub(slug);
-      case 'race':
-        await _push(
-          ScreenName.raceDetail,
-          () => RaceDetailScreen(
-            service: RaceService(api: api),
-            listingId: id,
-            training: widget.training,
-          ),
-        );
-      case 'park_course':
-        await _openCourse(id);
-      case 'route':
-        await _push(ScreenName.publicRoute,
-            () => PublicRouteScreen(api: api, routeId: id));
-    }
-  }
-
-  Future<void> _openClub(String slug) => _push(
-        ScreenName.clubDetail,
-        () => ClubDetailScreen(
-          social: _social,
-          training: widget.training ?? TrainingService(),
-          apiClient: widget.api,
-          slug: slug,
-        ),
+  Future<void> _openRow(HappeningNearRow row) => openNearYouRow(
+        context,
+        row,
+        api: widget.api,
+        social: _social,
+        training: widget.training,
       );
-
-  Future<void> _openCourse(String courseId) async {
-    final l10n = AppLocalizations.of(context);
-    ({ParkListing park, ParkCourseListing course})? found;
-    try {
-      found = await widget.api.fetchParkCourseById(courseId);
-    } catch (e) {
-      debugPrint('near you: park course resolve failed: $e');
-    }
-    if (!mounted) return;
-    final hit = found;
-    if (hit == null) {
-      showTopBanner(context, l10n.runDetailParkCourseOpenFailed);
-      return;
-    }
-    await _push(
-      ScreenName.parkCourse,
-      () => ParkCourseScreen(
-          api: widget.api, listing: hit.park, course: hit.course),
-    );
-  }
 
   Future<void> _startClub() async {
     final slug = await showClubFormSheet(context, social: _social);
     if (slug == null || !mounted) return;
-    await _openClub(slug);
-  }
-
-  String? _away(AppLocalizations l10n, HappeningNearRow row) {
-    final m = row.distanceM;
-    return m == null
-        ? null
-        : l10n.discoverDistanceAway(compactDistanceForPref(m));
-  }
-
-  String _meta(AppLocalizations l10n, String tag, HappeningNearRow row) {
-    final d = row.details;
-    final length = d['distance_m'] as num?;
-    final parts = <String?>[
-      ...switch (row.kind) {
-        'event' => [
-            d['club_name'] as String?,
-            if (row.startsAt case final at?)
-              DateFormat.E(tag)
-                  .add_jm()
-                  .format(wallTimeInZoneOrLocal(at, d['timezone'] as String?)),
-          ],
-        'club' => [
-            l10n.nearYouKindClub,
-            if (d['member_count'] case final num n)
-              l10n.clubsMemberCount(n.toInt()),
-          ],
-        'race' => [
-            l10n.nearYouKindRace,
-            if (DateTime.tryParse('${d['race_date'] ?? ''}') case final day?)
-              DateFormat.yMMMd(tag).format(day),
-            if (length != null && length > 0) compactDistanceForPref(length),
-          ],
-        'park_course' => [l10n.nearYouKindParkCourse, l10n.nearYouRunAnyTime],
-        _ => [
-            l10n.nearYouKindRoute,
-            if (length != null && length > 0) compactDistanceForPref(length),
-          ],
-      },
-      _away(l10n, row),
-    ];
-    return [
-      for (final p in parts)
-        if (p != null && p.isNotEmpty) p,
-    ].join(' · ');
+    await openNearYouClub(context, slug,
+        api: widget.api, social: _social, training: widget.training);
   }
 
   @override
@@ -448,9 +340,9 @@ class _NearYouSectionState extends State<NearYouSection> {
               for (final row in _rows)
                 ListCard.row(
                   key: ValueKey('near-you-row-${row.kind}-${row.id}'),
-                  leading: _KindBadge(kind: row.kind),
+                  leading: NearYouKindBadge(kind: row.kind),
                   title: row.name,
-                  subtitle: _meta(
+                  subtitle: nearYouMeta(
                       l10n, localeToTag(Localizations.localeOf(context)), row),
                   chevron: true,
                   onTap: () => _openRow(row),
@@ -549,33 +441,5 @@ class _NearYouSectionState extends State<NearYouSection> {
             showRaceListingForm(context, RaceService(api: widget.api)),
       ),
     ];
-  }
-}
-
-class _KindBadge extends StatelessWidget {
-  const _KindBadge({required this.kind});
-
-  final String kind;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final (icon, fill, ink) = switch (kind) {
-      'event' => (Icons.event, scheme.primaryContainer, scheme.onPrimaryContainer),
-      'club' => (
-          Icons.groups_outlined,
-          scheme.secondaryContainer,
-          scheme.onSecondaryContainer
-        ),
-      'race' => (Icons.flag_outlined, scheme.tertiaryContainer, scheme.onTertiaryContainer),
-      'park_course' => (Icons.park_outlined, scheme.primary, scheme.onPrimary),
-      _ => (Icons.route, scheme.surfaceContainerHighest, scheme.onSurface),
-    };
-    return Container(
-      width: 40,
-      height: 40,
-      decoration: BoxDecoration(color: fill, shape: BoxShape.circle),
-      child: ExcludeSemantics(child: Icon(icon, size: 20, color: ink)),
-    );
   }
 }
