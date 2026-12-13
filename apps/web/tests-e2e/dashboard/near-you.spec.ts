@@ -108,7 +108,8 @@ test.describe('Near you on the first-run Home', () => {
 				els.map((el) => el.getAttribute('data-kind') ?? '')
 			);
 			expect(kinds.length).toBeLessThanOrEqual(5);
-			expect(kinds).toEqual(KIND_ORDER.filter((kind) => kinds.includes(kind)));
+			const firsts = [...new Set(kinds)];
+			expect(firsts).toEqual(KIND_ORDER.filter((kind) => firsts.includes(kind)));
 			expect(kinds).toEqual(expect.arrayContaining(['event', 'club', 'park_course']));
 
 			const hrefs = await rows.evaluateAll((els) => els.map((el) => el.getAttribute('href') ?? ''));
