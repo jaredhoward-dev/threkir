@@ -3374,6 +3374,93 @@ void main() {
       await unmount(tester);
     });
 
+    recordingWidgetTest('on a small phone at large text the control stack stays '
+        'between the top overlay and its seat, whole or not at all',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 568);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final social = _UndoableRaceSocial();
+      await pumpLined(tester, social, _SpokenCues());
+
+      const stack = [
+        'heading-up-toggle',
+        'live-run-map-recentre',
+        'live-run-map-zoom-in',
+        'live-run-map-zoom-out',
+      ];
+      double overlayBottom() => tester
+          .getRect(find.descendant(
+              of: find.byType(RunTopOverlay),
+              matching: find.byType(SingleChildScrollView)))
+          .bottom;
+      List<String> shownBetween(double top, double seat) {
+        final shown = <String>[];
+        for (final key in stack) {
+          final f = find.byKey(ValueKey(key));
+          if (f.evaluate().isEmpty) continue;
+          shown.add(key);
+          final rect = tester.getRect(f);
+          expect(rect.size, const Size(48, 48),
+              reason: '$key is a whole target');
+          expect(rect.top, greaterThanOrEqualTo(top),
+              reason: '$key is under the top overlay');
+          expect(rect.bottom, lessThanOrEqualTo(seat),
+              reason: '$key is above its seat');
+        }
+        return shown;
+      }
+
+      // Before the start line: the distance card lifts the seat, and fixes
+      // too rough to count put the weak-GPS strip in the top overlay.
+      await runEast(tester, -12, -12);
+      for (var i = 1; i <= 6; i++) {
+        geolocator.emit(
+            _pos(metresEast: -12, secondsFromStart: i, accuracy: 2000));
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+      expect(find.byKey(const ValueKey('race-to-start')), findsOneWidget);
+      expect(find.text('Weak GPS — distance paused'), findsOneWidget);
+      var map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+      final chip = overlayBottom();
+      expect(chip, greaterThan(RunTopOverlay.topInset + 4));
+      expect(map.controlStackTopInset, chip);
+      final rest = tester.getRect(find.byType(LiveRunMap)).bottom -
+          map.bottomPadding -
+          12 -
+          (map.controlStackLift > 0 ? map.controlStackLift + 8 : 0);
+      expect(rest - chip, lessThan(216 + 8),
+          reason: 'the case under test: no room for the four controls');
+      final underChip = shownBetween(chip + 8, rest);
+      expect(underChip, isNot(contains('heading-up-toggle')),
+          reason: 'the first control to go');
+
+      // The undo card lifts the seat.
+      await runEast(tester, 0, 96, fromS: 8);
+      await pumpUntil(tester, () => social.submitted.isNotEmpty,
+          describe: 'the line finish to be filed');
+      await tester.pump();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+      expect(find.byKey(const ValueKey('race-undo')), findsOneWidget);
+      map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+      expect(map.controlStackLift, greaterThan(0));
+      final card = tester.getRect(find.byKey(const ValueKey('race-undo'))).top;
+      final top = overlayBottom() > RunTopOverlay.topInset + 4
+          ? overlayBottom() + 8
+          : 12.0;
+      final overCard = shownBetween(top, card);
+      expect(overCard.length, lessThanOrEqualTo(underChip.length));
+      await unmount(tester);
+    });
+
     recordingWidgetTest('the map control stack returns to rest when the card over '
         'the stats panel goes', (tester) async {
       final social = _UndoableRaceSocial();
