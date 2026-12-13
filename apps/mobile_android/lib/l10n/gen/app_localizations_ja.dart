@@ -23157,7 +23157,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreTitle => '探す';
 
   @override
-  String get exploreSearchHint => 'ルート、公園、セグメントを検索…';
+  String get exploreSearchHint => '名前または場所で検索…';
+
+  @override
+  String get exploreSearchPlacesHeading => '場所';
 
   @override
   String get exploreLayerRoutes => 'ルート';

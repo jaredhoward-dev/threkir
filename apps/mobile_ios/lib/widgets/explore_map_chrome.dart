@@ -8,11 +8,14 @@ import 'package:ui_kit/ui_kit.dart'
         EmptyState,
         ListCard,
         LoadingState,
+        SectionHeader,
         SheetScaffold;
 
+import '../geocoding.dart' show PlaceResult, PlaceSearchOutcome;
 import '../l10n/gen/app_localizations.dart';
 import '../routes_views.dart';
 import 'error_state.dart';
+import 'place_search_panel.dart';
 
 /// The pieces Explore routes, Explore segments and Mine share (decisions
 /// § 2611): one menu for the three views, the card a tapped route opens,
@@ -388,13 +391,17 @@ typedef ExploreSearchHit = ({String id, String name, String meta});
 /// after the last keystroke. Resolves to the chosen id. With [onQuery] the
 /// sheet opens on [initialQuery] and hands each searched text back, so the
 /// host's map narrows behind it, and the keyboard's search key closes the
-/// sheet on that text.
+/// sheet on that text. With [places] the same text is also looked up as a
+/// place, listed under its own heading after the named hits as web lists
+/// them; picking one closes the sheet and hands it to [onPlace].
 Future<String?> showExploreSearch(
   BuildContext context, {
   required String hint,
   String initialQuery = '',
   ValueChanged<String>? onQuery,
   required Future<List<ExploreSearchHit>> Function(String query) search,
+  Future<PlaceSearchOutcome> Function(String query)? places,
+  ValueChanged<PlaceResult>? onPlace,
   required String emptyText,
   required String failedText,
 }) {
@@ -407,6 +414,8 @@ Future<String?> showExploreSearch(
       initialQuery: initialQuery,
       onQuery: onQuery,
       search: search,
+      places: places,
+      onPlace: onPlace,
       emptyText: emptyText,
       failedText: failedText,
     ),
@@ -419,6 +428,8 @@ class _ExploreSearchSheet extends StatefulWidget {
     required this.initialQuery,
     required this.onQuery,
     required this.search,
+    required this.places,
+    required this.onPlace,
     required this.emptyText,
     required this.failedText,
   });
@@ -427,6 +438,8 @@ class _ExploreSearchSheet extends StatefulWidget {
   final String initialQuery;
   final ValueChanged<String>? onQuery;
   final Future<List<ExploreSearchHit>> Function(String query) search;
+  final Future<PlaceSearchOutcome> Function(String query)? places;
+  final ValueChanged<PlaceResult>? onPlace;
   final String emptyText;
   final String failedText;
 
@@ -438,6 +451,8 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
   late final _controller = TextEditingController(text: widget.initialQuery);
   Timer? _typing;
   List<ExploreSearchHit> _hits = const [];
+  List<PlaceResult> _places = const [];
+  bool _placesUnavailable = false;
   bool _busy = false;
   bool _failed = false;
   String _query = '';
@@ -484,6 +499,8 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
       setState(() {
         _query = '';
         _hits = const [];
+        _places = const [];
+        _placesUnavailable = false;
         _failed = false;
         _busy = false;
       });
@@ -493,6 +510,7 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
       _query = q;
       _busy = true;
     });
+    unawaited(_findPlaces(q, read));
     try {
       final hits = await widget.search(q);
       if (!mounted || read != _reads) return;
@@ -509,6 +527,34 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
         _busy = false;
       });
     }
+  }
+
+  /// The place lookup stands apart from the named one: when it fails, the
+  /// named hits stay.
+  Future<void> _findPlaces(String q, int read) async {
+    final places = widget.places;
+    if (places == null) return;
+    var found = const <PlaceResult>[];
+    var unavailable = false;
+    try {
+      final outcome = await places(q);
+      found = outcome.results;
+      unavailable = outcome.isUnavailable;
+    } catch (e) {
+      debugPrint('explore place search failed: $e');
+      unavailable = true;
+    }
+    if (!mounted || read != _reads) return;
+    setState(() {
+      _places = found;
+      _placesUnavailable = unavailable;
+    });
+  }
+
+  void _pickPlace(PlaceResult place) {
+    _typing?.cancel();
+    Navigator.of(context).pop();
+    widget.onPlace?.call(place);
   }
 
   @override
@@ -579,6 +625,26 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
             );
           },
         ),
+        if (_places.isNotEmpty || _placesUnavailable) ...[
+          SliverToBoxAdapter(
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppSpace.md, AppSpace.md, AppSpace.md, AppSpace.xs),
+              child: SectionHeader(
+                key: const ValueKey('explore-search-places'),
+                label: l10n.exploreSearchPlacesHeading,
+              ),
+            ),
+          ),
+          SliverToBoxAdapter(
+            child: PlaceSearchPanel(
+              results: _places,
+              unavailable: _placesUnavailable,
+              onSelect: _pickPlace,
+              onRetry: () => _findPlaces(_query, _reads),
+            ),
+          ),
+        ],
       ],
     );
   }

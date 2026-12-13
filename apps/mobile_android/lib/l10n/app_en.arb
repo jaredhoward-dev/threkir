@@ -31963,9 +31963,13 @@
   "@exploreTitle":   {
     "description": "Title of the Routes tab's Explore view: one map with layers (routes, park courses, segments)."
   },
-  "exploreSearchHint": "Search routes, parks and segments…",
+  "exploreSearchHint": "Search by name or place…",
   "@exploreSearchHint":   {
-    "description": "Label on the Explore map's floating search bar."
+    "description": "Label on the Explore map's floating search bar. The search finds routes, parks, segments, races and club events by name, and places."
+  },
+  "exploreSearchPlacesHeading": "Places",
+  "@exploreSearchPlacesHeading": {
+    "description": "Heading over the place matches in the Explore search sheet, after the named matches. Web twin explore.searchPlacesHeading"
   },
   "exploreLayerRoutes": "Routes",
   "@exploreLayerRoutes":   {

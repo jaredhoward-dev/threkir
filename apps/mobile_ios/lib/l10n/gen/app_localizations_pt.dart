@@ -24867,7 +24867,10 @@ class AppLocalizationsPt extends AppLocalizations {
   String get exploreTitle => 'Explorar';
 
   @override
-  String get exploreSearchHint => 'Pesquisar rotas, parques e segmentos…';
+  String get exploreSearchHint => 'Pesquisar por nome ou local…';
+
+  @override
+  String get exploreSearchPlacesHeading => 'Locais';
 
   @override
   String get exploreLayerRoutes => 'Rotas';
@@ -50390,7 +50393,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get exploreTitle => 'Explorar';
 
   @override
-  String get exploreSearchHint => 'Buscar rotas, parques e segmentos…';
+  String get exploreSearchHint => 'Buscar por nome ou lugar…';
+
+  @override
+  String get exploreSearchPlacesHeading => 'Lugares';
 
   @override
   String get exploreLayerRoutes => 'Rotas';

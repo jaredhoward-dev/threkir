@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show ReaderPlaceDot;
 
 import '../lib/fitness_surface_requests.dart';
+import '../lib/geocoding.dart' show GeocodingFetcher;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/map_browse.dart';
@@ -283,6 +284,7 @@ Future<void> _pump(
   Future<Position> Function()? locateFn,
   VoidCallback? onBuildRoute,
   String query = '',
+  GeocodingFetcher? geocodingFetcher,
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
@@ -301,6 +303,7 @@ Future<void> _pump(
       locateFn: locateFn,
       onBuildRoute: onBuildRoute,
       quietFixes: () => const Stream.empty(),
+      geocodingFetcher: geocodingFetcher ?? (_) async => '[]',
       chrome: RoutesExploreChrome(
         menu: RoutesViewMenu(
           show: RoutesShow.routes,
@@ -994,7 +997,7 @@ void main() {
 
     await tester.tap(find.byTooltip('Clear search'));
     await _settle(tester, _count(7), 'every layer whole again');
-    expect(_barQuery(tester), 'Search routes, parks and segments…');
+    expect(_barQuery(tester), 'Search by name or place…');
     expect(find.byKey(const ValueKey('map-browse-clear')), findsNothing);
     await _unmount(tester);
   });
@@ -1052,7 +1055,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('explore-search-hit-p2')));
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('explore-card-p2')), findsOneWidget);
-    expect(_barQuery(tester), 'Search routes, parks and segments…');
+    expect(_barQuery(tester), 'Search by name or place…');
     await _unmount(tester);
   });
 
@@ -1124,6 +1127,86 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump();
     expect(find.byKey(const ValueKey('explore-pin-club1')), findsNothing);
+    await _unmount(tester);
+  });
+
+  // Decisions § 2969: the search finds places too, as web's does.
+  testWidgets('the search lists places after the named hits, and picking one '
+      'moves the map there, lets the search go and keeps the layers',
+      (tester) async {
+    final api = _Api(parks: [
+      _park('p1', 'Beaver Lake Park'),
+      _park('p2', 'Far Park', lng: 60),
+    ]);
+    final asked = <Uri>[];
+    await _pump(tester, api, layers: const [MapLayerId.parks],
+        geocodingFetcher: (url) async {
+      asked.add(url);
+      return '[{"display_name":"Beaver, Utah","lat":"30.001","lon":"60.001"}]';
+    });
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-p1')),
+        'the parks on the map');
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('explore-search-field')), 'beaver');
+    await tester.pump(const Duration(milliseconds: 450));
+    final named = find.byKey(const ValueKey('explore-search-hit-p1'));
+    final place = find.text('Beaver, Utah');
+    await _settle(tester, named, 'the park the search names');
+    await _settle(tester, place, 'the place the search finds');
+    final heading = find.byKey(const ValueKey('explore-search-places'));
+    expect(find.descendant(of: heading, matching: find.text('PLACES')),
+        findsOneWidget);
+    expect(tester.getTopLeft(heading).dy,
+        greaterThan(tester.getTopLeft(named).dy));
+    expect(tester.getTopLeft(place).dy,
+        greaterThan(tester.getTopLeft(heading).dy));
+    expect(asked, hasLength(1));
+    expect(asked.single.queryParameters,
+        containsPair('q', 'beaver'));
+    expect(asked.single.queryParameters, containsPair('limit', '4'));
+    expect(asked.single.queryParameters.keys,
+        unorderedEquals(['q', 'format', 'limit', 'addressdetails', 'email']),
+        reason: 'nothing more than the other place searches send');
+
+    await tester.tap(place);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('explore-search-field')), findsNothing);
+    expect(_barQuery(tester), 'Search by name or place…');
+    final camera = _mapOf(tester).camera;
+    expect(camera.center.latitude, closeTo(30.001, 1e-6));
+    expect(camera.center.longitude, closeTo(60.001, 1e-6));
+    expect(camera.zoom, 13);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-p2')),
+        'the park beside the place, which the typed name would have hidden');
+    await _unmount(tester);
+  });
+
+  testWidgets('a place lookup that fails says so and leaves the named hits '
+      'to pick', (tester) async {
+    final api = _Api(parks: [_park('p1', 'Beaver Lake Park')]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks],
+        geocodingFetcher: (_) async => throw StateError('offline'));
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-p1')),
+        'the park on the map');
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('explore-search-field')), 'beaver');
+    await tester.pump(const Duration(milliseconds: 450));
+    final named = find.byKey(const ValueKey('explore-search-hit-p1'));
+    await _settle(tester, named, 'the park the search names');
+    await _settle(tester, find.byKey(const Key('place-search-unavailable')),
+        'the failed place lookup');
+    expect(find.byKey(const ValueKey('explore-search-failed')), findsNothing);
+
+    await tester.tap(named);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('explore-card-p1')), findsOneWidget);
     await _unmount(tester);
   });
 }

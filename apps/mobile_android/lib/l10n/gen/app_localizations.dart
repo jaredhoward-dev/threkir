@@ -38484,11 +38484,17 @@ abstract class AppLocalizations {
   /// **'Explore'**
   String get exploreTitle;
 
-  /// Label on the Explore map's floating search bar.
+  /// Label on the Explore map's floating search bar. The search finds routes, parks, segments, races and club events by name, and places.
   ///
   /// In en, this message translates to:
-  /// **'Search routes, parks and segments…'**
+  /// **'Search by name or place…'**
   String get exploreSearchHint;
+
+  /// Heading over the place matches in the Explore search sheet, after the named matches. Web twin explore.searchPlacesHeading
+  ///
+  /// In en, this message translates to:
+  /// **'Places'**
+  String get exploreSearchPlacesHeading;
 
   /// Explore layer switch: public routes.
   ///
