@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/material.dart';
@@ -10,9 +12,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show ReaderPlaceDot;
 
 import '../lib/fitness_surface_requests.dart';
+import '../lib/geocoding.dart' show GeocodingFetcher;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/map_browse.dart';
+import '../lib/map_view_memory.dart' show kExploreViewKey;
 import '../lib/preferences.dart';
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/routes_views.dart';
@@ -45,7 +49,8 @@ cm.DiscoverableRoutePin _pin(String id, String name,
       lng: lng,
     );
 
-cm.ParkListing _park(String id, String name, {double lat = 30, double lng = 10}) =>
+cm.ParkListing _park(String id, String name,
+        {double lat = 30, double lng = 10, String region = 'US-VA'}) =>
     cm.ParkListing(
       park: cm.ParkRow(
         id: id,
@@ -53,7 +58,7 @@ cm.ParkListing _park(String id, String name, {double lat = 30, double lng = 10})
         name: name,
         kind: 'park',
         agency: 'state',
-        regionCode: 'US-VA',
+        regionCode: region,
         countryCode: 'US',
         timezone: 'America/New_York',
         centroidLat: lat,
@@ -107,7 +112,12 @@ class _Api extends ApiClient {
     this.races = const [],
     this.failRaces = false,
     this.events = const [],
+    this.courses = const [],
+    this.segments = const [],
   });
+
+  final List<cm.ParkCourseSummary> courses;
+  final List<cm.GlobalSegmentSummary> segments;
 
   final List<cm.PublicEventPin> events;
   int eventReads = 0;
@@ -199,11 +209,11 @@ class _Api extends ApiClient {
   Future<List<cm.ParkListing>> fetchParks() async => parks;
 
   @override
-  Future<List<cm.ParkCourseSummary>> fetchAllParkCourses() async => const [];
+  Future<List<cm.ParkCourseSummary>> fetchAllParkCourses() async => courses;
 
   @override
   Future<List<cm.GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
-      const [];
+      segments;
 
   @override
   Future<List<cm.ExploreNearestHit>> fetchExploreNearest({
@@ -276,13 +286,22 @@ Future<void> _pump(
   List<MapLayerId> layers = defaultLayers,
   Future<Position> Function()? locateFn,
   VoidCallback? onBuildRoute,
+  String query = '',
+  GeocodingFetcher? geocodingFetcher,
+  Map<String, Object> stored = const {},
+  Stream<Position> Function()? quietFixes,
+  Size size = const Size(412, 915),
+  MapFacets facets = anyFacets,
+  double textScale = 1,
 }) async {
-  SharedPreferences.setMockInitialValues({});
+  SharedPreferences.setMockInitialValues(stored);
   final prefs = Preferences();
   await prefs.init();
-  tester.view.physicalSize = const Size(412, 915);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -290,9 +309,12 @@ Future<void> _pump(
       apiClient: api,
       preferences: prefs,
       initialLayers: layers,
+      initialQuery: query,
+      initialFacets: facets,
       locateFn: locateFn,
       onBuildRoute: onBuildRoute,
-      quietFixes: () => const Stream.empty(),
+      quietFixes: quietFixes ?? () => const Stream.empty(),
+      geocodingFetcher: geocodingFetcher ?? (_) async => '[]',
       chrome: RoutesExploreChrome(
         menu: RoutesViewMenu(
           show: RoutesShow.routes,
@@ -316,6 +338,31 @@ MapController _mapOf(WidgetTester tester) =>
     tester.widget<FlutterMap>(find.byKey(const ValueKey('explore-map'))).mapController!;
 
 /// Lets the sheet's raise animation (a note or a card coming into view) run.
+String? _barQuery(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey('map-browse-query')))
+    .data;
+
+cm.GlobalSegmentSummary _segment(String id, String name, double lng,
+        {String surface = 'trail'}) =>
+    cm.GlobalSegmentSummary(
+      id: id,
+      name: name,
+      surface: surface,
+      region: 'Virginia, US',
+      distanceM: 900,
+      preview: {
+        'line': [
+          [10.0, lng],
+          [10.01, lng + 0.01],
+        ],
+      },
+    );
+
+Future<void> _unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 5));
+}
+
 Future<void> _raised(WidgetTester tester) async {
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -692,8 +739,6 @@ void main() {
     expect(find.byKey(const ValueKey('map-layer-races')), findsOneWidget);
     expect(find.text('Upcoming races with a location'), findsOneWidget);
     expect(find.byKey(const ValueKey('map-layer-colour-races')), findsOneWidget);
-    expect(find.byKey(const ValueKey('map-layer-heat')), findsNothing,
-        reason: 'Heat is not drawn here yet, so it has no switch');
     await tester.tap(find.byKey(const ValueKey('map-layer-races')));
     await tester.pumpAndSettle();
     Navigator.of(tester.element(find.byKey(const ValueKey('map-layer-races'))))
@@ -925,5 +970,382 @@ void main() {
     await _settle(tester, _count(1), 'the park in view');
     expect(api.tickReads, 0);
     expect(find.byKey(const ValueKey('explore-pin-done-p1')), findsNothing);
+  });
+
+  // Decisions § 2965: the kept search narrows every layer, as web's `?q=`.
+  testWidgets('a search the map opens on narrows every layer by name, the bar '
+      'shows it with a clear, and clearing it brings everything back',
+      (tester) async {
+    final api = _Api(
+      pins: [_pin('a', 'Alpha Loop'), _pin('b', 'Bravo', lng: 40)],
+      parks: [_park('p1', 'Beaver Lake Park')],
+      races: [
+        _race('r1', 'River Half'),
+        _race('r2', 'Álpha Trail 10K', lng: 50),
+      ],
+      segments: [
+        _segment('s1', 'Alpha Hill', 0),
+        _segment('s2', 'Harlem', 45),
+        _segment('s3', 'Alpha Far', 60),
+      ],
+    );
+    await _pump(
+      tester,
+      api,
+      layers: const [
+        MapLayerId.routes,
+        MapLayerId.parks,
+        MapLayerId.races,
+        MapLayerId.segments,
+      ],
+      query: ' alpha ',
+    );
+    await _settle(tester, _count(4), 'a route, a race and two segments named');
+    expect(_barQuery(tester), 'alpha');
+    expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-r2')), findsOneWidget,
+        reason: 'case and accents are ignored');
+    expect(find.byKey(const ValueKey('explore-pin-s1')), findsOneWidget);
+    for (final gone in ['b', 'p1', 'r1', 's2']) {
+      expect(find.byKey(ValueKey('explore-pin-$gone')), findsNothing,
+          reason: gone);
+    }
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await _settle(tester, _count(8), 'every layer whole again');
+    expect(_barQuery(tester), 'Search by name or place…');
+    expect(find.byKey(const ValueKey('map-browse-clear')), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets('the facets the map opens with narrow it, and count on Filters',
+      (tester) async {
+    final api = _Api(segments: [
+      _segment('s1', 'Trail Hill', 0),
+      _segment('s2', 'Road Hill', 0.02, surface: 'road'),
+    ]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.segments],
+        facets: const MapFacets(surface: 'trail'));
+    await _settle(tester, _count(1), 'the trail segment');
+    expect(find.byKey(const ValueKey('explore-pin-s1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-s2')), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('explore-filters')),
+            matching: find.text('1')),
+        findsOneWidget);
+    await _unmount(tester);
+  });
+
+  // Decisions § 2971: beside the Routes view menu a kept query stays readable.
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('at 320 dp and ${scale}x the bar keeps room to read a kept '
+        'query beside the view menu, and every control keeps 48 dp',
+        (tester) async {
+      await _pump(tester, _Api(),
+          query: 'pocahontas',
+          size: const Size(320, 640),
+          textScale: scale);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'no overflow stripe');
+      expect(
+          tester.getSize(find.byKey(const ValueKey('map-browse-query'))).width,
+          greaterThanOrEqualTo(72));
+      final menu = find.byKey(const ValueKey('routes-view-menu'));
+      expect(tester.widget<PopupMenuButton<RoutesShow>>(menu).tooltip,
+          'Explore routes, change view');
+      expect(find.descendant(of: menu, matching: find.byType(Text)),
+          findsNothing,
+          reason: "the menu is the view's icon; its name is the tooltip");
+      for (final control in [
+        menu,
+        find.byKey(const ValueKey('map-browse-clear')),
+        find.byKey(const ValueKey('explore-filters')),
+      ]) {
+        final rect = tester.getRect(control.hitTestable().first);
+        expect(rect.width, greaterThanOrEqualTo(48), reason: '$control');
+        expect(rect.height, greaterThanOrEqualTo(48), reason: '$control');
+        expect(rect.left, greaterThanOrEqualTo(0), reason: '$control');
+        expect(rect.right, lessThanOrEqualTo(320), reason: '$control');
+      }
+      await _unmount(tester);
+    });
+  }
+
+  // Decisions § 2971: a handed search outranks the kept view and the fix.
+  testWidgets('a search handed to the map frames what it names over the kept '
+      'view, and a later fix does not take the map back', (tester) async {
+    final fixes = StreamController<Position>();
+    addTearDown(fixes.close);
+    final api = _Api(parks: [
+      _park('p1', 'Alpha Park'),
+      _park('p2', 'Alpha Woods', lat: 31, lng: 12),
+      _park('p3', 'Bravo Park', lng: 100),
+    ]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks],
+        query: 'alpha',
+        stored: const {kExploreViewKey: '30.0,-45.0,9.0'},
+        quietFixes: () => fixes.stream);
+    await _settle(tester, _count(2), 'both parks the search names');
+    final map = _mapOf(tester);
+    expect(map.camera.center.longitude, closeTo(11, 0.5));
+    expect(map.camera.center.latitude, closeTo(30.5, 1.5));
+    expect(map.camera.zoom, greaterThan(4));
+    expect(map.camera.zoom, lessThanOrEqualTo(13));
+    final framed = map.camera;
+
+    fixes.add(_fix(0, 0));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(map.camera.center, framed.center);
+    expect(map.camera.zoom, framed.zoom);
+    await _unmount(tester);
+  });
+
+  testWidgets('a handed search naming one thing opens on it at the pick zoom',
+      (tester) async {
+    final api = _Api(parks: [
+      _park('p1', 'Alpha Park'),
+      _park('p2', 'Bravo Park', lng: 100),
+    ]);
+    await _pump(tester, api, layers: const [MapLayerId.parks], query: 'alpha');
+    await _settle(tester, _count(1), 'the one park the search names');
+    final map = _mapOf(tester);
+    expect(map.camera.zoom, 13);
+    expect(map.camera.center.latitude, closeTo(30, 1e-6));
+    expect(map.camera.center.longitude, closeTo(10, 1e-6));
+    await _unmount(tester);
+  });
+
+  testWidgets('a handed search naming nothing in the catalogues opens on the '
+      'kept view, as a map with no search does', (tester) async {
+    final api = _Api(parks: [_park('p1', 'Alpha Park')]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks],
+        query: 'zulu',
+        stored: const {kExploreViewKey: '30.0,-45.0,9.0'});
+    final map = _mapOf(tester);
+    await pumpUntil(tester, () => map.camera.zoom == 9,
+        describe: 'the kept view');
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(map.camera.zoom, 9);
+    expect(map.camera.center.longitude, closeTo(-45, 1e-6));
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets('a park is found by its place and by a course it holds; a '
+      'search typed in the sheet narrows the map, the search key keeps it, '
+      'and picking a match opens it and lets the search go', (tester) async {
+    final api = _Api(
+      parks: [
+        _park('p1', 'Beaver Lake Park'),
+        _park('p2', 'Far Park', lng: 60, region: 'US-NC'),
+        _park('p3', 'Third Park', lng: 70),
+      ],
+      courses: const [
+        cm.ParkCourseSummary(
+          id: 'c1',
+          parkId: 'p2',
+          slug: 'swift-creek-5k',
+          status: 'live',
+          courseShape: 'loop',
+          segmentId: 'seg1',
+          name: 'Swift Creek 5K',
+          distanceM: 5000,
+        ),
+      ],
+    );
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks], query: 'virginia');
+    await _settle(tester, _count(2), 'the parks in Virginia');
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p2')), findsNothing);
+    final opened = _mapOf(tester).camera;
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('explore-search-field'));
+    expect(find.descendant(of: field, matching: find.text('virginia')),
+        findsOneWidget,
+        reason: 'the sheet opens on the kept search');
+    await tester.enterText(field, 'swift cr');
+    await tester.pump(const Duration(milliseconds: 450));
+    await _settle(tester, find.byKey(const ValueKey('explore-search-hit-p2')),
+        'the park holding the course');
+    expect(find.byKey(const ValueKey('explore-search-hit-p1')), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(_barQuery(tester), 'swift cr');
+    expect(_count(1), findsOneWidget);
+    expect(_mapOf(tester).camera.center, opened.center,
+        reason: 'a search typed here narrows in place');
+    expect(_mapOf(tester).camera.zoom, opened.zoom);
+    expect(find.byKey(const ValueKey('explore-pin-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    await _settle(tester, find.byKey(const ValueKey('explore-search-hit-p2')),
+        'the kept search run again');
+    await tester.tap(find.byKey(const ValueKey('explore-search-hit-p2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('explore-card-p2')), findsOneWidget);
+    expect(_barQuery(tester), 'Search by name or place…');
+    await _unmount(tester);
+  });
+
+  testWidgets('Show all parks opens the catalogue on the kept search, and a '
+      'search typed there narrows the map once back', (tester) async {
+    final api = _Api(parks: [
+      _park('p1', 'Beaver Lake Park'),
+      _park('p2', 'Far Park', lng: 60),
+      _park('p3', 'Far Side Park', lng: -40),
+    ]);
+    await _pump(tester, api, layers: const [MapLayerId.parks], query: 'far');
+    await _settle(tester, _count(2), 'the two parks named');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.tap(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ParksListScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('parks-park-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('parks-park-p1')), findsNothing);
+    await tester.enterText(find.byKey(const Key('parks-list-search')), 'beaver');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(_barQuery(tester), 'beaver');
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p2')), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets("a club's events are found by the club's name, all of them, or "
+      'by an event title, only those', (tester) async {
+    final soon = DateTime.now().toUtc().add(const Duration(days: 2));
+    cm.PublicEventPin ev(String id, String title, DateTime at) =>
+        cm.PublicEventPin(
+          id: id,
+          title: title,
+          startsAt: at,
+          timezone: 'UTC',
+          clubId: 'club1',
+          clubName: 'Riverside Runners',
+          clubSlug: 'riverside',
+          lat: 20,
+          lng: 5,
+        );
+    final api = _Api(events: [
+      ev('e2', 'Track night', soon.add(const Duration(days: 1))),
+      ev('e1', 'Saturday long run', soon),
+    ]);
+    Future<void> openCard(String query) async {
+      await _pump(tester, api, layers: const [MapLayerId.events], query: query);
+      await _settle(tester, _count(1), 'the club in view for "$query"');
+      await tester.tap(find.byKey(const ValueKey('explore-pin-club1')));
+      await tester.pump();
+      await _raised(tester);
+    }
+
+    await openCard('track');
+    expect(find.byKey(const ValueKey('explore-card-event-e2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-event-e1')), findsNothing);
+    await _unmount(tester);
+
+    await openCard('riverside');
+    expect(find.byKey(const ValueKey('explore-card-event-e2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-event-e1')), findsOneWidget);
+    await _unmount(tester);
+
+    await _pump(tester, api, layers: const [MapLayerId.events], query: 'zzz');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-pin-club1')), findsNothing);
+    await _unmount(tester);
+  });
+
+  // Decisions § 2969: the search finds places too, as web's does.
+  testWidgets('the search lists places after the named hits, and picking one '
+      'moves the map there, lets the search go and keeps the layers',
+      (tester) async {
+    final api = _Api(parks: [
+      _park('p1', 'Beaver Lake Park'),
+      _park('p2', 'Far Park', lng: 60),
+    ]);
+    final asked = <Uri>[];
+    await _pump(tester, api, layers: const [MapLayerId.parks],
+        geocodingFetcher: (url) async {
+      asked.add(url);
+      return '[{"display_name":"Beaver, Utah","lat":"30.001","lon":"60.001"}]';
+    });
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-p1')),
+        'the parks on the map');
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('explore-search-field')), 'beaver');
+    await tester.pump(const Duration(milliseconds: 450));
+    final named = find.byKey(const ValueKey('explore-search-hit-p1'));
+    final place = find.text('Beaver, Utah');
+    await _settle(tester, named, 'the park the search names');
+    await _settle(tester, place, 'the place the search finds');
+    final heading = find.byKey(const ValueKey('explore-search-places'));
+    expect(find.descendant(of: heading, matching: find.text('PLACES')),
+        findsOneWidget);
+    expect(tester.getTopLeft(heading).dy,
+        greaterThan(tester.getTopLeft(named).dy));
+    expect(tester.getTopLeft(place).dy,
+        greaterThan(tester.getTopLeft(heading).dy));
+    expect(asked, hasLength(1));
+    expect(asked.single.queryParameters,
+        containsPair('q', 'beaver'));
+    expect(asked.single.queryParameters, containsPair('limit', '4'));
+    expect(asked.single.queryParameters.keys,
+        unorderedEquals(['q', 'format', 'limit', 'addressdetails', 'email']),
+        reason: 'nothing more than the other place searches send');
+
+    await tester.tap(place);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('explore-search-field')), findsNothing);
+    expect(_barQuery(tester), 'Search by name or place…');
+    final camera = _mapOf(tester).camera;
+    expect(camera.center.latitude, closeTo(30.001, 1e-6));
+    expect(camera.center.longitude, closeTo(60.001, 1e-6));
+    expect(camera.zoom, 13);
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-p2')),
+        'the park beside the place, which the typed name would have hidden');
+    await _unmount(tester);
+  });
+
+  testWidgets('a place lookup that fails says so and leaves the named hits '
+      'to pick', (tester) async {
+    final api = _Api(parks: [_park('p1', 'Beaver Lake Park')]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks],
+        geocodingFetcher: (_) async => throw StateError('offline'));
+    await _settle(tester, find.byKey(const ValueKey('explore-pin-p1')),
+        'the park on the map');
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('explore-search-field')), 'beaver');
+    await tester.pump(const Duration(milliseconds: 450));
+    final named = find.byKey(const ValueKey('explore-search-hit-p1'));
+    await _settle(tester, named, 'the park the search names');
+    await _settle(tester, find.byKey(const Key('place-search-unavailable')),
+        'the failed place lookup');
+    expect(find.byKey(const ValueKey('explore-search-failed')), findsNothing);
+
+    await tester.tap(named);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('explore-card-p1')), findsOneWidget);
+    await _unmount(tester);
   });
 }

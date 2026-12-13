@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../auth_error.dart';
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../map_zoom_step.dart';
 import '../privacy.dart';
 import '../quiet_location.dart';
 import '../settings_sync.dart';
@@ -294,10 +295,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
     if (!_mapReady) return;
     _centeredOnce = true;
     final camera = _mapController.camera;
-    _mapController.move(
-      camera.center,
-      (camera.zoom + delta).clamp(2, 18).toDouble(),
-    );
+    _mapController.move(camera.center, mapZoomStep(camera, delta));
   }
 
   // ── Place search ─────────────────────────────────────────────────────

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy, onMount } from 'svelte';
+	import { onDestroy, onMount, untrack } from 'svelte';
 	import { page } from '$app/state';
 	import { goto, pushState, replaceState } from '$app/navigation';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
@@ -78,6 +78,7 @@
 		parseSort,
 		ROUTES_CAP,
 		routesCapped,
+		searchOpening,
 		sheetState,
 		sortBrowseItems,
 		type MapAt,
@@ -118,7 +119,8 @@
 	/// "Where you've run" is the signed-in runner's own; signed out, Heat is everyone's.
 	const heatSource = $derived(narrowed.heat === 'mine' && signedIn ? 'mine' : 'popular');
 	const range = $derived(distanceBucketBounds(narrowed.distance, getUnit()));
-	let query = $state(page.url.searchParams.get('q') ?? '');
+	const handedQuery = page.url.searchParams.get('q') ?? '';
+	let query = $state(handedQuery);
 	let filtersOpen = $state(false);
 
 	const layerLabel: Record<MapLayerId, () => string> = {
@@ -518,6 +520,25 @@
 			});
 		}
 		return out;
+	});
+
+	// A search the link carried takes the map to what it names, once the
+	// catalogues and the map are both there (decisions § 2971).
+	let searchAnswered = false;
+	$effect(() => {
+		if (loading || !overlays) return;
+		untrack(() => {
+			const points = [...parkItems, ...segmentItems].map((i) => ({ lat: i.lat, lng: i.lng }));
+			const opening = searchOpening({
+				handed: handedQuery,
+				query,
+				matches: points.length,
+				touched: mapRef?.readerTouched() ?? false,
+				answered: searchAnswered,
+			});
+			searchAnswered = true;
+			if (opening !== 'none') mapRef?.openOn(points, 13);
+		});
 	});
 
 	const clubItems = $derived.by<Item[]>(() =>

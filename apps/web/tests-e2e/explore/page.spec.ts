@@ -154,6 +154,14 @@ test.describe('Explore on a phone', () => {
 		await expect.poll(kept, { timeout: 5_000 }).toBeCloseTo(9, 1);
 	});
 
+	test('a search the link carries opens the map on what it names, over the kept view (decisions § 2971)', async ({ context, page }) => {
+		await setStorageOnLoad(context, { local: { explore_map_last_view: '30,-45,9' } });
+		await page.goto(`/explore?show=parks&q=${encodeURIComponent(TAG)}`);
+		await expect(page.getByTestId('parks-map-pin').filter({ hasText: PARK_NAME })).toHaveCount(1, { timeout: 15_000 });
+		await expect(page.getByTestId('explore-sheet')).not.toHaveAttribute('data-state', 'empty');
+		await expect(page.getByTestId('explore-count')).toHaveText('1 in view');
+	});
+
 	test('every layer off is a note in the sheet with a way back', async ({ page }) => {
 		await page.goto('/explore?show=none');
 		await expect(page.getByTestId('explore-summary')).toHaveText('Nothing shown', { timeout: 10_000 });
@@ -166,10 +174,12 @@ test.describe('Explore on a phone', () => {
 	test('an empty view says so in the sheet and offers the closest park', async ({ context, page }) => {
 		// Open over the open Atlantic, where nothing is planted.
 		await setStorageOnLoad(context, { local: { explore_map_last_view: '30,-45,9' } });
-		await page.goto(`/explore?show=parks&q=${encodeURIComponent(TAG)}`);
+		await page.goto('/explore?show=parks');
 		const sheet = page.getByTestId('explore-sheet');
 		await expect(sheet).toHaveAttribute('data-state', 'empty', { timeout: 15_000 });
-		await expect(page.getByTestId('explore-closest')).toContainText(PARK_NAME);
+		// A search typed here narrows in place: the map stays where it is.
+		await page.getByTestId('explore-search').fill(TAG);
+		await expect(page.getByTestId('explore-closest')).toContainText(PARK_NAME, { timeout: 10_000 });
 		// Notes are sheet content: nothing floats over the map's middle.
 		await expect(page.getByTestId('explore').locator('.map-pane [role="alert"]')).toHaveCount(0);
 	});

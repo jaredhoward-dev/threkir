@@ -3,8 +3,10 @@
 // the light course preview the park lists read in place of a course's whole
 // line. Pure.
 //
-// Parity pair with apps/mobile_android/lib/park_map.dart. Both read
-// fixtures/park_map_cases.json.
+// Parity pair with apps/mobile_android/lib/park_map.dart for
+// parkMarkerPoint, parseCoursePreview and coursePreviewExtent (markerCases
+// and previewCases of fixtures/park_map_cases.json); the rest is web-only
+// since the phone's parks map moved onto Explore.
 
 export interface LatLng {
 	lat: number;

@@ -7,9 +7,11 @@ import {
 	finaleDurationMs,
 	finalePlan,
 	ORBIT_DEG,
+	OVERVIEW_PADDING_PX,
 	OVERVIEW_PITCH,
 	overviewPose,
 	pathBounds,
+	wholeCourseView,
 	type CameraPose,
 } from './overview.ts';
 
@@ -77,4 +79,12 @@ test('a bad clock reading lands on the last pose rather than a broken camera', (
 	const last = finaleCamera(FINISH, OVERVIEW, finaleDurationMs(plan), plan);
 	assert.deepEqual(finaleCamera(FINISH, OVERVIEW, Number.NaN, plan), last);
 	assert.deepEqual(finaleCamera(FINISH, OVERVIEW, -100, plan), FINISH);
+});
+
+test('Whole course is north-up: the ending\'s overview for a flight, the opening frame for a still preview', () => {
+	assert.deepEqual(wholeCourseView('flight', true, 60), { bearing: 0, pitch: OVERVIEW_PITCH, padding: OVERVIEW_PADDING_PX });
+	assert.deepEqual(wholeCourseView('flight', false, 60), { bearing: 0, pitch: OVERVIEW_PITCH, padding: OVERVIEW_PADDING_PX });
+	assert.deepEqual(wholeCourseView('static3d', true, 60), { bearing: 0, pitch: 60, padding: 48 });
+	assert.deepEqual(wholeCourseView('static3d', false, 60), { bearing: 0, pitch: 0, padding: 48 });
+	assert.deepEqual(wholeCourseView('flat2d', true, 60), { bearing: 0, pitch: 0, padding: 48 });
 });

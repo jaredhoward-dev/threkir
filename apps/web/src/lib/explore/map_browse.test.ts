@@ -22,6 +22,7 @@ import {
 	parseSort,
 	ROUTES_CAP,
 	routesCapped,
+	searchOpening,
 	sheetState,
 	sortBrowseItems,
 	withLayer,
@@ -158,6 +159,17 @@ test('openCamera: remembered, then here when granted, else fit', () => {
 	assert.equal(openCamera({ remembered: true, locationGranted: true }), 'remembered');
 	assert.equal(openCamera({ remembered: false, locationGranted: true }), 'here');
 	assert.equal(openCamera({ remembered: false, locationGranted: false }), 'fit');
+});
+
+test('searchOpening: a handed search frames its matches or picks the one, once, and never after a typed search or a moved map', () => {
+	const handed = { handed: ' pocahontas ', query: 'pocahontas', matches: 3, touched: false, answered: false };
+	assert.equal(searchOpening(handed), 'frame');
+	assert.equal(searchOpening({ ...handed, matches: 1 }), 'pick');
+	assert.equal(searchOpening({ ...handed, matches: 0 }), 'none');
+	assert.equal(searchOpening({ ...handed, handed: '  ', query: '' }), 'none');
+	assert.equal(searchOpening({ ...handed, query: 'swift creek' }), 'none');
+	assert.equal(searchOpening({ ...handed, touched: true }), 'none');
+	assert.equal(searchOpening({ ...handed, answered: true }), 'none');
 });
 
 test('locateAction: a refusal or no geolocation says how, anything else locates', () => {

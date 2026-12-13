@@ -2489,7 +2489,7 @@ void main() {
     });
 
     test('routes_screen + club_detail use RouteTrackPreview, and '
-        'explore_routes draws no track', () {
+        'explore draws no track', () {
       // Reason: same audit. Three list-view screens previously
       // rendered <TrackPreview points: route.waypoints>. Owned rows
       // were fine but bookmarked / club / community-public rows leaked.
@@ -2501,11 +2501,11 @@ void main() {
       // waypoints, so its card draws no thumbnail at all (decisions
       // § 2609). One that comes back must go through RouteTrackPreview.
       final explore =
-          File('lib/screens/explore_routes_screen.dart').readAsStringSync();
+          File('lib/screens/explore_screen.dart').readAsStringSync();
       expect(
         explore.replaceAll('RouteTrackPreview', ''),
         isNot(contains('TrackPreview')),
-        reason: 'explore_routes_screen must draw a public route\'s track '
+        reason: 'explore_screen must draw a public route\'s track '
             'through RouteTrackPreview, never a bare TrackPreview. See '
             'decisions §33.',
       );
@@ -2768,12 +2768,12 @@ void main() {
     // that the screen keeps it that way.
 
     final src =
-        File('lib/screens/explore_routes_screen.dart').readAsStringSync();
+        File('lib/screens/explore_screen.dart').readAsStringSync();
 
     test('_toggleBookmark writes a saved_routes reference, not a copy', () {
       final body = _extractMethodBody(
         src,
-        r'Future<void> _toggleBookmark\(String id, String name\)\s*async\s*\{',
+        r'Future<void> _toggleBookmark\(ExploreRouteItem item\)\s*async\s*\{',
       );
       expect(body.contains('bookmarkRoute(id)'), isTrue,
           reason: 'saving from Explore must go through '
@@ -5577,9 +5577,6 @@ void main() {
         // The app's sign-in-required state: ui_kit has no sign-in action and
         // this widget is itself the shared one every gated screen uses.
         'sign_in_required_state.dart',
-        // The heatmap's map-overlay message, sized for a card over the map
-        // rather than a surface; not yet moved (follow-up on #1374).
-        'run_heatmap_screen.dart',
       };
       final offenders = <String>[
         for (final f in sources)
@@ -5950,9 +5947,7 @@ void main() {
       // Bodies whose subject is a map: MapFirstPage takes the docked button
       // as its bottomClearance and owns the insets.
       const mapFirst = {
-        'lib/screens/explore_routes_screen.dart',
         'lib/screens/explore_screen.dart',
-        'lib/screens/global_segments_screen.dart',
       };
       final offenders = <String>[];
       for (final f in Directory('lib')

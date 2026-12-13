@@ -49,6 +49,8 @@ class MapBrowsePage extends StatelessWidget {
     required this.searchLabel,
     required this.layerSummary,
     required this.onSearch,
+    this.clearQueryLabel,
+    this.onClearQuery,
     required this.filtersLabel,
     required this.filtersCount,
     required this.onFilters,
@@ -62,7 +64,6 @@ class MapBrowsePage extends StatelessWidget {
     this.leading,
     this.appBar,
     this.overlays = const [],
-    this.controls = const [],
     this.attribution,
     this.bottomClearance = 0,
     this.searchKey,
@@ -82,6 +83,10 @@ class MapBrowsePage extends StatelessWidget {
   /// One line naming the layers that are on, from `layerSummary`.
   final String layerSummary;
   final VoidCallback onSearch;
+
+  /// With both, a bar holding a [query] ends in a clear button.
+  final String? clearQueryLabel;
+  final VoidCallback? onClearQuery;
   final String filtersLabel;
   final int filtersCount;
   final VoidCallback onFilters;
@@ -98,17 +103,15 @@ class MapBrowsePage extends StatelessWidget {
   /// Laid over the map under the search bar.
   final List<Widget> overlays;
 
-  /// More buttons for the end-edge stack, above locate and zoom.
-  final List<Widget> controls;
   final Widget? attribution;
   final double bottomClearance;
   final Key? searchKey;
   final Key? filtersKey;
   final Key? locateKey;
 
-  /// The least the search bar keeps when [leading] is wide: its icon and a
-  /// few characters of each line.
-  static const double minSearchWidth = 96;
+  /// The least the search bar keeps when [leading] is wide: its icon, the
+  /// clear button a kept query brings, and a few characters of each line.
+  static const double minSearchWidth = 160;
   static const double _roundButtonSize = 48;
 
   @override
@@ -147,6 +150,8 @@ class MapBrowsePage extends StatelessWidget {
                     label: searchLabel,
                     summary: layerSummary,
                     onPressed: onSearch,
+                    clearLabel: clearQueryLabel,
+                    onClear: onClearQuery,
                   ),
                 ),
                 MapRoundButton(
@@ -165,7 +170,6 @@ class MapBrowsePage extends StatelessWidget {
               padding: const EdgeInsets.only(top: 64), child: overlay),
       ],
       controls: [
-        ...controls,
         MapRoundButton(
           key: locateKey,
           icon: Icons.my_location,
@@ -215,12 +219,16 @@ class _SearchBar extends StatelessWidget {
     required this.label,
     required this.summary,
     required this.onPressed,
+    this.clearLabel,
+    this.onClear,
   });
 
   final String query;
   final String label;
   final String summary;
   final VoidCallback onPressed;
+  final String? clearLabel;
+  final VoidCallback? onClear;
 
   @override
   Widget build(BuildContext context) {
@@ -229,58 +237,75 @@ class _SearchBar extends StatelessWidget {
     final muted =
         theme.textTheme.bodySmall?.copyWith(color: scheme.onSurfaceVariant);
     final hasQuery = query.trim().isNotEmpty;
-    return Semantics(
-      button: true,
-      excludeSemantics: true,
-      label: '${hasQuery ? query : label}, $summary',
-      onTap: onPressed,
-      child: Material(
-        color: scheme.surface,
-        elevation: 2,
-        shape: const StadiumBorder(),
-        child: InkWell(
-          customBorder: const StadiumBorder(),
-          onTap: onPressed,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsetsDirectional.fromSTEB(
-                  AppSpace.smPlus, AppSpace.xs, AppSpace.md, AppSpace.xs),
-              child: Row(
-                children: [
-                  Icon(Icons.search, color: scheme.onSurfaceVariant),
-                  const SizedBox(width: AppSpace.sm),
-                  Expanded(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.start,
+    final clear = onClear;
+    final clearName = clearLabel;
+    final clears = hasQuery && clear != null && clearName != null;
+    return Material(
+      color: scheme.surface,
+      elevation: 2,
+      shape: const StadiumBorder(),
+      clipBehavior: Clip.antiAlias,
+      child: Row(
+        children: [
+          Expanded(
+            child: Semantics(
+              button: true,
+              excludeSemantics: true,
+              label: '${hasQuery ? query : label}, $summary',
+              onTap: onPressed,
+              child: InkWell(
+                onTap: onPressed,
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(minHeight: 48),
+                  child: Padding(
+                    padding: EdgeInsetsDirectional.fromSTEB(AppSpace.smPlus,
+                        AppSpace.xs, clears ? 0 : AppSpace.md, AppSpace.xs),
+                    child: Row(
                       children: [
-                        Text(
-                          hasQuery ? query : label,
-                          key: const ValueKey('map-browse-query'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodyLarge?.copyWith(
-                            color: hasQuery
-                                ? scheme.onSurface
-                                : scheme.onSurfaceVariant,
+                        Icon(Icons.search, color: scheme.onSurfaceVariant),
+                        const SizedBox(width: AppSpace.sm),
+                        Expanded(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                hasQuery ? query : label,
+                                key: const ValueKey('map-browse-query'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: theme.textTheme.bodyLarge?.copyWith(
+                                  color: hasQuery
+                                      ? scheme.onSurface
+                                      : scheme.onSurfaceVariant,
+                                ),
+                              ),
+                              Text(
+                                summary,
+                                key: const ValueKey('map-browse-summary'),
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: muted,
+                              ),
+                            ],
                           ),
-                        ),
-                        Text(
-                          summary,
-                          key: const ValueKey('map-browse-summary'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: muted,
                         ),
                       ],
                     ),
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
+          if (clears)
+            IconButton(
+              key: const ValueKey('map-browse-clear'),
+              tooltip: clearName,
+              constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+              onPressed: clear,
+              icon: const Icon(Icons.close),
+            ),
+        ],
       ),
     );
   }

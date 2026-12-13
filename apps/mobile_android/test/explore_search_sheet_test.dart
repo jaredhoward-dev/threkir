@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
 
+import '../lib/geocoding.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/explore_map_chrome.dart';
 
@@ -87,5 +88,55 @@ void main() {
     expect(queries, ['creek', 'creek']);
     expect(failed, findsNothing);
     expect(find.text('Creek loop'), findsOneWidget);
+  });
+
+  testWidgets('a place lookup that throws leaves the named hits, and a '
+      'picked place closes the sheet with it', (tester) async {
+    var fail = true;
+    final picked = <PlaceResult>[];
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: TextButton(
+            onPressed: () => showExploreSearch(
+              context,
+              hint: 'Search',
+              search: (_) async => [(id: 'r1', name: 'Creek loop', meta: '')],
+              places: (_) async {
+                if (fail) throw StateError('offline');
+                return const PlaceSearchOutcome.ok(
+                    [PlaceResult(name: 'Creekside', lat: 1, lng: 2)]);
+              },
+              onPlace: picked.add,
+              emptyText: 'No routes match',
+              failedText: 'Search failed',
+            ),
+            child: const Text('open'),
+          ),
+        ),
+      ),
+    ));
+    await tester.tap(find.text('open'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+        find.byKey(const ValueKey('explore-search-field')), 'creek');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump();
+
+    expect(find.byKey(const ValueKey('explore-search-hit-r1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-search-failed')), findsNothing);
+    expect(find.byKey(const Key('place-search-unavailable')), findsOneWidget);
+
+    fail = false;
+    await tester.tap(find.text('Try again'));
+    await tester.pump();
+    expect(find.byKey(const Key('place-search-unavailable')), findsNothing);
+    expect(find.byKey(const ValueKey('explore-search-hit-r1')), findsOneWidget);
+    await tester.tap(find.text('Creekside'));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('explore-search-field')), findsNothing);
+    expect(picked.single.name, 'Creekside');
   });
 }

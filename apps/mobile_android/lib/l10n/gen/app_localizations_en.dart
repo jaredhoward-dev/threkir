@@ -4037,9 +4037,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routesPublicRoutes => 'Public routes';
 
   @override
-  String get routesHeatmapTooltip => 'Popular routes';
-
-  @override
   String get routesSearchHint => 'Search routes by name…';
 
   @override
@@ -5121,18 +5118,6 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesTitle => 'Explore Routes';
-
-  @override
-  String get exploreRoutesModeNearMe => 'Near me';
-
-  @override
-  String get exploreRoutesSearchHint => 'Search routes by name…';
-
-  @override
-  String get exploreRoutesFeatured => 'Featured';
-
-  @override
   String get exploreRoutesTimeout =>
       'Connection timed out. Check your network and try again.';
 
@@ -5159,10 +5144,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exploreRoutesEmptyNoMatch => 'No routes match your search';
-
-  @override
-  String get exploreRoutesSignInToExplore =>
-      'Sign in to explore routes others have shared.';
 
   @override
   String get exploreRoutesLocationOff =>
@@ -5195,9 +5176,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get exploreRoutesSurfaceMixed => 'Mixed';
-
-  @override
-  String get exploreRoutesSortMostRun => 'Most run';
 
   @override
   String get exploreRoutesSortNewest => 'Newest';
@@ -5249,23 +5227,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreRoutesDistanceUltraMi => '13 mi+';
 
   @override
-  String get heatmapSearchHint => 'Search places…';
-
-  @override
-  String get heatmapFilters => 'Filters';
-
-  @override
-  String heatmapRoutesStartHere(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count routes start here',
-      one: '$count route starts here',
-    );
-    return '$_temp0';
-  }
-
-  @override
   String heatmapRouteCount(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -5288,69 +5249,31 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get heatmapNoRoutesHere => 'No routes here';
-
-  @override
-  String get heatmapLoadFailed => 'Couldn\'t load routes. Tap to retry';
-
-  @override
-  String get heatmapNoRoutesHint =>
-      'No routes here. Pan the map or change the filters.';
-
-  @override
-  String heatmapClearKept(int count) {
-    return 'Clear $count kept';
-  }
-
-  @override
-  String get heatmapUnpinFromMap => 'Unpin from map';
-
-  @override
-  String get heatmapKeepOnMap => 'Keep on map';
-
-  @override
   String get heatmapLocateMe => 'Locate me';
-
-  @override
-  String heatmapLocationUnavailable(String error) {
-    return 'Location unavailable: $error';
-  }
-
-  @override
-  String get heatmapBackToList => 'Back to list';
-
-  @override
-  String get heatmapViewRoute => 'View route';
-
-  @override
-  String get heatmapKept => 'Kept';
-
-  @override
-  String get heatmapKeep => 'Keep';
 
   @override
   String get heatmapLensShow => 'Show';
 
   @override
-  String get heatmapLensDistance => 'Distance';
+  String get exploreLayerHeat => 'Heat';
 
   @override
-  String get heatmapLensMap => 'Map';
+  String get exploreLayerHeatNote => 'Where people run most';
 
   @override
-  String get heatmapHeatDensity => 'Heat density';
+  String get exploreHeatSource => 'Heat from';
 
   @override
-  String get heatmapUpcomingRaces => 'Upcoming races';
+  String get exploreHeatPopular => 'Everyone\'s public routes';
 
   @override
-  String get heatmapViewRace => 'View race';
+  String get exploreHeatClubsNote => 'Public running clubs, in the Heat colour';
 
   @override
-  String get heatmapRaceFallbackName => 'Race';
+  String get exploreOpenClub => 'Club page';
 
   @override
-  String get heatmapResetFilters => 'Reset filters';
+  String get exploreTagClub => 'Club';
 
   @override
   String get heatmapLensPopular => 'Popular';
@@ -5386,27 +5309,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'Record or import runs with GPS tracks and they\'ll light up here.';
 
   @override
-  String get runHeatmapSignedOutTitle => 'Sign in to see your synced heatmap';
-
-  @override
-  String get runHeatmapSignedOutBody =>
-      'Runs recorded on this device show up here. Sign in to include your synced runs too.';
-
-  @override
   String get runHeatmapErrorTitle => 'Couldn\'t load your heatmap';
-
-  @override
-  String get runHeatmapErrorBody =>
-      'Something went wrong loading your runs. Check your connection and try again.';
-
-  @override
-  String get runHeatmapRetry => 'Try again';
-
-  @override
-  String get runHeatmapShowAll => 'All my runs';
-
-  @override
-  String get runHeatmapLegendTitle => 'Your heatmap';
 
   @override
   String runHeatmapLegendSummary(int n) {
@@ -5418,12 +5321,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get runHeatmapScaleLess => 'less';
-
-  @override
-  String get runHeatmapScaleMore => 'more';
 
   @override
   String get publicRouteFallbackTitle => 'Route';
@@ -18524,6 +18421,9 @@ class AppLocalizationsEn extends AppLocalizations {
       'No segments match these filters — try widening them.';
 
   @override
+  String get segmentCatalogueMap => 'Map';
+
+  @override
   String get segmentCatalogueBrowseAll => 'Browse all';
 
   @override
@@ -22651,10 +22551,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksTitle => 'Park courses';
 
   @override
-  String get parksIntro =>
-      'Standing time-trial courses in state and national parks. Run one whenever the park is open and your time lands on this year\'s board.';
-
-  @override
   String get parksLoading => 'Loading park courses…';
 
   @override
@@ -22671,10 +22567,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get parksSavedCopyStillOffline =>
       'Still no connection. Showing the saved copy.';
-
-  @override
-  String get parksCoursesFailed =>
-      'Couldn\'t load the courses, so they aren\'t counted or found by search.';
 
   @override
   String get parksRetry => 'Retry';
@@ -23126,114 +23018,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get parksHowItWorks => 'How park courses work';
-
-  @override
   String get parksMapLabel => 'Map of park courses';
-
-  @override
-  String parksMapGroupLabel(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parks here. Zoom in to see them',
-      one: '$n park here. Zoom in to see it',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksMapMarkerLabel(String park, String count) {
-    return '$park, $count';
-  }
-
-  @override
-  String get parksPlaceNortheast => 'Northeast';
-
-  @override
-  String get parksPlaceMidwest => 'Midwest';
-
-  @override
-  String get parksPlaceSouth => 'South';
-
-  @override
-  String get parksPlaceWest => 'West';
-
-  @override
-  String get parksPlaceUs => 'United States';
-
-  @override
-  String parksMapPlaceGroupLabel(int n, String place) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parks in $place. Zoom in to see them',
-      one: '$n park in $place. Zoom in to see it',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksMapGroupListLabel(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parks here. Show them in the list',
-      one: '$n park here. Show it in the list',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetInView(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parks in view',
-      one: '$n park in view',
-      zero: 'No parks in view',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetHere(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parks here',
-      one: '$n park here',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetInPlace(int n, String place) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parks in $place',
-      one: '$n park in $place',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get parksSheetAllInView => 'All parks in view';
-
-  @override
-  String parksParkCount(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$n parks',
-      one: '$n park',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get parksSheetFullList => 'Full list';
 
   @override
   String get parksAboutPark => 'About this park';
@@ -24805,7 +24590,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreTitle => 'Explore';
 
   @override
-  String get exploreSearchHint => 'Search routes, parks and segments…';
+  String get exploreSearchHint => 'Search by name or place…';
+
+  @override
+  String get exploreSearchPlacesHeading => 'Places';
 
   @override
   String get exploreLayerRoutes => 'Routes';
@@ -24958,46 +24746,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreMapBackToMap => 'Back to the map';
 
   @override
-  String exploreMapListRoutes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count routes',
-      one: '$count route',
-    );
-    return 'List · $_temp0';
-  }
-
-  @override
-  String exploreMapListSegments(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count segments',
-      one: '$count segment',
-    );
-    return 'List · $_temp0';
-  }
-
-  @override
-  String get exploreMapListRoutesTitle => 'Routes on the map';
-
-  @override
-  String get exploreMapListSegmentsTitle => 'Segments on the map';
-
-  @override
-  String get exploreMapListSearchLabel => 'Search this list';
-
-  @override
-  String get exploreMapSortLabel => 'Sort';
-
-  @override
-  String get exploreMapSortNearest => 'Nearest first';
-
-  @override
-  String get exploreMapSortName => 'A–Z';
-
-  @override
   String get exploreMapOfficialCourse => 'Official course';
 
   @override
@@ -25010,22 +24758,11 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreMapWhichSegment => 'Which segment?';
 
   @override
-  String get exploreMapEmptyRoutes => 'No routes here';
-
-  @override
   String get exploreMapEmptyRoutesHint =>
       'Move the map or zoom out to see more.';
 
   @override
-  String get exploreMapEmptySegments => 'No segments here';
-
-  @override
   String get exploreMapZoomOut => 'Zoom out';
-
-  @override
-  String exploreMapNearest(String name) {
-    return 'Nearest: $name';
-  }
 
   @override
   String get exploreMapLoadFailed => 'Couldn\'t load the routes on the map.';

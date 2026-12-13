@@ -355,6 +355,30 @@ OpenCamera openCamera({required bool remembered, required bool locationGranted})
   return OpenCamera.fit;
 }
 
+/// What a search another screen handed the map does to its opening.
+enum SearchOpening { frame, pick, none }
+
+/// A search handed over with the screen (`initialQuery`) outranks the kept
+/// view and the reader's place: the map opens framing the catalogue items it
+/// names, or on the one it names. It answers once, when the catalogues have
+/// loaded, and never for a search the reader typed here, a map the reader has
+/// moved, or a search naming nothing in the catalogues, which opens as
+/// [openCamera] says.
+SearchOpening searchOpening({
+  required String handed,
+  required String query,
+  required int matches,
+  required bool touched,
+  required bool answered,
+}) {
+  final asked = handed.trim();
+  if (answered || touched || asked.isEmpty || query.trim() != asked) {
+    return SearchOpening.none;
+  }
+  if (matches == 0) return SearchOpening.none;
+  return matches == 1 ? SearchOpening.pick : SearchOpening.frame;
+}
+
 enum LocatePermission { granted, prompt, denied, unsupported }
 
 enum LocateAction { locate, refused, unsupported }
