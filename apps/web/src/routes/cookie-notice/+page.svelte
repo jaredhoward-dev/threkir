@@ -73,6 +73,7 @@
 				<tr><td>locale</td><td>Language preference</td><td>Persistent</td></tr>
 				<tr><td>settings_cache_* (per user/device)</td><td>Offline-first cache of your account settings, plus a pending-changes queue drained when you're back online</td><td>Until sign-out</td></tr>
 				<tr><td>runs_filters_v1 / routes_filters_v1</td><td>Your list filters, so they survive navigation</td><td>Persistent</td></tr>
+				<tr><td>run_app.board_prompt_dismissed_v1 (per user)</td><td>The runs you answered "Not now" for when asked to show a course time on the board, so you are not asked again</td><td>Persistent (the last 200 runs)</td></tr>
 				<tr><td>water_ml_&lt;user&gt;_&lt;date&gt;</td><td>Today's water-tracker total (stays on this device)</td><td>Per day</td></tr>
 				<tr><td>Layout keys (panel widths, goal migration)</td><td>Remember resizable-panel positions; migrate legacy locally-stored goals into your account</td><td>Persistent</td></tr>
 				<tr data-testid="signup-source-storage"><td>threkir.signup_source (sessionStorage)</td><td>Where this tab first arrived from: the link's campaign tags, or the address of the site that sent you, or "direct". Sent to us with your sign-up if you create an account, so we can count which links bring new members; never sent otherwise. See the <a href="/privacy">Privacy Policy</a>.</td><td>Until the tab is closed</td></tr>
