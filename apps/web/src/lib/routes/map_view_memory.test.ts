@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import {
 	decodeMapView,
 	encodeMapView,
+	knownPlace,
 	loadMapView,
 	opensOn,
 	quietFix,
@@ -94,4 +95,38 @@ test('quietFix is null with no fix, no Permissions API, or no navigator', async 
 	>;
 	assert.equal(await quietFix(noPermissions), null);
 	assert.equal(await quietFix(undefined), null);
+});
+
+async function places(
+	store: Storage | null,
+	state: PermissionState,
+	fix: { lat: number; lng: number } | null,
+	touched = false,
+) {
+	const seen: string[] = [];
+	const f = fakeNav(state, fix);
+	await knownPlace('k', (at, from) => seen.push(`${from}:${at.lat},${at.lng}`), () => touched, store, f.nav);
+	return { seen, asked: f.asked() };
+}
+
+test('knownPlace gives the remembered view, then a granted fix', async () => {
+	const store = memoryStore({ k: '37.5,-77.4,12' });
+	assert.deepEqual((await places(store, 'granted', { lat: 40.7, lng: -74 })).seen, [
+		'remembered:37.5,-77.4',
+		'here:40.7,-74',
+	]);
+	assert.deepEqual((await places(memoryStore(), 'granted', { lat: 40.7, lng: -74 })).seen, ['here:40.7,-74']);
+});
+
+test('knownPlace never asks the browser without a grant, and finds nothing with no view either', async () => {
+	const remembered = await places(memoryStore({ k: '37.5,-77.4,12' }), 'prompt', { lat: 1, lng: 2 });
+	assert.deepEqual(remembered.seen, ['remembered:37.5,-77.4']);
+	assert.equal(remembered.asked, 0);
+	const nothing = await places(memoryStore(), 'denied', { lat: 1, lng: 2 });
+	assert.deepEqual(nothing.seen, []);
+	assert.equal(nothing.asked, 0);
+});
+
+test('knownPlace leaves a place the reader picked since alone', async () => {
+	assert.deepEqual((await places(memoryStore(), 'granted', { lat: 40.7, lng: -74 }, true)).seen, []);
 });

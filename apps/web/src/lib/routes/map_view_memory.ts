@@ -91,3 +91,24 @@ export async function quietFix(
 		);
 	});
 }
+
+/// The best place a page already knows, without asking: the remembered view
+/// at once, then a fix the browser has already granted, unless the reader has
+/// picked a place since (`touched`). `found` is not called when neither exists.
+export async function knownPlace(
+	key: string,
+	found: (at: { lat: number; lng: number }, from: Exclude<MapOpening, 'world'>) => void,
+	touched: () => boolean = () => false,
+	store: Storage | null = localStore(),
+	nav?: Pick<Navigator, 'geolocation' | 'permissions'>,
+): Promise<void> {
+	let opening: MapOpening = 'world';
+	const kept = loadMapView(key, store);
+	if (kept) {
+		opening = 'remembered';
+		found({ lat: kept.lat, lng: kept.lng }, 'remembered');
+	}
+	const at = await (nav ? quietFix(nav) : quietFix());
+	if (!at || !opensOn(opening, 'here', touched())) return;
+	found(at, 'here');
+}
