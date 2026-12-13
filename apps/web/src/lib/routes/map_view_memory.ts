@@ -112,3 +112,17 @@ export async function knownPlace(
 	if (!at || !opensOn(opening, 'here', touched())) return;
 	found(at, 'here');
 }
+
+/// The one place `knownPlace` settles on, for a caller that reads once: the
+/// granted fix when there is one, else the remembered view, else null. It
+/// waits for the quiet fix, so it answers later than `knownPlace`'s first
+/// call.
+export async function settledPlace(
+	key: string,
+	store: Storage | null = localStore(),
+	nav?: Pick<Navigator, 'geolocation' | 'permissions'>,
+): Promise<{ lat: number; lng: number } | null> {
+	let best: { lat: number; lng: number } | null = null;
+	await knownPlace(key, (at) => (best = at), undefined, store, nav);
+	return best;
+}

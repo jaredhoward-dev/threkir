@@ -113,7 +113,7 @@ test.describe('This week near you on an established runner’s Home', () => {
 	test('a remembered map view shows one row linking to the event of a club the runner is not in', async ({
 		browser,
 	}) => {
-		const { ctx, page } = await establishedHome(browser, REMEMBERED_VIEW);
+		const { ctx, page, nearReads } = await establishedHome(browser, REMEMBERED_VIEW);
 		try {
 			const section = page.getByTestId('near-you-week');
 			await expect(section).toBeVisible({ timeout: 15_000 });
@@ -126,6 +126,7 @@ test.describe('This week near you on an established runner’s Home', () => {
 			await expect(row.getByRole('link')).toHaveAttribute('href', `/clubs/${clubSlug}/events/${eventId}`);
 			await expect(page.getByTestId('near-you')).toHaveCount(0);
 			expect(await locationAsks(page)).toBe(0);
+			expect(nearReads()).toBe(1);
 
 			await row.getByRole('link').click();
 			await expect(page).toHaveURL(new RegExp(`/clubs/${clubSlug}/events/${eventId}$`));

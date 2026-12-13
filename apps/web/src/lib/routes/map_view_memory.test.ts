@@ -9,6 +9,7 @@ import {
 	opensOn,
 	quietFix,
 	saveMapView,
+	settledPlace,
 } from './map_view_memory.ts';
 
 function memoryStore(seed: Record<string, string> = {}): Storage {
@@ -129,4 +130,20 @@ test('knownPlace never asks the browser without a grant, and finds nothing with 
 
 test('knownPlace leaves a place the reader picked since alone', async () => {
 	assert.deepEqual((await places(memoryStore(), 'granted', { lat: 40.7, lng: -74 }, true)).seen, []);
+});
+
+test('settledPlace gives one place: the granted fix over the remembered view, else the view, else null', async () => {
+	const kept = memoryStore({ k: '37.5,-77.4,12' });
+	const both = fakeNav('granted', { lat: 40.7, lng: -74 });
+	assert.deepEqual(await settledPlace('k', kept, both.nav), { lat: 40.7, lng: -74 });
+	assert.equal(both.asked(), 1);
+	const ungranted = fakeNav('prompt', { lat: 1, lng: 2 });
+	assert.deepEqual(await settledPlace('k', kept, ungranted.nav), { lat: 37.5, lng: -77.4 });
+	assert.equal(ungranted.asked(), 0);
+	assert.deepEqual(await settledPlace('k', kept, fakeNav('granted', null).nav), { lat: 37.5, lng: -77.4 });
+	assert.deepEqual(await settledPlace('k', memoryStore(), fakeNav('granted', { lat: 40.7, lng: -74 }).nav), {
+		lat: 40.7,
+		lng: -74,
+	});
+	assert.equal(await settledPlace('k', memoryStore(), fakeNav('denied', { lat: 1, lng: 2 }).nav), null);
 });

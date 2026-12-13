@@ -4000,8 +4000,8 @@ export async function fetchMyClubs(): Promise<ClubWithMeta[]> {
 
 /// The ids of the clubs the current user is an active member of, and nothing
 /// else about them. Throws on a failed read, so a caller can tell "in no
-/// club" from "could not ask".
-export async function fetchMyClubIds(): Promise<string[]> {
+/// club" from "could not ask". An aborted `signal` fails the read.
+export async function fetchMyClubIds(signal?: AbortSignal): Promise<string[]> {
 	let userId = auth.user?.id;
 	if (!userId) {
 		const { data: { session } } = await supabase.auth.getSession();
@@ -4019,7 +4019,8 @@ export async function fetchMyClubIds(): Promise<string[]> {
 		for (const k of MY_CLUB_MEMBERSHIP_ORDER) {
 			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 		}
-		return q.limit(limit);
+		q = q.limit(limit);
+		return signal ? q.abortSignal(signal) : q;
 	});
 	if (!walk.complete) throw dbError(walk.error);
 	return walk.rows.map((r) => r.club_id);
@@ -10754,8 +10755,12 @@ export interface HappeningNearRow {
 	fallback: boolean;
 }
 
-export async function fetchHappeningNear(at: { lat: number; lng: number }): Promise<HappeningNearRow[]> {
-	const { data, error } = await supabase.rpc('happening_near', { p_lat: at.lat, p_lng: at.lng }, { get: true });
+export async function fetchHappeningNear(
+	at: { lat: number; lng: number },
+	signal?: AbortSignal,
+): Promise<HappeningNearRow[]> {
+	const read = supabase.rpc('happening_near', { p_lat: at.lat, p_lng: at.lng }, { get: true });
+	const { data, error } = await (signal ? read.abortSignal(signal) : read);
 	if (error) {
 		console.warn('fetchHappeningNear failed', error);
 		throw dbError(error);
