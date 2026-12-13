@@ -84,6 +84,15 @@ DateTime wallTimeInZone(DateTime instant, String? zone) {
       isUtc: true);
 }
 
+/// As [wallTimeInZone], except a [zone] the tz database does not know reads
+/// in the device's zone, as web's `Intl` does for a display time. Series
+/// expansion keeps UTC for such a name (see [_eventZone]).
+DateTime wallTimeInZoneOrLocal(DateTime instant, String? zone) =>
+    wallTimeInZone(instant, _isNamedZone(zone) ? zone : null);
+
+bool _isNamedZone(String? name) =>
+    name != null && (name == 'UTC' || _eventZone(name) is _NamedZone);
+
 const _day = 86400000;
 
 var _tzReady = false;
