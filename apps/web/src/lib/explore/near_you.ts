@@ -72,8 +72,10 @@ function weekInstant(row: HappeningNearRow, now: number, memberClubIds: Readonly
 		const date = text(row.details.race_date);
 		if (!date || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
 		const t = Date.parse(`${date}T00:00:00Z`);
+		// V8 reads 2026-02-31 as 3 March; a date that is not on the calendar is no date.
+		if (!Number.isFinite(t) || new Date(t).toISOString().slice(0, 10) !== date) return null;
 		const today = Math.floor(now / DAY_MS) * DAY_MS;
-		return Number.isFinite(t) && t >= today && t <= today + 6 * DAY_MS ? t : null;
+		return t >= today && t <= today + 6 * DAY_MS ? t : null;
 	}
 	return null;
 }

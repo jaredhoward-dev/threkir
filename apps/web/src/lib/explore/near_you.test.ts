@@ -260,3 +260,13 @@ test('pickThisWeekNearYou: a row with an unparseable date is skipped', () => {
 	];
 	assert.equal(weekPick(rows), 'good');
 });
+
+test('pickThisWeekNearYou: a race dated a day the calendar does not have is skipped', () => {
+	const at = (now: string, date: string) =>
+		pickThisWeekNearYou([weekRace('r1', date)], new Date(now), [])?.id ?? null;
+	assert.equal(at('2026-03-01T12:00:00Z', '2026-02-31'), null);
+	assert.equal(at('2026-03-01T12:00:00Z', '2026-03-03'), 'r1');
+	assert.equal(at('2027-02-27T12:00:00Z', '2027-02-29'), null);
+	assert.equal(at('2028-02-27T12:00:00Z', '2028-02-29'), 'r1');
+	assert.equal(at('2026-12-30T12:00:00Z', '2026-12-32'), null);
+});
