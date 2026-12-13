@@ -3865,9 +3865,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routesPublicRoutes => '公開ルート';
 
   @override
-  String get routesHeatmapTooltip => '人気のルート';
-
-  @override
   String get routesSearchHint => '名前でルートを検索…';
 
   @override
@@ -4771,18 +4768,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get exploreRoutesTitle => 'ルートを探索';
-
-  @override
-  String get exploreRoutesModeNearMe => '近くで探す';
-
-  @override
-  String get exploreRoutesSearchHint => '名前でルートを検索…';
-
-  @override
-  String get exploreRoutesFeatured => 'おすすめ';
-
-  @override
   String get exploreRoutesTimeout => '接続がタイムアウトしました。ネットワークを確認して再試行してください。';
 
   @override
@@ -4806,9 +4791,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreRoutesEmptyNoMatch => '検索に一致するルートはありません';
-
-  @override
-  String get exploreRoutesSignInToExplore => 'サインインすると、ほかの人が共有したルートを探せます。';
 
   @override
   String get exploreRoutesLocationOff =>
@@ -4840,9 +4822,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get exploreRoutesSurfaceMixed => 'ミックス';
-
-  @override
-  String get exploreRoutesSortMostRun => '走行回数が多い順';
 
   @override
   String get exploreRoutesSortNewest => '新しい順';
@@ -4894,17 +4873,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreRoutesDistanceUltraMi => '13マイル以上';
 
   @override
-  String get heatmapSearchHint => '場所を検索…';
-
-  @override
-  String get heatmapFilters => 'フィルター';
-
-  @override
-  String heatmapRoutesStartHere(int count) {
-    return '$count件のルートがここから始まります';
-  }
-
-  @override
   String heatmapRouteCount(int count) {
     return '$count件のルート';
   }
@@ -4915,68 +4883,31 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get heatmapNoRoutesHere => 'ここにルートはありません';
-
-  @override
-  String get heatmapLoadFailed => 'ルートを読み込めませんでした。タップして再試行';
-
-  @override
-  String get heatmapNoRoutesHint => 'ここにルートはありません。地図を移動するかフィルターを変更してください。';
-
-  @override
-  String heatmapClearKept(int count) {
-    return '保持中の$count件をクリア';
-  }
-
-  @override
-  String get heatmapUnpinFromMap => '地図から外す';
-
-  @override
-  String get heatmapKeepOnMap => '地図に残す';
-
-  @override
   String get heatmapLocateMe => '現在地を表示';
-
-  @override
-  String heatmapLocationUnavailable(String error) {
-    return '位置情報を取得できません：$error';
-  }
-
-  @override
-  String get heatmapBackToList => 'リストに戻る';
-
-  @override
-  String get heatmapViewRoute => 'ルートを見る';
-
-  @override
-  String get heatmapKept => '保持中';
-
-  @override
-  String get heatmapKeep => '残す';
 
   @override
   String get heatmapLensShow => '表示';
 
   @override
-  String get heatmapLensDistance => '距離';
+  String get exploreLayerHeat => 'ヒートマップ';
 
   @override
-  String get heatmapLensMap => '地図';
+  String get exploreLayerHeatNote => 'よく走られている場所';
 
   @override
-  String get heatmapHeatDensity => 'ヒート密度';
+  String get exploreHeatSource => 'ヒートマップの元';
 
   @override
-  String get heatmapUpcomingRaces => '今後のレース';
+  String get exploreHeatPopular => 'みんなの公開ルート';
 
   @override
-  String get heatmapViewRace => 'レースを見る';
+  String get exploreHeatClubsNote => '公開ランニングクラブ（ヒートマップの色）';
 
   @override
-  String get heatmapRaceFallbackName => 'レース';
+  String get exploreOpenClub => 'クラブのページ';
 
   @override
-  String get heatmapResetFilters => 'フィルターをリセット';
+  String get exploreTagClub => 'クラブ';
 
   @override
   String get heatmapLensPopular => '人気';
@@ -5011,26 +4942,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runHeatmapEmptyBody => 'GPSトラック付きのランを記録またはインポートすると、ここに表示されます。';
 
   @override
-  String get runHeatmapSignedOutTitle => 'サインインして同期済みのヒートマップを表示';
-
-  @override
-  String get runHeatmapSignedOutBody =>
-      'このデバイスで記録したランはここに表示されます。同期済みのランも含めるにはサインインしてください。';
-
-  @override
   String get runHeatmapErrorTitle => 'ヒートマップを読み込めませんでした';
-
-  @override
-  String get runHeatmapErrorBody => 'ランの読み込み中に問題が発生しました。接続を確認してもう一度お試しください。';
-
-  @override
-  String get runHeatmapRetry => '再試行';
-
-  @override
-  String get runHeatmapShowAll => 'すべてのラン';
-
-  @override
-  String get runHeatmapLegendTitle => 'あなたのヒートマップ';
 
   @override
   String runHeatmapLegendSummary(int n) {
@@ -5041,12 +4953,6 @@ class AppLocalizationsJa extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get runHeatmapScaleLess => '少ない';
-
-  @override
-  String get runHeatmapScaleMore => '多い';
 
   @override
   String get publicRouteFallbackTitle => 'ルート';
@@ -17379,6 +17285,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'これらのフィルターに一致するセグメントはありません。条件を広げてみてください。';
 
   @override
+  String get segmentCatalogueMap => '地図';
+
+  @override
   String get segmentCatalogueBrowseAll => 'すべて見る';
 
   @override
@@ -21305,10 +21214,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksTitle => '公園コース';
 
   @override
-  String get parksIntro =>
-      '州立公園や国立公園にある常設のタイムトライアルコースです。公園の開園中ならいつ走ってもタイムが今年のランキングに載ります。';
-
-  @override
   String get parksLoading => '公園コースを読み込み中…';
 
   @override
@@ -21324,9 +21229,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksSavedCopyStillOffline => 'まだ接続がありません。保存したコピーを表示しています。';
-
-  @override
-  String get parksCoursesFailed => 'コースを読み込めなかったため、コース数の表示とコース名での検索ができません。';
 
   @override
   String get parksRetry => '再試行';
@@ -21746,107 +21648,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get parksHowItWorks => '公園コースのしくみ';
-
-  @override
   String get parksMapLabel => '公園コースの地図';
-
-  @override
-  String parksMapGroupLabel(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'ここに公園が$nか所あります。拡大して表示',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksMapMarkerLabel(String park, String count) {
-    return '$park、$count';
-  }
-
-  @override
-  String get parksPlaceNortheast => '北東部';
-
-  @override
-  String get parksPlaceMidwest => '中西部';
-
-  @override
-  String get parksPlaceSouth => '南部';
-
-  @override
-  String get parksPlaceWest => '西部';
-
-  @override
-  String get parksPlaceUs => 'アメリカ合衆国';
-
-  @override
-  String parksMapPlaceGroupLabel(int n, String place) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$place、公園$nか所。拡大して表示',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksMapGroupListLabel(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'ここに公園が$nか所あります。リストで表示',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetInView(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '表示範囲に公園$nか所',
-      zero: '表示範囲に公園はありません',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetHere(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: 'ここに公園$nか所',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String parksSheetInPlace(int n, String place) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '$placeの公園$nか所',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get parksSheetAllInView => '表示範囲のすべての公園';
-
-  @override
-  String parksParkCount(int n) {
-    String _temp0 = intl.Intl.pluralLogic(
-      n,
-      locale: localeName,
-      other: '公園$nか所',
-    );
-    return '$_temp0';
-  }
-
-  @override
-  String get parksSheetFullList => '一覧表示';
 
   @override
   String get parksAboutPark => 'この公園について';
@@ -23372,7 +23174,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreTitle => '探す';
 
   @override
-  String get exploreSearchHint => 'ルート、公園、セグメントを検索…';
+  String get exploreSearchHint => '名前または場所で検索…';
+
+  @override
+  String get exploreSearchPlacesHeading => '場所';
 
   @override
   String get exploreLayerRoutes => 'ルート';
@@ -23512,44 +23317,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreMapBackToMap => '地図に戻る';
 
   @override
-  String exploreMapListRoutes(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count件のルート',
-    );
-    return 'リスト · $_temp0';
-  }
-
-  @override
-  String exploreMapListSegments(int count) {
-    String _temp0 = intl.Intl.pluralLogic(
-      count,
-      locale: localeName,
-      other: '$count件のセグメント',
-    );
-    return 'リスト · $_temp0';
-  }
-
-  @override
-  String get exploreMapListRoutesTitle => '地図上のルート';
-
-  @override
-  String get exploreMapListSegmentsTitle => '地図上のセグメント';
-
-  @override
-  String get exploreMapListSearchLabel => 'このリストを検索';
-
-  @override
-  String get exploreMapSortLabel => '並べ替え';
-
-  @override
-  String get exploreMapSortNearest => '近い順';
-
-  @override
-  String get exploreMapSortName => '名前順';
-
-  @override
   String get exploreMapOfficialCourse => '公式コース';
 
   @override
@@ -23562,21 +23329,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get exploreMapWhichSegment => 'どのセグメントですか？';
 
   @override
-  String get exploreMapEmptyRoutes => 'ここにはルートがありません';
-
-  @override
   String get exploreMapEmptyRoutesHint => '地図を動かすか縮小すると、さらに表示されます。';
 
   @override
-  String get exploreMapEmptySegments => 'ここにはセグメントがありません';
-
-  @override
   String get exploreMapZoomOut => '縮小';
-
-  @override
-  String exploreMapNearest(String name) {
-    return '最寄り：$name';
-  }
 
   @override
   String get exploreMapLoadFailed => '地図上のルートを読み込めませんでした。';

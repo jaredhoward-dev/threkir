@@ -16,8 +16,10 @@
 		basemapIsDarkFromEnv,
 		mapStyleUrlFromEnv as mapStyleUrl,
 	} from '#lib/routes/map-style.svelte.ts';
-	import { mapAccentColour, mapOverlayOutline } from '#lib/routes/basemap_contrast.ts';
+	import { MAP_CONTROL_INK, mapAccentColour, mapOverlayOutline } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import {
 		buildFlyoverPath,
@@ -67,6 +69,7 @@
 		OVERVIEW_PITCH,
 		overviewPose,
 		pathBounds,
+		wholeCourseView,
 		type CameraPose,
 		type FinalePlan,
 	} from './course_preview/overview.ts';
@@ -201,6 +204,12 @@
 	// after any of those on a slow device, and must not restart a flight the
 	// viewer already moved, or cancel the ending of one that already finished.
 	let viewerDrove = false;
+	// Whether the camera is off the whole course, so Whole course is offered:
+	// after the viewer's drag, pinch or zoom button, and while the flight's own
+	// camera is out on the course. The button is drawn beside the map, not as
+	// a MapLibre control, because the map's container is aria-hidden.
+	let offWholeCourse = $state(false);
+	const view = new FramedView((away) => (offWholeCourse = away));
 
 	const here = $derived(hasPath ? pointAtDistance(path, playback.dM) : null);
 
@@ -344,6 +353,7 @@
 		mapFailed = false;
 		playback = { dM: 0, playing: false };
 		viewerDrove = false;
+		view.reframed();
 		mapLoaded = false;
 		trotPhase = 0;
 		try {
@@ -374,6 +384,11 @@
 			if (sourceId === TERRAIN_SOURCE_ID || sourceId === HILLSHADE_SOURCE_ID) dropTerrain();
 		});
 		created.on('render', drawMascot);
+		for (const kind of ['dragstart', 'zoomstart', 'rotatestart', 'pitchstart'] as const) {
+			created.on(kind, (e: { originalEvent?: Event }) => {
+				if (e.originalEvent) view.readerMoved();
+			});
+		}
 		created.on('load', () => {
 			addTerrain(created);
 			addCourseLayers(created, {
@@ -524,6 +539,7 @@
 		if (t >= finaleDurationMs(f.plan)) {
 			finale = null;
 			atOverview = true;
+			view.reframed();
 			return;
 		}
 		finaleRaf = requestAnimationFrame(finaleFrame);
@@ -538,6 +554,7 @@
 		try {
 			map?.jumpTo(finaleCamera(f.from, f.to, finaleDurationMs(f.plan), f.plan));
 			atOverview = true;
+			view.reframed();
 		} catch (e) {
 			console.warn('course preview: overview frame failed', e);
 		}
@@ -552,6 +569,7 @@
 
 	function startLoop() {
 		stopFinale();
+		if (mode === 'flight') view.readerMoved();
 		if (raf) return;
 		lastTs = null;
 		raf = requestAnimationFrame(frame);
@@ -585,8 +603,29 @@
 		stopLoop();
 		stopFinale();
 		playback = seek(dM, path.totalM);
+		if (mode === 'flight') view.readerMoved();
 		renderPosition();
 		drawMascot();
+	}
+
+	// The viewer taking the camera stops the flight first: its next frame
+	// would otherwise put the camera straight back on the course.
+	function zoomBy(delta: 1 | -1) {
+		if (!map) return;
+		viewerDrove = true;
+		pause();
+		view.readerMoved();
+		if (delta > 0) map.zoomIn();
+		else map.zoomOut();
+	}
+
+	function showWholeCourse() {
+		if (!map) return;
+		viewerDrove = true;
+		pause();
+		view.wentBack();
+		const { padding, ...camera } = wholeCourseView(mode, !terrainFailed, FLYOVER_PITCH);
+		map.fitBounds(courseBounds(), { ...camera, padding, duration: motion.reduced ? 0 : 600 });
 	}
 
 	let stripEl = $state<SVGSVGElement>();
@@ -770,6 +809,23 @@
 				style:--map-outline={mapOverlayOutline(darkBasemap)}
 			>
 				<div bind:this={mapContainer} class="preview-map" aria-hidden="true"></div>
+				{#if mapLoaded && !mapFailed}
+					{#if offWholeCourse}
+						<div class="maplibregl-ctrl maplibregl-ctrl-group preview-whole-course">
+							<button
+								type="button"
+								class="map-icon-control"
+								aria-label={m('parks.mapJumpWholeCourse')}
+								title={m('parks.mapJumpWholeCourse')}
+								data-testid="course-preview-whole-course"
+								onclick={showWholeCourse}
+							>
+								<span class="material-symbols" aria-hidden="true" style:color={MAP_CONTROL_INK}>zoom_out_map</span>
+							</button>
+						</div>
+					{/if}
+					<MapControlStack idPrefix="course-preview" onzoom={zoomBy} />
+				{/if}
 				{#if mapFailed}
 					<p class="preview-note preview-note-error" role="status">{m('coursePreview.mapFailed')}</p>
 				{:else if terrainFailed}
@@ -968,11 +1024,21 @@
 		position: absolute;
 		inset: 0;
 	}
+	.preview-whole-course {
+		position: absolute;
+		top: 10px;
+		inset-inline-end: 10px;
+		z-index: 2;
+	}
+	.preview-whole-course .material-symbols {
+		font-size: 1.25rem;
+		line-height: 29px;
+	}
 	.preview-note {
 		position: absolute;
 		top: var(--space-sm);
 		inset-inline-start: var(--space-sm);
-		max-width: min(28rem, calc(100% - 2 * var(--space-sm)));
+		max-width: min(28rem, calc(100% - 2 * var(--space-sm) - 3rem));
 		margin: 0;
 		padding: var(--space-xs) var(--space-sm);
 		background: var(--color-surface);

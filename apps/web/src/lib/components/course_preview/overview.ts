@@ -90,3 +90,15 @@ export function finaleCamera(from: CameraPose, to: CameraPose, tMs: number, plan
 	const p = plan.orbitMs > 0 ? clamp01((t - plan.easeMs) / plan.orbitMs) : 1;
 	return { ...to, bearing: to.bearing + plan.orbitDeg * easeInOut(p) };
 }
+
+/// The camera the one-tap Whole course takes, north-up: the ending's overview
+/// for a flight, and for a still preview the frame it opened on (tilted by
+/// `tiltedPitch` when terrain is drawn, flat when it is not).
+export function wholeCourseView(
+	mode: 'flight' | 'static3d' | 'flat2d',
+	terrainDrawn: boolean,
+	tiltedPitch: number,
+): { bearing: 0; pitch: number; padding: number } {
+	if (mode === 'flight') return { bearing: 0, pitch: OVERVIEW_PITCH, padding: OVERVIEW_PADDING_PX };
+	return { bearing: 0, pitch: mode === 'static3d' && terrainDrawn ? tiltedPitch : 0, padding: 48 };
+}

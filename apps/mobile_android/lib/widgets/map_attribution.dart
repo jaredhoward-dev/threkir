@@ -25,8 +25,7 @@ import 'top_banner.dart';
 /// that edge is the screen's: a map that runs under the system navigation
 /// bar mounts it inside a `SafeArea(top: false)`, and one with bottom
 /// controls makes it the last row of their SafeArea'd column instead, so it
-/// stays visible under them at any text scale (`route_builder_screen`,
-/// `routes_heatmap_screen`). It does not read the inset itself: on a map
+/// stays visible under them at any text scale (`route_builder_screen`). It does not read the inset itself: on a map
 /// stacked above other content (`run_screen`'s finished-run summary) the
 /// inset belongs to whatever sits below, and lifting the credit by it would
 /// strand it mid-map.

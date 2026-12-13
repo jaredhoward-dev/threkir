@@ -32,6 +32,8 @@
 	import { boundsOf } from '#lib/parks/course_preview.ts';
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
 	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
+	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -75,8 +77,15 @@
 	let map: maplibregl.Map | null = null;
 	let ready = false;
 	let stopResize: (() => void) | null = null;
-	// Set once the reader drags, zooms or rotates; from then on the camera is theirs.
-	let readerMoved = false;
+	const wholeViewName = () => m(selectedId ? 'parks.mapJumpWholeCourse' : 'parks.mapEveryCourse');
+	// Every course again, or the previewed one, in one tap once the reader has
+	// moved the map. It sits under the credit: the stack has the other top corner.
+	const wholeView = wholeViewControl('park-map-whole-view', wholeViewName, () => {
+		view.wentBack();
+		frame(true);
+	});
+	// Claimed once the reader drags or zooms; from then on the camera is theirs.
+	const view = new FramedView((away) => wholeView.show(away));
 	let endMarkers: maplibregl.Marker[] = [];
 	let placeMarker: maplibregl.Marker | null = null;
 	let locating = $state(false);
@@ -252,15 +261,16 @@
 			attributionControl: false,
 		});
 		map.addControl(new maplibregl.AttributionControl(), 'top-left');
+		map.addControl(wholeView, 'top-left');
 		stopResize = watchMapResize(container, map);
 		lockNorthUp(map);
 		for (const kind of ['dragstart', 'zoomstart'] as const) {
 			map.on(kind, (e: { originalEvent?: Event }) => {
-				if (e.originalEvent) readerMoved = true;
+				if (e.originalEvent) view.readerMoved();
 			});
 		}
 		map.on('resize', () => {
-			if (!readerMoved) frame(false);
+			if (!view.claimed) frame(false);
 		});
 		map.on('load', () => {
 			ready = true;
@@ -287,15 +297,22 @@
 		const at: [number, number] = [found.at.lng, found.at.lat];
 		placeMarker ??= new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map);
 		placeMarker.setLngLat(at);
-		readerMoved = true;
+		view.readerMoved();
 		map.easeTo({ center: at, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: reducedMotion ? 0 : 600 });
+	}
+
+	function zoomBy(delta: 1 | -1) {
+		if (!map) return;
+		view.readerMoved();
+		if (delta > 0) map.zoomIn();
+		else map.zoomOut();
 	}
 
 	$effect(() => {
 		void courses;
 		untrack(() => {
 			draw();
-			if (!readerMoved) frame(false);
+			if (!view.claimed) frame(false);
 		});
 	});
 
@@ -308,7 +325,7 @@
 		void selectedId;
 		void selectedEnds;
 		untrack(() => {
-			readerMoved = false;
+			view.reframed();
 			paintHighlight();
 			pinEnds();
 			frame(true);
@@ -334,7 +351,7 @@
 			data-testid={testid}
 			data-selected={selectedId ?? undefined}
 		></div>
-		<MapControlStack idPrefix={testid ?? 'park-courses'} edge="top" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} onlocate={() => void showWhereIAm()} {locating} />
+		<MapControlStack idPrefix={testid ?? 'park-courses'} edge="top" onzoom={zoomBy} onlocate={() => void showWhereIAm()} {locating} />
 	</div>
 {:else}
 	<!-- audit/cookie-consent: MapTiler logs the requester IP per tile fetch, so

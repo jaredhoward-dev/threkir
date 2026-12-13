@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/course_gates.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/screens/course_lines_map_screen.dart';
 import '../lib/widgets/course_lines_map.dart';
 import '../lib/widgets/race_preflight_dialog.dart';
 
@@ -49,7 +50,7 @@ void main() {
     testWidgets('draws the start line and the finish line with its arrow',
         (tester) async {
       await tester.pumpWidget(_app(
-          const CourseLinesMap(start: _start, finish: _finish)));
+          const CourseLinesMap(title: '10K', start: _start, finish: _finish)));
       await tester.pump();
 
       final start = _polylines(tester, 'course-gate-start');
@@ -78,7 +79,7 @@ void main() {
 
     testWidgets('draws only the line a course has', (tester) async {
       await tester.pumpWidget(
-          _app(const CourseLinesMap(start: null, finish: _finish)));
+          _app(const CourseLinesMap(title: '10K', start: null, finish: _finish)));
       await tester.pump();
       expect(find.byKey(const ValueKey('course-gate-start')), findsNothing);
       expect(find.byKey(const ValueKey('course-gate-finish')), findsOneWidget);
@@ -87,9 +88,99 @@ void main() {
 
     testWidgets('a course with no line shows no map', (tester) async {
       await tester
-          .pumpWidget(_app(const CourseLinesMap(start: null, finish: null)));
+          .pumpWidget(_app(const CourseLinesMap(title: '10K', start: null, finish: null)));
       await tester.pump();
       expect(find.byType(FlutterMap), findsNothing);
+    });
+
+    // #1558: the event page's lines map takes no gestures, so one tap opens
+    // the same lines on a map that does.
+    MapCamera fullCamera(WidgetTester tester) => tester
+        .widget<FlutterMap>(
+            find.byKey(const ValueKey('course-lines-full-map')))
+        .mapController!
+        .camera;
+
+    Future<void> settleRoute(WidgetTester tester) async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+    }
+
+    testWidgets('the Look around chip opens the same lines on a movable map, '
+        'which pans, zooms, frames the lines again and closes on back',
+        (tester) async {
+      await tester.pumpWidget(_app(const CourseLinesMap(
+          title: '10K', start: _start, finish: _finish)));
+      await tester.pump();
+      final glanceStart = _polylines(tester, 'course-gate-start')[3].color;
+      final chip = find.byKey(const ValueKey('course-lines-look-around'));
+      expect(find.text('Look around'), findsOneWidget);
+      expect(tester.getSize(chip).height, greaterThanOrEqualTo(48));
+      await tester.tap(chip);
+      await settleRoute(tester);
+
+      expect(find.byType(CourseLinesMapScreen), findsOneWidget);
+      expect(find.text('10K'), findsOneWidget);
+      final full = find.byKey(const ValueKey('course-lines-full-map'));
+      final start = tester
+          .widgetList<PolylineLayer>(find.descendant(
+              of: full,
+              matching: find.byKey(const ValueKey('course-gate-start'))))
+          .single
+          .polylines;
+      expect(start, hasLength(6));
+      expect(start[3].color, glanceStart);
+      expect(
+          find.descendant(
+              of: full,
+              matching: find.byKey(const ValueKey('course-gate-finish'))),
+          findsOneWidget);
+      final flags =
+          tester.widget<FlutterMap>(full).options.interactionOptions.flags;
+      expect(InteractiveFlag.hasDrag(flags), isTrue);
+      expect(InteractiveFlag.hasPinchZoom(flags), isTrue);
+      expect(InteractiveFlag.hasRotate(flags), isFalse);
+
+      final framed = fullCamera(tester);
+      await tester.drag(full, const Offset(-120, 60));
+      await tester.pump();
+      expect(fullCamera(tester).center.longitude,
+          isNot(closeTo(framed.center.longitude, 1e-9)));
+      await tester.tap(find.byTooltip('Zoom out'));
+      await tester.pump();
+      final out = fullCamera(tester).zoom;
+      expect(out, closeTo(framed.zoom - 1, 1e-6));
+      await tester.tap(find.byTooltip('Zoom in'));
+      await tester.pump();
+      expect(fullCamera(tester).zoom, closeTo(out + 1, 1e-6));
+
+      await tester.tap(find.text('Whole course'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.pump(const Duration(milliseconds: 500));
+      final again = fullCamera(tester);
+      expect(again.center.latitude, closeTo(framed.center.latitude, 1e-6));
+      expect(again.center.longitude, closeTo(framed.center.longitude, 1e-6));
+      expect(again.zoom, closeTo(framed.zoom, 1e-6));
+
+      await tester.pageBack();
+      await settleRoute(tester);
+      expect(find.byType(CourseLinesMapScreen), findsNothing);
+      expect(chip, findsOneWidget);
+      await _unmount(tester);
+    });
+
+    testWidgets('a tap anywhere on the lines map opens the movable map',
+        (tester) async {
+      await tester.pumpWidget(_app(const CourseLinesMap(
+          title: '10K', start: _start, finish: _finish)));
+      await tester.pump();
+      await tester.tapAt(tester.getRect(find.byType(FlutterMap)).center +
+          const Offset(-120, 0));
+      await tester.pump(const Duration(milliseconds: 100));
+      await settleRoute(tester);
+      expect(find.byType(CourseLinesMapScreen), findsOneWidget);
+      await _unmount(tester);
     });
   });
 

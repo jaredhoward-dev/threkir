@@ -22,6 +22,7 @@ import '../quiet_location.dart'
 import '../walk_in.dart' show DirectionsEnd;
 import '../widgets/course_ends_card.dart'
     show courseDirectionsLabel, openCourseDirections;
+import '../map_zoom_step.dart';
 import '../widgets/course_line.dart';
 import '../widgets/live_run_map.dart'
     show
@@ -163,7 +164,7 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
     _readerMoved = true;
     _move.stop();
     final camera = _map.camera;
-    _map.move(camera.center, (camera.zoom + delta).clamp(2, 18).toDouble());
+    _map.move(camera.center, mapZoomStep(camera, delta));
   }
 
   Future<void> _locate() async {

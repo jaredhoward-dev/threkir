@@ -3,7 +3,8 @@
 
 	// The one sheet frame a map page draws for everything that is not the map
 	// (decisions § 2891). On a phone it floats over the map's foot, collapsed
-	// to its peek and taller when `expanded`; from 64rem it stands as a column
+	// to its peek (`peekMax` of the map, 30% unless the owner says) and
+	// taller when `expanded`; from 64rem it stands as a column
 	// beside the map in the owner's grid, grip hidden. The owner binds `cover`
 	// and sets `--sheet-cover` on an ancestor of the map, so the control stack
 	// and the basemap credit stand above the sheet rather than under it.
@@ -16,6 +17,7 @@
 		gripLabel,
 		ongrip,
 		cover = $bindable(0),
+		peekMax = '30%',
 		children,
 	}: {
 		/// Names the frame for tests: `<prefix>-sheet` and `<prefix>-sheet-toggle`.
@@ -32,11 +34,13 @@
 		ongrip: () => void;
 		/// How far the sheet covers the map's foot, in px.
 		cover?: number;
+		/// The most of the map the collapsed sheet takes on a phone.
+		peekMax?: string;
 		children: Snippet;
 	} = $props();
 </script>
 
-<section class="sheet" bind:offsetHeight={cover} class:expanded aria-label={label} data-testid="{idPrefix}-sheet" data-state={state}>
+<section class="sheet" style:--sheet-peek-max={peekMax} bind:offsetHeight={cover} class:expanded aria-label={label} data-testid="{idPrefix}-sheet" data-state={state}>
 	{#if grip}
 		<button type="button" class="grip" aria-expanded={expanded} aria-label={gripLabel} onclick={ongrip} data-testid="{idPrefix}-sheet-toggle">
 			<span class="bar" aria-hidden="true"></span>
@@ -51,7 +55,7 @@
 		inset-inline: 0;
 		inset-block-end: 0;
 		z-index: 3;
-		max-height: 30%;
+		max-height: var(--sheet-peek-max);
 		display: flex;
 		flex-direction: column;
 		padding: 0 var(--space-md) var(--space-md);

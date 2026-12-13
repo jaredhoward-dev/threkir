@@ -50,7 +50,7 @@ The structural foundations (`api_client`, `core_models`, stores, `ui_kit`) all e
 
 1. **Native paywall sheets go-live** — the code is landed and fail-closed; the remaining work is provisioning RevenueCat credentials operator-side, not Android work.
 
-*Shipped since this doc was written:* **direct messages** (`messages_screen.dart` + `message_thread_screen.dart` over four new `api_client` methods, decisions § 1916), the **post-signup setup wizard** (`setup_wizard_screen.dart` + the `home_screen.dart` `onboarded_at` gate + `ApiClient.completeOnboarding`/`markOnboarded`), the **personal run-track heatmap** (`run_heatmap_screen.dart` + the pure `run_heatmap.dart` twin), and the **finisher certificate** (`widgets/finisher_certificate_card.dart` on the event-detail leaderboard).
+*Shipped since this doc was written:* **direct messages** (`messages_screen.dart` + `message_thread_screen.dart` over four new `api_client` methods, decisions § 1916), the **post-signup setup wizard** (`setup_wizard_screen.dart` + the `home_screen.dart` `onboarded_at` gate + `ApiClient.completeOnboarding`/`markOnboarded`), the **personal run-track heatmap** (first `run_heatmap_screen.dart`, since decisions § 2966 Explore's Heat layer as Where you've run, + the pure `run_heatmap.dart` twin), and the **finisher certificate** (`widgets/finisher_certificate_card.dart` on the event-detail leaderboard).
 
 Every item still obeys the rule: **don't fan a screen out into ad-hoc `Supabase.instance.client` queries** — go through the typed `api_client`, adding a method there first if one is missing.
 

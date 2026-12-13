@@ -86,3 +86,12 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	assert.match(name, /text-overflow:\s*ellipsis;/);
 	assert.match(name, /min-width:\s*0;/);
 });
+
+test("a park page's map offers every course again once the reader has moved it, under the credit", () => {
+	const map = read('lib/components/parks/ParkCoursesMap.svelte');
+	assert.match(map, /addControl\(wholeView, 'top-left'\)/, 'the stack holds the top-right corner, so the way back sits under the credit');
+	assert.match(map, /new FramedView\(\(away\) => wholeView\.show\(away\)\)/, 'shown only while the reader is away from the frame');
+	assert.match(map, /view\.wentBack\(\);\s*frame\(true\);/, 'a press frames the courses and stays the reader\'s move');
+	assert.match(map, /if \(!view\.claimed\) frame\(false\)/, 'courses landing later do not re-frame a claimed camera');
+	assert.match(map, /selectedId \? 'parks\.mapJumpWholeCourse' : 'parks\.mapEveryCourse'/, 'named for what it frames');
+});

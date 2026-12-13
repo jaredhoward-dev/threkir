@@ -5325,10 +5325,6 @@
   "@routesPublicRoutes": {
     "description": "Label on the button that opens the Explore public-routes screen from the embedded routes view"
   },
-  "routesHeatmapTooltip": "Popular routes",
-  "@routesHeatmapTooltip": {
-    "description": "Tooltip on the standalone-AppBar heatmap action in the routes list"
-  },
   "routesSearchHint": "Search routes by name…",
   "@routesSearchHint": {
     "description": "Placeholder in the routes-list search field"
@@ -6649,22 +6645,6 @@
       }
     }
   },
-  "exploreRoutesTitle": "Explore Routes",
-  "@exploreRoutesTitle": {
-    "description": "AppBar title for the explore-public-routes screen"
-  },
-  "exploreRoutesModeNearMe": "Near me",
-  "@exploreRoutesModeNearMe": {
-    "description": "Mode-toggle label for the near-me mode"
-  },
-  "exploreRoutesSearchHint": "Search routes by name…",
-  "@exploreRoutesSearchHint": {
-    "description": "Placeholder in the explore search field"
-  },
-  "exploreRoutesFeatured": "Featured",
-  "@exploreRoutesFeatured": {
-    "description": "Featured-only filter-chip label on the explore screen"
-  },
   "exploreRoutesTimeout": "Connection timed out. Check your network and try again.",
   "@exploreRoutesTimeout": {
     "description": "Error state shown when an explore search times out"
@@ -6697,10 +6677,6 @@
   "exploreRoutesEmptyNoMatch": "No routes match your search",
   "@exploreRoutesEmptyNoMatch": {
     "description": "Empty-state title when a search returns no results"
-  },
-  "exploreRoutesSignInToExplore": "Sign in to explore routes others have shared.",
-  "@exploreRoutesSignInToExplore": {
-    "description": "Explore's signed-out state, above a Sign in button"
   },
   "exploreRoutesLocationOff": "Location is off for this app. Turn it on in Settings to see routes near you.",
   "@exploreRoutesLocationOff": {
@@ -6741,10 +6717,6 @@
   "exploreRoutesSurfaceMixed": "Mixed",
   "@exploreRoutesSurfaceMixed": {
     "description": "Surface-filter option for mixed-surface routes on the explore screen"
-  },
-  "exploreRoutesSortMostRun": "Most run",
-  "@exploreRoutesSortMostRun": {
-    "description": "Sort option: most-run routes first on the explore screen"
   },
   "exploreRoutesSortNewest": "Newest",
   "@exploreRoutesSortNewest": {
@@ -6816,23 +6788,6 @@
   "@exploreRoutesDistanceUltraMi": {
     "description": "Distance-filter label (mi) for ultra routes on the explore screen"
   },
-  "heatmapSearchHint": "Search places…",
-  "@heatmapSearchHint": {
-    "description": "Placeholder in the heatmap place-search field"
-  },
-  "heatmapFilters": "Filters",
-  "@heatmapFilters": {
-    "description": "Tooltip on the heatmap Filters button"
-  },
-  "heatmapRoutesStartHere": "{count, plural, one{{count} route starts here} other{{count} routes start here}}",
-  "@heatmapRoutesStartHere": {
-    "description": "Header of the cluster sheet listing routes that share a start point",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
   "heatmapRouteCount": "{count, plural, one{{count} route} other{{count} routes}}",
   "@heatmapRouteCount": {
     "description": "Route-count text on the heatmap results pill and list header",
@@ -6851,95 +6806,41 @@
       }
     }
   },
-  "heatmapNoRoutesHere": "No routes here",
-  "@heatmapNoRoutesHere": {
-    "description": "Pill text shown when no routes are in view on the heatmap"
-  },
-  "heatmapLoadFailed": "Couldn't load routes. Tap to retry",
-  "@heatmapLoadFailed": {
-    "description": "Discovery map results pill (and results list) when the routes read failed; tapping retries. Replaces 'No routes here', which was false"
-  },
-  "heatmapNoRoutesHint": "No routes here. Pan the map or change the filters.",
-  "@heatmapNoRoutesHint": {
-    "description": "Empty-state shown in the heatmap results list"
-  },
-  "heatmapClearKept": "Clear {count} kept",
-  "@heatmapClearKept": {
-    "description": "Button to clear the pinned (kept-on-map) routes in the heatmap results list",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "heatmapUnpinFromMap": "Unpin from map",
-  "@heatmapUnpinFromMap": {
-    "description": "Tooltip on the keep-on-map toggle when a heatmap route is pinned"
-  },
-  "heatmapKeepOnMap": "Keep on map",
-  "@heatmapKeepOnMap": {
-    "description": "Tooltip on the keep-on-map toggle when a heatmap route is not pinned"
-  },
   "heatmapLocateMe": "Locate me",
   "@heatmapLocateMe": {
     "description": "Tooltip on the heatmap Locate-me FAB"
-  },
-  "heatmapLocationUnavailable": "Location unavailable: {error}",
-  "@heatmapLocationUnavailable": {
-    "description": "Banner shown when the heatmap Locate-me FAB can't get a position",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
-  },
-  "heatmapBackToList": "Back to list",
-  "@heatmapBackToList": {
-    "description": "Tooltip on the close button of the heatmap selection card"
-  },
-  "heatmapViewRoute": "View route",
-  "@heatmapViewRoute": {
-    "description": "Label on the View-route button in the heatmap selection card"
-  },
-  "heatmapKept": "Kept",
-  "@heatmapKept": {
-    "description": "Label on the keep button when a heatmap route is pinned"
-  },
-  "heatmapKeep": "Keep",
-  "@heatmapKeep": {
-    "description": "Label on the keep button when a heatmap route is not pinned"
   },
   "heatmapLensShow": "Show",
   "@heatmapLensShow": {
     "description": "Filter-group label for the discovery-lens chips in the heatmap filter sheet"
   },
-  "heatmapLensDistance": "Distance",
-  "@heatmapLensDistance": {
-    "description": "Filter-group label for the race-distance chips in the heatmap filter sheet"
+  "exploreLayerHeat": "Heat",
+  "@exploreLayerHeat": {
+    "description": "Explore Filters: name of the Heat layer switch, also in the search bar's layer summary"
   },
-  "heatmapLensMap": "Map",
-  "@heatmapLensMap": {
-    "description": "Filter-group label for the map-display chips in the heatmap filter sheet"
+  "exploreLayerHeatNote": "Where people run most",
+  "@exploreLayerHeatNote": {
+    "description": "Explore Filters: note under the Heat layer switch"
   },
-  "heatmapHeatDensity": "Heat density",
-  "@heatmapHeatDensity": {
-    "description": "Filter chip toggling the heat-density layer in the heatmap filter sheet"
+  "exploreHeatSource": "Heat from",
+  "@exploreHeatSource": {
+    "description": "Explore Filters: heading over the choice of whose heat the Heat layer draws"
   },
-  "heatmapUpcomingRaces": "Upcoming races",
-  "@heatmapUpcomingRaces": {
-    "description": "Filter chip toggling the upcoming verified race pins (races in the next six months) in the heatmap filter sheet"
+  "exploreHeatPopular": "Everyone's public routes",
+  "@exploreHeatPopular": {
+    "description": "Explore Filters: Heat source choice drawing everyone's public routes"
   },
-  "heatmapViewRace": "View race",
-  "@heatmapViewRace": {
-    "description": "Button on a race pin's card on the heatmap that opens the race page"
+  "exploreHeatClubsNote": "Public running clubs, in the Heat colour",
+  "@exploreHeatClubsNote": {
+    "description": "Explore Filters: note under the Clubs switch of the Heat group"
   },
-  "heatmapRaceFallbackName": "Race",
-  "@heatmapRaceFallbackName": {
-    "description": "Title shown on a heatmap race pin card when the race has no name"
+  "exploreOpenClub": "Club page",
+  "@exploreOpenClub": {
+    "description": "Explore: the button on a club's card that opens the club's screen"
   },
-  "heatmapResetFilters": "Reset filters",
-  "@heatmapResetFilters": {
-    "description": "Button to reset all heatmap filters"
+  "exploreTagClub": "Club",
+  "@exploreTagClub": {
+    "description": "Explore: what a Heat-layer club pin is, read after its name by a screen reader"
   },
   "heatmapLensPopular": "Popular",
   "@heatmapLensPopular": {
@@ -6989,33 +6890,9 @@
   "@runHeatmapEmptyBody": {
     "description": "Empty-state body on the personal run-track heatmap"
   },
-  "runHeatmapSignedOutTitle": "Sign in to see your synced heatmap",
-  "@runHeatmapSignedOutTitle": {
-    "description": "Heatmap empty-state title for a signed-out viewer with no local tracks"
-  },
-  "runHeatmapSignedOutBody": "Runs recorded on this device show up here. Sign in to include your synced runs too.",
-  "@runHeatmapSignedOutBody": {
-    "description": "Heatmap empty-state body for a signed-out viewer — must not claim the user has never run"
-  },
   "runHeatmapErrorTitle": "Couldn't load your heatmap",
   "@runHeatmapErrorTitle": {
     "description": "Error-state title on the personal run-track heatmap when the runs fetch fails"
-  },
-  "runHeatmapErrorBody": "Something went wrong loading your runs. Check your connection and try again.",
-  "@runHeatmapErrorBody": {
-    "description": "Error-state body on the personal run-track heatmap when the runs fetch fails"
-  },
-  "runHeatmapRetry": "Try again",
-  "@runHeatmapRetry": {
-    "description": "Retry button on the personal run-track heatmap error state"
-  },
-  "runHeatmapShowAll": "All my runs",
-  "@runHeatmapShowAll": {
-    "description": "Button at the foot of the personal run-track heatmap that frames every mapped run again after the reader has panned or zoomed the map"
-  },
-  "runHeatmapLegendTitle": "Your heatmap",
-  "@runHeatmapLegendTitle": {
-    "description": "Legend title on the personal run-track heatmap"
   },
   "runHeatmapLegendSummary": "{n, plural, one{{n} mapped run — brighter where you run most.} other{{n} mapped runs — brighter where you run most.}}",
   "@runHeatmapLegendSummary": {
@@ -7025,14 +6902,6 @@
         "type": "int"
       }
     }
-  },
-  "runHeatmapScaleLess": "less",
-  "@runHeatmapScaleLess": {
-    "description": "Low end of the colour-scale legend on the personal heatmap"
-  },
-  "runHeatmapScaleMore": "more",
-  "@runHeatmapScaleMore": {
-    "description": "High end of the colour-scale legend on the personal heatmap"
   },
   "publicRouteFallbackTitle": "Route",
   "@publicRouteFallbackTitle": {
@@ -23695,6 +23564,10 @@
   "@segmentCatalogueNoMatches": {
     "description": "Empty state when the active filters match no segment"
   },
+  "segmentCatalogueMap": "Map",
+  "@segmentCatalogueMap": {
+    "description": "Segments list action: opens the Explore map with the Segments layer on. Mirrors web parks.showMap on /segments"
+  },
   "segmentCatalogueBrowseAll": "Browse all",
   "@segmentCatalogueBrowseAll": {
     "description": "Link from a run’s catalogue efforts to the whole catalogue"
@@ -29254,10 +29127,6 @@
   "@parksTitle": {
     "description": "Park courses (#1313): web key parks.title."
   },
-  "parksIntro": "Standing time-trial courses in state and national parks. Run one whenever the park is open and your time lands on this year's board.",
-  "@parksIntro": {
-    "description": "Park courses (#1313): web key parks.intro."
-  },
   "parksLoading": "Loading park courses…",
   "@parksLoading": {
     "description": "Park courses (#1313): web key parks.loading."
@@ -29282,10 +29151,6 @@
   "parksSavedCopyStillOffline": "Still no connection. Showing the saved copy.",
   "@parksSavedCopyStillOffline": {
     "description": "Park and course pages, mobile only (#1584): banner when Refresh on a saved copy still finds no connection."
-  },
-  "parksCoursesFailed": "Couldn't load the courses, so they aren't counted or found by search.",
-  "@parksCoursesFailed": {
-    "description": "Parks map: the course read failed, so pins carry no course count and a search can't find a course by its name. Shown with Retry. Web key parks.coursesFailed."
   },
   "parksRetry": "Retry",
   "@parksRetry": {
@@ -29805,122 +29670,9 @@
       }
     }
   },
-  "parksHowItWorks": "How park courses work",
-  "@parksHowItWorks": {
-    "description": "Park courses map (decisions § 2612): the info button in the top bar and the title of the sheet holding the intro. Web key parks.howItWorks."
-  },
   "parksMapLabel": "Map of park courses",
   "@parksMapLabel": {
     "description": "Screen-reader label of the parks map (decisions § 2612). Web key parks.mapLabel."
-  },
-  "parksMapGroupLabel": "{n, plural, one {{n} park here. Zoom in to see it} other {{n} parks here. Zoom in to see them}}",
-  "@parksMapGroupLabel": {
-    "description": "Screen-reader name of the parks map pill standing for several crowded parks (parksMapGroup); tapping it zooms in. Web key parks.mapGroupLabel.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksMapMarkerLabel": "{park}, {count}",
-  "@parksMapMarkerLabel": {
-    "description": "Screen-reader name of a park's pin on the parks map: the park's name and its course count (parksCourseCount, already formatted). Web key parks.markerLabel.",
-    "placeholders": {
-      "park": {
-        "type": "String"
-      },
-      "count": {
-        "type": "String"
-      }
-    }
-  },
-  "parksPlaceNortheast": "Northeast",
-  "@parksPlaceNortheast": {
-    "description": "Parks map (issue #1548): the US Census Bureau region Northeast, named on a group marker and over the list sheet. Web key parks.place.northeast."
-  },
-  "parksPlaceMidwest": "Midwest",
-  "@parksPlaceMidwest": {
-    "description": "Parks map (issue #1548): the US Census Bureau region Midwest, named on a group marker and over the list sheet. Web key parks.place.midwest."
-  },
-  "parksPlaceSouth": "South",
-  "@parksPlaceSouth": {
-    "description": "Parks map (issue #1548): the US Census Bureau region South (it includes DC), named on a group marker and over the list sheet. Web key parks.place.south."
-  },
-  "parksPlaceWest": "West",
-  "@parksPlaceWest": {
-    "description": "Parks map (issue #1548): the US Census Bureau region West (it includes Alaska and Hawaii), named on a group marker and over the list sheet. Web key parks.place.west."
-  },
-  "parksPlaceUs": "United States",
-  "@parksPlaceUs": {
-    "description": "Parks map (issue #1548): the country United States, named on the marker standing for every US park and over the list sheet. Web key parks.place.US."
-  },
-  "parksMapPlaceGroupLabel": "{n, plural, one {{n} park in {place}. Zoom in to see it} other {{n} parks in {place}. Zoom in to see them}}",
-  "@parksMapPlaceGroupLabel": {
-    "description": "Screen-reader name of a parks map marker standing for the n parks of one place (a state, a US census region, a country); tapping it zooms in on them. place is the place name, already formatted. Web key parks.mapPlaceGroupLabel.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "parksMapGroupListLabel": "{n, plural, one {{n} park here. Show it in the list} other {{n} parks here. Show them in the list}}",
-  "@parksMapGroupListLabel": {
-    "description": "Screen-reader name of a parks map marker standing for n parks on one spot, which zooming cannot part; tapping it lists them in the sheet under the map. Web key parks.mapGroupListLabel.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksSheetInView": "{n, plural, =0 {No parks in view} one {{n} park in view} other {{n} parks in view}}",
-  "@parksSheetInView": {
-    "description": "Parks map list sheet (issue #1548): its heading, how many parks the map shows now. Web key parks.sheetInView.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksSheetHere": "{n, plural, one {{n} park here} other {{n} parks here}}",
-  "parksSheetInPlace": "{n, plural, one {{n} park in {place}} other {{n} parks in {place}}}",
-  "@parksSheetHere": {
-    "description": "Parks map list sheet (issue #1548): its heading while it lists the n parks of one spot the reader tapped on the map. Web key parks.sheetHere.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "@parksSheetInPlace": {
-    "description": "Parks map list sheet title after a state's row is tapped (issue #1556): the n parks of that state, which the sheet then lists. place is the state's name. Web key parks.sheetInPlace.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      },
-      "place": {
-        "type": "String"
-      }
-    }
-  },
-  "parksSheetAllInView": "All parks in view",
-  "@parksSheetAllInView": {
-    "description": "Parks map list sheet (issue #1548): the button that goes back from one spot's parks to every park in view. Web key parks.sheetAllInView."
-  },
-  "parksParkCount": "{n, plural, one {{n} park} other {{n} parks}}",
-  "@parksParkCount": {
-    "description": "Parks map list sheet (issue #1548): how many parks a state row stands for. Web key parks.parkCount.",
-    "placeholders": {
-      "n": {
-        "type": "int"
-      }
-    }
-  },
-  "parksSheetFullList": "Full list",
-  "@parksSheetFullList": {
-    "description": "Parks map list sheet (issue #1548): the button that opens every park the search finds as a full list of cards. Web key parks.sheetFullList."
   },
   "parksAboutPark": "About this park",
   "@parksAboutPark": {
@@ -32239,9 +31991,13 @@
   "@exploreTitle":   {
     "description": "Title of the Routes tab's Explore view: one map with layers (routes, park courses, segments)."
   },
-  "exploreSearchHint": "Search routes, parks and segments…",
+  "exploreSearchHint": "Search by name or place…",
   "@exploreSearchHint":   {
-    "description": "Label on the Explore map's floating search bar."
+    "description": "Label on the Explore map's floating search bar. The search finds routes, parks, segments, races and club events by name, and places."
+  },
+  "exploreSearchPlacesHeading": "Places",
+  "@exploreSearchPlacesHeading": {
+    "description": "Heading over the place matches in the Explore search sheet, after the named matches. Web twin explore.searchPlacesHeading"
   },
   "exploreLayerRoutes": "Routes",
   "@exploreLayerRoutes":   {
@@ -32428,48 +32184,6 @@
   "@exploreMapBackToMap": {
     "description": "Back button on the Routes on the map list page."
   },
-  "exploreMapListRoutes": "List · {count, plural, one {{count} route} other {{count} routes}}",
-  "@exploreMapListRoutes": {
-    "description": "Pill on the Explore map opening the list of the routes in view.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreMapListSegments": "List · {count, plural, one {{count} segment} other {{count} segments}}",
-  "@exploreMapListSegments": {
-    "description": "Pill on the Explore segments map opening the list of the segments in view.",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "exploreMapListRoutesTitle": "Routes on the map",
-  "@exploreMapListRoutesTitle": {
-    "description": "Title of the list of the routes in the map's view."
-  },
-  "exploreMapListSegmentsTitle": "Segments on the map",
-  "@exploreMapListSegmentsTitle": {
-    "description": "Title of the list of the segments in the map's view."
-  },
-  "exploreMapListSearchLabel": "Search this list",
-  "@exploreMapListSearchLabel": {
-    "description": "Search field on the on-the-map list page; narrows the list by name."
-  },
-  "exploreMapSortLabel": "Sort",
-  "@exploreMapSortLabel": {
-    "description": "Label of the sort control on the on-the-map list page."
-  },
-  "exploreMapSortNearest": "Nearest first",
-  "@exploreMapSortNearest": {
-    "description": "Sort option: closest to the runner first."
-  },
-  "exploreMapSortName": "A–Z",
-  "@exploreMapSortName": {
-    "description": "Sort option: alphabetical by name."
-  },
   "exploreMapOfficialCourse": "Official course",
   "@exploreMapOfficialCourse": {
     "description": "Line under a route's name when an official organiser published it."
@@ -32486,30 +32200,13 @@
   "@exploreMapWhichSegment": {
     "description": "Title of the list shown when a map tap hits several segments."
   },
-  "exploreMapEmptyRoutes": "No routes here",
-  "@exploreMapEmptyRoutes": {
-    "description": "Shown over the Explore map when no route is in view."
-  },
   "exploreMapEmptyRoutesHint": "Move the map or zoom out to see more.",
   "@exploreMapEmptyRoutesHint": {
     "description": "Explains how to find routes when none is in view."
   },
-  "exploreMapEmptySegments": "No segments here",
-  "@exploreMapEmptySegments": {
-    "description": "Shown over the Explore segments map when no segment is in view."
-  },
   "exploreMapZoomOut": "Zoom out",
   "@exploreMapZoomOut": {
     "description": "Button zooming the map out from an empty view."
-  },
-  "exploreMapNearest": "Nearest: {name}",
-  "@exploreMapNearest": {
-    "description": "Button moving the map to the nearest route or segment; {name} is its name.",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      }
-    }
   },
   "exploreMapLoadFailed": "Couldn't load the routes on the map.",
   "@exploreMapLoadFailed": {

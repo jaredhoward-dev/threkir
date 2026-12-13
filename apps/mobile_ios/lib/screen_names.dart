@@ -35,10 +35,11 @@ final class ScreenName {
   static const coachingAthlete = ScreenName._('coaching/athlete');
   static const courseDrive = ScreenName._('course_drive');
   static const checkpointCheckin = ScreenName._('event/checkpoint_checkin');
+  static const courseLinesMap = ScreenName._('event/course_lines_map');
   static const eventDetail = ScreenName._('event/detail');
   static const eventForm = ScreenName._('event/form');
-  static const exploreRoutesList = ScreenName._('explore/routes_list');
-  static const exploreSegmentsList = ScreenName._('explore/segments_list');
+  static const explore = ScreenName._('explore');
+  static const exploreSegmentsMap = ScreenName._('explore/segments_map');
   static const gear = ScreenName._('gear');
   static const gearForm = ScreenName._('gear/form');
   static const gearRotations = ScreenName._('gear/rotations');
@@ -78,7 +79,6 @@ final class ScreenName {
   static const park = ScreenName._('park');
   static const parkCourse = ScreenName._('park/course');
   static const parkCourseMap = ScreenName._('park/course_map');
-  static const parks = ScreenName._('parks');
   static const parksList = ScreenName._('parks/list');
   static const people = ScreenName._('people');
   static const planDetail = ScreenName._('plan/detail');
@@ -102,12 +102,11 @@ final class ScreenName {
   static const routeDetail = ScreenName._('route/detail');
   static const publicRoute = ScreenName._('route/public');
   static const roadbook = ScreenName._('route/roadbook');
-  static const routesHeatmap = ScreenName._('routes/heatmap');
   static const addRun = ScreenName._('run/add');
   static const runDetail = ScreenName._('run/detail');
+  static const runGlanceMap = ScreenName._('run/glance_map');
   static const publicRun = ScreenName._('run/public');
   static const runs = ScreenName._('runs');
-  static const runHeatmap = ScreenName._('runs/heatmap');
   static const segmentDetail = ScreenName._('segment/detail');
   static const segments = ScreenName._('segments');
   static const sessionDetail = ScreenName._('session/detail');

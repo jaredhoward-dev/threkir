@@ -1,27 +1,28 @@
+import 'dart:async';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
-import 'package:flutter_map/flutter_map.dart' show FlutterMap, MarkerLayer;
+import 'package:flutter_map/flutter_map.dart' show FlutterMap;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:latlong2/latlong.dart' show LatLng;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
-import 'package:ui_kit/ui_kit.dart' show EmptyState, PageHeading;
+import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton, PageHeading;
 
 import '../lib/fitness_surface_requests.dart';
+import '../lib/map_browse.dart' show MapFacets, MapLayerId, anyFacets;
+import '../lib/preferences.dart';
+import '../lib/screens/explore_screen.dart';
 import '../lib/screens/global_segments_screen.dart';
 import '../lib/screens/park_courses_screen.dart';
-import '../lib/screens/parks_screen.dart';
 import '../lib/screens/races_screen.dart';
 import '../lib/routes_views.dart';
-import '../lib/widgets/explore_segments_map.dart' show segmentPinNearView;
 import '../lib/widgets/track_preview.dart';
 import '../lib/widgets/verified_effort_badge.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
-import 'worst_case_layout.dart';
 
 GlobalSegmentRow _segment({
   required String id,
@@ -201,6 +202,15 @@ class _NoParksApi extends _CatalogueApi {
   Future<List<ParkListing>> fetchParks() async => const [];
 }
 
+class _GatedApi extends _CatalogueApi {
+  _GatedApi(this.gate) : super(const []);
+
+  final Future<List<GlobalSegmentSummary>> gate;
+
+  @override
+  Future<List<GlobalSegmentSummary>> fetchGlobalSegmentSummaries() => gate;
+}
+
 class _ThrowingCatalogueApi extends ApiClient {
   @override
   String? get userId => 'viewer-1';
@@ -325,298 +335,242 @@ Future<void> _ensureEnvironment() async {
 void main() {
   setUpAll(_ensureEnvironment);
 
-  // Explore segments is map first (decisions § 2611): every segment on the
-  // map with its start pin, a tapped one as a card, the segments in view as
-  // a list page of their own.
+  // The segments view is a list of the whole catalogue, as web's `/segments`
+  // is; its map is Explore's Segments layer (issue #1558).
   group('GlobalSegmentsScreen — browse', () {
     Future<void> settle(WidgetTester tester) => pumpUntil(
           tester,
-          () => find.byKey(const ValueKey('explore-segment-pin-a')).evaluate().isNotEmpty,
-          describe: 'the catalogue on the map',
+          () => find.byKey(const ValueKey('segments-summary')).evaluate().isNotEmpty,
+          describe: 'the catalogue listed',
         );
 
-    Future<void> openList(WidgetTester tester) async {
-      await tester.tap(find.byKey(const ValueKey('explore-list-pill')));
-      await pumpUntil(tester,
-          () => find.byKey(const ValueKey('explore-list-page')).evaluate().isNotEmpty,
-          describe: 'the list page');
-      await tester.pump(const Duration(milliseconds: 500));
+    Future<void> pumpList(WidgetTester tester, ApiClient api,
+        {Preferences? preferences}) async {
+      await tester.pumpWidget(
+          _host(GlobalSegmentsScreen(api: api, preferences: preferences)));
+      await settle(tester);
     }
 
-    worstCaseTestWidgets('a segment card on the map', (tester, locale) async {
-      await tester.pumpWidget(worstCaseApp(
-        locale: locale,
-        home: GlobalSegmentsScreen(api: _CatalogueApi(_catalogue)),
-      ));
-      await settle(tester);
-      expectNoOverflow(tester, 'Explore segments at rest');
-      tester
-          .widget<GestureDetector>(
-              find.byKey(const ValueKey('explore-segment-pin-a')))
-          .onTap!();
-      await tester.pump();
-      expect(find.byKey(const ValueKey('explore-card-name')), findsOneWidget);
-    });
+    Future<void> pickFilter(WidgetTester tester, String label) async {
+      await tester.tap(find.byTooltip('Filters'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.widgetWithText(ChoiceChip, label));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Done'));
+      await tester.pumpAndSettle();
+    }
 
-    worstCaseTestWidgets('the list of segments in view', (tester, locale) async {
-      await tester.pumpWidget(worstCaseApp(
-        locale: locale,
-        home: GlobalSegmentsScreen(api: _CatalogueApi(_catalogue)),
-      ));
-      await settle(tester);
-      await openList(tester);
-      expect(find.byKey(const ValueKey('segment-list-card-a')), findsOneWidget);
-    });
+    double top(WidgetTester tester, String id) => tester
+        .getTopLeft(find.byKey(ValueKey('segment-list-card-$id')))
+        .dy;
 
-    testWidgets('the map draws every segment; List counts them and its page '
-        'shows one card per segment with its region', (tester) async {
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: _CatalogueApi(_catalogue))));
-      await settle(tester);
-      expect(find.byKey(const ValueKey('explore-segment-pin-b')), findsOneWidget);
-      expect(find.text('List · 2 segments'), findsOneWidget);
-      await openList(tester);
-      expect(find.text('Segments on the map'), findsWidgets);
+    testWidgets('lists the whole catalogue by name, each card with its '
+        'preview, and draws no map', (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue));
+      expect(find.text('2 segments'), findsOneWidget);
       expect(find.text('Champs-Élysées Sprint'), findsOneWidget);
       expect(find.text('Paris, FR'), findsOneWidget);
       expect(find.text('Harlem Hill'), findsOneWidget);
+      expect(top(tester, 'a'), lessThan(top(tester, 'b')));
+      expect(find.byType(TrackPreview), findsNWidgets(2));
+      expect(find.byType(FlutterMap), findsNothing);
+      expect(find.text('Clear filters'), findsNothing);
     });
 
-    testWidgets('the list search folds accents and says when nothing matches',
+    testWidgets('a segment with no stored preview is still listed',
         (tester) async {
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: _CatalogueApi(_catalogue))));
-      await settle(tester);
-      await openList(tester);
-      await tester.enterText(find.byType(TextField), 'elysees');
-      await tester.pump();
-      expect(find.text('Champs-Élysées Sprint'), findsOneWidget);
-      expect(find.text('Harlem Hill'), findsNothing);
-      await tester.enterText(find.byType(TextField), 'nowhere at all');
-      await tester.pump();
-      expect(find.text('No segments here'), findsOneWidget);
+      await pumpList(
+        tester,
+        _CatalogueApi([..._catalogue, _segment(id: 'c', name: 'No Line Lane')]),
+      );
+      expect(find.text('3 segments'), findsOneWidget);
+      expect(find.byKey(const ValueKey('segment-list-card-c')), findsOneWidget);
+      expect(find.byType(TrackPreview), findsNWidgets(2));
     });
 
-    testWidgets('a tapped pin opens a card; Details opens the segment',
-        (tester) async {
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: _CatalogueApi(_catalogue))));
-      await settle(tester);
-      await tester.tap(find.byKey(const ValueKey('explore-segment-pin-b')));
+    testWidgets('the search folds accents, says when nothing matches, and '
+        'Clear filters brings the catalogue back', (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue));
+      await tester.enterText(find.byType(TextField), 'elysees sprint');
       await tester.pump();
-      expect(tester.widget<Text>(find.byKey(const ValueKey('explore-card-name'))).data,
-          'Harlem Hill');
-      expect(find.text('New York, US'), findsOneWidget);
-      expect(find.byKey(const ValueKey('explore-list-pill')), findsNothing);
-      await tester.tap(find.byKey(const ValueKey('explore-card-details')));
-      await pumpUntil(tester,
-          () => find.text('Elevation gain').evaluate().isNotEmpty,
-          describe: 'the segment page');
-      expect(find.byType(GlobalSegmentDetailScreen), findsOneWidget);
-    });
+      expect(find.text('1 segment'), findsOneWidget);
+      expect(find.byKey(const ValueKey('segment-list-card-a')), findsOneWidget);
+      expect(find.byKey(const ValueKey('segment-list-card-b')), findsNothing);
 
-    testWidgets('a list card returns to the map with that segment open',
-        (tester) async {
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: _CatalogueApi(_catalogue))));
-      await settle(tester);
-      await openList(tester);
-      await tester.tap(find.byKey(const ValueKey('segment-list-card-a')));
+      await tester.enterText(find.byType(TextField), 'new york');
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(const ValueKey('explore-list-page')), findsNothing);
-      expect(tester.widget<Text>(find.byKey(const ValueKey('explore-card-name'))).data,
-          'Champs-Élysées Sprint');
-    });
+      expect(find.byKey(const ValueKey('segment-list-card-b')), findsOneWidget,
+          reason: 'the search reads the place as well as the name');
 
-    testWidgets('the surface filter narrows the map and the count',
-        (tester) async {
-      tester.view.physicalSize = const Size(412, 915);
-      tester.view.devicePixelRatio = 1;
-      addTearDown(tester.view.reset);
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: _CatalogueApi(_catalogue))));
-      await settle(tester);
-      await tester.tap(find.byTooltip('Filters'));
+      await tester.enterText(find.byType(TextField), 'zzz');
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.widgetWithText(ChoiceChip, 'Trail'));
-      await tester.pump();
-      expect(tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Trail')).selected,
-          isTrue);
-      await tester.tap(find.text('Done'));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(find.byKey(const ValueKey('explore-segment-pin-a')), findsNothing);
-      expect(find.byKey(const ValueKey('explore-segment-pin-b')), findsOneWidget);
-    });
-
-    testWidgets('the map and list draw each segment from its preview, and '
-        'only the opened segment is read whole', (tester) async {
-      // Decisions § 2728: the explore read carries a 60-point preview, never
-      // the line; the detail screen reads the one segment it opens.
-      final api = _SummaryApi([
-        GlobalSegmentSummary(
-          id: 'b',
-          name: 'Harlem Hill',
-          surface: 'trail',
-          region: 'New York, US',
-          distanceM: 857,
-          preview: const {
-            'line': [
-              [40.7967, -73.9530],
-              [40.7980, -73.9540],
-              [40.7990, -73.9555],
-            ],
-            'box': [40.7967, -73.9555, 40.7990, -73.9530],
-          },
-        ),
-        const GlobalSegmentSummary(
-          id: 'none',
-          name: 'No preview',
-          surface: 'road',
-          distanceM: 100,
-        ),
-      ], _catalogue);
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: api)));
-      await pumpUntil(
-          tester,
-          () => find
-              .byKey(const ValueKey('explore-segment-pin-b'))
-              .evaluate()
-              .isNotEmpty,
-          describe: 'the catalogue on the map');
-      expect(find.byKey(const ValueKey('explore-segment-pin-none')),
-          findsNothing, reason: 'a segment with no preview has no pin');
-      expect(api.opened, isEmpty, reason: 'browsing reads no line');
-      await openList(tester);
-      final thumb = tester.widget<TrackPreview>(find.descendant(
-        of: find.byKey(const ValueKey('segment-list-card-b')),
-        matching: find.byType(TrackPreview),
-      ));
-      expect([for (final p in thumb.points) (p.lat, p.lng)], [
-        (40.7967, -73.9530),
-        (40.7980, -73.9540),
-        (40.7990, -73.9555),
-      ]);
-      await tester.tap(find.byKey(const ValueKey('segment-list-card-b')));
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 500));
-      await tester.tap(find.byKey(const ValueKey('explore-card-details')));
-      await pumpUntil(tester,
-          () => find.text('Elevation gain').evaluate().isNotEmpty,
-          describe: 'the segment page');
-      expect(api.opened, ['b']);
-    });
-
-    testWidgets('a catalogue past the old 500-row cap is listed whole',
-        (tester) async {
-      const count = 620;
-      final api = _SummaryApi([
-        for (var i = 0; i < count; i++)
-          GlobalSegmentSummary(
-            id: 's$i',
-            name: 'Segment $i',
-            surface: 'trail',
-            distanceM: 1000,
-            preview: {
-              'line': [
-                [10 + i * 0.05, 20.0],
-                [10 + i * 0.05, 20.01],
-              ],
-            },
-          ),
-      ]);
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: api)));
-      await pumpUntil(
-          tester,
-          () => find.text('List · $count segments').evaluate().isNotEmpty,
-          describe: 'every segment counted');
-    });
-
-    GlobalSegmentSummary gridSegment(String id, double lat, double lng) =>
-        GlobalSegmentSummary(
-          id: id,
-          name: 'Segment $id',
-          surface: 'trail',
-          distanceM: 1000,
-          preview: {
-            'line': [
-              [lat, lng],
-              [lat, lng + 0.01],
-            ],
-          },
-        );
-
-    test('a segment takes part in clustering within one map of the screen',
-        () {
-      const size = Size(360, 640);
-      expect(segmentPinNearView(const Offset(180, 320), size), isTrue);
-      expect(segmentPinNearView(const Offset(-360, -640), size), isTrue);
-      expect(segmentPinNearView(const Offset(720, 1280), size), isTrue);
-      expect(segmentPinNearView(const Offset(-361, 320), size), isFalse);
-      expect(segmentPinNearView(const Offset(721, 320), size), isFalse);
-      expect(segmentPinNearView(const Offset(180, -641), size), isFalse);
-      expect(segmentPinNearView(const Offset(180, 1281), size), isFalse);
-    });
-
-    testWidgets('zoomed in on a catalogue of 2,500 segments, only the segments '
-        'near the view are clustered and marked (decisions § 2756)',
-        (tester) async {
-      // A degree apart on a 50 x 50 grid: at zoom 9 a degree is ~364 dp, so
-      // no two pins cluster and every segment clustered would be a marker of
-      // its own. Within a map of the screen there are a few dozen at most.
-      final api = _SummaryApi([
-        for (var i = 0; i < 50; i++)
-          for (var j = 0; j < 50; j++)
-            gridSegment('g$i-$j', 10.0 + i * 0.8, -100.0 + j),
-      ]);
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: api)));
-      await pumpUntil(
-          tester,
-          () => find.text('List · 2500 segments').evaluate().isNotEmpty,
-          describe: 'the catalogue on the map');
-      tester
-          .widget<FlutterMap>(
-              find.byKey(const ValueKey('explore-segments-map')))
-          .mapController!
-          .move(const LatLng(30, -75), 9);
-      await tester.pump();
-      await tester.pump(const Duration(milliseconds: 300));
-      final layer = tester.widget<MarkerLayer>(
-          find.byKey(const ValueKey('explore-segment-pins')));
-      expect(layer.markers.length, inInclusiveRange(1, 60));
-      expect(find.byKey(const ValueKey('explore-segment-pin-g25-25')),
+      expect(
+          find.text('No segments match these filters — try widening them.'),
           findsOneWidget);
+      expect(find.byKey(const ValueKey('segment-list-card-a')), findsNothing);
+      await tester.tap(find.text('Clear filters'));
+      await tester.pump();
+      expect(find.text('2 segments'), findsOneWidget);
+      expect(tester.widget<TextField>(find.byType(TextField)).controller!.text,
+          isEmpty);
     });
 
-    testWidgets('the list of 1,500 segments in view builds only the cards near '
-        'the screen (decisions § 2756)', (tester) async {
-      const count = 1500;
-      final api = _SummaryApi([
-        for (var i = 0; i < count; i++) gridSegment('s$i', 40 + i * 0.001, -74),
-      ]);
-      await tester.pumpWidget(_host(GlobalSegmentsScreen(api: api)));
+    testWidgets('the region filter narrows the list and comes off at its chip',
+        (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue));
+      await pickFilter(tester, 'New York, US');
+      expect(find.text('1 segment'), findsOneWidget);
+      expect(find.byKey(const ValueKey('segment-list-card-b')), findsOneWidget);
+      expect(find.byKey(const ValueKey('segment-list-card-a')), findsNothing);
+      await tester.tap(find.byTooltip('Remove filter: New York, US'));
+      await tester.pump();
+      expect(find.text('2 segments'), findsOneWidget);
+    });
+
+    testWidgets('the surface filter narrows the list', (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue));
+      await pickFilter(tester, 'Trail');
+      expect(find.text('1 segment'), findsOneWidget);
+      expect(find.byKey(const ValueKey('segment-list-card-b')), findsOneWidget);
+    });
+
+    testWidgets('the sort reorders the list', (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue));
+      await pickFilter(tester, 'Shortest first');
+      expect(top(tester, 'b'), lessThan(top(tester, 'a')));
+      await pickFilter(tester, 'Most climb');
+      expect(top(tester, 'b'), lessThan(top(tester, 'a')));
+      await pickFilter(tester, 'Longest first');
+      expect(top(tester, 'a'), lessThan(top(tester, 'b')));
+      expect(find.byTooltip('Remove filter: Longest first'), findsOneWidget);
+    });
+
+    testWidgets('a row opens the segment\'s detail screen', (tester) async {
+      final api = _CatalogueApi(_catalogue);
+      await pumpList(tester, api);
+      await tester.tap(find.byKey(const ValueKey('segment-list-card-b')));
       await pumpUntil(
-          tester,
-          () => find.text('List · $count segments').evaluate().isNotEmpty,
-          describe: 'every segment in view');
-      await openList(tester);
-      expect(find.byType(TrackPreview).evaluate().length, lessThan(30),
-          reason: 'a thumbnail is drawn only for a card near the screen');
+        tester,
+        () => find.byType(GlobalSegmentDetailScreen).evaluate().isNotEmpty,
+        describe: 'the detail screen',
+      );
+      expect(
+          tester
+              .widget<GlobalSegmentDetailScreen>(
+                  find.byType(GlobalSegmentDetailScreen))
+              .segmentId,
+          'b');
     });
 
-    testWidgets('a failed catalogue load offers a retry over the map',
+    testWidgets('Map opens the Explore map with the Segments layer on',
+        (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue),
+          preferences: Preferences());
+      await tester.tap(find.byTooltip('Map'));
+      await pumpUntil(
+        tester,
+        () => find.byType(ExploreScreen).evaluate().isNotEmpty,
+        describe: 'the Explore map',
+      );
+      final explore = tester.widget<ExploreScreen>(find.byType(ExploreScreen));
+      expect(explore.initialLayers, const [MapLayerId.segments]);
+      expect(explore.initialQuery, '');
+      expect(explore.initialFacets, anyFacets);
+      expect(explore.chrome, isNull);
+      expect(
+          ModalRoute.of(tester.element(find.byType(ExploreScreen)))!
+              .settings
+              .name,
+          'explore/segments_map');
+    });
+
+    testWidgets('Map carries the surface filter into Explore, as web\'s link does',
+        (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue),
+          preferences: Preferences());
+      await pickFilter(tester, 'Trail');
+      await tester.tap(find.byTooltip('Map'));
+      await pumpUntil(
+        tester,
+        () => find.byType(ExploreScreen).evaluate().isNotEmpty,
+        describe: 'the Explore map',
+      );
+      final explore = tester.widget<ExploreScreen>(find.byType(ExploreScreen));
+      expect(explore.initialFacets, const MapFacets(surface: 'trail'));
+    });
+
+    testWidgets('with no preferences to hand the map, there is no Map action',
+        (tester) async {
+      await pumpList(tester, _CatalogueApi(_catalogue));
+      expect(find.byKey(const ValueKey('segments-map')), findsNothing);
+      expect(find.byKey(const ValueKey('segments-parks-link')), findsOneWidget);
+    });
+
+    testWidgets('a catalogue of 1,500 segments builds only the cards near the '
+        'screen', (tester) async {
+      await pumpList(
+        tester,
+        _SummaryApi([
+          for (var i = 0; i < 1500; i++)
+            GlobalSegmentSummary(
+              id: 's$i',
+              name: 'Segment ${i.toString().padLeft(4, '0')}',
+              surface: 'road',
+              distanceM: 1000,
+              preview: {
+                'line': [
+                  [40.0 + i * 0.001, -73.0],
+                  [40.001 + i * 0.001, -73.0],
+                ],
+              },
+            ),
+        ]),
+      );
+      expect(find.text('1500 segments'), findsOneWidget);
+      expect(find.byType(TrackPreview).evaluate().length, lessThan(30));
+    });
+
+    testWidgets('the read in flight shows a skeleton, not an empty catalogue',
+        (tester) async {
+      final gate = Completer<List<GlobalSegmentSummary>>();
+      await tester.pumpWidget(
+          _host(GlobalSegmentsScreen(api: _GatedApi(gate.future))));
+      await tester.pump();
+      expect(find.byType(ListSkeleton), findsOneWidget);
+      expect(find.byType(EmptyState), findsNothing);
+      expect(find.byType(TextField), findsNothing);
+      gate.complete([for (final s in _catalogue) _summaryOf(s)]);
+      await settle(tester);
+      expect(find.byType(ListSkeleton), findsNothing);
+    });
+
+    testWidgets('a failed catalogue load offers a retry, not an empty list',
         (tester) async {
       await tester.pumpWidget(_host(GlobalSegmentsScreen(api: _ThrowingCatalogueApi())));
       await pumpUntil(tester, () => find.text('Retry').evaluate().isNotEmpty,
           describe: 'the retry');
-      expect(find.byKey(const ValueKey('explore-segments-map')), findsOneWidget);
+      expect(find.text('Couldn’t load the segment catalogue.'), findsOneWidget);
       expect(find.byType(EmptyState), findsNothing);
+      expect(find.byType(TextField), findsNothing);
     });
 
-    testWidgets('a chrome puts the view menu on the map', (tester) async {
+    testWidgets('a chrome seats the view menu at the start of the view row, '
+        'with Map and Park courses at its end', (tester) async {
       await tester.pumpWidget(_host(GlobalSegmentsScreen(
         api: _CatalogueApi(_catalogue),
+        preferences: Preferences(),
         chrome: const RoutesExploreChrome(menu: Text('Explore segments')),
       )));
       await settle(tester);
-      expect(find.text('Explore segments'), findsOneWidget);
+      final bar = find.byKey(const ValueKey('segments-view-bar'));
+      final menu =
+          find.descendant(of: bar, matching: find.text('Explore segments'));
+      expect(menu, findsOneWidget);
+      final map = find.descendant(
+          of: bar, matching: find.byKey(const ValueKey('segments-map')));
+      expect(tester.getCenter(menu).dx, lessThan(tester.getCenter(map).dx));
+      expect(tester.getRect(bar).bottom,
+          lessThanOrEqualTo(tester.getRect(find.byType(TextField)).top));
     });
 
     testWidgets('the empty catalogue points to the Courses view of Races & '
@@ -628,7 +582,6 @@ void main() {
           of: find.byType(EmptyState), matching: find.text('Park courses')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      expect(find.byType(ParksScreen), findsNothing);
       expect(tester.widget<RacesScreen>(find.byType(RacesScreen)).initialShow,
           RacesShow.courses);
     });
@@ -652,11 +605,8 @@ void main() {
 
     testWidgets('a signed-out viewer still browses the world-readable catalogue',
         (tester) async {
-      await tester.pumpWidget(
-        _host(GlobalSegmentsScreen(api: _CatalogueApi(_catalogue, viewer: null))),
-      );
-      await settle(tester);
-      expect(find.byKey(const ValueKey('explore-segment-pin-b')), findsOneWidget);
+      await pumpList(tester, _CatalogueApi(_catalogue, viewer: null));
+      expect(find.byKey(const ValueKey('segment-list-card-b')), findsOneWidget);
     });
   });
 

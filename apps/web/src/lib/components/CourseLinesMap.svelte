@@ -8,11 +8,15 @@
 	import { onDestroy, untrack } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	import { basemapIsDarkFromEnv, mapStyleUrlFromEnv as mapStyleUrl } from '#lib/routes/map-style.svelte.ts';
 	import { mapTrackLine } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
+	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
+	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { addCourseGateLayers, courseGateBounds, type DrawnGate } from '#lib/races/course_gate_layers.ts';
 	import { bearingTo, gateArrowTip, type GatePoint, type GateWhich } from '#lib/races/course_gates.ts';
@@ -50,6 +54,19 @@
 	// or the route, or the organiser moved it. A map with nothing to show sits
 	// at 0,0, which is not a place to put a line (#1358).
 	let located = false;
+	// The lines and the route again, in one tap, once the organiser has moved the map.
+	const wholeView = wholeViewControl('course-lines-whole-view', () => m('parks.mapJumpWholeCourse'), () => {
+		view.wentBack();
+		fit();
+	});
+	const view = new FramedView((away) => wholeView.show(away));
+
+	function zoomBy(delta: 1 | -1) {
+		if (!map) return;
+		view.readerMoved();
+		if (delta > 0) map.zoomIn();
+		else map.zoomOut();
+	}
 
 	function shownGates(): DrawnGate[] {
 		if (!draft) return gates;
@@ -183,7 +200,13 @@
 		map.on('moveend', (e) => {
 			if (e.originalEvent) located = true;
 		});
-		map.addControl(new maplibregl.NavigationControl(), 'top-right');
+		lockNorthUp(map);
+		map.addControl(wholeView, 'top-right');
+		for (const kind of ['dragstart', 'zoomstart'] as const) {
+			map.on(kind, (e: { originalEvent?: Event }) => {
+				if (e.originalEvent) view.readerMoved();
+			});
+		}
 		stopResize = watchMapResize(container, map);
 		map.on('load', () => {
 			ready = true;
@@ -209,7 +232,7 @@
 			// The route usually arrives after the map loaded; frame it once.
 			if (ready && !framedRoute && (route?.length ?? 0) > 0) {
 				framedRoute = true;
-				fit();
+				if (!view.claimed) fit();
 			}
 		});
 	});
@@ -223,7 +246,10 @@
 </script>
 
 {#if consented}
-	<div class="course-lines-map" bind:this={container} role="region" aria-label={label} data-testid={testid}></div>
+	<div class="course-lines-frame">
+		<div class="course-lines-map" bind:this={container} role="region" aria-label={label} data-testid={testid}></div>
+		<MapControlStack idPrefix={testid ?? 'course-lines'} onzoom={zoomBy} />
+	</div>
 {:else}
 	<!-- audit/cookie-consent: MapTiler logs the requester IP per tile fetch, so
 	     the map waits for consent or an explicit "Load map", as RunMap does. -->
@@ -238,6 +264,9 @@
 {/if}
 
 <style>
+	.course-lines-frame {
+		position: relative;
+	}
 	.course-lines-map {
 		width: 100%;
 		height: 260px;

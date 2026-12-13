@@ -320,4 +320,4 @@ Issue #1190 § 4 asked for a pin type for upcoming verified races. `upcoming_rac
 - **Web** `/routes/heatmap`: a violet race layer, on by default, with a **Races** toggle and count under Map layers. The popup shows the name, date, distance and place and links to `/races/<id>`. An official race has the gold ring a featured route has. The **Official** lens narrows the races to official organisers' races, as it does the routes.
 - **Mobile** discovery map: an **Upcoming races** chip in the Filters sheet (on by default; off skips the fetch) and a tappable pin whose card opens the race page. The Official lens narrows races the same way.
 
-Distance bands filter routes only. Tests: `upcoming_races_in_bbox_test.sql`, `tests-e2e/routes/heatmap-race-pins.spec.ts`, `test/routes_heatmap_screen_test.dart` (group `upcoming race pins`).
+Distance bands filter routes only. Tests: `upcoming_races_in_bbox_test.sql`, `tests-e2e/routes/heatmap-race-pins.spec.ts`, `test/explore_screen_test.dart` (the Races layer; the phone's routes heatmap screen is retired onto Explore, decisions § 2966).
