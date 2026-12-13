@@ -24731,11 +24731,11 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get runDetailBoardPromptTitle =>
-      '¿Mostrar esta actividad en la clasificación?';
+      '¿Mostrar esta carrera en la clasificación?';
 
   @override
   String runDetailBoardPromptBody(String course, String time) {
-    return 'Los demás no ven tu tiempo de $time en $course porque esta actividad es privada. Al hacerla pública, cualquiera podrá ver la actividad y su recorrido, sin los tramos dentro de tus zonas de privacidad.';
+    return 'Los demás no ven tu tiempo de $time en $course porque esta carrera es privada. Al hacerla pública, cualquiera podrá ver la carrera y su traza, sin los tramos dentro de tus zonas de privacidad.';
   }
 
   @override
