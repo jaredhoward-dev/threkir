@@ -25883,6 +25883,25 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nearYouNearHere => 'Près de votre position';
 
   @override
+  String get nearYouNearLastMap =>
+      'Près du dernier endroit consulté sur la carte';
+
+  @override
+  String get nearYouNearLastRun => 'Près du départ de votre dernière course';
+
+  @override
+  String get nearYouKindClub => 'Club';
+
+  @override
+  String get nearYouKindRace => 'Épreuve';
+
+  @override
+  String get nearYouKindParkCourse => 'Parcours de parc';
+
+  @override
+  String get nearYouKindRoute => 'Parcours';
+
+  @override
   String get nearYouChange => 'Modifier';
 
   @override

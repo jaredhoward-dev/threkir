@@ -25532,6 +25532,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nearYouNearHere => 'Near your location';
 
   @override
+  String get nearYouNearLastMap => 'Near where you last looked on the map';
+
+  @override
+  String get nearYouNearLastRun => 'Near where your last run started';
+
+  @override
+  String get nearYouKindClub => 'Club';
+
+  @override
+  String get nearYouKindRace => 'Race';
+
+  @override
+  String get nearYouKindParkCourse => 'Park course';
+
+  @override
+  String get nearYouKindRoute => 'Route';
+
+  @override
   String get nearYouChange => 'Change';
 
   @override

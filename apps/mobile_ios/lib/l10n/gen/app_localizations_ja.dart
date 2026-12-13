@@ -24025,6 +24025,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nearYouNearHere => '現在地の近く';
 
   @override
+  String get nearYouNearLastMap => '最後に見たマップの場所の近く';
+
+  @override
+  String get nearYouNearLastRun => '前回のランのスタート地点の近く';
+
+  @override
+  String get nearYouKindClub => 'クラブ';
+
+  @override
+  String get nearYouKindRace => 'レース';
+
+  @override
+  String get nearYouKindParkCourse => '公園コース';
+
+  @override
+  String get nearYouKindRoute => 'ルート';
+
+  @override
   String get nearYouChange => '変更';
 
   @override

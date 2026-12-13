@@ -39966,11 +39966,47 @@ abstract class AppLocalizations {
   /// **'Near {place}'**
   String nearYouNearPlace(String place);
 
-  /// Near you section — the line under the heading when the rows were looked up around the device's position or another place the app already knew, which has no name
+  /// Near you section — the line under the heading when the rows were looked up around the device's position. Web twin nearYou.nearHere
   ///
   /// In en, this message translates to:
   /// **'Near your location'**
   String get nearYouNearHere;
+
+  /// Near you section — the line under the heading when the rows were looked up around the place the runner last left the Explore map. Web twin nearYou.nearLastMap
+  ///
+  /// In en, this message translates to:
+  /// **'Near where you last looked on the map'**
+  String get nearYouNearLastMap;
+
+  /// Near you section — the line under the heading when the rows were looked up around the start of the runner's newest run. Mobile only; web has no such source
+  ///
+  /// In en, this message translates to:
+  /// **'Near where your last run started'**
+  String get nearYouNearLastRun;
+
+  /// Near you section — the kind label that opens a club row's meta line. Web twin nearYou.kindClub
+  ///
+  /// In en, this message translates to:
+  /// **'Club'**
+  String get nearYouKindClub;
+
+  /// Near you section — the kind label that opens a race row's meta line. Web twin nearYou.kindRace
+  ///
+  /// In en, this message translates to:
+  /// **'Race'**
+  String get nearYouKindRace;
+
+  /// Near you section — the kind label that opens a park course row's meta line. Web twin nearYou.kindParkCourse
+  ///
+  /// In en, this message translates to:
+  /// **'Park course'**
+  String get nearYouKindParkCourse;
+
+  /// Near you section — the kind label that opens a route row's meta line. Web twin nearYou.kindRoute
+  ///
+  /// In en, this message translates to:
+  /// **'Route'**
+  String get nearYouKindRoute;
 
   /// Near you section — button beside the place line that lets the runner type another place
   ///

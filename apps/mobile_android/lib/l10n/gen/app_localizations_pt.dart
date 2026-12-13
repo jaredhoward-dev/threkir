@@ -25835,6 +25835,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nearYouNearHere => 'Perto da sua localização';
 
   @override
+  String get nearYouNearLastMap => 'Perto do último local que viu no mapa';
+
+  @override
+  String get nearYouNearLastRun => 'Perto de onde começou a sua última corrida';
+
+  @override
+  String get nearYouKindClub => 'Clube';
+
+  @override
+  String get nearYouKindRace => 'Prova';
+
+  @override
+  String get nearYouKindParkCourse => 'Percurso de parque';
+
+  @override
+  String get nearYouKindRoute => 'Rota';
+
+  @override
   String get nearYouChange => 'Alterar';
 
   @override
@@ -51677,6 +51695,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nearYouNearHere => 'Perto da sua localização';
+
+  @override
+  String get nearYouNearLastMap => 'Perto do último local que você viu no mapa';
+
+  @override
+  String get nearYouNearLastRun => 'Perto de onde começou sua última corrida';
+
+  @override
+  String get nearYouKindClub => 'Clube';
+
+  @override
+  String get nearYouKindRace => 'Prova';
+
+  @override
+  String get nearYouKindParkCourse => 'Percurso de parque';
+
+  @override
+  String get nearYouKindRoute => 'Rota';
 
   @override
   String get nearYouChange => 'Alterar';

@@ -33138,7 +33138,31 @@
   },
   "nearYouNearHere": "Near your location",
   "@nearYouNearHere": {
-    "description": "Near you section — the line under the heading when the rows were looked up around the device's position or another place the app already knew, which has no name"
+    "description": "Near you section — the line under the heading when the rows were looked up around the device's position. Web twin nearYou.nearHere"
+  },
+  "nearYouNearLastMap": "Near where you last looked on the map",
+  "@nearYouNearLastMap": {
+    "description": "Near you section — the line under the heading when the rows were looked up around the place the runner last left the Explore map. Web twin nearYou.nearLastMap"
+  },
+  "nearYouNearLastRun": "Near where your last run started",
+  "@nearYouNearLastRun": {
+    "description": "Near you section — the line under the heading when the rows were looked up around the start of the runner's newest run. Mobile only; web has no such source"
+  },
+  "nearYouKindClub": "Club",
+  "@nearYouKindClub": {
+    "description": "Near you section — the kind label that opens a club row's meta line. Web twin nearYou.kindClub"
+  },
+  "nearYouKindRace": "Race",
+  "@nearYouKindRace": {
+    "description": "Near you section — the kind label that opens a race row's meta line. Web twin nearYou.kindRace"
+  },
+  "nearYouKindParkCourse": "Park course",
+  "@nearYouKindParkCourse": {
+    "description": "Near you section — the kind label that opens a park course row's meta line. Web twin nearYou.kindParkCourse"
+  },
+  "nearYouKindRoute": "Route",
+  "@nearYouKindRoute": {
+    "description": "Near you section — the kind label that opens a route row's meta line. Web twin nearYou.kindRoute"
   },
   "nearYouChange": "Change",
   "@nearYouChange": {
