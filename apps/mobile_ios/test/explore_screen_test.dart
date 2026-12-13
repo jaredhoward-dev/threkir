@@ -288,13 +288,17 @@ Future<void> _pump(
   String query = '',
   Map<String, Object> stored = const {},
   Stream<Position> Function()? quietFixes,
+  Size size = const Size(412, 915),
+  double textScale = 1,
 }) async {
   SharedPreferences.setMockInitialValues(stored);
   final prefs = Preferences();
   await prefs.init();
-  tester.view.physicalSize = const Size(412, 915);
+  tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  tester.platformDispatcher.textScaleFactorTestValue = textScale;
+  addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
@@ -1007,6 +1011,41 @@ void main() {
     expect(find.byKey(const ValueKey('map-browse-clear')), findsNothing);
     await _unmount(tester);
   });
+
+  // Decisions § 2971: beside the Routes view menu a kept query stays readable.
+  for (final scale in [1.0, 2.0]) {
+    testWidgets('at 320 dp and ${scale}x the bar keeps room to read a kept '
+        'query beside the view menu, and every control keeps 48 dp',
+        (tester) async {
+      await _pump(tester, _Api(),
+          query: 'pocahontas',
+          size: const Size(320, 640),
+          textScale: scale);
+      await tester.pump();
+      expect(tester.takeException(), isNull, reason: 'no overflow stripe');
+      expect(
+          tester.getSize(find.byKey(const ValueKey('map-browse-query'))).width,
+          greaterThanOrEqualTo(72));
+      final menu = find.byKey(const ValueKey('routes-view-menu'));
+      expect(tester.widget<PopupMenuButton<RoutesShow>>(menu).tooltip,
+          'Explore routes, change view');
+      expect(find.descendant(of: menu, matching: find.byType(Text)),
+          findsNothing,
+          reason: "the menu is the view's icon; its name is the tooltip");
+      for (final control in [
+        menu,
+        find.byKey(const ValueKey('map-browse-clear')),
+        find.byKey(const ValueKey('explore-filters')),
+      ]) {
+        final rect = tester.getRect(control.hitTestable().first);
+        expect(rect.width, greaterThanOrEqualTo(48), reason: '$control');
+        expect(rect.height, greaterThanOrEqualTo(48), reason: '$control');
+        expect(rect.left, greaterThanOrEqualTo(0), reason: '$control');
+        expect(rect.right, lessThanOrEqualTo(320), reason: '$control');
+      }
+      await _unmount(tester);
+    });
+  }
 
   // Decisions § 2971: a handed search outranks the kept view and the fix.
   testWidgets('a search handed to the map frames what it names over the kept '

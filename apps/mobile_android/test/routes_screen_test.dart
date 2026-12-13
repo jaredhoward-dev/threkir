@@ -905,10 +905,13 @@ void main() {
           expect(r.height, greaterThanOrEqualTo(kMinInteractiveDimension),
               reason: '$key keeps a 48 dp target');
         }
-        final label = tester.renderObject<RenderParagraph>(find.descendant(
-            of: find.byKey(const ValueKey('routes-view-menu')).hitTestable().first,
-            matching: find.text('Explore routes')));
-        expect(label.didExceedMaxLines, isFalse);
+        // Over the map the menu is the view's icon; its name is the tooltip.
+        final menu =
+            find.byKey(const ValueKey('routes-view-menu')).hitTestable().first;
+        expect(tester.widget<PopupMenuButton<RoutesShow>>(menu).tooltip,
+            'Explore routes, change view');
+        expect(find.descendant(of: menu, matching: find.byType(Text)),
+            findsNothing);
       });
 
       testWidgets('at ${scale}x Starred and Filters sit in the search row, '
