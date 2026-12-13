@@ -24728,6 +24728,18 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runDetailParkCourseAppealAction => 'Überprüfung anfragen';
 
   @override
+  String get runDetailBoardPromptTitle =>
+      'Diesen Lauf in der Bestenliste zeigen?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'Andere sehen deine $time auf $course nicht, weil dieser Lauf privat ist. Wenn du ihn öffentlich machst, können alle den Lauf und seine Aufzeichnung sehen. Deine Datenschutzzonen werden ausgeblendet.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Nicht jetzt';
+
+  @override
   String get runDetailParkCourseAppealTitle => 'Überprüfung anfragen?';
 
   @override

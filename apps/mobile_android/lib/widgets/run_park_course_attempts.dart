@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../activity_type_labels.dart';
 import '../backend_timeout.dart';
+import '../board_prompt.dart';
 import '../course_time_status.dart';
 import '../course_timing_note.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -55,6 +56,19 @@ class RunParkCourseAttempts extends StatefulWidget {
   /// true when it was saved. Absent, the activity note offers no change.
   final Future<bool> Function(String activityType)? onChangeActivityType;
 
+  /// The run's audience is Only me; false for any wider one and while it is
+  /// unknown. With [onMakePublic] and [onDismissBoardPrompt] it is what lets
+  /// the "Show this run on the board?" prompt show (`boardPromptTime`,
+  /// issue #1588).
+  final bool isPrivate;
+
+  /// The owner answered "Not now" for this run on this device.
+  final bool boardPromptDismissed;
+
+  /// Opens the screen's own make-public confirm; absent, no prompt.
+  final VoidCallback? onMakePublic;
+  final VoidCallback? onDismissBoardPrompt;
+
   const RunParkCourseAttempts({
     super.key,
     required this.api,
@@ -67,6 +81,10 @@ class RunParkCourseAttempts extends StatefulWidget {
     this.recheckInterval = kCourseTimeRecheckInterval,
     this.onCourseTimeLanded,
     this.onChangeActivityType,
+    this.isPrivate = false,
+    this.boardPromptDismissed = false,
+    this.onMakePublic,
+    this.onDismissBoardPrompt,
   });
 
   @override
@@ -282,28 +300,58 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
     final l10n = AppLocalizations.of(context);
     final cards = _cards(l10n);
     final line = _courseTimeLine(l10n);
-    if (line == null) return cards;
+    final prompt = _boardPrompt(l10n);
+    if (line == null && prompt == null) return cards;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppInsets.gutter,
-            AppSpace.sm,
-            AppInsets.gutter,
-            0,
+        if (line != null)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppInsets.gutter,
+              AppSpace.sm,
+              AppInsets.gutter,
+              0,
+            ),
+            child: Text(
+              line,
+              key: const Key('run-course-time-line'),
+              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+            ),
           ),
-          child: Text(
-            line,
-            key: const Key('run-course-time-line'),
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-          ),
-        ),
+        if (prompt != null) prompt,
         cards,
       ],
     );
+  }
+
+  /// L4: the prompt is additive, so a failure leaves it out and nothing else.
+  Widget? _boardPrompt(AppLocalizations l10n) {
+    final makePublic = widget.onMakePublic;
+    final dismiss = widget.onDismissBoardPrompt;
+    if (makePublic == null || dismiss == null) return null;
+    try {
+      final time = boardPromptTime(
+        owner: widget.api.userId != null,
+        isPrivate: widget.isPrivate,
+        dismissed: widget.boardPromptDismissed,
+        times: _times,
+      );
+      if (time == null) return null;
+      return BoardPromptCard(
+        body: l10n.runDetailBoardPromptBody(
+          time.courseName,
+          formatEffortTime(time.timeSeconds.toDouble()),
+        ),
+        onMakePublic: makePublic,
+        onDismiss: dismiss,
+      );
+    } catch (e) {
+      debugPrint('run board prompt failed: $e');
+      return null;
+    }
   }
 
   /// L4: the line is additive, so a failure leaves it out and nothing else.
@@ -333,6 +381,68 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
       onActivity: widget.onChangeActivityType == null || _changingActivity
           ? null
           : _changeActivity,
+    );
+  }
+}
+
+/// "Show this run on the board?": the sentence naming the course time and
+/// what making the run public does, Make public (the screen's own confirm)
+/// and Not now. The same words as web run detail.
+class BoardPromptCard extends StatelessWidget {
+  final String body;
+  final VoidCallback onMakePublic;
+  final VoidCallback onDismiss;
+
+  const BoardPromptCard({
+    super.key,
+    required this.body,
+    required this.onMakePublic,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    return ListCard(
+      key: const Key('run-board-prompt'),
+      margin: const EdgeInsets.fromLTRB(
+        AppInsets.gutter,
+        AppSpace.sm,
+        AppInsets.gutter,
+        0,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            header: true,
+            child: Text(
+              l10n.runDetailBoardPromptTitle,
+              style: theme.textTheme.titleSmall,
+            ),
+          ),
+          const SizedBox(height: AppSpace.xs),
+          Text(body, style: theme.textTheme.bodyLarge),
+          const SizedBox(height: AppSpace.sm),
+          Wrap(
+            spacing: AppSpace.sm,
+            runSpacing: AppSpace.xs,
+            children: [
+              FilledButton(
+                key: const Key('run-board-prompt-make-public'),
+                onPressed: onMakePublic,
+                child: Text(l10n.runDetailMakePublic),
+              ),
+              TextButton(
+                key: const Key('run-board-prompt-dismiss'),
+                onPressed: onDismiss,
+                child: Text(l10n.runDetailBoardPromptNotNow),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 }

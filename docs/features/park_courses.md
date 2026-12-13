@@ -794,6 +794,58 @@ attempt card either). The owner's run detail now shows one line in that gap.
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
 
+## Show this run on the board?
+
+Issue #1588 (owner decision 2026-12-08), decisions § 2973. A run is private
+unless its owner makes it public, and a board shows other runners only the
+efforts whose run they may see, so a private run's course time is one only
+its owner sees. Run detail now asks the owner, once per run, whether to
+change that.
+
+- **Where.** The time is scored on the server after upload, so the prompt
+  sits where the course time first reaches the runner: run detail's course
+  cards, on web (`RunParkCourseAttempts.svelte`) and on the phone
+  (`BoardPromptCard` in `widgets/run_park_course_attempts.dart`). The
+  phone's finished-run screen shows no course time and so no prompt, and no
+  client works a time out for itself to ask sooner.
+- **When.** One pure helper per side, the `board_prompt` parity pair
+  (`boardPromptTime`): the viewer owns the run; the run's audience is Only
+  me (not public, not followers, not shared with named people, and not
+  while that is still unknown); the owner has not answered Not now for it;
+  and every park course time the run holds is `ok` and
+  `counts_on_boards`. A run with a time that is excluded, under review or
+  blocked by the run-level rule (see "Seasons and boards") shows that
+  time's note and no prompt: making the run public would not put it on a
+  board, and the note's own fix comes first.
+- **What it says.** "Show this run on the board?", then one sentence naming
+  the course and the time and saying what making the run public does (the
+  run and its track are visible to anyone, privacy zones cut out), then
+  Make public and Not now. The first time the server lists is the one
+  named.
+- **Make public is the existing path.** The button opens the confirm every
+  other control uses (web `requestMakePublic`, phone `_publish`), which
+  reads the owner's privacy zones and says whether the track enters one,
+  and refuses when the zones cannot be read. Nothing is written until that
+  confirm is accepted, and the write is the same `is_public` flip. There is
+  no second way to make a run public from the prompt.
+- **Not now** is remembered for that run on that device and writes nothing
+  to the server: web keeps the list in `localStorage`
+  (`run_app.board_prompt_dismissed_v1:<user id>`, listed in the cookie
+  notice), the phone in `Preferences` (`board_prompt_dismissed_runs`,
+  `settings.md`). Each keeps the last 200 runs. The run's visibility
+  controls are untouched, so the runner can still make it public later.
+- **Default and consent.** Runs stay private by default and nothing is
+  pre-ticked; the prompt is a question the runner answers, not a setting
+  changed for them.
+- **L4.** The prompt is additive on both sides: web derives it from what the
+  page already read and falls back to nothing, the phone builds it in its
+  own try/catch, and storage that cannot be read or written only means the
+  prompt shows again.
+- **Open.** The answer does not follow the runner to another device, so a
+  run dismissed on the phone asks once more on the web. On web the count of
+  named-people shares loads after the page, so a run shared with named
+  people can show the prompt for a moment before it goes.
+
 ## Seasons and boards
 
 - **On foot only** (issue #1455, decisions § 2617, migration
@@ -3544,6 +3596,17 @@ These gate going live, not the code:
   `parks/run-park-course-attempts.spec.ts` (the card, its bar and link, a
   skipped checkpoint, a failed read leaving the page standing, no card for a
   run with no attempt, never asked for by anyone else).
+- Board prompt (issue #1588, decisions § 2973): the `board_prompt` pair
+  (`parks/board_prompt.test.ts` ↔ `test/board_prompt_test.dart`, 9 mirrored:
+  owner only, private only, not after Not now, no time, an off-board time of
+  any kind, the stored list's parsing and its cap; web has 1 more for the
+  storage key); Playwright `parks/run-board-prompt.spec.ts` (the prompt and
+  its sentence, Make public through the share confirm, Cancel keeping the
+  run private, Not now surviving a reload, an off-board time and a public
+  run not asked about); Flutter `run_board_prompt_test.dart` (the card, both
+  buttons, each reason for no prompt, German, the preference across a cold
+  start) and three cases in `run_detail_screen_test.dart` (the consent
+  dialog from the prompt, Not now stored, a public run).
 - Official passport board: `node --test scripts/official/lib/official_catalogue.test.mjs`
   (the region required and validated for `park_courses`, refused elsewhere,
   the fixture `fixtures/virginia-park-passport.json`); pgTAP

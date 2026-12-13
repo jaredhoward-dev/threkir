@@ -24789,6 +24789,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runDetailParkCourseAppealAction => 'Demander un examen';
 
   @override
+  String get runDetailBoardPromptTitle =>
+      'Afficher cette sortie au classement ?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'Les autres ne voient pas votre temps de $time sur $course, car cette sortie est privée. La rendre publique montre la sortie et sa trace à tout le monde, sans les parties situées dans vos zones de confidentialité.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Pas maintenant';
+
+  @override
   String get runDetailParkCourseAppealTitle => 'Demander un examen ?';
 
   @override

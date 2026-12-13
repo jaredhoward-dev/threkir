@@ -24727,6 +24727,18 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runDetailParkCourseAppealAction => 'Pedir una revisión';
 
   @override
+  String get runDetailBoardPromptTitle =>
+      '¿Mostrar esta actividad en la clasificación?';
+
+  @override
+  String runDetailBoardPromptBody(String course, String time) {
+    return 'Los demás no ven tu tiempo de $time en $course porque esta actividad es privada. Al hacerla pública, cualquiera podrá ver la actividad y su recorrido, sin los tramos dentro de tus zonas de privacidad.';
+  }
+
+  @override
+  String get runDetailBoardPromptNotNow => 'Ahora no';
+
+  @override
   String get runDetailParkCourseAppealTitle => '¿Pedir una revisión?';
 
   @override
