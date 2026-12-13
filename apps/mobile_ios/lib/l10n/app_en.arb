@@ -6834,6 +6834,14 @@
   "@exploreHeatClubsNote": {
     "description": "Explore Filters: note under the Clubs switch of the Heat group"
   },
+  "exploreOpenClub": "Club page",
+  "@exploreOpenClub": {
+    "description": "Explore: the button on a club's card that opens the club's screen"
+  },
+  "exploreTagClub": "Club",
+  "@exploreTagClub": {
+    "description": "Explore: what a Heat-layer club pin is, read after its name by a screen reader"
+  },
   "heatmapLensPopular": "Popular",
   "@heatmapLensPopular": {
     "description": "Discovery-lens label for popular routes on the heatmap"

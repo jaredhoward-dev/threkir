@@ -5343,6 +5343,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Öffentliche Laufclubs, in der Farbe der Heatmap';
 
   @override
+  String get exploreOpenClub => 'Clubseite';
+
+  @override
+  String get exploreTagClub => 'Club';
+
+  @override
   String get heatmapLensPopular => 'Beliebt';
 
   @override

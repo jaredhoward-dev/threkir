@@ -4,11 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show HubPrimaryActions, HubTabScope;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_run_store.dart';
 import '../lib/map_browse.dart';
 import '../lib/preferences.dart';
+import '../lib/screens/club_detail_screen.dart';
 import '../lib/screens/explore_screen.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
@@ -24,7 +26,10 @@ class _Api extends ApiClient {
     this.failClubs = false,
     this.failRuns = false,
     this.runs = const [],
+    this.events = const [],
   });
+
+  final List<cm.PublicEventPin> events;
 
   final bool signedIn;
   final bool failHeat;
@@ -62,9 +67,27 @@ class _Api extends ApiClient {
     clubReads++;
     if (failClubs) throw StateError('offline');
     return const [
-      cm.ClubPin(id: 'c1', name: 'Harbour Harriers', memberCount: 12, lat: 20, lng: 1),
+      cm.ClubPin(
+        id: 'c1',
+        name: 'Harbour Harriers',
+        slug: 'harbour-harriers',
+        locationLabel: 'Old Harbour',
+        memberCount: 12,
+        lat: 20,
+        lng: 1,
+        isVerified: true,
+      ),
     ];
   }
+
+  @override
+  Future<List<cm.PublicEventPin>> fetchPublicEventsInBbox({
+    required double minLng,
+    required double minLat,
+    required double maxLng,
+    required double maxLat,
+  }) async =>
+      events;
 
   @override
   Future<List<cm.Run>> getRuns({int limit = 50, DateTime? before}) async {
@@ -140,23 +163,29 @@ class _Store extends LocalRunStore {
 
 Future<void> _pump(WidgetTester tester, ApiClient api,
     {List<MapLayerId> layers = const [MapLayerId.heat],
-    LocalRunStore? runStore}) async {
+    LocalRunStore? runStore,
+    HubPrimaryActions? hub}) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
   await prefs.init();
   tester.view.physicalSize = const Size(412, 915);
   tester.view.devicePixelRatio = 1;
   addTearDown(tester.view.reset);
+  final explore = ExploreScreen(
+    apiClient: api,
+    preferences: prefs,
+    runStore: runStore,
+    initialLayers: layers,
+    quietFixes: () => const Stream.empty(),
+  );
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: ExploreScreen(
-      apiClient: api,
-      preferences: prefs,
-      runStore: runStore,
-      initialLayers: layers,
-      quietFixes: () => const Stream.empty(),
-    ),
+    home: hub == null
+        ? explore
+        : Scaffold(
+            body: HubTabScope(tab: 'explore', actions: hub, child: explore),
+          ),
   ));
 }
 
@@ -168,6 +197,26 @@ Future<void> _openFilters(WidgetTester tester) async {
   await tester.pumpAndSettle();
 }
 
+Future<void> _clubsOn(WidgetTester tester) async {
+  await _openFilters(tester);
+  await tester.ensureVisible(find.byKey(_clubsSwitch));
+  await tester.tap(find.byKey(_clubsSwitch));
+  await tester.pumpAndSettle();
+  Navigator.of(tester.element(find.byKey(_clubsSwitch))).pop();
+  await tester.pumpAndSettle();
+}
+
+Future<void> _tapPin(WidgetTester tester, Key pin) async {
+  await tester.tap(find.byKey(pin));
+  await tester.pump();
+  for (var i = 0; i < 3; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}
+
+const _clubPin = ValueKey('explore-pin-c1');
+const _clubCard = ValueKey('explore-card-c1');
+const _clubPage = ValueKey('explore-card-open-club');
 const _popular = ValueKey('explore-heat-popular');
 const _mine = ValueKey('explore-heat-mine');
 const _sourceMine = ValueKey('explore-heat-source-mine');
@@ -338,8 +387,95 @@ void main() {
     await tester.tap(find.byKey(_clubsSwitch));
     await tester.pumpAndSettle();
     expect(api.clubReads, 1);
-    expect(find.byKey(const ValueKey('explore-club-c1')), findsOneWidget);
-    expect(find.bySemanticsLabel('Harbour Harriers'), findsOneWidget);
+    expect(find.byKey(_clubPin), findsOneWidget);
+    expect(find.bySemanticsLabel('Harbour Harriers, Club'), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-glyph-c1')), findsOneWidget,
+        reason: 'a verified club wears the verified mark');
+    final target = tester.getSize(find.byKey(_clubPin));
+    expect(target.width, greaterThanOrEqualTo(48));
+    expect(target.height, greaterThanOrEqualTo(48));
+    expect(find.text('1 in view'), findsOneWidget);
+  });
+
+  testWidgets('a club pin opens a card with its name, members and place, and '
+      'system back closes it', (tester) async {
+    final handle = tester.ensureSemantics();
+    final hub = HubPrimaryActions();
+    addTearDown(hub.dispose);
+    await _pump(tester, _Api(), hub: hub);
+    await _settle(tester, find.byKey(_popular), "everyone's heat");
+    await _clubsOn(tester);
+    await _tapPin(tester, _clubPin);
+    expect(find.byKey(_clubCard), findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_clubCard), matching: find.text('Harbour Harriers')),
+        findsOneWidget);
+    expect(
+        find.descendant(
+            of: find.byKey(_clubCard),
+            matching: find.text('12\u00a0members · Old Harbour')),
+        findsOneWidget);
+    expect(find.byKey(_clubPage), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-zoom')), findsOneWidget);
+    expect(
+        tester.getSemantics(find.bySemanticsLabel('Harbour Harriers, Club')),
+        isSemantics(isButton: true, isSelected: true, hasSelectedState: true));
+
+    expect(hub.consumeBack('explore'), isTrue);
+    await tester.pump();
+    expect(find.byKey(_clubCard), findsNothing);
+    expect(hub.consumeBack('explore'), isFalse);
+    expect(find.byKey(_clubPin), findsOneWidget);
+    handle.dispose();
+  });
+
+  testWidgets("Club page opens the club's screen", (tester) async {
+    await _pump(tester, _Api());
+    await _settle(tester, find.byKey(_popular), "everyone's heat");
+    await _clubsOn(tester);
+    await _tapPin(tester, _clubPin);
+    await tester.tap(find.byKey(_clubPage));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(find.byType(ClubDetailScreen), findsOneWidget);
+    expect(tester.widget<ClubDetailScreen>(find.byType(ClubDetailScreen)).slug,
+        'harbour-harriers');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
+  });
+
+  testWidgets('a club with a Club events pin on the same point is one pin, '
+      'whose card lists the events and opens the club page', (tester) async {
+    final api = _Api(events: [
+      cm.PublicEventPin(
+        id: 'e1',
+        title: 'Saturday long run',
+        startsAt: DateTime.now().toUtc().add(const Duration(days: 2)),
+        timezone: 'UTC',
+        clubId: 'c1',
+        clubName: 'Harbour Harriers',
+        clubSlug: 'harbour-harriers',
+        lat: 20,
+        lng: 1,
+      ),
+    ]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.events, MapLayerId.heat]);
+    await _settle(tester, find.byKey(_clubPin), 'the club events pin');
+    await _clubsOn(tester);
+    expect(api.clubReads, 1);
+    expect(find.byKey(_clubPin), findsOneWidget);
+    expect(find.text('1 in view'), findsOneWidget);
+    await _tapPin(tester, _clubPin);
+    expect(find.byKey(const ValueKey('explore-card-event-e1')), findsOneWidget);
+    await tester.tap(find.byKey(_clubPage));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(tester.widget<ClubDetailScreen>(find.byType(ClubDetailScreen)).slug,
+        'harbour-harriers');
+    await tester.pumpWidget(const SizedBox());
+    await tester.pump(const Duration(seconds: 20));
   });
 
   testWidgets('failed heat and club reads leave the routes drawn and counted, '
@@ -356,7 +492,12 @@ void main() {
     expect(api.clubReads, 1);
     expect(find.byKey(_popular), findsNothing);
     expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget);
+    expect(find.byKey(_clubPin), findsNothing);
     expect(find.text('1 in view'), findsOneWidget);
     expect(find.byKey(const ValueKey('explore-load-failed')), findsNothing);
+    Navigator.of(tester.element(find.byKey(_clubsSwitch))).pop();
+    await tester.pumpAndSettle();
+    await _tapPin(tester, const ValueKey('explore-pin-a'));
+    expect(find.byKey(const ValueKey('explore-card-a')), findsOneWidget);
   });
 }

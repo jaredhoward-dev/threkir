@@ -5336,6 +5336,12 @@ class AppLocalizationsPt extends AppLocalizations {
       'Clubes de corrida públicos, na cor do mapa de calor';
 
   @override
+  String get exploreOpenClub => 'Página do clube';
+
+  @override
+  String get exploreTagClub => 'Clube';
+
+  @override
   String get heatmapLensPopular => 'Populares';
 
   @override
@@ -30879,6 +30885,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get exploreHeatClubsNote =>
       'Clubes de corrida públicos, na cor do mapa de calor';
+
+  @override
+  String get exploreOpenClub => 'Página do clube';
+
+  @override
+  String get exploreTagClub => 'Clube';
 
   @override
   String get heatmapLensPopular => 'Populares';

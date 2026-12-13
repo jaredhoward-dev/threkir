@@ -1399,6 +1399,8 @@
   "exploreHeatSource": "Calor de",
   "exploreHeatPopular": "Las rutas públicas de todos",
   "exploreHeatClubsNote": "Clubes de running públicos, con el color del mapa de calor",
+  "exploreOpenClub": "Página del club",
+  "exploreTagClub": "Club",
   "heatmapLensPopular": "Populares",
   "heatmapLensOfficial": "Oficiales",
   "heatmapLensFriends": "Amigos",

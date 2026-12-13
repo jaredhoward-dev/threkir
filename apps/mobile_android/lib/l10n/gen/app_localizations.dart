@@ -8270,6 +8270,18 @@ abstract class AppLocalizations {
   /// **'Public running clubs, in the Heat colour'**
   String get exploreHeatClubsNote;
 
+  /// Explore: the button on a club's card that opens the club's screen
+  ///
+  /// In en, this message translates to:
+  /// **'Club page'**
+  String get exploreOpenClub;
+
+  /// Explore: what a Heat-layer club pin is, read after its name by a screen reader
+  ///
+  /// In en, this message translates to:
+  /// **'Club'**
+  String get exploreTagClub;
+
   /// Discovery-lens label for popular routes on the heatmap
   ///
   /// In en, this message translates to:

@@ -5340,6 +5340,12 @@ class AppLocalizationsFr extends AppLocalizations {
       'Les clubs de course publics, à la couleur de la carte de chaleur';
 
   @override
+  String get exploreOpenClub => 'Page du club';
+
+  @override
+  String get exploreTagClub => 'Club';
+
+  @override
   String get heatmapLensPopular => 'Populaire';
 
   @override

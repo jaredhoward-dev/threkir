@@ -5270,6 +5270,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get exploreHeatClubsNote => 'Public running clubs, in the Heat colour';
 
   @override
+  String get exploreOpenClub => 'Club page';
+
+  @override
+  String get exploreTagClub => 'Club';
+
+  @override
   String get heatmapLensPopular => 'Popular';
 
   @override
