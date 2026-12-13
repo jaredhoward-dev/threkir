@@ -55,6 +55,7 @@ import '../training_service.dart';
 import '../week_lead.dart';
 import '../widgets/gym_summary_card.dart';
 import '../widgets/near_you_section.dart';
+import '../widgets/near_you_this_week.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/nutrition_rings_card.dart';
 import '../widgets/readiness_card.dart';
@@ -126,8 +127,9 @@ class TodayScreen extends StatefulWidget {
   /// 3-2-1. Null leaves that card without a Start.
   final ValueChanged<PlanWorkoutRow>? onStartWorkout;
 
-  /// Test seam for the Near you section's place; production leaves it null
-  /// and the section reads the best place the app knows.
+  /// Test seam for the place the Near you section and the "This week near
+  /// you" row read around; production leaves it null and each reads the best
+  /// place the app knows.
   final Future<SourcedPlace?> Function()? nearYouPlace;
 
   /// Reads the runner's next club event for the Today block. Null (no social
@@ -1489,6 +1491,15 @@ class _TodayScreenState extends State<TodayScreen>
             if (raceCard != null && !raceInHero) ...[raceCard, _kSectionGap],
             if (eventCard != null) ...[eventCard, _kSectionGap],
             for (final block in todayBlocks) ...[block, _kSectionGap],
+            if (widget.apiClient case final api?)
+              NearYouThisWeek(
+                api: api,
+                social: widget.social,
+                training: widget.training,
+                runStore: widget.runStore,
+                padding: const EdgeInsets.only(bottom: AppInsets.sectionGap),
+                knownPlace: widget.nearYouPlace,
+              ),
             if (goalsStrip != null) ...[goalsStrip, _kSectionGap],
             summary,
             if (coach != null) ...[_kSectionGap, coach],

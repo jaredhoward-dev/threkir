@@ -32917,6 +32917,10 @@
   "@nearYouRunAnyTime": {
     "description": "Near you section — middle part of a park course row's meta line, lowercase because it sits between dot separators: the course has no start time"
   },
+  "nearYouThisWeekTitle": "This week near you",
+  "@nearYouThisWeekTitle": {
+    "description": "Home (Today) for a runner who has runs — heading over one row showing the soonest club event or race close to them in the next seven days. Sentence case, short enough for a 320 dp phone"
+  },
   "nearYouError": "Couldn't load what is near you.",
   "@nearYouError": {
     "description": "Near you section — shown with a Retry button when the read failed (offline, server error)"

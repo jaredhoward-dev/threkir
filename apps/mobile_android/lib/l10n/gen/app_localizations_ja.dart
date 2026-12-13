@@ -23837,6 +23837,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nearYouRunAnyTime => 'いつでも走れる';
 
   @override
+  String get nearYouThisWeekTitle => '今週の近くの情報';
+
+  @override
   String get nearYouError => '近くの情報を読み込めませんでした。';
 
   @override

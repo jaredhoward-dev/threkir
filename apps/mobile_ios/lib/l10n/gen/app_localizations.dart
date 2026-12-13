@@ -39744,6 +39744,12 @@ abstract class AppLocalizations {
   /// **'run any time'**
   String get nearYouRunAnyTime;
 
+  /// Home (Today) for a runner who has runs — heading over one row showing the soonest club event or race close to them in the next seven days. Sentence case, short enough for a 320 dp phone
+  ///
+  /// In en, this message translates to:
+  /// **'This week near you'**
+  String get nearYouThisWeekTitle;
+
   /// Near you section — shown with a Retry button when the read failed (offline, server error)
   ///
   /// In en, this message translates to:

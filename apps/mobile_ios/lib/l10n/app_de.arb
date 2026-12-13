@@ -6788,6 +6788,7 @@
   "nearYouPlaceNotFound": "Dieser Ort wurde nicht gefunden.",
   "nearYouLocationUnavailable": "Dein Standort konnte nicht ermittelt werden.",
   "nearYouRunAnyTime": "jederzeit laufen",
+  "nearYouThisWeekTitle": "Diese Woche in deiner Nähe",
   "nearYouError": "Was in deiner Nähe ist, konnte nicht geladen werden.",
   "nearYouFallbackBody": "Noch nichts in deiner Nähe. Hier kannst du von überall mitmachen.",
   "nearYouStartClub": "Club erstellen"

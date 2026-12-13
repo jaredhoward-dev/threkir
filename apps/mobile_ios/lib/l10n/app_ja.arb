@@ -6788,6 +6788,7 @@
   "nearYouPlaceNotFound": "その場所は見つかりませんでした。",
   "nearYouLocationUnavailable": "現在地を取得できませんでした。",
   "nearYouRunAnyTime": "いつでも走れる",
+  "nearYouThisWeekTitle": "今週の近くの情報",
   "nearYouError": "近くの情報を読み込めませんでした。",
   "nearYouFallbackBody": "近くにはまだ何もありません。どこからでも参加できるものはこちらです。",
   "nearYouStartClub": "クラブを作成"

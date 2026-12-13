@@ -46,3 +46,56 @@ List<HappeningNearRow> pickNearYouRows(
     });
   return [...picked, ...rest.take(limit - picked.length)];
 }
+
+final _calendarDate = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
+
+DateTime? _utcDay(Object? value) {
+  if (value is! String) return null;
+  final m = _calendarDate.firstMatch(value);
+  if (m == null) return null;
+  final year = int.parse(m[1]!);
+  final month = int.parse(m[2]!);
+  final day = int.parse(m[3]!);
+  final at = DateTime.utc(year, month, day);
+  return at.year == year && at.month == month && at.day == day ? at : null;
+}
+
+/// The one row an established runner's Home shows as "This week near you"
+/// (issue #1596), or null. An event qualifies when it starts in the next
+/// seven days and its club is not one of [memberClubIds] (Home already shows
+/// the runner's own clubs' events); a race when its date is today through
+/// six days on, by [now]'s UTC calendar date. Earliest first, a race counting
+/// as 00:00 UTC of its date; on a tie an event before a race, then by id.
+/// Mirrors web `pickThisWeekNearYou`.
+HappeningNearRow? pickThisWeekNearYou(
+  List<HappeningNearRow> rows,
+  DateTime now,
+  Set<String> memberClubIds,
+) {
+  final nowUtc = now.toUtc();
+  final weekEnd = now.toUtc().add(const Duration(days: 7));
+  final today = DateTime.utc(nowUtc.year, nowUtc.month, nowUtc.day);
+  final lastDay = DateTime.utc(nowUtc.year, nowUtc.month, nowUtc.day + 6);
+  final candidates = <({HappeningNearRow row, DateTime at})>[];
+  for (final r in rows) {
+    if (r.fallback) continue;
+    if (r.kind == 'event') {
+      final at = r.startsAt?.toUtc();
+      if (at == null || at.isBefore(nowUtc) || !at.isBefore(weekEnd)) continue;
+      if (memberClubIds.contains(r.details['club_id'])) continue;
+      candidates.add((row: r, at: at));
+    } else if (r.kind == 'race') {
+      final day = _utcDay(r.details['race_date']);
+      if (day == null || day.isBefore(today) || day.isAfter(lastDay)) continue;
+      candidates.add((row: r, at: day));
+    }
+  }
+  if (candidates.isEmpty) return null;
+  candidates.sort((a, b) {
+    final t = a.at.compareTo(b.at);
+    if (t != 0) return t;
+    if (a.row.kind != b.row.kind) return a.row.kind == 'event' ? -1 : 1;
+    return (a.row.id ?? '').compareTo(b.row.id ?? '');
+  });
+  return candidates.first.row;
+}

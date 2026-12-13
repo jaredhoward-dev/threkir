@@ -83,4 +83,127 @@ void main() {
     expect(pickNearYouRows(rows, limit: 0), isEmpty);
     expect(pickNearYouRows(rows, limit: -1), isEmpty);
   });
+
+  group('pickThisWeekNearYou', () {
+    final now = DateTime.utc(2026, 12, 13, 15, 30);
+
+    HappeningNearRow event(String id, DateTime? at, {String club = 'c-other'}) =>
+        HappeningNearRow(
+          kind: 'event',
+          id: id,
+          name: id,
+          startsAt: at,
+          details: {'club_id': club},
+        );
+
+    HappeningNearRow race(String id, Object? date) => HappeningNearRow(
+          kind: 'race',
+          id: id,
+          name: id,
+          details: {'race_date': date},
+        );
+
+    String? pick(List<HappeningNearRow> rows,
+            [Set<String> clubs = const {}]) =>
+        pickThisWeekNearYou(rows, now, clubs)?.id;
+
+    test('empty gives null', () {
+      expect(pickThisWeekNearYou(const [], now, const {}), isNull);
+    });
+
+    test('an event in 3 days is picked', () {
+      expect(pick([event('e1', now.add(const Duration(days: 3)))]), 'e1');
+    });
+
+    test('an event exactly 7 days out is not', () {
+      expect(pick([event('e1', now.add(const Duration(days: 7)))]), isNull);
+      expect(
+          pick([
+            event('e1',
+                now.add(const Duration(days: 7) - const Duration(seconds: 1)))
+          ]),
+          'e1');
+    });
+
+    test('a past event is not, and one starting now is', () {
+      expect(pick([event('e1', now.subtract(const Duration(seconds: 1)))]),
+          isNull);
+      expect(pick([event('e1', now)]), 'e1');
+    });
+
+    test("an event of the runner's own club is skipped for the next candidate",
+        () {
+      final rows = [
+        event('mine', now.add(const Duration(days: 1)), club: 'c-mine'),
+        event('other', now.add(const Duration(days: 2))),
+      ];
+      expect(pick(rows, {'c-mine'}), 'other');
+      expect(pick(rows), 'mine');
+    });
+
+    test('a race today is picked and a race 7 days out is not', () {
+      expect(pick([race('r1', '2026-12-13')]), 'r1');
+      expect(pick([race('r1', '2026-12-19')]), 'r1');
+      expect(pick([race('r1', '2026-12-20')]), isNull);
+      expect(pick([race('r1', '2026-12-12')]), isNull);
+    });
+
+    test('an event and a race on the same instant gives the event', () {
+      final rows = [
+        race('a-race', '2026-12-15'),
+        event('z-event', DateTime.utc(2026, 12, 15)),
+      ];
+      expect(pick(rows), 'z-event');
+      expect(pick(rows.reversed.toList()), 'z-event');
+    });
+
+    test('the earliest wins, then the id by code unit', () {
+      final at = now.add(const Duration(days: 2));
+      expect(
+          pick([
+            event('b', at),
+            event('B', at),
+            event('a', at),
+            race('r0', '2026-12-16'),
+          ]),
+          'B');
+      expect(
+          pick([event('e1', now.add(const Duration(days: 4))), race('r1', '2026-12-14')]),
+          'r1');
+    });
+
+    test('a park course and a route never qualify, nor a fallback row', () {
+      final soon = now.add(const Duration(days: 1));
+      expect(
+          pick([
+            HappeningNearRow(
+                kind: 'park_course', id: 'p1', name: 'p1', startsAt: soon),
+            HappeningNearRow(
+                kind: 'route',
+                id: 'r1',
+                name: 'r1',
+                startsAt: soon,
+                details: const {'race_date': '2026-12-14'}),
+            HappeningNearRow(
+                kind: 'club', id: 'c1', name: 'c1', startsAt: soon),
+            HappeningNearRow(
+                kind: 'event', id: 'f1', startsAt: soon, fallback: true),
+            _fallback,
+          ]),
+          isNull);
+    });
+
+    test('a row with an unparseable date is skipped', () {
+      expect(
+          pick([
+            event('e0', null),
+            race('r0', 'soon'),
+            race('r1', '2026-12-32'),
+            race('r2', null),
+            race('r3', 20261214),
+            event('e1', now.add(const Duration(days: 5))),
+          ]),
+          'e1');
+    });
+  });
 }
