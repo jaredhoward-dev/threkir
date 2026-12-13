@@ -12,6 +12,7 @@ import '../lib/engagement_cache.dart';
 import '../lib/screens/feed_screen.dart';
 import '../lib/screens/profile_screen.dart' show ProfileScreen, ProfileTab;
 import '../lib/widgets/error_state.dart';
+import 'pump_until.dart';
 import 'supabase_test_init.dart';
 import 'worst_case_layout.dart';
 
@@ -374,6 +375,33 @@ void main() {
       expect(find.byKey(const Key('empty-state-grisnir')), findsOneWidget);
       expect(find.byIcon(Icons.groups_outlined), findsNothing);
       expect(find.byType(ChoiceChip), findsNothing);
+    });
+
+    testWidgets('no follows puts Near you under the follow prompt (#1596)',
+        (tester) async {
+      await _pump(tester, _FakeApi(entries: const [], followees: const []));
+      await pumpUntil(
+          tester,
+          () => find
+              .byKey(const ValueKey('near-you-ask'))
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the Near you section to ask for a place');
+      expect(find.text('Your feed is empty'), findsOneWidget);
+      expect(find.text('Find people'), findsOneWidget);
+      expect(
+          tester.getTopLeft(find.byKey(const ValueKey('near-you'))).dy,
+          greaterThan(tester.getTopLeft(find.text('Find people')).dy));
+    });
+
+    testWidgets('follows but no activity shows no Near you section',
+        (tester) async {
+      await _pump(tester,
+          _FakeApi(
+              entries: const [],
+              followees: [_profileRow('u-1', 'Alex Runner')]));
+      await _settle(tester);
+      expect(find.byKey(const ValueKey('near-you')), findsNothing);
     });
 
     testWidgets('follows but no activity shows the toolbar + empty body',

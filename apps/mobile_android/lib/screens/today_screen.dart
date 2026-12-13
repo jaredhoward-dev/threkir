@@ -37,6 +37,7 @@ import '../device_timezone.dart';
 import '../dashboard_layout.dart';
 import '../plan_week.dart' show PlanRaceCountdownKind;
 import '../goals.dart';
+import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_food_store.dart';
 import '../local_gym_store.dart';
@@ -53,6 +54,7 @@ import '../training_load_inputs.dart';
 import '../training_service.dart';
 import '../week_lead.dart';
 import '../widgets/gym_summary_card.dart';
+import '../widgets/near_you_section.dart';
 import '../widgets/pending_sync_banner.dart';
 import '../widgets/nutrition_rings_card.dart';
 import '../widgets/readiness_card.dart';
@@ -124,6 +126,10 @@ class TodayScreen extends StatefulWidget {
   /// 3-2-1. Null leaves that card without a Start.
   final ValueChanged<PlanWorkoutRow>? onStartWorkout;
 
+  /// Test seam for the Near you section's place; production leaves it null
+  /// and the section reads the best place the app knows.
+  final Future<KnownPlace?> Function()? nearYouPlace;
+
   /// Reads the runner's next club event for the Today block. Null (no social
   /// layer, as in most tests) leaves the card off.
   final SocialService? social;
@@ -155,6 +161,7 @@ class TodayScreen extends StatefulWidget {
     this.onLogLift,
     this.onStartWorkout,
     this.social,
+    this.nearYouPlace,
     this.onSyncRuns,
     this.runsSyncing,
     this.loadPerks,
@@ -1337,6 +1344,17 @@ class _TodayScreenState extends State<TodayScreen>
                   onAddGoal: _newGoal,
                   onImport: _openImport,
                   onTrainForSomething: _offersPlanEntry ? _openPlanNew : null,
+                  nearYou: switch (widget.apiClient) {
+                    final api? => NearYouSection(
+                        api: api,
+                        social: widget.social,
+                        training: widget.training,
+                        preferences: widget.preferences,
+                        runStore: widget.runStore,
+                        knownPlace: widget.nearYouPlace,
+                      ),
+                    null => null,
+                  },
                 ),
               ),
             ),
@@ -1951,6 +1969,11 @@ class _WelcomeEmpty extends StatelessWidget {
   /// reads have not answered, so the entry is never offered to someone who
   /// may already have one.
   final VoidCallback? onTrainForSomething;
+
+  /// The Near you section, under the welcome block. With it the block sits at
+  /// the top of the page rather than centred, so the section reads as the
+  /// page's next part.
+  final Widget? nearYou;
   const _WelcomeEmpty({
     required this.theme,
     required this.planAbove,
@@ -1960,6 +1983,7 @@ class _WelcomeEmpty extends StatelessWidget {
     required this.onAddGoal,
     required this.onImport,
     this.onTrainForSomething,
+    this.nearYou,
   });
 
   @override
@@ -1969,7 +1993,9 @@ class _WelcomeEmpty extends StatelessWidget {
     // content, centred in the sliver's remaining space, and never nests a
     // scroll view inside the dashboard's own (decisions § 2686).
     return Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      mainAxisAlignment: nearYou == null
+          ? MainAxisAlignment.center
+          : MainAxisAlignment.start,
       children: [
         EmptyState(
           icon: Icons.directions_run,
@@ -2037,6 +2063,11 @@ class _WelcomeEmpty extends StatelessWidget {
                   ],
                 ),
         ),
+        if (nearYou case final section?)
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
+            child: section,
+          ),
       ],
     );
   }
