@@ -554,7 +554,7 @@ export const messages = {
 	"nearYou.nearHere": "Perto da sua localização",
 	"nearYou.nearLastMap": "Perto do último local que você viu no mapa",
 	"nearYou.change": "Alterar",
-	"nearYou.askBody": "Veja corridas, clubes, provas e percursos perto de você. Sua localização é usada apenas para a busca e não é salva.",
+	"nearYou.askBody": "Veja corridas, clubes, provas e percursos perto de você. Sua localização é usada para buscar e não é salva.",
 	"nearYou.useLocation": "Usar minha localização",
 	"nearYou.typePlace": "Digitar um lugar",
 	"nearYou.placeLabel": "Cidade ou localidade",
