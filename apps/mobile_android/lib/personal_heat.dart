@@ -1,10 +1,10 @@
 // "Where you've run", Explore's personal Heat (issue #1558): the runner's own
 // GPS tracks as a heat grid and, close in, the tracks themselves. Read once
 // per visit, newest first, at most [personalHeatMaxTracks] so a long history
-// stays a bounded download. The grid is the pure run_heatmap.dart. Dart twin
-// of apps/web/src/lib/explore/personal_heat.ts, with one source web has not:
-// the runs on this device, which carry their tracks inline, need no session
-// and save a synced run's download (issue #239).
+// stays a bounded download. The grid is the pure run_heatmap.dart, which is
+// the half web shares; this loader has one source web's has not: the runs on
+// this device, which carry their tracks inline, need no session and save a
+// synced run's download (issue #239).
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
@@ -34,13 +34,6 @@ class PersonalHeat {
   final int runs;
 }
 
-/// The device's runs that have a line to draw, newest first as the store
-/// holds them.
-List<List<cm.Waypoint>> localHeatTracks(Iterable<cm.Run> localRuns) => [
-      for (final r in localRuns)
-        if (cm.trackLine(r.track) case final line when line.length >= 2) line,
-    ];
-
 Future<PersonalHeat> loadPersonalHeat(
   ApiClient api, {
   List<cm.Run> localRuns = const [],
@@ -58,11 +51,17 @@ Future<PersonalHeat> loadPersonalHeat(
   final local = tracks.length;
   final paths = <String>[];
   if (api.userId != null) {
-    for (final r in await api.getRuns(limit: personalHeatMaxTracks)) {
-      if (local + paths.length >= personalHeatMaxTracks) break;
-      if (localIds.contains(r.id)) continue;
-      final url = r.metadata?['track_url'] as String?;
-      if (url != null && url.isNotEmpty) paths.add(url);
+    try {
+      for (final r in await api.getRuns(limit: personalHeatMaxTracks)) {
+        if (local + paths.length >= personalHeatMaxTracks) break;
+        if (localIds.contains(r.id)) continue;
+        final url = r.metadata?['track_url'] as String?;
+        if (url != null && url.isNotEmpty) paths.add(url);
+      }
+    } catch (e) {
+      // L4: the device's own tracks still draw when the synced list fails.
+      if (local == 0) rethrow;
+      debugPrint('personal heat: runs read failed: ${safeErrorLabel(e)}');
     }
   }
   var cursor = 0;

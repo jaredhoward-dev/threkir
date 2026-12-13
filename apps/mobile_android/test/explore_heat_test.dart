@@ -300,6 +300,33 @@ void main() {
     expect(api.runReads, 0);
   });
 
+  testWidgets("signed in with a run on this device, a failed read of the "
+      "synced runs still draws the device's own", (tester) async {
+    final api = _Api(failRuns: true);
+    final local = cm.Run(
+      id: 'local-1',
+      startedAt: DateTime.utc(2026, 6, 1),
+      duration: const Duration(minutes: 30),
+      distanceMetres: 5000,
+      track: const [
+        cm.Waypoint(lat: 20, lng: 0),
+        cm.Waypoint(lat: 20.001, lng: 0.001),
+      ],
+      source: cm.RunSource.app,
+    );
+    await _pump(tester, api, runStore: _Store([local]));
+    await _settle(tester, find.byKey(_popular), "everyone's heat");
+    await _openFilters(tester);
+    await tester.ensureVisible(find.byKey(_sourceMine));
+    await tester.tap(find.byKey(_sourceMine));
+    await tester.pumpAndSettle();
+    Navigator.of(tester.element(find.byKey(_sourceMine))).pop();
+    await tester.pumpAndSettle();
+    expect(find.byKey(_mine), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-heat-mine-summary')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-heat-mine-failed')), findsNothing);
+  });
+
   testWidgets('the Clubs switch draws the club pins of the view',
       (tester) async {
     final api = _Api();

@@ -375,7 +375,7 @@ Color mapDraftLine({required bool darkBasemap}) =>
 Color mapOverlapLine({required bool darkBasemap}) =>
     darkBasemap ? const Color(0xFFC084FC) : const Color(0xFF7E22CE);
 
-/// The previewed route on the routes heatmap. Twin of web's `mapHoverLine`.
+/// A previewed route's line. Twin of web's `mapHoverLine`.
 Color mapHoverLine({required bool darkBasemap}) =>
     darkBasemap ? const Color(0xFF22D3EE) : const Color(0xFF0E7490);
 

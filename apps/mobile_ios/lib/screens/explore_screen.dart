@@ -42,7 +42,6 @@ import '../l10n/list_format.dart';
 import '../official_distance.dart';
 import '../park_collections.dart' show tickedParkIds;
 import '../park_courses.dart' show regionName;
-import '../personal_heat.dart' show localHeatTracks;
 import '../preferences.dart';
 import '../park_map.dart'
     show ParkMapPoint, coursePreviewExtent, parkMarkerPoint, parseCoursePreview;
@@ -602,7 +601,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   /// "Where you've run" needs runs of the reader's own: a session, or a
   /// track recorded on this device. Without either, Heat is everyone's.
-  bool get _mineOffered => _signedIn || localHeatTracks(_localRuns).isNotEmpty;
+  bool get _mineOffered =>
+      _signedIn || _localRuns.any((r) => cm.trackLine(r.track).length >= 2);
 
   HeatSource get _heatSource => _facets.heat == HeatSource.mine && _mineOffered
       ? HeatSource.mine
@@ -1548,9 +1548,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
           _layers.contains(MapLayerId.events)) {
         _askNearest();
       }
+      final asked = parkSearchTerms(_query);
       if (_layers.contains(MapLayerId.routes)) {
         for (final h in _nearest) {
-          if (h.layer != 'routes') continue;
+          if (h.layer != 'routes' || !_named(asked, h.name)) continue;
           nearest(l10n.exploreNearestRoute, h.name, h.distanceM, MapLayerId.routes,
               () {
             final item = ExploreRouteItem(cm.DiscoverableRoutePin(
@@ -1570,7 +1571,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       }
       if (_layers.contains(MapLayerId.races)) {
         for (final h in _nearest) {
-          if (h.layer != 'races') continue;
+          if (h.layer != 'races' || !_named(asked, h.name)) continue;
           nearest(l10n.exploreNearestRace, h.name, h.distanceM, MapLayerId.races,
               () {
             final item = ExploreRaceItem(cm.UpcomingRacePin(
@@ -1589,7 +1590,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         // The club's public point, which is where its Events pin sits; moving
         // there loads the pin.
         for (final h in _nearest) {
-          if (h.layer != 'events') continue;
+          if (h.layer != 'events' || !_named(asked, h.name)) continue;
           nearest(l10n.exploreNearestEvent, h.name, h.distanceM,
               MapLayerId.events,
               () => _moveTo(LatLngPoint(h.lat, h.lng), _pickZoom));

@@ -64,7 +64,6 @@ class MapBrowsePage extends StatelessWidget {
     this.leading,
     this.appBar,
     this.overlays = const [],
-    this.controls = const [],
     this.attribution,
     this.bottomClearance = 0,
     this.searchKey,
@@ -104,8 +103,6 @@ class MapBrowsePage extends StatelessWidget {
   /// Laid over the map under the search bar.
   final List<Widget> overlays;
 
-  /// More buttons for the end-edge stack, above locate and zoom.
-  final List<Widget> controls;
   final Widget? attribution;
   final double bottomClearance;
   final Key? searchKey;
@@ -173,7 +170,6 @@ class MapBrowsePage extends StatelessWidget {
               padding: const EdgeInsets.only(top: 64), child: overlay),
       ],
       controls: [
-        ...controls,
         MapRoundButton(
           key: locateKey,
           icon: Icons.my_location,

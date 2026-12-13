@@ -86,8 +86,8 @@ bool shouldShowRoutesLoadMore({
 ///
 /// Mine is the route library, imported and synced routes plus the ones the
 /// runner saved, kept a list because people know their own routes by name.
-/// Explore routes is public routes on a map, with the discovery maps on it,
-/// and Explore segments the segment catalogue on a map; the catalogue was a
+/// Explore routes is the Explore map with its layers, and Segments the
+/// segment catalogue as a list whose Map opens that map; the catalogue was a
 /// Fitness tab of its own until then. Each view keeps its own controls and
 /// state while another is showing, and only Mine has a primary action (Build,
 /// or Import with no api client).
