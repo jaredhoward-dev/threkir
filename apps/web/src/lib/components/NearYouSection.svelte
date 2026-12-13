@@ -1,18 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
-	import type { MessageKey } from '#lib/i18n/messages.ts';
+	import { m } from '#lib/i18n/store.svelte.ts';
 	import { fetchHappeningNear, type HappeningNearRow } from '#lib/core/data.ts';
-	import {
-		nearYouHref,
-		nearYouMetaParts,
-		nearYouStartZone,
-		pickNearYouRows,
-		type NearYouKind,
-		type NearYouMetaPart,
-	} from '#lib/explore/near_you.ts';
+	import { nearYouHref, pickNearYouRows, type NearYouKind } from '#lib/explore/near_you.ts';
+	import { NEAR_YOU_KIND_ICON, nearYouMetaLine } from '#lib/explore/near_you_text.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, opensOn, quietFix, type MapOpening } from '#lib/routes/map_view_memory.ts';
-	import { fmtCompactDistance, formatDistance } from '#lib/format/units.svelte.ts';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from './SkeletonBlock.svelte';
 	import ListCard from './ListCard.svelte';
@@ -51,21 +43,6 @@
 				? m('nearYou.nearLastMap')
 				: m('nearYou.nearHere'),
 	);
-
-	const KIND_ICON: Record<NearYouKind, string> = {
-		event: 'event',
-		club: 'groups',
-		race: 'flag',
-		park_course: 'park',
-		route: 'route',
-	};
-	const KIND_LABEL: Record<NearYouKind, MessageKey> = {
-		event: 'nearYou.kindEvent',
-		club: 'nearYou.kindClub',
-		race: 'nearYou.kindRace',
-		park_course: 'nearYou.kindParkCourse',
-		route: 'nearYou.kindRoute',
-	};
 
 	async function load() {
 		const at = center;
@@ -158,47 +135,6 @@
 			placeError = m('discover.nearNoMatch');
 		} finally {
 			looking = false;
-		}
-	}
-
-	function partText(part: NearYouMetaPart): string {
-		const locale = currentLocale();
-		switch (part.type) {
-			case 'kind':
-				return m(KIND_LABEL[part.kind]);
-			case 'club_name':
-				return part.name;
-			case 'starts':
-				return new Intl.DateTimeFormat(locale, {
-					weekday: 'short',
-					hour: 'numeric',
-					minute: '2-digit',
-					timeZone: nearYouStartZone(part.timeZone),
-				}).format(new Date(part.at));
-			case 'members':
-				return m('socialClubs.memberCount', { n: part.count });
-			case 'race_date':
-				return new Intl.DateTimeFormat(locale, {
-					day: 'numeric',
-					month: 'short',
-					year: 'numeric',
-					timeZone: 'UTC',
-				}).format(new Date(`${part.date}T00:00:00Z`));
-			case 'length':
-				return formatDistance(part.metres);
-			case 'any_time':
-				return m('nearYou.anyTime');
-			case 'away':
-				return m('discover.distanceAway', { distance: fmtCompactDistance(part.metres) });
-		}
-	}
-
-	function metaLine(row: HappeningNearRow): string {
-		try {
-			return nearYouMetaParts(row).map(partText).join(' · ');
-		} catch (e) {
-			console.warn('[near-you] meta line failed', e);
-			return '';
 		}
 	}
 </script>
@@ -300,9 +236,9 @@
 			{#each shown as row (`${row.kind}:${row.id}`)}
 				{@const kind = row.kind as NearYouKind}
 				<li data-testid="near-you-row" data-kind={row.kind}>
-					<ListCard href={nearYouHref(row)} title={row.name ?? ''} subtitle={metaLine(row)} chevron dense>
+					<ListCard href={nearYouHref(row)} title={row.name ?? ''} subtitle={nearYouMetaLine(row)} chevron dense>
 						{#snippet leading()}
-							<span class="material-symbols near-you-icon" aria-hidden="true">{KIND_ICON[kind]}</span>
+							<span class="material-symbols near-you-icon" aria-hidden="true">{NEAR_YOU_KIND_ICON[kind]}</span>
 							{#if kind === 'event'}<span class="visually-hidden">{m('nearYou.kindEvent')}</span>{/if}
 						{/snippet}
 					</ListCard>
