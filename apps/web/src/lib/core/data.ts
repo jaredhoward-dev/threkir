@@ -10745,29 +10745,6 @@ export async function fetchHappeningNear(at: { lat: number; lng: number }): Prom
 			r.details && typeof r.details === 'object' && !Array.isArray(r.details) ? { ...r.details } : {};
 		rows.push({ ...r, details });
 	}
-	const parkIds = [
-		...new Set(
-			rows
-				.filter((r) => r.kind === 'park_course')
-				.map((r) => r.details.park_id)
-				.filter((id): id is string => typeof id === 'string'),
-		),
-	];
-	if (parkIds.length > 0) {
-		const { data: parks, error: parksError } = await supabase
-			.from(TABLES.parks)
-			.select('id, region_code')
-			.in('id', parkIds);
-		if (parksError) {
-			console.warn('fetchHappeningNear: park regions failed', parksError);
-		} else {
-			const regions = new Map((parks ?? []).map((p) => [p.id, p.region_code]));
-			for (const r of rows) {
-				const region = typeof r.details.park_id === 'string' ? regions.get(r.details.park_id) : undefined;
-				if (r.kind === 'park_course' && region) r.details.park_region_code = region;
-			}
-		}
-	}
 	return rows;
 }
 
