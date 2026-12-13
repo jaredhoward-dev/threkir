@@ -77,4 +77,10 @@ void main() {
     expect(_ids(pickNearYouRows([_fallback, _row('route', 'route1', 10)])),
         ['route1']);
   });
+
+  test('a limit of zero or less gives nothing', () {
+    final rows = [_row('route', 'route1', 10), _row('club', 'club1', 20)];
+    expect(pickNearYouRows(rows, limit: 0), isEmpty);
+    expect(pickNearYouRows(rows, limit: -1), isEmpty);
+  });
 }
