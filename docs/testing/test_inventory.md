@@ -3427,9 +3427,9 @@ The segments view as a list ([decisions § 2967](../architecture/decisions.md)).
 
 The Near you section ([decisions § 2974](../architecture/decisions.md)). The Dart files below are mirrored byte for byte under `apps/mobile_ios/test/`.
 
-### `apps/web/src/lib/explore/near_you.test.ts` — 21 tests
+### `apps/web/src/lib/explore/near_you.test.ts` — 26 tests
 
-The web half of the `near_you` parity pair; the nine `pickThisWeekNearYou` cases are listed in the section below. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
+The web half of the `near_you` parity pair; the fourteen `pickThisWeekNearYou` cases are listed in the section below. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
 
 ### `apps/web/src/lib/explore/near_you_narrow.test.ts` — 5 tests
 
@@ -3439,9 +3439,9 @@ The read boundary of `fetchHappeningNear` (`narrowHappeningNearRows` in `near_yo
 
 `HappeningNearRow.fromRow`: a full row; a `fallback` kind with no `fallback` field is a fallback; the `fallback` field alone marks one; an absent field on a real kind is not; a null name reads as empty; a non-string or unparseable `starts_at` reads as null; a non-map `details` reads as empty; integer `distance_m` and `search_radius_m` widen to doubles; a fallback row's nulls are kept.
 
-### `apps/mobile_android/test/near_you_test.dart` — 18 tests
+### `apps/mobile_android/test/near_you_test.dart` — 21 tests
 
-The Dart half: the same eight `pickNearYouRows` cases, then ten in the group `pickThisWeekNearYou`, listed in the section below.
+The Dart half: the same eight `pickNearYouRows` cases, then thirteen in the group `pickThisWeekNearYou`, listed in the section below.
 
 ### `apps/mobile_android/test/near_you_section_test.dart` — 15 tests
 
@@ -3473,17 +3473,17 @@ The Social feed: a runner who follows nobody gets the empty-state block (heading
 
 The one Home row for a runner with runs ([decisions § 2975](../architecture/decisions.md)), the `event` report kind ([§ 2976](../architecture/decisions.md)) and the bounded control stack ([§ 2977](../architecture/decisions.md)). The Dart files below are mirrored byte for byte under `apps/mobile_ios/test/`. Not run when this was written, so their counts are declarations only: `report_event_test.sql` and the two Playwright specs, which need the local stack.
 
-**The `pickThisWeekNearYou` cases in `near_you.test.ts`.** Nine of the file's 21, each mirrored in Dart: empty input gives null; an event in 3 days is picked; an event exactly 7 days out is not (one at 7 days less a millisecond is); a past event is not (one starting at `now` is); an event of a club the runner is in is skipped for the next candidate; a race on today's UTC date is picked and one 7 days out is not (day +6 is, yesterday is not); an event and a race on the same instant gives the event, then the lower id; a park course, a route, a club and a fallback row never qualify; a row with an unparseable date is skipped (an event with a bad `starts_at`, a `race_date` carrying a time, an impossible date, a number).
+**The `pickThisWeekNearYou` cases in `near_you.test.ts`.** Fourteen of the file's 26. Thirteen are mirrored in Dart: empty input gives null; an event in 3 days is picked; an event exactly 7 days out is not (one at 7 days less a millisecond is); a past event is not; an event of a club the runner is in is skipped for the next candidate; a race on today's UTC date is picked and one 7 days out is not (day +6 is, yesterday is not); an event and a race on the same instant gives the event; the earliest wins, then the id by code unit; a park course, a route, a club and a fallback row never qualify; a row with an unparseable date is skipped (an event with a bad `starts_at`, a `race_date` carrying a time, an impossible date, a number); a race dated a day the calendar does not have is skipped (31 February, 29 February in a common year, 32 December) while 29 February in a leap year is picked; nothing qualifying gives null; and the race window is on UTC dates, not local ones. One is web-only as a case of its own: an event starting exactly at `now` is picked.
 
-**The `pickThisWeekNearYou` group in `near_you_test.dart`.** Ten of the file's 18: the nine above, and one Dart-only case, "the earliest wins, then the id by code unit", which web asserts inside its event-and-race tie case.
+**The `pickThisWeekNearYou` group in `near_you_test.dart`.** Thirteen of the file's 21, the thirteen mirrored cases above; the event starting at `now` is asserted inside the past-event case, and the UTC-window case also runs the same instant on a local clock.
 
-### `apps/web/src/lib/routes/map_view_memory.test.ts` — 10 tests
+### `apps/web/src/lib/routes/map_view_memory.test.ts` — 11 tests
 
-Three added for `knownPlace`, the one resolver of a place a page already knows: it gives the remembered view, then a granted fix; it never asks the browser without a grant and finds nothing with no remembered view either; and it leaves alone a place the reader has picked since.
+Four added. Three for `knownPlace`, the one resolver of a place a page already knows: it gives the remembered view, then a granted fix; it never asks the browser without a grant and finds nothing with no remembered view either; and it leaves alone a place the reader has picked since. One for `settledPlace`, the single place a caller that reads once ends on: the granted fix over the remembered view, else the view, else null, and no call to the browser without a grant.
 
 ### `apps/web/tests-e2e/dashboard/near-you-week.spec.ts` — 3 tests
 
-The row on the dashboard of an account with runs: a remembered map view shows one row linking to the event of a club the runner is not in; with no remembered view and no location permission there is no row, no read and no location call; an event of a club the runner is a member of is not the row.
+The row on the dashboard of an account with runs: a remembered map view shows one row linking to the event of a club the runner is not in, after exactly one `happening_near` read; with no remembered view and no location permission there is no row, no read and no location call; an event of a club the runner is a member of is not the row.
 
 ### `apps/mobile_android/test/near_you_this_week_test.dart` — 13 tests
 
@@ -3513,4 +3513,4 @@ One added: the `event` target renders its own title.
 
 `LiveRunMap` alone, group "LiveRunMap control stack between the top overlay and its seat": a lift taller than the map leaves no control off the map; with plenty of room every control is in a column at the lifted seat; one control short, the heading-up toggle goes first; tighter, the zoom pair goes next and Re-centre stays; with no room for one 48 dp target nothing is drawn; the top overlay alone caps a stack that has no lift; a top overlay that draws nothing bounds the stack at 12 dp; with no lift and no top overlay the column is at its usual seat; and a host that gives neither bound keeps the row on a short map.
 
-**One case added to `run_screen_recording_flow_test.dart`** (82 tests, indexed above). In the group "RunScreen — timing by the lines (#1307)": on a small phone (320 x 568) at text scale 2, with the weak-GPS strip in the top overlay and first the race-to-start card and then the undo card as the lift, the control stack stays between the top overlay and its seat, whole or not at all.
+**One case added to `run_screen_recording_flow_test.dart`** (82 tests, indexed above). In the group "RunScreen — timing by the lines (#1307)": on a small phone (320 x 568) at text scale 2, with the weak-GPS strip in the top overlay and first the race-to-start card and then the undo card as the lift, the control stack stays between the top overlay and its seat, whole or not at all, and no layout exception is thrown (the race undo card's sentence and button wrap instead of overflowing).
