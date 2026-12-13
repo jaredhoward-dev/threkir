@@ -8,6 +8,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show PageHeader, SkeletonBlock;
 
 import '../lib/goals.dart';
+import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_food_store.dart';
 import '../lib/local_gym_store.dart';
@@ -67,6 +68,28 @@ class _HistoryApi extends ApiClient {
     profileFetches++;
     return null;
   }
+
+  @override
+  Future<List<HappeningNearRow>> fetchHappeningNear({
+    required double lat,
+    required double lng,
+    double? radiusM,
+  }) async =>
+      const [
+        HappeningNearRow(
+          kind: 'event',
+          id: 'e1',
+          name: 'Saturday long run along the river with coffee after',
+          distanceM: 1800,
+          details: {'club_name': 'Riverside Runners and Walkers'},
+        ),
+        HappeningNearRow(
+          kind: 'park_course',
+          id: 'p1',
+          name: 'Belle Isle loop',
+          distanceM: 2500,
+        ),
+      ];
 }
 
 class _PlanTraining extends TrainingService {
@@ -200,12 +223,14 @@ Future<void> _pump(
   ApiClient? api,
   TrainingService? training,
   VoidCallback? onLogLift,
+  Future<KnownPlace?> Function()? nearYouPlace,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: TodayScreen(
+        nearYouPlace: nearYouPlace,
         apiClient: api,
         training: training,
         runStore: s.runStore,
@@ -425,6 +450,72 @@ void main() {
       await pumpUntil(
           tester, () => find.text('Welcome!').evaluate().isNotEmpty,
           describe: 'the history probe to come back empty');
+      await pumpUntilStoreWritesSettle(tester);
+    });
+  });
+
+  group('Near you on the runless Home (#1596)', () {
+    testWidgets('sits under the welcome block and asks before it knows a place',
+        (tester) async {
+      final s = await _stores();
+      await _pump(tester, s, api: _HistoryApi());
+      await pumpUntil(
+          tester,
+          () => find
+              .byKey(const ValueKey('near-you-ask'))
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the Near you section to ask for a place');
+      expect(find.text('Welcome!'), findsOneWidget);
+      expect(find.byKey(const Key('dashboardWelcomeSetGoal')), findsOneWidget);
+      expect(
+          tester.getTopLeft(find.byKey(const ValueKey('near-you'))).dy,
+          greaterThan(tester.getTopLeft(find.text('Welcome!')).dy));
+      expect(find.byKey(const Key('dashboardWelcomeStart')), findsNothing,
+          reason: 'no host start here, and the section adds no Start of its '
+              'own');
+      await pumpUntilStoreWritesSettle(tester);
+    });
+
+    testWidgets('is not shown to a runner with runs', (tester) async {
+      final s = await _stores();
+      final api = _HistoryApi(runs: 1);
+      await _pump(tester, s,
+          api: api, nearYouPlace: () async => (lat: 37.5, lng: -77.5));
+      await pumpUntil(tester, () => api.profileFetches > 0,
+          describe: 'the mount-time loaders to finish');
+      expect(find.byKey(const ValueKey('near-you')), findsNothing);
+      await pumpUntilStoreWritesSettle(tester);
+    });
+
+    testWidgets('is not shown without a client to read with', (tester) async {
+      final s = await _stores();
+      await _pump(tester, s);
+      expect(find.text('Welcome!'), findsOneWidget);
+      expect(find.byKey(const ValueKey('near-you')), findsNothing);
+    });
+
+    testWidgets('fits a 320 dp phone at 1.5x text, rows and all',
+        (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.5;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final s = await _stores();
+      await _pump(tester, s,
+          api: _HistoryApi(),
+          nearYouPlace: () async => (lat: 37.5, lng: -77.5));
+      await pumpUntil(
+          tester,
+          () => find
+              .byKey(const ValueKey('near-you-row-event-e1'))
+              .evaluate()
+              .isNotEmpty,
+          describe: 'the Near you rows');
+      expect(find.byKey(const ValueKey('near-you-row-park_course-p1')),
+          findsOneWidget);
+      expect(tester.takeException(), isNull);
       await pumpUntilStoreWritesSettle(tester);
     });
   });

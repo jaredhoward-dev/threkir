@@ -6821,5 +6821,20 @@
   "parksEndsGetDirectionsTrail": "Itinéraire jusqu'au sentier",
   "parksWalkInFromCarPark": "Garez-vous sur le parking puis, depuis le début du sentier, marchez {distance} jusqu'au départ.",
   "parksWalkInFromTrail": "Depuis le début du sentier, marchez {distance} jusqu'au départ.",
-  "parksLegendWalkIn": "Marche jusqu'au départ"
+  "parksLegendWalkIn": "Marche jusqu'au départ",
+  "nearYouTitle": "Près de vous",
+  "nearYouSeeMap": "Voir la carte",
+  "nearYouNearPlace": "Près de {place}",
+  "nearYouNearHere": "Près de votre position",
+  "nearYouChange": "Modifier",
+  "nearYouAskBody": "Découvrez les sorties, clubs, épreuves et parcours près de vous. Votre position sert à la recherche et n'est pas enregistrée.",
+  "nearYouUseLocation": "Utiliser ma position",
+  "nearYouTypePlace": "Saisir un lieu",
+  "nearYouPlaceHint": "Ville ou village",
+  "nearYouPlaceNotFound": "Ce lieu est introuvable.",
+  "nearYouLocationUnavailable": "Impossible d'obtenir votre position.",
+  "nearYouRunAnyTime": "à courir quand vous voulez",
+  "nearYouError": "Impossible de charger ce qui se trouve près de vous.",
+  "nearYouFallbackBody": "Rien près de vous pour l'instant. Voici ce que vous pouvez rejoindre de partout.",
+  "nearYouStartClub": "Créer un club"
 }

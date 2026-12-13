@@ -1,0 +1,242 @@
+import 'dart:async';
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart' show Position;
+
+import '../lib/geocoding.dart' show GeocodedPlace;
+import '../lib/known_place.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/widgets/near_you_section.dart';
+
+class _Api extends ApiClient {
+  @override
+  String? get userId => 'u1';
+}
+
+HappeningNearRow _row(String kind, String id, double distanceM,
+        {Map<String, dynamic> details = const {}, DateTime? startsAt}) =>
+    HappeningNearRow(
+      kind: kind,
+      id: id,
+      name: 'Name $id',
+      distanceM: distanceM,
+      details: details,
+      startsAt: startsAt,
+    );
+
+Position _fix(double lat, double lng) => Position(
+      latitude: lat,
+      longitude: lng,
+      timestamp: DateTime.utc(2026, 12, 13),
+      accuracy: 5,
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+
+Future<void> _pump(
+  WidgetTester tester, {
+  KnownPlace? place = (lat: 37.5, lng: -77.5),
+  required Future<List<HappeningNearRow>> Function(KnownPlace) fetch,
+  Future<Position> Function()? locate,
+  Future<GeocodedPlace?> Function(String)? geocoder,
+}) async {
+  await tester.pumpWidget(MaterialApp(
+    localizationsDelegates: AppLocalizations.localizationsDelegates,
+    supportedLocales: AppLocalizations.supportedLocales,
+    home: Scaffold(
+      body: SingleChildScrollView(
+        child: NearYouSection(
+          api: _Api(),
+          knownPlace: () async => place,
+          locate: locate ?? () async => throw StateError('no fix'),
+          geocoder: geocoder,
+          fetch: fetch,
+        ),
+      ),
+    ),
+  ));
+  await tester.pump();
+  await tester.pump();
+}
+
+void main() {
+  testWidgets('with no known place it asks, and never reads', (tester) async {
+    var reads = 0;
+    await _pump(tester, place: null, fetch: (_) async {
+      reads++;
+      return const [];
+    });
+    expect(find.byKey(const ValueKey('near-you')), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-ask')), findsOneWidget);
+    expect(
+        find.text('See runs, clubs, races and courses close to you. '
+            'Your location is used to look and is not saved.'),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-use-location')), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-type-place')), findsOneWidget);
+    expect(reads, 0);
+  });
+
+  testWidgets('Use my location reads around the fix', (tester) async {
+    final asked = <KnownPlace>[];
+    await _pump(
+      tester,
+      place: null,
+      locate: () async => _fix(51.5, -0.1),
+      fetch: (p) async {
+        asked.add(p);
+        return [_row('route', 'r1', 1200, details: const {'distance_m': 5000})];
+      },
+    );
+    await tester.tap(find.byKey(const ValueKey('near-you-use-location')));
+    await tester.pump();
+    await tester.pump();
+    expect(asked.single, (lat: 51.5, lng: -0.1));
+    expect(find.byKey(const ValueKey('near-you-row-route-r1')), findsOneWidget);
+    expect(find.text('Near your location'), findsOneWidget);
+  });
+
+  testWidgets('a refused location says so and keeps the ask card',
+      (tester) async {
+    await _pump(tester, place: null, fetch: (_) async => const []);
+    await tester.tap(find.byKey(const ValueKey('near-you-use-location')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('near-you-ask')), findsOneWidget);
+    expect(find.text("Couldn't get your location."), findsOneWidget);
+  });
+
+  testWidgets('a typed place is looked up and named', (tester) async {
+    await _pump(
+      tester,
+      place: null,
+      geocoder: (q) async => GeocodedPlace(
+          name: 'Richmond', lng: -77.4, lat: 37.5, radiusM: 9000, placeType: null),
+      fetch: (_) async => [_row('club', 'c1', 800)],
+    );
+    await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
+    await tester.pump();
+    await tester.enterText(
+        find.byKey(const ValueKey('near-you-place-field')), 'richmond');
+    await tester.tap(find.byKey(const ValueKey('near-you-place-submit')));
+    await tester.pump();
+    await tester.pump();
+    expect(find.text('Near Richmond'), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-row-club-c1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsNothing);
+  });
+
+  testWidgets('a place nobody can find says so and keeps the field',
+      (tester) async {
+    await _pump(tester,
+        place: null, geocoder: (_) async => null, fetch: (_) async => const []);
+    await tester.tap(find.byKey(const ValueKey('near-you-type-place')));
+    await tester.pump();
+    await tester.enterText(
+        find.byKey(const ValueKey('near-you-place-field')), 'zzzz');
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pump();
+    await tester.pump();
+    expect(find.text("Couldn't find that place."), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsOneWidget);
+  });
+
+  testWidgets('Change opens the place field over the rows', (tester) async {
+    await _pump(tester, fetch: (_) async => [_row('route', 'r1', 10)]);
+    await tester.tap(find.byKey(const ValueKey('near-you-change')));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('near-you-place-field')), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-row-route-r1')), findsOneWidget);
+  });
+
+  testWidgets('rows come one per kind in order, each with its meta line',
+      (tester) async {
+    await _pump(tester, fetch: (_) async => [
+          _row('route', 'r1', 1500, details: const {'distance_m': 8000}),
+          _row('park_course', 'p1', 2500),
+          _row('race', 'x1', 12000,
+              details: const {'race_date': '2027-03-06', 'distance_m': 10000}),
+          _row('club', 'c1', 900, details: const {'member_count': 12}),
+          _row('event', 'e1', 900,
+              startsAt: DateTime.utc(2026, 12, 19, 13),
+              details: const {
+                'club_name': 'Riverside Runners',
+                'timezone': 'America/New_York',
+              }),
+          _row('event', 'e2', 100),
+        ]);
+    final keys = [
+      'near-you-row-event-e1',
+      'near-you-row-club-c1',
+      'near-you-row-race-x1',
+      'near-you-row-park_course-p1',
+      'near-you-row-route-r1',
+    ];
+    double? last;
+    for (final k in keys) {
+      final y = tester.getTopLeft(find.byKey(ValueKey(k))).dy;
+      if (last != null) expect(y, greaterThan(last), reason: k);
+      last = y;
+    }
+    expect(find.byKey(const ValueKey('near-you-row-event-e2')), findsNothing);
+    expect(find.text('Riverside Runners · Sat 8:00 AM · 0.9 km away'),
+        findsOneWidget);
+    expect(find.text('Club · 12 members · 0.9 km away'), findsOneWidget);
+    expect(find.text('Race · Mar 6, 2027 · 10 km · 12 km away'), findsOneWidget);
+    expect(
+        find.text('Park course · run any time · 2.5 km away'), findsOneWidget);
+    expect(find.text('Route · 8 km · 1.5 km away'), findsOneWidget);
+    expect(find.byIcon(Icons.event), findsOneWidget);
+    expect(find.byIcon(Icons.groups), findsOneWidget);
+    expect(find.byIcon(Icons.flag), findsOneWidget);
+    expect(find.byIcon(Icons.park), findsOneWidget);
+    expect(find.byIcon(Icons.route), findsOneWidget);
+  });
+
+  testWidgets('a failed read shows the error, and Retry reads again',
+      (tester) async {
+    var reads = 0;
+    await _pump(tester, fetch: (_) async {
+      if (reads++ == 0) throw Exception('offline');
+      return [_row('route', 'r1', 10)];
+    });
+    expect(find.byKey(const ValueKey('near-you-error')), findsOneWidget);
+    expect(find.byKey(const ValueKey('near-you-loading')), findsNothing);
+    await tester.tap(find.text('Retry'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('near-you-error')), findsNothing);
+    expect(find.byKey(const ValueKey('near-you-row-route-r1')), findsOneWidget);
+  });
+
+  testWidgets('a read that never answers ends in the error state',
+      (tester) async {
+    await _pump(tester,
+        fetch: (_) => Completer<List<HappeningNearRow>>().future);
+    expect(find.byKey(const ValueKey('near-you-loading')), findsOneWidget);
+    await tester.pump(const Duration(seconds: 21));
+    expect(find.byKey(const ValueKey('near-you-error')), findsOneWidget);
+  });
+
+  testWidgets('the fallback row shows what can be joined from anywhere',
+      (tester) async {
+    await _pump(tester,
+        fetch: (_) async =>
+            const [HappeningNearRow(kind: 'fallback', fallback: true)]);
+    expect(find.byKey(const ValueKey('near-you-fallback')), findsOneWidget);
+    expect(
+        find.text('Nothing near you yet. '
+            'Here is what you can join from anywhere.'),
+        findsOneWidget);
+    expect(find.text('Challenges'), findsOneWidget);
+    expect(find.text('Start a club'), findsOneWidget);
+    expect(find.text('Add a race'), findsOneWidget);
+  });
+}

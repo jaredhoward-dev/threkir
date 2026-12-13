@@ -2902,6 +2902,33 @@ class ApiClient {
     }
   }
 
+  /// What is happening around a point, for the Near you section (issue
+  /// #1596, decisions § 2902): club events, clubs, races, park courses and
+  /// routes in the RPC's order, or one `fallback` row when nothing is within
+  /// the widened radius. A null [radiusM] takes the RPC's default. Mirror of
+  /// the web `fetchHappeningNear`. Throws on a failed read.
+  Future<List<HappeningNearRow>> fetchHappeningNear({
+    required double lat,
+    required double lng,
+    double? radiusM,
+  }) async {
+    try {
+      final data = await _client.rpc('happening_near', params: {
+        'p_lat': lat,
+        'p_lng': lng,
+        'p_radius_m': radiusM,
+      });
+      if (data is! List) return const [];
+      return data
+          .map<HappeningNearRow>(
+              (row) => HappeningNearRow.fromRow(row as Map<String, dynamic>))
+          .toList();
+    } catch (e) {
+      debugPrint('fetchHappeningNear failed: ${safeErrorLabel(e)}');
+      rethrow;
+    }
+  }
+
   /// Public clubs inside the viewport bbox for the discovery map's club
   /// layer. Mirror of the web `fetchClubsInBbox`. Throws on a failed read.
   Future<List<ClubPin>> fetchClubsInBbox({

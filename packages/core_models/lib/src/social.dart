@@ -782,6 +782,57 @@ class ExploreNearestHit {
   });
 }
 
+/// One row of `happening_near` (migration 20280130100000, decisions § 2902):
+/// something with a public location around a point. [kind] is `event`,
+/// `club`, `race`, `park_course` or `route`, or `fallback` for the single row
+/// that says nothing is within the widened radius. [details] is the RPC's
+/// per-kind jsonb.
+class HappeningNearRow {
+  final String kind;
+  final String? id;
+  final String name;
+  final double? lat;
+  final double? lng;
+  final double? distanceM;
+  final DateTime? startsAt;
+  final Map<String, dynamic> details;
+  final double? searchRadiusM;
+  final bool widened;
+  final bool fallback;
+
+  const HappeningNearRow({
+    required this.kind,
+    this.id,
+    this.name = '',
+    this.lat,
+    this.lng,
+    this.distanceM,
+    this.startsAt,
+    this.details = const {},
+    this.searchRadiusM,
+    this.widened = false,
+    this.fallback = false,
+  });
+
+  factory HappeningNearRow.fromRow(Map<String, dynamic> row) {
+    final details = row['details'];
+    final startsAt = row['starts_at'];
+    return HappeningNearRow(
+      kind: row['kind'] as String,
+      id: row['id'] as String?,
+      name: (row['name'] as String?) ?? '',
+      lat: (row['lat'] as num?)?.toDouble(),
+      lng: (row['lng'] as num?)?.toDouble(),
+      distanceM: (row['distance_m'] as num?)?.toDouble(),
+      startsAt: startsAt is String ? DateTime.tryParse(startsAt) : null,
+      details: details is Map ? details.cast<String, dynamic>() : const {},
+      searchRadiusM: (row['search_radius_m'] as num?)?.toDouble(),
+      widened: row['widened'] == true,
+      fallback: row['fallback'] == true || row['kind'] == 'fallback',
+    );
+  }
+}
+
 /// A safety contact the owner added (decisions §131). Mobile mirror of the
 /// web `SafetyContact` interface. Carries only the owner-readable columns the
 /// settings list shows — never `confirm_token` (the email-link capability) or

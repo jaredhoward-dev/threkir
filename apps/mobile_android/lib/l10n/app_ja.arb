@@ -6821,5 +6821,20 @@
   "parksEndsGetDirectionsTrail": "トレイル入口への行き方",
   "parksWalkInFromCarPark": "駐車場に車を停めて、トレイルの入口から{distance}歩くとスタートです。",
   "parksWalkInFromTrail": "トレイルの入口から{distance}歩くとスタートです。",
-  "parksLegendWalkIn": "スタートまで歩く道"
+  "parksLegendWalkIn": "スタートまで歩く道",
+  "nearYouTitle": "近くの情報",
+  "nearYouSeeMap": "地図を見る",
+  "nearYouNearPlace": "{place}の近く",
+  "nearYouNearHere": "現在地の近く",
+  "nearYouChange": "変更",
+  "nearYouAskBody": "近くのラン、クラブ、レース、コースを表示します。位置情報は検索にのみ使用され、保存されません。",
+  "nearYouUseLocation": "現在地を使用",
+  "nearYouTypePlace": "場所を入力",
+  "nearYouPlaceHint": "市区町村",
+  "nearYouPlaceNotFound": "その場所は見つかりませんでした。",
+  "nearYouLocationUnavailable": "現在地を取得できませんでした。",
+  "nearYouRunAnyTime": "いつでも走れる",
+  "nearYouError": "近くの情報を読み込めませんでした。",
+  "nearYouFallbackBody": "近くにはまだ何もありません。どこからでも参加できるものはこちらです。",
+  "nearYouStartClub": "クラブを作る"
 }
