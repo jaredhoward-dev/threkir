@@ -25610,6 +25610,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nearYouRunAnyTime => 'corre cuando quieras';
 
   @override
+  String get nearYouThisWeekTitle => 'Esta semana cerca de ti';
+
+  @override
   String get nearYouError => 'No se pudo cargar lo que hay cerca de ti.';
 
   @override

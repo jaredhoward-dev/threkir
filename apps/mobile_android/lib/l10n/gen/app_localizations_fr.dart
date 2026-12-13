@@ -25679,6 +25679,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nearYouRunAnyTime => 'à courir quand vous voulez';
 
   @override
+  String get nearYouThisWeekTitle => 'Cette semaine près de vous';
+
+  @override
   String get nearYouError =>
       'Impossible de charger ce qui se trouve près de vous.';
 

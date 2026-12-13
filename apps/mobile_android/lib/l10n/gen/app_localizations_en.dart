@@ -25326,6 +25326,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nearYouRunAnyTime => 'run any time';
 
   @override
+  String get nearYouThisWeekTitle => 'This week near you';
+
+  @override
   String get nearYouError => 'Couldn\'t load what is near you.';
 
   @override

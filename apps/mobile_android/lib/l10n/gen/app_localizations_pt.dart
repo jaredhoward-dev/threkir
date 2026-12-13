@@ -25631,6 +25631,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get nearYouRunAnyTime => 'corra quando quiser';
 
   @override
+  String get nearYouThisWeekTitle => 'Esta semana perto de si';
+
+  @override
   String get nearYouError => 'Não foi possível carregar o que há perto de si.';
 
   @override
@@ -51242,6 +51245,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get nearYouRunAnyTime => 'corra quando quiser';
+
+  @override
+  String get nearYouThisWeekTitle => 'Esta semana perto de você';
 
   @override
   String get nearYouError =>
