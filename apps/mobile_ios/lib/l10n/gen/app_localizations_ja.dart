@@ -23784,6 +23784,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nearYouTitle => '近くの情報';
 
   @override
+  String get nearYouWeekTitle => '今週の近くの情報';
+
+  @override
   String get nearYouSeeMap => '地図を見る';
 
   @override

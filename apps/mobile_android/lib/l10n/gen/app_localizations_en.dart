@@ -25272,6 +25272,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nearYouTitle => 'Near you';
 
   @override
+  String get nearYouWeekTitle => 'This week near you';
+
+  @override
   String get nearYouSeeMap => 'See the map';
 
   @override

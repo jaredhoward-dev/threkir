@@ -566,6 +566,7 @@ export const en = {
 	"dash.firstRunGymHintLink": "Log a gym session",
 	"dash.firstRunGymHintSuffix": ".",
 	"nearYou.title": "Near you",
+	"nearYou.weekTitle": "This week near you",
 	"nearYou.seeMap": "See the map",
 	"nearYou.nearPlace": "Near {place}",
 	"nearYou.nearHere": "Near your location",

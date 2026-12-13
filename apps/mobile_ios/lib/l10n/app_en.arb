@@ -32843,6 +32843,10 @@
   "@nearYouTitle": {
     "description": "Heading of the Near you section on a new runner's Home and the Social feed's no-follows state: events, clubs, races, park courses and routes close to the runner. Web twin nearYou.title"
   },
+  "nearYouWeekTitle": "This week near you",
+  "@nearYouWeekTitle": {
+    "description": "Heading of the one self-hiding row on an established runner's Home: the single club event or race close to the runner in the next seven days. Web twin nearYou.weekTitle"
+  },
   "nearYouSeeMap": "See the map",
   "@nearYouSeeMap": {
     "description": "Near you section header action that opens the Explore map. Web twin nearYou.seeMap"
