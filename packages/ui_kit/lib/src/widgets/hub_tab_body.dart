@@ -3,7 +3,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart' show RenderProxyBox, ScrollDirection;
 
 import '../motion.dart';
-import '../theme/spacing.dart';
 import 'app_menu.dart';
 import 'filter_bar.dart';
 import 'pushed_page.dart';
@@ -63,9 +62,9 @@ class PrimaryAction {
 }
 
 /// One entry in a tab's overflow menu: an action people take now and then,
-/// which would otherwise hold the FAB or a slot in the control row. A tab
-/// with a single one shows it as a labelled button under its controls
-/// instead of behind a ⋮ ([fitsAsLabelledButtons]).
+/// which would otherwise hold the FAB or a slot in the control row. Even a
+/// single one goes behind the ⋮, so every tab offers its occasional
+/// actions in the same place (decisions § 2959).
 @immutable
 class HubMenuItem {
   const HubMenuItem({
@@ -626,22 +625,9 @@ class _HubTabBodyState extends State<HubTabBody>
   }
 
   /// What goes behind the hub's ⋮: nothing while rows are selected, as the
-  /// primary action hides, nor when the entries show as buttons.
-  /// Whether this tab's menu shows as labelled buttons under its controls:
-  /// a single entry whose label fits a button on one line, and
-  /// never over a map, whose row lies on the map rather than above it.
-  bool get _menuAsButtons =>
-      !widget.collapsesHubTitle &&
-      labelledButtonsFit(
-        context,
-        [for (final m in widget.menu) m.toAction()],
-        MediaQuery.sizeOf(context).width - 2 * AppInsets.gutter,
-      );
-
+  /// primary action hides.
   List<HubMenuItem> get _hubMenu =>
-      widget.selection == null && !_menuAsButtons
-          ? widget.menu
-          : const <HubMenuItem>[];
+      widget.selection == null ? widget.menu : const <HubMenuItem>[];
 
   /// The menu hides while rows are selected, as the primary action does.
   void _publishMenu(HubTabScope scope) {
@@ -690,25 +676,6 @@ class _HubTabBodyState extends State<HubTabBody>
           ),
         ),
       );
-
-  Widget? _controls() {
-    final row = _controlRow();
-    final menu = widget.menu;
-    if (!_menuAsButtons) return row;
-    final buttons = Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-          AppInsets.gutter, AppSpace.xs, AppInsets.gutter, AppSpace.xs),
-      child: LabelledActionButtons(
-        actions: [for (final m in menu) m.toAction()],
-      ),
-    );
-    if (row == null) return buttons;
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [row, buttons],
-    );
-  }
 
   Widget? _controlRow() {
     final filters = widget.filters;
@@ -976,7 +943,7 @@ class _HubTabBodyState extends State<HubTabBody>
     if (_scope != null) {
       final controls = selection != null
           ? _selectionRow(selection)
-          : switch (_controls()) {
+          : switch (_controlRow()) {
               final row? => _hidingControls(row),
               null => null,
             };
@@ -1035,7 +1002,7 @@ class _HubTabBodyState extends State<HubTabBody>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       PageHeader(title: widget.title),
-                      if (selection == null) ?_controls(),
+                      if (selection == null) ?_controlRow(),
                       ?widget.banner,
                     ],
                   ),

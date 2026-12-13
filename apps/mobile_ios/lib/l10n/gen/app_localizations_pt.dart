@@ -25555,6 +25555,10 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Caminhada até à partida';
+
+  @override
+  String get racesSubmitRaceDescription =>
+      'Uma prova que ainda não está na lista';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -51085,4 +51089,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksLegendWalkIn => 'Caminhada até a largada';
+
+  @override
+  String get racesSubmitRaceDescription =>
+      'Uma prova que ainda não está na lista';
 }

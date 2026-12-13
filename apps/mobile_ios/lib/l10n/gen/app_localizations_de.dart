@@ -25542,4 +25542,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Fußweg zum Start';
+
+  @override
+  String get racesSubmitRaceDescription => 'Ein Rennen, das hier noch fehlt';
 }

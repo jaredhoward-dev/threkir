@@ -32814,5 +32814,9 @@
   "parksLegendWalkIn": "Walk to the start",
   "@parksLegendWalkIn": {
     "description": "Map key entry for the dashed line a park course map draws from the car park or the trail's beginning to the start line."
+  },
+  "racesSubmitRaceDescription": "A race that is not listed here yet",
+  "@racesSubmitRaceDescription": {
+    "description": "Menu row description under Add a race on the Races & courses tab"
   }
 }

@@ -6765,5 +6765,6 @@
   "parksEndsGetDirectionsTrail": "Como chegar ao trilho",
   "parksWalkInFromCarPark": "Estacione no parque de estacionamento e, do início do trilho, caminhe {distance} por ele até à partida.",
   "parksWalkInFromTrail": "Do início do trilho, caminhe {distance} por ele até à partida.",
-  "parksLegendWalkIn": "Caminhada até à partida"
+  "parksLegendWalkIn": "Caminhada até à partida",
+  "racesSubmitRaceDescription": "Uma prova que ainda não está na lista"
 }

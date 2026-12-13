@@ -25253,4 +25253,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get parksLegendWalkIn => 'Walk to the start';
+
+  @override
+  String get racesSubmitRaceDescription => 'A race that is not listed here yet';
 }

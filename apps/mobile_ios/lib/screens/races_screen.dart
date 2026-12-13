@@ -289,13 +289,14 @@ class _RacesScreenState extends State<RacesScreen> {
     return HubTabBody(
       title: l.runSurfaceTabRacesCourses,
       // No primary action: "Add a race" contributes a listing, which few
-      // people do and nobody comes here to do, so it is a labelled button
-      // under the controls rather than the FAB (issue #1374 report 2, #1561).
+      // people do and nobody comes here to do, so it is in the menu rather
+      // than the FAB (issue #1374 report 2).
       actions: const [HelpButton(routes: ['/races'])],
       menu: [
         HubMenuItem(
           itemKey: const Key('racesMenuSubmit'),
           label: l.racesSubmitRace,
+          description: l.racesSubmitRaceDescription,
           icon: Icons.add,
           onSelected: _openSubmit,
         ),

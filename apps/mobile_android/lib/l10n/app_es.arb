@@ -6765,5 +6765,6 @@
   "parksEndsGetDirectionsTrail": "Cómo llegar al sendero",
   "parksWalkInFromCarPark": "Aparca en el aparcamiento y, desde el inicio del sendero, camina {distance} por él hasta la salida.",
   "parksWalkInFromTrail": "Desde el inicio del sendero, camina {distance} por él hasta la salida.",
-  "parksLegendWalkIn": "Camino a pie hasta la salida"
+  "parksLegendWalkIn": "Camino a pie hasta la salida",
+  "racesSubmitRaceDescription": "Una prueba que aún no aparece aquí"
 }
