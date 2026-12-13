@@ -17,7 +17,7 @@ import 'near_you_row.dart';
 
 /// Home's one "This week near you" row for a runner with runs (issue #1596):
 /// the soonest club event or race close by in the next seven days, skipping
-/// events of the runner's own clubs. It draws nothing until it has a row, and
+/// events of the clubs the runner is an active member of. It draws nothing until it has a row, and
 /// nothing when no place is known, a read fails or nothing qualifies, so
 /// Home never waits on it or carries its errors.
 class NearYouThisWeek extends StatefulWidget {
@@ -49,8 +49,9 @@ class NearYouThisWeek extends StatefulWidget {
   /// Test seam; production reads `happening_near`.
   final Future<List<HappeningNearRow>> Function(KnownPlace place)? fetch;
 
-  /// Test seam; production reads the runner's clubs through [social], and
-  /// only when the soonest thing nearby is a club event.
+  /// Test seam; production reads the runner's active memberships through
+  /// [social], and only when the soonest thing nearby is a club event. With
+  /// neither, an event is never shown.
   final Future<Set<String>> Function()? memberClubIds;
 
   final DateTime Function() now;
@@ -76,13 +77,12 @@ class _NearYouThisWeekState extends State<NearYouThisWeek>
     _load();
   }
 
-  Future<Set<String>> _clubIds() async {
+  /// The clubs the runner is an active member of, or null when nothing here
+  /// can read them.
+  Future<Set<String>?> _clubIds() async {
     final seam = widget.memberClubIds;
     if (seam != null) return seam();
-    final social = widget.social;
-    if (social == null) return const {};
-    final clubs = await social.fetchMyClubs();
-    return {for (final c in clubs) c.row.id};
+    return widget.social?.fetchMyActiveClubIds();
   }
 
   Future<void> _load() async {
@@ -98,7 +98,11 @@ class _NearYouThisWeekState extends State<NearYouThisWeek>
       var pick = pickThisWeekNearYou(rows, widget.now(), const {});
       if (pick?.kind == 'event') {
         final mine = await _clubIds().timeout(kBackendLoadTimeout);
-        pick = pickThisWeekNearYou(rows, widget.now(), mine);
+        // Without the runner's clubs the row could be one of their own
+        // club's events, which Home already shows.
+        pick = mine == null
+            ? null
+            : pickThisWeekNearYou(rows, widget.now(), mine);
       }
       if (mounted && pick != null) setState(() => _row = pick);
     } catch (e) {

@@ -15,6 +15,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/event_detail_screen.dart';
 import '../lib/screens/today_screen.dart';
+import '../lib/social_service.dart';
 import '../lib/widgets/near_you_this_week.dart';
 import 'pump_until.dart';
 import 'store_write_watch.dart';
@@ -43,6 +44,21 @@ HappeningNearRow _event(
         'club_name': 'Riverside Runners',
       },
     );
+
+/// A race dated today, by the UTC calendar the picker reads.
+HappeningNearRow _race(String id, String name) {
+  final today = DateTime.now().toUtc();
+  final date = '${today.year.toString().padLeft(4, '0')}-'
+      '${today.month.toString().padLeft(2, '0')}-'
+      '${today.day.toString().padLeft(2, '0')}';
+  return HappeningNearRow(
+    kind: 'race',
+    id: id,
+    name: name,
+    distanceM: 4000,
+    details: {'race_date': date, 'distance_m': 10000},
+  );
+}
 
 class _Api extends ApiClient {
   _Api({this.runs = 0, this.near = const []});
@@ -99,11 +115,44 @@ class _Api extends ApiClient {
   }
 }
 
+/// The runner's memberships by club id and status. The active-only read is
+/// the one the row may use: the every-status list counts a pending request
+/// as membership, which web does not.
+class _Social extends SocialService {
+  _Social([this.memberships = const {}]);
+
+  final Map<String, String> memberships;
+  int activeReads = 0;
+
+  @override
+  Future<Set<String>> fetchMyActiveClubIds() async {
+    activeReads++;
+    return {
+      for (final m in memberships.entries)
+        if (m.value == 'active') m.key,
+    };
+  }
+
+  @override
+  Future<List<ClubView>> fetchMyClubs() async =>
+      throw StateError('the row reads active memberships only');
+
+  @override
+  Future<EventView?> fetchNextRsvpedEvent(
+          {Duration window = const Duration(hours: 48)}) async =>
+      null;
+}
+
+/// With [social] the row reads memberships the production way; without it
+/// the [clubs] seam answers, defaulting to no clubs. [noClubsRead] leaves the
+/// row with neither.
 Future<void> _pumpRow(
   WidgetTester tester, {
   Future<SourcedPlace?> Function() place = _here,
   required Future<List<HappeningNearRow>> Function(KnownPlace) fetch,
   Future<Set<String>> Function()? clubs,
+  SocialService? social,
+  bool noClubsRead = false,
 }) async {
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -115,10 +164,13 @@ Future<void> _pumpRow(
           children: [
             NearYouThisWeek(
               api: _Api(),
+              social: social,
               padding: const EdgeInsets.only(bottom: 24),
               knownPlace: place,
               fetch: fetch,
-              memberClubIds: clubs ?? () async => const {},
+              memberClubIds: social != null || noClubsRead
+                  ? null
+                  : clubs ?? () async => const {},
             ),
             const Text('below', key: ValueKey('below')),
           ],
@@ -181,6 +233,7 @@ Future<void> _pumpHome(WidgetTester tester, _Api api) async {
     home: TodayScreen(
       nearYouPlace: _here,
       apiClient: api,
+      social: _Social(),
       runStore: runStore,
       routeStore: LocalRouteStore(),
       gymStore: gymStore,
@@ -268,6 +321,63 @@ void main() {
       expect(find.text('Saturday long run'), findsOneWidget);
     });
 
+    testWidgets('a pending membership is not membership: the event shows',
+        (tester) async {
+      final social = _Social({'c-asked': 'pending', 'c-invited': 'invited'});
+      await _pumpRow(
+        tester,
+        social: social,
+        fetch: (_) async => [
+          _event('asked', const Duration(days: 1),
+              club: 'c-asked', name: 'Asked to join run'),
+          _event('e1', const Duration(days: 3)),
+        ],
+      );
+      expect(social.activeReads, 1);
+      expect(find.text('Asked to join run'), findsOneWidget);
+      expect(find.text('Saturday long run'), findsNothing);
+    });
+
+    testWidgets('an active membership is: the event is skipped',
+        (tester) async {
+      final social = _Social({'c-mine': 'active', 'c-asked': 'pending'});
+      await _pumpRow(
+        tester,
+        social: social,
+        fetch: (_) async => [
+          _event('mine', const Duration(days: 1),
+              club: 'c-mine', name: 'My club run'),
+          _event('e1', const Duration(days: 3)),
+        ],
+      );
+      expect(social.activeReads, 1);
+      expect(find.text('My club run'), findsNothing);
+      expect(find.text('Saturday long run'), findsOneWidget);
+    });
+
+    testWidgets('draws no event when nothing can read the clubs',
+        (tester) async {
+      await _pumpRow(
+        tester,
+        noClubsRead: true,
+        fetch: (_) async => [_event('e1', const Duration(days: 3))],
+      );
+      _expectHidden(tester);
+    });
+
+    testWidgets('a race shows even when nothing can read the clubs',
+        (tester) async {
+      await _pumpRow(
+        tester,
+        noClubsRead: true,
+        fetch: (_) async => [
+          _race('x1', 'Riverside 10K'),
+          _event('e1', const Duration(days: 3)),
+        ],
+      );
+      expect(find.text('Riverside 10K'), findsOneWidget);
+    });
+
     testWidgets('draws nothing when the clubs read fails', (tester) async {
       await _pumpRow(
         tester,
@@ -279,10 +389,6 @@ void main() {
 
     testWidgets('a race needs no clubs read', (tester) async {
       var clubReads = 0;
-      final today = DateTime.now().toUtc();
-      final date = '${today.year.toString().padLeft(4, '0')}-'
-          '${today.month.toString().padLeft(2, '0')}-'
-          '${today.day.toString().padLeft(2, '0')}';
       await _pumpRow(
         tester,
         clubs: () async {
@@ -290,13 +396,7 @@ void main() {
           return const {};
         },
         fetch: (_) async => [
-          HappeningNearRow(
-            kind: 'race',
-            id: 'x1',
-            name: 'Riverside 10K',
-            distanceM: 4000,
-            details: {'race_date': date, 'distance_m': 10000},
-          ),
+          _race('x1', 'Riverside 10K'),
           _event('e1', const Duration(days: 3)),
         ],
       );

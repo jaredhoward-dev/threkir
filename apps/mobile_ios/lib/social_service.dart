@@ -972,6 +972,36 @@ class SocialService extends ChangeNotifier {
     return _enrichClubs(clubs);
   }
 
+  /// The ids of the clubs the current user is an active member of: a pending
+  /// request or an unanswered invite is not membership. Ids only, so a
+  /// caller that just needs "is this club mine" skips the club enrichment
+  /// [fetchMyClubs] pays for. Web's `fetchMyClubIds`.
+  Future<Set<String>> fetchMyActiveClubIds() async {
+    final uid = _uid;
+    if (uid == null) return const {};
+    final rows = await walkKeyset(
+      myClubMembershipOrder,
+      (after, limit) async {
+        var q = _c
+            .from('club_members')
+            .select('club_id, joined_at')
+            .eq('user_id', uid)
+            .eq('status', 'active');
+        if (after != null) q = q.or(after);
+        PostgrestTransformBuilder<PostgrestList> sorted = q;
+        for (final k in myClubMembershipOrder) {
+          sorted = sorted.order(
+            k.column,
+            ascending: k.ascending,
+            nullsFirst: k.nullsFirst,
+          );
+        }
+        return await sorted.limit(limit);
+      },
+    );
+    return {for (final row in rows) row['club_id'] as String};
+  }
+
   Future<ClubView?> fetchClubBySlug(String slug) async {
     try {
       final row =

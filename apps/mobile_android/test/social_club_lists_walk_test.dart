@@ -38,6 +38,20 @@ void main() {
         reason: 'the cursor is read off joined_at, so the select must carry it');
   });
 
+  test('fetchMyActiveClubIds walks active memberships only, ids only', () {
+    // Web's fetchMyClubIds: a pending request or an invite is not membership,
+    // and the "is this club mine" callers need no club rows.
+    final read = body('Future<Set<String>> fetchMyActiveClubIds(',
+        'Future<ClubView?> fetchClubBySlug(');
+    expectWalk(read, 'myClubMembershipOrder');
+    expect(read.contains(".from('club_members')"), isTrue);
+    expect(read.contains(".select('club_id, joined_at')"), isTrue,
+        reason: 'the cursor is read off joined_at; nothing else is needed');
+    expect(read.contains(".eq('user_id', uid)"), isTrue);
+    expect(read.contains(".eq('status', 'active')"), isTrue);
+    expect(read.contains('_enrichClubs('), isFalse);
+  });
+
   test('fetchPendingRequests walks the request queue by keyset cursor', () {
     final read = body(
         'Future<List<ClubMemberView>> fetchPendingRequests(', 'return _withProfiles(');
