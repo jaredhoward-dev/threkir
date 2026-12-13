@@ -3998,6 +3998,33 @@ export async function fetchMyClubs(): Promise<ClubWithMeta[]> {
 	return (await fetchMyClubsWithError()).clubs;
 }
 
+/// The ids of the clubs the current user is an active member of, and nothing
+/// else about them. Throws on a failed read, so a caller can tell "in no
+/// club" from "could not ask".
+export async function fetchMyClubIds(): Promise<string[]> {
+	let userId = auth.user?.id;
+	if (!userId) {
+		const { data: { session } } = await supabase.auth.getSession();
+		userId = session?.user?.id;
+	}
+	if (!userId) return [];
+	const uid = userId;
+	const walk = await walkKeyset(MY_CLUB_MEMBERSHIP_ORDER, (after, limit) => {
+		let q = supabase
+			.from(TABLES.club_members)
+			.select('club_id, joined_at')
+			.eq('user_id', uid)
+			.eq('status', 'active');
+		if (after) q = q.or(after);
+		for (const k of MY_CLUB_MEMBERSHIP_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+	if (!walk.complete) throw dbError(walk.error);
+	return walk.rows.map((r) => r.club_id);
+}
+
 /// Reports the read error separately from a null row. `.maybeSingle()` gives
 /// `{data: null, error: null}` for a genuine miss, so the two are already
 /// distinguishable at this layer — collapsing them told a member their club

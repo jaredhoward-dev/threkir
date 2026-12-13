@@ -573,6 +573,7 @@ export const messages = {
 	"nearYou.kindParkCourse": "Percurso de parque",
 	"nearYou.kindRoute": "Rota",
 	"nearYou.anyTime": "Corra quando quiser",
+	"nearYou.weekTitle": "Esta semana perto de si",
 	"dash.recentEmptyAll": "Grave a sua primeira corrida, adicione uma manualmente ou importe o seu histórico para começar.",
 	"dash.addARun": "Adicionar corrida",
 	"dash.actionsMenu": "Adicionar ou importar",

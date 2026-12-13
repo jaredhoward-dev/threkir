@@ -590,6 +590,7 @@ export const en = {
 	"nearYou.kindParkCourse": "Park course",
 	"nearYou.kindRoute": "Route",
 	"nearYou.anyTime": "Run any time",
+	"nearYou.weekTitle": "This week near you",
 	"dash.recentEmptyAll": "Record your first run, add one manually, or import your history to get started.",
 	"dash.addARun": "Add a run",
 	"dash.actionsMenu": "Add or import",

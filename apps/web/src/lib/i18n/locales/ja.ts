@@ -569,6 +569,7 @@ export const messages = {
 	"nearYou.kindParkCourse": "公園コース",
 	"nearYou.kindRoute": "ルート",
 	"nearYou.anyTime": "いつでも走れる",
+	"nearYou.weekTitle": "今週の近くの情報",
 	"dash.recentEmptyAll": "最初のランを記録するか、手動で追加するか、履歴をインポートして始めましょう。",
 	"dash.addARun": "ランを追加",
 	"dash.actionsMenu": "追加・インポート",

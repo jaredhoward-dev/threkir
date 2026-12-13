@@ -73,6 +73,7 @@
 	import LoadRampCard from '#lib/components/LoadRampCard.svelte';
 	import ComebackCard from '#lib/components/ComebackCard.svelte';
 	import DashboardFirstRun from '#lib/components/DashboardFirstRun.svelte';
+	import NearYouThisWeek from '#lib/components/NearYouThisWeek.svelte';
 	import {
 		modalityExplicit,
 		modalityVisible,
@@ -1807,6 +1808,16 @@
 					</div>
 				</dl>
 			</a>
+
+			<!-- One optional row for a runner with runs: the soonest club event or
+			     race within a week of a place the web already knows (#1596). It
+			     draws nothing until it has one. -->
+			{#if hasRuns}
+				<svelte:boundary onerror={(e) => console.warn('[dashboard] This week near you failed', e)}>
+					<NearYouThisWeek />
+					{#snippet failed()}{/snippet}
+				</svelte:boundary>
+			{/if}
 
 				<!-- A compact row, not a promo card (#1187, decisions § 2387): Coach
 				     also has a sidebar item, so on Home it is a reminder, not a pitch. -->
