@@ -3161,6 +3161,7 @@
   "reportTitleReview": "Signaler l'avis",
   "reportTitleMessage": "Signaler le message",
   "reportTitleGroupInvite": "Signaler l'invitation de groupe",
+  "reportTitleEvent": "Signaler l'événement",
   "reportTitleContent": "Signaler le contenu",
   "reportDisclaimer": "Votre signalement est transmis à un modérateur. Les faux signalements sont aussi examinés — ne signalez que les contenus qui enfreignent nos règles de la communauté.",
   "reportReason": "Motif",

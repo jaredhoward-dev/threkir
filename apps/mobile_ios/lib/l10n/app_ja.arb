@@ -3161,6 +3161,7 @@
   "reportTitleReview": "レビューを報告",
   "reportTitleMessage": "メッセージを報告",
   "reportTitleGroupInvite": "グループへの招待を報告",
+  "reportTitleEvent": "イベントを報告",
   "reportTitleContent": "コンテンツを報告",
   "reportDisclaimer": "報告はモデレーターに送られます。虚偽の報告も審査対象です。コミュニティガイドラインに違反するコンテンツのみ報告してください。",
   "reportReason": "理由",

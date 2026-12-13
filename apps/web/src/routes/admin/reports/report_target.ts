@@ -36,6 +36,8 @@ export const REPORT_TARGETS: Record<ReportTargetKind, ReportTargetSpec> = {
 	// The group belongs to its members; the evidence is the title and inviter
 	// snapshotted on each report.
 	group_invite: { labelKey: 'admin.reports.kind.groupInvite', path: null },
+	// /events/[id] forwards to the event page under its club's slug.
+	event: { labelKey: 'admin.reports.kind.event', path: (id) => `/events/${id}` },
 	// A flagged board time opens its exclude / restore panel on this page
 	// (decisions § 2634).
 	segment_effort: { labelKey: 'admin.reports.kind.segmentEffort', path: adminEffortHref },

@@ -3161,6 +3161,7 @@
   "reportTitleReview": "Denunciar reseña",
   "reportTitleMessage": "Denunciar mensaje",
   "reportTitleGroupInvite": "Denunciar invitación a grupo",
+  "reportTitleEvent": "Denunciar evento",
   "reportTitleContent": "Denunciar contenido",
   "reportDisclaimer": "Tu informe se envía a un moderador. Los informes falsos también se revisan: marca solo el contenido que infrinja nuestras normas de la comunidad.",
   "reportReason": "Motivo",

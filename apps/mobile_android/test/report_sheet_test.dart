@@ -118,6 +118,11 @@ void main() {
       expect(find.text('Report club'), findsOneWidget);
     });
 
+    testWidgets('an event target renders its own title', (tester) async {
+      await _openSheet(tester, _FakeApiClient(), kind: 'event');
+      expect(find.text('Report event'), findsOneWidget);
+    });
+
     testWidgets('club_post + run targets render their own titles (E2)',
         (tester) async {
       await _openSheet(tester, _FakeApiClient(), kind: 'club_post');
