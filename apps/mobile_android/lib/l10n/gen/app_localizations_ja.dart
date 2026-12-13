@@ -23050,11 +23050,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailParkCourseAppealAction => '確認を依頼する';
 
   @override
-  String get runDetailBoardPromptTitle => 'このアクティビティをランキングに表示しますか？';
+  String get runDetailBoardPromptTitle => 'このランをランキングに表示しますか？';
 
   @override
   String runDetailBoardPromptBody(String course, String time) {
-    return 'このアクティビティは非公開のため、$courseの$timeのタイムは他の人には表示されません。公開すると、アクティビティとそのトラックを誰でも見られるようになります。プライバシーゾーン内の部分は表示されません。';
+    return 'このランは非公開のため、$courseの$timeのタイムは他の人には表示されません。公開すると、ランとそのトラックを誰でも見られるようになります。プライバシーゾーン内の部分は表示されません。';
   }
 
   @override
