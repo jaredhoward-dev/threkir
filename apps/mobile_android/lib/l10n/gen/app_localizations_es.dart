@@ -25825,7 +25825,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nearYouKindClub => 'Club';
 
   @override
-  String get nearYouKindRace => 'Carrera';
+  String get nearYouKindRace => 'Prueba';
 
   @override
   String get nearYouKindParkCourse => 'Recorrido de parque';
@@ -25847,7 +25847,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get nearYouTypePlace => 'Escribir un lugar';
 
   @override
-  String get nearYouPlaceHint => 'Pueblo o ciudad';
+  String get nearYouPlaceHint => 'Ciudad o localidad';
 
   @override
   String get nearYouPlaceNotFound => 'No se encontró ese lugar.';

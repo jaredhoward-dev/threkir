@@ -6836,7 +6836,7 @@
   "nearYouAskBody": "Veja corridas, clubes, provas e percursos perto de você. Sua localização é usada para buscar e não é salva.",
   "nearYouUseLocation": "Usar minha localização",
   "nearYouTypePlace": "Digitar um lugar",
-  "nearYouPlaceHint": "Cidade ou bairro",
+  "nearYouPlaceHint": "Cidade ou localidade",
   "nearYouPlaceNotFound": "Não foi possível encontrar esse lugar.",
   "nearYouLocationUnavailable": "Não foi possível obter sua localização.",
   "nearYouRunAnyTime": "corra quando quiser",

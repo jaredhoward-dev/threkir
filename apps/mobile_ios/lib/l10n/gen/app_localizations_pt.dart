@@ -25857,19 +25857,19 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get nearYouAskBody =>
-      'Veja corridas, clubes, provas e percursos perto de si. A sua localização é usada para procurar e não é guardada.';
+      'Veja corridas, clubes, provas e percursos perto de si. A sua localização é usada para pesquisar e não é guardada.';
 
   @override
   String get nearYouUseLocation => 'Usar a minha localização';
 
   @override
-  String get nearYouTypePlace => 'Escrever um local';
+  String get nearYouTypePlace => 'Escrever um lugar';
 
   @override
-  String get nearYouPlaceHint => 'Vila ou cidade';
+  String get nearYouPlaceHint => 'Cidade ou localidade';
 
   @override
-  String get nearYouPlaceNotFound => 'Não foi possível encontrar esse local.';
+  String get nearYouPlaceNotFound => 'Não foi possível encontrar esse lugar.';
 
   @override
   String get nearYouLocationUnavailable =>
@@ -25883,7 +25883,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get nearYouFallbackBody =>
-      'Ainda não há nada perto de si. Eis aquilo a que se pode juntar a partir de qualquer lugar.';
+      'Ainda não há nada perto de si. Eis aquilo a que pode aderir a partir de qualquer lugar.';
 
   @override
   String get nearYouStartClub => 'Criar um clube';
@@ -51728,7 +51728,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get nearYouTypePlace => 'Digitar um lugar';
 
   @override
-  String get nearYouPlaceHint => 'Cidade ou bairro';
+  String get nearYouPlaceHint => 'Cidade ou localidade';
 
   @override
   String get nearYouPlaceNotFound => 'Não foi possível encontrar esse lugar.';

@@ -6833,7 +6833,7 @@
   "nearYouKindParkCourse": "Parkstrecke",
   "nearYouKindRoute": "Route",
   "nearYouChange": "Ändern",
-  "nearYouAskBody": "Sieh dir Läufe, Clubs, Rennen und Strecken in deiner Nähe an. Dein Standort wird nur für die Suche verwendet und nicht gespeichert.",
+  "nearYouAskBody": "Sieh dir Läufe, Clubs, Rennen und Strecken in deiner Nähe an. Dein Standort wird für die Suche verwendet und nicht gespeichert.",
   "nearYouUseLocation": "Meinen Standort verwenden",
   "nearYouTypePlace": "Ort eingeben",
   "nearYouPlaceHint": "Ort oder Stadt",
@@ -6842,5 +6842,5 @@
   "nearYouRunAnyTime": "jederzeit laufen",
   "nearYouError": "Was in deiner Nähe ist, konnte nicht geladen werden.",
   "nearYouFallbackBody": "Noch nichts in deiner Nähe. Hier kannst du von überall mitmachen.",
-  "nearYouStartClub": "Club gründen"
+  "nearYouStartClub": "Club erstellen"
 }

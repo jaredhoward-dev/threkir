@@ -25899,14 +25899,14 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nearYouKindParkCourse => 'Parcours de parc';
 
   @override
-  String get nearYouKindRoute => 'Parcours';
+  String get nearYouKindRoute => 'Itinéraire';
 
   @override
   String get nearYouChange => 'Modifier';
 
   @override
   String get nearYouAskBody =>
-      'Découvrez les sorties, clubs, épreuves et parcours près de vous. Votre position sert à la recherche et n\'est pas enregistrée.';
+      'Découvrez les courses, clubs, épreuves et parcours près de vous. Votre position sert à la recherche et n\'est pas enregistrée.';
 
   @override
   String get nearYouUseLocation => 'Utiliser ma position';
@@ -25915,10 +25915,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nearYouTypePlace => 'Saisir un lieu';
 
   @override
-  String get nearYouPlaceHint => 'Ville ou village';
+  String get nearYouPlaceHint => 'Ville ou commune';
 
   @override
-  String get nearYouPlaceNotFound => 'Ce lieu est introuvable.';
+  String get nearYouPlaceNotFound => 'Lieu introuvable.';
 
   @override
   String get nearYouLocationUnavailable =>
@@ -25933,7 +25933,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get nearYouFallbackBody =>
-      'Rien près de vous pour l\'instant. Voici ce que vous pouvez rejoindre de partout.';
+      'Rien près de vous pour l\'instant. Voici ce que vous pouvez rejoindre où que vous soyez.';
 
   @override
   String get nearYouStartClub => 'Créer un club';

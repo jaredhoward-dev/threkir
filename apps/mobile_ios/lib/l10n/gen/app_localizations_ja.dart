@@ -24025,7 +24025,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nearYouNearHere => '現在地の近く';
 
   @override
-  String get nearYouNearLastMap => '最後に見たマップの場所の近く';
+  String get nearYouNearLastMap => '最後に見た地図の場所の近く';
 
   @override
   String get nearYouNearLastRun => '前回のランのスタート地点の近く';
@@ -24046,8 +24046,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nearYouChange => '変更';
 
   @override
-  String get nearYouAskBody =>
-      '近くのラン、クラブ、レース、コースを表示します。位置情報は検索にのみ使用され、保存されません。';
+  String get nearYouAskBody => '近くのラン、クラブ、レース、コースを表示します。位置情報は検索に使用され、保存されません。';
 
   @override
   String get nearYouUseLocation => '現在地を使用';
@@ -24074,5 +24073,5 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nearYouFallbackBody => '近くにはまだ何もありません。どこからでも参加できるものはこちらです。';
 
   @override
-  String get nearYouStartClub => 'クラブを作る';
+  String get nearYouStartClub => 'クラブを作成';
 }

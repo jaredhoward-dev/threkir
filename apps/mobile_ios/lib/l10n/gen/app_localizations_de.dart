@@ -25845,7 +25845,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nearYouAskBody =>
-      'Sieh dir Läufe, Clubs, Rennen und Strecken in deiner Nähe an. Dein Standort wird nur für die Suche verwendet und nicht gespeichert.';
+      'Sieh dir Läufe, Clubs, Rennen und Strecken in deiner Nähe an. Dein Standort wird für die Suche verwendet und nicht gespeichert.';
 
   @override
   String get nearYouUseLocation => 'Meinen Standort verwenden';
@@ -25875,5 +25875,5 @@ class AppLocalizationsDe extends AppLocalizations {
       'Noch nichts in deiner Nähe. Hier kannst du von überall mitmachen.';
 
   @override
-  String get nearYouStartClub => 'Club gründen';
+  String get nearYouStartClub => 'Club erstellen';
 }
