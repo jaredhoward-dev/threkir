@@ -205,5 +205,42 @@ void main() {
           ]),
           'e1');
     });
+
+    test('a race dated a day the calendar does not have is skipped', () {
+      String? at(DateTime now, String date) =>
+          pickThisWeekNearYou([race('r1', date)], now, const {})?.id;
+      expect(at(DateTime.utc(2026, 3, 1, 12), '2026-02-31'), isNull);
+      expect(at(DateTime.utc(2026, 3, 1, 12), '2026-03-03'), 'r1');
+      expect(at(DateTime.utc(2027, 2, 27, 12), '2027-02-29'), isNull);
+      expect(at(DateTime.utc(2028, 2, 27, 12), '2028-02-29'), 'r1');
+      expect(at(DateTime.utc(2026, 12, 30, 12), '2026-12-32'), isNull);
+    });
+
+    test('nothing qualifying gives null', () {
+      expect(
+          pick([
+            event('past', now.subtract(const Duration(days: 1))),
+            event('far', now.add(const Duration(days: 8))),
+            event('mine', now.add(const Duration(days: 1)), club: 'c-mine'),
+            race('gone', '2026-12-12'),
+            race('later', '2026-12-20'),
+            race('undated', null),
+          ], {
+            'c-mine'
+          }),
+          isNull);
+    });
+
+    test('the race window is on UTC dates, not local ones', () {
+      final late = DateTime.utc(2026, 12, 13, 23, 30);
+      String? at(DateTime now, String date) =>
+          pickThisWeekNearYou([race('r1', date)], now, const {})?.id;
+      expect(at(late, '2026-12-13'), 'r1');
+      expect(at(late, '2026-12-20'), isNull);
+      // The same instant as a local DateTime reads the same UTC day.
+      final local = late.toLocal();
+      expect(at(local, '2026-12-13'), 'r1');
+      expect(at(local, '2026-12-20'), isNull);
+    });
   });
 }
