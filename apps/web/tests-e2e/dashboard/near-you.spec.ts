@@ -3,10 +3,11 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { browserDayAt } from '../fixtures/dates';
-import { acceptCookieConsent } from '../fixtures/helpers';
+import { acceptCookieConsent, setStorageOnLoad } from '../fixtures/helpers';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
+import { EXPLORE_MAP_VIEW_KEY } from '../../src/lib/routes/map_view_memory';
 
 /**
  * The Near you section on a new runner's Home (#1596).
@@ -26,13 +27,17 @@ const KIND_ORDER = ['event', 'club', 'race', 'park_course', 'route'];
 async function firstRunHome(
 	browser: Browser,
 	user: SagaUser,
-	position: { latitude: number; longitude: number }
+	position: { latitude: number; longitude: number },
+	rememberedMapView?: string
 ): Promise<{ ctx: BrowserContext; page: Page }> {
 	const ctx = await browser.newContext({
 		storageState: user.storageStatePath,
 		geolocation: position,
 	});
 	await acceptCookieConsent(ctx);
+	if (rememberedMapView) {
+		await setStorageOnLoad(ctx, { local: { [EXPLORE_MAP_VIEW_KEY]: rememberedMapView } });
+	}
 	await ctx.addInitScript(() => {
 		const w = window as unknown as { __locationAsks: number };
 		w.__locationAsks = 0;
@@ -120,6 +125,30 @@ test.describe('Near you on the first-run Home', () => {
 				await expect(page.locator('main')).toBeVisible();
 				await expect(page.getByRole('heading', { name: /not found/i }), href).toHaveCount(0);
 			}
+		} finally {
+			await ctx.close();
+		}
+	});
+
+	test('a remembered Explore map view lists rows with no ask card and no location call', async ({
+		browser,
+	}) => {
+		const { ctx, page } = await firstRunHome(
+			browser,
+			user,
+			SOUTH_PACIFIC,
+			`${RICHMOND.latitude},${RICHMOND.longitude},11`
+		);
+		try {
+			const rows = page.getByTestId('near-you-row');
+			await expect(rows.first()).toBeVisible({ timeout: 15_000 });
+			await expect(page.getByTestId('near-you-ask')).toHaveCount(0);
+			await expect(page.getByTestId('near-you-fallback')).toHaveCount(0);
+			expect(await locationAsks(page)).toBe(0);
+
+			const parkCourse = page.locator('[data-testid="near-you-row"][data-kind="park_course"]').first();
+			await expect(parkCourse).toBeVisible();
+			expect(await parkCourse.getAttribute('href')).toMatch(/^\/parks\/us-va\//);
 		} finally {
 			await ctx.close();
 		}
