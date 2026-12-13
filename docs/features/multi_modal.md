@@ -510,7 +510,8 @@ becomes an **action button**, not a tab.
 > It is self-hiding: no heading, skeleton, error or gap while loading, with
 > no known place, on a failed read, or when nothing qualifies. It never asks
 > for location; it reads only the place the app already knows, and with none
-> it makes no request. Web: `NearYouThisWeek.svelte`, mounted in
+> it makes no request. A read that does not answer (8 s on web, 15 s on
+> mobile) leaves the row absent. Web: `NearYouThisWeek.svelte`, mounted in
 > `DashboardView.svelte` for a runner with runs, after the progress summary
 > card and before the Coach row, inside a `<svelte:boundary>`. Mobile:
 > `widgets/near_you_this_week.dart`, in `today_screen.dart` after today's
@@ -519,10 +520,10 @@ becomes an **action button**, not a tab.
 > mounts the row, so it and the full section are never on the page together.
 >
 > Home loaded no list of the runner's clubs, so the row brings one read with
-> it: web `fetchMyClubIds()` (active memberships, ids only) beside every
-> `happening_near` read; mobile `SocialService.fetchMyClubs()` only when the
-> soonest candidate is a club event, counting every membership row. If that
-> read fails the row stays hidden. Web e2e
+> it, made only when the soonest candidate is a club event: web
+> `fetchMyClubIds()` (active memberships, ids only), mobile
+> `SocialService.fetchMyClubs()` (every membership row). If that read fails
+> the row stays hidden. Web e2e
 > `tests-e2e/dashboard/near-you-week.spec.ts`; mobile
 > `test/near_you_this_week_test.dart`.
 >
