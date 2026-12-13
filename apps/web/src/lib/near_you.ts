@@ -3,6 +3,7 @@
 
 import type { HappeningNearKind, HappeningNearRow } from '#lib/core/data.ts';
 import { regionSlug } from '#lib/parks/park_courses.ts';
+import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 
 export type NearYouKind = Exclude<HappeningNearKind, 'fallback'>;
 
@@ -100,6 +101,12 @@ export function nearYouMetaParts(row: HappeningNearRow): NearYouMetaPart[] {
 		parts.push({ type: 'away', metres: row.distance_m });
 	}
 	return parts;
+}
+
+/// The zone an event row's start is shown in: its own when the platform knows
+/// the name, else undefined, which `Intl` reads as the device's zone.
+export function nearYouStartZone(timeZone: string | null): string | undefined {
+	return isKnownTimeZone(timeZone) ? timeZone : undefined;
 }
 
 /// The existing page a row opens. A park course whose park region is unknown

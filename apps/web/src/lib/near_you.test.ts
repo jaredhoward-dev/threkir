@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
 import type { HappeningNearKind, HappeningNearRow } from './core/data.ts';
-import { hasNearYouFallback, nearYouHref, nearYouMetaParts, pickNearYouRows } from './near_you.ts';
+import { hasNearYouFallback, nearYouHref, nearYouMetaParts, nearYouStartZone, pickNearYouRows } from './near_you.ts';
 
 function row(
 	kind: HappeningNearKind,
@@ -98,6 +98,25 @@ test('pickNearYouRows: a distance tie fills in kind order, then by id', () => {
 		row('club', 'c2', 500),
 	];
 	assert.deepEqual(ids(pickNearYouRows(rows, 5)), ['c1', 't1', 'c2', 'ta', 'tb']);
+});
+
+test('pickNearYouRows: a limit of zero or less gives no rows', () => {
+	const rows = [row('route', 'route1', 10), row('club', 'club1', 20)];
+	assert.deepEqual(pickNearYouRows(rows, 0), []);
+	assert.deepEqual(pickNearYouRows(rows, -1), []);
+});
+
+test('nearYouStartZone: an unknown or missing zone reads in the device zone', () => {
+	assert.equal(nearYouStartZone('America/New_York'), 'America/New_York');
+	assert.equal(nearYouStartZone('Mars/Olympus_Mons'), undefined);
+	assert.equal(nearYouStartZone(''), undefined);
+	assert.equal(nearYouStartZone(null), undefined);
+	const at = new Date('2026-12-19T13:00:00Z');
+	const shape = { weekday: 'short', hour: 'numeric', minute: '2-digit' } as const;
+	assert.equal(
+		new Intl.DateTimeFormat('en', { ...shape, timeZone: nearYouStartZone('Mars/Olympus_Mons') }).format(at),
+		new Intl.DateTimeFormat('en', shape).format(at),
+	);
 });
 
 test('nearYouMetaParts: each kind lists its parts in reading order', () => {

@@ -6,13 +6,13 @@
 	import {
 		nearYouHref,
 		nearYouMetaParts,
+		nearYouStartZone,
 		pickNearYouRows,
 		type NearYouKind,
 		type NearYouMetaPart,
 	} from '#lib/near_you.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, opensOn, quietFix, type MapOpening } from '#lib/routes/map_view_memory.ts';
 	import { fmtCompactDistance, formatDistance } from '#lib/format/units.svelte.ts';
-	import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from './SkeletonBlock.svelte';
 
@@ -172,7 +172,7 @@
 					weekday: 'short',
 					hour: 'numeric',
 					minute: '2-digit',
-					timeZone: isKnownTimeZone(part.timeZone) ? part.timeZone : undefined,
+					timeZone: nearYouStartZone(part.timeZone),
 				}).format(new Date(part.at));
 			case 'members':
 				return m('socialClubs.memberCount', { n: part.count });
