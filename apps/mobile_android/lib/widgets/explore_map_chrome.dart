@@ -385,10 +385,15 @@ typedef ExploreSearchHit = ({String id, String name, String meta});
 
 /// A tall sheet with a search field and its matches, for finding a route or
 /// segment anywhere rather than only in view. [search] runs a short pause
-/// after the last keystroke. Resolves to the chosen id.
+/// after the last keystroke. Resolves to the chosen id. With [onQuery] the
+/// sheet opens on [initialQuery] and hands each searched text back, so the
+/// host's map narrows behind it, and the keyboard's search key closes the
+/// sheet on that text.
 Future<String?> showExploreSearch(
   BuildContext context, {
   required String hint,
+  String initialQuery = '',
+  ValueChanged<String>? onQuery,
   required Future<List<ExploreSearchHit>> Function(String query) search,
   required String emptyText,
   required String failedText,
@@ -399,6 +404,8 @@ Future<String?> showExploreSearch(
     useSafeArea: true,
     builder: (_) => _ExploreSearchSheet(
       hint: hint,
+      initialQuery: initialQuery,
+      onQuery: onQuery,
       search: search,
       emptyText: emptyText,
       failedText: failedText,
@@ -409,12 +416,16 @@ Future<String?> showExploreSearch(
 class _ExploreSearchSheet extends StatefulWidget {
   const _ExploreSearchSheet({
     required this.hint,
+    required this.initialQuery,
+    required this.onQuery,
     required this.search,
     required this.emptyText,
     required this.failedText,
   });
 
   final String hint;
+  final String initialQuery;
+  final ValueChanged<String>? onQuery;
   final Future<List<ExploreSearchHit>> Function(String query) search;
   final String emptyText;
   final String failedText;
@@ -424,13 +435,34 @@ class _ExploreSearchSheet extends StatefulWidget {
 }
 
 class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialQuery);
   Timer? _typing;
   List<ExploreSearchHit> _hits = const [];
   bool _busy = false;
   bool _failed = false;
   String _query = '';
   int _reads = 0;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.initialQuery.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _run(widget.initialQuery);
+      });
+    }
+  }
+
+  void _submit(String text) {
+    final onQuery = widget.onQuery;
+    if (onQuery == null) {
+      _run(text);
+      return;
+    }
+    _typing?.cancel();
+    onQuery(text.trim());
+    Navigator.of(context).pop();
+  }
 
   @override
   void dispose() {
@@ -447,6 +479,7 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
   Future<void> _run(String text) async {
     final q = text.trim();
     final read = ++_reads;
+    widget.onQuery?.call(q);
     if (q.isEmpty) {
       setState(() {
         _query = '';
@@ -489,7 +522,7 @@ class _ExploreSearchSheetState extends State<_ExploreSearchSheet> {
         clearTooltip: l10n.commonClearSearch,
         autofocus: true,
         onChanged: _onChanged,
-        onSubmitted: _run,
+        onSubmitted: _submit,
       ),
       // The one-row state forms, though the hits are the sheet's main list:
       // the field autofocuses, so the keyboard covers most of the sheet and a

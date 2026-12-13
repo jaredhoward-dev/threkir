@@ -45,7 +45,8 @@ cm.DiscoverableRoutePin _pin(String id, String name,
       lng: lng,
     );
 
-cm.ParkListing _park(String id, String name, {double lat = 30, double lng = 10}) =>
+cm.ParkListing _park(String id, String name,
+        {double lat = 30, double lng = 10, String region = 'US-VA'}) =>
     cm.ParkListing(
       park: cm.ParkRow(
         id: id,
@@ -53,7 +54,7 @@ cm.ParkListing _park(String id, String name, {double lat = 30, double lng = 10})
         name: name,
         kind: 'park',
         agency: 'state',
-        regionCode: 'US-VA',
+        regionCode: region,
         countryCode: 'US',
         timezone: 'America/New_York',
         centroidLat: lat,
@@ -107,7 +108,12 @@ class _Api extends ApiClient {
     this.races = const [],
     this.failRaces = false,
     this.events = const [],
+    this.courses = const [],
+    this.segments = const [],
   });
+
+  final List<cm.ParkCourseSummary> courses;
+  final List<cm.GlobalSegmentSummary> segments;
 
   final List<cm.PublicEventPin> events;
   int eventReads = 0;
@@ -199,11 +205,11 @@ class _Api extends ApiClient {
   Future<List<cm.ParkListing>> fetchParks() async => parks;
 
   @override
-  Future<List<cm.ParkCourseSummary>> fetchAllParkCourses() async => const [];
+  Future<List<cm.ParkCourseSummary>> fetchAllParkCourses() async => courses;
 
   @override
   Future<List<cm.GlobalSegmentSummary>> fetchGlobalSegmentSummaries() async =>
-      const [];
+      segments;
 
   @override
   Future<List<cm.ExploreNearestHit>> fetchExploreNearest({
@@ -276,6 +282,7 @@ Future<void> _pump(
   List<MapLayerId> layers = defaultLayers,
   Future<Position> Function()? locateFn,
   VoidCallback? onBuildRoute,
+  String query = '',
 }) async {
   SharedPreferences.setMockInitialValues({});
   final prefs = Preferences();
@@ -290,6 +297,7 @@ Future<void> _pump(
       apiClient: api,
       preferences: prefs,
       initialLayers: layers,
+      initialQuery: query,
       locateFn: locateFn,
       onBuildRoute: onBuildRoute,
       quietFixes: () => const Stream.empty(),
@@ -316,6 +324,30 @@ MapController _mapOf(WidgetTester tester) =>
     tester.widget<FlutterMap>(find.byKey(const ValueKey('explore-map'))).mapController!;
 
 /// Lets the sheet's raise animation (a note or a card coming into view) run.
+String? _barQuery(WidgetTester tester) => tester
+    .widget<Text>(find.byKey(const ValueKey('map-browse-query')))
+    .data;
+
+cm.GlobalSegmentSummary _segment(String id, String name, double lng) =>
+    cm.GlobalSegmentSummary(
+      id: id,
+      name: name,
+      surface: 'trail',
+      region: 'Virginia, US',
+      distanceM: 900,
+      preview: {
+        'line': [
+          [10.0, lng],
+          [10.01, lng + 0.01],
+        ],
+      },
+    );
+
+Future<void> _unmount(WidgetTester tester) async {
+  await tester.pumpWidget(const SizedBox());
+  await tester.pump(const Duration(seconds: 5));
+}
+
 Future<void> _raised(WidgetTester tester) async {
   for (var i = 0; i < 3; i++) {
     await tester.pump(const Duration(milliseconds: 100));
@@ -925,5 +957,175 @@ void main() {
     await _settle(tester, _count(1), 'the park in view');
     expect(api.tickReads, 0);
     expect(find.byKey(const ValueKey('explore-pin-done-p1')), findsNothing);
+  });
+
+  // Decisions § 2965: the kept search narrows every layer, as web's `?q=`.
+  testWidgets('a search the map opens on narrows every layer by name, the bar '
+      'shows it with a clear, and clearing it brings everything back',
+      (tester) async {
+    final api = _Api(
+      pins: [_pin('a', 'Alpha Loop'), _pin('b', 'Bravo', lng: 40)],
+      parks: [_park('p1', 'Beaver Lake Park')],
+      races: [
+        _race('r1', 'River Half'),
+        _race('r2', 'Álpha Trail 10K', lng: 50),
+      ],
+      segments: [_segment('s1', 'Alpha Hill', 0), _segment('s2', 'Harlem', 45)],
+    );
+    await _pump(
+      tester,
+      api,
+      layers: const [
+        MapLayerId.routes,
+        MapLayerId.parks,
+        MapLayerId.races,
+        MapLayerId.segments,
+      ],
+      query: ' alpha ',
+    );
+    await _settle(tester, _count(3), 'a route, a race and a segment named');
+    expect(_barQuery(tester), 'alpha');
+    expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-r2')), findsOneWidget,
+        reason: 'case and accents are ignored');
+    expect(find.byKey(const ValueKey('explore-pin-s1')), findsOneWidget);
+    for (final gone in ['b', 'p1', 'r1', 's2']) {
+      expect(find.byKey(ValueKey('explore-pin-$gone')), findsNothing,
+          reason: gone);
+    }
+
+    await tester.tap(find.byTooltip('Clear search'));
+    await _settle(tester, _count(7), 'every layer whole again');
+    expect(_barQuery(tester), 'Search routes, parks and segments…');
+    expect(find.byKey(const ValueKey('map-browse-clear')), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets('a park is found by its place and by a course it holds; a '
+      'search typed in the sheet narrows the map, the search key keeps it, '
+      'and picking a match opens it and lets the search go', (tester) async {
+    final api = _Api(
+      parks: [
+        _park('p1', 'Beaver Lake Park'),
+        _park('p2', 'Far Park', lng: 60, region: 'US-NC'),
+      ],
+      courses: const [
+        cm.ParkCourseSummary(
+          id: 'c1',
+          parkId: 'p2',
+          slug: 'swift-creek-5k',
+          status: 'live',
+          courseShape: 'loop',
+          segmentId: 'seg1',
+          name: 'Swift Creek 5K',
+          distanceM: 5000,
+        ),
+      ],
+    );
+    await _pump(tester, api,
+        layers: const [MapLayerId.parks], query: 'virginia');
+    await _settle(tester, _count(1), 'the park in Virginia');
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p2')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    final field = find.byKey(const ValueKey('explore-search-field'));
+    expect(find.descendant(of: field, matching: find.text('virginia')),
+        findsOneWidget,
+        reason: 'the sheet opens on the kept search');
+    await tester.enterText(field, 'swift cr');
+    await tester.pump(const Duration(milliseconds: 450));
+    await _settle(tester, find.byKey(const ValueKey('explore-search-hit-p2')),
+        'the park holding the course');
+    expect(find.byKey(const ValueKey('explore-search-hit-p1')), findsNothing);
+    await tester.testTextInput.receiveAction(TextInputAction.search);
+    await tester.pumpAndSettle();
+    expect(field, findsNothing);
+    expect(_barQuery(tester), 'swift cr');
+    expect(_count(1), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsNothing);
+
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    await tester.pumpAndSettle();
+    await _settle(tester, find.byKey(const ValueKey('explore-search-hit-p2')),
+        'the kept search run again');
+    await tester.tap(find.byKey(const ValueKey('explore-search-hit-p2')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('explore-card-p2')), findsOneWidget);
+    expect(_barQuery(tester), 'Search routes, parks and segments…');
+    await _unmount(tester);
+  });
+
+  testWidgets('Show all parks opens the catalogue on the kept search, and a '
+      'search typed there narrows the map once back', (tester) async {
+    final api = _Api(parks: [
+      _park('p1', 'Beaver Lake Park'),
+      _park('p2', 'Far Park', lng: 60),
+    ]);
+    await _pump(tester, api, layers: const [MapLayerId.parks], query: 'far');
+    await _settle(tester, _count(1), 'the one park named');
+    await tester.drag(
+        find.byKey(const ValueKey('map-browse-count')), const Offset(0, -400));
+    await _raised(tester);
+    await tester.ensureVisible(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.tap(find.byKey(const ValueKey('explore-show-all-parks')));
+    await tester.pumpAndSettle();
+    expect(find.byType(ParksListScreen), findsOneWidget);
+    expect(find.byKey(const ValueKey('parks-park-p2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('parks-park-p1')), findsNothing);
+    await tester.enterText(find.byKey(const Key('parks-list-search')), 'beaver');
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(_barQuery(tester), 'beaver');
+    expect(find.byKey(const ValueKey('explore-pin-p1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-pin-p2')), findsNothing);
+    await _unmount(tester);
+  });
+
+  testWidgets("a club's events are found by the club's name, all of them, or "
+      'by an event title, only those', (tester) async {
+    final soon = DateTime.now().toUtc().add(const Duration(days: 2));
+    cm.PublicEventPin ev(String id, String title, DateTime at) =>
+        cm.PublicEventPin(
+          id: id,
+          title: title,
+          startsAt: at,
+          timezone: 'UTC',
+          clubId: 'club1',
+          clubName: 'Riverside Runners',
+          clubSlug: 'riverside',
+          lat: 20,
+          lng: 5,
+        );
+    final api = _Api(events: [
+      ev('e2', 'Track night', soon.add(const Duration(days: 1))),
+      ev('e1', 'Saturday long run', soon),
+    ]);
+    Future<void> openCard(String query) async {
+      await _pump(tester, api, layers: const [MapLayerId.events], query: query);
+      await _settle(tester, _count(1), 'the club in view for "$query"');
+      await tester.tap(find.byKey(const ValueKey('explore-pin-club1')));
+      await tester.pump();
+      await _raised(tester);
+    }
+
+    await openCard('track');
+    expect(find.byKey(const ValueKey('explore-card-event-e2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-event-e1')), findsNothing);
+    await _unmount(tester);
+
+    await openCard('riverside');
+    expect(find.byKey(const ValueKey('explore-card-event-e2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-event-e1')), findsOneWidget);
+    await _unmount(tester);
+
+    await _pump(tester, api, layers: const [MapLayerId.events], query: 'zzz');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-pin-club1')), findsNothing);
+    await _unmount(tester);
   });
 }

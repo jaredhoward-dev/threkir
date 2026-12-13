@@ -15,16 +15,22 @@ import '../park_collections.dart' show tickedParkIds;
 import '../park_course_distance.dart' show courseLapsChip, courseShapeShown;
 import '../park_courses.dart' show regionName;
 import '../park_map.dart' show parseCoursePreview;
-import '../preferences.dart' show compactDistanceForPref, formatEffortTime;
+import '../preferences.dart'
+    show
+        Preferences,
+        activePreferences,
+        compactDistanceForPref,
+        formatEffortTime;
 import '../quiet_location.dart';
 import '../screens/park_courses_screen.dart';
-import '../screens/parks_screen.dart';
+import '../map_browse.dart' show MapLayerId;
+import '../screens/explore_screen.dart' show ExploreScreen;
 import '../watch_park_courses.dart' show WatchParkCourses;
 import '../screen_names.dart';
 import 'collections_strip.dart';
 
 /// How many parks (and searched courses) the section lists in the All view;
-/// the parks map behind the heading's Map holds every one.
+/// Explore, behind the heading's Map, holds every one.
 /// Mirrors `ANY_TIME_LIMIT` on web `/races`.
 const int kRunAnyTimeLimit = 8;
 
@@ -33,8 +39,8 @@ const int kRunAnyTimeLimit = 8;
 /// already knows where it is, each opening its park page of courses. A course
 /// is listed on its own only when the search finds it by its own name
 /// (decisions § 2550). Whenever any park is listed, the heading's Map opens
-/// `ParksScreen` (every park on a map, with its own list) on the same search,
-/// in the All view and the Courses view alike (decisions § 2613).
+/// Explore on its Park courses and Races layers, narrowed by the same search,
+/// in the All view and the Courses view alike (decisions § 2613, § 2965).
 ///
 /// It loads on its own, so a failed race search never hides it and a failed
 /// course read never hides the races above it. This season's records, shown
@@ -285,9 +291,13 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
 
   void _openMap() => Navigator.of(context).push(
         MaterialPageRoute<void>(
-          settings: ScreenName.parks.settings,
-          builder: (_) =>
-              ParksScreen(api: widget.api, initialQuery: widget.query.trim()),
+          settings: ScreenName.explore.settings,
+          builder: (_) => ExploreScreen(
+            apiClient: widget.api,
+            preferences: activePreferences ?? Preferences(),
+            initialLayers: const [MapLayerId.parks, MapLayerId.races],
+            initialQuery: widget.query,
+          ),
         ),
       );
 

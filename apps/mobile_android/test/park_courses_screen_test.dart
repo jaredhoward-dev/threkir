@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:collection' show ListBase;
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math' as math;
@@ -22,7 +21,6 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
-import 'package:ui_kit/ui_kit.dart' show EmptyState;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
@@ -94,33 +92,6 @@ List<Map<String, dynamic>> _loop({double ele = 100}) => [
       'ele': ele + i,
     },
 ];
-
-/// A course's preview line that counts how often it is read through.
-class _CountedLine extends ListBase<List<double>> {
-  _CountedLine(this._points);
-
-  final List<List<double>> _points;
-  int reads = 0;
-
-  @override
-  int get length => _points.length;
-
-  @override
-  set length(int value) => _points.length = value;
-
-  @override
-  List<double> operator [](int index) => _points[index];
-
-  @override
-  void operator []=(int index, List<double> value) =>
-      _points[index] = value;
-
-  @override
-  Iterator<List<double>> get iterator {
-    reads++;
-    return _points.iterator;
-  }
-}
 
 ParkCourseListing _course({
   String id = 'c1',
@@ -247,11 +218,8 @@ ParkCourseSummary _summary(ParkCourseListing c, {List<List<double>>? line}) {
 
 class _ParksApi extends ApiClient {
   _ParksApi({
-    this.parks = const [],
     List<ParkCourseListing>? courses,
     this.viewer = 'viewer-1',
-    this.failParks = false,
-    this.failAllCourses = false,
     this.failRecords = false,
     this.records = const {},
     this.emptyBoards = false,
@@ -262,12 +230,7 @@ class _ParksApi extends ApiClient {
     this.failMonthRunners = false,
     this.failRoute = false,
     this.clipFailsClosed = false,
-    this.summaries,
   }) : courses = courses ?? [_course()];
-
-  /// What the park lists read, when a test needs it other than [courses]'
-  /// own previews.
-  final List<ParkCourseSummary>? summaries;
 
   /// Run this course's read of the course route fails.
   final bool failRoute;
@@ -276,11 +239,8 @@ class _ParksApi extends ApiClient {
   final bool clipFailsClosed;
   final List<String> clippedRoutes = [];
 
-  final List<ParkListing> parks;
   final List<ParkCourseListing> courses;
   final String? viewer;
-  bool failParks;
-  bool failAllCourses;
   final bool failRecords;
   final Map<String, ParkCourseRecord> records;
   final bool emptyBoards;
@@ -353,10 +313,7 @@ class _ParksApi extends ApiClient {
   }
 
   @override
-  Future<List<ParkListing>> fetchParks() async {
-    if (failParks) throw StateError('parks network down');
-    return parks;
-  }
+  Future<List<ParkListing>> fetchParks() async => const [];
 
   @override
   Future<List<ParkCourseListing>> fetchParkCourses(String parkId) async {
@@ -385,10 +342,8 @@ class _ParksApi extends ApiClient {
   }
 
   @override
-  Future<List<ParkCourseSummary>> fetchAllParkCourses() async {
-    if (failAllCourses) throw StateError('courses network down');
-    return summaries ?? [for (final c in courses) _summary(c)];
-  }
+  Future<List<ParkCourseSummary>> fetchAllParkCourses() async =>
+      [for (final c in courses) _summary(c)];
 
   @override
   Future<void> submitParkCourseReport({
@@ -671,25 +626,6 @@ void main() {
   tearDown(() => connectivity.close());
 
   group('ListCard surfaces at the worst case', () {
-    worstCaseTestWidgets('the parks map', (tester, locale) async {
-      final api = _ParksApi(
-        parks: [
-          _park(id: 'p1', name: 'Pocahontas State Park'),
-          _park(id: 'p2', name: 'Umstead State Park', region: 'US-NC'),
-        ],
-        courses: [
-          _course(id: 'a', distanceM: 5000),
-          _course(id: 'b', distanceM: 21100),
-        ],
-      );
-      await tester.pumpWidget(
-          worstCaseApp(locale: locale, home: ParksScreen(api: api)));
-      await _settle(tester);
-      expect(find.byType(ParksMap), findsOneWidget);
-      expect(find.byKey(const Key('parks-full-list')), findsOneWidget);
-      await _unmount(tester);
-    }, layoutOnly: true);
-
     worstCaseTestWidgets('the park cards', (tester, locale) async {
       final search = TextEditingController();
       addTearDown(search.dispose);
@@ -801,114 +737,31 @@ void main() {
     ),
   ];
 
-  group('ParksScreen', () {
+  group('ParksListScreen', () {
     final twoParks = [
       _park(id: 'p1', name: 'Pocahontas State Park'),
       _park(id: 'p2', name: 'Umstead State Park', region: 'US-NC'),
     ];
 
-    testWidgets('is a map of parks: a pin per park with its course count, '
-        'and the sheet counts the parks in view', (tester) async {
+    Future<TextEditingController> pumpList(
+      WidgetTester tester,
+      List<ParkListing> parks, {
+      Map<String, List<ParkCourseSummary>> coursesByPark = const {},
+      ValueChanged<String>? onSearch,
+    }) async {
       phoneView(tester);
-      final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(
-          parks: twoParks,
-          courses: [
-            _course(id: 'a', distanceM: 5000),
-            _course(id: 'b', distanceM: 21100),
-          ],
-        ),
+      final search = TextEditingController();
+      addTearDown(search.dispose);
+      await tester.pumpWidget(_host(ParksListScreen(
+        api: _ParksApi(),
+        parks: parks,
+        coursesByPark: coursesByPark,
+        search: search,
+        onSearch: onSearch ?? (_) {},
       )));
       await _settle(tester);
-      expect(find.byType(ParksMap), findsOneWidget);
-      // Umstead has no centroid and no course in the fixture, so no pin.
-      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
-      expect(find.byKey(const ValueKey('parks-map-pin-p2')), findsNothing);
-      expect(
-        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
-        findsOneWidget,
-      );
-      expect(find.text('1 park in view'), findsOneWidget);
-      expect(find.byKey(const Key('parks-sheet-place')), findsOneWidget);
-      // The intro waits behind How park courses work.
-      expect(find.textContaining('Standing time-trial courses'), findsNothing);
-      expect(find.byKey(const Key('parks-search')), findsOneWidget);
-      expect(find.byKey(const Key('parks-near-me')), findsOneWidget);
-      semantics.dispose();
-      await _unmount(tester);
-    });
-
-    testWidgets('a park with a stored centroid is placed there without '
-        'its courses', (tester) async {
-      phoneView(tester);
-      final api = _ParksApi(
-        parks: [
-          ParkListing(
-            park: ParkRow(
-              id: 'c1',
-              slug: 'centred',
-              name: 'Centred Park',
-              kind: 'park',
-              agency: 'state',
-              regionCode: 'US-VA',
-              countryCode: 'US',
-              timezone: 'America/New_York',
-              centroidLat: 37.3,
-              centroidLng: -77.6,
-              isActive: true,
-              createdAt: DateTime.parse('2026-01-01T00:00:00Z'),
-            ),
-            season: 2026,
-            month: 11,
-          ),
-        ],
-        courses: const [],
-      );
-      await tester.pumpWidget(_host(ParksScreen(api: api)));
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('parks-map-pin-c1')), findsOneWidget);
-      await _unmount(tester);
-    });
-
-    testWidgets('course lines are read once per load to place the parks, not '
-        'on every pan or search (decisions § 2699)', (tester) async {
-      phoneView(tester);
-      List<double> pair(Map<String, dynamic> w) =>
-          [(w['lat'] as num).toDouble(), (w['lng'] as num).toDouble()];
-      final lines = [
-        _CountedLine([for (final w in _loop()) pair(w)]),
-        _CountedLine([for (final w in _loop()) pair(w)]),
-      ];
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(
-          parks: twoParks,
-          summaries: [
-            _summary(_course(id: 'a'), line: lines[0]),
-            _summary(_course(id: 'b'), line: lines[1]),
-          ],
-        ),
-      )));
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
-      int reads() => lines.fold(0, (n, l) => n + l.reads);
-      final placed = reads();
-      expect(placed, inInclusiveRange(1, 4));
-      // A pan settles a new view and a search filters the pins: both rebuild
-      // the page, and neither reads a line again.
-      // From above the map's centre, where Show all parks sits.
-      await tester.dragFrom(
-        tester.getCenter(find.byType(ParksMap)) - const Offset(0, 100),
-        const Offset(-80, 40),
-      );
-      await _settle(tester);
-      await tester.enterText(find.byKey(const Key('parks-search')), 'Poca');
-      await tester.pump(const Duration(milliseconds: 300));
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
-      expect(reads(), placed);
-      await _unmount(tester);
-    });
+      return search;
+    }
 
     testWidgets('the list builds only the park cards near the screen, not '
         'every park at once (decisions § 2699)', (tester) async {
@@ -945,296 +798,17 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('parks whose chips would overlap share one count bubble for '
-        'their state, which zooms in until each park has its own',
-        (tester) async {
-      phoneView(tester);
-      final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(
-          parks: [
-            _park(id: 'n1', name: 'North Park', lat: 37.3, lng: -77.6),
-            _park(id: 'n2', name: 'South Park', lat: 37.29, lng: -77.61),
-          ],
-          courses: const [],
-        ),
-      )));
-      await _settle(tester);
-      // Framed at zoom 12 the two sit ~30 px apart: one bubble for both.
-      expect(find.byKey(const ValueKey('parks-map-pin-n1')), findsNothing);
-      expect(find.byKey(const ValueKey('parks-map-pin-n2')), findsNothing);
-      final group = find.byKey(const ValueKey('parks-map-group-n1'));
-      expect(group, findsOneWidget);
-      // The bubble shows the count; its place is in its name (issue #1556).
-      expect(find.descendant(of: group, matching: find.text('2')),
-          findsOneWidget);
-      expect(
-        find.bySemanticsLabel('2 parks in Virginia. Zoom in to see them'),
-        findsOneWidget,
-      );
-      expect(find.text('2 parks in view'), findsOneWidget);
-      await tester.tap(group);
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('parks-map-pin-n1')), findsOneWidget);
-      expect(find.byKey(const ValueKey('parks-map-pin-n2')), findsOneWidget);
-      expect(group, findsNothing);
-      semantics.dispose();
-      await _unmount(tester);
-    });
-
-    testWidgets('How park courses work holds the intro', (tester) async {
-      phoneView(tester);
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(parks: twoParks),
-      )));
-      await _settle(tester);
-      await tester.tap(find.byKey(const Key('parks-how-it-works')));
-      await _settle(tester);
-      expect(find.textContaining('Standing time-trial courses'), findsOneWidget);
-      await _unmount(tester);
-    });
-
-    testWidgets('a pin opens its park', (tester) async {
-      phoneView(tester);
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(parks: twoParks),
-      )));
-      await _settle(tester);
-      await tester.tap(find.byKey(const ValueKey('parks-map-pin-p1')));
-      await _settle(tester);
-      expect(find.byType(ParkScreen), findsOneWidget);
-      await _unmount(tester);
-    });
-
-    testWidgets('a search filters the pins and the count', (tester) async {
-      phoneView(tester);
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(parks: twoParks),
-      )));
-      await _settle(tester);
-      await tester.enterText(find.byKey(const Key('parks-search')), 'Umstead');
-      await tester.pump(const Duration(milliseconds: 300));
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsNothing);
-      expect(find.text('No parks in view'), findsOneWidget);
-      await _unmount(tester);
-    });
-
-    testWidgets('Near me centres the map on the fix', (tester) async {
-      phoneView(tester);
-      var asked = 0;
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(parks: twoParks),
-        locate: () async {
-          asked++;
-          return Position(
-            latitude: 35.9,
-            longitude: -78.7,
-            timestamp: DateTime.utc(2026),
-            accuracy: 10,
-            altitude: 0,
-            altitudeAccuracy: 0,
-            heading: 0,
-            headingAccuracy: 0,
-            speed: 0,
-            speedAccuracy: 0,
-          );
-        },
-      )));
-      await _settle(tester);
-      final map = tester.state<ParksMapState>(find.byType(ParksMap));
-      for (var i = 0; i < 8; i++) {
-        await tester.tap(find.byKey(const Key('parks-zoom-in')));
-      }
-      await _settle(tester);
-      final before = map.camera.zoom;
-      expect(before, greaterThan(12));
-      expect(find.byKey(const ValueKey('parks-reader-place')), findsNothing);
-      await tester.tap(find.byKey(const Key('parks-near-me')));
-      await _settle(tester);
-      expect(asked, 1);
-      // The map moved away from the Virginia pin to the fix in North Carolina.
-      expect(find.text('No parks in view'), findsOneWidget);
-      expect(find.byKey(const ValueKey('parks-reader-place')), findsOneWidget);
-      // Closer in than a locate's own zoom, so it stays where it was.
-      expect(map.camera.zoom, before);
-      await _unmount(tester);
-    });
-
-    testWidgets('the zoom pair steps the map in and out, and Show all parks '
-        'frames every park again', (tester) async {
-      phoneView(tester);
-      await tester.pumpWidget(_host(ParksScreen(api: _ParksApi(parks: twoParks))));
-      await _settle(tester);
-      final map = tester.state<ParksMapState>(find.byType(ParksMap));
-      final framed = map.camera;
-      await tester.tap(find.byKey(const Key('parks-zoom-in')));
-      await _settle(tester);
-      expect(map.camera.zoom, closeTo(framed.zoom + 1, 0.001));
-      await tester.tap(find.byKey(const Key('parks-zoom-out')));
-      await tester.tap(find.byKey(const Key('parks-zoom-out')));
-      await _settle(tester);
-      expect(map.camera.zoom, closeTo(framed.zoom - 1, 0.001));
-      await tester.tap(find.byKey(const Key('parks-all-parks')));
-      await _settle(tester);
-      expect(map.camera.zoom, closeTo(framed.zoom, 0.001));
-      expect(map.camera.center.latitude,
-          closeTo(framed.center.latitude, 0.0001));
-      expect(map.camera.center.longitude,
-          closeTo(framed.center.longitude, 0.0001));
-      await _unmount(tester);
-    });
-
-    final statesApi = _ParksApi(
-      parks: [
-        _park(id: 'v1', name: 'Pocahontas State Park', lat: 37.37, lng: -77.57),
-        _park(id: 'v2', name: 'Swift Creek Park', lat: 37.4, lng: -77.3),
-        _park(
-          id: 'c1',
-          name: 'Umstead State Park',
-          region: 'US-NC',
-          lat: 35.86,
-          lng: -78.75,
-        ),
-      ],
-      courses: const [],
-    );
-
-    testWidgets('the sheet counts the parks in view by state, and a state '
-        'row lists that state\'s parks and fits the map to them',
-        (tester) async {
-      phoneView(tester);
-      await tester.pumpWidget(_host(ParksScreen(api: statesApi)));
-      await _settle(tester);
-      expect(find.text('3 parks in view'), findsOneWidget);
-      expect(find.text('South'), findsWidgets);
-      // A drag up shows every row.
-      await tester.drag(
-        find.byKey(const Key('parks-sheet-title')),
-        const Offset(0, -200),
-      );
-      await _settle(tester);
-      final virginia = find.byKey(const ValueKey('parks-sheet-region-US-VA'));
-      final carolina = find.byKey(const ValueKey('parks-sheet-region-US-NC'));
-      expect(virginia, findsOneWidget);
-      expect(carolina, findsOneWidget);
-      // Most parks first.
-      expect(
-        tester.getTopLeft(virginia).dy,
-        lessThan(tester.getTopLeft(carolina).dy),
-      );
-      expect(
-        find.descendant(of: carolina, matching: find.text('1 park')),
-        findsOneWidget,
-      );
-      await tester.tap(carolina);
-      await _settle(tester);
-      // The row lists that state's parks, whatever else the fitted view
-      // shows, and the fit does not count as the reader moving the map
-      // (issue #1556: the row only moved the map, and read as nothing).
-      expect(find.text('1 park in North Carolina'), findsOneWidget);
-      expect(find.byKey(const Key('parks-sheet-all')), findsOneWidget);
-      final umstead = find.byKey(const ValueKey('parks-sheet-park-c1'));
-      expect(umstead, findsOneWidget);
-      // And on the map, above the sheet over its foot.
-      final pin = find.byKey(const ValueKey('parks-map-pin-c1'));
-      expect(pin, findsOneWidget);
-      final sheetTop = tester
-          .getTopLeft(find
-              .descendant(
-                of: find.byKey(const ValueKey('map-first-sheet')),
-                matching: find.byType(Material),
-              )
-              .first)
-          .dy;
-      expect(tester.getBottomLeft(pin).dy, lessThan(sheetTop + 1));
-      await tester.tap(umstead);
-      await _settle(tester);
-      expect(find.byType(ParkScreen), findsOneWidget);
-      await _unmount(tester);
-    });
-
-    testWidgets('a state picked from the sheet stays listed until the reader '
-        'moves the map', (tester) async {
-      phoneView(tester);
-      await tester.pumpWidget(_host(ParksScreen(api: statesApi)));
-      await _settle(tester);
-      await tester.drag(
-        find.byKey(const Key('parks-sheet-title')),
-        const Offset(0, -200),
-      );
-      await _settle(tester);
-      await tester.tap(find.byKey(const ValueKey('parks-sheet-region-US-NC')));
-      await _settle(tester);
-      expect(find.text('1 park in North Carolina'), findsOneWidget);
-      await tester.dragFrom(
-        tester.getTopLeft(find.byType(FlutterMap)) + const Offset(40, 40),
-        const Offset(-30, 0),
-      );
-      await _settle(tester);
-      expect(find.text('1 park in North Carolina'), findsNothing);
-      expect(find.textContaining('in view'), findsOneWidget);
-      await _unmount(tester);
-    });
-
-    testWidgets('parks on one spot list in the sheet when their marker is '
-        'tapped, until the reader goes back to every park in view',
-        (tester) async {
-      phoneView(tester);
-      final semantics = tester.ensureSemantics();
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(
-          parks: [
-            _park(id: 's1', name: 'East Spot Park', lat: 37.3, lng: -77.6),
-            _park(id: 's2', name: 'West Spot Park', lat: 37.3, lng: -77.6),
-          ],
-          courses: const [],
-        ),
-      )));
-      await _settle(tester);
-      final group = find.byKey(const ValueKey('parks-map-group-s1'));
-      expect(group, findsOneWidget);
-      expect(
-        find.bySemanticsLabel('2 parks here. Show them in the list'),
-        findsOneWidget,
-      );
-      await tester.tap(group);
-      await _settle(tester);
-      expect(find.text('2 parks here'), findsOneWidget);
-      await tester.drag(
-        find.byKey(const Key('parks-sheet-title')),
-        const Offset(0, -200),
-      );
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('parks-sheet-park-s1')), findsOneWidget);
-      expect(find.byKey(const ValueKey('parks-sheet-park-s2')), findsOneWidget);
-      await tester.tap(find.byKey(const Key('parks-sheet-all')));
-      await _settle(tester);
-      expect(find.text('2 parks in view'), findsOneWidget);
-      semantics.dispose();
-      await _unmount(tester);
-    });
-
-    testWidgets('List opens the parks grouped by region, each a card with '
-        'its courses, count and distance range', (tester) async {
-      phoneView(tester);
-      final api = _ParksApi(
-        parks: twoParks,
-        courses: [
-          _course(id: 'a', distanceM: 5000),
-          _course(id: 'b', distanceM: 21100),
+    testWidgets('lists the parks grouped by region, each a card with its '
+        'courses, count and distance range', (tester) async {
+      await pumpList(tester, twoParks, coursesByPark: {
+        'p1': [
+          _summary(_course(id: 'a', distanceM: 5000)),
+          _summary(_course(id: 'b', distanceM: 21100)),
         ],
-      );
-      await tester.pumpWidget(_host(ParksScreen(api: api)));
-      await _settle(tester);
-      await tester.tap(find.byKey(const Key('parks-full-list')));
-      await _settle(tester);
-      expect(find.byType(ParksListScreen), findsOneWidget);
-      Finder inList(Finder f) =>
-          find.descendant(of: find.byType(ParksListScreen), matching: f);
-      expect(inList(find.text('Virginia')), findsOneWidget);
-      expect(inList(find.text('Pocahontas State Park')), findsOneWidget);
-      expect(inList(find.text('State park')), findsNWidgets(2));
+      });
+      expect(find.text('Virginia'), findsOneWidget);
+      expect(find.text('Pocahontas State Park'), findsOneWidget);
+      expect(find.text('State park'), findsNWidgets(2));
       expect(
         find.byKey(const ValueKey('parks-park-summary-p1')),
         findsOneWidget,
@@ -1245,109 +819,97 @@ void main() {
         findsOneWidget,
       );
       await tester.scrollUntilVisible(
-        inList(find.text('North Carolina')),
+        find.text('North Carolina'),
         200,
-        scrollable: inList(find.byType(Scrollable)).first,
+        scrollable: find.byType(Scrollable).first,
       );
-      expect(inList(find.text('North Carolina')), findsOneWidget);
+      expect(find.text('North Carolina'), findsOneWidget);
       // Umstead has no courses in the fixture, so no summary and no lines.
       expect(
         find.byKey(const ValueKey('parks-park-summary-p2')),
         findsNothing,
       );
-      await tester.pageBack();
-      await _settle(tester);
-      expect(find.byType(ParksMap), findsOneWidget);
       await _unmount(tester);
     });
 
-    testWidgets("the list's search is the map's", (tester) async {
-      phoneView(tester);
-      await tester.pumpWidget(_host(ParksScreen(
-        api: _ParksApi(parks: twoParks),
-      )));
-      await _settle(tester);
-      await tester.tap(find.byKey(const Key('parks-full-list')));
-      await _settle(tester);
+    testWidgets("a search narrows the cards and is handed to the map's page",
+        (tester) async {
+      final searched = <String>[];
+      await pumpList(tester, twoParks, onSearch: searched.add);
       await tester.enterText(
         find.byKey(const Key('parks-list-search')),
         'Umstead',
       );
       await tester.pump(const Duration(milliseconds: 300));
       await _settle(tester);
-      Finder inList(Finder f) =>
-          find.descendant(of: find.byType(ParksListScreen), matching: f);
-      expect(inList(find.text('Pocahontas State Park')), findsNothing);
-      expect(inList(find.text('Umstead State Park')), findsOneWidget);
-      await tester.pageBack();
+      expect(find.text('Pocahontas State Park'), findsNothing);
+      expect(find.text('Umstead State Park'), findsOneWidget);
+      expect(searched, ['Umstead']);
+      await _unmount(tester);
+    });
+
+    testWidgets('opens on the search its controller already holds, and a '
+        'search that finds nothing offers to clear it', (tester) async {
+      phoneView(tester);
+      final search = TextEditingController(text: 'zzz');
+      addTearDown(search.dispose);
+      final searched = <String>[];
+      await tester.pumpWidget(_host(ParksListScreen(
+        api: _ParksApi(),
+        parks: twoParks,
+        coursesByPark: const {},
+        search: search,
+        onSearch: searched.add,
+      )));
       await _settle(tester);
-      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsNothing);
+      expect(find.byKey(const Key('parks-no-match')), findsOneWidget);
+      expect(find.text('Pocahontas State Park'), findsNothing);
+      await tester.tap(find.descendant(
+        of: find.byKey(const Key('parks-no-match')),
+        matching: find.text('Clear search'),
+      ));
+      await _settle(tester);
+      expect(find.text('Pocahontas State Park'), findsOneWidget);
+      expect(searched, ['']);
       await _unmount(tester);
     });
 
     testWidgets('a trail card reads Trail, whoever runs it', (tester) async {
-      phoneView(tester);
-      final api = _ParksApi(
-        parks: [
-          _park(
-            id: 't1',
-            name: 'Virginia Capital Trail',
-            kind: 'trail',
-            agency: 'other',
-          ),
-          _park(id: 'p1', name: 'Pocahontas State Park'),
-          _park(id: 'f1', name: 'Jefferson National Forest', agency: 'usfs'),
-          _park(id: 'r1', name: 'Back Bay Refuge', agency: 'usfws'),
-        ],
-        courses: const [],
-      );
-      await tester.pumpWidget(_host(ParksScreen(api: api)));
-      await _settle(tester);
-      await tester.tap(find.byKey(const Key('parks-full-list')));
-      await _settle(tester);
-      Finder inList(Finder f) =>
-          find.descendant(of: find.byType(ParksListScreen), matching: f);
+      await pumpList(tester, [
+        _park(
+          id: 't1',
+          name: 'Virginia Capital Trail',
+          kind: 'trail',
+          agency: 'other',
+        ),
+        _park(id: 'p1', name: 'Pocahontas State Park'),
+        _park(id: 'f1', name: 'Jefferson National Forest', agency: 'usfs'),
+        _park(id: 'r1', name: 'Back Bay Refuge', agency: 'usfws'),
+      ]);
       // The list builds only the cards near the screen, so each label is
       // scrolled to before it is read.
       Future<void> seen(String label) async {
         await tester.scrollUntilVisible(
-          inList(find.text(label)),
+          find.text(label),
           200,
-          scrollable: inList(find.byType(Scrollable)).first,
+          scrollable: find.byType(Scrollable).first,
         );
-        expect(inList(find.text(label)), findsOneWidget);
+        expect(find.text(label), findsOneWidget);
       }
 
       await seen('Wildlife refuge');
       await seen('National forest');
       await seen('State park');
       await seen('Trail');
-      expect(inList(find.text('Park')), findsNothing);
+      expect(find.text('Park'), findsNothing);
       await _unmount(tester);
     });
 
-    testWidgets('a failed course read still lists the parks', (tester) async {
-      phoneView(tester);
-      await tester.pumpWidget(
-        _host(
-          ParksScreen(
-            api: _ParksApi(
-              parks: [_park(id: 'p1', name: 'Pocahontas State Park')],
-              failAllCourses: true,
-            ),
-          ),
-        ),
-      );
-      await _settle(tester);
-      await tester.tap(find.byKey(const Key('parks-full-list')));
-      await _settle(tester);
-      expect(
-        find.descendant(
-          of: find.byType(ParksListScreen),
-          matching: find.text('Pocahontas State Park'),
-        ),
-        findsOneWidget,
-      );
+    testWidgets('parks whose courses were not read still list, without lines '
+        'or a summary', (tester) async {
+      await pumpList(
+          tester, [_park(id: 'p1', name: 'Pocahontas State Park')]);
+      expect(find.text('Pocahontas State Park'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('park-course-lines-thumb')),
         findsNothing,
@@ -1356,91 +918,6 @@ void main() {
         find.byKey(const ValueKey('parks-park-summary-p1')),
         findsNothing,
       );
-      await _unmount(tester);
-    });
-
-    testWidgets('says so when there are no parks', (tester) async {
-      await tester.pumpWidget(_host(ParksScreen(api: _ParksApi())));
-      await _settle(tester);
-      expect(find.byKey(const Key('parks-empty')), findsOneWidget);
-      expect(find.byType(EmptyState), findsOneWidget);
-    });
-
-    testWidgets('surfaces a failed read with a retry', (tester) async {
-      await tester.pumpWidget(
-        _host(ParksScreen(api: _ParksApi(failParks: true))),
-      );
-      await _settle(tester);
-      expect(find.text("Couldn't load park courses."), findsOneWidget);
-      expect(find.text('Retry'), findsOneWidget);
-    });
-
-    testWidgets('a failed course read counts nothing on the pins, says so, '
-        'and its retry reads them', (tester) async {
-      phoneView(tester);
-      final semantics = tester.ensureSemantics();
-      final api = _ParksApi(
-        parks: [
-          _park(id: 'p1', name: 'Pocahontas State Park', lat: 37.3, lng: -77.6),
-        ],
-        courses: [
-          _course(id: 'a', distanceM: 5000),
-          _course(id: 'b', distanceM: 21100),
-        ],
-        failAllCourses: true,
-      );
-      await tester.pumpWidget(_host(ParksScreen(api: api)));
-      await _settle(tester);
-      expect(find.byKey(const ValueKey('parks-map-pin-p1')), findsOneWidget);
-      expect(
-        find.descendant(
-          of: find.byType(ParksMap),
-          matching: find.bySemanticsLabel('Pocahontas State Park'),
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('0 courses'), findsNothing);
-      expect(find.byKey(const Key('parks-courses-failed')), findsOneWidget);
-
-      api.failAllCourses = false;
-      await tester.tap(find.byKey(const Key('parks-courses-retry')));
-      await _settle(tester);
-      expect(find.byKey(const Key('parks-courses-failed')), findsNothing);
-      expect(
-        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
-        findsOneWidget,
-      );
-      semantics.dispose();
-      await _unmount(tester);
-    });
-
-    testWidgets('Retry after a failed load reads the courses again too',
-        (tester) async {
-      phoneView(tester);
-      final semantics = tester.ensureSemantics();
-      final api = _ParksApi(
-        parks: [
-          _park(id: 'p1', name: 'Pocahontas State Park', lat: 37.3, lng: -77.6),
-        ],
-        courses: [
-          _course(id: 'a', distanceM: 5000),
-          _course(id: 'b', distanceM: 21100),
-        ],
-        failParks: true,
-        failAllCourses: true,
-      );
-      await tester.pumpWidget(_host(ParksScreen(api: api)));
-      await _settle(tester);
-      api
-        ..failParks = false
-        ..failAllCourses = false;
-      await tester.tap(find.text('Retry'));
-      await _settle(tester);
-      expect(
-        find.bySemanticsLabel('Pocahontas State Park, 2 courses'),
-        findsOneWidget,
-      );
-      semantics.dispose();
       await _unmount(tester);
     });
   });

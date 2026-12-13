@@ -30,6 +30,7 @@ MapBrowsePage _page({
   VoidCallback? onSearch,
   VoidCallback? onFilters,
   VoidCallback? onLocate,
+  VoidCallback? onClearQuery,
 }) =>
     MapBrowsePage(
       map: _map,
@@ -38,6 +39,8 @@ MapBrowsePage _page({
       searchLabel: 'Search routes',
       layerSummary: 'Routes · Park courses',
       onSearch: onSearch ?? () {},
+      clearQueryLabel: onClearQuery == null ? null : 'Clear search',
+      onClearQuery: onClearQuery,
       filtersLabel: 'Filters',
       filtersCount: filtersCount,
       onFilters: onFilters ?? () {},
@@ -106,6 +109,33 @@ void main() {
     expect(find.text('oak'), findsOneWidget);
     expect(find.text('Search routes'), findsNothing);
     expect(find.text('0'), findsNothing);
+  });
+
+  testWidgets(
+      'a bar holding a query ends in a clear button of its own, beside the '
+      'search tap; with no query there is none', (tester) async {
+    var searched = 0;
+    var cleared = 0;
+    await _pump(
+      tester,
+      _page(
+        query: 'belle isle',
+        onSearch: () => searched++,
+        onClearQuery: () => cleared++,
+      ),
+    );
+    final clear = find.byKey(const ValueKey('map-browse-clear'));
+    expect(clear, findsOneWidget);
+    expect(find.byTooltip('Clear search'), findsOneWidget);
+    expect(tester.getSize(clear).width, greaterThanOrEqualTo(48));
+    expect(tester.getSize(clear).height, greaterThanOrEqualTo(48));
+    await tester.tap(clear);
+    expect((searched, cleared), (0, 1));
+    await tester.tap(find.byKey(const ValueKey('map-browse-query')));
+    expect((searched, cleared), (1, 1));
+
+    await _pump(tester, _page(onClearQuery: () => cleared++));
+    expect(clear, findsNothing);
   });
 
   testWidgets('a selected card takes the sheet from the count and the list',

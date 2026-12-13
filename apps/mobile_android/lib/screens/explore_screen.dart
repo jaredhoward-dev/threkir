@@ -32,6 +32,8 @@ import '../l10n/date_format.dart' show formatDateMed;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart' show localeToTag;
 import '../main.dart' show pendingArmRunWithRoute;
+import '../any_time_courses.dart' show parkSearchMatches, parkSearchTerms;
+import '../catalogue_browse.dart' show fold;
 import '../map_browse.dart';
 import '../map_view_memory.dart';
 import '../l10n/list_format.dart';
@@ -230,6 +232,7 @@ class ExploreScreen extends StatefulWidget {
     required this.preferences,
     this.chrome,
     this.initialLayers = defaultLayers,
+    this.initialQuery = '',
     this.controls = const [],
     this.onBuildRoute,
     this.locateFn,
@@ -245,6 +248,9 @@ class ExploreScreen extends StatefulWidget {
   /// its own.
   final RoutesExploreChrome? chrome;
   final List<MapLayerId> initialLayers;
+
+  /// The search the map opens narrowed by, as web's `?q=`.
+  final String initialQuery;
 
   /// More round buttons for the map's end-edge stack.
   final List<Widget> controls;
@@ -277,6 +283,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   late List<MapLayerId> _layers = canonicalLayers(widget.initialLayers);
   MapFacets _facets = anyFacets;
+
+  /// The kept search: every layer shows only what it names.
+  late String _query = widget.initialQuery.trim();
 
   List<cm.DiscoverableRoutePin> _routes = const [];
   bool _routesLoading = false;
@@ -386,7 +395,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// Opening on nothing better, the map frames everything it shows.
   void _fitAll() {
     if (!_ready || _moved || _openedOn != MapOpening.world) return;
-    final points = [for (final i in _catalogueItems) LatLng(i.lat, i.lng)];
+    final terms = parkSearchTerms(_query);
+    final points = [
+      for (final i in _catalogueItems)
+        if (_matches(terms, i)) LatLng(i.lat, i.lng),
+    ];
     if (points.length < 2) return;
     try {
       _map.fitCamera(CameraFit.bounds(
@@ -403,6 +416,40 @@ class _ExploreScreenState extends State<ExploreScreen> {
         if (_layers.contains(MapLayerId.parks)) ...?_parks,
         if (_layers.contains(MapLayerId.segments)) ...?_segments,
       ];
+
+  static bool _named(List<String> terms, String name) {
+    if (terms.isEmpty) return true;
+    final folded = fold(name);
+    return terms.every(folded.contains);
+  }
+
+  /// Whether a search finds [item]: by its name, and a park also by its
+  /// place and its courses' names, a club's events also by an event's title.
+  bool _matches(List<String> terms, ExploreItem item) {
+    if (terms.isEmpty) return true;
+    switch (item) {
+      case ExploreParkItem(:final listing):
+        final park = listing.park;
+        return parkSearchMatches(terms,
+                parkName: park.name, regionCode: park.regionCode) ||
+            (_coursesByPark[park.id] ?? const []).any((c) => parkSearchMatches(
+                terms,
+                courseName: c.name,
+                parkName: park.name,
+                regionCode: park.regionCode));
+      case ExploreEventsItem(:final club):
+        return _named(terms, club.clubName) ||
+            club.events.any((e) => _named(terms, e.title));
+      case ExploreRouteItem() || ExploreRaceItem() || ExploreSegmentItem():
+        return _named(terms, item.name);
+    }
+  }
+
+  void _setQuery(String text) {
+    final q = text.trim();
+    if (q == _query) return;
+    setState(() => _query = q);
+  }
 
   Future<void> _loadBookmarkedIds() async {
     final api = widget.apiClient;
@@ -690,33 +737,54 @@ class _ExploreScreenState extends State<ExploreScreen> {
   List<ExploreItem> get _inView {
     final bounds = _bounds;
     if (bounds == null) return const [];
+    final terms = parkSearchTerms(_query);
     final out = <ExploreItem>[];
     if (_layers.contains(MapLayerId.routes)) {
       for (final p in _routes) {
-        if (_facets.surface == null || p.surface == _facets.surface) {
+        if ((_facets.surface == null || p.surface == _facets.surface) &&
+            _named(terms, p.name)) {
           out.add(ExploreRouteItem(p));
         }
       }
     }
     if (_layers.contains(MapLayerId.parks)) {
       for (final p in _parks ?? const <ExploreParkItem>[]) {
-        if (inBounds(p.lat, p.lng, bounds)) out.add(p);
+        if (inBounds(p.lat, p.lng, bounds) && _matches(terms, p)) out.add(p);
       }
     }
     if (_layers.contains(MapLayerId.races)) {
       for (final r in _races) {
-        out.add(ExploreRaceItem(r));
+        if (_named(terms, r.name)) out.add(ExploreRaceItem(r));
       }
     }
     if (_layers.contains(MapLayerId.events)) {
       for (final c in _clubEvents) {
-        if (inBounds(c.lat, c.lng, bounds)) out.add(ExploreEventsItem(c));
+        if (!inBounds(c.lat, c.lng, bounds)) continue;
+        if (_named(terms, c.clubName)) {
+          out.add(ExploreEventsItem(c));
+          continue;
+        }
+        final events = [
+          for (final e in c.events)
+            if (_named(terms, e.title)) e,
+        ];
+        if (events.isNotEmpty) {
+          out.add(ExploreEventsItem(ClubEventsPin(
+            clubId: c.clubId,
+            clubName: c.clubName,
+            clubSlug: c.clubSlug,
+            lat: c.lat,
+            lng: c.lng,
+            events: events,
+          )));
+        }
       }
     }
     if (_layers.contains(MapLayerId.segments)) {
       for (final s in _segments ?? const <ExploreSegmentItem>[]) {
         if (inBounds(s.lat, s.lng, bounds) &&
-            _fits(s.segment.distanceM, s.segment.surface)) {
+            _fits(s.segment.distanceM, s.segment.surface) &&
+            _named(terms, s.name)) {
           out.add(s);
         }
       }
@@ -938,6 +1006,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// The whole parks catalogue, grouped by region: one step past the list of
   /// what the view holds.
   void _openParksList() {
+    _parksSearch.text = _query;
     Navigator.of(context).push(MaterialPageRoute<void>(
       settings: ScreenName.parksList.settings,
       builder: (_) => ParksListScreen(
@@ -946,7 +1015,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         coursesByPark: _coursesByPark,
         ticked: _tickedParks,
         search: _parksSearch,
-        onSearch: (_) {},
+        onSearch: _setQuery,
       ),
     ));
   }
@@ -1254,8 +1323,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
   }
 
-  /// Finds a route anywhere, or a park or segment in the catalogue, and opens
-  /// it on the map.
+  /// The search: what is typed is kept and narrows every layer behind the
+  /// sheet, as web's `?q=` does. Its hits are routes anywhere and the parks,
+  /// segments and races the query names; picking one opens it on the map and
+  /// lets the search go, as web does.
   Future<void> _openSearch() async {
     final api = widget.apiClient;
     final l10n = AppLocalizations.of(context);
@@ -1265,17 +1336,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final id = await showExploreSearch(
       context,
       hint: l10n.exploreSearchHint,
+      initialQuery: _query,
+      onQuery: _setQuery,
       emptyText: l10n.exploreRoutesEmptyNoMatch,
       failedText: l10n.exploreRoutesSearchFailed,
       search: (q) async {
-        final needle = q.trim().toLowerCase();
+        final terms = parkSearchTerms(q);
         final hits = <({String id, String name, String meta})>[];
         for (final item in [
           ..._catalogueItems,
           if (_layers.contains(MapLayerId.races))
             for (final r in _races) ExploreRaceItem(r),
         ]) {
-          if (item.name.toLowerCase().contains(needle)) {
+          if (_matches(terms, item)) {
             found[item.id] = item;
             hits.add((id: item.id, name: item.name, meta: _stats(l10n, item)));
           }
@@ -1316,7 +1389,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
     );
     if (id == null || !mounted) return;
     final item = found[id];
-    if (item != null) await _select(item, frame: true);
+    if (item == null) return;
+    _setQuery('');
+    await _select(item, frame: true);
   }
 
   /// The closest route, race and club event to the map's centre, asked once
@@ -1455,7 +1530,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         }
       }
       if (_layers.contains(MapLayerId.parks)) {
-        final p = _closest(_parks, center);
+        final terms = parkSearchTerms(_query);
+        final p = _closest(_parks?.where((p) => _matches(terms, p)), center);
         if (p != null) {
           nearest(
               l10n.exploreNearestPark,
@@ -1467,7 +1543,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
       }
       if (_layers.contains(MapLayerId.segments)) {
         final s = _closest(
-            _segments?.where((s) => _fits(s.segment.distanceM, s.segment.surface)),
+            _segments?.where((s) =>
+                _fits(s.segment.distanceM, s.segment.surface) &&
+                _named(parkSearchTerms(_query), s.name)),
             center);
         if (s != null) {
           nearest(
@@ -1883,11 +1961,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final page = MapBrowsePage(
       map: _mapWidget(context, inView),
       leading: widget.chrome?.menu,
-      query: '',
+      query: _query,
       searchLabel: l10n.exploreSearchHint,
       layerSummary: layerSummary(
           _layers, (id) => _layerLabel(l10n, id), l10n.exploreNothingShown),
       onSearch: _openSearch,
+      clearQueryLabel: l10n.commonClearSearch,
+      onClearQuery: () => _setQuery(''),
       filtersLabel: l10n.filterBarFilters,
       filtersCount: filtersBadgeCount(_facets),
       onFilters: _openFilters,
