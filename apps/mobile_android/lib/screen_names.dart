@@ -27,6 +27,7 @@ final class ScreenName {
   static const challengeDetail = ScreenName._('challenge/detail');
   static const challengeForm = ScreenName._('challenge/form');
   static const challengeInvite = ScreenName._('challenge/invite');
+  static const challenges = ScreenName._('challenges');
   static const clubDetail = ScreenName._('club/detail');
   static const clubForm = ScreenName._('club/form');
   static const clubInvite = ScreenName._('club/invite');
@@ -37,6 +38,7 @@ final class ScreenName {
   static const checkpointCheckin = ScreenName._('event/checkpoint_checkin');
   static const eventDetail = ScreenName._('event/detail');
   static const eventForm = ScreenName._('event/form');
+  static const explore = ScreenName._('explore');
   static const exploreRoutesList = ScreenName._('explore/routes_list');
   static const exploreSegmentsList = ScreenName._('explore/segments_list');
   static const gear = ScreenName._('gear');
