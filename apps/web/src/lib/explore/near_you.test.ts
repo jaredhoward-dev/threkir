@@ -270,3 +270,35 @@ test('pickThisWeekNearYou: a race dated a day the calendar does not have is skip
 	assert.equal(at('2028-02-27T12:00:00Z', '2028-02-29'), 'r1');
 	assert.equal(at('2026-12-30T12:00:00Z', '2026-12-32'), null);
 });
+
+test('pickThisWeekNearYou: an event starting exactly at now is picked', () => {
+	assert.equal(weekPick([weekEvent('e1', NOW.toISOString())]), 'e1');
+});
+
+test('pickThisWeekNearYou: nothing qualifying gives null', () => {
+	const rows = [
+		weekEvent('past', inDays(-1)),
+		weekEvent('far', inDays(8)),
+		weekEvent('mine', inDays(1), 'club-mine'),
+		weekRace('gone', '2026-12-12'),
+		weekRace('later', '2026-12-20'),
+		weekRace('undated', null),
+	];
+	assert.equal(weekPick(rows, ['club-mine']), null);
+});
+
+test('pickThisWeekNearYou: the earliest wins, then the id by code unit', () => {
+	const at = inDays(2);
+	assert.equal(
+		weekPick([weekEvent('b', at), weekEvent('B', at), weekEvent('a', at), weekRace('r0', '2026-12-16')]),
+		'B',
+	);
+	assert.equal(weekPick([weekEvent('e1', inDays(4)), weekRace('r1', '2026-12-14')]), 'r1');
+});
+
+test('pickThisWeekNearYou: the race window is on UTC dates, not local ones', () => {
+	const late = new Date('2026-12-13T23:30:00Z');
+	const pick = (date: string) => pickThisWeekNearYou([weekRace('r1', date)], late, [])?.id ?? null;
+	assert.equal(pick('2026-12-13'), 'r1');
+	assert.equal(pick('2026-12-20'), null);
+});
