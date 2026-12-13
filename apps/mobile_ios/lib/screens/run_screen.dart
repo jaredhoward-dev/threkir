@@ -6509,15 +6509,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                     child: ListCard(
                       key: const ValueKey('race-undo'),
                       dense: true,
-                      child: Row(
+                      // A Wrap, not a Row: at large text on a narrow phone
+                      // the button is wider than the card, and a Row then
+                      // squeezes the sentence to nothing and overflows.
+                      child: Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 8,
+                        runSpacing: 8,
                         children: [
-                          Expanded(
-                            child: Text(
-                              l10n.runRaceFinishRecorded,
-                              style: Theme.of(context).textTheme.bodyMedium,
-                            ),
+                          Text(
+                            l10n.runRaceFinishRecorded,
+                            style: Theme.of(context).textTheme.bodyMedium,
                           ),
-                          const SizedBox(width: 8),
                           FilledButton(
                             key: const ValueKey('race-undo-resume'),
                             onPressed: () => unawaited(_onRaceUndo()),

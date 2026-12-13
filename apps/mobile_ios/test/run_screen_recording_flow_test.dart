@@ -3424,7 +3424,8 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      tester.takeException();
+      expect(tester.takeException(), isNull,
+          reason: 'nothing overflows before the start line');
       expect(find.byKey(const ValueKey('race-to-start')), findsOneWidget);
       expect(find.text('Weak GPS — distance paused'), findsOneWidget);
       var map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
@@ -3448,7 +3449,8 @@ void main() {
       await tester.pump();
       await tester.pump();
       await tester.pump(const Duration(seconds: 1));
-      tester.takeException();
+      expect(tester.takeException(), isNull,
+          reason: 'the undo card fits: its button drops under the sentence');
       expect(find.byKey(const ValueKey('race-undo')), findsOneWidget);
       map = tester.widget<LiveRunMap>(find.byType(LiveRunMap));
       expect(map.controlStackLift, greaterThan(0));
