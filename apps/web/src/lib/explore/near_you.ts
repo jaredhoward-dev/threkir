@@ -7,6 +7,21 @@ import { isKnownTimeZone } from '#lib/social/zoned_time.ts';
 
 export type NearYouKind = Exclude<HappeningNearKind, 'fallback'>;
 
+const HAPPENING_NEAR_KINDS: readonly string[] = ['event', 'club', 'race', 'park_course', 'route', 'fallback'];
+
+/// The read boundary for `happening_near`: a row of a kind this client does not
+/// know is dropped, and a `details` that is not a plain object becomes `{}`.
+export function narrowHappeningNearRows(data: unknown): HappeningNearRow[] {
+	const rows: HappeningNearRow[] = [];
+	for (const r of (data ?? []) as HappeningNearRow[]) {
+		if (!HAPPENING_NEAR_KINDS.includes(r.kind)) continue;
+		const details =
+			r.details && typeof r.details === 'object' && !Array.isArray(r.details) ? { ...r.details } : {};
+		rows.push({ ...r, details });
+	}
+	return rows;
+}
+
 export const NEAR_YOU_KIND_ORDER: readonly NearYouKind[] = ['event', 'club', 'race', 'park_course', 'route'];
 
 function kindRank(kind: HappeningNearKind): number {

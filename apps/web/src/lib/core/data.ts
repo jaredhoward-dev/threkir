@@ -109,6 +109,7 @@ import {
 	parseDmImageStatus,
 	type DmImageStatus,
 } from '../social/dm_image';
+import { narrowHappeningNearRows } from '../explore/near_you';
 import { courseReportErrorKey, type CourseReportReason } from '../parks/course_report';
 import { trimFlagNote } from '../parks/flag_time';
 import { boardEntriesFromRows, type GlobalSegmentBoardRow } from '../parks/board_rows';
@@ -10711,7 +10712,6 @@ export async function fetchExploreNearest(at: {
 /// region in `details.park_region_code` (migration 20280203100000); a row
 /// without one links to Explore.
 export type HappeningNearKind = 'event' | 'club' | 'race' | 'park_course' | 'route' | 'fallback';
-const HAPPENING_NEAR_KINDS: readonly string[] = ['event', 'club', 'race', 'park_course', 'route', 'fallback'];
 
 export interface HappeningNearRow {
 	kind: HappeningNearKind;
@@ -10737,14 +10737,7 @@ export async function fetchHappeningNear(at: { lat: number; lng: number }): Prom
 		console.warn('fetchHappeningNear failed', error);
 		throw dbError(error);
 	}
-	const rows: HappeningNearRow[] = [];
-	for (const r of (data ?? []) as unknown as HappeningNearRow[]) {
-		if (!HAPPENING_NEAR_KINDS.includes(r.kind)) continue;
-		const details =
-			r.details && typeof r.details === 'object' && !Array.isArray(r.details) ? { ...r.details } : {};
-		rows.push({ ...r, details });
-	}
-	return rows;
+	return narrowHappeningNearRows(data);
 }
 
 // --- Gear tracking (decisions backlog item #7) ---
