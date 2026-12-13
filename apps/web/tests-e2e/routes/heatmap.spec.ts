@@ -62,7 +62,7 @@ test.describe('the routes heatmap opens Explore', () => {
 		await page.goto(POPULAR);
 		await expect(page.locator('.maplibregl-map')).toBeVisible({ timeout: 15_000 });
 
-		await expect(page.getByRole('searchbox', { name: 'Search routes, parks and races' })).toBeVisible();
+		await expect(page.getByRole('searchbox', { name: 'Search by name or place' })).toBeVisible();
 		const locate = page.getByTestId('explore-locate');
 		await expect(locate).toBeVisible();
 		await expect(locate).toHaveAccessibleName('Show my location');

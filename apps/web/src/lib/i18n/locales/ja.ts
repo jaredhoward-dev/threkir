@@ -4073,7 +4073,7 @@ export const messages = {
 	"explore.nearestHeading": "この近く",
 	"explore.buildHere": "ここでルートを作成",
 	"explore.pageTitle": "探す",
-	"explore.searchLabel": "ルート・公園・レースを検索",
+	"explore.searchLabel": "名前または場所で検索",
 	"explore.mapLabel": "探すマップ",
 	"explore.layerRoutes": "ルート",
 	"explore.layerRoutesNote": "ランナーが公開したルート",

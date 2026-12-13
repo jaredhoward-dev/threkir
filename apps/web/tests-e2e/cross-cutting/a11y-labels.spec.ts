@@ -25,7 +25,7 @@ test.describe('icon-only control accessible names', () => {
 
 	test("the Explore search's clear button has an accessible name", async ({ page }) => {
 		await page.goto('/explore');
-		const search = page.getByRole('searchbox', { name: 'Search routes, parks and races', exact: true });
+		const search = page.getByRole('searchbox', { name: 'Search by name or place', exact: true });
 		await expect(search).toBeVisible({ timeout: 10_000 });
 		await search.fill('park');
 		const clear = page.getByRole('button', { name: 'Clear search' });
@@ -58,9 +58,9 @@ test.describe('placeholder-only text inputs now expose accessible names', () => 
 	test('the Explore search input has an accessible name', async ({ page }) => {
 		await page.goto('/explore');
 		// AppSearchField is an `<input type="search">`, whose role is searchbox.
-		const search = page.getByRole('searchbox', { name: 'Search routes, parks and races', exact: true });
+		const search = page.getByRole('searchbox', { name: 'Search by name or place', exact: true });
 		await expect(search).toBeVisible({ timeout: 10_000 });
-		await expect(search).toHaveAttribute('placeholder', 'Search routes, parks and races');
+		await expect(search).toHaveAttribute('placeholder', 'Search by name or place');
 	});
 
 	test('RouteBuilder place-search input has an accessible name', async ({ page }) => {

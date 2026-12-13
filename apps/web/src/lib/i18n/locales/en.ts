@@ -4094,7 +4094,7 @@ export const en = {
 	"explore.nearestHeading": "Closest to here",
 	"explore.buildHere": "Build a route here",
 	"explore.pageTitle": "Explore",
-	"explore.searchLabel": "Search routes, parks and races",
+	"explore.searchLabel": "Search by name or place",
 	"explore.mapLabel": "Explore map",
 	"explore.layerRoutes": "Routes",
 	"explore.layerRoutesNote": "Public routes runners shared",

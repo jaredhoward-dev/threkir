@@ -4078,7 +4078,7 @@ export const messages = {
 	"explore.nearestHeading": "Lo más cercano",
 	"explore.buildHere": "Crear una ruta aquí",
 	"explore.pageTitle": "Explorar",
-	"explore.searchLabel": "Buscar rutas, parques y carreras",
+	"explore.searchLabel": "Buscar por nombre o lugar",
 	"explore.mapLabel": "Mapa de Explorar",
 	"explore.layerRoutes": "Rutas",
 	"explore.layerRoutesNote": "Rutas públicas compartidas por corredores",
