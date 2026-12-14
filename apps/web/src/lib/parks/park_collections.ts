@@ -25,6 +25,12 @@ export type CollectionTickRow = {
 	park_id: string;
 };
 
+/** A row of `park_ticks()`: a park the reader has done (decisions § 2986). */
+export type ParkTickRow = {
+	park_id: string;
+	done_at: string;
+};
+
 export type UnitPark = {
 	id: string;
 	name: string;
@@ -139,7 +145,7 @@ export function partOfCollections(
  * the rows of `park_ticks()`, a park with a course time that counts on the
  * boards whether or not any collection holds it (decisions § 2986).
  */
-export function tickedParkIds(ticks: readonly { park_id: string }[]): Set<string> {
+export function tickedParkIds(ticks: readonly ParkTickRow[]): Set<string> {
 	return new Set(ticks.map((t) => t.park_id));
 }
 
