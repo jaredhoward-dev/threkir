@@ -5840,6 +5840,7 @@ class PlanWeekRow {
   static const String colPhase = 'phase';
   static const String colTargetVolumeM = 'target_volume_m';
   static const String colNotes = 'notes';
+  static const String colAdvice = 'advice';
 
   final String id;
   final String planId;
@@ -5847,6 +5848,7 @@ class PlanWeekRow {
   final String phase;
   final double? targetVolumeM;
   final String? notes;
+  final String? advice;
 
   const PlanWeekRow({
     required this.id,
@@ -5855,6 +5857,7 @@ class PlanWeekRow {
     required this.phase,
     this.targetVolumeM,
     this.notes,
+    this.advice,
   });
 
   factory PlanWeekRow.fromJson(Map<String, dynamic> json) => PlanWeekRow(
@@ -5864,6 +5867,7 @@ class PlanWeekRow {
     phase: json['phase'] as String,
     targetVolumeM: _toDoubleOrNull(json['target_volume_m']),
     notes: json['notes'] as String?,
+    advice: json['advice'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5873,6 +5877,7 @@ class PlanWeekRow {
     colPhase: phase,
     colTargetVolumeM: targetVolumeM,
     colNotes: notes,
+    colAdvice: advice,
   };
 
   PlanWeekRow copyWith({
@@ -5882,6 +5887,7 @@ class PlanWeekRow {
     String? phase,
     double? targetVolumeM,
     String? notes,
+    String? advice,
   }) => PlanWeekRow(
     id: id ?? this.id,
     planId: planId ?? this.planId,
@@ -5889,6 +5895,7 @@ class PlanWeekRow {
     phase: phase ?? this.phase,
     targetVolumeM: targetVolumeM ?? this.targetVolumeM,
     notes: notes ?? this.notes,
+    advice: advice ?? this.advice,
   );
 }
 
