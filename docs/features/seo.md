@@ -57,7 +57,7 @@ reason.
 | `/share/route/[id]`, `/og/route/[id].png` | Lambda-SSR (`share-route`) | `share_route_meta` | `WebPage` + breadcrumb |
 | `/share/badge/[id]`, `/og/badge/[id].png` | Lambda-SSR (`share-badge`) | `share_badge_meta` | — |
 | `/recap/share/[id]`, `/og/recap/[id].png` | Lambda-SSR (`share-recap`) | `share_recap_meta` | — |
-| `/share/event/[id]` | Lambda-SSR (`share-entity`) | `share_event_meta` | `SportsEvent`/`Event` |
+| `/share/event/[id]` | Lambda-SSR (`share-entity`) | `share_event_meta` + `noindex` for a posted group run while it is unverified | `SportsEvent`/`Event` |
 | `/share/profile/[id]` | Lambda-SSR (`share-entity`) | `share_profile_meta` | `ProfilePage` + `Person` |
 | `/share/club/[slug]` | Lambda-SSR (`share-entity`) | `share_club_meta` | `SportsOrganization` |
 | `/share/race/[id]` | Lambda-SSR (`share-entity`) | `share_race_meta` | `SportsEvent` |
@@ -540,7 +540,13 @@ e2e-tested without standing up the Lambda.
   page, so the club loader, `/share/club` and the event loader all filter
   `kind = 'club'`; a posted run is unverified and stays link-discoverable
   only. Its `/share/event` page names the host as a `Person` organizer with
-  no club link.
+  no club link, and carries `<meta name="robots" content="noindex">` while
+  the run is unverified (every posted run is, in v1): it is user content
+  Threkir has not checked. `buildEventShareRobots` (`share_event_meta.ts`)
+  decides it for both the Lambda head and the dev-server page; a club event
+  gets no robots tag. The Lambda's tag is not marked `data-server-head`, so
+  once the app boots the page holds the same `noindex` twice. `/events/[id]`,
+  where the run renders in the app, is under robots.txt's `Disallow: /events`.
 - **Shadow-hidden (moderation auto-hidden) targets must not surface.**
   `shadow_hidden` (migration 20270218_001) drops a target from every
   public/search/discovery surface. This is now enforced at **two layers**:

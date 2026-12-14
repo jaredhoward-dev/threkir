@@ -41,7 +41,7 @@ SECURITY DEFINER, authenticated only. In one transaction: refuse unless the flag
 
 ### Hide (moderation)
 
-`admin_hide_target(kind, id)`, admin only: for `event`, it shadow-hides the event's club when the club is a host club (a club event is moderated through its club, as today); for `club`, `route`, `user` it sets `shadow_hidden` like `auto_hide_target`. The admin reports page gets a Hide action beside the Unhide it already has. Existing readers already drop shadow-hidden clubs and their events.
+`admin_hide_target(kind, id)`, admin only: for `event`, it shadow-hides the event's club when the club is a host club (a club event is moderated through its club, as today); for `club`, `route`, `user` it sets `shadow_hidden` like `auto_hide_target`. The admin reports page gets a Hide action beside the Unhide it already has. Existing readers already drop shadow-hidden clubs and their events. `private.report_target_shadow_hidden('event', id)` answers true when the event's club is a shadow-hidden host club (false for a club event), so the queue shows a hidden run as hidden after a reload.
 
 ### Flag
 
@@ -64,6 +64,7 @@ Event links: a host run's link is `/events/<id>`. Its canonical page renders wit
 - **Unverified races stay out of Near you** (`happening_near` filters `is_verified`); host runs are the deliberate exception the issue asks for, and the tag says so.
 - **Data export.** Today no `events` row a user authored is in the Art 20 export. Host runs are the user's own content, so `export-data` gains the events they authored.
 - **Account deletion** cascades (`clubs.owner_id` and `events.author_id` are `on delete cascade`), so a host's runs leave with the account.
+- **No Strava club.** `set_club_strava_link` is SECURITY DEFINER, so the row freeze does not reach it and a host club's owner passed its owner/admin check: a runner who admins a Strava club could have claimed it for their run's host club (the column is unique). It answers `not_club_admin` for a host club (`20280214100008`).
 - **No thread.** `club_posts.club_id` is required and a host club has no members to post, so a host run has no discussion thread in v1.
 - **RSVP notifications** go to the host (the host club's owner), as for a club organiser.
 - **Third-party event names** (decisions § 2460) bind Threkir's own course surfaces; a posted title is user content and goes through reports. #1627 checks titles of runs linked to a park course.
@@ -76,11 +77,11 @@ Event links: a host run's link is `/events/<id>`. Its canonical page renders wit
 | Piece | Status |
 |---|---|
 | Mockups and owner pick | Done (2026-12-14) |
-| Data shape, RPC, flag, leak filters, meet point, hide | Backend done (migrations `20280214100000` .. `20280214100006`, `clubless_group_runs_test.sql`). Web filters done: `browseClubsWithError` and `fetchMyClubsWithError` (the Clubs tab and every club picker) read `kind = 'club'`, people suggestions count club memberships only, `/share/club` and the sitemap leave host clubs out; mobile owed |
+| Data shape, RPC, flag, leak filters, meet point, hide | Backend done (migrations `20280214100000` .. `20280214100008`, `clubless_group_runs_test.sql`). Web filters done: `browseClubsWithError` and `fetchMyClubsWithError` (the Clubs tab and every club picker) read `kind = 'club'`, people suggestions count club memberships only, `/share/club` and the sitemap leave host clubs out; mobile owed |
 | Posting flow, web | Done: `/group-runs/new` (`GroupRunForm.svelte` over `MapPointPicker.svelte`), shown from Near you's fallback and the Clubs tab while the flag is on; every refusal in words (`groupRunRefusalKey` in `social/group_run.ts`). Explore has no add menu, so it has no entry point |
 | Posting flow, mobile | Planned |
 | The run's page, web | Done: `/events/[id]` renders a posted run (`GroupRunView.svelte`): Unverified, "Posted by a runner, not a club", Hosted by, the public meeting point (`EventMeetPoint.svelte`, shared with the club event page), I'm going, Report; Edit and Delete for the host. `/clubs/{host-slug}` and `/clubs/{host-slug}/events/<id>` redirect to it |
 | Near you, This week, Explore, discover events, web | Done: Unverified tag and "Hosted by <name>", every link `/events/<id>` (`eventPath`), and the same for notifications, the next-RSVP card and `/share/event` (organizer a Person, no club link) |
 | Near you, This week, Explore, discover events, mobile | Planned |
-| Moderation: report path, hide, posting limit | Done: `admin_hide_target` behind Hide on `/admin/reports` (undoable, no dialog). The queue's hidden badge for an `event` target needs `private.report_target_shadow_hidden` to learn the host club's state (backend follow-up) |
-| Sitemap | Posted runs are left out while they are unverified; reachable by link |
+| Moderation: report path, hide, posting limit | Done: `admin_hide_target` behind Hide on `/admin/reports` (undoable, no dialog); the queue reads a hidden run back as hidden (`private.report_target_shadow_hidden`'s `event` arm, `20280214100007`) |
+| Sitemap and search engines | Posted runs are left out of the sitemap while they are unverified and reachable by link; `/share/event/<id>` carries `noindex` for them (`buildEventShareRobots`, [seo.md](seo.md)); `/events/<id>` is under robots.txt's `Disallow: /events` |
