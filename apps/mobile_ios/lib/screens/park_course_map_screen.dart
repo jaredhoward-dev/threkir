@@ -111,8 +111,18 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
   bool _ready = false;
 
   /// Set by a drag, pinch, fling, a zoom button or Where I am; cleared by
-  /// Whole course. While set, a changed line never moves the camera.
+  /// Whole course. While set, a changed line never moves the camera, and the
+  /// stack offers Whole course (issue #1631 rule 3).
   bool _readerMoved = false;
+
+  void _setMoved(bool moved) {
+    if (_readerMoved == moved) return;
+    if (mounted) {
+      setState(() => _readerMoved = moved);
+    } else {
+      _readerMoved = moved;
+    }
+  }
   bool _locating = false;
   String? _locateNote;
   bool _locateOffersSettings = false;
@@ -156,12 +166,12 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
       );
 
   void _frameWholeCourse() {
-    _readerMoved = false;
+    _setMoved(false);
     animateCameraFit(context, _map, _move, _wholeCourse());
   }
 
   void _zoomBy(double delta) {
-    _readerMoved = true;
+    _setMoved(true);
     _move.stop();
     final camera = _map.camera;
     _map.move(camera.center, mapZoomStep(camera, delta));
@@ -180,7 +190,7 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
         _locateOffersSettings = false;
         _readerPlace = (at: at, accuracyM: pos.accuracy);
       });
-      _readerMoved = true;
+      _setMoved(true);
       _move.stop();
       // Never out: a closer view keeps its zoom, as Explore's locate does.
       _map.move(at, math.max(_map.camera.zoom, _nearZoom));
@@ -236,7 +246,7 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
           ),
           onMapReady: () => _ready = true,
           onPositionChanged: (_, hasGesture) {
-            if (hasGesture) _readerMoved = true;
+            if (hasGesture) _setMoved(true);
           },
         ),
         children: [
@@ -368,7 +378,11 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text(widget.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+            Tooltip(
+              message: widget.name,
+              child: Text(widget.name,
+                  maxLines: 1, overflow: TextOverflow.ellipsis),
+            ),
             Text(
               widget.meta,
               key: const Key('park-course-map-meta'),
@@ -381,7 +395,16 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
         ),
       ),
       map: _mapWidget(context, l10n),
+      // Whole course at the stack's top, so its coming and going moves
+      // nothing else (issue #1631 rule 3).
       controls: [
+        if (_readerMoved)
+          MapRoundButton(
+            key: const ValueKey('park-course-map-whole'),
+            icon: Icons.zoom_out_map,
+            label: l10n.parksMapWholeCourse,
+            onPressed: _frameWholeCourse,
+          ),
         MapRoundButton(
           key: const ValueKey('park-course-map-locate'),
           icon: Icons.my_location,
@@ -401,15 +424,6 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
           onPressed: () => _zoomBy(-1),
         ),
       ],
-      footer: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: FilledButton.tonalIcon(
-          key: const ValueKey('park-course-map-whole'),
-          onPressed: _frameWholeCourse,
-          icon: const Icon(Icons.zoom_out_map, size: 18),
-          label: Text(l10n.parksMapWholeCourse),
-        ),
-      ),
       attribution: MapAttribution(darkBasemap: darkBasemap),
       panel: _panel(context, l10n),
     );

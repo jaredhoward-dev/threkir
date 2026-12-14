@@ -221,12 +221,12 @@ test.describe('park course pages', () => {
 		await page.goto(`/parks/us-va/${PARK_SLUG}`);
 		await expect(page.getByRole('heading', { level: 1, name: PARK_NAME })).toBeVisible({ timeout: 15_000 });
 
-		// The meta line is the place and the agency; "Website" is its own link in
-		// About this park, and a trail is no park, so it never says "Park website".
+		// The meta line is the place and the agency; "Website" is the page's
+		// action in its heading row, and a trail is no park, so it never says
+		// "Park website".
 		const meta = page.getByTestId('park-meta');
 		await expect(meta.locator('li')).toHaveCount(2);
 		await expect(meta.locator('li').nth(1)).toHaveText('State park');
-		await page.getByTestId('park-about-toggle').click();
 		await expect(page.getByTestId('park-website')).toHaveAccessibleName('Website');
 
 		const cards = page.getByTestId('park-course-card');
@@ -261,6 +261,7 @@ test.describe('park course pages', () => {
 			'No times here yet this season. Yours could be the first.',
 		);
 		await expect(cards.getByTestId('park-course-record')).toHaveCount(0);
+		await page.getByTestId('park-about-toggle').click();
 		await expect(page.getByTestId('park-not-affiliated')).toBeVisible();
 		await expect(page.getByTestId('park-group-permit')).toContainText('may need a permit from the park');
 	});

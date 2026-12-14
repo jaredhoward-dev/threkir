@@ -198,7 +198,10 @@ void main() {
       'directions, stored walk or not', (tester) async {
     await _pumpCard(tester, walkIn: _fromCarPark, start: null);
     expect(_directions, findsNothing);
-    expect(find.text('Course details'), findsOneWidget);
+    // The name is still the way to the course's page (issue #1631 rule 4).
+    expect(find.byKey(const Key('park-picked-details')), findsOneWidget);
+    expect(find.byType(FilledButton), findsNothing);
+    expect(find.byType(OutlinedButton), findsNothing);
   });
 
   testWidgets('the full-screen course map names where its Directions go',

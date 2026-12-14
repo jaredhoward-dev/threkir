@@ -8346,6 +8346,8 @@ export const messages = {
 	"parks.courseNotFoundTitle": "Recorrido no encontrado",
 	"parks.courseNotFoundBody": "Este recorrido no aparece, o ya no aparece, en la lista.",
 	"parks.website": "Sitio web",
+	"parks.websiteHint": "El sitio web del parque, en tu navegador",
+	"parks.pageActions": "Acciones del parque",
 	"parks.noCourses": "Todavía no hay recorridos en este parque.",
 	"parks.agencyNps": "National Park Service",
 	"parks.agencyState": "Parque estatal",

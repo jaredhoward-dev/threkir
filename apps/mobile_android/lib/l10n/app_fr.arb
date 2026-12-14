@@ -6078,6 +6078,7 @@
   "parksCourseNotFoundTitle": "Parcours introuvable",
   "parksCourseNotFoundBody": "Ce parcours n'est pas, ou plus, répertorié.",
   "parksWebsite": "Site web",
+  "parksWebsiteHint": "Le site du parc, dans votre navigateur",
   "parksNoCourses": "Aucun parcours répertorié dans ce parc pour l'instant.",
   "parksAgencyNps": "National Park Service",
   "parksAgencyState": "Parc d'État",

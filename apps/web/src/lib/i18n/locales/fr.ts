@@ -8346,6 +8346,8 @@ export const messages = {
 	"parks.courseNotFoundTitle": "Parcours introuvable",
 	"parks.courseNotFoundBody": "Ce parcours n'est pas, ou plus, répertorié.",
 	"parks.website": "Site web",
+	"parks.websiteHint": "Le site du parc, dans votre navigateur",
+	"parks.pageActions": "Actions du parc",
 	"parks.noCourses": "Aucun parcours répertorié dans ce parc pour l'instant.",
 	"parks.agencyNps": "National Park Service",
 	"parks.agencyState": "Parc d'État",

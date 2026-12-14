@@ -8341,6 +8341,8 @@ export const messages = {
 	"parks.courseNotFoundTitle": "コースが見つかりません",
 	"parks.courseNotFoundBody": "このコースは掲載されていないか、掲載が終了しました。",
 	"parks.website": "ウェブサイト",
+	"parks.websiteHint": "公園の公式サイトをブラウザで開きます",
+	"parks.pageActions": "公園の操作",
 	"parks.noCourses": "この公園にはまだコースがありません。",
 	"parks.agencyNps": "国立公園局",
 	"parks.agencyState": "州立公園",

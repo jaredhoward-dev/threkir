@@ -7,14 +7,18 @@
 	// page's sheet covers (`--sheet-cover`, set by the sheet's owner) and above
 	// MapLibre's bottom-right credit (`--credit-clear`, 0 where the host moved
 	// the credit), so MapLibre's own NavigationControl is never added beside it.
+	// That bottom seat is the only one (issue #1631 rule 7): a map whose foot
+	// something floats over keeps its foot clear instead.
 	let {
 		idPrefix,
 		onzoom,
 		onlocate,
 		locating = false,
 		locateLabel,
-		edge = 'bottom',
 		holdLocateSeat = false,
+		onwhole,
+		wholeLabel,
+		wholeShown = false,
 	}: {
 		/// Names every part for tests: `<prefix>-controls`, `-zoom-in`, `-zoom-out`, `-locate`.
 		idPrefix: string;
@@ -26,16 +30,68 @@
 		locating?: boolean;
 		/// What the round button does when it is not the reader's own location.
 		locateLabel?: string;
-		/// `top` for a map whose foot something else floats over (the park page's course preview).
-		edge?: 'bottom' | 'top';
 		/// Keep the round button's seat when `onlocate` is absent, so the zoom pair never moves when it comes and goes.
 		holdLocateSeat?: boolean;
+		/// Back to the framed view (Whole course, Show everyone): a round
+		/// button at the top of the stack, so it moves nothing when it comes
+		/// and goes (issue #1631 rule 3). Absent, the map frames nothing.
+		onwhole?: () => void;
+		wholeLabel?: string;
+		/// Shown once the reader has moved the map away from its frame.
+		wholeShown?: boolean;
 	} = $props();
 
 	const locateName = $derived(locateLabel ?? m('mapBrowse.locate'));
+
+	// The credit's real height, so the gap above it is the same on every map
+	// (rule 7): MapLibre's compact credit opens on a narrow map, wraps to two
+	// or three lines, and closes on the first drag, so no constant clears it.
+	// Absent (a host that moved the credit), `--credit-clear` stands.
+	let controls = $state<HTMLDivElement | null>(null);
+	let creditClear = $state<number | null>(null);
+	$effect(() => {
+		const host = controls?.parentElement;
+		if (!host || typeof ResizeObserver === 'undefined') return;
+		let sized: ResizeObserver | null = null;
+		const measure = (credit: HTMLElement) => {
+			creditClear = credit.offsetHeight + (parseFloat(getComputedStyle(credit).marginBottom) || 0);
+		};
+		const find = () => {
+			const credit = host.querySelector<HTMLElement>('.maplibregl-ctrl-bottom-right .maplibregl-ctrl-attrib');
+			if (!credit || sized) return;
+			sized = new ResizeObserver(() => measure(credit));
+			sized.observe(credit);
+			measure(credit);
+			added.disconnect();
+		};
+		const added = new MutationObserver(find);
+		added.observe(host, { childList: true, subtree: true });
+		find();
+		return () => {
+			added.disconnect();
+			sized?.disconnect();
+		};
+	});
 </script>
 
-<div class="controls" class:top={edge === 'top'} data-testid="{idPrefix}-controls">
+<div
+	class="controls"
+	bind:this={controls}
+	style:--credit-clear={creditClear === null ? undefined : `${creditClear}px`}
+	data-testid="{idPrefix}-controls"
+>
+	{#if onwhole && wholeShown}
+		<button
+			type="button"
+			class="round"
+			aria-label={wholeLabel}
+			title={wholeLabel}
+			onclick={onwhole}
+			data-testid="{idPrefix}-whole"
+		>
+			<span class="material-symbols" aria-hidden="true">zoom_out_map</span>
+		</button>
+	{/if}
 	<div class="zoom">
 		<button
 			type="button"
@@ -115,7 +171,8 @@
 		outline: 2px solid var(--color-primary);
 		outline-offset: -3px;
 	}
-	.locate {
+	.locate,
+	.round {
 		display: grid;
 		place-items: center;
 		width: 3.25rem;
@@ -133,11 +190,8 @@
 	.locate.seat {
 		visibility: hidden;
 	}
-	.controls.top {
-		inset-block-end: auto;
-		inset-block-start: var(--space-md);
-	}
-	.locate:focus-visible {
+	.locate:focus-visible,
+	.round:focus-visible {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
 	}
@@ -145,9 +199,6 @@
 	@media (min-width: 64rem) {
 		.controls {
 			inset-block-end: calc(var(--sheet-cover, 0px) + var(--credit-clear, 2.25rem) + var(--space-xl));
-		}
-		.controls.top {
-			inset-block-end: auto;
 		}
 	}
 </style>

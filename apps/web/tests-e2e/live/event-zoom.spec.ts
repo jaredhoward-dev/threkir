@@ -61,7 +61,9 @@ test.describe('/live/event/[id]/[instance] — the zoom pair is the control stac
 			await expect(page.locator('.race-map .maplibregl-ctrl-zoom-in')).toHaveCount(0);
 			await expect(page.locator('.race-map .maplibregl-ctrl-compass')).toHaveCount(0);
 
-			const everyone = page.getByTestId('live-event-whole-view');
+			// Show everyone is the stack's round button, at its top, shown once the
+			// reader has moved the map (issue #1631 rule 3).
+			const everyone = page.getByTestId('live-event-controls').getByTestId('live-event-whole');
 			await expect(everyone).toBeHidden();
 			await zoomIn.click();
 			await expect(everyone).toBeVisible();

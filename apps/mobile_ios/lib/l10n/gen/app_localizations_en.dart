@@ -22623,6 +22623,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksWebsite => 'Website';
 
   @override
+  String get parksWebsiteHint => 'The park\'s own site, in your browser';
+
+  @override
   String get parksNoCourses => 'No courses listed in this park yet.';
 
   @override

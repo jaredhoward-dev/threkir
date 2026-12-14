@@ -2,11 +2,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show MapControlSeat, MapRoundButton;
 
 import '../lib/course_gates.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/course_lines_map_screen.dart';
 import '../lib/widgets/course_lines_map.dart';
+import '../lib/widgets/map_attribution.dart' show MapAttribution;
 import '../lib/widgets/race_preflight_dialog.dart';
 
 // #1305: the course map draws a course's start and finish timing lines, and
@@ -142,8 +144,24 @@ void main() {
       expect(InteractiveFlag.hasRotate(flags), isFalse);
 
       final framed = fullCamera(tester);
+      // The stack's seat (rule 7): the gutter in from the end edge, the small
+      // gap above the credit at the map's foot.
+      final zoomOutBox = tester.getRect(find.byTooltip('Zoom out'));
+      expect(tester.getTopLeft(find.byType(MapAttribution)).dy - zoomOutBox.bottom,
+          closeTo(MapControlSeat.gap, 0.5));
+      expect(tester.getSize(full).width - zoomOutBox.right,
+          closeTo(MapControlSeat.end, 0.5));
+      // Whole course is the stack's round button, shown once the reader has
+      // moved the map, at the stack's top (issue #1631 rule 3).
+      final whole = find.byKey(const ValueKey('course-lines-map-whole'));
+      expect(whole, findsNothing);
+      final zoomIn = tester.getTopLeft(find.byTooltip('Zoom in'));
       await tester.drag(full, const Offset(-120, 60));
       await tester.pump();
+      expect(tester.widget(whole), isA<MapRoundButton>());
+      expect(tester.getBottomLeft(whole).dy,
+          lessThanOrEqualTo(tester.getTopLeft(find.byTooltip('Zoom in')).dy));
+      expect(tester.getTopLeft(find.byTooltip('Zoom in')), zoomIn);
       expect(fullCamera(tester).center.longitude,
           isNot(closeTo(framed.center.longitude, 1e-9)));
       await tester.tap(find.byTooltip('Zoom out'));
@@ -154,10 +172,11 @@ void main() {
       await tester.pump();
       expect(fullCamera(tester).zoom, closeTo(out + 1, 1e-6));
 
-      await tester.tap(find.text('Whole course'));
+      await tester.tap(whole);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       await tester.pump(const Duration(milliseconds: 500));
+      expect(whole, findsNothing);
       final again = fullCamera(tester);
       expect(again.center.latitude, closeTo(framed.center.latitude, 1e-6));
       expect(again.center.longitude, closeTo(framed.center.longitude, 1e-6));

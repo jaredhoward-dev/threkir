@@ -351,34 +351,40 @@ class _MapFirstPageState extends State<MapFirstPage> {
                   borderRadius: BorderRadius.vertical(
                       top: Radius.circular(AppRadius.xl))),
           clipBehavior: Clip.antiAlias,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (n) => sheet.onScroll?.call(n) ?? false,
-            child: CustomScrollView(
-              controller: scroll,
-              slivers: [
-                SliverToBoxAdapter(
-                  child: ExcludeSemantics(
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 4,
-                        margin: const EdgeInsets.symmetric(
-                            vertical: AppSpace.smPlus),
-                        decoration: BoxDecoration(
-                          color: sheetTheme.dragHandleColor ??
-                              theme.colorScheme.outline,
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.pill),
+          // The list ends above the nav bar and the sheet's surface runs on
+          // under it, so no resting row is drawn under a 3-button bar
+          // (issue #1631 rule 1); a spacer at the list's end cleared the bar
+          // only once scrolled to the end.
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottom),
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) => sheet.onScroll?.call(n) ?? false,
+              child: CustomScrollView(
+                controller: scroll,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: ExcludeSemantics(
+                      child: Center(
+                        child: Container(
+                          width: 32,
+                          height: 4,
+                          margin: const EdgeInsets.symmetric(
+                              vertical: AppSpace.smPlus),
+                          decoration: BoxDecoration(
+                            color: sheetTheme.dragHandleColor ??
+                                theme.colorScheme.outline,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.pill),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                for (final sliver in sheet.slivers)
-                  SliverSafeArea(
-                      top: false, bottom: false, sliver: sliver),
-                SliverToBoxAdapter(child: SizedBox(height: bottom)),
-              ],
+                  for (final sliver in sheet.slivers)
+                    SliverSafeArea(
+                        top: false, bottom: false, sliver: sliver),
+                ],
+              ),
             ),
           ),
         ),

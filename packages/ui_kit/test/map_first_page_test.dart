@@ -181,6 +181,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('at rest, no row of the sheet is drawn under the nav bar '
+      '(issue #1631 rule 1)', (tester) async {
+    await _pump(
+      tester,
+      MapFirstPage(
+        appBar: AppBar(title: const Text('Map')),
+        map: _map,
+        sheet: MapFirstSheet(
+          initialSize: 0.4,
+          slivers: [
+            SliverList.list(children: [
+              for (var i = 0; i < 30; i++)
+                ListTile(title: Text('row $i'), onTap: () {}),
+            ]),
+          ],
+        ),
+      ),
+    );
+    final barTop = _size.height - _bar;
+    for (var i = 0; i < 30; i++) {
+      final row = find.text('row $i').hitTestable();
+      if (row.evaluate().isEmpty) continue;
+      expect(tester.getRect(row).top, lessThan(barTop),
+          reason: 'row $i is drawn under the nav bar');
+    }
+    // The bar's strip is the sheet's own surface, not the map.
+    final sheet = tester.getRect(find
+        .descendant(
+            of: find.byKey(const ValueKey('map-first-sheet')),
+            matching: find.byType(Material))
+        .first);
+    expect(sheet.bottom, _size.height);
+    expect(
+        find.text('row 0').hitTestable().evaluate().isNotEmpty, isTrue);
+    expect(tester.getRect(find.byType(CustomScrollView)).bottom,
+        lessThanOrEqualTo(barTop));
+  });
+
   testWidgets('with semantics on, the sheet lays out without a semantics '
       'assertion', (tester) async {
     final semantics = tester.ensureSemantics();

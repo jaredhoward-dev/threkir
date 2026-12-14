@@ -8346,6 +8346,8 @@ export const messages = {
 	"parks.courseNotFoundTitle": "Strecke nicht gefunden",
 	"parks.courseNotFoundBody": "Diese Strecke ist nicht (mehr) aufgeführt.",
 	"parks.website": "Website",
+	"parks.websiteHint": "Die eigene Website des Parks, im Browser",
+	"parks.pageActions": "Aktionen für den Park",
 	"parks.noCourses": "In diesem Park sind noch keine Strecken aufgeführt.",
 	"parks.agencyNps": "National Park Service",
 	"parks.agencyState": "State Park",
