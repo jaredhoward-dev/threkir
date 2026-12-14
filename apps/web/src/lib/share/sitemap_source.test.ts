@@ -108,31 +108,36 @@ test('runs, routes and events are walked past the cap too', async () => {
 	assert.equal((await loadSitemapKind(client, BASE, 'events')).length, 1_001);
 });
 
-test('clubs list only public, unhidden clubs, by slug', async () => {
+test('clubs list only public, unhidden clubs, by slug, and never a posted run\'s host club', async () => {
 	const clubs = Array.from({ length: 1_300 }, (_, i) => ({
 		id: uuid(i),
 		slug: `club-${i}`,
 		updated_at: null,
 		is_public: i % 3 !== 0,
 		shadow_hidden: i % 5 === 0,
+		kind: i % 7 === 0 ? 'host' : 'club',
 	}));
 	const { client, calls } = fake({ clubs });
 	const rows = await loadSitemapKind(client, BASE, 'clubs');
-	const expected = clubs.filter((c) => c.is_public && !c.shadow_hidden);
+	const expected = clubs.filter((c) => c.is_public && !c.shadow_hidden && c.kind === 'club');
 	assert.equal(rows.length, expected.length);
 	assert.ok(rows.every((r) => /\/share\/club\/club-\d+$/.test(r.entry.loc)));
 	for (const call of calls) {
 		assert.deepEqual(call.eq, [
 			['is_public', true],
 			['shadow_hidden', false],
+			['kind', 'club'],
 		]);
 	}
 });
 
-test('events exclude a shadow-hidden club through the inner-join filter', async () => {
+test('events exclude a shadow-hidden club and a posted group run through the inner-join filter', async () => {
 	const { client, calls } = fake({ events: [{ id: uuid(1), updated_at: null }] });
 	await loadSitemapKind(client, BASE, 'events');
-	assert.deepEqual(calls[0].eq, [['clubs.shadow_hidden', false]]);
+	assert.deepEqual(calls[0].eq, [
+		['clubs.shadow_hidden', false],
+		['clubs.kind', 'club'],
+	]);
 });
 
 test('route popularity counts every public run past the cap', async () => {

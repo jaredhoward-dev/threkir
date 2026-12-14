@@ -1,13 +1,14 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { fetchHappeningNear, type HappeningNearRow } from '#lib/core/data.ts';
-	import { nearYouHref, pickNearYouRows, type NearYouKind } from '#lib/explore/near_you.ts';
+	import { fetchClublessGroupRunsEnabled, fetchHappeningNear, type HappeningNearRow } from '#lib/core/data.ts';
+	import { isNearYouHostRun, nearYouHref, pickNearYouRows, type NearYouKind } from '#lib/explore/near_you.ts';
 	import { NEAR_YOU_KIND_ICON, nearYouMetaLine } from '#lib/explore/near_you_text.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, opensOn, quietFix, type MapOpening } from '#lib/routes/map_view_memory.ts';
 	import AppSearchField from './AppSearchField.svelte';
 	import SkeletonBlock from './SkeletonBlock.svelte';
 	import ListCard from './ListCard.svelte';
+	import UnverifiedTag from './UnverifiedTag.svelte';
 
 	// What is happening around the runner (issue #1596). The centre is only
 	// ever the read's argument: nothing here writes it to the server. The
@@ -25,6 +26,9 @@
 	let chosen = false;
 
 	let rows = $state<HappeningNearRow[]>([]);
+	// "Post a group run" shows only while posting is open (decisions § 2982);
+	// a failed read keeps it hidden.
+	let canPostRun = $state(false);
 	let loading = $state(false);
 	let failed = $state(false);
 	let readId = 0;
@@ -73,6 +77,7 @@
 	}
 
 	onMount(() => {
+		void fetchClublessGroupRunsEnabled().then((on) => (canPostRun = on));
 		try {
 			const kept = loadMapView(EXPLORE_MAP_VIEW_KEY);
 			if (kept) {
@@ -138,6 +143,10 @@
 		}
 	}
 </script>
+
+{#snippet unverifiedBadge()}
+	<UnverifiedTag />
+{/snippet}
 
 <section class="near-you" data-testid="near-you" aria-labelledby="near-you-heading">
 	<header class="near-you-head">
@@ -229,6 +238,9 @@
 				<li><a href="/plans">{m('nearYou.fallbackPlans')}</a></li>
 				<li><a href="/clubs/new">{m('nearYou.fallbackStartClub')}</a></li>
 				<li><a href="/races">{m('nearYou.fallbackAddRace')}</a></li>
+				{#if canPostRun}
+					<li><a href="/group-runs/new" data-testid="near-you-post-group-run">{m('groupRun.postCta')}</a></li>
+				{/if}
 			</ul>
 		</div>
 	{:else if center}
@@ -236,7 +248,14 @@
 			{#each shown as row (`${row.kind}:${row.id}`)}
 				{@const kind = row.kind as NearYouKind}
 				<li data-testid="near-you-row" data-kind={row.kind}>
-					<ListCard href={nearYouHref(row)} title={row.name ?? ''} subtitle={nearYouMetaLine(row)} chevron dense>
+					<ListCard
+						href={nearYouHref(row)}
+						title={row.name ?? ''}
+						subtitle={nearYouMetaLine(row)}
+						badge={isNearYouHostRun(row) ? unverifiedBadge : undefined}
+						chevron
+						dense
+					>
 						{#snippet leading()}
 							<span class="material-symbols near-you-icon" aria-hidden="true">{NEAR_YOU_KIND_ICON[kind]}</span>
 							{#if kind === 'event'}<span class="visually-hidden">{m('nearYou.kindEvent')}</span>{/if}

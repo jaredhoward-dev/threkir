@@ -22,6 +22,7 @@ function row(over: Partial<ClubEventRow>): ClubEventRow {
 		club_slug: 'riverside',
 		lng: -73.9,
 		lat: 40.7,
+		host_run: false,
 		...over,
 	};
 }
@@ -117,7 +118,10 @@ test('an event whose every remaining occurrence is cancelled is dropped', () => 
 	assert.deepEqual(pins, []);
 });
 
-test('an event page link uses the club slug, else its id', () => {
-	assert.equal(clubEventHref({ clubId: 'c1', clubSlug: 'riverside' }, 'e1'), '/clubs/riverside/events/e1');
-	assert.equal(clubEventHref({ clubId: 'c1', clubSlug: null }, 'e1'), '/clubs/c1/events/e1');
+test('an event page link uses the club slug, else its id; a posted group run opens its own page', () => {
+	assert.equal(clubEventHref({ clubId: 'c1', clubSlug: 'riverside', hostRun: false }, 'e1'), '/clubs/riverside/events/e1');
+	assert.equal(clubEventHref({ clubId: 'c1', clubSlug: null, hostRun: false }, 'e1'), '/clubs/c1/events/e1');
+	const [host] = groupClubEvents([row({ club_id: 'h1', club_slug: 'host-0123456789ab', host_run: true })], NOW);
+	assert.equal(host.hostRun, true);
+	assert.equal(clubEventHref(host, 'e1'), '/events/e1');
 });

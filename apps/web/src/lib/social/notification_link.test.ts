@@ -16,6 +16,7 @@ function make(overrides: {
 	conversation_id?: string | null;
 	park_course_month?: string | null;
 	event_club_slug?: string | null;
+	event_club_kind?: string | null;
 	club_slug?: string | null;
 	park_course_path?: string | null;
 }): NotificationLinkInput {
@@ -34,6 +35,7 @@ function make(overrides: {
 			park_course_month: overrides.park_course_month ?? null,
 		},
 		event_club_slug: overrides.event_club_slug ?? null,
+		event_club_kind: overrides.event_club_kind ?? null,
 		club_slug: overrides.club_slug ?? null,
 		park_course_path: overrides.park_course_path ?? null,
 	};
@@ -81,6 +83,15 @@ test('event kinds link to the club event, needing both event id and club slug', 
 		// Either half missing → no link (avoids a /clubs/null/events/e1 dead route).
 		assert.equal(notificationLinkFor(make({ kind, event_id: 'e1' })), null);
 		assert.equal(notificationLinkFor(make({ kind, event_club_slug: 'trail-club' })), null);
+	}
+});
+
+test('an event notice on a posted group run links to the run, never to its host club', () => {
+	for (const kind of ['event_rsvp', 'event_cancel', 'event_reminder', 'event_updated', 'refund_failed']) {
+		assert.equal(
+			notificationLinkFor(make({ kind, event_id: 'e1', event_club_slug: 'host-0123456789ab', event_club_kind: 'host' })),
+			'/events/e1',
+		);
 	}
 });
 

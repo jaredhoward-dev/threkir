@@ -2,10 +2,11 @@
 	import { onMount } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { fetchHappeningNear, type HappeningNearRow } from '#lib/core/data.ts';
-	import { nearYouHref, pickThisWeekNearYou, type NearYouKind } from '#lib/explore/near_you.ts';
+	import { isNearYouHostRun, nearYouHref, pickThisWeekNearYou, type NearYouKind } from '#lib/explore/near_you.ts';
 	import { NEAR_YOU_KIND_ICON, nearYouMetaLine } from '#lib/explore/near_you_text.ts';
 	import { EXPLORE_MAP_VIEW_KEY, loadMapView, quietFix } from '#lib/routes/map_view_memory.ts';
 	import ListCard from './ListCard.svelte';
+	import UnverifiedTag from './UnverifiedTag.svelte';
 
 	// An established runner's one row of Near you (issue #1596, decisions
 	// § 2975). It draws nothing until it holds a row: no place, no dated item
@@ -34,6 +35,10 @@
 	});
 </script>
 
+{#snippet unverifiedBadge()}
+	<UnverifiedTag />
+{/snippet}
+
 {#if row}
 	{@const item = row}
 	<section class="near-week" data-testid="near-you-week" aria-labelledby="near-you-week-heading">
@@ -42,6 +47,7 @@
 			href={nearYouHref(item)}
 			title={item.name ?? ''}
 			subtitle={nearYouMetaLine(item)}
+			badge={isNearYouHostRun(item) ? unverifiedBadge : undefined}
 			chevron
 			dense
 			testid="near-you-week-row"

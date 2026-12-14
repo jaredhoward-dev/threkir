@@ -3,6 +3,7 @@
 
 import type { HappeningNearKind, HappeningNearRow } from '#lib/core/data.ts';
 import { regionSlug } from '#lib/parks/park_courses.ts';
+import { eventPath } from '#lib/social/group_run.ts';
 import { isKnownTimeZone, wallClockIn } from '#lib/social/zoned_time.ts';
 
 export type NearYouKind = Exclude<HappeningNearKind, 'fallback'>;
@@ -115,6 +116,7 @@ export function hasNearYouFallback(rows: readonly HappeningNearRow[]): boolean {
 export type NearYouMetaPart =
 	| { type: 'kind'; kind: 'club' | 'race' | 'park_course' | 'route' }
 	| { type: 'club_name'; name: string }
+	| { type: 'hosted_by'; name: string }
 	| { type: 'starts'; at: string; timeZone: string | null }
 	| { type: 'members'; count: number }
 	| { type: 'race_date'; date: string }
@@ -130,6 +132,13 @@ function positive(v: unknown): number | null {
 	return typeof v === 'number' && Number.isFinite(v) && v > 0 ? v : null;
 }
 
+/// A runner's posted group run (decisions § 2982): an event row whose club is
+/// the run's hidden host club, so `details.club_name` is the host's name and
+/// the row never links to a club page.
+export function isNearYouHostRun(row: HappeningNearRow): boolean {
+	return row.kind === 'event' && row.details.host_run === true;
+}
+
 /// The parts of a row's meta line in reading order; a part whose value the
 /// row lacks is left out. Empty for a fallback row.
 export function nearYouMetaParts(row: HappeningNearRow): NearYouMetaPart[] {
@@ -138,7 +147,7 @@ export function nearYouMetaParts(row: HappeningNearRow): NearYouMetaPart[] {
 	switch (row.kind) {
 		case 'event': {
 			const club = text(d.club_name);
-			if (club) parts.push({ type: 'club_name', name: club });
+			if (club) parts.push(isNearYouHostRun(row) ? { type: 'hosted_by', name: club } : { type: 'club_name', name: club });
 			if (row.starts_at) parts.push({ type: 'starts', at: row.starts_at, timeZone: text(d.timezone) });
 			break;
 		}
@@ -187,8 +196,10 @@ export function nearYouHref(row: HappeningNearRow): string {
 	const d = row.details;
 	switch (row.kind) {
 		case 'event': {
+			if (!row.id) return '/explore';
+			if (isNearYouHostRun(row)) return eventPath(row.id, { hostRun: true });
 			const club = text(d.club_slug);
-			return club && row.id ? `/clubs/${club}/events/${row.id}` : '/explore';
+			return club ? eventPath(row.id, { slug: club }) : '/explore';
 		}
 		case 'club': {
 			const slug = text(d.slug);

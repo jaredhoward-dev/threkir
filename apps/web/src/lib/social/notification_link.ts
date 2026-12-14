@@ -9,6 +9,8 @@
 //
 // Typed against a structural subset of NotificationView so this module stays
 // free of a runtime import from core/data.ts and remains tsx-testable.
+import { eventPath } from './group_run';
+
 export interface NotificationLinkInput {
 	row: {
 		kind: string;
@@ -27,10 +29,20 @@ export interface NotificationLinkInput {
 		park_course_month?: string | null;
 	};
 	event_club_slug: string | null;
+	/// The event's club kind. A `host` club's event is a runner's posted group
+	/// run (decisions § 2982), whose page is `/events/<id>`.
+	event_club_kind?: string | null;
 	club_slug: string | null;
 	/// `<region>/<park>/<course>` of the row's park course, lower-case region,
 	/// resolved by the reader from `park_course_id` like `event_club_slug`.
 	park_course_path?: string | null;
+}
+
+/// An event's page, or null when the club slug a club event needs is unknown
+/// (a `/clubs/null/events/<id>` dead route otherwise).
+function eventLink(item: NotificationLinkInput, eventId: string): string | null {
+	if (item.event_club_kind === 'host') return eventPath(eventId, { kind: 'host' });
+	return item.event_club_slug ? eventPath(eventId, { slug: item.event_club_slug }) : null;
 }
 
 export function notificationLinkFor(item: NotificationLinkInput): string | null {
@@ -60,15 +72,13 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 		case 'event_updated':
 		case 'race_starting_soon':
 		case 'race_start_moved':
-			return r.event_id && item.event_club_slug
-				? `/clubs/${item.event_club_slug}/events/${r.event_id}`
-				: null;
+			return r.event_id ? eventLink(item, r.event_id) : null;
 		case 'event_cancel':
 			// A deleted event's notice links no event (it would have been
 			// erased with it, 20271112000013); the club it belonged to is the
 			// nearest page that still exists.
 			if (r.event_id) {
-				return item.event_club_slug ? `/clubs/${item.event_club_slug}/events/${r.event_id}` : null;
+				return eventLink(item, r.event_id);
 			}
 			return item.club_slug ? `/clubs/${item.club_slug}` : null;
 		case 'plan_update':
@@ -118,9 +128,7 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 			// point at — `donations` has no client SELECT policy — so it
 			// degrades to null and the row stays a plain, unlinked message,
 			// which is the whole message anyway.
-			return r.event_id && item.event_club_slug
-				? `/clubs/${item.event_club_slug}/events/${r.event_id}`
-				: null;
+			return r.event_id ? eventLink(item, r.event_id) : null;
 		case 'course_alert':
 			// The stable-id resolver opens the race or route the alert is on
 			// (decisions § 2407); the row carries only the alert's id.

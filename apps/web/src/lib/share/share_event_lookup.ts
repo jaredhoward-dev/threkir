@@ -31,6 +31,10 @@ export interface SharedEvent {
 	club_name: string | null;
 	club_slug: string | null;
 	club_location: string | null;
+	/// A runner's posted group run (decisions § 2982): its club is a hidden
+	/// host club, so `club_name` is the host's name and there is no club page
+	/// to link; the in-app page is `/events/<id>`.
+	host_run: boolean;
 }
 
 export interface SharedEventLookup {
@@ -68,7 +72,7 @@ export async function lookupSharedEvent(
 		const { data: event, error } = await supabase
 			.from('events')
 			.select(
-				'id, club_id, title, description, starts_at, duration_min, distance_m, category, discipline, clubs(name, slug, location_label, is_public, shadow_hidden)',
+				'id, club_id, title, description, starts_at, duration_min, distance_m, category, discipline, clubs(name, slug, location_label, is_public, shadow_hidden, kind)',
 			)
 			.eq('id', id)
 			.maybeSingle();
@@ -80,7 +84,7 @@ export async function lookupSharedEvent(
 			return { event: null };
 		}
 		if (!event) return { event: null };
-		const club = (event as { clubs?: { name?: string; slug?: string; location_label?: string; is_public?: boolean; shadow_hidden?: boolean } | null }).clubs ?? null;
+		const club = (event as { clubs?: { name?: string; slug?: string; location_label?: string; is_public?: boolean; shadow_hidden?: boolean; kind?: string } | null }).clubs ?? null;
 		// RLS already blocks a private club's event for anon; never surface
 		// one even if the embed shape shifts. A shadow-hidden (moderation
 		// auto-hidden) club must also drop from this public surface, so its
@@ -101,6 +105,7 @@ export async function lookupSharedEvent(
 				club_name: club?.name ?? null,
 				club_slug: club?.slug ?? null,
 				club_location: club?.location_label ?? null,
+				host_run: club?.kind === 'host',
 			},
 		};
 	} catch (err) {

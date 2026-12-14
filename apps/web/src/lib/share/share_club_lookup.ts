@@ -53,6 +53,9 @@ export async function lookupSharedClub(
 			// moderation-hidden club can't be re-surfaced by its share link
 			// (mirrors public_routes / public_profile_by_id, which both filter it).
 			.eq('shadow_hidden', false)
+			// A host club is a posted group run's hidden container (decisions
+			// § 2982), never a club page to unfurl.
+			.eq('kind', 'club')
 			.eq('slug', slug)
 			.maybeSingle();
 		if (error) {

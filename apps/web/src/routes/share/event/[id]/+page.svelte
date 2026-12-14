@@ -2,6 +2,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
+	import UnverifiedTag from '#lib/components/UnverifiedTag.svelte';
 	import { formatKmStable, formatDateStable } from '#lib/share/share_meta.ts';
 	import {
 		buildEventJsonLd,
@@ -9,6 +10,7 @@
 		buildEventShareDescription,
 		buildEventShareTitle,
 	} from '#lib/share/share_event_meta.ts';
+	import { eventPath } from '#lib/social/group_run.ts';
 
 	let { data } = $props();
 
@@ -20,12 +22,10 @@
 	let hasEvent = $derived(!!data.event);
 	let heroDate = $derived(formatDateStable(data.event?.starts_at));
 	let heroDistance = $derived(formatKmStable(data.event?.distance_m));
-	// The in-app event lives under its club; deep-link there when we know
-	// the slug, else fall back to the home page.
+	// The in-app event lives under its club; a posted group run on its own
+	// page (decisions § 2982). With no event, the home page.
 	let appHref = $derived(
-		data.event?.club_slug
-			? `/clubs/${data.event.club_slug}/events/${data.id}`
-			: '/'
+		data.event ? eventPath(data.id, { slug: data.event.club_slug, hostRun: data.event.host_run }) : '/'
 	);
 </script>
 
@@ -63,6 +63,9 @@
 			</p>
 			{#if data.event?.club_name}
 				<p class="host">{m('shareEvent.hostedBy', { club: data.event.club_name })}</p>
+			{/if}
+			{#if data.event?.host_run}
+				<p class="host"><UnverifiedTag testid="share-event-unverified" /></p>
 			{/if}
 			<div class="hero-actions">
 				<a class="btn btn-primary" href={appHref}>{m('shareRun.goToThrekir')}</a>

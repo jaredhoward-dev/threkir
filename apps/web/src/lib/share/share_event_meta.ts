@@ -82,11 +82,15 @@ export function buildEventJsonLd(
 		}
 	}
 	if (event?.club_name) {
-		graph.organizer = {
-			'@type': 'Organization',
-			name: collapseAndClip(event.club_name, 120),
-			...(event.club_slug ? { url: `${base}/clubs/${event.club_slug}` } : {}),
-		};
+		// A posted group run's host is a runner, and its hidden host club has
+		// no page to link (decisions § 2982).
+		graph.organizer = event.host_run
+			? { '@type': 'Person', name: collapseAndClip(event.club_name, 120) }
+			: {
+					'@type': 'Organization',
+					name: collapseAndClip(event.club_name, 120),
+					...(event.club_slug ? { url: `${base}/clubs/${event.club_slug}` } : {}),
+				};
 	}
 	if (event?.club_location) {
 		graph.location = {
