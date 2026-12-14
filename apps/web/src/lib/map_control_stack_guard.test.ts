@@ -9,6 +9,11 @@
 // its own, fails here. And every map on the stack stays north-up through
 // `lockNorthUp`, because the stack carries no compass.
 //
+// And the map-page layout rules (issue #1631, decisions § 2989): the stack
+// takes one seat, at the map's foot over what covers it, never pinned to the
+// map's top (rule 7); and the way back to the framed view is the stack's round
+// Whole course, not a labelled or square button in a MapLibre corner (rule 3).
+//
 // Invocation:
 //   npx tsx --test src/lib/map_control_stack_guard.test.ts
 
@@ -66,6 +71,25 @@ const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
 	'lib/components/parks/ParksMap.svelte':
 		'the Explore canvas, which adds the control only when rendered outside MapBrowsePage (no memory key)',
 };
+
+/// Stack maps still pinning the stack to the map's top (rule 7). May only
+/// shrink.
+const TOP_SEAT: Record<string, string> = {
+	'lib/components/parks/ParkCoursesMap.svelte':
+		"the park page's floating course preview covered the map's foot, so the stack moved to the top",
+};
+
+/// Stack maps whose way back to the framed view is still a MapLibre corner
+/// button rather than the stack's round Whole course (rule 3). May only
+/// shrink.
+const WHOLE_VIEW_OFF_STACK: Record<string, string> = {
+	'lib/components/parks/ParkCoursesMap.svelte': 'Show every course under the top-left credit',
+	'lib/components/CourseLinesMap.svelte': "Show the whole course in the map's top-right corner",
+	'routes/live/event/[id]/[instance]/+page.svelte': "Show everyone in the map's top-right corner",
+	'lib/components/CoursePreview3D.svelte': "Show the whole course in a hand-built control group in the map's top-right corner",
+};
+
+const offStackWholeView = /wholeViewControl\(|class="maplibregl-ctrl maplibregl-ctrl-group/;
 
 function walk(dir: string, out: string[] = []): string[] {
 	for (const entry of readdirSync(dir, { withFileTypes: true })) {
@@ -225,5 +249,34 @@ test('a tool map the sheet does not fit says why, and the list is live', () => {
 		assert.ok(reason.length > 40, `${path} needs a reason`);
 		assert.ok(ON_THE_STACK.includes(path) && !ON_THE_SHEET.includes(path), `${path} is listed twice`);
 		assert.doesNotMatch(source, /<MapSheet\b/, `${path} renders MapSheet now; move it to ON_THE_SHEET`);
+	}
+});
+
+test('the control stack takes one seat, at the map\'s foot (rule 7)', () => {
+	for (const [path, source] of files) {
+		if (!/<MapControlStack\b[^>]*\bedge="top"/.test(source)) continue;
+		assert.ok(TOP_SEAT[path], `${path} pins MapControlStack to the map's top; keep the map's foot clear instead`);
+	}
+	for (const path of Object.keys(TOP_SEAT)) {
+		const source = byPath.get(path);
+		assert.ok(source, `${path} is listed but missing; drop it from TOP_SEAT`);
+		assert.match(source, /<MapControlStack\b[^>]*\bedge="top"/, `${path} takes the bottom seat now; drop it from TOP_SEAT`);
+	}
+});
+
+test('a stack map goes back to its frame through the stack\'s round button (rule 3)', () => {
+	for (const path of ON_THE_STACK) {
+		const source = byPath.get(path);
+		assert.ok(source);
+		if (!offStackWholeView.test(source)) continue;
+		assert.ok(
+			WHOLE_VIEW_OFF_STACK[path],
+			`${path} draws its way back to the framed view in a MapLibre corner; pass onwhole and wholeShown to MapControlStack`,
+		);
+	}
+	for (const path of Object.keys(WHOLE_VIEW_OFF_STACK)) {
+		const source = byPath.get(path);
+		assert.ok(source && ON_THE_STACK.includes(path), `${path} is listed but not a stack map; drop it`);
+		assert.match(source, offStackWholeView, `${path} uses the stack's Whole course now; drop it from WHOLE_VIEW_OFF_STACK`);
 	}
 });
