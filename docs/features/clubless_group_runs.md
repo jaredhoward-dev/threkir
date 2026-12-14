@@ -1,0 +1,81 @@
+# Group runs without a club
+
+Issue #1623 (split from #1596), decisions § 2982. A runner posts a public recurring group run without creating a club, the way "Add a race" accepts an unverified listing. It is what fills Near you where no club is on Threkir yet. Linking a run to a park course is #1627.
+
+## What the runner sees (owner, 2026-12-14: direction A plus a public-place tick)
+
+- **Posting** is one form, "Post a group run", reached from Near you's empty state (beside "Add a race"), the Clubs tab and Explore. Fields: name, weekday, time, how often (every week, every 2 weeks, once), distance or pace (optional), meeting point (a place name plus a pin), and a box the host must tick: "This is a public place, not a home". Post stays disabled until it is ticked. The form says the run shows as Unverified with the host's name, that anyone can report it, and the posting limit.
+- **Reading** a posted run is an ordinary event row everywhere events appear (Near you, This week near you, Explore's Events layer, discover events): the event icon, an **Unverified** tag, and "Hosted by <name>" where a club event names its club. The detail page says "Posted by a runner, not a club" and "The host made this meeting point public", shows the pin, and has I'm going and Report.
+- **Reports** use the existing event report sheet and its five reasons.
+- **Mockups:** the Design canvas linked from #1623 (the "Chosen" row is clickable).
+
+## Data shape: one host club per posted run
+
+A posted run is an ordinary `events` row inside a hidden club of a new kind, `clubs.kind = 'host'`, created by the posting RPC and owned by the poster. One host club holds exactly one event (the run's series).
+
+Why (the inventories on PR #1626):
+
+- **Not `events.club_id` nullable.** About 30 policies and 15 functions reach an event through its club. A clubless row fails closed everywhere (invisible even to its author, no RSVP notification, no meeting point, no thread), and two `c.id IS NULL` branches (`event_results_insert_self`, SECURITY DEFINER `claim_event_result`) would open to any signed-in user.
+- **Not a separate table.** RSVPs, recurrence, cancellations, the waitlist, notifications, reports and four discovery RPCs would each need a second copy, behind hard FKs to `events`.
+- **One club per run, not per runner.** Discovery pins a club event at `clubs.location_point` (the meeting point itself is never read there). A runner's three runs can meet in three places, so each run needs its own club point.
+- The club is also the only moderation lever there is (`shadow_hidden`); events have none. Hiding a run is hiding its host club.
+- "Turn this into a club" later is a change of `kind` plus a real name and slug (not in v1).
+
+### Columns and constraints
+
+- `clubs.kind text not null default 'club' check (kind in ('club', 'host'))`. Registered in `apps/web/scripts/check_constraint_unions.mjs` (`clubs.kind`), with every client rail that enumerates it.
+- `kind` joins `freeze_club_managed_columns()`: `anon` and `authenticated` cannot set or change it. Only the posting RPC (SECURITY DEFINER) creates a host club.
+- Host club: `name` = the host's display name at posting time (what "Hosted by" shows), `slug` = `host-` plus a random suffix, `is_public = true`, `join_policy` that admits nobody, `location_point` = the run's meeting point, `location_label` = the place name.
+- The event: `category = 'run'`, `is_public = true`, `timezone` from the poster, recurrence from "how often", `meet_label` the place name, `meet_lat` / `meet_lng` the pin.
+
+### Posting RPC `post_group_run(...)`
+
+SECURITY DEFINER, authenticated only. In one transaction: refuse unless the flag is on; refuse unless `p_public_place_ack` is true; validate the fields (title length, a real weekday and time, a pin on the globe, cadence in the allowed set); refuse when the caller already has the posting limit of live host runs; create the host club and the event; return the event id. The club rate limit trigger (5 creations an hour) still applies.
+
+- **Posting limit:** 3 live host runs per account (a host club not shadow-hidden whose series has an occurrence today or later). Owner decision recorded here; change it in the RPC's constant.
+- **Edit and delete:** the host edits or deletes their run through the existing event paths (they are the host club's owner, so `is_event_organiser` passes). Deleting the event deletes its host club (a trigger, so no empty host club lingers).
+
+### Meeting point
+
+`get_event_meet_point` is members-only today. It gains one branch: an event in a host club that is public and visible to the caller returns its point to anyone who can see the event, because the host made it public at posting time.
+
+### Hide (moderation)
+
+`admin_hide_target(kind, id)`, admin only: for `event`, it shadow-hides the event's club when the club is a host club (a club event is moderated through its club, as today); for `club`, `route`, `user` it sets `shadow_hidden` like `auto_hide_target`. The admin reports page gets a Hide action beside the Unhide it already has. Existing readers already drop shadow-hidden clubs and their events.
+
+### Flag
+
+`private.feature_flags` row `clubless_group_runs`, default off (a missing row is off), read by `public.clubless_group_runs_enabled()`; `prod_config.json` holds it `false`; `seed.sql` turns it on locally and in CI. While off: the posting RPC refuses, the posting entry points are hidden, and discovery leaves host runs out. A run already posted stays reachable by its link.
+
+## Where a host club must not appear (the leak inventory)
+
+Every reader that lists, searches, counts, suggests or picks **clubs** adds `kind = 'club'`. Every reader that lists **events** keeps host runs, but labels them as hosted by a person and links to the event, never to a club page.
+
+SQL: `search_clubs` (its hand-written column list gains `kind`, or every call fails), `clubs_in_bbox`, `happening_near` (club arm filtered; event arm adds `host_run` and the host label to `details`), `explore_nearest` (its club-event arm returns the club, so host runs leave it), `public_events_in_bbox` and `search_public_events` (flag the row as a host run), `admin_near_you_supply` (club count), `admin_new_account_activation_weeks` (posting a run is not joining a club).
+
+Web and mobile: the Clubs tab (discover and my clubs), every `fetchMyClubs` picker, Explore club pins, Near you club rows, the sitemap, `/share/club`, the club page itself (a host club's page redirects to its run), the event page's club back-link, `/share/event`'s "hosted by", notification links, deep links, the dashboard's next-RSVP link, people suggestions ("clubs together"), the Strava clubs section.
+
+Event links: a host run's link is `/events/<id>`. Its canonical page renders without a club header: the event's own page, with "Hosted by <name>", Unverified, the public meeting point and Report. Nothing a club page has (join, invite, members, posts, chat, roles) is shown.
+
+## Gotchas
+
+- **Unverified races stay out of Near you** (`happening_near` filters `is_verified`); host runs are the deliberate exception the issue asks for, and the tag says so.
+- **Data export.** Today no `events` row a user authored is in the Art 20 export. Host runs are the user's own content, so `export-data` gains the events they authored.
+- **Account deletion** cascades (`clubs.owner_id` and `events.author_id` are `on delete cascade`), so a host's runs leave with the account.
+- **No thread.** `club_posts.club_id` is required and a host club has no members to post, so a host run has no discussion thread in v1.
+- **RSVP notifications** go to the host (the host club's owner), as for a club organiser.
+- **Third-party event names** (decisions § 2460) bind Threkir's own course surfaces; a posted title is user content and goes through reports. #1627 checks titles of runs linked to a park course.
+- **The name shown** is the host's display name when they posted; a later rename does not follow (v1).
+- **Parity:** `nearYouHref` and any other helper that builds an event link is a declared TS↔Dart pair; both halves change together.
+- **i18n:** every new string ships in all six non-English locales on web and in every ARB, in the same change.
+
+## Status
+
+| Piece | Status |
+|---|---|
+| Mockups and owner pick | Done (2026-12-14) |
+| Data shape, RPC, flag, leak filters, meet point, hide | Planned |
+| Posting flow, web | Planned |
+| Posting flow, mobile | Planned |
+| Near you, This week, Explore, discover events | Planned |
+| Moderation: report path, hide, posting limit | Planned |
