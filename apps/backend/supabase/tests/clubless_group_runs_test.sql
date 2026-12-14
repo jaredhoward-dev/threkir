@@ -1,4 +1,4 @@
--- Pins 20280214100000 .. 20280214100007: a public group run posted without a
+-- Pins 20280214100000 .. 20280214100008: a public group run posted without a
 -- club (issue #1623, decisions § 2982, docs/features/clubless_group_runs.md).
 --
 --   * posting: works with the flag on and the public-place tick, and builds a
@@ -6,7 +6,8 @@
 --     poster's zone; refused for anon, with the flag off, without the tick,
 --     on an invalid field and at the limit of 3 live runs;
 --   * the host club: a client can neither set nor change clubs.kind, nobody
---     joins it by any path, and no second event goes into it;
+--     joins it by any path, no second event goes into it, no club feature
+--     takes it, and no Strava club is linked to it;
 --   * discovery: host clubs are in no club reader (search_clubs,
 --     clubs_in_bbox, happening_near's club arm, explore_nearest, the admin
 --     supply club count, the activation joined_club count); the run is in the
@@ -25,7 +26,7 @@
 -- other suites.
 
 begin;
-select plan(66);
+select plan(68);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at) values
   ('c1e55000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'host@cgr.local', '', now(), now()),
@@ -55,7 +56,7 @@ insert into private.feature_flags (name, enabled) values ('clubless_group_runs',
 on conflict (name) do update set enabled = true;
 
 create temporary table cgr (k text primary key, id uuid);
-grant all on cgr to anon, authenticated;
+grant all on cgr to anon, authenticated, service_role;
 
 -- ── Posting ──────────────────────────────────────────────────────────────────
 
@@ -326,6 +327,18 @@ set local "request.jwt.claims" = '{"sub":"c1e55000-0000-0000-0000-000000000001",
 select throws_ok(
   format($$ select submit_club_verification(%L, 'Pier Runners') $$, (select id from cgr where k = 'host')),
   '42501', 'host_club_not_allowed', 'submit_club_verification refuses a host club');
+
+-- set_club_strava_link runs as its owner, so the freeze on a host club's row
+-- does not reach it; the strava-clubs Edge Function calls it as service_role
+-- for a caller the host club counts as its owner.
+reset role;
+set local role service_role;
+select is(
+  set_club_strava_link('c1e55000-0000-0000-0000-000000000001', (select id from cgr where k = 'host'), 987654321),
+  'not_club_admin', 'a Strava club cannot be linked to a host club');
+reset role;
+select is((select strava_club_id from clubs where id = (select id from cgr where k = 'host')), null::bigint,
+  'the host club stays unlinked');
 
 -- ── The host edits the run through its event; the pin follows ─────────────
 
