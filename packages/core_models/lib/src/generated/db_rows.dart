@@ -937,6 +937,7 @@ class ClubRow {
   static const String colFacebookUrl = 'facebook_url';
   static const String colShadowHidden = 'shadow_hidden';
   static const String colStravaClubId = 'strava_club_id';
+  static const String colKind = 'kind';
 
   final String id;
   final String ownerId;
@@ -960,6 +961,7 @@ class ClubRow {
   final String? facebookUrl;
   final bool shadowHidden;
   final int? stravaClubId;
+  final String kind;
 
   const ClubRow({
     required this.id,
@@ -984,6 +986,7 @@ class ClubRow {
     this.facebookUrl,
     required this.shadowHidden,
     this.stravaClubId,
+    required this.kind,
   });
 
   factory ClubRow.fromJson(Map<String, dynamic> json) => ClubRow(
@@ -1009,6 +1012,7 @@ class ClubRow {
     facebookUrl: json['facebook_url'] as String?,
     shadowHidden: (json['shadow_hidden'] as bool?) ?? false,
     stravaClubId: (json['strava_club_id'] as num?)?.toInt(),
+    kind: json['kind'] as String,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -1034,6 +1038,7 @@ class ClubRow {
     colFacebookUrl: facebookUrl,
     colShadowHidden: shadowHidden,
     colStravaClubId: stravaClubId,
+    colKind: kind,
   };
 
   ClubRow copyWith({
@@ -1059,6 +1064,7 @@ class ClubRow {
     String? facebookUrl,
     bool? shadowHidden,
     int? stravaClubId,
+    String? kind,
   }) => ClubRow(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -1082,6 +1088,7 @@ class ClubRow {
     facebookUrl: facebookUrl ?? this.facebookUrl,
     shadowHidden: shadowHidden ?? this.shadowHidden,
     stravaClubId: stravaClubId ?? this.stravaClubId,
+    kind: kind ?? this.kind,
   );
 }
 

@@ -739,6 +739,7 @@ export type Database = {
           is_public: boolean | null
           is_verified: boolean
           join_policy: string
+          kind: string
           location_label: string | null
           location_point: unknown
           member_count: number
@@ -763,6 +764,7 @@ export type Database = {
           is_public?: boolean | null
           is_verified?: boolean
           join_policy?: string
+          kind?: string
           location_label?: string | null
           location_point?: unknown
           member_count?: number
@@ -787,6 +789,7 @@ export type Database = {
           is_public?: boolean | null
           is_verified?: boolean
           join_policy?: string
+          kind?: string
           location_label?: string | null
           location_point?: unknown
           member_count?: number
@@ -7784,6 +7787,10 @@ export type Database = {
         Args: { p_report_id: string }
         Returns: string
       }
+      admin_hide_target: {
+        Args: { p_target_id: string; p_target_kind: string }
+        Returns: boolean
+      }
       admin_home_coach_engagement_weeks: {
         Args: never
         Returns: {
@@ -8331,6 +8338,7 @@ export type Database = {
           token: string
         }[]
       }
+      clubless_group_runs_enabled: { Args: never; Returns: boolean }
       clubs_in_bbox: {
         Args: {
           p_limit?: number
@@ -9599,6 +9607,22 @@ export type Database = {
         }
         Returns: string
       }
+      post_group_run: {
+        Args: {
+          p_cadence: string
+          p_distance_m?: number
+          p_meet_label: string
+          p_meet_lat: number
+          p_meet_lng: number
+          p_pace_target_sec?: number
+          p_public_place_ack: boolean
+          p_start_time: string
+          p_timezone: string
+          p_title: string
+          p_weekday: string
+        }
+        Returns: string
+      }
       privacy_aware_route_geom: {
         Args: { p_user_id: string; p_waypoints: Json }
         Returns: unknown
@@ -9654,6 +9678,7 @@ export type Database = {
           club_name: string
           club_slug: string
           duration_min: number
+          host_run: boolean
           id: string
           lat: number
           lng: number
@@ -10247,6 +10272,7 @@ export type Database = {
           is_public: boolean | null
           is_verified: boolean
           join_policy: string
+          kind: string
           location_label: string | null
           location_point: unknown
           member_count: number
@@ -10303,6 +10329,7 @@ export type Database = {
           discipline: string
           distance_m: number
           duration_min: number
+          host_run: boolean
           id: string
           price_cents: number
           recurrence_byday: string[]
