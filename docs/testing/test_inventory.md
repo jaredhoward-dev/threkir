@@ -672,7 +672,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1025 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1026 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -3418,6 +3418,10 @@ The Explore search sheet on its own (`showExploreSearch`). Since [decisions § 2
 ### `apps/mobile_android/test/run_detail_map_controls_test.dart` — 2 tests
 
 Run detail's map edge ([decisions § 2972](../architecture/decisions.md)): two declarations, five tests at run time. With room the zoom pair is a column above the replay button and the pace-colours chip keeps the top corner; the second is declared in a loop over 336 dp and 300 dp screens (maps of 160 and 124 dp), each at 1x and 2x text, where the stack, the replay button and the chip (then the legend, then Show the whole route) stay apart and inside the map. iOS twin: `apps/mobile_ios/test/run_detail_map_controls_test.dart`, byte-identical.
+
+### `apps/mobile_android/test/run_glance_map_courses_test.dart` — 8 tests
+
+The idle Run page's Look around map with the park courses near the runner (issue #1630, [decisions § 2988](../architecture/decisions.md), `lib/glance_courses.dart`, `lib/screens/run_glance_map_screen.dart`): `glanceCoursesNear` keeps open courses within 3 km, nearest first; the nearest start is a pin framed with the runner, a course with the runner's time carries the done tick, the sheet peeks the count and lists the courses nearest first with Your best; a pin or a row opens the card, Run this course hands the course over and back closes the card before the map; through the backend (`GlanceCourseSource.api`) Run this course reads the course route and sets it as the planned route (`pendingArmRunWithRoute`); the menu turns the markers off and on, remembered in `glance_course_markers`, with the list kept, and opens Explore; a failed read leaves the map, the runner and the control stack with no sheet and no pins; with no source the map has no menu and no sheet; and the control stack stands above the peeking sheet.
 
 ### `apps/mobile_android/test/park_map_test.dart` — 2 tests
 

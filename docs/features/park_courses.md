@@ -1365,6 +1365,31 @@ because a course is something you go and do, not a stretch you happen to run.
 - **Segment page**: a catalogue segment a park course is built on links to
   that course (`fetchParkCourseForSegment` on both platforms, one read that
   also carries the course credit; no migration).
+- **The Run page's Look around map** (mobile, issue #1630, decisions
+  § 2988): the full-screen map the idle Run page's glance opens
+  (`run_glance_map_screen.dart`) shows the courses whose start lies within
+  3 km of the runner (`kGlanceCourseRadiusM`, `glanceCoursesNear` in
+  `lib/glance_courses.dart`). The read is the one live timing makes,
+  `fetchParkCoursesStartingIn`, over a wider box (`courseSearchBox`'s
+  `radiusM`); closed courses are left out. The starts are Explore's Park
+  courses pins (`MapPinDot` in the layer's colour, grouped as Explore groups
+  them, a done tick where the runner has a time) and the map frames the
+  nearest one, or the picked one, with the runner. A sheet on
+  `MapFirstPage` peeks "N courses near you" and opens to the list, nearest
+  first, each row with how far away its start is, its distance, climb and
+  surface, and the runner's best standing time where they have one
+  (`fetchMyGlobalSegmentBests`, the `ok` efforts, as the recap counts). A
+  row or a pin opens the course's card (Explore's `ExploreSelectedCard`)
+  with **Run this course**, the course page's own path
+  (`loadParkCourseIntoRecorder`: the course's route becomes the planned
+  route and the shell returns to the Run page, not started), and **Course
+  details**; back closes the card before the map. The ⋮ menu holds **Show
+  course markers** (a device-local preference, `glance_course_markers`,
+  default on; [settings.md](../backend/settings.md)) and **Open in
+  Explore**. Courses only: clubs, routes and events stay in Explore. Every
+  read is L4: a failed course read leaves the map with no sheet and no
+  pins, as it was before courses, and a failed best-time read leaves the
+  rows without times.
 - The run-surface strip has no Parks tab, and since issue #1374 no Segments
   tab either (four tabs: Runs · Plans · Races & courses · Routes, in the
   mobile order; the catalogue is Routes → Explore → Segments).
