@@ -245,6 +245,11 @@ export const PAIRS = [
 		clients: [{ file: TS_TYPES, decl: 'JoinPolicy', shape: 'union' }],
 	},
 	{
+		tableColumn: 'clubs.kind',
+		clients: [],
+		note: 'group runs without a club (migration 20280214100000, decisions § 2982): written only by post_group_run; no client enumerates the set until the posting and reading surfaces do.',
+	},
+	{
 		tableColumn: 'coach_athletes.status',
 		clients: [{ file: TS_TYPES, decl: 'CoachAthleteStatus', shape: 'union' }],
 	},
