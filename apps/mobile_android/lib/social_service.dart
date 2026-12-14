@@ -1777,7 +1777,7 @@ class SocialService extends ChangeNotifier {
   /// rather than offering a form the server would refuse.
   Future<bool> fetchClublessGroupRunsEnabled() async {
     try {
-      final res = await _c.rpc('clubless_group_runs_enabled', get: true);
+      final res = await _c.rpc('clubless_group_runs_enabled', params: const {}, get: true);
       return res == true;
     } catch (e) {
       debugPrint('clubless_group_runs_enabled failed: $e');
