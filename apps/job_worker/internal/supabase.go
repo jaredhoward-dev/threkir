@@ -3359,3 +3359,13 @@ func (c *SupabaseClient) EnqueueWeeklyDigests(ctx context.Context, userIDs []str
 	_, err = c.do(ctx, req)
 	return err
 }
+
+// ClubLogoOrphanPaths calls `club_logo_orphan_paths`, the service-role
+// worklist for the club-logo orphan sweep.
+func (c *SupabaseClient) ClubLogoOrphanPaths(ctx context.Context, limit int) ([]string, error) {
+	var out []string
+	if err := c.rpc(ctx, "club_logo_orphan_paths", map[string]any{"p_limit": limit}, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
+}
