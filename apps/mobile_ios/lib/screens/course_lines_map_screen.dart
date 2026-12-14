@@ -15,8 +15,9 @@ import '../widgets/park_course_map.dart' show animateCameraFit;
 /// An event course's start and finish lines on a map the reader can pan and
 /// zoom (issue #1558): the event page's lines map, full screen, opened by its
 /// Look around chip or a tap on it. The same lines in the same colours, the
-/// shared control stack's zoom pair, and a Whole course button that frames
-/// the lines again. The map stays north-up, and still draws no route
+/// shared control stack's zoom pair, and once the reader has moved the map a
+/// round Whole course at the stack's top that frames the lines again (issue
+/// #1631 rule 3). The map stays north-up, and still draws no route
 /// (decisions § 1845).
 class CourseLinesMapScreen extends StatefulWidget {
   const CourseLinesMapScreen({
@@ -39,6 +40,13 @@ class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
   final MapController _map = MapController();
   late final AnimationController _move;
 
+  /// Whether the reader has moved the map off the lines' frame.
+  bool _away = false;
+
+  void _setAway(bool away) {
+    if (_away != away && mounted) setState(() => _away = away);
+  }
+
   @override
   void initState() {
     super.initState();
@@ -59,6 +67,7 @@ class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
 
   void _zoomBy(double delta) {
     _move.stop();
+    _setAway(true);
     final camera = _map.camera;
     _map.move(camera.center, mapZoomStep(camera, delta));
   }
@@ -69,8 +78,11 @@ class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
     final darkBasemap = currentBasemapIsDark(context);
     return MapFirstPage(
       appBar: AppBar(
-        title:
-            Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        title: Tooltip(
+          message: widget.title,
+          child:
+              Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
+        ),
       ),
       // semantics-children: the map's credit line keeps its own node
       map: Semantics(
@@ -85,6 +97,9 @@ class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
             interactionOptions: const InteractionOptions(
               flags: InteractiveFlag.all & ~InteractiveFlag.rotate,
             ),
+            onPositionChanged: (_, hasGesture) {
+              if (hasGesture) _setAway(true);
+            },
           ),
           children: [
             basemapTileLayer(urlTemplate: currentTileUrl(context)),
@@ -97,6 +112,16 @@ class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
         ),
       ),
       controls: [
+        if (_away)
+          MapRoundButton(
+            key: const ValueKey('course-lines-map-whole'),
+            icon: Icons.zoom_out_map,
+            label: l10n.parksMapWholeCourse,
+            onPressed: () {
+              _setAway(false);
+              animateCameraFit(context, _map, _move, _wholeCourse());
+            },
+          ),
         MapRoundButton(
           key: const ValueKey('course-lines-map-zoom-in'),
           icon: Icons.add,
@@ -110,16 +135,6 @@ class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
           onPressed: () => _zoomBy(-1),
         ),
       ],
-      footer: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: FilledButton.tonalIcon(
-          key: const ValueKey('course-lines-map-whole'),
-          onPressed: () =>
-              animateCameraFit(context, _map, _move, _wholeCourse()),
-          icon: const Icon(Icons.zoom_out_map, size: 18),
-          label: Text(l10n.parksMapWholeCourse),
-        ),
-      ),
       attribution: MapAttribution(darkBasemap: darkBasemap),
     );
   }

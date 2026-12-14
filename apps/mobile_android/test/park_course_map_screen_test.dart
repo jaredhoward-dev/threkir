@@ -5,10 +5,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart'
     show PermissionDeniedException, Position;
 import 'package:latlong2/latlong.dart' show LatLng;
+import 'package:ui_kit/ui_kit.dart' show MapControlSeat, MapRoundButton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/park_courses.dart' show CourseCheckpoint;
 import '../lib/screens/park_course_map_screen.dart';
+import '../lib/widgets/map_attribution.dart' show MapAttribution;
 
 const _lat = 37.4;
 const _lng = -78.4;
@@ -114,8 +116,26 @@ void main() {
     final camera = _camera(tester);
     expect(camera.center.latitude, closeTo(_lat + 1000 / _mPerDegLat, 0.001));
     expect(camera.zoom, greaterThan(13));
-    expect(find.text('Whole course'), findsOneWidget);
+    // Framed, there is nothing to go back to: Whole course waits for a move
+    // (issue #1631 rule 3), and the stack holds round buttons alone.
+    expect(_whole, findsNothing);
     expect(find.byTooltip('Where I am'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('map-first-controls')),
+        matching: find.byWidgetPredicate((w) =>
+            w is FilledButton || w is OutlinedButton || w is TextButton),
+      ),
+      findsNothing,
+    );
+    // The seat (rule 7): the gutter in from the end edge, the small gap
+    // above the credit, which stands on the panel.
+    final zoomOut = tester.getRect(find.byTooltip('Zoom out'));
+    expect(tester.getTopLeft(find.byType(MapAttribution)).dy - zoomOut.bottom,
+        closeTo(MapControlSeat.gap, 0.5));
+    expect(400 - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
+    expect(tester.getBottomLeft(find.byType(MapAttribution)).dy,
+        closeTo(tester.getTopLeft(find.byKey(const ValueKey('map-first-panel'))).dy, 0.5));
     expect(find.byTooltip('Zoom in'), findsOneWidget);
     expect(find.byTooltip('Zoom out'), findsOneWidget);
     await tester.tap(find.byKey(const Key('park-course-map-run')));
@@ -145,8 +165,10 @@ void main() {
     await tester.pump();
     final moved = _camera(tester);
     expect(moved.center.longitude, isNot(closeTo(framed.center.longitude, 1e-6)));
+    expect(tester.widget(_whole), isA<MapRoundButton>());
     await tester.tap(_whole);
     await tester.pump();
+    expect(_whole, findsNothing);
     final again = _camera(tester);
     expect(again.center.latitude, closeTo(framed.center.latitude, 1e-6));
     expect(again.center.longitude, closeTo(framed.center.longitude, 1e-6));
