@@ -711,12 +711,19 @@ test('generatePlan: a 7-day plan runs all 7 days (no hardcoded Monday rest)', ()
 	// The race week is a deliberate exception: the race itself stands in for the
 	// long run and dwarfs the light race-week budget, so shakeout days collapse
 	// to what the remaining budget supports (#326) rather than padding the week
-	// back up with filler runs. The "no hardcoded Monday rest" guarantee still
-	// applies to every training-load week.
+	// back up with filler runs. A step-back week is the other: an easy run
+	// yields where the 3 km floors would hold it at the week before's volume
+	// (decisions § 2980). The "no hardcoded Monday rest" guarantee still
+	// applies to every other training-load week.
 	for (const week of seven.weeks) {
 		if (week.phase === 'race') continue;
 		const active = week.workouts.filter((w) => w.kind !== 'rest').length;
 		const rest = week.workouts.filter((w) => w.kind === 'rest').length;
+		if (week.advice === 'step_back') {
+			assert.ok(active >= 5, `7-day step-back week ${week.week_index} has ${active} active days`);
+			assert.equal(week.workouts[1].kind === 'rest', false, 'Monday is never the dropped day');
+			continue;
+		}
 		assert.equal(active, 7, `7-day week ${week.week_index} has ${active} active days`);
 		assert.equal(rest, 0, `7-day week ${week.week_index} has ${rest} rest days`);
 	}
@@ -1424,7 +1431,9 @@ test('ultra: any distance from 5 km plans from a distance, a date and training d
 });
 
 test('ultra: road plans are unchanged by the ultra branch', () => {
-	// Captured from the generator before the ultra branch landed.
+	// Captured from the generator before the ultra branch landed; the
+	// step-back weeks (3 and 7) since held under the week before's emitted
+	// volume (decisions § 2980).
 	const marathon = generatePlan({
 		goalEvent: 'distance_full',
 		goalTimeSec: 4 * 3600,
@@ -1433,7 +1442,7 @@ test('ultra: road plans are unchanged by the ultra branch', () => {
 	});
 	assert.deepEqual(
 		marathon.weeks.map((w) => w.target_volume_m),
-		[41000, 44000, 45000, 40000, 49000, 52000, 54000, 46000, 58000, 61000, 63000, 52000, 67000, 37000, 37000, 42195]
+		[41000, 44000, 45000, 36000, 49000, 52000, 54000, 44000, 58000, 61000, 63000, 52000, 67000, 37000, 37000, 42195]
 	);
 	assert.equal(marathon.weeks[15].workouts[0].target_pace_sec_per_km, 341);
 	const custom30k = generatePlan({
@@ -1445,7 +1454,7 @@ test('ultra: road plans are unchanged by the ultra branch', () => {
 	});
 	assert.deepEqual(
 		custom30k.weeks.map((w) => w.target_volume_m),
-		[27000, 29000, 30000, 27000, 33000, 36000, 38000, 33000, 42000, 24000, 24000, 30000]
+		[27000, 29000, 30000, 24000, 33000, 36000, 38000, 32000, 42000, 24000, 24000, 30000]
 	);
 	// The marathon distance itself, entered as a custom goal, stays a road plan.
 	const customMarathon = generatePlan({
@@ -1468,4 +1477,71 @@ test('ultra: planPhaseFor takes the ultra split past the marathon and the road o
 		ultraPlan(70_000, { goalTimeSec: 8 * 3600 }).weeks.map((w) => w.phase),
 		Array.from({ length: 18 }, (_, i) => planPhaseFor(i, 18, 70_000))
 	);
+});
+
+test('generatePlan: every step-back week prescribes less than the week before it emitted', () => {
+	// The step-back line tells the runner the volume dips, so it holds on the
+	// emitted weeks, not only on the fraction curve: per-day floors and the
+	// ultra ramp cap once left 146 of 688 step-back weeks at or above the week
+	// before (decisions § 2980).
+	const goals = [
+		{ goalEvent: 'distance_5k' as const },
+		{ goalEvent: 'distance_10k' as const },
+		{ goalEvent: 'distance_half' as const },
+		{ goalEvent: 'distance_full' as const },
+		{ goalEvent: 'custom' as const, goalDistanceM: 50_000 },
+		{ goalEvent: 'custom' as const, goalDistanceM: 100_000 },
+		{ goalEvent: 'custom' as const, goalDistanceM: 160_934 }
+	];
+	let stepBacks = 0;
+	for (const goal of goals) {
+		for (const daysPerWeek of [3, 4, 5, 6, 7]) {
+			for (const extraRecovery of [false, true]) {
+				for (const recent5kSec of [1_200, 2_100, undefined]) {
+					const plan = generatePlan({
+						...goal,
+						startDate: '2026-11-02',
+						daysPerWeek,
+						recent5kSec,
+						extraRecovery
+					});
+					for (const w of plan.weeks) {
+						if (w.advice !== 'step_back') continue;
+						stepBacks++;
+						const prev = plan.weeks[w.week_index - 1];
+						assert.ok(
+							w.target_volume_m < prev.target_volume_m,
+							`${goal.goalEvent} ${goal.goalDistanceM ?? ''} ${daysPerWeek}d masters=${extraRecovery} 5k=${recent5kSec} week ${w.week_index}: ${w.target_volume_m} vs ${prev.target_volume_m}`
+						);
+						assert.equal(
+							w.target_volume_m,
+							w.workouts.reduce((s, x) => s + (x.target_distance_m ?? 0), 0)
+						);
+					}
+				}
+			}
+		}
+	}
+	assert.equal(stepBacks, 636);
+});
+
+test('generatePlan: a step-back week that cannot dip below the week before is an ordinary week', () => {
+	// A masters 3-day 5K plan's week 2 is the first build week: its 10 km
+	// interval session alone outweighs the base week's tempo, so no easy run
+	// left to drop brings it under week 1. It keeps its days and stores no
+	// step-back line rather than promising a dip it does not have.
+	const plan = generatePlan({
+		goalEvent: 'distance_5k',
+		startDate: '2026-11-02',
+		daysPerWeek: 3,
+		recent5kSec: 1_500,
+		extraRecovery: true
+	});
+	const week = plan.weeks[2];
+	assert.equal(isStepBackWeek(2, true), true);
+	assert.equal(week.phase, 'build');
+	assert.equal(week.advice, null);
+	assert.equal(week.workouts.filter((w) => w.kind !== 'rest').length, 3);
+	assert.ok(week.target_volume_m > plan.weeks[1].target_volume_m);
+	assert.ok(plan.weeks.every((w) => w.advice !== 'step_back'));
 });

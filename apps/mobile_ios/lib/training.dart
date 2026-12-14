@@ -636,20 +636,31 @@ GeneratedPlan generatePlan(GeneratePlanInput input) {
         input.daysPerWeek,
         (input.goalTimeSec != null && input.goalTimeSec! > 0) ||
             (input.recent5kSec != null && input.recent5kSec! > 0));
-    final frac = mileageFraction(i, totalWeeks, phase, masters);
-    final weeklyKm = (peakKm * frac).round();
     final weekStart = addDays(input.startDate, i * 7);
-    final workouts = _generateWeek(
-      weekIndex: i,
-      phase: phase,
-      weekStart: weekStart,
-      daysPerWeek: input.daysPerWeek,
-      weeklyKm: weeklyKm,
-      paces: paces,
-      goalDistanceM: goalDistance,
-      goalPaceSecPerKm: resolved.goalPaceSecPerKm,
-      masters: masters,
-    );
+    List<GeneratedWorkout> week(int weeklyKm) => _generateWeek(
+          weekIndex: i,
+          phase: phase,
+          weekStart: weekStart,
+          daysPerWeek: input.daysPerWeek,
+          weeklyKm: weeklyKm,
+          paces: paces,
+          goalDistanceM: goalDistance,
+          goalPaceSecPerKm: resolved.goalPaceSecPerKm,
+          masters: masters,
+        );
+    final prevM = i > 0 ? weeks[i - 1].targetVolumeM : 0.0;
+    final stepBack = weekAdvice(i, phase, masters) == 'step_back'
+        ? _holdStepBack(
+            week(min(
+              (peakKm * mileageFraction(i, totalWeeks, phase, masters))
+                  .round(),
+              (prevM / 1000 * kStepBackFactor).floor(),
+            )),
+            prevM)
+        : null;
+    final workouts = stepBack ??
+        week((peakKm * min(1.0, _rampFraction(i, totalWeeks, phase)))
+            .round());
     // The stated weekly volume must equal what the week actually
     // prescribes. The emitted workouts are rounded/floored per-day (easy
     // filler clamps to >=3 km, intervals/tempo/long carry their own
@@ -661,9 +672,8 @@ GeneratedPlan generatePlan(GeneratePlanInput input) {
     weeks.add(GeneratedWeek(
       weekIndex: i,
       phase: phase,
-      targetVolumeM:
-          workouts.fold(0.0, (s, w) => s + (w.targetDistanceM ?? 0)),
-      advice: weekAdvice(i, phase, masters),
+      targetVolumeM: _volumeOf(workouts),
+      advice: stepBack != null ? 'step_back' : null,
       workouts: workouts,
     ));
   }
@@ -952,7 +962,7 @@ List<double> ultraMileageFractions(int totalWeeks, double distanceM,
     } else if (i >= buildWeeks) {
       out.add(0.85 - (0.4 * (i - buildWeeks + 1)) / taperWeeks);
     } else if (isStepBackWeek(i, masters)) {
-      out.add(ramp * 0.82);
+      out.add(ramp * kStepBackFactor);
     } else {
       final linear = 0.6 + (0.4 * i) / max(1, buildWeeks - 1);
       ramp = i == 0
@@ -1011,32 +1021,51 @@ GeneratedPlan _generateUltraPlan(
   double? lastBuildM;
   for (var i = 0; i < totalWeeks; i++) {
     final phase = ultraPhaseFor(i, totalWeeks, goalDistanceM);
-    final buildWeek = (phase == PlanPhase.base ||
-            phase == PlanPhase.build ||
-            phase == PlanPhase.peak) &&
-        !isStepBackWeek(i, masters);
-    final targetKm = (peakKm * fractions[i]).roundToDouble();
-    final workouts = _generateUltraWeek(
-      phase: phase,
-      weekStart: addDays(input.startDate, i * 7),
-      daysPerWeek: input.daysPerWeek,
-      weeklyKm: buildWeek && lastBuildM != null
-          ? min(targetKm, (lastBuildM / 1000) * kUltraMaxWeeklyRamp)
-          : targetKm,
-      paces: paces,
-      goalDistanceM: goalDistanceM,
-      goalTimeSec: input.goalTimeSec,
-      masters: masters,
-      backToBack: backToBack && buildWeek && phase != PlanPhase.base,
-    );
-    final volumeM =
-        workouts.fold(0.0, (s, w) => s + (w.targetDistanceM ?? 0));
+    final trainingPhase = phase == PlanPhase.base ||
+        phase == PlanPhase.build ||
+        phase == PlanPhase.peak;
+    List<GeneratedWorkout> week(double weeklyKm, bool buildWeek) =>
+        _generateUltraWeek(
+          phase: phase,
+          weekStart: addDays(input.startDate, i * 7),
+          daysPerWeek: input.daysPerWeek,
+          weeklyKm: weeklyKm,
+          paces: paces,
+          goalDistanceM: goalDistanceM,
+          goalTimeSec: input.goalTimeSec,
+          masters: masters,
+          backToBack: backToBack && buildWeek && phase != PlanPhase.base,
+        );
+    final prevM = i > 0 ? weeks[i - 1].targetVolumeM : 0.0;
+    final stepBack = weekAdvice(i, phase, masters) == 'step_back'
+        ? _holdStepBack(
+            week(
+                min((peakKm * fractions[i]).roundToDouble(),
+                    (prevM / 1000) * kStepBackFactor),
+                false),
+            prevM)
+        : null;
+    // A step-back week that cannot come in under the week before is an
+    // ordinary build week at the ramp it steps back from.
+    final buildWeek = trainingPhase && stepBack == null;
+    final targetKm = (peakKm *
+            (isStepBackWeek(i, masters)
+                ? fractions[i] / kStepBackFactor
+                : fractions[i]))
+        .roundToDouble();
+    final workouts = stepBack ??
+        week(
+            buildWeek && lastBuildM != null
+                ? min(targetKm, (lastBuildM / 1000) * kUltraMaxWeeklyRamp)
+                : targetKm,
+            buildWeek);
+    final volumeM = _volumeOf(workouts);
     if (buildWeek) lastBuildM = volumeM;
     weeks.add(GeneratedWeek(
       weekIndex: i,
       phase: phase,
       targetVolumeM: volumeM,
-      advice: weekAdvice(i, phase, masters),
+      advice: stepBack != null ? 'step_back' : null,
       workouts: workouts,
     ));
   }
@@ -1214,13 +1243,49 @@ String? weekAdvice(int i, PlanPhase phase, bool masters) {
   return isStepBackWeek(i, masters) ? 'step_back' : null;
 }
 
+/// How far a step-back week drops: its share of peak volume against the
+/// ramp, and the most of the week before's emitted volume it may prescribe.
+const kStepBackFactor = 0.82;
+
 double mileageFraction(int i, int total, PlanPhase phase,
     [bool masters = false]) {
+  final ramp = _rampFraction(i, total, phase);
+  if (phase == PlanPhase.race || phase == PlanPhase.taper) return ramp;
+  final stepBack = isStepBackWeek(i, masters) ? kStepBackFactor : 1;
+  return min(1.0, ramp * stepBack);
+}
+
+double _rampFraction(int i, int total, PlanPhase phase) {
   if (phase == PlanPhase.race) return 0.35;
   if (phase == PlanPhase.taper) return 0.55;
-  final ramp = 0.6 + (0.4 * i) / max(1, total - 3);
-  final stepBack = isStepBackWeek(i, masters) ? 0.82 : 1;
-  return min(1.0, ramp * stepBack);
+  return 0.6 + (0.4 * i) / max(1, total - 3);
+}
+
+double _volumeOf(List<GeneratedWorkout> ws) =>
+    ws.fold(0.0, (s, w) => s + (w.targetDistanceM ?? 0));
+
+/// A step-back week tells the runner the volume dips, so it must come in
+/// strictly under what the week before emitted (decisions § 2980); the easy
+/// runs yield, the last first, and a week still not under is no step-back
+/// (null). Mirrors `holdStepBack` in training.ts.
+List<GeneratedWorkout>? _holdStepBack(
+    List<GeneratedWorkout> ws, double prevM) {
+  var out = ws;
+  while (_volumeOf(out) >= prevM) {
+    final last = out.lastIndexWhere((w) =>
+        w.kind == WorkoutKind.easy || w.kind == WorkoutKind.recovery);
+    if (last < 0) return null;
+    out = [
+      for (var j = 0; j < out.length; j++)
+        j == last
+            ? GeneratedWorkout(
+                scheduledDate: out[j].scheduledDate,
+                kind: WorkoutKind.rest,
+              )
+            : out[j]
+    ];
+  }
+  return out;
 }
 
 List<GeneratedWorkout> _generateWeek({
