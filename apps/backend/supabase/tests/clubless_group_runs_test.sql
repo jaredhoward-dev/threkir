@@ -23,7 +23,7 @@
 -- other suites.
 
 begin;
-select plan(45);
+select plan(62);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at) values
   ('c1e55000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'host@cgr.local', '', now(), now()),
@@ -144,14 +144,21 @@ select throws_ok(
 
 insert into clubs (id, owner_id, name, slug, kind)
 values ('c1e51111-0000-0000-0000-000000000002', 'c1e55000-0000-0000-0000-000000000001', 'Sneaky', 'cgr-sneaky', 'host');
-update clubs set kind = 'club', join_policy = 'open' where id = (select id from cgr where k = 'host');
+update clubs
+   set kind = 'club', join_policy = 'open', name = 'Renamed', slug = 'cgr-renamed', is_public = false,
+       location_label = 'Elsewhere', description = 'x', avatar_url = 'https://example.com/a.png',
+       location_point = ST_SetSRID(ST_MakePoint(-150.50, -61.50), 4326)::geography
+ where id = (select id from cgr where k = 'host');
 reset role;
 select is((select kind from clubs where id = 'c1e51111-0000-0000-0000-000000000002'), 'club',
   'a client cannot create a host club');
 select results_eq(
-  $$ select kind, join_policy from clubs where id = (select id from cgr where k = 'host') $$,
-  $$ values ('host'::text, 'open'::text) $$,
-  'a client cannot change kind (the owner can still edit their other columns)');
+  $$ select kind, join_policy, name, slug like 'host-%', is_public, location_label, description, avatar_url,
+            round(ST_Y(location_point::geometry)::numeric, 2)
+       from clubs where id = (select id from cgr where k = 'host') $$,
+  $$ values ('host'::text, 'invite'::text, 'Pat Host'::text, true, true, 'Pier steps'::text, null::text, null::text,
+             -61.00::numeric) $$,
+  'the owner cannot change kind or any other column of their host club');
 
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"c1e55000-0000-0000-0000-000000000001","role":"authenticated"}';
@@ -164,7 +171,18 @@ select throws_ok(
   format($$ update events set club_id = 'c1e51111-0000-0000-0000-000000000002' where id = %L $$,
          (select id from cgr where k = 'run')),
   '42501', 'host_run_club_fixed', 'a posted run cannot move to another club');
+select throws_ok(
+  format($$ update events set is_public = false where id = %L $$, (select id from cgr where k = 'run')),
+  '42501', 'host_run_public', 'a posted run cannot be made members-only');
+select throws_ok(
+  format($$ update events set meet_lat = null, meet_lng = null where id = %L $$, (select id from cgr where k = 'run')),
+  '22023', 'host_run_meeting_point_required', 'a posted run keeps its meeting point');
+reset role;
 
+-- The self-join policy needs an open club; only the server could make a
+-- host club open, so the test does.
+update clubs set join_policy = 'open' where id = (select id from cgr where k = 'host');
+set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"c1e55000-0000-0000-0000-000000000002","role":"authenticated"}';
 select throws_ok(
   format($$ insert into club_members (club_id, user_id, role, status)
@@ -268,8 +286,63 @@ select is(
   (select n from cgr_joined),
   'activation''s joined_club does not count owning a host club as joining');
 
+-- ── No club feature takes a host club ─────────────────────────────────────
+-- A BEFORE trigger runs ahead of the NOT NULL and FK checks, so a row naming
+-- only the club is enough to reach the refusal.
+
+reset role;
+select throws_ok(format($$ insert into challenges (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club cannot hold a challenge');
+select throws_ok(format($$ insert into challenge_participants (team_club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club cannot be a challenge team');
+select throws_ok(format($$ insert into club_photos (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club has no gallery');
+select throws_ok(format($$ insert into club_posts (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club has no feed');
+select throws_ok(format($$ insert into gym_routines (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club holds no gym routine template');
+select throws_ok(format($$ insert into session_plans (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club holds no session plan');
+select throws_ok(format($$ insert into training_plans (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club holds no training plan');
+select throws_ok(format($$ insert into routes (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club holds no route');
+select throws_ok(format($$ insert into race_listings (organiser_club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club cannot organise a race');
+select throws_ok(format($$ insert into club_verification_requests (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club cannot request verification');
+select throws_ok(format($$ insert into reports (organiser_club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club cannot file an organiser dispute');
+select throws_ok(format($$ insert into course_alerts (club_id) values (%L) $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'a host club cannot post a course alert');
+
+-- Through the RPC the owner would use: the owner passes its own checks once
+-- the club has a website, and the request is still refused.
+update clubs set website_url = 'https://pier-runners.example' where id = (select id from cgr where k = 'host');
+set local role authenticated;
+set local "request.jwt.claims" = '{"sub":"c1e55000-0000-0000-0000-000000000001","role":"authenticated"}';
+select throws_ok(
+  format($$ select submit_club_verification(%L, 'Pier Runners') $$, (select id from cgr where k = 'host')),
+  '42501', 'host_club_not_allowed', 'submit_club_verification refuses a host club');
+
+-- ── The host edits the run through its event; the pin follows ─────────────
+
+select lives_ok(
+  format($$ update events set title = 'Saturday pier run, renamed', meet_label = 'Lighthouse',
+                             meet_lat = -61.03, meet_lng = -150.03
+             where id = %L $$, (select id from cgr where k = 'run')),
+  'the host edits their run through the organiser event path');
+reset role;
+select results_eq(
+  format($$ select e.title, c.location_label, round(ST_Y(c.location_point::geometry)::numeric, 2),
+                   round(ST_X(c.location_point::geometry)::numeric, 2)
+              from events e join clubs c on c.id = e.club_id where e.id = %L $$, (select id from cgr where k = 'run')),
+  $$ values ('Saturday pier run, renamed'::text, 'Lighthouse'::text, -61.03::numeric, -150.03::numeric) $$,
+  'the host club''s pin and label follow the event''s meeting point');
+
 -- ── Moderation ────────────────────────────────────────────────────────────
 
+set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"c1e55000-0000-0000-0000-000000000002","role":"authenticated"}';
 select throws_ok(
   format($$ select admin_hide_target('event', %L) $$, (select id from cgr where k = 'run')),
