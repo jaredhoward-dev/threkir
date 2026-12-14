@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -138,9 +140,12 @@ abstract final class MapControlSeat {
 
 /// What a map's own floating chrome (its buttons, its credit) keeps clear
 /// of: the system bars and the host's docked button the map is drawn under
-/// with nothing of the page's over them. [MapFirstPage] provides it to its
-/// map, which runs edge to edge; outside one it is zero, and a host that
-/// covers the map's foot says so through the map's own parameters.
+/// with nothing of the page's over them, and on a page with a sheet the
+/// sheet, up to the height the page's own controls ride to (above it the
+/// sheet has the page, and covers the chrome as it hides those controls).
+/// [MapFirstPage] provides it to its map, which runs edge to edge; outside
+/// one it is zero, and a host that covers the map's foot says so through the
+/// map's own parameters.
 class MapChromeInsets extends InheritedWidget {
   const MapChromeInsets({
     super.key,
@@ -260,7 +265,20 @@ class _MapFirstPageState extends State<MapFirstPage> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            MapChromeInsets(insets: chrome, child: widget.map),
+            if (sheet == null)
+              MapChromeInsets(insets: chrome, child: widget.map)
+            else
+              // Only the map's chrome follows a drag: the map itself is
+              // passed through, not rebuilt.
+              ValueListenableBuilder<double>(
+                valueListenable: _extent,
+                builder: (context, extent, map) => MapChromeInsets(
+                  insets: chrome.copyWith(
+                      bottom: math.min(extent, _kControlsRideLimit) * height),
+                  child: map!,
+                ),
+                child: widget.map,
+              ),
             if (sheet == null)
               Positioned(
                 left: 0,

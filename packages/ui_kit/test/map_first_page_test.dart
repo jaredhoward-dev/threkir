@@ -364,7 +364,7 @@ void main() {
       expect(chromeOf(tester), const EdgeInsets.only(bottom: _bar + 28));
     });
 
-    testWidgets('above a pinned panel or a sheet, no bottom', (tester) async {
+    testWidgets('above a pinned panel, no bottom', (tester) async {
       await _pump(
         tester,
         MapFirstPage(
@@ -374,16 +374,38 @@ void main() {
         ),
       );
       expect(chromeOf(tester), EdgeInsets.zero);
+    });
+
+    // The sheet lies over the map's foot, so the map's own stack and credit
+    // ride its top edge as the page's floating controls do, and stop where
+    // those step aside (the idle Run page's Look around map, issue #1630).
+    testWidgets('over a sheet, the sheet as it is dragged, up to where the '
+        'controls stop riding', (tester) async {
+      final sheet = DraggableScrollableController();
+      addTearDown(sheet.dispose);
       await _pump(
         tester,
         MapFirstPage(
           appBar: AppBar(title: const Text('Map')),
           map: _map,
-          sheet: const MapFirstSheet(
-              slivers: [SliverToBoxAdapter(child: Text('row'))]),
+          sheet: MapFirstSheet(
+            controller: sheet,
+            initialSize: 0.2,
+            minSize: 0.2,
+            slivers: const [SliverToBoxAdapter(child: Text('row'))],
+          ),
         ),
       );
-      expect(chromeOf(tester), EdgeInsets.zero);
+      final height = tester.getRect(find.byKey(const ValueKey('map'))).height;
+      expect(chromeOf(tester).bottom, closeTo(0.2 * height, 0.01));
+      expect(chromeOf(tester).left, 0);
+      sheet.jumpTo(0.5);
+      await tester.pump();
+      expect(chromeOf(tester).bottom, closeTo(0.5 * height, 0.01));
+      sheet.jumpTo(0.8);
+      await tester.pump();
+      expect(chromeOf(tester).bottom, closeTo(0.6 * height, 0.01),
+          reason: 'above 0.6 the sheet has the page and covers the chrome');
     });
 
     testWidgets('landscape: the side bar the map is drawn under',
