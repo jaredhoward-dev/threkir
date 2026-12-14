@@ -160,7 +160,7 @@ Storage policy reads, and removing the logo first would leave a broken one
 when the delete is then refused (a club with a paid event). The nightly
 `club_logo_orphan_sweep` job removes it instead (migration `20280213110000`,
 decisions § 2979): `club_logo_orphan_paths` lists the `avatars` objects at
-`clubs/<uuid>/<file>` with no club row, and the Go worker deletes them
+`clubs/<uuid>/logo.{jpg,png,webp}` with no club row, and the Go worker deletes them
 through the Storage API. It ships behind the `club_logo_orphan_sweep` flag,
 which is off until `apps/backend/ops/prod_config.json` turns it on
 ([deployment.md § Club-logo orphan sweep](../ops/deployment.md#club-logo-orphan-sweep--read-the-worklist-before-arming)).

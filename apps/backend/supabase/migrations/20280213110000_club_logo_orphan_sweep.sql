@@ -53,10 +53,12 @@ alter table public.jobs
 
 -- ─────────────────── 3. worklist ───────────────────
 
--- Only names of the exact shape the logo policies admit,
--- `clubs/<uuid>/<file>`, are candidates: anything else under `clubs/` was not
--- written by the logo path and is not this sweep's to judge. The club id is
--- compared as text so a malformed segment can never raise a cast error.
+-- Only names the logo policies admit are candidates, read through the same
+-- parse they use, private.club_logo_object_club (20270918000007):
+-- `clubs/<uuid>/logo.(jpg|png|webp)`, its club id, or null for any other name.
+-- It is a pure parse of the name and needs no club row. Anything else under
+-- `clubs/` was not written by the logo path and is not this sweep's to judge,
+-- and a malformed segment is null, never a cast error.
 create function public.club_logo_orphan_paths(p_limit integer default 100)
 returns setof text
 language plpgsql
@@ -78,11 +80,12 @@ begin
   return query
   select o.name
     from storage.objects o
+    cross join lateral (select private.club_logo_object_club(o.name) as club_id) l
    where o.bucket_id = 'avatars'
-     and o.name ~ '^clubs/[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}/[^/]+$'
+     and l.club_id is not null
      and not exists (
        select 1 from public.clubs c
-        where c.id::text = split_part(o.name, '/', 2)
+        where c.id = l.club_id
      )
    order by o.name
    limit v_limit;
@@ -93,8 +96,9 @@ revoke execute on function public.club_logo_orphan_paths(integer) from public, a
 grant execute on function public.club_logo_orphan_paths(integer) to service_role;
 
 comment on function public.club_logo_orphan_paths(integer) is
-  'Worklist for the club_logo_orphan_sweep job: avatars objects at '
-  'clubs/<uuid>/<file> whose club row no longer exists. At most 500 per call. '
+  'Worklist for the club_logo_orphan_sweep job: avatars objects the club logo '
+  'policies admit (private.club_logo_object_club) whose club row no longer '
+  'exists. At most 500 per call. '
   'Empty unless private.feature_flags club_logo_orphan_sweep is enabled. '
   'Service role only; decisions 2979.';
 
