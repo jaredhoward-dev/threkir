@@ -432,6 +432,18 @@ export function parseJoinPolicy(raw: string | null | undefined): JoinPolicy {
 			return 'request';
 	}
 }
+/// `clubs.kind` (migration 20280214100000, decisions § 2982). A `host` club is
+/// the hidden container of one runner-posted group run: no club surface lists
+/// it, and its run is linked as `/events/<id>`, never as a club page.
+export type ClubKind = 'club' | 'host';
+
+/// Defensive narrow on read, as `parseJoinPolicy`. Anything but `'host'` reads
+/// as `'club'`, the column's default: the readers that must leave host clubs
+/// out filter on the server (`kind = 'club'`), so this only decides how a row
+/// already in hand is linked.
+export function parseClubKind(raw: string | null | undefined): ClubKind {
+	return raw === 'host' ? 'host' : 'club';
+}
 export type RecurrenceFreq = 'weekly' | 'biweekly' | 'monthly';
 export type Weekday = 'MO' | 'TU' | 'WE' | 'TH' | 'FR' | 'SA' | 'SU';
 // Names track ActivityType ('cycle', not 'ride') so the app keeps one type
@@ -766,8 +778,9 @@ export type NotificationKind =
 // `strava_club_id` (migration 20270819001953) is granted but no club surface
 // reads it: the Strava link is listed and written through the `strava-clubs`
 // Edge Function (decisions § 1959), so the browse and member reads leave it out.
-export type Club = Omit<ClubRow, 'join_policy' | 'invite_token' | 'location_point' | 'strava_club_id'> & {
+export type Club = Omit<ClubRow, 'join_policy' | 'invite_token' | 'location_point' | 'strava_club_id' | 'kind'> & {
 	join_policy: JoinPolicy;
+	kind: ClubKind;
 };
 // `activity_waiver_ack_at` is omitted for the same reason `Route` omits
 // `shadow_hidden` (§ 1327): both roster reads enumerate columns precisely to

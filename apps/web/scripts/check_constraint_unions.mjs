@@ -246,8 +246,7 @@ export const PAIRS = [
 	},
 	{
 		tableColumn: 'clubs.kind',
-		clients: [],
-		note: 'group runs without a club (migration 20280214100000, decisions § 2982): written only by post_group_run; no client enumerates the set until the posting and reading surfaces do.',
+		clients: [{ file: TS_TYPES, decl: 'ClubKind', shape: 'union' }],
 	},
 	{
 		tableColumn: 'coach_athletes.status',

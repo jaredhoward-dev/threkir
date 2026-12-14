@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	parseActivityType,
+	parseClubKind,
 	parseIntegrationProvider,
 	parseJoinPolicy,
 	parsePreferredUnit,
@@ -9,6 +10,7 @@ import {
 	parseRunSource,
 	parseSubscriptionTier,
 	type ActivityType,
+	type ClubKind,
 	type IntegrationProvider,
 	type JoinPolicy,
 	type RouteSurface,
@@ -144,6 +146,18 @@ test('parseSubscriptionTier — an unrecognised tier fails CLOSED to free', () =
 test('parseJoinPolicy — every valid JoinPolicy passes through', () => {
 	const all: JoinPolicy[] = ['open', 'request', 'invite'];
 	for (const j of all) assert.equal(parseJoinPolicy(j), j);
+});
+
+test('parseClubKind — every valid ClubKind passes through', () => {
+	const all: ClubKind[] = ['club', 'host'];
+	for (const k of all) assert.equal(parseClubKind(k), k);
+});
+
+test('parseClubKind — anything but host reads as the column default, club', () => {
+	assert.equal(parseClubKind(null), 'club');
+	assert.equal(parseClubKind(undefined), 'club');
+	assert.equal(parseClubKind('Host'), 'club');
+	assert.equal(parseClubKind(''), 'club');
 });
 
 test('parseJoinPolicy — an unrecognised policy is request, neither open nor closed', () => {
