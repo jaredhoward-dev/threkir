@@ -32,6 +32,7 @@ import '../widgets/activity_waiver_dialog.dart';
 import '../widgets/club_form_sheet.dart';
 import '../widgets/club_invite_card.dart';
 import '../widgets/club_verification_status_card.dart';
+import '../widgets/club_logo_control.dart';
 import '../widgets/club_photos.dart';
 import '../widgets/section_scroll_view.dart';
 import '../widgets/official_badge.dart';
@@ -598,7 +599,12 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       title: c.row.name,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       leading: IdentityAvatar(
-          seed: c.row.id, name: c.row.name, size: 56, fontSize: 24),
+          key: const ValueKey('club-detail-logo'),
+          seed: c.row.id,
+          name: c.row.name,
+          size: 56,
+          fontSize: 24,
+          imageUrl: c.row.avatarUrl),
       // The verified-official badge disambiguates the authentic operator
       // from squatter or fan clubs holding the same name.
       badges: [if (c.row.isVerified) const VerifiedBadge(size: 18)],
@@ -613,10 +619,32 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       description: description != null && description.isNotEmpty
           ? _ClubDescription(description: description, clubName: c.row.name)
           : null,
-      children: [_clubLinks(context, c)],
+      children: [
+        if (c.isAdmin)
+          ClubLogoControl(
+            social: widget.social,
+            clubId: c.row.id,
+            hasLogo: (c.row.avatarUrl ?? '').isNotEmpty,
+            onChanged: (url) => _setLogo(c, url),
+          ),
+        _clubLinks(context, c),
+      ],
       status: _statusFor(theme, l10n, c),
       cta: _ctaFor(l10n, c),
     );
+  }
+
+  // ClubRow.copyWith cannot clear a field, so a removed logo goes through
+  // the row's JSON.
+  void _setLogo(ClubView c, String? url) {
+    if (!mounted) return;
+    setState(() => _club = ClubView(
+          row: ClubRow.fromJson({...c.row.toJson(), 'avatar_url': url}),
+          memberCount: c.memberCount,
+          viewerRole: c.viewerRole,
+          viewerStatus: c.viewerStatus,
+          joinPolicy: c.joinPolicy,
+        ));
   }
 
   /// Where the viewer stands when there is nothing for them to press: a
