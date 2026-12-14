@@ -672,7 +672,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1029 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1031 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1476,6 +1476,14 @@ Mirror of `apps/web/src/lib/social/group_run.test.ts` (the `group_run` parity pa
 ### `apps/mobile_android/test/group_run_screens_test.dart` — 11 tests
 
 A group run posted without a club on the phone (issue #1623, decisions § 2982, § 2990). The form: Post stays disabled until the public-place tick and then sends the day, time, cadence and zone; the posting-limit refusal reads as its sentence; a missing pin is named once Post is pressed; the host's edit needs no tick and keeps the start when the day and time did not move. The run's page: a stranger sees Unverified, posted by a runner, Hosted by, the public meeting point note, I'm going and Report; the host gets Edit and Delete and no Report; a run the reader cannot see says so. Near you: a posted run's row carries the Unverified tag and Hosted by, a club event's does not; the fallback offers Post a group run only while the flag read is true. The pin page: Use this pin waits for a pin and a tap drops it, and at 320 dp, 2x text and a 3-button bar the button clears the bar.
+
+### `apps/mobile_android/test/event_nav_test.dart` — 3 tests
+
+`openEventPath` (`lib/event_nav.dart`), the one place an event link on the phone becomes a screen (issue #1623, decisions § 2982): three declarations, nine tests at run time. `/clubs/<slug>/events/<id>` pushes `EventDetailScreen` with the slug decoded and the route named `event/detail`; `/events/<id>` pushes `GroupRunScreen` named `group_run`; and, declared in a loop over seven paths (another kind's path, an empty or trailing id, a missing leading slash, an extra segment, the empty string), anything else pushes nothing. iOS twin byte-identical.
+
+### `apps/mobile_android/test/upcoming_event_card_test.dart` — 19 tests
+
+`UpcomingEventCard` and its opener `openUpcomingEvent`. The opener: a second tap during the club read is dropped; a club it cannot find says so and Retry reads again; and, across the join (issue #1623, decisions § 2982), an event whose club is a host club opens `GroupRunScreen` and a club event opens `EventDetailScreen` on its club's slug. The card: title, RSVP label, the meet label when given and not otherwise, no overflow at 320 dp with a date-only row or a long title and meet label, `onTap` fires and a null one does not crash, the event icon uses `onPrimary` over the primary bubble in light and dark (one declaration, two runs), and the relative-time badge reads Starting now, In N min, In 1 hour, In N hours, Tomorrow and In N days. iOS twin byte-identical.
 
 ### `apps/mobile_android/test/host_club_leak_filters_test.dart` — 3 tests
 
@@ -3447,6 +3455,12 @@ Run detail's map edge ([decisions § 2972](../architecture/decisions.md)): two d
 
 The idle Run page's Look around map with the park courses near the runner (issue #1630, [decisions § 2988](../architecture/decisions.md), `lib/glance_courses.dart`, `lib/screens/run_glance_map_screen.dart`): `glanceCoursesNear` keeps open courses within 3 km, nearest first; the nearest start is a pin framed with the runner, a course with the runner's time carries the done tick, the sheet peeks the count and lists the courses nearest first with Your best; a pin or a row opens the card, Run this course hands the course over and back closes the card before the map; through the backend (`GlanceCourseSource.api`) Run this course reads the course route and sets it as the planned route (`pendingArmRunWithRoute`); the menu turns the markers off and on, remembered in `glance_course_markers`, with the list kept, and opens Explore; a failed read leaves the map, the runner and the control stack with no sheet and no pins; with no source the map has no menu and no sheet; and the control stack stands above the peeking sheet. A ride and a DNF on a course, faster than the runner's counted run, are not shown as "Your best" and tick nothing: the best comes from `my_course_bests` through `fetchMyCourseBests`, driven against a loopback PostgREST whose effort table holds the faster ride and DNF and is never read ([decisions § 2992](../architecture/decisions.md)).
 
+The preference behind the markers is pinned on its own in `apps/mobile_android/test/preferences_test.dart`, group "glanceCourseMarkers" (two tests): `Preferences.glanceCourseMarkers` is on with nothing stored, and `setGlanceCourseMarkers` off and back on each survive a fresh `Preferences` load. iOS twin byte-identical.
+
+### `apps/mobile_android/test/map_pin_dot_test.dart` — 2 tests
+
+`MapPinDot` (`lib/widgets/map_pin_dot.dart`), the one pin Explore and the Look around map draw: two declarations, three tests at run time. Declared in a loop over a light and a dark theme, the pin is a circle of its given size in its given colour with a 2 dp ring in the theme's surface colour; and it holds its child (the done tick) centred in the dot. The pin carries no semantics of its own: each map wraps it in the labelled, tappable `Semantics` that `run_glance_map_courses_test.dart` and the Explore tests drive. iOS twin byte-identical.
+
 ### `apps/mobile_android/test/park_map_test.dart` — 2 tests
 
 The Dart half of the `park_map` pair, cut to the three functions the phone calls ([decisions § 2972](../architecture/decisions.md)): two declarations, each in a loop over a table of `fixtures/park_map_cases.json`, 14 tests at run time: 7 `marker:` cases (`parkMarkerPoint`) and 7 `preview:` cases (`parseCoursePreview`, `coursePreviewExtent`). The view, overlap, place, census, summary, fit and tap groups went with the functions they tested; web's `apps/web/src/lib/parks/park_map.test.ts` still reads every table. iOS twin byte-identical.
@@ -3479,11 +3493,13 @@ The read boundary of `fetchHappeningNear` (`narrowHappeningNearRows` in `near_yo
 
 The Dart half: the same eight `pickNearYouRows` cases, then the same nine `pickThisWeekNearYou` cases as web (below).
 
-### `apps/mobile_android/test/near_you_section_test.dart` — 22 tests
+### `apps/mobile_android/test/near_you_section_test.dart` — 25 tests
 
 `NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
 
 Two `testWidgets` added in the group "pressing a row lands on its screen" (the first is a loop that runs four cases): a club, route, event and race row each push their detail screen (`ClubDetailScreen`, `PublicRouteScreen`, `EventDetailScreen`, `RaceDetailScreen`) over the mounted section, and a club row with no slug stays on the section.
+
+Two more in that group for the posted group run (issue #1623, decisions § 2982): an event row flagged `host_run` opens `GroupRunScreen` for its id and not `EventDetailScreen`, even with a host club's slug in its details; an event row with `host_run` false still opens `EventDetailScreen` on its club's slug. One in the group "This week near you row": pressing a posted run opens `GroupRunScreen`.
 
 ### `apps/mobile_android/test/today_first_run_test.dart` — 20 tests
 

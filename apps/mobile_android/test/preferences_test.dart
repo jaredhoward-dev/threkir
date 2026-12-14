@@ -689,4 +689,32 @@ void main() {
       expect(activeMapStyle, 'satellite');
     });
   });
+
+  // Issue #1630: the Look around map's course markers are on until the
+  // runner turns them off, and stay off across a cold start.
+  group('glanceCourseMarkers', () {
+    test('defaults to on', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      expect(prefs.glanceCourseMarkers, isTrue);
+    });
+
+    test('persists and round-trips through a cold start', () async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      await prefs.setGlanceCourseMarkers(false);
+      expect(prefs.glanceCourseMarkers, isFalse);
+
+      final off = Preferences();
+      await off.init();
+      expect(off.glanceCourseMarkers, isFalse);
+
+      await off.setGlanceCourseMarkers(true);
+      final on = Preferences();
+      await on.init();
+      expect(on.glanceCourseMarkers, isTrue);
+    });
+  });
 }
