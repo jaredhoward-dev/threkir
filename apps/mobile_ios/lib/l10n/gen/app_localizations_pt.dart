@@ -16269,6 +16269,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get racesAnyTimeMap => 'Mapa';
 
   @override
+  String get racesAnyTimeSeeAll => 'Ver tudo';
+
+  @override
+  String racesAnyTimeLoadMore(int count) {
+    return 'Carregar mais $count';
+  }
+
+  @override
   String get racesAnyTimeFastestFailed =>
       'Não foi possível carregar os tempos mais rápidos desta época.';
 
@@ -41894,6 +41902,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get racesAnyTimeMap => 'Mapa';
+
+  @override
+  String get racesAnyTimeSeeAll => 'Ver tudo';
+
+  @override
+  String racesAnyTimeLoadMore(int count) {
+    return 'Carregar mais $count';
+  }
 
   @override
   String get racesAnyTimeFastestFailed =>

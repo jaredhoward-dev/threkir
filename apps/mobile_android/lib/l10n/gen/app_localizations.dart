@@ -25304,6 +25304,18 @@ abstract class AppLocalizations {
   /// **'Map'**
   String get racesAnyTimeMap;
 
+  /// Run any time heading action in the All view of Races & courses: opens the Courses view, which pages every park by 20. Mirrors web races.anyTimeSeeAll
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get racesAnyTimeSeeAll;
+
+  /// Button at the foot of the Courses view on Races & courses that reveals the next page of parks; count is how many it adds (at most 20). Mirrors web races.anyTimeLoadMore
+  ///
+  /// In en, this message translates to:
+  /// **'Load {count} more'**
+  String racesAnyTimeLoadMore(int count);
+
   /// Shown above the park courses when this season's fastest times failed to load; the courses still list. Mirrors web races.anyTimeFastestFailed
   ///
   /// In en, this message translates to:

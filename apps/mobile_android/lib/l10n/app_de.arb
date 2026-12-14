@@ -6288,6 +6288,8 @@
   "racesAnyTimeAway": "{distance} entfernt",
   "racesAnyTimeNoMatch": "Keine Strecken passen zu „{query}“",
   "racesAnyTimeMap": "Karte",
+  "racesAnyTimeSeeAll": "Alle anzeigen",
+  "racesAnyTimeLoadMore": "{count} weitere laden",
   "racesAnyTimeFastestFailed": "Die schnellsten Zeiten dieser Saison konnten nicht geladen werden.",
   "reportReasonOrganiserDispute": "Ahmt meine Organisation nach oder kopiert sie",
   "reportReasonOrganiserDisputeHint": "Für Eigentümer und Admins eines verifizierten Clubs. Ein Prüfer entscheidet; nichts wird automatisch ausgeblendet.",

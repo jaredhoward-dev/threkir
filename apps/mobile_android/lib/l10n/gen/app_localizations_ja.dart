@@ -15099,6 +15099,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesAnyTimeMap => '地図';
 
   @override
+  String get racesAnyTimeSeeAll => 'すべて表示';
+
+  @override
+  String racesAnyTimeLoadMore(int count) {
+    return 'さらに$count件読み込む';
+  }
+
+  @override
   String get racesAnyTimeFastestFailed => '今シーズンの最速タイムを読み込めませんでした。';
 
   @override

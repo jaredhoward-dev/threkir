@@ -6288,6 +6288,8 @@
   "racesAnyTimeAway": "A {distance}",
   "racesAnyTimeNoMatch": "Nenhum percurso corresponde a “{query}”",
   "racesAnyTimeMap": "Mapa",
+  "racesAnyTimeSeeAll": "Ver tudo",
+  "racesAnyTimeLoadMore": "Carregar mais {count}",
   "racesAnyTimeFastestFailed": "Não foi possível carregar os tempos mais rápidos desta temporada.",
   "reportReasonOrganiserDispute": "Se passa pela minha organização ou a copia",
   "reportReasonOrganiserDisputeHint": "Para donos e administradores de um clube verificado. Uma pessoa da análise decide; nada é ocultado automaticamente.",

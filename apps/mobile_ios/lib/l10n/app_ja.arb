@@ -6288,6 +6288,8 @@
   "racesAnyTimeAway": "{distance}先",
   "racesAnyTimeNoMatch": "「{query}」に一致する公園コースはありません",
   "racesAnyTimeMap": "地図",
+  "racesAnyTimeSeeAll": "すべて表示",
+  "racesAnyTimeLoadMore": "さらに{count}件読み込む",
   "racesAnyTimeFastestFailed": "今シーズンの最速タイムを読み込めませんでした。",
   "reportReasonOrganiserDispute": "自分の団体へのなりすまし・複製",
   "reportReasonOrganiserDisputeHint": "認証済みクラブの所有者と管理者向けです。担当者が判断し、自動で非表示になることはありません。",

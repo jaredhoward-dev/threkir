@@ -16090,6 +16090,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get racesAnyTimeMap => 'Map';
 
   @override
+  String get racesAnyTimeSeeAll => 'See all';
+
+  @override
+  String racesAnyTimeLoadMore(int count) {
+    return 'Load $count more';
+  }
+
+  @override
   String get racesAnyTimeFastestFailed =>
       'Couldn\'t load this season\'s fastest times.';
 

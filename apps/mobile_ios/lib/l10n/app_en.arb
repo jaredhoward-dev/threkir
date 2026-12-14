@@ -20797,6 +20797,19 @@
   "@racesAnyTimeMap": {
     "description": "Run any time heading action, shown whenever any park is listed: opens the park courses map (every park as a pin, with its own list). Read aloud as parksMapLabel. Mirrors web races.anyTimeMap"
   },
+  "racesAnyTimeSeeAll": "See all",
+  "@racesAnyTimeSeeAll": {
+    "description": "Run any time heading action in the All view of Races & courses: opens the Courses view, which pages every park by 20. Mirrors web races.anyTimeSeeAll"
+  },
+  "racesAnyTimeLoadMore": "Load {count} more",
+  "@racesAnyTimeLoadMore": {
+    "description": "Button at the foot of the Courses view on Races & courses that reveals the next page of parks; count is how many it adds (at most 20). Mirrors web races.anyTimeLoadMore",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "racesAnyTimeFastestFailed": "Couldn't load this season's fastest times.",
   "@racesAnyTimeFastestFailed": {
     "description": "Shown above the park courses when this season's fastest times failed to load; the courses still list. Mirrors web races.anyTimeFastestFailed"

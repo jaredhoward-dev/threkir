@@ -6288,6 +6288,8 @@
   "racesAnyTimeAway": "à {distance}",
   "racesAnyTimeNoMatch": "Aucun parcours ne correspond à « {query} »",
   "racesAnyTimeMap": "Carte",
+  "racesAnyTimeSeeAll": "Tout voir",
+  "racesAnyTimeLoadMore": "Charger {count} de plus",
   "racesAnyTimeFastestFailed": "Impossible de charger les meilleurs temps de cette saison.",
   "reportReasonOrganiserDispute": "Usurpe ou copie mon organisation",
   "reportReasonOrganiserDisputeHint": "Pour les propriétaires et administrateurs d'un club vérifié. Un vérificateur décide ; rien n'est masqué automatiquement.",

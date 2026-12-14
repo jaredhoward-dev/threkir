@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSearchField, FilterBar, SheetScaffold;
 
+import '../lib/any_time_courses.dart' show coursesPageSize;
 import '../lib/geocoding.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/last_browse_fix.dart';
@@ -533,7 +534,75 @@ void main() {
     expect(built, greaterThan(0));
     expect(built, lessThan(10),
         reason: 'only the rows near the viewport are built, of 62 parks');
-    expect(listedParks(), hasLength(62));
+    // The first page of 62 (issue #1628).
+    expect(listedParks(), hasLength(coursesPageSize));
+  });
+
+  testWidgets(
+      'All previews eight parks and its See all opens the Courses view, which '
+      'pages every park by 20 with Load more, finds a park past the first '
+      'page, and keeps what it revealed across a park page', (tester) async {
+    tallView(tester);
+    await tester.pumpWidget(_app(RacesScreen(
+      service: _Races(),
+      api: _ParksApi(extraParks: 43),
+    )));
+    await coursesListed(tester);
+    expect(listedParks(), hasLength(kRunAnyTimeLimit));
+    final loadMore = find.byKey(const Key('races-any-time-load-more'));
+    expect(loadMore, findsNothing);
+
+    await tester.tap(find.byKey(const Key('races-any-time-see-all')));
+    await tester.pump();
+    expect(
+        tester
+            .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Courses'))
+            .selected,
+        isTrue);
+    expect(find.byKey(const Key('races-any-time-see-all')), findsNothing);
+    expect(find.byKey(const Key('races-any-time-map')), findsOneWidget);
+    expect(listedParks(), hasLength(20));
+
+    Future<void> tapLoadMore(String label) async {
+      await tester.scrollUntilVisible(loadMore, 400,
+          scrollable: primaryScrollable());
+      expect(find.descendant(of: loadMore, matching: find.text(label)),
+          findsOneWidget);
+      await tester.tap(loadMore);
+      await tester.pump();
+    }
+
+    await tapLoadMore('Load 20 more');
+    expect(listedParks(), hasLength(40));
+    await tapLoadMore('Load 5 more');
+    expect(listedParks(), hasLength(45));
+    expect(loadMore, findsNothing);
+
+    // The count outlives a park page pushed over the tab.
+    await tester.drag(primaryScrollable(), const Offset(0, 100000));
+    await tester.pump();
+    await tester.tap(find.descendant(
+        of: find.byKey(const ValueKey('races-any-time-park-p1')),
+        matching: find.text('Pocahontas')));
+    await pumpUntil(
+      tester,
+      () => find.byType(ParkScreen).evaluate().isNotEmpty,
+      describe: 'the park screen to open',
+    );
+    Navigator.of(tester.element(find.byType(ParkScreen))).pop();
+    await pumpUntil(
+      tester,
+      () => find.byType(ParkScreen).evaluate().isEmpty,
+      describe: 'the park screen to close',
+    );
+    expect(listedParks(), hasLength(45));
+
+    // The search runs over every park, so one past the first page is found,
+    // and a new search starts again at the first page.
+    await type(tester, 'extra park 42');
+    expect(listedParks(), {'races-any-time-park-px-42'});
+    await type(tester, '');
+    expect(listedParks(), hasLength(20));
   });
 
   testWidgets('a park card opens its park page, in every view', (tester) async {

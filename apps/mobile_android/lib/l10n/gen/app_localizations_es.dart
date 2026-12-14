@@ -16242,6 +16242,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get racesAnyTimeMap => 'Mapa';
 
   @override
+  String get racesAnyTimeSeeAll => 'Ver todos';
+
+  @override
+  String racesAnyTimeLoadMore(int count) {
+    return 'Cargar $count más';
+  }
+
+  @override
   String get racesAnyTimeFastestFailed =>
       'No se pudieron cargar los tiempos más rápidos de esta temporada.';
 
