@@ -56,7 +56,7 @@ The sending half shipped 2026-10-15 ([decisions § 1956](../architecture/decisio
 - **The same attachment.** `ApiClient.sendDm` gained the optional `routeId`, written as `direct_messages.route_id`; the INSERT policy's `private.is_route_visible_to` clause is the gate, as on web.
 - **The same failure honesty.** A failed read is an error with Retry, never the empty copy; one send is in flight at a time; a refusal reads through `dm_send_error.dart`'s four sentences and never as sent. After a send, Open conversation pushes `message_thread_screen.dart`.
 
-One difference, on purpose: the phone reads up to 500 rows of each follow direction (the size `fetchShareCandidates` already uses), where web's dialog reads the first page of 50, so a runner with a large graph sees more people on the phone. Pinned by `test/send_route_sheet_test.dart` (14 widget tests).
+Both platforms walk the whole follow graph in both directions (`fetchFollowGraph`, decisions § 2507), so a runner with a large graph sees the same people on each. Pinned by `test/send_route_sheet_test.dart` (14 widget tests).
 
 ## Privacy — a targeted send widens nothing the link share didn't
 
