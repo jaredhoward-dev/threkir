@@ -3,6 +3,9 @@
 // sheet that peeks the count and opens to the list, a picked course's card
 // whose Run this course loads it into the recorder, and a menu with Show
 // course markers and Open in Explore. A failed read leaves the map as it was.
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:core_models/core_models.dart' as cm show Route;
@@ -11,6 +14,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
 import 'package:ui_kit/ui_kit.dart' show MapBrowseSheet;
 
 import '../lib/glance_courses.dart';
@@ -117,7 +121,7 @@ class _Api extends ApiClient {
   }) async => _listings;
 
   @override
-  Future<Map<String, double>> fetchMyGlobalSegmentBests(
+  Future<Map<String, double>> fetchMyCourseBests(
     List<String> segmentIds,
   ) async => const {};
 }
@@ -259,6 +263,51 @@ void main() {
     );
   });
 
+  testWidgets('a ride or a DNF on a course is not shown as the runner\'s '
+      'best', (tester) async {
+    // The runner's catalogue efforts on Course near: a counted run at 20:00,
+    // and a faster ride and a faster DNF, both state ok. The board rule
+    // (`my_course_bests`) answers with the run alone; the effort table would
+    // answer with the ride.
+    final server = await tester.runAsync(_BestsServer.start);
+    addTearDown(() => tester.runAsync(server!.close));
+    final bests = await tester.runAsync(
+      () => HttpOverrides.runWithHttpOverrides(() async {
+        final client = SupabaseClient(server!.url, 'eyJ.local.test');
+        await _signIn(client);
+        try {
+          return await GlanceCourseSource.api(
+            ApiClient.withClient(client),
+            prefs,
+          ).bests!(['snear', 'sfar']);
+        } finally {
+          client.dispose();
+        }
+      }, _RealHttp()),
+    );
+    expect(bests, {'snear': 1200.0});
+    expect(
+      server!.paths,
+      isNot(contains('/rest/v1/global_segment_efforts')),
+      reason: 'the best comes through the board rule, never the raw efforts',
+    );
+
+    await pump(tester, source(bests: bests!));
+    await tester.tap(find.byKey(const ValueKey('glance-courses-peek')));
+    await settle(tester);
+    expect(find.textContaining('Your best 20:00'), findsOneWidget);
+    expect(
+      find.textContaining('Your best'),
+      findsOneWidget,
+      reason: 'Course far, ridden only, shows no best',
+    );
+    expect(
+      find.byKey(const ValueKey('glance-course-pin-done-far')),
+      findsNothing,
+      reason: 'a course with only a ride on it carries no done tick',
+    );
+  });
+
   testWidgets('a pin opens its card; Run this course hands the course over '
       'and back closes the card first', (tester) async {
     final ran = <ParkCourseListing>[];
@@ -374,6 +423,66 @@ void main() {
     expect(MapBrowseSheet.peekSize, greaterThan(0));
   });
 }
+
+/// A loopback PostgREST stand-in: `my_course_bests` answers with the counted
+/// run, the effort table with the ride, the DNF and the run.
+class _BestsServer {
+  _BestsServer(this._server) {
+    _server.listen((req) async {
+      await req.drain<void>();
+      paths.add(req.uri.path);
+      final body = switch (req.uri.path) {
+        '/rest/v1/rpc/my_course_bests' => [
+          {'global_segment_id': 'snear', 'best_seconds': 1200},
+        ],
+        '/rest/v1/global_segment_efforts' => [
+          {'id': 'e1', 'global_segment_id': 'snear', 'time_seconds': 500},
+          {'id': 'e2', 'global_segment_id': 'snear', 'time_seconds': 400},
+          {'id': 'e3', 'global_segment_id': 'snear', 'time_seconds': 1200},
+          {'id': 'e4', 'global_segment_id': 'sfar', 'time_seconds': 450},
+        ],
+        _ => const <Object>[],
+      };
+      req.response
+        ..headers.contentType = ContentType.json
+        ..write(jsonEncode(body));
+      await req.response.close();
+    });
+  }
+
+  static Future<_BestsServer> start() async =>
+      _BestsServer(await HttpServer.bind(InternetAddress.loopbackIPv4, 0));
+
+  final HttpServer _server;
+  final paths = <String>[];
+
+  String get url => 'http://127.0.0.1:${_server.port}';
+
+  Future<void> close() => _server.close(force: true);
+}
+
+/// The widget binding answers every HTTP request with a 400; the loopback
+/// stand-in needs a real client.
+class _RealHttp extends HttpOverrides {}
+
+Future<void> _signIn(SupabaseClient client) => client.auth.recoverSession(
+  jsonEncode({
+    'access_token': 'eyJ.local.test',
+    'token_type': 'bearer',
+    'expires_in': 3600,
+    'expires_at':
+        DateTime.now().add(const Duration(hours: 1)).millisecondsSinceEpoch ~/
+        1000,
+    'refresh_token': 'local-refresh',
+    'user': {
+      'id': 'viewer-1',
+      'aud': 'authenticated',
+      'app_metadata': <String, dynamic>{},
+      'user_metadata': <String, dynamic>{},
+      'created_at': '2026-01-01T00:00:00Z',
+    },
+  }),
+);
 
 /// The fake reads resolve as microtasks; a few frames build what they bring.
 /// No pumpAndSettle: the map's tile layer keeps timers alive.

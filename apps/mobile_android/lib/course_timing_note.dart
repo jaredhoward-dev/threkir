@@ -2,8 +2,6 @@
 // decisions § 2922, § 2927): what the recorder writes, and how the phone
 // learns that the server's scoring pass has run.
 
-import 'package:core_models/core_models.dart' show MetadataKeys;
-
 /// The backstop for a run the server never says it scored: one whose track
 /// it cannot read, a pass that never ran, or a failed read of the signal.
 /// This long after the run ended the line stops saying a time is on its way.
@@ -31,17 +29,14 @@ String? liveCourseTimingValue({
 
 /// Whether to treat the run as scored. [serverScored] is the server's own
 /// answer (`run_park_courses_scored`), null when it has not been read or the
-/// read failed: true ends the wait. So does the web scorer's stamp, since
-/// that pass wrote its times too. Otherwise the run is still waiting until
-/// [kCourseTimePendingWindow] after its end.
+/// read failed: true ends the wait. Otherwise the run is still waiting until
+/// [kCourseTimePendingWindow] after its end. The web's `courseTimeScored`.
 bool courseTimeTreatedAsScored({
   required bool? serverScored,
-  required Map<String, dynamic>? metadata,
   required DateTime? endedAt,
   required DateTime now,
 }) {
   if (serverScored == true) return true;
-  if (metadata?[MetadataKeys.globalSegmentsScoredCount] != null) return true;
   if (endedAt == null) return true;
   return now.difference(endedAt) >= kCourseTimePendingWindow;
 }

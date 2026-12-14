@@ -686,10 +686,12 @@ attempt card either). The owner's run detail now shows one line in that gap.
 - **Scored** is the server's to say: both clients ask
   `run_park_courses_scored` (below) and end the line when it says yes, with a
   24-hour backstop (below). Web's `courseTimeScored` is in
-  `parks/course_time_line.ts`; the phone's `courseTimeTreatedAsScored` also
-  takes the `global_segments_scored_count` stamp the retired web scorer left on
-  older runs. A scored run with no time and no attempt shows no line. Until
-  decisions § 2987 web ran its own on-view pass and counted it as scored too.
+  `parks/course_time_line.ts` and the phone's `courseTimeTreatedAsScored`
+  match: neither reads the `global_segments_scored_count` stamp the retired
+  web scorer left on older runs, all of them past the 24-hour backstop
+  (decisions § 2992). A scored run with no time and no attempt shows
+  no line. Until decisions § 2987 web ran its own on-view pass and counted it
+  as scored too.
 - **The server's fact (issue #1584, decisions § 2927, migration
   `20280131130000`).** The scoring pass (`segment-match`) writes a run's times
   through `record_segment_match`, which stamps
@@ -1351,8 +1353,11 @@ because a course is something you go and do, not a stretch you happen to run.
   nearest one, or the picked one, with the runner. A sheet on
   `MapFirstPage` peeks "N courses near you" and opens to the list, nearest
   first, each row with how far away its start is, its distance, climb and
-  surface, and the runner's best standing time where they have one
-  (`fetchMyGlobalSegmentBests`, the `ok` efforts, as the recap counts). A
+  surface, and the runner's best counted time where they have one
+  (`fetchMyCourseBests`, RPC `my_course_bests`: an effort
+  `private.park_efforts_for` returns, the rule the boards and the done tick
+  read, so a ride, a DNF or an imported run is never a best; decisions
+  § 2992). A
   row or a pin opens the course's card (Explore's `ExploreSelectedCard`)
   with **Run this course**, the course page's own path
   (`loadParkCourseIntoRecorder`: the course's route becomes the planned

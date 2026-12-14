@@ -101,7 +101,7 @@ class GlanceCourseSource {
           maxLng: box.maxLng,
         );
       },
-      bests: api.fetchMyGlobalSegmentBests,
+      bests: api.fetchMyCourseBests,
       run: (context, course) async {
         final routeId = course.course.routeId;
         if (routeId == null) return;
@@ -157,7 +157,7 @@ class GlanceCourseSource {
   /// read.
   final Future<List<ParkCourseListing>> Function(double lat, double lng) near;
 
-  /// The runner's fastest standing time per segment id; throws on a failed
+  /// The runner's best counted time per segment id; throws on a failed
   /// read. Null shows no times.
   final Future<Map<String, double>> Function(List<String> segmentIds)? bests;
 
