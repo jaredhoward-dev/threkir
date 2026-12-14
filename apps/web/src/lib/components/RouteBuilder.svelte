@@ -2,6 +2,7 @@
 	import { onMount, onDestroy } from 'svelte';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import MapSearchBar from '#lib/components/MapSearchBar.svelte';
 	import AppSearchField from '#lib/components/AppSearchField.svelte';
@@ -2671,7 +2672,7 @@
 	{/if}
 
 	{#if mapConsented}
-		<MapControlStack idPrefix="route-builder" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} onlocate={goToMyLocation} />
+		<MapControlStack idPrefix="route-builder" onzoom={(d, press) => map && zoomStep(map, d, press)} onlocate={goToMyLocation} />
 	{/if}
 
 	{#if !mapConsented}

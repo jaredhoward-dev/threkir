@@ -2,6 +2,7 @@
 	import { BRAND_URLS } from '#lib/assets/brand.ts';
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import MapSheet from '#lib/components/MapSheet.svelte';
 	import 'maplibre-gl/dist/maplibre-gl.css';
@@ -1209,7 +1210,7 @@
 				{/if}
 				<MapControlStack
 					idPrefix="live"
-					onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
+					onzoom={(d, press) => map && zoomStep(map, d, press)}
 					onlocate={userPanned && latestPosition ? recentreOnRunner : undefined}
 					holdLocateSeat
 					locateLabel={m('live.recentre')}

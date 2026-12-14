@@ -95,7 +95,7 @@
 		onlocate: () => void;
 		/// One zoom step: +1 in, -1 out. The buttons are the single-pointer
 		/// way to zoom (WCAG 2.5.7) a mouse or trackpad reader expects.
-		onzoom: (delta: 1 | -1) => void;
+		onzoom: (delta: 1 | -1, press: MouseEvent) => void;
 		locating?: boolean;
 		/// A note from the page (a refused location) shown at the sheet's top.
 		note?: string | null;

@@ -1618,7 +1618,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,871 declared tests across 732 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,872 declared tests across 732 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3395,7 +3395,7 @@ The every-map baseline's registry (issue #1601, [decisions § 2915](../architect
 
 The web half: every `maplibregl.Map(` site under `src/` is registered, a registration whose site is gone fails, a site built without gestures (`interactive: false`, or dragPan / scrollZoom / touchZoomRotate off) names its way out or its owner and fails when the option goes, and the flyover video export's offscreen renderer reads as still while the Explore canvas reads as movable. No file but `lib/routes/map_whole_view.ts` builds a MapLibre control group by hand, and `RunMap` adds `wholeViewControl('map-whole-course', …)` for both its Show the whole route and its Whole course, shown from the start (decisions § 2968).
 
-### `apps/web/src/lib/routes/map_whole_view.test.ts` — 9 tests
+### `apps/web/src/lib/routes/map_whole_view.test.ts` — 11 tests
 
 The `FramedView` latch (4), and the shared whole-view button ([decisions § 2968](../architecture/decisions.md)): named when added and renamed when the watch re-runs after its name changes, a name that changed off the map is read on add, removing stops the watch and adding again starts one, hidden until shown with a press running the way back, and a source check that components import `wholeViewControl` from `map_whole_view.svelte.ts` (whose watch is an `$effect` under `$effect.root`), never call `buildWholeViewControl` themselves, and pass the name as a function.
 

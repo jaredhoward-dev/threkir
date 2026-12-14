@@ -476,6 +476,20 @@ test.describe('park courses on a phone', () => {
 		await page.waitForURL(`**${PARK_PATH}/long`);
 	});
 
+	test("a zoom button press is the reader's move: the way back shows and a resize keeps it", async ({ page }) => {
+		await page.goto(PARK_PATH);
+		const map = page.getByTestId('park-overview-map');
+		await expect(map.locator('canvas')).toBeVisible({ timeout: 15_000 });
+		const wholeView = page.getByTestId('park-map-whole-view');
+		await expect(wholeView).toBeHidden();
+		// zoomStep hands MapLibre the press as originalEvent, which is what the
+		// map's zoomstart latch reads; a bare zoomIn() left it unset.
+		await page.getByTestId('park-overview-map-zoom-in').click();
+		await expect(wholeView).toBeVisible({ timeout: 10_000 });
+		await page.setViewportSize({ width: 420, height: 800 });
+		await expect(wholeView).toBeVisible();
+	});
+
 	test('About this park holds the description, the website and the notices', async ({ page }) => {
 		await page.goto(PARK_PATH);
 		const about = page.getByTestId('park-about');
