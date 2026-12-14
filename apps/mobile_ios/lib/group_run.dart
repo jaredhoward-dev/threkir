@@ -125,7 +125,8 @@ double? _num(String? v) {
   if (v == null) return null;
   final t = v.trim();
   if (t.isEmpty) return null;
-  return double.tryParse(t.replaceFirst(',', '.')) ?? double.nan;
+  final n = double.tryParse(t.replaceFirst(',', '.'));
+  return n != null && n.isFinite ? n : double.nan;
 }
 
 /// Metres for a distance typed in [unit] (`km` or `mi`); null when blank,

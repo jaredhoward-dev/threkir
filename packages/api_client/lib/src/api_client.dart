@@ -3013,6 +3013,7 @@ class ApiClient {
           clubSlug: r['club_slug'] as String?,
           lat: (r['lat'] as num).toDouble(),
           lng: (r['lng'] as num).toDouble(),
+          hostRun: r['host_run'] == true,
         );
       }).toList();
     } catch (e) {
@@ -7858,19 +7859,21 @@ class ApiClient {
       ...eventById.values.map((e) => e.clubId).where((id) => id.isNotEmpty),
       ...clubLinkIds,
     }.toList();
-    final clubById = <String, ({String slug, String name})>{};
+    final clubById = <String, ({String slug, String name, String kind})>{};
     if (clubIds.isNotEmpty) {
       final clubRows = await readChunked(
         clubIds,
         (chunk) async => _client
             .from(ClubRow.table)
-            .select('${ClubRow.colId}, ${ClubRow.colSlug}, ${ClubRow.colName}')
+            .select('${ClubRow.colId}, ${ClubRow.colSlug}, ${ClubRow.colName}, '
+                '${ClubRow.colKind}')
             .inFilter(ClubRow.colId, chunk),
       );
       for (final row in clubRows) {
         clubById[row[ClubRow.colId] as String] = (
           slug: (row[ClubRow.colSlug] as String?) ?? '',
           name: (row[ClubRow.colName] as String?) ?? '',
+          kind: (row[ClubRow.colKind] as String?) ?? 'club',
         );
       }
     }
@@ -7908,6 +7911,7 @@ class ApiClient {
             ? event.title
             : row.eventTitle,
         eventClubSlug: eventClubSlug,
+        eventClubKind: eventClub?.kind,
         clubName: (linkedClub?.name.isNotEmpty ?? false) ? linkedClub!.name : null,
         clubSlug: (linkedClub?.slug.isNotEmpty ?? false) ? linkedClub!.slug : null,
         parkCourseName:

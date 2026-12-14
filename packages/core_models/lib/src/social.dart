@@ -189,6 +189,10 @@ class NotificationView {
   final String? commentExcerpt;
   final String? eventTitle;
   final String? eventClubSlug;
+
+  /// The event's club kind; a `host` club's event is a runner's posted group
+  /// run (decisions § 2982), opened by its id.
+  final String? eventClubKind;
   final String? clubName;
   final String? clubSlug;
 
@@ -203,6 +207,7 @@ class NotificationView {
     this.commentExcerpt,
     this.eventTitle,
     this.eventClubSlug,
+    this.eventClubKind,
     this.clubName,
     this.clubSlug,
     this.parkCourseName,
@@ -219,6 +224,7 @@ class NotificationView {
         commentExcerpt: commentExcerpt,
         eventTitle: eventTitle,
         eventClubSlug: eventClubSlug,
+        eventClubKind: eventClubKind,
         clubName: clubName,
         clubSlug: clubSlug,
         parkCourseName: parkCourseName,
@@ -326,6 +332,10 @@ class PublicEventResult {
   /// search had no centre.
   final double? distanceM;
 
+  /// A runner's posted group run (decisions § 2982): [clubName] is then the
+  /// host's name, and the row opens the run's own page, never a club.
+  final bool hostRun;
+
   const PublicEventResult({
     required this.id,
     required this.clubId,
@@ -343,6 +353,7 @@ class PublicEventResult {
     this.priceCents,
     this.currency,
     this.distanceM,
+    this.hostRun = false,
   });
 
   factory PublicEventResult.fromRow(Map<String, dynamic> row) {
@@ -365,6 +376,7 @@ class PublicEventResult {
       priceCents: (row['price_cents'] as num?)?.toInt(),
       currency: row['currency'] as String?,
       distanceM: (row['distance_m'] as num?)?.toDouble(),
+      hostRun: row['host_run'] == true,
     );
   }
 }
@@ -741,6 +753,11 @@ class PublicEventPin {
   final double lat;
   final double lng;
 
+  /// A runner's posted group run (decisions § 2982): its club is the run's
+  /// hidden host club, [clubName] the host's name, and the pin is the run's
+  /// public meeting point.
+  final bool hostRun;
+
   const PublicEventPin({
     required this.id,
     required this.title,
@@ -756,6 +773,7 @@ class PublicEventPin {
     this.clubSlug,
     required this.lat,
     required this.lng,
+    this.hostRun = false,
   });
 }
 

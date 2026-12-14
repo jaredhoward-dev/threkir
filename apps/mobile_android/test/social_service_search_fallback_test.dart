@@ -191,14 +191,28 @@ void main() {
   // A failed lookup throws rather than answering null, which the push tap
   // read as "the club is gone" and landed on the clubs hub without a word
   // (issue #1374 NS-12). The tap's handler catches it and offers Retry.
-  test('fetchClubSlugForEvent throws when the club lookup fails', () async {
-    fake
-      ..eventRow = {'club_id': 'club-9'}
-      ..failClubLookup = true;
+  test('fetchEventClubRef throws when the event lookup fails', () async {
+    fake.eventRow = null;
 
     await expectLater(
-      social.fetchClubSlugForEvent('event-1'),
+      social.fetchEventClubRef('event-1'),
       throwsA(anything),
     );
+  });
+
+  // A push or notification knows only the event; a host club's event is a
+  // posted group run, which opens its own page (decisions § 2982).
+  test('fetchEventClubRef reads the club kind and name with the slug',
+      () async {
+    fake.eventRow = {
+      'id': 'event-1',
+      'clubs': {'slug': 'host-0123456789ab', 'kind': 'host', 'name': 'Sam'},
+    };
+
+    final ref = await social.fetchEventClubRef('event-1');
+
+    expect(ref?.kind, 'host');
+    expect(ref?.slug, 'host-0123456789ab');
+    expect(ref?.name, 'Sam');
   });
 }

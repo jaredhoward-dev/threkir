@@ -37,6 +37,7 @@ class ClubEventsPin {
     required this.clubId,
     required this.clubName,
     required this.clubSlug,
+    this.hostRun = false,
     required this.lat,
     required this.lng,
     required this.events,
@@ -45,6 +46,10 @@ class ClubEventsPin {
   final String clubId;
   final String clubName;
   final String? clubSlug;
+
+  /// The club is a posted run's hidden host club (decisions § 2982): its one
+  /// event is the pin, [clubName] is the host's name, and it has no club page.
+  final bool hostRun;
   final double lat;
   final double lng;
 
@@ -102,6 +107,7 @@ List<ClubEventsPin> groupClubEvents(List<cm.PublicEventPin> rows,
       clubId: clubId,
       clubName: r.clubName,
       clubSlug: r.clubSlug,
+      hostRun: r.hostRun,
       lat: r.lat,
       lng: r.lng,
       events: events,
