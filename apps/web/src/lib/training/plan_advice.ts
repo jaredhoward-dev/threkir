@@ -22,7 +22,7 @@ export interface AdviceWeekWorkout {
 }
 
 /// `advice` is the week's stored `plan_weeks.advice` key, for what the rows
-/// cannot show: a step-back week (decisions § 2986).
+/// cannot show: a step-back week (decisions § 2980).
 export function weekAdviceKind(
 	phase: string,
 	workouts: readonly AdviceWeekWorkout[],

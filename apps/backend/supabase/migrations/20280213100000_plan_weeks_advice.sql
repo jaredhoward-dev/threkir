@@ -1,4 +1,4 @@
--- A step-back week says so again (decisions § 2986, follow-up of § 2348).
+-- A step-back week says so again (decisions § 2980, follow-up of § 2348).
 --
 -- § 2348 stopped the generator saving English advice into plan_weeks.notes
 -- and derived each week's line from its rows. A step-back week cannot be
@@ -31,7 +31,7 @@ alter table plan_weeks
   check (advice is null or advice in ('step_back')) not valid;
 
 comment on column plan_weeks.advice is
-  'Structured advice key the plan generator writes for a week it cannot be read from the rows (decisions § 2986). Clients localize it.';
+  'Structured advice key the plan generator writes for a week it cannot be read from the rows (decisions § 2980). Clients localize it.';
 
 create or replace function public.create_training_plan(
   p_plan jsonb,

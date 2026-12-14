@@ -1,4 +1,4 @@
--- Server-side sweep of club logos whose club is gone (decisions § 2983).
+-- Server-side sweep of club logos whose club is gone (decisions § 2979).
 --
 -- A club logo lives at `avatars/clubs/{club_id}/logo.{ext}` and only that
 -- club's owners and admins may write or remove it (20270918000007). Deleting a
@@ -96,7 +96,7 @@ comment on function public.club_logo_orphan_paths(integer) is
   'Worklist for the club_logo_orphan_sweep job: avatars objects at '
   'clubs/<uuid>/<file> whose club row no longer exists. At most 500 per call. '
   'Empty unless private.feature_flags club_logo_orphan_sweep is enabled. '
-  'Service role only; decisions 2983.';
+  'Service role only; decisions 2979.';
 
 -- ─────────────────── 4. nightly enqueue ───────────────────
 
@@ -134,7 +134,7 @@ comment on function public.enqueue_club_logo_orphan_sweep() is
   'Queues the nightly club_logo_orphan_sweep job when private.feature_flags '
   'club_logo_orphan_sweep is enabled. Singleton per queued/running job. '
   'Scheduled by pg_cron enqueue-club-logo-orphan-sweep; service_role may call '
-  'it by hand. decisions 2983.';
+  'it by hand. decisions 2979.';
 
 -- ─────────────────── 5. schedule ───────────────────
 

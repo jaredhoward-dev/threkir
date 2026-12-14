@@ -18,7 +18,7 @@ enum WeekAdviceKind {
 }
 
 /// [advice] is the week's stored `plan_weeks.advice` key, for what the rows
-/// cannot show: a step-back week (decisions § 2986).
+/// cannot show: a step-back week (decisions § 2980).
 WeekAdviceKind? weekAdviceKind(String phase, Iterable<String> workoutKinds,
     {String? advice}) {
   if (phase == 'race') return WeekAdviceKind.race;

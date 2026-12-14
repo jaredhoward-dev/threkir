@@ -498,7 +498,7 @@ class GeneratedWeek {
   final double targetVolumeM;
   final String? notes;
 
-  /// Structured advice the rows cannot show (decisions § 2986); the
+  /// Structured advice the rows cannot show (decisions § 2980); the
   /// generator sets it, each surface localizes it.
   final String? advice;
   final List<GeneratedWorkout> workouts;
@@ -1204,7 +1204,7 @@ const planWeekAdvice = ['step_back'];
 /// What the generator stores for a week the rows cannot tell apart: a
 /// step-back is set by the week index and the masters cadence, neither of
 /// which a plan keeps, and only a base, build or peak week steps back
-/// (decisions § 2986).
+/// (decisions § 2980).
 String? weekAdvice(int i, PlanPhase phase, bool masters) {
   if (phase != PlanPhase.base &&
       phase != PlanPhase.build &&

@@ -1,5 +1,5 @@
 // The reader's-place accuracy ring is sized in metres at the map's zoom, as
-// the phone's CircleMarker(useRadiusInMeter: true) draws it (decisions § 2979).
+// the phone's CircleMarker(useRadiusInMeter: true) draws it (decisions § 2978).
 //
 // Invocation:
 //   npx tsx --test src/lib/routes/reader_place.test.ts

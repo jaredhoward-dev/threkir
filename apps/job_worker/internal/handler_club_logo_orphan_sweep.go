@@ -8,7 +8,7 @@ import (
 )
 
 // The club-logo orphan sweep (kind='club_logo_orphan_sweep', migration
-// 20280213110000, decisions § 2983).
+// 20280213110000, decisions § 2979).
 //
 // A club's logo lives at `avatars/clubs/{club_id}/logo.{ext}`, and only that
 // club's admins may remove it. Deleting the club drops the admin rows the

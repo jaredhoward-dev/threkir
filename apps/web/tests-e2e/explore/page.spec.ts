@@ -154,7 +154,7 @@ test.describe('Explore on a phone', () => {
 		await expect.poll(kept, { timeout: 5_000 }).toBeCloseTo(9, 1);
 	});
 
-	test('locate leaves the dot with its accuracy ring in metres, resized on zoom (decisions § 2979)', async ({ context, page }) => {
+	test('locate leaves the dot with its accuracy ring in metres, resized on zoom (decisions § 2978)', async ({ context, page }) => {
 		await context.grantPermissions(['geolocation']);
 		await context.setGeolocation({ latitude: LAT, longitude: LNG, accuracy: 500 });
 		await setStorageOnLoad(context, { local: { explore_map_last_view: `${LAT},${LNG},10` } });

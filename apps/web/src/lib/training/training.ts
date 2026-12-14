@@ -468,7 +468,7 @@ export interface GeneratedWeek {
 	phase: PlanPhase;
 	target_volume_m: number;
 	notes: string | null;
-	/// Structured advice the rows cannot show (decisions § 2986); the
+	/// Structured advice the rows cannot show (decisions § 2980); the
 	/// generator sets it, each surface localizes it.
 	advice?: PlanWeekAdvice | null;
 	workouts: GeneratedWorkout[];
@@ -1242,7 +1242,7 @@ export type PlanWeekAdvice = (typeof PLAN_WEEK_ADVICE)[number];
 /// What the generator stores for a week the rows cannot tell apart: a
 /// step-back is set by the week index and the masters cadence, neither of
 /// which a plan keeps, and only a base, build or peak week steps back
-/// (decisions § 2986).
+/// (decisions § 2980).
 export function weekAdvice(i: number, phase: PlanPhase, masters: boolean): PlanWeekAdvice | null {
 	if (phase !== 'base' && phase !== 'build' && phase !== 'peak') return null;
 	return isStepBackWeek(i, masters) ? 'step_back' : null;

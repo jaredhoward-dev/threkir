@@ -1,5 +1,5 @@
 -- Pins the club-logo orphan sweep (migration 20280213110000, decisions
--- § 2983): which `avatars` objects the worklist hands the Go worker, that the
+-- § 2979): which `avatars` objects the worklist hands the Go worker, that the
 -- gate keeps it empty and enqueues nothing while off, and who may call it.
 --
 --   1-2.  Gate off: the worklist is empty although a deleted club's logo

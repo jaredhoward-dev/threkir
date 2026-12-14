@@ -34,7 +34,7 @@ through the Storage API; gated on `private.feature_flags`
 `clubs/<uuid>/<file>` with no club row: queued nightly, worklist from the
 service-role `club_logo_orphan_paths` RPC, erase through the Storage API; gated
 on `private.feature_flags` `club_logo_orphan_sweep`, seeded off, decisions
-§ 2983), and
+§ 2979), and
 `distance_recompute`
 (owner-requested via the `request_distance_recompute(p_run_id)` RPC: replays
 the stored track of an `app` / `watch` run through the spec-v1.4 GPS distance

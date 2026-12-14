@@ -1,4 +1,4 @@
--- Pins migration 20280213100000 (decisions § 2986): plan_weeks.advice holds
+-- Pins migration 20280213100000 (decisions § 2980): plan_weeks.advice holds
 -- the generator's structured week advice, its CHECK refuses an unknown key,
 -- and the week-writing RPCs carry it: create_training_plan from the payload,
 -- restart_training_plan, duplicate_plan_week and clone_plan_template from the
