@@ -18,7 +18,7 @@
 	} from '#lib/routes/map-style.svelte.ts';
 	import { mapAccentColour, mapOverlayOutline } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
-	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import {
@@ -610,13 +610,11 @@
 
 	// The viewer taking the camera stops the flight first: its next frame
 	// would otherwise put the camera straight back on the course.
-	function zoomBy(delta: 1 | -1) {
+	function zoomBy(delta: 1 | -1, press: MouseEvent) {
 		if (!map) return;
 		viewerDrove = true;
 		pause();
-		view.readerMoved();
-		if (delta > 0) map.zoomIn();
-		else map.zoomOut();
+		zoomStep(map, delta, press);
 	}
 
 	function showWholeCourse() {

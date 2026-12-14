@@ -22,9 +22,11 @@
 	}: {
 		/// Names every part for tests: `<prefix>-controls`, `-zoom-in`, `-zoom-out`, `-locate`.
 		idPrefix: string;
-		/// One zoom step: +1 in, -1 out. The buttons are the single-pointer
-		/// way to zoom (WCAG 2.5.7) a mouse or trackpad reader expects.
-		onzoom: (delta: 1 | -1) => void;
+		/// One zoom step: +1 in, -1 out, with the press, which `zoomStep`
+		/// hands MapLibre so the move counts as the reader's. The buttons are
+		/// the single-pointer way to zoom (WCAG 2.5.7) a mouse or trackpad
+		/// reader expects.
+		onzoom: (delta: 1 | -1, press: MouseEvent) => void;
 		/// Absent, the stack is the zoom pair alone.
 		onlocate?: () => void;
 		locating?: boolean;
@@ -97,7 +99,7 @@
 			type="button"
 			aria-label={m('mapBrowse.zoomIn')}
 			title={m('mapBrowse.zoomIn')}
-			onclick={() => onzoom(1)}
+			onclick={(e) => onzoom(1, e)}
 			data-testid="{idPrefix}-zoom-in"
 		>
 			<span class="material-symbols" aria-hidden="true">add</span>
@@ -106,7 +108,7 @@
 			type="button"
 			aria-label={m('mapBrowse.zoomOut')}
 			title={m('mapBrowse.zoomOut')}
-			onclick={() => onzoom(-1)}
+			onclick={(e) => onzoom(-1, e)}
 			data-testid="{idPrefix}-zoom-out"
 		>
 			<span class="material-symbols" aria-hidden="true">remove</span>

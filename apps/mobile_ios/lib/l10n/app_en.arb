@@ -11075,6 +11075,10 @@
   "@planDetailWeekAdviceBackToBack": {
     "description": "Advice line under an ultra plan week holding two long runs"
   },
+  "planDetailWeekAdviceStepBack": "Step-back week — volume dips so you recover before the next build.",
+  "@planDetailWeekAdviceStepBack": {
+    "description": "Advice line under a step-back (recovery) week card on plan detail"
+  },
   "workoutAdviceTimeOnFeet": "Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.",
   "@workoutAdviceTimeOnFeet": {
     "description": "Advice text for a long run set by time with no pace (an ultra time-on-feet run)"
@@ -33324,5 +33328,46 @@
   "groupRunPinSet": "Pin dropped on the map",
   "@groupRunPinSet": {
     "description": "Group run form (#1623, mobile): the meeting point row once a pin is dropped"
+  },
+  "clubLogoAdd": "Add logo",
+  "@clubLogoAdd": {
+    "description": "Club detail hero button for an owner or admin to upload a club logo when none is set"
+  },
+  "clubLogoChange": "Change logo",
+  "@clubLogoChange": {
+    "description": "Club detail hero button for an owner or admin to replace the club logo"
+  },
+  "clubLogoRemove": "Remove logo",
+  "@clubLogoRemove": {
+    "description": "Club detail hero button for an owner or admin to delete the club logo"
+  },
+  "clubLogoCropTitle": "Adjust club logo",
+  "@clubLogoCropTitle": {
+    "description": "Title of the crop screen when picking a club logo"
+  },
+  "clubLogoSaved": "Club logo updated.",
+  "@clubLogoSaved": {
+    "description": "Banner shown after a club logo uploads"
+  },
+  "clubLogoRemoved": "Club logo removed.",
+  "@clubLogoRemoved": {
+    "description": "Banner shown after a club logo is removed"
+  },
+  "clubLogoFailed": "Couldn't update the club logo: {error}",
+  "@clubLogoFailed": {
+    "description": "Banner shown when a club logo upload or removal fails",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "clubLogoRemoveTitle": "Remove club logo?",
+  "@clubLogoRemoveTitle": {
+    "description": "Title of the confirmation before deleting a club logo"
+  },
+  "clubLogoRemoveConfirm": "The club will show its initial until you upload a new logo.",
+  "@clubLogoRemoveConfirm": {
+    "description": "Body of the confirmation before deleting a club logo"
   }
 }

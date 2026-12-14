@@ -68,6 +68,28 @@ List<Weekday>? parseBydayCodes(dynamic raw) {
   return ws.isEmpty ? null : ws;
 }
 
+// Club logos share the public `avatars` bucket (and its 2 MB / JPEG-PNG-WebP
+// limits) under `clubs/{club_id}/logo.{ext}`; the Storage policies admit only
+// that exact filename, written by the club's owners and admins (migration
+// 20270918000007). Same paths as web's `clubLogoPathsFor`.
+const Map<String, String> kClubLogoMimeToExt = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+const int kClubLogoMaxBytes = 2 * 1024 * 1024;
+
+/// The one object path a logo of [contentType] is stored at, or null when the
+/// bucket would refuse the type.
+String? clubLogoPath(String clubId, String contentType) {
+  final ext = kClubLogoMimeToExt[contentType];
+  return ext == null ? null : 'clubs/$clubId/logo.$ext';
+}
+
+/// Every path a logo for [clubId] can sit at, one per accepted extension.
+List<String> clubLogoPaths(String clubId) =>
+    [for (final e in kClubLogoMimeToExt.values) 'clubs/$clubId/logo.$e'];
+
 /// The message `join_club_by_token` raises when a club requires the
 /// activity-risk acknowledgement and the call did not carry it.
 const String kActivityWaiverRequired = 'activity_waiver_required';
@@ -1214,6 +1236,58 @@ class SocialService extends ChangeNotifier {
     if (facebookUrl != null) patch['facebook_url'] = normaliseClubLink(facebookUrl);
     if (patch.isEmpty) return;
     await _c.from('clubs').update(patch).eq('id', id);
+    notifyListeners();
+  }
+
+  /// Upload a club logo and point `clubs.avatar_url` at it. Mirrors web
+  /// `uploadClubLogo` (data.ts): the caller strips EXIF before passing
+  /// [bytes]; every stored logo is removed first so the write is a clean
+  /// INSERT (the bucket's club-logo policies grant INSERT + DELETE, not the
+  /// upsert path); a `?v=` cache-bust keeps an Image off the previous logo;
+  /// and a failed row update takes the just-uploaded object back out.
+  Future<String> uploadClubLogo(
+    String clubId, {
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final path = clubLogoPath(clubId, contentType);
+    if (path == null) {
+      throw Exception('Unsupported image type — JPEG, PNG, or WebP only');
+    }
+    if (bytes.length > kClubLogoMaxBytes) {
+      throw Exception('Image too large (2 MB max)');
+    }
+    final bucket = _c.storage.from(StorageBuckets.avatars);
+    await bucket.remove(clubLogoPaths(clubId));
+    await bucket.uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: contentType, upsert: false),
+    );
+    final url =
+        '${bucket.getPublicUrl(path)}?v=${DateTime.now().millisecondsSinceEpoch}';
+    try {
+      await _c.from('clubs').update({'avatar_url': url}).eq('id', clubId);
+    } catch (e) {
+      try {
+        await bucket.remove([path]);
+      } catch (cleanup) {
+        debugPrint('uploadClubLogo: orphan cleanup failed: $cleanup');
+      }
+      rethrow;
+    }
+    notifyListeners();
+    return url;
+  }
+
+  /// Remove a club's logo: drops every stored logo object and clears
+  /// `clubs.avatar_url` so renderers fall back to the initial. Mirrors web
+  /// `removeClubLogo`.
+  Future<void> removeClubLogo(String clubId) async {
+    await _c.storage
+        .from(StorageBuckets.avatars)
+        .remove(clubLogoPaths(clubId));
+    await _c.from('clubs').update({'avatar_url': null}).eq('id', clubId);
     notifyListeners();
   }
 

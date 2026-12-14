@@ -28,8 +28,9 @@
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
-	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
+	import { readerPlace, readerPlaceElement, type ReaderPlace } from '#lib/routes/reader_place.ts';
 	import { OverlayDrawState, type OverlayStep } from '#lib/routes/overlay_draw.ts';
+	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 	import { minMax } from '#lib/util/min_max.ts';
 	import type { CourseJumpTarget } from '#lib/parks/course_jump.ts';
@@ -383,7 +384,7 @@
 		);
 	}
 
-	let placeMarker: maplibregl.Marker | undefined;
+	let placeMarker: ReaderPlace | undefined;
 
 	let locating = $state(false);
 	function setLocating(busy: boolean) {
@@ -403,9 +404,9 @@
 		}
 		if (!map) return;
 		const at: [number, number] = [found.at.lng, found.at.lat];
-		placeMarker ??= new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map);
-		placeMarker.setLngLat(at);
-		overlayDraw.readerMoved();
+		placeMarker ??= readerPlace(map, new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map));
+		placeMarker.show({ ...found.at, accuracyM: found.accuracyM });
+		readerMoved();
 		map.stop();
 		mapContainer?.removeAttribute('data-map-target');
 		map.once('moveend', () => {
@@ -925,6 +926,15 @@
 	/// `Source "trace" already exists` (decisions § 2043).
 	const overlayDraw = new OverlayDrawState();
 
+	/// The camera is the reader's from here on. The container carries
+	/// `data-map-reader-moved` once it is, so a test can see that a zoom
+	/// button press counted: on a course page the track never changes while
+	/// the map is up, so no late re-frame would show it.
+	function readerMoved(): void {
+		overlayDraw.readerMoved();
+		mapContainer?.setAttribute('data-map-reader-moved', 'true');
+	}
+
 	function applyOverlayStep(step: OverlayStep): void {
 		if (step.clear) clearOverlays();
 		if (step.draw) addOverlays(trackCoords, trackBounds, step.fit);
@@ -1115,7 +1125,7 @@
 		wholeView.show(true);
 		map.addControl(wholeView, 'top-right');
 		map.on('moveend', (e) => {
-			if (e.originalEvent) overlayDraw.readerMoved();
+			if (e.originalEvent) readerMoved();
 			// A course map's zoom pair moves the camera too; the zoom it leaves
 			// is on the container like a jump's, so a test can read it.
 			if (jumpControl) mapContainer?.setAttribute('data-map-zoom', map.getZoom().toFixed(2));
@@ -1379,7 +1389,7 @@
 			{#if courseJump}
 				<MapControlStack
 					idPrefix="run-map"
-					onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
+					onzoom={(d, press) => map && zoomStep(map, d, press)}
 					onlocate={whereIAm ? () => void showWhereIAm() : undefined}
 					{locating}
 				/>

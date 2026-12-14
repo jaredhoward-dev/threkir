@@ -2189,6 +2189,7 @@
   "planDetailWeekAdviceGraduation": "Dernière semaine — elle se termine par vos premiers 5 km.",
   "planDetailWeekAdviceWalkBreaks": "Prenez les pauses de marche même quand vous vous sentez bien — elles rendent la course tenable.",
   "planDetailWeekAdviceBackToBack": "Week-end back-to-back — deux sorties longues sur deux jours consécutifs, la seconde sur des jambes fatiguées.",
+  "planDetailWeekAdviceStepBack": "Semaine d'assimilation — le volume baisse pour récupérer avant le prochain bloc.",
   "workoutAdviceTimeOnFeet": "Temps sur les pieds en endurance facile : la durée est l'objectif, pas l'allure. Entraînez-vous au ravitaillement du jour J.",
   "workoutAdviceUltraRace": "Courez aux sensations et ravitaillez-vous tôt — le chrono suivra.",
   "workoutAdviceRace": "Faites confiance au plan. Ne courez pas après un record dès le premier kilomètre.",
@@ -6874,5 +6875,14 @@
   "groupRunClubsNudge": "Vous menez une sortie qui n'est pas un club ?",
   "groupRunPinTapHint": "Touchez la carte à l'endroit du rendez-vous pour placer le repère. Touchez ailleurs pour le déplacer.",
   "groupRunUsePin": "Utiliser ce repère",
-  "groupRunPinSet": "Repère placé sur la carte"
+  "groupRunPinSet": "Repère placé sur la carte",
+  "clubLogoAdd": "Ajouter un logo",
+  "clubLogoChange": "Changer le logo",
+  "clubLogoRemove": "Supprimer le logo",
+  "clubLogoCropTitle": "Ajuster le logo du club",
+  "clubLogoSaved": "Logo du club mis à jour.",
+  "clubLogoRemoved": "Logo du club supprimé.",
+  "clubLogoFailed": "Impossible de mettre à jour le logo du club : {error}",
+  "clubLogoRemoveTitle": "Supprimer le logo du club ?",
+  "clubLogoRemoveConfirm": "Le club affichera son initiale jusqu'à ce que vous envoyiez un nouveau logo."
 }

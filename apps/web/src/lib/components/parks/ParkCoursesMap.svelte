@@ -31,8 +31,8 @@
 	import { distinctStarts, overviewDrawOrder, tappedCourse, type LatLng } from '#lib/parks/course_map.ts';
 	import { boundsOf } from '#lib/parks/course_preview.ts';
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
-	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
-	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { readerPlace, readerPlaceElement, type ReaderPlace } from '#lib/routes/reader_place.ts';
+	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -87,7 +87,7 @@
 	// Claimed once the reader drags or zooms; from then on the camera is theirs.
 	const view = new FramedView((moved) => (away = moved));
 	let endMarkers: maplibregl.Marker[] = [];
-	let placeMarker: maplibregl.Marker | null = null;
+	let placeMarker: ReaderPlace | null = null;
 	let locating = $state(false);
 	const reducedMotion =
 		typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -291,17 +291,14 @@
 		}
 		if (!map) return;
 		const at: [number, number] = [found.at.lng, found.at.lat];
-		placeMarker ??= new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map);
-		placeMarker.setLngLat(at);
+		placeMarker ??= readerPlace(map, new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map));
+		placeMarker.show({ ...found.at, accuracyM: found.accuracyM });
 		view.readerMoved();
 		map.easeTo({ center: at, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: reducedMotion ? 0 : 600 });
 	}
 
-	function zoomBy(delta: 1 | -1) {
-		if (!map) return;
-		view.readerMoved();
-		if (delta > 0) map.zoomIn();
-		else map.zoomOut();
+	function zoomBy(delta: 1 | -1, press: MouseEvent) {
+		if (map) zoomStep(map, delta, press);
 	}
 
 	$effect(() => {

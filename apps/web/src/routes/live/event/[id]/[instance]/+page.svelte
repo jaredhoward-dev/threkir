@@ -25,7 +25,7 @@
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
-	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { queryChunked } from '#lib/social/feed_merge.ts';
 	import {
@@ -610,11 +610,8 @@
 		map.fitBounds(bounds, { padding: 60, maxZoom: 16, duration: animate ? 600 : 0 });
 	}
 
-	function zoomBy(delta: 1 | -1) {
-		if (!map) return;
-		view.readerMoved();
-		if (delta > 0) map.zoomIn();
-		else map.zoomOut();
+	function zoomBy(delta: 1 | -1, press: MouseEvent) {
+		if (map) zoomStep(map, delta, press);
 	}
 
 	function buildPositionsGeoJSON(): GeoJSON.FeatureCollection<GeoJSON.Point, { user_id: string; color: string; label: string; coarse: boolean }> {

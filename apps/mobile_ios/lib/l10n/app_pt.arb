@@ -2189,6 +2189,7 @@
   "planDetailWeekAdviceGraduation": "Última semana — termina com os seus primeiros 5 km.",
   "planDetailWeekAdviceWalkBreaks": "Faça as pausas para caminhar mesmo quando se sente bem — tornam a corrida sustentável.",
   "planDetailWeekAdviceBackToBack": "Fim de semana back-to-back — duas corridas longas em dias seguidos, a segunda com as pernas cansadas.",
+  "planDetailWeekAdviceStepBack": "Semana de recuperação — o volume desce para recuperares antes do próximo bloco.",
   "workoutAdviceTimeOnFeet": "Tempo em movimento a ritmo leve: o objetivo é a duração, não o ritmo. Pratique a alimentação do dia da prova.",
   "workoutAdviceUltraRace": "Corra pela sensação e alimente-se cedo — o tempo vem por acréscimo.",
   "workoutAdviceRace": "Confie no plano. Não persiga um recorde no primeiro quilómetro.",
@@ -6874,5 +6875,14 @@
   "groupRunClubsNudge": "Orienta uma corrida que não é um clube?",
   "groupRunPinTapHint": "Toque no mapa onde o grupo se encontra para colocar o marcador. Toque noutro sítio para o mover.",
   "groupRunUsePin": "Usar este marcador",
-  "groupRunPinSet": "Marcador colocado no mapa"
+  "groupRunPinSet": "Marcador colocado no mapa",
+  "clubLogoAdd": "Adicionar logótipo",
+  "clubLogoChange": "Alterar logótipo",
+  "clubLogoRemove": "Remover logótipo",
+  "clubLogoCropTitle": "Ajustar logótipo do clube",
+  "clubLogoSaved": "Logótipo do clube atualizado.",
+  "clubLogoRemoved": "Logótipo do clube removido.",
+  "clubLogoFailed": "Não foi possível atualizar o logótipo do clube: {error}",
+  "clubLogoRemoveTitle": "Remover logótipo do clube?",
+  "clubLogoRemoveConfirm": "O clube mostrará a sua inicial até carregar um novo logótipo."
 }

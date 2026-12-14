@@ -510,6 +510,40 @@ test.describe('park courses on a phone', () => {
 		await page.waitForURL(`**${PARK_PATH}/long`);
 	});
 
+	test("a zoom button press is the reader's move: the way back shows and a resize keeps it", async ({ page }) => {
+		await page.goto(PARK_PATH);
+		const map = page.getByTestId('park-overview-map');
+		await expect(map.locator('canvas')).toBeVisible({ timeout: 15_000 });
+		const wholeView = page.getByTestId('park-overview-map-whole');
+		await expect(wholeView).toHaveCount(0);
+		// The park map's latch is its zoomstart handler, which counts a move
+		// only with an originalEvent; zoomStep is now the only thing that hands
+		// it the press (the hand-set latch in zoomBy is gone). The way back is
+		// the stack's round Whole course, drawn only once the reader has moved.
+		await page.getByTestId('park-overview-map-zoom-in').click();
+		await expect(wholeView).toBeVisible({ timeout: 10_000 });
+		await page.setViewportSize({ width: 420, height: 800 });
+		await expect(wholeView).toBeVisible();
+	});
+
+	test("a zoom button press on the course page's map is the reader's move", async ({ page }) => {
+		await page.goto(`${PARK_PATH}/long`);
+		const map = page.locator('.run-map');
+		const zoomButton = map.getByTestId('run-map-zoom-in');
+		await expect(zoomButton).toBeVisible({ timeout: 15_000 });
+		// The entrance fit is the page's own move: it settles with a zoom on
+		// the container and leaves the camera unclaimed.
+		await expect(map).toHaveAttribute('data-map-zoom', /\d/, { timeout: 15_000 });
+		await expect(map).not.toHaveAttribute('data-map-reader-moved', 'true');
+		const before = Number(await map.getAttribute('data-map-zoom'));
+
+		await zoomButton.click();
+		// data-map-zoom is written in the same moveend handler that reads the
+		// press's originalEvent, so once it has moved that handler has run.
+		await expect.poll(async () => Number(await map.getAttribute('data-map-zoom')), { timeout: 10_000 }).toBeGreaterThan(before);
+		await expect(map).toHaveAttribute('data-map-reader-moved', 'true');
+	});
+
 	test('About this park holds the description and the notices; the website is the page\'s action', async ({ page }) => {
 		await page.goto(PARK_PATH);
 		const about = page.getByTestId('park-about');

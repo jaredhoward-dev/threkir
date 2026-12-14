@@ -817,8 +817,12 @@
 		locating = true;
 		const found = await locateReader(navigator);
 		locating = false;
-		if (found.at) mapRef?.focus(found.at, LOCATE_ZOOM);
-		else locateNote = m(found.note);
+		if (!found.at) {
+			locateNote = m(found.note);
+			return;
+		}
+		mapRef?.showReaderPlace({ ...found.at, accuracyM: found.accuracyM });
+		mapRef?.focus(found.at, LOCATE_ZOOM);
 	}
 
 	const sheet = $derived(

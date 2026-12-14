@@ -8352,6 +8352,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Back-to-back weekend — two long runs on consecutive days, the second on tired legs.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Step-back week — volume dips so you recover before the next build.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.';
 
@@ -25651,4 +25655,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupRunPinSet => 'Pin dropped on the map';
+
+  @override
+  String get clubLogoAdd => 'Add logo';
+
+  @override
+  String get clubLogoChange => 'Change logo';
+
+  @override
+  String get clubLogoRemove => 'Remove logo';
+
+  @override
+  String get clubLogoCropTitle => 'Adjust club logo';
+
+  @override
+  String get clubLogoSaved => 'Club logo updated.';
+
+  @override
+  String get clubLogoRemoved => 'Club logo removed.';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'Couldn\'t update the club logo: $error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => 'Remove club logo?';
+
+  @override
+  String get clubLogoRemoveConfirm =>
+      'The club will show its initial until you upload a new logo.';
 }

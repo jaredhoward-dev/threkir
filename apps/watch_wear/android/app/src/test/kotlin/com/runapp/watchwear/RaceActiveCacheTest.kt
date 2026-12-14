@@ -193,6 +193,43 @@ class RaceActiveCacheTest {
     }
 
     @Test
+    fun `a poll reads the course again when the race's status moves, and keeps it otherwise`() {
+        fun polled(status: String, instanceStart: String = scheduled.instanceStart) = RaceSessionClient.ActiveRace(
+            eventId = scheduled.eventId,
+            instanceStart = instanceStart,
+            status = status,
+            startedAtIso = null,
+            eventTitle = scheduled.eventTitle,
+            startMode = scheduled.startMode,
+        )
+        val key = "${scheduled.eventId}|${scheduled.instanceStart}"
+        assertTrue(
+            "the same race at the same status keeps the course read this session",
+            keepPolledRaceCourse(scheduled, polled("armed"), courseFromCacheKey = null),
+        )
+        assertEquals(
+            "armed to running reads it again: the armed copy may predate the lap-count backfill",
+            false,
+            keepPolledRaceCourse(scheduled, polled("running"), courseFromCacheKey = null),
+        )
+        assertTrue(
+            "and the copy read at running is kept by the polls after it",
+            keepPolledRaceCourse(scheduled.copy(status = "running"), polled("running"), courseFromCacheKey = null),
+        )
+        assertEquals(
+            "a course restored off the cache is read again at the first poll with signal",
+            false,
+            keepPolledRaceCourse(scheduled, polled("armed"), courseFromCacheKey = key),
+        )
+        assertEquals(
+            "another instance is another race",
+            false,
+            keepPolledRaceCourse(scheduled, polled("armed", "2026-05-29T18:00:00+00:00"), courseFromCacheKey = null),
+        )
+        assertEquals("no race before, nothing to keep", false, keepPolledRaceCourse(null, polled("armed"), null))
+    }
+
+    @Test
     fun `the effective status follows the window on the device`() {
         fun at(status: String, mode: String, nowMs: Long) =
             raceEffectiveStatus(status, mode, startInstantMs = 1_000L, windowClosesAtMs = 2_000L, nowMs = nowMs)

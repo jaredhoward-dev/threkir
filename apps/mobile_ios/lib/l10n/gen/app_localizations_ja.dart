@@ -7816,6 +7816,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'バック・トゥ・バックの週末。2日続けてロング走、2日目は疲れた脚で。';
 
   @override
+  String get planDetailWeekAdviceStepBack => '回復週。次の積み上げに備えて量を落とそう。';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'イージーな強度で長時間動き続けよう。目標はペースではなく時間です。レース当日の補給を練習しましょう。';
 
@@ -24134,4 +24137,33 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get groupRunPinSet => '地図にピンを置きました';
+
+  @override
+  String get clubLogoAdd => 'ロゴを追加';
+
+  @override
+  String get clubLogoChange => 'ロゴを変更';
+
+  @override
+  String get clubLogoRemove => 'ロゴを削除';
+
+  @override
+  String get clubLogoCropTitle => 'クラブのロゴを調整';
+
+  @override
+  String get clubLogoSaved => 'クラブのロゴを更新しました。';
+
+  @override
+  String get clubLogoRemoved => 'クラブのロゴを削除しました。';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'クラブのロゴを更新できませんでした：$error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => 'クラブのロゴを削除しますか？';
+
+  @override
+  String get clubLogoRemoveConfirm => '新しいロゴをアップロードするまで、クラブには頭文字が表示されます。';
 }

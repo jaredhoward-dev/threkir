@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount, onDestroy } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	import { basemapIsDarkFromEnv, mapStyleUrlFromEnv as mapStyleUrl } from '#lib/routes/map-style.svelte.ts';
@@ -157,7 +158,7 @@
 		<div class="map" bind:this={mapEl} data-testid="{testid}-map"></div>
 		<MapControlStack
 			{idPrefix}
-			onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
+			onzoom={(d, press) => map && zoomStep(map, d, press)}
 			onlocate={useCurrentLocation}
 			locating={geoBusy}
 		/>

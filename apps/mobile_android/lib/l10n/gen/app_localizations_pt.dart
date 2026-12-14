@@ -8440,6 +8440,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Fim de semana back-to-back — duas corridas longas em dias seguidos, a segunda com as pernas cansadas.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Semana de recuperação — o volume desce para recuperares antes do próximo bloco.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Tempo em movimento a ritmo leve: o objetivo é a duração, não o ritmo. Pratique a alimentação do dia da prova.';
 
@@ -25962,6 +25966,36 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get groupRunPinSet => 'Marcador colocado no mapa';
+
+  @override
+  String get clubLogoAdd => 'Adicionar logótipo';
+
+  @override
+  String get clubLogoChange => 'Alterar logótipo';
+
+  @override
+  String get clubLogoRemove => 'Remover logótipo';
+
+  @override
+  String get clubLogoCropTitle => 'Ajustar logótipo do clube';
+
+  @override
+  String get clubLogoSaved => 'Logótipo do clube atualizado.';
+
+  @override
+  String get clubLogoRemoved => 'Logótipo do clube removido.';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'Não foi possível atualizar o logótipo do clube: $error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => 'Remover logótipo do clube?';
+
+  @override
+  String get clubLogoRemoveConfirm =>
+      'O clube mostrará a sua inicial até carregar um novo logótipo.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -34394,6 +34428,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get planDetailWeekAdviceBackToBack =>
       'Fim de semana back-to-back — dois longões em dias seguidos, o segundo com as pernas cansadas.';
+
+  @override
+  String get planDetailWeekAdviceStepBack =>
+      'Semana de recuperação — o volume cai para você se recuperar antes do próximo bloco.';
 
   @override
   String get workoutAdviceTimeOnFeet =>
@@ -51899,4 +51937,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get groupRunPinSet => 'Marcador colocado no mapa';
+
+  @override
+  String get clubLogoAdd => 'Adicionar logo';
+
+  @override
+  String get clubLogoChange => 'Trocar logo';
+
+  @override
+  String get clubLogoRemove => 'Remover logo';
+
+  @override
+  String get clubLogoCropTitle => 'Ajustar logo do clube';
+
+  @override
+  String get clubLogoSaved => 'Logo do clube atualizado.';
+
+  @override
+  String get clubLogoRemoved => 'Logo do clube removido.';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'Não foi possível atualizar o logo do clube: $error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => 'Remover logo do clube?';
+
+  @override
+  String get clubLogoRemoveConfirm =>
+      'O clube vai mostrar a inicial até você enviar um novo logo.';
 }

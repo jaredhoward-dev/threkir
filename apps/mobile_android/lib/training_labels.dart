@@ -54,14 +54,17 @@ String planPhaseLabel(AppLocalizations l10n, PlanPhase p) => switch (p) {
     };
 
 /// The note a week shows: the runner's or coach's own when the row holds one,
-/// else the advice its phase and workouts carry (plan_advice.dart).
+/// else the advice its phase, workouts and stored advice key carry
+/// (plan_advice.dart).
 String? planWeekNote(AppLocalizations l10n, String? notes, String phase,
-    Iterable<String> workoutKinds) {
+    Iterable<String> workoutKinds,
+    {String? advice}) {
   if (notes != null && notes.isNotEmpty) return notes;
-  return switch (weekAdviceKind(phase, workoutKinds)) {
+  return switch (weekAdviceKind(phase, workoutKinds, advice: advice)) {
     WeekAdviceKind.race => l10n.planDetailWeekAdviceRace,
     WeekAdviceKind.taper => l10n.planDetailWeekAdviceTaper,
     WeekAdviceKind.graduation => l10n.planDetailWeekAdviceGraduation,
+    WeekAdviceKind.stepBack => l10n.planDetailWeekAdviceStepBack,
     WeekAdviceKind.walkBreaks => l10n.planDetailWeekAdviceWalkBreaks,
     WeekAdviceKind.backToBack => l10n.planDetailWeekAdviceBackToBack,
     null => null,

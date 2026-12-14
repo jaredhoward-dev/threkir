@@ -5370,6 +5370,7 @@ export const messages = {
 	"planDetail.weekAdvice.graduation": "Letzte Woche – sie endet mit deinen ersten 5 km.",
 	"planDetail.weekAdvice.walkBreaks": "Nimm die Gehpausen auch, wenn du dich gut fühlst – sie machen das Laufen durchhaltbar.",
 	"planDetail.weekAdvice.backToBack": "Back-to-back-Wochenende – zwei lange Läufe an aufeinanderfolgenden Tagen, der zweite auf müden Beinen.",
+	"planDetail.weekAdvice.stepBack": "Entlastungswoche – der Umfang sinkt, damit du dich vor dem nächsten Aufbau erholst.",
 	"workoutDetail.adviceTimeOnFeet": "Zeit auf den Beinen in lockerem Tempo: Die Dauer ist das Ziel, nicht die Pace. Übe deine Wettkampfverpflegung.",
 	"workoutDetail.adviceUltraRace": "Lauf nach Gefühl und verpflege dich früh – die Zeit kommt von selbst.",
 	"workoutEditor.title": "Workout bearbeiten · {date}",

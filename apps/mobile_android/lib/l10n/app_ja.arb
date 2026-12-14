@@ -2189,6 +2189,7 @@
   "planDetailWeekAdviceGraduation": "最終週。初めての5kmで締めくくります。",
   "planDetailWeekAdviceWalkBreaks": "調子が良くても歩く休憩は取りましょう。それが走り続ける力になります。",
   "planDetailWeekAdviceBackToBack": "バック・トゥ・バックの週末。2日続けてロング走、2日目は疲れた脚で。",
+  "planDetailWeekAdviceStepBack": "回復週。次の積み上げに備えて量を落とそう。",
   "workoutAdviceTimeOnFeet": "イージーな強度で長時間動き続けよう。目標はペースではなく時間です。レース当日の補給を練習しましょう。",
   "workoutAdviceUltraRace": "感覚で走り、早めに補給を。タイムは後からついてきます。",
   "workoutAdviceRace": "計画を信じましょう。最初の1マイルで自己ベストを狙わないこと。",
@@ -6874,5 +6875,14 @@
   "groupRunClubsNudge": "クラブではないランを主催していますか？",
   "groupRunPinTapHint": "集合する場所の地図をタップしてピンを置きます。別の場所をタップすると移動します。",
   "groupRunUsePin": "このピンを使う",
-  "groupRunPinSet": "地図にピンを置きました"
+  "groupRunPinSet": "地図にピンを置きました",
+  "clubLogoAdd": "ロゴを追加",
+  "clubLogoChange": "ロゴを変更",
+  "clubLogoRemove": "ロゴを削除",
+  "clubLogoCropTitle": "クラブのロゴを調整",
+  "clubLogoSaved": "クラブのロゴを更新しました。",
+  "clubLogoRemoved": "クラブのロゴを削除しました。",
+  "clubLogoFailed": "クラブのロゴを更新できませんでした：{error}",
+  "clubLogoRemoveTitle": "クラブのロゴを削除しますか？",
+  "clubLogoRemoveConfirm": "新しいロゴをアップロードするまで、クラブには頭文字が表示されます。"
 }

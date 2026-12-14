@@ -35,7 +35,8 @@ final String _longDescription =
     'the corner and we would love to see you there. ' *
         4;
 
-ClubView _club(String? description) => ClubView(
+ClubView _club(String? description, {String? role, String? avatarUrl}) =>
+    ClubView(
       row: ClubRow(kind: 'club', 
         shadowHidden: false,
         id: 'club-1',
@@ -49,20 +50,24 @@ ClubView _club(String? description) => ClubView(
         requiresActivityWaiver: false,
         description: description,
         locationLabel: 'Portland, OR',
+        avatarUrl: avatarUrl,
       ),
       memberCount: 5,
-      viewerRole: null,
-      viewerStatus: null,
+      viewerRole: role,
+      viewerStatus: role == null ? null : 'active',
       joinPolicy: 'open',
     );
 
 class _FakeSocial extends SocialService {
-  _FakeSocial(this.description);
+  _FakeSocial(this.description, {this.role, this.avatarUrl});
 
   final String? description;
+  final String? role;
+  final String? avatarUrl;
 
   @override
-  Future<ClubView?> fetchClubBySlug(String slug) async => _club(description);
+  Future<ClubView?> fetchClubBySlug(String slug) async =>
+      _club(description, role: role, avatarUrl: avatarUrl);
   @override
   Future<List<EventView>> fetchUpcomingEvents(String clubId) async => const [];
   @override
@@ -105,6 +110,8 @@ class _FakeTraining extends TrainingService {
 Future<void> _pump(
   WidgetTester tester, {
   required String? description,
+  String? role,
+  String? avatarUrl,
   Size size = const Size(360, 640),
   double textScale = 1.0,
 }) async {
@@ -121,7 +128,7 @@ Future<void> _pump(
         child: child!,
       ),
       home: ClubDetailScreen(
-        social: _FakeSocial(description),
+        social: _FakeSocial(description, role: role, avatarUrl: avatarUrl),
         training: _FakeTraining(),
         apiClient: _FakeApi(),
         slug: 'track-club',
@@ -267,5 +274,43 @@ void main() {
         reason: 'the hero starved the six tab bodies to nothing',
       );
     });
+  });
+
+  group('club logo in the hero', () {
+    testWidgets('the header draws the logo over the initial fallback',
+        (tester) async {
+      await _pump(tester,
+          description: null, avatarUrl: 'https://cdn.example/logo.jpg?v=1');
+      final avatar = tester.widget<IdentityAvatar>(
+          find.byKey(const ValueKey('club-detail-logo')));
+      expect(avatar.imageUrl, 'https://cdn.example/logo.jpg?v=1');
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('club-detail-logo')),
+              matching: find.text('T')),
+          findsOneWidget,
+          reason: 'the initial stays underneath until (and unless) the '
+              'image loads');
+    });
+
+    for (final role in ['owner', 'admin']) {
+      testWidgets('an $role gets the logo control', (tester) async {
+        await _pump(tester, description: null, role: role);
+        expect(find.byKey(const ValueKey('club-logo-control')), findsOneWidget);
+        expect(find.text('Add logo'), findsOneWidget);
+      });
+    }
+
+    for (final role in [null, 'member', 'event_organiser']) {
+      testWidgets('a ${role ?? 'non-member'} gets no logo control',
+          (tester) async {
+        await _pump(tester,
+            description: null,
+            role: role,
+            avatarUrl: 'https://cdn.example/logo.jpg?v=1');
+        expect(find.byKey(const ValueKey('club-logo-control')), findsNothing);
+        expect(find.text('Remove logo'), findsNothing);
+      });
+    }
   });
 }

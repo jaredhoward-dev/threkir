@@ -224,12 +224,6 @@ void main() {
       ),
       isTrue,
     );
-    expect(
-      body('Future<List<UserProfileRow>> fetchShareCandidates()')
-          .contains('fetchFollowGraph(userId)'),
-      isTrue,
-      reason: 'the share audience is the whole follow graph',
-    );
     final code = src
         .split('\n')
         .where((l) => !l.trimLeft().startsWith('//'))

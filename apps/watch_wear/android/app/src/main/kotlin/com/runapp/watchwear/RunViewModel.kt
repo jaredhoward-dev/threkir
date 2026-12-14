@@ -1116,10 +1116,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 val sameRace = previous != null &&
                     previous.eventId == it.eventId &&
                     previous.instanceStart == it.instanceStart
-                val key = "${it.eventId}|${it.instanceStart}"
-                // A course restored off the cache is read again now there
-                // is signal; one read this session is kept.
-                val keepCourse = sameRace && raceCourseFromCacheKey != key
+                val keepCourse = keepPolledRaceCourse(previous, it, raceCourseFromCacheKey)
                 raceCourseFromCacheKey = null
                 ActiveRaceState(
                     eventId = it.eventId,

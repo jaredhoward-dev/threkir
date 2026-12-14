@@ -15,7 +15,7 @@
 	import { mapTrackLine } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
-	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { addCourseGateLayers, courseGateBounds, type DrawnGate } from '#lib/races/course_gate_layers.ts';
 	import { bearingTo, gateArrowTip, type GatePoint, type GateWhich } from '#lib/races/course_gates.ts';
@@ -62,11 +62,8 @@
 	}
 	const view = new FramedView((moved) => (away = moved));
 
-	function zoomBy(delta: 1 | -1) {
-		if (!map) return;
-		view.readerMoved();
-		if (delta > 0) map.zoomIn();
-		else map.zoomOut();
+	function zoomBy(delta: 1 | -1, press: MouseEvent) {
+		if (map) zoomStep(map, delta, press);
 	}
 
 	function shownGates(): DrawnGate[] {
@@ -199,7 +196,8 @@
 		});
 		located = first !== null;
 		map.on('moveend', (e) => {
-			if (e.originalEvent) located = true;
+			// A zoom button zooms about the centre, so a map that opened at 0,0 is still at 0,0 (#1358).
+			if (e.originalEvent && e.originalEvent.type !== 'click') located = true;
 		});
 		lockNorthUp(map);
 		for (const kind of ['dragstart', 'zoomstart'] as const) {

@@ -1,5 +1,6 @@
 {
   "feature_flags": {
+    "club_logo_orphan_sweep": { "enabled": false },
     "health_backlog_purge": { "enabled": false },
     "park_course_attestation": { "enabled": false },
     "park_course_signal_quality_review": { "enabled": false },

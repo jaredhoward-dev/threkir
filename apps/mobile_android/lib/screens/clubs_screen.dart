@@ -429,7 +429,8 @@ class _ClubTile extends StatelessWidget {
       dense: true,
       onTap: onTap,
       chevron: true,
-      leading: IdentityAvatar(seed: c.id, name: c.name, size: 44),
+      leading: IdentityAvatar(
+          seed: c.id, name: c.name, size: 44, imageUrl: c.avatarUrl),
       title: c.name,
       // The order stays name, verified, private for a screen reader.
       badge: c.isVerified || !(c.isPublic ?? true)

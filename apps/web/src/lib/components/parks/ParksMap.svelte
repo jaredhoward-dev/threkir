@@ -27,6 +27,7 @@
 	import { chipEdgeShift, MARKER_SIZES, markerBox, stemInset } from '#lib/parks/map_marker_clamp.ts';
 	import { loadMapView, quietFix, saveMapView } from '#lib/routes/map_view_memory.ts';
 	import { openCamera } from '#lib/explore/map_browse.ts';
+	import { readerPlace, readerPlaceElement, type ReaderFix, type ReaderPlace } from '#lib/routes/reader_place.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -103,6 +104,7 @@
 	let touched = false;
 	let stopResize: (() => void) | null = null;
 	let markers: maplibregl.Marker[] = [];
+	let place: ReaderPlace | null = null;
 	/** Each marker's chip width and height, read once per layout (placing, a
 	 *  resize, the icon font arriving) so a camera move only projects and
 	 *  writes. */
@@ -377,6 +379,18 @@
 		map.flyTo({ center: [point.lng, point.lat], zoom: Math.max(map.getZoom(), zoom), duration: reducedMotion ? 0 : 800 });
 	}
 
+	/** Marks the reader's place, with its accuracy ring, above the pins and
+	 *  under a focused one; a later fix moves it. */
+	export function showReaderPlace(fix: ReaderFix) {
+		if (!map) return;
+		if (!place) {
+			const element = readerPlaceElement();
+			element.style.zIndex = '1';
+			place = readerPlace(map, new maplibregl.Marker({ element }).setLngLat([fix.lng, fix.lat]).addTo(map));
+		}
+		place.show(fix);
+	}
+
 	/** One zoom step in or out, for a browse page's own + / − buttons. */
 	// A tap during the previous step's ease adds to where that step is going,
 	// not to the zoom it has reached so far, so two quick taps are two steps.
@@ -503,6 +517,7 @@
 	onDestroy(() => {
 		stopResize?.();
 		for (const marker of markers) marker.remove();
+		place?.remove();
 		map?.remove();
 	});
 </script>

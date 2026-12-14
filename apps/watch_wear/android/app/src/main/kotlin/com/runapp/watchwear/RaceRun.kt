@@ -210,6 +210,24 @@ data class ActiveRaceState(
     val goAtMs: Long? get() = startedAtMs ?: startInstantMs.takeIf { startMode != "host_go" }
 }
 
+/// Whether a poll keeps the course [previous] already holds instead of
+/// reading it again: the same race at the same status, its course read this
+/// session rather than restored off the watch's cache ([courseFromCacheKey]).
+/// Read again when the status moves (armed to running): a frozen copy can
+/// still be filled in while the race is armed — the lap-count backfill
+/// (decisions § 2472) — and a copy read before that would otherwise time the
+/// race. The phone's `_prefetchCourse` rule, once per race and status.
+internal fun keepPolledRaceCourse(
+    previous: ActiveRaceState?,
+    polled: RaceSessionClient.ActiveRace,
+    courseFromCacheKey: String?,
+): Boolean =
+    previous != null &&
+        previous.eventId == polled.eventId &&
+        previous.instanceStart == polled.instanceStart &&
+        previous.status == polled.status &&
+        courseFromCacheKey != "${polled.eventId}|${polled.instanceStart}"
+
 /// How a race run is being stopped, decided before the service is told to
 /// stop so `handleFinishedRun` builds the result from the finish, not from
 /// whenever the service got round to publishing `Finished`.

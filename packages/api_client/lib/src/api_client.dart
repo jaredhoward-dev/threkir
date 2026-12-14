@@ -3216,24 +3216,6 @@ class ApiClient {
     ];
   }
 
-  /// The people the caller may name on a share: anyone with a follow edge
-  /// either way, the same set the INSERT policy admits (it also drops a
-  /// block either way, which it enforces itself). De-duplicated, by name.
-  Future<List<UserProfileRow>> fetchShareCandidates() async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) throw StateError('not signed in');
-    final graph = await fetchFollowGraph(userId);
-    final byId = <String, UserProfileRow>{};
-    for (final p in [...graph.followers, ...graph.following]) {
-      byId[p.id] = p;
-    }
-    final people = byId.values.toList()
-      ..sort((a, b) => (a.displayName ?? '')
-          .toLowerCase()
-          .compareTo((b.displayName ?? '').toLowerCase()));
-    return people;
-  }
-
   /// Share one run or route with one person. A repeat share of the same
   /// person is a no-op, not an error.
   Future<void> addShare(

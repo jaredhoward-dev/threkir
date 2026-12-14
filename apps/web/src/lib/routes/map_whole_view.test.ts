@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
-import { buildWholeViewControl, FramedView, type LabelWatch } from './map_whole_view.ts';
+import { buildWholeViewControl, FramedView, zoomStep, type LabelWatch } from './map_whole_view.ts';
 
 type FakeElement = {
 	tag: string;
@@ -186,4 +186,58 @@ test('components get the control with its name read in an effect, and nothing el
 			assert.match(call[1], /^(\(\) =>|[A-Za-z]\w*,)/, `${path}: the name is a function read on every locale, not a string read once`);
 		}
 	}
+});
+
+test('a zoom button step hands MapLibre the press, so a reader-move latch counts it', () => {
+	const calls: { dir: string; options: unknown; eventData: { originalEvent?: Event } | undefined }[] = [];
+	const map = {
+		zoomIn(options?: unknown, eventData?: { originalEvent?: Event }) {
+			calls.push({ dir: 'in', options, eventData });
+			return this as never;
+		},
+		zoomOut(options?: unknown, eventData?: { originalEvent?: Event }) {
+			calls.push({ dir: 'out', options, eventData });
+			return this as never;
+		},
+	};
+	const press = new Event('click');
+	zoomStep(map, 1, press);
+	zoomStep(map, -1, press);
+	assert.deepEqual(calls.map((c) => c.dir), ['in', 'out']);
+	for (const c of calls) assert.equal(c.eventData?.originalEvent, press);
+
+	// The same check every map's zoomstart listener makes.
+	const view = new FramedView();
+	const onZoomStart = (e: { originalEvent?: Event }) => {
+		if (e.originalEvent) view.readerMoved();
+	};
+	onZoomStart({ ...calls[0].eventData });
+	assert.equal(view.claimed, true, 'a resize after a button zoom keeps the reader\'s camera');
+});
+
+test('every map control stack zooms through zoomStep, never a bare zoomIn()', () => {
+	const here = (path: string) => readFileSync(fileURLToPath(new URL(path, import.meta.url)), 'utf8');
+	const stack = here('../components/MapControlStack.svelte');
+	assert.match(stack, /onclick=\{\(e\) => onzoom\(1, e\)\}/);
+	assert.match(stack, /onclick=\{\(e\) => onzoom\(-1, e\)\}/);
+	for (const path of [
+		'../components/RunMap.svelte',
+		'../components/CourseLinesMap.svelte',
+		'../components/CoursePreview3D.svelte',
+		'../components/PrivacyZonePicker.svelte',
+		'../components/RouteBuilder.svelte',
+		'../components/parks/ParkCoursesMap.svelte',
+		'../../routes/live/[id]/+page.svelte',
+		'../../routes/live/event/[id]/[instance]/+page.svelte',
+	]) {
+		const code = here(path);
+		assert.match(code, /zoomStep\(map, /, path);
+		assert.doesNotMatch(code, /\.zoom(In|Out)\(\)/, `${path}: a bare zoom step carries no originalEvent, so the latch misses it`);
+	}
+});
+
+test('the course lines editor does not count a zoom button press as finding its place', () => {
+	const src = readFileSync(fileURLToPath(new URL('../components/CourseLinesMap.svelte', import.meta.url)), 'utf8');
+	const latch = src.match(/map\.on\('moveend'[\s\S]*?located = true;/)?.[0] ?? '';
+	assert.match(latch, /originalEvent\.type !== 'click'/, 'a button zoom keeps the 0,0 centre, so it must not set located (#1358)');
 });

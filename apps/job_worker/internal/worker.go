@@ -122,6 +122,11 @@ type Backend interface {
 	MarkDmImageReady(ctx context.Context, imageID string, width, height int) (bool, error)
 	MarkDmImageRejected(ctx context.Context, imageID string) (bool, error)
 	DmImageOrphanPaths(ctx context.Context, paths []string, limit int) ([]string, error)
+	// Club-logo orphan path — kind='club_logo_orphan_sweep' (migration
+	// 20280213110000). The `club_logo_orphan_paths` RPC returns at most
+	// `limit` avatars objects at clubs/<uuid>/logo.{jpg,png,webp} whose club row is gone.
+	// Empty while the server-side gate is off.
+	ClubLogoOrphanPaths(ctx context.Context, limit int) ([]string, error)
 	DownloadClubPhoto(ctx context.Context, path string) (body []byte, contentType string, err error)
 	UploadClubPhoto(ctx context.Context, path string, body []byte, contentType string) error
 	UpdateClubPhotoThumb512Path(ctx context.Context, photoID, path string) error
@@ -588,6 +593,8 @@ func (w *Worker) dispatch(ctx context.Context, job *Job) error {
 		return w.handleDmImageProcess(ctx, job)
 	case "dm_image_orphan_sweep":
 		return w.handleDmImageOrphanSweep(ctx, job)
+	case "club_logo_orphan_sweep":
+		return w.handleClubLogoOrphanSweep(ctx, job)
 	case "distance_recompute":
 		return w.handleDistanceRecompute(ctx, job)
 	case "duration_repair":

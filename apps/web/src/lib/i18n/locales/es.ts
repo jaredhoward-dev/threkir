@@ -5370,6 +5370,7 @@ export const messages = {
 	"planDetail.weekAdvice.graduation": "Última semana: termina con tus primeros 5 km.",
 	"planDetail.weekAdvice.walkBreaks": "Haz las pausas de caminar aunque te sientas bien: hacen que la carrera sea sostenible.",
 	"planDetail.weekAdvice.backToBack": "Fin de semana back-to-back: dos tiradas largas en días seguidos, la segunda con las piernas cansadas.",
+	"planDetail.weekAdvice.stepBack": "Semana de descarga: baja el volumen para que te recuperes antes del siguiente bloque.",
 	"workoutDetail.adviceTimeOnFeet": "Tiempo en pie a ritmo suave: el objetivo es la duración, no el ritmo. Practica la nutrición del día de carrera.",
 	"workoutDetail.adviceUltraRace": "Corre por sensaciones y aliméntate pronto: el reloj se ocupa del resto.",
 	"workoutEditor.title": "Editar entrenamiento · {date}",
