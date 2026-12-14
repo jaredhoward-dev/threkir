@@ -6792,5 +6792,14 @@
   "nearYouRunAnyTime": "jederzeit laufen",
   "nearYouError": "Was in deiner Nähe ist, konnte nicht geladen werden.",
   "nearYouFallbackBody": "Noch nichts in deiner Nähe. Hier kannst du von überall mitmachen.",
-  "nearYouStartClub": "Club erstellen"
+  "nearYouStartClub": "Club erstellen",
+  "clubLogoAdd": "Logo hinzufügen",
+  "clubLogoChange": "Logo ändern",
+  "clubLogoRemove": "Logo entfernen",
+  "clubLogoCropTitle": "Club-Logo anpassen",
+  "clubLogoSaved": "Club-Logo aktualisiert.",
+  "clubLogoRemoved": "Club-Logo entfernt.",
+  "clubLogoFailed": "Club-Logo konnte nicht aktualisiert werden: {error}",
+  "clubLogoRemoveTitle": "Club-Logo entfernen?",
+  "clubLogoRemoveConfirm": "Der Club zeigt seinen Anfangsbuchstaben, bis du ein neues Logo hochlädst."
 }

@@ -145,8 +145,16 @@ the logo through the shared `Avatar` component, falling back to the seeded
 initial, in the club header and on the My clubs / Browse cards; it hands
 `Avatar` a `sanitize` that accepts an `http` URL only on this project's own
 club-logo path (`clubLogoSrc`), so the local stack shows the logos it stores.
-The share page and its OG image already read the column. **Mobile has no logo
-control yet and still draws the initial** (`parity.md`). A deleted club's logo
+The share page and its OG image already read the column. On mobile the same
+control (`widgets/club_logo_control.dart`) sits under the
+`club_detail_screen.dart` hero for `ClubView.isAdmin` (owner or admin): it runs
+the profile photo's crop step (`showAvatarCropScreen`, titled for the club),
+strips EXIF, and calls `SocialService.uploadClubLogo` / `removeClubLogo`, which
+use the same paths, the same remove-then-insert, the same cache-bust and the
+same cleanup of the uploaded object when the row update fails; Remove confirms
+first. The hero and the club list rows draw the logo through
+`IdentityAvatar.imageUrl`, layered over the initial so a failed load leaves the
+initial. A deleted club's logo
 can't be removed by the client: the delete drops the `club_members` rows the
 Storage policy reads, and removing the logo first would leave a broken one
 when the delete is then refused (a club with a paid event). The nightly

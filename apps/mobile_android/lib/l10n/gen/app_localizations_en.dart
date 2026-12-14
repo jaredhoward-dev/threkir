@@ -25340,4 +25340,34 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nearYouStartClub => 'Start a club';
+
+  @override
+  String get clubLogoAdd => 'Add logo';
+
+  @override
+  String get clubLogoChange => 'Change logo';
+
+  @override
+  String get clubLogoRemove => 'Remove logo';
+
+  @override
+  String get clubLogoCropTitle => 'Adjust club logo';
+
+  @override
+  String get clubLogoSaved => 'Club logo updated.';
+
+  @override
+  String get clubLogoRemoved => 'Club logo removed.';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'Couldn\'t update the club logo: $error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => 'Remove club logo?';
+
+  @override
+  String get clubLogoRemoveConfirm =>
+      'The club will show its initial until you upload a new logo.';
 }

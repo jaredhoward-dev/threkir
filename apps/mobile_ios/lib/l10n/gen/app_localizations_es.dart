@@ -25624,4 +25624,34 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get nearYouStartClub => 'Crear un club';
+
+  @override
+  String get clubLogoAdd => 'Añadir logo';
+
+  @override
+  String get clubLogoChange => 'Cambiar logo';
+
+  @override
+  String get clubLogoRemove => 'Quitar logo';
+
+  @override
+  String get clubLogoCropTitle => 'Ajustar el logo del club';
+
+  @override
+  String get clubLogoSaved => 'Logo del club actualizado.';
+
+  @override
+  String get clubLogoRemoved => 'Logo del club eliminado.';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'No se pudo actualizar el logo del club: $error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => '¿Quitar el logo del club?';
+
+  @override
+  String get clubLogoRemoveConfirm =>
+      'El club mostrará su inicial hasta que subas un logo nuevo.';
 }

@@ -23850,4 +23850,33 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nearYouStartClub => 'クラブを作成';
+
+  @override
+  String get clubLogoAdd => 'ロゴを追加';
+
+  @override
+  String get clubLogoChange => 'ロゴを変更';
+
+  @override
+  String get clubLogoRemove => 'ロゴを削除';
+
+  @override
+  String get clubLogoCropTitle => 'クラブのロゴを調整';
+
+  @override
+  String get clubLogoSaved => 'クラブのロゴを更新しました。';
+
+  @override
+  String get clubLogoRemoved => 'クラブのロゴを削除しました。';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'クラブのロゴを更新できませんでした：$error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => 'クラブのロゴを削除しますか？';
+
+  @override
+  String get clubLogoRemoveConfirm => '新しいロゴをアップロードするまで、クラブには頭文字が表示されます。';
 }

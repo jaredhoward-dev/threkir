@@ -23,6 +23,7 @@ ClubView _club({
   String? locationLabel,
   int memberCount = 5,
   String? viewerRole,
+  String? avatarUrl,
 }) =>
     ClubView(
       row: ClubRow(shadowHidden: false, 
@@ -36,6 +37,7 @@ ClubView _club({
         joinPolicy: 'open',
         memberCount: memberCount,
         requiresActivityWaiver: false,
+        avatarUrl: avatarUrl,
       ),
       memberCount: memberCount,
       viewerRole: viewerRole,
@@ -451,6 +453,39 @@ void main() {
       social.gate.complete(const []);
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
+    });
+  });
+
+  group('ClubsScreen — club logo', () {
+    testWidgets('a row draws the club logo, with the initial underneath as '
+        'the fallback; a club without one draws only the initial',
+        (tester) async {
+      await _pump(
+          tester,
+          _FakeSocial(browse: [
+            _club(
+                id: 'a',
+                name: 'Logo Club',
+                slug: 'logo-club',
+                avatarUrl: 'https://cdn.example/clubs/a/logo.jpg?v=1'),
+            _club(id: 'b', name: 'Plain Club', slug: 'plain-club'),
+          ]));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.tap(_browseChip);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      final avatars = tester
+          .widgetList<IdentityAvatar>(find.byType(IdentityAvatar))
+          .toList();
+      final logo = avatars.firstWhere((a) => a.seed == 'a');
+      final plain = avatars.firstWhere((a) => a.seed == 'b');
+      expect(logo.imageUrl, 'https://cdn.example/clubs/a/logo.jpg?v=1');
+      expect(plain.imageUrl, isNull);
+      expect(
+          find.descendant(
+              of: find.byWidget(logo), matching: find.text('L')),
+          findsOneWidget);
     });
   });
 }

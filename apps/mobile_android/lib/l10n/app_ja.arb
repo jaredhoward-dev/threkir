@@ -6792,5 +6792,14 @@
   "nearYouRunAnyTime": "いつでも走れる",
   "nearYouError": "近くの情報を読み込めませんでした。",
   "nearYouFallbackBody": "近くにはまだ何もありません。どこからでも参加できるものはこちらです。",
-  "nearYouStartClub": "クラブを作成"
+  "nearYouStartClub": "クラブを作成",
+  "clubLogoAdd": "ロゴを追加",
+  "clubLogoChange": "ロゴを変更",
+  "clubLogoRemove": "ロゴを削除",
+  "clubLogoCropTitle": "クラブのロゴを調整",
+  "clubLogoSaved": "クラブのロゴを更新しました。",
+  "clubLogoRemoved": "クラブのロゴを削除しました。",
+  "clubLogoFailed": "クラブのロゴを更新できませんでした：{error}",
+  "clubLogoRemoveTitle": "クラブのロゴを削除しますか？",
+  "clubLogoRemoveConfirm": "新しいロゴをアップロードするまで、クラブには頭文字が表示されます。"
 }
