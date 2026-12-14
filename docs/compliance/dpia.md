@@ -77,7 +77,7 @@ GDPR Art 35 requires a DPIA whenever a processing activity is "likely to result 
 | Risk | Severity | Likelihood | Mitigation | Residual |
 |---|---|---|---|---|
 | A poster pins their home, exposing where they live | High | Low | Required public-place tick before Post; the pin is the run's meeting point, never a profile field; Report and admin Hide | Medium, rests on the poster's tick |
-| A stranger uses a public run to find a runner | Medium | Low | Attendee lists stay as for club events; Report and Hide. Discovery does not check blocks today (open item on the sign-off list) | Low to Medium, pending the blocking decision |
+| A stranger uses a public run to find a runner | Medium | Low | Attendee lists stay as for club events; Report and Hide. Discovery (Near you, Explore's Events layer, event search) leaves a run out for anyone blocked either way with its host (decisions § 2993) | Low; a link to the run, or browsing signed out, still reaches it, as for any public listing |
 | Spam or fake runs | Low | Medium | 3 live runs per account, Unverified tag, Report and Hide | Low |
 
 - **Sign-off.** Owner as controller, recorded on #1097 at flag-open. Pending.
