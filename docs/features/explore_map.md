@@ -36,6 +36,29 @@ sheet) with `apps/mobile_android/lib/map_browse.dart` as its pure half;
 | Credit | The locate button and the basemap credit sit above the sheet on a phone. |
 | Announce | One aria-live line: the count in view and the layers. |
 
+## Map page layout rules (issue #1631)
+
+Part of the template contract (owner decision 2026-12-14, [decisions § 2989](../architecture/decisions.md)), written out in full in
+[conventions.md § Map pages — seven layout rules](../architecture/conventions.md#map-pages--seven-layout-rules-issue-1631).
+Every map page, browse or tool, web or phone, meets all seven; the baseline
+below is what the map does, these are where its parts sit.
+
+| Rule | The phone (`MapFirstPage`, `MapBrowsePage`) | Web (`MapControlStack`, `MapSheet`) |
+|---|---|---|
+| 1. Nothing under the system bars | The sheet's scroll view ends above the nav bar and its surface runs under it; the panel and the floating column stand on the bar. | `MapSheet` and a floating card pad `env(safe-area-inset-bottom)`; the credit stays above the sheet (`--sheet-cover`). |
+| 2. Title in the app bar | The page's name is the `AppBar` title, whole in its tooltip; the subtitle opens the sheet. No `header` holding a hero over the map. | One heading row with the back link; the meta line opens the list beside or under the map. |
+| 3. Only the round stack on the map | `controls` are `MapRoundButton`s: Where I am or Re-centre, Whole course (shown once the reader has moved the map), the zoom pair. No labelled button in `controls`, `footer` or `overlays`. | `MapControlStack`: the zoom pair, the round locate, and the round Whole course (`onwhole`) at its top while `wholeShown`. No `wholeViewControl` on a stack map. |
+| 4. Content in the sheet | A picked item is the sheet's card: at most two buttons, its title opens the details. | The same on the picked card. |
+| 5. Page actions in the overflow | The app bar's ⋮ (website, open in Explore, show or hide layers); actions only. | The page header's `ActionMenu`. |
+| 6. One filled primary | One `FilledButton` on the page. | One `btn-primary`. |
+| 7. One seat for the stack | `MapControlSeat`: `end` in from the end edge, `gap` above the resting sheet, the panel or the bar, riding up with the sheet; a map's own stack reads it through `MapChromeInsets`. | The bottom seat over `--sheet-cover` and `--credit-clear`; no `edge="top"`. |
+
+Guards: `apps/mobile_android/test/map_first_page_guard_test.dart` and
+`apps/web/src/lib/map_control_stack_guard.test.ts`, each with an allowance for
+a page still owed that may only shrink; the pages are measured by their own
+widget and e2e tests (the stack's seat above the sheet, the sheet's last line
+above the nav bar).
+
 ## The "Every map" baseline
 
 Part of the template contract (issue #1601, [decisions § 2915](../architecture/decisions.md)).
