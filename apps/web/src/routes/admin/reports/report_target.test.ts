@@ -3,7 +3,15 @@ import { strict as assert } from 'node:assert';
 
 import { en } from '#lib/i18n/locales/en.ts';
 import type { ReportTargetKind } from '#lib/types.ts';
-import { REPORT_TARGETS, reportTargetHref, reportTargetLabelKey, resolvableByQueue } from './report_target.ts';
+import {
+	REPORT_TARGETS,
+	adminHideKind,
+	adminHideRefusalKey,
+	reportTargetHref,
+	reportTargetLabelKey,
+	resolvableByQueue,
+} from './report_target.ts';
+import { DbError } from '#lib/core/supabase_error.ts';
 
 const PAGE = 'p-1';
 
@@ -69,4 +77,23 @@ test('resolvableByQueue: a dispute and an appeal are closed by their own actions
 	assert.equal(resolvableByQueue('spam'), true);
 	assert.equal(resolvableByQueue('organiser_dispute'), false);
 	assert.equal(resolvableByQueue('appeal'), false);
+});
+
+test('adminHideKind: only the kinds admin_hide_target takes offer Hide', () => {
+	assert.equal(adminHideKind('event'), 'event');
+	assert.equal(adminHideKind('club'), 'club');
+	assert.equal(adminHideKind('route'), 'route');
+	assert.equal(adminHideKind('user'), 'user');
+	for (const kind of ['run', 'comment', 'club_post', 'direct_message', 'park_course', 'segment_effort'] as ReportTargetKind[]) {
+		assert.equal(adminHideKind(kind), null, kind);
+	}
+});
+
+test('adminHideRefusalKey: a club event names the way to hide it; anything else is left to errorCopy', () => {
+	assert.equal(
+		adminHideRefusalKey(new DbError('admin_hide_target: a club event is hidden through its club', '22023')),
+		'admin.reports.hideClubEvent',
+	);
+	assert.equal(adminHideRefusalKey(new DbError('admin_hide_target: not authorized', '42501')), null);
+	assert.equal(adminHideRefusalKey(null), null);
 });
