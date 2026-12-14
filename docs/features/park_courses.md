@@ -1753,7 +1753,8 @@ platforms:
   refusal already recorded never asks again, and the answer is the place or
   the `mapBrowse.*` note saying why not). The fix leaves a blue dot
   (`readerPlaceElement`: `MAP_READER_PLACE`, ringed white and edged navy so
-  it reads on water) and the camera eases there without zooming out from a
+  it reads on water) over the browser's accuracy radius as a ring in metres,
+  resized on every zoom (`readerPlace`, decisions § 2979), and the camera eases there without zooming out from a
   closer view (`LOCATE_ZOOM`, 12, at least). The move counts as the reader's
   own, so a line or a course landing later does not re-frame; Whole course
   on the course page, or a pick on the park page, frames again with the dot
