@@ -12368,6 +12368,7 @@ export async function fetchPark(regionCode: string, slug: string): Promise<Park 
 export type ParkCollection = Database['public']['Tables']['park_collections']['Row'];
 export type ParkCollectionUnit = Database['public']['Views']['park_collection_units']['Row'];
 export type ParkCollectionTick = Database['public']['Functions']['park_collection_ticks']['Returns'][number];
+export type ParkTick = Database['public']['Functions']['park_ticks']['Returns'][number];
 
 /// Every active park collection, in its sort order. Throws on a failed read.
 export async function fetchParkCollections(): Promise<ParkCollection[]> {
@@ -12394,6 +12395,16 @@ export async function fetchParkCollectionUnits(slug?: string): Promise<ParkColle
 /// reads `auth.uid()`). Signed out, there are none. Throws on a failed read.
 export async function fetchParkCollectionTicks(): Promise<ParkCollectionTick[]> {
 	const { data, error } = await supabase.rpc('park_collection_ticks', undefined, { get: true });
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
+/// The parks the signed-in reader has done: a course time that counts on the
+/// boards on any course of the park, in a collection or not (`park_ticks()`,
+/// owner only; decisions § 2986). The tick on a park card, row and pin.
+/// Throws on a failed read.
+export async function fetchParkTicks(): Promise<ParkTick[]> {
+	const { data, error } = await supabase.rpc('park_ticks', undefined, { get: true });
 	if (error) throw dbError(error);
 	return data ?? [];
 }

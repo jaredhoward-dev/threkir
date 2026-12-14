@@ -20,7 +20,7 @@
 		fetchExploreNearest,
 		fetchGlobalSegmentSummaries,
 		fetchHeatmapPoints,
-		fetchParkCollectionTicks,
+		fetchParkTicks,
 		fetchParks,
 		fetchPublicEventsInBbox,
 		fetchUpcomingRacesInBbox,
@@ -197,11 +197,11 @@
 			fetchParks(),
 			fetchAllParkCourses(),
 			fetchGlobalSegmentSummaries(),
-			auth.ready().then(() => (auth.loggedIn ? fetchParkCollectionTicks() : [])),
+			auth.ready().then(() => (auth.loggedIn ? fetchParkTicks() : [])),
 		]);
 		if (p.status === 'fulfilled') parks = p.value;
 		if (t.status === 'fulfilled') ticked = tickedParkIds(t.value);
-		else console.error('Explore: park collection ticks failed', t.reason);
+		else console.error('Explore: park ticks failed', t.reason);
 		if (c.status === 'fulfilled') {
 			courses = c.value;
 			coursesKnown = true;

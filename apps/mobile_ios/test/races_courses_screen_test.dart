@@ -133,23 +133,23 @@ class _ParksApi extends ApiClient {
     this.failTicks = false,
   });
 
-  /// Parks the reader has a collection tick in.
+  /// Parks the reader has done (`park_ticks()`). No collection holds any
+  /// of them: the collection ticks are empty, so a card's check can only
+  /// come from the park ticks (decisions § 2986).
   final Set<String> ticked;
   final bool failTicks;
   int tickReads = 0;
 
   @override
-  Future<List<ParkCollectionTickRow>> fetchParkCollectionTicks() async {
+  Future<List<ParkCollectionTickRow>> fetchParkCollectionTicks() async =>
+      const [];
+
+  @override
+  Future<List<ParkTickRow>> fetchParkTicks() async {
     tickReads++;
     if (failTicks) throw StateError('ticks down');
     return [
-      for (final id in ticked)
-        ParkCollectionTickRow(
-          collectionId: 'c1',
-          unitKey: 'unit-$id',
-          doneAt: '2026-06-01',
-          parkId: id,
-        ),
+      for (final id in ticked) ParkTickRow(parkId: id, doneAt: '2026-06-01'),
     ];
   }
 
@@ -733,9 +733,9 @@ void main() {
           ),
         ));
 
-    // Decisions § 2945: a done park's card carries the check, from one ticks
-    // read the section shares with its collections strip; none signed out,
-    // none after a failed read.
+    // Decisions § 2945, § 2986: a done park's card carries the check, from
+    // one park ticks read, though no collection holds the park; none signed
+    // out, none after a failed read.
     testWidgets("a done park's card carries a check, from one read",
         (tester) async {
       tallView(tester);

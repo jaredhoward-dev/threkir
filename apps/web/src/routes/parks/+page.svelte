@@ -7,7 +7,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { auth } from '#lib/stores/auth.svelte.ts';
-	import { fetchAllParkCourses, fetchParkCollectionTicks, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
+	import { fetchAllParkCourses, fetchParkTicks, fetchParks, type Park, type ParkCourseSummary } from '#lib/core/data.ts';
 	import { tickedParkIds } from '#lib/parks/park_collections.ts';
 	import { groupParksByRegion, regionName } from '#lib/parks/park_courses.ts';
 	import ParkCard from '#lib/components/parks/ParkCard.svelte';
@@ -28,15 +28,15 @@
 	// mistaken for a park without courses.
 	let courses = $state<ParkCourseSummary[]>([]);
 	let coursesState = $state<'loading' | 'ok' | 'failed'>('loading');
-	// The parks the reader has a collection tick in, a third auxiliary read:
+	// The parks the reader has done (`park_ticks()`), a third auxiliary read:
 	// signed out or failed, no card carries a tick.
 	let ticked = $state<Set<string>>(new Set());
 	async function loadTicks() {
 		if (!auth.loggedIn) return;
 		try {
-			ticked = tickedParkIds(await fetchParkCollectionTicks());
+			ticked = tickedParkIds(await fetchParkTicks());
 		} catch (e) {
-			console.error('park collection ticks read failed', e);
+			console.error('park ticks read failed', e);
 		}
 	}
 

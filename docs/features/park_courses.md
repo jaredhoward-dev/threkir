@@ -2937,14 +2937,18 @@ rank, and a closed course drops out of the "every" counts while it is closed.
 ### Park collections (issue #1586, decisions § 2890)
 
 A collection is a named list of parks a runner ticks off by running a course
-in each: "US National Parks", "Virginia parks". The backend (S1), the badge
+in each: "US National Parks", "Virginia parks", "Virginia trails". The backend (S1), the badge
 (S2), the web pages (S4) and the `parks` challenge metric with its collection
 scope (S3, with the collection picker on both create forms and the "N of M
 parks" detail line) and the mobile screens (S5, below) are built. S6 commits
 the content (decisions § 2911): every `nps` park carries `designation` and,
 where several areas share an `nps_park_code`, `unit_name`; the US National
 Parks (32 live units) and Virginia parks (38 units) collections under
-`scripts/official/catalogue/park_collections/`; the yearly "Run a course in
+`scripts/official/catalogue/park_collections/`, and since issue #1629 a
+Virginia trails collection (`rule_region_codes: ["US-VA"]`, `rule_kinds:
+["trail"]`, beside Virginia parks, which keeps its no-trails rule: Fall Line,
+Huckleberry, Mount Vernon, Virginia Creeper and Washington & Old Dominion
+live, the Virginia Capital Trail joining by itself when it is released); the yearly "Run a course in
 5 national parks" board on the `parks` metric, scoped to the collection
 through the loader's new `park_collection_slug`; and the `park-collections`
 help guide in seven languages ([official_content.md](official_content.md)
@@ -2973,8 +2977,9 @@ the park page's and the course page's header say "Part of: National parks,
 each collection's size instead of progress, from its anon lookup (decisions
 § 2946), and a park card on the
 parks list and on Races & courses carries a tick when the signed-in reader
-has a collection tick in that park (`tickedParkIds`), as does the park's pin
-on Explore (a check in the chip, "done" in its name). Every one of these is an
+has done that park (`tickedParkIds` over `park_ticks()`, see *The done tick*
+below), as does the park's pin on Explore (a check in the chip, "done" in its
+name). Every one of these is an
 auxiliary read: a failure leaves the line, strip, tick or progress out and
 says so, never a broken page.
 **Parks near you** sits at the foot of `/collections`: from the device's own
@@ -3016,12 +3021,13 @@ its collections read and takes the ticks from the section (§ 2945); both
 render nothing while loading, after a failure or with no collection. There is
 no nav slot. A done park is ticked on Explore's park pins, sheet rows and card,
 on the Parks map's sheet rows and pins, and on `ParkCard` in the full parks
-list and on Races & courses (`tickedParkIds` over the same owner-only read, an
-auxiliary read that leaves the map and lists as they were signed out or on
-failure; a check icon read as Done, never colour alone; decisions § 2939,
-§ 2945). Races & courses makes that read once in `RunAnyTimeSection` and
-hands it to both its park cards and `CollectionsStrip`, which shows its titles
-alone until the ticks are known. `collections_screens_test.dart` and
+list and on Races & courses (`tickedParkIds` over `fetchParkTicks`, the
+owner-only `park_ticks()`, an auxiliary read that leaves the map and lists as
+they were signed out or on failure; a check icon read as Done, never colour
+alone; decisions § 2939, § 2945, § 2986). Races & courses makes two
+independent reads in `RunAnyTimeSection`: the park ticks for its cards and the
+collection ticks for `CollectionsStrip`, which shows its titles alone until
+they are known; either failing leaves the other. `collections_screens_test.dart` and
 `collections_strip_test.dart` cover the screens, the strip and the line, with
 a `worstCaseTestWidgets` run for each screen; `explore_screen_test.dart`,
 `park_courses_screen_test.dart` (`ParkCard`, and a done card in the park
@@ -3068,6 +3074,19 @@ cards' worst case) and `races_courses_screen_test.dart` cover the ticks.
   from efforts that already exist, so nothing new is stored and a private run
   counts for its owner. `private.park_collection_ticks_for` is in
   `BOARD_READERS`.
+- **The done tick: `park_ticks()`** (migration `20280214110000`, issue
+  #1629, decisions § 2986). The check on a park card, list row and map pin
+  says the reader has done the park, not that a collection counted it: a
+  course time that counts on the boards on any course of the park that is not
+  closed, by the same rule as the collection ticks and the park badges
+  (`private.park_efforts_for`: a counted source, not a DNF,
+  `private.effort_counts_on_boards`, an active park). Signed-in only, no user
+  argument, `(park_id, done_at)` with the earliest such effort's start. A park
+  in no collection (a rail trail before Virginia trails, or a park in a region
+  no list names) ticks too; the collections keep their own ticks and counts.
+  Web `fetchParkTicks` and mobile `fetchParkTicks` read it; a failed read
+  leaves every tick off. pgTAP `park_ticks_test.sql`, Playwright
+  `park-done-tick.spec.ts`.
 - **Loading.** A collection is one JSON under
   `scripts/official/catalogue/park_collections/`; every backend release loads
   the list through `private.load_park_collections` before the rest of the
