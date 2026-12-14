@@ -72,6 +72,9 @@ class _FakeSocial extends SocialService {
 
   @override
   Future<List<ClubView>> fetchMyClubs() async => mine;
+
+  /// Stands in for the notification a logo save or removal ends in.
+  void changed() => notifyListeners();
 }
 
 /// Fake whose load throws, to drive the generic error state.
@@ -486,6 +489,36 @@ void main() {
           find.descendant(
               of: find.byWidget(logo), matching: find.text('L')),
           findsOneWidget);
+    });
+
+    // uploadClubLogo / removeClubLogo end in notifyListeners, and that
+    // notification is the only thing that redraws a list the logo control
+    // was never on.
+    testWidgets('a logo saved elsewhere redraws the row once the service '
+        'notifies', (tester) async {
+      final social = _FakeSocial(mine: [
+        _club(id: 'a', name: 'Logo Club', viewerRole: 'owner'),
+      ]);
+      await _pump(tester, social);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      IdentityAvatar row() => tester
+          .widgetList<IdentityAvatar>(find.byType(IdentityAvatar))
+          .firstWhere((a) => a.seed == 'a');
+      expect(row().imageUrl, isNull);
+
+      social.mine = [
+        _club(
+            id: 'a',
+            name: 'Logo Club',
+            viewerRole: 'owner',
+            avatarUrl: 'https://cdn.example/clubs/a/logo.jpg?v=2'),
+      ];
+      social.changed();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+
+      expect(row().imageUrl, 'https://cdn.example/clubs/a/logo.jpg?v=2');
     });
   });
 }
