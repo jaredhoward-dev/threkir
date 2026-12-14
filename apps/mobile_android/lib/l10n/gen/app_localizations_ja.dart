@@ -23908,4 +23908,221 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get glanceMapMenu => 'その他の地図の操作';
+
+  @override
+  String get groupRunUnverified => '未検証';
+
+  @override
+  String groupRunHostedBy(String name, int n) {
+    return '$name が主催';
+  }
+
+  @override
+  String get groupRunOpenRun => 'ランを開く';
+
+  @override
+  String get groupRunPostCta => 'グループランを投稿';
+
+  @override
+  String get groupRunPostTitle => 'グループランを投稿';
+
+  @override
+  String get groupRunPostIntro =>
+      'クラブに属さず、あなたが主催するラン向けです。近くのランナーには「近くの情報」と地図に表示されます。';
+
+  @override
+  String get groupRunNameLabel => '名前';
+
+  @override
+  String get groupRunNamePlaceholder => '火曜夜の5K';
+
+  @override
+  String get groupRunDayLabel => '曜日';
+
+  @override
+  String get groupRunDayPlaceholder => '曜日を選択';
+
+  @override
+  String get groupRunTimeLabel => '時刻';
+
+  @override
+  String get groupRunCadenceLabel => '頻度';
+
+  @override
+  String get groupRunCadenceWeekly => '毎週';
+
+  @override
+  String get groupRunCadenceBiweekly => '2週間ごと';
+
+  @override
+  String get groupRunCadenceOnce => '1回のみ';
+
+  @override
+  String groupRunDistanceLabel(String unit) {
+    return '距離（$unit）';
+  }
+
+  @override
+  String groupRunPaceLabel(String unit) {
+    return 'ペース（$unitあたり）';
+  }
+
+  @override
+  String get groupRunPaceMinutes => 'ペース（分）';
+
+  @override
+  String get groupRunPaceSeconds => 'ペース（秒）';
+
+  @override
+  String get groupRunEffortHint => 'どちらも任意です。自分のレベルに合うランを選ぶ手がかりになります。';
+
+  @override
+  String get groupRunPlaceLabel => '集合場所';
+
+  @override
+  String get groupRunPlacePlaceholder => '公園入口の噴水';
+
+  @override
+  String get groupRunPlaceFind => '地図で探す';
+
+  @override
+  String get groupRunPlaceNotFound => 'その場所が見つかりませんでした。地図をタップしてピンを置いてください。';
+
+  @override
+  String get groupRunPinHint => '集合する場所の地図をタップしてピンを置き、ドラッグで調整します。';
+
+  @override
+  String get groupRunPublicPlaceAck => '自宅ではなく公共の場所です';
+
+  @override
+  String groupRunPublicNote(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n件');
+    return 'ランは「未検証」として、あなたの名前を主催者として表示され、誰でも報告できます。同時に投稿できるランは$_temp0までです。';
+  }
+
+  @override
+  String get groupRunPost => '投稿';
+
+  @override
+  String get groupRunPosting => '投稿中…';
+
+  @override
+  String get groupRunSave => '保存';
+
+  @override
+  String get groupRunSaving => '保存中…';
+
+  @override
+  String get groupRunProblemTitle => 'ランの名前を入力してください。';
+
+  @override
+  String get groupRunProblemWeekday => '曜日を選択してください。';
+
+  @override
+  String get groupRunProblemTime => '時刻を選択してください。';
+
+  @override
+  String get groupRunProblemPlace => '集合場所を80文字以内で入力してください。';
+
+  @override
+  String get groupRunProblemPin => '地図上の集合場所にピンを置いてください。';
+
+  @override
+  String get groupRunProblemDistance => '0より大きい距離を入力するか、空欄のままにしてください。';
+
+  @override
+  String get groupRunProblemPace => 'ペースは整数の分と秒（0〜59）で入力するか、空欄のままにしてください。';
+
+  @override
+  String get groupRunErrorDisabled => 'グループランの投稿はまだ始まっていません。';
+
+  @override
+  String get groupRunDisabledBody => 'それまでは近くのクラブを探してみましょう。';
+
+  @override
+  String get groupRunErrorAck => '集合場所が自宅ではなく公共の場所であることを確認してください。';
+
+  @override
+  String groupRunErrorLimit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(n, locale: localeName, other: '$n件');
+    return '投稿できるランは同時に$_temp0までで、すでに上限に達しています。新しく投稿するには1件削除してください。';
+  }
+
+  @override
+  String get groupRunErrorStaysPublic => '投稿したグループランは公開のままになります。';
+
+  @override
+  String get groupRunErrorPlaceRequired => '投稿したグループランには集合場所が必要です。';
+
+  @override
+  String get groupRunErrorDisplayName => '先に設定で表示名を設定してください。ランの主催者として表示されます。';
+
+  @override
+  String get groupRunErrorInvalid => 'フォームに無効な項目があります。各項目を確認してもう一度お試しください。';
+
+  @override
+  String get groupRunPostFailed => 'ランを投稿できませんでした。';
+
+  @override
+  String get groupRunSaveFailed => 'ランを保存できませんでした。';
+
+  @override
+  String get groupRunPostedByRunner => 'クラブではなくランナーが投稿';
+
+  @override
+  String get groupRunMeetPublicNote => '主催者がこの集合場所を公開しています';
+
+  @override
+  String get groupRunDetailsLabel => '日時と距離';
+
+  @override
+  String get groupRunEnded => 'このランに今後の予定はありません。';
+
+  @override
+  String get groupRunRsvpHeading => '参加者';
+
+  @override
+  String groupRunGoingCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n人が参加',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupRunImGoing => '参加する';
+
+  @override
+  String get groupRunSignInToGo => '参加を伝えるにはログイン';
+
+  @override
+  String get groupRunEdit => 'ランを編集';
+
+  @override
+  String get groupRunDelete => 'ランを削除';
+
+  @override
+  String get groupRunDeleteTitle => 'このランを削除しますか？';
+
+  @override
+  String groupRunDeleteBody(String title) {
+    return '「$title」と全員の参加登録が完全に削除されます。元に戻せません。';
+  }
+
+  @override
+  String get groupRunDeleted => 'ランを削除しました。';
+
+  @override
+  String get groupRunDeleteFailed => 'ランを削除できませんでした。';
+
+  @override
+  String get groupRunSaved => 'ランを更新しました。';
+
+  @override
+  String get groupRunBackHome => 'ホームへ';
+
+  @override
+  String get groupRunClubsNudge => 'クラブではないランを主催していますか？';
 }
