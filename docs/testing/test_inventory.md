@@ -3397,7 +3397,7 @@ The web half: every `maplibregl.Map(` site under `src/` is registered, a registr
 
 ### `apps/web/src/lib/routes/map_whole_view.test.ts` — 11 tests
 
-The `FramedView` latch (4), and the shared whole-view button ([decisions § 2968](../architecture/decisions.md)): named when added and renamed when the watch re-runs after its name changes, a name that changed off the map is read on add, removing stops the watch and adding again starts one, hidden until shown with a press running the way back, and a source check that components import `wholeViewControl` from `map_whole_view.svelte.ts` (whose watch is an `$effect` under `$effect.root`), never call `buildWholeViewControl` themselves, and pass the name as a function.
+The `FramedView` latch (4), and the shared whole-view button ([decisions § 2968](../architecture/decisions.md)): named when added and renamed when the watch re-runs after its name changes, a name that changed off the map is read on add, removing stops the watch and adding again starts one, hidden until shown with a press running the way back, and a source check that components import `wholeViewControl` from `map_whole_view.svelte.ts` (whose watch is an `$effect` under `$effect.root`), never call `buildWholeViewControl` themselves, and pass the name as a function. A zoom button press (2): `zoomStep` hands MapLibre the click as `originalEvent` so a `moveend` latch counts it, and a source check fails when a map zooms with a bare `.zoomIn()` / `.zoomOut()` or `MapControlStack` stops passing the click.
 
 ### `apps/mobile_android/test/map_zoom_step_test.dart` — 6 tests
 
