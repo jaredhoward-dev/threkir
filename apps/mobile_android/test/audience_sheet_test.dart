@@ -6,6 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/audience_level.dart';
+import '../lib/dm_recipients.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/audience_sheet.dart';
 
@@ -13,7 +14,10 @@ class _FakeBackend implements AudienceBackend {
   AudienceColumns? columns =
       const AudienceColumns(isPublic: false, followersOnly: false);
   List<AudiencePerson> shares;
+
+  /// Followers of the owner; [following] is the other direction.
   List<AudiencePerson> people;
+  List<AudiencePerson> following;
   bool failSetLevel = false;
   bool failColumns = false;
   final List<String> calls = [];
@@ -21,6 +25,7 @@ class _FakeBackend implements AudienceBackend {
   _FakeBackend({
     this.shares = const [],
     this.people = const [],
+    this.following = const [],
   });
 
   @override
@@ -33,7 +38,15 @@ class _FakeBackend implements AudienceBackend {
   Future<List<AudiencePerson>> fetchShares() async => shares;
 
   @override
-  Future<List<AudiencePerson>> fetchCandidates() async => people;
+  Future<AudienceFollowGraph> fetchFollowGraph() async {
+    DmCandidateProfile profile(AudiencePerson p) =>
+        DmCandidateProfile(id: p.id, displayName: p.displayName);
+    return (
+      selfId: 'u-owner',
+      followers: [for (final p in people) profile(p)],
+      following: [for (final p in following) profile(p)],
+    );
+  }
 
   @override
   Future<void> setLevel(AudienceLevel level) async {
@@ -168,6 +181,78 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('No one matches that name.'), findsOneWidget);
+  });
+
+  testWidgets(
+    'people are merged and ordered by dm_recipients, as web orders them',
+    (tester) async {
+      await _open(
+        tester,
+        _FakeBackend(
+          people: const [
+            AudiencePerson(id: 'u-zoe', displayName: 'zoe'),
+            AudiencePerson(id: 'u-unnamed'),
+            AudiencePerson(id: 'u-owner', displayName: 'Me'),
+            _alex,
+          ],
+          following: const [
+            AudiencePerson(id: 'u-emile', displayName: 'Émile'),
+            _alex,
+          ],
+        ),
+      );
+      final ids = tester
+          .widgetList<ListTile>(
+            find.byWidgetPredicate(
+              (w) =>
+                  w is ListTile &&
+                  w.key is ValueKey<String> &&
+                  (w.key! as ValueKey<String>)
+                      .value
+                      .startsWith('audience-person-'),
+            ),
+          )
+          .map((t) => (t.key! as ValueKey<String>).value)
+          .toList();
+      // Folded order puts Émile between Alex and zoe, where a plain
+      // toLowerCase sort put it last; the unnamed row goes after every name,
+      // Alex in both directions is listed once, and the owner never appears.
+      expect(ids, [
+        'audience-person-u-alex',
+        'audience-person-u-emile',
+        'audience-person-u-zoe',
+        'audience-person-u-unnamed',
+      ]);
+    },
+  );
+
+  testWidgets('the search is accent-folded: "jose" finds José', (tester) async {
+    await _open(
+      tester,
+      _FakeBackend(
+        people: const [
+          AudiencePerson(id: 'u-jose', displayName: 'José Núñez'),
+          AudiencePerson(id: 'u-unnamed'),
+          _alex,
+        ],
+      ),
+    );
+    await tester.enterText(
+      find.byKey(const ValueKey('audience-search')),
+      'jose nun',
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('audience-person-u-jose')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('audience-person-u-alex')), findsNothing);
+    // An unnamed row has no text the query could have matched, even though
+    // it renders under the fallback name.
+    expect(
+      find.byKey(const ValueKey('audience-person-u-unnamed')),
+      findsNothing,
+    );
   });
 
   testWidgets('revoking one person removes them and says so', (tester) async {
