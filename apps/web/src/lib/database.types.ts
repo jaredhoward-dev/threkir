@@ -8283,6 +8283,7 @@ export type Database = {
         Returns: string
       }
       clone_session_template: { Args: { template_id: string }; Returns: string }
+      club_logo_orphan_paths: { Args: { p_limit?: number }; Returns: string[] }
       club_verification_audit_log: {
         Args: { p_club_id: string }
         Returns: {
@@ -8577,6 +8578,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      enqueue_club_logo_orphan_sweep: { Args: never; Returns: undefined }
       enqueue_course_line_surveys: { Args: never; Returns: number }
       enqueue_data_export: {
         Args: { p_format: string; p_user_id: string }

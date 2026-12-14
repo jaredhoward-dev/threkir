@@ -46,7 +46,13 @@ type fakeBackend struct {
 	routePhotoOrphans    []string
 	routePhotoOrphanErr  error
 	routePhotoOrphanArgs [][]string
-	trackURL             string
+	// clubLogoOrphans models club_logo_orphan_paths: the avatars objects
+	// whose club is gone. Methods live in
+	// handler_club_logo_orphan_sweep_test.go.
+	clubLogoOrphans     []string
+	clubLogoOrphanErr   error
+	clubLogoOrphanCalls int
+	trackURL            string
 	// Optional override: when non-nil, ReadRunTrackSource returns
 	// trackURLs[i] on the i-th call (clamped to the last entry).
 	// Lets tests simulate a re-upload mid-match — the worker reads
