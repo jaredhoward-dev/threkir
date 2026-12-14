@@ -2,7 +2,8 @@ import type { Download, Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
 
 import { expect, test } from '../fixtures/test';
-import { deleteRun, insertRun } from '../fixtures/simulate';
+import { deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
+import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import type { TrackPoint } from '../../src/lib/types';
@@ -396,8 +397,8 @@ test.describe('run share-image editor', () => {
 		// The course runs north through the midpoints of the track's chords, so
 		// its derived start and end lines sit mid-chord and the run crosses both
 		// (lines on the first and last fix are never crossed). Six chords of
-		// ~132 m each. The effort is the one the run-detail re-match times, not
-		// a seeded row: that pass deletes any effort the track does not earn.
+		// ~132 m each. The effort is the one the server pass times, not a seeded
+		// row.
 		const mid = (a: TrackPoint, b: TrackPoint) => ({ lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 });
 		const { data: seg, error: segErr } = await admin
 			.from('global_segments')
@@ -434,20 +435,16 @@ test.describe('run share-image editor', () => {
 			});
 			if (courseErr) throw courseErr;
 
-			await page.goto(`/runs/${runId}`);
-			await expect
-				.poll(
-					async () => {
-						const { data } = await admin
-							.from('global_segment_efforts')
-							.select('time_seconds, matched_by')
-							.eq('global_segment_id', seg.id)
-							.eq('run_id', runId);
-						return data ?? [];
-					},
-					{ timeout: 15_000 },
-				)
-				.toEqual([{ time_seconds: 360, matched_by: 'gate' }]);
+			await scoreRunOnServer(runId);
+			const efforts = await readRows(
+				'global_segment_efforts by run_id',
+				admin
+					.from('global_segment_efforts')
+					.select('time_seconds, matched_by')
+					.eq('global_segment_id', seg.id)
+					.eq('run_id', runId),
+			);
+			expect(efforts).toEqual([{ time_seconds: 360, matched_by: 'gate' }]);
 
 			const dialog = await openEditor(page, runId);
 			await dialog.getByTestId('share-style-sticker').click();

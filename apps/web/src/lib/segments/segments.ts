@@ -136,10 +136,10 @@ function effortFromIndex(
 
 /**
  * The catalogue matcher's version. Bump it whenever a change would time a run
- * differently, so the owner-on-view fallback re-matches efforts an older
- * matcher wrote (`runs.metadata.global_segments_matcher_version`, issue
- * #1308). 1 was the circles-only matcher; 2 times a segment with a usable pair
- * of lines by its line crossings and reads only on-track fixes; 3 times every
+ * differently; the release that ships it re-matches the efforts an older
+ * matcher wrote (`private.segment_matcher_version()`, decisions § 2589). 1
+ * was the circles-only matcher; 2 times a segment with a usable pair of lines
+ * by its line crossings and reads only on-track fixes; 3 times every
  * complete lap of a loop, so a run's fastest lap is its effort (§ 2465); 4
  * times by the drawn start and finish boxes, with GPS slack at either end of
  * the recording and a longer gap across the finish (§ 2589).
@@ -225,9 +225,8 @@ function gateOf(
 /**
  * A catalogue row as the matcher reads it: its polyline (`Number()` on each
  * coordinate and on the length, as the scorers always have), its lines, and
- * the park course checkpoints the caller read for it. The server processor
- * and the web fallback both build their geometries here, so they cannot
- * disagree about which segments have lines.
+ * the park course checkpoints the caller read for it. The `segment-match`
+ * Edge Function builds its geometries here, from the generated bundle.
  */
 export function globalSegmentGeometry(
 	row: GlobalSegmentGateColumns & { waypoints: unknown; distance_m: number | string },
@@ -1257,10 +1256,8 @@ export const EFFORT_WORLD_BEST_MIN_DISTANCE_M = 400;
 /**
  * The fastest speed held over any 30 s of an effort that still counts, m/s:
  * on foot 11 (no human holds that for 30 s; the 300 m best is about 9.7 m/s),
- * on a ride 25. The same numbers as the client bound
- * `global_segment_efforts_client_bounds` holds an effort's average to
- * (`effort_bounds.ts`), here over every 30 s window inside the effort, so a
- * drive along part of a course does not hide in an average.
+ * on a ride 25, held over every 30 s window inside the effort, so a drive
+ * along part of a course does not hide in an average.
  */
 export const EFFORT_SPRINT_CEILING_FOOT_MPS = 11;
 export const EFFORT_SPRINT_CEILING_CYCLE_MPS = 25;

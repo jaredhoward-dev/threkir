@@ -26,10 +26,7 @@ const WRITE = /\.from\(\s*(?:TABLES\.(\w+)|'(\w+)')\s*\)\s*\.(?:insert|update|up
 
 /// Writes that deliberately do not mark, each with the reason. Kept honest
 /// below: an entry whose function is gone, or no longer writes, fails.
-const EXEMPT: Record<string, string> = {
-	computeGlobalSegmentEffortsForRun:
-		'runs on every first view of a run detail page and stamps a scoring bookkeeping key in runs.metadata that no list renders; marking would throw away the /runs snapshot (and its scroll) on every click-through',
-};
+const EXEMPT: Record<string, string> = {};
 
 function read(path: string): string {
 	return readFileSync(resolve(path), 'utf-8');

@@ -801,7 +801,7 @@ TypeScript unit tests for the training plan engine, written against Node's `node
 - True when manually marked
 - True when both set
 
-### `apps/web/src/lib/segments/segments.test.ts` — 68 tests
+### `apps/web/src/lib/segments/segments.test.ts` — 67 tests
 
 TypeScript unit tests for the pure segment-effort compute (`lib/segments.ts`, decisions §37). Run with `npx tsx --test src/lib/segments.test.ts` from `apps/web`. Covers `computeEffortFromTrack`: Since #1308 (decisions § 2402) it also reads the shared line cases `fixtures/segments_gate_cases.json`, one test per case (counted once here, as the loop declares one), plus a coverage check that the table holds every case the issue lists and a circle match reporting `matched_by` zone. Since #1446 four `attempt:` cases pin `diagnoseGlobalSegmentAttempt` (why no time) on a straight 1000 m course, test-for-test with the Dart twin.
 
@@ -1618,7 +1618,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,881 declared tests across 734 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,879 declared tests across 734 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -2115,13 +2115,13 @@ fix, and a companion case proves it reads all of them and bites on a bump.
 
 ---
 
-### `apps/backend/supabase/tests/global_segment_effort_client_bounds_test.sql` — 14 tests
+### `apps/backend/supabase/tests/global_segment_effort_server_only_writer_test.sql` — 10 tests
 
-The client bounds on a catalogue effort (`20271224000500`, corrected by `20271225000200`, decisions § 2474): a forged 1 s effort and one starting hours before its run are refused; the 60 s start slack refuses 61 s and admits 60 s; on a paused run (`duration_s` 3000 over a 3600 s span) an effort starting after `started_at + duration_s` and one longer than `duration_s` both land; a ride admits 16 m/s and a walk, a hike and a stroller run refuse it on the foot cap; a client UPDATE is refused by privilege, and with one admitted inside the test the trigger still refuses a forged time; the service role is not held to any of it.
+`segment-match` is the only writer of catalogue efforts (`20280214120000`, decisions § 2987): `global_segment_efforts` has no INSERT, UPDATE or DELETE policy, anon and authenticated hold no write privilege on it, and the client-bounds trigger and its function are gone. The owner cannot insert an effort on their own run or delete their own effort, anon cannot insert one, and the refused writes change nothing. `record_segment_match`, called by the service role, records a pass whose effort carries the pass's time and `server_matched_at`, and leaves the effort on a segment it did not score alone. Replaces `global_segment_effort_client_bounds_test.sql`, whose trigger the migration drops.
 
-### `apps/web/src/lib/core/data.test.ts` — 70 tests
+### `apps/web/src/lib/core/data.test.ts` — 62 tests
 
-Source guards on the data layer, plus three for the catalogue fallback's client bounds: each effort is screened by the trigger's rule before the stale delete, one refused row in a batch costs only that row (`writeEffortsIsolatingRefusals`, a non-refusal failure still withholds the stamp), and `globalSegmentEffortRefusal` mirrors the trigger (paused-run efforts admitted, the 60 s slack, the foot cap on walk / hike / stroller, the ride cap).
+Source guards on the data layer, plus one for the catalogue efforts: no web module (`src/**`, tests aside) inserts, upserts, updates or deletes `global_segment_efforts`, since the run-detail fallback writer is retired and `segment-match` is the only writer (decisions § 2987).
 
 ### `apps/web/tests-e2e/fixtures/vite-command.test.ts` — 3 tests
 
@@ -3189,7 +3189,7 @@ The token behind [decisions § 1822](../architecture/decisions.md): a token note
 
 ### `apps/web/src/lib/core/list_freshness_guard.test.ts` — 6 source guards
 
-Derives the writers rather than listing them: every `.from(<table>).insert|update|upsert|delete` on a table in `LISTS_BY_TABLE`, in `data.ts` per exported function and in every other `src/` file, must follow a `markListsStale` naming each list the table maps to. A self-check fails if the pattern stops finding the data layer's writes; the one exemption (`computeGlobalSegmentEffortsForRun`) fails once it stops existing, writing, or starts marking. The RPC and Edge Function writers (`clonePlanTemplate`, `clonePublicPlan`, `importRaceResult`, `completeStravaOAuth`, `syncStrava`) are pinned by name. Every page exporting a `snapshot` must be a registered list, note its token as its load starts, capture that load token, and check it before putting the captured list back. Mutation-verified: dropping `deletePlan`'s mark fails the data-layer sweep naming it.
+Derives the writers rather than listing them: every `.from(<table>).insert|update|upsert|delete` on a table in `LISTS_BY_TABLE`, in `data.ts` per exported function and in every other `src/` file, must follow a `markListsStale` naming each list the table maps to. A self-check fails if the pattern stops finding the data layer's writes; an exemption fails once it stops existing, writing, or starts marking (none is registered since the catalogue fallback writer was retired, decisions § 2987). The RPC and Edge Function writers (`clonePlanTemplate`, `clonePublicPlan`, `importRaceResult`, `completeStravaOAuth`, `syncStrava`) are pinned by name. Every page exporting a `snapshot` must be a registered list, note its token as its load starts, capture that load token, and check it before putting the captured list back. Mutation-verified: dropping `deletePlan`'s mark fails the data-layer sweep naming it.
 
 ## Whole-table walks by keyset cursor (2026-10-14)
 

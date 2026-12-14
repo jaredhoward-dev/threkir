@@ -972,8 +972,8 @@ void main() {
     });
   }
 
-  test('the on-foot sprint ceiling is the client bound held over 30 s', () {
-    // EFFORT_FOOT_MAX_MPS in apps/web/src/lib/segments/effort_bounds.ts.
+  test('the on-foot sprint ceiling is 11 m/s held over 30 s', () {
+    // EFFORT_SPRINT_CEILING_FOOT_MPS in apps/web/src/lib/segments/segments.ts.
     expect(kEffortSprintCeilingFootMps, 11);
   });
 }

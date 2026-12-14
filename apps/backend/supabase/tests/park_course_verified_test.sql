@@ -9,7 +9,8 @@
 --   R  app run, scored, then rewritten by owner    330 s   on the board, not verified
 --   L  app run, effort no server pass matched      340 s   on the board, not verified
 -- V reads the boards and has no effort. P (owner L) is a fresh app run whose
--- owner writes a far-course effort before record_segment_match runs.
+-- owner tries to write a far-course effort before record_segment_match runs,
+-- and is refused: the server pass is the only writer (decisions § 2987).
 
 begin;
 
@@ -75,8 +76,8 @@ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_sec
 select 'f1f1f1f1-0000-0000-0000-0000000000e1', run_id, user_id, t, at, now() from pcv_efforts
 where run_id <> 'f2f2f2f2-0000-0000-0000-000000000006';
 
--- L's effort no server pass matched (a web-fallback row on a course the
--- matcher never considered).
+-- L's effort no server pass matched (a row the retired web fallback wrote on
+-- a course the matcher never considered).
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 select 'f1f1f1f1-0000-0000-0000-0000000000e1', run_id, user_id, t, at
 from pcv_efforts where run_id = 'f2f2f2f2-0000-0000-0000-000000000006';
@@ -185,28 +186,26 @@ select results_eq(
 -- ── The far-course write the matcher never considers ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000f1006"}';
 
--- 8. Before the server pass, the owner writes a fast effort on a course far
---    from the track, claiming the stamp and a backdated created_at.
-select lives_ok(
+-- 8. Before the server pass, the owner tries to write a fast effort on a
+--    course far from the track, claiming the stamp and a backdated created_at.
+select throws_ok(
   $$ insert into global_segment_efforts
        (global_segment_id, run_id, user_id, time_seconds, started_at, created_at, server_matched_at)
      values ('f1f1f1f1-0000-0000-0000-0000000000e2', 'f2f2f2f2-0000-0000-0000-000000000007',
              '00000000-0000-0000-0000-0000000f1006', 300, '2026-10-21T14:05:00Z',
              '2000-01-01T00:00:00Z', '2000-01-01T00:00:00Z') $$,
-  'the owner writes a far-course effort claiming server_matched_at and an old created_at'
+  '42501', null,
+  'the owner cannot write a far-course effort on their own run'
 );
 
 reset role;
 set local "request.jwt.claims" = '{}';
 
--- 9. Neither claimed value lands.
-select results_eq(
-  $$ select server_matched_at is null, created_at = now()
-       from global_segment_efforts
-      where run_id = 'f2f2f2f2-0000-0000-0000-000000000007'
-        and global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e2' $$,
-  $$ values (true, true) $$,
-  'a client-written effort gets no server_matched_at and created_at = now()'
+-- 9. Nothing landed.
+select is_empty(
+  $$ select id from global_segment_efforts
+      where run_id = 'f2f2f2f2-0000-0000-0000-000000000007' $$,
+  'the refused write left the run with no effort'
 );
 
 -- 10. The server pass scores the stored track; only the loop near it is a
@@ -229,15 +228,13 @@ select results_eq(
   'a server-matched effort is stamped and verified'
 );
 
--- 12. The far-course row survives the pass (not a candidate) and is still
---     not verified, although its created_at precedes the pass.
+-- 12. The pass wrote only the candidate it matched: the far course holds no
+--     effort for the run.
 select results_eq(
-  $$ select server_matched_at is null, private.effort_is_verified(id)
-       from global_segment_efforts
-      where run_id = 'f2f2f2f2-0000-0000-0000-000000000007'
-        and global_segment_id = 'f1f1f1f1-0000-0000-0000-0000000000e2' $$,
-  $$ values (true, false) $$,
-  'the far-course client row the pass never considered stays unverified'
+  $$ select global_segment_id::text from global_segment_efforts
+      where run_id = 'f2f2f2f2-0000-0000-0000-000000000007' $$,
+  $$ values ('f1f1f1f1-0000-0000-0000-0000000000e1') $$,
+  'the run holds only the effort the server pass matched'
 );
 
 -- 13. The stamped row holds the time the pass computed from the track.

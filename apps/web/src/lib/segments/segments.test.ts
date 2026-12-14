@@ -23,7 +23,6 @@ import {
 	EFFORT_SPRINT_CEILING_FOOT_MPS,
 	globalSegmentEffortPhysicsRefusal,
 } from './segments';
-import { EFFORT_FOOT_MAX_MPS } from './effort_bounds';
 import type { TrackPoint } from '../types';
 
 /**
@@ -1051,6 +1050,3 @@ for (const c of physicsFixture.cases) {
 	});
 }
 
-test('the on-foot sprint ceiling is the client bound held over 30 s', () => {
-	assert.equal(EFFORT_SPRINT_CEILING_FOOT_MPS, EFFORT_FOOT_MAX_MPS);
-});

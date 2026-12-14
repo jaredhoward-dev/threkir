@@ -8,8 +8,9 @@
 -- 42501'd, and only the SECURITY DEFINER leaderboard RPC still worked.
 --
 --   1. The per-table grants the RLS policies were written against.
---   2. No UPDATE grant leaks onto global_segment_efforts — it has no UPDATE
---      policy, so the verb should not be reachable at all.
+--   2. global_segment_efforts is read-only to clients: SELECT, and no
+--      INSERT, UPDATE or DELETE, since segment-match is its only writer
+--      (20280214120000, decisions § 2987).
 --   3. Catch-all: every public base table except the deliberately
 --      service_role-only pair must be writable by `service_role`. The existing
 --      role_grant_matrix_test catch-all only covers READS by `authenticated`,
@@ -45,16 +46,18 @@ select ok(
   'service_role has full DML on global_segments (seed + curation)'
 );
 
--- (2) global_segment_efforts — read + owner insert/delete only.
+-- (2) global_segment_efforts — read only; the server writes.
 select ok(
   has_table_privilege('anon', 'public.global_segment_efforts', 'SELECT'),
   'anon has SELECT on global_segment_efforts'
 );
 select ok(
   has_table_privilege('authenticated', 'public.global_segment_efforts', 'SELECT')
-    and has_table_privilege('authenticated', 'public.global_segment_efforts', 'INSERT')
-    and has_table_privilege('authenticated', 'public.global_segment_efforts', 'DELETE'),
-  'authenticated can read, score, and rescind catalogue efforts'
+    and not has_table_privilege('authenticated', 'public.global_segment_efforts', 'INSERT')
+    and not has_table_privilege('authenticated', 'public.global_segment_efforts', 'DELETE')
+    and not has_table_privilege('anon', 'public.global_segment_efforts', 'INSERT')
+    and not has_table_privilege('anon', 'public.global_segment_efforts', 'DELETE'),
+  'authenticated reads catalogue efforts; no client role may insert or delete one'
 );
 select ok(
   not has_table_privilege('authenticated', 'public.global_segment_efforts', 'UPDATE'),

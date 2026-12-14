@@ -1,41 +1,28 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { en } from '../i18n/locales/en.ts';
 import { readFileSync } from 'node:fs';
 import {
+	COURSE_TIME_PENDING_WINDOW_MS,
 	COURSE_TIME_RECHECK_CAP,
 	COURSE_TIME_RECHECK_INTERVAL_MS,
 	courseReadsLanded,
+	courseRunEndedAtMs,
 	courseTimeLineView,
 	courseTimeNeedsScoredRead,
 	courseTimeScored,
 } from './course_time_line.ts';
 import { courseTimeStatus } from './course_time_status.ts';
 
-test('no status renders no line, failed pass or not', () => {
-	assert.equal(courseTimeLineView('none', false), null);
-	assert.equal(courseTimeLineView('none', true), null);
+test('no status renders no line', () => {
+	assert.equal(courseTimeLineView('none'), null);
 });
 
-test('a pending time reads as pending while the pass has not failed', () => {
-	assert.deepEqual(courseTimeLineView('pending', false), {
-		key: 'runDetail.courseTimePending',
-		state: 'pending',
-		retry: false,
-	});
+test('a pending time reads as pending', () => {
+	assert.deepEqual(courseTimeLineView('pending'), { key: 'runDetail.courseTimePending', state: 'pending' });
 });
 
-test('a pending time whose scoring pass failed says it could not be checked and offers the pass again', () => {
-	const view = courseTimeLineView('pending', true);
-	assert.deepEqual(view, { key: 'runDetail.courseTimeCheckFailed', state: 'failed', retry: true });
-	assert.notEqual(en[view!.key], en['runDetail.courseTimePending']);
-	assert.ok(en[view!.key].length > 0);
-});
-
-test('timing that never started keeps its own line when the pass failed', () => {
-	const expected = { key: 'runDetail.courseTimeNotStarted', state: 'notStarted', retry: false };
-	assert.deepEqual(courseTimeLineView('notStarted', false), expected);
-	assert.deepEqual(courseTimeLineView('notStarted', true), expected);
+test('timing that never started has its own line', () => {
+	assert.deepEqual(courseTimeLineView('notStarted'), { key: 'runDetail.courseTimeNotStarted', state: 'notStarted' });
 });
 
 test('the reads have landed only when both were made for the run on screen', () => {
@@ -61,32 +48,47 @@ test('the server is asked only about a run the recorder timed on a course', () =
 	assert.equal(courseTimeNeedsScoredRead(null), false);
 });
 
-test("the server's yes ends the wait whatever the page's own pass did", () => {
-	assert.equal(courseTimeScored(false, true), true);
-	assert.equal(courseTimeScored(true, true), true);
+const ENDED = Date.parse('2026-12-14T08:00:00Z');
+
+test("the server's yes ends the wait at once", () => {
+	assert.equal(courseTimeScored(true, ENDED, ENDED + 1_000), true);
 });
 
-test("the page's own pass still ends the wait before the server has answered", () => {
-	assert.equal(courseTimeScored(true, null), true);
-	assert.equal(courseTimeScored(true, false), true);
+test('a no, or an answer never read, leaves a recent run waiting', () => {
+	assert.equal(courseTimeScored(false, ENDED, ENDED + 60_000), false);
+	assert.equal(courseTimeScored(null, ENDED, ENDED + 60_000), false);
+	assert.equal(courseTimeScored(null, ENDED, ENDED + COURSE_TIME_PENDING_WINDOW_MS - 1), false);
 });
 
-test('a no from the server and an answer that was never read both leave the run waiting', () => {
-	assert.equal(courseTimeScored(false, false), false);
-	assert.equal(courseTimeScored(false, null), false);
+test('24 hours after the run ended the line stops promising a time', () => {
+	assert.equal(courseTimeScored(false, ENDED, ENDED + COURSE_TIME_PENDING_WINDOW_MS), true);
+	assert.equal(courseTimeScored(null, ENDED, ENDED + COURSE_TIME_PENDING_WINDOW_MS + 1), true);
 });
 
-test('a failed pass on a run the server has scored shows no line and no Retry', () => {
+test('a run with no readable end is not held as pending', () => {
+	assert.equal(courseTimeScored(null, null, ENDED), true);
+});
+
+test('the run ends at the later of start plus duration and its last fix', () => {
+	assert.equal(courseRunEndedAtMs('2026-12-14T07:00:00Z', 1800, null), Date.parse('2026-12-14T07:30:00Z'));
+	assert.equal(
+		courseRunEndedAtMs('2026-12-14T07:00:00Z', 1800, '2026-12-14T07:40:00Z'),
+		Date.parse('2026-12-14T07:40:00Z'),
+	);
+	assert.equal(
+		courseRunEndedAtMs('2026-12-14T07:00:00Z', 1800, '2026-12-14T07:10:00Z'),
+		Date.parse('2026-12-14T07:30:00Z'),
+	);
+	assert.equal(courseRunEndedAtMs('not a date', 1800, null), null);
+});
+
+test('only a scored run drops the pending line', () => {
 	const base = { timing: 'finished' as const, read: true, times: 0, attempts: 0 };
-	const scored = courseTimeStatus({ ...base, scored: courseTimeScored(false, true) });
-	assert.equal(courseTimeLineView(scored, true), null);
-	const waiting = courseTimeStatus({ ...base, scored: courseTimeScored(false, false) });
-	assert.equal(courseTimeLineView(waiting, true)?.state, 'failed');
-	const unknown = courseTimeStatus({ ...base, scored: courseTimeScored(false, null) });
-	assert.equal(courseTimeLineView(unknown, true)?.state, 'failed');
+	assert.equal(courseTimeLineView(courseTimeStatus({ ...base, scored: true })), null);
+	assert.equal(courseTimeLineView(courseTimeStatus({ ...base, scored: false }))?.state, 'pending');
 });
 
-test("the recheck cadence is the phone's", () => {
+test("the recheck cadence and the pending window are the phone's", () => {
 	const dart = readFileSync(
 		new URL('../../../../mobile_android/lib/course_timing_note.dart', import.meta.url),
 		'utf8',
@@ -96,4 +98,7 @@ test("the recheck cadence is the phone's", () => {
 	assert.ok(seconds && cap, 'Could not read the phone recheck constants — renamed?');
 	assert.equal(COURSE_TIME_RECHECK_INTERVAL_MS, Number(seconds[1]) * 1000);
 	assert.equal(COURSE_TIME_RECHECK_CAP, Number(cap[1]));
+	const window = /const Duration kCourseTimePendingWindow = Duration\(hours: (\d+)\);/.exec(dart);
+	assert.ok(window, 'Could not read the phone pending window — renamed?');
+	assert.equal(COURSE_TIME_PENDING_WINDOW_MS, Number(window[1]) * 3_600_000);
 });

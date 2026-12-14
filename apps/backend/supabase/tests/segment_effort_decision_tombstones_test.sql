@@ -112,9 +112,10 @@ select is(
 );
 
 -- ── A different activity on the same course ──
+-- Efforts are written by the server (segment-match, decisions § 2987).
 
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ab700","role":"authenticated"}';
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
 
 -- 6.
 select lives_ok(
@@ -122,7 +123,7 @@ select lives_ok(
      values ('ab7ab7ab-0000-0000-0000-0000000000f4', 'ab7ab7ab-0000-0000-0000-0000000000e1',
              'ab7ab7ab-0000-0000-0000-00000000a004', '00000000-0000-0000-0000-0000000ab700',
              300, '2026-10-15T14:15:00Z') $$,
-  'tombstones: the owner writes an effort from a different activity'
+  'tombstones: the server writes an effort from a different activity'
 );
 
 reset role;
@@ -145,8 +146,8 @@ select is(
 
 -- ── The same activity uploaded again ──
 
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ab700","role":"authenticated"}';
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
 
 -- 9.
 select lives_ok(
@@ -154,7 +155,7 @@ select lives_ok(
      values ('ab7ab7ab-0000-0000-0000-0000000000f5', 'ab7ab7ab-0000-0000-0000-0000000000e1',
              'ab7ab7ab-0000-0000-0000-00000000a005', '00000000-0000-0000-0000-0000000ab700',
              301, '2026-10-15T14:05:20Z') $$,
-  'tombstones: the owner writes the same effort again as ok on a re-uploaded run'
+  'tombstones: the server writes the same effort again as ok on a re-uploaded run'
 );
 
 reset role;

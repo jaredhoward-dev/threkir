@@ -61,10 +61,12 @@ insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, star
 values ('4a0c0000-0000-0000-0000-0000000000e1', '4a0c0000-0000-0000-0000-0000000000c1',
         '4a0c0000-0000-0000-0000-0000000000d1', '4a0c0000-0000-0000-0000-000000000001',
         250, now());
+reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('4a0c0000-0000-0000-0000-0000000000f1', '4a0c0000-0000-0000-0000-0000000000a1',
         '4a0c0000-0000-0000-0000-0000000000d1', '4a0c0000-0000-0000-0000-000000000001',
         250, now());
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"4a0c0000-0000-0000-0000-000000000002"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
@@ -74,10 +76,12 @@ insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, star
 values ('4a0c0000-0000-0000-0000-0000000000e2', '4a0c0000-0000-0000-0000-0000000000c1',
         '4a0c0000-0000-0000-0000-0000000000d2', '4a0c0000-0000-0000-0000-000000000002',
         200, now());
+reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('4a0c0000-0000-0000-0000-0000000000f2', '4a0c0000-0000-0000-0000-0000000000a1',
         '4a0c0000-0000-0000-0000-0000000000d2', '4a0c0000-0000-0000-0000-000000000002',
         200, now());
+set local role authenticated;
 
 -- ── as a logged-out reader of the two public runs ───────────────────────────
 set local role anon;

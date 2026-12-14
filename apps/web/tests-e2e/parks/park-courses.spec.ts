@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
-import { insertRun, deleteRun } from '../fixtures/simulate';
+import { insertRun, deleteRun, scoreRunOnServer } from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
 
@@ -228,14 +228,13 @@ test.describe('park courses', () => {
 					is_public: true,
 					track,
 				});
+				await scoreRunOnServer(runId);
 
 				await page.goto(`/runs/${runId}`);
 				await expect(
 					page.locator(`.efforts a.effort-row[href="/segments/${onPath.segmentId}"]`),
 				).toBeVisible({ timeout: 15_000 });
 
-				// One sweep wrote every match in a single batch, so the on-path
-				// effort being present is the moment the off-path one would be too.
 				const admin = getAdminClient();
 				const on = await readRows(
 					'global_segment_efforts by global_segment_id',

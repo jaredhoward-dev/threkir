@@ -1,6 +1,6 @@
 <script lang="ts">
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
-	import { onMount, untrack } from 'svelte';
+	import { onMount } from 'svelte';
 	import { formatDuration } from '#lib/format/time.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -8,7 +8,6 @@
 		fetchEffortsForRunWithError,
 		computeSegmentEffortsForRun,
 		fetchRoutesIntersectingTrack,
-		computeGlobalSegmentEffortsForRun,
 		fetchGlobalEffortsForRun,
 		type SegmentEffortWithSegment,
 		type GlobalSegmentEffortWithSegment,
@@ -17,7 +16,6 @@
 	import { rankPillClass, rankPillText } from '#lib/segments/effort_rank.ts';
 	import { effortStanding } from '#lib/segments/effort_state.ts';
 	import { distanceInPreferred } from '#lib/format/units.svelte.ts';
-	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { haversineMetres } from '#lib/runs/run_stats.ts';
 	import type { TrackPoint } from '#lib/types.ts';
 
@@ -34,22 +32,13 @@
 		runOwnerId: string;
 		routeId: string | null;
 		track: TrackPoint[];
-		/// Called once the owner's on-view catalogue scoring has ended, with
-		/// the run it ran for and whether the pass held, so a sibling that
-		/// reads the efforts it writes can read again and a failed pass is
-		/// never taken for "nothing matched".
-		onscored?: (runId: string, ok: boolean) => void;
-		/// Bumped by the page to run the scoring again after a failed pass.
-		rescore?: number;
 	}
-	let { runId, runOwnerId, routeId, track, onscored, rescore = 0 }: Props = $props();
+	let { runId, runOwnerId, routeId, track }: Props = $props();
 
 	let efforts = $state<SegmentEffortWithSegment[]>([]);
 	let globalEfforts = $state<GlobalSegmentEffortWithSegment[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
-
-	const isOwner = $derived(runOwnerId === auth.user?.id);
 
 	async function load() {
 		loading = true;
@@ -83,21 +72,6 @@
 				console.warn('segment effort compute failed', e);
 			}
 		}
-		// Catalogue-segment backfill (decisions §232): score the run
-		// against the free-standing global/famous-segment geometries it
-		// matches end-to-end. Owner-only; RLS also gates the write. Its own
-		// step, so a failed route pass above never leaves the page waiting
-		// on a catalogue pass that did not run.
-		if (isOwner) {
-			const scoredRunId = runId;
-			let ok = false;
-			try {
-				ok = (await computeGlobalSegmentEffortsForRun({ run_id: scoredRunId, user_id: runOwnerId, track })).ok;
-			} catch (e) {
-				console.warn('catalogue segment scoring failed', e);
-			}
-			onscored?.(scoredRunId, ok);
-		}
 		try {
 			const [res, globals] = await Promise.all([
 				fetchEffortsForRunWithError(runId),
@@ -117,13 +91,6 @@
 	}
 
 	onMount(load);
-
-	let rescored = untrack(() => rescore);
-	$effect(() => {
-		if (rescore === rescored) return;
-		rescored = rescore;
-		void load();
-	});
 
 	function fmtDist(m: number): string {
 		const { value, unit } = distanceInPreferred(m);

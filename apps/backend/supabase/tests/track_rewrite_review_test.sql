@@ -12,8 +12,8 @@
 --      and re-scoring then clearing the key leaves it held
 --   G  on foot, scored, a hold the review missed           -> the re-score
 --      holds it
---   H  on foot, scored, rewritten: the owner's fallback writer adds a
---      course                                              -> stored held
+--   H  on foot, scored, rewritten: a later server write adds a course
+--                                                          -> stored held
 --   N  on foot, scored: the owner clears track_url, then rewrites
 --                                                          -> under review
 --   C  on foot, never scored, the owner rewrites           -> stays ok
@@ -376,17 +376,19 @@ select isnt(
   'owner clears track_url, then rewrites: the run is marked rewritten after scoring'
 );
 
--- ── The owner's fallback writer on a rewritten run ──
+-- ── A new effort written on a rewritten run ──
+-- Only the server writes efforts (decisions § 2987); the hold applies to
+-- whatever writes one.
 
-set local role authenticated;
-set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000e7001","role":"authenticated"}';
+set local role service_role;
+set local "request.jwt.claims" = '{"role":"service_role"}';
 
 -- 25.
 select lives_ok(
   $$ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
      values ('e7e7e7e7-0000-0000-0000-0000000000e2', 'e7e7e7e7-0000-0000-0000-00000000a0f3',
              '00000000-0000-0000-0000-0000000e7001', 200, '2026-10-27T14:10:00Z') $$,
-  'owner insert of a new effort on a rewritten run is accepted'
+  'a server write of a new effort on a rewritten run is accepted'
 );
 
 reset role;
@@ -398,7 +400,7 @@ select is(
     where run_id = 'e7e7e7e7-0000-0000-0000-00000000a0f3'
       and global_segment_id = 'e7e7e7e7-0000-0000-0000-0000000000e2'),
   'under_review',
-  'owner insert on a rewritten run: the new effort is stored under review'
+  'a new effort on a rewritten run is stored under review'
 );
 
 -- 27.
@@ -409,7 +411,7 @@ select results_eq(
       where e.run_id = 'e7e7e7e7-0000-0000-0000-00000000a0f3'
         and e.global_segment_id = 'e7e7e7e7-0000-0000-0000-0000000000e2' $$,
   $$ values ('ok'::text, 'under_review'::text, null::text) $$,
-  'owner insert on a rewritten run: the hold is logged as a system decision'
+  'a new effort on a rewritten run: the hold is logged as a system decision'
 );
 
 -- ── Notices: only a time that was on a board is said to leave one ──

@@ -1,7 +1,6 @@
 /**
  * The lat/lng extent of a run track, for the catalogue candidate lookup
- * (`global_segments_in_bbox`, decisions § 2392). One implementation for both
- * callers: the web fallback scorer imports it, and the `segment-match` Edge
+ * (`global_segments_in_bbox`, decisions § 2392). The `segment-match` Edge
  * Function runs it from the generated matcher bundle.
  *
  * Measured over LINE positions (`runs/track_line.ts`), the positions the

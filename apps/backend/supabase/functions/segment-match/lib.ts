@@ -133,7 +133,7 @@ function finite(v: unknown): v is number {
 }
 
 /// The stored track as the matcher reads it, or null when any element is not
-/// a point with finite lat and lng. The web scorer times nothing over such a
+/// a point with finite lat and lng. The matcher times nothing over such a
 /// track (a null element throws, a non-numeric coordinate measures NaN), and
 /// null keeps that outcome as a final `unreadable`.
 export function readPoints(raw: unknown): StoredPoint[] | null {
@@ -187,10 +187,10 @@ export function withHeldSegments<T extends { id: string }>(near: readonly T[], h
 
 /// The candidates the matcher may score, each with its geometry built by the
 /// web module's own `globalSegmentGeometry` (polyline, length and the start
-/// and end lines, decisions § 2402), as the web fallback builds it. A park
-/// course's checkpoints are part of its rule, so a course whose list
-/// `parseCourseCheckpoints` cannot read is left out — scored by neither side, and so not a candidate whose effort the
-/// write may remove.
+/// and end lines, decisions § 2402). A park course's checkpoints are part of
+/// its rule, so a course whose list `parseCourseCheckpoints` cannot read is
+/// left out — not scored, and so not a candidate whose effort the write may
+/// remove.
 export function scorableGeometries(
   candidates: readonly CandidateRow[],
   checkpointRows: readonly CheckpointRow[],
@@ -369,7 +369,7 @@ export async function scoreRun(
     }
   }
 
-  // The same extent the web fallback asks with (segments/track_extent.ts).
+  // The web module's extent (segments/track_extent.ts), from the bundle.
   const extent = trackExtent(points);
   if (!extent) return none('unreadable');
 
@@ -390,16 +390,16 @@ export async function scoreRun(
 
   const checkpointRows: CheckpointRow[] = [];
   if (rows.length > 0) {
-    // Chunked like the web read (queryChunked): up to CANDIDATE_LIMIT ids is
-    // past the in-filter bound, where a gateway can answer an empty match.
+    // Chunked: up to CANDIDATE_LIMIT ids is past the in-filter bound, where a
+    // gateway can answer an empty match.
     const ids = rows.map((r) => r.id);
     for (let i = 0; i < ids.length; i += IN_FILTER_CHUNK) {
       const { data: cps, error: cpErr } = await client
         .from('park_courses')
         .select('id, global_segment_id, checkpoints')
         .in('global_segment_id', ids.slice(i, i + IN_FILTER_CHUNK));
-      // Fail closed, as the web scorer does: without the checkpoints a course
-      // would time a run that cut it.
+      // Fail closed: without the checkpoints a course would time a run that
+      // cut it.
       if (cpErr) throw new Error(`checkpoint read failed (${cpErr.code ?? 'unknown'})`);
       checkpointRows.push(...((cps ?? []) as CheckpointRow[]));
     }

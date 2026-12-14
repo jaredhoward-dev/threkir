@@ -88,9 +88,11 @@ values ('88888888-8888-8888-8888-88888888ac02', '00000000-0000-0000-0000-0000000
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-77777777ac01', '88888888-8888-8888-8888-88888888ac02',
         '00000000-0000-0000-0000-0000000ac002', 100, now() - interval '3 hours');
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a9a9a9a9-0000-0000-0000-0000000000c1', '88888888-8888-8888-8888-88888888ac02',
         '00000000-0000-0000-0000-0000000ac002', 100, now() - interval '3 hours');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ac003"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
@@ -99,9 +101,11 @@ values ('88888888-8888-8888-8888-88888888ac03', '00000000-0000-0000-0000-0000000
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-77777777ac01', '88888888-8888-8888-8888-88888888ac03',
         '00000000-0000-0000-0000-0000000ac003', 110, now() - interval '2 hours');
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a9a9a9a9-0000-0000-0000-0000000000c1', '88888888-8888-8888-8888-88888888ac03',
         '00000000-0000-0000-0000-0000000ac003', 110, now() - interval '2 hours');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ac004"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
@@ -110,9 +114,11 @@ values ('88888888-8888-8888-8888-88888888ac04', '00000000-0000-0000-0000-0000000
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-77777777ac01', '88888888-8888-8888-8888-88888888ac04',
         '00000000-0000-0000-0000-0000000ac004', 120, now() - interval '1 hour');
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a9a9a9a9-0000-0000-0000-0000000000c1', '88888888-8888-8888-8888-88888888ac04',
         '00000000-0000-0000-0000-0000000ac004', 120, now() - interval '1 hour');
+set local role authenticated;
 
 -- ── Cohort reads as the route owner, who holds no effort of their own ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ac001"}';

@@ -363,7 +363,7 @@ Issue #1455, decisions § 2624. Every recorder stores the platform's own word on
 
 The phone keeps it through the watch ingest (`runFromWatchPayload`), the local store (`Waypoint.toJson`), the upload codec (`ApiClient`), the heart-rate strip and every `Waypoint` copy helper. It is not a distance input and nothing that draws the line reads it.
 
-`segment-match` (and the web fallback writer) refuses a catalogue effort as `mocked_location` when any stored fix carrying the flag lies from the last timed fix at or before the effort's start to the first at or after its end, off-track fixes included, through the physics check's own path (`globalSegmentEffortPhysicsRefusal`, [park_courses.md § The physics check](park_courses.md)). A mocked fix elsewhere on the run costs nothing. The flag is an honest device's signal, not tamper evidence: a spoofer who edits the track file can drop the key, which is what the attestation tier in #1455 Phase 3 is for.
+`segment-match`, the only writer of catalogue efforts (decisions § 2987), refuses one as `mocked_location` when any stored fix carrying the flag lies from the last timed fix at or before the effort's start to the first at or after its end, off-track fixes included, through the physics check's own path (`globalSegmentEffortPhysicsRefusal`, [park_courses.md § The physics check](park_courses.md)). A mocked fix elsewhere on the run costs nothing. The flag is an honest device's signal, not tamper evidence: a spoofer who edits the track file can drop the key, which is what the attestation tier in #1455 Phase 3 is for.
 
 ### Location outside the recorder
 
