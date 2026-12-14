@@ -1807,6 +1807,9 @@ class _HomeScreenState extends State<HomeScreen>
                   selectedIndex: _railIndexFor(index),
                   onDestinationSelected: (i) => _goToPage(_railPages[i]),
                   labelType: NavigationRailLabelType.all,
+                  // A large phone in landscape is a rail 412 dp tall, which
+                  // the destinations outgrow at 2x text.
+                  scrollable: true,
                   leading: Padding(
                     padding: const EdgeInsets.only(top: 8, bottom: 24),
                     child: _logFab(anchored: true),

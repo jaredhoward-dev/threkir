@@ -6271,6 +6271,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (!hasUtilityColumn) _utilityColumnHeight = 0;
     if (isCountdown) _topOverlayBottom = 0;
     final stackLift = hasUtilityColumn ? _utilityColumnHeight : 0.0;
+    // The shell leaves the status bar over the map, so it is the top overlay
+    // when the band draws nothing.
+    final mapTop = math.max(
+        _topOverlayBottom, MediaQuery.paddingOf(context).top);
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
@@ -6306,7 +6310,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               // discard the start.
               controlStack: !isCountdown,
               controlStackLift: stackLift,
-              controlStackTop: _topOverlayBottom,
+              controlStackTop: mapTop,
             ),
           ),
         ),
@@ -6624,11 +6628,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // Top banner is rendered via the Overlay-based `showTopBanner`
         // helper (lib/widgets/top_banner.dart) — no inline pill needed
         // in the recording Stack.
+        // Bounded so a short page (a phone in landscape) keeps one row of
+        // the map's controls above the panel; the stats scroll instead.
         Positioned(
           left: 0,
           right: 0,
           bottom: 0,
-          child: _LaidOutSizeReporter(
+          top: LiveRunMap.controlStackRoom(
+              MediaQuery.paddingOf(context).top),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: _LaidOutSizeReporter(
             onSize: _onStatsOverlaySized,
             child: CollapsiblePanel(
               // The collapsed bar only shows elapsed time; listen to the
@@ -6689,6 +6699,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
+          ),
           ),
         ),
         ],
@@ -7186,6 +7197,13 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // When the panel is bounded the stats scroll and the controls stay.
+          Flexible(
+            child: SingleChildScrollView(
+              key: const Key('liveStatsScroll'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
           _clock(context, theme, l10n),
           const SizedBox(height: _gap),
           // semantics-children: the stat values on the page stay readable under the pager
@@ -7219,6 +7237,10 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
                   ),
                   const SizedBox(height: _tightGap),
                   ExcludeSemantics(child: _dots(theme, page, pages.length)),
+                ],
+              ),
+            ),
+          ),
                 ],
               ),
             ),
