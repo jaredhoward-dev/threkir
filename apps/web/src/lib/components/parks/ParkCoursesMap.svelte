@@ -32,7 +32,7 @@
 	import { boundsOf } from '#lib/parks/course_preview.ts';
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
 	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
-	import { FramedView } from '#lib/routes/map_whole_view.ts';
+	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -301,11 +301,8 @@
 		map.easeTo({ center: at, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: reducedMotion ? 0 : 600 });
 	}
 
-	function zoomBy(delta: 1 | -1) {
-		if (!map) return;
-		view.readerMoved();
-		if (delta > 0) map.zoomIn();
-		else map.zoomOut();
+	function zoomBy(delta: 1 | -1, press: MouseEvent) {
+		if (map) zoomStep(map, delta, press);
 	}
 
 	$effect(() => {

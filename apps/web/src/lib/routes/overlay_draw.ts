@@ -41,7 +41,7 @@ export class OverlayDrawState {
 		this.#onStyle = false;
 	}
 
-	/// The reader dragged, pinched or wheeled the map: from here on a track
+	/// The reader dragged, pinched, wheeled or pressed a zoom button: from here on a track
 	/// that lands later is drawn where the camera is, never framed again
 	/// (the every-map baseline in explore_map.md).
 	readerMoved(): void {

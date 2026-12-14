@@ -30,6 +30,7 @@
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
 	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
 	import { OverlayDrawState, type OverlayStep } from '#lib/routes/overlay_draw.ts';
+	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 	import { minMax } from '#lib/util/min_max.ts';
 	import type { CourseJumpTarget } from '#lib/parks/course_jump.ts';
@@ -1379,7 +1380,7 @@
 			{#if courseJump}
 				<MapControlStack
 					idPrefix="run-map"
-					onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())}
+					onzoom={(d, press) => map && zoomStep(map, d, press)}
 					onlocate={whereIAm ? () => void showWhereIAm() : undefined}
 					{locating}
 				/>

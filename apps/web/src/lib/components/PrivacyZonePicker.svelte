@@ -2,6 +2,7 @@
 	import type * as GeoJSON from 'geojson';
 	import { onMount, onDestroy } from 'svelte';
 	import maplibregl from '#lib/routes/maplibre.ts';
+	import { zoomStep } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
@@ -202,7 +203,7 @@
 	{#if mapConsented}
 		<div class="map-frame">
 			<div class="map" bind:this={mapEl}></div>
-			<MapControlStack idPrefix="privacy-zone" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} onlocate={useCurrentLocation} locating={geoBusy} />
+			<MapControlStack idPrefix="privacy-zone" onzoom={(d, press) => map && zoomStep(map, d, press)} onlocate={useCurrentLocation} locating={geoBusy} />
 		</div>
 	{:else}
 		<!--
