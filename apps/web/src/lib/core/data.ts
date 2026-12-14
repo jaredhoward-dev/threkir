@@ -7350,6 +7350,7 @@ export async function createTrainingPlan(input: {
 			phase: w.phase,
 			target_volume_m: w.target_volume_m,
 			notes: w.notes ?? null,
+			advice: w.advice ?? null,
 			workouts: w.workouts.map((wo) => ({
 				scheduled_date: wo.scheduled_date,
 				kind: wo.kind,

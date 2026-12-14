@@ -44,6 +44,7 @@ const _sourceWeek = PlanWeekRow(
   phase: 'base',
   targetVolumeM: 48000,
   notes: 'ease in',
+  advice: 'step_back',
 );
 
 final _sourceWorkout = PlanWorkoutRow(
@@ -137,7 +138,7 @@ void main() {
     }
   });
 
-  test('a published week keeps its phase, volume and notes under the new plan id', () {
+  test('a published week keeps its phase, volume, notes and advice under the new plan id', () {
     expect(planWeekCopyRows([_sourceWeek], 'new-plan'), [
       {
         'plan_id': 'new-plan',
@@ -145,6 +146,7 @@ void main() {
         'phase': 'base',
         'target_volume_m': 48000.0,
         'notes': 'ease in',
+        'advice': 'step_back',
       },
     ]);
   });

@@ -900,6 +900,13 @@ export const PAIRS = [
 		],
 	},
 	{
+		tableColumn: 'plan_weeks.advice',
+		clients: [
+			{ file: 'apps/web/src/lib/training/training.ts', decl: 'PLAN_WEEK_ADVICE', shape: 'strings' },
+			{ file: 'apps/mobile_android/lib/training.dart', decl: 'planWeekAdvice', shape: 'strings' },
+		],
+	},
+	{
 		tableColumn: 'plan_workouts.race_priority',
 		clients: [
 			{ file: 'apps/web/src/lib/training/plan_races.ts', decl: 'RACE_PRIORITIES', shape: 'strings' },
