@@ -47,6 +47,15 @@ SECURITY DEFINER, authenticated only. In one transaction: refuse unless the flag
 
 `private.feature_flags` row `clubless_group_runs`, default off (a missing row is off), read by `public.clubless_group_runs_enabled()`; `prod_config.json` holds it `false`; `seed.sql` turns it on locally and in CI. While off: the posting RPC refuses, the posting entry points are hidden, and discovery leaves host runs out. A run already posted stays reachable by its link.
 
+### Before the flag goes on
+
+The code is on `main` behind the flag; these are deploy-time sign-offs (CLAUDE.md § Compliance sign-offs gate prod, not code), recorded on #1097 before `clubless_group_runs` is set `true` in `prod_config.json`:
+
+- [ ] Owner, as controller, approves the public meeting point: the poster's tick ("This is a public place, not a home") is the only check that a pin is not a home, and a pinned run is readable by anyone, signed out included ([dpia.md § Posted group runs](../compliance/dpia.md#posted-group-runs-issue-1623)).
+- [ ] The report and hide path works end to end in production: a report reaches `/admin/reports`, Hide removes the run from every discovery read, Unhide restores it.
+- [ ] Decide on blocking: discovery reads (`happening_near`, `public_events_in_bbox`, `search_public_events`) do not check blocks today, so a runner someone has blocked still shows that person their posted runs, as a public club event would. Either accept it for a public listing or add the block check before the flag goes on.
+- [ ] Turning the flag off again stops new posts and hides runs from discovery, but a run already posted stays reachable by its link and its pin stays public until it is hidden or deleted; the ops runbook says so.
+
 ## Where a host club must not appear (the leak inventory)
 
 Every reader that lists, searches, counts, suggests or picks **clubs** adds `kind = 'club'`. Every reader that lists **events** keeps host runs, but labels them as hosted by a person and links to the event, never to a club page.
