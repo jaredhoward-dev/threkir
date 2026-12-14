@@ -6444,6 +6444,36 @@ class ApiClient {
     ];
   }
 
+  /// The signed-in runner's fastest standing time on each of [segmentIds],
+  /// in seconds, keyed by segment id; a segment they have no time on has no
+  /// entry. The times that stand are the `ok` ones, as the recap counts
+  /// (decisions § 2626). For the Look around map's nearby courses (#1630).
+  /// Empty when signed out; throws on a failed read.
+  Future<Map<String, double>> fetchMyGlobalSegmentBests(
+      List<String> segmentIds) async {
+    final uid = _client.auth.currentUser?.id;
+    if (uid == null || segmentIds.isEmpty) return const {};
+    final rows = await _walk(
+      _effortIdOrder,
+      () => _client
+          .from(GlobalSegmentEffortRow.table)
+          .select(
+              '${GlobalSegmentEffortRow.colId}, ${GlobalSegmentEffortRow.colGlobalSegmentId}, ${GlobalSegmentEffortRow.colTimeSeconds}')
+          .eq(GlobalSegmentEffortRow.colUserId, uid)
+          .eq(GlobalSegmentEffortRow.colState, 'ok')
+          .inFilter(GlobalSegmentEffortRow.colGlobalSegmentId, segmentIds),
+    );
+    final best = <String, double>{};
+    for (final r in rows) {
+      final id = r[GlobalSegmentEffortRow.colGlobalSegmentId];
+      final t = r[GlobalSegmentEffortRow.colTimeSeconds];
+      if (id is! String || t is! num || t <= 0) continue;
+      final prev = best[id];
+      if (prev == null || t < prev) best[id] = t.toDouble();
+    }
+    return best;
+  }
+
   /// A park's courses with their catalogue segment, by slug. A course whose
   /// segment was pulled is dropped (RLS hides the segment). Walked by keyset
   /// like [fetchAllParkCourses]. Throws on a failed read.
