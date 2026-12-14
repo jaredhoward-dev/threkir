@@ -238,3 +238,9 @@ test('every map control stack zooms through zoomStep, never a bare zoomIn()', ()
 		assert.doesNotMatch(code, /\.zoom(In|Out)\(\)/, `${path}: a bare zoom step carries no originalEvent, so the latch misses it`);
 	}
 });
+
+test('the course lines editor does not count a zoom button press as finding its place', () => {
+	const src = readFileSync(fileURLToPath(new URL('../components/CourseLinesMap.svelte', import.meta.url)), 'utf8');
+	const latch = src.match(/map\.on\('moveend'[\s\S]*?located = true;/)?.[0] ?? '';
+	assert.match(latch, /originalEvent\.type !== 'click'/, 'a button zoom keeps the 0,0 centre, so it must not set located (#1358)');
+});

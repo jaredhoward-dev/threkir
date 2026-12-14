@@ -195,7 +195,8 @@
 		});
 		located = first !== null;
 		map.on('moveend', (e) => {
-			if (e.originalEvent) located = true;
+			// A zoom button zooms about the centre, so a map that opened at 0,0 is still at 0,0 (#1358).
+			if (e.originalEvent && e.originalEvent.type !== 'click') located = true;
 		});
 		lockNorthUp(map);
 		map.addControl(wholeView, 'top-right');
