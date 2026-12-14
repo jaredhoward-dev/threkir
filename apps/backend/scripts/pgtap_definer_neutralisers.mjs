@@ -759,7 +759,7 @@ $neutralised$;`,
   [
     'search_clubs',
     {
-      why: 'drops `is_public = true and shadow_hidden = false`; keeps the name / location / radius match, which is the search the caller asked for',
+      why: "drops `is_public = true`, `shadow_hidden = false` and `kind = 'club'` (a posted run's host club stays out of search); keeps the name / location / radius match, which is the search the caller asked for",
       sql: `create or replace function public.search_clubs(
    p_query text default null::text,
    p_center_lng double precision default null::double precision,
@@ -778,7 +778,7 @@ as $neutralised$
          c.location_label, c.is_public, c.created_at, c.updated_at, c.join_policy,
          null::text, c.location_point, c.member_count, c.is_verified,
          c.requires_activity_waiver, c.website_url, c.instagram_url, c.strava_url,
-         c.facebook_url, c.shadow_hidden, c.strava_club_id
+         c.facebook_url, c.shadow_hidden, c.strava_club_id, c.kind
   from clubs c, center
   where (
       p_query is null
@@ -1311,6 +1311,329 @@ $neutralised$;`,
     },
   ],
   [
+    'clubs_in_bbox',
+    {
+      why: "drops `is_public = true`, `shadow_hidden = false` and `kind = 'club'` (a posted run's host club stays off the map); keeps the box, the located-club requirement and the limit, which are what the caller asked for",
+      sql: `create or replace function public.clubs_in_bbox(
+  p_min_lng double precision,
+  p_min_lat double precision,
+  p_max_lng double precision,
+  p_max_lat double precision,
+  p_limit integer default 100
+)
+returns table (
+  id uuid,
+  name text,
+  slug text,
+  avatar_url text,
+  location_label text,
+  member_count integer,
+  lng double precision,
+  lat double precision,
+  is_verified boolean
+)
+language sql
+stable
+parallel safe
+security definer
+set search_path = public, extensions
+as $neutralised$
+  with bbox as (
+    select ST_MakeEnvelope(p_min_lng, p_min_lat, p_max_lng, p_max_lat, 4326) as g
+  )
+  select
+    c.id,
+    c.name,
+    c.slug,
+    c.avatar_url,
+    c.location_label,
+    c.member_count,
+    ST_X(c.location_point::geometry) as lng,
+    ST_Y(c.location_point::geometry) as lat,
+    c.is_verified
+  from clubs c, bbox
+  where ${mine('c')}
+    and c.location_point is not null
+    and c.location_point::geometry && bbox.g
+  order by c.is_verified desc, c.member_count desc, c.created_at desc, c.id
+  limit p_limit;
+$neutralised$;`,
+      subject: 'clubs c',
+      witness: {
+        setup: `update clubs set shadow_hidden = true where id = (select id from clubs where kind = 'club' and is_public and location_point is not null order by id limit 1);`,
+        probe: `select count(*) from clubs_in_bbox(
+                  (select ST_X(location_point::geometry) - 0.01 from clubs where shadow_hidden order by id limit 1),
+                  (select ST_Y(location_point::geometry) - 0.01 from clubs where shadow_hidden order by id limit 1),
+                  (select ST_X(location_point::geometry) + 0.01 from clubs where shadow_hidden order by id limit 1),
+                  (select ST_Y(location_point::geometry) + 0.01 from clubs where shadow_hidden order by id limit 1),
+                  1000)
+                 where id = (select id from clubs where shadow_hidden order by id limit 1);`,
+      },
+    },
+  ],
+  [
+    'happening_near',
+    {
+      why: "drops the events arm's visibility: `e.is_public = true`, the club's `is_public` and `shadow_hidden`, and the host-club gate (`kind = 'club'` or the posted-runs flag); keeps the distance, the next-occurrence window and the caps, which are what the caller asked for. The club, race, course and route arms are unchanged",
+      sql: `create or replace function public.happening_near(
+  p_lat double precision,
+  p_lng double precision,
+  p_radius_m double precision default null
+)
+returns table (
+  kind text,
+  id uuid,
+  name text,
+  lat double precision,
+  lng double precision,
+  distance_m double precision,
+  starts_at timestamptz,
+  details jsonb,
+  search_radius_m double precision,
+  widened boolean,
+  fallback boolean
+)
+language sql
+stable
+security definer
+set search_path = public, extensions
+as $neutralised$
+  with cfg as (
+    select
+      50000::double precision  as default_radius_m,
+      200000::double precision as widened_radius_m,
+      5  as cap_per_kind,
+      20 as cap_total
+  ),
+  here as (
+    select
+      ST_SetSRID(ST_MakePoint(p_lng, p_lat), 4326)::geography as g,
+      least(greatest(coalesce(p_radius_m, cfg.default_radius_m), 1000), cfg.widened_radius_m) as asked_m,
+      cfg.widened_radius_m,
+      cfg.cap_per_kind,
+      cfg.cap_total
+    from cfg
+  ),
+  ev as (
+    select
+      1 as kind_rank,
+      'event'::text as kind,
+      e.id,
+      e.title as name,
+      c.location_point as pt,
+      ST_Distance(c.location_point, here.g) as distance_m,
+      nx.starts_at,
+      jsonb_build_object(
+        'club_id', c.id,
+        'club_name', c.name,
+        'club_slug', c.slug,
+        'category', e.category,
+        'discipline', e.discipline,
+        'recurrence_freq', e.recurrence_freq,
+        'timezone', e.timezone,
+        'duration_min', e.duration_min,
+        'host_run', c.kind = 'host'
+      ) as details
+    from events e
+    join clubs c
+      on c.id = e.club_id
+     and c.location_point is not null
+    cross join here
+    cross join lateral (
+      select case
+        when e.recurrence_freq is null then e.starts_at
+        else (select min(t) from private.event_occurrences(e.id, now(), now() + interval '35 days') as t)
+      end as starts_at
+    ) nx
+    where ${mine('e')}
+      and ST_DWithin(c.location_point, here.g, here.widened_radius_m)
+      and nx.starts_at is not null
+      and nx.starts_at >= now()
+    order by ST_Distance(c.location_point, here.g), nx.starts_at, e.id
+    limit (select cap_per_kind from cfg)
+  ),
+  cl as (
+    select
+      2 as kind_rank,
+      'club'::text as kind,
+      c.id,
+      c.name,
+      c.location_point as pt,
+      ST_Distance(c.location_point, here.g) as distance_m,
+      null::timestamptz as starts_at,
+      jsonb_build_object(
+        'slug', c.slug,
+        'avatar_url', c.avatar_url,
+        'location_label', c.location_label,
+        'member_count', c.member_count,
+        'is_verified', c.is_verified
+      ) as details
+    from clubs c
+    cross join here
+    where c.is_public = true
+      and c.shadow_hidden = false
+      and c.kind = 'club'
+      and c.location_point is not null
+      and ST_DWithin(c.location_point, here.g, here.widened_radius_m)
+    order by ST_Distance(c.location_point, here.g), c.id
+    limit (select cap_per_kind from cfg)
+  ),
+  ra as (
+    select
+      3 as kind_rank,
+      'race'::text as kind,
+      l.id,
+      l.name,
+      coalesce(cr.start_point, l.location_point) as pt,
+      ST_Distance(coalesce(cr.start_point, l.location_point), here.g) as distance_m,
+      (l.race_date::timestamp at time zone 'UTC') as starts_at,
+      jsonb_build_object(
+        'race_date', l.race_date,
+        'distance_m', l.distance_m,
+        'location_label', l.location_label,
+        'has_course', cr.id is not null
+      ) as details
+    from race_listings l
+    left join public_routes pr on pr.id = l.route_id
+    left join routes cr on cr.id = pr.id
+    cross join here
+    where l.is_verified = true
+      and l.race_date >= current_date
+      and l.race_date <= current_date + 183
+      and coalesce(cr.start_point, l.location_point) is not null
+      and ST_DWithin(coalesce(cr.start_point, l.location_point), here.g, here.widened_radius_m)
+    order by ST_Distance(coalesce(cr.start_point, l.location_point), here.g), l.race_date, l.id
+    limit (select cap_per_kind from cfg)
+  ),
+  pc as (
+    select
+      4 as kind_rank,
+      'park_course'::text as kind,
+      k.id,
+      gs.name,
+      coalesce(r.start_point, ST_SetSRID(ST_MakePoint(p.centroid_lng, p.centroid_lat), 4326)::geography) as pt,
+      ST_Distance(
+        coalesce(r.start_point, ST_SetSRID(ST_MakePoint(p.centroid_lng, p.centroid_lat), 4326)::geography),
+        here.g
+      ) as distance_m,
+      null::timestamptz as starts_at,
+      jsonb_build_object(
+        'park_id', p.id,
+        'park_name', p.name,
+        'park_slug', p.slug,
+        'park_region_code', p.region_code,
+        'course_slug', k.slug,
+        'course_shape', k.course_shape,
+        'status', k.status,
+        'difficulty', k.difficulty,
+        'distance_m', gs.distance_m
+      ) as details
+    from park_courses k
+    join parks p on p.id = k.park_id and p.is_active = true
+    join global_segments gs on gs.id = k.global_segment_id
+    left join routes r on r.id = k.route_id
+    cross join here
+    where k.status <> 'closed'
+      and ST_DWithin(
+        coalesce(r.start_point, ST_SetSRID(ST_MakePoint(p.centroid_lng, p.centroid_lat), 4326)::geography),
+        here.g, here.widened_radius_m
+      )
+    order by ST_Distance(
+        coalesce(r.start_point, ST_SetSRID(ST_MakePoint(p.centroid_lng, p.centroid_lat), 4326)::geography),
+        here.g
+      ), k.id
+    limit (select cap_per_kind from cfg)
+  ),
+  rt as (
+    select
+      5 as kind_rank,
+      'route'::text as kind,
+      r.id,
+      r.name,
+      r.start_point as pt,
+      ST_Distance(r.start_point, here.g) as distance_m,
+      null::timestamptz as starts_at,
+      jsonb_build_object(
+        'slug', pr.slug,
+        'distance_m', pr.distance_m,
+        'elevation_m', pr.elevation_m,
+        'surface', pr.surface,
+        'run_count', pr.run_count,
+        'is_featured', pr.is_featured,
+        'is_official', pr.is_official
+      ) as details
+    from public_routes pr
+    join routes r on r.id = pr.id
+    cross join here
+    where r.start_point is not null
+      and r.followers_only = false
+      and (pr.is_featured = true or pr.is_official = true or coalesce(pr.run_count, 0) > 0)
+      and ST_DWithin(r.start_point, here.g, here.widened_radius_m)
+    order by ST_Distance(r.start_point, here.g), r.id
+    limit (select cap_per_kind from cfg)
+  ),
+  cand as (
+    select * from ev
+    union all select * from cl
+    union all select * from ra
+    union all select * from pc
+    union all select * from rt
+  ),
+  pick as (
+    select
+      case when exists (select 1 from cand, here where cand.distance_m <= here.asked_m)
+           then here.asked_m else here.widened_radius_m end as radius_m,
+      not exists (select 1 from cand, here where cand.distance_m <= here.asked_m) as widened
+    from here
+  ),
+  chosen as (
+    select cand.*
+    from cand, pick
+    where cand.distance_m <= pick.radius_m
+    order by cand.kind_rank, cand.distance_m, cand.id
+    limit (select cap_total from cfg)
+  )
+  select x.kind, x.id, x.name, x.lat, x.lng, x.distance_m, x.starts_at, x.details,
+         x.search_radius_m, x.widened, x.fallback
+  from (
+    select
+      chosen.kind_rank,
+      chosen.kind,
+      chosen.id,
+      chosen.name,
+      ST_Y(chosen.pt::geometry) as lat,
+      ST_X(chosen.pt::geometry) as lng,
+      chosen.distance_m,
+      chosen.starts_at,
+      chosen.details,
+      pick.radius_m as search_radius_m,
+      pick.widened,
+      false as fallback
+    from chosen, pick
+    union all
+    select
+      99, 'fallback'::text, null, null, null, null, null, null, '{}'::jsonb,
+      here.widened_radius_m, here.asked_m < here.widened_radius_m, true
+    from here
+    where not exists (select 1 from chosen)
+  ) x
+  order by x.kind_rank, x.distance_m, x.id;
+$neutralised$;`,
+      subject: 'events e',
+      witness: {
+        setup: `update events set is_public = false
+                 where id = (select h.id from clubs c
+                   cross join lateral happening_near(ST_Y(c.location_point::geometry), ST_X(c.location_point::geometry)) h
+                   where c.location_point is not null and c.kind = 'club' and h.kind = 'event'
+                   order by c.id, h.id limit 1);`,
+        probe: `select count(*) from happening_near(
+                  (select ST_Y(c.location_point::geometry) from events e join clubs c on c.id = e.club_id where e.id = (select id from events where not is_public order by id limit 1)),
+                  (select ST_X(c.location_point::geometry) from events e join clubs c on c.id = e.club_id where e.id = (select id from events where not is_public order by id limit 1)))
+                 where id = (select id from events where not is_public order by id limit 1);`,
+      },
+    },
+  ],
+  [
     'search_public_events',
     {
       why: "drops `e.is_public = true` and the `clubs.is_public = true` join term — the two predicates that keep a members-only event and a private club's event out of discovery. Every other filter is the search the caller typed and stays, so an assertion about one of THOSE cannot be killed by this replacement",
@@ -1324,7 +1647,8 @@ $neutralised$;`,
  returns table(id uuid, club_id uuid, club_name text, club_slug text, title text,
                category text, discipline text, starts_at timestamptz, timezone text,
                duration_min integer, recurrence_freq text, recurrence_byday text[],
-               capacity integer, price_cents integer, currency text, distance_m double precision)
+               capacity integer, price_cents integer, currency text, distance_m double precision,
+               host_run boolean)
  language sql stable set search_path to 'public', 'extensions'
 as $neutralised$
   with center as (
@@ -1337,9 +1661,11 @@ as $neutralised$
          e.starts_at, e.timezone, e.duration_min, e.recurrence_freq, e.recurrence_byday,
          e.capacity, pr.price_cents, pr.currency,
          case when center.pt is not null and c.location_point is not null
-           then ST_Distance(c.location_point, center.pt) else null end
+           then ST_Distance(c.location_point, center.pt) else null end,
+         c.kind = 'host'
   from events e
   join clubs c on c.id = e.club_id
+   and (c.kind = 'club' or private.clubless_group_runs_enabled())
   cross join center
   left join lateral (
     select min(price_cents) as price_cents,
