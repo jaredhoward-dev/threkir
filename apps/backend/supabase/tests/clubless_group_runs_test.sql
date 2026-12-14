@@ -118,7 +118,7 @@ select results_eq(
             e.distance_m, e.pace_target_sec, e.author_id::text
        from events e where e.id = (select id from cgr where k = 'run') $$,
   $$ values ('run'::text, true, 'weekly'::text, array['SA']::text[], 'America/New_York'::text, 'Pier steps'::text,
-             8000.00::numeric(10,2), 330, 'c1e55000-0000-0000-0000-000000000001'::text) $$,
+             8000.00::numeric(10,2), 330.00::numeric(12,2), 'c1e55000-0000-0000-0000-000000000001'::text) $$,
   'the run is a public weekly Saturday run event authored by the host');
 select ok(
   (select starts_at > now() and starts_at <= now() + interval '7 days'

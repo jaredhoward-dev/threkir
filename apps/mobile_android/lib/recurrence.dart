@@ -130,6 +130,18 @@ int _wallToInstant(_Zone zone, int wall) {
   return best ?? wall - before;
 }
 
+/// The instant the wall clock [wall] (its UTC fields) names in [zone], by the
+/// rule series expansion stamps occurrences with: a time a spring-forward gap
+/// skips moves forward by the gap, one a fall-back overlap repeats takes the
+/// earlier instant (RFC 5545 § 3.3.5, as web's `instantForWallClock` and the
+/// SQL's `at time zone`). A [zone] the tz database does not know reads in the
+/// device's zone, as [wallTimeInZoneOrLocal] does.
+DateTime instantForWallInZoneOrLocal(DateTime wall, String? zone) =>
+    DateTime.fromMillisecondsSinceEpoch(
+        _wallToInstant(_eventZone(_isNamedZone(zone) ? zone : null),
+            wall.millisecondsSinceEpoch),
+        isUtc: true);
+
 int _isoDow(int day) => (day + 3) % 7 + 1;
 
 class EventRecurrence {

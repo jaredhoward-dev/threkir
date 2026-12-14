@@ -152,7 +152,7 @@ class _EventSocial extends SocialService {
   List<AttendeeView> attendees;
   String? viewerRsvp;
   Set<DateTime> cancelled;
-  int? paceTargetSec;
+  double? paceTargetSec;
   int rsvpCalls = 0;
   int clearCalls = 0;
   String? lastRsvpStatus;

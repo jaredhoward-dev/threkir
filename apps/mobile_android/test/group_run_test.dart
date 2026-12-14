@@ -94,13 +94,34 @@ void main() {
   test('groupRunPaceSecPerKm — stores seconds per kilometre whatever the reader unit', () {
     expect(groupRunPaceSecPerKm('6', '0', 'km'), 360);
     expect(groupRunPaceSecPerKm('5', '30', 'km'), 330);
-    expect(groupRunPaceSecPerKm('9', '39', 'mi'),
-        (579 * (1000 / 1609.344)).roundToDouble());
+    expect(groupRunPaceSecPerKm('9', '39', 'mi'), 359.77);
     expect(groupRunPaceSecPerKm(null, null, 'km'), isNull);
     expect(groupRunPaceSecPerKm('6', null, 'km'), 360);
     expect(groupRunPaceSecPerKm('6', '75', 'km')!.isNaN, isTrue);
     expect(groupRunPaceSecPerKm('0', '0', 'km')!.isNaN, isTrue);
     expect(groupRunPaceSecPerKm('5.5', '0', 'km')!.isNaN, isTrue);
+  });
+
+  test('groupRunFieldsFrom — an edit opens with the stored distance and pace in the reader unit', () {
+    expect(groupRunFieldsFrom(5000, 360, 'km'),
+        (distance: '5', paceMin: '6', paceSec: '0'));
+    expect(groupRunFieldsFrom(4989, 300, 'mi'),
+        (distance: '3.1', paceMin: '8', paceSec: '3'));
+    expect(groupRunFieldsFrom(10000, null, 'mi'),
+        (distance: '6.21', paceMin: null, paceSec: null));
+    expect(groupRunFieldsFrom(null, null, 'km'),
+        (distance: null, paceMin: null, paceSec: null));
+    expect(groupRunFieldsFrom(null, 0, 'km'),
+        (distance: null, paceMin: null, paceSec: null));
+  });
+
+  test('groupRunPaceSecPerKm — a pace typed per mile reads back as typed', () {
+    expect(groupRunPaceSecPerKm('9', '0', 'mi'), 335.54);
+    expect(groupRunFieldsFrom(null, groupRunPaceSecPerKm('9', '0', 'mi'), 'mi'),
+        (distance: null, paceMin: '9', paceSec: '0'));
+    expect(groupRunPaceSecPerKm('8', '2', 'mi'), 299.5);
+    expect(groupRunFieldsFrom(null, groupRunPaceSecPerKm('8', '2', 'mi'), 'mi'),
+        (distance: null, paceMin: '8', paceSec: '2'));
   });
 
   test('groupRunProblems — a complete draft has none', () {
@@ -181,6 +202,26 @@ void main() {
             .toUtc()
             .toIso8601String(),
         '2026-12-16T04:00:00.000Z');
+  });
+
+  test('nextGroupRunStart — a time the spring-forward gap skips moves forward by the gap', () {
+    // 2026-03-08 02:30 never happens in New York: clocks go 01:59 EST to 03:00 EDT.
+    final now = DateTime.utc(2026, 3, 7, 12);
+    expect(
+        nextGroupRunStart('SU', '02:30', 'America/New_York', now: now)
+            .toUtc()
+            .toIso8601String(),
+        '2026-03-08T07:30:00.000Z');
+  });
+
+  test('nextGroupRunStart — a time the fall-back overlap repeats takes the earlier instant', () {
+    // 2026-11-01 01:30 happens twice in New York: 05:30Z (EDT), then 06:30Z (EST).
+    final now = DateTime.utc(2026, 10, 31, 12);
+    expect(
+        nextGroupRunStart('SU', '01:30', 'America/New_York', now: now)
+            .toUtc()
+            .toIso8601String(),
+        '2026-11-01T05:30:00.000Z');
   });
 
   test('groupRunWeekdayTime — reads the start on the run clock', () {

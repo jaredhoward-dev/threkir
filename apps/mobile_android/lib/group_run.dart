@@ -6,7 +6,11 @@
 // these. Dart twin of `apps/web/src/lib/social/group_run.ts` (the `group_run`
 // parity pair); the mirror suite is `test/group_run_test.dart`.
 
-import 'recurrence.dart' show wallTimeInZoneOrLocal;
+import 'package:core_models/core_models.dart' show DistanceUnit, kMetresPerMile;
+
+import 'preferences.dart' show UnitFormat;
+import 'recurrence.dart'
+    show instantForWallInZoneOrLocal, wallTimeInZoneOrLocal;
 
 /// Live posted runs one account may have at a time. The server holds the
 /// rule (`c_live_limit` in `post_group_run`); the form only says it.
@@ -28,7 +32,6 @@ enum GroupRunCadence {
 }
 
 const _isoWeekdays = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-const double _metresPerMile = 1609.344;
 const int _dayMs = 86400000;
 
 /// The page an event opens. A posted run (its club is a host club) and an
@@ -134,13 +137,14 @@ double? _num(String? v) {
 double? groupRunDistanceMetres(String? v, String unit) {
   final n = _num(v);
   if (n == null || n.isNaN) return n;
-  return (n * (unit == 'mi' ? _metresPerMile : 1000)).roundToDouble();
+  return (n * (unit == 'mi' ? kMetresPerMile : 1000)).roundToDouble();
 }
 
 bool _isWhole(double v) => v.isFinite && v == v.truncateToDouble();
 
 /// Seconds per kilometre for a pace typed as minutes and seconds per [unit],
-/// as `events.pace_target_sec` stores it; null when both are blank, NaN when
+/// to the hundredth `events.pace_target_sec` stores, so 9:00/mi reads back
+/// as 9:00/mi (decisions § 2991); null when both are blank, NaN when
 /// either is not a whole, in-range number.
 double? groupRunPaceSecPerKm(String? min, String? sec, String unit) {
   final m = _num(min);
@@ -152,8 +156,38 @@ double? groupRunPaceSecPerKm(String? min, String? sec, String unit) {
   if (mm < 0 || ss < 0 || ss > 59) return double.nan;
   final perUnit = mm * 60 + ss;
   if (perUnit <= 0) return double.nan;
-  return (perUnit * (unit == 'mi' ? 1000 / _metresPerMile : 1)).roundToDouble();
+  final perKm = UnitFormat.paceSecPerKm(perUnit, _distanceUnit(unit));
+  return (perKm * 100).roundToDouble() / 100;
 }
+
+DistanceUnit _distanceUnit(String unit) =>
+    unit == 'mi' ? DistanceUnit.mi : DistanceUnit.km;
+
+/// The distance and pace fields an edit opens with, in [unit]: the stored
+/// metres to two decimals (a trailing zero dropped), the stored seconds per
+/// km as whole minutes and seconds per [unit]; null for what the run does
+/// not set.
+({String? distance, String? paceMin, String? paceSec}) groupRunFieldsFrom(
+    num? distanceM, num? paceSecPerKm, String unit) {
+  final perUnitM = unit == 'mi' ? kMetresPerMile : 1000;
+  final distance = distanceM == null
+      ? null
+      : _trimFixed((distanceM / perUnitM).toStringAsFixed(2));
+  if (paceSecPerKm == null || !(paceSecPerKm > 0)) {
+    return (distance: distance, paceMin: null, paceSec: null);
+  }
+  final total = UnitFormat.paceSecPerUnit(
+          paceSecPerKm.toDouble(), _distanceUnit(unit))
+      .round();
+  return (
+    distance: distance,
+    paceMin: '${total ~/ 60}',
+    paceSec: '${total % 60}',
+  );
+}
+
+String _trimFixed(String s) =>
+    s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
 
 final _hhmm = RegExp(r'^(\d{2}):(\d{2})$');
 
@@ -199,20 +233,6 @@ List<GroupRunProblem> groupRunProblems(GroupRunDraft d, String unit,
   return out;
 }
 
-/// The instant the wall clock [wall] (its UTC fields) names in [zone]; the
-/// device's zone when the tz database does not know [zone], as
-/// [wallTimeInZoneOrLocal] reads it.
-DateTime _instantForWall(DateTime wall, String? zone) {
-  final w = wall.millisecondsSinceEpoch;
-  var t = w;
-  for (var i = 0; i < 2; i++) {
-    final at = DateTime.fromMillisecondsSinceEpoch(t, isUtc: true);
-    final offset = wallTimeInZoneOrLocal(at, zone).millisecondsSinceEpoch - t;
-    t = w - offset;
-  }
-  return DateTime.fromMillisecondsSinceEpoch(t, isUtc: true);
-}
-
 /// The first occurrence a run posted now on [weekday] at [time] starts: that
 /// weekday's date in [zone] (today included), or a week later when that
 /// instant has passed. The rule `post_group_run` applies, so an edit that
@@ -232,7 +252,7 @@ DateTime nextGroupRunStart(String weekday, String time, String? zone,
                 .millisecondsSinceEpoch +
             days * _dayMs,
         isUtc: true);
-    return _instantForWall(
+    return instantForWallInZoneOrLocal(
         DateTime.utc(d.year, d.month, d.day, hour, minute), zone);
   }
 

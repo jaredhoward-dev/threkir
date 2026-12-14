@@ -15,6 +15,7 @@
 		GROUP_RUN_PLACE_MAX,
 		GROUP_RUN_TITLE_MAX,
 		groupRunDistanceMetres,
+		groupRunFieldsFrom,
 		groupRunPaceSecPerKm,
 		groupRunProblems,
 		groupRunRefusalKey,
@@ -58,13 +59,10 @@
 		oncancel?: () => void;
 	} = $props();
 
-	const METRES_PER_MILE = 1609.344;
 	const unit: 'km' | 'mi' = getUnit() === 'mi' ? 'mi' : 'km';
-	const perUnit = unit === 'mi' ? METRES_PER_MILE : 1000;
 	const zone = untrack(() => existing?.timezone) ?? localZone();
 	const start = untrack(() => (existing ? groupRunWeekdayTime(existing.starts_at, zone) : null));
-	const initialPace = untrack(() => existing?.pace_target_sec ?? null);
-	const paceInUnit = initialPace != null ? Math.round(initialPace * (perUnit / 1000)) : null;
+	const initial = untrack(() => groupRunFieldsFrom(existing?.distance_m, existing?.pace_target_sec, unit));
 
 	let title = $state(untrack(() => existing?.title ?? ''));
 	let weekday = $state<Weekday | ''>(start?.weekday ?? '');
@@ -73,11 +71,9 @@
 	let place = $state(untrack(() => existing?.meet_label ?? ''));
 	let lat = $state<number | null>(untrack(() => existing?.meetPoint?.lat ?? null));
 	let lng = $state<number | null>(untrack(() => existing?.meetPoint?.lng ?? null));
-	let distance = $state<number | string | null>(
-		untrack(() => (existing?.distance_m != null ? +(existing.distance_m / perUnit).toFixed(2) : null)),
-	);
-	let paceMin = $state<number | string | null>(paceInUnit != null ? Math.floor(paceInUnit / 60) : null);
-	let paceSec = $state<number | string | null>(paceInUnit != null ? paceInUnit % 60 : null);
+	let distance = $state<number | string | null>(initial.distance);
+	let paceMin = $state<number | string | null>(initial.paceMin);
+	let paceSec = $state<number | string | null>(initial.paceSec);
 	let ack = $state(false);
 
 	let mapCenter = $state<{ lat: number; lng: number } | null>(null);

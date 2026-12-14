@@ -285,7 +285,7 @@ class _GroupRunScreenState extends State<GroupRunScreen> {
                 if (e.row.paceTargetSec case final p? when p > 0)
                   DetailMeta(
                       icon: Icons.speed,
-                      text: formatPaceForPref(p.toDouble())),
+                      text: formatPaceForPref(p)),
               ],
               description: Text(
                 l10n.groupRunPostedByRunner,

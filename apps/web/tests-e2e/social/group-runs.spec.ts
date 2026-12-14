@@ -6,6 +6,7 @@ import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { readRow, readRows } from '../fixtures/db-read';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
+import { setUserSetting } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -161,6 +162,39 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(page.getByTestId('group-run-heading')).toHaveText(`${title} edited`);
 		} finally {
 			await ctx.close();
+		}
+	});
+
+	test('a pace the host types per mile reads back as typed (decisions § 2991)', async ({ browser }) => {
+		const setUnit = async (unit: 'km' | 'mi') => {
+			await setUserSetting(host.id, 'preferred_unit', unit);
+			await getAdminClient().from('user_profiles').update({ preferred_unit: unit }).eq('id', host.id);
+		};
+		await setUnit('mi');
+		const ctx = await contextFor(browser, host);
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/events/${eventId}`);
+			await page.getByTestId('group-run-edit').click();
+			const form = page.getByTestId('group-run-form');
+			await expect(form).toBeVisible();
+			await form.getByTestId('group-run-pace-min').fill('9');
+			await form.getByTestId('group-run-pace-sec').fill('0');
+			await form.getByTestId('group-run-submit').click();
+			await expect(page.getByTestId('group-run-page')).toContainText('9:00');
+
+			const row = await readRow(
+				'the run after the pace edit',
+				getAdminClient().from('events').select('pace_target_sec').eq('id', eventId).single(),
+			);
+			expect(Number(row.pace_target_sec)).toBe(335.54);
+
+			await page.getByTestId('group-run-edit').click();
+			await expect(form.getByTestId('group-run-pace-min')).toHaveValue('9');
+			await expect(form.getByTestId('group-run-pace-sec')).toHaveValue('0');
+		} finally {
+			await ctx.close();
+			await setUnit('km');
 		}
 	});
 

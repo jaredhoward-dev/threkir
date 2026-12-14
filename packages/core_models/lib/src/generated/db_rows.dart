@@ -2619,7 +2619,7 @@ class EventRow {
   final String? meetLabel;
   final String? routeId;
   final double? distanceM;
-  final int? paceTargetSec;
+  final double? paceTargetSec;
   final int? capacity;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -2690,7 +2690,7 @@ class EventRow {
     meetLabel: json['meet_label'] as String?,
     routeId: json['route_id'] as String?,
     distanceM: _toDoubleOrNull(json['distance_m']),
-    paceTargetSec: (json['pace_target_sec'] as num?)?.toInt(),
+    paceTargetSec: _toDoubleOrNull(json['pace_target_sec']),
     capacity: (json['capacity'] as num?)?.toInt(),
     createdAt: parseIsoStrictValue(json['created_at']),
     updatedAt: parseIsoStrictValue(json['updated_at']),
@@ -2762,7 +2762,7 @@ class EventRow {
     String? meetLabel,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     DateTime? createdAt,
     DateTime? updatedAt,
