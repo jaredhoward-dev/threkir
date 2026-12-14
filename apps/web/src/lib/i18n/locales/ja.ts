@@ -4917,6 +4917,8 @@ export const messages = {
 	"races.courseSearchStatus": "{n, plural, =0 {公園やコースは見つかりません。} other {公園・コースが#件見つかりました。}}",
 	"races.placeSuggestionsStatus": "{n, plural, other {周辺を探せる場所が#件あります。}}",
 	"races.anyTimeMap": "地図",
+	"races.anyTimeSeeAll": "すべて表示",
+	"races.anyTimeLoadMore": "さらに{count}件読み込む",
 	"races.anyTimeFastestFailed": "今シーズンの最速タイムを読み込めませんでした。",
 	"races.searchPlaceholder": "名前でレースを検索…",
 	"races.searchAllPlaceholder": "レース・公園・公園コースを検索…",

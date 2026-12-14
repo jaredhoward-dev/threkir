@@ -424,7 +424,7 @@ test.describe('races & courses', () => {
 		await expect(page.getByTestId('races-any-time')).toBeVisible();
 	});
 
-	test('Courses lists every park, where both sections stop at eight, and both offer the map', async ({ page }) => {
+	test('Courses lists past the eight both sections stop at, and both offer the map', async ({ page }) => {
 		let planted: Planted[] = [];
 		try {
 			planted = await plantCourses(9);
@@ -445,6 +445,63 @@ test.describe('races & courses', () => {
 				await expect(cards.filter({ hasText: p.parkName })).toHaveCount(1, { timeout: 10_000 });
 			}
 			expect(await cards.count()).toBeGreaterThan(8);
+		} finally {
+			for (const p of planted) await teardown(p);
+		}
+	});
+
+	test("All's See all opens the Courses view, which pages the parks by 20 with Load more and keeps them on the way back", async ({
+		page,
+	}) => {
+		// More than a page of parks that sort first (US-AK, "AAA"), so the
+		// first page is all planted and the last one planted sorts past it.
+		let planted: Planted[] = [];
+		try {
+			planted = await plantCourses(21);
+			const last = planted.map((p) => p.parkName).sort().at(-1)!;
+
+			await page.goto('/races');
+			const cards = page.getByTestId('races-any-time-park');
+			await expect(cards.first()).toBeVisible({ timeout: 10_000 });
+			await expect(cards).toHaveCount(8);
+			await expect(page.getByTestId('races-any-time-load-more')).toHaveCount(0);
+
+			const seeAll = page.getByTestId('races-any-time-see-all');
+			await expect(seeAll).toHaveText('See all');
+			await expect(seeAll).toHaveAttribute('href', '?show=courses');
+			await seeAll.click();
+			await expect(page).toHaveURL(/\/races\?show=courses$/);
+			await expect(page.getByTestId('races-show-courses')).toHaveAttribute('aria-pressed', 'true');
+			await expect(seeAll).toHaveCount(0);
+			await expect(cards).toHaveCount(20);
+			await expect(cards.filter({ hasText: last })).toHaveCount(0);
+
+			// The search runs over every park, not the page shown.
+			await page.getByTestId('races-search').fill(last);
+			await expect(cards).toHaveCount(1, { timeout: 10_000 });
+			await expect(cards.first()).toContainText(last);
+			await page.getByTestId('races-search').fill('');
+			await expect(cards).toHaveCount(20, { timeout: 10_000 });
+
+			const loadMore = page.getByTestId('races-any-time-load-more');
+			await expect(loadMore).toHaveText(/^Load \d+ more$/);
+			await loadMore.click();
+			await expect.poll(() => cards.count()).toBeGreaterThan(20);
+			const revealed = await cards.count();
+			await expect(cards.filter({ hasText: last })).toHaveCount(1);
+
+			// A park page and back: the parks revealed and the place in the list
+			// both survive (the page's snapshot).
+			const lastCard = cards.filter({ hasText: last });
+			await lastCard.scrollIntoViewIfNeeded();
+			const scrolledTo = await page.evaluate(() => window.scrollY);
+			expect(scrolledTo).toBeGreaterThan(0);
+			await lastCard.getByTestId('park-card').click();
+			await page.waitForURL(/\/parks\/us-ak\//);
+			await page.goBack();
+			await expect(page).toHaveURL(/\/races\?show=courses$/);
+			await expect(cards).toHaveCount(revealed, { timeout: 10_000 });
+			await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(scrolledTo / 2);
 		} finally {
 			for (const p of planted) await teardown(p);
 		}

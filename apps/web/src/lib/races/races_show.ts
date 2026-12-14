@@ -20,8 +20,9 @@ export function racesShowSearch(search: string, show: RacesShow): string {
 	return rest ? `?${rest}` : '';
 }
 
-/// How many park courses the courses section lists: a short list under the
-/// race calendar, every course when the courses are all the page shows.
+/// How many parks (and searched courses) the courses section previews: a
+/// short list under the race calendar; null when the courses are all the page
+/// shows, where `anyTimeWindow` pages the whole list by 20 (issue #1628).
 export const ANY_TIME_LIMIT = 8;
 
 export function anyTimeCourseLimit(show: RacesShow): number | null {

@@ -4922,6 +4922,8 @@ export const messages = {
 	"races.courseSearchStatus": "{n, plural, =0 {Keine Parks oder Strecken gefunden.} one {# Park oder Strecke gefunden.} other {# Parks und Strecken gefunden.}}",
 	"races.placeSuggestionsStatus": "{n, plural, one {# Ort zur Umkreissuche.} other {# Orte zur Umkreissuche.}}",
 	"races.anyTimeMap": "Karte",
+	"races.anyTimeSeeAll": "Alle anzeigen",
+	"races.anyTimeLoadMore": "{count} weitere laden",
 	"races.anyTimeFastestFailed": "Die schnellsten Zeiten dieser Saison konnten nicht geladen werden.",
 	"races.searchPlaceholder": "Rennen nach Namen suchen…",
 	"races.searchAllPlaceholder": "Rennen, Parks und Strecken suchen…",

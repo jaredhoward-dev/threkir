@@ -4938,6 +4938,8 @@ export const en = {
 	"races.courseSearchStatus": "{n, plural, =0 {No parks or courses found.} one {# park or course found.} other {# parks and courses found.}}",
 	"races.placeSuggestionsStatus": "{n, plural, one {# place to search near.} other {# places to search near.}}",
 	"races.anyTimeMap": "Map",
+	"races.anyTimeSeeAll": "See all",
+	"races.anyTimeLoadMore": "Load {count} more",
 	"races.anyTimeFastestFailed": "Couldn't load this season's fastest times.",
 	"races.searchPlaceholder": "Search races by name…",
 	"races.searchAllPlaceholder": "Search races, parks and courses…",
