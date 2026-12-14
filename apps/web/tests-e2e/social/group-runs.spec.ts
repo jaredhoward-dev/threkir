@@ -37,9 +37,10 @@ async function fillRun(page: Page, title: string) {
 	await page.getByTestId('group-run-place').fill('Fountain at the park gates');
 	const canvas = page.locator('[data-testid="group-run-map-consent-map"] .maplibregl-canvas');
 	await expect(canvas).toBeVisible({ timeout: 15_000 });
-	const box = await canvas.boundingBox();
-	if (!box) throw new Error('map canvas has no bounding box');
-	await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+	// The canvas sits below the fold: a locator click scrolls it into view
+	// and lands on its centre, the position the map opened on.
+	await canvas.click();
+	await expect(page.locator('[data-testid="group-run-map-consent-map"] .maplibregl-marker')).toBeVisible();
 }
 
 test.describe.serial('posting a group run without a club', () => {
