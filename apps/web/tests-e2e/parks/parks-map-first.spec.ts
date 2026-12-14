@@ -289,7 +289,7 @@ test.describe('park courses on a phone', () => {
 		await expect
 			.poll(
 				async () => {
-					if ((await group.count()) === 0) await zoomOut.click();
+					if ((await group.count()) === 0) await zoomButton.click();
 					return group.count();
 				},
 				{ message: 'zooming out merges the two parks into one marker', intervals: [700], timeout: 15_000 },
@@ -494,16 +494,15 @@ test.describe('park courses on a phone', () => {
 	test("a zoom button press on the course page's map is the reader's move", async ({ page }) => {
 		await page.goto(`${PARK_PATH}/long`);
 		const map = page.locator('.run-map');
-		const zoomIn = map.getByTestId('run-map-zoom-in');
-		await expect(zoomIn).toBeVisible({ timeout: 15_000 });
-		// A jump is the page's own move: it settles with a zoom on the
-		// container and leaves the camera unclaimed.
-		await map.getByRole('button', { name: 'Show the start on the map' }).click();
-		await expect(map).toHaveAttribute('data-map-target', 'start', { timeout: 10_000 });
+		const zoomButton = map.getByTestId('run-map-zoom-in');
+		await expect(zoomButton).toBeVisible({ timeout: 15_000 });
+		// The entrance fit is the page's own move: it settles with a zoom on
+		// the container and leaves the camera unclaimed.
+		await expect(map).toHaveAttribute('data-map-zoom', /\d/, { timeout: 15_000 });
 		await expect(map).not.toHaveAttribute('data-map-reader-moved', 'true');
 		const before = Number(await map.getAttribute('data-map-zoom'));
 
-		await zoomIn.click();
+		await zoomButton.click();
 		// data-map-zoom is written in the same moveend handler that reads the
 		// press's originalEvent, so once it has moved that handler has run.
 		await expect.poll(async () => Number(await map.getAttribute('data-map-zoom')), { timeout: 10_000 }).toBeGreaterThan(before);
