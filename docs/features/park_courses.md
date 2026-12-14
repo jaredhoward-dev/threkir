@@ -239,23 +239,19 @@ first in-tolerance track index at or after the previous one's. The 25 % length
 guard alone admits a cut-through; a checkpoint on the far side of the cut
 refuses it.
 
-Both scorers fail closed. They read the checkpoints of every candidate course
-before they match: a failed read scores nothing (the server job is retried, the
-web fallback stamps nothing so the next view retries), and a course whose list
-`parseCourseCheckpoints` cannot read is left out of the sweep.
+The scorer fails closed. It reads the checkpoints of every candidate course
+before it matches: a failed read scores nothing and the job is retried, and a
+course whose list `parseCourseCheckpoints` cannot read is left out of the
+sweep.
 
-The run owner can still write their own effort rows (the RLS that has carried
-the catalogue since `20270411_001`), which the web fallback below uses, so a
-client that skips the checkpoint rule can still insert a time. Removing the
-fallback and that policy, once the server job has run in production, closes it.
-Until then `global_segment_efforts_client_bounds` (`20271224000500`,
-corrected by `20271225000200`) refuses a client-written effort with a
-physically impossible time: one starting more than a minute before its run,
-or faster than 11 m/s over the segment on foot (25 m/s on a ride). A forged 1 s
-time is refused; a plausible forged time is not, and stays open until
-`segment-match` is the only writer (issue #1313). The effort's end and length
-are not bounded, because `runs.duration_s` is moving time and the run has no
-stored wall-clock end. `record_segment_match` is not checked.
+`segment-match` is the only writer of efforts (`20280214120000`, decisions
+§ 2987). Until then the run owner could insert and delete their own effort
+rows, which the run-detail fallback scorer used, so a client that skipped the
+checkpoint rule could post a time; `global_segment_efforts_client_bounds`
+refused only a physically impossible one. Once a phone run's effort showed
+Verified on the live board, the fallback, the owner INSERT and DELETE
+policies, the client INSERT and DELETE grants and that trigger were removed:
+a client write on `global_segment_efforts` is now refused with 42501.
 
 ## Matching
 
@@ -330,7 +326,7 @@ Every run is scored on the server (decisions § 2392):
 - **The physics check** (issue #1455, decisions § 2616). Every effort the
   matcher times passes `globalSegmentEffortPhysicsRefusal` (the `segments`
   pair, held by `fixtures/segment_effort_physics_cases.json`) before
-  `segment-match` writes it, and the web fallback applies the same check. It
+  `segment-match` writes it. It
   first refuses a **mocked location** (decisions § 2624): any stored fix
   carrying `mocked: true` (the platform said it came from a mock or simulated
   source, [run_recording.md § Mock-location flag](run_recording.md#mock-location-flag))
@@ -368,15 +364,15 @@ Every run is scored on the server (decisions § 2392):
   many runs it would queue, and the live run, which takes refused times off
   the boards, is a separate task added once the owner signs off
   ([docs/ops/catalogue_effort_rescore.md](../ops/catalogue_effort_rescore.md)).
-- **Fallback.** Run detail still scores the owner's run on view
-  (`computeGlobalSegmentEffortsForRun`), now with the same bbox candidates. It
-  also re-matches an effort an older matcher wrote (its run's
-  `global_segments_matcher_version` stamp is behind), by delete then insert,
-  and the board says while any visible effort is still a circle match
-  (decisions § 2403). It goes once the job has run in production.
-- **A matcher change.** The web fallback re-matches a run its owner opens; the
-  runs nobody opens are re-scored by a one-off ops task the release runs after
-  deploying the functions (`apps/backend/ops/tasks/`), which queues
+- **No client scorer.** Run detail used to score the owner's run on view
+  (`computeGlobalSegmentEffortsForRun`) and write the efforts itself. It was
+  retired with its policies once the server job had run in production
+  (decisions § 2987); run detail now only reads the efforts the server wrote.
+  The board still says while any visible effort is a circle match (decisions
+  § 2403), until a server pass re-matches it.
+- **A matcher change.** Every run with a stored track is re-scored by a
+  one-off ops task the release runs after deploying the functions
+  (`apps/backend/ops/tasks/`), which queues
   `enqueue_segment_backfill` for every active segment not on a closed course.
   Matcher version 3 ships with `20271219001313_rematch_segments_matcher_v3`
   (decisions § 2465); version 4 (the boxes) with
@@ -687,16 +683,13 @@ attempt card either). The owner's run detail now shows one line in that gap.
   3. `started` or `finished`, neither, and not yet scored: "Your course time
      is not ready yet. It shows here once this run has uploaded and been
      checked."
-- **Scored** is the caller's to say. Web: its own on-view scorer ended for
-  this run and the pass held, or the server says its pass has scored the run
-  (`courseTimeScored` in `parks/course_time_line.ts`; see "Web reads the
-  server's answer too" below). `computeGlobalSegmentEffortsForRun` returns
-  `{ ok, inserted }`, `RunSegmentEfforts` hands `onscored(runId, ok)` to the
-  page whether the pass returned or threw, and the page keeps the outcome with
-  the run id the scorer ran for. The phone asks the server
-  (`run_park_courses_scored`, below) and ends the line when it says yes; it
-  also takes the web scorer's `global_segments_scored_count` stamp when the
-  run carries one. A scored run with no time and no attempt shows no line.
+- **Scored** is the server's to say: both clients ask
+  `run_park_courses_scored` (below) and end the line when it says yes, with a
+  24-hour backstop (below). Web's `courseTimeScored` is in
+  `parks/course_time_line.ts`; the phone's `courseTimeTreatedAsScored` also
+  takes the `global_segments_scored_count` stamp the retired web scorer left on
+  older runs. A scored run with no time and no attempt shows no line. Until
+  decisions § 2987 web ran its own on-view pass and counted it as scored too.
 - **The server's fact (issue #1584, decisions § 2927, migration
   `20280131130000`).** The scoring pass (`segment-match`) writes a run's times
   through `record_segment_match`, which stamps
@@ -715,8 +708,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   needed. Going by `scored_at` alone would say scored in the gap between the
   two commits, before the attempt card exists. A track rewritten since the
   pass reads false until its own pass.
-- **The phone's backstop.** `courseTimeTreatedAsScored`
-  (`course_timing_note.dart`) takes the server's answer first; that read
+- **The backstop, on both clients.** `courseTimeTreatedAsScored`
+  (`course_timing_note.dart`) and web's `courseTimeScored` take the server's
+  answer first; the phone's read
   gives up after four seconds (`kCourseScoredReadTimeout`) and then counts as
   unknown, because the times and attempts reads wait on it. With no yes
   (the answer is no, or the read failed, or the backend predates the
@@ -727,48 +721,29 @@ attempt card either). The owner's run detail now shows one line in that gap.
   it is for a run the server never records a pass for, because its track is
   unreadable or the pass never ran, where "on its way" would otherwise stay
   for good. The phone reads the answer before the times and attempts it
-  vouches for, and only for a run whose hint is `started` or `finished`.
+  vouches for, and only for a run whose hint is `started` or `finished`. Web
+  holds the same 24 hours (`COURSE_TIME_PENDING_WINDOW_MS`, end time from
+  `courseRunEndedAtMs`; a unit test reads the Dart constant and fails when the
+  two drift).
 - **Web reads the server's answer too (decisions § 2933).** The owner's run
   detail calls `run_park_courses_scored` (`fetchRunParkCoursesScored` in
   `core/data.ts`) when the page opens, only for a run whose hint is `started`
   or `finished` (`courseTimeNeedsScoredRead`, the phone's rule), and a yes
-  counts as scored beside the page's own pass. So a run the server has scored
-  shows neither the pending line nor "We could not check your course time"
-  when the page's own pass is slow or fails, and the reader never has to press
-  Retry for a time the server already settled. A yes also has the chips and
+  ends the pending line. A yes also has the chips and
   the attempt cards read again, since what the page read before the answer may
   predate the server's writes; that replaces the phone's ordering (answer
   first, then times and attempts) without holding the chips back on every
   view. A no, a failed read and an answer not yet back all leave the run
   waiting: a failed read is unknown, logged, and never "scored" or "not
-  scored" (L4). While the line is still up (pending, or could not check) the
-  page asks again every 30 s, at most 20 times, the phone's cadence
+  scored" (L4). While the line is still pending the page asks again every
+  30 s, at most 20 times, the phone's cadence
   (`COURSE_TIME_RECHECK_INTERVAL_MS`, `COURSE_TIME_RECHECK_CAP`; a unit test
-  reads the Dart constants and fails when the two drift). Web keeps no
-  24-hour backstop: its own pass runs on every view and ends the pending line
-  either way, held or failed, so the line never promises a time for good.
-- **What a pass that held means.** `ok` is false when a read the efforts
-  depend on failed (the run row, the candidates, the checkpoints, the stored
-  efforts) or the efforts' own delete or write failed. The bookkeeping is not
-  the result: a failed catalogue count read or stamp write leaves the run
-  unstamped, so the next view scores again and the phone, which reads the
-  stamp, keeps saying not ready rather than going quiet early; and a bag that
-  cannot be re-read before the stamp is never stamped over. An insert the
-  owner's policy refuses (42501) also held: the reads and the matcher ran and
-  a retry would be refused the same way, so the time is the server pass's.
+  reads the Dart constants and fails when the two drift).
 - **Both reads, on both clients.** No line shows until the times read and the
   attempts read have both landed for the run on screen, and none when either
   failed: an empty list from a failed read is not "no time and no attempt"
   (web `courseReadsLanded` in `parks/course_time_line.ts`; the phone's
   `_timesRead && _attemptsRead`).
-- **A pass that failed (web).** A failed read or write in the scorer is not
-  "nothing matched": while the helper says pending (so the server has not
-  said the run is scored either) and the pass failed, the
-  line reads "We could not check your course time. Try again." with a Retry
-  button that runs the pass again (`courseTimeLineView` in
-  `parks/course_time_line.ts`, web-only: the phone scores nothing, so the
-  pair carries no failed state). Retry puts the line back to pending until
-  the new pass ends.
 - **The phone keeps looking.** While its line says pending,
   `RunParkCourseAttempts` reads the server's answer, the times and the
   attempts again every 30 s
@@ -786,10 +761,9 @@ attempt card either). The owner's run detail now shows one line in that gap.
   that carries a time on one course and never started another says nothing
   about the second. A run saved by crash recovery writes no `course_timing`.
   A run whose track the server cannot read, or whose pass never runs, still
-  reads "not ready yet" on the phone for up to 24 hours (the backstop above);
-  the pass records nothing for it, so there is no fact to read. On the web
-  such a run whose own pass also fails keeps "We could not check your course
-  time" with Retry, and stops asking the server after ten minutes.
+  reads "not ready yet" for up to 24 hours on both clients (the backstop
+  above); the pass records nothing for it, so there is no fact to read. Web
+  stops asking the server after ten minutes on the page.
   `course_timing` is owner-only: migration
   `20280131110000` strips it from `public_runs` and `shared_runs` (see
   `metadata.md`).
@@ -881,8 +855,8 @@ change that.
   window, § 2624), the owner never rewrote that track (§ 2631), and the
   effort carries `server_matched_at`, which only `record_segment_match`
   writes on the efforts it matched (a client write never sets it; migrations
-  `20280111100100`, `20280111100101`), so a web-fallback effort on a course
-  the matcher never considered stays unverified. An unverified time keeps its place; the board shows a
+  `20280111100100`, `20280111100101`), so an effort the retired web fallback
+  wrote on a course the matcher never considered stays unverified. An unverified time keeps its place; the board shows a
   "Verified" badge beside the verified ones (web course page and segment
   page, both phone twins). Awards and notices follow the board rule, not the
   verified tier. The season record can require it (decisions § 2702,
@@ -986,8 +960,8 @@ change that.
   records a null (system) decider, the badges it alone earned are revoked
   and the runner gets one `effort_off_board` notice (none when the run had
   no board place, since the time was never on a board). The run is marked rewritten after
-  scoring, and any effort a later pass, or the owner's web fallback writer,
-  newly adds on it is held `under_review` too; a re-score also holds any
+  scoring, and any effort a later pass newly adds on it is held
+  `under_review` too; a re-score also holds any
   `ok` effort on it that nobody has decided on. The run is found from the
   track path, so clearing `runs.track_url` first does not skip the review. The re-score still runs and keeps the state while
   taking the new time, so the reviewer sees what the new bytes give. Not
