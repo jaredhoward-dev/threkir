@@ -76,3 +76,18 @@ class ParkCollectionTickRow {
         parkId: json['park_id'] as String,
       );
 }
+
+/// One row of `park_ticks()`: a park the signed-in reader has done, by a
+/// course time that counts on the boards, in a collection or not (decisions
+/// § 2986). The tick on a park card, list row and map pin.
+class ParkTickRow {
+  final String parkId;
+  final String doneAt;
+
+  const ParkTickRow({required this.parkId, required this.doneAt});
+
+  factory ParkTickRow.fromJson(Map<String, dynamic> json) => ParkTickRow(
+        parkId: json['park_id'] as String,
+        doneAt: json['done_at'] as String,
+      );
+}

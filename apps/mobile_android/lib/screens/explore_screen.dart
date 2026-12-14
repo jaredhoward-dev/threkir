@@ -598,8 +598,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (api == null || api.userId == null) return;
     _ticksAsked = true;
     try {
-      final ticks =
-          await api.fetchParkCollectionTicks().timeout(kBackendLoadTimeout);
+      final ticks = await api.fetchParkTicks().timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() => _tickedParks = tickedParkIds(ticks));
     } catch (e) {

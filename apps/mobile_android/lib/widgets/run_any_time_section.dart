@@ -113,12 +113,15 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   /// Mirrors `recordsLoaded` on web `/races`.
   bool _recordsLoaded = false;
 
-  /// The reader's collection ticks, read once for the collections strip and
-  /// the park cards' checks (decisions § 2939, § 2945). Auxiliary: signed
-  /// out there is nothing to read and none is done; while the read is out or
-  /// after it failed it stays null, the cards carry no check and the strip
-  /// shows its titles alone.
+  /// The reader's collection ticks, read once for the collections strip
+  /// (decisions § 2939, § 2945). Auxiliary: signed out there is nothing to
+  /// read; while the read is out or after it failed it stays null and the
+  /// strip shows its titles alone.
   List<ParkCollectionTickRow>? _ticks;
+
+  /// The parks the reader has done (`park_ticks()`, decisions § 2986), for
+  /// the park cards' checks, in a collection or not. Its own read, so a
+  /// failed one leaves the cards unchecked and the strip as it is.
   Set<String> _ticked = const {};
   ({double lat, double lng})? _origin;
   StreamSubscription<Position>? _fixes;
@@ -243,18 +246,31 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
       _ticks = const [];
       return;
     }
+    await Future.wait([_loadCollectionTicks(), _loadParkTicks()]);
+  }
+
+  Future<void> _loadCollectionTicks() async {
     try {
       final ticks = await widget.api
           .fetchParkCollectionTicks()
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
-      setState(() {
-        _ticks = ticks;
-        _ticked = tickedParkIds(ticks);
-      });
+      setState(() => _ticks = ticks);
+    } catch (e) {
+      // L4: the strip shows its titles alone.
+      debugPrint('run any time: collection ticks read failed: $e');
+    }
+  }
+
+  Future<void> _loadParkTicks() async {
+    try {
+      final ticks =
+          await widget.api.fetchParkTicks().timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      setState(() => _ticked = tickedParkIds(ticks));
     } catch (e) {
       // L4: the parks list as they would without it.
-      debugPrint('run any time: collection ticks read failed: $e');
+      debugPrint('run any time: park ticks read failed: $e');
     }
   }
 

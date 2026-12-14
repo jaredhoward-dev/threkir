@@ -6266,6 +6266,17 @@ class ApiClient {
     return [for (final r in rows) ParkCollectionTickRow.fromJson(r)];
   }
 
+  /// The parks the signed-in runner has done: a course time that counts on
+  /// the boards on any course of the park, in a collection or not
+  /// (`park_ticks()`, owner only, so signed out it is empty; decisions
+  /// § 2986). The tick on a park card, row and pin. Throws on a failed read.
+  Future<List<ParkTickRow>> fetchParkTicks() async {
+    if (userId == null) return const [];
+    final rows = await _client.rpc<PostgrestList>('park_ticks',
+        params: const {}, get: true);
+    return [for (final r in rows) ParkTickRow.fromJson(r)];
+  }
+
   /// Whether a runner may save a place to their account: the server's
   /// `saved_place` gate, the same row `set_saved_place` enforces (issue #1586
   /// S7, decisions § 2953). Mirror of web `savedPlaceEnabled`. Fail closed:

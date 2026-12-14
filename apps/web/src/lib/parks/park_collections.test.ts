@@ -143,7 +143,7 @@ test('the radii are the four offered, default 50', () => {
 	assert.ok((NEAR_YOU_RADII_KM as readonly number[]).includes(NEAR_YOU_DEFAULT_RADIUS_KM));
 });
 
-test('tickedParkIds names the done parks, once each, in a collection or not', () => {
+test('tickedParkIds names the done parks once each, collection or not', () => {
 	const ids = tickedParkIds([
 		{ park_id: 'yell-1', done_at: '2026-05-01T10:00:00Z' },
 		{ park_id: 'yell-1', done_at: '2026-05-01T10:00:00Z' },
