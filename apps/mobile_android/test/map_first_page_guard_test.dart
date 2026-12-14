@@ -24,7 +24,7 @@ import 'package:flutter_test/flutter_test.dart';
 const _handPlaced = <String, int>{
   'lib/screens/public_route_screen.dart': 1,
   'lib/screens/route_detail_screen.dart': 1,
-  'lib/screens/run_screen.dart': 7,
+  'lib/screens/run_screen.dart': 6,
 };
 
 const _migrated = <String>{
@@ -54,12 +54,21 @@ final _mapWidget = RegExp(r'\b(?:FlutterMap|LiveRunMap|MapFirstPage)\(');
 
 int handPlacedIn(String s) {
   var n = 0;
+  final counted = <(int, int)>[];
   for (final m in RegExp(r'\bPositioned\(').allMatches(s)) {
-    final args = s.substring(m.end, _close(s, m.end - 1));
-    if (RegExp(r'\bbottom:').hasMatch(args)) n++;
+    final end = _close(s, m.end - 1);
+    if (RegExp(r'\bbottom:').hasMatch(s.substring(m.end, end))) {
+      n++;
+      counted.add((m.end, end));
+    }
   }
   n += RegExp(r'\bfloatingActionButton:').allMatches(s).length;
-  n += RegExp(r'\bAlignment(?:Directional)?\.bottom').allMatches(s).length;
+  // An alignment inside a counted bottom `Positioned` places the same
+  // control within its box; it is not a second placement.
+  n += RegExp(r'\bAlignment(?:Directional)?\.bottom')
+      .allMatches(s)
+      .where((a) => !counted.any((r) => a.start > r.$1 && a.start < r.$2))
+      .length;
   return n;
 }
 
@@ -118,5 +127,13 @@ void main() {
     expect(handPlacedIn('Positioned(top: 12, left: 12, child: x)'), 0);
     expect(handPlacedIn('Scaffold(floatingActionButton: fab)'), 1);
     expect(handPlacedIn('Align(alignment: AlignmentDirectional.bottomEnd)'), 1);
+    expect(
+        handPlacedIn('Positioned(top: 8, bottom: 0, '
+            'child: Align(alignment: Alignment.bottomCenter, child: x))'),
+        1);
+    expect(
+        handPlacedIn('Positioned(top: 8, left: 0, '
+            'child: Align(alignment: Alignment.bottomCenter, child: x))'),
+        1);
   });
 }
