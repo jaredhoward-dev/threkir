@@ -67,7 +67,7 @@
 		"@supabase/ssr": "^0.12.7",
 		"@supabase/supabase-js": "^2.120.0",
 		"@zip.js/zip.js": "^2.25.1",
-		"fit-file-parser": "^6.2.11",
+		"fit-file-parser": "^6.2.12",
 		"html-to-image": "^1.11.13",
 		"isomorphic-dompurify": "^4.10.0",
 		"maplibre-gl": "^6.21.0",
