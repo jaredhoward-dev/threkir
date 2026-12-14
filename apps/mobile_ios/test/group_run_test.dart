@@ -103,6 +103,19 @@ void main() {
     expect(groupRunPaceSecPerKm('5.5', '0', 'km')!.isNaN, isTrue);
   });
 
+  test('groupRunFieldsFrom — an edit opens with the stored distance and pace in the reader unit', () {
+    expect(groupRunFieldsFrom(5000, 360, 'km'),
+        (distance: '5', paceMin: '6', paceSec: '0'));
+    expect(groupRunFieldsFrom(4989, 300, 'mi'),
+        (distance: '3.1', paceMin: '8', paceSec: '3'));
+    expect(groupRunFieldsFrom(10000, null, 'mi'),
+        (distance: '6.21', paceMin: null, paceSec: null));
+    expect(groupRunFieldsFrom(null, null, 'km'),
+        (distance: null, paceMin: null, paceSec: null));
+    expect(groupRunFieldsFrom(null, 0, 'km'),
+        (distance: null, paceMin: null, paceSec: null));
+  });
+
   test('groupRunProblems — a complete draft has none', () {
     expect(groupRunProblems(_draft(), 'km'), isEmpty);
     expect(

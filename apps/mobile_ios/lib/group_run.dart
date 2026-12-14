@@ -6,6 +6,9 @@
 // these. Dart twin of `apps/web/src/lib/social/group_run.ts` (the `group_run`
 // parity pair); the mirror suite is `test/group_run_test.dart`.
 
+import 'package:core_models/core_models.dart' show DistanceUnit, kMetresPerMile;
+
+import 'preferences.dart' show UnitFormat;
 import 'recurrence.dart'
     show instantForWallInZoneOrLocal, wallTimeInZoneOrLocal;
 
@@ -29,7 +32,6 @@ enum GroupRunCadence {
 }
 
 const _isoWeekdays = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-const double _metresPerMile = 1609.344;
 const int _dayMs = 86400000;
 
 /// The page an event opens. A posted run (its club is a host club) and an
@@ -135,7 +137,7 @@ double? _num(String? v) {
 double? groupRunDistanceMetres(String? v, String unit) {
   final n = _num(v);
   if (n == null || n.isNaN) return n;
-  return (n * (unit == 'mi' ? _metresPerMile : 1000)).roundToDouble();
+  return (n * (unit == 'mi' ? kMetresPerMile : 1000)).roundToDouble();
 }
 
 bool _isWhole(double v) => v.isFinite && v == v.truncateToDouble();
@@ -153,8 +155,38 @@ double? groupRunPaceSecPerKm(String? min, String? sec, String unit) {
   if (mm < 0 || ss < 0 || ss > 59) return double.nan;
   final perUnit = mm * 60 + ss;
   if (perUnit <= 0) return double.nan;
-  return (perUnit * (unit == 'mi' ? 1000 / _metresPerMile : 1)).roundToDouble();
+  return UnitFormat.paceSecPerKm(perUnit, _distanceUnit(unit))
+      .roundToDouble();
 }
+
+DistanceUnit _distanceUnit(String unit) =>
+    unit == 'mi' ? DistanceUnit.mi : DistanceUnit.km;
+
+/// The distance and pace fields an edit opens with, in [unit]: the stored
+/// metres to two decimals (a trailing zero dropped), the stored seconds per
+/// km as whole minutes and seconds per [unit]; null for what the run does
+/// not set.
+({String? distance, String? paceMin, String? paceSec}) groupRunFieldsFrom(
+    num? distanceM, num? paceSecPerKm, String unit) {
+  final perUnitM = unit == 'mi' ? kMetresPerMile : 1000;
+  final distance = distanceM == null
+      ? null
+      : _trimFixed((distanceM / perUnitM).toStringAsFixed(2));
+  if (paceSecPerKm == null || !(paceSecPerKm > 0)) {
+    return (distance: distance, paceMin: null, paceSec: null);
+  }
+  final total = UnitFormat.paceSecPerUnit(
+          paceSecPerKm.toDouble(), _distanceUnit(unit))
+      .round();
+  return (
+    distance: distance,
+    paceMin: '${total ~/ 60}',
+    paceSec: '${total % 60}',
+  );
+}
+
+String _trimFixed(String s) =>
+    s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
 
 final _hhmm = RegExp(r'^(\d{2}):(\d{2})$');
 

@@ -5,6 +5,7 @@
 // club page. Pure: the posting form, the run's page and the link builders read
 // these, and `tsx --test` runs them without the Svelte compiler.
 
+import { METRES_PER_MILE, paceParts, paceSecPerKmFromUnit, paceSecPerUnit } from '../format/pace_format';
 import type { MessageKey } from '../i18n/messages';
 import type { Weekday } from '../types';
 import { instantForWallClock, isKnownTimeZone, wallClockIn } from './zoned_time';
@@ -20,7 +21,6 @@ export type GroupRunCadence = 'weekly' | 'biweekly' | 'once';
 export const GROUP_RUN_CADENCES: readonly GroupRunCadence[] = ['weekly', 'biweekly', 'once'];
 
 const ISO_WEEKDAYS: readonly Weekday[] = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
-const METRES_PER_MILE = 1609.344;
 const DAY_MS = 86_400_000;
 
 /// The page an event opens. A posted run (its club is a host club) and an
@@ -123,7 +123,21 @@ export function groupRunPaceSecPerKm(
 	if (mm < 0 || ss < 0 || ss > 59) return NaN;
 	const perUnit = mm * 60 + ss;
 	if (perUnit <= 0) return NaN;
-	return Math.round(perUnit * (unit === 'mi' ? 1000 / METRES_PER_MILE : 1));
+	return Math.round(paceSecPerKmFromUnit(perUnit, unit));
+}
+
+/// The distance and pace fields an edit opens with, in `unit`: the stored
+/// metres to two decimals, the stored seconds per km as whole minutes and
+/// seconds per `unit`; null for what the run does not set.
+export function groupRunFieldsFrom(
+	distanceM: number | null | undefined,
+	paceSecPerKm: number | null | undefined,
+	unit: 'km' | 'mi',
+): { distance: number | null; paceMin: number | null; paceSec: number | null } {
+	const distance = distanceM != null ? +(distanceM / (unit === 'mi' ? METRES_PER_MILE : 1000)).toFixed(2) : null;
+	if (paceSecPerKm == null || !(paceSecPerKm > 0)) return { distance, paceMin: null, paceSec: null };
+	const { minutes, seconds } = paceParts(paceSecPerUnit(paceSecPerKm, unit));
+	return { distance, paceMin: minutes, paceSec: seconds };
 }
 
 function validTime(t: string): boolean {

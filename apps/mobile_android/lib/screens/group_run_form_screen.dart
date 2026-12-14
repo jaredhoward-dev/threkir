@@ -100,7 +100,6 @@ const _weekdays = ['MO', 'TU', 'WE', 'TH', 'FR', 'SA', 'SU'];
 class _GroupRunFormState extends State<GroupRunForm> {
   late final String _unit =
       activeDistanceUnit == DistanceUnit.mi ? 'mi' : 'km';
-  late final double _perUnit = _unit == 'mi' ? 1609.344 : 1000;
   final _title = TextEditingController();
   final _place = TextEditingController();
   final _distance = TextEditingController();
@@ -127,20 +126,13 @@ class _GroupRunFormState extends State<GroupRunForm> {
       final start = groupRunWeekdayTime(e.startsAt, e.timezone);
       _weekday = start.weekday;
       _time = start.time;
-      if (e.distanceM case final d?) {
-        _distance.text = _trim((d / _perUnit).toStringAsFixed(2));
-      }
-      if (e.paceTargetSec case final p?) {
-        final perUnit = (p * (_perUnit / 1000)).round();
-        _paceMin.text = '${perUnit ~/ 60}';
-        _paceSec.text = '${perUnit % 60}';
-      }
+      final fields = groupRunFieldsFrom(e.distanceM, e.paceTargetSec, _unit);
+      _distance.text = fields.distance ?? '';
+      _paceMin.text = fields.paceMin ?? '';
+      _paceSec.text = fields.paceSec ?? '';
     }
     _baseline = _snapshot();
   }
-
-  static String _trim(String s) =>
-      s.contains('.') ? s.replaceFirst(RegExp(r'\.?0+$'), '') : s;
 
   String _snapshot() => [
         _title.text,
