@@ -578,19 +578,33 @@ export function generatePlan(input: GeneratePlanInput): GeneratedPlan {
 			input.daysPerWeek,
 			!!(input.goalTimeSec || input.recent5kSec)
 		);
-		const fraction = mileageFraction(i, totalWeeks, phase, masters);
-		const weeklyKm = Math.round(peakWeeklyKm * fraction);
-		const workouts = generateWeek({
-			weekIndex: i,
-			phase,
-			weekStart: addDays(startDate, i * 7),
-			daysPerWeek: input.daysPerWeek,
-			weeklyKm,
-			paces,
-			goalDistanceM,
-			goalPaceSecPerKm,
-			masters
-		});
+		const week = (weeklyKm: number) =>
+			generateWeek({
+				weekIndex: i,
+				phase,
+				weekStart: addDays(startDate, i * 7),
+				daysPerWeek: input.daysPerWeek,
+				weeklyKm,
+				paces,
+				goalDistanceM,
+				goalPaceSecPerKm,
+				masters
+			});
+		const prevM = i > 0 ? weeks[i - 1].target_volume_m : 0;
+		const stepBack =
+			weekAdvice(i, phase, masters) === 'step_back'
+				? holdStepBack(
+						week(
+							Math.min(
+								Math.round(peakWeeklyKm * mileageFraction(i, totalWeeks, phase, masters)),
+								Math.floor((prevM / 1000) * STEP_BACK_FACTOR)
+							)
+						),
+						prevM
+					)
+				: null;
+		const workouts =
+			stepBack ?? week(Math.round(peakWeeklyKm * Math.min(1, rampFraction(i, totalWeeks, phase))));
 		// The stated weekly volume must equal what the week actually
 		// prescribes. The emitted workouts are rounded/floored per-day
 		// (easy filler clamps to >=3 km, intervals/tempo/long carry their
@@ -602,9 +616,9 @@ export function generatePlan(input: GeneratePlanInput): GeneratedPlan {
 		weeks.push({
 			week_index: i,
 			phase,
-			target_volume_m: workouts.reduce((s, w) => s + (w.target_distance_m ?? 0), 0),
+			target_volume_m: volumeOf(workouts),
 			notes: null,
-			advice: weekAdvice(i, phase, masters),
+			advice: stepBack ? 'step_back' : null,
 			workouts
 		});
 	}
@@ -936,7 +950,7 @@ export function ultraMileageFractions(
 		} else if (i >= buildWeeks) {
 			out.push(0.85 - (0.4 * (i - buildWeeks + 1)) / taperWeeks);
 		} else if (isStepBackWeek(i, masters)) {
-			out.push(ramp * 0.82);
+			out.push(ramp * STEP_BACK_FACTOR);
 		} else {
 			const linear = 0.6 + (0.4 * i) / Math.max(1, buildWeeks - 1);
 			ramp = i === 0 ? 0.6 : Math.min(1, linear, ramp * ULTRA_MAX_WEEKLY_RAMP);
@@ -1022,31 +1036,52 @@ function generateUltraPlan(input: GeneratePlanInput, ctx: UltraPlanContext): Gen
 	let lastBuildM: number | null = null;
 	for (let i = 0; i < totalWeeks; i++) {
 		const phase = ultraPhaseFor(i, totalWeeks, goalDistanceM);
-		const buildWeek =
-			(phase === 'base' || phase === 'build' || phase === 'peak') && !isStepBackWeek(i, masters);
-		const targetKm = Math.round(peakKm * fractions[i]);
-		const workouts = generateUltraWeek({
-			phase,
-			weekStart: addDays(startDate, i * 7),
-			daysPerWeek: input.daysPerWeek,
-			weeklyKm:
+		const trainingPhase = phase === 'base' || phase === 'build' || phase === 'peak';
+		const week = (weeklyKm: number, buildWeek: boolean) =>
+			generateUltraWeek({
+				phase,
+				weekStart: addDays(startDate, i * 7),
+				daysPerWeek: input.daysPerWeek,
+				weeklyKm,
+				paces,
+				goalDistanceM,
+				goalTimeSec: input.goalTimeSec ?? null,
+				masters,
+				backToBack: backToBack && buildWeek && phase !== 'base'
+			});
+		const prevM = i > 0 ? weeks[i - 1].target_volume_m : 0;
+		const stepBack =
+			weekAdvice(i, phase, masters) === 'step_back'
+				? holdStepBack(
+						week(
+							Math.min(Math.round(peakKm * fractions[i]), (prevM / 1000) * STEP_BACK_FACTOR),
+							false
+						),
+						prevM
+					)
+				: null;
+		// A step-back week that cannot come in under the week before is an
+		// ordinary build week at the ramp it steps back from.
+		const buildWeek = trainingPhase && stepBack === null;
+		const targetKm = Math.round(
+			peakKm * (isStepBackWeek(i, masters) ? fractions[i] / STEP_BACK_FACTOR : fractions[i])
+		);
+		const workouts =
+			stepBack ??
+			week(
 				buildWeek && lastBuildM !== null
 					? Math.min(targetKm, (lastBuildM / 1000) * ULTRA_MAX_WEEKLY_RAMP)
 					: targetKm,
-			paces,
-			goalDistanceM,
-			goalTimeSec: input.goalTimeSec ?? null,
-			masters,
-			backToBack: backToBack && buildWeek && phase !== 'base'
-		});
-		const volumeM = workouts.reduce((s, w) => s + (w.target_distance_m ?? 0), 0);
+				buildWeek
+			);
+		const volumeM = volumeOf(workouts);
 		if (buildWeek) lastBuildM = volumeM;
 		weeks.push({
 			week_index: i,
 			phase,
 			target_volume_m: volumeM,
 			notes: null,
-			advice: weekAdvice(i, phase, masters),
+			advice: stepBack ? 'step_back' : null,
 			workouts
 		});
 	}
@@ -1248,19 +1283,50 @@ export function weekAdvice(i: number, phase: PlanPhase, masters: boolean): PlanW
 	return isStepBackWeek(i, masters) ? 'step_back' : null;
 }
 
+/// How far a step-back week drops: its share of peak volume against the
+/// ramp, and the most of the week before's emitted volume it may prescribe.
+export const STEP_BACK_FACTOR = 0.82;
+
 export function mileageFraction(
 	i: number,
 	total: number,
 	phase: PlanPhase,
 	masters = false
 ): number {
+	// Linear ramp inside base+build+peak, with a STEP_BACK_FACTOR step-back on
+	// the recovery week (every 3rd week for masters, every 4th otherwise).
+	const ramp = rampFraction(i, total, phase);
+	if (phase === 'race' || phase === 'taper') return ramp;
+	const stepBack = isStepBackWeek(i, masters) ? STEP_BACK_FACTOR : 1;
+	return Math.min(1, ramp * stepBack);
+}
+
+function rampFraction(i: number, total: number, phase: PlanPhase): number {
 	if (phase === 'race') return 0.35;
 	if (phase === 'taper') return 0.55;
-	// Linear ramp inside base+build+peak, with a 0.82× step-back on the
-	// recovery week (every 3rd week for masters, every 4th otherwise).
-	const ramp = 0.6 + (0.4 * i) / Math.max(1, total - 3);
-	const stepBack = isStepBackWeek(i, masters) ? 0.82 : 1;
-	return Math.min(1, ramp * stepBack);
+	return 0.6 + (0.4 * i) / Math.max(1, total - 3);
+}
+
+function volumeOf(ws: GeneratedWorkout[]): number {
+	return ws.reduce((s, w) => s + (w.target_distance_m ?? 0), 0);
+}
+
+/// A step-back week tells the runner the volume dips, so it must come in
+/// strictly under what the week before emitted, not only under the ramp
+/// (decisions § 2980). Its budget is already at most STEP_BACK_FACTOR of that
+/// week; where the per-day floors (a 3 km easy run, a fixed quality session)
+/// still hold it at or above, the easy runs yield, the last first. A week
+/// still not under once no easy run is left is no step-back: the caller
+/// builds it as an ordinary week and stores no advice, rather than promising
+/// a dip the week does not have. Returns null in that case.
+function holdStepBack(ws: GeneratedWorkout[], prevM: number): GeneratedWorkout[] | null {
+	let out = ws;
+	while (volumeOf(out) >= prevM) {
+		const last = out.findLastIndex((w) => w.kind === 'easy' || w.kind === 'recovery');
+		if (last < 0) return null;
+		out = out.map((w, j) => (j === last ? emptyWorkout(w.scheduled_date, 'rest') : w));
+	}
+	return out;
 }
 
 

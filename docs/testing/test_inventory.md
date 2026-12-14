@@ -482,7 +482,7 @@ Pure-function tests for `parseBleHeartRateMeasurement` in `lib/ble_heart_rate.da
 - Truncated payload returns null
 - Single-byte payload returns null
 
-### `apps/mobile_android/test/training_test.dart` — 93 tests
+### `apps/mobile_android/test/training_test.dart` — 95 tests
 
 Dart mirror of `apps/web/src/lib/training/training.test.ts`. The Dart engine (`lib/training.dart`) must produce the same paces and phase assignments as the TypeScript engine for the same inputs. Covers the same functions:
 
@@ -491,7 +491,7 @@ Dart mirror of `apps/web/src/lib/training/training.test.ts`. The Dart engine (`l
 - `pacesFromGoalPace`: 2 tests (zone ordering, 4:00/km band)
 - `resolveTrainingPaces`: 2 tests (recent 5k anchor, fallback)
 - `phaseFor`: 2 tests (phase splits, final week)
-- `generatePlan`: 7 tests (week count, day distribution, taper volume, race week, intervals, no-input fallback, stepback)
+- `generatePlan`: 9 tests (week count, day distribution, taper volume, race week, intervals, no-input fallback, stepback, every stored step-back week under the week before it emitted, a cadence week that cannot dip stored as an ordinary week; decisions § 2980)
 
 ### `apps/mobile_android/test/training_load_test.dart` — 30 tests
 
@@ -748,7 +748,7 @@ Pure-parser coverage for `RouteParser` (GPX/KML/TCX/GeoJSON) and `FitParser`. GP
 
 Regression for the `RunSource.watch` enum-map regen. Constructs a `Run` with `source: RunSource.watch`, asserts `toJson()['source'] == 'watch'` and `fromJson({'source': 'watch'}).source == RunSource.watch`. Existed to catch the crash that would otherwise hit `_$RunSourceEnumMap[instance.source]!` on any serialisation of a watch-originated run.
 
-### `apps/web/src/lib/training/training.test.ts` — 95 tests
+### `apps/web/src/lib/training/training.test.ts` — 97 tests
 
 TypeScript unit tests for the training plan engine, written against Node's `node:test` API (no test runner dependency). Run with `npx tsx --test src/lib/training/training.test.ts` from `apps/web`.
 
@@ -777,7 +777,7 @@ TypeScript unit tests for the training plan engine, written against Node's `node
 - Every total from the editor floor (4) to 30 seats a taper, keeps phases in order, and sums exactly to the total
 - A 10-week (and 5-week) plan tapers instead of peaking into race week
 
-**`generatePlan` (8 tests):**
+**`generatePlan` (10 tests):**
 - Correct number of weeks produced
 - 4-day plan has 3 runs + 1 long per week in base
 - Taper weeks have lower volume than peak
@@ -786,6 +786,8 @@ TypeScript unit tests for the training plan engine, written against Node's `node
 - No recent 5k + no goal still produces a plan
 - Weekly volume steps back every 4th week
 - Regression: every workout has a `kind` (null-kind race-week bug)
+- Every stored step-back week prescribes less than the week before it emitted, over goals x 3-7 days x masters x fitness (decisions § 2980)
+- A cadence step-back week that cannot dip below the week before is an ordinary week with no advice
 
 **`GOAL_DISTANCES_M` (1 test):**
 - Half marathon constant is within 1m of 21.0975km
