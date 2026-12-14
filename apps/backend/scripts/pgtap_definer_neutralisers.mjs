@@ -1374,7 +1374,7 @@ $neutralised$;`,
   [
     'happening_near',
     {
-      why: "drops the events arm's visibility: `e.is_public = true`, the club's `is_public` and `shadow_hidden`, and the host-club gate (`kind = 'club'` or the posted-runs flag); keeps the distance, the next-occurrence window and the caps, which are what the caller asked for. The club, race, course and route arms are unchanged",
+      why: "drops the events arm's visibility: `e.is_public = true`, the club's `is_public` and `shadow_hidden`, the host-club gate (`kind = 'club'` or the posted-runs flag) and the block check on a posted run's host (decisions § 2993); keeps the distance, the next-occurrence window and the caps, which are what the caller asked for. The club, race, course and route arms are unchanged",
       sql: `create or replace function public.happening_near(
   p_lat double precision,
   p_lng double precision,
@@ -1634,50 +1634,190 @@ $neutralised$;`,
     },
   ],
   [
+    'public_events_in_bbox',
+    {
+      why: "drops the visibility of the event and its club: `e.is_public = true`, the club's `is_public` and `shadow_hidden`, the host-club gate (`kind = 'club'` or the posted-runs flag) and the block check on a posted run's host (decisions § 2993). Keeps the bbox, the located-club join, the occurrence window and the cap, which are what the caller asked for. The function is SECURITY INVOKER, but the block check is a SECURITY DEFINER helper in its own WHERE, so widening row-level security cannot reach it",
+      sql: `create or replace function public.public_events_in_bbox(
+  p_min_lng double precision,
+  p_min_lat double precision,
+  p_max_lng double precision,
+  p_max_lat double precision,
+  p_limit integer default 200,
+  p_days integer default 183
+)
+returns table (
+  id uuid,
+  title text,
+  category text,
+  starts_at timestamptz,
+  timezone text,
+  duration_min integer,
+  recurrence_freq text,
+  recurrence_byday text[],
+  recurrence_until timestamptz,
+  recurrence_count integer,
+  cancelled_starts timestamptz[],
+  club_id uuid,
+  club_name text,
+  club_slug text,
+  lng double precision,
+  lat double precision,
+  host_run boolean
+)
+language sql
+stable
+security invoker
+set search_path = public, extensions
+as $neutralised$
+  with candidates as (
+    select
+      e.id,
+      e.title,
+      e.category,
+      e.starts_at,
+      e.timezone,
+      e.duration_min,
+      e.recurrence_freq,
+      e.recurrence_byday,
+      e.recurrence_until,
+      e.recurrence_count,
+      x.cancelled_starts,
+      c.id as club_id,
+      c.name as club_name,
+      c.slug as club_slug,
+      ST_X(c.location_point::geometry) as lng,
+      ST_Y(c.location_point::geometry) as lat,
+      c.kind = 'host' as host_run,
+      private.public_event_next_occurrence(
+        e.starts_at, e.recurrence_freq, e.recurrence_byday, e.recurrence_until,
+        e.recurrence_count, e.timezone, now(),
+        now() + make_interval(days => least(greatest(coalesce(p_days, 183), 1), 366)),
+        x.cancelled_starts
+      ) as next_at
+    from events e
+    join clubs c
+      on c.id = e.club_id
+     and c.location_point is not null
+    cross join lateral (
+      select coalesce(array_agg(q.instance_start order by q.instance_start), '{}') as cancelled_starts
+        from event_exceptions q
+       where q.event_id = e.id
+         and q.instance_start >= now()
+    ) x
+    where ${mine('e')}
+      and c.location_point::geometry
+          && ST_MakeEnvelope(p_min_lng, p_min_lat, p_max_lng, p_max_lat, 4326)
+      and (e.recurrence_freq is not null or e.starts_at >= now())
+      and (e.recurrence_until is null or e.recurrence_until >= now())
+  )
+  select
+    k.id, k.title, k.category, k.starts_at, k.timezone, k.duration_min,
+    k.recurrence_freq, k.recurrence_byday, k.recurrence_until, k.recurrence_count,
+    k.cancelled_starts, k.club_id, k.club_name, k.club_slug, k.lng, k.lat, k.host_run
+  from candidates k
+  where k.next_at is not null
+  order by k.next_at, k.id
+  limit least(greatest(coalesce(p_limit, 200), 1), 500);
+$neutralised$;`,
+      subject: 'events e',
+      witness: {
+        setup: `select set_config('pgtap_guard.witness',
+                  (select b.id::text from public_events_in_bbox(-180, -90, 180, 90, 500) b
+                    order by b.id limit 1), true);
+                update events set is_public = false
+                 where id = current_setting('pgtap_guard.witness')::uuid;`,
+        probe: `select count(*) from public_events_in_bbox(-180, -90, 180, 90, 500)
+                 where id = current_setting('pgtap_guard.witness')::uuid;`,
+      },
+    },
+  ],
+  [
     'search_public_events',
     {
-      why: "drops `e.is_public = true` and the `clubs.is_public = true` join term — the two predicates that keep a members-only event and a private club's event out of discovery. Every other filter is the search the caller typed and stays, so an assertion about one of THOSE cannot be killed by this replacement",
+      why: "drops `e.is_public = true`, the `clubs.is_public = true` join term and the block check on a posted run's host (decisions § 2993) — the predicates that keep a members-only event, a private club's event and a blocked host's run out of discovery. Every other filter is the search the caller typed and stays, so an assertion about one of THOSE cannot be killed by this replacement",
       sql: `create or replace function public.search_public_events(
-   p_query text default null::text, p_category text default null::text,
-   p_cadence text default null::text, p_byday text default null::text,
-   p_paid text default null::text, p_time text default null::text,
-   p_center_lng double precision default null::double precision,
-   p_center_lat double precision default null::double precision,
-   p_radius_m double precision default 50000, p_limit integer default 60)
- returns table(id uuid, club_id uuid, club_name text, club_slug text, title text,
-               category text, discipline text, starts_at timestamptz, timezone text,
-               duration_min integer, recurrence_freq text, recurrence_byday text[],
-               capacity integer, price_cents integer, currency text, distance_m double precision,
-               host_run boolean)
- language sql stable set search_path to 'public', 'extensions'
-as $neutralised$
+  p_query      text default null,
+  p_category   text default null,
+  p_cadence    text default null,
+  p_byday      text default null,
+  p_paid       text default null,
+  p_time       text default null,
+  p_center_lng double precision default null,
+  p_center_lat double precision default null,
+  p_radius_m   double precision default 50000,
+  p_limit      int  default 60
+) returns table (
+  id              uuid,
+  club_id         uuid,
+  club_name       text,
+  club_slug       text,
+  title           text,
+  category        text,
+  discipline      text,
+  starts_at       timestamptz,
+  timezone        text,
+  duration_min    integer,
+  recurrence_freq text,
+  recurrence_byday text[],
+  capacity        integer,
+  price_cents     integer,
+  currency        text,
+  distance_m      double precision,
+  host_run        boolean
+) language sql stable security invoker set search_path = public, extensions as $neutralised$
   with center as (
     select case
       when p_center_lng is not null and p_center_lat is not null
       then ST_SetSRID(ST_MakePoint(p_center_lng, p_center_lat), 4326)::geography
     end as pt
   )
-  select e.id, e.club_id, c.name, c.slug, e.title, e.category, e.discipline,
-         e.starts_at, e.timezone, e.duration_min, e.recurrence_freq, e.recurrence_byday,
-         e.capacity, pr.price_cents, pr.currency,
-         case when center.pt is not null and c.location_point is not null
-           then ST_Distance(c.location_point, center.pt) else null end,
-         c.kind = 'host'
+  select
+    e.id,
+    e.club_id,
+    c.name,
+    c.slug,
+    e.title,
+    e.category,
+    e.discipline,
+    e.starts_at,
+    e.timezone,
+    e.duration_min,
+    e.recurrence_freq,
+    e.recurrence_byday,
+    e.capacity,
+    pr.price_cents,
+    pr.currency,
+    case when center.pt is not null and c.location_point is not null
+      then ST_Distance(c.location_point, center.pt)
+      else null
+    end as distance_m,
+    c.kind = 'host' as host_run
   from events e
-  join clubs c on c.id = e.club_id
+  join clubs c
+    on c.id = e.club_id
    and (c.kind = 'club' or private.clubless_group_runs_enabled())
   cross join center
+  cross join lateral (
+    select case extract(
+                  isodow from e.starts_at at time zone coalesce(e.timezone, 'UTC')
+                )::int
+             when 1 then 'MO' when 2 then 'TU' when 3 then 'WE'
+             when 4 then 'TH' when 5 then 'FR' when 6 then 'SA'
+             when 7 then 'SU' end as code
+  ) wd
   left join lateral (
     select min(price_cents) as price_cents,
            (array_agg(currency order by price_cents))[1] as currency
     from event_pricing ep
     where ep.event_id = e.id
   ) pr on true
-  where (e.recurrence_freq is not null or e.starts_at >= now())
+  where
+    ${mine('e')}
+    and (e.recurrence_freq is not null or e.starts_at >= now())
     and (
       p_query is null
-      or e.discipline ilike '%' || p_query || '%'
-      or e.title ilike '%' || p_query || '%'
+      or e.discipline ilike '%' || private.like_escape(p_query) || '%'
+      or e.title ilike '%' || private.like_escape(p_query) || '%'
     )
     and (p_category is null or e.category = p_category)
     and (
@@ -1687,16 +1827,11 @@ as $neutralised$
     )
     and (
       p_byday is null
-      or (e.recurrence_byday is not null and e.recurrence_byday @> array[p_byday])
       or (
-        e.recurrence_freq is null
-        and case extract(
-                   isodow from e.starts_at at time zone coalesce(e.timezone, 'UTC')
-                 )::int
-              when 1 then 'MO' when 2 then 'TU' when 3 then 'WE'
-              when 4 then 'TH' when 5 then 'FR' when 6 then 'SA'
-              when 7 then 'SU' end = p_byday
+        e.recurrence_freq in ('weekly', 'biweekly')
+        and coalesce(nullif(e.recurrence_byday, '{}'::text[]), array[wd.code]) @> array[p_byday]
       )
+      or (e.recurrence_freq is null and wd.code = p_byday)
     )
     and (
       p_paid is null
@@ -1720,7 +1855,13 @@ as $neutralised$
         and ST_DWithin(c.location_point, center.pt, p_radius_m)
       )
     )
-    and ${mine('e')}
+  order by
+    case when center.pt is not null and c.location_point is not null
+      then ST_Distance(c.location_point, center.pt)
+      else null
+    end asc nulls last,
+    e.starts_at asc nulls last,
+    e.created_at desc
   limit greatest(1, least(p_limit, 200));
 $neutralised$;`,
       subject: 'events e',
