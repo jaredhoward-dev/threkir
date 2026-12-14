@@ -7,9 +7,11 @@
 /// end up with two of each (decisions § 2710). The Lambda marks every tag the
 /// app re-renders with this attribute (head_splice.ts), and the client removes
 /// the marked tags as it starts (hooks.client.ts), leaving the page's head the
-/// only one. The title and a not-found page's `noindex` are not marked: the app
-/// sets `document.title` on the existing element, and nothing re-renders the
-/// `noindex`.
+/// only one. The title and a `noindex` are not marked: the app sets
+/// `document.title` on the existing element, and a `noindex` must hold from the
+/// first byte. A not-found page's is rendered by nothing else; a posted group
+/// run's share page renders its own as well, so the booted page carries the
+/// same `noindex` twice, which says nothing different.
 export const SERVER_HEAD_ATTR = 'data-server-head';
 
 export function releaseServerHead(head: ParentNode): void {

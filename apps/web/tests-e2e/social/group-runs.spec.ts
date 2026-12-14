@@ -206,6 +206,18 @@ test.describe.serial('posting a group run without a club', () => {
 		}
 	});
 
+	test('the run\'s share page asks not to be indexed while it is unverified', async ({ browser }) => {
+		const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/share/event/${eventId}`);
+			await expect(page.getByTestId('share-event-unverified')).toBeVisible({ timeout: 15_000 });
+			await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex');
+		} finally {
+			await ctx.close();
+		}
+	});
+
 	test('the host club has no page: its addresses open the run', async ({ browser }) => {
 		const ctx = await contextFor(browser, stranger);
 		const page = await ctx.newPage();
@@ -269,6 +281,16 @@ test.describe.serial('posting a group run without a club', () => {
 					return club.shadow_hidden;
 				})
 				.toBe(true);
+
+			// The queue reads the hide back from the server: after a reload the
+			// run is still hidden, so Unhide stays and Hide does not come back.
+			await page.reload();
+			const reloadedRow = page.getByTestId('admin-queue-row').filter({ hasText: eventId.slice(0, 8) });
+			await expect(reloadedRow).toBeVisible({ timeout: 15_000 });
+			await reloadedRow.locator('.kind').click();
+			await expect(modal.getByTestId('admin-hidden-notice')).toBeVisible();
+			await expect(modal.getByTestId('admin-unhide')).toBeVisible();
+			await expect(modal.getByTestId('admin-hide')).toHaveCount(0);
 		} finally {
 			await adminCtx.close();
 		}

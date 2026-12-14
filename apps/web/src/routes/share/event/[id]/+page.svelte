@@ -8,6 +8,7 @@
 		buildEventJsonLd,
 		buildEventShareCanonical,
 		buildEventShareDescription,
+		buildEventShareRobots,
 		buildEventShareTitle,
 	} from '#lib/share/share_event_meta.ts';
 	import { eventPath } from '#lib/social/group_run.ts';
@@ -18,6 +19,7 @@
 	let description = $derived(buildEventShareDescription(data.event));
 	let canonicalUrl = $derived(buildEventShareCanonical(data.siteUrl, data.id));
 	let jsonLd = $derived(buildEventJsonLd(data.event, { id: data.id, base: data.siteUrl }));
+	let robots = $derived(buildEventShareRobots(data.event));
 
 	let hasEvent = $derived(!!data.event);
 	let heroDate = $derived(formatDateStable(data.event?.starts_at));
@@ -46,6 +48,9 @@
 	<meta name="twitter:description" content={description} />
 	<meta name="twitter:image" content="/og-default.png?v=8d3a97552b" />
 	{@html `<script type="application/ld+json">${jsonLd}</script>`}
+	{#if robots}
+		<meta name="robots" content={robots} />
+	{/if}
 </svelte:head>
 
 <SharePageShell {appHref}>

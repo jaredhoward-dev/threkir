@@ -41,7 +41,7 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 
 	'/share/run/[id]': { kind: 'share', listed: true, reason: 'public runs' },
 	'/share/route/[id]': { kind: 'share', listed: true, reason: 'public routes' },
-	'/share/event/[id]': { kind: 'share', listed: true, reason: 'public club events' },
+	'/share/event/[id]': { kind: 'share', listed: true, reason: 'public club events; a posted group run is noindex and unlisted while unverified' },
 	'/share/event/[id]/results': { kind: 'share', listed: false, reason: 'names finishers; reached from the event page' },
 	'/share/club/[slug]': { kind: 'share', listed: true, reason: 'public clubs' },
 	'/share/race/[id]': { kind: 'share', listed: true, reason: 'race calendar' },
@@ -96,7 +96,7 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 	'/dashboard/period/[type]/[date]': signedIn,
 	'/dashboard/progress': signedIn,
 	'/disputes': signedIn,
-	'/events/[id]': { kind: 'disallowed', reason: 'forwards to the club event page' },
+	'/events/[id]': { kind: 'disallowed', reason: 'forwards to the club event page; a posted group run renders here, its /share/event twin noindex' },
 	'/feed': signedIn,
 	'/follow-requests': signedIn,
 	'/gym': signedIn,
