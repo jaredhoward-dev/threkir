@@ -2135,6 +2135,16 @@ export const FILTERED_RPC_ARGUMENTS = [
       'report false.',
   },
   {
+    file: 'plan_weeks_advice_test.sql',
+    description: 'the owner duplicates the step-back week',
+    columns: ['plan_weeks.week_index'],
+    readBack: "duplicate_plan_week carries the source week's advice onto the copy",
+    reason:
+      'The read-back aggregates the plan\'s advice ordered by week_index and expects a third ' +
+      'week, after the two the fixture planted, so a copy that did not land at its own computed ' +
+      'index would not read as [null, step_back, step_back].',
+  },
+  {
     file: 'plan_workout_effort_targets_test.sql',
     description: 'the owner duplicates the week',
     columns: ['plan_weeks.week_index'],
