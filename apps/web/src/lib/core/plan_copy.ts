@@ -60,6 +60,7 @@ export function planWeekCopyRows(
 	phase: PlanWeek['phase'];
 	target_volume_m: number | null;
 	notes: string | null;
+	advice: string | null;
 }[] {
 	return weeks.map((w) => ({
 		plan_id: planId,
@@ -67,6 +68,7 @@ export function planWeekCopyRows(
 		phase: w.phase,
 		target_volume_m: w.target_volume_m,
 		notes: w.notes,
+		advice: w.advice,
 	}));
 }
 

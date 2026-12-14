@@ -497,6 +497,10 @@ class GeneratedWeek {
   final PlanPhase phase;
   final double targetVolumeM;
   final String? notes;
+
+  /// Structured advice the rows cannot show (decisions § 2986); the
+  /// generator sets it, each surface localizes it.
+  final String? advice;
   final List<GeneratedWorkout> workouts;
 
   const GeneratedWeek({
@@ -504,6 +508,7 @@ class GeneratedWeek {
     required this.phase,
     required this.targetVolumeM,
     this.notes,
+    this.advice,
     required this.workouts,
   });
 }
@@ -658,6 +663,7 @@ GeneratedPlan generatePlan(GeneratePlanInput input) {
       phase: phase,
       targetVolumeM:
           workouts.fold(0.0, (s, w) => s + (w.targetDistanceM ?? 0)),
+      advice: weekAdvice(i, phase, masters),
       workouts: workouts,
     ));
   }
@@ -1030,6 +1036,7 @@ GeneratedPlan _generateUltraPlan(
       weekIndex: i,
       phase: phase,
       targetVolumeM: volumeM,
+      advice: weekAdvice(i, phase, masters),
       workouts: workouts,
     ));
   }
@@ -1189,6 +1196,22 @@ double peakVolumeKm(double goalDistanceM, int daysPerWeek,
 bool isStepBackWeek(int i, bool masters) {
   if (i == 0) return false;
   return masters ? i % 3 == 2 : i % 4 == 3;
+}
+
+/// The `plan_weeks.advice` vocabulary (CHECK `plan_weeks_advice_check`).
+const planWeekAdvice = ['step_back'];
+
+/// What the generator stores for a week the rows cannot tell apart: a
+/// step-back is set by the week index and the masters cadence, neither of
+/// which a plan keeps, and only a base, build or peak week steps back
+/// (decisions § 2986).
+String? weekAdvice(int i, PlanPhase phase, bool masters) {
+  if (phase != PlanPhase.base &&
+      phase != PlanPhase.build &&
+      phase != PlanPhase.peak) {
+    return null;
+  }
+  return isStepBackWeek(i, masters) ? 'step_back' : null;
 }
 
 double mileageFraction(int i, int total, PlanPhase phase,

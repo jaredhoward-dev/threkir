@@ -1247,6 +1247,7 @@ class TrainingService extends ChangeNotifier {
               'phase': planPhaseDbValue(w.phase),
               'target_volume_m': w.targetVolumeM,
               'notes': w.notes,
+              'advice': w.advice,
               'workouts': [
                 for (final wo in w.workouts)
                   {

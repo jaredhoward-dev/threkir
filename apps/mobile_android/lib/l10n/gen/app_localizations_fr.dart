@@ -8456,6 +8456,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Week-end back-to-back — deux sorties longues sur deux jours consécutifs, la seconde sur des jambes fatiguées.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Semaine d\'assimilation — le volume baisse pour récupérer avant le prochain bloc.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Temps sur les pieds en endurance facile : la durée est l\'objectif, pas l\'allure. Entraînez-vous au ravitaillement du jour J.';
 

@@ -2480,7 +2480,7 @@
 				{@const weekDone = weekProgress.completed}
 				{@const isPast = w.week_index < (currentWeekIndex ?? -1)}
 				{@const isFuture = w.week_index > (currentWeekIndex ?? -1)}
-				{@const weekNote = planWeekNote(w.notes, w.phase, weekWorkouts)}
+				{@const weekNote = planWeekNote(w.notes, w.phase, weekWorkouts, w.advice)}
 				<article
 					class="week"
 					id={w.week_index === currentWeekIndex ? 'plan-week-current' : undefined}

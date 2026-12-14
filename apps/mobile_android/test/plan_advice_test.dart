@@ -24,6 +24,18 @@ void main() {
     expect(weekAdviceKind('peak', ['long', 'long']), WeekAdviceKind.backToBack);
   });
 
+  test(
+      'weekAdviceKind: a stored step_back key reads as a step-back week, below the phase lines',
+      () {
+    expect(weekAdviceKind('build', ['long', 'easy'], advice: 'step_back'),
+        WeekAdviceKind.stepBack);
+    expect(weekAdviceKind('base', ['easy'], advice: 'step_back'),
+        WeekAdviceKind.stepBack);
+    expect(weekAdviceKind('taper', ['long'], advice: 'step_back'),
+        WeekAdviceKind.taper);
+    expect(weekAdviceKind('build', ['easy'], advice: 'unknown'), isNull);
+  });
+
   test('weekAdviceKind: an ordinary build week has no advice', () {
     expect(weekAdviceKind('build', ['long', 'easy']), isNull);
     expect(weekAdviceKind('base', ['easy']), isNull);
@@ -96,5 +108,41 @@ void main() {
         WorkoutAdviceKind.timeOnFeet);
     expect(adviceOf(all.firstWhere((x) => x.kind == WorkoutKind.race)),
         WorkoutAdviceKind.ultraRace);
+  });
+
+  test(
+      'generatePlan: stores step_back on exactly the base, build and peak weeks the cadence steps back',
+      () {
+    for (final masters in [false, true]) {
+      for (final goal in [
+        (GoalEvent.distanceFull, null),
+        (GoalEvent.custom, 100000.0),
+      ]) {
+        final plan = generatePlan(GeneratePlanInput(
+          goalEvent: goal.$1,
+          goalDistanceM: goal.$2,
+          startDate: DateTime(2026, 11, 2),
+          daysPerWeek: 5,
+          recent5kSec: 1500,
+          extraRecovery: masters,
+        ));
+        for (final w in plan.weeks) {
+          final expected = (w.phase == PlanPhase.base ||
+                  w.phase == PlanPhase.build ||
+                  w.phase == PlanPhase.peak) &&
+              isStepBackWeek(w.weekIndex, masters);
+          expect(w.advice, expected ? 'step_back' : null,
+              reason: 'week ${w.weekIndex}');
+          if (expected) {
+            expect(
+                weekAdviceKind(planPhaseDbValue(w.phase),
+                    [for (final x in w.workouts) workoutKindDbValue(x.kind)],
+                    advice: w.advice),
+                WeekAdviceKind.stepBack);
+          }
+        }
+        expect(plan.weeks.any((w) => w.advice == 'step_back'), isTrue);
+      }
+    }
   });
 }

@@ -5299,6 +5299,7 @@ export const messages = {
 	"planDetail.weekAdvice.graduation": "最終週。初めての5kmで締めくくります。",
 	"planDetail.weekAdvice.walkBreaks": "調子が良くても歩く休憩は取りましょう。それが走り続ける力になります。",
 	"planDetail.weekAdvice.backToBack": "バック・トゥ・バックの週末。2日続けてロング走、2日目は疲れた脚で。",
+	"planDetail.weekAdvice.stepBack": "回復週。次の積み上げに備えて量を落とそう。",
 	"workoutDetail.adviceTimeOnFeet": "イージーな強度で長時間動き続けよう。目標はペースではなく時間です。レース当日の補給を練習しましょう。",
 	"workoutDetail.adviceUltraRace": "感覚で走り、早めに補給を。タイムは後からついてきます。",
 	"workoutEditor.title": "ワークアウトを編集 · {date}",

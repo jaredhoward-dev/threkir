@@ -8428,6 +8428,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Fin de semana back-to-back: dos tiradas largas en días seguidos, la segunda con las piernas cansadas.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Semana de descarga: baja el volumen para que te recuperes antes del siguiente bloque.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Tiempo en pie a ritmo suave: el objetivo es la duración, no el ritmo. Practica la nutrición del día de carrera.';
 

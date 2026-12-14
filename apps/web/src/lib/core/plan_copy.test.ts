@@ -60,6 +60,7 @@ const sourceWeek = {
 	phase: 'base',
 	target_volume_m: 48000,
 	notes: 'ease in',
+	advice: 'step_back',
 } as unknown as Parameters<typeof planWeekCopyRows>[0][number];
 
 const sourceWorkout = {
@@ -220,7 +221,7 @@ test('the published plan head keeps source and rules, and never the private fiel
 	}
 });
 
-test('a published week keeps its phase, volume and notes under the new plan id', () => {
+test('a published week keeps its phase, volume, notes and advice under the new plan id', () => {
 	const [row] = planWeekCopyRows([sourceWeek], 'new-plan');
 	assert.deepEqual(row, {
 		plan_id: 'new-plan',
@@ -228,6 +229,7 @@ test('a published week keeps its phase, volume and notes under the new plan id',
 		phase: 'base',
 		target_volume_m: 48000,
 		notes: 'ease in',
+		advice: 'step_back',
 	});
 });
 

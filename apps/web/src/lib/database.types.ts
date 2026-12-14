@@ -4423,6 +4423,7 @@ export type Database = {
       }
       plan_weeks: {
         Row: {
+          advice: string | null
           id: string
           notes: string | null
           phase: Database["public"]["Enums"]["plan_phase"]
@@ -4431,6 +4432,7 @@ export type Database = {
           week_index: number
         }
         Insert: {
+          advice?: string | null
           id?: string
           notes?: string | null
           phase?: Database["public"]["Enums"]["plan_phase"]
@@ -4439,6 +4441,7 @@ export type Database = {
           week_index: number
         }
         Update: {
+          advice?: string | null
           id?: string
           notes?: string | null
           phase?: Database["public"]["Enums"]["plan_phase"]

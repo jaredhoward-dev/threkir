@@ -50,6 +50,7 @@ List<Map<String, Object?>> planWeekCopyRows(
           'phase': w.phase,
           'target_volume_m': w.targetVolumeM,
           'notes': w.notes,
+          'advice': w.advice,
         },
     ];
 

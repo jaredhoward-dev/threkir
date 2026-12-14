@@ -468,6 +468,9 @@ export interface GeneratedWeek {
 	phase: PlanPhase;
 	target_volume_m: number;
 	notes: string | null;
+	/// Structured advice the rows cannot show (decisions § 2986); the
+	/// generator sets it, each surface localizes it.
+	advice?: PlanWeekAdvice | null;
 	workouts: GeneratedWorkout[];
 }
 
@@ -601,6 +604,7 @@ export function generatePlan(input: GeneratePlanInput): GeneratedPlan {
 			phase,
 			target_volume_m: workouts.reduce((s, w) => s + (w.target_distance_m ?? 0), 0),
 			notes: null,
+			advice: weekAdvice(i, phase, masters),
 			workouts
 		});
 	}
@@ -1042,6 +1046,7 @@ function generateUltraPlan(input: GeneratePlanInput, ctx: UltraPlanContext): Gen
 			phase,
 			target_volume_m: volumeM,
 			notes: null,
+			advice: weekAdvice(i, phase, masters),
 			workouts
 		});
 	}
@@ -1228,6 +1233,19 @@ export function peakVolumeKm(
 export function isStepBackWeek(i: number, masters: boolean): boolean {
 	if (i === 0) return false;
 	return masters ? i % 3 === 2 : i % 4 === 3;
+}
+
+/// The `plan_weeks.advice` vocabulary (CHECK `plan_weeks_advice_check`).
+export const PLAN_WEEK_ADVICE = ['step_back'] as const;
+export type PlanWeekAdvice = (typeof PLAN_WEEK_ADVICE)[number];
+
+/// What the generator stores for a week the rows cannot tell apart: a
+/// step-back is set by the week index and the masters cadence, neither of
+/// which a plan keeps, and only a base, build or peak week steps back
+/// (decisions § 2986).
+export function weekAdvice(i: number, phase: PlanPhase, masters: boolean): PlanWeekAdvice | null {
+	if (phase !== 'base' && phase !== 'build' && phase !== 'peak') return null;
+	return isStepBackWeek(i, masters) ? 'step_back' : null;
 }
 
 export function mileageFraction(

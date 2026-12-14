@@ -7816,6 +7816,9 @@ class AppLocalizationsJa extends AppLocalizations {
       'バック・トゥ・バックの週末。2日続けてロング走、2日目は疲れた脚で。';
 
   @override
+  String get planDetailWeekAdviceStepBack => '回復週。次の積み上げに備えて量を落とそう。';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'イージーな強度で長時間動き続けよう。目標はペースではなく時間です。レース当日の補給を練習しましょう。';
 
