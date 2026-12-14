@@ -134,8 +134,12 @@ export function partOfCollections(
 		.map((c) => ({ slug: c.slug, title: c.title, progress: progressFromRows(c.id, units, ticks) }));
 }
 
-/** The parks the reader has a tick in, for the tick on a park card or pin. */
-export function tickedParkIds(ticks: readonly CollectionTickRow[]): Set<string> {
+/**
+ * The parks the reader has done, for the tick on a park card, list row or pin:
+ * the rows of `park_ticks()`, a park with a course time that counts on the
+ * boards whether or not any collection holds it (decisions § 2986).
+ */
+export function tickedParkIds(ticks: readonly { park_id: string }[]): Set<string> {
 	return new Set(ticks.map((t) => t.park_id));
 }
 

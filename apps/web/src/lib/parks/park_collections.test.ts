@@ -143,13 +143,13 @@ test('the radii are the four offered, default 50', () => {
 	assert.ok((NEAR_YOU_RADII_KM as readonly number[]).includes(NEAR_YOU_DEFAULT_RADIUS_KM));
 });
 
-test('tickedParkIds names the parks the ticks were earned in, once each', () => {
+test('tickedParkIds names the done parks, once each, in a collection or not', () => {
 	const ids = tickedParkIds([
-		tick('nps:yell', 'yell-1', '2026-05-01T10:00:00Z'),
-		tick('nps:yell', 'yell-1', '2026-05-01T10:00:00Z', 'c2'),
-		tick('park:shen', 'shen', '2026-07-01T10:00:00Z'),
+		{ park_id: 'yell-1', done_at: '2026-05-01T10:00:00Z' },
+		{ park_id: 'yell-1', done_at: '2026-05-01T10:00:00Z' },
+		{ park_id: 'fall-line-trail', done_at: '2026-07-01T10:00:00Z' },
 	]);
-	assert.deepEqual([...ids].sort(), ['shen', 'yell-1']);
+	assert.deepEqual([...ids].sort(), ['fall-line-trail', 'yell-1']);
 	assert.equal(tickedParkIds([]).size, 0);
 });
 

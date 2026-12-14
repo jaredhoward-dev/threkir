@@ -8,8 +8,8 @@
 	import { page } from '$app/state';
 	import {
 		fetchAllParkCourses,
-		fetchParkCollectionTicks,
 		fetchParkCourseRecords,
+		fetchParkTicks,
 		fetchParks,
 		fetchRaceCourseReviewQueue,
 		searchRaceListings,
@@ -306,9 +306,9 @@
 		await auth.ready();
 		if (!auth.loggedIn) return;
 		try {
-			tickedParks = tickedParkIds(await fetchParkCollectionTicks());
+			tickedParks = tickedParkIds(await fetchParkTicks());
 		} catch (e) {
-			console.error('park collection ticks read failed', e);
+			console.error('park ticks read failed', e);
 		}
 	}
 
