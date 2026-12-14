@@ -74,8 +74,8 @@ Event links: a host run's link is `/events/<id>`. Its canonical page renders wit
 | Piece | Status |
 |---|---|
 | Mockups and owner pick | Done (2026-12-14) |
-| Data shape, RPC, flag, leak filters, meet point, hide | Planned |
+| Data shape, RPC, flag, leak filters, meet point, hide | Backend done (migrations `20280214100000` .. `20280214100005`, `clubless_group_runs_test.sql`); client-side filters owed |
 | Posting flow, web | Planned |
 | Posting flow, mobile | Planned |
 | Near you, This week, Explore, discover events | Planned |
-| Moderation: report path, hide, posting limit | Planned |
+| Moderation: report path, hide, posting limit | Backend done (`admin_hide_target`, the limit in `post_group_run`); the admin Hide action owed |
