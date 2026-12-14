@@ -24,6 +24,18 @@
       {
         "course": "creeper-whitetop-to-watauga-50k",
         "reason": "Go-live gate failed: foot_access, major_road_crossing. Details in the manifest gate_failures."
+      },
+      {
+        "course": "creeper-whitetop-out-and-back-half",
+        "reason": "Go-live gate failed: foot_access. Details in the manifest gate_failures."
+      },
+      {
+        "course": "creeper-whitetop-out-and-back-marathon",
+        "reason": "Go-live gate failed: foot_access. Details in the manifest gate_failures."
+      },
+      {
+        "course": "creeper-whitetop-out-and-back-50k",
+        "reason": "Go-live gate failed: foot_access. Details in the manifest gate_failures."
       }
     ]
   },
@@ -2525,6 +2537,1315 @@
         {
           "check": "major_road_crossing",
           "detail": "crosses West Laurel Avenue (trunk) at grade"
+        }
+      ],
+      "seasonal_closures": [
+        {
+          "closed_from": null,
+          "reopens_on": "2027-03-31"
+        }
+      ]
+    },
+    {
+      "slug": "creeper-whitetop-out-and-back-half",
+      "name": "Whitetop out and back, half-marathon distance",
+      "race_distance": "half",
+      "course_shape": "out_and_back",
+      "distance_m": 21097.5,
+      "start_finish": {
+        "lat": 36.598016,
+        "lng": -81.623816
+      },
+      "turn_at_m": 10548.8,
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/34170929,way/126545969,way/126545971,way/126545973,way/126545974,way/126545976,way/126545985,way/126545986,way/126545987,way/126545988,way/126545989,way/126546764,way/126546765,way/126546766,way/180644972,way/729214737,way/729214738,way/729214739,way/729214740,way/925792198,way/1040378678,way/1040378679",
+      "source_checked_at": "2026-12-14",
+      "geojson": "creeper-whitetop-out-and-back-half.geojson",
+      "elevation_m": 319,
+      "checkpoints": [
+        {
+          "lat": 36.60893,
+          "lng": -81.644715
+        },
+        {
+          "lat": 36.618432,
+          "lng": -81.648181
+        },
+        {
+          "lat": 36.628589,
+          "lng": -81.663751
+        },
+        {
+          "lat": 36.648181,
+          "lng": -81.672306
+        }
+      ],
+      "waypoint_count": 493,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Whitetop Station lot. The start and finish line is on the trail beside it. Run west, down the trail toward Green Cove and Damascus, to the turn 10.5 km out, then come back the same way. The way out is all downhill, so the way back climbs about 250 m: hold something back for it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Virginia Creeper Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Whitetop Gap Road",
+            "at_m": 325
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1621
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 50,
+            "at_m": 1663
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2637,
+            "order": 1,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Discovery Road",
+            "at_m": 4707
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4834
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Green Cove Road",
+            "at_m": 4862
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5274,
+            "order": 2,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6332
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6432
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Chestnut Mountain Road",
+            "at_m": 6728
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7912,
+            "order": 3,
+            "of": 4
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7990
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8150
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8727
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grassy Ridge Road",
+            "at_m": 8772
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10284
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 10402
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10416
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 250,
+            "at_m": 10501
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 4,
+            "of": 4
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 10549
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 10695
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10753
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grassy Ridge Road",
+            "at_m": 12325
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12346
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12937
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13096
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Chestnut Mountain Road",
+            "at_m": 14370
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14654
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14748
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Green Cove Road",
+            "at_m": 16236
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 16254
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Discovery Road",
+            "at_m": 16391
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19395
+          },
+          {
+            "kind": "climb",
+            "gain_m": 53,
+            "length_m": 1240,
+            "at_m": 19435
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Whitetop Gap Road",
+            "at_m": 20773
+          },
+          {
+            "kind": "finish",
+            "at_m": 21098
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "foot_access",
+          "detail": "way 126545987 is closed to people on foot (foot=no)"
+        }
+      ],
+      "seasonal_closures": [
+        {
+          "closed_from": null,
+          "reopens_on": "2027-03-31"
+        }
+      ]
+    },
+    {
+      "slug": "creeper-whitetop-out-and-back-marathon",
+      "name": "Whitetop out and back, marathon distance",
+      "race_distance": "marathon",
+      "course_shape": "out_and_back",
+      "distance_m": 42195,
+      "start_finish": {
+        "lat": 36.598016,
+        "lng": -81.623816
+      },
+      "turn_at_m": 21097.5,
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20269641,way/33068269,way/34170929,way/115148104,way/126520061,way/126520063,way/126520068,way/126520073,way/126520076,way/126520079,way/126522229,way/126522230,way/126522232,way/126522233,way/126522234,way/126522235,way/126522236,way/126522237,way/126522238,way/126522239,way/126522240,way/126522241,way/126522242,way/126522243,way/126522244,way/126545969,way/126545971,way/126545973,way/126545974,way/126545976,way/126545985,way/126545986,way/126545987,way/126545988,way/126545989,way/126546764,way/126546765,way/126546766,way/180644972,way/180644973,way/605323127,way/729213130,way/729213131,way/729213132,way/729213133,way/729213136,way/729213137,way/729214737,way/729214738,way/729214739,way/729214740,way/925792198,way/1040378678,way/1040378679",
+      "source_checked_at": "2026-12-14",
+      "geojson": "creeper-whitetop-out-and-back-marathon.geojson",
+      "elevation_m": 490,
+      "checkpoints": [
+        {
+          "lat": 36.612086,
+          "lng": -81.639443
+        },
+        {
+          "lat": 36.622886,
+          "lng": -81.664041
+        },
+        {
+          "lat": 36.648181,
+          "lng": -81.672306
+        },
+        {
+          "lat": 36.642332,
+          "lng": -81.697956
+        },
+        {
+          "lat": 36.625436,
+          "lng": -81.718168
+        },
+        {
+          "lat": 36.643974,
+          "lng": -81.740481
+        }
+      ],
+      "waypoint_count": 1021,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Whitetop Station lot. The start and finish line is on the trail beside it. Run west, down the trail toward Green Cove and Damascus, to the turn 21.1 km out, then come back the same way. The way out is all downhill, so the way back climbs about 410 m: hold something back for it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Virginia Creeper Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Whitetop Gap Road",
+            "at_m": 325
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1621
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 50,
+            "at_m": 1663
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 3516,
+            "order": 1,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Discovery Road",
+            "at_m": 4707
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4834
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Green Cove Road",
+            "at_m": 4862
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6332
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6432
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Chestnut Mountain Road",
+            "at_m": 6728
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7033,
+            "order": 2,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7990
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8150
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8727
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grassy Ridge Road",
+            "at_m": 8772
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10284
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 10402
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10416
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10549,
+            "order": 3,
+            "of": 6
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 10578
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11591
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12448
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12561
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12949
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13114
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13543
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 14065,
+            "order": 4,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14166
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14842
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15791
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Taylor Valley Road",
+            "at_m": 16537
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17047
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 17420
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Taylor Valley Road",
+            "at_m": 17474
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17581,
+            "order": 5,
+            "of": 6
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18889
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19340
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20253
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20564
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20951
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 21098,
+            "order": 6,
+            "of": 6
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 21098
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 21204
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 21583
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 21902
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 22815
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 23264
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Taylor Valley Road",
+            "at_m": 24721
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 24775
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 25102
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Taylor Valley Road",
+            "at_m": 25658
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 26378
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 27315
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 27991
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 28630
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 29043
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 29212
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 29596
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 29703
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 30566
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 31617
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 160,
+            "at_m": 31694
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 31851
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grassy Ridge Road",
+            "at_m": 33423
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 33444
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 34034
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 34193
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Chestnut Mountain Road",
+            "at_m": 35467
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 35752
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 35845
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Green Cove Road",
+            "at_m": 37333
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 37351
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Discovery Road",
+            "at_m": 37488
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 40493
+          },
+          {
+            "kind": "climb",
+            "gain_m": 53,
+            "length_m": 1240,
+            "at_m": 40532
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Whitetop Gap Road",
+            "at_m": 41870
+          },
+          {
+            "kind": "finish",
+            "at_m": 42195
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "foot_access",
+          "detail": "way 126545987 is closed to people on foot (foot=no)"
+        }
+      ],
+      "seasonal_closures": [
+        {
+          "closed_from": null,
+          "reopens_on": "2027-03-31"
+        }
+      ]
+    },
+    {
+      "slug": "creeper-whitetop-out-and-back-50k",
+      "name": "Whitetop out and back, 50 km",
+      "race_distance": "50k",
+      "course_shape": "out_and_back",
+      "distance_m": 50000,
+      "start_finish": {
+        "lat": 36.598016,
+        "lng": -81.623816
+      },
+      "turn_at_m": 25000,
+      "surface": "trail",
+      "geometry_source": "osm",
+      "source_ref": "way/20269641,way/33068269,way/34170929,way/115148104,way/126520061,way/126520063,way/126520068,way/126520073,way/126520076,way/126520079,way/126522229,way/126522230,way/126522232,way/126522233,way/126522234,way/126522235,way/126522236,way/126522237,way/126522238,way/126522239,way/126522240,way/126522241,way/126522242,way/126522243,way/126522244,way/126545969,way/126545971,way/126545973,way/126545974,way/126545976,way/126545985,way/126545986,way/126545987,way/126545988,way/126545989,way/126546764,way/126546765,way/126546766,way/147058376,way/180644972,way/180644973,way/605323127,way/605323132,way/729213120,way/729213121,way/729213122,way/729213123,way/729213124,way/729213125,way/729213130,way/729213131,way/729213132,way/729213133,way/729213136,way/729213137,way/729214737,way/729214738,way/729214739,way/729214740,way/925792198,way/1040378678,way/1040378679,way/1084734919,way/1084734920",
+      "source_checked_at": "2026-12-14",
+      "geojson": "creeper-whitetop-out-and-back-50k.geojson",
+      "elevation_m": 556,
+      "checkpoints": [
+        {
+          "lat": 36.608123,
+          "lng": -81.643587
+        },
+        {
+          "lat": 36.619302,
+          "lng": -81.645407
+        },
+        {
+          "lat": 36.625989,
+          "lng": -81.666896
+        },
+        {
+          "lat": 36.643971,
+          "lng": -81.673849
+        },
+        {
+          "lat": 36.647752,
+          "lng": -81.68257
+        },
+        {
+          "lat": 36.636408,
+          "lng": -81.704613
+        },
+        {
+          "lat": 36.624829,
+          "lng": -81.717679
+        },
+        {
+          "lat": 36.637857,
+          "lng": -81.731887
+        },
+        {
+          "lat": 36.633872,
+          "lng": -81.747812
+        },
+        {
+          "lat": 36.625425,
+          "lng": -81.75717
+        }
+      ],
+      "waypoint_count": 1177,
+      "route_guide": {
+        "version": 1,
+        "lang": "en",
+        "getting_there": "Park at the Whitetop Station lot. The start and finish line is on the trail beside it. Run west, down the trail toward Green Cove and Damascus, to the turn 25 km out, then come back the same way. The way out is all downhill, so the way back climbs about 470 m: hold something back for it.",
+        "steps": [
+          {
+            "kind": "start",
+            "at_m": 0,
+            "name": "Virginia Creeper Trail"
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Whitetop Gap Road",
+            "at_m": 325
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 1621
+          },
+          {
+            "kind": "climb",
+            "gain_m": 17,
+            "length_m": 50,
+            "at_m": 1663
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 2500,
+            "order": 1,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Discovery Road",
+            "at_m": 4707
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 4834
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Green Cove Road",
+            "at_m": 4862
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 5000,
+            "order": 2,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6332
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 6432
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Chestnut Mountain Road",
+            "at_m": 6728
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 7500,
+            "order": 3,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 7990
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8150
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 8727
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grassy Ridge Road",
+            "at_m": 8772
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 10000,
+            "order": 4,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10284
+          },
+          {
+            "kind": "surface",
+            "surface": "unpaved",
+            "at_m": 10402
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 10416
+          },
+          {
+            "kind": "surface",
+            "surface": "gravel",
+            "at_m": 10578
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 11591
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12448
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 12500,
+            "order": 5,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12561
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 12949
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13114
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 13543
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14166
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 14842
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 15000,
+            "order": 6,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 15791
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Taylor Valley Road",
+            "at_m": 16537
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 17047
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 17420
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Taylor Valley Road",
+            "at_m": 17474
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 17500,
+            "order": 7,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 18889
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 19340
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 20000,
+            "order": 8,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20253
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20564
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 20951
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 21896
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 22500,
+            "order": 9,
+            "of": 10
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 22532
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 24293
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 24454
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 24776
+          },
+          {
+            "kind": "checkpoint",
+            "at_m": 25000,
+            "order": 10,
+            "of": 10
+          },
+          {
+            "kind": "turnaround",
+            "at_m": 25000
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 25189
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 25497
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 25663
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 27424
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 28081
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 29009
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 29388
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 29707
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 30620
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 31069
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Taylor Valley Road",
+            "at_m": 32526
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "at_m": 32580
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 32907
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Taylor Valley Road",
+            "at_m": 33463
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 34183
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 35120
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 35796
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 36435
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 36848
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 37017
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 37401
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 37508
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 38371
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 39422
+          },
+          {
+            "kind": "climb",
+            "gain_m": 16,
+            "length_m": 160,
+            "at_m": 39499
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 39656
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Grassy Ridge Road",
+            "at_m": 41228
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 41249
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 41839
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 41998
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Chestnut Mountain Road",
+            "at_m": 43272
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 43557
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 43650
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Green Cove Road",
+            "at_m": 45138
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 45156
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Discovery Road",
+            "at_m": 45293
+          },
+          {
+            "kind": "crossing",
+            "crossing": "bridge",
+            "at_m": 48298
+          },
+          {
+            "kind": "climb",
+            "gain_m": 53,
+            "length_m": 1240,
+            "at_m": 48337
+          },
+          {
+            "kind": "crossing",
+            "crossing": "road",
+            "name": "Whitetop Gap Road",
+            "at_m": 49675
+          },
+          {
+            "kind": "finish",
+            "at_m": 50000
+          }
+        ]
+      },
+      "route_guide_checked_at": null,
+      "gate_failures": [
+        {
+          "check": "foot_access",
+          "detail": "way 126545987 is closed to people on foot (foot=no)"
         }
       ],
       "seasonal_closures": [
