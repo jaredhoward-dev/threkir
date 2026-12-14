@@ -230,4 +230,63 @@ test.describe('/plans/[id] adherence flags', () => {
 			await deleteSagaUsers([runner]);
 		}
 	});
+
+	// A step-back week is a build week whose rows look like any other, so the
+	// generator stores `plan_weeks.advice = 'step_back'` and the page reads it
+	// (decisions § 2980). Two build weeks with one easy run each: only the
+	// second carries the key, so only it may say so.
+	test('a stored step-back week shows its advice and its neighbour does not', async ({
+		browser
+	}) => {
+		const [runner] = await createSagaUsers(1, { displayNames: ['Step Back Runner'] });
+		const admin = getAdminClient();
+		const planId = crypto.randomUUID();
+		const week0Id = crypto.randomUUID();
+		const week1Id = crypto.randomUUID();
+		const ctx = await browser.newContext({ storageState: runner.storageStatePath });
+		try {
+			await admin.from('training_plans').insert({
+				id: planId,
+				user_id: runner.id,
+				name: 'e2e step-back week',
+				goal_event: 'distance_full',
+				goal_distance_m: 42195,
+				goal_time_seconds: null,
+				start_date: browserDate(-3),
+				end_date: browserDate(35),
+				status: 'active',
+				days_per_week: 5
+			});
+			await admin.from('plan_weeks').insert([
+				{ id: week0Id, plan_id: planId, week_index: 0, phase: 'build', target_volume_m: 40_000 },
+				{
+					id: week1Id,
+					plan_id: planId,
+					week_index: 1,
+					phase: 'build',
+					target_volume_m: 32_800,
+					advice: 'step_back'
+				}
+			]);
+			await admin.from('plan_workouts').insert([
+				{ week_id: week0Id, scheduled_date: browserDate(1), kind: 'easy', target_distance_m: 8_000 },
+				{ week_id: week1Id, scheduled_date: browserDate(5), kind: 'easy', target_distance_m: 8_000 }
+			]);
+
+			const page = await ctx.newPage();
+			await page.goto(`/plans/${planId}`);
+			await expect(page.getByRole('heading', { level: 1, name: 'e2e step-back week' }))
+				.toBeVisible({ timeout: 15_000 });
+			const weekCards = page.getByTestId('plan-week');
+			await expect(weekCards).toHaveCount(2);
+			await expect(weekCards.nth(1).getByTestId('plan-week-note')).toHaveText(
+				'Step-back week — volume dips so you recover before the next build.'
+			);
+			await expect(weekCards.nth(0).getByTestId('plan-week-note')).toHaveCount(0);
+		} finally {
+			await ctx.close();
+			await admin.from('training_plans').delete().eq('id', planId);
+			await deleteSagaUsers([runner]);
+		}
+	});
 });
