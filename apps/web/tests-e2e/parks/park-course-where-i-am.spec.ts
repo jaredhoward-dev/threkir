@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { ElementHandle, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 
@@ -246,18 +246,32 @@ test.describe('park page map: where I am', () => {
  * same document, which `__answerLocation` still being there proves), and the
  * answer is released on the next page. It must land nowhere: no dot and no
  * camera move on the new page's map, and no error from the destroyed one.
+ *
+ * The new page's map never sees the old closure, so its assertions alone
+ * would pass with the `destroyed` guard gone. The old map is watched too: a
+ * handle on its canvas container (where MapLibre's `Marker.addTo` appends
+ * the dot, and which outlives `map.remove()` detached) is taken before
+ * leaving, and must still hold no dot once the answer has been handled.
  */
 test.describe('a locate answered after its map page is left', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
 	type Held = { __answerLocation?: () => void };
 
+	/// From the browser's callback to the dot, a map's showWhereIAm only
+	/// resolves and awaits promises, so the whole of it runs in the microtasks
+	/// the answer queues; those drain before the next animation frame, which
+	/// is what this waits for.
 	async function releaseAndSettle(page: Page) {
 		expect(await page.evaluate(() => typeof (window as unknown as Held).__answerLocation)).toBe('function');
 		await page.evaluate(async () => {
 			(window as unknown as Held).__answerLocation!();
-			for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+			await new Promise((r) => requestAnimationFrame(r));
 		});
+	}
+
+	async function holdsDot(canvas: ElementHandle<HTMLElement | SVGElement>) {
+		return canvas.evaluate((el) => el.querySelector('[data-testid="map-reader-place"]') !== null);
 	}
 
 	test('the course map (RunMap) drops the answer once the reader is back on the park page', async ({ page }) => {
@@ -271,6 +285,7 @@ test.describe('a locate answered after its map page is left', () => {
 		await expect(locate).toHaveAccessibleName('Show my location', { timeout: 15_000 });
 		await locate.click();
 		await expect(locate).toHaveAttribute('aria-busy', 'true');
+		const oldCanvas = (await courseMap.locator('.maplibregl-canvas-container').elementHandle())!;
 
 		await page.getByTestId('park-course-back').click();
 		await expect(page).toHaveURL(new RegExp(`/parks/us-va/${PARK_SLUG}\\?course=5k$`));
@@ -280,6 +295,7 @@ test.describe('a locate answered after its map page is left', () => {
 
 		await releaseAndSettle(page);
 
+		expect(await holdsDot(oldCanvas), 'the left course map drew the answer').toBe(false);
 		await expect(page.getByTestId('map-reader-place')).toHaveCount(0);
 		await expect(page.locator('[data-map-target="me"]')).toHaveCount(0);
 		await expect(page.getByTestId('park-overview-map-locate')).toHaveAttribute('aria-busy', 'false');
@@ -298,6 +314,7 @@ test.describe('a locate answered after its map page is left', () => {
 		await expect(locate).toHaveAccessibleName('Show my location', { timeout: 15_000 });
 		await locate.click();
 		await expect(locate).toHaveAttribute('aria-busy', 'true');
+		const oldCanvas = (await parkMap.locator('.maplibregl-canvas-container').elementHandle())!;
 
 		await page.getByTestId('park-course-preview-open').click();
 		await expect(page.getByRole('heading', { level: 1, name: COURSE_NAME })).toBeVisible({ timeout: 15_000 });
@@ -307,6 +324,7 @@ test.describe('a locate answered after its map page is left', () => {
 
 		await releaseAndSettle(page);
 
+		expect(await holdsDot(oldCanvas), 'the left park map drew the answer').toBe(false);
 		await expect(page.getByTestId('map-reader-place')).toHaveCount(0);
 		await expect(courseMap).not.toHaveAttribute('data-map-target', 'me');
 		await expect(courseMap.getByTestId('run-map-locate')).toHaveAttribute('aria-busy', 'false');

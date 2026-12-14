@@ -406,7 +406,7 @@
 		const at: [number, number] = [found.at.lng, found.at.lat];
 		placeMarker ??= readerPlace(map, new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map));
 		placeMarker.show({ ...found.at, accuracyM: found.accuracyM });
-		overlayDraw.readerMoved();
+		readerMoved();
 		map.stop();
 		mapContainer?.removeAttribute('data-map-target');
 		map.once('moveend', () => {
@@ -926,6 +926,15 @@
 	/// `Source "trace" already exists` (decisions § 2043).
 	const overlayDraw = new OverlayDrawState();
 
+	/// The camera is the reader's from here on. The container carries
+	/// `data-map-reader-moved` once it is, so a test can see that a zoom
+	/// button press counted: on a course page the track never changes while
+	/// the map is up, so no late re-frame would show it.
+	function readerMoved(): void {
+		overlayDraw.readerMoved();
+		mapContainer?.setAttribute('data-map-reader-moved', 'true');
+	}
+
 	function applyOverlayStep(step: OverlayStep): void {
 		if (step.clear) clearOverlays();
 		if (step.draw) addOverlays(trackCoords, trackBounds, step.fit);
@@ -1116,7 +1125,7 @@
 		wholeView.show(true);
 		map.addControl(wholeView, 'top-right');
 		map.on('moveend', (e) => {
-			if (e.originalEvent) overlayDraw.readerMoved();
+			if (e.originalEvent) readerMoved();
 			// A course map's zoom pair moves the camera too; the zoom it leaves
 			// is on the container like a jump's, so a test can read it.
 			if (jumpControl) mapContainer?.setAttribute('data-map-zoom', map.getZoom().toFixed(2));
