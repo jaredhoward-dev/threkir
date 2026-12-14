@@ -1,4 +1,4 @@
--- Pins 20280214100000 .. 20280214100005: a public group run posted without a
+-- Pins 20280214100000 .. 20280214100007: a public group run posted without a
 -- club (issue #1623, decisions § 2982, docs/features/clubless_group_runs.md).
 --
 --   * posting: works with the flag on and the public-place tick, and builds a
@@ -16,14 +16,16 @@
 --     members-only;
 --   * moderation: admin_hide_target hides the run's host club (the run leaves
 --     happening_near and its point goes private), refuses non-admins and a
---     club event; admin_unhide_target puts it back;
+--     club event; admin_unhide_target puts it back; the reports queue reads
+--     the run as hidden while its host club is (report_target_shadow_hidden),
+--     and a club event stays false even when its club is hidden;
 --   * deleting the run deletes its host club.
 --
 -- Everything sits in the Southern Ocean (-61, -150), far from seed data and
 -- other suites.
 
 begin;
-select plan(62);
+select plan(66);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at) values
   ('c1e55000-0000-0000-0000-000000000001', 'authenticated', 'authenticated', 'host@cgr.local', '', now(), now()),
@@ -357,6 +359,13 @@ reset role;
 
 select is((select shadow_hidden from clubs where id = (select id from cgr where k = 'host')), true,
   'hiding the run shadow-hides its host club');
+select is(private.report_target_shadow_hidden('event', (select id from cgr where k = 'run')), true,
+  'the reports queue reads a hidden run as hidden');
+
+update clubs set shadow_hidden = true where id = 'c1e51111-0000-0000-0000-000000000001';
+select is(private.report_target_shadow_hidden('event', 'c1e52222-0000-0000-0000-000000000001'), false,
+  'a club event is moderated through its club and never reads as hidden itself');
+update clubs set shadow_hidden = false where id = 'c1e51111-0000-0000-0000-000000000001';
 
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"c1e55000-0000-0000-0000-000000000002","role":"authenticated"}';
@@ -367,6 +376,10 @@ select is(
 set local "request.jwt.claims" = '{"sub":"c1e55000-0000-0000-0000-00000000000a","role":"authenticated"}';
 select is(admin_unhide_target('event', (select id from cgr where k = 'run')), true, 'an admin puts a hidden run back');
 reset role;
+select is(private.report_target_shadow_hidden('event', (select id from cgr where k = 'run')), false,
+  'the reports queue reads an unhidden run as live');
+select is(private.report_target_shadow_hidden('event', gen_random_uuid()), false,
+  'an unknown event reads as not hidden');
 
 -- ── Deleting the run ──────────────────────────────────────────────────────
 
