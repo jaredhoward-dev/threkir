@@ -48,6 +48,7 @@
 		COURSE_TIME_RECHECK_CAP,
 		COURSE_TIME_RECHECK_INTERVAL_MS,
 		courseReadsLanded,
+		courseRunEndedAtMs,
 		courseTimeNeedsScoredRead,
 		courseTimeScored,
 	} from '#lib/parks/course_time_line.ts';
@@ -1130,13 +1131,7 @@
 			: null;
 	});
 	/// L4: the line for a course time that is not there yet (decisions § 2922).
-	/// Owner-only, from what the chips and the attempt cards already read; the
-	/// run the on-view scorer finished for is kept so run A never answers for B.
-	/// A pass that failed is not a scored run: the line then says the time
-	/// could not be checked and offers the scoring again (`courseRescore`).
-	let courseScored = $state<{ runId: string; ok: boolean } | null>(null);
-	let courseRescore = $state(0);
-	const courseScoredHere = $derived(run && courseScored?.runId === run.id ? courseScored : null);
+	/// Owner-only, from what the chips and the attempt cards already read.
 	/// The server's own answer (`run_park_courses_scored`, decisions § 2933):
 	/// its pass has written this run's times and attempts. Null until it is
 	/// read and when the read fails, which is unknown rather than "not scored".
@@ -1152,7 +1147,11 @@
 			? courseTimeStatus({
 					timing: readCourseTiming(run.metadata),
 					read: courseReadsLanded(run.id, parkCourseTimesRead?.runId ?? null, parkCourseAttemptsReadFor),
-					scored: courseTimeScored(courseScoredHere?.ok === true, courseServerScoredHere),
+					scored: courseTimeScored(
+						courseServerScoredHere,
+						courseRunEndedAtMs(run.started_at, run.duration_s, run.track?.at(-1)?.ts),
+						Date.now(),
+					),
 					times: parkCourseTimes.length,
 					attempts: parkCourseAttempts.length,
 				})
@@ -2675,14 +2674,7 @@
 			refresh={parkCourseRefresh}
 			ontimes={(times, forRunId) => (parkCourseTimesRead = { runId: forRunId, times })}
 		/>
-		<RunCourseTimeLine
-			status={courseTime}
-			failed={courseScoredHere?.ok === false}
-			onretry={() => {
-				courseScored = null;
-				courseRescore++;
-			}}
-		/>
+		<RunCourseTimeLine status={courseTime} />
 		<RunParkCourseAttempts
 			attempts={parkCourseAttempts}
 			notes={parkCourseStanding}
@@ -2744,11 +2736,6 @@
 				runOwnerId={run.user_id}
 				routeId={run.route_id}
 				track={trackLine(run.track ?? [])}
-				rescore={courseRescore}
-				onscored={(scoredRunId, ok) => {
-					courseScored = { runId: scoredRunId, ok };
-					parkCourseRefresh++;
-				}}
 			/>
 		</section>
 		{#if run.route_id}

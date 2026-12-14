@@ -3,8 +3,8 @@ import { resolve } from 'node:path';
 
 import { expect, test } from '../fixtures/test';
 import { readRows } from '../fixtures/db-read';
-import { getAdminClient, loadSupabaseEnv } from '../fixtures/local-supabase';
-import { deleteRun, insertRun } from '../fixtures/simulate';
+import { getAdminClient } from '../fixtures/local-supabase';
+import { deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { USER_A } from '../fixtures/users';
 import { decodeTrack, type CourseRunFixture } from '../../src/lib/parks/course_run_fixture';
@@ -122,13 +122,7 @@ test.describe('a run over a real park course', () => {
 		);
 		expect(jobs.length).toBeGreaterThan(0);
 
-		const { url, serviceKey } = loadSupabaseEnv();
-		const res = await fetch(`${url}/functions/v1/segment-match`, {
-			method: 'POST',
-			headers: { 'content-type': 'application/json', apikey: serviceKey },
-			body: JSON.stringify({ run_id: runId }),
-		});
-		expect(res.status, await res.clone().text()).toBe(200);
+		await scoreRunOnServer(runId);
 
 		const efforts = await readRows(
 			'global_segment_efforts by run_id',

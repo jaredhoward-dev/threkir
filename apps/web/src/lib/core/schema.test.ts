@@ -73,9 +73,8 @@ test('no bare .from(<registry name>) literal outside core/schema.ts', () => {
 // The registry's own doc comment declares METADATA_KEYS and
 // docs/backend/metadata.md are kept "in lockstep" — but nothing enforced it,
 // so PR #460 could add a `runs.metadata` key to the doc, use a bare string
-// literal for it, and never register it (CI green). These two guards close
-// that gap from both ends: every registered key must be documented, and the
-// stamp helper that motivated the gap must read/write through the registry.
+// literal for it, and never register it (CI green). This guard closes
+// that gap: every registered key must be documented.
 test('every METADATA_KEYS entry is documented in docs/backend/metadata.md', () => {
 	// Reason: the registry is the only compile-time coupling between the
 	// writer and reader sides of the schema-less jsonb bag (codegen cannot
@@ -91,36 +90,5 @@ test('every METADATA_KEYS entry is documented in docs/backend/metadata.md', () =
 		[],
 		`Every METADATA_KEYS entry needs a row in docs/backend/metadata.md (shape, writer, ` +
 			`reader, public-view safety). Undocumented:\n${undocumented.join('\n')}`,
-	);
-});
-
-test('the global-segments scored stamp routes through METADATA_KEYS, not a bare literal', () => {
-	// Reason: data_normalise.ts owns both the read and the write of
-	// `runs.metadata.global_segments_scored_count`. Spelling the key inline
-	// on either side is exactly the typo-and-silent-failure hazard the
-	// registry exists to close — a misspelt writer key makes the rescore
-	// gate read `null` forever, silently reverting the optimisation.
-	const source = readFileSync(resolve('src/lib/core/data_normalise.ts'), 'utf-8');
-	assert.match(
-		source,
-		/METADATA_KEYS\.global_segments_scored_count/,
-		'data_normalise.ts must reach the stamp key through METADATA_KEYS.',
-	);
-	// Every mention of the key in CODE must be the registry member access —
-	// a quoted literal, a shorthand property or a dotted read all dodge the
-	// registry. Prose in the doc comments is exempt.
-	const code = source
-		.split('\n')
-		.filter((line) => !line.trimStart().startsWith('//') && !line.trimStart().startsWith('///'))
-		.join('\n');
-	const stray = code
-		.split('global_segments_scored_count')
-		.slice(0, -1)
-		.filter((before) => !before.endsWith('METADATA_KEYS.')).length;
-	assert.equal(
-		stray,
-		0,
-		'data_normalise.ts must not spell global_segments_scored_count outside ' +
-			'METADATA_KEYS.<key> — a bare literal or shorthand property dodges the registry.',
 	);
 });

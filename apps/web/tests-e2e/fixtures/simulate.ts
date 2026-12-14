@@ -1,6 +1,6 @@
 import { gzipSync } from 'zlib';
 
-import { getAdminClient } from './local-supabase';
+import { getAdminClient, loadSupabaseEnv } from './local-supabase';
 
 /// The one bucket every run-scoped object in this file lives in.
 const BUCKET_RUNS = 'runs';
@@ -226,6 +226,23 @@ export async function insertMatchedTrack(opts: {
 		throw new Error(`simulate.insertMatchedTrack row upsert failed: ${error.message}`);
 	}
 	return path;
+}
+
+/// Scores a run's catalogue efforts the way production does: the
+/// `segment-match` Edge Function, called as the job worker calls it, with the
+/// server key and the job's `{run_id}`. It is the only writer of catalogue
+/// efforts (decisions § 2987), so a spec that needs a run's course or segment
+/// time calls this after `insertRun`.
+export async function scoreRunOnServer(runId: string): Promise<void> {
+	const { url, serviceKey } = loadSupabaseEnv();
+	const res = await fetch(`${url}/functions/v1/segment-match`, {
+		method: 'POST',
+		headers: { 'content-type': 'application/json', apikey: serviceKey },
+		body: JSON.stringify({ run_id: runId }),
+	});
+	if (res.status !== 200) {
+		throw new Error(`simulate.scoreRunOnServer failed: ${res.status} ${await res.text()}`);
+	}
 }
 
 export async function deleteRun(runId: string): Promise<void> {

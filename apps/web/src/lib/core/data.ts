@@ -9,8 +9,6 @@ import {
 	singleEmbed,
 	fitnessSnapshotDue,
 	publicRouteListFill,
-	globalSegmentScoringVerdict,
-	type GlobalSegmentScoringStep,
 } from './data_normalise';
 import { TABLES, BUCKETS, METADATA_KEYS } from './schema';
 import type { Database, Json } from '../database.types';
@@ -67,7 +65,6 @@ import {
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
 import { isParkChallengeMetric } from '../social/challenge_collection';
 import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration';
-import { globalSegmentEffortRefusal, writeEffortsIsolatingRefusals } from '../segments/effort_bounds';
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
@@ -234,7 +231,6 @@ import {
 } from '../runs/smoothed_sidecar';
 import { compareLeaderboard } from '../runs/race_leaderboard';
 import { readRankRows } from '../segments/effort_rank';
-import { trackExtent, type TrackExtent } from '../segments/track_extent';
 import {
 	courseAttribution,
 	parkCourseAttemptFromRow,
@@ -298,14 +294,7 @@ import {
 import type { DmBadgeState } from '../social/dm_badge';
 import { parseGroupRole, type GroupRole } from '../social/group_messages';
 import type { ParsedResultRow } from '../runs/event_results_csv';
-import {
-	normalisePlanWorkoutNotes,
-	shouldRescoreGlobalSegments,
-	stampGlobalSegmentsScored,
-	GLOBAL_SEGMENT_CANDIDATE_LIMIT,
-	GLOBAL_SEGMENT_CANDIDATE_PAD_M,
-	withHeldSegments,
-} from './data_normalise';
+import { normalisePlanWorkoutNotes } from './data_normalise';
 import { dashboardRunsWindowStart } from './dashboard_runs';
 import {
 	chunk,
@@ -319,7 +308,6 @@ import {
 import { deleteRunsBounded } from './bulk_delete';
 import {
 	assignCompetitionRanks,
-	GLOBAL_SEGMENT_MATCHER_VERSION,
 	type SegmentAgeBand,
 	type SegmentGenderFilter,
 } from '../segments/segments';
@@ -11987,8 +11975,8 @@ export async function fetchGlobalSegmentLeaderboard(
 
 /// Whether any effort the viewer can see on a catalogue segment was matched by
 /// the circles. On a segment timed by its lines that means an effort written
-/// before the line matcher, still waiting for its runner's next view to be
-/// re-matched (issue #1308), so the board says so. A failed read answers
+/// before the line matcher that no server pass has re-matched yet (issue
+/// #1308), so the board says so. A failed read answers
 /// false: the note is advisory, and the board itself is unaffected.
 export async function globalSegmentHasZoneEfforts(segmentId: string): Promise<boolean> {
 	const { count, error } = await supabase
@@ -12001,278 +11989,6 @@ export async function globalSegmentHasZoneEfforts(segmentId: string): Promise<bo
 		return false;
 	}
 	return (count ?? 0) > 0;
-}
-
-/// The active catalogue segments that could be timed on a track with this
-/// extent (`global_segments_in_bbox`, decisions § 2392): those whose own
-/// extent overlaps it padded by `GLOBAL_SEGMENT_CANDIDATE_PAD_M`. The same
-/// lookup, pad and cap the `segment-match` Edge Function scores with.
-export async function fetchGlobalSegmentsInBbox(
-	extent: TrackExtent,
-): Promise<{ segments: GlobalSegment[]; error: Error | null }> {
-	const { data, error } = await supabase.rpc('global_segments_in_bbox', {
-		p_min_lat: extent.minLat,
-		p_min_lng: extent.minLng,
-		p_max_lat: extent.maxLat,
-		p_max_lng: extent.maxLng,
-		p_pad_m: GLOBAL_SEGMENT_CANDIDATE_PAD_M,
-		p_limit: GLOBAL_SEGMENT_CANDIDATE_LIMIT,
-	}, { get: true });
-	if (error) {
-		console.warn('fetchGlobalSegmentsInBbox failed', error);
-		return { segments: [], error: dbError(error) };
-	}
-	return { segments: (data ?? []).map(asGlobalSegment), error: null };
-}
-
-/// The active catalogue segments this run already holds an effort on whose
-/// course is not closed (`global_segments_held_by_run`, decisions § 2944): the
-/// scorer judges them as well as the bbox candidates, so an effort timed on a
-/// line that has since moved away from the track is re-judged, not kept. The
-/// RPC answers only the caller's own runs.
-export async function fetchGlobalSegmentsHeldByRun(
-	runId: string,
-): Promise<{ segments: GlobalSegment[]; error: Error | null }> {
-	const { data, error } = await supabase.rpc('global_segments_held_by_run', { p_run_id: runId }, { get: true });
-	if (error) {
-		console.warn('fetchGlobalSegmentsHeldByRun failed', error);
-		return { segments: [], error: dbError(error) };
-	}
-	return { segments: (data ?? []).map(asGlobalSegment), error: null };
-}
-
-/// What one fallback scoring pass came to. `ok` false means a read the
-/// efforts depend on, or a write of the efforts themselves, failed, so the
-/// run's efforts may not say what the matcher would. `ok` true covers a pass
-/// that scored, one that had nothing to score, and one the stamps or the
-/// server's review said to skip. It says nothing about the bookkeeping
-/// stamps: a failed catalogue count read or stamp write leaves the run
-/// unstamped (scored again on the next view) and the pass still held.
-/// `inserted` is the efforts written either way.
-export interface GlobalSegmentScoring {
-	ok: boolean;
-	inserted: number;
-}
-const scoringDone = (inserted = 0): GlobalSegmentScoring => ({ ok: true, inserted });
-/// Where a step ends the pass, how it ended; null to go on. Every read and
-/// write of the scorer is judged here and nowhere else.
-function scoringEnd(step: GlobalSegmentScoringStep, inserted = 0): GlobalSegmentScoring | null {
-	const verdict = globalSegmentScoringVerdict(step);
-	return verdict === 'continue' ? null : { ok: verdict === 'held', inserted };
-}
-
-/// Score a run's catalogue-segment efforts from the run-detail page on mount
-/// (owner only). The FALLBACK path: the `segment-match` job scores every run
-/// server-side when its track lands (decisions § 2392), and this stays until
-/// that job has run in production, then goes (issue #1313). It scores the
-/// run's track against the catalogue segments near it (the bbox lookup, not
-/// the whole catalogue) and those it already holds an effort on (§ 2944) via
-/// the pure `computeGlobalSegmentEfforts`, then makes
-/// the run's stored effort on every segment it scored say what the matcher
-/// said, as the server's `record_segment_match` does: a new match is
-/// inserted, an effort the run no longer earns is deleted, and one whose time
-/// or rule changed is deleted then re-inserted (there is no client UPDATE
-/// path). A segment it did not score is never touched. An effort the
-/// server's client bounds would refuse (`segments/effort_bounds.ts`) counts
-/// as no match, and a refusal the screen missed costs only its own row.
-/// Returns whether the pass held and the number of efforts inserted.
-///
-/// Two `runs.metadata` stamps gate the pass so a scored run does not
-/// re-match on every view: `global_segments_scored_count`, the size of the
-/// active catalogue it was last scored against (issue #333), and
-/// `global_segments_matcher_version`, the matcher that scored it. The pass
-/// runs when the catalogue has grown or the run was scored by an older
-/// matcher, which is how efforts the circles-only matcher wrote are
-/// re-matched by the line matcher on their next owner view (issue #1308).
-export async function computeGlobalSegmentEffortsForRun(input: {
-	run_id: string;
-	user_id: string;
-	track: TrackPoint[];
-}): Promise<GlobalSegmentScoring> {
-	if (!input.track || input.track.length < 2) return scoringDone();
-	const userId = auth.user?.id;
-	if (!userId || userId !== input.user_id) return scoringDone();
-
-	const [{ data: readRow, error: runErr }, { count: activeCount, error: countErr }] = await Promise.all([
-		supabase
-			.from(TABLES.runs)
-			.select('metadata, started_at, activity_type')
-			.eq('id', input.run_id)
-			.maybeSingle(),
-		supabase
-			.from(TABLES.global_segments)
-			.select('id', { count: 'exact', head: true })
-			.eq('is_active', true),
-	]);
-	const runEnd = scoringEnd({ at: 'run_read', error: runErr, found: readRow != null });
-	if (runEnd) return runEnd;
-	const runRow = readRow as NonNullable<typeof readRow>;
-	const runMetadata = (runRow.metadata ?? null) as JsonObject | null;
-	if (!shouldRescoreGlobalSegments(runMetadata, activeCount, GLOBAL_SEGMENT_MATCHER_VERSION)) return scoringDone();
-	// The count only gates the pass and feeds the stamp: no effort depends on
-	// it. So a failed count read does not fail the pass. It runs (the gate
-	// above answers yes to an unknown count), its efforts are as true as any
-	// other pass's, and it leaves the run unstamped so the next view scores
-	// again.
-	if (countErr) console.warn('active catalogue count read failed', input.run_id, countErr);
-
-	const extent = trackExtent(input.track);
-	if (!extent) return scoringDone();
-	const [near, held] = await Promise.all([
-		fetchGlobalSegmentsInBbox(extent),
-		fetchGlobalSegmentsHeldByRun(input.run_id),
-	]);
-	const candidatesEnd = scoringEnd({ at: 'candidates_read', error: near.error ?? held.error });
-	if (candidatesEnd) return candidatesEnd;
-	const segments = withHeldSegments(near.segments, held.segments);
-
-	// A park course's checkpoints are part of its match rule. Without them the
-	// matcher would time a run that cut the course, so a failed read scores
-	// nothing (and stamps nothing, so the next view retries), and a course
-	// whose list cannot be read is left out of the sweep.
-	const readCheckpoints =
-		segments.length > 0
-			? await fetchParkCourseCheckpoints(segments.map((seg) => seg.id))
-			: new Map<string, CourseCheckpoint[] | null>();
-	const checkpointsEnd = scoringEnd({ at: 'checkpoints_read', unreadable: readCheckpoints === null });
-	if (checkpointsEnd) return checkpointsEnd;
-	const checkpointsBySegment = readCheckpoints as NonNullable<typeof readCheckpoints>;
-	const scorable = segments.filter((seg) => checkpointsBySegment.get(seg.id) !== null);
-
-	const { computeGlobalSegmentEfforts, globalSegmentEffortPhysicsRefusal, globalSegmentGeometry } = await import(
-		'../segments/segments'
-	);
-	// One sweep over the candidates rather than a call per segment: the
-	// track's extent is then measured once.
-	const efforts = computeGlobalSegmentEfforts(
-		input.track,
-		scorable.map((seg) => globalSegmentGeometry(seg, checkpointsBySegment.get(seg.id))),
-	);
-
-	const { data: storedRows, error: storedErr } = await supabase
-		.from(TABLES.global_segment_efforts)
-		.select('id, global_segment_id, time_seconds, started_at, matched_by, state')
-		.eq('run_id', input.run_id);
-	if (storedErr) console.warn('global segment efforts read failed', input.run_id, storedErr);
-	const storedEnd = scoringEnd({ at: 'stored_read', error: storedErr });
-	if (storedEnd) return storedEnd;
-	// A run holding an excluded or held effort is under server review (decisions
-	// § 2626, § 2631): the owner may neither delete nor re-insert it, so the
-	// fallback leaves the run to the server pass and stamps nothing.
-	if ((storedRows ?? []).some((row) => row.state !== 'ok')) return scoringDone();
-	const stored = new Map((storedRows ?? []).map((row) => [row.global_segment_id, row]));
-
-	const staleIds: string[] = [];
-	const rows: Insertable<'global_segment_efforts'>[] = [];
-	for (let i = 0; i < scorable.length; i++) {
-		// An effort the server's client bounds would refuse is treated as no
-		// match, before anything is deleted: written in the batch it would
-		// fail the whole statement. So is one the segment-match physics check
-		// refuses (issue #1455), so the fallback never writes what the server
-		// pass removes.
-		const measured = efforts[i];
-		const eff =
-			measured &&
-			globalSegmentEffortRefusal(measured, runRow, scorable[i].distance_m) === null &&
-			globalSegmentEffortPhysicsRefusal(input.track, measured, scorable[i].distance_m, runRow.activity_type) ===
-				null
-				? measured
-				: null;
-		const have = stored.get(scorable[i].id);
-		if (
-			have &&
-			eff &&
-			have.matched_by === eff.matched_by &&
-			Math.abs(Number(have.time_seconds) - eff.time_seconds) < 0.001 &&
-			Date.parse(have.started_at) === Date.parse(eff.started_at)
-		) {
-			continue;
-		}
-		if (have) staleIds.push(have.id);
-		if (!eff) continue;
-		rows.push({
-			global_segment_id: scorable[i].id,
-			run_id: input.run_id,
-			user_id: userId,
-			time_seconds: eff.time_seconds,
-			started_at: eff.started_at,
-			matched_by: eff.matched_by,
-		});
-	}
-
-	if (staleIds.length > 0) {
-		const { error } = await queryChunked(staleIds, (part) =>
-			supabase.from(TABLES.global_segment_efforts).delete().in('id', part).select('id'),
-		);
-		// Don't stamp: the next view retries the whole reconciliation.
-		if (error) console.warn('global segment effort re-match delete failed', input.run_id, error);
-		const deleteEnd = scoringEnd({ at: 'stale_delete', error });
-		if (deleteEnd) return deleteEnd;
-	}
-	const written = await writeEffortsIsolatingRefusals(rows, async (batch) => {
-		const { data, error } = await supabase
-			.from(TABLES.global_segment_efforts)
-			.upsert(batch, { onConflict: 'global_segment_id,run_id', ignoreDuplicates: true })
-			.select('id');
-		return { count: data?.length ?? 0, error };
-	});
-	if (written.refused > 0) {
-		console.warn('global segment efforts refused by the client bounds', input.run_id, written.refused);
-	}
-	// On a track rewritten after scoring the server accepts the row and then
-	// holds it for review (decisions § 2631). A 42501 here is the owner's
-	// insert policy refusing the row for another reason the server pass owns,
-	// which `globalSegmentScoringVerdict` counts as a pass that held. Any
-	// other failed write is a failed pass, and neither stamps, so the run
-	// stays un-scored and the next view retries rather than dropping real
-	// matches.
-	if (written.error && written.error.code !== '42501') {
-		console.warn('global segment effort write failed', input.run_id, written.error);
-	}
-	const writeEnd = scoringEnd({ at: 'effort_write', error: written.error }, written.written);
-	if (writeEnd) return writeEnd;
-	const newCount = written.written;
-	// An unknown count cannot be stamped; the next view tries again.
-	const gateEnd = scoringEnd({ at: 'stamp_gate', countError: countErr, activeCount }, newCount);
-	if (gateEnd) return gateEnd;
-	const scoredCount = Number(activeCount);
-
-	// Stamp even when nothing matched (rows.length === 0): a no-match run
-	// must not re-fetch + re-match every view either.
-	//
-	// Re-read the bag here rather than merging into the copy read at the top
-	// of the function: the candidate fetch + haversine pass above takes
-	// time, and `runs.metadata` is a whole-column jsonb write. Merging the
-	// stale copy would silently revert any title / notes edit the owner made
-	// inside that window — the run-detail edit dialog writes the same column.
-	//
-	// From here on the efforts are written, so the pass held whatever happens
-	// to the stamp. A stamp that is not written costs a repeat pass on the
-	// next view, and the phone, which reads the stamp as "scored", goes on
-	// saying a course time is not ready yet rather than going quiet early.
-	const { data: freshRow, error: freshErr } = await supabase
-		.from(TABLES.runs)
-		.select('metadata')
-		.eq('id', input.run_id)
-		.maybeSingle();
-	// Stamping over a bag that could not be read would replace the whole
-	// column with the two stamps.
-	const rereadEnd = scoringEnd({ at: 'metadata_reread', error: freshErr, found: freshRow != null }, newCount);
-	if (rereadEnd) {
-		console.warn('global segment scored stamp skipped, metadata unread', input.run_id, freshErr);
-		return rereadEnd;
-	}
-	const next = stampGlobalSegmentsScored(
-		(freshRow?.metadata ?? null) as JsonObject | null,
-		scoredCount,
-		GLOBAL_SEGMENT_MATCHER_VERSION,
-	);
-	const { error: stampErr } = await supabase
-		.from(TABLES.runs)
-		.update({ metadata: next })
-		.eq('id', input.run_id);
-	if (stampErr) console.warn('global segment scored stamp failed', input.run_id, stampErr);
-	return scoringEnd({ at: 'stamp_write', error: stampErr }, newCount) ?? scoringDone(newCount);
 }
 
 export type Park = Database['public']['Tables']['parks']['Row'] & {
@@ -12597,33 +12313,6 @@ export async function fetchParkCourseCredit(routeId: string): Promise<string | n
 		.maybeSingle();
 	if (error) throw dbError(error);
 	return data?.attribution?.trim() || null;
-}
-
-/// Checkpoints per catalogue segment that is a park course, for the scorer.
-/// A segment absent from the map has no checkpoints; one mapped to null has a
-/// list that cannot be read and must not be scored. Null overall when the
-/// read failed, which the scorer treats as "score nothing this time".
-async function fetchParkCourseCheckpoints(segmentIds: readonly string[]): Promise<Map<
-	string,
-	CourseCheckpoint[] | null
-> | null> {
-	// Up to GLOBAL_SEGMENT_CANDIDATE_LIMIT ids, past the in-filter bound, so
-	// chunked: an over-long list can come back empty rather than failing.
-	const { data, error } = await queryChunked(segmentIds, (part) =>
-		supabase
-			.from(TABLES.park_courses)
-			.select('global_segment_id, checkpoints')
-			.in('global_segment_id', part),
-	);
-	if (error) {
-		console.warn('park course checkpoints read failed', error);
-		return null;
-	}
-	const out = new Map<string, CourseCheckpoint[] | null>();
-	for (const row of data ?? []) {
-		out.set(row.global_segment_id, parseCourseCheckpoints(row.checkpoints));
-	}
-	return out;
 }
 
 export interface CompletionsEntry {
