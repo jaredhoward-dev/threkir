@@ -6792,5 +6792,14 @@
   "nearYouRunAnyTime": "corra quando quiser",
   "nearYouError": "Não foi possível carregar o que há perto de si.",
   "nearYouFallbackBody": "Ainda não há nada perto de si. Eis aquilo a que pode aderir a partir de qualquer lugar.",
-  "nearYouStartClub": "Criar um clube"
+  "nearYouStartClub": "Criar um clube",
+  "clubLogoAdd": "Adicionar logótipo",
+  "clubLogoChange": "Alterar logótipo",
+  "clubLogoRemove": "Remover logótipo",
+  "clubLogoCropTitle": "Ajustar logótipo do clube",
+  "clubLogoSaved": "Logótipo do clube atualizado.",
+  "clubLogoRemoved": "Logótipo do clube removido.",
+  "clubLogoFailed": "Não foi possível atualizar o logótipo do clube: {error}",
+  "clubLogoRemoveTitle": "Remover logótipo do clube?",
+  "clubLogoRemoveConfirm": "O clube mostrará a sua inicial até carregar um novo logótipo."
 }

@@ -39773,6 +39773,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start a club'**
   String get nearYouStartClub;
+
+  /// Club detail hero button for an owner or admin to upload a club logo when none is set
+  ///
+  /// In en, this message translates to:
+  /// **'Add logo'**
+  String get clubLogoAdd;
+
+  /// Club detail hero button for an owner or admin to replace the club logo
+  ///
+  /// In en, this message translates to:
+  /// **'Change logo'**
+  String get clubLogoChange;
+
+  /// Club detail hero button for an owner or admin to delete the club logo
+  ///
+  /// In en, this message translates to:
+  /// **'Remove logo'**
+  String get clubLogoRemove;
+
+  /// Title of the crop screen when picking a club logo
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust club logo'**
+  String get clubLogoCropTitle;
+
+  /// Banner shown after a club logo uploads
+  ///
+  /// In en, this message translates to:
+  /// **'Club logo updated.'**
+  String get clubLogoSaved;
+
+  /// Banner shown after a club logo is removed
+  ///
+  /// In en, this message translates to:
+  /// **'Club logo removed.'**
+  String get clubLogoRemoved;
+
+  /// Banner shown when a club logo upload or removal fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the club logo: {error}'**
+  String clubLogoFailed(Object error);
+
+  /// Title of the confirmation before deleting a club logo
+  ///
+  /// In en, this message translates to:
+  /// **'Remove club logo?'**
+  String get clubLogoRemoveTitle;
+
+  /// Body of the confirmation before deleting a club logo
+  ///
+  /// In en, this message translates to:
+  /// **'The club will show its initial until you upload a new logo.'**
+  String get clubLogoRemoveConfirm;
 }
 
 class _AppLocalizationsDelegate

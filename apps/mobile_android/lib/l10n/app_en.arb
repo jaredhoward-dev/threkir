@@ -32936,5 +32936,46 @@
   "nearYouStartClub": "Start a club",
   "@nearYouStartClub": {
     "description": "Near you section fallback — row that opens the new-club form"
+  },
+  "clubLogoAdd": "Add logo",
+  "@clubLogoAdd": {
+    "description": "Club detail hero button for an owner or admin to upload a club logo when none is set"
+  },
+  "clubLogoChange": "Change logo",
+  "@clubLogoChange": {
+    "description": "Club detail hero button for an owner or admin to replace the club logo"
+  },
+  "clubLogoRemove": "Remove logo",
+  "@clubLogoRemove": {
+    "description": "Club detail hero button for an owner or admin to delete the club logo"
+  },
+  "clubLogoCropTitle": "Adjust club logo",
+  "@clubLogoCropTitle": {
+    "description": "Title of the crop screen when picking a club logo"
+  },
+  "clubLogoSaved": "Club logo updated.",
+  "@clubLogoSaved": {
+    "description": "Banner shown after a club logo uploads"
+  },
+  "clubLogoRemoved": "Club logo removed.",
+  "@clubLogoRemoved": {
+    "description": "Banner shown after a club logo is removed"
+  },
+  "clubLogoFailed": "Couldn't update the club logo: {error}",
+  "@clubLogoFailed": {
+    "description": "Banner shown when a club logo upload or removal fails",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "clubLogoRemoveTitle": "Remove club logo?",
+  "@clubLogoRemoveTitle": {
+    "description": "Title of the confirmation before deleting a club logo"
+  },
+  "clubLogoRemoveConfirm": "The club will show its initial until you upload a new logo.",
+  "@clubLogoRemoveConfirm": {
+    "description": "Body of the confirmation before deleting a club logo"
   }
 }
