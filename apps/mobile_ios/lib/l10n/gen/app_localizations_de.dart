@@ -8450,6 +8450,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Back-to-back-Wochenende – zwei lange Läufe an aufeinanderfolgenden Tagen, der zweite auf müden Beinen.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Entlastungswoche – der Umfang sinkt, damit du dich vor dem nächsten Aufbau erholst.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Zeit auf den Beinen in lockerem Tempo: Die Dauer ist das Ziel, nicht die Pace. Übe deine Wettkampfverpflegung.';
 

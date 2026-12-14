@@ -3486,7 +3486,8 @@ class _PlanDetailScreenState extends State<PlanDetailScreen>
                 color: theme.colorScheme.onSurfaceVariant,
               )),
           if (planWeekNote(
-                  l10n, w.notes, w.phase, [for (final x in workouts) x.kind])
+                  l10n, w.notes, w.phase, [for (final x in workouts) x.kind],
+                  advice: w.advice)
               case final note?)
             Padding(
               padding: const EdgeInsets.only(top: 2),

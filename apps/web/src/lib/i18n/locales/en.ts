@@ -5322,6 +5322,7 @@ export const en = {
 	"planDetail.weekAdvice.graduation": "Final week — it ends with your first 5K.",
 	"planDetail.weekAdvice.walkBreaks": "Take the walk breaks even when you feel good — they make the runs sustainable.",
 	"planDetail.weekAdvice.backToBack": "Back-to-back weekend — two long runs on consecutive days, the second on tired legs.",
+	"planDetail.weekAdvice.stepBack": "Step-back week — volume dips so you recover before the next build.",
 	"workoutDetail.adviceTimeOnFeet": "Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.",
 	"workoutDetail.adviceUltraRace": "Run by effort and fuel early — the clock looks after itself.",
 	"workoutEditor.title": "Edit workout · {date}",

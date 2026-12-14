@@ -8352,6 +8352,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Back-to-back weekend — two long runs on consecutive days, the second on tired legs.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Step-back week — volume dips so you recover before the next build.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.';
 

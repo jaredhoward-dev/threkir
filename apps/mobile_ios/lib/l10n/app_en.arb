@@ -11075,6 +11075,10 @@
   "@planDetailWeekAdviceBackToBack": {
     "description": "Advice line under an ultra plan week holding two long runs"
   },
+  "planDetailWeekAdviceStepBack": "Step-back week — volume dips so you recover before the next build.",
+  "@planDetailWeekAdviceStepBack": {
+    "description": "Advice line under a step-back (recovery) week card on plan detail"
+  },
   "workoutAdviceTimeOnFeet": "Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.",
   "@workoutAdviceTimeOnFeet": {
     "description": "Advice text for a long run set by time with no pace (an ultra time-on-feet run)"

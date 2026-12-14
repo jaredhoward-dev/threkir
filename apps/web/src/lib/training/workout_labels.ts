@@ -70,19 +70,22 @@ const WEEK_ADVICE_KEY: Record<WeekAdviceKind, MessageKey> = {
 	race: 'planDetail.weekAdvice.race',
 	taper: 'planDetail.weekAdvice.taper',
 	graduation: 'planDetail.weekAdvice.graduation',
+	step_back: 'planDetail.weekAdvice.stepBack',
 	walk_breaks: 'planDetail.weekAdvice.walkBreaks',
 	back_to_back: 'planDetail.weekAdvice.backToBack',
 };
 
 /// The note a week shows: the runner's or coach's own when the row holds one,
-/// else the advice its phase and workouts carry (plan_advice.ts).
+/// else the advice its phase, workouts and stored advice key carry
+/// (plan_advice.ts).
 export function planWeekNote(
 	notes: string | null | undefined,
 	phase: string,
-	workouts: readonly AdviceWeekWorkout[]
+	workouts: readonly AdviceWeekWorkout[],
+	advice: string | null = null
 ): string | null {
 	if (notes) return notes;
-	const kind = weekAdviceKind(phase, workouts);
+	const kind = weekAdviceKind(phase, workouts, advice);
 	return kind ? m(WEEK_ADVICE_KEY[kind]) : null;
 }
 

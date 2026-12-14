@@ -13022,6 +13022,12 @@ abstract class AppLocalizations {
   /// **'Back-to-back weekend — two long runs on consecutive days, the second on tired legs.'**
   String get planDetailWeekAdviceBackToBack;
 
+  /// Advice line under a step-back (recovery) week card on plan detail
+  ///
+  /// In en, this message translates to:
+  /// **'Step-back week — volume dips so you recover before the next build.'**
+  String get planDetailWeekAdviceStepBack;
+
   /// Advice text for a long run set by time with no pace (an ultra time-on-feet run)
   ///
   /// In en, this message translates to:
