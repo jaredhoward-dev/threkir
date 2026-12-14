@@ -970,9 +970,9 @@ Every `await res.json()` / `.text()` in production web source must sit inside a 
 
 `hrCoveragePercent`, the grading behind run detail's heart-rate-coverage copy ([decisions § 1088](../architecture/decisions.md)). Pins that `0` is a measurement (sensor enabled, nothing delivered) and absent is not, that a nonzero fraction never rounds down into that reading, that 100 is a ceiling, and that a value outside the writer's `0..1` contract is refused rather than rendered as "covered 8500% of this run".
 
-### `apps/web/src/lib/types.test.ts` — 21 tests
+### `apps/web/src/lib/types.test.ts` — 23 tests
 
-`parseRunSource` defensive-fallback contract — every valid `RunSource` value passes through; null, undefined, empty string, unknown string, and case-mismatched input all fall back to `'app'`.
+`parseRunSource` defensive-fallback contract — every valid `RunSource` value passes through; null, undefined, empty string, unknown string, and case-mismatched input all fall back to `'app'`. `parseClubKind` (#1623): `club` and `host` pass through, and anything else reads as the column default `club`.
 
 ### `apps/web/src/lib/routes/route_simplify.test.ts` — 25 tests
 
@@ -1210,9 +1210,9 @@ What a catalogue effort's pill says on run detail (issue #1494): an `ok` effort 
 
 The stored-goal contract (was 16). Four added cases read the SQL rail the pair claims to mirror — `challenges_goal_ck`'s own comment says "Mirrored client-side by `checkChallengeGoal` / `maxStreakDaysInWindow` on both platforms" and nothing read it. The migration's strict `> 0` floor, the fact that only `streak_days` is window-bounded on both rails, and the window ceiling DERIVED from the migration text (`floor(epoch / 86400) + 1`, inclusive) and evaluated against the client over a spread of windows rather than restated beside it. Planting `+ 0` in the migration fails by name.
 
-### `apps/web/src/lib/social/notification_link.test.ts` — 26 tests
+### `apps/web/src/lib/social/notification_link.test.ts` — 27 tests
 
-The notification → deep-link routing (was 13). Since group conversations slice 2 ([decisions § 2463](../architecture/decisions.md)), a `message` naming a `conversation_id` opens `/messages/group/<id>` rather than a 1:1 thread with its sender, and a `group_invite` opens the inbox's Requests list. Two cases from [decisions § 2358](../architecture/decisions.md): a deleted event's `event_cancel`, which carries no `event_id`, links to its club (or nowhere once the club is gone too), and `club_join_request` / `club_join_approved` link to the club home. `row.kind` is typed `string` so the module stays free of a runtime import from `core/data.ts`, which also means `tsc` gives no exhaustiveness and the module is not a registered rail for `notifications.kind` in `check_constraint_unions.mjs`. Three added cases parse the live kind set from the last migration that re-adds `notifications_kind_check` and assert every value is routed by an explicit `case` rather than the `default` arm, that every routed kind reaches a destination when given its ids, and that the `DELIBERATELY_UNLINKED` register (its one entry is `content_hidden`) does not name a kind the column has dropped. An `organiser_dispute` notice links to `/disputes` for either side ([decisions § 2441](../architecture/decisions.md)).
+The notification → deep-link routing (was 13). An event notice on a runner's posted group run (`event_club_kind = 'host'`, #1623) links `/events/<id>`, never its host club. Since group conversations slice 2 ([decisions § 2463](../architecture/decisions.md)), a `message` naming a `conversation_id` opens `/messages/group/<id>` rather than a 1:1 thread with its sender, and a `group_invite` opens the inbox's Requests list. Two cases from [decisions § 2358](../architecture/decisions.md): a deleted event's `event_cancel`, which carries no `event_id`, links to its club (or nowhere once the club is gone too), and `club_join_request` / `club_join_approved` link to the club home. `row.kind` is typed `string` so the module stays free of a runtime import from `core/data.ts`, which also means `tsc` gives no exhaustiveness and the module is not a registered rail for `notifications.kind` in `check_constraint_unions.mjs`. Three added cases parse the live kind set from the last migration that re-adds `notifications_kind_check` and assert every value is routed by an explicit `case` rather than the `default` arm, that every routed kind reaches a destination when given its ids, and that the `DELIBERATELY_UNLINKED` register (its one entry is `content_hidden`) does not name a kind the column has dropped. An `organiser_dispute` notice links to `/disputes` for either side ([decisions § 2441](../architecture/decisions.md)).
 
 ### `apps/web/src/lib/social/feed_merge.test.ts` — 23 tests
 
@@ -1618,7 +1618,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,869 declared tests across 732 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,877 declared tests across 733 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3430,6 +3430,10 @@ The Near you section ([decisions § 2974](../architecture/decisions.md)). The Da
 ### `apps/web/src/lib/explore/near_you.test.ts` — 21 tests
 
 The web half of the `near_you` parity pair. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
+
+### `apps/web/src/lib/social/group_run.test.ts` — 12 tests
+
+Group runs without a club (#1623, decisions § 2982). `eventPath` links a posted run (host club, or `hostRun`) and an event with no club slug to `/events/<id>` and a club event under its club; `groupRunCadence` reads an unknown recurrence as a one-off; `groupRunRefusalKey` gives every refusal `post_group_run` and the run triggers raise its own sentence and leaves anything else (a fetch failure, a code inside a longer word) to `errorCopy`; distance and pace convert the reader's unit to metres and seconds per km; `groupRunProblems` names each bad field in form order and lets an edit skip the tick; `nextGroupRunStart` lands on the weekday in the run's own zone, today when the time is still ahead (as `post_group_run` does), and `groupRunWeekdayTime` reads a start back on that clock.
 
 ### `apps/web/src/lib/explore/near_you_narrow.test.ts` — 5 tests
 

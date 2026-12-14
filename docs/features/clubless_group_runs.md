@@ -76,8 +76,11 @@ Event links: a host run's link is `/events/<id>`. Its canonical page renders wit
 | Piece | Status |
 |---|---|
 | Mockups and owner pick | Done (2026-12-14) |
-| Data shape, RPC, flag, leak filters, meet point, hide | Backend done (migrations `20280214100000` .. `20280214100006`, `clubless_group_runs_test.sql`); client-side filters owed |
-| Posting flow, web | Planned |
+| Data shape, RPC, flag, leak filters, meet point, hide | Backend done (migrations `20280214100000` .. `20280214100006`, `clubless_group_runs_test.sql`). Web filters done: `browseClubsWithError` and `fetchMyClubsWithError` (the Clubs tab and every club picker) read `kind = 'club'`, people suggestions count club memberships only, `/share/club` and the sitemap leave host clubs out; mobile owed |
+| Posting flow, web | Done: `/group-runs/new` (`GroupRunForm.svelte` over `MapPointPicker.svelte`), shown from Near you's fallback and the Clubs tab while the flag is on; every refusal in words (`groupRunRefusalKey` in `social/group_run.ts`). Explore has no add menu, so it has no entry point |
 | Posting flow, mobile | Planned |
-| Near you, This week, Explore, discover events | Planned |
-| Moderation: report path, hide, posting limit | Backend done (`admin_hide_target`, the limit in `post_group_run`); the admin Hide action owed |
+| The run's page, web | Done: `/events/[id]` renders a posted run (`GroupRunView.svelte`): Unverified, "Posted by a runner, not a club", Hosted by, the public meeting point (`EventMeetPoint.svelte`, shared with the club event page), I'm going, Report; Edit and Delete for the host. `/clubs/{host-slug}` and `/clubs/{host-slug}/events/<id>` redirect to it |
+| Near you, This week, Explore, discover events, web | Done: Unverified tag and "Hosted by <name>", every link `/events/<id>` (`eventPath`), and the same for notifications, the next-RSVP card and `/share/event` (organizer a Person, no club link) |
+| Near you, This week, Explore, discover events, mobile | Planned |
+| Moderation: report path, hide, posting limit | Done: `admin_hide_target` behind Hide on `/admin/reports` (undoable, no dialog). The queue's hidden badge for an `event` target needs `private.report_target_shadow_hidden` to learn the host club's state (backend follow-up) |
+| Sitemap | Posted runs are left out while they are unverified; reachable by link |

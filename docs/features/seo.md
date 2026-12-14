@@ -351,6 +351,7 @@ the two URLs splitting ranking signal, each in-app page emits a
 | `/u/[id]` | `/share/profile/[id]` |
 | `/clubs/[slug]` | `/share/club/[slug]` |
 | `/clubs/[slug]/events/[id]` | `/share/event/[id]` |
+| `/events/[id]` | `/share/event/[id]` |
 | `/sessions/[id]` | `/share/session/[id]` |
 | `/gym/[id]` | `/share/workout/[id]` |
 | `/parks/[region]/[park]/[course]` | `/share/course/[region]/[park]/[course]` |
@@ -533,6 +534,13 @@ e2e-tested without standing up the Lambda.
   `public_profile_by_id` SECURITY DEFINER RPC) — no email / private field.
 - **Profiles are NOT in the sitemap** — no people-directory crawl
   manifest; profiles are link-discoverable only.
+- **Host clubs and posted group runs are NOT in the sitemap**
+  ([clubless_group_runs.md](clubless_group_runs.md)): a host club
+  (`clubs.kind = 'host'`) is a posted run's hidden container, never a club
+  page, so the club loader, `/share/club` and the event loader all filter
+  `kind = 'club'`; a posted run is unverified and stays link-discoverable
+  only. Its `/share/event` page names the host as a `Person` organizer with
+  no club link.
 - **Shadow-hidden (moderation auto-hidden) targets must not surface.**
   `shadow_hidden` (migration 20270218_001) drops a target from every
   public/search/discovery surface. This is now enforced at **two layers**:
