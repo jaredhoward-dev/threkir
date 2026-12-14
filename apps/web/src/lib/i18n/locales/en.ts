@@ -8379,6 +8379,8 @@ export const en = {
 	"parks.courseNotFoundTitle": "Course not found",
 	"parks.courseNotFoundBody": "This course isn't listed, or isn't listed any more.",
 	"parks.website": "Website",
+	"parks.websiteHint": "The park's own site, in your browser",
+	"parks.pageActions": "Park actions",
 	"parks.noCourses": "No courses listed in this park yet.",
 	"parks.agencyNps": "National Park Service",
 	"parks.agencyState": "State park",

@@ -74,20 +74,12 @@ const KEEPS_NAVIGATION_CONTROL: Record<string, string> = {
 
 /// Stack maps still pinning the stack to the map's top (rule 7). May only
 /// shrink.
-const TOP_SEAT: Record<string, string> = {
-	'lib/components/parks/ParkCoursesMap.svelte':
-		"the park page's floating course preview covered the map's foot, so the stack moved to the top",
-};
+const TOP_SEAT: Record<string, string> = {};
 
 /// Stack maps whose way back to the framed view is still a MapLibre corner
 /// button rather than the stack's round Whole course (rule 3). May only
 /// shrink.
-const WHOLE_VIEW_OFF_STACK: Record<string, string> = {
-	'lib/components/parks/ParkCoursesMap.svelte': 'Show every course under the top-left credit',
-	'lib/components/CourseLinesMap.svelte': "Show the whole course in the map's top-right corner",
-	'routes/live/event/[id]/[instance]/+page.svelte': "Show everyone in the map's top-right corner",
-	'lib/components/CoursePreview3D.svelte': "Show the whole course in a hand-built control group in the map's top-right corner",
-};
+const WHOLE_VIEW_OFF_STACK: Record<string, string> = {};
 
 const offStackWholeView = /wholeViewControl\(|class="maplibregl-ctrl maplibregl-ctrl-group/;
 

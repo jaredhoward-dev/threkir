@@ -48,14 +48,19 @@
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
 	import ParkPartOf from '#lib/components/parks/ParkPartOf.svelte';
+	import ActionMenu from '#lib/components/ActionMenu.svelte';
+	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 
-	// Map first (decisions § 2612): the park's name once, a large map with
-	// every course in its own colour, then roomy course cards whose strip
-	// repeats that colour. A card or a line previews its course: the line is
-	// drawn over the others faded, its start says "Start here", and a card
-	// floats at the bottom with Directions to the start and Course details; a
-	// second click on the picked card opens its course page. The description,
-	// the website and the notices fold into "About this park" at the end.
+	// Map first (decisions § 2612) and to the map-page rules (issue #1631,
+	// decisions § 2989): the park's name in one heading row with the page's
+	// one action (the park's website), a large map with every course in its
+	// own colour and only the round control stack over it, then the region and
+	// type over roomy course cards whose strip repeats that colour. A card or
+	// a line previews its course: the line is drawn over the others faded, its
+	// start says "Start here", and a card floats at the bottom whose name
+	// opens the course's page and whose one button is Directions to the start;
+	// a second click on the picked card opens its course page too. The
+	// description and the notices fold into "About this park" at the end.
 
 	let { data } = $props();
 
@@ -184,6 +189,23 @@
 			locateNote = null;
 		});
 	});
+
+	// The page's one action: the park's own site (issue #1631 rule 5).
+	const pageActions = $derived<ActionMenuItem[]>(
+		park?.website_url
+			? [
+					{
+						id: 'website',
+						label: m('parks.website'),
+						description: m('parks.websiteHint'),
+						icon: 'open_in_new',
+						href: park.website_url,
+						external: true,
+						testid: 'park-website',
+					},
+				]
+			: [],
+	);
 
 	function courseHref(slug: string): string {
 		return `/parks/${data.region}/${data.park}/${slug}`;
@@ -352,19 +374,27 @@
 		/>
 	{:else}
 		{@const agencyKey = parkTypeKey(park.kind, park.agency)}
+		<!-- One heading row: the name and the page's action; the region and
+		     type open the list (issue #1631 rule 2). -->
 		<header class="detail-header">
 			<h1>{park.name}</h1>
+			{#if pageActions.length > 0}
+				<ActionMenu items={pageActions} label={m('parks.pageActions')} testid="park-actions" />
+			{/if}
+		</header>
+		{#snippet parkMeta(shown: Park, agency: ReturnType<typeof parkTypeKey>)}
 			<ul class="meta" data-testid="park-meta">
 				<li>
 					<span class="material-symbols" aria-hidden="true">place</span>
-					{regionName(park.region_code)}
+					{regionName(shown.region_code)}
 				</li>
-				{#if agencyKey}<li>{m(agencyKey)}</li>{/if}
+				{#if agency}<li>{m(agency)}</li>{/if}
 			</ul>
-			<ParkPartOf parkId={park.id} />
-		</header>
+			<ParkPartOf parkId={shown.id} />
+		{/snippet}
 
 		{#if courses.length === 0}
+			<div class="park-meta-block">{@render parkMeta(park, agencyKey)}</div>
 			<EmptyState icon="route" title={m('parks.noCourses')} data-testid="park-no-courses" />
 		{:else}
 			<div class="park-layout" class:with-map={hasLines}>
@@ -414,7 +444,16 @@
 						>
 							<div class="preview-head">
 								<span class="preview-strip" style:background={colourOf.get(selected.id)} aria-hidden="true"></span>
-								<h2 id="park-preview-title" class="preview-title" tabindex="-1" bind:this={previewHeading}>{name}</h2>
+								<!-- The name opens the course: no third button for it (issue #1631 rule 4). -->
+								<a
+									class="preview-title-link"
+									href={courseHref(selected.slug)}
+									title={m('parks.courseDetails')}
+									data-testid="park-course-preview-open"
+								>
+									<h2 id="park-preview-title" class="preview-title" tabindex="-1" bind:this={previewHeading}>{name}</h2>
+									<span class="material-symbols" aria-hidden="true">chevron_right</span>
+								</a>
 								{#if statusKey}
 									<span class="status-pill" class:closed data-testid="park-course-preview-status">{m(statusKey)}</span>
 								{/if}
@@ -490,22 +529,13 @@
 										{m(directions.end === 'start' ? 'parks.endsDirectionsStart' : WALK_DIRECTIONS_LABEL[directions.end])}
 									</a>
 								{/if}
-								<a
-									class="btn preview-action"
-									class:btn-primary={!directions}
-									class:btn-outline={!!directions}
-									href={courseHref(selected.slug)}
-									data-testid="park-course-preview-open"
-								>
-									<span class="material-symbols" aria-hidden="true">info</span>
-									{m('parks.courseDetails')}
-								</a>
 							</div>
 						</section>
 					{/if}
 				</div>
 
 				<section class="courses" aria-labelledby="park-courses-title">
+					<div class="park-meta-block">{@render parkMeta(park, agencyKey)}</div>
 					<div class="courses-head">
 						<SectionHeader title label={m('parks.coursesTitle')} id="park-courses-title">
 							{#snippet badge()}
@@ -608,14 +638,6 @@
 			</summary>
 			<div class="about-body">
 				{#if park.description}<p class="description">{park.description}</p>{/if}
-				{#if park.website_url}
-					<p>
-						<a class="website" href={park.website_url} target="_blank" rel="noopener noreferrer" data-testid="park-website">
-							{m('parks.website')}
-							<span class="material-symbols" aria-hidden="true">open_in_new</span>
-						</a>
-					</p>
-				{/if}
 				<p class="not-affiliated" data-testid="park-not-affiliated">{m('parks.notAffiliated')}</p>
 				<p class="not-affiliated" data-testid="park-group-permit">{m('parks.groupPermitNotice')}</p>
 			</div>
@@ -641,11 +663,19 @@
 		min-height: 40vh;
 	}
 	.detail-header {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
 		margin-bottom: var(--space-md);
 	}
 	.detail-header h1 {
-		margin: 0 0 var(--space-xs);
+		flex: 1;
+		min-width: 0;
+		margin: 0;
 		overflow-wrap: anywhere;
+	}
+	.park-meta-block {
+		margin-bottom: var(--space-sm);
 	}
 	.meta {
 		list-style: none;
@@ -857,12 +887,6 @@
 		color: var(--color-text-secondary);
 		line-height: 1.5;
 	}
-	.website {
-		display: inline-flex;
-		align-items: center;
-		gap: 0.2rem;
-		min-height: var(--tap-target-min);
-	}
 	.not-affiliated {
 		font-size: 0.8rem;
 		color: var(--color-text-tertiary);
@@ -918,6 +942,22 @@
 		line-height: 1.3;
 		align-self: center;
 		overflow-wrap: anywhere;
+	}
+	.preview-title-link {
+		flex: 1;
+		display: flex;
+		align-items: center;
+		gap: var(--space-2xs);
+		min-width: 0;
+		color: inherit;
+		text-decoration: none;
+	}
+	.preview-title-link:hover .preview-title {
+		text-decoration: underline;
+	}
+	.preview-title-link .material-symbols {
+		flex-shrink: 0;
+		color: var(--color-primary);
 	}
 	.preview-title:focus-visible {
 		outline: 2px solid var(--color-primary);

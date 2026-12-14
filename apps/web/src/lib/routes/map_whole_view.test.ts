@@ -178,9 +178,6 @@ test('components get the control with its name read in an effect, and nothing el
 	);
 	for (const path of [
 		'../components/RunMap.svelte',
-		'../components/CourseLinesMap.svelte',
-		'../components/parks/ParkCoursesMap.svelte',
-		'../../routes/live/event/[id]/[instance]/+page.svelte',
 	]) {
 		const code = here(path);
 		assert.match(code, /import \{ wholeViewControl \} from '#lib\/routes\/map_whole_view\.svelte\.ts'/, path);

@@ -9,6 +9,8 @@ export interface ActionMenuItem {
 	/// One line under the label in the menu, saying what the action does.
 	description?: string;
 	href?: string;
+	/// `href` leaves the app (a park's own site): opened in a new tab.
+	external?: boolean;
 	onSelect?: () => void;
 	/// Destroys something the reader cannot restore, or reports someone. Never
 	/// a visible button; last in the menu, set apart.

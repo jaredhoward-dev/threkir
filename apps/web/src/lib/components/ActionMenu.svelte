@@ -41,7 +41,14 @@
 	<div class="action-buttons" data-testid={testid}>
 		{#each items as item (item.id)}
 			{#if item.href}
-				<a class={buttonClass} href={item.href} data-testid={item.testid} onclick={item.onSelect}>
+				<a
+					class={buttonClass}
+					href={item.href}
+					target={item.external ? '_blank' : undefined}
+					rel={item.external ? 'noopener noreferrer' : undefined}
+					data-testid={item.testid}
+					onclick={item.onSelect}
+				>
 					<span class="material-symbols" aria-hidden="true">{item.icon}</span>{item.label}
 				</a>
 			{:else}
@@ -100,6 +107,8 @@
 							class:danger={item.destructive}
 							role="menuitem"
 							href={item.href}
+							target={item.external ? '_blank' : undefined}
+							rel={item.external ? 'noopener noreferrer' : undefined}
 							aria-labelledby="{uid}-{item.id}-label"
 							aria-describedby={item.description ? `${uid}-${item.id}-desc` : undefined}
 							data-testid={item.testid}

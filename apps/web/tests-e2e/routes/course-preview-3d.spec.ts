@@ -201,7 +201,7 @@ test.describe('/routes/[id] 3D course preview', () => {
 			await expect(dialog.getByTestId('course-preview-play')).toHaveText(/Play/);
 			// Out on the course, one tap shows the whole of it; the press is
 			// the viewer's, so the flight stays paused until Play.
-			const whole = dialog.getByTestId('course-preview-whole-course');
+			const whole = dialog.getByTestId('course-preview-controls').getByTestId('course-preview-whole');
 			await expect(whole).toBeVisible();
 			await whole.click();
 			await expect(whole).toBeHidden();

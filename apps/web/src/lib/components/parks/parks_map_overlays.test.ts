@@ -29,13 +29,13 @@ function ruleBody(css: string, selector: string, from = 0): string {
 	return css.slice(open + 1, close);
 }
 
-test("a park page's map puts its credit on the top edge, clear of the course preview", () => {
+test("a park page's map keeps its credit and the stack at its foot, the one seat (issue #1631)", () => {
 	const map = read('lib/components/parks/ParkCoursesMap.svelte');
-	assert.match(map, /attributionControl:\s*false/, 'the default bottom-right credit is off');
-	assert.match(map, /addControl\(new maplibregl\.AttributionControl\(\), 'top-left'\)/, 'and one is added top-left');
-	// The zoom pair holds the other top corner: the course preview floats
-	// over the map's foot, where the shared stack would otherwise sit.
-	assert.match(map, /<MapControlStack[^>]*\sedge="top"/);
+	assert.doesNotMatch(map, /attributionControl:\s*false/, 'the default bottom-right credit stays, under the stack');
+	assert.doesNotMatch(map, /AttributionControl\(\), 'top-left'/);
+	// The stack takes the bottom seat every map takes: the page keeps the
+	// map's foot clear of the floating course preview instead.
+	assert.doesNotMatch(map, /\bedge=/);
 	assert.doesNotMatch(map, /NavigationControl/);
 });
 
@@ -87,10 +87,12 @@ test('a park chip keeps its name on one line inside 168 px, cut with an ellipsis
 	assert.match(name, /min-width:\s*0;/);
 });
 
-test("a park page's map offers every course again once the reader has moved it, under the credit", () => {
+test("a park page's map offers every course again once the reader has moved it, round, in the stack", () => {
 	const map = read('lib/components/parks/ParkCoursesMap.svelte');
-	assert.match(map, /addControl\(wholeView, 'top-left'\)/, 'the stack holds the top-right corner, so the way back sits under the credit');
-	assert.match(map, /new FramedView\(\(away\) => wholeView\.show\(away\)\)/, 'shown only while the reader is away from the frame');
+	assert.doesNotMatch(map, /wholeViewControl/, 'no square MapLibre corner button (issue #1631 rule 3)');
+	assert.match(map, /onwhole=\{backToFrame\}/, "the way back is the stack's round button");
+	assert.match(map, /wholeShown=\{away\}/, 'shown only while the reader is away from the frame');
+	assert.match(map, /new FramedView\(\(moved\) => \(away = moved\)\)/);
 	assert.match(map, /view\.wentBack\(\);\s*frame\(true\);/, 'a press frames the courses and stays the reader\'s move');
 	assert.match(map, /if \(!view\.claimed\) frame\(false\)/, 'courses landing later do not re-frame a claimed camera');
 	assert.match(map, /selectedId \? 'parks\.mapJumpWholeCourse' : 'parks\.mapEveryCourse'/, 'named for what it frames');

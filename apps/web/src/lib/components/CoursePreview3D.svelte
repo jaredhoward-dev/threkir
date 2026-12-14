@@ -16,7 +16,7 @@
 		basemapIsDarkFromEnv,
 		mapStyleUrlFromEnv as mapStyleUrl,
 	} from '#lib/routes/map-style.svelte.ts';
-	import { MAP_CONTROL_INK, mapAccentColour, mapOverlayOutline } from '#lib/routes/basemap_contrast.ts';
+	import { mapAccentColour, mapOverlayOutline } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { FramedView } from '#lib/routes/map_whole_view.ts';
 	import MapControlStack from '#lib/components/MapControlStack.svelte';
@@ -810,21 +810,14 @@
 			>
 				<div bind:this={mapContainer} class="preview-map" aria-hidden="true"></div>
 				{#if mapLoaded && !mapFailed}
-					{#if offWholeCourse}
-						<div class="maplibregl-ctrl maplibregl-ctrl-group preview-whole-course">
-							<button
-								type="button"
-								class="map-icon-control"
-								aria-label={m('parks.mapJumpWholeCourse')}
-								title={m('parks.mapJumpWholeCourse')}
-								data-testid="course-preview-whole-course"
-								onclick={showWholeCourse}
-							>
-								<span class="material-symbols" aria-hidden="true" style:color={MAP_CONTROL_INK}>zoom_out_map</span>
-							</button>
-						</div>
-					{/if}
-					<MapControlStack idPrefix="course-preview" onzoom={zoomBy} />
+					<!-- Whole course is the stack's round button (issue #1631 rule 3). -->
+					<MapControlStack
+						idPrefix="course-preview"
+						onzoom={zoomBy}
+						onwhole={showWholeCourse}
+						wholeLabel={m('parks.mapJumpWholeCourse')}
+						wholeShown={offWholeCourse}
+					/>
 				{/if}
 				{#if mapFailed}
 					<p class="preview-note preview-note-error" role="status">{m('coursePreview.mapFailed')}</p>
@@ -1023,16 +1016,6 @@
 	.preview-map {
 		position: absolute;
 		inset: 0;
-	}
-	.preview-whole-course {
-		position: absolute;
-		top: 10px;
-		inset-inline-end: 10px;
-		z-index: 2;
-	}
-	.preview-whole-course .material-symbols {
-		font-size: 1.25rem;
-		line-height: 29px;
 	}
 	.preview-note {
 		position: absolute;
