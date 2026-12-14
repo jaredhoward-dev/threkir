@@ -29219,6 +29219,10 @@
   "@parksWebsite": {
     "description": "Park courses (#1313): web key parks.website."
   },
+  "parksWebsiteHint": "The park's own site, in your browser",
+  "@parksWebsiteHint": {
+    "description": "Park page overflow menu (#1631): what the Website row does. Web key parks.websiteHint."
+  },
   "parksNoCourses": "No courses listed in this park yet.",
   "@parksNoCourses": {
     "description": "Park courses (#1313): web key parks.noCourses."

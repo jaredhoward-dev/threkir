@@ -45,7 +45,6 @@ const _handPlaced = <String, int>{
 const _labelledOverMap = <String, int>{
   'lib/screens/course_lines_map_screen.dart': 1,
   'lib/screens/park_course_map_screen.dart': 1,
-  'lib/screens/park_courses_screen.dart': 1,
   'lib/screens/route_builder_screen.dart': 1,
 };
 

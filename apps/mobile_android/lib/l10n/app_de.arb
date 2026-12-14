@@ -6078,6 +6078,7 @@
   "parksCourseNotFoundTitle": "Strecke nicht gefunden",
   "parksCourseNotFoundBody": "Diese Strecke ist nicht (mehr) aufgeführt.",
   "parksWebsite": "Website",
+  "parksWebsiteHint": "Die eigene Website des Parks, im Browser",
   "parksNoCourses": "In diesem Park sind noch keine Strecken aufgeführt.",
   "parksAgencyNps": "National Park Service",
   "parksAgencyState": "State Park",

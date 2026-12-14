@@ -35576,6 +35576,12 @@ abstract class AppLocalizations {
   /// **'Website'**
   String get parksWebsite;
 
+  /// Park page overflow menu (#1631): what the Website row does. Web key parks.websiteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The park\'s own site, in your browser'**
+  String get parksWebsiteHint;
+
   /// Park courses (#1313): web key parks.noCourses.
   ///
   /// In en, this message translates to:

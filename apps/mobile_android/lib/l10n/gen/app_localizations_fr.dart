@@ -22912,6 +22912,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get parksWebsite => 'Site web';
 
   @override
+  String get parksWebsiteHint => 'Le site du parc, dans votre navigateur';
+
+  @override
   String get parksNoCourses =>
       'Aucun parcours répertorié dans ce parc pour l\'instant.';
 

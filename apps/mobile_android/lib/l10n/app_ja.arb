@@ -6078,6 +6078,7 @@
   "parksCourseNotFoundTitle": "コースが見つかりません",
   "parksCourseNotFoundBody": "このコースは掲載されていないか、掲載が終了しました。",
   "parksWebsite": "ウェブサイト",
+  "parksWebsiteHint": "公園の公式サイトをブラウザで開きます",
   "parksNoCourses": "この公園にはまだコースがありません。",
   "parksAgencyNps": "国立公園局",
   "parksAgencyState": "州立公園",

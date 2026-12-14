@@ -21,6 +21,7 @@ import 'package:path_provider_platform_interface/path_provider_platform_interfac
 import 'package:plugin_platform_interface/plugin_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show FunctionException;
+import 'package:ui_kit/ui_kit.dart' show MapControlSeat, MapRoundButton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
@@ -31,6 +32,7 @@ import '../lib/park_courses.dart' show BoardPeriod;
 import '../lib/screens/park_course_map_screen.dart';
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
 import '../lib/screens/park_courses_screen.dart';
+import '../lib/widgets/map_attribution.dart' show MapAttribution;
 import '../lib/screens/parks_screen.dart';
 import '../lib/watch_park_courses.dart' show WatchParkCourses;
 import '../lib/widgets/elevation_chart.dart';
@@ -608,6 +610,14 @@ Position _fix(double lat, double lng) => Position(
       speedAccuracy: 0,
     );
 
+/// A button with a label, as rule 3 and rule 4 count them (an `IconButton`
+/// is a `ButtonStyleButton` too, and is not one).
+bool _labelledButton(Widget w) =>
+    w is FilledButton ||
+    w is OutlinedButton ||
+    w is TextButton ||
+    w is ElevatedButton;
+
 void main() {
   setUpAll(_ensureEnvironment);
   // Every screen here keeps what it loaded; in memory, so no test reads
@@ -1106,11 +1116,11 @@ void main() {
       expect(find.text('7 courses'), findsOneWidget);
       expect(find.byKey(const Key('park-overview-map')), findsOneWidget);
       expect(find.text('Virginia · State park'), findsOneWidget);
-      // The website and the notices wait in About this park.
-      expect(find.byKey(const Key('park-website')), findsNothing);
+      // The notices wait in About this park; the website is not there, it is
+      // the bar's overflow (issue #1631 rule 5).
       await tester.tap(find.text('About this park'));
       await _settle(tester);
-      expect(find.byKey(const Key('park-website')), findsOneWidget);
+      expect(find.byKey(const Key('park-website')), findsNothing);
       expect(find.byKey(const Key('park-not-affiliated')), findsOneWidget);
       expect(
         find.descendant(
@@ -1293,8 +1303,25 @@ void main() {
         listing: _park(id: 'p1', name: 'Pocahontas State Park'),
       )));
       await _settle(tester);
-      // The bar repeats the name only once the heading scrolls away.
+      // The name is the bar's title, and nothing stands between the bar and
+      // the map (issue #1631 rule 2); the region and type open the sheet.
       expect(find.bySemanticsLabel('Pocahontas State Park'), findsOneWidget);
+      final barTitle = find.byKey(const Key('park-bar-title'));
+      expect(
+        find.descendant(of: find.byType(AppBar), matching: barTitle),
+        findsOneWidget,
+      );
+      expect(
+        tester.getTopLeft(find.byKey(const Key('park-overview-map'))).dy,
+        tester.getBottomLeft(find.byType(AppBar)).dy,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('map-first-sheet')),
+          matching: find.byKey(const Key('park-header-meta')),
+        ),
+        findsOneWidget,
+      );
       final map = find.byKey(const Key('park-overview-map'));
       expect(map, findsOneWidget);
       expect(tester.getSize(map).height, greaterThanOrEqualTo(640 * 0.34));
@@ -1304,18 +1331,19 @@ void main() {
         lessThan(tester.getTopLeft(firstCard).dy),
       );
       // The sheet peeks the count and the hint over the map's foot, under the
-      // controls: zoom, Where I am and Whole course.
+      // round stack: Where I am and the zoom pair, at the one seat (rule 7).
+      // Whole course waits until the reader moves the map (rule 3).
       expect(find.byKey(const Key('park-sheet-title')), findsOneWidget);
       expect(find.text('7 courses'), findsOneWidget);
       expect(
         find.text('Pick a course to see where it goes and where to start.'),
         findsOneWidget,
       );
+      expect(find.byKey(const Key('park-map-whole-course')), findsNothing);
       for (final key in const [
         'park-map-zoom-in',
         'park-map-zoom-out',
         'park-map-where-i-am',
-        'park-map-whole-course',
       ]) {
         final control = find.byKey(Key(key)).hitTestable();
         expect(control, findsOneWidget, reason: key);
@@ -1325,7 +1353,31 @@ void main() {
           reason: '$key stands above the sheet',
         );
       }
-      expect(find.text('Whole course'), findsOneWidget);
+      // The seat: the gutter in from the end edge, the small gap above the
+      // resting sheet.
+      final zoomOut = find.byKey(const Key('park-map-zoom-out'));
+      expect(
+        tester.getTopLeft(find.byType(MapAttribution)).dy -
+            tester.getBottomLeft(zoomOut).dy,
+        closeTo(MapControlSeat.gap, 0.5),
+      );
+      expect(
+        tester.getBottomLeft(find.byType(MapAttribution)).dy,
+        closeTo(tester.getTopLeft(_sheetSurface()).dy, 0.5),
+      );
+      expect(
+        tester.getSize(find.byKey(const Key('park-overview-map'))).width -
+            tester.getTopRight(zoomOut).dx,
+        closeTo(MapControlSeat.end, 0.5),
+      );
+      // No labelled button over the map: the stack is round buttons alone.
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('map-first-controls')),
+          matching: find.byWidgetPredicate(_labelledButton),
+        ),
+        findsNothing,
+      );
       expect(find.byTooltip('Where I am'), findsOneWidget);
       semantics.dispose();
       await _unmount(tester);
@@ -1346,9 +1398,22 @@ void main() {
       final framed = map.camera;
       expect(map.readerMoved, isFalse);
 
+      expect(find.byKey(const Key('park-map-whole-course')), findsNothing);
       // From the map's upper half, clear of the controls over its foot.
       await _dragMap(tester, const Offset(180, 80), const Offset(-120, 60));
       expect(map.readerMoved, isTrue);
+      // Moved off its frame, the stack offers the way back, round, at its
+      // top, so the buttons under it stay where they were.
+      final zoomIn = tester.getTopLeft(find.byKey(const Key('park-map-zoom-in')));
+      await tester.pump();
+      final whole = find.byKey(const Key('park-map-whole-course'));
+      expect(whole.hitTestable(), findsOneWidget);
+      expect(tester.widget(whole), isA<MapRoundButton>());
+      expect(
+        tester.getBottomLeft(whole).dy,
+        lessThan(tester.getTopLeft(find.byKey(const Key('park-map-where-i-am'))).dy),
+      );
+      expect(tester.getTopLeft(find.byKey(const Key('park-map-zoom-in'))), zoomIn);
       expect(map.camera.center.longitude,
           isNot(closeTo(framed.center.longitude, 1e-5)));
 
@@ -1364,6 +1429,8 @@ void main() {
       expect(map.camera.center.latitude, closeTo(framed.center.latitude, 1e-6));
       expect(map.camera.center.longitude, closeTo(framed.center.longitude, 1e-6));
       expect(map.camera.zoom, closeTo(framed.zoom, 0.01));
+      await tester.pump();
+      expect(find.byKey(const Key('park-map-whole-course')), findsNothing);
       await _unmount(tester);
     });
 
@@ -1464,15 +1531,21 @@ void main() {
       await tester.tap(find.byKey(const Key('park-about')));
       await _settle(tester);
       expect(find.text('A lake park in the piedmont.'), findsOneWidget);
-      expect(find.byKey(const Key('park-website')), findsOneWidget);
       expect(find.byKey(const Key('park-not-affiliated')), findsOneWidget);
       expect(find.byKey(const Key('park-group-permit')), findsOneWidget);
+      // The website is an action about the page: the bar's overflow, with
+      // what the row does (issue #1631 rule 5).
+      expect(find.byKey(const Key('park-website')), findsNothing);
+      await tester.tap(find.byKey(const Key('park-menu')));
+      await _settle(tester);
+      expect(find.byKey(const Key('park-website')), findsOneWidget);
+      expect(find.text("The park's own site, in your browser"), findsOneWidget);
       await _unmount(tester);
     });
 
     testWidgets('a card picks its course: the map draws it with Start here, '
-        'and a card offers Run this course, Directions to the start and '
-        'Course details', (tester) async {
+        'and a card offers Run this course and Directions to the start, its '
+        'name opening the course', (tester) async {
       tallView(tester);
       final opened = <Uri>[];
       final api = _ParksApi(
@@ -1526,7 +1599,19 @@ void main() {
       );
       expect(find.byKey(const Key('park-picked-run')), findsOneWidget);
       expect(find.bySemanticsLabel('Directions to the start'), findsOneWidget);
-      expect(find.text('Course details'), findsOneWidget);
+      // Two buttons at most, one of them filled; the name opens the course
+      // (issue #1631 rules 4 and 6).
+      expect(
+        find.descendant(
+            of: picked,
+            matching: find.byWidgetPredicate(_labelledButton)),
+        findsNWidgets(2),
+      );
+      expect(
+        find.descendant(of: picked, matching: find.byType(FilledButton)),
+        findsOneWidget,
+      );
+      expect(find.text('Course details'), findsNothing);
       await tester.tap(find.byKey(const Key('park-picked-directions')));
       await _settle(tester);
       // Straight to the maps app, at the course's own start.
@@ -1562,12 +1647,11 @@ void main() {
 
       await tester.tap(find.byKey(const ValueKey('park-course-b')));
       await _settle(tester);
-      // No official route on Bluff, so Course details is the filled action
-      // and the way to its start is still on the card.
+      // No official route on Bluff, so Directions is the filled action and
+      // the name is still the way to its page.
       expect(find.byKey(const Key('park-picked-run')), findsNothing);
-      expect(find.byKey(const Key('park-picked-directions')), findsOneWidget);
       expect(
-        tester.widget(find.byKey(const Key('park-picked-details'))),
+        tester.widget(find.byKey(const Key('park-picked-directions'))),
         isA<FilledButton>(),
       );
       await tester.tap(find.byKey(const Key('park-picked-details')));
@@ -1645,10 +1729,16 @@ void main() {
       expect(find.byKey(const Key('park-picked-course')), findsOneWidget);
       expect(find.byKey(const Key('park-picked-run')), findsNothing);
       expect(find.byKey(const Key('park-picked-directions')), findsNothing);
+      // Its name is the one way on, to its page.
       expect(
-        tester.widget(find.byKey(const Key('park-picked-details'))),
-        isA<FilledButton>(),
+        find.descendant(
+            of: find.byKey(const Key('park-picked-course')),
+            matching: find.byWidgetPredicate(_labelledButton)),
+        findsNothing,
       );
+      await tester.tap(find.byKey(const Key('park-picked-details')));
+      await _settle(tester);
+      expect(find.byType(ParkCourseScreen), findsOneWidget);
       await _unmount(tester);
     });
 

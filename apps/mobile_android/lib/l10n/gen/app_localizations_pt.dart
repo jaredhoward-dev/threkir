@@ -22875,6 +22875,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksWebsite => 'Site';
 
   @override
+  String get parksWebsiteHint => 'O site do parque, no seu navegador';
+
+  @override
   String get parksNoCourses => 'Ainda não há percursos listados neste parque.';
 
   @override
@@ -48557,6 +48560,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksWebsite => 'Site';
+
+  @override
+  String get parksWebsiteHint => 'O site do parque, no seu navegador';
 
   @override
   String get parksNoCourses => 'Ainda não há percursos listados neste parque.';

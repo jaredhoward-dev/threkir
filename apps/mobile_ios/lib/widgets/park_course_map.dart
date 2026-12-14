@@ -1024,6 +1024,11 @@ class ParkCoursesOverviewMap extends StatefulWidget {
   final int? pickedLaps;
   final bool pickedOutAndBack;
 
+  /// Whether the reader has moved the map off its frame: true after a drag,
+  /// a pinch, a zoom button or Where I am, false once [frame] puts it back.
+  /// The page shows its round Whole course while it is true (issue #1631).
+  final ValueChanged<bool>? onAwayChanged;
+
   const ParkCoursesOverviewMap({
     super.key,
     required this.lines,
@@ -1034,6 +1039,7 @@ class ParkCoursesOverviewMap extends StatefulWidget {
     this.pickedDistanceM,
     this.pickedLaps,
     this.pickedOutAndBack = false,
+    this.onAwayChanged,
   });
 
   @override
@@ -1047,7 +1053,18 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
   late final AnimationController _move;
   bool _ready = false;
   bool _readerMoved = false;
+  bool _away = false;
   ({LatLng at, double accuracyM})? _reader;
+
+  /// Tells the page after the frame, since a frame can be made while the
+  /// page builds (a pick changing [ParkCoursesOverviewMap.selected]).
+  void _setAway(bool away) {
+    if (_away == away) return;
+    _away = away;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _away == away) widget.onAwayChanged?.call(away);
+    });
+  }
 
   /// Where the camera is: what a widget test reads after a frame.
   @visibleForTesting
@@ -1128,6 +1145,7 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
     final pts = _framed();
     if (pts.isEmpty) return;
     _move.stop();
+    _setAway(false);
     final fit = _fit(pts);
     if (!animated || MediaQuery.disableAnimationsOf(context)) {
       _map.fitCamera(fit);
@@ -1164,6 +1182,7 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
   void zoomBy(double delta) {
     if (!_ready) return;
     _readerMoved = true;
+    _setAway(true);
     _move.stop();
     final c = _map.camera;
     _map.move(c.center, mapZoomStep(c, delta));
@@ -1174,6 +1193,7 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
   void showPlace(({double lat, double lng}) point, {double accuracyM = 0}) {
     if (!_ready) return;
     _readerMoved = true;
+    _setAway(true);
     _move.stop();
     setState(() => _reader = (at: LatLng(point.lat, point.lng), accuracyM: accuracyM));
     final zoom = math.max(_map.camera.zoom, 15.0);
@@ -1240,7 +1260,9 @@ class ParkCoursesOverviewMapState extends State<ParkCoursesOverviewMap>
             });
           },
           onPositionChanged: (_, hasGesture) {
-            if (hasGesture) _readerMoved = true;
+            if (!hasGesture) return;
+            _readerMoved = true;
+            _setAway(true);
           },
         ),
         children: [

@@ -21281,6 +21281,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksWebsite => 'ウェブサイト';
 
   @override
+  String get parksWebsiteHint => '公園の公式サイトをブラウザで開きます';
+
+  @override
   String get parksNoCourses => 'この公園にはまだコースがありません。';
 
   @override

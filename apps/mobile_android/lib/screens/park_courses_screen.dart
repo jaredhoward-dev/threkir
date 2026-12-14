@@ -14,6 +14,7 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppBarAction,
         AppInsets,
+        AppMenuButton,
         AppMotion,
         AppRadius,
         AppSemanticColors,
@@ -536,17 +537,20 @@ Future<void> loadParkCourseIntoRecorder(
 }
 
 /// One park, map first (decisions § 2612) on the map-first template
-/// (decisions § 2919): its name once above a map the reader can pan and zoom,
-/// with every course in its own colour, and a sheet over the map's foot that
+/// (decisions § 2919) and its layout rules (issue #1631, decisions § 2989):
+/// its name in the app bar, the park's website in the bar's overflow, a map
+/// the reader can pan and zoom with every course in its own colour, and a
+/// sheet over the map's foot that opens with the park's region and type, then
 /// peeks "N courses" and the hint and opens to roomy course cards whose strip
 /// repeats that colour, each with the course's whole name, its distance,
 /// climb and surface, this season's fastest time and this month's runners,
-/// then About this park. Over the map: zoom in and out, Where I am and Whole
-/// course. A card or a line picks its course: the map frames it alone, drawn
-/// over the others faded with "Start here" at its start, and the sheet shows
-/// the picked card with Run this course, Directions to the start and Course
-/// details; its close, or the phone's back, returns to every course. Mobile
-/// mirror of web `/parks/[region]/[park]`.
+/// then About this park. Over the map, only the round stack: Whole course
+/// (once the reader has moved the map), Where I am and the zoom pair. A card
+/// or a line picks its course: the map frames it alone, drawn over the others
+/// faded with "Start here" at its start, and the sheet shows the picked card,
+/// whose name opens the course and whose two buttons are Run this course and
+/// Directions to the start; its close, or the phone's back, returns to every
+/// course. Mobile mirror of web `/parks/[region]/[park]`.
 class ParkScreen extends StatefulWidget {
   final ApiClient? api;
   final ParkListing listing;
@@ -606,6 +610,10 @@ class _ParkScreenState extends State<ParkScreen> {
   /// Where the sheet is going while it animates there, so a frame made as a
   /// pick raises it pads for where it will rest, not where it started.
   double? _sheetTarget;
+
+  /// Whether the reader has moved the map off its frame, so Whole course
+  /// shows in the stack.
+  bool _mapAway = false;
 
   /// Why Where I am found nothing, said at the top of the sheet.
   String? _locateNote;
@@ -847,6 +855,33 @@ class _ParkScreenState extends State<ParkScreen> {
           ? _recordLine(l10n, _records[c.course.id])
           : null;
 
+  /// The park's own site, an action about the page, so it goes in the app
+  /// bar's overflow (issue #1631 rule 5). Null without an https address.
+  AppBarAction? _websiteAction(AppLocalizations l10n) {
+    final website = widget.listing.park.websiteUrl;
+    if (website == null || !website.startsWith('https://')) return null;
+    return AppBarAction(
+      key: const Key('park-website'),
+      icon: const Icon(Icons.open_in_new),
+      label: l10n.parksWebsite,
+      description: l10n.parksWebsiteHint,
+      menuOnly: true,
+      onPressed: () => _openParkWebsite(context, website),
+    );
+  }
+
+  /// The park's region and type: the map page's subtitle, at the top of the
+  /// sheet (issue #1631 rule 2).
+  Widget _subtitle(AppLocalizations l10n, TextStyle? muted) {
+    final park = widget.listing.park;
+    return Text(
+      '${regionName(park.regionCode)} · '
+      '${parkTypeLabel(l10n, park.kind, park.agency)}',
+      key: const Key('park-header-meta'),
+      style: muted,
+    );
+  }
+
   Widget _hero(AppLocalizations l10n, TextStyle? muted) {
     final park = widget.listing.park;
     return DetailHero(
@@ -989,6 +1024,16 @@ class _ParkScreenState extends State<ParkScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              _subtitle(l10n, muted),
+              const SizedBox(height: 8),
+              if (_savedAt case final at?) ...[
+                ParkSavedCopyNote(
+                  savedAt: at,
+                  refreshing: _refreshing,
+                  onRefresh: _refresh,
+                ),
+                const SizedBox(height: 8),
+              ],
               if (widget.api case final api?) ...[
                 ParkPartOf(api: api, parkId: widget.listing.park.id),
                 const SizedBox(height: 12),
@@ -1102,6 +1147,7 @@ class _ParkScreenState extends State<ParkScreen> {
       // Nothing to draw, so no map: the name, the word, and the park's own.
       return DetailPage(
         title: park.name,
+        actions: [?_websiteAction(l10n)],
         body: ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
           children: [
@@ -1134,10 +1180,27 @@ class _ParkScreenState extends State<ParkScreen> {
         if (!didPop) _unpick();
       },
       child: MapFirstPage(
-        appBar: AppBar(),
-        // The name sits in a solid header above the map, as the parks map's
-        // title does, where it reads whole at any text size.
-        header: _hero(l10n, muted),
+        // The name is the bar's title, whole in its tooltip where the bar
+        // cuts it; the region and type open the sheet (issue #1631 rule 2).
+        appBar: AppBar(
+          title: Tooltip(
+            message: park.name,
+            child: Text(
+              park.name,
+              key: const Key('park-bar-title'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          actions: [
+            if (_websiteAction(l10n) case final website?)
+              AppMenuButton(
+                key: const Key('park-menu'),
+                tooltip: l10n.commonMore,
+                actions: [website],
+              ),
+          ],
+        ),
         map: KeyedSubtree(
           key: const Key('park-overview-map'),
           child: ParkCoursesOverviewMap(
@@ -1154,9 +1217,21 @@ class _ParkScreenState extends State<ParkScreen> {
             pickedDistanceM: pickedCourse?.segment.distanceM,
             pickedLaps: pickedCourse?.course.laps,
             pickedOutAndBack: pickedCourse?.course.courseShape == 'out_and_back',
+            onAwayChanged: (away) {
+              if (mounted) setState(() => _mapAway = away);
+            },
           ),
         ),
+        // At the top of the stack, so its coming and going moves nothing
+        // else (issue #1631 rule 3).
         controls: [
+          if (_mapAway)
+            MapRoundButton(
+              key: const Key('park-map-whole-course'),
+              icon: Icons.zoom_out_map,
+              label: l10n.parksMapWholeCourse,
+              onPressed: () => _map.currentState?.frame(),
+            ),
           MapRoundButton(
             key: const Key('park-map-where-i-am'),
             icon: Icons.my_location,
@@ -1176,15 +1251,6 @@ class _ParkScreenState extends State<ParkScreen> {
             onPressed: () => _map.currentState?.zoomBy(-1),
           ),
         ],
-        footer: Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: FilledButton.tonalIcon(
-            key: const Key('park-map-whole-course'),
-            onPressed: () => _map.currentState?.frame(),
-            icon: const Icon(Icons.zoom_out_map, size: 18),
-            label: Text(l10n.parksMapWholeCourse),
-          ),
-        ),
         attribution: MapAttribution(darkBasemap: darkBasemap),
         sheet: MapFirstSheet(
           controller: _sheet,
@@ -1226,7 +1292,6 @@ class _AboutPark extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final park = listing.park;
     final description = park.description?.trim();
-    final website = park.websiteUrl;
     return ExpansionTile(
       key: const Key('park-about'),
       shape: const Border(),
@@ -1241,16 +1306,6 @@ class _AboutPark extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.only(bottom: 8),
             child: Text(description, key: const Key('park-description')),
-          ),
-        if (website != null && website.startsWith('https://'))
-          Padding(
-            padding: const EdgeInsets.only(bottom: 8),
-            child: TextButton.icon(
-              key: const Key('park-website'),
-              onPressed: () => _openParkWebsite(context, website),
-              icon: const Icon(Icons.open_in_new, size: 18),
-              label: Text(l10n.parksWebsite),
-            ),
           ),
         _ParkFootNote(
           key: const Key('park-not-affiliated'),
@@ -1394,10 +1449,12 @@ class _ParkCourseCard extends StatelessWidget {
   }
 }
 
-/// The picked course, as the park page's sheet shows it: its whole name, its
-/// stats, this season's fastest time, Run this course, Directions (to where
-/// the course's page sends them, [courseDirections]), Course details and a
-/// close that returns to every course.
+/// The picked course, as the park page's sheet shows it: its whole name,
+/// which opens the course's page, its stats, this season's fastest time, at
+/// most two buttons, Run this course and Directions (to where the course's
+/// page sends them, [courseDirections]), and a close that returns to every
+/// course (issue #1631 rule 4). One of the two is filled: Run this course,
+/// else Directions.
 class ParkPickedCourseCard extends StatelessWidget {
   final ParkCourseListing course;
   final String title;
@@ -1454,12 +1511,18 @@ class ParkPickedCourseCard extends StatelessWidget {
     final where = start == null
         ? null
         : courseDirections(start, parseWalkIn(course.course.walkIn));
+    final directionsLabel = where == null
+        ? null
+        : courseDirectionsLabel(
+            l10n,
+            where.end,
+            start: l10n.parksEndsDirections,
+          );
     final directions = where == null
         ? null
         // To the start, the short word, named in full for a screen reader: at
-        // a large text size the long label pushed Course details off the
-        // card. Anywhere else the button says where, since the map marks only
-        // the start.
+        // a large text size the long label crowded the card. Anywhere else
+        // the button says where, since the map marks only the start.
         : Semantics(
             label: courseDirectionsLabel(
               l10n,
@@ -1469,32 +1532,20 @@ class ParkPickedCourseCard extends StatelessWidget {
             button: true,
             excludeSemantics: true,
             onTap: () => onDirections(where.to),
-            child: OutlinedButton.icon(
-              key: const Key('park-picked-directions'),
-              onPressed: () => onDirections(where.to),
-              icon: const Icon(Icons.directions),
-              label: Text(courseDirectionsLabel(
-                l10n,
-                where.end,
-                start: l10n.parksEndsDirections,
-              )),
-            ),
-          );
-    // One filled action: Run this course, else the course's own page.
-    final details = canRun
-        ? TextButton.icon(
-            key: const Key('park-picked-details'),
-            onPressed: onDetails,
-            icon: const Icon(Icons.chevron_right),
-            iconAlignment: IconAlignment.end,
-            label: Text(l10n.parksCourseDetails),
-          )
-        : FilledButton.icon(
-            key: const Key('park-picked-details'),
-            onPressed: onDetails,
-            icon: const Icon(Icons.chevron_right),
-            iconAlignment: IconAlignment.end,
-            label: Text(l10n.parksCourseDetails),
+            // One filled action: Run this course, else Directions.
+            child: canRun
+                ? OutlinedButton.icon(
+                    key: const Key('park-picked-directions'),
+                    onPressed: () => onDirections(where.to),
+                    icon: const Icon(Icons.directions),
+                    label: Text(directionsLabel!),
+                  )
+                : FilledButton.icon(
+                    key: const Key('park-picked-directions'),
+                    onPressed: () => onDirections(where.to),
+                    icon: const Icon(Icons.directions),
+                    label: Text(directionsLabel!),
+                  ),
           );
     // The card itself opens the course, as a second tap on its list card
     // did; its buttons take their own taps first.
@@ -1516,15 +1567,37 @@ class ParkPickedCourseCard extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 12),
+                // The name opens the course: there is no third button for
+                // it (issue #1631 rule 4).
                 Expanded(
                   child: Padding(
                     padding: const EdgeInsets.only(top: 10),
                     child: Semantics(
                       header: true,
-                      child: Text(
-                        title,
-                        key: const Key('park-picked-name'),
-                        style: theme.textTheme.titleLarge,
+                      link: true,
+                      hint: l10n.parksCourseDetails,
+                      child: InkWell(
+                        key: const Key('park-picked-details'),
+                        onTap: onDetails,
+                        borderRadius: BorderRadius.circular(AppRadius.xs),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Flexible(
+                              child: Text(
+                                title,
+                                key: const Key('park-picked-name'),
+                                style: theme.textTheme.titleLarge,
+                              ),
+                            ),
+                            ExcludeSemantics(
+                              child: Icon(
+                                Icons.chevron_right,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),
@@ -1562,7 +1635,7 @@ class ParkPickedCourseCard extends StatelessWidget {
                   Wrap(
                     spacing: 12,
                     runSpacing: 8,
-                    children: [?run, ?directions, details],
+                    children: [?run, ?directions],
                   ),
                 ],
               ),

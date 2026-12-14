@@ -22856,6 +22856,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksWebsite => 'Website';
 
   @override
+  String get parksWebsiteHint => 'Die eigene Website des Parks, im Browser';
+
+  @override
   String get parksNoCourses =>
       'In diesem Park sind noch keine Strecken aufgeführt.';
 
