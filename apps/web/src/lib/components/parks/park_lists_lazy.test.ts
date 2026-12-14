@@ -44,10 +44,19 @@ test("the card's link and text never wait for the viewport", () => {
 	assert.doesNotMatch(text, /\bnear\b/, 'the name and facts render whether or not the card is near');
 });
 
-test('both lists render a card for every park they list, not a window of them', () => {
+test('both lists render a card for every park they show, cut only by the All preview or the Courses window', () => {
 	const parks = read('routes', 'parks', '+page.svelte');
 	assert.match(parks, /\{#each group\.parks as park \(park\.id\)\}\s*<li><ParkCard /);
 	const races = read('routes', 'races', '+page.svelte');
 	assert.match(races, /\{#each anyTimeParks as \{ park: list, awayM \} \(list\[0\]\.park\.id\)\}[\s\S]*?<ParkCard /);
-	assert.match(races, /const anyTimeParks = \$derived\(allParks\.slice\(0, anyTimeLimit\)\)/, 'only the All view cuts the list');
+	// The All view previews a few; the Courses view pages by 20 behind Load
+	// more through the any_time_courses pair's window (decisions § 2985), so
+	// a card exists for every park up to the count revealed, never a slice of
+	// it chosen elsewhere.
+	assert.match(
+		races,
+		/const anyTimeParks = \$derived\(allParks\.slice\(0, anyTimePreview \?\? courseWindow\.parks\)\)/,
+		'the list is cut only by the All preview or the Courses window',
+	);
+	assert.match(races, /anyTimeWindow\(/, 'the Courses window comes from the shared any_time_courses rule');
 });

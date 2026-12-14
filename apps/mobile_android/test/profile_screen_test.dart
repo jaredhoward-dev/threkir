@@ -294,10 +294,13 @@ void main() {
     });
 
     test('event_rsvp tap navigates into the club event detail', () {
-      expect(source.contains('EventDetailScreen('), isTrue,
+      // Event links open through openEventPath (event_nav.dart), which
+      // pushes EventDetailScreen for a club event and GroupRunScreen for
+      // a posted run; event_nav_test.dart pins which screen each opens.
+      expect(source.contains('openEventPath('), isTrue,
           reason:
-              'Tapping an event_rsvp notification must open the same '
-              'EventDetailScreen the club-event tab uses.');
+              'Tapping an event_rsvp notification must open the event '
+              'through openEventPath, the one opener every event link uses.');
     });
   });
 
