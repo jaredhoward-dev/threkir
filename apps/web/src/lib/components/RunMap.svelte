@@ -28,7 +28,7 @@
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
-	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
+	import { readerPlace, readerPlaceElement, type ReaderPlace } from '#lib/routes/reader_place.ts';
 	import { OverlayDrawState, type OverlayStep } from '#lib/routes/overlay_draw.ts';
 	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
 	import { minMax } from '#lib/util/min_max.ts';
@@ -383,7 +383,7 @@
 		);
 	}
 
-	let placeMarker: maplibregl.Marker | undefined;
+	let placeMarker: ReaderPlace | undefined;
 
 	let locating = $state(false);
 	function setLocating(busy: boolean) {
@@ -403,8 +403,8 @@
 		}
 		if (!map) return;
 		const at: [number, number] = [found.at.lng, found.at.lat];
-		placeMarker ??= new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map);
-		placeMarker.setLngLat(at);
+		placeMarker ??= readerPlace(map, new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map));
+		placeMarker.show({ ...found.at, accuracyM: found.accuracyM });
 		overlayDraw.readerMoved();
 		map.stop();
 		mapContainer?.removeAttribute('data-map-target');

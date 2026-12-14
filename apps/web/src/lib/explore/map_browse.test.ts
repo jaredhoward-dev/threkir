@@ -181,7 +181,7 @@ test('locateAction: a refusal or no geolocation says how, anything else locates'
 
 function fakeNavigator(input: {
 	state?: string | 'throws' | 'none';
-	answer?: { lat: number; lng: number } | { code: number };
+	answer?: { lat: number; lng: number; accuracy?: number } | { code: number };
 }): LocateNavigator & { asked: number } {
 	const nav: LocateNavigator & { asked: number } = {
 		asked: 0,
@@ -190,7 +190,7 @@ function fakeNavigator(input: {
 				nav.asked += 1;
 				const a = input.answer ?? { code: 2 };
 				if ('code' in a) fail?.({ code: a.code } as GeolocationPositionError);
-				else ok({ coords: { latitude: a.lat, longitude: a.lng } } as GeolocationPosition);
+				else ok({ coords: { latitude: a.lat, longitude: a.lng, accuracy: a.accuracy } } as GeolocationPosition);
 			},
 		},
 	};
@@ -215,7 +215,15 @@ test('locatePermission: no geolocation is unsupported, a browser that cannot say
 });
 
 test('locateReader: the place, or the note that says why not', async () => {
-	assert.deepEqual(await locateReader(fakeNavigator({ answer: { lat: 37.5, lng: -77.5 } })), { at: { lat: 37.5, lng: -77.5 } });
+	assert.deepEqual(await locateReader(fakeNavigator({ answer: { lat: 37.5, lng: -77.5, accuracy: 18 } })), {
+		at: { lat: 37.5, lng: -77.5 },
+		accuracyM: 18,
+	});
+	// A browser that gives no accuracy (or a nonsense one) draws no ring.
+	assert.deepEqual(await locateReader(fakeNavigator({ answer: { lat: 37.5, lng: -77.5 } })), {
+		at: { lat: 37.5, lng: -77.5 },
+		accuracyM: 0,
+	});
 	assert.deepEqual(await locateReader(undefined), { note: 'mapBrowse.locationUnsupported' });
 	assert.deepEqual(await locateReader(fakeNavigator({ answer: { code: 1 } })), { note: 'mapBrowse.locationRefused' });
 	assert.deepEqual(await locateReader(fakeNavigator({ answer: { code: 2 } })), { note: 'mapBrowse.locationFailed' });
