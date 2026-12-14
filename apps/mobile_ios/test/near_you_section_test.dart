@@ -11,8 +11,10 @@ import '../lib/known_place.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/club_detail_screen.dart';
 import '../lib/screens/event_detail_screen.dart';
+import '../lib/screens/group_run_screen.dart';
 import '../lib/screens/public_route_screen.dart';
 import '../lib/screens/race_detail_screen.dart';
+import '../lib/social_service.dart';
 import '../lib/widgets/near_you_section.dart';
 
 class _Api extends ApiClient {
@@ -27,6 +29,15 @@ class _Api extends ApiClient {
     courseReads.add(courseId);
     throw Exception('offline');
   }
+}
+
+/// Answers the posted run's page reads: the run is gone, so the page stays
+/// itself and reads nothing more.
+class _Social extends SocialService {
+  @override
+  Future<({String slug, String kind, String name})?> fetchEventClubRef(
+          String eventId) async =>
+      null;
 }
 
 HappeningNearRow _row(String kind, String id, double distanceM,
@@ -58,6 +69,7 @@ Future<void> _pump(
   KnownPlace? place = (lat: 37.5, lng: -77.5),
   KnownPlaceSource source = KnownPlaceSource.fix,
   ApiClient? api,
+  SocialService? social,
   required Future<List<HappeningNearRow>> Function(KnownPlace) fetch,
   Future<Position> Function()? locate,
   Future<GeocodedPlace?> Function(String)? geocoder,
@@ -69,6 +81,7 @@ Future<void> _pump(
       body: SingleChildScrollView(
         child: NearYouSection(
           api: api ?? _Api(),
+          social: social,
           knownPlace: () async =>
               place == null ? null : (place: place, source: source),
           locate: locate ?? () async => throw StateError('no fix'),
@@ -345,6 +358,45 @@ void main() {
       });
     }
 
+    // Issue #1623: a posted run is an event whose club is a hidden host
+    // club, so it must open its own page and never the club event page.
+    testWidgets('a posted run opens its own page', (tester) async {
+      await _pump(tester,
+          social: _Social(),
+          fetch: (_) async => [
+                _row('event', 'e1', 900, details: {
+                  'club_slug': 'host-0123456789ab',
+                  'host_run': true,
+                }),
+              ]);
+      await tester.tap(find.byKey(const ValueKey('near-you-row-event-e1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+          tester.widget<GroupRunScreen>(find.byType(GroupRunScreen)).eventId,
+          'e1');
+      expect(find.byType(EventDetailScreen), findsNothing);
+    });
+
+    testWidgets('a club event still opens the club event page',
+        (tester) async {
+      await _pump(tester,
+          social: _Social(),
+          fetch: (_) async => [
+                _row('event', 'e2', 900,
+                    details: {'club_slug': 'rrr', 'host_run': false}),
+              ]);
+      await tester.tap(find.byKey(const ValueKey('near-you-row-event-e2')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+          tester
+              .widget<EventDetailScreen>(find.byType(EventDetailScreen))
+              .clubSlug,
+          'rrr');
+      expect(find.byType(GroupRunScreen), findsNothing);
+    });
+
     testWidgets('a club row without a slug stays on the section',
         (tester) async {
       await _pump(tester, fetch: (_) async => [_row('club', 'c1', 900)]);
@@ -365,6 +417,7 @@ void main() {
     Future<void> pumpWeek(
       WidgetTester tester, {
       KnownPlace? place = (lat: 37.5, lng: -77.5),
+      SocialService? social,
       required Future<List<HappeningNearRow>> Function(KnownPlace) fetch,
     }) async {
       await tester.pumpWidget(MaterialApp(
@@ -377,6 +430,7 @@ void main() {
                 const SizedBox(key: ValueKey('above'), height: 40),
                 NearYouWeekRow(
                   api: _Api(),
+                  social: social,
                   margin: const EdgeInsets.only(top: 16),
                   knownPlace: () async => place == null
                       ? null
@@ -426,6 +480,27 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
       expect(find.byType(EventDetailScreen), findsOneWidget);
+    });
+
+    testWidgets('pressing a posted run opens its own page', (tester) async {
+      await pumpWeek(tester,
+          social: _Social(),
+          fetch: (_) async => [
+                _row('event', 'e8', 1800,
+                    details: const {
+                      'club_slug': 'host-0123456789ab',
+                      'host_run': true,
+                      'timezone': 'UTC',
+                    },
+                    startsAt: DateTime.parse('2026-12-15T18:00:00Z')),
+              ]);
+      await tester.tap(find.byKey(const ValueKey('near-you-week-row')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+          tester.widget<GroupRunScreen>(find.byType(GroupRunScreen)).eventId,
+          'e8');
+      expect(find.byType(EventDetailScreen), findsNothing);
     });
 
     testWidgets('pressing a race opens its page', (tester) async {

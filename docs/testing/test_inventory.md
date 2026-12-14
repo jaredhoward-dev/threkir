@@ -1481,6 +1481,10 @@ A group run posted without a club on the phone (issue #1623, decisions § 2982, 
 
 `openEventPath` (`lib/event_nav.dart`), the one place an event link on the phone becomes a screen (issue #1623, decisions § 2982): three declarations, nine tests at run time. `/clubs/<slug>/events/<id>` pushes `EventDetailScreen` with the slug decoded and the route named `event/detail`; `/events/<id>` pushes `GroupRunScreen` named `group_run`; and, declared in a loop over seven paths (another kind's path, an empty or trailing id, a missing leading slash, an extra segment, the empty string), anything else pushes nothing. iOS twin byte-identical.
 
+### `apps/mobile_android/test/upcoming_event_card_test.dart` — 19 tests
+
+`UpcomingEventCard` and its opener `openUpcomingEvent`. The opener: a second tap during the club read is dropped; a club it cannot find says so and Retry reads again; and, across the join (issue #1623, decisions § 2982), an event whose club is a host club opens `GroupRunScreen` and a club event opens `EventDetailScreen` on its club's slug. The card: title, RSVP label, the meet label when given and not otherwise, no overflow at 320 dp with a date-only row or a long title and meet label, `onTap` fires and a null one does not crash, the event icon uses `onPrimary` over the primary bubble in light and dark (one declaration, two runs), and the relative-time badge reads Starting now, In N min, In 1 hour, In N hours, Tomorrow and In N days. iOS twin byte-identical.
+
 ### `apps/mobile_android/test/host_club_leak_filters_test.dart` — 3 tests
 
 The club readers leave a posted run's hidden host club out on the server (decisions § 2982), pinned against a loopback PostgREST stand-in that records the query: the Clubs tab browse sends `kind=eq.club`, my clubs (the Clubs tab, every club picker, the Strava clubs section) `clubs.kind=eq.club`, and people suggestions count shared clubs through `clubs!inner(kind)` with the same filter.
@@ -3483,11 +3487,13 @@ The read boundary of `fetchHappeningNear` (`narrowHappeningNearRows` in `near_yo
 
 The Dart half: the same eight `pickNearYouRows` cases, then the same nine `pickThisWeekNearYou` cases as web (below).
 
-### `apps/mobile_android/test/near_you_section_test.dart` — 22 tests
+### `apps/mobile_android/test/near_you_section_test.dart` — 25 tests
 
 `NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
 
 Two `testWidgets` added in the group "pressing a row lands on its screen" (the first is a loop that runs four cases): a club, route, event and race row each push their detail screen (`ClubDetailScreen`, `PublicRouteScreen`, `EventDetailScreen`, `RaceDetailScreen`) over the mounted section, and a club row with no slug stays on the section.
+
+Two more in that group for the posted group run (issue #1623, decisions § 2982): an event row flagged `host_run` opens `GroupRunScreen` for its id and not `EventDetailScreen`, even with a host club's slug in its details; an event row with `host_run` false still opens `EventDetailScreen` on its club's slug. One in the group "This week near you row": pressing a posted run opens `GroupRunScreen`.
 
 ### `apps/mobile_android/test/today_first_run_test.dart` — 20 tests
 
