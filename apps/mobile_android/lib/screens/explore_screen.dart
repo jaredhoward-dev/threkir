@@ -64,10 +64,9 @@ import '../widgets/live_run_map.dart'
         basemapVoidColour,
         currentBasemapIsDark,
         currentTileUrl,
-        mapBoxInk,
-        mapClimbLine,
-        mapPinnedLine;
+        mapBoxInk;
 import '../widgets/map_attribution.dart';
+import '../widgets/map_pin_dot.dart';
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
@@ -1337,13 +1336,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// climb-line rung), held to the basemap's contrast floor like the other
   /// map lines.
   Color _layerColour(ColorScheme scheme, MapLayerId id, {required bool dark}) =>
-      switch (id) {
-        MapLayerId.routes => scheme.primary,
-        MapLayerId.parks => scheme.tertiary,
-        MapLayerId.races => mapPinnedLine(darkBasemap: dark),
-        MapLayerId.events => mapClimbLine(darkBasemap: dark),
-        _ => scheme.secondary,
-      };
+      mapLayerColour(scheme, id, dark: dark);
 
   Map<DistanceBucket, String> _distanceLabels(AppLocalizations l10n) {
     final mi = widget.preferences.useMiles;
@@ -1653,7 +1646,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         VoidCallback onTap) {
       rows.add(ListTile(
         key: ValueKey('explore-nearest-${layer.name}'),
-        leading: _LayerDot(
+        leading: MapLayerDot(
           colour: _layerColour(theme.colorScheme, layer, dark: dark),
           glyph: _layerGlyph(layer),
           ink: mapBoxInk(darkBasemap: dark),
@@ -1821,7 +1814,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             for (final item in sortBrowseItems(inView, ExploreSort.nearest, _center))
               ListTile(
                 key: ValueKey('explore-row-${item.id}'),
-                leading: _LayerDot(
+                leading: MapLayerDot(
                   colour: _layerColour(theme.colorScheme, item.layer, dark: dark),
                   glyph: _layerGlyph(item.layer),
                   ink: mapBoxInk(darkBasemap: dark),
@@ -2078,7 +2071,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           onTap: () => _onTapCluster(c),
                           child: Opacity(
                             opacity: selected != null ? 0.4 : 1,
-                            child: _Dot(
+                            child: MapPinDot(
                               size: 32,
                               color: colour,
                               child: FittedBox(
@@ -2121,14 +2114,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _onTapCluster(c),
                           child: isSelected
-                              ? _Dot(
+                              ? MapPinDot(
                                   size: 28,
                                   color: theme.colorScheme.tertiary,
                                   child: tick,
                                 )
                               : Opacity(
                                   opacity: selected != null ? 0.4 : 1,
-                                  child: _Dot(
+                                  child: MapPinDot(
                                     size: done || glyph != null ? 24 : 20,
                                     color: colour,
                                     child: tick,
@@ -2290,51 +2283,4 @@ class _CardBackState extends State<_CardBack> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-class _LayerDot extends StatelessWidget {
-  const _LayerDot({required this.colour, this.glyph, this.ink});
-
-  final Color colour;
-  final IconData? glyph;
-  final Color? ink;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 24,
-        height: 24,
-        child: Center(
-          child: Container(
-            width: glyph == null ? 14 : 22,
-            height: glyph == null ? 14 : 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-            child: glyph == null ? null : Icon(glyph, size: 14, color: ink),
-          ),
-        ),
-      );
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.size, required this.color, this.child});
-
-  final double size;
-  final Color color;
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(
-                color: Theme.of(context).colorScheme.surface, width: 2),
-          ),
-          child: child,
-        ),
-      );
 }
