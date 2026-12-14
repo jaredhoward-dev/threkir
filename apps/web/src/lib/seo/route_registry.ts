@@ -99,6 +99,7 @@ export const ROUTE_SEO: Readonly<Record<string, RouteSeo>> = {
 	'/events/[id]': { kind: 'disallowed', reason: 'forwards to the club event page; a posted group run renders here, its /share/event twin noindex' },
 	'/feed': signedIn,
 	'/follow-requests': signedIn,
+	'/group-runs/new': signedIn,
 	'/gym': signedIn,
 	'/gym/exercise': signedIn,
 	'/gym/[id]': signedIn,

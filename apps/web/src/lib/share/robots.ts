@@ -33,6 +33,7 @@ export const ROBOTS_DISALLOW = [
 	'/events',
 	'/feed',
 	'/follow-requests',
+	'/group-runs',
 	'/gym',
 	'/help',
 	'/history',
