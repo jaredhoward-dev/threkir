@@ -139,6 +139,24 @@ test('nextGroupRunStart — the day is the run zone day, not the UTC one', () =>
 	);
 });
 
+test('nextGroupRunStart — a time the spring-forward gap skips moves forward by the gap', () => {
+	// 2026-03-08 02:30 never happens in New York: clocks go 01:59 EST to 03:00 EDT.
+	const now = new Date('2026-03-07T12:00:00Z');
+	assert.equal(
+		nextGroupRunStart('SU', '02:30', 'America/New_York', now).toISOString(),
+		'2026-03-08T07:30:00.000Z',
+	);
+});
+
+test('nextGroupRunStart — a time the fall-back overlap repeats takes the earlier instant', () => {
+	// 2026-11-01 01:30 happens twice in New York: 05:30Z (EDT), then 06:30Z (EST).
+	const now = new Date('2026-10-31T12:00:00Z');
+	assert.equal(
+		nextGroupRunStart('SU', '01:30', 'America/New_York', now).toISOString(),
+		'2026-11-01T05:30:00.000Z',
+	);
+});
+
 test('groupRunWeekdayTime — reads the start on the run clock', () => {
 	assert.deepEqual(groupRunWeekdayTime('2026-12-15T23:30:00Z', 'America/New_York'), { weekday: 'TU', time: '18:30' });
 	assert.deepEqual(groupRunWeekdayTime('2026-12-16T04:00:00Z', 'America/Los_Angeles'), { weekday: 'TU', time: '20:00' });

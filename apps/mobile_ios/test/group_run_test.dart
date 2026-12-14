@@ -183,6 +183,26 @@ void main() {
         '2026-12-16T04:00:00.000Z');
   });
 
+  test('nextGroupRunStart — a time the spring-forward gap skips moves forward by the gap', () {
+    // 2026-03-08 02:30 never happens in New York: clocks go 01:59 EST to 03:00 EDT.
+    final now = DateTime.utc(2026, 3, 7, 12);
+    expect(
+        nextGroupRunStart('SU', '02:30', 'America/New_York', now: now)
+            .toUtc()
+            .toIso8601String(),
+        '2026-03-08T07:30:00.000Z');
+  });
+
+  test('nextGroupRunStart — a time the fall-back overlap repeats takes the earlier instant', () {
+    // 2026-11-01 01:30 happens twice in New York: 05:30Z (EDT), then 06:30Z (EST).
+    final now = DateTime.utc(2026, 10, 31, 12);
+    expect(
+        nextGroupRunStart('SU', '01:30', 'America/New_York', now: now)
+            .toUtc()
+            .toIso8601String(),
+        '2026-11-01T05:30:00.000Z');
+  });
+
   test('groupRunWeekdayTime — reads the start on the run clock', () {
     final ny = groupRunWeekdayTime(
         DateTime.utc(2026, 12, 15, 23, 30), 'America/New_York');

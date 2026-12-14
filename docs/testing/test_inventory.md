@@ -1469,9 +1469,9 @@ The Supabase-touching surface of `SocialService` (`browseClubs`, `fetchMyClubs`,
 
 Pins the degrade-don't-throw contract on the two `SocialService` methods whose `catch` is the point of the method, via `SocialService.withClient` against a loopback `dart:io` PostgREST stand-in — the live-stack `services_integration_test.dart` can't fail one read independently of another, which is what these turn on. Two tests cover `searchClubs`: the `search_clubs` RPC failing (the branch that always worked) and the `_enrichClubs` follow-up reads failing after the RPC succeeds (the branch that didn't — `return _enrichClubs(rows)` without `await` put those reads outside the `try`, so the `browseClubs` fallback was dead, decisions.md § 595). Both assert the fallback's rows come back rather than an exception. The third pins that `fetchEventClubRef` throws when the event read fails, so a push tap offers Retry instead of landing on the clubs hub as if the event were gone (issue #1374 NS-12); the fourth that it reads the club's kind and name with its slug, which is how a push, a notification or the next-RSVP card tells a posted group run from a club event (issue #1623, decisions § 2990).
 
-### `apps/mobile_android/test/group_run_test.dart` — 12 tests
+### `apps/mobile_android/test/group_run_test.dart` — 14 tests
 
-Mirror of `apps/web/src/lib/social/group_run.test.ts` (the `group_run` parity pair, issue #1623): the same twelve cases in the same order, `groupRunRefusal` taking the code and message where web takes the error object.
+Mirror of `apps/web/src/lib/social/group_run.test.ts` (the `group_run` parity pair, issue #1623): the same fourteen cases in the same order, `groupRunRefusal` taking the code and message where web takes the error object.
 
 ### `apps/mobile_android/test/group_run_screens_test.dart` — 11 tests
 
@@ -3459,9 +3459,9 @@ The Near you section ([decisions § 2974](../architecture/decisions.md)). The Da
 
 The web half of the `near_you` parity pair. Eight `pickNearYouRows` cases, each mirrored in Dart (the six listed here, a fallback row beside real rows is dropped, and a limit of zero or less gives no rows), then four web-only ones for the event's zone, the meta parts and the links. The six: empty input; a lone fallback row; one of each kind plus extras gives the five firsts in the order event, club, race, park course, route; three park courses and two routes fill by distance after the firsts; limit 3 with five kinds gives the first three kinds; a distance tie fills in kind order, then by id. Three web-only cases: `nearYouMetaParts` lists each kind's parts in reading order and leaves out a part the row has no value for, and `nearYouHref` opens each kind's existing page (a park course by `details.park_region_code`).
 
-### `apps/web/src/lib/social/group_run.test.ts` — 12 tests
+### `apps/web/src/lib/social/group_run.test.ts` — 14 tests
 
-Group runs without a club (#1623, decisions § 2982). `eventPath` links a posted run (host club, or `hostRun`) and an event with no club slug to `/events/<id>` and a club event under its club; `groupRunCadence` reads an unknown recurrence as a one-off; `groupRunRefusalKey` gives every refusal `post_group_run` and the run triggers raise its own sentence and leaves anything else (a fetch failure, a code inside a longer word) to `errorCopy`; distance and pace convert the reader's unit to metres and seconds per km; `groupRunProblems` names each bad field in form order and lets an edit skip the tick; `nextGroupRunStart` lands on the weekday in the run's own zone, today when the time is still ahead (as `post_group_run` does), and `groupRunWeekdayTime` reads a start back on that clock.
+Group runs without a club (#1623, decisions § 2982). `eventPath` links a posted run (host club, or `hostRun`) and an event with no club slug to `/events/<id>` and a club event under its club; `groupRunCadence` reads an unknown recurrence as a one-off; `groupRunRefusalKey` gives every refusal `post_group_run` and the run triggers raise its own sentence and leaves anything else (a fetch failure, a code inside a longer word) to `errorCopy`; distance and pace convert the reader's unit to metres and seconds per km; `groupRunProblems` names each bad field in form order and lets an edit skip the tick; `nextGroupRunStart` lands on the weekday in the run's own zone, today when the time is still ahead (as `post_group_run` does), moves a time a spring-forward gap skips forward by the gap and takes the earlier instant of one a fall-back overlap repeats (02:30 and 01:30 New York, as Postgres `at time zone` does), and `groupRunWeekdayTime` reads a start back on that clock.
 
 ### `apps/web/src/lib/explore/near_you_narrow.test.ts` — 5 tests
 

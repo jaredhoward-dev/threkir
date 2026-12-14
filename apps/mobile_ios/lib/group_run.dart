@@ -6,7 +6,8 @@
 // these. Dart twin of `apps/web/src/lib/social/group_run.ts` (the `group_run`
 // parity pair); the mirror suite is `test/group_run_test.dart`.
 
-import 'recurrence.dart' show wallTimeInZoneOrLocal;
+import 'recurrence.dart'
+    show instantForWallInZoneOrLocal, wallTimeInZoneOrLocal;
 
 /// Live posted runs one account may have at a time. The server holds the
 /// rule (`c_live_limit` in `post_group_run`); the form only says it.
@@ -199,20 +200,6 @@ List<GroupRunProblem> groupRunProblems(GroupRunDraft d, String unit,
   return out;
 }
 
-/// The instant the wall clock [wall] (its UTC fields) names in [zone]; the
-/// device's zone when the tz database does not know [zone], as
-/// [wallTimeInZoneOrLocal] reads it.
-DateTime _instantForWall(DateTime wall, String? zone) {
-  final w = wall.millisecondsSinceEpoch;
-  var t = w;
-  for (var i = 0; i < 2; i++) {
-    final at = DateTime.fromMillisecondsSinceEpoch(t, isUtc: true);
-    final offset = wallTimeInZoneOrLocal(at, zone).millisecondsSinceEpoch - t;
-    t = w - offset;
-  }
-  return DateTime.fromMillisecondsSinceEpoch(t, isUtc: true);
-}
-
 /// The first occurrence a run posted now on [weekday] at [time] starts: that
 /// weekday's date in [zone] (today included), or a week later when that
 /// instant has passed. The rule `post_group_run` applies, so an edit that
@@ -232,7 +219,7 @@ DateTime nextGroupRunStart(String weekday, String time, String? zone,
                 .millisecondsSinceEpoch +
             days * _dayMs,
         isUtc: true);
-    return _instantForWall(
+    return instantForWallInZoneOrLocal(
         DateTime.utc(d.year, d.month, d.day, hour, minute), zone);
   }
 
