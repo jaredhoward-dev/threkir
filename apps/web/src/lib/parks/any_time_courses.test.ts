@@ -4,9 +4,11 @@ import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+	COURSES_PAGE_SIZE,
 	COURSE_DISTANCE_BANDS,
 	NO_COURSE_FILTERS,
 	anyTimeSearchHits,
+	anyTimeWindow,
 	courseDistanceBand,
 	courseFilterCount,
 	courseMatchesFilters,
@@ -275,4 +277,30 @@ test('courseFilterCount: one per set facet (shared fixture)', () => {
 		assert.equal(courseFilterCount(c.filters), c.count, JSON.stringify(c));
 	}
 	assert.equal(courseFilterCount(NO_COURSE_FILTERS), 0);
+});
+
+test('anyTimeWindow: the first page of 20, then 20 more per Load more until the list ends', () => {
+	assert.equal(COURSES_PAGE_SIZE, 20);
+	assert.deepEqual(anyTimeWindow(131, 0, 20), { parks: 20, courses: 0, more: 20 });
+	assert.deepEqual(anyTimeWindow(131, 0, 120), { parks: 120, courses: 0, more: 11 });
+	assert.deepEqual(anyTimeWindow(131, 0, 140), { parks: 131, courses: 0, more: 0 });
+	assert.deepEqual(anyTimeWindow(25, 0, 20), { parks: 20, courses: 0, more: 5 });
+	assert.deepEqual(anyTimeWindow(20, 0, 20), { parks: 20, courses: 0, more: 0 });
+	assert.deepEqual(anyTimeWindow(0, 0, 20), { parks: 0, courses: 0, more: 0 });
+});
+
+test('anyTimeWindow: parks fill the window first, then the courses found by name', () => {
+	assert.deepEqual(anyTimeWindow(15, 10, 20), { parks: 15, courses: 5, more: 5 });
+	assert.deepEqual(anyTimeWindow(15, 10, 40), { parks: 15, courses: 10, more: 0 });
+	assert.deepEqual(anyTimeWindow(0, 30, 20), { parks: 0, courses: 20, more: 10 });
+	assert.deepEqual(anyTimeWindow(30, 3, 20), { parks: 20, courses: 0, more: 13 });
+});
+
+test('anyTimeWindow: fewer than a page revealed, or no number, is the first page', () => {
+	const first = { parks: 20, courses: 0, more: 20 };
+	assert.deepEqual(anyTimeWindow(131, 0, 0), first);
+	assert.deepEqual(anyTimeWindow(131, 0, -3), first);
+	assert.deepEqual(anyTimeWindow(131, 0, 7), first);
+	assert.deepEqual(anyTimeWindow(131, 0, Number.NaN), first);
+	assert.deepEqual(anyTimeWindow(131, 0, 45), { parks: 45, courses: 0, more: 20 });
 });
