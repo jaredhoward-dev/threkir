@@ -31,6 +31,7 @@ const LEFT: Record<string, { count: number; why: string }> = {
 	'lib/components/CheckpointManager.svelte': { count: 1, why: FORM },
 	'lib/components/ClubEditor.svelte': { count: 1, why: FORM },
 	'lib/components/FoodLogEditor.svelte': { count: 1, why: 'a food search result with brand, source tag and a kcal figure: a picker card row ListRow has no slot for' },
+	'lib/components/GroupRunForm.svelte': { count: 1, why: 'the public-place tick is a field of the posting form, required before Post' },
 	'lib/components/GymEditor.svelte': { count: 1, why: FORM },
 	'lib/components/MealPlanEditor.svelte': { count: 1, why: FORM },
 	'lib/components/RaceStartModeFields.svelte': { count: 1, why: FORM },

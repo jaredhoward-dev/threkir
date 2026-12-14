@@ -357,7 +357,7 @@ test('no MapLibre paint value is a CSS expression MapLibre cannot parse', () => 
 const THUMBNAIL_SURFACES: Record<string, string> = {
 	'lib/components/RouteTrackPreview.svelte': 'routes list / explore / club card thumbnail',
 	'lib/components/RunTrackPreview.svelte': 'runs list / feed / profile thumbnail',
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 'the event meet-point preview',
+	'lib/components/EventMeetPoint.svelte': 'the event meet-point preview (club event and posted group run pages)',
 };
 
 /// Static-image consumers that are deliberately NOT on the viewer's basemap,

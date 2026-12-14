@@ -133,7 +133,7 @@
 
 <div class="page" data-testid="group-run-page">
 	{#if loading}
-		<div class="skel" aria-hidden="true">
+		<div class="skel-stack" aria-hidden="true">
 			<SkeletonBlock height="2rem" width="60%" />
 			<SkeletonBlock height="1rem" width="40%" />
 			<SkeletonBlock height="10rem" />
@@ -303,7 +303,7 @@
 		gap: var(--space-lg);
 		max-width: 48rem;
 	}
-	.skel {
+	.skel-stack {
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-sm);
