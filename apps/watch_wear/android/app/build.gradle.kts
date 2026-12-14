@@ -326,7 +326,7 @@ dependencies {
 
 
     // Compose
-    val composeBom = platform("androidx.compose:compose-bom:2026.11.01")
+    val composeBom = platform("androidx.compose:compose-bom:2026.12.00")
     implementation(composeBom)
 
     // Store screenshots (`WearStoreScreenshotTest`, assets/store/wear/).
@@ -334,8 +334,8 @@ dependencies {
     // every screen and writes nothing, so CI keeps the generator compiling and
     // rendering without committing to pixel comparisons.
     testImplementation("org.robolectric:robolectric:4.18.1")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.79.0")
-    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.79.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.81.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.81.0")
     testImplementation(composeBom)
     testImplementation("androidx.compose.ui:ui-test-junit4")
     debugImplementation("androidx.compose.ui:ui-test-manifest")
@@ -349,7 +349,7 @@ dependencies {
     implementation("androidx.wear.compose:compose-material:1.7.0")
     implementation("androidx.wear.compose:compose-foundation:1.7.0")
     implementation("androidx.wear.compose:compose-navigation:1.7.0")
-    implementation("androidx.wear:wear-ongoing:1.1.0")
+    implementation("androidx.wear:wear-ongoing:1.1.1")
     // AmbientLifecycleObserver + AmbientAware lives here.
     implementation("androidx.wear:wear:1.4.0")
 
@@ -418,5 +418,5 @@ dependencies {
     // BuildConfig.SENTRY_DSN so a build without one is a no-op. The Android SDK auto-captures unhandled JVM exceptions;
     // we additionally wire breadcrumbs in long-running paths via
     // Sentry.captureException calls from coroutine catch blocks.
-    implementation("io.sentry:sentry-android:8.66.0")
+    implementation("io.sentry:sentry-android:8.67.0")
 }
