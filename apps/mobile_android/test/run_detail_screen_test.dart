@@ -172,7 +172,9 @@ class _AudienceShareApi extends _SlowShareApi {
       const [];
 
   @override
-  Future<List<UserProfileRow>> fetchShareCandidates() async => const [];
+  Future<({List<UserProfileRow> followers, List<UserProfileRow> following})>
+      fetchFollowGraph(String userId) async =>
+          (followers: const <UserProfileRow>[], following: const <UserProfileRow>[]);
 }
 
 /// Signed-in fake for a run that is already public.
