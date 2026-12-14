@@ -41,7 +41,7 @@ class GroupRunExisting {
   final double lat;
   final double lng;
   final double? distanceM;
-  final int? paceTargetSec;
+  final double? paceTargetSec;
 }
 
 /// "Post a group run", and the host's Edit of one (issue #1623,
@@ -258,7 +258,7 @@ class _GroupRunFormState extends State<GroupRunForm> {
           lat: point.latitude,
           lng: point.longitude,
           distanceM: distanceM,
-          paceSecPerKm: pace?.round(),
+          paceSecPerKm: pace,
           startsAt: moved
               ? nextGroupRunStart(_weekday, _time, existing.timezone)
               : null,
@@ -278,7 +278,7 @@ class _GroupRunFormState extends State<GroupRunForm> {
           lng: point.longitude,
           publicPlaceAck: _ack,
           distanceM: distanceM,
-          paceSecPerKm: pace?.round(),
+          paceSecPerKm: pace,
         );
         if (mounted) Navigator.of(context).pop(id);
       }

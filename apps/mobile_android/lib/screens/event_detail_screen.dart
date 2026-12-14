@@ -1565,7 +1565,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   ],
                   if (e.row.paceTargetSec != null)
                     _metric(theme, l10n.eventTargetPace,
-                        formatPaceForPref(e.row.paceTargetSec!.toDouble())),
+                        formatPaceForPref(e.row.paceTargetSec!)),
                 ],
               ),
             ],

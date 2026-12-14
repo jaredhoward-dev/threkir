@@ -4,6 +4,9 @@ import {
 	paceFieldFromSecPerKm,
 	paceMinutesSeconds,
 	paceParts,
+	paceSecPerKmFromUnit,
+	paceSecPerKmHundredths,
+	paceSecPerUnit,
 	isMeaningfulPace,
 	paceToleranceFromUnit,
 	paceToleranceLabel,
@@ -124,5 +127,19 @@ test('a pace field reads and writes in the runner\'s unit', () => {
 		const field = paceFieldFromSecPerKm(secPerKm, 'mi');
 		assert.ok(Number.isInteger(secPerKmFromPaceField(field, 'mi')));
 		assert.equal(paceFieldFromSecPerKm(secPerKmFromPaceField(field, 'mi'), 'mi'), field);
+	}
+});
+
+test('an event pace keeps hundredths of a second per km, so every whole-second pace reads back as typed', () => {
+	assert.equal(paceSecPerKmHundredths(540, 'mi'), 335.54);
+	assert.equal(paceSecPerKmHundredths(482, 'mi'), 299.5);
+	assert.equal(paceSecPerKmHundredths(330, 'km'), 330);
+	assert.equal(paceSecPerUnit(330, 'mi'), 330 * 1.609344);
+	assert.equal(paceSecPerKmFromUnit(paceSecPerUnit(330, 'mi'), 'mi'), 330);
+	for (const unit of ['km', 'mi'] as const) {
+		for (let typed = 180; typed <= 1800; typed++) {
+			const field = paceFieldFromSecPerKm(paceSecPerKmHundredths(typed, unit), unit);
+			assert.equal(field, paceMinutesSeconds(typed), `${typed} s/${unit}`);
+		}
 	}
 });

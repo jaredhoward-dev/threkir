@@ -143,7 +143,8 @@ double? groupRunDistanceMetres(String? v, String unit) {
 bool _isWhole(double v) => v.isFinite && v == v.truncateToDouble();
 
 /// Seconds per kilometre for a pace typed as minutes and seconds per [unit],
-/// as `events.pace_target_sec` stores it; null when both are blank, NaN when
+/// to the hundredth `events.pace_target_sec` stores, so 9:00/mi reads back
+/// as 9:00/mi (decisions § 2991); null when both are blank, NaN when
 /// either is not a whole, in-range number.
 double? groupRunPaceSecPerKm(String? min, String? sec, String unit) {
   final m = _num(min);
@@ -155,8 +156,8 @@ double? groupRunPaceSecPerKm(String? min, String? sec, String unit) {
   if (mm < 0 || ss < 0 || ss > 59) return double.nan;
   final perUnit = mm * 60 + ss;
   if (perUnit <= 0) return double.nan;
-  return UnitFormat.paceSecPerKm(perUnit, _distanceUnit(unit))
-      .roundToDouble();
+  final perKm = UnitFormat.paceSecPerKm(perUnit, _distanceUnit(unit));
+  return (perKm * 100).roundToDouble() / 100;
 }
 
 DistanceUnit _distanceUnit(String unit) =>

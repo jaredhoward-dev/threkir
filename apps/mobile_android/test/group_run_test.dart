@@ -94,8 +94,7 @@ void main() {
   test('groupRunPaceSecPerKm — stores seconds per kilometre whatever the reader unit', () {
     expect(groupRunPaceSecPerKm('6', '0', 'km'), 360);
     expect(groupRunPaceSecPerKm('5', '30', 'km'), 330);
-    expect(groupRunPaceSecPerKm('9', '39', 'mi'),
-        (579 * (1000 / 1609.344)).roundToDouble());
+    expect(groupRunPaceSecPerKm('9', '39', 'mi'), 359.77);
     expect(groupRunPaceSecPerKm(null, null, 'km'), isNull);
     expect(groupRunPaceSecPerKm('6', null, 'km'), 360);
     expect(groupRunPaceSecPerKm('6', '75', 'km')!.isNaN, isTrue);
@@ -114,6 +113,15 @@ void main() {
         (distance: null, paceMin: null, paceSec: null));
     expect(groupRunFieldsFrom(null, 0, 'km'),
         (distance: null, paceMin: null, paceSec: null));
+  });
+
+  test('groupRunPaceSecPerKm — a pace typed per mile reads back as typed', () {
+    expect(groupRunPaceSecPerKm('9', '0', 'mi'), 335.54);
+    expect(groupRunFieldsFrom(null, groupRunPaceSecPerKm('9', '0', 'mi'), 'mi'),
+        (distance: null, paceMin: '9', paceSec: '0'));
+    expect(groupRunPaceSecPerKm('8', '2', 'mi'), 299.5);
+    expect(groupRunFieldsFrom(null, groupRunPaceSecPerKm('8', '2', 'mi'), 'mi'),
+        (distance: null, paceMin: '8', paceSec: '2'));
   });
 
   test('groupRunProblems — a complete draft has none', () {

@@ -65,6 +65,14 @@ export function paceSecPerKmFromUnit(secPerUnit: number, unit: 'km' | 'mi'): num
 	return unit === 'mi' ? secPerUnit / (METRES_PER_MILE / 1000) : secPerUnit;
 }
 
+/// A pace typed in seconds per `unit`, as seconds per km to the hundredth
+/// `events.pace_target_sec` keeps (numeric(12, 2), decisions § 2991). A
+/// hundredth is at most 0.008 s/mi off, so a whole-second pace typed per km
+/// or per mile reads back as typed; a whole s/km put 9:00/mi back as 9:01/mi.
+export function paceSecPerKmHundredths(secPerUnit: number, unit: 'km' | 'mi'): number {
+	return Math.round(paceSecPerKmFromUnit(secPerUnit, unit) * 100) / 100;
+}
+
 /// A stored pace (seconds per km) as an "m:ss" field in the runner's unit,
 /// or '' when there is none.
 export function paceFieldFromSecPerKm(secPerKm: number | null, unit: 'km' | 'mi'): string {

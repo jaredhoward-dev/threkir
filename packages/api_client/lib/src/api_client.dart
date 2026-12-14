@@ -7174,7 +7174,7 @@ class ApiClient {
     double? meetLng,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     String? recurrenceFreq,
     String? recurrenceByDay,

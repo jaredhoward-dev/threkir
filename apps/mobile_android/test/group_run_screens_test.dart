@@ -70,7 +70,7 @@ class _Social extends SocialService {
     required double lng,
     required bool publicPlaceAck,
     double? distanceM,
-    int? paceSecPerKm,
+    double? paceSecPerKm,
   }) async {
     posted.add({
       'title': title,
@@ -92,7 +92,7 @@ class _Social extends SocialService {
     required double lat,
     required double lng,
     double? distanceM,
-    int? paceSecPerKm,
+    double? paceSecPerKm,
     DateTime? startsAt,
     String? weekday,
   }) async {

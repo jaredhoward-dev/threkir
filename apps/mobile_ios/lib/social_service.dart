@@ -1572,7 +1572,7 @@ class SocialService extends ChangeNotifier {
     double? meetLng,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     String? recurrenceFreq,
     List<String>? recurrenceByDay,
@@ -1635,7 +1635,7 @@ class SocialService extends ChangeNotifier {
     double? meetLng,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     String? recurrenceFreq,
     List<String>? recurrenceByDay,
@@ -1801,7 +1801,7 @@ class SocialService extends ChangeNotifier {
     required double lng,
     required bool publicPlaceAck,
     double? distanceM,
-    int? paceSecPerKm,
+    double? paceSecPerKm,
   }) async {
     final res = await _c.rpc('post_group_run', params: {
       'p_title': title.trim(),
@@ -1834,7 +1834,7 @@ class SocialService extends ChangeNotifier {
     required double lat,
     required double lng,
     double? distanceM,
-    int? paceSecPerKm,
+    double? paceSecPerKm,
     DateTime? startsAt,
     String? weekday,
   }) async {

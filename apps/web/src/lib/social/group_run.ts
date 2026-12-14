@@ -5,7 +5,7 @@
 // club page. Pure: the posting form, the run's page and the link builders read
 // these, and `tsx --test` runs them without the Svelte compiler.
 
-import { METRES_PER_MILE, paceParts, paceSecPerKmFromUnit, paceSecPerUnit } from '../format/pace_format';
+import { METRES_PER_MILE, paceParts, paceSecPerKmHundredths, paceSecPerUnit } from '../format/pace_format';
 import type { MessageKey } from '../i18n/messages';
 import type { Weekday } from '../types';
 import { instantForWallClock, isKnownTimeZone, wallClockIn } from './zoned_time';
@@ -107,7 +107,8 @@ export function groupRunDistanceMetres(v: GroupRunDraft['distance'], unit: 'km' 
 }
 
 /// Seconds per kilometre for a pace typed as minutes and seconds per `unit`,
-/// as `events.pace_target_sec` stores it; null when both are blank, NaN when
+/// to the hundredth `events.pace_target_sec` stores, so 9:00/mi reads back
+/// as 9:00/mi (decisions § 2991); null when both are blank, NaN when
 /// either is not a whole, in-range number.
 export function groupRunPaceSecPerKm(
 	min: GroupRunDraft['paceMin'],
@@ -123,7 +124,7 @@ export function groupRunPaceSecPerKm(
 	if (mm < 0 || ss < 0 || ss > 59) return NaN;
 	const perUnit = mm * 60 + ss;
 	if (perUnit <= 0) return NaN;
-	return Math.round(paceSecPerKmFromUnit(perUnit, unit));
+	return paceSecPerKmHundredths(perUnit, unit);
 }
 
 /// The distance and pace fields an edit opens with, in `unit`: the stored

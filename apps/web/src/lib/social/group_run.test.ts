@@ -82,7 +82,7 @@ test('groupRunDistanceMetres — converts the reader unit, blank is null, garbag
 test('groupRunPaceSecPerKm — stores seconds per kilometre whatever the reader unit', () => {
 	assert.equal(groupRunPaceSecPerKm(6, 0, 'km'), 360);
 	assert.equal(groupRunPaceSecPerKm('5', '30', 'km'), 330);
-	assert.equal(groupRunPaceSecPerKm(9, 39, 'mi'), Math.round(579 * (1000 / 1609.344)));
+	assert.equal(groupRunPaceSecPerKm(9, 39, 'mi'), 359.77);
 	assert.equal(groupRunPaceSecPerKm(null, null, 'km'), null);
 	assert.equal(groupRunPaceSecPerKm(6, null, 'km'), 360);
 	assert.ok(Number.isNaN(groupRunPaceSecPerKm(6, 75, 'km')));
@@ -96,6 +96,21 @@ test('groupRunFieldsFrom — an edit opens with the stored distance and pace in 
 	assert.deepEqual(groupRunFieldsFrom(10000, null, 'mi'), { distance: 6.21, paceMin: null, paceSec: null });
 	assert.deepEqual(groupRunFieldsFrom(null, null, 'km'), { distance: null, paceMin: null, paceSec: null });
 	assert.deepEqual(groupRunFieldsFrom(null, 0, 'km'), { distance: null, paceMin: null, paceSec: null });
+});
+
+test('groupRunPaceSecPerKm — a pace typed per mile reads back as typed', () => {
+	assert.equal(groupRunPaceSecPerKm(9, 0, 'mi'), 335.54);
+	assert.deepEqual(groupRunFieldsFrom(null, groupRunPaceSecPerKm(9, 0, 'mi'), 'mi'), {
+		distance: null,
+		paceMin: 9,
+		paceSec: 0,
+	});
+	assert.equal(groupRunPaceSecPerKm(8, 2, 'mi'), 299.5);
+	assert.deepEqual(groupRunFieldsFrom(null, groupRunPaceSecPerKm(8, 2, 'mi'), 'mi'), {
+		distance: null,
+		paceMin: 8,
+		paceSec: 2,
+	});
 });
 
 test('groupRunProblems — a complete draft has none', () => {
