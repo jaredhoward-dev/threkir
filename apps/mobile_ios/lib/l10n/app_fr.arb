@@ -6871,5 +6871,8 @@
   "groupRunDeleteFailed": "Impossible de supprimer la sortie.",
   "groupRunSaved": "Sortie mise à jour.",
   "groupRunBackHome": "Aller à l'accueil",
-  "groupRunClubsNudge": "Vous menez une sortie qui n'est pas un club ?"
+  "groupRunClubsNudge": "Vous menez une sortie qui n'est pas un club ?",
+  "groupRunPinTapHint": "Touchez la carte à l'endroit du rendez-vous pour placer le repère. Touchez ailleurs pour le déplacer.",
+  "groupRunUsePin": "Utiliser ce repère",
+  "groupRunPinSet": "Repère placé sur la carte"
 }

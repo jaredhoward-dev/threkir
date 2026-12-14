@@ -6871,5 +6871,8 @@
   "groupRunDeleteFailed": "Der Lauf konnte nicht gelöscht werden.",
   "groupRunSaved": "Lauf aktualisiert.",
   "groupRunBackHome": "Zur Startseite",
-  "groupRunClubsNudge": "Du leitest einen Lauf, der kein Club ist?"
+  "groupRunClubsNudge": "Du leitest einen Lauf, der kein Club ist?",
+  "groupRunPinTapHint": "Tippe auf der Karte auf den Treffpunkt, um die Markierung zu setzen. Tippe woanders hin, um sie zu verschieben.",
+  "groupRunUsePin": "Diese Markierung verwenden",
+  "groupRunPinSet": "Markierung auf der Karte gesetzt"
 }

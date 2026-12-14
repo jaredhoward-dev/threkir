@@ -33028,9 +33028,6 @@
     "placeholders": {
       "name": {
         "type": "String"
-      },
-      "n": {
-        "type": "int"
       }
     }
   },
@@ -33315,5 +33312,17 @@
   "groupRunClubsNudge": "Leading a run that isn't a club?",
   "@groupRunClubsNudge": {
     "description": "Group run posted without a club (#1623): web groupRun.clubsNudge"
+  },
+  "groupRunPinTapHint": "Tap the map where runners meet to drop the pin. Tap somewhere else to move it.",
+  "@groupRunPinTapHint": {
+    "description": "Group run pin picker (#1623, mobile): how to drop and move the meeting point pin; the phone moves it by tapping again, not by dragging"
+  },
+  "groupRunUsePin": "Use this pin",
+  "@groupRunUsePin": {
+    "description": "Group run pin picker (#1623, mobile): the button that hands the dropped pin back to the form"
+  },
+  "groupRunPinSet": "Pin dropped on the map",
+  "@groupRunPinSet": {
+    "description": "Group run form (#1623, mobile): the meeting point row once a pin is dropped"
   }
 }

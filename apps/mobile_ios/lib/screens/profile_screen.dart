@@ -10,6 +10,8 @@ import 'package:url_launcher/url_launcher.dart';
 import '../auth_error.dart';
 import '../follow_state.dart';
 import '../entity_link.dart';
+import '../event_nav.dart';
+import '../group_run.dart' show eventPath;
 import '../help_destination.dart';
 import '../help_guides.dart' show HelpDestination;
 import '../l10n/gen/app_localizations.dart';
@@ -36,7 +38,6 @@ import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import 'challenge_detail_screen.dart';
 import 'club_detail_screen.dart';
-import 'event_detail_screen.dart';
 import 'follow_requests_screen.dart';
 import 'group_thread_screen.dart';
 import 'message_thread_screen.dart';
@@ -1608,15 +1609,12 @@ class _ProfileScreenState extends State<ProfileScreen>
             kind == 'race_start_moved') &&
         item.row.eventId != null &&
         item.eventClubSlug != null) {
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: ScreenName.eventDetail.settings,
-          builder: (_) => EventDetailScreen(
-            social: SocialService(),
-            clubSlug: item.eventClubSlug!,
-            eventId: item.row.eventId!,
-          ),
-        ),
+      // A posted group run (its club is a host club) opens its own page.
+      await openEventPath(
+        context,
+        eventPath(item.row.eventId!,
+            slug: item.eventClubSlug, kind: item.eventClubKind),
+        social: SocialService(),
       );
     } else if ((kind == 'club_post' ||
             kind == 'club_join_request' ||
@@ -1716,15 +1714,12 @@ class _ProfileScreenState extends State<ProfileScreen>
       // failure carries no FK — `donations` has no client SELECT policy, so
       // there is no donor-facing row on any platform — and the inbox line is
       // the whole message rather than a pointer to one (decisions § 825).
-      await Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          settings: ScreenName.eventDetail.settings,
-          builder: (_) => EventDetailScreen(
-            social: SocialService(),
-            clubSlug: item.eventClubSlug!,
-            eventId: item.row.eventId!,
-          ),
-        ),
+      // A posted group run (its club is a host club) opens its own page.
+      await openEventPath(
+        context,
+        eventPath(item.row.eventId!,
+            slug: item.eventClubSlug, kind: item.eventClubKind),
+        social: SocialService(),
       );
     }
   }

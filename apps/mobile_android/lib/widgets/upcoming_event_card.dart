@@ -3,9 +3,9 @@ import 'package:flutter/material.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../backend_timeout.dart';
-import '../screens/event_detail_screen.dart';
+import '../event_nav.dart';
+import '../group_run.dart' show eventPath;
 import '../social_service.dart';
-import '../screen_names.dart';
 import 'single_flight.dart';
 import 'top_banner.dart';
 
@@ -16,24 +16,26 @@ const kHomeEventWindow = Duration(days: 7);
 
 final _eventFlight = SingleFlight();
 
-/// Opens [event]'s detail screen. An event row carries its club's id, not the
-/// slug the detail route needs, so the slug comes from the runner's clubs. A
-/// club that cannot be resolved (the read failed, or the runner left it)
+/// Opens [event]'s page. An event row carries its club's id, not the slug
+/// the club event page needs, so the slug and the club's kind are read by
+/// the event's id: a posted group run (its club is a host club, decisions
+/// § 2982) opens its own page, and its host club is not one of the runner's
+/// clubs. An event that cannot be resolved (the read failed, or it is gone)
 /// says so with Retry rather than opening a broken screen or doing nothing.
-/// A second tap while the clubs read is in flight is dropped.
+/// A second tap while the read is in flight is dropped.
 Future<void> openUpcomingEvent(
         BuildContext context, SocialService social, EventView event) =>
     _eventFlight.openOnce(() async {
-  List<ClubView> clubs = const [];
+  ({String slug, String kind, String name})? ref;
   try {
-    clubs = await social.fetchMyClubs().timeout(kBackendLoadTimeout);
+    ref = await social
+        .fetchEventClubRef(event.row.id)
+        .timeout(kBackendLoadTimeout);
   } catch (e) {
-    debugPrint('fetchMyClubs failed: $e');
+    debugPrint('fetchEventClubRef failed: $e');
   }
-  final match = clubs.where((c) => c.row.id == event.row.clubId).toList();
   if (!context.mounted) return;
-  final slug = match.isEmpty ? null : match.first.row.slug;
-  if (slug == null) {
+  if (ref == null) {
     final l10n = AppLocalizations.of(context);
     showTopBanner(
       context,
@@ -46,15 +48,10 @@ Future<void> openUpcomingEvent(
     );
     return;
   }
-  await Navigator.of(context).push(
-    MaterialPageRoute<void>(
-      settings: ScreenName.eventDetail.settings,
-      builder: (_) => EventDetailScreen(
-        social: social,
-        clubSlug: slug,
-        eventId: event.row.id,
-      ),
-    ),
+  await openEventPath(
+    context,
+    eventPath(event.row.id, slug: ref.slug, kind: ref.kind),
+    social: social,
   );
 });
 

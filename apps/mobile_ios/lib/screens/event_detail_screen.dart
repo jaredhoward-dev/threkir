@@ -1,11 +1,9 @@
 import 'dart:async';
-import 'dart:io' show Platform;
 
 import 'package:api_client/api_client.dart'
     hide SessionPlanBlockInput, SessionPlanItemInput;
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
-import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -41,6 +39,8 @@ import '../social_service.dart';
 import '../backend_timeout.dart';
 import '../widgets/course_lines_map.dart';
 import '../widgets/error_state.dart';
+import '../widgets/event_meet_point.dart';
+import 'group_run_screen.dart';
 import '../widgets/sign_in_required_state.dart';
 import '../widgets/event_photos.dart';
 import '../widgets/fundraiser_section.dart';
@@ -713,6 +713,18 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         if (mounted) setState(() => _loading = false);
         return;
       }
+      if (club?.row.kind == 'host') {
+        // A posted group run (decisions § 2982) has its own page, with none
+        // of a club event's parts; an old link to it lands there.
+        if (!mounted) return;
+        // single-flight: the page's own load replacing itself, not a tap
+        await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          settings: ScreenName.groupRun.settings,
+          builder: (_) => GroupRunScreen(
+              social: widget.social, eventId: event.row.id, api: widget.api),
+        ));
+        return;
+      }
       _activeInstance ??= event.nextInstanceStart;
       final now = DateTime.now();
       // Match web (persona #40): a full year of upcoming occurrences at the
@@ -959,98 +971,6 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         AppLocalizations.of(context).clubEventCalendarUnavailable,
       );
     }
-  }
-
-  /// MapTiler static map centred on the meetup point with a marker.
-  /// lon,lat order in the path; null when no key configured. Mirrors the
-  /// web `buildStaticMarkerMapUrl` shape (persona social-group #10).
-  String? _meetMapUrl(double lat, double lng) {
-    final key = dotenv.env['MAPTILER_KEY'] ?? '';
-    if (key.isEmpty) return null;
-    final lo = lng.toStringAsFixed(5);
-    final la = lat.toStringAsFixed(5);
-    return 'https://api.maptiler.com/maps/streets-v2/static/'
-        '$lo,$la,14/320x180@2x.png?markers=$lo,$la&key=$key';
-  }
-
-  /// Open the meetup point in a maps app. `geo:` is the Android-native
-  /// intent (opens the user's chosen map app); the Google Maps universal
-  /// URL is the fallback for iOS / when no geo: handler is present.
-  Future<void> _navigateToMeetPoint(double lat, double lng, String? label) async {
-    final gmaps = Uri.parse(
-      'https://www.google.com/maps/search/?api=1&query=$lat,$lng',
-    );
-    if (Platform.isAndroid) {
-      // The label sits inside `(...)`, which `encodeComponent` leaves as is,
-      // so a ")" in it closed the label early; parentheses are encoded too
-      // (the web `geoUri` in static_map.ts does the same).
-      final encodedLabel = label == null
-          ? ''
-          : Uri.encodeComponent(label)
-              .replaceAll('(', '%28')
-              .replaceAll(')', '%29');
-      final q = label != null ? '?q=$lat,$lng($encodedLabel)' : '';
-      final geo = Uri.parse('geo:$lat,$lng$q');
-      try {
-        if (await canLaunchUrl(geo)) {
-          await launchUrl(geo, mode: LaunchMode.externalApplication);
-          return;
-        }
-      } catch (e) {
-        debugPrint('geo: launch failed, falling back to maps URL: $e');
-      }
-    }
-    try {
-      await launchUrl(gmaps, mode: LaunchMode.externalApplication);
-    } catch (e) {
-      debugPrint('maps URL launch failed: $e');
-      if (mounted) {
-        showTopBanner(
-            context, AppLocalizations.of(context).eventCouldNotOpenMaps);
-      }
-    }
-  }
-
-  List<Widget> _buildMeetPoint(ThemeData theme, EventView e) {
-    final mp = _meetPoint!;
-    final mapUrl = _meetMapUrl(mp.lat, mp.lng);
-    final label = e.row.meetLabel;
-    return [
-      const SizedBox(height: 10),
-      if (mapUrl != null)
-        // The map is a second, unnamed way to the Directions button below
-        // it: a tap for the eye, hidden from a screen reader so the reading
-        // order reaches the named button rather than a bare "button" first
-        // (#1374 A11Y-12).
-        ExcludeSemantics(
-          key: const Key('eventMeetPointMap'),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(12),
-            child: InkWell(
-              onTap: () => _navigateToMeetPoint(mp.lat, mp.lng, label),
-              child: Image.network(
-                mapUrl,
-                height: 160,
-                width: double.infinity,
-                fit: BoxFit.cover,
-                // L4: a tile-fetch failure must not break the card.
-                errorBuilder: (_, __, ___) => const SizedBox.shrink(),
-              ),
-            ),
-          ),
-        ),
-      const SizedBox(height: 8),
-      Align(
-        alignment: Alignment.centerLeft,
-        child: OutlinedButton.icon(
-          onPressed: () => _navigateToMeetPoint(mp.lat, mp.lng, label),
-          icon: const Icon(Icons.directions, size: 18),
-          label: Text(label != null
-              ? AppLocalizations.of(context).eventGetDirectionsTo(label)
-              : AppLocalizations.of(context).eventGetDirections),
-        ),
-      ),
-    ];
   }
 
   @override
@@ -1509,7 +1429,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                   DetailMeta(icon: Icons.place, text: e.row.meetLabel!),
               ],
             ),
-            if (_meetPoint != null) ..._buildMeetPoint(theme, e),
+            if (_meetPoint case final mp?) ...[
+              const SizedBox(height: 10),
+              EventMeetPoint(lat: mp.lat, lng: mp.lng, label: e.row.meetLabel),
+            ],
             if (!athletic &&
                 e.row.category == 'class' &&
                 (e.row.discipline?.trim().isNotEmpty ?? false)) ...[

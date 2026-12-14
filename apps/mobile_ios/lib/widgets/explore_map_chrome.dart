@@ -16,6 +16,8 @@ import '../l10n/gen/app_localizations.dart';
 import '../routes_views.dart';
 import 'error_state.dart';
 import 'place_search_panel.dart';
+import 'unverified_tag.dart';
+
 
 /// The pieces Explore routes, Explore segments and Mine share (decisions
 /// § 2611): one menu for the three views, the card a tapped route opens,
@@ -129,12 +131,17 @@ class ExploreSelectedCard extends StatelessWidget {
     required this.actions,
     required this.onClose,
     this.official = false,
+    this.unverified = false,
     this.done = false,
     this.detail,
   });
 
   final String name;
   final bool official;
+
+  /// A runner's posted group run (decisions § 2982): the Unverified tag on a
+  /// line of its own under the name, as web's Explore card shows it.
+  final bool unverified;
   final bool done;
   final String? detail;
   final String stats;
@@ -196,6 +203,12 @@ class ExploreSelectedCard extends StatelessWidget {
                 children: [
                   if (official)
                     ExploreOfficialLine(label: l10n.exploreMapOfficialCourse),
+                  if (unverified)
+                    const Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: UnverifiedTag(
+                          key: ValueKey('explore-card-unverified')),
+                    ),
                   if (done)
                     ExploreOfficialLine(
                       key: const ValueKey('explore-card-done'),

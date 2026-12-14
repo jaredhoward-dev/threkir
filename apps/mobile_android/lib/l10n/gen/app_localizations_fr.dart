@@ -25762,7 +25762,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get groupRunUnverified => 'Non vérifié';
 
   @override
-  String groupRunHostedBy(String name, int n) {
+  String groupRunHostedBy(String name) {
     return 'Organisé par $name';
   }
 
@@ -26003,4 +26003,14 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get groupRunClubsNudge =>
       'Vous menez une sortie qui n\'est pas un club ?';
+
+  @override
+  String get groupRunPinTapHint =>
+      'Touchez la carte à l\'endroit du rendez-vous pour placer le repère. Touchez ailleurs pour le déplacer.';
+
+  @override
+  String get groupRunUsePin => 'Utiliser ce repère';
+
+  @override
+  String get groupRunPinSet => 'Repère placé sur la carte';
 }

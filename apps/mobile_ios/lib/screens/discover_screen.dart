@@ -8,16 +8,17 @@ import 'package:intl/intl.dart';
 import 'package:ui_kit/ui_kit.dart'
     show ActiveFilter, AppInsets, AppSearchField, AppSpace, AsyncView, ChoiceChipOption, EmptyState, FilterBar, HubTabBody, ListCard, LoadingState, StatusPill, buildChoiceChip, showFilterSheet;
 
+import '../event_nav.dart';
 import '../fab_clearance.dart';
 import '../geocoding.dart' show GeocodedPlace, geocodePlace;
 import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../group_run.dart' show eventPath;
 import '../l10n/list_format.dart';
 import '../preferences.dart' show compactDistanceForPref;
 import '../social_service.dart';
 import '../widgets/error_state.dart';
-import 'event_detail_screen.dart';
-import '../screen_names.dart';
+import '../widgets/unverified_tag.dart';
 
 /// Cross-club activity search: the Social hub's Events tab (named Discover
 /// until issue #1374). Mirrors
@@ -131,16 +132,12 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     _scheduleSearch();
   }
 
+  /// A posted group run opens its own page, never its hidden host club.
   void _openEvent(PublicEventResult e) {
-    Navigator.of(context).push(
-      MaterialPageRoute<void>(
-        settings: ScreenName.eventDetail.settings,
-        builder: (_) => EventDetailScreen(
-          social: widget.social,
-          clubSlug: e.clubSlug,
-          eventId: e.id,
-        ),
-      ),
+    openEventPath(
+      context,
+      eventPath(e.id, slug: e.clubSlug, hostRun: e.hostRun),
+      social: widget.social,
     );
   }
 
@@ -610,7 +607,9 @@ class _ResultCard extends StatelessWidget {
       onTap: onTap,
       title: title,
       titleMaxLines: 1,
-      badge: StatusPill(
+      badge: event.hostRun
+          ? const UnverifiedTag(key: ValueKey('discover-host-run'))
+          : StatusPill(
         label: price,
         foreground: free
             ? theme.colorScheme.onSurfaceVariant
@@ -619,7 +618,9 @@ class _ResultCard extends StatelessWidget {
             ? theme.colorScheme.surfaceContainerHighest
             : theme.colorScheme.primaryContainer,
       ),
-      subtitle: event.clubName,
+      subtitle: event.hostRun
+          ? AppLocalizations.of(context).groupRunHostedBy(event.clubName)
+          : event.clubName,
       subtitleMaxLines: 1,
       meta: Text(meta,
           style: theme.textTheme.bodySmall

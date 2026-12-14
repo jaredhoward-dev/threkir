@@ -6871,5 +6871,8 @@
   "groupRunDeleteFailed": "Não foi possível excluir a corrida.",
   "groupRunSaved": "Corrida atualizada.",
   "groupRunBackHome": "Ir para o início",
-  "groupRunClubsNudge": "Lidera uma corrida que não é um clube?"
+  "groupRunClubsNudge": "Lidera uma corrida que não é um clube?",
+  "groupRunPinTapHint": "Toque no mapa onde o grupo se encontra para colocar o marcador. Toque em outro lugar para movê-lo.",
+  "groupRunUsePin": "Usar este marcador",
+  "groupRunPinSet": "Marcador colocado no mapa"
 }

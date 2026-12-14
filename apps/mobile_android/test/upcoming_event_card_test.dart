@@ -54,11 +54,12 @@ Future<void> _pump(
 }
 
 class _ClubsSocial extends SocialService {
-  final reads = <Completer<List<ClubView>>>[];
+  final reads = <Completer<({String slug, String kind, String name})?>>[];
 
   @override
-  Future<List<ClubView>> fetchMyClubs() {
-    final c = Completer<List<ClubView>>();
+  Future<({String slug, String kind, String name})?> fetchEventClubRef(
+      String eventId) {
+    final c = Completer<({String slug, String kind, String name})?>();
     reads.add(c);
     return c.future;
   }
@@ -96,7 +97,7 @@ void main() {
       await tester.tap(find.byType(UpcomingEventCard));
       await tester.pump();
       expect(social.reads, hasLength(1));
-      social.reads.single.complete(const []);
+      social.reads.single.complete(null);
       await tester.pump();
       await tester.pump(kTopBannerMaxDuration + const Duration(seconds: 1));
     });
@@ -108,14 +109,14 @@ void main() {
       await _pumpOpener(tester, social, event);
       await tester.tap(find.byType(UpcomingEventCard));
       await tester.pump();
-      social.reads.single.complete(const []);
+      social.reads.single.complete(null);
       await tester.pump();
       await tester.pump();
       expect(find.text("Couldn't open this event."), findsOneWidget);
       await tester.tap(find.text('Retry'));
       await tester.pump();
       expect(social.reads, hasLength(2));
-      social.reads.last.complete(const []);
+      social.reads.last.complete(null);
       await tester.pump();
       await tester.pump(kTopBannerMaxDuration + const Duration(seconds: 1));
     });

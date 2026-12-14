@@ -23913,7 +23913,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get groupRunUnverified => '未検証';
 
   @override
-  String groupRunHostedBy(String name, int n) {
+  String groupRunHostedBy(String name) {
     return '$name が主催';
   }
 
@@ -24125,4 +24125,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get groupRunClubsNudge => 'クラブではないランを主催していますか？';
+
+  @override
+  String get groupRunPinTapHint => '集合する場所の地図をタップしてピンを置きます。別の場所をタップすると移動します。';
+
+  @override
+  String get groupRunUsePin => 'このピンを使う';
+
+  @override
+  String get groupRunPinSet => '地図にピンを置きました';
 }

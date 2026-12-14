@@ -6871,5 +6871,8 @@
   "groupRunDeleteFailed": "ランを削除できませんでした。",
   "groupRunSaved": "ランを更新しました。",
   "groupRunBackHome": "ホームへ",
-  "groupRunClubsNudge": "クラブではないランを主催していますか？"
+  "groupRunClubsNudge": "クラブではないランを主催していますか？",
+  "groupRunPinTapHint": "集合する場所の地図をタップしてピンを置きます。別の場所をタップすると移動します。",
+  "groupRunUsePin": "このピンを使う",
+  "groupRunPinSet": "地図にピンを置きました"
 }

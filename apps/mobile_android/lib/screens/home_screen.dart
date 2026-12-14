@@ -73,6 +73,7 @@ import 'club_invite_screen.dart';
 import 'confirm_age_screen.dart';
 import 'today_screen.dart';
 import 'event_detail_screen.dart';
+import 'group_run_screen.dart';
 import 'fitness_hub_screen.dart';
 import 'gear_screen.dart';
 import 'import_screen.dart';
@@ -674,13 +675,20 @@ class _HomeScreenState extends State<HomeScreen>
           slug: slug,
         ));
       case PushTargetKind.event:
-        final slug =
-            await _resolving(widget.social.fetchClubSlugForEvent(target.id!));
+        final ref =
+            await _resolving(widget.social.fetchEventClubRef(target.id!));
         if (!mounted) return;
-        if (slug == null) return _openSocialTab(SocialTab.clubs);
+        if (ref == null) return _openSocialTab(SocialTab.clubs);
+        // A posted group run (its club is a host club, decisions § 2982)
+        // opens its own page, never a club's.
+        if (ref.kind == 'host') {
+          await _pushScreen(ScreenName.groupRun,
+              GroupRunScreen(social: widget.social, eventId: target.id!));
+          return;
+        }
         await _pushScreen(ScreenName.eventDetail, EventDetailScreen(
           social: widget.social,
-          clubSlug: slug,
+          clubSlug: ref.slug,
           eventId: target.id!,
         ));
       case PushTargetKind.messages:

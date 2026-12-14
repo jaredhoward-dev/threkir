@@ -55,6 +55,7 @@ import '../widgets/stale_refresh_banner.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 import '../screen_names.dart';
+import 'group_run_screen.dart';
 
 class ClubDetailScreen extends StatefulWidget {
   final SocialService social;
@@ -143,6 +144,25 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
           .timeout(kBackendLoadTimeout);
       if (club == null) {
         if (mounted) setState(() => _loading = false);
+        return;
+      }
+      if (club.row.kind == 'host') {
+        // A host club is a posted group run's hidden container (decisions
+        // § 2982): it has no page of its own, so its address opens the run.
+        final runId = await widget.social
+            .fetchHostRunEventId(club.row.id)
+            .timeout(kBackendLoadTimeout);
+        if (!mounted) return;
+        if (runId == null) {
+          setState(() => _loading = false);
+          return;
+        }
+        // single-flight: the page's own load replacing itself, not a tap
+        await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          settings: ScreenName.groupRun.settings,
+          builder: (_) => GroupRunScreen(
+              social: widget.social, eventId: runId, api: widget.apiClient),
+        ));
         return;
       }
       final results = await Future.wait<dynamic>([

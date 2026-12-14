@@ -25713,7 +25713,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get groupRunUnverified => 'Não verificado';
 
   @override
-  String groupRunHostedBy(String name, int n) {
+  String groupRunHostedBy(String name) {
     return 'Organizado por $name';
   }
 
@@ -25952,6 +25952,16 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get groupRunClubsNudge => 'Orienta uma corrida que não é um clube?';
+
+  @override
+  String get groupRunPinTapHint =>
+      'Toque no mapa onde o grupo se encontra para colocar o marcador. Toque noutro sítio para o mover.';
+
+  @override
+  String get groupRunUsePin => 'Usar este marcador';
+
+  @override
+  String get groupRunPinSet => 'Marcador colocado no mapa';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -51640,7 +51650,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get groupRunUnverified => 'Não verificado';
 
   @override
-  String groupRunHostedBy(String name, int n) {
+  String groupRunHostedBy(String name) {
     return 'Organizado por $name';
   }
 
@@ -51879,4 +51889,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get groupRunClubsNudge => 'Lidera uma corrida que não é um clube?';
+
+  @override
+  String get groupRunPinTapHint =>
+      'Toque no mapa onde o grupo se encontra para colocar o marcador. Toque em outro lugar para movê-lo.';
+
+  @override
+  String get groupRunUsePin => 'Usar este marcador';
+
+  @override
+  String get groupRunPinSet => 'Marcador colocado no mapa';
 }

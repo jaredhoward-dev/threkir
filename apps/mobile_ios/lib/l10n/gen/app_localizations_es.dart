@@ -25691,7 +25691,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get groupRunUnverified => 'Sin verificar';
 
   @override
-  String groupRunHostedBy(String name, int n) {
+  String groupRunHostedBy(String name) {
     return 'Organizado por $name';
   }
 
@@ -25929,4 +25929,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get groupRunClubsNudge => '¿Diriges una quedada que no es un club?';
+
+  @override
+  String get groupRunPinTapHint =>
+      'Toca el mapa donde se reúne el grupo para colocar el marcador. Toca en otro sitio para moverlo.';
+
+  @override
+  String get groupRunUsePin => 'Usar este marcador';
+
+  @override
+  String get groupRunPinSet => 'Marcador colocado en el mapa';
 }

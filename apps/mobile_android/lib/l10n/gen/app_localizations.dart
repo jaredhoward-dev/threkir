@@ -39868,7 +39868,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Hosted by {name}'**
-  String groupRunHostedBy(String name, int n);
+  String groupRunHostedBy(String name);
 
   /// Group run posted without a club (#1623): web groupRun.openRun
   ///
@@ -40247,6 +40247,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Leading a run that isn\'t a club?'**
   String get groupRunClubsNudge;
+
+  /// Group run pin picker (#1623, mobile): how to drop and move the meeting point pin; the phone moves it by tapping again, not by dragging
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the map where runners meet to drop the pin. Tap somewhere else to move it.'**
+  String get groupRunPinTapHint;
+
+  /// Group run pin picker (#1623, mobile): the button that hands the dropped pin back to the form
+  ///
+  /// In en, this message translates to:
+  /// **'Use this pin'**
+  String get groupRunUsePin;
+
+  /// Group run form (#1623, mobile): the meeting point row once a pin is dropped
+  ///
+  /// In en, this message translates to:
+  /// **'Pin dropped on the map'**
+  String get groupRunPinSet;
 }
 
 class _AppLocalizationsDelegate

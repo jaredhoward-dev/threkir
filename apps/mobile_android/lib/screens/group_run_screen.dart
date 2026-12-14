@@ -1,0 +1,331 @@
+import 'dart:async';
+
+import 'package:api_client/api_client.dart' show ApiClient;
+import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart';
+
+import '../adaptive_width.dart';
+import '../auth_error.dart';
+import '../l10n/gen/app_localizations.dart';
+import '../l10n/locale_support.dart';
+import '../preferences.dart';
+import '../recurrence.dart';
+import '../screen_names.dart';
+import '../social_service.dart';
+import '../widgets/confirm_destructive.dart';
+import '../widgets/error_state.dart';
+import '../widgets/event_meet_point.dart';
+import '../widgets/loading_skeletons.dart';
+import '../widgets/report_sheet.dart';
+import '../widgets/section_scroll_view.dart';
+import '../widgets/top_banner.dart';
+import '../widgets/unverified_tag.dart';
+import 'event_detail_screen.dart';
+import 'group_run_form_screen.dart';
+
+enum _Phase { loading, run, missing, failed }
+
+/// The stable-id event page, `/events/<id>` on web (issue #1623, decisions
+/// § 2982, § 2983). A runner's posted group run is an ordinary event in a
+/// hidden host club, so this page shows it with none of a club's parts
+/// (join, members, posts, roles, results, races): Unverified, posted by a
+/// runner, hosted by, the public meeting point, I'm going and Report, and the
+/// host's Edit and Delete. A club event reached by its id alone (a push, a
+/// notification) is forwarded to its club's event page.
+class GroupRunScreen extends StatefulWidget {
+  const GroupRunScreen({
+    super.key,
+    required this.social,
+    required this.eventId,
+    this.api,
+  });
+
+  final SocialService social;
+  final String eventId;
+  final ApiClient? api;
+
+  @override
+  State<GroupRunScreen> createState() => _GroupRunScreenState();
+}
+
+class _GroupRunScreenState extends State<GroupRunScreen> {
+  _Phase _phase = _Phase.loading;
+  EventView? _event;
+  String? _hostName;
+  ({double lat, double lng})? _meetPoint;
+  bool _rsvpBusy = false;
+  bool _deleting = false;
+  ApiClient? _api;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _phase = _Phase.loading);
+    try {
+      final ref = await widget.social.fetchEventClubRef(widget.eventId);
+      if (!mounted) return;
+      if (ref == null) {
+        setState(() => _phase = _Phase.missing);
+        return;
+      }
+      if (ref.kind == 'club') {
+        // single-flight: the page's own load replacing itself, not a tap
+        await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          settings: ScreenName.eventDetail.settings,
+          builder: (_) => EventDetailScreen(
+            social: widget.social,
+            clubSlug: ref.slug,
+            eventId: widget.eventId,
+            api: widget.api,
+          ),
+        ));
+        return;
+      }
+      // The page, and with it Edit, appears only once the meeting point is
+      // in: an edit opened before it would carry no pin and could not save.
+      final (event, point) = await (
+        widget.social.fetchEventById(widget.eventId),
+        widget.social.fetchEventMeetPoint(widget.eventId),
+      ).wait;
+      if (!mounted) return;
+      setState(() {
+        _event = event;
+        _hostName = ref.name.isEmpty ? null : ref.name;
+        _meetPoint = point;
+        _phase = event == null ? _Phase.missing : _Phase.run;
+      });
+    } catch (e) {
+      debugPrint('GroupRunScreen load failed: $e');
+      if (mounted) setState(() => _phase = _Phase.failed);
+    }
+  }
+
+  Future<void> _toggleGoing(EventView e) async {
+    if (_rsvpBusy || !e.hasLiveOccurrence) return;
+    setState(() => _rsvpBusy = true);
+    try {
+      if (e.viewerRsvp == 'going') {
+        await widget.social.clearRsvp(e.row.id, e.nextInstanceStart);
+      } else {
+        await widget.social.rsvpEvent(e.row.id, 'going', e.nextInstanceStart);
+      }
+      final fresh = await widget.social.fetchEventById(e.row.id);
+      if (mounted && fresh != null) setState(() => _event = fresh);
+    } catch (err) {
+      debugPrint('GroupRunScreen rsvp failed: $err');
+      if (mounted) {
+        final l10n = AppLocalizations.of(context);
+        showTopBanner(context, l10n.eventRsvpFailed(friendlyError(l10n, err)));
+      }
+    } finally {
+      if (mounted) setState(() => _rsvpBusy = false);
+    }
+  }
+
+  Future<void> _edit(EventView e) async {
+    final point = _meetPoint;
+    if (point == null) return;
+    final saved = await showGroupRunForm(
+      context,
+      social: widget.social,
+      existing: GroupRunExisting(
+        id: e.row.id,
+        title: e.row.title,
+        startsAt: e.row.startsAt,
+        timezone: e.row.timezone,
+        recurrenceFreq: e.row.recurrenceFreq,
+        place: e.row.meetLabel ?? '',
+        lat: point.lat,
+        lng: point.lng,
+        distanceM: e.row.distanceM,
+        paceTargetSec: e.row.paceTargetSec,
+      ),
+    );
+    if (saved == null || !mounted) return;
+    showTopBanner(context, AppLocalizations.of(context).groupRunSaved);
+    await _load();
+  }
+
+  Future<void> _delete(EventView e) async {
+    final l10n = AppLocalizations.of(context);
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.groupRunDeleteTitle,
+      body: l10n.groupRunDeleteBody(e.row.title),
+      confirmLabel: l10n.groupRunDelete,
+    );
+    if (!ok || !mounted) return;
+    setState(() => _deleting = true);
+    try {
+      await widget.social.deleteEvent(e.row.id);
+    } catch (err) {
+      debugPrint('GroupRunScreen delete failed: $err');
+      if (mounted) {
+        setState(() => _deleting = false);
+        showTopBanner(context, l10n.groupRunDeleteFailed);
+      }
+      return;
+    }
+    if (!mounted) return;
+    showTopBanner(context, l10n.groupRunDeleted);
+    Navigator.of(context).pop();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    switch (_phase) {
+      case _Phase.loading:
+        return DetailPage.placeholder(
+          child: contentColumn(
+            context,
+            SectionedDetailSkeleton(label: l10n.commonLoading, hasAction: true),
+          ),
+        );
+      case _Phase.failed:
+        return DetailPage.placeholder(
+          child: AppErrorState(
+            key: const ValueKey('group-run-load-error'),
+            message: l10n.eventLoadError,
+            onRetry: _load,
+          ),
+        );
+      case _Phase.missing:
+        return DetailPage.placeholder(
+          child: EmptyState(
+            key: const ValueKey('group-run-missing'),
+            icon: Icons.event_busy,
+            title: l10n.eventNotFound,
+          ),
+        );
+      case _Phase.run:
+        return _page(context, l10n, _event!);
+    }
+  }
+
+  Widget _page(BuildContext context, AppLocalizations l10n, EventView e) {
+    final theme = Theme.of(context);
+    final viewerId = widget.social.currentUserId;
+    final isHost = viewerId != null && e.row.authorId == viewerId;
+    final going = e.viewerRsvp == 'going';
+    final locale = localeToTag(Localizations.localeOf(context));
+    final meetPoint = _meetPoint;
+    final muted = theme.textTheme.bodySmall
+        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
+    return DetailPage(
+      title: e.row.title,
+      moreTooltip: l10n.commonMore,
+      busyLabel: _deleting ? l10n.commonLoading : null,
+      actions: [
+        if (isHost) ...[
+          AppBarAction(
+            key: const ValueKey('group-run-edit'),
+            icon: const Icon(Icons.edit_outlined),
+            label: l10n.groupRunEdit,
+            menuOnly: true,
+            onPressed: meetPoint == null || _deleting ? null : () => _edit(e),
+          ),
+          AppBarAction(
+            key: const ValueKey('group-run-delete'),
+            icon: const Icon(Icons.delete_outline),
+            label: l10n.groupRunDelete,
+            destructive: true,
+            menuOnly: true,
+            onPressed: _deleting ? null : () => _delete(e),
+          ),
+        ] else if (viewerId != null)
+          AppBarAction(
+            key: const ValueKey('group-run-report'),
+            icon: const Icon(Icons.flag_outlined),
+            label: l10n.reportTitleEvent,
+            destructive: true,
+            menuOnly: true,
+            onPressed: () => showReportSheet(
+              context,
+              api: _api ??= widget.api ?? ApiClient(),
+              targetKind: 'event',
+              targetId: e.row.id,
+            ),
+          ),
+      ],
+      body: contentColumn(
+        context,
+        SectionScrollView(
+          padding: const EdgeInsets.fromLTRB(16, 0, 16, 32),
+          children: [
+            DetailHero(
+              key: const ValueKey('group-run-hero'),
+              title: e.row.title,
+              padding: const EdgeInsets.only(top: 12, bottom: 4),
+              badges: const [UnverifiedTag(key: ValueKey('group-run-unverified'))],
+              meta: [
+                if (e.freq != null)
+                  DetailMeta(
+                      icon: Icons.autorenew,
+                      text: describeRecurrence(e.freq, e.byday, l10n, locale)),
+                DetailMeta(
+                  icon: Icons.calendar_today,
+                  text: e.hasLiveOccurrence
+                      ? fmtEventDate(e.nextInstanceStart, locale)
+                      : l10n.groupRunEnded,
+                ),
+                if (_hostName case final name?)
+                  DetailMeta(
+                    key: const ValueKey('group-run-host'),
+                    icon: Icons.person_outline,
+                    text: l10n.groupRunHostedBy(name),
+                  ),
+                if (e.row.distanceM case final d?)
+                  DetailMeta(
+                      icon: Icons.straighten, text: formatDistanceForPref(d)),
+                if (e.row.paceTargetSec case final p? when p > 0)
+                  DetailMeta(
+                      icon: Icons.speed,
+                      text: formatPaceForPref(p.toDouble())),
+              ],
+              description: Text(
+                l10n.groupRunPostedByRunner,
+                key: const ValueKey('group-run-posted-by'),
+                style: muted,
+              ),
+              cta: e.hasLiveOccurrence
+                  ? HeroCta(
+                      key: const ValueKey('group-run-going'),
+                      label: l10n.groupRunImGoing,
+                      icon: going ? Icons.check_circle : Icons.directions_run,
+                      outlined: going,
+                      busy: _rsvpBusy,
+                      onPressed: () => _toggleGoing(e),
+                    )
+                  : null,
+              status: Text(
+                l10n.groupRunGoingCount(e.attendeeCount),
+                key: const ValueKey('group-run-going-count'),
+                style: muted,
+              ),
+            ),
+            SectionHeader(label: l10n.groupRunPlaceLabel),
+            if (e.row.meetLabel case final label?)
+              Text(label,
+                  key: const ValueKey('group-run-meet-label'),
+                  style: theme.textTheme.bodyLarge),
+            if (meetPoint != null) ...[
+              const SizedBox(height: 4),
+              Text(l10n.groupRunMeetPublicNote,
+                  key: const ValueKey('group-run-meet-public'), style: muted),
+              const SizedBox(height: 10),
+              EventMeetPoint(
+                  lat: meetPoint.lat,
+                  lng: meetPoint.lng,
+                  label: e.row.meetLabel),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}

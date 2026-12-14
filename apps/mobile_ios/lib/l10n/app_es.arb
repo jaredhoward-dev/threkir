@@ -6871,5 +6871,8 @@
   "groupRunDeleteFailed": "No se pudo eliminar la quedada.",
   "groupRunSaved": "Quedada actualizada.",
   "groupRunBackHome": "Ir al inicio",
-  "groupRunClubsNudge": "¿Diriges una quedada que no es un club?"
+  "groupRunClubsNudge": "¿Diriges una quedada que no es un club?",
+  "groupRunPinTapHint": "Toca el mapa donde se reúne el grupo para colocar el marcador. Toca en otro sitio para moverlo.",
+  "groupRunUsePin": "Usar este marcador",
+  "groupRunPinSet": "Marcador colocado en el mapa"
 }

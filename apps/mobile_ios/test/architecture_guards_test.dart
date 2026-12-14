@@ -4063,10 +4063,10 @@ void main() {
         final eventCard =
             File('lib/widgets/upcoming_event_card.dart').readAsStringSync();
         expect(
-          RegExp(r'\.fetchMyClubs\(\)\s*\.timeout\(kBackendLoadTimeout\)')
+          RegExp(r'\.fetchEventClubRef\([^)]*\)\s*\.timeout\(kBackendLoadTimeout\)')
               .hasMatch(eventCard),
           isTrue,
-          reason: 'openUpcomingEvent must bound fetchMyClubs with '
+          reason: 'openUpcomingEvent must bound fetchEventClubRef with '
               'kBackendLoadTimeout',
         );
         for (final name in methodNames) {

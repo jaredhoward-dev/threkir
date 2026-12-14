@@ -25406,7 +25406,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get groupRunUnverified => 'Unverified';
 
   @override
-  String groupRunHostedBy(String name, int n) {
+  String groupRunHostedBy(String name) {
     return 'Hosted by $name';
   }
 
@@ -25641,4 +25641,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get groupRunClubsNudge => 'Leading a run that isn\'t a club?';
+
+  @override
+  String get groupRunPinTapHint =>
+      'Tap the map where runners meet to drop the pin. Tap somewhere else to move it.';
+
+  @override
+  String get groupRunUsePin => 'Use this pin';
+
+  @override
+  String get groupRunPinSet => 'Pin dropped on the map';
 }
