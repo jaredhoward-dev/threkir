@@ -154,6 +154,28 @@ test.describe('Explore on a phone', () => {
 		await expect.poll(kept, { timeout: 5_000 }).toBeCloseTo(9, 1);
 	});
 
+	test('locate leaves the dot with its accuracy ring in metres, resized on zoom (decisions § 2979)', async ({ context, page }) => {
+		await context.grantPermissions(['geolocation']);
+		await context.setGeolocation({ latitude: LAT, longitude: LNG, accuracy: 500 });
+		await setStorageOnLoad(context, { local: { explore_map_last_view: `${LAT},${LNG},10` } });
+		await page.goto('/explore?show=parks');
+		const map = page.getByTestId('explore-map');
+		await expect(page.getByTestId('explore-locate')).toBeVisible({ timeout: 10_000 });
+		await expect(map.getByTestId('map-reader-place')).toHaveCount(0);
+
+		await page.getByTestId('explore-locate').click();
+		await expect(map.getByTestId('map-reader-place')).toBeVisible({ timeout: 10_000 });
+		const ring = map.getByTestId('map-reader-place-ring');
+		const width = () => ring.evaluate((el) => el.getBoundingClientRect().width);
+		// 500 m across 1000 m at zoom 12 (LOCATE_ZOOM) and 36.45 degrees north
+		// is about 65 px; the flight there settles first.
+		await expect.poll(width, { timeout: 10_000 }).toBeGreaterThan(55);
+		await expect.poll(width, { timeout: 10_000 }).toBeLessThan(75);
+		const before = await width();
+		await page.getByTestId('explore-zoom-in').click();
+		await expect.poll(width, { timeout: 5_000 }).toBeGreaterThan(before * 1.8);
+	});
+
 	test('a search the link carries opens the map on what it names, over the kept view (decisions § 2971)', async ({ context, page }) => {
 		await setStorageOnLoad(context, { local: { explore_map_last_view: '30,-45,9' } });
 		await page.goto(`/explore?show=parks&q=${encodeURIComponent(TAG)}`);
