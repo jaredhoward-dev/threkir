@@ -6794,5 +6794,16 @@
   "nearYouRunAnyTime": "corra quando quiser",
   "nearYouError": "Não foi possível carregar o que há perto de si.",
   "nearYouFallbackBody": "Ainda não há nada perto de si. Eis aquilo a que pode aderir a partir de qualquer lugar.",
-  "nearYouStartClub": "Criar um clube"
+  "nearYouStartClub": "Criar um clube",
+  "glanceCoursesCount": "{count, plural, =0{Nenhum percurso perto de si} =1{1 percurso perto de si} other{{count} percursos perto de si}}",
+  "glanceCoursesWithin": "Partidas a menos de {distance}, o mais próximo primeiro",
+  "glanceCoursesNoneHint": "Em Explorar, no menu, há percursos mais longe",
+  "glanceCourseAway": "a {distance}",
+  "glanceCourseYourBest": "O seu melhor tempo: {time}",
+  "glanceCourseMarkersShow": "Mostrar marcadores de percursos",
+  "glanceCourseMarkersOn": "Ativado: as partidas dos percursos aparecem neste mapa",
+  "glanceCourseMarkersOff": "Desativado: só aparece a sua localização",
+  "glanceOpenInExplore": "Abrir em Explorar",
+  "glanceOpenInExploreHint": "Percursos, trajetos e corridas mais longe",
+  "glanceMapMenu": "Mais ações do mapa"
 }

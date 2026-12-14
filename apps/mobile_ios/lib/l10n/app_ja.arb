@@ -6794,5 +6794,16 @@
   "nearYouRunAnyTime": "いつでも走れる",
   "nearYouError": "近くの情報を読み込めませんでした。",
   "nearYouFallbackBody": "近くにはまだ何もありません。どこからでも参加できるものはこちらです。",
-  "nearYouStartClub": "クラブを作成"
+  "nearYouStartClub": "クラブを作成",
+  "glanceCoursesCount": "{count, plural, =0{近くにコースはありません} other{近くのコース{count}件}}",
+  "glanceCoursesWithin": "{distance}以内のスタート、近い順",
+  "glanceCoursesNoneHint": "メニューの「探す」で、もっと遠くのコースを見られます",
+  "glanceCourseAway": "{distance}先",
+  "glanceCourseYourBest": "ベストタイム {time}",
+  "glanceCourseMarkersShow": "コースのマーカーを表示",
+  "glanceCourseMarkersOn": "オン：コースのスタートをこの地図に表示",
+  "glanceCourseMarkersOff": "オフ：現在地のみ表示",
+  "glanceOpenInExplore": "「探す」で開く",
+  "glanceOpenInExploreHint": "もっと遠くのコース、ルート、レース",
+  "glanceMapMenu": "その他の地図の操作"
 }

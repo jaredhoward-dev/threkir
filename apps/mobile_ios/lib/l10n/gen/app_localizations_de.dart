@@ -25641,4 +25641,55 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nearYouStartClub => 'Club erstellen';
+
+  @override
+  String glanceCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Strecken in deiner Nähe',
+      one: '1 Strecke in deiner Nähe',
+      zero: 'Keine Strecken in deiner Nähe',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String glanceCoursesWithin(String distance) {
+    return 'Start im Umkreis von $distance, die nächste zuerst';
+  }
+
+  @override
+  String get glanceCoursesNoneHint =>
+      'Weiter entfernte Strecken findest du unter Entdecken im Menü';
+
+  @override
+  String glanceCourseAway(String distance) {
+    return '$distance entfernt';
+  }
+
+  @override
+  String glanceCourseYourBest(String time) {
+    return 'Deine Bestzeit $time';
+  }
+
+  @override
+  String get glanceCourseMarkersShow => 'Streckenmarkierungen zeigen';
+
+  @override
+  String get glanceCourseMarkersOn =>
+      'An: Streckenstarts erscheinen auf dieser Karte';
+
+  @override
+  String get glanceCourseMarkersOff => 'Aus: nur dein Standort wird gezeigt';
+
+  @override
+  String get glanceOpenInExplore => 'In Entdecken öffnen';
+
+  @override
+  String get glanceOpenInExploreHint =>
+      'Strecken, Routen und Rennen weiter weg';
+
+  @override
+  String get glanceMapMenu => 'Weitere Kartenaktionen';
 }

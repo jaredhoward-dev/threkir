@@ -45,6 +45,7 @@ import '../ble_readiness_labels.dart';
 import '../ble_treadmill.dart';
 import '../course_timing_note.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
+import '../glance_courses.dart' show GlanceCourseSource;
 import '../gnss_location_bridge.dart';
 import '../embedded_bests.dart';
 import '../goal_time.dart';
@@ -1449,6 +1450,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final listing = await api.fetchParkCourseForRoute(routeId);
     return listing == null ? null : followedCourseOf(listing);
   }
+
+  /// The park courses near the runner for the Look around map (issue
+  /// #1630); none without a backend.
+  late final GlanceCourseSource? _glanceCourses = widget.apiClient == null
+      ? null
+      : GlanceCourseSource.api(widget.apiClient!, widget.preferences);
 
   /// The stored walk to the followed course's start line, for the map. A
   /// course the run adopted without following its route has none: the runner
@@ -6118,6 +6125,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       offlinePackRouteId: _selectedRoute?.id,
                       courseBoxes: _courseBoxes,
                       courseWalkIn: _courseWalkIn,
+                      glanceCourses: _glanceCourses,
                       bottomPadding: 8 + startArea,
                     ),
                   ),

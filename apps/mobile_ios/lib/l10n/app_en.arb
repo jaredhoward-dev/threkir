@@ -32949,5 +32949,69 @@
   "nearYouStartClub": "Start a club",
   "@nearYouStartClub": {
     "description": "Near you section fallback — row that opens the new-club form"
+  },
+  "glanceCoursesCount": "{count, plural, =0{No courses near you} =1{1 course near you} other{{count} courses near you}}",
+  "@glanceCoursesCount": {
+    "description": "Look around map (#1630): the sheet's title, how many park courses start near the runner",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "glanceCoursesWithin": "Starts within {distance}, nearest first",
+  "@glanceCoursesWithin": {
+    "description": "Look around map (#1630): the line under the sheet's title; distance is the search radius, e.g. 3 km",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "glanceCoursesNoneHint": "Explore, in the menu, has courses further away",
+  "@glanceCoursesNoneHint": {
+    "description": "Look around map (#1630): the line under the title when no course starts near the runner; the menu is the top bar's three-dot menu"
+  },
+  "glanceCourseAway": "{distance} away",
+  "@glanceCourseAway": {
+    "description": "Look around map (#1630): how far a course's start is from the runner",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "glanceCourseYourBest": "Your best {time}",
+  "@glanceCourseYourBest": {
+    "description": "Look around map (#1630): the runner's own fastest time on a course",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "glanceCourseMarkersShow": "Show course markers",
+  "@glanceCourseMarkersShow": {
+    "description": "Look around map (#1630): menu item that turns the course start markers on or off"
+  },
+  "glanceCourseMarkersOn": "On: course starts show on this map",
+  "@glanceCourseMarkersOn": {
+    "description": "Look around map (#1630): menu item line while the markers are on"
+  },
+  "glanceCourseMarkersOff": "Off: only your place shows",
+  "@glanceCourseMarkersOff": {
+    "description": "Look around map (#1630): menu item line while the markers are off"
+  },
+  "glanceOpenInExplore": "Open in Explore",
+  "@glanceOpenInExplore": {
+    "description": "Look around map (#1630): menu item that opens the Explore map"
+  },
+  "glanceOpenInExploreHint": "Courses, routes and races further away",
+  "@glanceOpenInExploreHint": {
+    "description": "Look around map (#1630): line under Open in Explore"
+  },
+  "glanceMapMenu": "More map actions",
+  "@glanceMapMenu": {
+    "description": "Look around map (#1630): tooltip of the top bar's three-dot menu"
   }
 }

@@ -23858,4 +23858,51 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nearYouStartClub => 'クラブを作成';
+
+  @override
+  String glanceCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '近くのコース$count件',
+      zero: '近くにコースはありません',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String glanceCoursesWithin(String distance) {
+    return '$distance以内のスタート、近い順';
+  }
+
+  @override
+  String get glanceCoursesNoneHint => 'メニューの「探す」で、もっと遠くのコースを見られます';
+
+  @override
+  String glanceCourseAway(String distance) {
+    return '$distance先';
+  }
+
+  @override
+  String glanceCourseYourBest(String time) {
+    return 'ベストタイム $time';
+  }
+
+  @override
+  String get glanceCourseMarkersShow => 'コースのマーカーを表示';
+
+  @override
+  String get glanceCourseMarkersOn => 'オン：コースのスタートをこの地図に表示';
+
+  @override
+  String get glanceCourseMarkersOff => 'オフ：現在地のみ表示';
+
+  @override
+  String get glanceOpenInExplore => '「探す」で開く';
+
+  @override
+  String get glanceOpenInExploreHint => 'もっと遠くのコース、ルート、レース';
+
+  @override
+  String get glanceMapMenu => 'その他の地図の操作';
 }

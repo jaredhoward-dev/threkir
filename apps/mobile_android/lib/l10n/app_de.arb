@@ -6794,5 +6794,16 @@
   "nearYouRunAnyTime": "jederzeit laufen",
   "nearYouError": "Was in deiner Nähe ist, konnte nicht geladen werden.",
   "nearYouFallbackBody": "Noch nichts in deiner Nähe. Hier kannst du von überall mitmachen.",
-  "nearYouStartClub": "Club erstellen"
+  "nearYouStartClub": "Club erstellen",
+  "glanceCoursesCount": "{count, plural, =0{Keine Strecken in deiner Nähe} =1{1 Strecke in deiner Nähe} other{{count} Strecken in deiner Nähe}}",
+  "glanceCoursesWithin": "Start im Umkreis von {distance}, die nächste zuerst",
+  "glanceCoursesNoneHint": "Weiter entfernte Strecken findest du unter Entdecken im Menü",
+  "glanceCourseAway": "{distance} entfernt",
+  "glanceCourseYourBest": "Deine Bestzeit {time}",
+  "glanceCourseMarkersShow": "Streckenmarkierungen zeigen",
+  "glanceCourseMarkersOn": "An: Streckenstarts erscheinen auf dieser Karte",
+  "glanceCourseMarkersOff": "Aus: nur dein Standort wird gezeigt",
+  "glanceOpenInExplore": "In Entdecken öffnen",
+  "glanceOpenInExploreHint": "Strecken, Routen und Rennen weiter weg",
+  "glanceMapMenu": "Weitere Kartenaktionen"
 }

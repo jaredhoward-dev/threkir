@@ -710,6 +710,7 @@ class LiveRunMap extends StatefulWidget {
     this.courseWalkIn,
     this.keepInView,
     this.liveCheckpoints = const [],
+    this.pinLayers = const [],
     this.markerPlacing = false,
     this.onMarkerPlace,
     this.onMarkerTap,
@@ -812,6 +813,11 @@ class LiveRunMap extends StatefulWidget {
   /// A timed park course's checkpoints: numbered and grey until passed, then
   /// ticked. Empty = no checkpoint layer.
   final List<LiveCheckpointMark> liveCheckpoints;
+
+  /// A host's own layers of pins, drawn over the route and the course boxes
+  /// and under the runner's dot: the Look around map's nearby course starts
+  /// (issue #1630). Each is a flutter_map layer.
+  final List<Widget> pinLayers;
 
   /// When true, a map tap reports its lat/lng up via [onMarkerPlace]
   /// (the marker-editor "tap to drop a pin" mode) instead of doing
@@ -1307,7 +1313,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             for (final p in _walkIn ?? const <({double lat, double lng})>[])
               LatLng(p.lat, p.lng),
           ]),
-          padding: const EdgeInsets.fromLTRB(40, 88, 40, 40),
+          // Clear of a sheet the map stands under, which covers its foot.
+          padding: EdgeInsets.fromLTRB(
+              40, 88, 40, 40 + MapChromeInsets.of(context).bottom),
           maxZoom: 19,
         ),
       );
@@ -1983,6 +1991,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 ],
               ),
 
+            ...widget.pinLayers,
+
             // Current position marker — drawn from the interpolated tween
             // position so the dot glides smoothly between GPS fixes, with
             // the raw latest fix as a fallback on the very first frame.
@@ -2032,7 +2042,12 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             child: LayoutBuilder(builder: (context, map) {
             final seatTop =
                 LiveRunMap.controlStackSeatTop(widget.controlStackTop);
-            final seatBase = widget.bottomPadding + chrome.bottom + seatGap;
+            // A sheet the map stands under can rise past the stack's room;
+            // the seat keeps one row of the stack on the map.
+            final seatBase = math.min(
+              widget.bottomPadding + chrome.bottom + seatGap,
+              math.max(0.0, map.maxHeight - seatTop - 48),
+            );
             // The lift is the part that gives way: one 48 dp row of the stack
             // has to stay between the seat's top and its base.
             final lift = math.min(

@@ -6794,5 +6794,16 @@
   "nearYouRunAnyTime": "corre cuando quieras",
   "nearYouError": "No se pudo cargar lo que hay cerca de ti.",
   "nearYouFallbackBody": "Todavía no hay nada cerca de ti. Esto es a lo que puedes unirte desde cualquier lugar.",
-  "nearYouStartClub": "Crear un club"
+  "nearYouStartClub": "Crear un club",
+  "glanceCoursesCount": "{count, plural, =0{Ningún recorrido cerca de ti} =1{1 recorrido cerca de ti} other{{count} recorridos cerca de ti}}",
+  "glanceCoursesWithin": "Salidas a menos de {distance}, el más cercano primero",
+  "glanceCoursesNoneHint": "En Explorar, en el menú, hay recorridos más lejos",
+  "glanceCourseAway": "a {distance}",
+  "glanceCourseYourBest": "Tu mejor tiempo {time}",
+  "glanceCourseMarkersShow": "Mostrar marcadores de recorridos",
+  "glanceCourseMarkersOn": "Activado: las salidas de los recorridos aparecen en este mapa",
+  "glanceCourseMarkersOff": "Desactivado: solo aparece tu ubicación",
+  "glanceOpenInExplore": "Abrir en Explorar",
+  "glanceOpenInExploreHint": "Recorridos, rutas y carreras más lejos",
+  "glanceMapMenu": "Más acciones del mapa"
 }

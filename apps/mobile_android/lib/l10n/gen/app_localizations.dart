@@ -39785,6 +39785,72 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start a club'**
   String get nearYouStartClub;
+
+  /// Look around map (#1630): the sheet's title, how many park courses start near the runner
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No courses near you} =1{1 course near you} other{{count} courses near you}}'**
+  String glanceCoursesCount(int count);
+
+  /// Look around map (#1630): the line under the sheet's title; distance is the search radius, e.g. 3 km
+  ///
+  /// In en, this message translates to:
+  /// **'Starts within {distance}, nearest first'**
+  String glanceCoursesWithin(String distance);
+
+  /// Look around map (#1630): the line under the title when no course starts near the runner; the menu is the top bar's three-dot menu
+  ///
+  /// In en, this message translates to:
+  /// **'Explore, in the menu, has courses further away'**
+  String get glanceCoursesNoneHint;
+
+  /// Look around map (#1630): how far a course's start is from the runner
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String glanceCourseAway(String distance);
+
+  /// Look around map (#1630): the runner's own fastest time on a course
+  ///
+  /// In en, this message translates to:
+  /// **'Your best {time}'**
+  String glanceCourseYourBest(String time);
+
+  /// Look around map (#1630): menu item that turns the course start markers on or off
+  ///
+  /// In en, this message translates to:
+  /// **'Show course markers'**
+  String get glanceCourseMarkersShow;
+
+  /// Look around map (#1630): menu item line while the markers are on
+  ///
+  /// In en, this message translates to:
+  /// **'On: course starts show on this map'**
+  String get glanceCourseMarkersOn;
+
+  /// Look around map (#1630): menu item line while the markers are off
+  ///
+  /// In en, this message translates to:
+  /// **'Off: only your place shows'**
+  String get glanceCourseMarkersOff;
+
+  /// Look around map (#1630): menu item that opens the Explore map
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Explore'**
+  String get glanceOpenInExplore;
+
+  /// Look around map (#1630): line under Open in Explore
+  ///
+  /// In en, this message translates to:
+  /// **'Courses, routes and races further away'**
+  String get glanceOpenInExploreHint;
+
+  /// Look around map (#1630): tooltip of the top bar's three-dot menu
+  ///
+  /// In en, this message translates to:
+  /// **'More map actions'**
+  String get glanceMapMenu;
 }
 
 class _AppLocalizationsDelegate
