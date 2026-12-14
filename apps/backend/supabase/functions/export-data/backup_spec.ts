@@ -464,6 +464,15 @@ export function buildBackupSpecs(userId: string): BackupTableSpec[] {
 			filter: `author_id=eq.${uid}`,
 			select: '*',
 		},
+		// events the subject authored: club events they created and the group
+		// runs they posted without a club (issue #1623). The title, the
+		// schedule and the meeting point are the author's own input.
+		{
+			entry: 'events_authored.json',
+			table: 'events',
+			filter: `author_id=eq.${uid}`,
+			select: '*',
+		},
 		// event_exceptions — recurring-event instance cancellations the
 		// subject made. High.
 		{

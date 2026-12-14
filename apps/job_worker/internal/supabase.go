@@ -2618,6 +2618,13 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 			name: "club_posts.json", table: schema.TableClubPosts,
 			filter: "author_id=eq." + uid, sel: "*",
 		},
+		// events the subject authored: club events they created and the
+		// group runs they posted without a club (issue #1623). The title,
+		// schedule and meeting point are the author's own input.
+		{
+			name: "events_authored.json", table: schema.TableEvents,
+			filter: "author_id=eq." + uid, sel: "*",
+		},
 		// event_exceptions — recurring-event instance cancellations the
 		// subject made (cancelled_by + reason). audit-findings
 		// (2026-05-30) High.
