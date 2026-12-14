@@ -289,7 +289,7 @@ test.describe('park courses on a phone', () => {
 		await expect
 			.poll(
 				async () => {
-					if ((await group.count()) === 0) await zoomButton.click();
+					if ((await group.count()) === 0) await zoomOut.click();
 					return group.count();
 				},
 				{ message: 'zooming out merges the two parks into one marker', intervals: [700], timeout: 15_000 },
