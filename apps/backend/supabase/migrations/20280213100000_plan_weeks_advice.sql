@@ -19,7 +19,8 @@
 --    behind repeat_plan_week and reschedule_plan_after_break,
 --    change_plan_race_date's filler weeks, duplicate_plan_week, and the
 --    public-library copy publish_plan_to_library). Each body below is its
---    latest definition with only the plan_weeks insert changed.
+--    latest definition with only the plan_weeks insert changed. The official
+--    catalogue's two design functions compare it as well.
 --
 -- Plans saved before this have no key; their step-back weeks stay silent, as
 -- they have been since § 2348, rather than being guessed from volume.
@@ -1447,6 +1448,70 @@ begin
 
   return v_copy_id;
 end;
+$$;
+
+
+-- The official catalogue's design comparison reads the key too, so a plan
+-- whose regenerated payload gains or loses a step-back week is rewritten
+-- rather than read as unchanged. Both are their 20271211000004 definitions
+-- with only 'advice' added.
+create or replace function private.official_plan_design_from_payload(p_weeks jsonb)
+returns jsonb
+language sql
+immutable
+set search_path = public, private, pg_catalog
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'week_index', (w ->> 'week_index')::int,
+           'phase', w ->> 'phase',
+           'target_volume_m', round((w ->> 'target_volume_m')::numeric, 2),
+           'advice', w ->> 'advice',
+           'workouts', (
+             select coalesce(jsonb_agg(jsonb_build_object(
+                      'day', (o ->> 'day')::int,
+                      'kind', o ->> 'kind',
+                      'target_distance_m', round((o ->> 'target_distance_m')::numeric, 2),
+                      'target_duration_seconds',
+                        case when o ->> 'target_distance_m' is not null or o ->> 'kind' = 'race' then null
+                             else (o ->> 'target_duration_seconds')::int end,
+                      'pace_zone', o ->> 'pace_zone',
+                      'structure', private.redact_plan_structure(nullif(o -> 'structure', 'null'::jsonb)),
+                      'target_rpe_min', (o ->> 'target_rpe_min')::int,
+                      'target_rpe_max', (o ->> 'target_rpe_max')::int)
+                    order by (o ->> 'day')::int), '[]'::jsonb)
+               from jsonb_array_elements(coalesce(w -> 'workouts', '[]'::jsonb)) o))
+         order by (w ->> 'week_index')::int), '[]'::jsonb)
+    from jsonb_array_elements(p_weeks) w;
+$$;
+
+create or replace function private.official_plan_design_stored(p_plan_id uuid)
+returns jsonb
+language sql
+stable
+set search_path = public, private, pg_catalog
+as $$
+  select coalesce(jsonb_agg(jsonb_build_object(
+           'week_index', w.week_index::int,
+           'phase', w.phase::text,
+           'target_volume_m', w.target_volume_m,
+           'advice', w.advice,
+           'workouts', (
+             select coalesce(jsonb_agg(jsonb_build_object(
+                      'day', o.scheduled_date - p.start_date,
+                      'kind', o.kind::text,
+                      'target_distance_m', o.target_distance_m,
+                      'target_duration_seconds', o.target_duration_seconds,
+                      'pace_zone', o.pace_zone,
+                      'structure', o.structure,
+                      'target_rpe_min', o.target_rpe_min::int,
+                      'target_rpe_max', o.target_rpe_max::int)
+                    order by o.scheduled_date), '[]'::jsonb)
+               from plan_workouts o
+              where o.week_id = w.id))
+         order by w.week_index), '[]'::jsonb)
+    from plan_weeks w
+    join training_plans p on p.id = w.plan_id
+   where w.plan_id = p_plan_id;
 $$;
 
 

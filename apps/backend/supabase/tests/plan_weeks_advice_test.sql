@@ -2,10 +2,11 @@
 -- the generator's structured week advice, its CHECK refuses an unknown key,
 -- and the week-writing RPCs carry it: create_training_plan from the payload,
 -- restart_training_plan, duplicate_plan_week and clone_plan_template from the
--- source week.
+-- source week. The official catalogue's design comparison reads it on both
+-- sides, so a regenerated payload that gains a step-back week is rewritten.
 
 begin;
-select plan(8);
+select plan(10);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('aeaeaeae-0000-0000-0000-0000000a0001', 'authenticated', 'authenticated', 'pwa@pwa.local', '', now(), now())
@@ -95,6 +96,24 @@ select is(
    where plan_id = 'afafafaf-0000-0000-0000-0000000b0001' and week_index = 0),
   null,
   'a week without advice stays without'
+);
+
+reset role;
+
+select is(
+  private.official_plan_design_stored('afafafaf-0000-0000-0000-0000000b0002'),
+  private.official_plan_design_from_payload(
+    '[{"week_index":0,"phase":"build","target_volume_m":10000,"workouts":[{"day":1,"kind":"easy","target_distance_m":10000}]},
+      {"week_index":1,"phase":"build","target_volume_m":8000,"advice":"step_back","workouts":[{"day":8,"kind":"easy","target_distance_m":8000}]}]'::jsonb),
+  'the official design comparison reads a stored step-back week as the payload that carries it'
+);
+
+select isnt(
+  private.official_plan_design_stored('afafafaf-0000-0000-0000-0000000b0002'),
+  private.official_plan_design_from_payload(
+    '[{"week_index":0,"phase":"build","target_volume_m":10000,"workouts":[{"day":1,"kind":"easy","target_distance_m":10000}]},
+      {"week_index":1,"phase":"build","target_volume_m":8000,"workouts":[{"day":8,"kind":"easy","target_distance_m":8000}]}]'::jsonb),
+  'and a payload without the advice as a different design, so the load rewrites it'
 );
 
 select * from finish();

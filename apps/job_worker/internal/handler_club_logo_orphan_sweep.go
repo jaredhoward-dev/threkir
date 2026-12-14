@@ -14,7 +14,7 @@ import (
 // club's admins may remove it. Deleting the club drops the admin rows the
 // Storage policy reads, so the client cannot remove the logo afterwards. The
 // SQL tier decides WHAT is orphaned (`club_logo_orphan_paths` returns only
-// `clubs/<uuid>/<file>` objects whose club row is gone, and nothing while the
+// `clubs/<uuid>/logo.{jpg,png,webp}` objects whose club row is gone, and nothing while the
 // `club_logo_orphan_sweep` flag is off) and this handler erases through the
 // Storage API, because a `storage.objects` row delete leaves the bytes on the
 // backend (decisions § 1049). The payload is always `{}`; the worklist is

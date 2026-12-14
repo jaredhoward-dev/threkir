@@ -31,7 +31,7 @@ backstop, worklist from the service-role `route_photo_orphan_paths` RPC, erase
 through the Storage API; gated on `private.feature_flags`
 `route_photo_orphan_sweep`, absent = off, decisions § 2305), and
 `club_logo_orphan_sweep` (erases a deleted club's logo, the `avatars` objects at
-`clubs/<uuid>/<file>` with no club row: queued nightly, worklist from the
+`clubs/<uuid>/logo.{jpg,png,webp}` with no club row: queued nightly, worklist from the
 service-role `club_logo_orphan_paths` RPC, erase through the Storage API; gated
 on `private.feature_flags` `club_logo_orphan_sweep`, seeded off, decisions
 § 2979), and

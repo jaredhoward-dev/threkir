@@ -10,7 +10,8 @@
 //
 // The projection is the library copy's (decisions § 2340): no paces, notes,
 // race names or HR targets, a duration beside a distance dropped, on the
-// reference week of 2001-01-01. One deliberate difference: a timed walk-run
+// reference week of 2001-01-01. A week's structured advice key is kept, as
+// every copy keeps it (decisions § 2980). One deliberate difference: a timed walk-run
 // session keeps its time and drops its distance, because the distance is an
 // estimate from the fallback pace while the timed intervals are the
 // prescription. The graduation 5K, whose run is a distance, keeps its
@@ -22,7 +23,7 @@ import { readdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
 import { Constants } from '../database.types';
-import { generatePlan, minDaysPerWeek, type GoalEvent } from './training';
+import { generatePlan, minDaysPerWeek, PLAN_WEEK_ADVICE, type GoalEvent } from './training';
 
 const DIR = resolve('../../scripts/official/catalogue/plans');
 const START = '2001-01-01';
@@ -73,6 +74,7 @@ function build(slug: string, name: string, preset: Preset) {
 			week_index: w.week_index,
 			phase: w.phase,
 			target_volume_m: Math.round(w.target_volume_m * 100) / 100,
+			...(w.advice ? { advice: w.advice } : {}),
 			workouts: w.workouts.map((wo) => {
 				const timed =
 					wo.kind === 'walk_run' && wo.target_duration_seconds != null && wo.structure?.repeats?.distance_m == null;
@@ -111,6 +113,7 @@ for (const file of files) {
 		assert.ok(committed.name.length >= 1 && committed.name.length <= 120);
 		for (const w of committed.weeks) {
 			assert.ok(Constants.public.Enums.plan_phase.includes(w.phase), `phase ${w.phase}`);
+			if ('advice' in w) assert.ok(PLAN_WEEK_ADVICE.includes(w.advice), `advice ${w.advice}`);
 			const days = new Set<number>();
 			for (const wo of w.workouts) {
 				assert.ok(Constants.public.Enums.workout_kind.includes(wo.kind), `kind ${wo.kind}`);

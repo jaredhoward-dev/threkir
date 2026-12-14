@@ -124,7 +124,7 @@ type Backend interface {
 	DmImageOrphanPaths(ctx context.Context, paths []string, limit int) ([]string, error)
 	// Club-logo orphan path — kind='club_logo_orphan_sweep' (migration
 	// 20280213110000). The `club_logo_orphan_paths` RPC returns at most
-	// `limit` avatars objects at clubs/<uuid>/<file> whose club row is gone.
+	// `limit` avatars objects at clubs/<uuid>/logo.{jpg,png,webp} whose club row is gone.
 	// Empty while the server-side gate is off.
 	ClubLogoOrphanPaths(ctx context.Context, limit int) ([]string, error)
 	DownloadClubPhoto(ctx context.Context, path string) (body []byte, contentType string, err error)
