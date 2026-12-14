@@ -5,7 +5,12 @@
 	import EmptyState from '#lib/components/EmptyState.svelte';
 	import { page } from '$app/state';
 	import { goto } from '$app/navigation';
-	import { browseClubsWithError, fetchMyClubsWithError, searchClubsWithError } from '#lib/core/data.ts';
+	import {
+		browseClubsWithError,
+		fetchClublessGroupRunsEnabled,
+		fetchMyClubsWithError,
+		searchClubsWithError
+	} from '#lib/core/data.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import ClubEditor from '#lib/components/ClubEditor.svelte';
 	import StravaClubsSection from '#lib/components/StravaClubsSection.svelte';
@@ -31,6 +36,9 @@
 	let browseError = $state<Error | null>(null);
 	let mineError = $state<Error | null>(null);
 	let browseGen = $state(0);
+	// "Post a group run" shows only while posting is open (decisions § 2982);
+	// a failed read keeps it hidden.
+	let canPostRun = $state(false);
 	let mineGen = $state(0);
 
 	// My clubs' own search: a name filter over the clubs already loaded
@@ -83,6 +91,7 @@
 	}
 
 	onMount(async () => {
+		void fetchClublessGroupRunsEnabled().then((on) => (canPostRun = on));
 		const initial = page.url.searchParams.get('clubs-sub');
 		if (initial === 'browse') subtab = 'browse';
 
@@ -207,6 +216,13 @@
 	</div>
 
 	<FilterBar idPrefix="clubs" search={subtab === 'browse' ? clubsSearch : mineSearchField} />
+
+	{#if canPostRun}
+		<p class="post-run" data-testid="clubs-post-group-run">
+			<span>{m('groupRun.clubsNudge')}</span>
+			<a href="/group-runs/new">{m('groupRun.postCta')}</a>
+		</p>
+	{/if}
 
 	{#if loading}
 		<div class="grid" aria-hidden="true">
@@ -335,6 +351,18 @@
 </Modal>
 
 <style>
+	.post-run {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-xs);
+		margin: 0;
+		font-size: 0.9rem;
+		color: var(--color-text-secondary);
+	}
+	.post-run a {
+		color: var(--color-primary);
+		font-weight: 600;
+	}
 	.membership-unknown {
 		display: flex;
 		align-items: center;

@@ -27,6 +27,7 @@
 	import {
 		fetchClubBySlug,
 		fetchClubSlugById,
+		fetchHostRunEventId,
 		fetchUpcomingEvents,
 		fetchPastEvents,
 		fetchClubMembers,
@@ -215,6 +216,23 @@
 		loading = true;
 		loadError = null;
 		const clubRead = await fetchClubBySlug(target);
+		if (!clubRead.error && clubRead.club?.kind === 'host') {
+			// A host club is a posted group run's hidden container (decisions
+			// § 2982): it has no page of its own, so its address opens the run.
+			let runId: string | null = null;
+			try {
+				runId = await fetchHostRunEventId(clubRead.club.id);
+			} catch (e) {
+				console.warn('fetchHostRunEventId failed', e);
+			}
+			if (runId) {
+				await goto(`/events/${runId}`, { replace: true });
+				return;
+			}
+			club = null;
+			loading = false;
+			return;
+		}
 		club = clubRead.club;
 		if (clubRead.error) {
 			// A failed read is not "this club does not exist" — the uuid
