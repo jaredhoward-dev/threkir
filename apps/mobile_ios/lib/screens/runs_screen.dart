@@ -168,7 +168,8 @@ const int _kRunsPageSize = 20;
 /// Expanded-width (≥840dp) run-grid tile sizing. The cap mirrors web
 /// `/runs`'s `repeat(auto-fill, minmax(22rem, 1fr))` card grid: at
 /// tablet content widths it yields 2–3 columns with tiles no narrower
-/// than ~380dp. The fixed extent matches a two-line `_RunTile` card.
+/// than ~380dp. The extent matches a two-line `_RunTile` card at 1x text;
+/// [_runGridTileExtent] grows its two lines with the text scale.
 const double _kRunGridMaxTileWidth = 560;
 const double _kRunGridTileExtent = 96;
 
@@ -1812,6 +1813,19 @@ class _RunsScreenState extends State<RunsScreen>
   /// grid instead of one full-width column. Tiles, selection, paging,
   /// and filters are shared with the phone list — only the sliver
   /// composition differs.
+  /// A grid cell has a fixed extent, so the tile's distance and date lines
+  /// are added back at the reader's text scale; at a fixed 96 dp they
+  /// overflowed it by 26 dp at 2x (issue #1594 IK-10).
+  double _runGridTileExtent(ThemeData theme) {
+    double line(TextStyle? style) =>
+        (style?.fontSize ?? 14) * (style?.height ?? 1.2);
+    final lines =
+        line(theme.textTheme.titleMedium) + 2 + line(theme.textTheme.bodyMedium);
+    return _kRunGridTileExtent -
+        lines +
+        MediaQuery.textScalerOf(context).scale(lines);
+  }
+
   Widget _buildRunGrid(
     ThemeData theme,
     AppLocalizations l10n,
@@ -1820,6 +1834,7 @@ class _RunsScreenState extends State<RunsScreen>
     required bool emptyAfterFilter,
     required bool showLoadMore,
   }) {
+    final tileExtent = _runGridTileExtent(theme);
     final slivers = <Widget>[
       SliverToBoxAdapter(child: _filterHeader(l10n, unit)),
       if (emptyAfterFilter)
@@ -1842,9 +1857,9 @@ class _RunsScreenState extends State<RunsScreen>
       ];
       slivers.add(
         SliverGrid(
-          gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
+          gridDelegate: SliverGridDelegateWithMaxCrossAxisExtent(
             maxCrossAxisExtent: _kRunGridMaxTileWidth,
-            mainAxisExtent: _kRunGridTileExtent,
+            mainAxisExtent: tileExtent,
             crossAxisSpacing: 12,
           ),
           delegate: SliverChildBuilderDelegate(
