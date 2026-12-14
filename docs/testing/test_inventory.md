@@ -672,7 +672,7 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1023 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1024 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -3354,6 +3354,10 @@ The stored walk to a course's start on the recorder's map widget (issue #1584, d
 ### `apps/mobile_android/test/followed_course_walk_test.dart` — 4 tests
 
 `followedCourseWalk` (issue #1584, decisions § 2936), the reading the Run page keeps beside a followed course's timing geometry: the stored line as lat and lng from where the runner arrives; a seasonal course keeps it; a closed course has none; no value, a string and a one-point line are none.
+
+### `apps/mobile_android/test/read_followed_course_test.dart` — 7 tests
+
+`readFollowedCourse` (issue #1584, decisions § 2936), the Run page's read of a followed route's park course, lifted out of the screen so the assembly over a client's course row runs without a widget test over a real `ApiClient`. A course with a stored walk carries the walk and directions to where it begins; one without is still followed, with directions to the start; a walk whose read throws costs the walk and directions and keeps the course's timing geometry (the L4 catches in `followedCourseOf`); a route that is no course's, and no reader at all, read as none; a failed course read throws for the screen's own catch; an injected lookup answers without the client.
 
 ### `apps/web/tests-e2e/parks/park-course-where-i-am.spec.ts` — 6 tests
 

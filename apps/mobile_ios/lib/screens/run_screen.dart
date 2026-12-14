@@ -297,6 +297,22 @@ FollowedCourse? followedCourseOf(cm.ParkCourseListing listing) {
   );
 }
 
+/// Reads [routeId]'s park course as the Run page holds it: from [lookup]
+/// when the page was given one, else the course row [fetchListing] returns,
+/// assembled by [followedCourseOf]. Null when the route is no course's, the
+/// course cannot be timed live, or there is nothing to read with. A failed
+/// read throws, for the caller's own L4 catch.
+Future<FollowedCourse?> readFollowedCourse(
+  String routeId, {
+  Future<FollowedCourse?> Function(String routeId)? lookup,
+  Future<cm.ParkCourseListing?> Function(String routeId)? fetchListing,
+}) async {
+  if (lookup != null) return lookup(routeId);
+  if (fetchListing == null) return null;
+  final listing = await fetchListing(routeId);
+  return listing == null ? null : followedCourseOf(listing);
+}
+
 /// Main run recording screen with GPS tracking, live stats, sync, audio cues,
 /// auto-pause, countdown, and optional route following.
 class RunScreen extends StatefulWidget {
@@ -1441,14 +1457,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         : null;
   }
 
-  Future<FollowedCourse?> _readCourseForRoute(String routeId) async {
-    final lookup = widget.liveCourseLookup;
-    if (lookup != null) return lookup(routeId);
-    final api = widget.apiClient;
-    if (api == null) return null;
-    final listing = await api.fetchParkCourseForRoute(routeId);
-    return listing == null ? null : followedCourseOf(listing);
-  }
+  Future<FollowedCourse?> _readCourseForRoute(String routeId) =>
+      readFollowedCourse(routeId,
+          lookup: widget.liveCourseLookup,
+          fetchListing: widget.apiClient?.fetchParkCourseForRoute);
 
   /// The stored walk to the followed course's start line, for the map. A
   /// course the run adopted without following its route has none: the runner
