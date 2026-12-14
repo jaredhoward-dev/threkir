@@ -238,3 +238,79 @@ test.describe('park page map: where I am', () => {
 		await expect(note).toHaveCount(0);
 	});
 });
+
+/**
+ * A locate the reader starts and then walks away from (decisions § 2938): the
+ * browser's answer arrives after a client-side navigation has destroyed the
+ * map that asked. The held request survives the navigation (`window` is the
+ * same document, which `__answerLocation` still being there proves), and the
+ * answer is released on the next page. It must land nowhere: no dot and no
+ * camera move on the new page's map, and no error from the destroyed one.
+ */
+test.describe('a locate answered after its map page is left', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	type Held = { __answerLocation?: () => void };
+
+	async function releaseAndSettle(page: Page) {
+		expect(await page.evaluate(() => typeof (window as unknown as Held).__answerLocation)).toBe('function');
+		await page.evaluate(async () => {
+			(window as unknown as Held).__answerLocation!();
+			for (let i = 0; i < 3; i++) await new Promise((r) => requestAnimationFrame(() => setTimeout(r, 50)));
+		});
+	}
+
+	test('the course map (RunMap) drops the answer once the reader is back on the park page', async ({ page }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (e) => errors.push(e.message));
+		await answerGeolocation(page, 'held');
+		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
+		await expect(page.getByRole('heading', { level: 1, name: COURSE_NAME })).toBeVisible({ timeout: 15_000 });
+		const courseMap = page.locator('.run-map');
+		const locate = courseMap.getByTestId('run-map-locate');
+		await expect(locate).toHaveAccessibleName('Show my location', { timeout: 15_000 });
+		await locate.click();
+		await expect(locate).toHaveAttribute('aria-busy', 'true');
+
+		await page.getByTestId('park-course-back').click();
+		await expect(page).toHaveURL(new RegExp(`/parks/us-va/${PARK_SLUG}\\?course=5k$`));
+		const parkMap = page.getByTestId('park-overview-map');
+		await expect(parkMap.locator('canvas')).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('.run-map')).toHaveCount(0);
+
+		await releaseAndSettle(page);
+
+		await expect(page.getByTestId('map-reader-place')).toHaveCount(0);
+		await expect(page.locator('[data-map-target="me"]')).toHaveCount(0);
+		await expect(page.getByTestId('park-overview-map-locate')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.getByTestId('park-locate-note')).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
+	test('the park map (ParkCoursesMap) drops the answer once the reader has opened a course', async ({ page }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (e) => errors.push(e.message));
+		await answerGeolocation(page, 'held');
+		await page.goto(`/parks/us-va/${PARK_SLUG}?course=5k`);
+		const parkMap = page.getByTestId('park-overview-map');
+		await expect(parkMap.locator('canvas')).toBeVisible({ timeout: 15_000 });
+		const locate = page.getByTestId('park-overview-map-locate');
+		await expect(locate).toHaveAccessibleName('Show my location', { timeout: 15_000 });
+		await locate.click();
+		await expect(locate).toHaveAttribute('aria-busy', 'true');
+
+		await page.getByTestId('park-course-preview-open').click();
+		await expect(page.getByRole('heading', { level: 1, name: COURSE_NAME })).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('park-overview-map')).toHaveCount(0);
+		const courseMap = page.locator('.run-map');
+		await expect(courseMap.getByRole('button', { name: 'Show the start on the map' })).toBeVisible({ timeout: 15_000 });
+
+		await releaseAndSettle(page);
+
+		await expect(page.getByTestId('map-reader-place')).toHaveCount(0);
+		await expect(courseMap).not.toHaveAttribute('data-map-target', 'me');
+		await expect(courseMap.getByTestId('run-map-locate')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.getByTestId('park-course-locate-note')).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+});
