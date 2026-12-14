@@ -439,7 +439,7 @@ void main() {
       final size = '${screen.width.toInt()} x ${screen.height.toInt()}';
       for (final side in _Side.values) {
         // Not 640 x 360 at 2x: there the hub's pinned tabs and filters leave
-        // the list a 26 dp viewport, which no row fits (decisions § 2983).
+        // the list a 26 dp viewport, which no row fits (decisions § 2984).
         for (final scale in [1.0, if (screen.width > 640) 2.0]) {
           testWidgets(
               '$size, bar on the ${side.name}, ${scale}x text: every row '
