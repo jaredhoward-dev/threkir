@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 
 import { expect, test } from '../fixtures/test';
 import { deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
+import { readRows } from '../fixtures/db-read';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import type { TrackPoint } from '../../src/lib/types';
@@ -435,11 +436,14 @@ test.describe('run share-image editor', () => {
 			if (courseErr) throw courseErr;
 
 			await scoreRunOnServer(runId);
-			const { data: efforts } = await admin
-				.from('global_segment_efforts')
-				.select('time_seconds, matched_by')
-				.eq('global_segment_id', seg.id)
-				.eq('run_id', runId);
+			const efforts = await readRows(
+				'global_segment_efforts by run_id',
+				admin
+					.from('global_segment_efforts')
+					.select('time_seconds, matched_by')
+					.eq('global_segment_id', seg.id)
+					.eq('run_id', runId),
+			);
 			expect(efforts).toEqual([{ time_seconds: 360, matched_by: 'gate' }]);
 
 			const dialog = await openEditor(page, runId);
