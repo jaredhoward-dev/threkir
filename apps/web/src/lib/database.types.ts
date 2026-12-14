@@ -9387,6 +9387,13 @@ export type Database = {
           title: string
         }[]
       }
+      my_course_bests: {
+        Args: { p_segment_ids: string[] }
+        Returns: {
+          best_seconds: number
+          global_segment_id: string
+        }[]
+      }
       my_discoverable_area: { Args: never; Returns: string }
       my_organiser_disputes: {
         Args: never
