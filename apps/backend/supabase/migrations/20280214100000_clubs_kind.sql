@@ -10,6 +10,13 @@
 -- The only writer of 'host' is post_group_run (SECURITY DEFINER, so the
 -- trigger's anon / authenticated branch does not run for it).
 --
+-- A host club's own columns do not change through a client write either: a
+-- client UPDATE of a host club keeps the whole old row (name, slug,
+-- is_public, join_policy, location, description, avatar, links). The host
+-- edits their run through the event, and the host club's point and label
+-- follow the event's meeting point by a trigger on events (20280214100003),
+-- which runs as its owner and so passes this one.
+--
 -- The trigger body is re-emitted in full from 20270819001953 with the one
 -- column added, because `create or replace` replaces the whole definition.
 --
@@ -55,6 +62,9 @@ begin
     new.strava_club_id := null;
     new.kind           := 'club';
   else
+    if old.kind = 'host' then
+      return old;
+    end if;
     new.shadow_hidden  := old.shadow_hidden;
     new.is_verified    := old.is_verified;
     new.member_count   := old.member_count;
