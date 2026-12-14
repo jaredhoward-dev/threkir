@@ -3327,6 +3327,10 @@ Pins migrations `20280130110000` and `20280130120000` (issue #1586 S3, decisions
 
 Pins migration `20280130100000` (issue #1596, decisions § 2902): the `happening_near` blend read for the Near you section. Anon and a signed-in reader get the same rows; a private club, a shadow-hidden club, a private event and a past event are never named; an event's pin and distance come from the club's public point and `details` carries no `meet_*` key; a weekly series is expanded to its next occurrence in the event's own timezone; the 50 km radius widens once to 200 km and the result says so; with nothing within 200 km the one `fallback` row comes back; the per-kind and total caps hold.
 
+### `apps/backend/supabase/tests/clubless_group_runs_blocks_test.sql` — 15 tests
+
+Pins migration `20280214150000` (issue #1623, decisions § 2993): a posted group run leaves `happening_near`, `public_events_in_bbox` and `search_public_events` for a runner its host blocked and for a runner who blocked its host; an unblocked runner, a signed-out caller and the host still see it; and a club event the same host wrote stays visible to both blocked runners in all three reads, since a club event is not filtered by its author's blocks.
+
 ### `apps/backend/supabase/tests/admin_near_you_supply_test.sql` — 7 tests
 
 Pins migrations `20280130100100` and `20280130120100` (issue #1596): the supply read behind `/admin/home-metrics` for the Near you section. Anon has no EXECUTE, a signed-in non-admin is refused 42501, an admin reads one row of five counts and no id; each count moves by one for a row its `happening_near` arm draws on and not for one that read cannot show (a private club's event, a recurring series with no timezone, an unverified race, a race past today + 183, a closed course, an un-run route).

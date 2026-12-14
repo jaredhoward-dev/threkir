@@ -53,7 +53,7 @@ The code is on `main` behind the flag; these are deploy-time sign-offs (CLAUDE.m
 
 - [ ] Owner, as controller, approves the public meeting point: the poster's tick ("This is a public place, not a home") is the only check that a pin is not a home, and a pinned run is readable by anyone, signed out included ([dpia.md § Posted group runs](../compliance/dpia.md#posted-group-runs-issue-1623)).
 - [ ] The report and hide path works end to end in production: a report reaches `/admin/reports`, Hide removes the run from every discovery read, Unhide restores it.
-- [ ] Decide on blocking: discovery reads (`happening_near`, `public_events_in_bbox`, `search_public_events`) do not check blocks today, so a runner someone has blocked still shows that person their posted runs, as a public club event would. Either accept it for a public listing or add the block check before the flag goes on.
+- [x] Blocking (owner, 2026-12-14: fill the gap): the discovery reads (`happening_near`, `public_events_in_bbox`, `search_public_events`) leave a posted run out for a caller blocked either way with its host (the host club's owner), through `private.viewer_blocks`, so a signed-out caller, who holds no blocks, still sees every run. Club events are not filtered by their author's blocks (decisions § 2993). Migration `20280214150000`, pinned by `clubless_group_runs_blocks_test.sql`. The run's own page, reached by its link, does not check blocks, as a club event's page does not.
 - [ ] Turning the flag off again stops new posts and hides runs from discovery, but a run already posted stays reachable by its link and its pin stays public until it is hidden or deleted; the ops runbook says so.
 
 ## Where a host club must not appear (the leak inventory)
