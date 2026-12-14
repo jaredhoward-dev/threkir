@@ -13,9 +13,12 @@
 --   5-6.  The limit is clamped: 1 returns one row, 0 is read as 1.
 --   7-8.  The nightly enqueue queues one job and is a singleton.
 --   9-10. anon and authenticated cannot call the worklist.
+--   11.   The ungated list the preview ops task reads holds the same names
+--         with the gate off.
+--   12-13. anon and authenticated cannot call the ungated list.
 
 begin;
-select plan(10);
+select plan(13);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values ('2983c000-0000-0000-0000-0000000000a1', 'authenticated', 'authenticated',
@@ -115,6 +118,30 @@ select throws_ok(
   $$ select * from public.club_logo_orphan_paths() $$,
   '42501', null,
   'authenticated cannot read the club logo orphan worklist');
+reset role;
+
+-- ── 11-13: the ungated list behind the preview task ────────────────────────
+update private.feature_flags set enabled = false where name = 'club_logo_orphan_sweep';
+
+select results_eq(
+  $$ select t.name from private.club_logo_orphan_names() as t(name) order by t.name $$,
+  $$ values ('clubs/2983c000-0000-0000-0000-0000000000c2/logo.webp'::text),
+            ('clubs/2983c000-0000-0000-0000-0000000000d1/logo.jpg'::text),
+            ('clubs/2983c000-0000-0000-0000-0000000000d2/logo.png'::text) $$,
+  'gate off: the ungated list the preview task reads holds the worklist''s names');
+
+set local role anon;
+select throws_ok(
+  $$ select * from private.club_logo_orphan_names() $$,
+  '42501', null,
+  'anon cannot read the ungated club logo orphan list');
+reset role;
+
+set local role authenticated;
+select throws_ok(
+  $$ select * from private.club_logo_orphan_names() $$,
+  '42501', null,
+  'authenticated cannot read the ungated club logo orphan list');
 reset role;
 
 select * from finish();

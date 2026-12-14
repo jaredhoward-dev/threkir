@@ -17,8 +17,11 @@
 -- Fail-closed gate: nothing is enqueued and the worklist is empty until
 -- `private.feature_flags` has `club_logo_orphan_sweep` enabled. The row is
 -- seeded off here; turning it on is apps/backend/ops/prod_config.json. A
--- predicate bug would delete live clubs' logos, so the first run is read
--- against the worklist before it is armed (deployment.md).
+-- predicate bug would delete live clubs' logos, so before it is armed the
+-- ops task apps/backend/ops/tasks/20280213110100_preview_club_logo_orphan_sweep.sql
+-- records what the first run would erase, through the ungated
+-- private.club_logo_orphan_names, writing nothing (deployment.md; never the
+-- prod SQL Editor, decisions § 2430).
 --
 -- Locks (docs/backend/migration_locks.md): the only strong lock is the
 -- jobs_kind_chk widen, `drop` + `add ... not valid` with no same-file
@@ -59,6 +62,31 @@ alter table public.jobs
 -- It is a pure parse of the name and needs no club row. Anything else under
 -- `clubs/` was not written by the logo path and is not this sweep's to judge,
 -- and a malformed segment is null, never a cast error.
+create function private.club_logo_orphan_names()
+returns setof text
+language sql
+stable
+set search_path = ''
+as $$
+  select o.name
+    from storage.objects o
+    cross join lateral (select private.club_logo_object_club(o.name) as club_id) l
+   where o.bucket_id = 'avatars'
+     and l.club_id is not null
+     and not exists (
+       select 1 from public.clubs c
+        where c.id = l.club_id
+     );
+$$;
+
+revoke execute on function private.club_logo_orphan_names() from public, anon, authenticated;
+
+comment on function private.club_logo_orphan_names() is
+  'Every avatars object the club logo policies admit whose club row is gone, '
+  'ungated and unbounded. Read by club_logo_orphan_paths behind its flag and by '
+  'the ops task that previews the sweep before it is armed. decisions 2979.';
+
+-- The worker's worklist: the same names, behind the gate, sorted and bounded.
 create function public.club_logo_orphan_paths(p_limit integer default 100)
 returns setof text
 language plpgsql
@@ -78,16 +106,9 @@ begin
   end if;
 
   return query
-  select o.name
-    from storage.objects o
-    cross join lateral (select private.club_logo_object_club(o.name) as club_id) l
-   where o.bucket_id = 'avatars'
-     and l.club_id is not null
-     and not exists (
-       select 1 from public.clubs c
-        where c.id = l.club_id
-     )
-   order by o.name
+  select t.name
+    from private.club_logo_orphan_names() as t(name)
+   order by t.name
    limit v_limit;
 end;
 $$;
