@@ -21,7 +21,7 @@ ClubView _club({
   bool shadowHidden = false,
 }) =>
     ClubView(
-      row: ClubRow(
+      row: ClubRow(kind: 'club', 
         shadowHidden: shadowHidden,
         id: 'club-1',
         ownerId: 'owner',

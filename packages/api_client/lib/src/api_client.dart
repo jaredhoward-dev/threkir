@@ -3771,11 +3771,14 @@ class ApiClient {
   Future<List<PeopleSuggestion>> fetchSuggestedPeople({int limit = 12}) async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) return const [];
+    // A host club (a posted group run's container, decisions § 2982) has
+    // its host as its only member, so it is never a club two runners share.
     final myMemberRows = await _client
         .from(ClubMemberRow.table)
-        .select(ClubMemberRow.colClubId)
+        .select('${ClubMemberRow.colClubId}, clubs!inner(${ClubRow.colKind})')
         .eq(ClubMemberRow.colUserId, viewerId)
-        .eq(ClubMemberRow.colStatus, 'active');
+        .eq(ClubMemberRow.colStatus, 'active')
+        .eq('clubs.${ClubRow.colKind}', 'club');
     final myClubIds = myMemberRows
         .map<String>((r) => r[ClubMemberRow.colClubId] as String)
         .toList();

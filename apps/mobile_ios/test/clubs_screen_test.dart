@@ -25,7 +25,7 @@ ClubView _club({
   String? viewerRole,
 }) =>
     ClubView(
-      row: ClubRow(shadowHidden: false, 
+      row: ClubRow(kind: 'club', shadowHidden: false, 
         id: id,
         ownerId: 'owner',
         name: name,

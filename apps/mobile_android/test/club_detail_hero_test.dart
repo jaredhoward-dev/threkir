@@ -36,7 +36,7 @@ final String _longDescription =
         4;
 
 ClubView _club(String? description) => ClubView(
-      row: ClubRow(
+      row: ClubRow(kind: 'club', 
         shadowHidden: false,
         id: 'club-1',
         ownerId: 'owner',

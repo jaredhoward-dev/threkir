@@ -157,7 +157,7 @@ class SocialHubFakeService extends SocialService {
   @override
   Future<List<ClubView>> fetchMyClubs() async => [
         ClubView(
-          row: ClubRow(
+          row: ClubRow(kind: 'club', 
             shadowHidden: false,
             id: 'club-1',
             ownerId: 'owner',

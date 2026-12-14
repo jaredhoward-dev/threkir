@@ -33,7 +33,7 @@ const String _clubSelectCols =
     'id, owner_id, name, slug, description, avatar_url, location_label, '
     'is_public, is_verified, join_policy, member_count, '
     'website_url, instagram_url, strava_url, facebook_url, shadow_hidden, '
-    'created_at, updated_at';
+    'kind, created_at, updated_at';
 
 // Column-level grant lockdown: `events.meet_lat` / `meet_lng` are
 // revoked from anon + authenticated (migrations 20260723_001 +
@@ -850,9 +850,15 @@ class SocialService extends ChangeNotifier {
     }).toList();
   }
 
-  /// Public clubs matching an optional search term.
+  /// Public clubs matching an optional search term. A host club (the hidden
+  /// container of a posted group run, decisions § 2982) is not a club anyone
+  /// can browse to. Mirrors web `browseClubsWithError`.
   Future<List<ClubView>> browseClubs({String? query}) async {
-    var q = _c.from('clubs').select(_clubSelectCols).eq('is_public', true);
+    var q = _c
+        .from('clubs')
+        .select(_clubSelectCols)
+        .eq('is_public', true)
+        .eq('kind', 'club');
     if (query != null && query.trim().isNotEmpty) {
       // Quoted per filter: the raw term inside the `or=` tree let `,` start a
       // new filter and `)` close the tree, and ilike read `*` `%` `_` as
@@ -951,7 +957,11 @@ class SocialService extends ChangeNotifier {
             .from('club_members')
             .select(
                 'club_id, role, status, joined_at, clubs!inner($_clubSelectCols)')
-            .eq('user_id', uid);
+            .eq('user_id', uid)
+            // The owner of a posted group run owns its host club (decisions
+            // § 2982); that is not a club they belong to, and no club feature
+            // (the pickers this read feeds) takes one.
+            .eq('clubs.kind', 'club');
         if (after != null) q = q.or(after);
         PostgrestTransformBuilder<PostgrestList> sorted = q;
         for (final k in myClubMembershipOrder) {

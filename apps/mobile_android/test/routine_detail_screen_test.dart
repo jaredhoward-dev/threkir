@@ -107,7 +107,7 @@ Map<String, dynamic> _aggregate(
 }
 
 ClubView _club(String id, String name, String role) => ClubView(
-      row: ClubRow(shadowHidden: false, 
+      row: ClubRow(kind: 'club', shadowHidden: false, 
         id: id,
         ownerId: 'owner',
         name: name,

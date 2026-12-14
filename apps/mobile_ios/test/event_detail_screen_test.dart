@@ -24,7 +24,7 @@ import 'worst_case_layout.dart';
 import 'supabase_test_init.dart';
 
 ClubView _club(String? viewerRole) => ClubView(
-  row: ClubRow(
+  row: ClubRow(kind: 'club', 
     shadowHidden: false,
     id: 'club-1',
     slug: 'club-1',

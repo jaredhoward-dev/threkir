@@ -52,7 +52,7 @@ ClubView _mine({
   String name = 'Richmond Run Club',
 }) =>
     ClubView(
-      row: ClubRow(
+      row: ClubRow(kind: 'club', 
         shadowHidden: false,
         id: id,
         ownerId: 'owner',

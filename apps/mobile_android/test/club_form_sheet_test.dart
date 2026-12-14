@@ -76,7 +76,7 @@ class _CapturingSocialService extends SocialService {
     capturedIsPublic = isPublic;
     capturedLocation = locationLabel;
     if (gate != null) await gate!.future;
-    return ClubRow(shadowHidden: false, 
+    return ClubRow(kind: 'club', shadowHidden: false, 
       id: 'club-new',
       slug: slug,
       name: name,

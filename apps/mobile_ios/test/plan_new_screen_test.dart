@@ -296,7 +296,7 @@ TrainingPlanRow _activeWindow(String name, int fromDays, int toDays) {
 }
 
 ClubView _club(String id, String name) => ClubView(
-      row: ClubRow(shadowHidden: false, 
+      row: ClubRow(kind: 'club', shadowHidden: false, 
         id: id,
         ownerId: 'owner-uuid',
         name: name,

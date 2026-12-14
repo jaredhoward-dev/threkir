@@ -12,7 +12,7 @@ import 'realtime_drain.dart';
 import 'supabase_test_init.dart';
 
 ClubView _club() => ClubView(
-  row: ClubRow(
+  row: ClubRow(kind: 'club', 
     shadowHidden: false,
     id: 'club-1',
     slug: 'club-1',

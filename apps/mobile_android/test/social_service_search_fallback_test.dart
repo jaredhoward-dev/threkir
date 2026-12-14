@@ -36,6 +36,7 @@ Map<String, dynamic> _clubJson(String id) => <String, dynamic>{
       'is_public': true,
       'is_verified': false,
       'join_policy': 'open',
+      'kind': 'club',
       'member_count': 3,
       'website_url': null,
       'instagram_url': null,

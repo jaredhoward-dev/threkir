@@ -46,7 +46,7 @@ Future<void> _pump(WidgetTester tester) {
 }
 
 ClubView _memberClub() => ClubView(
-  row: ClubRow(
+  row: ClubRow(kind: 'club', 
     shadowHidden: false,
     id: 'club-1',
     ownerId: 'owner',
@@ -145,7 +145,7 @@ class _FakeTraining extends TrainingService {
 }
 
 ClubView _adminClub() => ClubView(
-  row: ClubRow(
+  row: ClubRow(kind: 'club', 
     shadowHidden: false,
     id: 'club-1',
     ownerId: 'owner',
@@ -1662,7 +1662,7 @@ void main() {
 }
 
 ClubView _nonMemberClub({bool requiresWaiver = false}) => ClubView(
-  row: ClubRow(
+  row: ClubRow(kind: 'club', 
     shadowHidden: false,
     id: 'club-1',
     ownerId: 'owner',
