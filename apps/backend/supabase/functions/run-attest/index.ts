@@ -13,7 +13,7 @@
 /// never calls Google. `verify_jwt` stays on: only a signed-in owner attests.
 /// See handler.ts for the order of checks.
 
-import { createClient } from 'npm:@supabase/supabase-js@2.119.2';
+import { createClient } from 'npm:@supabase/supabase-js@2.120.0';
 import type { Database, DbClient } from '../_shared/database.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { checkRateLimit } from '../_shared/rate_limit.ts';
