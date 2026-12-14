@@ -24,7 +24,7 @@ Why (the inventories on PR #1626):
 ### Columns and constraints
 
 - `clubs.kind text not null default 'club' check (kind in ('club', 'host'))`. Registered in `apps/web/scripts/check_constraint_unions.mjs` (`clubs.kind`), with every client rail that enumerates it.
-- `kind` joins `freeze_club_managed_columns()`: `anon` and `authenticated` cannot set or change it. Only the posting RPC (SECURITY DEFINER) creates a host club.
+- `kind` joins `freeze_club_managed_columns()`: `anon` and `authenticated` cannot set or change it. Only the posting RPC (SECURITY DEFINER) creates a host club. The same trigger keeps a host club's whole row for any client update (name, slug, `is_public`, `join_policy`, location, description, avatar, links): the host edits the run, never its club.
 - Host club: `name` = the host's display name at posting time (what "Hosted by" shows), `slug` = `host-` plus a random suffix, `is_public = true`, `join_policy` that admits nobody, `location_point` = the run's meeting point, `location_label` = the place name.
 - The event: `category = 'run'`, `is_public = true`, `timezone` from the poster, recurrence from "how often", `meet_label` the place name, `meet_lat` / `meet_lng` the pin.
 
@@ -33,7 +33,7 @@ Why (the inventories on PR #1626):
 SECURITY DEFINER, authenticated only. In one transaction: refuse unless the flag is on; refuse unless `p_public_place_ack` is true; validate the fields (title length, a real weekday and time, a pin on the globe, cadence in the allowed set); refuse when the caller already has the posting limit of live host runs; create the host club and the event; return the event id. The club rate limit trigger (5 creations an hour) still applies.
 
 - **Posting limit:** 3 live host runs per account (a host club not shadow-hidden whose series has an occurrence today or later). Owner decision recorded here; change it in the RPC's constant.
-- **Edit and delete:** the host edits or deletes their run through the existing event paths (they are the host club's owner, so `is_event_organiser` passes). Deleting the event deletes its host club (a trigger, so no empty host club lingers).
+- **Edit and delete:** the host edits or deletes their run through the existing event paths (they are the host club's owner, so `is_event_organiser` passes). When the event's `meet_label` / `meet_lat` / `meet_lng` change, a trigger sets the host club's `location_label` / `location_point` to them, so the discovery pin follows. The run's event cannot be made members-only (`host_run_public`) or lose its meeting point (`host_run_meeting_point_required`; the place name stays within 80 characters, the club label's limit). Deleting the event deletes its host club (a trigger, so no empty host club lingers).
 
 ### Meeting point
 
@@ -59,6 +59,8 @@ Event links: a host run's link is `/events/<id>`. Its canonical page renders wit
 
 ## Gotchas
 
+- **No club feature takes a host club.** `private.is_host_club(uuid)` is the one test, and a trigger refuses a host club id (`host_club_not_allowed`) in every client-written club column: `challenges.club_id`, `challenge_participants.team_club_id`, `club_photos`, `club_posts`, `gym_routines`, `session_plans`, `training_plans`, `routes` (`club_id`), `race_listings.organiser_club_id` (claims), `club_verification_requests.club_id`, `reports.organiser_club_id` (organiser disputes) and `course_alerts.club_id`. A client picker that lists the caller's clubs must still leave host clubs out, or the runner meets the error. The segment leaderboards' club scope is a read gated on membership, so a host club scope returns only the owner's own efforts; it is not refused.
+
 - **Unverified races stay out of Near you** (`happening_near` filters `is_verified`); host runs are the deliberate exception the issue asks for, and the tag says so.
 - **Data export.** Today no `events` row a user authored is in the Art 20 export. Host runs are the user's own content, so `export-data` gains the events they authored.
 - **Account deletion** cascades (`clubs.owner_id` and `events.author_id` are `on delete cascade`), so a host's runs leave with the account.
@@ -74,7 +76,7 @@ Event links: a host run's link is `/events/<id>`. Its canonical page renders wit
 | Piece | Status |
 |---|---|
 | Mockups and owner pick | Done (2026-12-14) |
-| Data shape, RPC, flag, leak filters, meet point, hide | Backend done (migrations `20280214100000` .. `20280214100005`, `clubless_group_runs_test.sql`); client-side filters owed |
+| Data shape, RPC, flag, leak filters, meet point, hide | Backend done (migrations `20280214100000` .. `20280214100006`, `clubless_group_runs_test.sql`); client-side filters owed |
 | Posting flow, web | Planned |
 | Posting flow, mobile | Planned |
 | Near you, This week, Explore, discover events | Planned |
