@@ -9562,6 +9562,13 @@ export type Database = {
         Args: { p: Database["public"]["Tables"]["parks"]["Row"] }
         Returns: number
       }
+      park_ticks: {
+        Args: never
+        Returns: {
+          done_at: string
+          park_id: string
+        }[]
+      }
       personal_records: {
         Args: never
         Returns: {
