@@ -750,6 +750,16 @@ class LiveRunMap extends StatefulWidget {
   /// button and the 8 dp gap above it.
   static const double controlStackRow = 56;
 
+  /// The top of the stack's seat under a top overlay ending [controlStackTop]
+  /// from the map's top edge.
+  static double controlStackSeatTop(double controlStackTop) =>
+      controlStackTop > 0 ? controlStackTop + 8 : 12.0;
+
+  /// The height a host's bottom overlay leaves above itself so one row of
+  /// the stack still fits between [controlStackSeatTop] and the seat's base.
+  static double controlStackRoom(double controlStackTop) =>
+      controlStackSeatTop(controlStackTop) + 48 + 12;
+
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
   /// [MapRoundButton]. A rotate gesture is off, so the map turns only when
@@ -1611,6 +1621,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    // On a map-first page the stack takes the page's one control seat, clear
+    // of the bars the map is drawn under.
+    final onMapPage = MapChromeInsets.maybeOf(context);
+    final chrome = onMapPage ?? EdgeInsets.zero;
+    final seatEnd =
+        onMapPage == null ? 12.0 : chrome.right + MapControlSeat.end;
+    final seatGap = onMapPage == null ? 12.0 : MapControlSeat.gap;
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];
@@ -1996,9 +2013,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 ],
               ),
 
-            MapAttribution(
-              darkBasemap: darkBasemap,
-              bottomInset: widget.bottomPadding,
+            Padding(
+              padding: EdgeInsets.only(
+                  left: chrome.left, right: chrome.right),
+              child: MapAttribution(
+                darkBasemap: darkBasemap,
+                bottomInset: widget.bottomPadding + chrome.bottom,
+              ),
             ),
           ],
         ),
@@ -2007,11 +2028,11 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           Positioned(
             top: 0,
             bottom: 0,
-            right: 12,
+            right: seatEnd,
             child: LayoutBuilder(builder: (context, map) {
             final seatTop =
-                widget.controlStackTop > 0 ? widget.controlStackTop + 8 : 12.0;
-            final seatBase = widget.bottomPadding + 12;
+                LiveRunMap.controlStackSeatTop(widget.controlStackTop);
+            final seatBase = widget.bottomPadding + chrome.bottom + seatGap;
             // The lift is the part that gives way: one 48 dp row of the stack
             // has to stay between the seat's top and its base.
             final lift = math.min(

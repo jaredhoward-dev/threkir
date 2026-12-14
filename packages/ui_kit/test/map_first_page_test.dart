@@ -347,4 +347,63 @@ void main() {
     expect(find.byKey(const ValueKey('first')).hitTestable(), findsNothing,
         reason: 'one that does not fit is not drawn under the cover');
   });
+
+  // A map that draws its own buttons and credit (the app's LiveRunMap) runs
+  // edge to edge, so it is told what of the bars it stands on and nothing
+  // the page's own panel or sheet already covers.
+  group('MapChromeInsets', () {
+    EdgeInsets chromeOf(WidgetTester tester) => MapChromeInsets.of(
+        tester.element(find.byKey(const ValueKey('map'))));
+
+    testWidgets('with nothing below the map, the bottom bar and the host\'s '
+        'cover', (tester) async {
+      await _pump(
+        tester,
+        Scaffold(body: MapFirstPage(map: _map, bottomClearance: 28)),
+      );
+      expect(chromeOf(tester), const EdgeInsets.only(bottom: _bar + 28));
+    });
+
+    testWidgets('above a pinned panel or a sheet, no bottom', (tester) async {
+      await _pump(
+        tester,
+        MapFirstPage(
+          appBar: AppBar(title: const Text('Map')),
+          map: _map,
+          panel: const Text('panel'),
+        ),
+      );
+      expect(chromeOf(tester), EdgeInsets.zero);
+      await _pump(
+        tester,
+        MapFirstPage(
+          appBar: AppBar(title: const Text('Map')),
+          map: _map,
+          sheet: const MapFirstSheet(
+              slivers: [SliverToBoxAdapter(child: Text('row'))]),
+        ),
+      );
+      expect(chromeOf(tester), EdgeInsets.zero);
+    });
+
+    testWidgets('landscape: the side bar the map is drawn under',
+        (tester) async {
+      await _pump(
+        tester,
+        MapFirstPage(
+          appBar: AppBar(title: const Text('Map')),
+          map: _map,
+          panel: const Text('panel'),
+        ),
+        size: const Size(640, 320),
+        inset: const FakeViewPadding(left: _bar),
+      );
+      expect(chromeOf(tester), const EdgeInsets.only(left: _bar));
+    });
+
+    testWidgets('outside a map-first page, none', (tester) async {
+      await _pump(tester, const Scaffold(body: _map));
+      expect(chromeOf(tester), EdgeInsets.zero);
+    });
+  });
 }
