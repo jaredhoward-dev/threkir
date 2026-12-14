@@ -1,8 +1,8 @@
 -- Pins migration 20271122002402_global_segment_gates.sql (#1308, decisions
 -- § 2402): the start and end lines derived from a catalogue segment's own
 -- polyline, a curator's override and reset, global_segment_efforts.matched_by
--- (its default and its CHECK), record_segment_match writing it, and the
--- owner's delete-then-insert re-match under RLS.
+-- (its default and its CHECK), record_segment_match writing it and
+-- re-matching an older effort, and no client write path (decisions § 2987).
 
 begin;
 select plan(29);
@@ -182,52 +182,46 @@ select is(
       and global_segment_id = '5c5c0000-0000-0000-0000-0000000000d3'),
   'zone', 'an effort with no matched_by in the payload is recorded as a circle match');
 
--- ── the owner's re-match: delete then insert, under RLS ────────────────────
+-- ── re-matching is the server's: no client writes an effort ───────────────
 
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"5c000000-0000-0000-0000-0000000000b2","role":"authenticated"}';
-delete from global_segment_efforts where run_id = '5d000000-0000-0000-0000-000000000001';
 select throws_ok(
   $$ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at, matched_by)
      values ('5c5c0000-0000-0000-0000-0000000000d1', '5d000000-0000-0000-0000-000000000001',
              '5c000000-0000-0000-0000-0000000000b2', 50, '2026-09-01T09:05:00Z', 'gate') $$,
   '42501', null, 'another user cannot insert an effort on the owner''s run');
-reset role;
-select is(
-  (select count(*)::int from global_segment_efforts where run_id = '5d000000-0000-0000-0000-000000000001'),
-  2, 'another user''s delete removes nothing');
+select throws_ok(
+  $$ delete from global_segment_efforts where run_id = '5d000000-0000-0000-0000-000000000001' $$,
+  '42501', null, 'another user cannot delete the owner''s efforts');
 
-set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"5c000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
-delete from global_segment_efforts
- where run_id = '5d000000-0000-0000-0000-000000000001'
-   and global_segment_id = '5c5c0000-0000-0000-0000-0000000000d3';
-select is(
-  (select count(*)::int from global_segment_efforts
-    where run_id = '5d000000-0000-0000-0000-000000000001'
-      and global_segment_id = '5c5c0000-0000-0000-0000-0000000000d3'),
-  0, 'the owner deletes the effort an older matcher wrote');
-select lives_ok(
-  $$ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at, matched_by)
-     values ('5c5c0000-0000-0000-0000-0000000000d3', '5d000000-0000-0000-0000-000000000001',
-             '5c000000-0000-0000-0000-0000000000a1', 117.25, '2026-09-01T09:10:02Z', 'gate') $$,
-  'and inserts the re-matched one under the existing insert policy');
-select is(
-  (select matched_by || ':' || time_seconds from global_segment_efforts
-    where run_id = '5d000000-0000-0000-0000-000000000001'
-      and global_segment_id = '5c5c0000-0000-0000-0000-0000000000d3'),
-  'gate:117.25', 'the run now holds the gate-matched effort');
+select throws_ok(
+  $$ delete from global_segment_efforts
+      where run_id = '5d000000-0000-0000-0000-000000000001'
+        and global_segment_id = '5c5c0000-0000-0000-0000-0000000000d3' $$,
+  '42501', null, 'the owner cannot delete the effort an older matcher wrote');
 select throws_ok(
   $$ insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at, matched_by)
-     values ('5c5c0000-0000-0000-0000-0000000000d3', '5d000000-0000-0000-0000-000000000001',
-             '5c000000-0000-0000-0000-0000000000a1', 110, '2026-09-01T09:10:02Z', 'gate') $$,
-  '23505', null, 'a second effort for the same run and segment is still refused');
-
+     values ('5c5c0000-0000-0000-0000-0000000000d1', '5d000000-0000-0000-0000-000000000001',
+             '5c000000-0000-0000-0000-0000000000a1', 117.25, '2026-09-01T09:10:02Z', 'gate') $$,
+  '42501', null, 'the owner cannot insert an effort on their own run');
 select throws_ok(
   $$ update global_segment_efforts set time_seconds = 1
       where run_id = '5d000000-0000-0000-0000-000000000001' $$,
-  '42501', null, 'there is still no update path for a client: re-matching is delete then insert');
+  '42501', null, 'there is no update path for a client either');
 reset role;
+
+select is(
+  record_segment_match('5d000000-0000-0000-0000-000000000001', 'v1', 37.5, -77.5, 37.6, -77.4,
+    array['5c5c0000-0000-0000-0000-0000000000d2', '5c5c0000-0000-0000-0000-0000000000d3']::uuid[],
+    '[{"global_segment_id":"5c5c0000-0000-0000-0000-0000000000d2","time_seconds":96.5,"started_at":"2026-09-01T09:05:01Z","matched_by":"gate"},
+      {"global_segment_id":"5c5c0000-0000-0000-0000-0000000000d3","time_seconds":117.25,"started_at":"2026-09-01T09:10:02Z","matched_by":"gate"}]'::jsonb),
+  'recorded', 'a later server pass re-matches the run');
+select is(
+  (select string_agg(matched_by || ':' || time_seconds, ',' order by global_segment_id)
+     from global_segment_efforts where run_id = '5d000000-0000-0000-0000-000000000001'),
+  'gate:96.5,gate:117.25', 'the run now holds the gate-matched efforts, and only those');
 
 select ok(
   not has_function_privilege('authenticated', 'private.global_segment_line(jsonb)', 'execute')

@@ -85,10 +85,8 @@ declare
 begin
   select * into r from badge_runs where n = p_n;
   perform set_config('request.jwt.claims', json_build_object('sub', r.user_id)::text, true);
-  set local role authenticated;
   insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
   values (r.segment_id, r.run_id, r.user_id, 600 + p_n, now() - interval '2 days' + p_n * interval '1 hour');
-  reset role;
   perform set_config('request.jwt.claims', '', true);
 end;
 $$;

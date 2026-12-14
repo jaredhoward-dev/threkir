@@ -111,20 +111,24 @@ insert into runs (id, user_id, started_at, distance_m, duration_s, source, metad
 values ('b1b1b1b1-0000-0000-0000-0000000000a1',
         '00000000-0000-0000-0000-00000000c0a1', now() - interval '2 hours', 5000, 1200, 'app',
         '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a1a1a1a1-0000-0000-0000-0000000000c1',
         'b1b1b1b1-0000-0000-0000-0000000000a1',
         '00000000-0000-0000-0000-00000000c0a1', 200, now() - interval '2 hours');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-00000000c0b2"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('b1b1b1b1-0000-0000-0000-0000000000b2',
         '00000000-0000-0000-0000-00000000c0b2', now() - interval '1 hours', 5000, 1300, 'app',
         '{"activity_type":"run"}'::jsonb, false);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a1a1a1a1-0000-0000-0000-0000000000c1',
         'b1b1b1b1-0000-0000-0000-0000000000b2',
         '00000000-0000-0000-0000-00000000c0b2', 250, now() - interval '1 hour');
+set local role authenticated;
 
 -- 6. Stranger cannot see B's effort on a PRIVATE run through the base table.
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-00000000c0c3"}';

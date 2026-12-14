@@ -64,6 +64,7 @@ values
    '2026-06-01T20:00:00Z', 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, true),
   ('b5b5b5b5-0000-0000-0000-0000000000a4', '00000000-0000-0000-0000-00000000a501',
    '2027-01-01T03:00:00Z', 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('a5a5a5a5-0000-0000-0000-0000000000d1', 'b5b5b5b5-0000-0000-0000-0000000000a1',
@@ -74,15 +75,18 @@ values
    '00000000-0000-0000-0000-00000000a501', 320, '2026-06-01T20:00:00Z'),
   ('a5a5a5a5-0000-0000-0000-0000000000d1', 'b5b5b5b5-0000-0000-0000-0000000000a4',
    '00000000-0000-0000-0000-00000000a501', 310, '2027-01-01T03:00:00Z');
+set local role authenticated;
 
 -- B: one 2026 effort at 315.
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-00000000b502"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('b5b5b5b5-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000b502',
         '2026-03-01T15:00:00Z', 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a5a5a5a5-0000-0000-0000-0000000000d1', 'b5b5b5b5-0000-0000-0000-0000000000b1',
         '00000000-0000-0000-0000-00000000b502', 315, '2026-03-01T15:00:00Z');
+set local role authenticated;
 
 -- ── Catalogue reads ──
 set local role anon;

@@ -179,15 +179,11 @@ select results_eq(
 );
 
 -- 13. X cannot delete the excluded effort (and so cannot re-insert it as ok).
-select results_eq(
-  $$ with d as (
-       delete from global_segment_efforts
-        where run_id = 'f2f2f2f2-0000-0000-0000-00000000f002'
-       returning id
-     )
-     select count(*)::int from d $$,
-  $$ values (0) $$,
-  'delete policy: the owner cannot delete an excluded effort'
+select throws_ok(
+  $$ delete from global_segment_efforts
+      where run_id = 'f2f2f2f2-0000-0000-0000-00000000f002' $$,
+  '42501', null,
+  'no client delete: the owner cannot delete an excluded effort'
 );
 
 -- 14. X cannot write a decided row itself.
@@ -198,7 +194,7 @@ select throws_ok(
              '00000000-0000-0000-0000-0000000f0002', 400, '2026-10-18T14:00:00Z',
              'excluded', 'forged') $$,
   '42501', null,
-  'insert policy: the owner cannot write a non-ok state'
+  'no client insert: the owner cannot write a non-ok state'
 );
 
 -- 15. The runner cannot read the decision log, so never sees the decider.

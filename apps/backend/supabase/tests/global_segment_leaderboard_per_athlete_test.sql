@@ -54,6 +54,7 @@ values
    now() - interval '2 hours', 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, true),
   ('b3b3b3b3-0000-0000-0000-0000000000d4', '00000000-0000-0000-0000-0000000da001',
    now() - interval '1 hours', 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, false);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('a3a3a3a3-0000-0000-0000-0000000000d1', 'b3b3b3b3-0000-0000-0000-0000000000d1',
@@ -64,22 +65,27 @@ values
    '00000000-0000-0000-0000-0000000da001', 62, now() - interval '2 hours'),
   ('a3a3a3a3-0000-0000-0000-0000000000d1', 'b3b3b3b3-0000-0000-0000-0000000000d4',
    '00000000-0000-0000-0000-0000000da001', 55, now() - interval '1 hour');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000db002"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('b3b3b3b3-0000-0000-0000-0000000000d5', '00000000-0000-0000-0000-0000000db002',
         now(), 5000, 1300, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a3a3a3a3-0000-0000-0000-0000000000d1', 'b3b3b3b3-0000-0000-0000-0000000000d5',
         '00000000-0000-0000-0000-0000000db002', 70, now());
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000dc003"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('b3b3b3b3-0000-0000-0000-0000000000d6', '00000000-0000-0000-0000-0000000dc003',
         now(), 5000, 1100, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a3a3a3a3-0000-0000-0000-0000000000d1', 'b3b3b3b3-0000-0000-0000-0000000000d6',
         '00000000-0000-0000-0000-0000000dc003', 50, now());
+set local role authenticated;
 
 -- ── Board read as a stranger to the block graph: B (own view) ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000db002"}';

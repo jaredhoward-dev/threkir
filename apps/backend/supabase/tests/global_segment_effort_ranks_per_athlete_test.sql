@@ -52,6 +52,7 @@ values
    now() - interval '2 hours', 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, true),
   ('b4b4b4b4-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-0000000eb001',
    now() - interval '1 hour', 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('c4c4c4c4-0000-0000-0000-0000000000e1', 'a4a4a4a4-0000-0000-0000-0000000000e1',
@@ -63,11 +64,13 @@ values
   ('c4c4c4c4-0000-0000-0000-0000000000e3', 'a4a4a4a4-0000-0000-0000-0000000000e2',
    'b4b4b4b4-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-0000000eb001',
    300, now() - interval '2 hours');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000eb002"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('b4b4b4b4-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000eb002',
    now(), 5000, 1300, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('c4c4c4c4-0000-0000-0000-0000000000e4', 'a4a4a4a4-0000-0000-0000-0000000000e1',
@@ -76,16 +79,19 @@ values
   ('c4c4c4c4-0000-0000-0000-0000000000e5', 'a4a4a4a4-0000-0000-0000-0000000000e2',
    'b4b4b4b4-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-0000000eb002',
    200, now());
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000eb003"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('b4b4b4b4-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000eb003',
    now(), 5000, 1100, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('c4c4c4c4-0000-0000-0000-0000000000e6', 'a4a4a4a4-0000-0000-0000-0000000000e2',
    'b4b4b4b4-0000-0000-0000-0000000000e4', '00000000-0000-0000-0000-0000000eb003',
    100, now());
+set local role authenticated;
 
 -- ── 1-2. The repeat-effort shape, read as B ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000eb002"}';
