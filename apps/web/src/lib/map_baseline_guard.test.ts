@@ -33,7 +33,7 @@ type Site = { sites?: number; still?: Still };
 const REGISTER: Record<string, Site> = {
 	'lib/components/CourseLinesMap.svelte': {},
 	'lib/components/CoursePreview3D.svelte': {},
-	'lib/components/PrivacyZonePicker.svelte': {},
+	'lib/components/MapPointPicker.svelte': {},
 	'lib/components/RouteBuilder.svelte': {},
 	'lib/components/RunMap.svelte': {},
 	'lib/components/parks/ParkCoursesMap.svelte': {},

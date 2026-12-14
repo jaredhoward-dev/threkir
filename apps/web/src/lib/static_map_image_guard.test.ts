@@ -27,7 +27,7 @@ const CONSUMERS: Record<string, string> = {
 	'lib/components/RouteTrackPreview.svelte': 'mapUrl',
 	'lib/components/RunTrackPreview.svelte': 'mapUrl',
 	'routes/runs/[id]/+page.svelte': 'shareMapUrl',
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 'meetMapUrl',
+	'lib/components/EventMeetPoint.svelte': 'meetMapUrl',
 };
 
 function svelteFiles(dir: string, out: string[] = []): string[] {

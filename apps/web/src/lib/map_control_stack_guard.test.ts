@@ -24,7 +24,7 @@ const STACK = 'lib/components/MapControlStack.svelte';
 const ON_THE_STACK = [
 	'lib/components/MapBrowsePage.svelte',
 	'lib/components/RouteBuilder.svelte',
-	'lib/components/PrivacyZonePicker.svelte',
+	'lib/components/MapPointPicker.svelte',
 	'routes/live/[id]/+page.svelte',
 	'routes/live/event/[id]/[instance]/+page.svelte',
 	'lib/components/parks/ParkCoursesMap.svelte',
@@ -55,8 +55,8 @@ const ON_THE_SHEET = ['lib/components/MapBrowsePage.svelte', 'routes/live/[id]/+
 const NO_SHEET: Record<string, string> = {
 	'lib/components/RouteBuilder.svelte':
 		"the builder's panel is the /routes/new form column (name, draw and generate controls, coordinates, the point list, Save), beside the map in a split pane and under it on a phone, never over it; a sheet over the canvas would cover the line being drawn",
-	'lib/components/PrivacyZonePicker.svelte':
-		'a map framed inside the settings form, with its radius and Save rows in the form under it; nothing floats over the map',
+	'lib/components/MapPointPicker.svelte':
+		'a map framed inside a form (the privacy zone, a posted group run\'s meeting point), with the form\'s own rows under it; nothing floats over the map',
 };
 
 /// Maps that keep MapLibre's own control group, each with the reason.

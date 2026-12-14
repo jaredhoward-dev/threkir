@@ -8,7 +8,7 @@
 	import { onMount, onDestroy, untrack } from 'svelte';
 	import { componentLifetime } from '#lib/core/component_lifetime.ts';
 	import Avatar from '#lib/components/Avatar.svelte';
-	import StaticMapImage from '#lib/components/StaticMapImage.svelte';
+	import EventMeetPoint from '#lib/components/EventMeetPoint.svelte';
 	import { initial, hashHue } from '#lib/format/avatar.ts';
 	import { runnerHandle } from '#lib/social/runner_handle.ts';
 	import { formatDuration as baseDuration, activeFormatLocale } from '#lib/format/time.ts';
@@ -133,9 +133,7 @@
 	} from '#lib/social/paid_registration.ts';
 	import { waitlistOfferState } from '#lib/social/event_waitlist_offer.ts';
 	import { buildEventIcs, buildEventSeriesIcs, icsFilename } from '#lib/social/event_ics.ts';
-	import { PUBLIC_MAPTILER_KEY, PUBLIC_SITE_URL } from '$app/env/public';
-	import { buildStaticMarkerMapUrl, mapsDirectionsUrl, geoUri } from '#lib/routes/static_map.ts';
-	import { staticMapSlugFromPreference } from '#lib/routes/map-style.svelte.ts';
+	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildFinisherCertificateSvg, CERT_WIDTH, CERT_HEIGHT } from '#lib/runs/finisher_certificate.ts';
 	import { rasterizeSvgToPng, downloadBlob, fileNamePart } from '#lib/format/svg_raster.ts';
 	import {
@@ -154,7 +152,6 @@
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { deferDestructive, undoStore } from '#lib/stores/undo.svelte.ts';
 	import { hasEventPhotoWindowOpened } from '#lib/social/event_photo_window.ts';
-	import { consent } from '#lib/settings/consent.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 
 	// An attendee with no display name is shown as their runnerHandle rather
@@ -197,37 +194,6 @@
 	// Meetup coordinates, members-only via the get_event_meet_point RPC
 	// (the raw columns are revoked from clients). Persona social-group #10.
 	let meetPoint = $state<{ lat: number; lng: number } | null>(null);
-	// On Android, a `geo:` link hands off to the user's native maps app
-	// (Google Maps, Waze, Organic Maps…); the universal https URL is the
-	// safe fallback for desktop / iOS browsers (persona round-5
-	// social-group). Set client-side — the page is statically prerendered.
-	let isAndroid = $state(false);
-	let directionsHref = $derived(
-		meetPoint
-			? isAndroid
-				? geoUri(meetPoint.lat, meetPoint.lng, event?.meet_label ?? undefined)
-				: mapsDirectionsUrl(meetPoint.lat, meetPoint.lng)
-			: '',
-	);
-	// MapTiler logs the requester IP per static-map fetch, and a signed-in
-	// session is not consent under ePrivacy Art 5(3) — so the meet-point
-	// thumbnail waits for the cookie-banner choice, or the explicit
-	// "Load map" tap as the affirmative act. audit/cookie-consent.
-	let meetMapConsented = $state(false);
-	// The OS read RunMap makes, so the meet-point preview's `streets` rung
-	// matches the live maps' light or dark one.
-	const prefersDark =
-		typeof window !== 'undefined' && window.matchMedia('(prefers-color-scheme: dark)').matches;
-	let meetMapUrl = $derived(
-		meetPoint && (consent.accepted || meetMapConsented)
-			? buildStaticMarkerMapUrl(meetPoint.lat, meetPoint.lng, {
-					w: 320,
-					h: 180,
-					style: staticMapSlugFromPreference(prefersDark),
-					key: PUBLIC_MAPTILER_KEY ?? ''
-				})
-			: null
-	);
 	let attendees = $state<(EventAttendee & { display_name: string | null; avatar_url: string | null })[]>([]);
 	let attendeesHasMore = $state(false);
 	// The keyset cursor for the attendee list's next page (see fetchEventAttendees).
@@ -751,6 +717,10 @@
 			.eligible;
 	});
 
+	// Set while a posted group run's nested address forwards to the run's own
+	// page, so the skeleton holds rather than a club layout flashing up.
+	let leavingForRun = false;
+
 	async function load() {
 		loading = true;
 		loadError = null;
@@ -761,6 +731,13 @@
 				fetchEventById(eventId),
 				fetchEventExceptions(eventId)
 			]);
+			if (!clubRead.error && clubRead.club?.kind === 'host') {
+				// A posted group run (decisions § 2982) has its own page, with
+				// none of a club event's controls.
+				leavingForRun = true;
+				await goto(`/events/${eventId}`, { replace: true });
+				return;
+			}
 			club = clubRead.club;
 			event = ev;
 			exceptions = exc;
@@ -795,7 +772,7 @@
 			// true, so the race-day page skeletoned forever with no way out.
 			loadError = errorCopy(e, m, 'clubs/[slug]/events/[id]: loadError');
 		} finally {
-			loading = false;
+			if (!leavingForRun) loading = false;
 		}
 	}
 
@@ -1609,7 +1586,6 @@
 	const lifetime = componentLifetime();
 
 	onMount(async () => {
-		isAndroid = /Android/i.test(navigator.userAgent);
 		// Wait for auth.user before loading. The event page derives
 		// `isAdmin` from `club.viewer_role` which is fetched against
 		// the caller's identity; if `auth.user` hasn't resolved when
@@ -2396,48 +2372,7 @@
 				{/if}
 
 				{#if meetPoint}
-					<div class="meet-point">
-						{#if meetMapUrl}
-							<StaticMapImage src={meetMapUrl} alt={m('clubEvent.meetMapAlt')} lazy>
-								{#snippet frame(image)}
-									<a
-										class="meet-map"
-										href={directionsHref}
-										target="_blank"
-										rel="noopener noreferrer"
-										aria-label={m('clubEvent.openMeetInMaps')}
-									>
-										{@render image()}
-									</a>
-								{/snippet}
-							</StaticMapImage>
-						{:else if (PUBLIC_MAPTILER_KEY ?? '') && !consent.accepted && !meetMapConsented}
-							<div class="meet-map-consent" data-testid="meet-map-consent">
-								<h3>{m('runMap.consentTitle')}</h3>
-								<p>
-									{m('runMap.consentPrefix')}<strong>MapTiler</strong>{m('runMap.consentMiddle')}<strong>{m('runMap.loadMap')}</strong>{m('runMap.consentBeforeLink')}<a href="/cookie-notice">{m('runMap.cookieNotice')}</a>{m('runMap.consentSuffix')}
-								</p>
-								<button
-									type="button"
-									class="btn btn-secondary"
-									onclick={() => (meetMapConsented = true)}
-								>
-									{m('runMap.loadMap')}
-								</button>
-							</div>
-						{/if}
-						<a
-							class="btn btn-secondary meet-directions"
-							href={directionsHref}
-							target="_blank"
-							rel="noopener noreferrer"
-						>
-							<span class="material-symbols" aria-hidden="true">directions</span>
-							{event.meet_label
-								? m('clubEvent.getDirectionsTo', { label: event.meet_label })
-								: m('clubEvent.getDirections')}
-						</a>
-					</div>
+					<EventMeetPoint lat={meetPoint.lat} lng={meetPoint.lng} label={event.meet_label} />
 				{/if}
 			</div>
 			<div class="hero-side">
@@ -4289,54 +4224,12 @@
 		text-decoration: none;
 	}
 
-	.meet-point {
-		display: flex;
-		flex-direction: column;
-		gap: var(--space-sm);
-		margin-top: var(--space-md);
-		width: fit-content;
-		max-width: 320px;
-	}
 
-	.meet-map {
-		display: block;
-		border-radius: var(--radius-md);
-		overflow: hidden;
-		line-height: 0;
-		border: 1px solid var(--color-border);
-	}
 
-	.meet-map :global(img) {
-		display: block;
-		width: 320px;
-		max-width: 100%;
-		height: auto;
-	}
 
-	.meet-map-consent {
-		width: 320px;
-		max-width: 100%;
-		padding: var(--space-md);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		background: var(--color-bg-secondary);
-	}
 
-	.meet-map-consent h3 {
-		margin: 0 0 var(--space-xs);
-		font-size: 0.95rem;
-	}
 
-	.meet-map-consent p {
-		margin: 0 0 var(--space-sm);
-		color: var(--color-text-secondary);
-		line-height: 1.5;
-		font-size: 0.85rem;
-	}
 
-	.meet-directions {
-		width: fit-content;
-	}
 
 	.hero-side {
 		display: flex;
