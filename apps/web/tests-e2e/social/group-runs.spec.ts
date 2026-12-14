@@ -4,7 +4,7 @@ import { expect, test } from '../fixtures/test';
 
 import { acceptCookieConsent } from '../fixtures/helpers';
 import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
-import { readRow } from '../fixtures/db-read';
+import { readRow, readRows } from '../fixtures/db-read';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { USER_A } from '../fixtures/users';
 
@@ -80,7 +80,7 @@ test.describe.serial('posting a group run without a club', () => {
 
 			await page.waitForURL(/\/events\/[0-9a-f-]{36}$/, { timeout: 15_000 });
 			eventId = page.url().split('/').pop() ?? '';
-			await expect(page.getByTestId('group-run-title')).toHaveText(title);
+			await expect(page.getByTestId('group-run-heading')).toHaveText(title);
 			await expect(page.getByTestId('group-run-unverified')).toBeVisible();
 			await expect(page.getByTestId('group-run-posted-by')).toHaveText('Posted by a runner, not a club');
 			await expect(page.getByTestId('group-run-host')).toHaveText(`Hosted by ${HOST_NAME}`);
@@ -139,8 +139,8 @@ test.describe.serial('posting a group run without a club', () => {
 			await page.getByTestId('group-run-delete').click();
 			await page.getByRole('dialog').getByRole('button', { name: 'Delete', exact: true }).click();
 			await page.waitForURL(/\/dashboard$/, { timeout: 15_000 });
-			const { data: gone } = await getAdminClient().from('events').select('id').eq('id', extra[0]);
-			expect(gone ?? []).toHaveLength(0);
+			const gone = await readRows('the deleted run', getAdminClient().from('events').select('id').eq('id', extra[0]));
+			expect(gone).toHaveLength(0);
 		} finally {
 			await ctx.close();
 			await getAdminClient().from('events').delete().in('id', extra);
@@ -158,7 +158,7 @@ test.describe.serial('posting a group run without a club', () => {
 			await expect(form.getByTestId('group-run-ack')).toHaveCount(0);
 			await form.getByTestId('group-run-title').fill(`${title} edited`);
 			await form.getByTestId('group-run-submit').click();
-			await expect(page.getByTestId('group-run-title')).toHaveText(`${title} edited`);
+			await expect(page.getByTestId('group-run-heading')).toHaveText(`${title} edited`);
 		} finally {
 			await ctx.close();
 		}

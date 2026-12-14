@@ -60,11 +60,16 @@
 		loadError = null;
 		try {
 			const ev = await fetchEventById(id);
-			event = ev;
-			if (!ev) return;
+			if (!ev) {
+				event = null;
+				return;
+			}
+			// The page, and with it Edit, appears only once the meeting point is
+			// in: an edit opened before it would carry no pin and could not save.
 			const [names, point] = await Promise.all([fetchClubNames([ev.club_id]), fetchEventMeetPoint(ev.id)]);
 			hostName = names[ev.club_id] ?? null;
 			meetPoint = point;
+			event = ev;
 		} catch (e) {
 			loadError = errorCopy(e, m, 'events/[id]: group run load', 'clubEvent.loadError');
 		} finally {
@@ -158,7 +163,7 @@
 		<header class="head">
 			<p class="eyebrow">{recurrence}</p>
 			<div class="title-row">
-				<h1 data-testid="group-run-title">{event.title}</h1>
+				<h1 data-testid="group-run-heading">{event.title}</h1>
 				<UnverifiedTag testid="group-run-unverified" />
 			</div>
 			<p class="by" data-testid="group-run-posted-by">{m('groupRun.postedByRunner')}</p>
