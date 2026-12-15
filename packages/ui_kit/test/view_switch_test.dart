@@ -59,6 +59,21 @@ void main() {
         ViewSwitchLayout.scroll);
   });
 
+  testWidgets('three and four views paint, whichever is selected',
+      (tester) async {
+    for (final labels in [
+      ['A', 'B', 'C'],
+      ['A', 'B', 'C', 'D'],
+    ]) {
+      for (var i = 0; i < labels.length; i++) {
+        await _pump(tester, _switch(labels, i, (_) {}),
+            width: 400, textScale: 1);
+        expect(tester.takeException(), isNull,
+            reason: '${labels.length} views, $i selected');
+      }
+    }
+  });
+
   for (final scale in [1.0, 2.0]) {
     testWidgets('equal segments with centred labels at 320 dp and ${scale}x',
         (tester) async {
