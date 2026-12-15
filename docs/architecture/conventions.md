@@ -1018,6 +1018,8 @@ A user-facing distance, pace, speed or elevation on the Flutter apps is formatte
 
 Two corollaries. **Don't add a second formatter beside the shared one** — `social_service.dart` grew its own km-only `fmtPace`, so the event target-pace metric disagreed with the unit-aware distance printed next to it. And **an i18n key names the concept, not the unit**: the message takes an already-formatted `{distance}`, so `racesKmAway` was renamed to `racesDistanceAway`; a key that claims kilometres is how the next edit reintroduces them.
 
+`unit_literal_guard_test.dart` fails a unit spelled out after a value in `lib/screens`, `lib/widgets` or the catalogue, with the deliberate ones (race names, gym metres) listed by file. A height goes through `HeightFormat` (cm beside km, feet and inches beside miles), and a typed distance comes back through `UnitFormat.distanceToMetres` (decisions § 2999).
+
 ## Mobile typed numbers are read by `parseTypedDecimal`, never `double.tryParse`
 
 A number the user typed arrives as the text of a `TextEditingController`, and five of the seven shipped locales (de, es, fr, pt, pt_BR) put a **comma** on the decimal key. `double.tryParse` understands only a dot, so a raw parse loses the value in one of two silent ways. Behind an `inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9.]'))]` filter the comma is deleted before the parse runs at all and "5,2" reads as **52** — a 5.2 km run saved as 52 km, and a weigh-in of 72,4 kg saved as 724. Without such a filter the parse returns null and the field is dropped on the floor, which is how manual food macros lost every gram a German user typed.

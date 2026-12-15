@@ -672,13 +672,25 @@ Smoke tests for `CoachAssistConsentSwitch` (issue #1215 Phase 4) over an in-file
 
 `AiDisclosureNotice`, the one copy of the AI-processing disclosure: the intro (naming Anthropic) and the processing terms (pointing at the Account page, by name and never by a path, in every locale, and at the privacy policy); every `coachConsentBullet*` key in `app_en.arb` rendered as a bullet and no other bullet, so a lane added to the catalogue without the notice fails; the lane the current version (`kAiDisclosureCurrentVersion`, the coach assistant) added is among them.
 
-### `apps/mobile_ios/test/` — 1034 files, byte-for-byte
+### `apps/mobile_android/test/unit_literal_guard_test.dart` — 2 tests
+
+Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/widgets` writes a distance, height or speed unit after a value, and no catalogue string puts a fixed unit after a placeholder. Files that spell a unit on purpose (race names, gym metres, a per-unit list) are named with the reason, and a name that no longer needs it fails.
+
+### `apps/mobile_android/test/unit_format_height_test.dart` — 3 tests
+
+`HeightFormat` reads cm beside km and feet and inches beside miles, with inches that carry ("6 ft 0 in"); every height inside the stated range is one the column takes; `UnitFormat.speedFromKmh` and `distanceToMetres` in both units.
+
+### `apps/mobile_android/test/gym_set_position_test.dart` — 3 tests
+
+`gymSetPosition`: a set is counted within its exercise, a superset counts each exercise on its own, and an exercise that comes back later starts again.
+
+### `apps/mobile_ios/test/` — 1037 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
 ### `apps/mobile_android/integration_test/launch_onboarding_test.dart` — 1 test
 
-The first on-device suite ([decisions § 1820](../architecture/decisions.md)). It runs under `IntegrationTestWidgetsFlutterBinding` on a simulator, emulator or device, not under `flutter_test`'s fake clock, and launches the app through its real `main()` with the `onboarded` pref cleared. It waits for `OnboardingScreen`, then taps Next through the routes card to the location disclosure, asserting the platform's own disclosure copy (`onboardingLocationBodyIos` on iOS). Every finder is a catalogue key read off the mounted screen, so it holds in any device locale. It stops before the privacy page, whose button asks the OS for location, which `integration_test` cannot answer. Byte-identical in `apps/mobile_ios/integration_test/` (the `twin-parity` job), not run in CI. The run command and what a pass may claim are in [ios_verification.md § Driving the screens](ios_verification.md#driving-the-screens-integration_test-decided-2026-10-09).
+The first on-device suite ([decisions § 1820](../architecture/decisions.md)). It runs under `IntegrationTestWidgetsFlutterBinding` on a simulator, emulator or device, not under `flutter_test`'s fake clock, and launches the app through its real `main()` with the `onboarded` pref cleared. It waits for `OnboardingScreen`, then taps Next through the routes card to the location disclosure, asserting the platform's own disclosure copy (`onboardingLocationBodyIos` on iOS). Every finder is a catalogue key read off the mounted screen, so it holds in any device locale. It stops on the location page, whose button asks the OS for location, which `integration_test` cannot answer. Byte-identical in `apps/mobile_ios/integration_test/` (the `twin-parity` job), not run in CI. The run command and what a pass may claim are in [ios_verification.md § Driving the screens](ios_verification.md#driving-the-screens-integration_test-decided-2026-10-09).
 
 ### `apps/mobile_android/integration_test/home_navigation_test.dart` — 1 test
 
@@ -857,7 +869,7 @@ The "How much detail" tile on Settings → Preferences (#1187, decisions § 2244
 
 The Home consumer of `disclosure_level` (#1187, decisions § 2244), web twin `tests-e2e/dashboard/disclosure.spec.ts`; eleven call sites, twelve cases, since one runs once per level. At `simple` the training-load chart folds into a closed **Training load** expander inside the Fitness and form group, still mounted offstage; at `standard` and `full` there is no expander and the chart draws. Opening it writes `dashboard_training_load_expanded: true` (and closing it `false`), a stored `true` opens it on the next mount, a non-bool reads as closed, and a refused write keeps the section the way the reader put it without throwing. With no stored level the derivation decides — nine runs and no goal fold, ten do not, a marathon goal opens from one run, an unrecognised stored value falls through — and a level changed in the bag reaches the mounted screen without a remount, Automatic included.
 
-### `apps/mobile_android/test/settings_preferences_weekly_goal_test.dart` — 3 tests
+### `apps/mobile_android/test/settings_preferences_weekly_goal_test.dart` — 4 tests
 
 The mobile weekly-goal editor on Settings → Preferences: a miles runner's 50000 m goal pre-fills the dialog as 31.1 with an "mi" suffix, saving that untouched figure pushes 50000 back unchanged, and 42.2 typed in kilometres pushes 42200.
 
@@ -3519,7 +3531,7 @@ Two more in that group for the posted group run (issue #1623, decisions § 2982)
 
 Four added in the group "Near you on the runless Home (#1596)": the section sits under the welcome block and asks before it knows a place; it is not shown to a runner with runs; it is not shown without a client to read with; and the block with rows fits a 320 dp phone at 1.5x text.
 
-### `apps/mobile_android/test/feed_screen_test.dart` — 32 tests
+### `apps/mobile_android/test/feed_screen_test.dart` — 33 tests
 
 Two added: a runner who follows nobody gets Near you under the follow prompt, and one who follows someone with no activity gets no section.
 
