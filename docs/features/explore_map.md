@@ -46,7 +46,7 @@ below is what the map does, these are where its parts sit.
 | Rule | The phone (`MapFirstPage`, `MapBrowsePage`) | Web (`MapControlStack`, `MapSheet`) |
 |---|---|---|
 | 1. Nothing under the system bars | The sheet's scroll view ends above the nav bar and its surface runs under it; the panel and the floating column stand on the bar. | `MapSheet` and a floating card pad `env(safe-area-inset-bottom)`; the credit stays above the sheet (`--sheet-cover`). |
-| 2. Title in the app bar | The page's name is the `AppBar` title, whole in its tooltip; the subtitle opens the sheet. No `header` holding a hero over the map. | One heading row with the back link; the meta line opens the list beside or under the map. |
+| 2. Title in the app bar | The page's name is the `AppBar` title (`MapBarTitle`), whole in its tooltip, also when Explore is pushed on its own (decisions § 2997); the subtitle opens the sheet. No `header` holding a hero over the map. | One heading row with the back link; the meta line opens the list beside or under the map. |
 | 3. Only the round stack on the map | `controls` are `MapRoundButton`s: Where I am or Re-centre, Whole course (shown once the reader has moved the map), the zoom pair. No labelled button in `controls`, `footer` or `overlays`. | `MapControlStack`: the zoom pair, the round locate, and the round Whole course (`onwhole`) at its top while `wholeShown`. No `wholeViewControl` on a stack map. |
 | 4. Content in the sheet | A picked item is the sheet's card: at most two buttons, its title opens the details. | The same on the picked card. |
 | 5. Page actions in the overflow | The app bar's ⋮ (website, open in Explore, show or hide layers); actions only. | The page header's `ActionMenu`. |
