@@ -119,6 +119,9 @@ void main() {
     testWidgets('shows "No runs this week" empty state', (tester) async {
       // Reason: with an empty run store the period summary should
       // surface a no-runs hint rather than render a blank scaffold.
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       final s = await _makeStores();
       await _pump(
         tester,
@@ -145,7 +148,7 @@ void main() {
       expect(find.byType(ListView), findsOneWidget);
     });
 
-    testWidgets('period-type switcher exposes merged button semantics',
+    testWidgets('week, month and all time are chips, each one tap away',
         (tester) async {
       final s = await _makeStores();
       await _pump(
@@ -157,9 +160,21 @@ void main() {
         prefs: s.prefs,
       );
       await tester.pump();
-      final semantics =
-          tester.getSemantics(find.text('Tap to switch to monthly'));
-      expect(semantics.hasFlag(SemanticsFlag.isButton), isTrue);
+      bool selected(String label) => tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
+          .selected;
+      expect(selected('Week'), isTrue);
+      expect(selected('Month'), isFalse);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All time'));
+      await tester.pump();
+      expect(selected('All time'), isTrue);
+      expect(selected('Week'), isFalse);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Month'));
+      await tester.pump();
+      expect(selected('Month'), isTrue);
+      expect(find.text('April 2026'), findsWidgets);
     });
   });
 

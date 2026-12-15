@@ -152,8 +152,8 @@ void main() {
       expect(tester.getSize(title).width, greaterThan(120));
     });
 
-    testWidgets('star, visibility, club transfer and delete are in the '
-        'overflow, delete last and marked', (tester) async {
+    testWidgets('club transfer and delete are in the overflow, delete '
+        'last and marked', (tester) async {
       tester.view.physicalSize = narrow;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
@@ -162,10 +162,8 @@ void main() {
       await _openOverflow(tester);
 
       final rows = find.byType(PopupMenuItem<int>);
-      expect(tester.widgetList(rows), hasLength(4));
+      expect(tester.widgetList(rows), hasLength(2));
       for (final label in [
-        'Star to show on watch',
-        'Make public',
         'Transfer to club',
         'Delete route',
       ]) {
@@ -204,7 +202,8 @@ void main() {
 
       await _openOverflow(tester);
       expect(find.widgetWithText(PopupMenuItem<int>, 'Save for offline use'),
-          findsOneWidget);
+          findsNothing,
+          reason: 'the switch in the page is the one offline control');
       expect(find.widgetWithText(PopupMenuItem<int>, 'Report route'),
           findsOneWidget);
     });

@@ -223,7 +223,7 @@ class _MissedWorkoutPromptCardState extends State<MissedWorkoutPromptCard> {
             runSpacing: 8,
             children: [
               if (offerMakeUp)
-                FilledButton(
+                FilledButton.tonal(
                   key: const Key('missedPromptMakeUp'),
                   onPressed: _busy ? null : widget.onMakeUp,
                   child: _label(theme, l10n.missedPromptMakeUp, true, l10n),
@@ -235,7 +235,7 @@ class _MissedWorkoutPromptCardState extends State<MissedWorkoutPromptCard> {
                   child: _label(theme, l10n.missedPromptLetGo, false, l10n),
                 )
               else
-                FilledButton(
+                FilledButton.tonal(
                   key: const Key('missedPromptLetGo'),
                   onPressed: _busy ? null : _letGo,
                   child: _label(theme, l10n.missedPromptLetGo, true, l10n),

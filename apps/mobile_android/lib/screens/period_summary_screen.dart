@@ -8,6 +8,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppBarAction,
+        AppSpace,
+        ChoiceChipOption,
+        ChoiceChipRow,
         EmptyState,
         ListCard,
         PageHeader,
@@ -410,6 +413,8 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
             title: title,
             padding: const EdgeInsets.only(bottom: 12),
           ),
+          _buildPeriodSwitch(AppLocalizations.of(context)),
+          const SizedBox(height: AppSpace.xs),
           _buildPeriodNav(theme),
           const SizedBox(height: 16),
           _buildStatsCard(theme, unit, stats),
@@ -502,37 +507,12 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
           onPressed: _period == PeriodType.all ? null : _previous,
         ),
         Expanded(
-          child: MergeSemantics(
-            child: Semantics(
-              button: true,
-              child: GestureDetector(
-                onTap: () => _switchPeriodType(),
-                child: Column(
-                  children: [
-                    Text(
-                      periodTitle(_period, _anchor, tag,
-                          weekStartDay: _weekStartDay),
-                      style: theme.textTheme.titleLarge?.copyWith(
-                        fontWeight: FontWeight.w700,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      switch (_period) {
-                        PeriodType.week => l10n.periodSwitchToMonthly,
-                        PeriodType.month => l10n.periodSwitchToAllTime,
-                        PeriodType.all => l10n.periodSwitchToWeekly,
-                      },
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
-                ),
-              ),
+          child: Text(
+            periodTitle(_period, _anchor, tag, weekStartDay: _weekStartDay),
+            style: theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w700,
             ),
+            textAlign: TextAlign.center,
           ),
         ),
         IconButton(
@@ -545,16 +525,23 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
     );
   }
 
-  void _switchPeriodType() {
-    setState(() {
-      _period = switch (_period) {
-        PeriodType.week => PeriodType.month,
-        PeriodType.month => PeriodType.all,
-        PeriodType.all => PeriodType.week,
-      };
-      _recompute();
-    });
-  }
+  /// Week, month or all time, each on screen at once as Recap's Year and Month
+  /// are. They used to sit behind a tap on the title, one step at a time.
+  Widget _buildPeriodSwitch(AppLocalizations l10n) => ChoiceChipRow<PeriodType>(
+        key: const Key('period-switch'),
+        alignment: WrapAlignment.center,
+        options: [
+          ChoiceChipOption(value: PeriodType.week, label: l10n.periodChipWeek),
+          ChoiceChipOption(
+              value: PeriodType.month, label: l10n.periodChipMonth),
+          ChoiceChipOption(value: PeriodType.all, label: l10n.historyRangeAll),
+        ],
+        selected: _period,
+        onChanged: (v) => setState(() {
+          _period = v;
+          _recompute();
+        }),
+      );
 
   Widget _buildStatsCard(ThemeData theme, DistanceUnit unit, PeriodStats stats) {
     final l10n = AppLocalizations.of(context);

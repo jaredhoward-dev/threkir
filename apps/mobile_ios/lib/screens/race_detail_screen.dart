@@ -40,6 +40,7 @@ import 'course_drive_screen.dart';
 import 'plan_new_screen.dart';
 import 'races_screen.dart' show showRaceImportSheet;
 import '../screen_names.dart';
+import '../entity_link.dart' show openRunLink;
 
 /// Who listed a race. Provider names are brands and stay untranslated;
 /// `manual` (or anything unknown) is a hand-added listing, credited to the
@@ -1051,6 +1052,8 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             ListCard.row(
               margin: const EdgeInsets.only(bottom: AppInsets.itemGap),
               dense: true,
+              chevron: true,
+              onTap: () => openRunLink(r.id),
               title: formatIsoInstantDay(r.startedAt, activeLocaleTag),
               subtitle: '${formatDistanceForPref(r.distanceM)} · '
                   '${r.chipTime != null ? '${l.racesChipTime} ${r.chipTime}' : formatEffortTime(r.durationS.toDouble())}',

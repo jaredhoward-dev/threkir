@@ -7,6 +7,7 @@ import '../share_sheet.dart';
 import '../web_base_url.dart';
 import 'badge_grid.dart';
 import 'top_banner.dart';
+import 'visibility_icon.dart';
 
 /// Writes a badge's visibility; the profile passes `ApiClient.setBadgeVisibility`.
 typedef BadgeVisibilitySetter = Future<void> Function(String id, bool isPublic);
@@ -167,7 +168,7 @@ class _BadgeShareSheetState extends State<_BadgeShareSheet> {
           OutlinedButton.icon(
             key: const Key('badge-visibility'),
             onPressed: _busy ? null : _toggle,
-            icon: Icon(_badge.isPublic ? Icons.lock_outline : Icons.public),
+            icon: Icon(visibilityIcon(isPublic: _badge.isPublic)),
             label: Text(
               _badge.isPublic ? l10n.badgesMakePrivate : l10n.badgesMakePublic,
             ),

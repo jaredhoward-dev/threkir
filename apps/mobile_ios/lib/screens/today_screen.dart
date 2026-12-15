@@ -8,7 +8,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppBarAction, AppMenuButton, AppInsets,
+        AppBarAction,
+        AppInsets,
+        AppMenuButton,
         AppSemanticColors,
         AppSpace,
         ChartCardHeader,
@@ -17,7 +19,6 @@ import 'package:ui_kit/ui_kit.dart'
         ListCard,
         ProgressBar,
         RootPage,
-        SectionHeader,
         SkeletonBlock,
         StatGrid,
         StatTile;
@@ -1722,9 +1723,9 @@ class _TodayGoalsStrip extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SectionHeader(
-            label: l10n.dashboardGoals,
-            trailing: Icon(Icons.chevron_right,
+          ChartCardHeader(
+            title: l10n.dashboardGoals,
+            action: Icon(Icons.chevron_right,
                 color: theme.colorScheme.onSurfaceVariant),
           ),
           for (final g in goals) ...[

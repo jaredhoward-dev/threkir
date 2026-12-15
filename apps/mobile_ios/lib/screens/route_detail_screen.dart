@@ -83,6 +83,7 @@ import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import '../xml_text.dart';
 import '../screen_names.dart';
+import '../widgets/visibility_icon.dart';
 
 /// Pure helper — filter the viewer's club memberships down to clubs
 /// they can transfer a route into (owner or admin). Mirrors the
@@ -1058,7 +1059,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               onPressed: () => _shareAs(context, 'gpx_markers'),
             ),
             AppBarAction(
-              icon: const Icon(Icons.public),
+              icon: const Icon(Icons.map_outlined),
               label: l10n.routeDetailShareAsKml,
               description: l10n.routeDetailShareAsKmlDescription,
               onPressed: () => _shareAs(context, 'kml'),
@@ -1105,23 +1106,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 : l10n.routeDetailBookmarkRouteDescription,
             onPressed: _bookmarkBusy ? null : _toggleBookmark,
           ),
-        // Offline-pin affordance — local-only flag (never synced).
-        // Also surfaces an inline tile below for discoverability.
-        AppBarAction(
-          icon: Icon(_isOfflinePinned
-              ? Icons.download_done
-              : Icons.download_outlined),
-          iconColor: _isOfflinePinned
-              ? semantic.success
-              : Theme.of(context).colorScheme.onSurfaceVariant,
-          label: _isOfflinePinned
-              ? l10n.routeDetailRemoveOfflineSave
-              : l10n.routeDetailSaveForOffline,
-          description: _isOfflinePinned
-              ? l10n.routeDetailRemoveOfflineSaveDescription
-              : l10n.routeDetailSaveForOfflineDescription,
-          onPressed: _offlinePinBusy ? null : _toggleOfflinePin,
-        ),
         // A private course offers no drive mode, its owner included
         // (course_drive.md gotcha 6).
         if (courseDriveGate && _isPublic && _displayWaypoints.length >= 2)
@@ -1144,23 +1128,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 ? l10n.routeDetailUnstarRouteDescription
                 : l10n.routeDetailStarForWatchDescription,
             onPressed: _starBusy ? null : _toggleStar,
-          ),
-        // Show the visibility toggle whenever the local store
-        // considers the viewer to own this route — regardless of
-        // signed-in state. _togglePublic itself handles the
-        // signed-out path (writes local + queues for sync) so the
-        // user surfaces the affordance they expect to see and
-        // ALSO doesn't lose the toggle on a network hiccup.
-        if (widget.isOwner)
-          AppBarAction(
-            icon: Icon(_isPublic ? Icons.public : Icons.public_off),
-            label: _isPublic
-                ? l10n.routeDetailMakePrivate
-                : l10n.routeDetailMakePublic,
-            description: _isPublic
-                ? l10n.routeDetailMakePrivateDescription
-                : l10n.routeDetailMakePublicDescription,
-            onPressed: _publicBusy ? null : _togglePublic,
           ),
         if (_isOwner)
           AppBarAction(
@@ -1303,21 +1270,15 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                       value: formatFixed(_avgRating, 1, activeLocaleTag),
                       unit: '/ 5',
                     )
-                  else if (_displayWaypoints.isNotEmpty)
-                    StatTile.large(
-                      label: l10n.routeDetailStatWaypoints,
-                      value: '${_displayWaypoints.length}',
-                    ),
                 ],
               ),
             ),
 
-            // Inline Visibility row for the route owner — surfaced
-            // here in the body (in addition to the AppBar icon) so
-            // the affordance is impossible to miss. Pre-fix, users
-            // who didn't notice the small globe icon in the AppBar
-            // couldn't figure out how to make their routes public
-            // on mobile.
+            // The page's one visibility control and, under it, its one
+            // save-offline control: a switch that says its state in words. Both
+            // were also icons in the bar, where a globe told nobody how to
+            // make a route public. Shown to the owner signed out too:
+            // _togglePublic writes locally and queues the sync.
             if (widget.isOwner)
               Padding(
                 padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
@@ -1326,7 +1287,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   title: Row(
                     children: [
                       Icon(
-                        _isPublic ? Icons.public : Icons.lock_outline,
+                        visibilityIcon(isPublic: _isPublic),
                         size: 20,
                         color: _isPublic
                             ? Theme.of(context).colorScheme.primary

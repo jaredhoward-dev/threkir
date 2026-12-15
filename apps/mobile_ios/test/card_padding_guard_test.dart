@@ -30,11 +30,6 @@ const _lookAlikesLeft = <String, (int, String)>{
     'the next-event card is a gradient, which ListCard has no slot for '
         '(decisions § 2504)',
   ),
-  'lib/screens/event_detail_screen.dart': (
-    1,
-    'an attendee chip carrying its own attendance toggle, a 48 dp '
-        'button inside the chip',
-  ),
   'lib/screens/live_spectator_screen.dart': (
     1,
     'the broadcast-concluded panel, marked by a status accent on its '
@@ -72,10 +67,6 @@ const _lookAlikesLeft = <String, (int, String)>{
   'lib/widgets/race_banner.dart': (1, 'the race banner on the recorder'),
   'lib/widgets/this_week_strip.dart': (1, 'a day cell in the week strip'),
   'lib/widgets/undo_bar.dart': (1, 'the floating undo bar'),
-  'lib/widgets/upcoming_event_card.dart': (
-    1,
-    'a gradient event card, which ListCard has no slot for',
-  ),
   'lib/widgets/workout_execution_band.dart': (
     1,
     'the translucent band pinned over the recorder',

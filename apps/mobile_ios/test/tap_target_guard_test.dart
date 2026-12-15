@@ -119,9 +119,18 @@ List<String> _sub48DimensionFindings(String span) {
 
 void main() {
   group('anchored pins — the first fixed screens keep their 48dp floors', () {
-    test('routes_screen cloud-sync button', () {
-      _expectMin48After(
-          _read('screens/routes_screen.dart'), 'l10n.routesSyncFromCloud');
+    test('nutrition meal headings and gym "Last time" links', () {
+      for (final (file, anchor) in [
+        ('screens/nutrition_screen.dart', '_openMealDetail(g.slot)'),
+        ('screens/gym_detail_screen.dart', 'Widget_lastTimeHint('),
+      ]) {
+        final src = _read(file);
+        final from = src.indexOf(anchor);
+        expect(from, isNonNegative, reason: '$file: $anchor');
+        expect(src.substring(from, (from + 1600).clamp(0, src.length)),
+            contains('minHeight:kMinInteractiveDimension'),
+            reason: '$file: a line of text that opens a page is a 48 dp target');
+      }
     });
 
     test('route_detail report-review flag button', () {

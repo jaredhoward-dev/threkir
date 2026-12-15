@@ -18,6 +18,7 @@ import '../screen_names.dart';
 import '../widgets/error_state.dart';
 import 'collection_checklist_screen.dart';
 import 'park_courses_screen.dart' show ParkScreen;
+import '../widgets/stale_refresh_banner.dart';
 
 /// Every active park collection with the reader's progress (issue #1586 S5,
 /// decisions § 2901): the mobile twin of web's `/collections`. The
@@ -348,9 +349,10 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     } catch (e) {
       debugPrint('collections: load failed: $e');
       if (!mounted) return;
+      if (_collections.isNotEmpty) showStaleRefreshBanner(context, e);
       setState(() {
         _loading = false;
-        _failed = true;
+        _failed = _collections.isEmpty;
       });
       return;
     }

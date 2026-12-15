@@ -177,17 +177,11 @@ void main() {
       await _drain(tester);
     });
 
-    testWidgets('a route with no line does not headline "0 Waypoints"',
-        (tester) async {
-      await _pumpLoaded(tester, _OwnerApi(waypoints: const []));
+    testWidgets('the headline figures are ones a runner uses, not a count of '
+        'the line\'s points', (tester) async {
+      await _pumpLoaded(tester, _OwnerApi());
       expect(find.text('Distance'), findsOneWidget);
       expect(find.text('Waypoints'), findsNothing);
-      await _drain(tester);
-    });
-
-    testWidgets('a route with a line counts its waypoints', (tester) async {
-      await _pumpLoaded(tester, _OwnerApi());
-      expect(find.text('Waypoints'), findsOneWidget);
       await _drain(tester);
     });
 
@@ -253,14 +247,13 @@ Future<void> _drain(WidgetTester tester) async {
 class _OwnerApi extends ApiClient {
   _OwnerApi({
     this.name = 'Hill Loop',
-    this.waypoints = const [
-      cm.Waypoint(lat: 0, lng: 0),
-      cm.Waypoint(lat: 0, lng: 0.01),
-    ],
   });
 
   final String name;
-  final List<cm.Waypoint> waypoints;
+  final List<cm.Waypoint> waypoints = const [
+    cm.Waypoint(lat: 0, lng: 0),
+    cm.Waypoint(lat: 0, lng: 0.01),
+  ];
 
   @override
   String? get userId => 'owner';

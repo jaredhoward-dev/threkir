@@ -130,8 +130,14 @@ void main() {
       expect('_SectionHeader('.allMatches(source).length, 0,
           reason: '$path: a group heading is ui_kit\'s SectionHeader; a '
               'single card names itself with ChartCardHeader');
-      expect(source.contains('SectionHeader('), isTrue,
-          reason: '$path heads its goals group with SectionHeader');
+      // Today's goals are one card, so the card names itself; Progress's are a
+      // group of cards under a heading.
+      expect(
+          source.contains('SectionHeader(') ||
+              source.contains(RegExp(
+                  r'ChartCardHeader\(\s*title: l10n\.dashboardGoals')),
+          isTrue,
+          reason: '$path names its goals with the shared header');
     }
   });
 

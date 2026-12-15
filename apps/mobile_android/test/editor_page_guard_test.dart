@@ -22,9 +22,9 @@ import 'package:flutter_test/flutter_test.dart';
 
 const _exempt = <String, ({int count, String why})>{
   'lib/screens/club_detail_screen.dart': (
-    count: 2,
-    why: 'Post (the update composer) and Create event are inline actions on '
-        'a detail page, not an editor',
+    count: 1,
+    why: 'Post (the update composer) is an inline action on a detail page, '
+        'not an editor',
   ),
   'lib/screens/collections_screen.dart': (
     count: 1,

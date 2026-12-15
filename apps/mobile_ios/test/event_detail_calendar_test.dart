@@ -118,6 +118,16 @@ Future<void> _ensureSupabase() async {
   _supabaseReady = true;
 }
 
+/// A phone-tall page: the hero holds the RSVP, so what these tests tap lower
+/// down is past the default 600 dp view.
+void _tallTest(String description, WidgetTesterCallback body) =>
+    realtimeWidgetTest(description, (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await body(tester);
+    });
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   setUpAll(_ensureSupabase);
@@ -171,7 +181,7 @@ void main() {
       .scrollUntilVisible(target, 300, scrollable: find.byType(Scrollable).first);
 
   group('EventDetailScreen — add to calendar', () {
-    realtimeWidgetTest('a one-off event offers only the single-date hand-off', (
+    _tallTest('a one-off event offers only the single-date hand-off', (
       tester,
     ) async {
       await pump(tester, _CalendarSocial(startsAt: aheadBy(7)));
@@ -180,7 +190,7 @@ void main() {
       expect(find.byKey(const Key('add-series-to-calendar')), findsNothing);
     });
 
-    realtimeWidgetTest('the hand-off carries the occurrence, not a rule', (
+    _tallTest('the hand-off carries the occurrence, not a rule', (
       tester,
     ) async {
       final start = aheadBy(7);
@@ -206,7 +216,7 @@ void main() {
       expect(args['timeZone'], isNull);
     });
 
-    realtimeWidgetTest('a recurring event also offers the whole series', (
+    _tallTest('a recurring event also offers the whole series', (
       tester,
     ) async {
       final start = aheadBy(7);
@@ -224,7 +234,7 @@ void main() {
       expect(args['timeZone'], 'UTC');
     });
 
-    realtimeWidgetTest(
+    _tallTest(
       'called-off occurrences the rule cannot subtract are disclosed',
       (tester) async {
         final start = aheadBy(7);
@@ -245,7 +255,7 @@ void main() {
       },
     );
 
-    realtimeWidgetTest('nothing called off says nothing about cancellations', (
+    _tallTest('nothing called off says nothing about cancellations', (
       tester,
     ) async {
       await pump(
@@ -259,7 +269,7 @@ void main() {
       );
     });
 
-    realtimeWidgetTest('a past occurrence offers no calendar hand-off', (
+    _tallTest('a past occurrence offers no calendar hand-off', (
       tester,
     ) async {
       await pump(tester, _CalendarSocial(startsAt: aheadBy(-7)));
@@ -267,7 +277,7 @@ void main() {
       expect(find.byKey(const Key('add-to-calendar')), findsNothing);
     });
 
-    realtimeWidgetTest('a called-off occurrence offers no calendar hand-off', (
+    _tallTest('a called-off occurrence offers no calendar hand-off', (
       tester,
     ) async {
       final start = aheadBy(7);
@@ -279,7 +289,7 @@ void main() {
       expect(find.byKey(const Key('add-to-calendar')), findsNothing);
     });
 
-    realtimeWidgetTest('a refused hand-off is surfaced, not swallowed', (
+    _tallTest('a refused hand-off is surfaced, not swallowed', (
       tester,
     ) async {
       nativeAccepts = false;
@@ -294,7 +304,7 @@ void main() {
   // #1374 A11Y-12: the meet-point map was an unnamed button that does what the
   // Directions button under it does, so TalkBack stopped on "button" first.
   group('EventDetailScreen — meet point', () {
-    realtimeWidgetTest('the map is a tap for the eye; Directions is the named control', (
+    _tallTest('the map is a tap for the eye; Directions is the named control', (
       tester,
     ) async {
       dotenv.loadFromString(envString: 'MAPTILER_KEY=test', isOptional: true);

@@ -1108,13 +1108,11 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (ctx, i) {
           if (showCreate && i == 0) {
-            return Align(
-              alignment: Alignment.centerLeft,
-              child: OutlinedButton.icon(
-                onPressed: () => _createEvent(c),
-                icon: const Icon(Icons.add),
-                label: Text(AppLocalizations.of(context).clubDetailCreateEvent),
-              ),
+            return _createButton(
+              key: const Key('club-detail-create-event'),
+              icon: Icons.add,
+              label: AppLocalizations.of(context).clubDetailCreateEvent,
+              onPressed: () => _createEvent(c),
             );
           }
           final e = _upcoming[showCreate ? i - 1 : i];
@@ -1135,6 +1133,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
               );
               _load();
             },
+            chevron: true,
             title: e.row.title,
             badge: e.viewerRsvp == 'going'
                 ? StatusPill(
@@ -1770,14 +1769,11 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         separatorBuilder: (_, __) => const SizedBox(height: 8),
         itemBuilder: (_, index) {
           if (canBuild && index == 0) {
-            return SizedBox(
-              width: double.infinity,
-              child: FilledButton.icon(
-                key: const Key('club-detail-build-route'),
-                onPressed: () => _buildClubRoute(c),
-                icon: const Icon(Icons.add_road),
-                label: Text(AppLocalizations.of(context).clubDetailBuildRoute),
-              ),
+            return _createButton(
+              key: const Key('club-detail-build-route'),
+              icon: Icons.add_road,
+              label: AppLocalizations.of(context).clubDetailBuildRoute,
+              onPressed: () => _buildClubRoute(c),
             );
           }
           final i = index - (canBuild ? 1 : 0);
@@ -1824,6 +1820,24 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
     );
   }
 
+  /// The one way a club tab offers to add something: full width, filled, at
+  /// the head of the list, whichever tab it is.
+  Widget _createButton({
+    required Key key,
+    required IconData icon,
+    required String label,
+    required VoidCallback onPressed,
+  }) =>
+      SizedBox(
+        width: double.infinity,
+        child: FilledButton.icon(
+          key: key,
+          onPressed: onPressed,
+          icon: Icon(icon),
+          label: Text(label),
+        ),
+      );
+
   Widget _buildTemplatesTab(ThemeData theme, ClubView c) {
     final l10n = AppLocalizations.of(context);
     return AsyncView<bool>(
@@ -1856,12 +1870,13 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
         children: [
           for (final t in _templates) ...[
             ListCard.row(
+              margin: EdgeInsets.zero,
               dense: true,
               title: t.name,
               subtitle: (t.notes?.isNotEmpty ?? false) ? t.notes : null,
               subtitleMaxLines: 3,
               actions: [
-                FilledButton(
+                FilledButton.tonal(
                   onPressed: _adoptingPlanId == t.id ? null : () => _adoptTemplate(t),
                   child: Text(l10n.clubDetailAdopt),
                 ),
@@ -1877,11 +1892,12 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             ),
             for (final s in _sessionTemplates) ...[
               ListCard.row(
+                margin: EdgeInsets.zero,
                 dense: true,
                 title: s.title,
                 subtitle: (s.discipline?.isNotEmpty ?? false) ? s.discipline : null,
                 actions: [
-                  FilledButton(
+                  FilledButton.tonal(
                     onPressed: _adoptingSessionId == s.id
                         ? null
                         : () => _adoptSessionTemplate(s),
@@ -1908,6 +1924,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             ),
             for (final g in _gymRoutineTemplates) ...[
               ListCard.row(
+                margin: EdgeInsets.zero,
                 dense: true,
                 title: g.title,
                 badge: _officialGymRoutineIds.contains(g.id)
@@ -1916,7 +1933,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
                 subtitle: l10n.clubDetailRoutineExerciseCount(g.exerciseCount),
                 actions: [
                   if (c.isMember)
-                    FilledButton(
+                    FilledButton.tonal(
                       onPressed: _adoptingRoutineId == g.id
                           ? null
                           : () => _adoptGymRoutineTemplate(g),

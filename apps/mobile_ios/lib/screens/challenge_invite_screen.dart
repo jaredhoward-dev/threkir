@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
-import 'package:ui_kit/ui_kit.dart' show PageHeading, PushedPage;
+import 'package:ui_kit/ui_kit.dart' show PageHeading, DetailPage;
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -215,7 +215,7 @@ class _ChallengeInviteScreenState extends State<ChallengeInviteScreen> {
         ],
       );
     }
-    return PushedPage(
+    return DetailPage(
       title: p?.title ?? l10n.challengeInviteTitle,
       body: body,
     );

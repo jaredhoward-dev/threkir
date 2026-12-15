@@ -59,6 +59,7 @@ import '../widgets/section_scroll_view.dart';
 import '../training_service.dart' show TrainingService;
 import 'club_detail_screen.dart' show ClubDetailScreen;
 import '../screen_names.dart';
+import 'profile_screen.dart';
 
 /// Host-only attendance marking is offered iff the viewer organises the
 /// event's club AND the event is a `class` (instructor_business.md M6).
@@ -1412,7 +1413,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     label: l10n.clubEventMembersOnly,
                     foreground: theme.colorScheme.onSurfaceVariant,
                     fill: theme.colorScheme.surfaceContainerHighest,
-                    icon: Icons.lock,
+                    icon: Icons.lock_outline,
                   ),
               ],
               meta: [
@@ -1428,6 +1429,10 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 if (e.row.meetLabel != null)
                   DetailMeta(icon: Icons.place, text: e.row.meetLabel!),
               ],
+              status: _canRsvp && _currentRsvp(e) == 'waitlisted'
+                  ? _waitlistedStatus(theme, l10n)
+                  : null,
+              cta: _canRsvp ? _rsvpCta(l10n, e) : null,
             ),
             if (_meetPoint case final mp?) ...[
               const SizedBox(height: 10),
@@ -1543,9 +1548,7 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                     ),
                   ],
                 ),
-              )
-            else
-              _buildRsvpRow(theme, e),
+              ),
             if (athletic && _courses.isNotEmpty) ...[
               const SizedBox(height: 16),
               _buildCourses(theme),
@@ -1622,102 +1625,8 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
                 ),
               )
             else
-              Wrap(
-                spacing: 6,
-                runSpacing: 6,
-                children: [
-                  for (final a in _attendees)
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.surfaceContainerHighest,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: theme.dividerColor),
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          IdentityAvatar(
-                              seed: a.userId,
-                              name: _shownName(l10n, a.displayName, a.userId),
-                              imageUrl: a.avatarUrl,
-                              size: 18,
-                              fontSize: 10),
-                          const SizedBox(width: 6),
-                          // Flexible, so a long name ellipsizes inside the
-                          // chip rather than running past the wrap's edge.
-                          Flexible(
-                            child: Text(
-                                _shownName(l10n, a.displayName, a.userId),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.bodySmall),
-                          ),
-                          if (a.status != 'going') ...[
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                l10n.eventAttendeeStatus(a.status),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: theme.textTheme.labelSmall?.copyWith(
-                                  color: theme.colorScheme.onSurfaceVariant,
-                                ),
-                              ),
-                            ),
-                          ],
-                          if (canMarkAttendance) ...[
-                            const SizedBox(width: 6),
-                            IconButton(
-                              constraints: const BoxConstraints(
-                                  minWidth: 48, minHeight: 48),
-                              padding: EdgeInsets.zero,
-                              iconSize: 18,
-                              tooltip: l10n.eventMarkAttended,
-                              color: a.attendance == 'attended'
-                                  ? AppSemanticColors.of(context).success
-                                  : theme.colorScheme.outline,
-                              icon: const Icon(Icons.check_circle_outline),
-                              onPressed: _markingAttendance != null
-                                  ? null
-                                  : () => _markAttendance(
-                                      a.userId, a.attendance, 'attended'),
-                            ),
-                            IconButton(
-                              constraints: const BoxConstraints(
-                                  minWidth: 48, minHeight: 48),
-                              padding: EdgeInsets.zero,
-                              iconSize: 18,
-                              tooltip: l10n.eventMarkNoShow,
-                              color: a.attendance == 'no_show'
-                                  ? theme.colorScheme.error
-                                  : theme.colorScheme.outline,
-                              icon: const Icon(Icons.cancel_outlined),
-                              onPressed: _markingAttendance != null
-                                  ? null
-                                  : () => _markAttendance(
-                                      a.userId, a.attendance, 'no_show'),
-                            ),
-                          ] else if (a.attendance != null) ...[
-                            const SizedBox(width: 4),
-                            Text(
-                              a.attendance == 'attended'
-                                  ? l10n.eventAttendanceAttended
-                                  : l10n.eventAttendanceNoShow,
-                              style: theme.textTheme.labelSmall?.copyWith(
-                                fontWeight: FontWeight.w700,
-                                color: a.attendance == 'attended'
-                                    ? AppSemanticColors.of(context).success
-                                    : theme.colorScheme.error,
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
-                ],
-              ),
+              for (final a in _attendees)
+                _attendeeRow(theme, l10n, a, canMarkAttendance),
             if (athletic) ...[
               const SizedBox(height: 24),
               EventResultsSection(
@@ -2135,6 +2044,72 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     }
   }
 
+  /// One attendee, as a club's member list draws a member: photo, name, what
+  /// they answered, and a tap to their profile.
+  Widget _attendeeRow(ThemeData theme, AppLocalizations l10n, AttendeeView a,
+      bool canMarkAttendance) {
+    final name = _shownName(l10n, a.displayName, a.userId);
+    final attendance = a.attendance;
+    return ListTile(
+      contentPadding: EdgeInsets.zero,
+      onTap: widget.api == null ? null : () => _openProfile(a.userId),
+      leading: IdentityAvatar(
+          seed: a.userId, name: name, imageUrl: a.avatarUrl, size: 40),
+      title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
+      subtitle: attendance != null && !canMarkAttendance
+          ? Text(
+              attendance == 'attended'
+                  ? l10n.eventAttendanceAttended
+                  : l10n.eventAttendanceNoShow,
+              style: theme.textTheme.bodySmall?.copyWith(
+                color: attendance == 'attended'
+                    ? AppSemanticColors.of(context).success
+                    : theme.colorScheme.error,
+              ),
+            )
+          : a.status == 'going'
+              ? null
+              : Text(l10n.eventAttendeeStatus(a.status)),
+      trailing: canMarkAttendance
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                IconButton(
+                  tooltip: l10n.eventMarkAttended,
+                  color: attendance == 'attended'
+                      ? AppSemanticColors.of(context).success
+                      : theme.colorScheme.outline,
+                  icon: const Icon(Icons.check_circle_outline),
+                  onPressed: _markingAttendance != null
+                      ? null
+                      : () =>
+                          _markAttendance(a.userId, attendance, 'attended'),
+                ),
+                IconButton(
+                  tooltip: l10n.eventMarkNoShow,
+                  color: attendance == 'no_show'
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.outline,
+                  icon: const Icon(Icons.cancel_outlined),
+                  onPressed: _markingAttendance != null
+                      ? null
+                      : () => _markAttendance(a.userId, attendance, 'no_show'),
+                ),
+              ],
+            )
+          : null,
+    );
+  }
+
+  void _openProfile(String userId) {
+    final api = widget.api;
+    if (api == null) return;
+    Navigator.of(context).push(MaterialPageRoute<void>(
+      settings: ScreenName.profile.settings,
+      builder: (_) => ProfileScreen(api: api, userId: userId),
+    ));
+  }
+
   /// The event's club, from the hero's parent chip.
   void _openClub() {
     Navigator.of(context).push(MaterialPageRoute<void>(
@@ -2148,65 +2123,72 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     ));
   }
 
-  Widget _buildRsvpRow(ThemeData theme, EventView e) {
-    final active = _activeInstance!;
-    final isNext = active == e.nextInstanceStart;
-    final current = isNext ? e.viewerRsvp : null;
+  /// The viewer's answer for the occurrence on screen; only the next one's is
+  /// known.
+  String? _currentRsvp(EventView e) =>
+      _activeInstance == e.nextInstanceStart ? e.viewerRsvp : null;
 
-    Widget chip(String value, String label) {
-      final selected = current == value;
-      return Padding(
-        padding: const EdgeInsets.only(right: 8),
-        child: selected
-            ? FilledButton(
-                onPressed: _busy ? null : () => _rsvp(value),
-                child: Text(label),
-              )
-            : OutlinedButton(
-                onPressed: _busy ? null : () => _rsvp(value),
-                child: Text(label),
-              ),
-      );
-    }
+  /// Whether the occurrence on screen can be answered: a cancelled one says so
+  /// instead.
+  bool get _canRsvp {
+    final active = _activeInstance;
+    return active != null && !_cancelled.contains(active.toUtc());
+  }
 
-    final l10n = AppLocalizations.of(context);
-    // `enforce_event_capacity` (20261018_001) silently demotes a `going` RSVP
-    // to `waitlisted` when the event is full. Matching that against the three
-    // chips selects none of them, so a waitlisted runner saw exactly what a
-    // runner who never responded sees — surface the real status instead.
-    final waitlisted = current == 'waitlisted';
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+  /// "I'm in", the page's one filled button until it is answered.
+  HeroCta _rsvpCta(AppLocalizations l10n, EventView e) {
+    final current = _currentRsvp(e);
+    return HeroCta(
+      key: const Key('event-rsvp-going'),
+      label: l10n.eventRsvpGoing,
+      icon: current == 'going' ? Icons.check_circle : null,
+      outlined: current != null,
+      // Off rather than spinning: the answer being sent may be Maybe or no.
+      onPressed: _busy ? null : () => _rsvp('going'),
+      secondary: _rsvpOthers(l10n, current),
+    );
+  }
+
+  /// Maybe and no, quieter under it; the one chosen is filled and ticked.
+  Widget _rsvpOthers(AppLocalizations l10n, String? current) {
+    Widget choice(String value, String label) => current == value
+        ? FilledButton.tonalIcon(
+            onPressed: _busy ? null : () => _rsvp(value),
+            icon: const Icon(Icons.check, size: 18),
+            label: Text(label),
+          )
+        : TextButton(
+            onPressed: _busy ? null : () => _rsvp(value),
+            child: Text(label),
+          );
+    return Wrap(
+      alignment: WrapAlignment.center,
+      spacing: AppSpace.sm,
       children: [
-        Wrap(
-          runSpacing: 8,
-          children: [
-            chip('going', l10n.eventRsvpGoing),
-            chip('maybe', l10n.eventRsvpMaybe),
-            chip('declined', l10n.eventRsvpDeclined),
-          ],
-        ),
-        if (waitlisted)
-          Padding(
-            padding: const EdgeInsets.only(top: 8),
-            child: Row(
-              children: [
-                Icon(Icons.hourglass_bottom,
-                    size: 16, color: theme.colorScheme.tertiary),
-                const SizedBox(width: 6),
-                Expanded(
-                  child: Text(
-                    l10n.eventRsvpWaitlisted,
-                    style: theme.textTheme.bodyMedium
-                        ?.copyWith(color: theme.colorScheme.tertiary),
-                  ),
-                ),
-              ],
-            ),
-          ),
+        choice('maybe', l10n.eventRsvpMaybe),
+        choice('declined', l10n.eventRsvpDeclined),
       ],
     );
   }
+
+  /// `enforce_event_capacity` (20261018_001) silently demotes a `going` RSVP
+  /// to `waitlisted` when the event is full. Matching that against the three
+  /// answers selects none of them, so a waitlisted runner saw exactly what a
+  /// runner who never responded sees — surface the real status instead.
+  Widget _waitlistedStatus(ThemeData theme, AppLocalizations l10n) => Row(
+        children: [
+          Icon(Icons.hourglass_bottom,
+              size: 16, color: theme.colorScheme.tertiary),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              l10n.eventRsvpWaitlisted,
+              style: theme.textTheme.bodyMedium
+                  ?.copyWith(color: theme.colorScheme.tertiary),
+            ),
+          ),
+        ],
+      );
 
   /// A course's lines: the frozen copy while the occurrence has one, else
   /// the live course row.
@@ -2805,7 +2787,7 @@ class _AdminUpdateComposerState extends State<_AdminUpdateComposer> {
           ),
           Align(
             alignment: Alignment.centerRight,
-            child: FilledButton(
+            child: FilledButton.tonal(
               onPressed: _busy ? null : _submit,
               child: Text(AppLocalizations.of(context).eventPostUpdate),
             ),

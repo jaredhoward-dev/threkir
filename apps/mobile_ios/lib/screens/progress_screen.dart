@@ -1089,17 +1089,15 @@ class _DashboardWeekLead extends StatelessWidget {
           );
 
     return ListCard(
+      key: const Key('dashboardWeekLeadOpenWeek'),
+      onTap: onOpenWeek,
+      semanticHint: l10n.periodWeeklySummary,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ChartCardHeader(
             title: l10n.dashboardLeadTitle,
-            action: IconButton(
-              key: const Key('dashboardWeekLeadOpenWeek'),
-              tooltip: l10n.periodWeeklySummary,
-              icon: const Icon(Icons.chevron_right),
-              onPressed: onOpenWeek,
-            ),
+            action: Icon(Icons.chevron_right, color: muted),
           ),
           const SizedBox(height: 8),
           if (lead.count == 0)

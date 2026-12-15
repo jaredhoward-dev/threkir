@@ -58,7 +58,7 @@ class Recent5kPlanCard extends StatelessWidget {
           onPressed: onDismiss,
           child: Text(l10n.dashboardRecent5kDismiss),
         ),
-        FilledButton(
+        FilledButton.tonal(
           key: const Key('dashboardRecent5kBuild'),
           onPressed: onBuild,
           child: Text(l10n.dashboardRecent5kCta),

@@ -692,7 +692,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1039 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1040 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1503,7 +1503,7 @@ A group run posted without a club on the phone (issue #1623, decisions § 2982, 
 
 `openEventPath` (`lib/event_nav.dart`), the one place an event link on the phone becomes a screen (issue #1623, decisions § 2982): three declarations, nine tests at run time. `/clubs/<slug>/events/<id>` pushes `EventDetailScreen` with the slug decoded and the route named `event/detail`; `/events/<id>` pushes `GroupRunScreen` named `group_run`; and, declared in a loop over seven paths (another kind's path, an empty or trailing id, a missing leading slash, an extra segment, the empty string), anything else pushes nothing. iOS twin byte-identical.
 
-### `apps/mobile_android/test/upcoming_event_card_test.dart` — 19 tests
+### `apps/mobile_android/test/upcoming_event_card_test.dart` — 18 tests
 
 `UpcomingEventCard` and its opener `openUpcomingEvent`. The opener: a second tap during the club read is dropped; a club it cannot find says so and Retry reads again; and, across the join (issue #1623, decisions § 2982), an event whose club is a host club opens `GroupRunScreen` and a club event opens `EventDetailScreen` on its club's slug. The card: title, RSVP label, the meet label when given and not otherwise, no overflow at 320 dp with a date-only row or a long title and meet label, `onTap` fires and a null one does not crash, the event icon uses `onPrimary` over the primary bubble in light and dark (one declaration, two runs), and the relative-time badge reads Starting now, In N min, In 1 hour, In N hours, Tomorrow and In N days. iOS twin byte-identical.
 

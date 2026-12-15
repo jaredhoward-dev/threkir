@@ -22,13 +22,12 @@ String _window(String path, String anchor, int length) {
 }
 
 void main() {
-  test('the lap flag is drawn in onPrimaryContainer, not primary', () {
-    final w = _window('lib/screens/run_screen.dart', 'runMarkLapA11yHint', 900);
-    final flag = w.indexOf('Icons.flag_outlined');
-    expect(flag, isNonNegative);
-    final icon = w.substring(flag, flag + 160);
-    expect(icon, contains('colorScheme.onPrimaryContainer'));
-    expect(icon, isNot(contains('colorScheme.primary,')));
+  test('the lap button is drawn in onPrimaryContainer, not primary', () {
+    final w = _window('lib/screens/run_screen.dart', 'runMarkLapA11yHint', 500);
+    final at = w.indexOf('fill: theme.colorScheme.primaryContainer');
+    expect(at, isNonNegative);
+    expect(w.substring(at),
+        contains('foreground: theme.colorScheme.onPrimaryContainer'));
   });
 
   test('the superset chip label is onPrimaryContainer type', () {
@@ -48,7 +47,6 @@ void main() {
 
   for (final (path, anchor) in [
     ('lib/screens/club_detail_screen.dart', 'clubDetailNextEvent'),
-    ('lib/widgets/upcoming_event_card.dart', 'upcomingEventBadge'),
   ]) {
     test('$path: the next-event eyebrow and glyphs clear the container', () {
       final w = _window(path, anchor, 1800);

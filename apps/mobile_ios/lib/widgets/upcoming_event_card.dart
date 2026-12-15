@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show AppSpace, DetailMeta, ListCard;
 
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -71,93 +72,25 @@ class UpcomingEventCard extends StatelessWidget {
     final when = event.nextInstanceStart;
     final relative = _relativeFromNow(l10n, when);
 
-    return InkWell(
-      borderRadius: BorderRadius.circular(16),
+    return ListCard.row(
       onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              theme.colorScheme.primaryContainer,
-              theme.colorScheme.surfaceContainerHighest,
-            ],
+      chevron: onTap != null,
+      leading: Icon(Icons.event, color: theme.colorScheme.primary),
+      title: event.row.title,
+      titleMaxLines: 1,
+      subtitle: l10n.upcomingEventBadge(relative),
+      meta: Wrap(
+        spacing: AppSpace.smPlus,
+        runSpacing: AppSpace.xxs,
+        children: [
+          DetailMeta(
+            icon: Icons.schedule,
+            text: fmtEventDate(
+                when, localeToTag(Localizations.localeOf(context))),
           ),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: theme.dividerColor),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.colorScheme.primary,
-              ),
-              child: Icon(Icons.event,
-                  color: theme.colorScheme.onPrimary, size: 24),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.upcomingEventBadge(relative),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onPrimaryContainer,
-                      letterSpacing: 0.7,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    event.row.title,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  Row(
-                    children: [
-                      Icon(Icons.schedule, size: 14,
-                          color: theme.colorScheme.onSurfaceVariant),
-                      const SizedBox(width: 3),
-                      Flexible(
-                        child: Text(
-                          fmtEventDate(when, localeToTag(Localizations.localeOf(context))),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.bodySmall,
-                        ),
-                      ),
-                      if (event.row.meetLabel != null) ...[
-                        const SizedBox(width: 10),
-                        Icon(Icons.place, size: 14,
-                            color: theme.colorScheme.onSurfaceVariant),
-                        const SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            event.row.meetLabel!,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: theme.textTheme.bodySmall,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
+          if (event.row.meetLabel case final label?)
+            DetailMeta(icon: Icons.place, text: label),
+        ],
       ),
     );
   }

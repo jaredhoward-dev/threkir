@@ -581,6 +581,16 @@ Future<void> _pump(WidgetTester tester) {
   );
 }
 
+/// A phone-tall page: the hero holds the RSVP, so what these tests tap lower
+/// down is past the default 600 dp view.
+void _tallTest(String description, WidgetTesterCallback body) =>
+    realtimeWidgetTest(description, (tester) async {
+      tester.view.physicalSize = const Size(800, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await body(tester);
+    });
+
 void main() {
   setUpAll(_ensureSupabase);
 
@@ -603,7 +613,7 @@ void main() {
   });
 
   group('EventDetailScreen — initial render', () {
-    realtimeWidgetTest('first frame shows a skeleton of the detail page', (
+    _tallTest('first frame shows a skeleton of the detail page', (
       tester,
     ) async {
       // Reason: while _loading is true the screen holds the layout it will
@@ -613,7 +623,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     });
 
-    realtimeWidgetTest('the loading frame already carries the app bar',
+    _tallTest('the loading frame already carries the app bar',
         (tester) async {
       // Back is reachable while the fetch is in flight, and the bar does not
       // pop in when the content lands.
@@ -645,7 +655,7 @@ void main() {
       return social;
     }
 
-    realtimeWidgetTest(
+    _tallTest(
       'a cancelled occurrence says so and withholds the RSVP row',
       (tester) async {
         // event_exceptions was never read on mobile, so a cancelled occurrence
@@ -658,7 +668,7 @@ void main() {
       },
     );
 
-    realtimeWidgetTest('a live occurrence keeps the RSVP row', (tester) async {
+    _tallTest('a live occurrence keeps the RSVP row', (tester) async {
       await pumpWith(tester, const {});
       expect(find.text('This event was cancelled.'), findsNothing);
       expect(find.text("I'm in"), findsOneWidget);
@@ -682,7 +692,7 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    realtimeWidgetTest('a demoted RSVP reads as waitlisted, not as no answer', (
+    _tallTest('a demoted RSVP reads as waitlisted, not as no answer', (
       tester,
     ) async {
       // enforce_event_capacity silently rewrites a full event's `going` to
@@ -692,21 +702,21 @@ void main() {
       expect(find.text('Waitlisted'), findsOneWidget);
     });
 
-    realtimeWidgetTest('an ordinary RSVP shows no waitlist line', (
+    _tallTest('an ordinary RSVP shows no waitlist line', (
       tester,
     ) async {
       await pumpWith(tester, 'going');
       expect(find.text('Waitlisted'), findsNothing);
     });
 
-    realtimeWidgetTest('no RSVP shows no waitlist line', (tester) async {
+    _tallTest('no RSVP shows no waitlist line', (tester) async {
       await pumpWith(tester, null);
       expect(find.text('Waitlisted'), findsNothing);
     });
   });
 
   group('EventDetailScreen — RSVP failure', () {
-    realtimeWidgetTest(
+    _tallTest(
       'a failed RSVP surfaces a banner instead of silently reverting',
       (tester) async {
         final social = _RsvpFailSocial();
@@ -725,7 +735,7 @@ void main() {
         await tester.pump();
         await tester.pump(const Duration(milliseconds: 50));
 
-        final going = find.widgetWithText(OutlinedButton, "I'm in");
+        final going = find.widgetWithText(FilledButton, "I'm in");
         expect(going, findsOneWidget);
         await tester.tap(going);
         await tester.pump();
@@ -756,12 +766,12 @@ void main() {
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      await tester.tap(find.widgetWithText(OutlinedButton, "I'm in"));
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
     }
 
-    realtimeWidgetTest('offline names the cause and Retry writes again',
+    _tallTest('offline names the cause and Retry writes again',
         (tester) async {
       final l10n = lookupAppLocalizations(const Locale('en'));
       final social = _RsvpFailSocial(const SocketException('offline'));
@@ -775,7 +785,7 @@ void main() {
       await tester.pump(const Duration(seconds: 7));
     });
 
-    realtimeWidgetTest('signed out names the cause and offers no Retry',
+    _tallTest('signed out names the cause and offers no Retry',
         (tester) async {
       final l10n = lookupAppLocalizations(const Locale('en'));
       final social = _RsvpFailSocial(Exception('Not authenticated'));
@@ -798,7 +808,7 @@ void main() {
       );
     }
 
-    realtimeWidgetTest('shows the CLASS eyebrow and the free-text discipline', (
+    _tallTest('shows the CLASS eyebrow and the free-text discipline', (
       tester,
     ) async {
       await pumpLabel(tester, 'Vinyasa Yoga');
@@ -806,7 +816,7 @@ void main() {
       expect(find.text('Vinyasa Yoga'), findsOneWidget);
     });
 
-    realtimeWidgetTest('renders no athletic affordances', (tester) async {
+    _tallTest('renders no athletic affordances', (tester) async {
       await pumpLabel(tester, 'Pilates');
       // A class label is attendance-only: no distance / target-pace metric,
       // no results leaderboard, no Submit-my-time button.
@@ -815,7 +825,7 @@ void main() {
       expect(find.byType(EventResultsSection), findsNothing);
     });
 
-    realtimeWidgetTest(
+    _tallTest(
       'a long discipline is bounded + ellipsised (no overflow)',
       (tester) async {
         const longDiscipline =
@@ -856,13 +866,13 @@ void main() {
   }
 
   group('EventDetailScreen — RSVP success', () {
-    realtimeWidgetTest(
+    _tallTest(
       'a successful RSVP calls rsvpEvent once + shows no banner',
       (tester) async {
         final social = _EventSocial(club: _club('member'));
         await pumpEvent(tester, social);
 
-        final going = find.widgetWithText(OutlinedButton, "I'm in");
+        final going = find.widgetWithText(FilledButton, "I'm in");
         expect(going, findsOneWidget);
         await tester.tap(going);
         await tester.pump();
@@ -876,7 +886,7 @@ void main() {
   });
 
   group('EventDetailScreen — attendee rendering', () {
-    realtimeWidgetTest('attendee names render in the attendees section', (
+    _tallTest('attendee names render in the attendees section', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -892,7 +902,7 @@ void main() {
       expect(find.byType(IdentityAvatar), findsNWidgets(2));
     });
 
-    realtimeWidgetTest('an event with no RSVPs shows the no-RSVPs hint', (
+    _tallTest('an event with no RSVPs shows the no-RSVPs hint', (
       tester,
     ) async {
       final social = _EventSocial(club: _club('member'), attendees: const []);
@@ -903,7 +913,7 @@ void main() {
   });
 
   group('EventDetailScreen — Race control permission gating', () {
-    realtimeWidgetTest(
+    _tallTest(
       'a race director sees the Race control panel on an athletic event',
       (tester) async {
         final social = _EventSocial(club: _club('owner'), category: 'run');
@@ -913,7 +923,7 @@ void main() {
       },
     );
 
-    realtimeWidgetTest('a plain member does NOT see the Race control panel', (
+    _tallTest('a plain member does NOT see the Race control panel', (
       tester,
     ) async {
       final social = _EventSocial(club: _club('member'), category: 'run');
@@ -921,7 +931,7 @@ void main() {
       expect(find.text('Not armed'), findsNothing);
     });
 
-    realtimeWidgetTest('a running race offers End and no Cancel, as on web', (
+    _tallTest('a running race offers End and no Cancel, as on web', (
       tester,
     ) async {
       // The server refuses running -> cancelled, so a Cancel here could
@@ -933,7 +943,7 @@ void main() {
       expect(find.text('Cancel'), findsNothing);
     });
 
-    realtimeWidgetTest('an armed race offers GO and Cancel', (
+    _tallTest('an armed race offers GO and Cancel', (
       tester,
     ) async {
       final social = _EventSocial(club: _club('owner'), raceStatus: 'armed');
@@ -944,7 +954,7 @@ void main() {
       expect(find.text('Cancel'), findsOneWidget);
     });
 
-    realtimeWidgetTest('a scheduled race offers Delay and Cancel, never GO (#1306)', (
+    _tallTest('a scheduled race offers Delay and Cancel, never GO (#1306)', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -970,7 +980,7 @@ void main() {
       expect(social.delayCalls, 1);
     });
 
-    realtimeWidgetTest('an open self-timed window offers Extend and End, and a runner Join and attempt', (
+    _tallTest('an open self-timed window offers Extend and End, and a runner Join and attempt', (
       tester,
     ) async {
       final director = _EventSocial(
@@ -984,7 +994,7 @@ void main() {
       expect(find.byKey(const ValueKey('race-mode-live')), findsOneWidget);
     });
 
-    realtimeWidgetTest('a member not going sees Join and attempt on an open self-timed race', (
+    _tallTest('a member not going sees Join and attempt on an open self-timed race', (
       tester,
     ) async {
       final runner = _EventSocial(
@@ -999,7 +1009,7 @@ void main() {
       expect(find.byKey(const ValueKey('race-mode-control')), findsNothing);
     });
 
-    realtimeWidgetTest('End states how many racers it will mark DNF', (
+    _tallTest('End states how many racers it will mark DNF', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1022,7 +1032,7 @@ void main() {
       );
     });
 
-    realtimeWidgetTest('End with no count to state keeps the plain body', (
+    _tallTest('End with no count to state keeps the plain body', (
       tester,
     ) async {
       final social = _EventSocial(club: _club('owner'), raceStatus: 'running');
@@ -1040,7 +1050,7 @@ void main() {
       );
     });
 
-    realtimeWidgetTest('a class event hides Race control even for an organiser', (
+    _tallTest('a class event hides Race control even for an organiser', (
       tester,
     ) async {
       // A class is attendance-only — no athletic affordances regardless of role.
@@ -1195,7 +1205,7 @@ void main() {
   });
 
   group('Submit-time sheet — recent-runs load failure', () {
-    realtimeWidgetTest(
+    _tallTest(
       'a fetchRecentRuns failure shows the error + retry, not a stuck spinner',
       (tester) async {
         final social = _RecentRunsFailSocial(club: _club('member'));
@@ -1225,7 +1235,7 @@ void main() {
   });
 
   group('EventDetailScreen — result submit failure retry (issue #666 U8)', () {
-    realtimeWidgetTest(
+    _tallTest(
       'a failed submit shows a Retry banner that re-sends the picked '
       'result without re-opening the sheet',
       (tester) async {
@@ -1273,9 +1283,9 @@ void main() {
   });
 
   group('EventDetailScreen — narrow-width overflow (issue #666 V7)', () {
-    realtimeWidgetTest(
-      'renders at a narrow width with the RSVP buttons in a Wrap so '
-      'long localized labels flow to a second line instead of striping',
+    _tallTest(
+      'at a narrow width "I\'m in" is one full-width button, with Maybe and '
+      'no under it in a Wrap that can flow to a second line',
       (tester) async {
         // 400, not 320: below ~400 the EventPhotos add-photo row (a separate
         // widget file outside this fix's scope) still overflows under the
@@ -1298,13 +1308,22 @@ void main() {
         );
         await tester.pumpAndSettle();
 
+        expect(tester.takeException(), isNull);
         expect(
-          find.ancestor(
-            of: find.widgetWithText(OutlinedButton, "I'm in"),
-            matching: find.byType(Wrap),
-          ),
-          findsWidgets,
-        );
+            tester
+                .getSize(find.widgetWithText(FilledButton, "I'm in"))
+                .width,
+            greaterThan(340));
+        for (final label in ['Maybe', "Can't make it"]) {
+          expect(
+            find.ancestor(
+              of: find.widgetWithText(TextButton, label),
+              matching: find.byType(Wrap),
+            ),
+            findsWidgets,
+            reason: label,
+          );
+        }
       },
     );
   });
@@ -1459,7 +1478,7 @@ void main() {
   });
 
   group('EventDetailScreen — the event metrics row', () {
-    realtimeWidgetTest('distance and target pace follow the unit pref', (
+    _tallTest('distance and target pace follow the unit pref', (
       tester,
     ) async {
       // The target-pace metric read through a second, km-hardcoded fmtPace
@@ -1542,7 +1561,7 @@ void main() {
       finishGate: lineFinish,
     );
 
-    realtimeWidgetTest('a course with lines shows its course map (#1305)', (
+    _tallTest('a course with lines shows its course map (#1305)', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1556,7 +1575,7 @@ void main() {
       expect(find.byKey(const ValueKey('course-gate-finish')), findsOneWidget);
     });
 
-    realtimeWidgetTest('the course map reads the frozen copy once armed', (
+    _tallTest('the course map reads the frozen copy once armed', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1574,7 +1593,7 @@ void main() {
       expect(find.byKey(const ValueKey('course-gate-finish')), findsOneWidget);
     });
 
-    realtimeWidgetTest('Arm warns about a hand-finish course; Cancel arms nothing', (
+    _tallTest('Arm warns about a hand-finish course; Cancel arms nothing', (
       tester,
     ) async {
       final social = _EventSocial(club: _club('owner'), courses: const [fiveK]);
@@ -1591,7 +1610,7 @@ void main() {
       expect(social.armCalls, 0);
     });
 
-    realtimeWidgetTest('Arm anyway arms through a warning', (tester) async {
+    _tallTest('Arm anyway arms through a warning', (tester) async {
       final social = _EventSocial(club: _club('owner'), courses: const [fiveK]);
       await pumpCourses(tester, social);
       await tester.ensureVisible(find.text('Arm race'));
@@ -1604,7 +1623,7 @@ void main() {
       expect(social.armCalls, 1);
     });
 
-    realtimeWidgetTest('a course with a finish point arms with no dialog', (
+    _tallTest('a course with a finish point arms with no dialog', (
       tester,
     ) async {
       final social = _EventSocial(club: _club('owner'), courses: const [lined]);
@@ -1621,7 +1640,7 @@ void main() {
       expect(social.armCalls, 1);
     });
 
-    realtimeWidgetTest('the courses are listed under the RSVP row', (
+    _tallTest('the courses are listed under the RSVP row', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1634,7 +1653,7 @@ void main() {
       expect(find.text('10K out-and-back'), findsOneWidget);
     });
 
-    realtimeWidgetTest('a single-course race RSVPs onto it with no picker', (
+    _tallTest('a single-course race RSVPs onto it with no picker', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1643,7 +1662,7 @@ void main() {
       );
       await pumpCourses(tester, social);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, "I'm in"));
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -1652,7 +1671,7 @@ void main() {
       expect(social.lastRsvpCourseId, 'c-5k');
     });
 
-    realtimeWidgetTest('a multi-course race asks which course on Going', (
+    _tallTest('a multi-course race asks which course on Going', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1661,7 +1680,7 @@ void main() {
       );
       await pumpCourses(tester, social);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, "I'm in"));
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text('Pick your course'), findsOneWidget);
@@ -1676,7 +1695,7 @@ void main() {
       expect(social.lastRsvpCourseId, 'c-10k');
     });
 
-    realtimeWidgetTest('dismissing the course picker writes no RSVP', (
+    _tallTest('dismissing the course picker writes no RSVP', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1685,7 +1704,7 @@ void main() {
       );
       await pumpCourses(tester, social);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, "I'm in"));
+      await tester.tap(find.widgetWithText(FilledButton, "I'm in"));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tapAt(const Offset(5, 5));
@@ -1696,7 +1715,7 @@ void main() {
       expect(social.rsvpCalls, 0);
     });
 
-    realtimeWidgetTest('Maybe on a multi-course race needs no course', (
+    _tallTest('Maybe on a multi-course race needs no course', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1705,7 +1724,7 @@ void main() {
       );
       await pumpCourses(tester, social);
 
-      await tester.tap(find.widgetWithText(OutlinedButton, 'Maybe'));
+      await tester.tap(find.widgetWithText(TextButton, 'Maybe'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -1713,7 +1732,7 @@ void main() {
       expect(social.lastRsvpCourseId, isNull);
     });
 
-    realtimeWidgetTest('a going racer sees their course and can change it', (
+    _tallTest('a going racer sees their course and can change it', (
       tester,
     ) async {
       final social = _EventSocial(
@@ -1782,7 +1801,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
     }
 
-    realtimeWidgetTest('an attendee sees the routine with its set counts', (
+    _tallTest('an attendee sees the routine with its set counts', (
       tester,
     ) async {
       final social = _ClassRoutineSocial(
@@ -1808,7 +1827,7 @@ void main() {
       expect(find.byKey(const Key('class-routine-attach')), findsNothing);
     });
 
-    realtimeWidgetTest('a viewer who cannot read the routine sees no card', (
+    _tallTest('a viewer who cannot read the routine sees no card', (
       tester,
     ) async {
       final social = _ClassRoutineSocial(
@@ -1821,7 +1840,7 @@ void main() {
       expect(find.text('Class routine'), findsNothing);
     });
 
-    realtimeWidgetTest('the organiser changes the routine after creation', (
+    _tallTest('the organiser changes the routine after creation', (
       tester,
     ) async {
       final social = _ClassRoutineSocial(
@@ -1847,7 +1866,7 @@ void main() {
       expect(find.text('Class routine updated.'), findsOneWidget);
     });
 
-    realtimeWidgetTest('the organiser clears the routine', (tester) async {
+    _tallTest('the organiser clears the routine', (tester) async {
       final social = _ClassRoutineSocial(
         club: _club('event_organiser'),
         gymRoutineId: 'r-lower',
@@ -1871,7 +1890,7 @@ void main() {
       expect(find.byKey(const Key('class-routine-attach')), findsOneWidget);
     });
 
-    realtimeWidgetTest(
+    _tallTest(
       'attaching a routine to a class with a session plan says it replaces it',
       (tester) async {
         final social = _ClassRoutineSocial(
@@ -1894,7 +1913,7 @@ void main() {
       },
     );
 
-    realtimeWidgetTest('a failed write says so and keeps the routine', (
+    _tallTest('a failed write says so and keeps the routine', (
       tester,
     ) async {
       final social = _ClassRoutineSocial(
@@ -1980,7 +1999,7 @@ void main() {
       matching: find.text(text),
     );
 
-    realtimeWidgetTest('an attendee sees the sequence with its cues', (
+    _tallTest('an attendee sees the sequence with its cues', (
       tester,
     ) async {
       final social = _ClassRoutineSocial(
@@ -2003,7 +2022,7 @@ void main() {
       expect(find.byKey(const Key('session-sequence-attach')), findsNothing);
     });
 
-    realtimeWidgetTest('a viewer who cannot read the plan sees no card', (
+    _tallTest('a viewer who cannot read the plan sees no card', (
       tester,
     ) async {
       final social = _ClassRoutineSocial(
@@ -2016,7 +2035,7 @@ void main() {
       expect(find.text('Session sequence'), findsNothing);
     });
 
-    realtimeWidgetTest('the organiser changes the plan after creation', (
+    _tallTest('the organiser changes the plan after creation', (
       tester,
     ) async {
       final social = _ClassRoutineSocial(
@@ -2045,7 +2064,7 @@ void main() {
       expect(find.text('Session plan updated.'), findsOneWidget);
     });
 
-    realtimeWidgetTest('the organiser clears the plan', (tester) async {
+    _tallTest('the organiser clears the plan', (tester) async {
       final social = _ClassRoutineSocial(
         club: _club('event_organiser'),
         sessionPlanId: 'plan-flow',
@@ -2070,7 +2089,7 @@ void main() {
       expect(find.byKey(const Key('session-sequence-attach')), findsOneWidget);
     });
 
-    realtimeWidgetTest(
+    _tallTest(
       'attaching a plan to a class with a routine says it replaces it',
       (tester) async {
         final social = _ClassRoutineSocial(
@@ -2101,7 +2120,7 @@ void main() {
       },
     );
 
-    realtimeWidgetTest('a failed write says so and keeps the plan', (
+    _tallTest('a failed write says so and keeps the plan', (
       tester,
     ) async {
       final social = _ClassRoutineSocial(

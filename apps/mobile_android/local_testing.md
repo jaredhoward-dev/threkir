@@ -383,7 +383,7 @@ See [run_recording.md](../../docs/features/run_recording.md) for the architectur
 ### Routes
 
 - **Import GPX/KML** files via the Import button on the Routes tab
-- **Sync from cloud** — pulls routes you created in the web app (when signed in)
+- **Pull down on the list** — pulls routes you created in the web app (when signed in)
 - **Local storage** — routes saved on the phone, available offline
 - **Route detail** — tap a route to see its map preview and stats
 - **Use during a run** — select a route on the run screen before pressing start
