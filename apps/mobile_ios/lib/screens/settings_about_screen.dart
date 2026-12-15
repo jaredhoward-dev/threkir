@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:in_app_update/in_app_update.dart';
 import 'package:package_info_plus/package_info_plus.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show ListRow, PageHeader, PushedPage, SectionHeader;
+    show ListRow, PageHeader, PushedPage, SettingsList, SettingsSection;
 
 import '../l10n/gen/app_localizations.dart';
 import '../legal_links.dart';
@@ -127,51 +127,56 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
     return PushedPage(
       title: l10n.aboutTitle,
       body: SafeArea(
-        child: ListView(
-          children: [
-            PageHeader(title: l10n.aboutTitle),
-            ListTile(
-              leading: const Icon(Icons.info_outline),
-              title: Text(l10n.aboutVersion),
-              subtitle: FutureBuilder<String>(
-                future: _version,
-                builder: (context, snapshot) => Text(snapshot.data ?? ''),
+        child: FutureBuilder<String>(
+          future: _version,
+          builder: (context, version) => SettingsList(
+            header: [PageHeader(title: l10n.aboutTitle)],
+            sections: [
+              SettingsSection(
+                rows: [
+                  ListTile(
+                    leading: const Icon(Icons.info_outline),
+                    title: Text(l10n.aboutVersion),
+                    subtitle: Text(version.data ?? ''),
+                  ),
+                  _updateRow(theme, l10n),
+                  // Opens the store page itself, never a "do you like Threkir?"
+                  // question first: App Review allows only the system prompt to
+                  // ask, and this row is the runner's own choice (decisions
+                  // § 2685).
+                  ListRow.nav(
+                    key: const Key('rate-app'),
+                    icon: Icons.star_outline,
+                    title: l10n.aboutRateApp,
+                    subtitle: l10n.aboutRateAppSubtitle,
+                    external: true,
+                    onTap: _rate,
+                  ),
+                  ListRow.nav(
+                    icon: Icons.description,
+                    title: l10n.licensesOpenSource,
+                    subtitle: l10n.licensesOpenSourceSubtitle,
+                    onTap: () => showLicensePage(context: context),
+                  ),
+                ],
               ),
-            ),
-            _updateRow(theme, l10n),
-            // Opens the store page itself, never a "do you like Threkir?"
-            // question first: App Review allows only the system prompt to
-            // ask, and this row is the runner's own choice (decisions § 2685).
-            ListRow.nav(
-              key: const Key('rate-app'),
-              icon: Icons.star_outline,
-              title: l10n.aboutRateApp,
-              subtitle: l10n.aboutRateAppSubtitle,
-              external: true,
-              onTap: _rate,
-            ),
-            ListTile(
-              leading: const Icon(Icons.description),
-              title: Text(l10n.licensesOpenSource),
-              subtitle: Text(l10n.licensesOpenSourceSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => showLicensePage(context: context),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 20, 16, 4),
-              child: SectionHeader(label: l10n.aboutLegalSection),
-            ),
-            // Same four documents web links from its settings nav footer.
-            // Signed-in users had no route to any of them on mobile — the
-            // only links lived on the pre-account sign-up screen.
-            for (final doc in LegalDoc.values)
-              ListTile(
-                leading: const Icon(Icons.gavel_outlined),
-                title: Text(legalDocLabel(l10n, doc)),
-                trailing: const Icon(Icons.open_in_new, size: 18),
-                onTap: () => openLegalDoc(context, doc),
+              // Same four documents web links from its settings nav footer.
+              // Signed-in users had no route to any of them on mobile — the
+              // only links lived on the pre-account sign-up screen.
+              SettingsSection(
+                label: l10n.aboutLegalSection,
+                rows: [
+                  for (final doc in LegalDoc.values)
+                    ListRow.nav(
+                      icon: Icons.gavel_outlined,
+                      title: legalDocLabel(l10n, doc),
+                      external: true,
+                      onTap: () => openLegalDoc(context, doc),
+                    ),
+                ],
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );
@@ -180,28 +185,19 @@ class _SettingsAboutScreenState extends State<SettingsAboutScreen> {
   Widget _updateRow(ThemeData theme, AppLocalizations l10n) {
     switch (_status) {
       case AppUpdateStatus.idle:
-        return ListTile(
+        return ListRow.action(
           key: const Key('update-check'),
-          leading: const Icon(Icons.system_update),
-          title: Text(l10n.aboutCheckForUpdates),
-          trailing: const Icon(Icons.chevron_right),
+          icon: Icons.system_update,
+          title: l10n.aboutCheckForUpdates,
           onTap: _checkForUpdate,
         );
       case AppUpdateStatus.checking:
-        return ListTile(
+        return ListRow.action(
           key: const Key('update-checking'),
-          leading: const SizedBox(
-            width: 24,
-            height: 24,
-            child: Center(
-              child: SizedBox(
-                width: 18,
-                height: 18,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          ),
-          title: Text(l10n.aboutCheckingUpdate),
+          icon: Icons.system_update,
+          title: l10n.aboutCheckingUpdate,
+          busy: true,
+          onTap: null,
         );
       case AppUpdateStatus.available:
         return ListTile(

@@ -7,8 +7,10 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppSpace,
         FieldColumn,
+        ListRow,
         ListSkeleton,
         PageHeader,
+        PageState,
         PushedPage,
         SectionHeader;
 
@@ -473,21 +475,21 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
     final scaffold = PushedPage(
       title: l10n.bodyMetricsTitle,
       body: _loading
-          ? ListSkeleton(
+          ? PageState(title: l10n.bodyMetricsTitle, child: ListSkeleton(
               label: l10n.commonLoading,
               rows: 5,
               rowHeight: 56,
               hasLeading: false,
-            )
+            ))
           : _loadFailed
-          ? AppErrorState(message: l10n.bodyMetricsLoadError, onRetry: _retryLoad)
+          ? PageState(title: l10n.bodyMetricsTitle, child: AppErrorState(message: l10n.bodyMetricsLoadError, onRetry: _retryLoad))
           : ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(bottom: 8),
               children: [
                 PageHeader(title: l10n.bodyMetricsTitle),
-                SwitchListTile(
-                  title: Text(l10n.bodyMetricsConsentTitle),
-                  subtitle: Text(l10n.bodyMetricsConsentSubtitle),
+                ListRow.toggle(
+                  title: l10n.bodyMetricsConsentTitle,
+                  subtitle: l10n.bodyMetricsConsentSubtitle,
                   value: _consent,
                   onChanged: (v) => setState(() => _consent = v),
                 ),
@@ -614,16 +616,14 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
                           ),
                   ),
                 ),
-                ListTile(
-                  title: Text(l10n.bodyMetricsActivityLevel),
-                  subtitle: Text(activityLevelLabel(l10n, _activity)),
-                  trailing: const Icon(Icons.chevron_right),
+                ListRow.value(
+                  title: l10n.bodyMetricsActivityLevel,
+                  value: activityLevelLabel(l10n, _activity),
                   onTap: _pickActivity,
                 ),
-                ListTile(
-                  title: Text(l10n.bodyMetricsGoal),
-                  subtitle: Text(weightGoalLabel(l10n, _goal)),
-                  trailing: const Icon(Icons.chevron_right),
+                ListRow.value(
+                  title: l10n.bodyMetricsGoal,
+                  value: weightGoalLabel(l10n, _goal),
                   onTap: _pickGoal,
                 ),
                 Padding(

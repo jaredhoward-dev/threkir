@@ -7,7 +7,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_web_auth_2/flutter_web_auth_2.dart';
 import 'package:permission_handler/permission_handler.dart';
-import 'package:ui_kit/ui_kit.dart' show AppBarAction, AppMenuButton, PageHeader, PushedPage, SheetScaffold;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppBarAction,
+        AppMenuButton,
+        ListRow,
+        PageHeader,
+        PushedPage,
+        SettingsList,
+        SettingsSection,
+        SheetScaffold;
 import 'package:url_launcher/url_launcher.dart';
 
 import '../fitness_surface_requests.dart';
@@ -24,6 +33,7 @@ import '../race_service.dart';
 import '../settings_sync.dart';
 import '../share_sheet.dart';
 import '../strava.dart';
+import '../widgets/confirm_destructive.dart';
 import '../widgets/help_button.dart';
 import '../widgets/info_tip.dart';
 import '../widgets/top_banner.dart';
@@ -322,24 +332,12 @@ class _SettingsIntegrationsScreenState
     final l10n = AppLocalizations.of(context);
     final api = widget.apiClient;
     if (api == null) return;
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.integrationsStravaDisconnectTitle),
-            content: Text(l10n.integrationsStravaDisconnectBody),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.integrationsCancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l10n.integrationsDisconnect),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.integrationsStravaDisconnectTitle,
+      body: l10n.integrationsStravaDisconnectBody,
+      confirmLabel: l10n.integrationsDisconnect,
+    );
     if (!ok) return;
     if (!mounted) return;
     setState(() => _stravaBusy = true);
@@ -532,9 +530,10 @@ class _SettingsIntegrationsScreenState
       title: l10n.integrationsTitle,
       pinned: const [HelpButton(routes: ['/settings/integrations'])],
       body: SafeArea(
-        child: ListView(
-          children: [
-            PageHeader(title: l10n.integrationsTitle),
+        child: SettingsList(
+          header: [PageHeader(title: l10n.integrationsTitle)],
+          sections: [
+            SettingsSection(label: l10n.integrationsSectionServices, rows: [
             if (signedIn) ...[
               // Only what this deployment can honour. A tile whose gate has not
               // answered, or has answered no, is not drawn — except while a
@@ -546,21 +545,19 @@ class _SettingsIntegrationsScreenState
                 [for (final i in _integrations) i.provider],
               ))
                 if (gated.spec.provider == 'strava') _buildStravaTile(),
-              ListTile(
+              ListRow.nav(
                 key: const ValueKey('integrations-parkrun-barcode'),
-                leading: const Icon(Icons.badge_outlined),
-                title: Text(l10n.parkrunBarcodeTitle),
-                subtitle: Text(l10n.parkrunBarcodeTileSubtitle),
-                trailing: const Icon(Icons.chevron_right),
+                icon: Icons.badge_outlined,
+                title: l10n.parkrunBarcodeTitle,
+                subtitle: l10n.parkrunBarcodeTileSubtitle,
                 onTap: _openParkrunBarcode,
               ),
               if (widget.apiClient case final api?)
-                ListTile(
+                ListRow.nav(
                   key: const ValueKey('integrations-plan-calendar-feed'),
-                  leading: const Icon(Icons.calendar_month),
-                  title: Text(l10n.planCalendarFeedTitle),
-                  subtitle: Text(l10n.planCalendarFeedTileSubtitle),
-                  trailing: const Icon(Icons.chevron_right),
+                  icon: Icons.calendar_month,
+                  title: l10n.planCalendarFeedTitle,
+                  subtitle: l10n.planCalendarFeedTileSubtitle,
                   onTap: () => Navigator.of(context).push(
                     MaterialPageRoute<void>(
                       settings: ScreenName.planCalendarFeed.settings,
@@ -608,36 +605,33 @@ class _SettingsIntegrationsScreenState
                 title: Text(l10n.integrationsSignInTitle),
                 subtitle: Text(l10n.integrationsSignInSubtitle),
               ),
-            const Divider(),
-            HeartRateMonitorTile(heartRate: widget.heartRate),
-            const Divider(),
-            TreadmillTile(treadmill: widget.treadmill),
-            const Divider(),
-            ListTile(
-              leading: const Icon(Icons.watch_outlined),
-              title: Text(l10n.watchLiveTitle),
-              subtitle: Text(l10n.watchLiveTileSubtitle),
-              trailing: const Icon(Icons.chevron_right),
-              onTap: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  settings: ScreenName.watchLive.settings,
-                  builder: (_) => WatchLiveScreen(
-                    apiClient: widget.apiClient,
-                    settingsSync: widget.settingsSync,
+            ]),
+            SettingsSection(label: l10n.integrationsSectionSensors, rows: [
+              HeartRateMonitorTile(heartRate: widget.heartRate),
+              TreadmillTile(treadmill: widget.treadmill),
+              ListRow.nav(
+                icon: Icons.watch_outlined,
+                title: l10n.watchLiveTitle,
+                subtitle: l10n.watchLiveTileSubtitle,
+                onTap: () => Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    settings: ScreenName.watchLive.settings,
+                    builder: (_) => WatchLiveScreen(
+                      apiClient: widget.apiClient,
+                      settingsSync: widget.settingsSync,
+                    ),
                   ),
                 ),
               ),
-            ),
-            if (Platform.isAndroid) ...[
-              const Divider(),
-              SwitchListTile(
-                secondary: const Icon(Icons.health_and_safety),
-                title: Text(l10n.integrationsHealthConnectTitle),
-                subtitle: Text(l10n.integrationsHealthConnectSubtitle),
-                value: widget.preferences.writeToHealthConnect,
-                onChanged: _toggleHealthConnectWrite,
-              ),
-            ],
+              if (Platform.isAndroid)
+                ListRow.toggle(
+                  icon: Icons.health_and_safety,
+                  title: l10n.integrationsHealthConnectTitle,
+                  subtitle: l10n.integrationsHealthConnectSubtitle,
+                  value: widget.preferences.writeToHealthConnect,
+                  onChanged: _toggleHealthConnectWrite,
+                ),
+            ]),
           ],
         ),
       ),
@@ -719,24 +713,12 @@ class _HeartRateMonitorTileState extends State<HeartRateMonitorTile> {
 
   Future<void> _forget() async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.integrationsHrTitle),
-            content: Text(l10n.integrationsHrForgetConfirm),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.integrationsCancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l10n.integrationsHrForget),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.integrationsHrTitle,
+      body: l10n.integrationsHrForgetConfirm,
+      confirmLabel: l10n.integrationsHrForget,
+    );
     if (!ok) return;
     await widget.heartRate.forget();
     await _refresh();
@@ -746,23 +728,21 @@ class _HeartRateMonitorTileState extends State<HeartRateMonitorTile> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final paired = _pairedName;
-    return ListTile(
-      leading: const Icon(Icons.favorite_border),
-      title: Text(l10n.integrationsHrTitle),
-      subtitle: Text(
-        _loading
+    return ListRow.action(
+      icon: Icons.favorite_border,
+      title: l10n.integrationsHrTitle,
+      subtitle: _loading
             ? l10n.integrationsHrChecking
             : paired != null
                 ? l10n.integrationsHrPaired(paired)
                 : l10n.integrationsHrNotPaired,
-      ),
-      trailing: paired != null
-          ? IconButton(
+      trailing: paired == null
+          ? null
+          : IconButton(
               icon: const Icon(Icons.close),
               tooltip: l10n.integrationsHrForget,
               onPressed: _forget,
-            )
-          : const Icon(Icons.chevron_right),
+            ),
       onTap: _pair,
     );
   }
@@ -1000,24 +980,12 @@ class _TreadmillTileState extends State<TreadmillTile> {
 
   Future<void> _forget() async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
-          context: context,
-          builder: (_) => AlertDialog(
-            title: Text(l10n.integrationsTreadmillTitle),
-            content: Text(l10n.integrationsTreadmillForgetConfirm),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.pop(context, false),
-                child: Text(l10n.integrationsCancel),
-              ),
-              FilledButton(
-                onPressed: () => Navigator.pop(context, true),
-                child: Text(l10n.integrationsTreadmillForget),
-              ),
-            ],
-          ),
-        ) ??
-        false;
+    final ok = await confirmDestructive(
+      context,
+      title: l10n.integrationsTreadmillTitle,
+      body: l10n.integrationsTreadmillForgetConfirm,
+      confirmLabel: l10n.integrationsTreadmillForget,
+    );
     if (!ok) return;
     await widget.treadmill.forget();
     if (mounted) setState(() => _liveSpeedKmh = null);
@@ -1029,25 +997,23 @@ class _TreadmillTileState extends State<TreadmillTile> {
     final l10n = AppLocalizations.of(context);
     final paired = _pairedName;
     final live = _liveSpeedKmh;
-    return ListTile(
-      leading: const Icon(Icons.directions_run),
-      title: Text(l10n.integrationsTreadmillTitle),
-      subtitle: Text(
-        _loading
+    return ListRow.action(
+      icon: Icons.directions_run,
+      title: l10n.integrationsTreadmillTitle,
+      subtitle: _loading
             ? l10n.integrationsTreadmillChecking
             : live != null
                 ? UnitFormat.speedFromKmh(live, activeDistanceUnit)
                 : paired != null
                     ? l10n.integrationsTreadmillPaired(paired)
                     : l10n.integrationsTreadmillNotPaired,
-      ),
-      trailing: paired != null
-          ? IconButton(
+      trailing: paired == null
+          ? null
+          : IconButton(
               icon: const Icon(Icons.close),
               tooltip: l10n.integrationsTreadmillForget,
               onPressed: _forget,
-            )
-          : const Icon(Icons.chevron_right),
+            ),
       onTap: _pair,
     );
   }

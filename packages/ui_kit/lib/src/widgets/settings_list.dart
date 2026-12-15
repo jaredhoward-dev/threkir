@@ -7,11 +7,12 @@ import '../motion.dart';
 import '../theme/spacing.dart';
 import 'section_header.dart';
 
-enum _ListRowKind { nav, value, toggle }
+enum _ListRowKind { nav, value, toggle, action }
 
-/// One row of a settings list: a navigation row, a value row or a switch.
+/// One row of a settings list: a navigation row, a value row, a switch or an
+/// action.
 ///
-/// The three shapes every settings page is made of, so a page is declared as
+/// The four shapes every settings page is made of, so a page is declared as
 /// rows rather than assembled from `ListTile`s, each with its own trailing
 /// chevron, its own disabled rule and its own place for the "(i)" button.
 ///
@@ -20,6 +21,9 @@ enum _ListRowKind { nav, value, toggle }
 /// - [ListRow.value] opens a picker: the current [value] is the subtitle, with
 ///   an optional second line of [hint].
 /// - [ListRow.toggle] is a switch that applies at once.
+/// - [ListRow.action] does something here (export, sign out, pair a strap): no
+///   chevron, since it opens no page. A spinner while [busy]; [destructive]
+///   draws it in the error colour.
 ///
 /// A nav or value row with a null `onTap`, or `enabled: false`, renders
 /// disabled; a disabled nav row says why in its subtitle rather than being a
@@ -27,8 +31,8 @@ enum _ListRowKind { nav, value, toggle }
 /// `onChanged` is disabled the same way.
 ///
 /// [info] is the trailing "(i)" slot: the caller builds it (its tooltip is a
-/// localised string, and ui_kit has no catalogue) and the row places it
-/// before the chevron, or as the switch row's leading widget.
+/// localised string, and ui_kit has no catalogue) and every form places it at
+/// the row's end: before the chevron, or before the switch.
 class ListRow extends StatelessWidget {
   const ListRow.nav({
     super.key,
@@ -40,10 +44,32 @@ class ListRow extends StatelessWidget {
     this.external = false,
     this.info,
     this.anchor,
+    this.trailing,
   })  : _kind = _ListRowKind.nav,
         value = null,
         hint = null,
         checked = false,
+        busy = false,
+        destructive = false,
+        onChanged = null;
+
+  const ListRow.action({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.icon,
+    required this.onTap,
+    this.enabled = true,
+    this.busy = false,
+    this.destructive = false,
+    this.anchor,
+    this.trailing,
+  })  : _kind = _ListRowKind.action,
+        value = null,
+        hint = null,
+        checked = false,
+        external = false,
+        info = null,
         onChanged = null;
 
   const ListRow.value({
@@ -60,6 +86,9 @@ class ListRow extends StatelessWidget {
         subtitle = null,
         external = false,
         checked = false,
+        busy = false,
+        destructive = false,
+        trailing = null,
         onChanged = null;
 
   const ListRow.toggle({
@@ -68,13 +97,16 @@ class ListRow extends StatelessWidget {
     this.subtitle,
     required bool value,
     required this.onChanged,
+    this.icon,
     this.info,
     this.anchor,
   })  : _kind = _ListRowKind.toggle,
         checked = value,
         value = null,
         hint = null,
-        icon = null,
+        busy = false,
+        destructive = false,
+        trailing = null,
         onTap = null,
         enabled = true,
         external = false;
@@ -102,6 +134,16 @@ class ListRow extends StatelessWidget {
 
   final Widget? info;
 
+  /// An action row whose work is running: a spinner, and no second tap.
+  final bool busy;
+
+  /// An action row that removes something for good.
+  final bool destructive;
+
+  /// Replaces a nav row's chevron, or ends an action row: a button of its own
+  /// (Forget on a paired strap).
+  final Widget? trailing;
+
   /// The row's [SettingsAnchor] id. Set, a search result or a link can land
   /// on this row ([SettingsList.focus]), and the landing announces [title].
   final String? anchor;
@@ -122,8 +164,10 @@ class ListRow extends StatelessWidget {
   Widget _row(BuildContext context) {
     if (_kind == _ListRowKind.toggle) {
       return SwitchListTile(
-        secondary: info,
-        title: Text(title),
+        secondary: icon == null ? null : Icon(icon),
+        title: info == null
+            ? Text(title)
+            : Row(children: [Expanded(child: Text(title)), info!]),
         subtitle: subtitle == null ? null : Text(subtitle!),
         value: checked,
         onChanged: onChanged,
@@ -131,6 +175,7 @@ class ListRow extends StatelessWidget {
     }
     final chevron = Icon(external ? Icons.open_in_new : Icons.chevron_right);
     final hintText = hint;
+    final danger = destructive ? Theme.of(context).colorScheme.error : null;
     final Widget? sub = switch (_kind) {
       _ListRowKind.value when hintText != null => Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -144,14 +189,26 @@ class ListRow extends StatelessWidget {
       _ => subtitle == null ? null : Text(subtitle!),
     };
     return ListTile(
-      enabled: enabled && onTap != null,
+      enabled: enabled && !busy && onTap != null,
+      iconColor: danger,
+      textColor: danger,
       leading: icon == null ? null : Icon(icon),
       title: Text(title),
       subtitle: sub,
       isThreeLine: hintText != null,
-      trailing: info == null
-          ? chevron
-          : Row(mainAxisSize: MainAxisSize.min, children: [info!, chevron]),
+      trailing: busy
+          ? const SizedBox.square(
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : trailing ??
+              (_kind == _ListRowKind.action
+                  ? null
+                  : info == null
+                      ? chevron
+                      : Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [info!, chevron])),
       onTap: onTap,
     );
   }

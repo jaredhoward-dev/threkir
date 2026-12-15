@@ -4,11 +4,11 @@ import '../l10n/gen/app_localizations.dart';
 
 /// Confirm an action that destroys data, or a relationship the user cannot
 /// restore on their own — delete, remove, clear, erase, discard, revoke,
-/// unlink, deny, or leave. Resolves `true` only on explicit confirmation;
+/// unlink, forget, disconnect, deny, or leave. Resolves `true` only on explicit confirmation;
 /// cancel and barrier dismiss both resolve `false`.
 ///
 /// Not for merely consequential actions that the same user can undo from the
-/// same surface (reconnecting an integration, un-archiving a conversation,
+/// same surface (un-archiving a conversation,
 /// replacing an active plan) — a confirm that fires on the recoverable and the
 /// irreversible alike teaches the user to dismiss it without reading.
 ///

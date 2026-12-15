@@ -3,7 +3,13 @@ import 'dart:async';
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:purchases_flutter/purchases_flutter.dart' show PeriodUnit;
-import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppInsets,
+        AppSpace,
+        ListRow,
+        PageHeader,
+        PushedPage;
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -450,7 +456,7 @@ class _SettingsProScreenState extends State<SettingsProScreen>
               if (sellable && choices.length > 1)
                 for (final choice in choices)
                   _planTile(context, plans!, choice, selected: choice == plan),
-              if (sellable)
+              if (sellable) ...[
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
                   title: Text(annual
@@ -464,14 +470,23 @@ class _SettingsProScreenState extends State<SettingsProScreen>
                             ? l10n.proSubscribeSubtitleConfigured
                             : l10n.proSubscribeSubtitleWeb,
                   ].join('\n')),
-                  trailing: Icon(
-                    rcConfigured ? Icons.chevron_right : Icons.open_in_new,
-                    size: 18,
-                  ),
                   enabled: !_proBusy,
                   onTap: () => _startProCheckout(context),
-                )
-              else
+                ),
+                // Buying is the page's one filled action, not a list row with
+                // a chevron.
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(
+                      AppInsets.gutter, 0, AppInsets.gutter, AppSpace.sm),
+                  child: FilledButton.icon(
+                    key: const Key('pro-subscribe'),
+                    onPressed:
+                        _proBusy ? null : () => _startProCheckout(context),
+                    icon: rcConfigured ? null : const Icon(Icons.open_in_new),
+                    label: Text(l10n.proSubscribeButton),
+                  ),
+                ),
+              ] else
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
                   title: Text(_perks == null
@@ -502,28 +517,27 @@ class _SettingsProScreenState extends State<SettingsProScreen>
                 ],
               ),
             ),
-            ListTile(
-              leading: const Icon(Icons.restore),
-              title: Text(l10n.proRestorePurchases),
-              subtitle: Text(l10n.proRestorePurchasesSubtitle),
-              trailing: const Icon(Icons.chevron_right, size: 18),
+            ListRow.action(
+              icon: Icons.restore,
+              title: l10n.proRestorePurchases,
+              subtitle: l10n.proRestorePurchasesSubtitle,
               enabled: !_proBusy,
               onTap: () => _restorePurchases(context),
             ),
-            ListTile(
-              leading: const Icon(Icons.settings),
-              title: Text(l10n.proManageSubscription),
-              subtitle: Text(l10n.proManageSubscriptionSubtitle),
-              trailing: const Icon(Icons.open_in_new, size: 18),
+            ListRow.nav(
+              icon: Icons.settings,
+              title: l10n.proManageSubscription,
+              subtitle: l10n.proManageSubscriptionSubtitle,
+              external: true,
               enabled: !_proBusy,
               onTap: () => _openManageSubscription(context),
             ),
             if (webPaymentLinksAllowed())
-              ListTile(
-                leading: const Icon(Icons.volunteer_activism_outlined),
-                title: Text(l10n.proSupport),
-                subtitle: Text(l10n.proSupportSubtitle),
-                trailing: const Icon(Icons.open_in_new, size: 18),
+              ListRow.nav(
+                icon: Icons.volunteer_activism_outlined,
+                title: l10n.proSupport,
+                subtitle: l10n.proSupportSubtitle,
+                external: true,
                 onTap: () => _openExternal(context, webUpgradeUrl()),
               ),
           ],
