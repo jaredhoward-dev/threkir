@@ -263,15 +263,16 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
       text: '${current > 0 ? current % 60 : 30}',
     );
 
+    String? secondsError;
     final result = await showDialog<int?>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialog) => AlertDialog(
         title: Text(l10n.prefsTargetPace),
         content: Row(
-          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            SizedBox(
-              width: 60,
+            Expanded(
               child: TextField(
                 controller: mCtl,
                 keyboardType: TextInputType.number,
@@ -282,23 +283,28 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
               ),
             ),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 16),
               // The separator between two number fields, so it takes the step
               // an M3 `TextField` sizes its own input at rather than a step of
               // its own — a colon larger than the digits it separates.
               child: Text(':', style: Theme.of(context).textTheme.bodyLarge),
             ),
-            SizedBox(
-              width: 60,
+            Expanded(
               child: TextField(
                 controller: sCtl,
                 keyboardType: TextInputType.number,
                 decoration: InputDecoration(
                   labelText: l10n.prefsLivePaceAlertSec,
-                  suffixText: UnitFormat.paceLabel(unit),
+                  errorText: secondsError,
+                  errorMaxLines: 4,
                 ),
                 textAlign: TextAlign.center,
               ),
+            ),
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8, top: 16),
+              child: Text(UnitFormat.paceLabel(unit),
+                  style: Theme.of(context).textTheme.bodyLarge),
             ),
           ],
         ),
@@ -315,6 +321,11 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
             onPressed: () {
               final m = int.tryParse(mCtl.text) ?? 0;
               final s = int.tryParse(sCtl.text) ?? 0;
+              if (s > 59) {
+                setDialog(
+                    () => secondsError = l10n.manualDurationErrorSeconds);
+                return;
+              }
               final perUnit = m * 60 + s;
               Navigator.pop(
                 ctx,
@@ -326,6 +337,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
             child: Text(l10n.prefsSave),
           ),
         ],
+        ),
       ),
     );
     if (mounted) FocusScope.of(context).unfocus();
