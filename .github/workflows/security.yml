@@ -244,7 +244,7 @@ jobs:
           # `build-mobile-android` and release-watch-wear.yml both build these
           # trees on 21, so it is the one JDK both projects are shipped on.
           java-version: '21'
-      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2 # v2.23.0
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}

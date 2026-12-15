@@ -130,10 +130,6 @@ const ALLOW: { file: string; kind: Kind; why: string }[] = [
 	},
 ];
 
-function searchAllow(why: string, files: string[]): { file: string; kind: Kind; why: string }[] {
-	return files.map((file) => ({ file, kind: 'search' as const, why }));
-}
-
 function h1Allow(why: string, files: string[]): { file: string; kind: Kind; why: string }[] {
 	return files.map((file) => ({ file, kind: 'h1' as const, why }));
 }
