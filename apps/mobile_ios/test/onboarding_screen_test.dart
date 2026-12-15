@@ -92,14 +92,29 @@ void main() {
       expect(find.byIcon(Icons.directions_run), findsNothing);
     });
 
-    testWidgets('first-page CTA reads "Next"', (tester) async {
-      // Reason: only the final page swaps to "Grant permission" — if
-      // the first page already says that, the location prompt would
-      // fire too early.
+    testWidgets('the location prompt comes from the Location page, and only '
+        'from there', (tester) async {
+      final calls = <String>[];
+      _mockGeolocator(tester, check: 0, request: 2, calls: calls);
       final prefs = await _makePrefs();
       await _pump(tester, prefs: prefs);
-      expect(find.text('Next'), findsOneWidget);
-      expect(find.text('Grant permission'), findsNothing);
+      for (var i = 0; i < 2; i++) {
+        await tester.tap(find.text('Next'));
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('Location access'), findsOneWidget);
+      expect(calls, isEmpty, reason: 'the disclosure is read before the ask');
+
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(calls, contains('requestPermission'));
+      expect(find.text('Who sees your runs?'), findsOneWidget);
+
+      calls.clear();
+      await tester.tap(find.text('Next'));
+      await tester.pumpAndSettle();
+      expect(calls, isEmpty, reason: 'the privacy page asks for nothing');
+      expect(prefs.onboarded, isTrue);
     });
 
     testWidgets('the Location page links to the location-permission guide',
@@ -188,7 +203,6 @@ void main() {
       expect(find.text('Location access'), findsOneWidget);
       // The privacy chooser now follows, so location is no longer final.
       expect(find.text('Next'), findsOneWidget);
-      expect(find.text('Grant permission'), findsNothing);
     });
 
     // A raw full-bleed Scaffold: the footer's dots and button must not sit
@@ -220,6 +234,7 @@ void main() {
 
     // Issue #1374: each privacy choice is a ListCard around its radio row.
     worstCaseTestWidgets('Onboarding privacy chooser', (tester, locale) async {
+      _mockGeolocator(tester);
       final prefs = await _makePrefs();
       await tester.pumpWidget(worstCaseApp(
         locale: locale,
@@ -234,8 +249,9 @@ void main() {
           tester, find.byType(Scrollable).last, 'Onboarding privacy');
     });
 
-    testWidgets('the privacy chooser is the final page with the grant CTA',
+    testWidgets('the privacy chooser is the final page',
         (tester) async {
+      _mockGeolocator(tester);
       final prefs = await _makePrefs();
       await _pump(tester, prefs: prefs);
       for (var i = 0; i < 3; i++) {
@@ -246,8 +262,7 @@ void main() {
       expect(find.text('Private'), findsOneWidget);
       expect(find.text('Followers'), findsOneWidget);
       expect(find.text('Public'), findsOneWidget);
-      expect(find.text('Grant permission'), findsOneWidget);
-      expect(find.text('Next'), findsNothing);
+      expect(find.text('Next'), findsOneWidget);
     });
 
     testWidgets('completing onboarding persists the chosen privacy default',
@@ -263,7 +278,7 @@ void main() {
       // Pick a non-default option, then finish.
       await tester.tap(find.text('Followers'));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Grant permission'));
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(prefs.privacyDefault, 'followers');
       expect(prefs.onboarded, isTrue);
@@ -309,17 +324,17 @@ void main() {
         await _pump(tester, prefs: prefs, onDone: () => done = true);
         final l10n = await _l10n();
         await _toLastPage(tester);
-        await tester.tap(find.text('Grant permission'));
-        await tester.pumpAndSettle();
 
         // The request actually ran, and its result reached the UI.
         expect(calls, contains('requestPermission'));
         expect(find.text(l10n.onboardingLocationDeniedTitle), findsOneWidget);
-        // Onboarding has NOT completed behind the dialog.
-        expect(prefs.onboarded, isFalse);
-        expect(done, isFalse);
+        // The page has not turned behind the dialog.
+        expect(find.text('Who sees your runs?'), findsNothing);
 
         await tester.tap(find.text(l10n.onboardingLocationDeniedContinue));
+        await tester.pumpAndSettle();
+        expect(find.text('Who sees your runs?'), findsOneWidget);
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
         expect(prefs.onboarded, isTrue);
         expect(done, isTrue);
@@ -333,8 +348,6 @@ void main() {
         await _pump(tester, prefs: prefs);
         final l10n = await _l10n();
         await _toLastPage(tester);
-        await tester.tap(find.text('Grant permission'));
-        await tester.pumpAndSettle();
         // deniedForever: no point re-prompting, but the state is still
         // disclosed rather than dropped.
         expect(calls, isNot(contains('requestPermission')));
@@ -343,7 +356,7 @@ void main() {
         await tester.tap(find.text(l10n.onboardingLocationDeniedSettings));
         await tester.pumpAndSettle();
         expect(calls, contains('openAppSettings'));
-        expect(prefs.onboarded, isTrue);
+        expect(find.text('Who sees your runs?'), findsOneWidget);
       });
 
       testWidgets('a while-in-use grant finishes with no dialog at all',
@@ -354,7 +367,7 @@ void main() {
         await _pump(tester, prefs: prefs);
         final l10n = await _l10n();
         await _toLastPage(tester);
-        await tester.tap(find.text('Grant permission'));
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
         expect(find.text(l10n.onboardingLocationDeniedTitle), findsNothing);
         expect(prefs.onboarded, isTrue);
@@ -372,7 +385,7 @@ void main() {
         expect(find.byType(AnimatedContainer), findsNWidgets(5));
 
         await _toLastPage(tester);
-        await tester.tap(find.text('Grant permission'));
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
 
         expect(find.text(l10n.onboardingAccountTitle), findsOneWidget);
@@ -392,7 +405,7 @@ void main() {
         await _pump(tester, prefs: prefs, apiClient: _FakeApi());
         final l10n = await _l10n();
         await _toLastPage(tester);
-        await tester.tap(find.text('Grant permission'));
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text(l10n.onboardingAccountCreate));
@@ -407,7 +420,7 @@ void main() {
         await _pump(tester, prefs: prefs, apiClient: _FakeApi());
         final l10n = await _l10n();
         await _toLastPage(tester);
-        await tester.tap(find.text('Grant permission'));
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text(l10n.onboardingAccountSignIn));
@@ -425,7 +438,7 @@ void main() {
             prefs: prefs, onDone: () => done = true, apiClient: _FakeApi());
         final l10n = await _l10n();
         await _toLastPage(tester);
-        await tester.tap(find.text('Grant permission'));
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
 
         await tester.tap(find.text(l10n.onboardingAccountLater));
@@ -446,7 +459,7 @@ void main() {
         final l10n = await _l10n();
         expect(find.byType(AnimatedContainer), findsNWidgets(4));
         await _toLastPage(tester);
-        await tester.tap(find.text('Grant permission'));
+        await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
         expect(find.text(l10n.onboardingAccountTitle), findsNothing);
         expect(prefs.onboarded, isTrue);
@@ -463,7 +476,7 @@ void main() {
         await tester.tap(find.text('Next'));
         await tester.pumpAndSettle();
       }
-      await tester.tap(find.text('Grant permission'));
+      await tester.tap(find.text('Next'));
       await tester.pumpAndSettle();
       expect(prefs.privacyDefault, 'private');
     });

@@ -6,6 +6,7 @@ import 'package:archive/archive.dart';
 import 'package:core_models/core_models.dart' show Run;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show ListCard;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/health_connect_importer.dart';
@@ -189,6 +190,7 @@ void main() {
       expect(saved.track, hasLength(3));
       expect(saved.metadata?['title'], 'Morning Run');
       expect(find.text(l10n.importStatusImported(1, 'Strava')), findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsOneWidget);
     });
 
     testWidgets('a ZIP that is not a Strava export says so', (tester) async {
@@ -209,6 +211,15 @@ void main() {
           find.text(l10n.importStravaFailed(l10n.importRefusedNotStravaExport)),
           findsOneWidget);
       expect(find.textContaining('activities.csv found'), findsNothing);
+      // In the card it was started from, and drawn as a failure.
+      final card = find.ancestor(
+          of: _stravaButton, matching: find.byType(ListCard));
+      final status = find.descendant(
+          of: card, matching: find.byKey(const Key('import-status')));
+      expect(status, findsOneWidget);
+      expect(find.descendant(of: status, matching: find.byIcon(Icons.error_outline)),
+          findsOneWidget);
+      expect(find.byIcon(Icons.check_circle), findsNothing);
     });
 
     testWidgets('a file that is not a ZIP fails visibly rather than silently',

@@ -5,7 +5,7 @@ import 'package:core_models/core_models.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSemanticColors, ListCard, PageHeader, ProgressBar, PushedPage;
+    show AppSpace, AppSemanticColors, ListCard, PageHeader, ProgressBar, PushedPage;
 
 import '../health_consent_gate.dart';
 import '../auth_error.dart';
@@ -111,8 +111,22 @@ class ImportScreen extends StatefulWidget {
   State<ImportScreen> createState() => _ImportScreenState();
 }
 
+/// Which card an import was started from, so its progress and result show
+/// there rather than under four cards.
+enum _ImportSource { strava, health, csv, backup }
+
+enum _ImportOutcome {
+  done,
+
+  /// Nothing failed and nothing was imported: a permission was refused.
+  refused,
+  failed,
+}
+
 class _ImportScreenState extends State<ImportScreen> {
   bool _busy = false;
+  _ImportSource? _source;
+  _ImportOutcome _outcome = _ImportOutcome.done;
   String _status = '';
   int _imported = 0;
   int _total = 0;
@@ -163,18 +177,22 @@ class _ImportScreenState extends State<ImportScreen> {
         allowedExtensions: allowedExtensions,
       );
 
+  void _begin(_ImportSource source, String status) => setState(() {
+        _source = source;
+        _outcome = _ImportOutcome.done;
+        _busy = true;
+        _status = status;
+        _imported = 0;
+        _total = 0;
+        _errors = [];
+        _failures = newImportFailureLog();
+        _cloudPushDeferredCount = 0;
+        _heartRateDroppedCount = 0;
+      });
+
   Future<void> _importHealthConnect() async {
     final l10n = AppLocalizations.of(context);
-    setState(() {
-      _busy = true;
-      _status = l10n.importHealthRequestingPermission(_healthLabel(l10n));
-      _imported = 0;
-      _total = 0;
-      _errors = [];
-      _failures = newImportFailureLog();
-      _cloudPushDeferredCount = 0;
-      _heartRateDroppedCount = 0;
-    });
+    _begin(_ImportSource.health, l10n.importHealthRequestingPermission(_healthLabel(l10n)));
 
     try {
       final granted = await _requestHealthPermission();
@@ -182,6 +200,7 @@ class _ImportScreenState extends State<ImportScreen> {
         if (!mounted) return;
         setState(() {
           _busy = false;
+          _outcome = _ImportOutcome.refused;
           _status = l10n.importHealthPermissionDenied(_healthLabel(l10n));
         });
         return;
@@ -218,6 +237,7 @@ class _ImportScreenState extends State<ImportScreen> {
         // Health Connect hands back records, not a file the runner picked, so
         // a FormatException here is ours: importErrorText would call it an
         // unreadable file.
+        _outcome = _ImportOutcome.failed;
         _status = l10n.importHealthFailed(
             _healthLabel(l10n), friendlyError(l10n, e));
       });
@@ -233,14 +253,7 @@ class _ImportScreenState extends State<ImportScreen> {
   /// every already-imported run stays exactly as it is, summary-only.
   Future<void> _allowRouteImport() async {
     final l10n = AppLocalizations.of(context);
-    setState(() {
-      _busy = true;
-      _status = l10n.importHealthRoutesRequesting;
-      _errors = [];
-      _failures = newImportFailureLog();
-      _cloudPushDeferredCount = 0;
-      _heartRateDroppedCount = 0;
-    });
+    _begin(_ImportSource.health, l10n.importHealthRoutesRequesting);
 
     final granted = await _requestHealthRoutePermission();
     if (!mounted) return;
@@ -248,6 +261,7 @@ class _ImportScreenState extends State<ImportScreen> {
       setState(() {
         _busy = false;
         _withheldRouteIds = const {};
+        _outcome = _ImportOutcome.refused;
         _status = l10n.importHealthRoutesDenied;
       });
       return;
@@ -269,6 +283,7 @@ class _ImportScreenState extends State<ImportScreen> {
       setState(() {
         _busy = false;
         _withheldRouteIds = const {};
+        _outcome = _ImportOutcome.failed;
         _status = l10n.importHealthFailed(
             _healthLabel(l10n), friendlyError(l10n, e));
       });
@@ -495,6 +510,9 @@ class _ImportScreenState extends State<ImportScreen> {
       _cloudPushDeferredCount = pushDeferredCount;
       _heartRateDroppedCount =
           savedRuns.where((r) => heartRateDroppedIds.contains(r.id)).length;
+      _outcome = savedRuns.isEmpty && log.total > 0
+          ? _ImportOutcome.failed
+          : _ImportOutcome.done;
       _status = buildImportStatus(
         savedCount: savedRuns.length,
         errorCount: log.total,
@@ -516,16 +534,7 @@ class _ImportScreenState extends State<ImportScreen> {
     if (path == null) return;
 
     if (!mounted) return;
-    setState(() {
-      _busy = true;
-      _status = l10n.importStatusReadingCsv;
-      _imported = 0;
-      _total = 0;
-      _errors = [];
-      _failures = newImportFailureLog();
-      _cloudPushDeferredCount = 0;
-      _heartRateDroppedCount = 0;
-    });
+    _begin(_ImportSource.csv, l10n.importStatusReadingCsv);
 
     try {
       final content = await File(path).readAsString();
@@ -541,6 +550,7 @@ class _ImportScreenState extends State<ImportScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _outcome = _ImportOutcome.failed;
         _status = l10n.importCsvFailed(importErrorText(l10n, e));
       });
     }
@@ -557,16 +567,7 @@ class _ImportScreenState extends State<ImportScreen> {
     if (path == null) return;
 
     if (!mounted) return;
-    setState(() {
-      _busy = true;
-      _status = l10n.importStatusRestoringBackup;
-      _imported = 0;
-      _total = 0;
-      _errors = [];
-      _failures = newImportFailureLog();
-      _cloudPushDeferredCount = 0;
-      _heartRateDroppedCount = 0;
-    });
+    _begin(_ImportSource.backup, l10n.importStatusRestoringBackup);
 
     try {
       final res = await BackupService(api: widget.apiClient).restore(
@@ -586,6 +587,7 @@ class _ImportScreenState extends State<ImportScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _outcome = _ImportOutcome.failed;
         _status = l10n.importBackupFailed(importErrorText(l10n, e));
       });
     }
@@ -602,16 +604,7 @@ class _ImportScreenState extends State<ImportScreen> {
     if (path == null) return;
 
     if (!mounted) return;
-    setState(() {
-      _busy = true;
-      _status = l10n.importStatusReadingExport;
-      _imported = 0;
-      _total = 0;
-      _errors = [];
-      _failures = newImportFailureLog();
-      _cloudPushDeferredCount = 0;
-      _heartRateDroppedCount = 0;
-    });
+    _begin(_ImportSource.strava, l10n.importStatusReadingExport);
 
     try {
       final parsed = await StravaImporter.importFromZip(File(path));
@@ -626,6 +619,7 @@ class _ImportScreenState extends State<ImportScreen> {
       if (!mounted) return;
       setState(() {
         _busy = false;
+        _outcome = _ImportOutcome.failed;
         _status = l10n.importStravaFailed(importErrorText(l10n, e));
       });
     }
@@ -693,15 +687,17 @@ class _ImportScreenState extends State<ImportScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
+                  child: FilledButton.tonalIcon(
                     onPressed: _busy ? null : _importStrava,
                     icon: const Icon(Icons.upload_file),
                     label: Text(l10n.importStravaButton),
                   ),
                 ),
+                ..._statusFor(_ImportSource.strava, theme, l10n),
               ],
             ),
           ),
+          ..._failuresFor(_ImportSource.strava),
           const SizedBox(height: 16),
           ListCard(
             child: Column(
@@ -752,12 +748,13 @@ class _ImportScreenState extends State<ImportScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
+                  child: FilledButton.tonalIcon(
                     onPressed: _busy ? null : _importHealthConnect,
                     icon: const Icon(Icons.health_and_safety),
                     label: Text(l10n.importHealthButton(_healthLabel(l10n))),
                   ),
                 ),
+                ..._statusFor(_ImportSource.health, theme, l10n),
                 if (_withheldRouteIds.isNotEmpty) ...[
                   const SizedBox(height: 16),
                   Text(
@@ -780,6 +777,7 @@ class _ImportScreenState extends State<ImportScreen> {
               ],
             ),
           ),
+          ..._failuresFor(_ImportSource.health),
           const SizedBox(height: 16),
           ListCard(
             child: Column(
@@ -826,15 +824,17 @@ class _ImportScreenState extends State<ImportScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
+                  child: FilledButton.tonalIcon(
                     onPressed: _busy ? null : _importCsv,
                     icon: const Icon(Icons.upload_file),
                     label: Text(l10n.importCsvButton),
                   ),
                 ),
+                ..._statusFor(_ImportSource.csv, theme, l10n),
               ],
             ),
           ),
+          ..._failuresFor(_ImportSource.csv),
           const SizedBox(height: 16),
           ListCard(
             child: Column(
@@ -893,100 +893,114 @@ class _ImportScreenState extends State<ImportScreen> {
                 const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
-                  child: FilledButton.icon(
+                  child: FilledButton.tonalIcon(
                     onPressed: _busy ? null : _importBackupZip,
                     icon: const Icon(Icons.folder_zip_outlined),
                     label: Text(l10n.importBackupButton),
                   ),
                 ),
+                ..._statusFor(_ImportSource.backup, theme, l10n),
               ],
             ),
           ),
-          if (_busy || _status.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            ListCard(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      if (_busy) ...[
-                        const SizedBox(
-                          width: 18,
-                          height: 18,
-                          child: CircularProgressIndicator(strokeWidth: 2),
-                        ),
-                        const SizedBox(width: 12),
-                      ] else
-                        Icon(Icons.check_circle,
-                            color: theme.colorScheme.primary, size: 18),
-                      if (!_busy) const SizedBox(width: 12),
-                      Expanded(child: Text(_status)),
-                    ],
-                  ),
-                  if (_busy && _total > 0) ...[
-                    const SizedBox(height: 12),
-                    ProgressBar(value: _imported / _total),
-                  ],
-                  if (!_busy && _heartRateDroppedCount > 0) ...[
-                    const SizedBox(height: 8),
-                    HeartRateNotKeptNote(
-                      message: l10n.importHeartRateNotKept(
-                          _heartRateDroppedCount),
-                      onGiveConsent: () => openHealthConsent(context,
-                          api: widget.apiClient,
-                          settingsSync: widget.settingsSync,
-                          preferences: widget.preferences),
-                    ),
-                  ],
-                  if (!_busy && _cloudPushDeferredCount > 0) ...[
-                    const SizedBox(height: 8),
-                    Text(
-                      l10n.importStatusCloudPushDeferred(
-                          _cloudPushDeferredCount),
-                      style: theme.textTheme.bodySmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                        height: 1.4,
-                      ),
-                    ),
-                  ],
-                  if (_errors.isNotEmpty) ...[
-                    const SizedBox(height: 12),
-                    const Divider(),
-                    const SizedBox(height: 8),
-                    Text(l10n.importErrorsHeader,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          fontWeight: FontWeight.w600,
-                        )),
-                    const SizedBox(height: 4),
-                    ..._errors.take(10).map((w) => Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Text(restoreWarningText(l10n, w),
-                              style: theme.textTheme.bodySmall?.copyWith(
-                                color: theme.colorScheme.error,
-                              )),
-                        )),
-                    if (_errors.length > 10)
-                      Text(l10n.importErrorsMore(_errors.length - 10),
-                          style: theme.textTheme.bodySmall),
-                  ],
-                ],
-              ),
-            ),
-          ],
-          if (!_busy && _failures.isNotEmpty) ...[
-            const SizedBox(height: 16),
-            ImportFailureReport(
-              log: _failures,
-              provider: _failureProvider,
-              onDismiss: () =>
-                  setState(() => _failures = newImportFailureLog()),
-            ),
-          ],
+          ..._failuresFor(_ImportSource.backup),
         ],
       ),
     );
   }
+
+  /// The import's progress, then its result, inside the card it started from.
+  List<Widget> _statusFor(
+      _ImportSource source, ThemeData theme, AppLocalizations l10n) {
+    if (_source != source || (!_busy && _status.isEmpty)) return const [];
+    return [
+      const SizedBox(height: AppSpace.md),
+      Semantics(
+        key: const Key('import-status'),
+        liveRegion: true,
+        child: Row(
+          children: [
+            if (_busy)
+              const SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(strokeWidth: 2),
+              )
+            else
+              switch (_outcome) {
+                _ImportOutcome.done => Icon(Icons.check_circle,
+                    color: theme.colorScheme.primary, size: 18),
+                _ImportOutcome.refused => Icon(Icons.info_outline,
+                    color: theme.colorScheme.onSurfaceVariant, size: 18),
+                _ImportOutcome.failed => Icon(Icons.error_outline,
+                    color: theme.colorScheme.error, size: 18),
+              },
+            const SizedBox(width: 12),
+            Expanded(child: Text(_status)),
+          ],
+        ),
+      ),
+      if (_busy && _total > 0) ...[
+        const SizedBox(height: 12),
+        ProgressBar(value: _imported / _total),
+      ],
+      if (!_busy && _heartRateDroppedCount > 0) ...[
+        const SizedBox(height: 8),
+        HeartRateNotKeptNote(
+          message: l10n.importHeartRateNotKept(_heartRateDroppedCount),
+          onGiveConsent: () => openHealthConsent(context,
+              api: widget.apiClient,
+              settingsSync: widget.settingsSync,
+              preferences: widget.preferences),
+        ),
+      ],
+      if (!_busy && _cloudPushDeferredCount > 0) ...[
+        const SizedBox(height: 8),
+        Text(
+          l10n.importStatusCloudPushDeferred(_cloudPushDeferredCount),
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+            height: 1.4,
+          ),
+        ),
+      ],
+      if (_errors.isNotEmpty) ...[
+        const SizedBox(height: 12),
+        const Divider(),
+        const SizedBox(height: 8),
+        Text(l10n.importErrorsHeader,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            )),
+        const SizedBox(height: 4),
+        ..._errors.take(10).map((w) => Padding(
+              padding: const EdgeInsets.symmetric(vertical: 2),
+              child: Text(restoreWarningText(l10n, w),
+                  style: theme.textTheme.bodySmall?.copyWith(
+                    color: theme.colorScheme.error,
+                  )),
+            )),
+        if (_errors.length > 10)
+          Text(l10n.importErrorsMore(_errors.length - 10),
+              style: theme.textTheme.bodySmall),
+      ],
+    ];
+  }
+
+  /// What the import could not read, in a card of its own under the one it
+  /// started from.
+  List<Widget> _failuresFor(_ImportSource source) =>
+      _source != source || _busy || _failures.isEmpty
+          ? const []
+          : [
+              const SizedBox(height: 16),
+              ImportFailureReport(
+                log: _failures,
+                provider: _failureProvider,
+                onDismiss: () =>
+                    setState(() => _failures = newImportFailureLog()),
+              ),
+            ];
 }
 
 /// The platform health store's name as its vendor writes it in the reader's

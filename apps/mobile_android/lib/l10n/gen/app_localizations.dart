@@ -3155,12 +3155,6 @@ abstract class AppLocalizations {
   /// **'Not now'**
   String get onboardingAccountLater;
 
-  /// Bottom button label on the final onboarding page
-  ///
-  /// In en, this message translates to:
-  /// **'Grant permission'**
-  String get onboardingGrantPermission;
-
   /// Bottom button label advancing to the next onboarding page
   ///
   /// In en, this message translates to:

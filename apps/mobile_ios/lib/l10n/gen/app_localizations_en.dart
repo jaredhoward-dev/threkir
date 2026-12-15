@@ -1934,9 +1934,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get onboardingAccountLater => 'Not now';
 
   @override
-  String get onboardingGrantPermission => 'Grant permission';
-
-  @override
   String get onboardingNext => 'Next';
 
   @override

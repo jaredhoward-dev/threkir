@@ -82,6 +82,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
   /// Total onboarding pages: the info pages + the privacy chooser + the
   /// account offer, when there is a backend to make an account on.
   int get _pageCount => _infoPageCount + 1 + (_hasAccountPage ? 1 : 0);
+  /// The last info page, [_infoPages]' location disclosure.
+  bool get _onLocationPage => _page == _infoPageCount - 1;
   bool get _onPrivacyPage => _page == _infoPageCount;
   bool get _onAccountPage => _hasAccountPage && _page == _infoPageCount + 1;
 
@@ -121,9 +123,31 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
         ),
       ];
 
+  /// A page's button can wait on the system location prompt; a second tap
+  /// meanwhile must not ask or turn the page twice.
+  bool _turning = false;
+
   Future<void> _next() async {
+    if (_turning) return;
+    _turning = true;
+    try {
+      await _turn();
+    } finally {
+      _turning = false;
+    }
+  }
+
+  Future<void> _turn() async {
+    // The page that explains why location is needed is the one that asks, so
+    // the disclosure sits directly before the system prompt. A runner who
+    // swipes past it is asked when they first record.
+    if (_onLocationPage) {
+      await _askForLocation();
+      if (!mounted) return;
+      return _advance();
+    }
     if (_onPrivacyPage) {
-      await _commitPrivacyAndPermission();
+      await _commitPrivacy();
       if (!mounted) return;
       if (!_hasAccountPage) return _complete();
       _advance();
@@ -148,7 +172,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     }
   }
 
-  Future<void> _commitPrivacyAndPermission() async {
+  Future<void> _commitPrivacy() async {
     // Persist the privacy choice locally (drives is_public on every
     // run save) AND push it to the universal bag so it's an explicit
     // value that roams + isn't overridden by another device's default
@@ -162,6 +186,9 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
     } catch (e) {
       debugPrint('onboarding privacy bag write failed (kept local): $e');
     }
+  }
+
+  Future<void> _askForLocation() async {
     final permission = await _requestLocationPermission();
     if (!mounted) return;
     // The outcome used to be thrown away, so a runner who tapped Deny
@@ -378,11 +405,7 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         style: FilledButton.styleFrom(
                           padding: const EdgeInsets.symmetric(vertical: 16),
                         ),
-                        child: Text(
-                          _onPrivacyPage
-                              ? l10n.onboardingGrantPermission
-                              : l10n.onboardingNext,
-                        ),
+                        child: Text(l10n.onboardingNext),
                       ),
               ),
             ),

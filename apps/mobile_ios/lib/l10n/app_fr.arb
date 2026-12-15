@@ -507,7 +507,6 @@
   "onboardingAccountCreate": "Créer un compte gratuit",
   "onboardingAccountSignIn": "J'ai déjà un compte",
   "onboardingAccountLater": "Pas maintenant",
-  "onboardingGrantPermission": "Accorder l'autorisation",
   "onboardingNext": "Suivant",
   "setupPageTitle": "Configurez votre compte",
   "setupSkip": "Ignorer la configuration",

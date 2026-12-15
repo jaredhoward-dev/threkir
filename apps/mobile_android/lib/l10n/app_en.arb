@@ -2476,10 +2476,6 @@
   "@onboardingAccountLater": {
     "description": "Action that finishes onboarding without an account"
   },
-  "onboardingGrantPermission": "Grant permission",
-  "@onboardingGrantPermission": {
-    "description": "Bottom button label on the final onboarding page"
-  },
   "onboardingNext": "Next",
   "@onboardingNext": {
     "description": "Bottom button label advancing to the next onboarding page"

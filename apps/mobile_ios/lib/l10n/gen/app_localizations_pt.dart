@@ -1968,9 +1968,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String get onboardingAccountLater => 'Agora não';
 
   @override
-  String get onboardingGrantPermission => 'Conceder permissão';
-
-  @override
   String get onboardingNext => 'Avançar';
 
   @override
@@ -27956,9 +27953,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get onboardingAccountLater => 'Agora não';
-
-  @override
-  String get onboardingGrantPermission => 'Conceder permissão';
 
   @override
   String get onboardingNext => 'Avançar';

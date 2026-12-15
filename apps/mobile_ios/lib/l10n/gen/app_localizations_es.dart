@@ -1959,9 +1959,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get onboardingAccountLater => 'Ahora no';
 
   @override
-  String get onboardingGrantPermission => 'Conceder permiso';
-
-  @override
   String get onboardingNext => 'Siguiente';
 
   @override

@@ -1842,9 +1842,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboardingAccountLater => '今はしない';
 
   @override
-  String get onboardingGrantPermission => '権限を許可';
-
-  @override
   String get onboardingNext => '次へ';
 
   @override
