@@ -495,7 +495,16 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // dependency change; the largest chunk stayed 297 KB. CI measured 2845 KB
 // across 676 files on the branch (run 49145899235) against 2838 across 675 on
 // main, so this PR adds 7 KB. 2845 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2851;
+// Raised for posted group runs and the folded round (PR #1626, issues #1623,
+// #1628, #1629, #1630, #1631 and PR #1617's round, decisions § 2978 to
+// § 2993): the /group-runs/new form over MapPointPicker (the privacy zone
+// picker's map, extracted), the /events/[id] run page, the Courses view's Load
+// more, the park ticks read, the map control stack's round Whole course, the
+// reader's-place accuracy ring and the step-back week line. Route-level code
+// only, no dependency change; the largest chunk reads 299 KB against 297. CI
+// measured 2855 KB on the branch (run 49424138609) against the 2845 the entry
+// above records, so this PR adds about 10 KB. 2855 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2861;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
