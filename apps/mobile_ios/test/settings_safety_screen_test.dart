@@ -433,7 +433,9 @@ void main() {
 
       await tester.tap(find.widgetWithText(TextButton, l10n.safetyRemove));
       await tester.pumpAndSettle();
-      await tester.tap(find.widgetWithText(FilledButton, l10n.safetyRemove));
+      await tester.tap(find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.widgetWithText(TextButton, l10n.safetyRemove)));
       await tester.pumpAndSettle();
 
       expect(find.text('sam@example.com'), findsOneWidget);

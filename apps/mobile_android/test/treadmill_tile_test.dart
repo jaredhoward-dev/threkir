@@ -25,8 +25,8 @@ void main() {
 
     expect(find.text('Treadmill'), findsOneWidget);
     expect(find.text('No treadmill paired — tap to scan'), findsOneWidget);
-    // Not-paired tile shows the chevron affordance, not the forget button.
-    expect(find.byIcon(Icons.chevron_right), findsOneWidget);
+    // A tap scans here rather than opening a page, so there is no chevron.
+    expect(find.byIcon(Icons.chevron_right), findsNothing);
     expect(find.byIcon(Icons.close), findsNothing);
   });
 
@@ -95,7 +95,7 @@ void main() {
     await tester.runAsync(() async {
       await tester.tap(find.descendant(
         of: find.byType(AlertDialog),
-        matching: find.widgetWithText(FilledButton, 'Forget'),
+        matching: find.widgetWithText(TextButton, 'Forget'),
       ));
     });
     await tester.pumpAndSettle();

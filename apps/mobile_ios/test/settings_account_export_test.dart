@@ -371,8 +371,9 @@ void main() {
     await tester.pump(const Duration(milliseconds: 50));
 
     expect(find.byKey(const Key('account-export-unavailable')), findsOneWidget);
-    final tile = tester.widget<ListTile>(
-        find.byKey(const Key('account-export-tile')));
+    final tile = tester.widget<ListTile>(find.descendant(
+        of: find.byKey(const Key('account-export-tile')),
+        matching: find.byType(ListTile)));
     expect(tile.enabled, isFalse);
   });
 

@@ -106,6 +106,8 @@ void main() {
   final subscribeTile =
       find.widgetWithIcon(ListTile, Icons.workspace_premium_outlined);
 
+  final subscribeButton = find.byKey(const Key('pro-subscribe'));
+
   testWidgets('no purchase CTA when the deploy has no live Pro perk',
       (tester) async {
     await pumpPro(tester, ProPerks.none);
@@ -114,6 +116,7 @@ void main() {
     expect(find.textContaining('Subscribe to Pro'), findsNothing);
     // The teaser tile is inert — no onTap, so no path to checkout at all.
     expect(tester.widget<ListTile>(subscribeTile).onTap, isNull);
+    expect(subscribeButton, findsNothing);
     // The USD/regional disclosure belongs to a price we are not quoting.
     expect(find.textContaining('Billed in US dollars'), findsNothing);
     // Restore + manage stay reachable: an existing subscriber must still be
@@ -129,7 +132,9 @@ void main() {
 
     expect(find.textContaining('Subscribe to Pro'), findsOneWidget);
     expect(find.text('Pro — coming soon'), findsNothing);
-    expect(tester.widget<ListTile>(subscribeTile).onTap, isNotNull);
+    expect(tester.widget<ListTile>(subscribeTile).onTap, isNull,
+        reason: 'the row is the price; the button buys');
+    expect(tester.widget<FilledButton>(subscribeButton).onPressed, isNotNull);
   });
 
   testWidgets('storefront says it is loading, and sells nothing, while the '
@@ -150,6 +155,7 @@ void main() {
         find.descendant(of: subscribeTile, matching: find.text('Loading…')),
         findsOneWidget);
     expect(tester.widget<ListTile>(subscribeTile).onTap, isNull);
+    expect(subscribeButton, findsNothing);
     expect(find.textContaining('Subscribe to Pro'), findsNothing);
 
     pending.complete(
@@ -170,6 +176,7 @@ void main() {
     expect(find.textContaining('Subscribe to Pro'), findsNothing);
     expect(find.text('Pro — coming soon'), findsOneWidget);
     expect(tester.widget<ListTile>(subscribeTile).onTap, isNull);
+    expect(subscribeButton, findsNothing);
     expect(find.text('Restore purchases'), findsOneWidget);
     expect(find.text('Manage subscription'), findsOneWidget);
   });
@@ -285,14 +292,14 @@ void main() {
         const ProPerks(coach: true, routeGen: false, webCheckout: true));
 
     expect(subscribeTile, findsOneWidget);
-    expect(tester.widget<ListTile>(subscribeTile).enabled, isTrue);
+    expect(tester.widget<FilledButton>(subscribeButton).enabled, isTrue);
 
-    await tester.tap(subscribeTile);
+    await tester.tap(subscribeButton);
     await tester.pump();
 
-    // Busy: the tile is now disabled, so a second tap can't fire a second
+    // Busy: the button is now disabled, so a second tap can't fire a second
     // checkout.
-    expect(tester.widget<ListTile>(subscribeTile).enabled, isFalse);
+    expect(tester.widget<FilledButton>(subscribeButton).enabled, isFalse);
 
     // Release the gate; the checkout completes and the tile re-enables.
     gate.complete();
@@ -365,7 +372,7 @@ void main() {
       final store = await pumpWithStore(tester, () async => bothPlans);
       await waitForSubscribe(tester, r'Subscribe to Pro — $79.99/year');
 
-      await tester.tap(subscribeTile);
+      await tester.tap(subscribeButton);
       await pumpUntil(tester, () => store.purchased.isNotEmpty,
           describe: 'the checkout to start');
       expect(store.purchased, [ProPlan.annual]);
@@ -380,7 +387,7 @@ void main() {
       expect(find.text(r'Subscribe to Pro — $9.99/month'), findsOneWidget);
       expect(find.textContaining('Auto-renews monthly'), findsOneWidget);
 
-      await tester.tap(subscribeTile);
+      await tester.tap(subscribeButton);
       await pumpUntil(tester, () => store.purchased.isNotEmpty,
           describe: 'the checkout to start');
       expect(store.purchased, [ProPlan.monthly]);
@@ -403,7 +410,7 @@ void main() {
       expect(find.byIcon(Icons.radio_button_unchecked), findsNothing);
       expect(find.textContaining('compared with paying monthly'), findsNothing);
 
-      await tester.tap(subscribeTile);
+      await tester.tap(subscribeButton);
       await pumpUntil(tester, () => store.purchased.isNotEmpty,
           describe: 'the checkout to start');
       expect(store.purchased, [ProPlan.monthly]);
@@ -416,7 +423,7 @@ void main() {
       await waitForSubscribe(tester, r'Subscribe to Pro — $79.99/year');
       expect(find.byIcon(Icons.radio_button_checked), findsNothing);
 
-      await tester.tap(subscribeTile);
+      await tester.tap(subscribeButton);
       await pumpUntil(tester, () => store.purchased.isNotEmpty,
           describe: 'the checkout to start');
       expect(store.purchased, [ProPlan.annual]);
@@ -486,7 +493,7 @@ void main() {
       expect(find.textContaining('Billed in US dollars'), findsOneWidget);
       expect(find.byIcon(Icons.radio_button_checked), findsNothing);
 
-      await tester.tap(subscribeTile);
+      await tester.tap(subscribeButton);
       await pumpUntil(tester, () => store.purchased.isNotEmpty,
           describe: 'the checkout to start');
       expect(store.purchased, [ProPlan.monthly]);
@@ -622,8 +629,7 @@ void main() {
 
       await tester.tap(find.text(r'Monthly — $9.99/month'));
       await tester.pump();
-      await tester.tap(
-          find.widgetWithIcon(ListTile, Icons.workspace_premium_outlined));
+      await tester.tap(subscribeButton);
       await waitForText(tester, "You're on Pro");
 
       expect(store.purchased, [ProPlan.monthly]);

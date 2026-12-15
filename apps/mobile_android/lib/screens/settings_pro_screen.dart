@@ -470,11 +470,9 @@ class _SettingsProScreenState extends State<SettingsProScreen>
                             ? l10n.proSubscribeSubtitleConfigured
                             : l10n.proSubscribeSubtitleWeb,
                   ].join('\n')),
-                  enabled: !_proBusy,
-                  onTap: () => _startProCheckout(context),
                 ),
-                // Buying is the page's one filled action, not a list row with
-                // a chevron.
+                // The row above says what it costs; buying is the page's one
+                // filled button.
                 Padding(
                   padding: const EdgeInsets.fromLTRB(
                       AppInsets.gutter, 0, AppInsets.gutter, AppSpace.sm),

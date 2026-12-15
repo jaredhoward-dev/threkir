@@ -96,7 +96,7 @@ void main() {
         reason: 'the off-route toggle must sit behind if (_offRouteEnabled)');
     // Nothing may sit between the guard and the toggle but the widget opening
     // it — otherwise the guard is on some other subtree.
-    expect(screen.substring(guardAt, at).contains('SwitchListTile'), true,
+    expect(screen.substring(guardAt, at).contains('ListRow.toggle'), true,
         reason: 'the guard must be the toggle\'s own conditional');
     expect(screen.substring(0, guardAt).contains('l10n.safetyOffRouteSubtitle'), false,
         reason: 'the off-route copy must not also render outside the gate');

@@ -189,7 +189,8 @@ class ListRow extends StatelessWidget {
       _ => subtitle == null ? null : Text(subtitle!),
     };
     return ListTile(
-      enabled: enabled && !busy && onTap != null,
+      // A busy row keeps its colours: greyed, it reads as not available.
+      enabled: enabled && (busy || onTap != null),
       iconColor: danger,
       textColor: danger,
       leading: icon == null ? null : Icon(icon),
@@ -209,7 +210,7 @@ class ListRow extends StatelessWidget {
                       : Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [info!, chevron])),
-      onTap: onTap,
+      onTap: busy ? null : onTap,
     );
   }
 }
