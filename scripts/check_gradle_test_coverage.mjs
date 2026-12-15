@@ -286,7 +286,9 @@ export function gradleCacheSteps(text) {
 	/** @type {{ job: string, line: number, key: string, globs: string[] }[]} */
 	const out = [];
 	for (const step of parseSteps(text)) {
-		if (!/\buses:\s*actions\/cache@/.test(step.body)) continue;
+		// The restore half carries the key; a save step names its key by the
+		// restore step's output, so it has no hashFiles() of its own to read.
+		if (!/\buses:\s*actions\/cache(?:\/restore)?@/.test(step.body)) continue;
 		if (!GRADLE_CACHE_PATH.test(step.body)) continue;
 		const key = /^\s*key:\s*(.*?)\s*$/m.exec(step.body);
 		if (!key) continue;

@@ -2837,12 +2837,22 @@ jobs:
         uses: gradle/actions/wrapper-validation@8da46b539cd8fe6ab27ca75128919a18d757604c # v6.4.1
         with:
           min-wrapper-count: 2
-      - name: Cache Gradle
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Gradle
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          # Only what Gradle downloads: the dependency store and the Gradle
+          # distribution. The rest of ~/.gradle/caches (transforms, extracted
+          # jars, the build cache) is rebuilt from those on the runner, and
+          # caching it took the Android entry to 3 GB. One PR run then wrote
+          # past the repo's 10 GB cache cap and evicted main's entries, so
+          # every PR run started cold and the build and emulator jobs fetched
+          # everything from Maven Central at once (429 Too Many Requests,
+          # #1626). Saved only from a push to main, and restored everywhere:
+          # a PR run reads main's entry and writes none of its own.
           # `~/.gradle/wrapper` holds the Gradle DISTRIBUTION, and the wrapper
           # that fetches it retries exactly once -- `Attempt 1/1 failed` is
           # what services.gradle.org's 504 printed on 2026-09-21 before this
@@ -2857,6 +2867,14 @@ jobs:
             gradle-watch-wear-
       - working-directory: apps/watch_wear/android
         run: ./gradlew assembleDebug testDebugUnitTest --no-daemon
+      - name: Save Gradle
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   build-firmware:
     needs: changes
@@ -3400,12 +3418,22 @@ jobs:
           restore-keys: pub-cache-${{ runner.os }}-
       - run: dart pub global activate melos 7.8.2
       - run: melos bootstrap
-      - name: Cache Gradle
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Gradle
+        id: gradle-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          # Only what Gradle downloads: the dependency store and the Gradle
+          # distribution. The rest of ~/.gradle/caches (transforms, extracted
+          # jars, the build cache) is rebuilt from those on the runner, and
+          # caching it took the Android entry to 3 GB. One PR run then wrote
+          # past the repo's 10 GB cache cap and evicted main's entries, so
+          # every PR run started cold and the build and emulator jobs fetched
+          # everything from Maven Central at once (429 Too Many Requests,
+          # #1626). Saved only from a push to main, and restored everywhere:
+          # a PR run reads main's entry and writes none of its own.
           # `~/.gradle/wrapper` holds the Gradle DISTRIBUTION, and the wrapper
           # that fetches it retries exactly once -- `Attempt 1/1 failed` is
           # what services.gradle.org's 504 printed on 2026-09-21 before this
@@ -3460,6 +3488,14 @@ jobs:
       # suite.
       - working-directory: apps/mobile_android/android
         run: ./gradlew :app:testDebugUnitTest --no-daemon
+      - name: Save Gradle
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && steps.gradle-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          key: ${{ steps.gradle-cache.outputs.cache-primary-key }}
 
   mobile-android-e2e:
     needs: changes
@@ -3506,12 +3542,13 @@ jobs:
           restore-keys: pub-cache-${{ runner.os }}-
       - run: dart pub global activate melos 7.8.2
       - run: melos bootstrap
-      - name: Cache Gradle
-        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      - name: Restore Gradle
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
           path: |
-            ~/.gradle/caches
-            ~/.gradle/wrapper
+            ~/.gradle/caches/modules-2
+            ~/.gradle/wrapper/dists
+          # Restore only: build-mobile-android saves this entry on main.
           key: gradle-mobile-android-${{ hashFiles('apps/mobile_android/android/**/*.gradle*', 'apps/mobile_android/android/gradle/wrapper/gradle-wrapper.properties', 'pubspec.lock') }}
           restore-keys: |
             gradle-mobile-android-
