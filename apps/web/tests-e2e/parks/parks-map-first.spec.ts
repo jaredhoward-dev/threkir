@@ -486,7 +486,7 @@ test.describe('park courses on a phone', () => {
 		// Only round buttons over the map: Whole course joins the stack once
 		// the reader has moved the map, and leaves once it is back.
 		await expect(page.getByTestId('park-overview-map-whole')).toHaveCount(0);
-		const zoomOut = page.getByTestId('park-overview-map-zoom-out');
+		await expect(stack.getByTestId('park-overview-map-zoom-out')).toBeVisible();
 		// Measured from the stack's foot, which rides the credit as MapLibre
 		// fills it in, and a click may scroll with the page.
 		const fromMapFoot = () =>
