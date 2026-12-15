@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart'
         ListCard,
         ListSkeleton,
         PageHeader,
+        PageState,
         PushedPage,
         SectionHeader,
         TermValueRow;
@@ -273,16 +274,22 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
       body: contentColumn(
         context,
         _loading
-            ? ListSkeleton(
-                label: l10n.commonLoading,
-                rows: 4,
-                rowHeight: 96,
-                hasLeading: false,
+            ? PageState(
+                title: l10n.nutritionTargetsTitle,
+                child: ListSkeleton(
+                  label: l10n.commonLoading,
+                  rows: 4,
+                  rowHeight: 96,
+                  hasLeading: false,
+                ),
               )
             : _loadFailed
-                ? AppErrorState(
-                    message: l10n.nutritionTargetsLoadError,
-                    onRetry: _retry,
+                ? PageState(
+                    title: l10n.nutritionTargetsTitle,
+                    child: AppErrorState(
+                      message: l10n.nutritionTargetsLoadError,
+                      onRetry: _retry,
+                    ),
                   )
                 : ListView(
                     padding: const EdgeInsets.all(16),

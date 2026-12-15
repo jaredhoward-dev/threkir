@@ -74,12 +74,12 @@ class _GymRecordsScreenState extends State<GymRecordsScreen> {
     return PushedPage(
       title: l10n.gymRecordsTitle,
       body: records.isEmpty
-          ? EmptyState(
+          ? PageState(title: l10n.gymRecordsTitle, child: EmptyState(
               icon: Icons.emoji_events,
               title: l10n.gymRecordsEmpty,
               ctaLabel: l10n.gymLog,
               onCta: _log,
-            )
+            ))
           : ListView.separated(
               padding: const EdgeInsets.all(16),
               itemCount: records.length + 1,

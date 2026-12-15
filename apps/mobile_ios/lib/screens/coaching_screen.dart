@@ -11,6 +11,7 @@ import 'package:ui_kit/ui_kit.dart'
         ListCard,
         LoadingState,
         PageHeader,
+        PageState,
         PushedPage;
 import 'package:flutter/services.dart';
 
@@ -275,12 +276,12 @@ class _CoachingScreenState extends State<CoachingScreen> {
     return PushedPage(
       title: l10n.coachingTitle,
       body: _loading
-          ? LoadingState.list(label: l10n.commonLoading, hasLeading: false)
+          ? PageState(title: l10n.coachingTitle, child: LoadingState.list(label: l10n.commonLoading, hasLeading: false))
           : _loadError != null
-          ? AppErrorState(
+          ? PageState(title: l10n.coachingTitle, child: AppErrorState(
               message: l10n.coachingLoadError(friendlyError(l10n, _loadError!)),
               onRetry: _load,
-            )
+            ))
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(

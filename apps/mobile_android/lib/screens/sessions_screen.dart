@@ -62,15 +62,15 @@ class _SessionsScreenState extends State<SessionsScreen> {
     return PushedPage(
       title: l10n.sessionTitle,
       body: _loading
-          ? ListSkeleton(label: l10n.commonLoading, hasLeading: false)
+          ? PageState(title: l10n.sessionTitle, child: ListSkeleton(label: l10n.commonLoading, hasLeading: false))
           : _error
-              ? AppErrorState(message: l10n.sessionLoadError, onRetry: _load)
+              ? PageState(title: l10n.sessionTitle, child: AppErrorState(message: l10n.sessionLoadError, onRetry: _load))
               : _plans.isEmpty
-                  ? EmptyState(
+                  ? PageState(title: l10n.sessionTitle, child: EmptyState(
                       icon: Icons.self_improvement,
                       title: l10n.sessionEmpty,
                       body: l10n.sessionEmptyHint,
-                    )
+                    ))
                   : ListView.builder(
                       itemCount: _plans.length + 1,
                       itemBuilder: (context, index) {

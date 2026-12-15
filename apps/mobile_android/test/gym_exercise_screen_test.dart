@@ -4,7 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:intl/date_symbol_data_local.dart';
-import 'package:ui_kit/ui_kit.dart' show EmptyState;
+import 'package:ui_kit/ui_kit.dart' show EmptyState, PageHeader;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
@@ -94,8 +94,8 @@ void main() {
             of: find.byType(EmptyState),
             matching: find.text('No history for this exercise yet.')),
         findsOneWidget);
-    // The AppBar still carries the requested name.
-    expect(find.text('Deadlift'), findsOneWidget);
+    // The page is still headed with the requested name.
+    expect(find.widgetWithText(PageHeader, 'Deadlift'), findsOneWidget);
   });
 
   testWidgets('bodyweight-only history is treated as no qualifying history',

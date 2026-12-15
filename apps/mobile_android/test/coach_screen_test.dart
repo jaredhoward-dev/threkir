@@ -5,7 +5,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
+import 'package:ui_kit/ui_kit.dart' show ListSkeleton, PageHeader;
 import '../lib/ai_disclosure.dart';
 import '../lib/ai_disclosure_memo.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -302,7 +302,7 @@ void main() {
 
     testWidgets('renders the AI Coach app-bar title', (tester) async {
       await _pump(tester);
-      expect(find.text('AI Coach'), findsOneWidget);
+      expect(find.widgetWithText(PageHeader, 'AI Coach'), findsOneWidget);
       await _drain(tester);
     });
 

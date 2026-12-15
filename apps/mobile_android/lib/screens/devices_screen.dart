@@ -4,10 +4,13 @@ import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppBarAction, AppMenuButton, EmptyState,
+        AppBarAction,
+        AppMenuButton,
+        EmptyState,
         ListCard,
         ListSkeleton,
         PageHeader,
+        PageState,
         PushedPage,
         SheetScaffold,
         StatusPill,
@@ -134,8 +137,10 @@ class _DevicesScreenState extends State<DevicesScreen> {
   }
 
   Future<void> _load() async {
+    // Rows on screen stay through a reload: a rename or a pull used to swap
+    // the page for a skeleton.
     setState(() {
-      _loading = true;
+      _loading = _devices.isEmpty;
       _loadError = null;
     });
     try {
@@ -249,11 +254,11 @@ class _DevicesScreenState extends State<DevicesScreen> {
     return PushedPage(
       title: l10n.devicesTitle,
       body: _loading
-          ? ListSkeleton(label: l10n.commonLoading)
+          ? PageState(title: l10n.devicesTitle, child: ListSkeleton(label: l10n.commonLoading))
           : _loadError != null
-              ? AppErrorState(message: l10n.devicesLoadError, onRetry: _load)
+              ? PageState(title: l10n.devicesTitle, child: AppErrorState(message: l10n.devicesLoadError, onRetry: _load))
               : _devices.isEmpty
-                  ? EmptyState(icon: Icons.watch_outlined, title: l10n.devicesEmpty)
+                  ? PageState(title: l10n.devicesTitle, child: EmptyState(icon: Icons.watch_outlined, title: l10n.devicesEmpty))
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView.separated(

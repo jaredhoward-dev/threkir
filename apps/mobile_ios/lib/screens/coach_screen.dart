@@ -12,16 +12,18 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppMenuButton, AppSemanticColors,
-        ConversationPage,
+        AppMenuButton,
         AppRadius,
+        AppSemanticColors,
+        ConversationPage,
         ListSkeleton,
         PageHeader,
+        PageState,
         PushedPage,
+        reduceMotion,
         SheetScaffold,
         SkeletonBlock,
         StatusPill,
-        reduceMotion,
         syncMotionLoop;
 
 import '../fitness_surface_requests.dart';
@@ -1269,7 +1271,9 @@ class _CoachScreenState extends State<CoachScreen> {
     if (!_consentChecked) {
       return PushedPage(
         title: l10n.coachTitle,
-        body: Column(
+        body: PageState(
+          title: l10n.coachTitle,
+          child: Column(
           key: const ValueKey('coach-consent-skeleton'),
           children: [
             Expanded(
@@ -1285,7 +1289,7 @@ class _CoachScreenState extends State<CoachScreen> {
               child: SkeletonBlock(height: 56, radius: 28),
             ),
           ],
-        ),
+        )),
       );
     }
     if (!checkAiDisclosure(_disclosure, kAiDisclosureVersionCoach).ok) {

@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserDeviceSettingRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton;
+import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton, PageHeader;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/devices_screen.dart';
@@ -79,7 +79,8 @@ void main() {
   group('DevicesScreen — initial render', () {
     testWidgets('renders the Signed-in devices app-bar title', (tester) async {
       await _pump(tester);
-      expect(find.text('Signed-in devices'), findsOneWidget);
+      expect(find.widgetWithText(PageHeader, 'Signed-in devices'),
+          findsOneWidget);
     });
 
     testWidgets('first frame shows the list skeleton', (tester) async {

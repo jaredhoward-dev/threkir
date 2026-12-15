@@ -114,6 +114,10 @@ class PushedPage extends StatelessWidget {
     final placeholder = this.placeholder;
     final hasActions = actions.isNotEmpty || pinned.isNotEmpty;
     return PageTitleScope(
+      // An entity's name sits in a hero, often under a map, and is not known
+      // until the entity is read.
+      headed:
+          this is! DetailPage && placeholder == null && title.isNotEmpty,
       child: Builder(
         builder: (context) => Scaffold(
           resizeToAvoidBottomInset: resizeToAvoidBottomInset,
@@ -253,6 +257,25 @@ class PageHeader extends StatelessWidget {
   }
 }
 
+/// A pushed page's body while it has no content: a skeleton, a failed read, an
+/// empty state. It says the page's title where the loaded page says it, so the
+/// title does not jump out of the bar when the content lands. [child] fills
+/// the rest and may scroll itself.
+class PageState extends StatelessWidget {
+  const PageState({super.key, required this.title, required this.child});
+
+  final String title;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => NestedScrollView(
+        headerSliverBuilder: (_, _) => [
+          SliverToBoxAdapter(child: PageHeader(title: title)),
+        ],
+        body: child,
+      );
+}
+
 /// A page's name in its body: `headlineSmall`, wrapping, a heading to a
 /// screen reader. Inside a [PushedPage] it is the heading whose scrolling
 /// away brings the bar title in. [PageHeader] and [DetailHero] use it; a
@@ -324,9 +347,19 @@ class _PageHeadingState extends State<PageHeading> {
 /// heading has gone under its compact bar, which the heading's position
 /// against the body's top edge cannot tell (`RootPage`).
 class PageTitleScope extends StatefulWidget {
-  const PageTitleScope({super.key, required this.child, this.barTitleShown});
+  const PageTitleScope(
+      {super.key,
+      required this.child,
+      this.barTitleShown,
+      this.headed = false});
 
   final Widget child;
+
+  /// The page knows its title from the first frame. Debug builds then fail a
+  /// page that says it in the bar and later in a heading: the title jumped
+  /// down the page as the content landed. Loading, failed and empty bodies
+  /// say it in a [PageState].
+  final bool headed;
 
   final ValueListenable<bool>? barTitleShown;
 
@@ -372,6 +405,9 @@ class _PageTitleScopeState extends State<PageTitleScope> {
   bool _everClaimed = false;
   bool _scrolled = false;
   bool _queued = false;
+
+  /// The title stood in the bar with no heading in the body.
+  bool _barFirst = false;
 
   @override
   void initState() {
@@ -419,6 +455,7 @@ class _PageTitleScopeState extends State<PageTitleScope> {
   void _measure() {
     if (widget.barTitleShown != null) return;
     assert(_headingCanScrollAway());
+    assert(_titleStayed());
     final heading = _headingKey.currentContext?.findRenderObject();
     final body = _bodyKey.currentContext?.findRenderObject();
     final bool show;
@@ -465,6 +502,24 @@ class _PageTitleScopeState extends State<PageTitleScope> {
           'of its page, so it never scrolls away and the bar never shows it.'),
       ErrorHint('Put the heading in the page\'s scroll (a NestedScrollView '
           'header over a list), or drop it so the bar shows the title.'),
+    ]);
+  }
+
+  /// See [PageTitleScope.headed].
+  bool _titleStayed() {
+    if (!widget.headed) return true;
+    if (!_everClaimed) {
+      _barFirst = true;
+      return true;
+    }
+    if (!_barFirst) return true;
+    _barFirst = false;
+    throw FlutterError.fromParts([
+      ErrorSummary('A page title moved from the app bar into the page.'),
+      ErrorDescription('"${_owner?.widget.text}" was the bar\'s title while '
+          'the page loaded, then a heading that pushed the content down.'),
+      ErrorHint('Wrap the loading, failed and empty bodies in a PageState, '
+          'which says the title where the loaded page will.'),
     ]);
   }
 
