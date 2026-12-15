@@ -1,11 +1,14 @@
 import 'dart:math' as math;
 
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
+import '../motion.dart';
 import '../theme/corner_radii.dart';
 import '../theme/spacing.dart';
 import 'pushed_page.dart' show PageTitleScope;
+import 'report_size.dart';
 import 'sheet_scaffold.dart' show systemBottomInset;
 
 /// The draggable sheet of a [MapFirstPage]: a list over the bottom of the
@@ -18,6 +21,7 @@ import 'sheet_scaffold.dart' show systemBottomInset;
 class MapFirstSheet {
   const MapFirstSheet({
     required this.slivers,
+    this.peek,
     this.controller,
     this.initialSize = 0.4,
     this.minSize = 0.15,
@@ -30,6 +34,14 @@ class MapFirstSheet {
        assert(maxSize < 1);
 
   final List<Widget> slivers;
+
+  /// What the collapsed sheet shows, above [slivers]: the page measures it
+  /// and rests the sheet at its height plus the system bar and the host's
+  /// clearance, so its text is whole at any text size and on any phone. A
+  /// fixed share of the map cut it (the nav bar came out of the share).
+  /// [minSize] then only holds until the first measure. Taking the peek away
+  /// (a picked item's card) keeps the height it had.
+  final Widget? peek;
   final DraggableScrollableController? controller;
   final double initialSize;
   final double minSize;
@@ -42,6 +54,56 @@ class MapFirstSheet {
   /// Every scroll notification from the sheet's list, for a page that loads
   /// more as the list nears its end.
   final bool Function(ScrollNotification notification)? onScroll;
+}
+
+/// A map sheet's controller that knows where the sheet is going.
+///
+/// A pick raises the sheet and frames the picked thing in the same tap, so
+/// the frame must clear the height the sheet will rest at, not the one it
+/// still has: [coveredPx] answers that. [settle] puts back the height
+/// [raiseTo] found once the card closes, unless the reader has moved the
+/// sheet since.
+class MapSheetController extends DraggableScrollableController {
+  double? _target;
+  double? _before;
+  double? _raisedTo;
+
+  /// The map height the sheet covers once it has finished moving.
+  double get coveredPx =>
+      isAttached ? sizeToPixels(math.max(_target ?? 0, size)) : 0;
+
+  /// Raises the sheet to [to], a share of the map; a higher one stays.
+  Future<void> raiseTo(double to, {required bool reduceMotion}) async {
+    if (!isAttached || (_target ?? size) >= to) return;
+    _before ??= size;
+    _raisedTo = to;
+    await _go(to, reduceMotion: reduceMotion);
+  }
+
+  /// Returns the sheet to where [raiseTo] found it.
+  Future<void> settle({required bool reduceMotion}) async {
+    final before = _before;
+    final raised = _raisedTo;
+    _before = null;
+    _raisedTo = null;
+    if (before == null || raised == null || !isAttached) return;
+    if (((_target ?? size) - raised).abs() > 0.01) return;
+    await _go(before, reduceMotion: reduceMotion);
+  }
+
+  Future<void> _go(double to, {required bool reduceMotion}) async {
+    _target = to;
+    try {
+      if (reduceMotion) {
+        jumpTo(to);
+      } else {
+        await animateTo(to,
+            duration: AppMotion.brief, curve: AppMotion.curveStandard);
+      }
+    } finally {
+      if (_target == to) _target = null;
+    }
+  }
 }
 
 /// The map-first page (issue #1374 report 5, archetype F): a full-bleed map
@@ -196,7 +258,48 @@ class _MapFirstPageState extends State<MapFirstPage> {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.sheet == null && widget.sheet != null) {
       _extent.value = widget.sheet!.initialSize;
+      _sheetMoved = false;
     }
+  }
+
+  /// Whether the sheet has left its opening size; until then it follows the
+  /// peek as that is measured.
+  bool _sheetMoved = false;
+
+  /// The peek's height, as last laid out.
+  double? _peekHeight;
+
+  void _onPeekSize(Size size) {
+    if (!mounted || size.height == _peekHeight) return;
+    setState(() => _peekHeight = size.height);
+  }
+
+  /// The drag handle's band: its 4 dp bar and its margins.
+  static const double _handleBand = 4 + 2 * AppSpace.smPlus;
+
+  /// The collapsed size, as a share of a map [height] tall.
+  double _restSize(BuildContext context, MapFirstSheet sheet, double height) {
+    final peek = _peekHeight;
+    if (peek == null || height <= 0) return sheet.minSize;
+    final foot = systemBottomInset(context) + widget.bottomClearance;
+    return ((_handleBand + peek + AppSpace.sm + foot) / height)
+        .clamp(0.0, sheet.maxSize);
+  }
+
+  double _openSize(MapFirstSheet sheet, double rest) =>
+      sheet.initialSize <= sheet.minSize
+          ? rest
+          : math.max(sheet.initialSize, rest);
+
+  List<double>? _snaps;
+
+  /// [MapFirstSheet.snapSizes] above [rest]. The same list while nothing
+  /// changes: a new one makes the sheet settle again.
+  List<double>? _snapsAbove(MapFirstSheet sheet, double rest) {
+    final all = sheet.snapSizes;
+    if (all == null || all.every((s) => s > rest)) return all;
+    final kept = [for (final s in all) if (s > rest) s];
+    return listEquals(kept, _snaps) ? _snaps : _snaps = kept;
   }
 
   @override
@@ -275,26 +378,35 @@ class _MapFirstPageState extends State<MapFirstPage> {
     );
     return LayoutBuilder(builder: (context, box) {
       final height = box.maxHeight - covered;
+      final rest = sheet == null ? 0.0 : _restSize(context, sheet, height);
+      double extentNow(double extent) => sheet == null
+          ? 0
+          : _sheetMoved
+              ? math.max(extent, rest)
+              : _openSize(sheet, rest);
       return MediaQuery.removePadding(
         context: context,
         removeTop: true,
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (sheet == null)
-              MapChromeInsets(insets: chrome, child: widget.map)
-            else
-              // Only the map's chrome follows a drag: the map itself is
-              // passed through, not rebuilt.
-              ValueListenableBuilder<double>(
-                valueListenable: _extent,
-                builder: (context, extent, map) => MapChromeInsets(
-                  insets: chrome.copyWith(
-                      bottom: math.min(extent, _kControlsRideLimit) * height),
-                  child: map!,
-                ),
-                child: widget.map,
+            // Only the map's chrome follows a drag: the map itself is passed
+            // through, not rebuilt. One wrapper with and without a sheet, or
+            // a sheet arriving late would throw the map away and build a new
+            // one (Look around flashed when its courses landed).
+            ValueListenableBuilder<double>(
+              valueListenable: _extent,
+              builder: (context, extent, map) => MapChromeInsets(
+                insets: sheet == null
+                    ? chrome
+                    : chrome.copyWith(
+                        bottom: math.min(
+                                extentNow(extent), _kControlsRideLimit) *
+                            height),
+                child: map!,
               ),
+              child: widget.map,
+            ),
             if (sheet == null)
               Positioned(
                 left: 0,
@@ -317,11 +429,12 @@ class _MapFirstPageState extends State<MapFirstPage> {
                   left: 0,
                   right: 0,
                   top: covered,
-                  bottom: extent * height,
+                  bottom: extentNow(extent) * height,
                   child: Align(
                     alignment: Alignment.bottomCenter,
                     child: _sides(_floating(
-                        showControls: extent <= _kControlsRideLimit)),
+                        showControls:
+                            extentNow(extent) <= _kControlsRideLimit)),
                   ),
                 ),
               ),
@@ -334,7 +447,7 @@ class _MapFirstPageState extends State<MapFirstPage> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: _sheet(context, sheet),
+                child: _sheet(context, sheet, rest),
               ),
           ],
         ),
@@ -342,23 +455,24 @@ class _MapFirstPageState extends State<MapFirstPage> {
     });
   }
 
-  Widget _sheet(BuildContext context, MapFirstSheet sheet) {
+  Widget _sheet(BuildContext context, MapFirstSheet sheet, double rest) {
     final theme = Theme.of(context);
     final sheetTheme = theme.bottomSheetTheme;
     final bottom = systemBottomInset(context) + widget.bottomClearance;
     return NotificationListener<DraggableScrollableNotification>(
       onNotification: (n) {
+        _sheetMoved = true;
         _extent.value = n.extent;
         return false;
       },
       child: DraggableScrollableSheet(
         key: const ValueKey('map-first-sheet'),
         controller: sheet.controller,
-        initialChildSize: sheet.initialSize,
-        minChildSize: sheet.minSize,
+        initialChildSize: _openSize(sheet, rest),
+        minChildSize: rest,
         maxChildSize: sheet.maxSize,
         snap: sheet.snapSizes != null,
-        snapSizes: sheet.snapSizes,
+        snapSizes: _snapsAbove(sheet, rest),
         builder: (context, scroll) => Material(
           color: sheetTheme.backgroundColor ?? theme.colorScheme.surface,
           elevation: 3,
@@ -396,6 +510,14 @@ class _MapFirstPageState extends State<MapFirstPage> {
                       ),
                     ),
                   ),
+                  if (sheet.peek case final peek?)
+                    SliverSafeArea(
+                      top: false,
+                      bottom: false,
+                      sliver: SliverToBoxAdapter(
+                        child: ReportSize(onSize: _onPeekSize, child: peek),
+                      ),
+                    ),
                   for (final sliver in sheet.slivers)
                     SliverSafeArea(
                         top: false, bottom: false, sliver: sliver),

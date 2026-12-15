@@ -15,6 +15,7 @@ class MapBrowseSheet {
     required this.countLabel,
     required this.slivers,
     this.card,
+    this.note,
     this.controller,
     this.onScroll,
   });
@@ -23,9 +24,15 @@ class MapBrowseSheet {
   final String countLabel;
   final List<Widget> slivers;
   final Widget? card;
+
+  /// Why something the reader just asked for did not happen (a refused
+  /// location), above the list and above an open [card].
+  final Widget? note;
   final DraggableScrollableController? controller;
   final bool Function(ScrollNotification notification)? onScroll;
 
+  /// The collapsed size until the peek has been measured
+  /// ([MapFirstSheet.peek]).
   static const double peekSize = 0.18;
   static const double listSize = 0.5;
   static const double fullSize = 0.85;
@@ -130,6 +137,7 @@ class MapBrowsePage extends StatelessWidget {
             // large text size shrinks before the bar loses its two lines.
             final leadMax = (constraints.maxWidth -
                     _roundButtonSize -
+                    AppSpace.sm -
                     AppSpace.xs -
                     minSearchWidth)
                 .clamp(0.0, double.infinity);
@@ -154,6 +162,7 @@ class MapBrowsePage extends StatelessWidget {
                     onClear: onClearQuery,
                   ),
                 ),
+                const SizedBox(width: AppSpace.sm),
                 MapRoundButton(
                   key: filtersKey,
                   icon: Icons.tune,
@@ -190,23 +199,23 @@ class MapBrowsePage extends StatelessWidget {
         minSize: MapBrowseSheet.peekSize,
         maxSize: MapBrowseSheet.fullSize,
         snapSizes: const [MapBrowseSheet.listSize],
-        slivers: card != null
-            ? [
-                SliverToBoxAdapter(
-                  child: Padding(
-                    key: const ValueKey('map-browse-card'),
-                    padding: const EdgeInsets.fromLTRB(
-                        AppInsets.gutter, 0, AppInsets.gutter, AppSpace.md),
-                    child: card,
-                  ),
-                ),
-              ]
-            : [
-                SliverToBoxAdapter(
-                  child: _Peek(count: sheet.countLabel, summary: layerSummary),
-                ),
-                ...sheet.slivers,
-              ],
+        peek: card != null
+            ? null
+            : _Peek(count: sheet.countLabel, summary: layerSummary),
+        slivers: [
+          if (sheet.note case final note?) SliverToBoxAdapter(child: note),
+          if (card != null)
+            SliverToBoxAdapter(
+              child: Padding(
+                key: const ValueKey('map-browse-card'),
+                padding: const EdgeInsets.fromLTRB(
+                    AppInsets.gutter, 0, AppInsets.gutter, AppSpace.md),
+                child: card,
+              ),
+            )
+          else
+            ...sheet.slivers,
+        ],
       ),
     );
   }

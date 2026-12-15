@@ -466,4 +466,84 @@ void main() {
       expect(chromeOf(tester), EdgeInsets.zero);
     });
   });
+
+  // Look around threw its map away when the courses landed: the map had one
+  // wrapper without a sheet and another with one.
+  testWidgets('a sheet arriving late keeps the same map', (tester) async {
+    _Counted.inits = 0;
+    Widget page({required bool sheet}) => MaterialApp(
+          home: MapFirstPage(
+            appBar: AppBar(),
+            map: const _Counted(),
+            sheet: sheet ? const MapFirstSheet(slivers: []) : null,
+          ),
+        );
+    await tester.pumpWidget(page(sheet: false));
+    await tester.pumpWidget(page(sheet: true));
+    await tester.pump();
+    await tester.pumpWidget(page(sheet: false));
+    expect(_Counted.inits, 1);
+  });
+
+  group('MapSheetController', () {
+    late MapSheetController sheet;
+    Future<void> pump(WidgetTester tester) async {
+      sheet = MapSheetController();
+      addTearDown(sheet.dispose);
+      await tester.pumpWidget(MaterialApp(
+        home: MapFirstPage(
+          appBar: AppBar(),
+          map: const SizedBox.expand(),
+          sheet: MapFirstSheet(
+            controller: sheet,
+            initialSize: 0.2,
+            minSize: 0.2,
+            slivers: [SliverList.list(children: const [SizedBox(height: 900)])],
+          ),
+        ),
+      ));
+    }
+
+    testWidgets('covers where it is going, and settles back', (tester) async {
+      await pump(tester);
+      final before = sheet.coveredPx;
+      sheet.raiseTo(0.5, reduceMotion: false);
+      expect(sheet.coveredPx, closeTo(before * 2.5, 0.5),
+          reason: 'a frame made with the pick clears the raised sheet');
+      await tester.pumpAndSettle();
+      expect(sheet.size, closeTo(0.5, 0.001));
+      sheet.settle(reduceMotion: false);
+      await tester.pumpAndSettle();
+      expect(sheet.size, closeTo(0.2, 0.001));
+    });
+
+    testWidgets('a sheet the reader has moved since stays', (tester) async {
+      await pump(tester);
+      sheet.raiseTo(0.5, reduceMotion: true);
+      await tester.pump();
+      sheet.jumpTo(0.7);
+      await tester.pump();
+      sheet.settle(reduceMotion: true);
+      await tester.pump();
+      expect(sheet.size, closeTo(0.7, 0.001));
+    });
+  });
+}
+
+class _Counted extends StatefulWidget {
+  const _Counted();
+  static int inits = 0;
+  @override
+  State<_Counted> createState() => _CountedState();
+}
+
+class _CountedState extends State<_Counted> {
+  @override
+  void initState() {
+    super.initState();
+    _Counted.inits++;
+  }
+
+  @override
+  Widget build(BuildContext context) => const SizedBox.expand();
 }

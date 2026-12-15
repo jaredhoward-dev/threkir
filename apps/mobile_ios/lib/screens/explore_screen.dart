@@ -11,7 +11,6 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppMotion,
         AppSpace,
         HubControlsHold,
         HubTabBody,
@@ -19,6 +18,8 @@ import 'package:ui_kit/ui_kit.dart'
         MapBrowseSheet,
         MapLayerSwitch,
         MapLayersSection,
+        MapSheetController,
+        reduceMotion,
         ReaderPlaceDot,
         showFilterSheet;
 
@@ -316,7 +317,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   static const _pickZoom = 13.0;
 
   final _map = MapController();
-  final _sheet = DraggableScrollableController();
+  final _sheet = MapSheetController();
 
   late List<MapLayerId> _layers = canonicalLayers(widget.initialLayers);
   late MapFacets _facets = widget.initialFacets;
@@ -695,10 +696,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (_heatSource != HeatSource.mine) return;
     final b = _heat.mine?.bounds;
     if ((_heat.mineFailed || (_heat.mine != null && b == null)) &&
-        _sheet.isAttached &&
-        _sheet.size < MapBrowseSheet.listSize) {
-      _sheet.animateTo(MapBrowseSheet.listSize,
-          duration: AppMotion.brief, curve: AppMotion.curveStandard);
+        _sheet.isAttached) {
+      _raiseSheet();
     }
     if (b == null || _mineFramed) return;
     _mineFramed = true;
@@ -958,6 +957,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   void _claim() => _moved = true;
 
+  void _raiseSheet() => unawaited(_sheet.raiseTo(MapBrowseSheet.listSize,
+      reduceMotion: reduceMotion(context)));
+
+  void _settleSheet() =>
+      unawaited(_sheet.settle(reduceMotion: reduceMotion(context)));
+
+  /// Room the floating search bar takes at the map's top.
+  static const double _searchBand = 72;
+
+  /// Moves the picked thing out from under the raised sheet, to the middle
+  /// of the map still showing; one already in clear view stays put.
+  void _reveal(LatLngPoint at) {
+    try {
+      final camera = _map.camera;
+      final height = camera.nonRotatedSize.height;
+      final foot = height - _sheet.coveredPx;
+      final point = LatLng(at.lat, at.lng);
+      final y = camera.latLngToScreenOffset(point).dy;
+      if (foot <= _searchBand || (y >= _searchBand && y <= foot - 48)) return;
+      _claim();
+      _map.move(point, camera.zoom,
+          offset: Offset(0, (_searchBand + foot) / 2 - height / 2));
+    } catch (e) {
+      debugPrint('ExploreScreen: map not ready to reveal: $e');
+    }
+  }
+
   void _moveTo(LatLngPoint at, double zoom) {
     _claim();
     try {
@@ -965,6 +991,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     } catch (e) {
       debugPrint('ExploreScreen: map not ready to move: $e');
     }
+    if (_selected != null) _reveal(at);
   }
 
   void _zoomBy(double delta) {
@@ -980,9 +1007,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void _frame(List<LatLng> line) {
     _claim();
     try {
+      const top = _searchBand + 24;
+      // At least a strip of map is left to frame in, on a short screen too.
+      final room = _map.camera.nonRotatedSize.height - top - 80;
       _map.fitCamera(CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(line),
-        padding: const EdgeInsets.fromLTRB(40, 96, 40, 260),
+        padding: EdgeInsets.fromLTRB(
+            40, top, 40, math.max(0, math.min(_sheet.coveredPx + 40, room))),
         maxZoom: 15,
       ));
     } catch (e) {
@@ -1019,6 +1050,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _locateNote = null;
         _locateOffersSettings = false;
       });
+      if (_selected == null) _settleSheet();
       _placeReader(pos);
       _goToReader(pos);
     } on LocationPermanentlyDeniedException {
@@ -1042,7 +1074,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _locateOffersSettings = false;
       });
     } finally {
-      if (mounted) setState(() => _locating = false);
+      if (mounted) {
+        setState(() => _locating = false);
+        // The collapsed sheet has no room for the note, and a button that
+        // answers out of sight looks dead.
+        if (_locateNote != null) _raiseSheet();
+      }
     }
   }
 
@@ -1054,8 +1091,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _selectedLine = const [];
       _viewable = null;
     });
+    _raiseSheet();
+    final at = LatLngPoint(item.lat, item.lng);
     if (frame && item is! ExploreRouteItem) {
-      _moveTo(LatLngPoint(item.lat, item.lng), _pickZoom);
+      _moveTo(at, _pickZoom);
+    } else {
+      _reveal(at);
     }
     if (item is! ExploreRouteItem) return;
     final api = widget.apiClient;
@@ -1074,11 +1115,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  void _close() => setState(() {
-        _selected = null;
-        _selectedLine = const [];
-        _viewable = null;
-      });
+  void _close() {
+    setState(() {
+      _selected = null;
+      _selectedLine = const [];
+      _viewable = null;
+    });
+    _settleSheet();
+  }
 
   Future<void> _onTapCluster(PinCluster<ExploreItem> c) async {
     if (c.count == 1) {
@@ -1765,26 +1809,27 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ];
   }
 
+  /// Why Locate found nothing.
+  Widget? _locateNoteCard(AppLocalizations l10n) {
+    final note = _locateNote;
+    if (note == null) return null;
+    return SheetNote(
+      key: const ValueKey('explore-locate-note'),
+      icon: Icons.location_off,
+      title: note,
+      action: _locateOffersSettings
+          ? TextButton(
+              key: const ValueKey('explore-locate-settings'),
+              onPressed: () => unawaited(Geolocator.openAppSettings()),
+              child: Text(l10n.runOpenSettings),
+            )
+          : null,
+    );
+  }
+
   List<Widget> _sheetSlivers(AppLocalizations l10n, ThemeData theme,
       SheetState state, List<ExploreItem> inView) {
-    final note = _locateNote;
     final dark = currentBasemapIsDark(context);
-    final locate = note == null
-        ? null
-        : SliverToBoxAdapter(
-            child: SheetNote(
-              key: const ValueKey('explore-locate-note'),
-              icon: Icons.location_off,
-              title: note,
-              action: _locateOffersSettings
-                  ? TextButton(
-                      key: const ValueKey('explore-locate-settings'),
-                      onPressed: () => unawaited(Geolocator.openAppSettings()),
-                      child: Text(l10n.runOpenSettings),
-                    )
-                  : null,
-            ),
-          );
     final body = switch (state) {
       SheetState.nothing => [
           SliverToBoxAdapter(
@@ -1855,7 +1900,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           )
         : null;
-    return [?locate, ?heat, ...body];
+    return [?heat, ...body];
   }
 
   Widget _card(AppLocalizations l10n, ExploreItem item) {
@@ -2203,11 +2248,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _raisedFor = state;
       if (state != SheetState.peek && state != SheetState.empty) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_sheet.isAttached) return;
-          if (_sheet.size < MapBrowseSheet.listSize) {
-            _sheet.animateTo(MapBrowseSheet.listSize,
-                duration: AppMotion.brief, curve: AppMotion.curveStandard);
-          }
+          if (mounted) _raiseSheet();
         });
       }
     }
@@ -2240,6 +2281,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         countLabel:
             capped ? l10n.exploreInViewCapped : l10n.exploreInView(inView.length),
         card: selected == null ? null : _card(l10n, selected),
+        note: _locateNoteCard(l10n),
         slivers: _sheetSlivers(l10n, theme, state, inView),
       ),
     );

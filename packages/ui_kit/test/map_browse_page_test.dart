@@ -184,11 +184,63 @@ void main() {
     final filters = tester.getRect(find.byKey(const ValueKey('explore-filters')));
     final row = _size.width - 2 * AppInsets.gutter;
     expect(menu.width,
-        closeTo(row - filters.width - AppSpace.xs - MapBrowsePage.minSearchWidth, 1));
+        closeTo(
+            row -
+                filters.width -
+                AppSpace.sm -
+                AppSpace.xs -
+                MapBrowsePage.minSearchWidth,
+            1));
+    expect(filters.left - search.right, AppSpace.sm,
+        reason: 'the bar and Filters never touch');
     expect(search.width, closeTo(MapBrowsePage.minSearchWidth, 1));
     expect(filters.right, lessThanOrEqualTo(_size.width));
     expect(tester.takeException(), isNull);
   });
+
+  // The peek was 18% of the map with the nav bar taken out of it, so its
+  // text was cut on a small phone, at larger text and in landscape.
+  for (final (size, bar) in const [
+    (Size(360, 780), 48.0),
+    (Size(360, 640), 48.0),
+    (Size(412, 915), 48.0),
+    (Size(412, 915), 0.0),
+    (Size(800, 360), 0.0),
+  ]) {
+    for (final scale in const [1.0, 1.3, 2.0]) {
+      testWidgets(
+          'the collapsed sheet shows its two lines whole above a $bar dp bar '
+          'at ${size.width}x${size.height}, text $scale', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.view.viewPadding = FakeViewPadding(bottom: bar);
+        tester.view.padding = FakeViewPadding(bottom: bar);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: Scaffold(body: _page()),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump();
+        final sheet = find.byKey(const ValueKey('map-first-sheet'));
+        final summary = find.descendant(
+            of: sheet, matching: find.text('Routes · Park courses'));
+        final gap = size.height - bar - tester.getRect(summary).bottom;
+        expect(gap, inInclusiveRange(12, 24),
+            reason: 'clear of the bar, with no dead space');
+        final locate = find.byKey(const ValueKey('explore-locate'));
+        if (locate.hitTestable().evaluate().isNotEmpty) {
+          expect(tester.getRect(locate).bottom,
+              lessThan(tester.getRect(find.text('2 in view')).top));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
 
   testWidgets('MapLayersSection flips one layer at a time', (tester) async {
     final changes = <(String, bool)>[];

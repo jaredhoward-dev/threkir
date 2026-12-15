@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox, ScrollDirection;
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../motion.dart';
 import 'app_menu.dart';
 import 'filter_bar.dart';
 import 'pushed_page.dart';
+import 'report_size.dart';
 import 'toolbar_actions.dart';
 
 /// A page's one primary action, as a value its page template places: the
@@ -890,7 +891,7 @@ class _HubTabBodyState extends State<HubTabBody>
             top: 0,
             left: 0,
             right: 0,
-            child: _ReportSize(
+            child: ReportSize(
               onSize: _onOverlaySize,
               child: ColoredBox(
                 color: Theme.of(context).scaffoldBackgroundColor,
@@ -1024,37 +1025,5 @@ class _HubTabBodyState extends State<HubTabBody>
         ),
       ),
     );
-  }
-}
-
-/// Reports its child's size after each layout that changes it.
-class _ReportSize extends SingleChildRenderObjectWidget {
-  const _ReportSize({required this.onSize, required super.child});
-
-  final ValueChanged<Size> onSize;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderReportSize(onSize);
-
-  @override
-  void updateRenderObject(
-          BuildContext context, _RenderReportSize renderObject) =>
-      renderObject.onSize = onSize;
-}
-
-class _RenderReportSize extends RenderProxyBox {
-  _RenderReportSize(this.onSize);
-
-  ValueChanged<Size> onSize;
-  Size? _last;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    if (size == _last) return;
-    _last = size;
-    final report = size;
-    WidgetsBinding.instance.addPostFrameCallback((_) => onSize(report));
   }
 }
