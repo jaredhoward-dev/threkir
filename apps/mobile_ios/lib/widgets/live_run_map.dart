@@ -1721,11 +1721,11 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     // The stack stands above the credit, as it does on every other map page:
     // beside it the zoom row reached the credit at large text. The recorder's
     // map keeps its seat over the stats panel.
-    final seatGap = onMapPage != null
-        ? MapControlSeat.gap + mapAttributionHeight(context)
-        : widget.followRunner
-            ? 12.0
-            : 8.0 + mapAttributionHeight(context);
+    double seatGap(double mapWidth) => onMapPage == null && widget.followRunner
+        ? 12.0
+        : MapControlSeat.gap +
+            mapAttributionHeight(
+                context, mapWidth - chrome.left - chrome.right);
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];
@@ -2126,17 +2126,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
         ),
 
         if (_stack || widget.topEndControl != null || widget.cornerControl != null)
-          Positioned(
-            top: 0,
-            bottom: 0,
-            right: seatEnd,
+          Positioned.fill(
             child: LayoutBuilder(builder: (context, map) {
             final seatTop =
                 LiveRunMap.controlStackSeatTop(widget.controlStackTop);
             // A sheet the map stands under can rise past the stack's room;
             // the seat keeps one row of the stack on the map.
             final seatBase = math.min(
-              widget.bottomPadding + chrome.bottom + seatGap,
+              widget.bottomPadding + chrome.bottom + seatGap(map.maxWidth),
               math.max(0.0, map.maxHeight - seatTop - 48),
             );
             // The lift is the part that gives way: one 48 dp row of the stack
@@ -2145,11 +2142,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               widget.controlStackLift > 0 ? widget.controlStackLift + 8 : 0.0,
               math.max(0.0, map.maxHeight - seatTop - seatBase - 48),
             );
-            return AnimatedPadding(
+            return Align(
+              alignment: Alignment.centerRight,
+              child: AnimatedPadding(
               key: const ValueKey('live-run-map-control-stack-seat'),
               duration: motionDuration(context, AppMotion.brief),
               curve: AppMotion.curveEmphasised,
-              padding: EdgeInsets.only(top: seatTop, bottom: seatBase + lift),
+              padding: EdgeInsets.only(
+                  top: seatTop, right: seatEnd, bottom: seatBase + lift),
               child: LayoutBuilder(
                 builder: (context, edge) => Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -2184,6 +2184,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                     ),
                   ],
                 ),
+              ),
               ),
             );
             }),

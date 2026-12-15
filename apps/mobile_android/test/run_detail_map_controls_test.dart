@@ -91,7 +91,9 @@ void _expectApart(WidgetTester tester, {required bool legend}) {
     tester.getRect(_replay),
   ];
   for (final control in controls) {
-    expect(control.size, const Size(48, 48));
+    // A hair under at 2x, where the foot of the map is scaled to fit.
+    expect(control.width, closeTo(48, 0.05));
+    expect(control.height, closeTo(48, 0.05));
     expect(map.contains(control.topLeft), isTrue, reason: '$control in $map');
     expect(map.contains(control.bottomRight - const Offset(1, 1)), isTrue,
         reason: '$control in $map');
