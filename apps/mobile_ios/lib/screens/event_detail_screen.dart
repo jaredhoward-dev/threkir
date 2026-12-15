@@ -3214,6 +3214,64 @@ class _ResultRow extends StatelessWidget {
         row.organiserApproved ? (row.rank?.toString() ?? '—') : '…';
     final time = _formatDuration(row.durationS);
     final distance = formatDistanceForPref(row.distanceM);
+    final tags = <Widget>[
+      if (isMe)
+        Text(l10n.eventResultYou,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            )),
+      if (!row.organiserApproved)
+        StatusPill(
+          label: l10n.eventResultPending,
+          foreground: theme.colorScheme.onTertiaryContainer,
+          fill: theme.colorScheme.tertiaryContainer,
+          size: StatusPillSize.compact,
+        ),
+      if (_finishMethodLabel(context, row.finishMethod) case final method?)
+        StatusPill(
+          label: method,
+          foreground: theme.colorScheme.onSurfaceVariant,
+          fill: theme.colorScheme.surfaceContainerHighest,
+          size: StatusPillSize.compact,
+        ),
+      // The catalogue's label, not the stored value uppercased.
+      if (row.finisherStatus != 'finished')
+        StatusPill(
+          label: row.finisherStatus == 'dns'
+              ? l10n.eventResultStatusDns
+              : l10n.eventResultStatusDnf,
+          foreground: theme.colorScheme.error,
+          outline: theme.colorScheme.error,
+          size: StatusPillSize.compact,
+        ),
+    ];
+    // At large text a time and a name do not share a phone's width.
+    final stacked = MediaQuery.textScalerOf(context).scale(1) > 1.3;
+    final times = row.finisherStatus != 'finished'
+        ? null
+        : Column(
+            crossAxisAlignment:
+                stacked ? CrossAxisAlignment.start : CrossAxisAlignment.end,
+            children: [
+              Text(time,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  )),
+              if (row.chipTimeS case final chip?
+                  when row.gunTimeS != null && chip != row.durationS)
+                Text(
+                  l10n.eventResultChipTime(_formatDuration(chip)),
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              Text(distance,
+                  style: theme.textTheme.labelSmall?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  )),
+            ],
+          );
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
       child: Row(
@@ -3232,82 +3290,37 @@ class _ResultRow extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
+          // The name has the line to itself: beside its tags an organiser saw
+          // 57 dp of it, and none of it in French.
           Expanded(
-            child: Row(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Flexible(
-                  child: Text(
-                    row.displayName ?? AppLocalizations.of(context).eventResultRunner,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontWeight: isMe ? FontWeight.w700 : FontWeight.w500,
-                    ),
-                    overflow: TextOverflow.ellipsis,
+                Text(
+                  row.displayName ?? l10n.eventResultRunner,
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: isMe ? FontWeight.w700 : FontWeight.w500,
                   ),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
                 ),
-                if (isMe) ...[
-                  const SizedBox(width: 4),
-                  Text(AppLocalizations.of(context).eventResultYou,
-                      style: theme.textTheme.labelSmall?.copyWith(
-                        color: theme.colorScheme.onSurfaceVariant,
-                      )),
-                ],
-                if (!row.organiserApproved) ...[
-                  const SizedBox(width: 6),
-                  StatusPill(
-                    label: l10n.eventResultPending,
-                    foreground: theme.colorScheme.onTertiaryContainer,
-                    fill: theme.colorScheme.tertiaryContainer,
+                if (tags.isNotEmpty)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 2),
+                    child: Wrap(
+                      spacing: 6,
+                      runSpacing: 4,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: tags,
+                    ),
                   ),
-                ],
-                if (_finishMethodLabel(context, row.finishMethod)
-                    case final method?) ...[
-                  const SizedBox(width: 6),
-                  StatusPill(
-                    label: method,
-                    foreground: theme.colorScheme.onSurfaceVariant,
-                    fill: theme.colorScheme.surfaceContainerHighest,
-                  ),
-                ],
-                if (row.finisherStatus != 'finished') ...[
-                  const SizedBox(width: 6),
-                  // The catalogue's label, not the stored value uppercased.
-                  StatusPill(
-                    label: row.finisherStatus == 'dns'
-                        ? l10n.eventResultStatusDns
-                        : l10n.eventResultStatusDnf,
-                    foreground: theme.colorScheme.error,
-                    outline: theme.colorScheme.error,
-                    size: StatusPillSize.compact,
-                  ),
-                ],
+                if (stacked) ?times,
               ],
             ),
           ),
-          if (row.finisherStatus == 'finished') ...[
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Text(time,
-                    style: theme.textTheme.bodyMedium?.copyWith(
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    )),
-                if (row.chipTimeS case final chip?
-                    when row.gunTimeS != null && chip != row.durationS)
-                  Text(
-                    AppLocalizations.of(context)
-                        .eventResultChipTime(_formatDuration(chip)),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontFeatures: const [FontFeature.tabularFigures()],
-                    ),
-                  ),
-              ],
-            ),
-            const SizedBox(width: 10),
-            Text(distance,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onSurfaceVariant,
-                )),
+          if (times != null && !stacked) ...[
+            const SizedBox(width: 8),
+            times,
           ],
           if (isCertificateEligible(
             finisherStatus: row.finisherStatus,

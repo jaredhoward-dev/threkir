@@ -498,6 +498,27 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                   ),
               ],
             ),
+            // Under the zones' remove buttons: a zone at home has both at one
+            // spot, and the dot hid the button.
+            if (_userLatLng case final me?)
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: me,
+                    width: 24,
+                    height: 24,
+                    child: IgnorePointer(
+                      child: Semantics(
+                        label: l10n.exploreYourPlace,
+                        excludeSemantics: true,
+                        child: const ReaderPlaceDot(
+                          key: ValueKey('privacy-zones-reader-place'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             MarkerLayer(
               markers: [
                 for (var i = 0; i < _zones.length; i++)
@@ -524,25 +545,6 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                   ),
               ],
             ),
-            if (_userLatLng case final me?)
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: me,
-                    width: 24,
-                    height: 24,
-                    child: IgnorePointer(
-                      child: Semantics(
-                        label: l10n.exploreYourPlace,
-                        excludeSemantics: true,
-                        child: const ReaderPlaceDot(
-                          key: ValueKey('privacy-zones-reader-place'),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
           ],
         ),
         overlays: [

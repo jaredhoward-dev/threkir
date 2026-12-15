@@ -108,6 +108,7 @@ class MetricStat extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
           child: StatTile.large(
             label: metricText(l10n, metric),
+            labelMaxLines: 2,
             value: value,
             labelTrailing: Icon(Icons.info_outline,
                 size: 14, color: theme.colorScheme.onSurfaceVariant),

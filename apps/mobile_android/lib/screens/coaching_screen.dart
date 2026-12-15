@@ -2,7 +2,16 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppBarAction, AppMenuButton, AppSpace, IdentityAvatar, ListCard, LoadingState, PageHeader, PushedPage;
+    show
+        AppBarAction,
+        AppMenuButton,
+        AppSemanticColors,
+        AppSpace,
+        IdentityAvatar,
+        ListCard,
+        LoadingState,
+        PageHeader,
+        PushedPage;
 import 'package:flutter/services.dart';
 
 import '../auth_error.dart';
@@ -409,25 +418,27 @@ class _CoachingScreenState extends State<CoachingScreen> {
 
   Widget _riskChip(InjuryRiskBand band, AppLocalizations l10n) {
     final scheme = Theme.of(context).colorScheme;
+    // The same colours as the runner's own load card.
+    final semantic = AppSemanticColors.of(context);
     final (Color bg, Color fg, String label) = switch (band) {
       InjuryRiskBand.high => (
-          scheme.errorContainer,
-          scheme.onErrorContainer,
+          semantic.danger,
+          semantic.onDanger,
           l10n.coachingRosterRiskHigh
         ),
       InjuryRiskBand.elevated => (
-          const Color(0xFFFDE9C8),
-          const Color(0xFFB45309),
+          semantic.warning,
+          semantic.onWarning,
           l10n.coachingRosterRiskElevated
         ),
       InjuryRiskBand.optimal => (
-          const Color(0xFFD9F2E0),
-          const Color(0xFF15803D),
+          semantic.success,
+          semantic.onSuccess,
           l10n.coachingRosterRiskOptimal
         ),
       InjuryRiskBand.low => (
-          const Color(0xFFDCE8FB),
-          const Color(0xFF1D4ED8),
+          scheme.secondaryContainer,
+          scheme.onSecondaryContainer,
           l10n.coachingRosterRiskLow
         ),
       InjuryRiskBand.insufficient => (

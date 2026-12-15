@@ -1377,6 +1377,66 @@ void main() {
       );
     });
 
+    testWidgets('a name keeps its line beside every tag a row can carry',
+        (tester) async {
+      tester.view.physicalSize = const Size(360, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      for (final scale in [1.0, 2.0]) {
+        await tester.pumpWidget(MaterialApp(
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: Scaffold(
+            body: ListView(children: [
+              EventResultsSection(
+                results: [
+                  EventResultView(
+                    id: 'r-1',
+                    userId: 'me',
+                    displayName: 'Ada',
+                    runId: null,
+                    durationS: 18000,
+                    chipTimeS: 17950,
+                    gunTimeS: 18000,
+                    distanceM: 42195,
+                    rank: 1,
+                    finishMethod: 'host',
+                    finisherStatus: 'finished',
+                    organiserApproved: false,
+                    ageGradePct: null,
+                    note: null,
+                    createdAt: DateTime.utc(2026, 3, 28),
+                  ),
+                ],
+                myUserId: 'me',
+                submitting: false,
+                onSubmit: () {},
+                onRemove: () {},
+                eventTitle: 'Spring Marathon',
+                clubName: null,
+                certificateDate: DateTime.utc(2026, 3, 28),
+              ),
+            ]),
+          ),
+        ));
+        await tester.pump();
+        expect(tester.takeException(), isNull, reason: '${scale}x');
+        final name = tester.getRect(find.text('Ada'));
+        for (final pill in find.byType(StatusPill).evaluate()) {
+          final top =
+              (pill.renderObject! as RenderBox).localToGlobal(Offset.zero).dy;
+          expect(top, greaterThanOrEqualTo(name.bottom),
+              reason: 'a tag shares the name\'s line at ${scale}x');
+        }
+      }
+    });
+
     testWidgets('the lane floor grows with the OS text scale', (tester) async {
       await pumpResults(tester, scale: 2.0);
       final lane = find.byType(TextLane).first;

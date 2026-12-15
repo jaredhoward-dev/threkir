@@ -1003,21 +1003,27 @@ class _HubTabBodyState extends State<HubTabBody>
           // title and the map starts right under the bar (map-page rule 2).
           body: widget.collapsesHubTitle
               ? _overlaid(selection == null ? _controlRow() : null)
-              : PageBody(
-                  child: NestedScrollView(
-                    headerSliverBuilder: (context, _) => [
-                      SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            PageHeader(title: widget.title),
-                            if (selection == null) ?_controlRow(),
-                            ?widget.banner,
-                          ],
+              // In a hub the shell keeps the sides clear of a landscape nav bar
+              // or cutout; pushed on its own the page does it itself.
+              : SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: PageBody(
+                    child: NestedScrollView(
+                      headerSliverBuilder: (context, _) => [
+                        SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              PageHeader(title: widget.title),
+                              if (selection == null) ?_controlRow(),
+                              ?widget.banner,
+                            ],
+                          ),
                         ),
-                      ),
-                    ],
-                    body: _content(),
+                      ],
+                      body: _content(),
+                    ),
                   ),
                 ),
           floatingActionButton:

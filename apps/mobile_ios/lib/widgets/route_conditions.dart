@@ -1,7 +1,13 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show ListCard, SectionHeader, StatusPill;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppSemanticColors,
+        AppTheme,
+        ListCard,
+        SectionHeader,
+        StatusPill;
 
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -62,10 +68,11 @@ String routeConditionSeverityLabel(AppLocalizations l10n, String severity) {
   }
 }
 
-Color routeConditionSeverityColor(ColorScheme cs, String severity) {
+Color routeConditionSeverityColor(ThemeData theme, String severity) {
+  final cs = theme.colorScheme;
   switch (severity) {
     case 'caution':
-      return const Color(0xFFB45309);
+      return AppSemanticColors.ofTheme(theme).warning;
     case 'impassable':
       return cs.error;
     default:
@@ -332,9 +339,9 @@ class _RouteConditionsState extends State<RouteConditions> {
     AppLocalizations l10n,
   ) {
     final stale = routeConditionIsStale(c.createdAt);
-    final sevColor = routeConditionSeverityColor(cs, c.severity);
+    final sevColor = routeConditionSeverityColor(theme, c.severity);
     return Opacity(
-      opacity: stale ? 0.55 : 1,
+      opacity: stale ? AppTheme.dimmedSubtreeOpacity : 1,
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
         child: Column(
@@ -343,41 +350,35 @@ class _RouteConditionsState extends State<RouteConditions> {
             Row(
               children: [
                 Expanded(
-                  child: Row(
+                  // A Wrap: three equal shares of one line cut "Overgrown"
+                  // beside an empty-looking gap.
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 4,
+                    crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      Flexible(
-                        child: StatusPill(
-                          label: routeConditionKindLabel(l10n, c.condition),
-                          foreground: sevColor,
-                          fill: sevColor.withValues(alpha: 0.12),
-                        ),
+                      StatusPill(
+                        label: routeConditionKindLabel(l10n, c.condition),
+                        foreground: sevColor,
+                        fill: sevColor.withValues(alpha: 0.12),
                       ),
-                      const SizedBox(width: 8),
-                      Flexible(
-                        child: Text(
-                          routeConditionSeverityLabel(l10n, c.severity)
-                              .toUpperCase(),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: theme.textTheme.labelSmall
-                              ?.copyWith(color: sevColor),
-                        ),
+                      Text(
+                        routeConditionSeverityLabel(l10n, c.severity)
+                            .toUpperCase(),
+                        style: theme.textTheme.labelSmall
+                            ?.copyWith(color: sevColor),
                       ),
-                      if (c.positionM != null) ...[
-                        const SizedBox(width: 8),
-                        Flexible(
-                          child: Text(
-                            l10n.routeConditionsAtDistance(
-                                formatDistanceForPref(c.positionM!)),
-                            style: theme.textTheme.bodySmall
-                                ?.copyWith(color: cs.onSurfaceVariant),
-                            overflow: TextOverflow.ellipsis,
-                          ),
+                      if (c.positionM != null)
+                        Text(
+                          l10n.routeConditionsAtDistance(
+                              formatDistanceForPref(c.positionM!)),
+                          style: theme.textTheme.bodySmall
+                              ?.copyWith(color: cs.onSurfaceVariant),
                         ),
-                      ],
                     ],
                   ),
                 ),
+                const SizedBox(width: 8),
                 Text(
                   fmtRelative(c.createdAt, activeLocaleTag),
                   style: theme.textTheme.bodySmall

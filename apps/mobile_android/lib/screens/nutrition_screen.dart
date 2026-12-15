@@ -1347,11 +1347,10 @@ class _NutritionScreenState extends State<NutritionScreen>
           ],
           // A Wrap, so the four rings take two lines at 2x text on a 320 dp
           // phone rather than overflowing it by 305 dp.
-          Wrap(
-            alignment: WrapAlignment.spaceAround,
-            spacing: 8,
-            runSpacing: 12,
-            children: [for (final r in rings) _ringWidget(theme, r)],
+          // Even cells, so the four never break into three and one.
+          StatGrid(
+            minCellWidth: 76,
+            cells: [for (final r in rings) _ringWidget(theme, r)],
           ),
           if (_targets != null && _targets!.exerciseKcal > 0) ...[
             const SizedBox(height: 10),
@@ -1482,12 +1481,22 @@ class _NutritionScreenState extends State<NutritionScreen>
         ),
         const SizedBox(height: 4),
         Text(
-          r.target != null ? '${r.label} / ${r.target} ${r.unit}' : r.label,
-          style:
-              theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          r.label,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
+        // The amount stays here when the ring swaps it for a tick or the
+        // overshoot.
+        if (r.target != null)
+          Text(
+            '${r.consumed} / ${r.target} ${r.unit}',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
       ],
     );
   }
@@ -1548,17 +1557,32 @@ class _NutritionScreenState extends State<NutritionScreen>
     final coverage = n.partial
         ? l10n.nutritionNutrientPartial(n.reportedEntries, n.totalEntries, label)
         : null;
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
-        // semantics-children: the coverage sentence qualifies the number beside it; the number still reads
-        Semantics(
-          label: coverage,
-          child: Text(amount.toString(), style: theme.textTheme.bodyMedium),
-        ),
-        const SizedBox(width: 8),
-        _nutrientChip(theme, l10n, tag, n),
-      ],
+    // The name and amount on one line while they fit, the pill with them or
+    // under them, so large text reflows instead of running off the card.
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 2,
+        children: [
+          Text(label, style: theme.textTheme.bodyMedium),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 2,
+            children: [
+              // semantics-children: the coverage sentence qualifies the number beside it; the number still reads
+              Semantics(
+                label: coverage,
+                child: Text(amount.toString(), style: theme.textTheme.bodyMedium),
+              ),
+              _nutrientChip(theme, l10n, tag, n),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -1856,24 +1880,27 @@ class _NutritionScreenState extends State<NutritionScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                    _viewingToday
-                        ? l10n.nutritionWeeklyTrend
-                        : l10n.nutritionDayTrendEnding(
-                            formatDateMed(_dayWindow.start, tag)),
-                    style: theme.textTheme.titleSmall),
-              ),
-              if (summary.deltaPerDay != null)
-                _weekDeltaChip(theme, l10n, summary.deltaPerDay!),
-              if (protein.daysMetGoal != null) ...[
-                const SizedBox(width: 6),
-                _weekProteinChip(theme, l10n, protein),
+          Text(
+              _viewingToday
+                  ? l10n.nutritionWeeklyTrend
+                  : l10n.nutritionDayTrendEnding(
+                      formatDateMed(_dayWindow.start, tag)),
+              style: theme.textTheme.titleSmall),
+          // Under the title: beside it the two pills left a French reader
+          // 66 dp for the words.
+          if (summary.deltaPerDay != null || protein.daysMetGoal != null) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (summary.deltaPerDay != null)
+                  _weekDeltaChip(theme, l10n, summary.deltaPerDay!),
+                if (protein.daysMetGoal != null)
+                  _weekProteinChip(theme, l10n, protein),
               ],
-            ],
-          ),
+            ),
+          ],
           const SizedBox(height: 12),
           SizedBox(
             height: barArea + labelLane,

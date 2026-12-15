@@ -1199,7 +1199,8 @@ class _ProfileScreenState extends State<ProfileScreen>
       onRefresh: _load,
       child: ListView.builder(
         physics: const AlwaysScrollableScrollPhysics(),
-        padding: const EdgeInsets.symmetric(vertical: 8),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppInsets.gutter, vertical: 8),
         itemCount: _runs.length,
         itemBuilder: (_, i) {
           final r = _runs[i];

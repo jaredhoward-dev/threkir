@@ -1252,6 +1252,10 @@ class _TrainingLoadCard extends StatelessWidget {
               color: Colors.transparent,
               surfaceTintColor: Colors.transparent,
               shadowColor: Colors.transparent,
+              // The theme's card shape carries the hairline border, which drew
+              // a box round each row inside the card. A line above each row
+              // parts them instead, and goes with a row that hides itself.
+              shape: Border(top: BorderSide(color: theme.dividerColor)),
             ),
           ),
           child: Column(

@@ -196,8 +196,6 @@ const _colorHelpers = <String, int>{
   // Course-marker pin fill parsed out of the marker kind's `#rrggbb`.
   'lib/widgets/live_run_map.dart': 1,
   'lib/widgets/route_markers_panel.dart': 1,
-  // Route-condition severity dot.
-  'lib/widgets/route_conditions.dart': 1,
 };
 
 /// A `foregroundColor:` argument is type wherever it appears, and the

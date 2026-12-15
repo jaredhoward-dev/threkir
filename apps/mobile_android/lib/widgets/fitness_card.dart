@@ -85,10 +85,11 @@ class FitnessCard extends StatelessWidget {
         children: [
           ChartCardHeader(title: l10n.fitnessTitle),
           const SizedBox(height: 10),
-          // Each stat is Expanded so the row degrades by ellipsizing
+          // Each stat is Expanded so the row degrades by wrapping its
           // labels instead of overflowing — the expanded (tablet)
           // dashboard mounts this card in a ~half-width grid column.
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: MetricStat(
@@ -113,6 +114,7 @@ class FitnessCard extends StatelessWidget {
           ),
           const SizedBox(height: 16),
           Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Expanded(
                 child: MetricStat(
@@ -208,6 +210,7 @@ class FitnessStat extends StatelessWidget {
     final hasTip = explanation != null;
     final tile = StatTile.large(
       label: label,
+      labelMaxLines: 2,
       value: value,
       labelTrailing: hasTip
           ? Icon(Icons.info_outline,

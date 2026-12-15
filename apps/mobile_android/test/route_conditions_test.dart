@@ -2,6 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/route_conditions.dart';
 import '../lib/widgets/undo_bar.dart';
@@ -280,5 +281,25 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Report condition'), findsNothing);
+  });
+
+  test('a severity reads at 4.5:1 on a card and on its own pill, both themes',
+      () {
+    double contrast(Color a, Color b) {
+      final la = a.computeLuminance(), lb = b.computeLuminance();
+      return (la > lb ? la + 0.05 : lb + 0.05) / (la > lb ? lb + 0.05 : la + 0.05);
+    }
+
+    for (final theme in [AppTheme.light, AppTheme.dark]) {
+      final surface = theme.colorScheme.surface;
+      for (final severity in ['info', 'caution', 'impassable']) {
+        final c = routeConditionSeverityColor(theme, severity);
+        final pill = Color.alphaBlend(c.withValues(alpha: 0.12), surface);
+        expect(contrast(c, surface), greaterThanOrEqualTo(4.5),
+            reason: '$severity on ${theme.brightness}');
+        expect(contrast(c, pill), greaterThanOrEqualTo(4.5),
+            reason: '$severity pill on ${theme.brightness}');
+      }
+    }
   });
 }

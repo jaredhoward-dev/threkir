@@ -46,6 +46,27 @@ class _HubState extends State<_Hub> with SingleTickerProviderStateMixin {
 }
 
 void main() {
+  testWidgets('pushed on its own in landscape, the body clears a side nav bar',
+      (tester) async {
+    tester.view.physicalSize = const Size(780, 360);
+    tester.view.devicePixelRatio = 1;
+    const bar = FakeViewPadding(right: 48);
+    tester.view.padding = bar;
+    tester.view.viewPadding = bar;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: HubTabBody(
+        title: 'Runs',
+        body: ListView(children: const [
+          SizedBox(key: Key('row'), height: 48, width: double.infinity),
+        ]),
+      ),
+    ));
+    await tester.pump();
+    expect(tester.getRect(find.byKey(const Key('row'))).right,
+        lessThanOrEqualTo(780 - 48));
+  });
+
   testWidgets('on its own it is a pushed page: titled app bar, actions, FAB',
       (tester) async {
     var pressed = 0;

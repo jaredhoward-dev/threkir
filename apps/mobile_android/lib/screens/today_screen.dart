@@ -1532,15 +1532,16 @@ class _TodayScreenState extends State<TodayScreen>
     final gymCard = lift == null
         ? null
         : GymSummaryCard(workout: lift, onTap: _openGym);
+    final wideEnough = MediaQuery.of(context).size.width >= 360;
     final nutritionCard = !hasFood
         ? null
         : NutritionRingsCard(
             consumed: sumMacros(food),
             targets: _nutritionTargets,
             onTap: _openNutrition,
+            half: gymCard != null && wideEnough,
           );
 
-    final wideEnough = MediaQuery.of(context).size.width >= 360;
     final Widget body;
     if (gymCard != null && nutritionCard != null && wideEnough) {
       body = IntrinsicHeight(
