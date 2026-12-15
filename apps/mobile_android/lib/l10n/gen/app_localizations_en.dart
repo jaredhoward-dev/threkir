@@ -660,6 +660,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get commonCancel => 'Cancel';
 
   @override
+  String get commonOn => 'On';
+
+  @override
+  String get commonOff => 'Off';
+
+  @override
   String get placeSearchNoResults => 'No places found';
 
   @override
@@ -10006,7 +10012,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get devicesKeyMapStyleLabel => 'Map style';
 
   @override
-  String get devicesKeyMapStyleHint => 'MapLibre style for the map view.';
+  String get devicesKeyMapStyleHint => 'The map drawn behind routes and runs.';
 
   @override
   String get devicesKeyPaceFormatLabel => 'Pace format';
@@ -10378,7 +10384,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get prefsCancel => 'Cancel';
 
   @override
-  String prefsValueOutOfRange(int min, int max) {
+  String prefsValueOutOfRange(String min, String max) {
     return 'Enter a value between $min and $max.';
   }
 
@@ -10442,9 +10448,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String prefsLivePaceAlertOn(String pace, String paceLabel) {
     return '$pace $paceLabel — Off-pace alerts speak when you drift 30s+';
   }
-
-  @override
-  String get prefsPaceFormat => 'Pace format';
 
   @override
   String get prefsPaceFormatMinPerKm => 'Minutes per km';
@@ -10740,13 +10743,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get prefsDefaultRunPrivacy => 'Default run privacy';
-
-  @override
-  String get prefsStravaAutoShare => 'Strava auto-share';
-
-  @override
-  String get prefsStravaAutoShareSubtitle =>
-      'Auto-push every new run to Strava. Requires a connected Strava integration once that lands.';
 
   @override
   String get prefsDiscoverable => 'Show me in name search';

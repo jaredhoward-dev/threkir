@@ -28,6 +28,8 @@ import '../lib/screens/follow_requests_screen.dart';
 import '../lib/screens/profile_screen.dart';
 import '../lib/screens/edit_profile_screen.dart';
 import '../lib/screens/settings_preferences_screen.dart';
+import '../lib/screens/settings_screen.dart'
+    show accountSearchRows, integrationsSearchRows;
 import '../lib/settings_sync.dart';
 import '../lib/screens/you_screen.dart';
 import 'pump_until.dart';
@@ -529,6 +531,67 @@ void main() {
       expect(tester.takeAnnouncements().map((a) => a.message),
           contains(en.prefsShowNutrition));
       await tester.pumpAndSettle();
+    });
+
+    for (final signedIn in [true, false]) {
+      testWidgets(
+          'finds what is on Account and Integrations, '
+          '${signedIn ? 'signed in' : 'signed out'}, and the page has it',
+          (tester) async {
+        Future<void> opensOn(List<String> titles) async {
+          for (final title in titles) {
+            await search(tester, title);
+            final hit = find.ancestor(
+                of: find.text(title).last, matching: find.byType(ListTile));
+            await tester.tap(hit.first);
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+            expect(find.byKey(const ValueKey('settings-search')), findsNothing,
+                reason: '"$title" opened a page');
+            expect(
+                find.text(title).evaluate().isNotEmpty ||
+                    find.byTooltip(title).evaluate().isNotEmpty,
+                isTrue,
+                reason: '"$title" is not on the page its result opened');
+            tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+            await tester.pump();
+            await tester.pump(const Duration(seconds: 1));
+          }
+        }
+
+        await pump(tester,
+            api: signedIn ? _FakeApi() : _SignedOutApi(),
+            size: const Size(400, 4000));
+        await opensOn(
+            accountSearchRows(en, signedIn: signedIn, hasRunStore: true));
+        await opensOn(integrationsSearchRows(en, signedIn: signedIn));
+      });
+    }
+
+    testWidgets('finds the words people type', (tester) async {
+      await pump(tester, size: const Size(400, 4000));
+      for (final word in [
+        'password',
+        'delete account',
+        'sign out',
+        'export',
+        'treadmill',
+        'strava',
+      ]) {
+        await search(tester, word);
+        expect(find.byKey(const ValueKey('settings-search-empty')),
+            findsNothing,
+            reason: '"$word"');
+      }
+    });
+
+    testWidgets('leaves out a cue the page hides while audio cues are off',
+        (tester) async {
+      await pump(tester,
+          initialPrefs: {'audio_cues': false}, size: const Size(400, 4000));
+      await search(tester, en.prefsCueOffRoute);
+      expect(find.byKey(const ValueKey('settings-search-empty')),
+          findsOneWidget);
     });
 
     testWidgets("finds You's own rows too", (tester) async {

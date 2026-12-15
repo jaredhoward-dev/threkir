@@ -831,6 +831,14 @@
   "@commonCancel": {
     "description": "Generic cancel action for a destructive-confirm dialog whose surface has no cancel label of its own"
   },
+  "commonOn": "On",
+  "@commonOn": {
+    "description": "The value of a switch setting that is on, shown as text"
+  },
+  "commonOff": "Off",
+  "@commonOff": {
+    "description": "The value of a switch setting that is off, shown as text"
+  },
   "placeSearchNoResults": "No places found",
   "@placeSearchNoResults": {
     "description": "Dropdown row shown when a place search succeeded but matched nothing"
@@ -13198,7 +13206,7 @@
   "@devicesKeyMapStyleLabel": {
     "description": "Override key label: map style"
   },
-  "devicesKeyMapStyleHint": "MapLibre style for the map view.",
+  "devicesKeyMapStyleHint": "The map drawn behind routes and runs.",
   "@devicesKeyMapStyleHint": {
     "description": "Override key hint: map style"
   },
@@ -13659,10 +13667,10 @@
     "description": "Inline error in a Preferences number dialog when the typed value falls outside the accepted range",
     "placeholders": {
       "min": {
-        "type": "int"
+        "type": "String"
       },
       "max": {
-        "type": "int"
+        "type": "String"
       }
     }
   },
@@ -13753,10 +13761,6 @@
         "type": "String"
       }
     }
-  },
-  "prefsPaceFormat": "Pace format",
-  "@prefsPaceFormat": {
-    "description": "Tile and picker title for the pace format"
   },
   "prefsPaceFormatMinPerKm": "Minutes per km",
   "@prefsPaceFormatMinPerKm": {
@@ -14145,14 +14149,6 @@
   "prefsDefaultRunPrivacy": "Default run privacy",
   "@prefsDefaultRunPrivacy": {
     "description": "Tile title for the default run privacy"
-  },
-  "prefsStravaAutoShare": "Strava auto-share",
-  "@prefsStravaAutoShare": {
-    "description": "Toggle title for Strava auto-share"
-  },
-  "prefsStravaAutoShareSubtitle": "Auto-push every new run to Strava. Requires a connected Strava integration once that lands.",
-  "@prefsStravaAutoShareSubtitle": {
-    "description": "Subtitle of the Strava auto-share toggle"
   },
   "prefsDiscoverable": "Show me in name search",
   "@prefsDiscoverable": {

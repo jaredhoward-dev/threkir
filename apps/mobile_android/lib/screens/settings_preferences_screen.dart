@@ -381,36 +381,6 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
       .map((w) => w.isEmpty ? w : w[0].toUpperCase() + w.substring(1))
       .join(' ');
 
-  static String _paceFormatLabel(AppLocalizations l10n, String raw) {
-    switch (raw) {
-      case 'min_per_km':
-        return l10n.prefsPaceFormatMinPerKm;
-      case 'min_per_mi':
-        return l10n.prefsPaceFormatMinPerMi;
-      case 'kph':
-        return l10n.prefsPaceFormatKph;
-      case 'mph':
-        return l10n.prefsPaceFormatMph;
-      default:
-        return _toTitle(raw);
-    }
-  }
-
-  static String _mapStyleLabel(AppLocalizations l10n, String raw) {
-    switch (raw) {
-      case 'streets':
-        return l10n.prefsMapStyleStreets;
-      case 'satellite':
-        return l10n.prefsMapStyleSatellite;
-      case 'outdoors':
-        return l10n.prefsMapStyleOutdoors;
-      case 'dark':
-        return l10n.prefsMapStyleDark;
-      default:
-        return _toTitle(raw);
-    }
-  }
-
   static String _weekStartLabel(AppLocalizations l10n, String raw) {
     switch (raw) {
       case 'monday':
@@ -626,7 +596,8 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
                 final v = int.tryParse(controller.text.trim());
                 if (v == null || v < minValue || v > maxValue) {
                   setDialogState(() {
-                    rangeError = l10n.prefsValueOutOfRange(minValue, maxValue);
+                    rangeError = l10n.prefsValueOutOfRange(
+                        '$minValue', '$maxValue');
                   });
                   return;
                 }
@@ -646,17 +617,23 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     required String title,
     required double? current,
     required String suffix,
-    double minValue = 0,
-    double maxValue = double.infinity,
+    required double minValue,
+    required double maxValue,
     bool allowClear = true,
   }) async {
     final l10n = AppLocalizations.of(context);
     final controller = TextEditingController(
       text: current == null ? '' : '$current',
     );
+    // As _pickInt: a refusal is stated and the dialog stays open on it.
+    String? rangeError;
+    String bound(double v) => v == v.roundToDouble()
+        ? formatInteger(v, activeLocaleTag)
+        : formatFixed(v, 1, activeLocaleTag);
     final result = await showDialog<double?>(
       context: context,
-      builder: (ctx) => AlertDialog(
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => AlertDialog(
         title: Text(title),
         // semantics-children: names a field that shows no label or hint of its own
         content: Semantics(
@@ -664,8 +641,17 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
           child: TextField(
             controller: controller,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            decoration: InputDecoration(suffixText: suffix),
+            decoration: InputDecoration(
+              suffixText: suffix,
+              errorText: rangeError,
+              errorMaxLines: 3,
+            ),
             autofocus: true,
+            onChanged: (_) {
+              if (rangeError != null) {
+                setDialogState(() => rangeError = null);
+              }
+            },
           ),
         ),
         actions: [
@@ -682,7 +668,10 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
             onPressed: () {
               final v = parseTypedDecimal(controller.text);
               if (v == null || v < minValue || v > maxValue) {
-                Navigator.pop(ctx, null);
+                setDialogState(() {
+                  rangeError = l10n.prefsValueOutOfRange(
+                      bound(minValue), bound(maxValue));
+                });
               } else {
                 Navigator.pop(ctx, v);
               }
@@ -690,6 +679,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
             child: Text(l10n.prefsSave),
           ),
         ],
+        ),
       ),
     );
     if (mounted) FocusScope.of(context).unfocus();
@@ -814,26 +804,6 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
   String get _mapStylePref => normaliseMapStyle(
     _bagValue<String>(SettingsKeys.mapStyle) ?? widget.preferences.mapStyle,
   );
-
-  Future<void> _editPaceFormat() async {
-    final l10n = AppLocalizations.of(context);
-    const opts = ['min_per_km', 'min_per_mi', 'kph', 'mph'];
-    final labels = [
-      l10n.prefsPaceFormatMinPerKm,
-      l10n.prefsPaceFormatMinPerMi,
-      l10n.prefsPaceFormatKph,
-      l10n.prefsPaceFormatMph,
-    ];
-    final picked = await _pickRadio<String>(
-      title: l10n.prefsPaceFormat,
-      options: opts,
-      labels: labels,
-      current: _bagValue<String>(SettingsKeys.unitsPaceFormat) ?? 'min_per_km',
-    );
-    if (picked != null) {
-      await _putUniversal(SettingsKeys.unitsPaceFormat, picked);
-    }
-  }
 
   Future<void> _editPrivacyDefault() async {
     final l10n = AppLocalizations.of(context);
@@ -1160,11 +1130,6 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
     // bag write is still queued, and so it survives a cold start offline.
     await widget.preferences.setUndoWindowS(picked);
     await _putUniversal(SettingsKeys.undoWindowS, picked);
-  }
-
-  Future<void> _editStravaAutoShare() async {
-    final current = _bagValue<bool>(SettingsKeys.stravaAutoShare) ?? false;
-    await _putUniversal(SettingsKeys.stravaAutoShare, !current);
   }
 
   Future<void> _editDiscoverableInSearch() async {
@@ -1685,16 +1650,6 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
             },
           ),
           ListRow.value(
-            title: l10n.prefsPaceFormat,
-            anchor: PreferencesRow.paceFormat.name,
-            value: _paceFormatLabel(
-              l10n,
-              _bagValue<String>(SettingsKeys.unitsPaceFormat) ?? 'min_per_km',
-            ),
-            enabled: _bagReady,
-            onTap: _editPaceFormat,
-          ),
-          ListRow.value(
             title: l10n.prefsWeightUnit,
             anchor: PreferencesRow.weightUnit.name,
             value: _weightUnitLabel(
@@ -1742,7 +1697,7 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
           ListRow.value(
             title: l10n.prefsMapStyle,
             anchor: PreferencesRow.mapStyle.name,
-            value: _mapStyleLabel(l10n, _mapStylePref),
+            value: mapStyleLabel(l10n, _mapStylePref),
             enabled: _bagReady,
             onTap: _editMapStyle,
           ),
@@ -2234,13 +2189,6 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
             enabled: _bagReady,
             onTap: _editPrivacyDefault,
           ),
-          ListRow.toggle(
-            title: l10n.prefsStravaAutoShare,
-            anchor: PreferencesRow.stravaAutoShare.name,
-            subtitle: l10n.prefsStravaAutoShareSubtitle,
-            value: _bagValue<bool>(SettingsKeys.stravaAutoShare) ?? false,
-            onChanged: _bagReady ? (_) => _editStravaAutoShare() : null,
-          ),
         ],
       ),
       SettingsSection(
@@ -2546,6 +2494,16 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
   }
 }
 
+/// A basemap's name. Shared with the device overrides, which show the same
+/// stored value.
+String mapStyleLabel(AppLocalizations l10n, String raw) =>
+    switch (normaliseMapStyle(raw)) {
+      'satellite' => l10n.prefsMapStyleSatellite,
+      'outdoors' => l10n.prefsMapStyleOutdoors,
+      'dark' => l10n.prefsMapStyleDark,
+      _ => l10n.prefsMapStyleStreets,
+    };
+
 /// A Preferences page's title: its app bar, its row on You, and the page a
 /// settings-search result names.
 String preferencesPageTitle(AppLocalizations l10n, PreferencesPage page) =>
@@ -2582,7 +2540,6 @@ String preferencesRowTitle(AppLocalizations l10n, PreferencesRow row) =>
       PreferencesRow.language => l10n.prefsLanguage,
       PreferencesRow.darkMode => l10n.prefsDarkMode,
       PreferencesRow.useMiles => l10n.prefsUseMiles,
-      PreferencesRow.paceFormat => l10n.prefsPaceFormat,
       PreferencesRow.weightUnit => l10n.prefsWeightUnit,
       PreferencesRow.weekStart => l10n.prefsWeekStart,
       PreferencesRow.disclosureLevel => l10n.prefsDisclosureLevel,
@@ -2631,7 +2588,6 @@ String preferencesRowTitle(AppLocalizations l10n, PreferencesRow row) =>
       PreferencesRow.fluidPerHour => l10n.prefsFluidPerHour,
       PreferencesRow.coachPersonality => l10n.prefsCoachPersonality,
       PreferencesRow.defaultRunPrivacy => l10n.prefsDefaultRunPrivacy,
-      PreferencesRow.stravaAutoShare => l10n.prefsStravaAutoShare,
       PreferencesRow.privateProfile => l10n.prefsPrivateProfile,
       PreferencesRow.followRequests => l10n.followRequestsTitle,
       PreferencesRow.discoverable => l10n.prefsDiscoverable,

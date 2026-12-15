@@ -127,6 +127,28 @@ void main() {
               'privacy_default, etc.) that have no device-scope semantics');
     });
 
+    test('a stored value reads as Settings names it', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(overrideValueLabel(l10n, 'voice_feedback_enabled', true), 'On');
+      expect(overrideValueLabel(l10n, 'keep_screen_on', false), 'Off');
+      expect(overrideValueLabel(l10n, 'preferred_unit', 'mi'), 'Miles');
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l = lookupAppLocalizations(locale);
+        for (final s in overrideKeyRegistry) {
+          for (final o in s.options ?? const <String>[]) {
+            if (o == 'mph') continue; // its own name everywhere
+            expect(overrideValueLabel(l, s.key, o), isNot(o),
+                reason: '${s.key}: $o has no name in $locale');
+          }
+        }
+      }
+    });
+
+    test('a setting nothing reads is not offered', () {
+      expect([for (final s in overrideKeyRegistry) if (!s.offered) s.key],
+          ['units_pace_format']);
+    });
+
     test('every spec resolves a non-empty localized label + hint in every '
         'locale', () {
       // The registry carries l10n key identifiers, not strings (issue #666

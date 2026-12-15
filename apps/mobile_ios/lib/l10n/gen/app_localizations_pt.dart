@@ -674,6 +674,12 @@ class AppLocalizationsPt extends AppLocalizations {
   String get commonCancel => 'Cancelar';
 
   @override
+  String get commonOn => 'Ativado';
+
+  @override
+  String get commonOff => 'Desativado';
+
+  @override
   String get placeSearchNoResults => 'Nenhum lugar encontrado';
 
   @override
@@ -10122,7 +10128,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get devicesKeyMapStyleHint =>
-      'Estilo MapLibre para a visualização do mapa.';
+      'O mapa apresentado por trás das rotas e corridas.';
 
   @override
   String get devicesKeyPaceFormatLabel => 'Formato de ritmo';
@@ -10498,7 +10504,7 @@ class AppLocalizationsPt extends AppLocalizations {
   String get prefsCancel => 'Cancelar';
 
   @override
-  String prefsValueOutOfRange(int min, int max) {
+  String prefsValueOutOfRange(String min, String max) {
     return 'Introduza um valor entre $min e $max.';
   }
 
@@ -10562,9 +10568,6 @@ class AppLocalizationsPt extends AppLocalizations {
   String prefsLivePaceAlertOn(String pace, String paceLabel) {
     return '$pace $paceLabel — os alertas de desvio de ritmo falam ao desviar 30 s ou mais';
   }
-
-  @override
-  String get prefsPaceFormat => 'Formato de ritmo';
 
   @override
   String get prefsPaceFormatMinPerKm => 'Minutos por km';
@@ -10863,13 +10866,6 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get prefsDefaultRunPrivacy => 'Privacidade predefinida das corridas';
-
-  @override
-  String get prefsStravaAutoShare => 'Partilha automático no Strava';
-
-  @override
-  String get prefsStravaAutoShareSubtitle =>
-      'Envia automaticamente cada nova corrida para o Strava. Requer uma integração do Strava ligada quando estiver disponível.';
 
   @override
   String get prefsDiscoverable => 'Aparecer na pesquisa por nome';
@@ -26661,6 +26657,12 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get commonCancel => 'Cancelar';
 
   @override
+  String get commonOn => 'Ativado';
+
+  @override
+  String get commonOff => 'Desativado';
+
+  @override
   String get placeSearchNoResults => 'Nenhum lugar encontrado';
 
   @override
@@ -36095,7 +36097,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get devicesKeyMapStyleHint =>
-      'Estilo MapLibre para a visualização do mapa.';
+      'O mapa exibido atrás das rotas e corridas.';
 
   @override
   String get devicesKeyPaceFormatLabel => 'Formato de ritmo';
@@ -36471,7 +36473,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get prefsCancel => 'Cancelar';
 
   @override
-  String prefsValueOutOfRange(int min, int max) {
+  String prefsValueOutOfRange(String min, String max) {
     return 'Informe um valor entre $min e $max.';
   }
 
@@ -36535,9 +36537,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String prefsLivePaceAlertOn(String pace, String paceLabel) {
     return '$pace $paceLabel — os alertas de desvio de ritmo falam ao desviar 30 s ou mais';
   }
-
-  @override
-  String get prefsPaceFormat => 'Formato de ritmo';
 
   @override
   String get prefsPaceFormatMinPerKm => 'Minutos por km';
@@ -36835,13 +36834,6 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get prefsDefaultRunPrivacy => 'Privacidade padrão das corridas';
-
-  @override
-  String get prefsStravaAutoShare => 'Compartilhamento automático no Strava';
-
-  @override
-  String get prefsStravaAutoShareSubtitle =>
-      'Envia automaticamente cada nova corrida para o Strava. Requer uma integração do Strava conectada quando estiver disponível.';
 
   @override
   String get prefsDiscoverable => 'Aparecer na busca por nome';

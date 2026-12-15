@@ -453,13 +453,32 @@ void main() {
       expect(find.text('Requests for you'), findsNothing);
     });
 
-    testWidgets('invalid email shows the inline validation banner',
+    testWidgets('a bad email or phone is refused under its own field',
         (tester) async {
       await _pump(tester);
       await tester.enterText(find.byType(TextField).first, 'not-an-email');
       await tester.tap(find.text('Add contact'));
       await tester.pump();
+      final email = find.byType(TextField).first;
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(
+          find.descendant(
+              of: email, matching: find.text('Enter a valid email address.')),
+          findsOneWidget);
+
+      // Typing clears it, and both fields are graded at once.
+      await tester.enterText(email, 'still not');
+      await tester.pump();
+      expect(find.text('Enter a valid email address.'), findsNothing);
+      await tester.enterText(find.byType(TextField).at(1), '12');
+      await tester.tap(find.text('Add contact'));
+      await tester.pump();
       expect(find.text('Enter a valid email address.'), findsOneWidget);
+      expect(
+          find.descendant(
+              of: find.byType(TextField).at(1),
+              matching: find.text(l10n.safetyInvalidPhone)),
+          findsOneWidget);
     });
 
     testWidgets('a valid-looking email passes the inline check',

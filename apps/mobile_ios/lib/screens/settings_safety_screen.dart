@@ -47,6 +47,8 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
 
   final _emailCtl = TextEditingController();
   final _phoneCtl = TextEditingController();
+  String? _emailError;
+  String? _phoneError;
 
   // Per-request SMS opt-in choice. Only offered where the requester stored a
   // number (`hasPhone`) — an opt-in against no number consents to nothing.
@@ -299,17 +301,16 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   Future<void> _add() async {
     final l10n = AppLocalizations.of(context);
     final value = _emailCtl.text.trim();
-    if (!_emailRe.hasMatch(value)) {
-      _banner(l10n.safetyInvalidEmail);
-      return;
-    }
+    final emailOk = _emailRe.hasMatch(value);
     // A number typed on a phone keypad arrives punctuated; normalise before
     // grading so only a genuinely unreachable entry is refused.
     final phone = normaliseE164(_phoneCtl.text);
-    if (_phoneCtl.text.trim().isNotEmpty && phone == null) {
-      _banner(l10n.safetyInvalidPhone);
-      return;
-    }
+    final phoneOk = _phoneCtl.text.trim().isEmpty || phone != null;
+    setState(() {
+      _emailError = emailOk ? null : l10n.safetyInvalidEmail;
+      _phoneError = phoneOk ? null : l10n.safetyInvalidPhone;
+    });
+    if (!emailOk || !phoneOk) return;
     final api = widget.api;
     if (api == null) return;
     setState(() => _adding = true);
@@ -494,7 +495,14 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                         decoration: InputDecoration(
                           labelText: l10n.safetyAddLabel,
                           hintText: l10n.safetyAddHint,
+                          errorText: _emailError,
+                          errorMaxLines: 3,
                         ),
+                        onChanged: (_) {
+                          if (_emailError != null) {
+                            setState(() => _emailError = null);
+                          }
+                        },
                         onSubmitted: (_) => _adding ? null : _add(),
                       ),
                       TextField(
@@ -504,8 +512,15 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                         enabled: !_adding,
                         decoration: InputDecoration(
                           labelText: l10n.safetyPhoneLabel,
+                          errorText: _phoneError,
+                          errorMaxLines: 3,
                           hintText: '+447700900123',
                         ),
+                        onChanged: (_) {
+                          if (_phoneError != null) {
+                            setState(() => _phoneError = null);
+                          }
+                        },
                         onSubmitted: (_) => _adding ? null : _add(),
                       ),
                     ],

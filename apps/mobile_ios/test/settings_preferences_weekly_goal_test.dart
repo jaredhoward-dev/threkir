@@ -121,4 +121,23 @@ void main() {
 
     expect(sync.pushed.last, <String, dynamic>{'weekly_mileage_goal_m': 42200});
   });
+
+  testWidgets('a goal outside the range is refused where it was typed',
+      (tester) async {
+    final sync = await _openGoalDialog(
+      tester,
+      useMiles: false,
+      bag: <String, dynamic>{},
+    );
+
+    for (final typed in ['9000', 'abc', '']) {
+      await tester.enterText(find.byType(TextField), typed);
+      await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+      await tester.pumpAndSettle();
+      expect(find.text('Enter a value between 0.1 and 500.'), findsOneWidget,
+          reason: '"$typed" closed the dialog as if it had been saved');
+    }
+    expect(sync.pushed.expand((p) => p.keys),
+        isNot(contains('weekly_mileage_goal_m')));
+  });
 }

@@ -611,6 +611,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commonCancel => 'キャンセル';
 
   @override
+  String get commonOn => 'オン';
+
+  @override
+  String get commonOff => 'オフ';
+
+  @override
   String get placeSearchNoResults => '場所が見つかりません';
 
   @override
@@ -9370,7 +9376,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesKeyMapStyleLabel => '地図スタイル';
 
   @override
-  String get devicesKeyMapStyleHint => '地図ビューのMapLibreスタイル。';
+  String get devicesKeyMapStyleHint => 'ルートやランの背景に表示する地図。';
 
   @override
   String get devicesKeyPaceFormatLabel => 'ペース形式';
@@ -9721,7 +9727,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get prefsCancel => 'キャンセル';
 
   @override
-  String prefsValueOutOfRange(int min, int max) {
+  String prefsValueOutOfRange(String min, String max) {
     return '$min〜$maxの範囲で入力してください。';
   }
 
@@ -9784,9 +9790,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String prefsLivePaceAlertOn(String pace, String paceLabel) {
     return '$pace $paceLabel — 30秒以上ずれると「ペースずれアラート」が読み上げます';
   }
-
-  @override
-  String get prefsPaceFormat => 'ペース形式';
 
   @override
   String get prefsPaceFormatMinPerKm => '分/km';
@@ -10078,13 +10081,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get prefsDefaultRunPrivacy => 'ランのデフォルトプライバシー';
-
-  @override
-  String get prefsStravaAutoShare => 'Stravaへ自動共有';
-
-  @override
-  String get prefsStravaAutoShareSubtitle =>
-      '新しいランをすべてStravaに自動送信します。実装後はStrava連携の接続が必要です。';
 
   @override
   String get prefsDiscoverable => '名前検索に表示する';

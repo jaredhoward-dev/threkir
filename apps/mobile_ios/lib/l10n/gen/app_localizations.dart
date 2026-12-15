@@ -947,6 +947,18 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get commonCancel;
 
+  /// The value of a switch setting that is on, shown as text
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get commonOn;
+
+  /// The value of a switch setting that is off, shown as text
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get commonOff;
+
   /// Dropdown row shown when a place search succeeded but matched nothing
   ///
   /// In en, this message translates to:
@@ -15472,7 +15484,7 @@ abstract class AppLocalizations {
   /// Override key hint: map style
   ///
   /// In en, this message translates to:
-  /// **'MapLibre style for the map view.'**
+  /// **'The map drawn behind routes and runs.'**
   String get devicesKeyMapStyleHint;
 
   /// Override key label: pace format
@@ -16043,7 +16055,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Enter a value between {min} and {max}.'**
-  String prefsValueOutOfRange(int min, int max);
+  String prefsValueOutOfRange(String min, String max);
 
   /// Save button in Preferences dialogs
   ///
@@ -16152,12 +16164,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{pace} {paceLabel} — Off-pace alerts speak when you drift 30s+'**
   String prefsLivePaceAlertOn(String pace, String paceLabel);
-
-  /// Tile and picker title for the pace format
-  ///
-  /// In en, this message translates to:
-  /// **'Pace format'**
-  String get prefsPaceFormat;
 
   /// Pace-format option: minutes per kilometre
   ///
@@ -16698,18 +16704,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Default run privacy'**
   String get prefsDefaultRunPrivacy;
-
-  /// Toggle title for Strava auto-share
-  ///
-  /// In en, this message translates to:
-  /// **'Strava auto-share'**
-  String get prefsStravaAutoShare;
-
-  /// Subtitle of the Strava auto-share toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-push every new run to Strava. Requires a connected Strava integration once that lands.'**
-  String get prefsStravaAutoShareSubtitle;
 
   /// Toggle title for being discoverable in name search
   ///

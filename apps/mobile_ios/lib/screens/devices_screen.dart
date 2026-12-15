@@ -17,7 +17,10 @@ import '../auth_error.dart';
 import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
+import '../activity_type_labels.dart' show activityTypeLabelFor;
+import '../preferences.dart' show UnitFormat, activeDistanceUnit;
 import '../typed_decimal.dart';
+import 'settings_preferences_screen.dart' show mapStyleLabel;
 import '../widgets/confirm_destructive.dart';
 import '../widgets/error_state.dart';
 import '../widgets/form_sheet.dart';
@@ -74,6 +77,33 @@ String overrideKeyLabel(AppLocalizations l10n, OverrideKeySpec spec) =>
 /// Localized hint for an [OverrideKeySpec]; see [overrideKeyLabel].
 String overrideKeyHint(AppLocalizations l10n, OverrideKeySpec spec) =>
     overrideKeyText(l10n, spec.hintKey);
+
+/// An override's stored value as the rest of Settings names it. A key or value
+/// this build doesn't know reads as stored.
+@visibleForTesting
+String overrideValueLabel(AppLocalizations l10n, String key, Object? value) =>
+    switch ((key, value)) {
+      (_, true) => l10n.commonOn,
+      (_, false) => l10n.commonOff,
+      ('preferred_unit', 'km') => l10n.setupUnitKm,
+      ('preferred_unit', 'mi') => l10n.setupUnitMi,
+      ('default_activity_type', final String v) => activityTypeLabelFor(l10n, v),
+      ('map_style', final String v) => mapStyleLabel(l10n, v),
+      ('units_pace_format', 'min_per_km') => l10n.prefsPaceFormatMinPerKm,
+      ('units_pace_format', 'min_per_mi') => l10n.prefsPaceFormatMinPerMi,
+      ('units_pace_format', 'kph') => l10n.prefsPaceFormatKph,
+      ('units_pace_format', 'mph') => l10n.prefsPaceFormatMph,
+      ('voice_feedback_interval_km', final num v) =>
+        UnitFormat.distance(v * 1000, activeDistanceUnit),
+      _ => '$value',
+    };
+
+String _overrideTitle(AppLocalizations l10n, String key) {
+  for (final spec in overrideKeyRegistry) {
+    if (spec.key == key) return overrideKeyLabel(l10n, spec);
+  }
+  return key;
+}
 
 /// Settings → Devices: the list of devices the current user has signed
 /// in on, with rename + remove + per-device override-editor surfaces.
@@ -348,12 +378,17 @@ class OverrideKeySpec {
   final String kind; // 'bool' | 'enum' | 'int' | 'double'
   final List<String>? options;
 
+  /// False for a setting nothing reads: not offered, but an override a device
+  /// already holds is still listed under its name so it can be removed.
+  final bool offered;
+
   const OverrideKeySpec({
     required this.key,
     required this.labelKey,
     required this.hintKey,
     required this.kind,
     this.options,
+    this.offered = true,
   });
 }
 
@@ -389,6 +424,7 @@ const overrideKeyRegistry = <OverrideKeySpec>[
     hintKey: 'devicesKeyPaceFormatHint',
     kind: 'enum',
     options: ['min_per_km', 'min_per_mi', 'kph', 'mph'],
+    offered: false,
   ),
   // D — device-only.
   OverrideKeySpec(
@@ -436,7 +472,9 @@ class _OverridesSheetState extends State<_OverridesSheet> {
     // Eligible keys = the registry minus anything already overridden.
     final taken = _current.keys.toSet();
     final eligible =
-        overrideKeyRegistry.where((s) => !taken.contains(s.key)).toList();
+        overrideKeyRegistry
+            .where((s) => s.offered && !taken.contains(s.key))
+            .toList();
     if (eligible.isEmpty) {
       showTopBanner(context, AppLocalizations.of(context).devicesEveryKeySet);
       return;
@@ -502,8 +540,8 @@ class _OverridesSheetState extends State<_OverridesSheet> {
             for (final entry in _current.entries.toList())
               ListTile(
                 contentPadding: EdgeInsets.zero,
-                title: Text(entry.key),
-                subtitle: Text('${entry.value}'),
+                title: Text(_overrideTitle(l10n, entry.key)),
+                subtitle: Text(overrideValueLabel(l10n, entry.key, entry.value)),
                 trailing: IconButton(
                   tooltip: l10n.settingsDevicesRemoveOverride,
                   icon: const Icon(Icons.close),
@@ -616,7 +654,8 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
           ),
           if (spec != null) ...[
             FilledButton(
-              onPressed: _commit,
+              onPressed:
+                  spec.kind == 'enum' && _enumValue == null ? null : _commit,
               child: Text(l10n.devicesAdd),
             ),
           ],
@@ -645,7 +684,7 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
                   return ListTile(
                     contentPadding: EdgeInsets.zero,
                     title: Text(overrideKeyLabel(l10n, s)),
-                    subtitle: Text(s.key,
+                    subtitle: Text(overrideKeyHint(l10n, s),
                         style: theme.textTheme.bodySmall?.copyWith(
                           color: theme.colorScheme.onSurfaceVariant,
                         )),
@@ -680,7 +719,7 @@ class _AddOverrideSheetState extends State<_AddOverrideSheet> {
             for (final opt in spec.options ?? const <String>[])
               RadioListTile<String>(
                 contentPadding: EdgeInsets.zero,
-                title: Text(opt),
+                title: Text(overrideValueLabel(l10n, spec.key, opt)),
                 value: opt,
                 groupValue: _enumValue,
                 onChanged: (v) => setState(() => _enumValue = v),
