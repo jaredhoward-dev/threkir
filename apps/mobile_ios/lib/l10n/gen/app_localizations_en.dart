@@ -8352,6 +8352,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Back-to-back weekend — two long runs on consecutive days, the second on tired legs.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Step-back week — volume dips so you recover before the next build.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.';
 
@@ -16090,6 +16094,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get racesAnyTimeMap => 'Map';
 
   @override
+  String get racesAnyTimeSeeAll => 'See all';
+
+  @override
+  String racesAnyTimeLoadMore(int count) {
+    return 'Load $count more';
+  }
+
+  @override
   String get racesAnyTimeFastestFailed =>
       'Couldn\'t load this season\'s fastest times.';
 
@@ -22615,6 +22627,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksWebsite => 'Website';
 
   @override
+  String get parksWebsiteHint => 'The park\'s own site, in your browser';
+
+  @override
   String get parksNoCourses => 'No courses listed in this park yet.';
 
   @override
@@ -25340,4 +25355,334 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nearYouStartClub => 'Start a club';
+
+  @override
+  String glanceCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses near you',
+      one: '1 course near you',
+      zero: 'No courses near you',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String glanceCoursesWithin(String distance) {
+    return 'Starts within $distance, nearest first';
+  }
+
+  @override
+  String get glanceCoursesNoneHint =>
+      'Explore, in the menu, has courses further away';
+
+  @override
+  String glanceCourseAway(String distance) {
+    return '$distance away';
+  }
+
+  @override
+  String glanceCourseYourBest(String time) {
+    return 'Your best $time';
+  }
+
+  @override
+  String get glanceCourseMarkersShow => 'Show course markers';
+
+  @override
+  String get glanceCourseMarkersOn => 'On: course starts show on this map';
+
+  @override
+  String get glanceCourseMarkersOff => 'Off: only your place shows';
+
+  @override
+  String get glanceOpenInExplore => 'Open in Explore';
+
+  @override
+  String get glanceOpenInExploreHint =>
+      'Courses, routes and races further away';
+
+  @override
+  String get glanceMapMenu => 'More map actions';
+
+  @override
+  String get groupRunUnverified => 'Unverified';
+
+  @override
+  String groupRunHostedBy(String name) {
+    return 'Hosted by $name';
+  }
+
+  @override
+  String get groupRunOpenRun => 'Open the run';
+
+  @override
+  String get groupRunPostCta => 'Post a group run';
+
+  @override
+  String get groupRunPostTitle => 'Post a group run';
+
+  @override
+  String get groupRunPostIntro =>
+      'For a run you lead that isn\'t part of a club. Runners close by see it in Near you and on the map.';
+
+  @override
+  String get groupRunNameLabel => 'Name';
+
+  @override
+  String get groupRunNamePlaceholder => 'Tuesday evening 5K';
+
+  @override
+  String get groupRunDayLabel => 'Day';
+
+  @override
+  String get groupRunDayPlaceholder => 'Pick a day';
+
+  @override
+  String get groupRunTimeLabel => 'Time';
+
+  @override
+  String get groupRunCadenceLabel => 'How often';
+
+  @override
+  String get groupRunCadenceWeekly => 'Every week';
+
+  @override
+  String get groupRunCadenceBiweekly => 'Every 2 weeks';
+
+  @override
+  String get groupRunCadenceOnce => 'Once';
+
+  @override
+  String groupRunDistanceLabel(String unit) {
+    return 'Distance ($unit)';
+  }
+
+  @override
+  String groupRunPaceLabel(String unit) {
+    return 'Pace (per $unit)';
+  }
+
+  @override
+  String get groupRunPaceMinutes => 'Pace minutes';
+
+  @override
+  String get groupRunPaceSeconds => 'Pace seconds';
+
+  @override
+  String get groupRunEffortHint =>
+      'Both are optional. They help runners pick a run at their level.';
+
+  @override
+  String get groupRunPlaceLabel => 'Meeting point';
+
+  @override
+  String get groupRunPlacePlaceholder => 'Fountain at the park gates';
+
+  @override
+  String get groupRunPlaceFind => 'Find on map';
+
+  @override
+  String get groupRunPlaceNotFound =>
+      'Couldn\'t find that place. Tap the map to drop the pin.';
+
+  @override
+  String get groupRunPinHint =>
+      'Tap the map where runners meet to drop the pin, then drag it to adjust.';
+
+  @override
+  String get groupRunPublicPlaceAck => 'This is a public place, not a home';
+
+  @override
+  String groupRunPublicNote(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n posted runs',
+      one: '$n posted run',
+    );
+    return 'Your run shows as Unverified, with your name as the host, and anyone can report it. You can have $_temp0 at a time.';
+  }
+
+  @override
+  String get groupRunPost => 'Post';
+
+  @override
+  String get groupRunPosting => 'Posting…';
+
+  @override
+  String get groupRunSave => 'Save';
+
+  @override
+  String get groupRunSaving => 'Saving…';
+
+  @override
+  String get groupRunProblemTitle => 'Give the run a name.';
+
+  @override
+  String get groupRunProblemWeekday => 'Pick a day.';
+
+  @override
+  String get groupRunProblemTime => 'Pick a time.';
+
+  @override
+  String get groupRunProblemPlace =>
+      'Name the meeting point, in 80 characters or fewer.';
+
+  @override
+  String get groupRunProblemPin =>
+      'Drop the pin on the map where runners meet.';
+
+  @override
+  String get groupRunProblemDistance =>
+      'Enter a distance above 0, or leave it blank.';
+
+  @override
+  String get groupRunProblemPace =>
+      'Enter the pace as whole minutes and seconds (0 to 59), or leave it blank.';
+
+  @override
+  String get groupRunErrorDisabled => 'Posting group runs isn\'t open yet.';
+
+  @override
+  String get groupRunDisabledBody => 'Find a club near you in the meantime.';
+
+  @override
+  String get groupRunErrorAck =>
+      'Confirm the meeting point is a public place, not a home.';
+
+  @override
+  String groupRunErrorLimit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n posted runs',
+      one: '$n posted run',
+    );
+    return 'You already have $_temp0, the most at a time. Delete one to post another.';
+  }
+
+  @override
+  String get groupRunErrorStaysPublic => 'A posted group run stays public.';
+
+  @override
+  String get groupRunErrorPlaceRequired =>
+      'A posted group run needs its meeting point.';
+
+  @override
+  String get groupRunErrorDisplayName =>
+      'Set a display name in Settings first. It is shown as the host of the run.';
+
+  @override
+  String get groupRunErrorInvalid =>
+      'Something in the form isn\'t valid. Check each field and try again.';
+
+  @override
+  String get groupRunPostFailed => 'Couldn\'t post the run.';
+
+  @override
+  String get groupRunSaveFailed => 'Couldn\'t save the run.';
+
+  @override
+  String get groupRunPostedByRunner => 'Posted by a runner, not a club';
+
+  @override
+  String get groupRunMeetPublicNote =>
+      'The host made this meeting point public';
+
+  @override
+  String get groupRunDetailsLabel => 'When and how far';
+
+  @override
+  String get groupRunEnded => 'This run has no dates left.';
+
+  @override
+  String get groupRunRsvpHeading => 'Who is going';
+
+  @override
+  String groupRunGoingCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n going',
+      one: '$n going',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupRunImGoing => 'I\'m going';
+
+  @override
+  String get groupRunSignInToGo => 'Sign in to say you\'re going';
+
+  @override
+  String get groupRunEdit => 'Edit run';
+
+  @override
+  String get groupRunDelete => 'Delete run';
+
+  @override
+  String get groupRunDeleteTitle => 'Delete this run?';
+
+  @override
+  String groupRunDeleteBody(String title) {
+    return '“$title” and everyone\'s RSVPs are removed for good. This can\'t be undone.';
+  }
+
+  @override
+  String get groupRunDeleted => 'Run deleted.';
+
+  @override
+  String get groupRunDeleteFailed => 'Couldn\'t delete the run.';
+
+  @override
+  String get groupRunSaved => 'Run updated.';
+
+  @override
+  String get groupRunBackHome => 'Go to Home';
+
+  @override
+  String get groupRunClubsNudge => 'Leading a run that isn\'t a club?';
+
+  @override
+  String get groupRunPinTapHint =>
+      'Tap the map where runners meet to drop the pin. Tap somewhere else to move it.';
+
+  @override
+  String get groupRunUsePin => 'Use this pin';
+
+  @override
+  String get groupRunPinSet => 'Pin dropped on the map';
+
+  @override
+  String get clubLogoAdd => 'Add logo';
+
+  @override
+  String get clubLogoChange => 'Change logo';
+
+  @override
+  String get clubLogoRemove => 'Remove logo';
+
+  @override
+  String get clubLogoCropTitle => 'Adjust club logo';
+
+  @override
+  String get clubLogoSaved => 'Club logo updated.';
+
+  @override
+  String get clubLogoRemoved => 'Club logo removed.';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'Couldn\'t update the club logo: $error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => 'Remove club logo?';
+
+  @override
+  String get clubLogoRemoveConfirm =>
+      'The club will show its initial until you upload a new logo.';
 }

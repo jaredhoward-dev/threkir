@@ -1,5 +1,5 @@
 import { expect, test } from '../fixtures/test';
-import { deleteRun, insertRun } from '../fixtures/simulate';
+import { deleteRun, insertRun, scoreRunOnServer } from '../fixtures/simulate';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A, USER_B } from '../fixtures/users';
 import type { TrackPoint } from '../../src/lib/types';
@@ -38,7 +38,7 @@ test.describe('run detail park course chips', () => {
 		});
 		// The course runs through the midpoints of the track's chords, so its
 		// derived start and end lines sit mid-chord and the run crosses both;
-		// run detail's own scorer times it during the view.
+		// segment-match times it once the course exists.
 		const mid = (a: TrackPoint, b: TrackPoint) => ({ lat: (a.lat + b.lat) / 2, lng: (a.lng + b.lng) / 2 });
 		const { data: seg, error: segErr } = await admin
 			.from('global_segments')
@@ -76,6 +76,7 @@ test.describe('run detail park course chips', () => {
 			geometry_source: 'osm',
 		});
 		if (courseErr) throw courseErr;
+		await scoreRunOnServer(runId);
 	});
 
 	test.afterEach(async () => {
@@ -112,7 +113,7 @@ test.describe('run detail park course chips', () => {
 			await page.goto(`/runs/${runId}`);
 			const error = page.getByTestId('run-park-courses-error');
 			await expect(error).toContainText("Couldn't load your park course times.", { timeout: 20_000 });
-			await expect(page.getByRole('heading', { name: 'Segments' })).toBeVisible();
+			await expect(page.getByRole('heading', { name: 'Segments', exact: true })).toBeVisible();
 			await expect(page.getByTestId('run-park-courses')).toHaveCount(0);
 
 			fail = false;
@@ -125,7 +126,7 @@ test.describe('run detail park course chips', () => {
 			const admin = getAdminClient();
 			await admin.from('park_courses').delete().eq('park_id', parkId);
 			await page.goto(`/runs/${runId}`);
-			await expect(page.getByRole('heading', { name: 'Segments' })).toBeVisible({ timeout: 20_000 });
+			await expect(page.getByRole('heading', { name: 'Segments', exact: true })).toBeVisible({ timeout: 20_000 });
 			await expect(page.getByTestId('run-park-courses')).toHaveCount(0);
 			await expect(page.getByTestId('run-park-courses-error')).toHaveCount(0);
 		});

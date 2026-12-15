@@ -33,7 +33,7 @@ const String _clubSelectCols =
     'id, owner_id, name, slug, description, avatar_url, location_label, '
     'is_public, is_verified, join_policy, member_count, '
     'website_url, instagram_url, strava_url, facebook_url, shadow_hidden, '
-    'created_at, updated_at';
+    'kind, created_at, updated_at';
 
 // Column-level grant lockdown: `events.meet_lat` / `meet_lng` are
 // revoked from anon + authenticated (migrations 20260723_001 +
@@ -67,6 +67,28 @@ List<Weekday>? parseBydayCodes(dynamic raw) {
   final ws = codes.map(weekdayFromCode).whereType<Weekday>().toList();
   return ws.isEmpty ? null : ws;
 }
+
+// Club logos share the public `avatars` bucket (and its 2 MB / JPEG-PNG-WebP
+// limits) under `clubs/{club_id}/logo.{ext}`; the Storage policies admit only
+// that exact filename, written by the club's owners and admins (migration
+// 20270918000007). Same paths as web's `clubLogoPathsFor`.
+const Map<String, String> kClubLogoMimeToExt = {
+  'image/jpeg': 'jpg',
+  'image/png': 'png',
+  'image/webp': 'webp',
+};
+const int kClubLogoMaxBytes = 2 * 1024 * 1024;
+
+/// The one object path a logo of [contentType] is stored at, or null when the
+/// bucket would refuse the type.
+String? clubLogoPath(String clubId, String contentType) {
+  final ext = kClubLogoMimeToExt[contentType];
+  return ext == null ? null : 'clubs/$clubId/logo.$ext';
+}
+
+/// Every path a logo for [clubId] can sit at, one per accepted extension.
+List<String> clubLogoPaths(String clubId) =>
+    [for (final e in kClubLogoMimeToExt.values) 'clubs/$clubId/logo.$e'];
 
 /// The message `join_club_by_token` raises when a club requires the
 /// activity-risk acknowledgement and the call did not carry it.
@@ -850,9 +872,15 @@ class SocialService extends ChangeNotifier {
     }).toList();
   }
 
-  /// Public clubs matching an optional search term.
+  /// Public clubs matching an optional search term. A host club (the hidden
+  /// container of a posted group run, decisions § 2982) is not a club anyone
+  /// can browse to. Mirrors web `browseClubsWithError`.
   Future<List<ClubView>> browseClubs({String? query}) async {
-    var q = _c.from('clubs').select(_clubSelectCols).eq('is_public', true);
+    var q = _c
+        .from('clubs')
+        .select(_clubSelectCols)
+        .eq('is_public', true)
+        .eq('kind', 'club');
     if (query != null && query.trim().isNotEmpty) {
       // Quoted per filter: the raw term inside the `or=` tree let `,` start a
       // new filter and `)` close the tree, and ilike read `*` `%` `_` as
@@ -951,7 +979,11 @@ class SocialService extends ChangeNotifier {
             .from('club_members')
             .select(
                 'club_id, role, status, joined_at, clubs!inner($_clubSelectCols)')
-            .eq('user_id', uid);
+            .eq('user_id', uid)
+            // The owner of a posted group run owns its host club (decisions
+            // § 2982); that is not a club they belong to, and no club feature
+            // (the pickers this read feeds) takes one.
+            .eq('clubs.kind', 'club');
         if (after != null) q = q.or(after);
         PostgrestTransformBuilder<PostgrestList> sorted = q;
         for (final k in myClubMembershipOrder) {
@@ -1010,25 +1042,6 @@ class SocialService extends ChangeNotifier {
       return (slug == null || slug.isEmpty) ? null : slug;
     } catch (e) {
       debugPrint('fetchClubSlugById failed: $e');
-      rethrow;
-    }
-  }
-
-  /// The slug of the club owning an event — [EventDetailScreen] is addressed
-  /// by `(clubSlug, eventId)` but a push only carries the event id. Same
-  /// contract as [fetchClubSlugById]: null on a miss, a throw on a failure.
-  Future<String?> fetchClubSlugForEvent(String eventId) async {
-    try {
-      final row = await _c
-          .from(EventRow.table)
-          .select(EventRow.colClubId)
-          .eq(EventRow.colId, eventId)
-          .maybeSingle();
-      final clubId = row?[EventRow.colClubId] as String?;
-      if (clubId == null || clubId.isEmpty) return null;
-      return await fetchClubSlugById(clubId);
-    } catch (e) {
-      debugPrint('fetchClubSlugForEvent failed: $e');
       rethrow;
     }
   }
@@ -1223,6 +1236,58 @@ class SocialService extends ChangeNotifier {
     if (facebookUrl != null) patch['facebook_url'] = normaliseClubLink(facebookUrl);
     if (patch.isEmpty) return;
     await _c.from('clubs').update(patch).eq('id', id);
+    notifyListeners();
+  }
+
+  /// Upload a club logo and point `clubs.avatar_url` at it. Mirrors web
+  /// `uploadClubLogo` (data.ts): the caller strips EXIF before passing
+  /// [bytes]; every stored logo is removed first so the write is a clean
+  /// INSERT (the bucket's club-logo policies grant INSERT + DELETE, not the
+  /// upsert path); a `?v=` cache-bust keeps an Image off the previous logo;
+  /// and a failed row update takes the just-uploaded object back out.
+  Future<String> uploadClubLogo(
+    String clubId, {
+    required Uint8List bytes,
+    required String contentType,
+  }) async {
+    final path = clubLogoPath(clubId, contentType);
+    if (path == null) {
+      throw Exception('Unsupported image type — JPEG, PNG, or WebP only');
+    }
+    if (bytes.length > kClubLogoMaxBytes) {
+      throw Exception('Image too large (2 MB max)');
+    }
+    final bucket = _c.storage.from(StorageBuckets.avatars);
+    await bucket.remove(clubLogoPaths(clubId));
+    await bucket.uploadBinary(
+      path,
+      bytes,
+      fileOptions: FileOptions(contentType: contentType, upsert: false),
+    );
+    final url =
+        '${bucket.getPublicUrl(path)}?v=${DateTime.now().millisecondsSinceEpoch}';
+    try {
+      await _c.from('clubs').update({'avatar_url': url}).eq('id', clubId);
+    } catch (e) {
+      try {
+        await bucket.remove([path]);
+      } catch (cleanup) {
+        debugPrint('uploadClubLogo: orphan cleanup failed: $cleanup');
+      }
+      rethrow;
+    }
+    notifyListeners();
+    return url;
+  }
+
+  /// Remove a club's logo: drops every stored logo object and clears
+  /// `clubs.avatar_url` so renderers fall back to the initial. Mirrors web
+  /// `removeClubLogo`.
+  Future<void> removeClubLogo(String clubId) async {
+    await _c.storage
+        .from(StorageBuckets.avatars)
+        .remove(clubLogoPaths(clubId));
+    await _c.from('clubs').update({'avatar_url': null}).eq('id', clubId);
     notifyListeners();
   }
 
@@ -1581,7 +1646,7 @@ class SocialService extends ChangeNotifier {
     double? meetLng,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     String? recurrenceFreq,
     List<String>? recurrenceByDay,
@@ -1644,7 +1709,7 @@ class SocialService extends ChangeNotifier {
     double? meetLng,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     String? recurrenceFreq,
     List<String>? recurrenceByDay,
@@ -1734,6 +1799,139 @@ class SocialService extends ChangeNotifier {
     final lng = row['meet_lng'];
     if (lat is! num || lng is! num) return null;
     return (lat: lat.toDouble(), lng: lng.toDouble());
+  }
+
+  /// The club an event belongs to, by the event's id: its slug, its kind and
+  /// its name. A stable-id event link (`/events/<id>`, a push, a notification)
+  /// knows only the event; a `host` club's event is a runner's posted group
+  /// run (decisions § 2982), which opens its own page, and the host club's
+  /// name is the host's. Null for a miss (gone, or RLS hides it); a failed
+  /// read throws, so the caller can offer Retry rather than "not found".
+  /// Mirrors web `fetchEventClubRef`.
+  Future<({String slug, String kind, String name})?> fetchEventClubRef(
+      String eventId) async {
+    final row = await _c
+        .from(EventRow.table)
+        .select('id, clubs(${ClubRow.colSlug}, ${ClubRow.colKind}, '
+            '${ClubRow.colName})')
+        .eq(EventRow.colId, eventId)
+        .maybeSingle();
+    if (row == null) return null;
+    final embed = row['clubs'];
+    final club = embed is List
+        ? (embed.isEmpty ? null : embed.first)
+        : embed;
+    if (club is! Map) return null;
+    final slug = club[ClubRow.colSlug] as String?;
+    if (slug == null || slug.isEmpty) return null;
+    return (
+      slug: slug,
+      kind: club[ClubRow.colKind] == 'host' ? 'host' : 'club',
+      name: (club[ClubRow.colName] as String?) ?? '',
+    );
+  }
+
+  /// The one run a host club holds, so a host club's page sends the reader
+  /// to the run's own page. Null when the club holds none the reader may see.
+  /// Mirrors web `fetchHostRunEventId`.
+  Future<String?> fetchHostRunEventId(String clubId) async {
+    final row = await _c
+        .from(EventRow.table)
+        .select(EventRow.colId)
+        .eq(EventRow.colClubId, clubId)
+        .order(EventRow.colCreatedAt, ascending: true)
+        .limit(1)
+        .maybeSingle();
+    return row?[EventRow.colId] as String?;
+  }
+
+  /// Whether a runner may post a group run without a club
+  /// (`clubless_group_runs_enabled()`, the `clubless_group_runs` flag,
+  /// decisions § 2982). Fails closed: a read error hides "Post a group run"
+  /// rather than offering a form the server would refuse.
+  Future<bool> fetchClublessGroupRunsEnabled() async {
+    try {
+      final res = await _c.rpc('clubless_group_runs_enabled', params: const {}, get: true);
+      return res == true;
+    } catch (e) {
+      debugPrint('clubless_group_runs_enabled failed: $e');
+      return false;
+    }
+  }
+
+  /// Posts a public group run without a club (`post_group_run`) and returns
+  /// the new event's id. The server creates the run's hidden host club and
+  /// refuses while the flag is off, without the public-place tick, on an
+  /// invalid field and at the posting limit; the caller words those through
+  /// `groupRunRefusal`. Mirrors web `postGroupRun`.
+  Future<String> postGroupRun({
+    required String title,
+    required String weekday,
+    required String time,
+    required String cadence,
+    required String timezone,
+    required String place,
+    required double lat,
+    required double lng,
+    required bool publicPlaceAck,
+    double? distanceM,
+    double? paceSecPerKm,
+  }) async {
+    final res = await _c.rpc('post_group_run', params: {
+      'p_title': title.trim(),
+      'p_weekday': weekday,
+      'p_start_time': time,
+      'p_cadence': cadence,
+      'p_timezone': timezone,
+      'p_meet_label': place.trim(),
+      'p_meet_lat': lat,
+      'p_meet_lng': lng,
+      'p_public_place_ack': publicPlaceAck,
+      if (distanceM != null) 'p_distance_m': distanceM,
+      if (paceSecPerKm != null) 'p_pace_target_sec': paceSecPerKm,
+    });
+    if (res is! String) throw StateError('post_group_run returned no id');
+    notifyListeners();
+    return res;
+  }
+
+  /// The host's edit of their posted run, through the ordinary event update
+  /// the host may make (they own the run's host club). A trigger moves the
+  /// host club's public point with the meeting point and refuses clearing it
+  /// (`host_run_meeting_point_required`). [startsAt] and [weekday] are
+  /// written only when the day or time moved, so an untouched start keeps
+  /// every RSVP keyed to it. Mirrors web `updateGroupRun`.
+  Future<void> updateGroupRun(
+    String id, {
+    required String title,
+    required String place,
+    required double lat,
+    required double lng,
+    double? distanceM,
+    double? paceSecPerKm,
+    DateTime? startsAt,
+    String? weekday,
+  }) async {
+    await _c.from(EventRow.table).update({
+      EventRow.colTitle: title.trim(),
+      EventRow.colMeetLabel: place.trim(),
+      EventRow.colMeetLat: lat,
+      EventRow.colMeetLng: lng,
+      EventRow.colDistanceM: distanceM,
+      EventRow.colPaceTargetSec: paceSecPerKm,
+      if (startsAt != null)
+        EventRow.colStartsAt: startsAt.toUtc().toIso8601String(),
+      if (weekday != null) EventRow.colRecurrenceByday: [weekday],
+    }).eq(EventRow.colId, id);
+    notifyListeners();
+  }
+
+  /// Deletes an event the caller organises (the host's Delete on a posted
+  /// run; a trigger removes its host club with it). Mirrors web
+  /// `deleteEvent`.
+  Future<void> deleteEvent(String id) async {
+    await _c.from(EventRow.table).delete().eq(EventRow.colId, id);
+    notifyListeners();
   }
 
   /// Events that the current user is going to (status='going') in the next N

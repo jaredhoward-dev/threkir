@@ -16,6 +16,7 @@
 //   alter table NAME drop column COL;
 //   alter table NAME rename column OLD to NEW;
 //   alter table NAME alter column COL set/drop not null;
+//   alter table NAME alter column COL [set data] type TYPE [using EXPR];
 // Other statements (indexes, functions, RLS, storage, policies) are ignored.
 //
 // jsonb/json columns generate as `dynamic` since Postgres doesn't know the
@@ -442,6 +443,26 @@ void _parseAlterTable(String stmt, Map<String, Map<String, _Column>> schema) {
         .substring('alter column'.length)
         .split(RegExp(r',\s*alter\s+column\s+'));
     for (final clause in clauses) {
+      // `col [set data] type T [using expr]` keeps the column's nullability
+      // and takes the new type (`type numeric(12, 2) using …`).
+      final retype = RegExp(r'^(\w+)\s+(?:set\s+data\s+)?type\s+(.*)$', dotAll: true)
+          .firstMatch(clause.trim());
+      if (retype != null) {
+        final colName = retype.group(1)!;
+        final typeText = retype.group(2)!.split(RegExp(r'\s+using\s+')).first;
+        final pgType = _extractType(typeText);
+        final col = schema[table]?[colName];
+        if (pgType != null && col != null) {
+          schema[table]![colName] = _Column(
+            colName,
+            pgType,
+            col.nullable,
+            col.waypointJsonb,
+            isArray: RegExp(r'\[\s*\]').hasMatch(typeText),
+          );
+        }
+        continue;
+      }
       final parts = clause.trim().split(RegExp(r'\s+'));
       if (parts.length < 4) continue;
       final colName = parts[0];

@@ -181,6 +181,44 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('at rest, no row of the sheet is drawn under the nav bar '
+      '(issue #1631 rule 1)', (tester) async {
+    await _pump(
+      tester,
+      MapFirstPage(
+        appBar: AppBar(title: const Text('Map')),
+        map: _map,
+        sheet: MapFirstSheet(
+          initialSize: 0.4,
+          slivers: [
+            SliverList.list(children: [
+              for (var i = 0; i < 30; i++)
+                ListTile(title: Text('row $i'), onTap: () {}),
+            ]),
+          ],
+        ),
+      ),
+    );
+    final barTop = _size.height - _bar;
+    for (var i = 0; i < 30; i++) {
+      final row = find.text('row $i').hitTestable();
+      if (row.evaluate().isEmpty) continue;
+      expect(tester.getRect(row).top, lessThan(barTop),
+          reason: 'row $i is drawn under the nav bar');
+    }
+    // The bar's strip is the sheet's own surface, not the map.
+    final sheet = tester.getRect(find
+        .descendant(
+            of: find.byKey(const ValueKey('map-first-sheet')),
+            matching: find.byType(Material))
+        .first);
+    expect(sheet.bottom, _size.height);
+    expect(
+        find.text('row 0').hitTestable().evaluate().isNotEmpty, isTrue);
+    expect(tester.getRect(find.byType(CustomScrollView)).bottom,
+        lessThanOrEqualTo(barTop));
+  });
+
   testWidgets('with semantics on, the sheet lays out without a semantics '
       'assertion', (tester) async {
     final semantics = tester.ensureSemantics();
@@ -346,5 +384,86 @@ void main() {
     }
     expect(find.byKey(const ValueKey('first')).hitTestable(), findsNothing,
         reason: 'one that does not fit is not drawn under the cover');
+  });
+
+  // A map that draws its own buttons and credit (the app's LiveRunMap) runs
+  // edge to edge, so it is told what of the bars it stands on and nothing
+  // the page's own panel or sheet already covers.
+  group('MapChromeInsets', () {
+    EdgeInsets chromeOf(WidgetTester tester) => MapChromeInsets.of(
+        tester.element(find.byKey(const ValueKey('map'))));
+
+    testWidgets('with nothing below the map, the bottom bar and the host\'s '
+        'cover', (tester) async {
+      await _pump(
+        tester,
+        Scaffold(body: MapFirstPage(map: _map, bottomClearance: 28)),
+      );
+      expect(chromeOf(tester), const EdgeInsets.only(bottom: _bar + 28));
+    });
+
+    testWidgets('above a pinned panel, no bottom', (tester) async {
+      await _pump(
+        tester,
+        MapFirstPage(
+          appBar: AppBar(title: const Text('Map')),
+          map: _map,
+          panel: const Text('panel'),
+        ),
+      );
+      expect(chromeOf(tester), EdgeInsets.zero);
+    });
+
+    // The sheet lies over the map's foot, so the map's own stack and credit
+    // ride its top edge as the page's floating controls do, and stop where
+    // those step aside (the idle Run page's Look around map, issue #1630).
+    testWidgets('over a sheet, the sheet as it is dragged, up to where the '
+        'controls stop riding', (tester) async {
+      final sheet = DraggableScrollableController();
+      addTearDown(sheet.dispose);
+      await _pump(
+        tester,
+        MapFirstPage(
+          appBar: AppBar(title: const Text('Map')),
+          map: _map,
+          sheet: MapFirstSheet(
+            controller: sheet,
+            initialSize: 0.2,
+            minSize: 0.2,
+            slivers: const [SliverToBoxAdapter(child: Text('row'))],
+          ),
+        ),
+      );
+      final height = tester.getRect(find.byKey(const ValueKey('map'))).height;
+      expect(chromeOf(tester).bottom, closeTo(0.2 * height, 0.01));
+      expect(chromeOf(tester).left, 0);
+      sheet.jumpTo(0.5);
+      await tester.pump();
+      expect(chromeOf(tester).bottom, closeTo(0.5 * height, 0.01));
+      sheet.jumpTo(0.8);
+      await tester.pump();
+      expect(chromeOf(tester).bottom, closeTo(0.6 * height, 0.01),
+          reason: 'above 0.6 the sheet has the page and covers the chrome');
+    });
+
+    testWidgets('landscape: the side bar the map is drawn under',
+        (tester) async {
+      await _pump(
+        tester,
+        MapFirstPage(
+          appBar: AppBar(title: const Text('Map')),
+          map: _map,
+          panel: const Text('panel'),
+        ),
+        size: const Size(640, 320),
+        inset: const FakeViewPadding(left: _bar),
+      );
+      expect(chromeOf(tester), const EdgeInsets.only(left: _bar));
+    });
+
+    testWidgets('outside a map-first page, none', (tester) async {
+      await _pump(tester, const Scaffold(body: _map));
+      expect(chromeOf(tester), EdgeInsets.zero);
+    });
   });
 }

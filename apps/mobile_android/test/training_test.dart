@@ -643,14 +643,23 @@ void main() {
       // The race week is a deliberate exception: the race itself stands in for
       // the long run and dwarfs the light race-week budget, so shakeout days
       // collapse to what the remaining budget supports (#326) rather than
-      // padding with filler runs. The "no hardcoded Monday rest" guarantee
-      // still applies to every training-load week.
+      // padding with filler runs. A step-back week is the other: an easy run
+      // yields where the 3 km floors would hold it at the week before's volume
+      // (decisions § 2980). The "no hardcoded Monday rest" guarantee still
+      // applies to every other training-load week.
       for (final week in seven.weeks) {
         if (week.phase == PlanPhase.race) continue;
         final active =
             week.workouts.where((w) => w.kind != WorkoutKind.rest).length;
         final rest =
             week.workouts.where((w) => w.kind == WorkoutKind.rest).length;
+        if (week.advice == 'step_back') {
+          expect(active >= 5, isTrue,
+              reason: '7-day step-back week ${week.weekIndex} active=$active');
+          expect(week.workouts[1].kind == WorkoutKind.rest, isFalse,
+              reason: 'Monday is never the dropped day');
+          continue;
+        }
         expect(active, 7, reason: '7-day week ${week.weekIndex} active=$active');
         expect(rest, 0, reason: '7-day week ${week.weekIndex} rest=$rest');
       }
@@ -1633,7 +1642,9 @@ void main() {
     });
 
     test('road plans are unchanged by the ultra branch', () {
-      // Captured from the generator before the ultra branch landed.
+      // Captured from the generator before the ultra branch landed; the
+      // step-back weeks (3 and 7) since held under the week before's emitted
+      // volume (decisions § 2980).
       final marathon = generatePlan(GeneratePlanInput(
         goalEvent: GoalEvent.distanceFull,
         goalTimeSec: 4 * 3600,
@@ -1641,7 +1652,7 @@ void main() {
         daysPerWeek: 5,
       ));
       expect([for (final w in marathon.weeks) w.targetVolumeM], [
-        41000, 44000, 45000, 40000, 49000, 52000, 54000, 46000, //
+        41000, 44000, 45000, 36000, 49000, 52000, 54000, 44000, //
         58000, 61000, 63000, 52000, 67000, 37000, 37000, 42195,
       ]);
       expect(marathon.weeks[15].workouts[0].targetPaceSecPerKm, 341);
@@ -1653,8 +1664,8 @@ void main() {
         daysPerWeek: 4,
       ));
       expect([for (final w in custom30k.weeks) w.targetVolumeM], [
-        27000, 29000, 30000, 27000, 33000, 36000, //
-        38000, 33000, 42000, 24000, 24000, 30000,
+        27000, 29000, 30000, 24000, 33000, 36000, //
+        38000, 32000, 42000, 24000, 24000, 30000,
       ]);
       // The marathon distance itself, entered as a custom goal, stays a road
       // plan.
@@ -1682,5 +1693,75 @@ void main() {
           [for (final w in ultraPlan(70000, goalTimeSec: 8 * 3600).weeks) w.phase],
           [for (var i = 0; i < 18; i++) planPhaseFor(i, 18, 70000)]);
     });
+  });
+  test(
+      'generatePlan: every step-back week prescribes less than the week before it emitted',
+      () {
+    // The step-back line tells the runner the volume dips, so it holds on the
+    // emitted weeks, not only on the fraction curve: per-day floors and the
+    // ultra ramp cap once left 146 of 688 step-back weeks at or above the week
+    // before (decisions § 2980). Mirrors training.test.ts.
+    final goals = <(GoalEvent, double?)>[
+      (GoalEvent.distance5k, null),
+      (GoalEvent.distance10k, null),
+      (GoalEvent.distanceHalf, null),
+      (GoalEvent.distanceFull, null),
+      (GoalEvent.custom, 50000),
+      (GoalEvent.custom, 100000),
+      (GoalEvent.custom, 160934),
+    ];
+    var stepBacks = 0;
+    for (final (goalEvent, goalDistanceM) in goals) {
+      for (final daysPerWeek in [3, 4, 5, 6, 7]) {
+        for (final extraRecovery in [false, true]) {
+          for (final recent5kSec in <int?>[1200, 2100, null]) {
+            final plan = generatePlan(GeneratePlanInput(
+              goalEvent: goalEvent,
+              goalDistanceM: goalDistanceM,
+              startDate: DateTime(2026, 11, 2),
+              daysPerWeek: daysPerWeek,
+              recent5kSec: recent5kSec,
+              extraRecovery: extraRecovery,
+            ));
+            for (final w in plan.weeks) {
+              if (w.advice != 'step_back') continue;
+              stepBacks++;
+              final prev = plan.weeks[w.weekIndex - 1];
+              expect(w.targetVolumeM < prev.targetVolumeM, isTrue,
+                  reason: '$goalEvent ${goalDistanceM ?? ''} ${daysPerWeek}d '
+                      'masters=$extraRecovery 5k=$recent5kSec week '
+                      '${w.weekIndex}: ${w.targetVolumeM} vs '
+                      '${prev.targetVolumeM}');
+              expect(w.targetVolumeM,
+                  w.workouts.fold(0.0, (s, x) => s + (x.targetDistanceM ?? 0)));
+            }
+          }
+        }
+      }
+    }
+    expect(stepBacks, 636);
+  });
+
+  test(
+      'generatePlan: a step-back week that cannot dip below the week before is an ordinary week',
+      () {
+    // A masters 3-day 5K plan's week 2 is the first build week: its 10 km
+    // interval session alone outweighs the base week's tempo, so no easy run
+    // left to drop brings it under week 1. It keeps its days and stores no
+    // step-back line rather than promising a dip it does not have.
+    final plan = generatePlan(GeneratePlanInput(
+      goalEvent: GoalEvent.distance5k,
+      startDate: DateTime(2026, 11, 2),
+      daysPerWeek: 3,
+      recent5kSec: 1500,
+      extraRecovery: true,
+    ));
+    final week = plan.weeks[2];
+    expect(isStepBackWeek(2, true), isTrue);
+    expect(week.phase, PlanPhase.build);
+    expect(week.advice, isNull);
+    expect(week.workouts.where((w) => w.kind != WorkoutKind.rest).length, 3);
+    expect(week.targetVolumeM > plan.weeks[1].targetVolumeM, isTrue);
+    expect(plan.weeks.every((w) => w.advice != 'step_back'), isTrue);
   });
 }

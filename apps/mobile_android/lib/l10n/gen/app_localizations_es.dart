@@ -8428,6 +8428,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Fin de semana back-to-back: dos tiradas largas en días seguidos, la segunda con las piernas cansadas.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Semana de descarga: baja el volumen para que te recuperes antes del siguiente bloque.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Tiempo en pie a ritmo suave: el objetivo es la duración, no el ritmo. Practica la nutrición del día de carrera.';
 
@@ -16242,6 +16246,14 @@ class AppLocalizationsEs extends AppLocalizations {
   String get racesAnyTimeMap => 'Mapa';
 
   @override
+  String get racesAnyTimeSeeAll => 'Ver todos';
+
+  @override
+  String racesAnyTimeLoadMore(int count) {
+    return 'Cargar $count más';
+  }
+
+  @override
   String get racesAnyTimeFastestFailed =>
       'No se pudieron cargar los tiempos más rápidos de esta temporada.';
 
@@ -22842,6 +22854,9 @@ class AppLocalizationsEs extends AppLocalizations {
   String get parksWebsite => 'Sitio web';
 
   @override
+  String get parksWebsiteHint => 'El sitio web del parque, en tu navegador';
+
+  @override
   String get parksNoCourses => 'Todavía no hay recorridos en este parque.';
 
   @override
@@ -25624,4 +25639,338 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get nearYouStartClub => 'Crear un club';
+
+  @override
+  String glanceCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count recorridos cerca de ti',
+      one: '1 recorrido cerca de ti',
+      zero: 'Ningún recorrido cerca de ti',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String glanceCoursesWithin(String distance) {
+    return 'Salidas a menos de $distance, el más cercano primero';
+  }
+
+  @override
+  String get glanceCoursesNoneHint =>
+      'En Explorar, en el menú, hay recorridos más lejos';
+
+  @override
+  String glanceCourseAway(String distance) {
+    return 'a $distance';
+  }
+
+  @override
+  String glanceCourseYourBest(String time) {
+    return 'Tu mejor tiempo $time';
+  }
+
+  @override
+  String get glanceCourseMarkersShow => 'Mostrar marcadores de recorridos';
+
+  @override
+  String get glanceCourseMarkersOn =>
+      'Activado: las salidas de los recorridos aparecen en este mapa';
+
+  @override
+  String get glanceCourseMarkersOff => 'Desactivado: solo aparece tu ubicación';
+
+  @override
+  String get glanceOpenInExplore => 'Abrir en Explorar';
+
+  @override
+  String get glanceOpenInExploreHint =>
+      'Recorridos, rutas y carreras más lejos';
+
+  @override
+  String get glanceMapMenu => 'Más acciones del mapa';
+
+  @override
+  String get groupRunUnverified => 'Sin verificar';
+
+  @override
+  String groupRunHostedBy(String name) {
+    return 'Organizado por $name';
+  }
+
+  @override
+  String get groupRunOpenRun => 'Ver la quedada';
+
+  @override
+  String get groupRunPostCta => 'Publicar una quedada';
+
+  @override
+  String get groupRunPostTitle => 'Publicar una quedada';
+
+  @override
+  String get groupRunPostIntro =>
+      'Para una quedada que diriges y que no forma parte de un club. Quien corra cerca la verá en «Cerca de ti» y en el mapa.';
+
+  @override
+  String get groupRunNameLabel => 'Nombre';
+
+  @override
+  String get groupRunNamePlaceholder => '5K de los martes por la tarde';
+
+  @override
+  String get groupRunDayLabel => 'Día';
+
+  @override
+  String get groupRunDayPlaceholder => 'Elige un día';
+
+  @override
+  String get groupRunTimeLabel => 'Hora';
+
+  @override
+  String get groupRunCadenceLabel => 'Con qué frecuencia';
+
+  @override
+  String get groupRunCadenceWeekly => 'Cada semana';
+
+  @override
+  String get groupRunCadenceBiweekly => 'Cada 2 semanas';
+
+  @override
+  String get groupRunCadenceOnce => 'Una sola vez';
+
+  @override
+  String groupRunDistanceLabel(String unit) {
+    return 'Distancia ($unit)';
+  }
+
+  @override
+  String groupRunPaceLabel(String unit) {
+    return 'Ritmo (por $unit)';
+  }
+
+  @override
+  String get groupRunPaceMinutes => 'Minutos de ritmo';
+
+  @override
+  String get groupRunPaceSeconds => 'Segundos de ritmo';
+
+  @override
+  String get groupRunEffortHint =>
+      'Ambos son opcionales. Ayudan a elegir una quedada al propio nivel.';
+
+  @override
+  String get groupRunPlaceLabel => 'Punto de encuentro';
+
+  @override
+  String get groupRunPlacePlaceholder => 'Fuente de la entrada del parque';
+
+  @override
+  String get groupRunPlaceFind => 'Buscar en el mapa';
+
+  @override
+  String get groupRunPlaceNotFound =>
+      'No se encontró ese lugar. Toca el mapa para colocar el marcador.';
+
+  @override
+  String get groupRunPinHint =>
+      'Toca el mapa donde se reúne el grupo para colocar el marcador y arrástralo para ajustarlo.';
+
+  @override
+  String get groupRunPublicPlaceAck => 'Es un lugar público, no una vivienda';
+
+  @override
+  String groupRunPublicNote(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n quedadas publicadas',
+      one: '$n quedada publicada',
+    );
+    return 'Tu quedada aparece como «Sin verificar», con tu nombre como organizador, y cualquiera puede denunciarla. Puedes tener $_temp0 a la vez.';
+  }
+
+  @override
+  String get groupRunPost => 'Publicar';
+
+  @override
+  String get groupRunPosting => 'Publicando…';
+
+  @override
+  String get groupRunSave => 'Guardar';
+
+  @override
+  String get groupRunSaving => 'Guardando…';
+
+  @override
+  String get groupRunProblemTitle => 'Ponle nombre a la quedada.';
+
+  @override
+  String get groupRunProblemWeekday => 'Elige un día.';
+
+  @override
+  String get groupRunProblemTime => 'Elige una hora.';
+
+  @override
+  String get groupRunProblemPlace =>
+      'Indica el punto de encuentro, en 80 caracteres como máximo.';
+
+  @override
+  String get groupRunProblemPin =>
+      'Coloca el marcador en el mapa donde se reúne el grupo.';
+
+  @override
+  String get groupRunProblemDistance =>
+      'Introduce una distancia mayor que 0 o déjala en blanco.';
+
+  @override
+  String get groupRunProblemPace =>
+      'Introduce el ritmo en minutos y segundos enteros (0 a 59) o déjalo en blanco.';
+
+  @override
+  String get groupRunErrorDisabled => 'Todavía no se pueden publicar quedadas.';
+
+  @override
+  String get groupRunDisabledBody =>
+      'Mientras tanto, busca un club cerca de ti.';
+
+  @override
+  String get groupRunErrorAck =>
+      'Confirma que el punto de encuentro es un lugar público, no una vivienda.';
+
+  @override
+  String groupRunErrorLimit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n quedadas publicadas',
+      one: '$n quedada publicada',
+    );
+    return 'Ya tienes $_temp0, el máximo. Elimina una para publicar otra.';
+  }
+
+  @override
+  String get groupRunErrorStaysPublic =>
+      'Una quedada publicada sigue siendo pública.';
+
+  @override
+  String get groupRunErrorPlaceRequired =>
+      'Una quedada publicada necesita su punto de encuentro.';
+
+  @override
+  String get groupRunErrorDisplayName =>
+      'Primero define un nombre visible en Ajustes. Se muestra como organizador de la quedada.';
+
+  @override
+  String get groupRunErrorInvalid =>
+      'Algo del formulario no es válido. Revisa cada campo e inténtalo de nuevo.';
+
+  @override
+  String get groupRunPostFailed => 'No se pudo publicar la quedada.';
+
+  @override
+  String get groupRunSaveFailed => 'No se pudo guardar la quedada.';
+
+  @override
+  String get groupRunPostedByRunner =>
+      'Publicada por un corredor, no por un club';
+
+  @override
+  String get groupRunMeetPublicNote =>
+      'El organizador hizo público este punto de encuentro';
+
+  @override
+  String get groupRunDetailsLabel => 'Cuándo y qué distancia';
+
+  @override
+  String get groupRunEnded => 'Esta quedada ya no tiene fechas próximas.';
+
+  @override
+  String get groupRunRsvpHeading => 'Quién va';
+
+  @override
+  String groupRunGoingCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n van',
+      one: '$n va',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupRunImGoing => 'Voy';
+
+  @override
+  String get groupRunSignInToGo => 'Inicia sesión para decir que vas';
+
+  @override
+  String get groupRunEdit => 'Editar quedada';
+
+  @override
+  String get groupRunDelete => 'Eliminar quedada';
+
+  @override
+  String get groupRunDeleteTitle => '¿Eliminar esta quedada?';
+
+  @override
+  String groupRunDeleteBody(String title) {
+    return '«$title» y todas las confirmaciones se eliminan para siempre. No se puede deshacer.';
+  }
+
+  @override
+  String get groupRunDeleted => 'Quedada eliminada.';
+
+  @override
+  String get groupRunDeleteFailed => 'No se pudo eliminar la quedada.';
+
+  @override
+  String get groupRunSaved => 'Quedada actualizada.';
+
+  @override
+  String get groupRunBackHome => 'Ir al inicio';
+
+  @override
+  String get groupRunClubsNudge => '¿Diriges una quedada que no es un club?';
+
+  @override
+  String get groupRunPinTapHint =>
+      'Toca el mapa donde se reúne el grupo para colocar el marcador. Toca en otro sitio para moverlo.';
+
+  @override
+  String get groupRunUsePin => 'Usar este marcador';
+
+  @override
+  String get groupRunPinSet => 'Marcador colocado en el mapa';
+
+  @override
+  String get clubLogoAdd => 'Añadir logo';
+
+  @override
+  String get clubLogoChange => 'Cambiar logo';
+
+  @override
+  String get clubLogoRemove => 'Quitar logo';
+
+  @override
+  String get clubLogoCropTitle => 'Ajustar el logo del club';
+
+  @override
+  String get clubLogoSaved => 'Logo del club actualizado.';
+
+  @override
+  String get clubLogoRemoved => 'Logo del club eliminado.';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'No se pudo actualizar el logo del club: $error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => '¿Quitar el logo del club?';
+
+  @override
+  String get clubLogoRemoveConfirm =>
+      'El club mostrará su inicial hasta que subas un logo nuevo.';
 }

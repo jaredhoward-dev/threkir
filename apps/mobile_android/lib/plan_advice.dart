@@ -8,12 +8,23 @@ library;
 
 import 'training.dart' show isUltraDistance;
 
-enum WeekAdviceKind { race, taper, graduation, walkBreaks, backToBack }
+enum WeekAdviceKind {
+  race,
+  taper,
+  graduation,
+  stepBack,
+  walkBreaks,
+  backToBack,
+}
 
-WeekAdviceKind? weekAdviceKind(String phase, Iterable<String> workoutKinds) {
+/// [advice] is the week's stored `plan_weeks.advice` key, for what the rows
+/// cannot show: a step-back week (decisions § 2980).
+WeekAdviceKind? weekAdviceKind(String phase, Iterable<String> workoutKinds,
+    {String? advice}) {
   if (phase == 'race') return WeekAdviceKind.race;
   if (phase == 'taper') return WeekAdviceKind.taper;
   if (phase == 'graduation') return WeekAdviceKind.graduation;
+  if (advice == 'step_back') return WeekAdviceKind.stepBack;
   if (workoutKinds.contains('walk_run')) return WeekAdviceKind.walkBreaks;
   // The ultra generator opens the week on Sunday's long run and closes it on
   // Saturday's, the first half of the next weekend's pair.

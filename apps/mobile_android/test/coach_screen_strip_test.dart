@@ -261,20 +261,21 @@ void main() {
 
   group('the daily allowance', () {
     testWidgets(
-        'a count of messages left ends the context row, on the neutral '
-        'surface', (tester) async {
+        'a count of messages left sits under the composer, outside the '
+        'context row, on the neutral surface', (tester) async {
       await _pump(tester, [_richmond]);
       final usage = find.byKey(const Key('coach-limit-banner'));
       final banner = tester.widget<Container>(usage);
       final cs = Theme.of(tester.element(find.byType(CoachScreen))).colorScheme;
-      expect(
-          find.descendant(
-              of: _row, matching: find.text(_en.coachMessagesLeft(2))),
+      expect(find.descendant(of: usage, matching: find.text(_en.coachMessagesLeft(2))),
           findsOneWidget);
-      final wrap = tester.widget<Wrap>(
-          find.descendant(of: _row, matching: find.byType(Wrap)).first);
-      expect(wrap.children.last, banner,
-          reason: 'the allowance closes the row, after every chip');
+      // Out of the row, as on web: the row is what the Coach reads, and the
+      // store capture crops it without the allowance (decisions § 2996).
+      expect(find.descendant(of: _row, matching: usage), findsNothing);
+      final send = find.byIcon(Icons.send);
+      expect(tester.getRect(usage).top,
+          greaterThanOrEqualTo(tester.getRect(send).bottom),
+          reason: 'the allowance sits under the composer');
       expect((banner.decoration! as BoxDecoration).color,
           cs.surfaceContainerHighest);
       expect(find.text(_en.proUpsellAction), findsNothing);
@@ -289,7 +290,8 @@ void main() {
       final theme = Theme.of(tester.element(find.byType(CoachScreen)));
       expect(
           find.descendant(
-              of: _row, matching: find.text(_en.coachLimitReachedFree)),
+              of: find.byKey(const Key('coach-limit-banner')),
+              matching: find.text(_en.coachLimitReachedFree)),
           findsOneWidget);
       expect((banner.decoration! as BoxDecoration).color,
           AppSemanticColors.ofTheme(theme).warning);

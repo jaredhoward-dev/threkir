@@ -15,6 +15,7 @@ import '../live_course_timing.dart'
 import '../map_tile_readiness.dart';
 import '../pre_run_status.dart';
 import '../preferences.dart' show UnitFormat;
+import '../glance_courses.dart' show GlanceCourseSource;
 import '../screen_names.dart';
 import '../screens/run_glance_map_screen.dart';
 import 'live_run_map.dart';
@@ -61,6 +62,7 @@ class PreRunStatusSliver extends StatefulWidget {
     this.offlinePackRouteId,
     this.courseBoxes,
     this.courseWalkIn,
+    this.glanceCourses,
     this.bottomPadding = 0,
     this.minStageHeight = 200,
     this.clock = DateTime.now,
@@ -87,6 +89,10 @@ class PreRunStatusSliver extends StatefulWidget {
   /// The followed course's stored walk to its start line, drawn in place of
   /// the straight pointer to the start box.
   final List<({double lat, double lng})>? courseWalkIn;
+
+  /// The park courses near the runner for the Look around map (issue
+  /// #1630); null opens it without them.
+  final GlanceCourseSource? glanceCourses;
 
   /// Space under the stage for whatever floats over the bottom of the page.
   final double bottomPadding;
@@ -453,6 +459,7 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
           offlinePackRouteId: widget.offlinePackRouteId,
           courseBoxes: widget.courseBoxes,
           courseWalkIn: widget.courseWalkIn,
+          courses: widget.glanceCourses,
         ),
       ));
     } catch (e) {

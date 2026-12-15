@@ -43,6 +43,8 @@ test.describe('/share/event/[id] — anon', () => {
 		// present — never the precise meet point.
 		expect(ld.organizer?.name).toBe('Richmond Run Club');
 		expect(JSON.stringify(ld)).not.toContain('Paddington Gate');
+		// A club event is indexable; only a posted group run is noindex.
+		await expect(page.locator('meta[name="robots"]')).toHaveCount(0);
 	});
 
 	test('unknown id renders the branded not-found page with a valid SEO head', async ({

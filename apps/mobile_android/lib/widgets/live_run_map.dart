@@ -710,6 +710,7 @@ class LiveRunMap extends StatefulWidget {
     this.courseWalkIn,
     this.keepInView,
     this.liveCheckpoints = const [],
+    this.pinLayers = const [],
     this.markerPlacing = false,
     this.onMarkerPlace,
     this.onMarkerTap,
@@ -749,6 +750,16 @@ class LiveRunMap extends StatefulWidget {
   /// What one row of the stack needs under a host's top overlay: a 48 dp
   /// button and the 8 dp gap above it.
   static const double controlStackRow = 56;
+
+  /// The top of the stack's seat under a top overlay ending [controlStackTop]
+  /// from the map's top edge.
+  static double controlStackSeatTop(double controlStackTop) =>
+      controlStackTop > 0 ? controlStackTop + 8 : 12.0;
+
+  /// The height a host's bottom overlay leaves above itself so one row of
+  /// the stack still fits between [controlStackSeatTop] and the seat's base.
+  static double controlStackRoom(double controlStackTop) =>
+      controlStackSeatTop(controlStackTop) + 48 + 12;
 
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
@@ -802,6 +813,11 @@ class LiveRunMap extends StatefulWidget {
   /// A timed park course's checkpoints: numbered and grey until passed, then
   /// ticked. Empty = no checkpoint layer.
   final List<LiveCheckpointMark> liveCheckpoints;
+
+  /// A host's own layers of pins, drawn over the route and the course boxes
+  /// and under the runner's dot: the Look around map's nearby course starts
+  /// (issue #1630). Each is a flutter_map layer.
+  final List<Widget> pinLayers;
 
   /// When true, a map tap reports its lat/lng up via [onMarkerPlace]
   /// (the marker-editor "tap to drop a pin" mode) instead of doing
@@ -1297,7 +1313,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             for (final p in _walkIn ?? const <({double lat, double lng})>[])
               LatLng(p.lat, p.lng),
           ]),
-          padding: const EdgeInsets.fromLTRB(40, 88, 40, 40),
+          // Clear of a sheet the map stands under, which covers its foot.
+          padding: EdgeInsets.fromLTRB(
+              40, 88, 40, 40 + MapChromeInsets.of(context).bottom),
           maxZoom: 19,
         ),
       );
@@ -1611,6 +1629,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) {
+    // On a map-first page the stack takes the page's one control seat, clear
+    // of the bars the map is drawn under.
+    final onMapPage = MapChromeInsets.maybeOf(context);
+    final chrome = onMapPage ?? EdgeInsets.zero;
+    final seatEnd =
+        onMapPage == null ? 12.0 : chrome.right + MapControlSeat.end;
+    final seatGap = onMapPage == null ? 12.0 : MapControlSeat.gap;
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];
@@ -1966,6 +1991,8 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 ],
               ),
 
+            ...widget.pinLayers,
+
             // Current position marker — drawn from the interpolated tween
             // position so the dot glides smoothly between GPS fixes, with
             // the raw latest fix as a fallback on the very first frame.
@@ -1996,9 +2023,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 ],
               ),
 
-            MapAttribution(
-              darkBasemap: darkBasemap,
-              bottomInset: widget.bottomPadding,
+            Padding(
+              padding: EdgeInsets.only(
+                  left: chrome.left, right: chrome.right),
+              child: MapAttribution(
+                darkBasemap: darkBasemap,
+                bottomInset: widget.bottomPadding + chrome.bottom,
+              ),
             ),
           ],
         ),
@@ -2007,11 +2038,16 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           Positioned(
             top: 0,
             bottom: 0,
-            right: 12,
+            right: seatEnd,
             child: LayoutBuilder(builder: (context, map) {
             final seatTop =
-                widget.controlStackTop > 0 ? widget.controlStackTop + 8 : 12.0;
-            final seatBase = widget.bottomPadding + 12;
+                LiveRunMap.controlStackSeatTop(widget.controlStackTop);
+            // A sheet the map stands under can rise past the stack's room;
+            // the seat keeps one row of the stack on the map.
+            final seatBase = math.min(
+              widget.bottomPadding + chrome.bottom + seatGap,
+              math.max(0.0, map.maxHeight - seatTop - 48),
+            );
             // The lift is the part that gives way: one 48 dp row of the stack
             // has to stay between the seat's top and its base.
             final lift = math.min(

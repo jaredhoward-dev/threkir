@@ -42,6 +42,21 @@ export class FramedView {
 	}
 }
 
+/// One step of a map's own zoom pair (MapControlStack). The button's click
+/// rides along as `originalEvent`, as MapLibre's NavigationControl does, so
+/// every latch keyed on a reader's move (`if (e.originalEvent)` on
+/// `zoomstart` / `moveend`) counts the buttons too; a bare `zoomIn()` reads
+/// as the page's own move and a later resize or late data re-frames.
+export function zoomStep(
+	map: Pick<maplibregl.Map, 'zoomIn' | 'zoomOut'>,
+	delta: 1 | -1,
+	press: Event,
+): void {
+	const eventData = { originalEvent: press };
+	if (delta > 0) map.zoomIn(undefined, eventData);
+	else map.zoomOut(undefined, eventData);
+}
+
 export type WholeViewControl = maplibregl.IControl & { show(on: boolean): void };
 
 /// Runs `apply` again whenever what it read has changed, until the returned

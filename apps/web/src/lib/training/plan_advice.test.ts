@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { weekAdviceKind, workoutAdviceKind } from './plan_advice.ts';
-import { generatePlan } from './training.ts';
+import { generatePlan, isStepBackWeek } from './training.ts';
 
 const wo = (kind: string) => ({ kind });
 
@@ -24,6 +24,13 @@ test('weekAdviceKind: a week holding two long runs is a back-to-back weekend', (
 		'back_to_back'
 	);
 	assert.equal(weekAdviceKind('peak', [wo('long'), wo('long')]), 'back_to_back');
+});
+
+test('weekAdviceKind: a stored step_back key reads as a step-back week, below the phase lines', () => {
+	assert.equal(weekAdviceKind('build', [wo('long'), wo('easy')], 'step_back'), 'step_back');
+	assert.equal(weekAdviceKind('base', [wo('easy')], 'step_back'), 'step_back');
+	assert.equal(weekAdviceKind('taper', [wo('long')], 'step_back'), 'taper');
+	assert.equal(weekAdviceKind('build', [wo('easy')], 'unknown'), null);
 });
 
 test('weekAdviceKind: an ordinary build week has no advice', () => {
@@ -73,4 +80,32 @@ test('generatePlan: an ultra plan reads back-to-back weekends and time-on-feet l
 	assert.equal(long && workoutAdviceKind(long), 'time_on_feet');
 	const race = plan.weeks.flatMap((w) => w.workouts).find((w) => w.kind === 'race');
 	assert.equal(race && workoutAdviceKind(race), 'ultra_race');
+});
+
+test('generatePlan: stores step_back on exactly the base, build and peak weeks the cadence steps back', () => {
+	for (const [extraRecovery, masters] of [
+		[false, false],
+		[true, true]
+	] as const) {
+		for (const goal of [
+			{ goalEvent: 'distance_full' as const },
+			{ goalEvent: 'custom' as const, goalDistanceM: 100_000 }
+		]) {
+			const plan = generatePlan({
+				...goal,
+				startDate: '2026-11-02',
+				daysPerWeek: 5,
+				recent5kSec: 1_500,
+				extraRecovery
+			});
+			for (const w of plan.weeks) {
+				const expected =
+					(w.phase === 'base' || w.phase === 'build' || w.phase === 'peak') &&
+					isStepBackWeek(w.week_index, masters);
+				assert.equal(w.advice ?? null, expected ? 'step_back' : null, `week ${w.week_index}`);
+				if (expected) assert.equal(weekAdviceKind(w.phase, w.workouts, w.advice), 'step_back');
+			}
+			assert.ok(plan.weeks.some((w) => w.advice === 'step_back'));
+		}
+	}
 });

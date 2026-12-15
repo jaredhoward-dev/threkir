@@ -13022,6 +13022,12 @@ abstract class AppLocalizations {
   /// **'Back-to-back weekend — two long runs on consecutive days, the second on tired legs.'**
   String get planDetailWeekAdviceBackToBack;
 
+  /// Advice line under a step-back (recovery) week card on plan detail
+  ///
+  /// In en, this message translates to:
+  /// **'Step-back week — volume dips so you recover before the next build.'**
+  String get planDetailWeekAdviceStepBack;
+
   /// Advice text for a long run set by time with no pace (an ultra time-on-feet run)
   ///
   /// In en, this message translates to:
@@ -25304,6 +25310,18 @@ abstract class AppLocalizations {
   /// **'Map'**
   String get racesAnyTimeMap;
 
+  /// Run any time heading action in the All view of Races & courses: opens the Courses view, which pages every park by 20. Mirrors web races.anyTimeSeeAll
+  ///
+  /// In en, this message translates to:
+  /// **'See all'**
+  String get racesAnyTimeSeeAll;
+
+  /// Button at the foot of the Courses view on Races & courses that reveals the next page of parks; count is how many it adds (at most 20). Mirrors web races.anyTimeLoadMore
+  ///
+  /// In en, this message translates to:
+  /// **'Load {count} more'**
+  String racesAnyTimeLoadMore(int count);
+
   /// Shown above the park courses when this season's fastest times failed to load; the courses still list. Mirrors web races.anyTimeFastestFailed
   ///
   /// In en, this message translates to:
@@ -35564,6 +35582,12 @@ abstract class AppLocalizations {
   /// **'Website'**
   String get parksWebsite;
 
+  /// Park page overflow menu (#1631): what the Website row does. Web key parks.websiteHint.
+  ///
+  /// In en, this message translates to:
+  /// **'The park\'s own site, in your browser'**
+  String get parksWebsiteHint;
+
   /// Park courses (#1313): web key parks.noCourses.
   ///
   /// In en, this message translates to:
@@ -39773,6 +39797,534 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Start a club'**
   String get nearYouStartClub;
+
+  /// Look around map (#1630): the sheet's title, how many park courses start near the runner
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, =0{No courses near you} =1{1 course near you} other{{count} courses near you}}'**
+  String glanceCoursesCount(int count);
+
+  /// Look around map (#1630): the line under the sheet's title; distance is the search radius, e.g. 3 km
+  ///
+  /// In en, this message translates to:
+  /// **'Starts within {distance}, nearest first'**
+  String glanceCoursesWithin(String distance);
+
+  /// Look around map (#1630): the line under the title when no course starts near the runner; the menu is the top bar's three-dot menu
+  ///
+  /// In en, this message translates to:
+  /// **'Explore, in the menu, has courses further away'**
+  String get glanceCoursesNoneHint;
+
+  /// Look around map (#1630): how far a course's start is from the runner
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} away'**
+  String glanceCourseAway(String distance);
+
+  /// Look around map (#1630): the runner's own fastest time on a course
+  ///
+  /// In en, this message translates to:
+  /// **'Your best {time}'**
+  String glanceCourseYourBest(String time);
+
+  /// Look around map (#1630): menu item that turns the course start markers on or off
+  ///
+  /// In en, this message translates to:
+  /// **'Show course markers'**
+  String get glanceCourseMarkersShow;
+
+  /// Look around map (#1630): menu item line while the markers are on
+  ///
+  /// In en, this message translates to:
+  /// **'On: course starts show on this map'**
+  String get glanceCourseMarkersOn;
+
+  /// Look around map (#1630): menu item line while the markers are off
+  ///
+  /// In en, this message translates to:
+  /// **'Off: only your place shows'**
+  String get glanceCourseMarkersOff;
+
+  /// Look around map (#1630): menu item that opens the Explore map
+  ///
+  /// In en, this message translates to:
+  /// **'Open in Explore'**
+  String get glanceOpenInExplore;
+
+  /// Look around map (#1630): line under Open in Explore
+  ///
+  /// In en, this message translates to:
+  /// **'Courses, routes and races further away'**
+  String get glanceOpenInExploreHint;
+
+  /// Look around map (#1630): tooltip of the top bar's three-dot menu
+  ///
+  /// In en, this message translates to:
+  /// **'More map actions'**
+  String get glanceMapMenu;
+
+  /// Group run posted without a club (#1623): web groupRun.unverified
+  ///
+  /// In en, this message translates to:
+  /// **'Unverified'**
+  String get groupRunUnverified;
+
+  /// Group run posted without a club (#1623): web groupRun.hostedBy
+  ///
+  /// In en, this message translates to:
+  /// **'Hosted by {name}'**
+  String groupRunHostedBy(String name);
+
+  /// Group run posted without a club (#1623): web groupRun.openRun
+  ///
+  /// In en, this message translates to:
+  /// **'Open the run'**
+  String get groupRunOpenRun;
+
+  /// Group run posted without a club (#1623): web groupRun.postCta
+  ///
+  /// In en, this message translates to:
+  /// **'Post a group run'**
+  String get groupRunPostCta;
+
+  /// Group run posted without a club (#1623): web groupRun.postTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Post a group run'**
+  String get groupRunPostTitle;
+
+  /// Group run posted without a club (#1623): web groupRun.postIntro
+  ///
+  /// In en, this message translates to:
+  /// **'For a run you lead that isn\'t part of a club. Runners close by see it in Near you and on the map.'**
+  String get groupRunPostIntro;
+
+  /// Group run posted without a club (#1623): web groupRun.nameLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Name'**
+  String get groupRunNameLabel;
+
+  /// Group run posted without a club (#1623): web groupRun.namePlaceholder
+  ///
+  /// In en, this message translates to:
+  /// **'Tuesday evening 5K'**
+  String get groupRunNamePlaceholder;
+
+  /// Group run posted without a club (#1623): web groupRun.dayLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Day'**
+  String get groupRunDayLabel;
+
+  /// Group run posted without a club (#1623): web groupRun.dayPlaceholder
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a day'**
+  String get groupRunDayPlaceholder;
+
+  /// Group run posted without a club (#1623): web groupRun.timeLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Time'**
+  String get groupRunTimeLabel;
+
+  /// Group run posted without a club (#1623): web groupRun.cadenceLabel
+  ///
+  /// In en, this message translates to:
+  /// **'How often'**
+  String get groupRunCadenceLabel;
+
+  /// Group run posted without a club (#1623): web groupRun.cadenceWeekly
+  ///
+  /// In en, this message translates to:
+  /// **'Every week'**
+  String get groupRunCadenceWeekly;
+
+  /// Group run posted without a club (#1623): web groupRun.cadenceBiweekly
+  ///
+  /// In en, this message translates to:
+  /// **'Every 2 weeks'**
+  String get groupRunCadenceBiweekly;
+
+  /// Group run posted without a club (#1623): web groupRun.cadenceOnce
+  ///
+  /// In en, this message translates to:
+  /// **'Once'**
+  String get groupRunCadenceOnce;
+
+  /// Group run posted without a club (#1623): web groupRun.distanceLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Distance ({unit})'**
+  String groupRunDistanceLabel(String unit);
+
+  /// Group run posted without a club (#1623): web groupRun.paceLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Pace (per {unit})'**
+  String groupRunPaceLabel(String unit);
+
+  /// Group run posted without a club (#1623): web groupRun.paceMinutes
+  ///
+  /// In en, this message translates to:
+  /// **'Pace minutes'**
+  String get groupRunPaceMinutes;
+
+  /// Group run posted without a club (#1623): web groupRun.paceSeconds
+  ///
+  /// In en, this message translates to:
+  /// **'Pace seconds'**
+  String get groupRunPaceSeconds;
+
+  /// Group run posted without a club (#1623): web groupRun.effortHint
+  ///
+  /// In en, this message translates to:
+  /// **'Both are optional. They help runners pick a run at their level.'**
+  String get groupRunEffortHint;
+
+  /// Group run posted without a club (#1623): web groupRun.placeLabel
+  ///
+  /// In en, this message translates to:
+  /// **'Meeting point'**
+  String get groupRunPlaceLabel;
+
+  /// Group run posted without a club (#1623): web groupRun.placePlaceholder
+  ///
+  /// In en, this message translates to:
+  /// **'Fountain at the park gates'**
+  String get groupRunPlacePlaceholder;
+
+  /// Group run posted without a club (#1623): web groupRun.placeFind
+  ///
+  /// In en, this message translates to:
+  /// **'Find on map'**
+  String get groupRunPlaceFind;
+
+  /// Group run posted without a club (#1623): web groupRun.placeNotFound
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t find that place. Tap the map to drop the pin.'**
+  String get groupRunPlaceNotFound;
+
+  /// Group run posted without a club (#1623): web groupRun.pinHint
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the map where runners meet to drop the pin, then drag it to adjust.'**
+  String get groupRunPinHint;
+
+  /// Group run posted without a club (#1623): web groupRun.publicPlaceAck
+  ///
+  /// In en, this message translates to:
+  /// **'This is a public place, not a home'**
+  String get groupRunPublicPlaceAck;
+
+  /// Group run posted without a club (#1623): web groupRun.publicNote
+  ///
+  /// In en, this message translates to:
+  /// **'Your run shows as Unverified, with your name as the host, and anyone can report it. You can have {n, plural, one{{n} posted run} other{{n} posted runs}} at a time.'**
+  String groupRunPublicNote(int n);
+
+  /// Group run posted without a club (#1623): web groupRun.post
+  ///
+  /// In en, this message translates to:
+  /// **'Post'**
+  String get groupRunPost;
+
+  /// Group run posted without a club (#1623): web groupRun.posting
+  ///
+  /// In en, this message translates to:
+  /// **'Posting…'**
+  String get groupRunPosting;
+
+  /// Group run posted without a club (#1623): web groupRun.save
+  ///
+  /// In en, this message translates to:
+  /// **'Save'**
+  String get groupRunSave;
+
+  /// Group run posted without a club (#1623): web groupRun.saving
+  ///
+  /// In en, this message translates to:
+  /// **'Saving…'**
+  String get groupRunSaving;
+
+  /// Group run posted without a club (#1623): web groupRun.problemTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Give the run a name.'**
+  String get groupRunProblemTitle;
+
+  /// Group run posted without a club (#1623): web groupRun.problemWeekday
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a day.'**
+  String get groupRunProblemWeekday;
+
+  /// Group run posted without a club (#1623): web groupRun.problemTime
+  ///
+  /// In en, this message translates to:
+  /// **'Pick a time.'**
+  String get groupRunProblemTime;
+
+  /// Group run posted without a club (#1623): web groupRun.problemPlace
+  ///
+  /// In en, this message translates to:
+  /// **'Name the meeting point, in 80 characters or fewer.'**
+  String get groupRunProblemPlace;
+
+  /// Group run posted without a club (#1623): web groupRun.problemPin
+  ///
+  /// In en, this message translates to:
+  /// **'Drop the pin on the map where runners meet.'**
+  String get groupRunProblemPin;
+
+  /// Group run posted without a club (#1623): web groupRun.problemDistance
+  ///
+  /// In en, this message translates to:
+  /// **'Enter a distance above 0, or leave it blank.'**
+  String get groupRunProblemDistance;
+
+  /// Group run posted without a club (#1623): web groupRun.problemPace
+  ///
+  /// In en, this message translates to:
+  /// **'Enter the pace as whole minutes and seconds (0 to 59), or leave it blank.'**
+  String get groupRunProblemPace;
+
+  /// Group run posted without a club (#1623): web groupRun.errorDisabled
+  ///
+  /// In en, this message translates to:
+  /// **'Posting group runs isn\'t open yet.'**
+  String get groupRunErrorDisabled;
+
+  /// Group run posted without a club (#1623): web groupRun.disabledBody
+  ///
+  /// In en, this message translates to:
+  /// **'Find a club near you in the meantime.'**
+  String get groupRunDisabledBody;
+
+  /// Group run posted without a club (#1623): web groupRun.errorAck
+  ///
+  /// In en, this message translates to:
+  /// **'Confirm the meeting point is a public place, not a home.'**
+  String get groupRunErrorAck;
+
+  /// Group run posted without a club (#1623): web groupRun.errorLimit
+  ///
+  /// In en, this message translates to:
+  /// **'You already have {n, plural, one{{n} posted run} other{{n} posted runs}}, the most at a time. Delete one to post another.'**
+  String groupRunErrorLimit(int n);
+
+  /// Group run posted without a club (#1623): web groupRun.errorStaysPublic
+  ///
+  /// In en, this message translates to:
+  /// **'A posted group run stays public.'**
+  String get groupRunErrorStaysPublic;
+
+  /// Group run posted without a club (#1623): web groupRun.errorPlaceRequired
+  ///
+  /// In en, this message translates to:
+  /// **'A posted group run needs its meeting point.'**
+  String get groupRunErrorPlaceRequired;
+
+  /// Group run posted without a club (#1623): web groupRun.errorDisplayName
+  ///
+  /// In en, this message translates to:
+  /// **'Set a display name in Settings first. It is shown as the host of the run.'**
+  String get groupRunErrorDisplayName;
+
+  /// Group run posted without a club (#1623): web groupRun.errorInvalid
+  ///
+  /// In en, this message translates to:
+  /// **'Something in the form isn\'t valid. Check each field and try again.'**
+  String get groupRunErrorInvalid;
+
+  /// Group run posted without a club (#1623): web groupRun.postFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t post the run.'**
+  String get groupRunPostFailed;
+
+  /// Group run posted without a club (#1623): web groupRun.saveFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t save the run.'**
+  String get groupRunSaveFailed;
+
+  /// Group run posted without a club (#1623): web groupRun.postedByRunner
+  ///
+  /// In en, this message translates to:
+  /// **'Posted by a runner, not a club'**
+  String get groupRunPostedByRunner;
+
+  /// Group run posted without a club (#1623): web groupRun.meetPublicNote
+  ///
+  /// In en, this message translates to:
+  /// **'The host made this meeting point public'**
+  String get groupRunMeetPublicNote;
+
+  /// Group run posted without a club (#1623): web groupRun.detailsLabel
+  ///
+  /// In en, this message translates to:
+  /// **'When and how far'**
+  String get groupRunDetailsLabel;
+
+  /// Group run posted without a club (#1623): web groupRun.ended
+  ///
+  /// In en, this message translates to:
+  /// **'This run has no dates left.'**
+  String get groupRunEnded;
+
+  /// Group run posted without a club (#1623): web groupRun.rsvpHeading
+  ///
+  /// In en, this message translates to:
+  /// **'Who is going'**
+  String get groupRunRsvpHeading;
+
+  /// Group run posted without a club (#1623): web groupRun.goingCount
+  ///
+  /// In en, this message translates to:
+  /// **'{n, plural, one{{n} going} other{{n} going}}'**
+  String groupRunGoingCount(int n);
+
+  /// Group run posted without a club (#1623): web groupRun.imGoing
+  ///
+  /// In en, this message translates to:
+  /// **'I\'m going'**
+  String get groupRunImGoing;
+
+  /// Group run posted without a club (#1623): web groupRun.signInToGo
+  ///
+  /// In en, this message translates to:
+  /// **'Sign in to say you\'re going'**
+  String get groupRunSignInToGo;
+
+  /// Group run posted without a club (#1623): web groupRun.edit
+  ///
+  /// In en, this message translates to:
+  /// **'Edit run'**
+  String get groupRunEdit;
+
+  /// Group run posted without a club (#1623): web groupRun.delete
+  ///
+  /// In en, this message translates to:
+  /// **'Delete run'**
+  String get groupRunDelete;
+
+  /// Group run posted without a club (#1623): web groupRun.deleteTitle
+  ///
+  /// In en, this message translates to:
+  /// **'Delete this run?'**
+  String get groupRunDeleteTitle;
+
+  /// Group run posted without a club (#1623): web groupRun.deleteBody
+  ///
+  /// In en, this message translates to:
+  /// **'“{title}” and everyone\'s RSVPs are removed for good. This can\'t be undone.'**
+  String groupRunDeleteBody(String title);
+
+  /// Group run posted without a club (#1623): web groupRun.deleted
+  ///
+  /// In en, this message translates to:
+  /// **'Run deleted.'**
+  String get groupRunDeleted;
+
+  /// Group run posted without a club (#1623): web groupRun.deleteFailed
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t delete the run.'**
+  String get groupRunDeleteFailed;
+
+  /// Group run posted without a club (#1623): web groupRun.saved
+  ///
+  /// In en, this message translates to:
+  /// **'Run updated.'**
+  String get groupRunSaved;
+
+  /// Group run posted without a club (#1623): web groupRun.backHome
+  ///
+  /// In en, this message translates to:
+  /// **'Go to Home'**
+  String get groupRunBackHome;
+
+  /// Group run posted without a club (#1623): web groupRun.clubsNudge
+  ///
+  /// In en, this message translates to:
+  /// **'Leading a run that isn\'t a club?'**
+  String get groupRunClubsNudge;
+
+  /// Group run pin picker (#1623, mobile): how to drop and move the meeting point pin; the phone moves it by tapping again, not by dragging
+  ///
+  /// In en, this message translates to:
+  /// **'Tap the map where runners meet to drop the pin. Tap somewhere else to move it.'**
+  String get groupRunPinTapHint;
+
+  /// Group run pin picker (#1623, mobile): the button that hands the dropped pin back to the form
+  ///
+  /// In en, this message translates to:
+  /// **'Use this pin'**
+  String get groupRunUsePin;
+
+  /// Group run form (#1623, mobile): the meeting point row once a pin is dropped
+  ///
+  /// In en, this message translates to:
+  /// **'Pin dropped on the map'**
+  String get groupRunPinSet;
+
+  /// Club detail hero button for an owner or admin to upload a club logo when none is set
+  ///
+  /// In en, this message translates to:
+  /// **'Add logo'**
+  String get clubLogoAdd;
+
+  /// Club detail hero button for an owner or admin to replace the club logo
+  ///
+  /// In en, this message translates to:
+  /// **'Change logo'**
+  String get clubLogoChange;
+
+  /// Club detail hero button for an owner or admin to delete the club logo
+  ///
+  /// In en, this message translates to:
+  /// **'Remove logo'**
+  String get clubLogoRemove;
+
+  /// Title of the crop screen when picking a club logo
+  ///
+  /// In en, this message translates to:
+  /// **'Adjust club logo'**
+  String get clubLogoCropTitle;
+
+  /// Banner shown after a club logo uploads
+  ///
+  /// In en, this message translates to:
+  /// **'Club logo updated.'**
+  String get clubLogoSaved;
+
+  /// Banner shown after a club logo is removed
+  ///
+  /// In en, this message translates to:
+  /// **'Club logo removed.'**
+  String get clubLogoRemoved;
+
+  /// Banner shown when a club logo upload or removal fails
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t update the club logo: {error}'**
+  String clubLogoFailed(Object error);
+
+  /// Title of the confirmation before deleting a club logo
+  ///
+  /// In en, this message translates to:
+  /// **'Remove club logo?'**
+  String get clubLogoRemoveTitle;
+
+  /// Body of the confirmation before deleting a club logo
+  ///
+  /// In en, this message translates to:
+  /// **'The club will show its initial until you upload a new logo.'**
+  String get clubLogoRemoveConfirm;
 }
 
 class _AppLocalizationsDelegate

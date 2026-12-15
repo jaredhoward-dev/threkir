@@ -1,5 +1,10 @@
 import 'package:core_models/core_models.dart'
-    show ParkCollection, ParkCollectionTickRow, ParkCollectionUnitRow, ParkRow;
+    show
+        ParkCollection,
+        ParkCollectionTickRow,
+        ParkCollectionUnitRow,
+        ParkRow,
+        ParkTickRow;
 
 import 'run_stats.dart' show haversineMetres;
 
@@ -188,8 +193,10 @@ List<PartOfLine> partOfCollections(
   ];
 }
 
-/// The parks the reader has a tick in, for the tick on a park card or pin.
-Set<String> tickedParkIds(List<ParkCollectionTickRow> ticks) =>
+/// The parks the reader has done, for the tick on a park card, list row or
+/// pin: the rows of `park_ticks()`, a park with a course time that counts on
+/// the boards whether or not any collection holds it (decisions § 2986).
+Set<String> tickedParkIds(List<ParkTickRow> ticks) =>
     {for (final t in ticks) t.parkId};
 
 const List<int> nearYouRadiiKm = [25, 50, 100, 200];

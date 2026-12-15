@@ -33,7 +33,7 @@ type Site = { sites?: number; still?: Still };
 const REGISTER: Record<string, Site> = {
 	'lib/components/CourseLinesMap.svelte': {},
 	'lib/components/CoursePreview3D.svelte': {},
-	'lib/components/PrivacyZonePicker.svelte': {},
+	'lib/components/MapPointPicker.svelte': {},
 	'lib/components/RouteBuilder.svelte': {},
 	'lib/components/RunMap.svelte': {},
 	'lib/components/parks/ParkCoursesMap.svelte': {},
@@ -52,10 +52,10 @@ const REGISTER: Record<string, Site> = {
 /// frame, offered through FramedView only once the reader has moved the map
 /// (lib/routes/map_whole_view.ts, whose suite pins the latch).
 const BACK_TO_FRAME: Record<string, RegExp> = {
-	'lib/components/CourseLinesMap.svelte': /wholeViewControl\('course-lines-whole-view'/,
-	'lib/components/CoursePreview3D.svelte': /data-testid="course-preview-whole-course"/,
-	'lib/components/parks/ParkCoursesMap.svelte': /wholeViewControl\('park-map-whole-view'/,
-	'routes/live/event/[id]/[instance]/+page.svelte': /wholeViewControl\('live-event-whole-view'/,
+	'lib/components/CourseLinesMap.svelte': /onwhole=\{backToFrame\}/,
+	'lib/components/CoursePreview3D.svelte': /onwhole=\{showWholeCourse\}/,
+	'lib/components/parks/ParkCoursesMap.svelte': /onwhole=\{backToFrame\}/,
+	'routes/live/event/[id]/[instance]/+page.svelte': /onwhole=\{showEveryone\}/,
 };
 
 const GESTURES_OFF = /\binteractive:\s*false|\b(?:dragPan|scrollZoom|touchZoomRotate|doubleClickZoom):\s*false/;

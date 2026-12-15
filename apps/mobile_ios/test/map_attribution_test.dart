@@ -345,6 +345,7 @@ void main() {
       'lib/screens/privacy_zones_screen.dart',
       'lib/screens/course_lines_map_screen.dart',
       'lib/screens/explore_screen.dart',
+      'lib/screens/group_run_pin_screen.dart',
       'lib/screens/park_course_map_screen.dart',
     ];
 

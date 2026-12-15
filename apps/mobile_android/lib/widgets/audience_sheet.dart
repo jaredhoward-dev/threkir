@@ -1,10 +1,12 @@
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show AppSearchField, ListSkeleton, SheetScaffold;
 
 import '../audience_level.dart';
 import '../auth_error.dart';
+import '../dm_recipients.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../web_base_url.dart';
 import 'confirm_destructive.dart';
@@ -26,13 +28,26 @@ class AudiencePerson {
   const AudiencePerson({required this.id, this.displayName});
 }
 
+/// The owner's id and the two follow directions [AudienceBackend] reads.
+typedef AudienceFollowGraph = ({
+  String selfId,
+  List<DmCandidateProfile> followers,
+  List<DmCandidateProfile> following,
+});
+
 /// What the sheet reads and writes, for one run or one route. The production
 /// half is [ApiAudienceBackend]; tests hand in a fake.
 abstract class AudienceBackend {
   /// The stored columns, or null when the row is not the caller's.
   Future<AudienceColumns?> fetchColumns();
   Future<List<AudiencePerson>> fetchShares();
-  Future<List<AudiencePerson>> fetchCandidates();
+
+  /// The caller's own id and both directions of their follow graph: the
+  /// people a share may name are anyone with a follow edge either way, the
+  /// set the share INSERT policy admits (it drops a block either way
+  /// itself). The sheet merges and orders them with [dmRecipientCandidates],
+  /// as web's `AudienceDialog` does.
+  Future<AudienceFollowGraph> fetchFollowGraph();
 
   /// Store [level]. Only me revokes every grant first ([levelRevokesGrants]).
   Future<void> setLevel(AudienceLevel level);
@@ -64,10 +79,21 @@ class ApiAudienceBackend implements AudienceBackend {
   ];
 
   @override
-  Future<List<AudiencePerson>> fetchCandidates() async => [
-    for (final p in await api.fetchShareCandidates())
-      AudiencePerson(id: p.id, displayName: p.displayName),
-  ];
+  Future<AudienceFollowGraph> fetchFollowGraph() async {
+    final me = api.userId;
+    if (me == null) throw StateError('not signed in');
+    final graph = await api.fetchFollowGraph(me);
+    DmCandidateProfile candidate(UserProfileRow p) => DmCandidateProfile(
+          id: p.id,
+          displayName: p.displayName,
+          avatarUrl: p.avatarUrl,
+        );
+    return (
+      selfId: me,
+      followers: [for (final p in graph.followers) candidate(p)],
+      following: [for (final p in graph.following) candidate(p)],
+    );
+  }
 
   @override
   Future<void> setLevel(AudienceLevel level) {
@@ -135,7 +161,7 @@ class _AudienceSheetState extends State<AudienceSheet> {
   bool _sharesLoading = true;
   bool _sharesFailed = false;
 
-  List<AudiencePerson> _people = const [];
+  List<DmRecipient> _people = const [];
   bool _peopleLoading = true;
   bool _peopleFailed = false;
 
@@ -224,7 +250,12 @@ class _AudienceSheetState extends State<AudienceSheet> {
       _peopleFailed = false;
     });
     try {
-      final p = await widget.backend.fetchCandidates();
+      final graph = await widget.backend.fetchFollowGraph();
+      final p = dmRecipientCandidates(
+        graph.followers,
+        graph.following,
+        selfId: graph.selfId,
+      );
       if (!mounted) return;
       setState(() {
         _people = p;
@@ -240,10 +271,10 @@ class _AudienceSheetState extends State<AudienceSheet> {
     }
   }
 
-  String _nameOf(AppLocalizations l10n, AudiencePerson p) =>
-      (p.displayName == null || p.displayName!.trim().isEmpty)
+  String _nameOf(AppLocalizations l10n, String? name) =>
+      (name == null || name.trim().isEmpty)
       ? l10n.peopleFallbackDisplayName
-      : p.displayName!;
+      : name;
 
   Future<void> _choose(AudienceLevel next) async {
     if (_busy || _columns == null) return;
@@ -292,7 +323,7 @@ class _AudienceSheetState extends State<AudienceSheet> {
       if (!mounted) return;
       setState(() {
         _shares = [..._shares, p];
-        _status = l10n.audienceShared(_nameOf(l10n, p));
+        _status = l10n.audienceShared(_nameOf(l10n, p.displayName));
       });
     } catch (e) {
       debugPrint('audience addShare failed: $e');
@@ -314,7 +345,7 @@ class _AudienceSheetState extends State<AudienceSheet> {
       if (!mounted) return;
       setState(() {
         _shares = _shares.where((s) => s.id != p.id).toList();
-        _status = l10n.audienceRevoked(_nameOf(l10n, p));
+        _status = l10n.audienceRevoked(_nameOf(l10n, p.displayName));
       });
     } catch (e) {
       debugPrint('audience revokeShare failed: $e');
@@ -366,10 +397,7 @@ class _AudienceSheetState extends State<AudienceSheet> {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
     final sharedIds = {for (final s in _shares) s.id};
-    final q = _search.text.trim().toLowerCase();
-    final matches = _people
-        .where((p) => q.isEmpty || _nameOf(l10n, p).toLowerCase().contains(q))
-        .toList();
+    final matches = filterDmRecipients(_people, _search.text);
     final level = _level;
     final narrow =
         level == AudienceLevel.followers || level == AudienceLevel.specific;
@@ -447,10 +475,10 @@ class _AudienceSheetState extends State<AudienceSheet> {
                 key: ValueKey('audience-shared-${s.id}'),
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.person_outline),
-                title: Text(_nameOf(l10n, s)),
+                title: Text(_nameOf(l10n, s.displayName)),
                 trailing: IconButton(
                   icon: const Icon(Icons.person_remove_outlined),
-                  tooltip: l10n.audienceRevokeTooltip(_nameOf(l10n, s)),
+                  tooltip: l10n.audienceRevokeTooltip(_nameOf(l10n, s.displayName)),
                   onPressed: _pendingPerson == null ? () => _revoke(s) : null,
                 ),
               ),
@@ -492,12 +520,17 @@ class _AudienceSheetState extends State<AudienceSheet> {
                   key: ValueKey('audience-person-${p.id}'),
                   contentPadding: EdgeInsets.zero,
                   leading: const Icon(Icons.person_outline),
-                  title: Text(_nameOf(l10n, p)),
+                  title: Text(_nameOf(l10n, p.displayName)),
                   trailing: sharedIds.contains(p.id)
                       ? Text(l10n.audienceAlreadyShared)
                       : TextButton(
                           onPressed: _pendingPerson == null && !_columnsFailed
-                              ? () => _share(p)
+                              ? () => _share(
+                                    AudiencePerson(
+                                      id: p.id,
+                                      displayName: p.displayName,
+                                    ),
+                                  )
                               : null,
                           child: Text(l10n.audienceShareAction),
                         ),

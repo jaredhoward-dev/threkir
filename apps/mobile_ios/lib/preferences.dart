@@ -229,6 +229,7 @@ class Preferences extends ChangeNotifier {
   // [kMapStyles]; anything else resolves to 'streets'.
   static const _kMapStyle = 'map_style';
   static const _kMapHeadingUp = 'map_heading_up';
+  static const _kGlanceCourseMarkers = 'glance_course_markers';
   // Mirrors the universal `weight_unit` settings-bag key. Display +
   // entry unit for body / lift weights (Phase 4 gym/nutrition).
   // 'kg' (default) | 'lbs'. Storage stays canonical kg — this only
@@ -322,6 +323,7 @@ class Preferences extends ChangeNotifier {
   String _privacyDefault = 'private';
   String _mapStyle = kDefaultMapStyle;
   bool _mapHeadingUp = true;
+  bool _glanceCourseMarkers = true;
   WeightUnit _weightUnit = WeightUnit.kg;
   bool _keepRunPrimary = false;
   String? _lastLogType;
@@ -444,6 +446,11 @@ class Preferences extends ChangeNotifier {
   /// § 2895). Per-device, default on; the compass control on the live map
   /// flips it.
   bool get mapHeadingUp => _mapHeadingUp;
+
+  /// The Look around map draws the starts of the park courses near the
+  /// runner (issue #1630). Per-device, default on; its menu's Show course
+  /// markers flips it.
+  bool get glanceCourseMarkers => _glanceCourseMarkers;
 
   /// Force the run-detail map to draw the RAW recorded track even when a
   /// map-matched line exists. Off by default (matched-when-present). A
@@ -822,6 +829,7 @@ class Preferences extends ChangeNotifier {
     _privacyDefault = _prefs.getString(_kPrivacyDefault) ?? 'private';
     _mapStyle = normaliseMapStyle(_prefs.getString(_kMapStyle));
     _mapHeadingUp = _prefs.getBool(_kMapHeadingUp) ?? true;
+    _glanceCourseMarkers = _prefs.getBool(_kGlanceCourseMarkers) ?? true;
     _weightUnit = WeightFormat.unitFromWire(_prefs.getString(_kWeightUnit));
     _keepRunPrimary = _prefs.getBool(_kKeepRunPrimary) ?? false;
     _lastLogType = _prefs.getString(_kLastLogType);
@@ -1123,6 +1131,13 @@ class Preferences extends ChangeNotifier {
     _mapHeadingUp = v;
     notifyListeners();
     await _prefs.setBool(_kMapHeadingUp, v);
+  }
+
+  Future<void> setGlanceCourseMarkers(bool v) async {
+    if (v == _glanceCourseMarkers) return;
+    _glanceCourseMarkers = v;
+    notifyListeners();
+    await _prefs.setBool(_kGlanceCourseMarkers, v);
   }
 
   /// Update the cached weight_unit. Any value other than `lbs` resolves

@@ -41,6 +41,7 @@ export const KINDS = /** @type {const} */ (['plans', 'gym_routines', 'park_colle
 
 export const GOAL_EVENTS = ['distance_5k', 'distance_10k', 'distance_half', 'distance_full', 'custom'];
 export const PLAN_PHASES = ['base', 'build', 'peak', 'taper', 'race', 'graduation'];
+export const PLAN_WEEK_ADVICE = ['step_back'];
 export const WORKOUT_KINDS = ['easy', 'long', 'recovery', 'tempo', 'interval', 'marathon_pace', 'race', 'rest', 'walk_run'];
 export const PLAN_SOURCES = ['generated', 'imported', 'manual'];
 export const PERIODISATIONS = ['none', 'linear', 'block', 'conjugate'];
@@ -178,12 +179,13 @@ export function checkPlan(plan) {
 	const days = new Set();
 	for (const week of plan.weeks) {
 		const w = `${where} week ${week?.week_index ?? '?'}`;
-		keys(w, week, ['week_index', 'phase', 'workouts'], ['target_volume_m']);
+		keys(w, week, ['week_index', 'phase', 'workouts'], ['target_volume_m', 'advice']);
 		int(`${w} week_index`, week.week_index, 0, 32767);
 		if (weekIndexes.has(week.week_index)) fail(w, 'repeats a week_index');
 		weekIndexes.add(week.week_index);
 		oneOf(`${w} phase`, week.phase, PLAN_PHASES);
 		optionalNumber(`${w} target_volume_m`, week.target_volume_m, 0);
+		if (week.advice !== undefined) oneOf(`${w} advice`, week.advice, PLAN_WEEK_ADVICE);
 		if (!Array.isArray(week.workouts)) fail(w, 'needs a workouts list');
 		for (const wo of week.workouts) {
 			const o = `${w} day ${wo?.day ?? '?'}`;

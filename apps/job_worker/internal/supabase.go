@@ -2618,6 +2618,13 @@ func exportPersonalDataSpecs(uid string) []exportTableSpec {
 			name: "club_posts.json", table: schema.TableClubPosts,
 			filter: "author_id=eq." + uid, sel: "*",
 		},
+		// events the subject authored: club events they created and the
+		// group runs they posted without a club (issue #1623). The title,
+		// schedule and meeting point are the author's own input.
+		{
+			name: "events_authored.json", table: schema.TableEvents,
+			filter: "author_id=eq." + uid, sel: "*",
+		},
 		// event_exceptions — recurring-event instance cancellations the
 		// subject made (cancelled_by + reason). audit-findings
 		// (2026-05-30) High.
@@ -3358,4 +3365,14 @@ func (c *SupabaseClient) EnqueueWeeklyDigests(ctx context.Context, userIDs []str
 	req.Header.Set("Prefer", "return=minimal")
 	_, err = c.do(ctx, req)
 	return err
+}
+
+// ClubLogoOrphanPaths calls `club_logo_orphan_paths`, the service-role
+// worklist for the club-logo orphan sweep.
+func (c *SupabaseClient) ClubLogoOrphanPaths(ctx context.Context, limit int) ([]string, error) {
+	var out []string
+	if err := c.rpc(ctx, "club_logo_orphan_paths", map[string]any{"p_limit": limit}, &out); err != nil {
+		return nil, err
+	}
+	return out, nil
 }

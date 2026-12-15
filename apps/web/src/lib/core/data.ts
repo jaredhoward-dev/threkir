@@ -9,8 +9,6 @@ import {
 	singleEmbed,
 	fitnessSnapshotDue,
 	publicRouteListFill,
-	globalSegmentScoringVerdict,
-	type GlobalSegmentScoringStep,
 } from './data_normalise';
 import { TABLES, BUCKETS, METADATA_KEYS } from './schema';
 import type { Database, Json } from '../database.types';
@@ -67,7 +65,6 @@ import {
 import { challengesToRecomputeForRun } from '../social/challenge_progress';
 import { isParkChallengeMetric } from '../social/challenge_collection';
 import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration';
-import { globalSegmentEffortRefusal, writeEffortsIsolatingRefusals } from '../segments/effort_bounds';
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
@@ -198,6 +195,7 @@ import {
 	parseActivityType,
 	parseIntegrationProvider,
 	parseJoinPolicy,
+	parseClubKind,
 	parseNutritionAssignmentStatus,
 	parseNutritionGoalPhase,
 	parseNutritionProgression,
@@ -206,6 +204,7 @@ import {
 	parseRouteSurface,
 	parseRunMetadata,
 	parseRunSource,
+	type ClubKind,
 	type NutritionGoalPhase,
 	type NutritionPlan,
 	type NutritionPlanAssignment,
@@ -232,7 +231,6 @@ import {
 } from '../runs/smoothed_sidecar';
 import { compareLeaderboard } from '../runs/race_leaderboard';
 import { readRankRows } from '../segments/effort_rank';
-import { trackExtent, type TrackExtent } from '../segments/track_extent';
 import {
 	courseAttribution,
 	parkCourseAttemptFromRow,
@@ -283,6 +281,7 @@ import { m } from '../i18n/store.svelte';
 import type { MessageKey } from '../i18n/messages';
 import type { RouteDeleteImpact } from '../routes/route_delete_impact';
 import { rateLimitAppError } from '../i18n/rate_limit_message';
+import type { GroupRunCadence } from '../social/group_run';
 import {
 	DM_THREAD_ORDER,
 	DM_THREAD_PAGE_SIZE,
@@ -295,14 +294,7 @@ import {
 import type { DmBadgeState } from '../social/dm_badge';
 import { parseGroupRole, type GroupRole } from '../social/group_messages';
 import type { ParsedResultRow } from '../runs/event_results_csv';
-import {
-	normalisePlanWorkoutNotes,
-	shouldRescoreGlobalSegments,
-	stampGlobalSegmentsScored,
-	GLOBAL_SEGMENT_CANDIDATE_LIMIT,
-	GLOBAL_SEGMENT_CANDIDATE_PAD_M,
-	withHeldSegments,
-} from './data_normalise';
+import { normalisePlanWorkoutNotes } from './data_normalise';
 import { dashboardRunsWindowStart } from './dashboard_runs';
 import {
 	chunk,
@@ -316,7 +308,6 @@ import {
 import { deleteRunsBounded } from './bulk_delete';
 import {
 	assignCompetitionRanks,
-	GLOBAL_SEGMENT_MATCHER_VERSION,
 	type SegmentAgeBand,
 	type SegmentGenderFilter,
 } from '../segments/segments';
@@ -2999,7 +2990,7 @@ export async function disconnectIntegration(provider: string): Promise<void> {
 // falls back to `GenericStringError` and downstream type assertions
 // fail svelte-check.
 const CLUB_SELECT_COLS =
-	'id, owner_id, name, slug, description, avatar_url, location_label, is_public, is_verified, join_policy, member_count, requires_activity_waiver, website_url, instagram_url, strava_url, facebook_url, shadow_hidden, created_at, updated_at' as const;
+	'id, owner_id, name, slug, description, avatar_url, location_label, is_public, is_verified, join_policy, member_count, requires_activity_waiver, website_url, instagram_url, strava_url, facebook_url, shadow_hidden, kind, created_at, updated_at' as const;
 
 // Column-level grant lockdown: `meet_lat` / `meet_lng` are revoked
 // from anon + authenticated (migrations 20260723_001 + 20260806_001 +
@@ -3009,11 +3000,13 @@ const CLUB_SELECT_COLS =
 const EVENT_SELECT_COLS =
 	'id, club_id, title, description, starts_at, timezone, duration_min, meet_label, route_id, distance_m, pace_target_sec, capacity, author_id, created_at, updated_at, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, category, discipline, gym_template, session_plan_id, gym_routine_id, is_public, race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, race_window_length_s, race_auto_approve' as const;
 
-/** Browse public clubs. Most recently created first. */
+/** Browse public clubs. Most recently created first. A host club (the
+ * hidden container of a posted group run, decisions § 2982) is not a club
+ * anyone can browse to. */
 export async function browseClubsWithError(
 	search?: string
 ): Promise<{ clubs: ClubWithMeta[]; error: Error | null }> {
-	let query = supabase.from('clubs').select(CLUB_SELECT_COLS).eq('is_public', true);
+	let query = supabase.from('clubs').select(CLUB_SELECT_COLS).eq('is_public', true).eq('kind', 'club');
 	if (search && search.trim()) {
 		// Quoted per filter: the raw term inside the `or=` tree let `,` start a
 		// new filter and `)` close the tree, and ilike read `*` `%` `_` as wildcards.
@@ -3075,6 +3068,7 @@ export async function searchClubsWithError(
 		is_public: r.is_public as boolean,
 		is_verified: (r.is_verified as boolean | undefined) ?? false,
 		join_policy: parseJoinPolicy(r.join_policy as string | null),
+		kind: parseClubKind(r.kind as string | null),
 		member_count: (r.member_count ?? 0) as number,
 		requires_activity_waiver: (r.requires_activity_waiver as boolean | undefined) ?? false,
 		website_url: (r.website_url ?? null) as string | null,
@@ -3137,6 +3131,9 @@ export interface PublicEventResult {
 	/// supplied — else null. Derived from the already-public club point, so
 	/// surfacing it as a "2.3 km away" label leaks nothing.
 	distance_m: number | null;
+	/// A runner's posted group run (decisions § 2982): `club_name` is then the
+	/// host's name, and the row links to `/events/<id>`, never to a club.
+	host_run: boolean;
 }
 
 /// Cross-club activity discovery (migration 20270110_001). Searches PUBLIC
@@ -3966,7 +3963,11 @@ export async function fetchMyClubsWithError(): Promise<{
 		let q = supabase
 			.from(TABLES.club_members)
 			.select(`club_id, role, joined_at, clubs!inner(${CLUB_SELECT_COLS})` as const)
-			.eq('user_id', uid);
+			.eq('user_id', uid)
+			// The owner of a posted group run owns its host club (decisions
+			// § 2982); that is not a club they belong to, and no club feature
+			// (the pickers this read feeds) takes one.
+			.eq('clubs.kind', 'club');
 		if (after) q = q.or(after);
 		for (const k of MY_CLUB_MEMBERSHIP_ORDER) {
 			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
@@ -4072,8 +4073,8 @@ export async function fetchClubSlugById(id: string): Promise<string | null> {
 /// bare `string`, and every club read handed the raw row on as a `Club`
 /// without checking it — `parseJoinPolicy` falls back to `'request'`, the one
 /// value that neither opens a club nor makes it unjoinable.
-function asClub(row: Omit<Club, 'join_policy'> & { join_policy: string }): Club {
-	return { ...row, join_policy: parseJoinPolicy(row.join_policy) };
+function asClub(row: Omit<Club, 'join_policy' | 'kind'> & { join_policy: string; kind: string }): Club {
+	return { ...row, join_policy: parseJoinPolicy(row.join_policy), kind: parseClubKind(row.kind) };
 }
 
 async function enrichClubs(
@@ -4192,7 +4193,8 @@ export async function createClub(input: {
 			return {
 				...data,
 				invite_token: inviteToken,
-				join_policy: parseJoinPolicy(data.join_policy)
+				join_policy: parseJoinPolicy(data.join_policy),
+				kind: parseClubKind(data.kind)
 			};
 		}
 		// 23505 is the slug-uniqueness conflict — retry with a suffix.
@@ -4573,6 +4575,7 @@ export async function fetchNextRsvpedEvent(
 	event_id: string;
 	instance_start: string;
 	club_slug: string;
+	club_kind: ClubKind;
 	title: string;
 	meet_label: string | null;
 } | null> {
@@ -4583,7 +4586,7 @@ export async function fetchNextRsvpedEvent(
 	const { data } = await supabase
 		.from(TABLES.event_attendees)
 		.select(
-			'event_id, instance_start, events(title, meet_label, clubs(slug))',
+			'event_id, instance_start, events(title, meet_label, clubs(slug, kind))',
 		)
 		.eq('user_id', user.id)
 		.eq('status', 'going')
@@ -4617,18 +4620,20 @@ export async function fetchNextRsvpedEvent(
 			| {
 					title: string;
 					meet_label: string | null;
-					clubs: { slug: string } | { slug: string }[] | null;
+					clubs: { slug: string; kind: string } | { slug: string; kind: string }[] | null;
 			  }
 			| null;
 		if (!ev) continue;
-		// The card's whole job is to deep-link the club. A missing slug would
+		// The card's whole job is to deep-link the event. A missing slug would
 		// route it at /clubs/undefined, so skip the candidate and try the next.
-		const slug = singleEmbed(ev.clubs)?.slug;
+		const club = singleEmbed(ev.clubs);
+		const slug = club?.slug;
 		if (!slug) continue;
 		return {
 			event_id: eventId,
 			instance_start: instanceStart,
 			club_slug: slug,
+			club_kind: parseClubKind(club.kind),
 			title: ev.title,
 			meet_label: ev.meet_label ?? null,
 		};
@@ -4690,22 +4695,43 @@ export async function fetchPastEvents(clubId: string, limit = 12): Promise<Event
 	return enrichEvents((data as Event[]) ?? []);
 }
 
-/// Resolves an event id to its club's slug so the stable-id `/events/[id]`
-/// route can forward to the canonical `/clubs/{slug}/events/{id}`. That route
-/// exists because the notification worker addresses an event by id alone — its
-/// row projection has no slug to join — and because an id URL survives a club
-/// rename that would break every already-sent nested link.
-export async function fetchEventClubSlug(eventId: string): Promise<string | null> {
+/// Resolves an event id to its club's slug and kind so the stable-id
+/// `/events/[id]` route can forward a club event to the canonical
+/// `/clubs/{slug}/events/{id}`, and render a posted group run (a host club's
+/// event, decisions § 2982) itself. That route exists because the
+/// notification worker addresses an event by id alone — its row projection
+/// has no slug to join — and because an id URL survives a club rename that
+/// would break every already-sent nested link. Null for a miss; a failed read
+/// throws, so the page can offer a retry rather than "not found".
+export async function fetchEventClubRef(
+	eventId: string
+): Promise<{ slug: string; kind: ClubKind } | null> {
 	if (!isEntityId(eventId)) return null;
-	const { data } = await supabase
+	const { data, error } = await supabase
 		.from('events')
-		.select('id, clubs(slug)')
+		.select('id, clubs(slug, kind)')
 		.eq('id', eventId)
 		.maybeSingle();
+	if (error) throw dbError(error);
 	if (!data) return null;
-	const clubs = (data as { clubs: { slug: string } | { slug: string }[] | null }).clubs;
-	const club = singleEmbed(clubs);
-	return club?.slug ?? null;
+	const club = singleEmbed(data.clubs);
+	return club ? { slug: club.slug, kind: parseClubKind(club.kind) } : null;
+}
+
+/// The one run a host club holds, so `/clubs/{host-slug}` (and its nested
+/// event URL) can send the reader to the run's own page. Null when the club
+/// holds none the reader may see.
+export async function fetchHostRunEventId(clubId: string): Promise<string | null> {
+	if (!isEntityId(clubId)) return null;
+	const { data, error } = await supabase
+		.from('events')
+		.select('id')
+		.eq('club_id', clubId)
+		.order('created_at', { ascending: true })
+		.limit(1)
+		.maybeSingle();
+	if (error) throw dbError(error);
+	return data?.id ?? null;
 }
 
 export async function fetchEventById(id: string): Promise<EventWithMeta | null> {
@@ -5019,6 +5045,105 @@ export async function fetchEventMeetPoint(
 	const row = data[0];
 	if (typeof row.meet_lat !== 'number' || typeof row.meet_lng !== 'number') return null;
 	return { lat: row.meet_lat, lng: row.meet_lng };
+}
+
+// ─────────────────────── Group runs without a club (issue #1623) ───────────────────────
+
+/// Whether a runner may post a group run without a club
+/// (`clubless_group_runs_enabled()`, the `clubless_group_runs` flag,
+/// decisions § 2982). Fails closed: a read error hides "Post a group run"
+/// rather than offering a form the server would refuse.
+export async function fetchClublessGroupRunsEnabled(): Promise<boolean> {
+	try {
+		const { data, error } = await supabase.rpc('clubless_group_runs_enabled', undefined, { get: true });
+		if (error) {
+			console.warn('clubless_group_runs_enabled failed', supabaseErrorFields(error));
+			return false;
+		}
+		return data === true;
+	} catch (e) {
+		console.warn('clubless_group_runs_enabled failed', thrownMessage(e));
+		return false;
+	}
+}
+
+export interface PostGroupRunInput {
+	title: string;
+	weekday: Weekday;
+	/** `HH:MM` on the poster's clock. */
+	time: string;
+	cadence: GroupRunCadence;
+	/** The poster's IANA zone; the series repeats on its wall clock. */
+	timezone: string;
+	place: string;
+	lat: number;
+	lng: number;
+	publicPlaceAck: boolean;
+	distanceM: number | null;
+	paceSecPerKm: number | null;
+}
+
+/// Posts a public group run without a club (`post_group_run`, migration
+/// 20280214100004) and returns the new event's id. The server creates the
+/// run's hidden host club and refuses while the flag is off, without the
+/// public-place tick, on an invalid field and at the posting limit; the
+/// caller maps those with `groupRunRefusalKey`.
+export async function postGroupRun(input: PostGroupRunInput): Promise<string> {
+	const { data, error } = await supabase.rpc('post_group_run', {
+		p_title: input.title.trim(),
+		p_weekday: input.weekday,
+		p_start_time: input.time,
+		p_cadence: input.cadence,
+		p_timezone: input.timezone,
+		p_meet_label: input.place.trim(),
+		p_meet_lat: input.lat,
+		p_meet_lng: input.lng,
+		p_public_place_ack: input.publicPlaceAck,
+		p_distance_m: input.distanceM ?? undefined,
+		p_pace_target_sec: input.paceSecPerKm ?? undefined,
+	});
+	if (error) {
+		const limited = rateLimitAppError(m, error);
+		if (limited) throw limited;
+		throw dbError(error);
+	}
+	if (typeof data !== 'string') throw new DbError('post_group_run returned no id');
+	return data;
+}
+
+/// The host's edit of their posted run: its name, day and time, meeting point
+/// and distance or pace. The ordinary event update path (the host owns the
+/// run's host club, so `is_event_organiser` passes); a trigger moves the host
+/// club's public point with the meeting point, and refuses clearing it
+/// (`host_run_meeting_point_required`). `starts_at` and `recurrence_byday`
+/// are written only when the day or time moved, so an untouched start keeps
+/// every RSVP keyed to it.
+export async function updateGroupRun(
+	id: string,
+	patch: {
+		title: string;
+		place: string;
+		lat: number;
+		lng: number;
+		distanceM: number | null;
+		paceSecPerKm: number | null;
+		moved: { startsAt: string; weekday: Weekday; recurring: boolean } | null;
+	}
+): Promise<void> {
+	const fields: Updatable<'events'> = {
+		title: patch.title.trim(),
+		meet_label: patch.place.trim(),
+		meet_lat: patch.lat,
+		meet_lng: patch.lng,
+		distance_m: patch.distanceM,
+		pace_target_sec: patch.paceSecPerKm,
+	};
+	if (patch.moved) {
+		fields.starts_at = patch.moved.startsAt;
+		if (patch.moved.recurring) fields.recurrence_byday = [patch.moved.weekday];
+	}
+	const { error } = await supabase.from('events').update(fields).eq('id', id);
+	if (error) throw dbError(error);
 }
 
 // ─────────────────────── Paid registration (club_events.md slice P1) ───────────────────────
@@ -7350,6 +7475,7 @@ export async function createTrainingPlan(input: {
 			phase: w.phase,
 			target_volume_m: w.target_volume_m,
 			notes: w.notes ?? null,
+			advice: w.advice ?? null,
 			workouts: w.workouts.map((wo) => ({
 				scheduled_date: wo.scheduled_date,
 				kind: wo.kind,
@@ -8433,11 +8559,14 @@ export async function fetchSuggestedPeople(limit = 12): Promise<PeopleSuggestion
 
 	// Signal 1: co-members of the viewer's clubs, weighted by shared-club count.
 	const sharedClubs = new Map<string, number>();
+	// A host club (a posted group run's container) has its host as its only
+	// member, so it is never a club two runners share.
 	const { data: myMemberRows } = await supabase
 		.from(TABLES.club_members)
-		.select('club_id')
+		.select('club_id, clubs!inner(kind)')
 		.eq('user_id', viewerId)
-		.eq('status', 'active');
+		.eq('status', 'active')
+		.eq('clubs.kind', 'club');
 	const myClubIds = (myMemberRows ?? []).map((r) => r.club_id as string);
 	if (myClubIds.length > 0) {
 		const { data: coMemberRows } = await queryChunked(myClubIds, (part) =>
@@ -11847,8 +11976,8 @@ export async function fetchGlobalSegmentLeaderboard(
 
 /// Whether any effort the viewer can see on a catalogue segment was matched by
 /// the circles. On a segment timed by its lines that means an effort written
-/// before the line matcher, still waiting for its runner's next view to be
-/// re-matched (issue #1308), so the board says so. A failed read answers
+/// before the line matcher that no server pass has re-matched yet (issue
+/// #1308), so the board says so. A failed read answers
 /// false: the note is advisory, and the board itself is unaffected.
 export async function globalSegmentHasZoneEfforts(segmentId: string): Promise<boolean> {
 	const { count, error } = await supabase
@@ -11861,278 +11990,6 @@ export async function globalSegmentHasZoneEfforts(segmentId: string): Promise<bo
 		return false;
 	}
 	return (count ?? 0) > 0;
-}
-
-/// The active catalogue segments that could be timed on a track with this
-/// extent (`global_segments_in_bbox`, decisions § 2392): those whose own
-/// extent overlaps it padded by `GLOBAL_SEGMENT_CANDIDATE_PAD_M`. The same
-/// lookup, pad and cap the `segment-match` Edge Function scores with.
-export async function fetchGlobalSegmentsInBbox(
-	extent: TrackExtent,
-): Promise<{ segments: GlobalSegment[]; error: Error | null }> {
-	const { data, error } = await supabase.rpc('global_segments_in_bbox', {
-		p_min_lat: extent.minLat,
-		p_min_lng: extent.minLng,
-		p_max_lat: extent.maxLat,
-		p_max_lng: extent.maxLng,
-		p_pad_m: GLOBAL_SEGMENT_CANDIDATE_PAD_M,
-		p_limit: GLOBAL_SEGMENT_CANDIDATE_LIMIT,
-	}, { get: true });
-	if (error) {
-		console.warn('fetchGlobalSegmentsInBbox failed', error);
-		return { segments: [], error: dbError(error) };
-	}
-	return { segments: (data ?? []).map(asGlobalSegment), error: null };
-}
-
-/// The active catalogue segments this run already holds an effort on whose
-/// course is not closed (`global_segments_held_by_run`, decisions § 2944): the
-/// scorer judges them as well as the bbox candidates, so an effort timed on a
-/// line that has since moved away from the track is re-judged, not kept. The
-/// RPC answers only the caller's own runs.
-export async function fetchGlobalSegmentsHeldByRun(
-	runId: string,
-): Promise<{ segments: GlobalSegment[]; error: Error | null }> {
-	const { data, error } = await supabase.rpc('global_segments_held_by_run', { p_run_id: runId }, { get: true });
-	if (error) {
-		console.warn('fetchGlobalSegmentsHeldByRun failed', error);
-		return { segments: [], error: dbError(error) };
-	}
-	return { segments: (data ?? []).map(asGlobalSegment), error: null };
-}
-
-/// What one fallback scoring pass came to. `ok` false means a read the
-/// efforts depend on, or a write of the efforts themselves, failed, so the
-/// run's efforts may not say what the matcher would. `ok` true covers a pass
-/// that scored, one that had nothing to score, and one the stamps or the
-/// server's review said to skip. It says nothing about the bookkeeping
-/// stamps: a failed catalogue count read or stamp write leaves the run
-/// unstamped (scored again on the next view) and the pass still held.
-/// `inserted` is the efforts written either way.
-export interface GlobalSegmentScoring {
-	ok: boolean;
-	inserted: number;
-}
-const scoringDone = (inserted = 0): GlobalSegmentScoring => ({ ok: true, inserted });
-/// Where a step ends the pass, how it ended; null to go on. Every read and
-/// write of the scorer is judged here and nowhere else.
-function scoringEnd(step: GlobalSegmentScoringStep, inserted = 0): GlobalSegmentScoring | null {
-	const verdict = globalSegmentScoringVerdict(step);
-	return verdict === 'continue' ? null : { ok: verdict === 'held', inserted };
-}
-
-/// Score a run's catalogue-segment efforts from the run-detail page on mount
-/// (owner only). The FALLBACK path: the `segment-match` job scores every run
-/// server-side when its track lands (decisions § 2392), and this stays until
-/// that job has run in production, then goes (issue #1313). It scores the
-/// run's track against the catalogue segments near it (the bbox lookup, not
-/// the whole catalogue) and those it already holds an effort on (§ 2944) via
-/// the pure `computeGlobalSegmentEfforts`, then makes
-/// the run's stored effort on every segment it scored say what the matcher
-/// said, as the server's `record_segment_match` does: a new match is
-/// inserted, an effort the run no longer earns is deleted, and one whose time
-/// or rule changed is deleted then re-inserted (there is no client UPDATE
-/// path). A segment it did not score is never touched. An effort the
-/// server's client bounds would refuse (`segments/effort_bounds.ts`) counts
-/// as no match, and a refusal the screen missed costs only its own row.
-/// Returns whether the pass held and the number of efforts inserted.
-///
-/// Two `runs.metadata` stamps gate the pass so a scored run does not
-/// re-match on every view: `global_segments_scored_count`, the size of the
-/// active catalogue it was last scored against (issue #333), and
-/// `global_segments_matcher_version`, the matcher that scored it. The pass
-/// runs when the catalogue has grown or the run was scored by an older
-/// matcher, which is how efforts the circles-only matcher wrote are
-/// re-matched by the line matcher on their next owner view (issue #1308).
-export async function computeGlobalSegmentEffortsForRun(input: {
-	run_id: string;
-	user_id: string;
-	track: TrackPoint[];
-}): Promise<GlobalSegmentScoring> {
-	if (!input.track || input.track.length < 2) return scoringDone();
-	const userId = auth.user?.id;
-	if (!userId || userId !== input.user_id) return scoringDone();
-
-	const [{ data: readRow, error: runErr }, { count: activeCount, error: countErr }] = await Promise.all([
-		supabase
-			.from(TABLES.runs)
-			.select('metadata, started_at, activity_type')
-			.eq('id', input.run_id)
-			.maybeSingle(),
-		supabase
-			.from(TABLES.global_segments)
-			.select('id', { count: 'exact', head: true })
-			.eq('is_active', true),
-	]);
-	const runEnd = scoringEnd({ at: 'run_read', error: runErr, found: readRow != null });
-	if (runEnd) return runEnd;
-	const runRow = readRow as NonNullable<typeof readRow>;
-	const runMetadata = (runRow.metadata ?? null) as JsonObject | null;
-	if (!shouldRescoreGlobalSegments(runMetadata, activeCount, GLOBAL_SEGMENT_MATCHER_VERSION)) return scoringDone();
-	// The count only gates the pass and feeds the stamp: no effort depends on
-	// it. So a failed count read does not fail the pass. It runs (the gate
-	// above answers yes to an unknown count), its efforts are as true as any
-	// other pass's, and it leaves the run unstamped so the next view scores
-	// again.
-	if (countErr) console.warn('active catalogue count read failed', input.run_id, countErr);
-
-	const extent = trackExtent(input.track);
-	if (!extent) return scoringDone();
-	const [near, held] = await Promise.all([
-		fetchGlobalSegmentsInBbox(extent),
-		fetchGlobalSegmentsHeldByRun(input.run_id),
-	]);
-	const candidatesEnd = scoringEnd({ at: 'candidates_read', error: near.error ?? held.error });
-	if (candidatesEnd) return candidatesEnd;
-	const segments = withHeldSegments(near.segments, held.segments);
-
-	// A park course's checkpoints are part of its match rule. Without them the
-	// matcher would time a run that cut the course, so a failed read scores
-	// nothing (and stamps nothing, so the next view retries), and a course
-	// whose list cannot be read is left out of the sweep.
-	const readCheckpoints =
-		segments.length > 0
-			? await fetchParkCourseCheckpoints(segments.map((seg) => seg.id))
-			: new Map<string, CourseCheckpoint[] | null>();
-	const checkpointsEnd = scoringEnd({ at: 'checkpoints_read', unreadable: readCheckpoints === null });
-	if (checkpointsEnd) return checkpointsEnd;
-	const checkpointsBySegment = readCheckpoints as NonNullable<typeof readCheckpoints>;
-	const scorable = segments.filter((seg) => checkpointsBySegment.get(seg.id) !== null);
-
-	const { computeGlobalSegmentEfforts, globalSegmentEffortPhysicsRefusal, globalSegmentGeometry } = await import(
-		'../segments/segments'
-	);
-	// One sweep over the candidates rather than a call per segment: the
-	// track's extent is then measured once.
-	const efforts = computeGlobalSegmentEfforts(
-		input.track,
-		scorable.map((seg) => globalSegmentGeometry(seg, checkpointsBySegment.get(seg.id))),
-	);
-
-	const { data: storedRows, error: storedErr } = await supabase
-		.from(TABLES.global_segment_efforts)
-		.select('id, global_segment_id, time_seconds, started_at, matched_by, state')
-		.eq('run_id', input.run_id);
-	if (storedErr) console.warn('global segment efforts read failed', input.run_id, storedErr);
-	const storedEnd = scoringEnd({ at: 'stored_read', error: storedErr });
-	if (storedEnd) return storedEnd;
-	// A run holding an excluded or held effort is under server review (decisions
-	// § 2626, § 2631): the owner may neither delete nor re-insert it, so the
-	// fallback leaves the run to the server pass and stamps nothing.
-	if ((storedRows ?? []).some((row) => row.state !== 'ok')) return scoringDone();
-	const stored = new Map((storedRows ?? []).map((row) => [row.global_segment_id, row]));
-
-	const staleIds: string[] = [];
-	const rows: Insertable<'global_segment_efforts'>[] = [];
-	for (let i = 0; i < scorable.length; i++) {
-		// An effort the server's client bounds would refuse is treated as no
-		// match, before anything is deleted: written in the batch it would
-		// fail the whole statement. So is one the segment-match physics check
-		// refuses (issue #1455), so the fallback never writes what the server
-		// pass removes.
-		const measured = efforts[i];
-		const eff =
-			measured &&
-			globalSegmentEffortRefusal(measured, runRow, scorable[i].distance_m) === null &&
-			globalSegmentEffortPhysicsRefusal(input.track, measured, scorable[i].distance_m, runRow.activity_type) ===
-				null
-				? measured
-				: null;
-		const have = stored.get(scorable[i].id);
-		if (
-			have &&
-			eff &&
-			have.matched_by === eff.matched_by &&
-			Math.abs(Number(have.time_seconds) - eff.time_seconds) < 0.001 &&
-			Date.parse(have.started_at) === Date.parse(eff.started_at)
-		) {
-			continue;
-		}
-		if (have) staleIds.push(have.id);
-		if (!eff) continue;
-		rows.push({
-			global_segment_id: scorable[i].id,
-			run_id: input.run_id,
-			user_id: userId,
-			time_seconds: eff.time_seconds,
-			started_at: eff.started_at,
-			matched_by: eff.matched_by,
-		});
-	}
-
-	if (staleIds.length > 0) {
-		const { error } = await queryChunked(staleIds, (part) =>
-			supabase.from(TABLES.global_segment_efforts).delete().in('id', part).select('id'),
-		);
-		// Don't stamp: the next view retries the whole reconciliation.
-		if (error) console.warn('global segment effort re-match delete failed', input.run_id, error);
-		const deleteEnd = scoringEnd({ at: 'stale_delete', error });
-		if (deleteEnd) return deleteEnd;
-	}
-	const written = await writeEffortsIsolatingRefusals(rows, async (batch) => {
-		const { data, error } = await supabase
-			.from(TABLES.global_segment_efforts)
-			.upsert(batch, { onConflict: 'global_segment_id,run_id', ignoreDuplicates: true })
-			.select('id');
-		return { count: data?.length ?? 0, error };
-	});
-	if (written.refused > 0) {
-		console.warn('global segment efforts refused by the client bounds', input.run_id, written.refused);
-	}
-	// On a track rewritten after scoring the server accepts the row and then
-	// holds it for review (decisions § 2631). A 42501 here is the owner's
-	// insert policy refusing the row for another reason the server pass owns,
-	// which `globalSegmentScoringVerdict` counts as a pass that held. Any
-	// other failed write is a failed pass, and neither stamps, so the run
-	// stays un-scored and the next view retries rather than dropping real
-	// matches.
-	if (written.error && written.error.code !== '42501') {
-		console.warn('global segment effort write failed', input.run_id, written.error);
-	}
-	const writeEnd = scoringEnd({ at: 'effort_write', error: written.error }, written.written);
-	if (writeEnd) return writeEnd;
-	const newCount = written.written;
-	// An unknown count cannot be stamped; the next view tries again.
-	const gateEnd = scoringEnd({ at: 'stamp_gate', countError: countErr, activeCount }, newCount);
-	if (gateEnd) return gateEnd;
-	const scoredCount = Number(activeCount);
-
-	// Stamp even when nothing matched (rows.length === 0): a no-match run
-	// must not re-fetch + re-match every view either.
-	//
-	// Re-read the bag here rather than merging into the copy read at the top
-	// of the function: the candidate fetch + haversine pass above takes
-	// time, and `runs.metadata` is a whole-column jsonb write. Merging the
-	// stale copy would silently revert any title / notes edit the owner made
-	// inside that window — the run-detail edit dialog writes the same column.
-	//
-	// From here on the efforts are written, so the pass held whatever happens
-	// to the stamp. A stamp that is not written costs a repeat pass on the
-	// next view, and the phone, which reads the stamp as "scored", goes on
-	// saying a course time is not ready yet rather than going quiet early.
-	const { data: freshRow, error: freshErr } = await supabase
-		.from(TABLES.runs)
-		.select('metadata')
-		.eq('id', input.run_id)
-		.maybeSingle();
-	// Stamping over a bag that could not be read would replace the whole
-	// column with the two stamps.
-	const rereadEnd = scoringEnd({ at: 'metadata_reread', error: freshErr, found: freshRow != null }, newCount);
-	if (rereadEnd) {
-		console.warn('global segment scored stamp skipped, metadata unread', input.run_id, freshErr);
-		return rereadEnd;
-	}
-	const next = stampGlobalSegmentsScored(
-		(freshRow?.metadata ?? null) as JsonObject | null,
-		scoredCount,
-		GLOBAL_SEGMENT_MATCHER_VERSION,
-	);
-	const { error: stampErr } = await supabase
-		.from(TABLES.runs)
-		.update({ metadata: next })
-		.eq('id', input.run_id);
-	if (stampErr) console.warn('global segment scored stamp failed', input.run_id, stampErr);
-	return scoringEnd({ at: 'stamp_write', error: stampErr }, newCount) ?? scoringDone(newCount);
 }
 
 export type Park = Database['public']['Tables']['parks']['Row'] & {
@@ -12228,6 +12085,7 @@ export async function fetchPark(regionCode: string, slug: string): Promise<Park 
 export type ParkCollection = Database['public']['Tables']['park_collections']['Row'];
 export type ParkCollectionUnit = Database['public']['Views']['park_collection_units']['Row'];
 export type ParkCollectionTick = Database['public']['Functions']['park_collection_ticks']['Returns'][number];
+export type ParkTick = Database['public']['Functions']['park_ticks']['Returns'][number];
 
 /// Every active park collection, in its sort order. Throws on a failed read.
 export async function fetchParkCollections(): Promise<ParkCollection[]> {
@@ -12254,6 +12112,16 @@ export async function fetchParkCollectionUnits(slug?: string): Promise<ParkColle
 /// reads `auth.uid()`). Signed out, there are none. Throws on a failed read.
 export async function fetchParkCollectionTicks(): Promise<ParkCollectionTick[]> {
 	const { data, error } = await supabase.rpc('park_collection_ticks', undefined, { get: true });
+	if (error) throw dbError(error);
+	return data ?? [];
+}
+
+/// The parks the signed-in reader has done: a course time that counts on the
+/// boards on any course of the park, in a collection or not (`park_ticks()`,
+/// owner only; decisions § 2986). The tick on a park card, row and pin.
+/// Throws on a failed read.
+export async function fetchParkTicks(): Promise<ParkTick[]> {
+	const { data, error } = await supabase.rpc('park_ticks', undefined, { get: true });
 	if (error) throw dbError(error);
 	return data ?? [];
 }
@@ -12448,33 +12316,6 @@ export async function fetchParkCourseCredit(routeId: string): Promise<string | n
 	return data?.attribution?.trim() || null;
 }
 
-/// Checkpoints per catalogue segment that is a park course, for the scorer.
-/// A segment absent from the map has no checkpoints; one mapped to null has a
-/// list that cannot be read and must not be scored. Null overall when the
-/// read failed, which the scorer treats as "score nothing this time".
-async function fetchParkCourseCheckpoints(segmentIds: readonly string[]): Promise<Map<
-	string,
-	CourseCheckpoint[] | null
-> | null> {
-	// Up to GLOBAL_SEGMENT_CANDIDATE_LIMIT ids, past the in-filter bound, so
-	// chunked: an over-long list can come back empty rather than failing.
-	const { data, error } = await queryChunked(segmentIds, (part) =>
-		supabase
-			.from(TABLES.park_courses)
-			.select('global_segment_id, checkpoints')
-			.in('global_segment_id', part),
-	);
-	if (error) {
-		console.warn('park course checkpoints read failed', error);
-		return null;
-	}
-	const out = new Map<string, CourseCheckpoint[] | null>();
-	for (const row of data ?? []) {
-		out.set(row.global_segment_id, parseCourseCheckpoints(row.checkpoints));
-	}
-	return out;
-}
-
 export interface CompletionsEntry {
 	athlete: PublicProfile;
 	completions: number;
@@ -12589,6 +12430,8 @@ export interface NotificationView {
 	comment_excerpt: string | null;
 	event_title: string | null;
 	event_club_slug: string | null;
+	/** The event's club kind; a `host` club's event is a posted group run, linked by its id. */
+	event_club_kind: ClubKind | null;
 	club_name: string | null;
 	club_slug: string | null;
 	/** The row's park course name, and `<region>/<park>/<course>` for its link. */
@@ -12652,8 +12495,8 @@ export async function fetchNotificationsWithError(
 			? supabase.from(TABLES.run_comments).select('id, body').in('id', commentIds)
 			: Promise.resolve({ data: [] as { id: string; body: string }[] }),
 		eventIds.length > 0
-			? supabase.from('events').select('id, title, club_id, clubs(slug)').in('id', eventIds)
-			: Promise.resolve({ data: [] as { id: string; title: string; clubs: { slug: string } | { slug: string }[] | null }[] }),
+			? supabase.from('events').select('id, title, club_id, clubs(slug, kind)').in('id', eventIds)
+			: Promise.resolve({ data: [] as { id: string; title: string; clubs: { slug: string; kind: string } | { slug: string; kind: string }[] | null }[] }),
 		clubIds.length > 0
 			? supabase.from('clubs').select('id, name, slug').in('id', clubIds)
 			: Promise.resolve({ data: [] as { id: string; name: string; slug: string }[] }),
@@ -12680,10 +12523,14 @@ export async function fetchNotificationsWithError(
 	for (const c of (comments.data ?? []) as { id: string; body: string }[]) {
 		commentBy.set(c.id, c.body);
 	}
-	const eventBy = new Map<string, { title: string; club_slug: string | null }>();
-	for (const e of (events.data ?? []) as { id: string; title: string; clubs: { slug: string } | { slug: string }[] | null }[]) {
+	const eventBy = new Map<string, { title: string; club_slug: string | null; club_kind: ClubKind | null }>();
+	for (const e of (events.data ?? []) as { id: string; title: string; clubs: { slug: string; kind: string } | { slug: string; kind: string }[] | null }[]) {
 		const club = singleEmbed(e.clubs);
-		eventBy.set(e.id, { title: e.title, club_slug: club?.slug ?? null });
+		eventBy.set(e.id, {
+			title: e.title,
+			club_slug: club?.slug ?? null,
+			club_kind: club ? parseClubKind(club.kind) : null,
+		});
 	}
 	const clubBy = new Map<string, { name: string; slug: string }>();
 	for (const c of (clubs.data ?? []) as { id: string; name: string; slug: string }[]) {
@@ -12715,6 +12562,7 @@ export async function fetchNotificationsWithError(
 				comment_excerpt: body ? (body.length > 120 ? body.slice(0, 117) + '…' : body) : null,
 				event_title: ev?.title ?? r.event_title ?? null,
 				event_club_slug: ev?.club_slug ?? null,
+				event_club_kind: ev?.club_kind ?? null,
 				club_name: club?.name ?? null,
 				club_slug: club?.slug ?? null,
 				park_course_name: parkCourse?.name ?? null,
@@ -16864,6 +16712,26 @@ export async function resolveTargetReports(
 	});
 	if (error) throw dbError(error);
 	return Number(data ?? 0);
+}
+
+/** The kinds `admin_hide_target` hides by hand (decisions § 2982). */
+export type AdminHideTargetKind = 'event' | 'club' | 'route' | 'user';
+
+/** Hide a report target by hand (`admin_hide_target`, migration
+ *  20280214100004): an `event` hides a posted group run's host club (a club
+ *  event is refused, hide its club); `club`, `route` and `user` set
+ *  shadow_hidden as auto-hide does. Reversible with `adminUnhideTarget`.
+ *  Returns true if something was hidden. Admin-gated at the DB. */
+export async function adminHideTarget(
+	targetKind: AdminHideTargetKind,
+	targetId: string
+): Promise<boolean> {
+	const { data, error } = await supabase.rpc('admin_hide_target', {
+		p_target_kind: targetKind,
+		p_target_id: targetId,
+	});
+	if (error) throw dbError(error);
+	return data === true;
 }
 
 /** Revert an auto-hide: clear shadow_hidden on a user/club/route.

@@ -372,4 +372,31 @@ void main() {
     }
     expect(courseFilterCount(CourseFilters.none), 0);
   });
+
+  test('anyTimeWindow: the first page of 20, then 20 more per Load more '
+      'until the list ends', () {
+    expect(coursesPageSize, 20);
+    expect(anyTimeWindow(131, 0, 20), (parks: 20, courses: 0, more: 20));
+    expect(anyTimeWindow(131, 0, 120), (parks: 120, courses: 0, more: 11));
+    expect(anyTimeWindow(131, 0, 140), (parks: 131, courses: 0, more: 0));
+    expect(anyTimeWindow(25, 0, 20), (parks: 20, courses: 0, more: 5));
+    expect(anyTimeWindow(20, 0, 20), (parks: 20, courses: 0, more: 0));
+    expect(anyTimeWindow(0, 0, 20), (parks: 0, courses: 0, more: 0));
+  });
+
+  test('anyTimeWindow: parks fill the window first, then the courses found '
+      'by name', () {
+    expect(anyTimeWindow(15, 10, 20), (parks: 15, courses: 5, more: 5));
+    expect(anyTimeWindow(15, 10, 40), (parks: 15, courses: 10, more: 0));
+    expect(anyTimeWindow(0, 30, 20), (parks: 0, courses: 20, more: 10));
+    expect(anyTimeWindow(30, 3, 20), (parks: 20, courses: 0, more: 13));
+  });
+
+  test('anyTimeWindow: fewer than a page revealed is the first page', () {
+    const first = (parks: 20, courses: 0, more: 20);
+    expect(anyTimeWindow(131, 0, 0), first);
+    expect(anyTimeWindow(131, 0, -3), first);
+    expect(anyTimeWindow(131, 0, 7), first);
+    expect(anyTimeWindow(131, 0, 45), (parks: 45, courses: 0, more: 20));
+  });
 }

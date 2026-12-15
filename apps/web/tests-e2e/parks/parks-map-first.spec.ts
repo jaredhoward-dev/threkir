@@ -428,7 +428,7 @@ test.describe('park courses on a phone', () => {
 		await expect(page.getByTestId('explore-card-open')).toHaveAttribute('href', `${PARK_PATH}?course=long`);
 	});
 
-	test('a park opens on its map, and a card previews its course with directions and Course details', async ({ page }) => {
+	test('a park opens on its map, and a card previews its course with directions, its name opening the course', async ({ page }) => {
 		await page.goto(PARK_PATH);
 		await expect(page.getByRole('heading', { level: 1 })).toHaveCount(1, { timeout: 15_000 });
 		const map = page.getByTestId('park-overview-map');
@@ -451,22 +451,56 @@ test.describe('park courses on a phone', () => {
 		const preview = page.getByTestId('park-course-preview');
 		await expect(preview).toBeVisible();
 		await expect(preview.getByRole('heading', { level: 2 })).toHaveText(LONG_NAME);
-		// The way to the start is the filled action; the course page is the other.
+		// The way to the start is the one button, filled; the name opens the
+		// course page (issue #1631 rules 4 and 6).
 		const directions = preview.getByTestId('park-course-preview-directions');
 		await expect(directions).toHaveAccessibleName('Directions to the start');
 		await expect(directions).toHaveAttribute('href', /^https:\/\/www\.google\.com\/maps\/dir\/\?api=1&destination=/);
 		await expect(directions).toHaveAttribute('target', '_blank');
 		await expect(directions).toHaveClass(/btn-primary/);
 		const details = preview.getByTestId('park-course-preview-open');
-		await expect(details).toHaveAccessibleName('Course details');
-		await expect(details).toHaveClass(/btn-outline/);
+		await expect(details).toHaveAccessibleName(LONG_NAME);
+		await expect(details).toHaveAttribute('title', 'Course details');
+		await expect(preview.locator('.btn')).toHaveCount(1);
+		await expect(preview.locator('.btn-primary')).toHaveCount(1);
 		await expect(page.getByTestId('park-map-start-here')).toBeVisible();
-		// The map's credit sits on its top edge, clear of the floating preview (issue #1484).
+		// The map's credit and the stack sit at its foot, clear of the floating
+		// preview (issue #1484, issue #1631 rule 7).
 		const credit = map.locator('.maplibregl-ctrl-attrib');
 		await expect(credit).toBeVisible();
 		const creditBox = await credit.boundingBox();
 		const previewBox = await preview.boundingBox();
 		expect(creditBox && previewBox && !overlaps(creditBox, previewBox), 'the preview covers the map credit').toBe(true);
+		const stack = page.getByTestId('park-overview-map-controls');
+		const stackBox = (await stack.boundingBox())!;
+		const frameBox = (await map.boundingBox())!;
+		expect(Math.abs(frameBox.x + frameBox.width - (stackBox.x + stackBox.width) - 16), 'the stack sits 1rem in from the end edge').toBeLessThanOrEqual(1);
+		// The stack reads the credit's height as MapLibre fills it in.
+		await expect
+			.poll(async () => (await credit.boundingBox())!.y - ((await stack.boundingBox())!.y + (await stack.boundingBox())!.height), {
+				message: 'the stack sits at the foot, over the credit',
+			})
+			.toBeGreaterThanOrEqual(0);
+		expect(stackBox.y + stackBox.height, 'never mid-map').toBeGreaterThan(frameBox.y + frameBox.height * 0.5);
+		expect(!overlaps(stackBox, previewBox!), 'the preview covers the stack').toBe(true);
+		// Only round buttons over the map: Whole course joins the stack once
+		// the reader has moved the map, and leaves once it is back.
+		await expect(page.getByTestId('park-overview-map-whole')).toHaveCount(0);
+		await expect(stack.getByTestId('park-overview-map-zoom-out')).toBeVisible();
+		// Measured from the stack's foot, which rides the credit as MapLibre
+		// fills it in, and a click may scroll with the page.
+		const fromMapFoot = () =>
+			page.evaluate(() => {
+				const foot = document.querySelector('[data-testid="park-overview-map-controls"]')!.getBoundingClientRect().bottom;
+				return foot - document.querySelector('[data-testid="park-overview-map-zoom-out"]')!.getBoundingClientRect().top;
+			});
+		const before = await fromMapFoot();
+		await page.getByTestId('park-overview-map-zoom-in').click();
+		const whole = stack.getByTestId('park-overview-map-whole');
+		await expect(whole).toHaveAccessibleName('Show the whole course');
+		expect(Math.abs((await fromMapFoot()) - before), 'the buttons under it stay where they were').toBeLessThanOrEqual(1);
+		await whole.click();
+		await expect(whole).toHaveCount(0);
 
 		await preview.getByTestId('park-course-preview-close').click();
 		await expect(preview).toHaveCount(0);
@@ -476,14 +510,52 @@ test.describe('park courses on a phone', () => {
 		await page.waitForURL(`**${PARK_PATH}/long`);
 	});
 
-	test('About this park holds the description, the website and the notices', async ({ page }) => {
+	test("a zoom button press is the reader's move: the way back shows and a resize keeps it", async ({ page }) => {
+		await page.goto(PARK_PATH);
+		const map = page.getByTestId('park-overview-map');
+		await expect(map.locator('canvas')).toBeVisible({ timeout: 15_000 });
+		const wholeView = page.getByTestId('park-overview-map-whole');
+		await expect(wholeView).toHaveCount(0);
+		// The park map's latch is its zoomstart handler, which counts a move
+		// only with an originalEvent; zoomStep is now the only thing that hands
+		// it the press (the hand-set latch in zoomBy is gone). The way back is
+		// the stack's round Whole course, drawn only once the reader has moved.
+		await page.getByTestId('park-overview-map-zoom-in').click();
+		await expect(wholeView).toBeVisible({ timeout: 10_000 });
+		await page.setViewportSize({ width: 420, height: 800 });
+		await expect(wholeView).toBeVisible();
+	});
+
+	test("a zoom button press on the course page's map is the reader's move", async ({ page }) => {
+		await page.goto(`${PARK_PATH}/long`);
+		const map = page.locator('.run-map');
+		const zoomButton = map.getByTestId('run-map-zoom-in');
+		await expect(zoomButton).toBeVisible({ timeout: 15_000 });
+		// The entrance fit is the page's own move: it settles with a zoom on
+		// the container and leaves the camera unclaimed.
+		await expect(map).toHaveAttribute('data-map-zoom', /\d/, { timeout: 15_000 });
+		await expect(map).not.toHaveAttribute('data-map-reader-moved', 'true');
+		const before = Number(await map.getAttribute('data-map-zoom'));
+
+		await zoomButton.click();
+		// data-map-zoom is written in the same moveend handler that reads the
+		// press's originalEvent, so once it has moved that handler has run.
+		await expect.poll(async () => Number(await map.getAttribute('data-map-zoom')), { timeout: 10_000 }).toBeGreaterThan(before);
+		await expect(map).toHaveAttribute('data-map-reader-moved', 'true');
+	});
+
+	test('About this park holds the description and the notices; the website is the page\'s action', async ({ page }) => {
 		await page.goto(PARK_PATH);
 		const about = page.getByTestId('park-about');
 		await expect(about).toBeVisible({ timeout: 15_000 });
 		await expect(page.getByTestId('park-not-affiliated')).toBeHidden();
+		// The website is the page's one action, in its heading row (issue #1631 rule 5).
+		const website = page.getByTestId('park-actions').getByTestId('park-website');
+		await expect(website).toHaveAccessibleName('Website');
+		await expect(website).toHaveAttribute('target', '_blank');
 		await page.getByTestId('park-about-toggle').click();
 		await expect(about.getByText('A lake park in the piedmont.')).toBeVisible();
-		await expect(page.getByTestId('park-website')).toHaveAccessibleName('Website');
+		await expect(about.getByTestId('park-website')).toHaveCount(0);
 		await expect(page.getByTestId('park-not-affiliated')).toBeVisible();
 		await expect(page.getByTestId('park-group-permit')).toContainText('may need a permit from the park');
 	});

@@ -1,0 +1,460 @@
+// A group run posted without a club (issue #1623, decisions § 2982): the
+// posting form's public-place gate and its refusal sentences, the run's own
+// page for its host and for a stranger, and the Near you rows and entry
+// point. Web twin: apps/web/tests-e2e/social/group-runs.spec.ts.
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' hide Route;
+import 'package:flutter/material.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_map/flutter_map.dart' show FlutterMap;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../lib/known_place.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/screens/group_run_form_screen.dart';
+import '../lib/screens/group_run_pin_screen.dart';
+import '../lib/screens/group_run_screen.dart';
+import '../lib/social_service.dart';
+import '../lib/widgets/near_you_section.dart';
+import '../lib/widgets/unverified_tag.dart';
+
+typedef _Ref = ({String slug, String kind, String name});
+
+class _Social extends SocialService {
+  _Social({
+    this.flag = false,
+    this.viewer,
+    this.ref,
+    this.event,
+    this.point,
+    this.postError,
+  });
+
+  bool flag;
+  String? viewer;
+  _Ref? ref;
+  EventView? event;
+  ({double lat, double lng})? point;
+  Object? postError;
+  final posted = <Map<String, Object?>>[];
+  final updated = <Map<String, Object?>>[];
+
+  @override
+  String? get currentUserId => viewer;
+
+  @override
+  Future<bool> fetchClublessGroupRunsEnabled() async => flag;
+
+  @override
+  Future<_Ref?> fetchEventClubRef(String eventId) async => ref;
+
+  @override
+  Future<EventView?> fetchEventById(String eventId) async => event;
+
+  @override
+  Future<({double lat, double lng})?> fetchEventMeetPoint(
+          String eventId) async =>
+      point;
+
+  @override
+  Future<String> postGroupRun({
+    required String title,
+    required String weekday,
+    required String time,
+    required String cadence,
+    required String timezone,
+    required String place,
+    required double lat,
+    required double lng,
+    required bool publicPlaceAck,
+    double? distanceM,
+    double? paceSecPerKm,
+  }) async {
+    posted.add({
+      'title': title,
+      'weekday': weekday,
+      'time': time,
+      'cadence': cadence,
+      'timezone': timezone,
+      'ack': publicPlaceAck,
+    });
+    if (postError case final e?) throw e;
+    return 'e-new';
+  }
+
+  @override
+  Future<void> updateGroupRun(
+    String id, {
+    required String title,
+    required String place,
+    required double lat,
+    required double lng,
+    double? distanceM,
+    double? paceSecPerKm,
+    DateTime? startsAt,
+    String? weekday,
+  }) async {
+    updated.add({'id': id, 'title': title, 'startsAt': startsAt});
+  }
+}
+
+EventView _run({String authorId = 'host-1'}) => EventView(
+      row: EventRow(
+        raceStartMode: 'host_go',
+        id: 'e1',
+        clubId: 'hc1',
+        title: 'Tuesday 5k',
+        startsAt: DateTime.utc(2026, 12, 15, 23, 30),
+        timezone: 'America/New_York',
+        recurrenceFreq: 'weekly',
+        authorId: authorId,
+        category: 'run',
+        isPublic: true,
+        meetLabel: 'Park gates',
+      ),
+      byday: null,
+      attendeeCount: 2,
+      viewerRsvp: null,
+      nextInstanceStart: DateTime.utc(2026, 12, 15, 23, 30),
+    );
+
+Widget _app(Widget home) => MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: home,
+    );
+
+/// Opens the posting form from a button, as the Clubs tab and Near you do.
+Future<void> _openForm(WidgetTester tester, _Social social,
+    {GroupRunExisting? existing}) async {
+  await tester.pumpWidget(_app(Builder(
+    builder: (context) => Scaffold(
+      body: TextButton(
+        onPressed: () => showGroupRunForm(
+          context,
+          social: social,
+          existing: existing,
+          deviceTimeZone: () async => 'America/New_York',
+          pinRoute: (_, __) => MaterialPageRoute<LatLng?>(
+            builder: (ctx) => Scaffold(
+              body: TextButton(
+                onPressed: () =>
+                    Navigator.of(ctx).pop(const LatLng(37.55, -77.45)),
+                child: const Text('drop pin'),
+              ),
+            ),
+          ),
+        ),
+        child: const Text('open'),
+      ),
+    ),
+  )));
+  await tester.tap(find.text('open'));
+  await tester.pumpAndSettle();
+}
+
+/// Fills every field the post needs except the public-place tick.
+Future<void> _fill(WidgetTester tester) async {
+  await tester.enterText(
+      find.byKey(const ValueKey('group-run-title')), 'Tuesday 5k');
+  await tester.tap(find.byKey(const ValueKey('group-run-weekday')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Tuesday').last);
+  await tester.pumpAndSettle();
+  await tester.tap(find.byKey(const ValueKey('group-run-time')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('OK'));
+  await tester.pumpAndSettle();
+  await tester.enterText(
+      find.byKey(const ValueKey('group-run-place')), 'Park gates');
+  await tester.ensureVisible(find.byKey(const ValueKey('group-run-pin')));
+  await tester.tap(find.byKey(const ValueKey('group-run-pin')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('drop pin'));
+  await tester.pumpAndSettle();
+}
+
+FilledButton _submit(WidgetTester tester) =>
+    tester.widget<FilledButton>(find.byKey(const ValueKey('group-run-submit')));
+
+void main() {
+  // The meeting point's static map reads MAPTILER_KEY.
+  setUpAll(() => dotenv.loadFromString(isOptional: true));
+
+  group('posting form', () {
+    testWidgets('Post waits for the public-place tick', (tester) async {
+      final social = _Social();
+      await _openForm(tester, social);
+      await _fill(tester);
+      expect(find.text('Pin dropped on the map'), findsOneWidget);
+      expect(_submit(tester).onPressed, isNull);
+
+      await tester.ensureVisible(find.byKey(const ValueKey('group-run-ack')));
+      await tester.tap(find.byKey(const ValueKey('group-run-ack')));
+      await tester.pump();
+      expect(_submit(tester).onPressed, isNotNull);
+
+      await tester.tap(find.byKey(const ValueKey('group-run-submit')));
+      await tester.pumpAndSettle();
+      expect(social.posted.single, {
+        'title': 'Tuesday 5k',
+        'weekday': 'TU',
+        'time': '18:30',
+        'cadence': 'weekly',
+        'timezone': 'America/New_York',
+        'ack': true,
+      });
+      // Posted: the form closed.
+      expect(find.byKey(const ValueKey('group-run-title')), findsNothing);
+    });
+
+    testWidgets('the posting limit refusal reads as its sentence',
+        (tester) async {
+      final social = _Social(
+        postError: const PostgrestException(
+            message: 'group_run_limit_reached', code: 'P0001'),
+      );
+      await _openForm(tester, social);
+      await _fill(tester);
+      await tester.ensureVisible(find.byKey(const ValueKey('group-run-ack')));
+      await tester.tap(find.byKey(const ValueKey('group-run-ack')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('group-run-submit')));
+      await tester.pumpAndSettle();
+
+      expect(
+        find.text('You already have 3 posted runs, the most at a time. '
+            'Delete one to post another.'),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('group-run-title')), findsOneWidget);
+    });
+
+    testWidgets('a missing pin is named once Post is pressed', (tester) async {
+      final social = _Social();
+      await _openForm(tester, social);
+      await tester.enterText(
+          find.byKey(const ValueKey('group-run-title')), 'Tuesday 5k');
+      await tester.ensureVisible(find.byKey(const ValueKey('group-run-ack')));
+      await tester.tap(find.byKey(const ValueKey('group-run-ack')));
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('group-run-submit')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('group-run-pin-error')), findsOneWidget);
+      expect(social.posted, isEmpty);
+    });
+
+    testWidgets('the host edit needs no tick and saves through the update',
+        (tester) async {
+      final social = _Social();
+      await _openForm(
+        tester,
+        social,
+        existing: GroupRunExisting(
+          id: 'e1',
+          title: 'Tuesday 5k',
+          startsAt: DateTime.utc(2026, 12, 15, 23, 30),
+          timezone: 'America/New_York',
+          recurrenceFreq: 'weekly',
+          place: 'Park gates',
+          lat: 37.55,
+          lng: -77.45,
+        ),
+      );
+      expect(find.byKey(const ValueKey('group-run-ack')), findsNothing);
+      expect(_submit(tester).onPressed, isNotNull);
+      await tester.enterText(
+          find.byKey(const ValueKey('group-run-title')), 'Tuesday 10k');
+      await tester.tap(find.byKey(const ValueKey('group-run-submit')));
+      await tester.pumpAndSettle();
+
+      // The day and time did not move, so the start keeps every RSVP.
+      expect(social.updated.single,
+          {'id': 'e1', 'title': 'Tuesday 10k', 'startsAt': null});
+    });
+  });
+
+  group('the run page', () {
+    _Social page({required String? viewer}) => _Social(
+          viewer: viewer,
+          ref: (slug: 'host-0123456789ab', kind: 'host', name: 'Sam'),
+          event: _run(),
+          point: (lat: 37.55, lng: -77.45),
+        );
+
+    testWidgets('a stranger sees Unverified, the host, the public meeting '
+        'point, I\'m going and Report', (tester) async {
+      final social = page(viewer: 'stranger-1');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      expect(find.byType(UnverifiedTag), findsOneWidget);
+      expect(find.text('Posted by a runner, not a club'), findsOneWidget);
+      expect(find.text('Hosted by Sam'), findsOneWidget);
+      expect(find.text('The host made this meeting point public'),
+          findsOneWidget);
+      expect(find.byKey(const ValueKey('group-run-going')), findsOneWidget);
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Report event'), findsOneWidget);
+      expect(find.text('Edit run'), findsNothing);
+      expect(find.text('Delete run'), findsNothing);
+    });
+
+    testWidgets('the host gets Edit and Delete, not Report', (tester) async {
+      final social = page(viewer: 'host-1');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'e1', api: ApiClient())));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit run'), findsOneWidget);
+      expect(find.text('Delete run'), findsOneWidget);
+      expect(find.text('Report event'), findsNothing);
+    });
+
+    testWidgets('a run the reader cannot see says so', (tester) async {
+      final social = _Social(viewer: 'stranger-1');
+      await tester.pumpWidget(
+          _app(GroupRunScreen(social: social, eventId: 'gone')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey('group-run-missing')), findsOneWidget);
+    });
+  });
+
+  group('Near you', () {
+    Future<void> pumpNear(WidgetTester tester, _Social social,
+        List<HappeningNearRow> rows) async {
+      await tester.pumpWidget(_app(Scaffold(
+        body: SingleChildScrollView(
+          child: NearYouSection(
+            key: ObjectKey(social),
+            api: ApiClient(),
+            social: social,
+            knownPlace: () async =>
+                (place: (lat: 37.5, lng: -77.5), source: KnownPlaceSource.fix),
+            fetch: (_) async => rows,
+          ),
+        ),
+      )));
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('a posted run reads Unverified and hosted by its runner',
+        (tester) async {
+      await pumpNear(tester, _Social(), [
+        HappeningNearRow(
+          kind: 'event',
+          id: 'e1',
+          name: 'Tuesday 5k',
+          distanceM: 900,
+          details: const {'club_name': 'Sam', 'host_run': true},
+        ),
+        const HappeningNearRow(
+          kind: 'event',
+          id: 'e2',
+          name: 'Club run',
+          distanceM: 1200,
+          details: {'club_name': 'Riverside', 'club_slug': 'riverside'},
+        ),
+      ]);
+
+      final run = find.byKey(const ValueKey('near-you-row-event-e1'));
+      expect(find.descendant(of: run, matching: find.byType(UnverifiedTag)),
+          findsOneWidget);
+      expect(
+          find.descendant(
+              of: run, matching: find.textContaining('Hosted by Sam')),
+          findsOneWidget);
+      final club = find.byKey(const ValueKey('near-you-row-event-e2'));
+      expect(find.descendant(of: club, matching: find.byType(UnverifiedTag)),
+          findsNothing);
+    });
+
+    testWidgets('the fallback offers Post a group run only while posting is '
+        'open', (tester) async {
+      const fallback = [
+        HappeningNearRow(kind: 'fallback', fallback: true),
+      ];
+      await pumpNear(tester, _Social(), fallback);
+      expect(find.byKey(const ValueKey('near-you-post-group-run')),
+          findsNothing);
+
+      await pumpNear(tester, _Social(flag: true), fallback);
+      expect(find.byKey(const ValueKey('near-you-post-group-run')),
+          findsOneWidget);
+    });
+  });
+
+  group('the pin picker', () {
+    Future<void> pumpPin(WidgetTester tester,
+        {Size size = const Size(360, 780), double textScale = 1}) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      tester.view.padding = const FakeViewPadding(bottom: 48);
+      tester.view.viewPadding = const FakeViewPadding(bottom: 48);
+      addTearDown(tester.view.reset);
+      LatLng? picked;
+      await tester.pumpWidget(_app(Builder(
+        builder: (context) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: Scaffold(
+            body: TextButton(
+              onPressed: () async {
+                picked = await Navigator.of(context).push<LatLng?>(
+                    MaterialPageRoute<LatLng?>(
+                        builder: (_) => GroupRunPinScreen(
+                            knownPlace: () async => null)));
+                if (picked != null && context.mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('picked ${picked!.latitude}')));
+                }
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      )));
+      await tester.tap(find.text('open'));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+    }
+
+    FilledButton use(WidgetTester tester) => tester.widget<FilledButton>(
+        find.byKey(const ValueKey('group-run-pin-use')));
+
+    testWidgets('Use this pin waits for a pin, and a tap on the map drops it',
+        (tester) async {
+      await pumpPin(tester);
+      expect(use(tester).onPressed, isNull);
+      expect(find.byKey(const ValueKey('group-run-pin-marker')), findsNothing);
+
+      await tester.tap(find.byType(FlutterMap));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.byKey(const ValueKey('group-run-pin-marker')), findsOneWidget);
+      expect(use(tester).onPressed, isNotNull);
+
+      await tester.tap(find.byKey(const ValueKey('group-run-pin-use')));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.textContaining('picked '), findsWidgets);
+    });
+
+    testWidgets('320 dp, 2x text, 3-button bar: Use this pin clears the bar',
+        (tester) async {
+      const size = Size(320, 640);
+      await pumpPin(tester, size: size, textScale: 2);
+      final rect =
+          tester.getRect(find.byKey(const ValueKey('group-run-pin-use')));
+      expect(rect.bottom, lessThanOrEqualTo(size.height - 48));
+      expect(tester.takeException(), isNull);
+    });
+  });
+}

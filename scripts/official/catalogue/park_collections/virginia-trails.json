@@ -1,0 +1,8 @@
+{
+	"slug": "virginia-trails",
+	"title": "Virginia trails",
+	"description": "Every rail trail and long trail in Virginia with a park course. Run a course on each to tick it off; parks are in the Virginia parks list.",
+	"sort_order": 30,
+	"rule_region_codes": ["US-VA"],
+	"rule_kinds": ["trail"]
+}

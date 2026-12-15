@@ -66,6 +66,7 @@ const (
 	TableSignInDevices            = "sign_in_devices"
 	TableLiveRunPings             = "live_run_pings"
 	TableRacePings                = "race_pings"
+	TableEvents                   = "events"
 	TableEventAttendees           = "event_attendees"
 	TableEventResults             = "event_results"
 	TableEventResultClaims        = "event_result_claims"

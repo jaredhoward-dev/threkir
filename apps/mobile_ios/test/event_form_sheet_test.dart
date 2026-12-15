@@ -103,7 +103,7 @@ class _CapturingSocialService extends SocialService {
     double? meetLng,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     String? recurrenceFreq,
     List<String>? recurrenceByDay,

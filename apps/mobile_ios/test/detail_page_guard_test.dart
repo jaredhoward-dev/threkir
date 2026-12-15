@@ -52,6 +52,10 @@ const _barsLeft = <String, ({int count, String why})>{
     why: 'ParkScreen is a MapFirstPage, which takes its bar as a slot over '
         'the map; ParkCourseScreen beside it is a DetailPage',
   ),
+  'lib/screens/group_run_pin_screen.dart': (
+    count: 1,
+    why: 'a MapFirstPage, which takes its bar as a slot over the map',
+  ),
   'lib/screens/privacy_zones_screen.dart': (
     count: 1,
     why: 'a MapFirstPage, which takes its bar as a slot over the map',

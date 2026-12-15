@@ -3013,6 +3013,7 @@ class ApiClient {
           clubSlug: r['club_slug'] as String?,
           lat: (r['lat'] as num).toDouble(),
           lng: (r['lng'] as num).toDouble(),
+          hostRun: r['host_run'] == true,
         );
       }).toList();
     } catch (e) {
@@ -3213,24 +3214,6 @@ class ApiClient {
           avatarUrl: byId[id]?['avatar_url'] as String?,
         ),
     ];
-  }
-
-  /// The people the caller may name on a share: anyone with a follow edge
-  /// either way, the same set the INSERT policy admits (it also drops a
-  /// block either way, which it enforces itself). De-duplicated, by name.
-  Future<List<UserProfileRow>> fetchShareCandidates() async {
-    final userId = _client.auth.currentUser?.id;
-    if (userId == null) throw StateError('not signed in');
-    final graph = await fetchFollowGraph(userId);
-    final byId = <String, UserProfileRow>{};
-    for (final p in [...graph.followers, ...graph.following]) {
-      byId[p.id] = p;
-    }
-    final people = byId.values.toList()
-      ..sort((a, b) => (a.displayName ?? '')
-          .toLowerCase()
-          .compareTo((b.displayName ?? '').toLowerCase()));
-    return people;
   }
 
   /// Share one run or route with one person. A repeat share of the same
@@ -3771,11 +3754,14 @@ class ApiClient {
   Future<List<PeopleSuggestion>> fetchSuggestedPeople({int limit = 12}) async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) return const [];
+    // A host club (a posted group run's container, decisions § 2982) has
+    // its host as its only member, so it is never a club two runners share.
     final myMemberRows = await _client
         .from(ClubMemberRow.table)
-        .select(ClubMemberRow.colClubId)
+        .select('${ClubMemberRow.colClubId}, clubs!inner(${ClubRow.colKind})')
         .eq(ClubMemberRow.colUserId, viewerId)
-        .eq(ClubMemberRow.colStatus, 'active');
+        .eq(ClubMemberRow.colStatus, 'active')
+        .eq('clubs.${ClubRow.colKind}', 'club');
     final myClubIds = myMemberRows
         .map<String>((r) => r[ClubMemberRow.colClubId] as String)
         .toList();
@@ -6266,6 +6252,17 @@ class ApiClient {
     return [for (final r in rows) ParkCollectionTickRow.fromJson(r)];
   }
 
+  /// The parks the signed-in runner has done: a course time that counts on
+  /// the boards on any course of the park, in a collection or not
+  /// (`park_ticks()`, owner only, so signed out it is empty; decisions
+  /// § 2986). The tick on a park card, row and pin. Throws on a failed read.
+  Future<List<ParkTickRow>> fetchParkTicks() async {
+    if (userId == null) return const [];
+    final rows = await _client.rpc<PostgrestList>('park_ticks',
+        params: const {}, get: true);
+    return [for (final r in rows) ParkTickRow.fromJson(r)];
+  }
+
   /// Whether a runner may save a place to their account: the server's
   /// `saved_place` gate, the same row `set_saved_place` enforces (issue #1586
   /// S7, decisions § 2953). Mirror of web `savedPlaceEnabled`. Fail closed:
@@ -6431,6 +6428,28 @@ class ApiClient {
             ),
           ),
     ];
+  }
+
+  /// The signed-in runner's best counted time on each of [segmentIds], in
+  /// seconds, keyed by segment id; a segment they have no such time on has no
+  /// entry. `my_course_bests` counts an effort through the rule the boards
+  /// and the park done tick read (`private.park_efforts_for`), so a ride, a
+  /// DNF or an imported run is never "Your best" (decisions § 2992). For the
+  /// Look around map's nearby courses (#1630). Empty when signed out; throws
+  /// on a failed read.
+  Future<Map<String, double>> fetchMyCourseBests(
+      List<String> segmentIds) async {
+    if (userId == null || segmentIds.isEmpty) return const {};
+    final rows = await _client.rpc<PostgrestList>('my_course_bests',
+        params: {'p_segment_ids': segmentIds});
+    final best = <String, double>{};
+    for (final r in rows) {
+      final id = r['global_segment_id'];
+      final t = r['best_seconds'];
+      if (id is! String || t is! num || t <= 0) continue;
+      best[id] = t.toDouble();
+    }
+    return best;
   }
 
   /// A park's courses with their catalogue segment, by slug. A course whose
@@ -7129,7 +7148,7 @@ class ApiClient {
     double? meetLng,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     String? recurrenceFreq,
     String? recurrenceByDay,
@@ -7814,19 +7833,21 @@ class ApiClient {
       ...eventById.values.map((e) => e.clubId).where((id) => id.isNotEmpty),
       ...clubLinkIds,
     }.toList();
-    final clubById = <String, ({String slug, String name})>{};
+    final clubById = <String, ({String slug, String name, String kind})>{};
     if (clubIds.isNotEmpty) {
       final clubRows = await readChunked(
         clubIds,
         (chunk) async => _client
             .from(ClubRow.table)
-            .select('${ClubRow.colId}, ${ClubRow.colSlug}, ${ClubRow.colName}')
+            .select('${ClubRow.colId}, ${ClubRow.colSlug}, ${ClubRow.colName}, '
+                '${ClubRow.colKind}')
             .inFilter(ClubRow.colId, chunk),
       );
       for (final row in clubRows) {
         clubById[row[ClubRow.colId] as String] = (
           slug: (row[ClubRow.colSlug] as String?) ?? '',
           name: (row[ClubRow.colName] as String?) ?? '',
+          kind: (row[ClubRow.colKind] as String?) ?? 'club',
         );
       }
     }
@@ -7864,6 +7885,7 @@ class ApiClient {
             ? event.title
             : row.eventTitle,
         eventClubSlug: eventClubSlug,
+        eventClubKind: eventClub?.kind,
         clubName: (linkedClub?.name.isNotEmpty ?? false) ? linkedClub!.name : null,
         clubSlug: (linkedClub?.slug.isNotEmpty ?? false) ? linkedClub!.slug : null,
         parkCourseName:

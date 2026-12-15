@@ -82,11 +82,15 @@ export function buildEventJsonLd(
 		}
 	}
 	if (event?.club_name) {
-		graph.organizer = {
-			'@type': 'Organization',
-			name: collapseAndClip(event.club_name, 120),
-			...(event.club_slug ? { url: `${base}/clubs/${event.club_slug}` } : {}),
-		};
+		// A posted group run's host is a runner, and its hidden host club has
+		// no page to link (decisions § 2982).
+		graph.organizer = event.host_run
+			? { '@type': 'Person', name: collapseAndClip(event.club_name, 120) }
+			: {
+					'@type': 'Organization',
+					name: collapseAndClip(event.club_name, 120),
+					...(event.club_slug ? { url: `${base}/clubs/${event.club_slug}` } : {}),
+				};
 	}
 	if (event?.club_location) {
 		graph.location = {
@@ -95,6 +99,14 @@ export function buildEventJsonLd(
 		};
 	}
 	return serialiseJsonLd(graph);
+}
+
+/// A posted group run is user content Threkir has not checked: every one is
+/// unverified in v1 (decisions § 2982), so its page asks not to be indexed,
+/// and the sitemap leaves it out for the same reason. A club event is indexed
+/// as before.
+export function buildEventShareRobots(event: SharedEvent | null | undefined): 'noindex' | null {
+	return event?.host_run ? 'noindex' : null;
 }
 
 export interface ShareEventMetaInput {
@@ -109,6 +121,7 @@ export interface ShareEventHead {
 	canonical: string;
 	ogImageUrl: string;
 	jsonLd: string;
+	robots: 'noindex' | null;
 }
 
 export function buildShareEventHead(input: ShareEventMetaInput): ShareEventHead {
@@ -121,6 +134,7 @@ export function buildShareEventHead(input: ShareEventMetaInput): ShareEventHead 
 		// Events have no dedicated OG renderer yet — use the branded card.
 		ogImageUrl: `${base}/og-default.png?v=8d3a97552b`,
 		jsonLd: buildEventJsonLd(event, { id, base: siteUrl }),
+		robots: buildEventShareRobots(event),
 	};
 }
 
@@ -146,5 +160,6 @@ export function renderShareEventHeadTags(head: ShareEventHead): string {
 		`<meta name="twitter:description" content="${e(head.description)}">`,
 		`<meta name="twitter:image" content="${e(head.ogImageUrl)}">`,
 		`<script type="application/ld+json">${head.jsonLd}</script>`,
+		...(head.robots ? [`<meta name="robots" content="${e(head.robots)}">`] : []),
 	].join('\n\t');
 }

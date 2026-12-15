@@ -123,14 +123,14 @@ class _CollapsiblePanelState extends State<CollapsiblePanel> {
               // controller inside its own performLayout and asserts on
               // re-dirtying itself mid-layout. Web's global net has the same
               // shape for the same reason (0.01ms, not 0).
-              if (reduceMotion(context))
-                SizedBox(
+              Flexible(
+                child: reduceMotion(context)
+                    ? SizedBox(
                   width: double.infinity,
                   child:
                       _expanded ? widget.expandedChild : widget.collapsedChild,
                 )
-              else
-                AnimatedCrossFade(
+                    : AnimatedCrossFade(
                   duration: AppMotion.brief,
                   sizeCurve: AppMotion.curveEmphasised,
                   alignment: Alignment.topCenter,
@@ -146,6 +146,7 @@ class _CollapsiblePanelState extends State<CollapsiblePanel> {
                     child: widget.expandedChild,
                   ),
                 ),
+              ),
               SizedBox(height: bottomSafe + DockedFabInset.of(context) + 12),
             ],
           ),

@@ -11075,6 +11075,10 @@
   "@planDetailWeekAdviceBackToBack": {
     "description": "Advice line under an ultra plan week holding two long runs"
   },
+  "planDetailWeekAdviceStepBack": "Step-back week — volume dips so you recover before the next build.",
+  "@planDetailWeekAdviceStepBack": {
+    "description": "Advice line under a step-back (recovery) week card on plan detail"
+  },
   "workoutAdviceTimeOnFeet": "Time on feet at easy effort: the duration is the target, not the pace. Practise race-day fuelling.",
   "@workoutAdviceTimeOnFeet": {
     "description": "Advice text for a long run set by time with no pace (an ultra time-on-feet run)"
@@ -20797,6 +20801,19 @@
   "@racesAnyTimeMap": {
     "description": "Run any time heading action, shown whenever any park is listed: opens the park courses map (every park as a pin, with its own list). Read aloud as parksMapLabel. Mirrors web races.anyTimeMap"
   },
+  "racesAnyTimeSeeAll": "See all",
+  "@racesAnyTimeSeeAll": {
+    "description": "Run any time heading action in the All view of Races & courses: opens the Courses view, which pages every park by 20. Mirrors web races.anyTimeSeeAll"
+  },
+  "racesAnyTimeLoadMore": "Load {count} more",
+  "@racesAnyTimeLoadMore": {
+    "description": "Button at the foot of the Courses view on Races & courses that reveals the next page of parks; count is how many it adds (at most 20). Mirrors web races.anyTimeLoadMore",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "racesAnyTimeFastestFailed": "Couldn't load this season's fastest times.",
   "@racesAnyTimeFastestFailed": {
     "description": "Shown above the park courses when this season's fastest times failed to load; the courses still list. Mirrors web races.anyTimeFastestFailed"
@@ -29206,6 +29223,10 @@
   "@parksWebsite": {
     "description": "Park courses (#1313): web key parks.website."
   },
+  "parksWebsiteHint": "The park's own site, in your browser",
+  "@parksWebsiteHint": {
+    "description": "Park page overflow menu (#1631): what the Website row does. Web key parks.websiteHint."
+  },
   "parksNoCourses": "No courses listed in this park yet.",
   "@parksNoCourses": {
     "description": "Park courses (#1313): web key parks.noCourses."
@@ -32936,5 +32957,417 @@
   "nearYouStartClub": "Start a club",
   "@nearYouStartClub": {
     "description": "Near you section fallback — row that opens the new-club form"
+  },
+  "glanceCoursesCount": "{count, plural, =0{No courses near you} =1{1 course near you} other{{count} courses near you}}",
+  "@glanceCoursesCount": {
+    "description": "Look around map (#1630): the sheet's title, how many park courses start near the runner",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "glanceCoursesWithin": "Starts within {distance}, nearest first",
+  "@glanceCoursesWithin": {
+    "description": "Look around map (#1630): the line under the sheet's title; distance is the search radius, e.g. 3 km",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "glanceCoursesNoneHint": "Explore, in the menu, has courses further away",
+  "@glanceCoursesNoneHint": {
+    "description": "Look around map (#1630): the line under the title when no course starts near the runner; the menu is the top bar's three-dot menu"
+  },
+  "glanceCourseAway": "{distance} away",
+  "@glanceCourseAway": {
+    "description": "Look around map (#1630): how far a course's start is from the runner",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "glanceCourseYourBest": "Your best {time}",
+  "@glanceCourseYourBest": {
+    "description": "Look around map (#1630): the runner's own fastest time on a course",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "glanceCourseMarkersShow": "Show course markers",
+  "@glanceCourseMarkersShow": {
+    "description": "Look around map (#1630): menu item that turns the course start markers on or off"
+  },
+  "glanceCourseMarkersOn": "On: course starts show on this map",
+  "@glanceCourseMarkersOn": {
+    "description": "Look around map (#1630): menu item line while the markers are on"
+  },
+  "glanceCourseMarkersOff": "Off: only your place shows",
+  "@glanceCourseMarkersOff": {
+    "description": "Look around map (#1630): menu item line while the markers are off"
+  },
+  "glanceOpenInExplore": "Open in Explore",
+  "@glanceOpenInExplore": {
+    "description": "Look around map (#1630): menu item that opens the Explore map"
+  },
+  "glanceOpenInExploreHint": "Courses, routes and races further away",
+  "@glanceOpenInExploreHint": {
+    "description": "Look around map (#1630): line under Open in Explore"
+  },
+  "glanceMapMenu": "More map actions",
+  "@glanceMapMenu": {
+    "description": "Look around map (#1630): tooltip of the top bar's three-dot menu"
+  },
+  "groupRunUnverified": "Unverified",
+  "@groupRunUnverified": {
+    "description": "Group run posted without a club (#1623): web groupRun.unverified"
+  },
+  "groupRunHostedBy": "Hosted by {name}",
+  "@groupRunHostedBy": {
+    "description": "Group run posted without a club (#1623): web groupRun.hostedBy",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
+  },
+  "groupRunOpenRun": "Open the run",
+  "@groupRunOpenRun": {
+    "description": "Group run posted without a club (#1623): web groupRun.openRun"
+  },
+  "groupRunPostCta": "Post a group run",
+  "@groupRunPostCta": {
+    "description": "Group run posted without a club (#1623): web groupRun.postCta"
+  },
+  "groupRunPostTitle": "Post a group run",
+  "@groupRunPostTitle": {
+    "description": "Group run posted without a club (#1623): web groupRun.postTitle"
+  },
+  "groupRunPostIntro": "For a run you lead that isn't part of a club. Runners close by see it in Near you and on the map.",
+  "@groupRunPostIntro": {
+    "description": "Group run posted without a club (#1623): web groupRun.postIntro"
+  },
+  "groupRunNameLabel": "Name",
+  "@groupRunNameLabel": {
+    "description": "Group run posted without a club (#1623): web groupRun.nameLabel"
+  },
+  "groupRunNamePlaceholder": "Tuesday evening 5K",
+  "@groupRunNamePlaceholder": {
+    "description": "Group run posted without a club (#1623): web groupRun.namePlaceholder"
+  },
+  "groupRunDayLabel": "Day",
+  "@groupRunDayLabel": {
+    "description": "Group run posted without a club (#1623): web groupRun.dayLabel"
+  },
+  "groupRunDayPlaceholder": "Pick a day",
+  "@groupRunDayPlaceholder": {
+    "description": "Group run posted without a club (#1623): web groupRun.dayPlaceholder"
+  },
+  "groupRunTimeLabel": "Time",
+  "@groupRunTimeLabel": {
+    "description": "Group run posted without a club (#1623): web groupRun.timeLabel"
+  },
+  "groupRunCadenceLabel": "How often",
+  "@groupRunCadenceLabel": {
+    "description": "Group run posted without a club (#1623): web groupRun.cadenceLabel"
+  },
+  "groupRunCadenceWeekly": "Every week",
+  "@groupRunCadenceWeekly": {
+    "description": "Group run posted without a club (#1623): web groupRun.cadenceWeekly"
+  },
+  "groupRunCadenceBiweekly": "Every 2 weeks",
+  "@groupRunCadenceBiweekly": {
+    "description": "Group run posted without a club (#1623): web groupRun.cadenceBiweekly"
+  },
+  "groupRunCadenceOnce": "Once",
+  "@groupRunCadenceOnce": {
+    "description": "Group run posted without a club (#1623): web groupRun.cadenceOnce"
+  },
+  "groupRunDistanceLabel": "Distance ({unit})",
+  "@groupRunDistanceLabel": {
+    "description": "Group run posted without a club (#1623): web groupRun.distanceLabel",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "groupRunPaceLabel": "Pace (per {unit})",
+  "@groupRunPaceLabel": {
+    "description": "Group run posted without a club (#1623): web groupRun.paceLabel",
+    "placeholders": {
+      "unit": {
+        "type": "String"
+      }
+    }
+  },
+  "groupRunPaceMinutes": "Pace minutes",
+  "@groupRunPaceMinutes": {
+    "description": "Group run posted without a club (#1623): web groupRun.paceMinutes"
+  },
+  "groupRunPaceSeconds": "Pace seconds",
+  "@groupRunPaceSeconds": {
+    "description": "Group run posted without a club (#1623): web groupRun.paceSeconds"
+  },
+  "groupRunEffortHint": "Both are optional. They help runners pick a run at their level.",
+  "@groupRunEffortHint": {
+    "description": "Group run posted without a club (#1623): web groupRun.effortHint"
+  },
+  "groupRunPlaceLabel": "Meeting point",
+  "@groupRunPlaceLabel": {
+    "description": "Group run posted without a club (#1623): web groupRun.placeLabel"
+  },
+  "groupRunPlacePlaceholder": "Fountain at the park gates",
+  "@groupRunPlacePlaceholder": {
+    "description": "Group run posted without a club (#1623): web groupRun.placePlaceholder"
+  },
+  "groupRunPlaceFind": "Find on map",
+  "@groupRunPlaceFind": {
+    "description": "Group run posted without a club (#1623): web groupRun.placeFind"
+  },
+  "groupRunPlaceNotFound": "Couldn't find that place. Tap the map to drop the pin.",
+  "@groupRunPlaceNotFound": {
+    "description": "Group run posted without a club (#1623): web groupRun.placeNotFound"
+  },
+  "groupRunPinHint": "Tap the map where runners meet to drop the pin, then drag it to adjust.",
+  "@groupRunPinHint": {
+    "description": "Group run posted without a club (#1623): web groupRun.pinHint"
+  },
+  "groupRunPublicPlaceAck": "This is a public place, not a home",
+  "@groupRunPublicPlaceAck": {
+    "description": "Group run posted without a club (#1623): web groupRun.publicPlaceAck"
+  },
+  "groupRunPublicNote": "Your run shows as Unverified, with your name as the host, and anyone can report it. You can have {n, plural, one{{n} posted run} other{{n} posted runs}} at a time.",
+  "@groupRunPublicNote": {
+    "description": "Group run posted without a club (#1623): web groupRun.publicNote",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "groupRunPost": "Post",
+  "@groupRunPost": {
+    "description": "Group run posted without a club (#1623): web groupRun.post"
+  },
+  "groupRunPosting": "Posting…",
+  "@groupRunPosting": {
+    "description": "Group run posted without a club (#1623): web groupRun.posting"
+  },
+  "groupRunSave": "Save",
+  "@groupRunSave": {
+    "description": "Group run posted without a club (#1623): web groupRun.save"
+  },
+  "groupRunSaving": "Saving…",
+  "@groupRunSaving": {
+    "description": "Group run posted without a club (#1623): web groupRun.saving"
+  },
+  "groupRunProblemTitle": "Give the run a name.",
+  "@groupRunProblemTitle": {
+    "description": "Group run posted without a club (#1623): web groupRun.problemTitle"
+  },
+  "groupRunProblemWeekday": "Pick a day.",
+  "@groupRunProblemWeekday": {
+    "description": "Group run posted without a club (#1623): web groupRun.problemWeekday"
+  },
+  "groupRunProblemTime": "Pick a time.",
+  "@groupRunProblemTime": {
+    "description": "Group run posted without a club (#1623): web groupRun.problemTime"
+  },
+  "groupRunProblemPlace": "Name the meeting point, in 80 characters or fewer.",
+  "@groupRunProblemPlace": {
+    "description": "Group run posted without a club (#1623): web groupRun.problemPlace"
+  },
+  "groupRunProblemPin": "Drop the pin on the map where runners meet.",
+  "@groupRunProblemPin": {
+    "description": "Group run posted without a club (#1623): web groupRun.problemPin"
+  },
+  "groupRunProblemDistance": "Enter a distance above 0, or leave it blank.",
+  "@groupRunProblemDistance": {
+    "description": "Group run posted without a club (#1623): web groupRun.problemDistance"
+  },
+  "groupRunProblemPace": "Enter the pace as whole minutes and seconds (0 to 59), or leave it blank.",
+  "@groupRunProblemPace": {
+    "description": "Group run posted without a club (#1623): web groupRun.problemPace"
+  },
+  "groupRunErrorDisabled": "Posting group runs isn't open yet.",
+  "@groupRunErrorDisabled": {
+    "description": "Group run posted without a club (#1623): web groupRun.errorDisabled"
+  },
+  "groupRunDisabledBody": "Find a club near you in the meantime.",
+  "@groupRunDisabledBody": {
+    "description": "Group run posted without a club (#1623): web groupRun.disabledBody"
+  },
+  "groupRunErrorAck": "Confirm the meeting point is a public place, not a home.",
+  "@groupRunErrorAck": {
+    "description": "Group run posted without a club (#1623): web groupRun.errorAck"
+  },
+  "groupRunErrorLimit": "You already have {n, plural, one{{n} posted run} other{{n} posted runs}}, the most at a time. Delete one to post another.",
+  "@groupRunErrorLimit": {
+    "description": "Group run posted without a club (#1623): web groupRun.errorLimit",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "groupRunErrorStaysPublic": "A posted group run stays public.",
+  "@groupRunErrorStaysPublic": {
+    "description": "Group run posted without a club (#1623): web groupRun.errorStaysPublic"
+  },
+  "groupRunErrorPlaceRequired": "A posted group run needs its meeting point.",
+  "@groupRunErrorPlaceRequired": {
+    "description": "Group run posted without a club (#1623): web groupRun.errorPlaceRequired"
+  },
+  "groupRunErrorDisplayName": "Set a display name in Settings first. It is shown as the host of the run.",
+  "@groupRunErrorDisplayName": {
+    "description": "Group run posted without a club (#1623): web groupRun.errorDisplayName"
+  },
+  "groupRunErrorInvalid": "Something in the form isn't valid. Check each field and try again.",
+  "@groupRunErrorInvalid": {
+    "description": "Group run posted without a club (#1623): web groupRun.errorInvalid"
+  },
+  "groupRunPostFailed": "Couldn't post the run.",
+  "@groupRunPostFailed": {
+    "description": "Group run posted without a club (#1623): web groupRun.postFailed"
+  },
+  "groupRunSaveFailed": "Couldn't save the run.",
+  "@groupRunSaveFailed": {
+    "description": "Group run posted without a club (#1623): web groupRun.saveFailed"
+  },
+  "groupRunPostedByRunner": "Posted by a runner, not a club",
+  "@groupRunPostedByRunner": {
+    "description": "Group run posted without a club (#1623): web groupRun.postedByRunner"
+  },
+  "groupRunMeetPublicNote": "The host made this meeting point public",
+  "@groupRunMeetPublicNote": {
+    "description": "Group run posted without a club (#1623): web groupRun.meetPublicNote"
+  },
+  "groupRunDetailsLabel": "When and how far",
+  "@groupRunDetailsLabel": {
+    "description": "Group run posted without a club (#1623): web groupRun.detailsLabel"
+  },
+  "groupRunEnded": "This run has no dates left.",
+  "@groupRunEnded": {
+    "description": "Group run posted without a club (#1623): web groupRun.ended"
+  },
+  "groupRunRsvpHeading": "Who is going",
+  "@groupRunRsvpHeading": {
+    "description": "Group run posted without a club (#1623): web groupRun.rsvpHeading"
+  },
+  "groupRunGoingCount": "{n, plural, one{{n} going} other{{n} going}}",
+  "@groupRunGoingCount": {
+    "description": "Group run posted without a club (#1623): web groupRun.goingCount",
+    "placeholders": {
+      "n": {
+        "type": "int"
+      }
+    }
+  },
+  "groupRunImGoing": "I'm going",
+  "@groupRunImGoing": {
+    "description": "Group run posted without a club (#1623): web groupRun.imGoing"
+  },
+  "groupRunSignInToGo": "Sign in to say you're going",
+  "@groupRunSignInToGo": {
+    "description": "Group run posted without a club (#1623): web groupRun.signInToGo"
+  },
+  "groupRunEdit": "Edit run",
+  "@groupRunEdit": {
+    "description": "Group run posted without a club (#1623): web groupRun.edit"
+  },
+  "groupRunDelete": "Delete run",
+  "@groupRunDelete": {
+    "description": "Group run posted without a club (#1623): web groupRun.delete"
+  },
+  "groupRunDeleteTitle": "Delete this run?",
+  "@groupRunDeleteTitle": {
+    "description": "Group run posted without a club (#1623): web groupRun.deleteTitle"
+  },
+  "groupRunDeleteBody": "“{title}” and everyone's RSVPs are removed for good. This can't be undone.",
+  "@groupRunDeleteBody": {
+    "description": "Group run posted without a club (#1623): web groupRun.deleteBody",
+    "placeholders": {
+      "title": {
+        "type": "String"
+      }
+    }
+  },
+  "groupRunDeleted": "Run deleted.",
+  "@groupRunDeleted": {
+    "description": "Group run posted without a club (#1623): web groupRun.deleted"
+  },
+  "groupRunDeleteFailed": "Couldn't delete the run.",
+  "@groupRunDeleteFailed": {
+    "description": "Group run posted without a club (#1623): web groupRun.deleteFailed"
+  },
+  "groupRunSaved": "Run updated.",
+  "@groupRunSaved": {
+    "description": "Group run posted without a club (#1623): web groupRun.saved"
+  },
+  "groupRunBackHome": "Go to Home",
+  "@groupRunBackHome": {
+    "description": "Group run posted without a club (#1623): web groupRun.backHome"
+  },
+  "groupRunClubsNudge": "Leading a run that isn't a club?",
+  "@groupRunClubsNudge": {
+    "description": "Group run posted without a club (#1623): web groupRun.clubsNudge"
+  },
+  "groupRunPinTapHint": "Tap the map where runners meet to drop the pin. Tap somewhere else to move it.",
+  "@groupRunPinTapHint": {
+    "description": "Group run pin picker (#1623, mobile): how to drop and move the meeting point pin; the phone moves it by tapping again, not by dragging"
+  },
+  "groupRunUsePin": "Use this pin",
+  "@groupRunUsePin": {
+    "description": "Group run pin picker (#1623, mobile): the button that hands the dropped pin back to the form"
+  },
+  "groupRunPinSet": "Pin dropped on the map",
+  "@groupRunPinSet": {
+    "description": "Group run form (#1623, mobile): the meeting point row once a pin is dropped"
+  },
+  "clubLogoAdd": "Add logo",
+  "@clubLogoAdd": {
+    "description": "Club detail hero button for an owner or admin to upload a club logo when none is set"
+  },
+  "clubLogoChange": "Change logo",
+  "@clubLogoChange": {
+    "description": "Club detail hero button for an owner or admin to replace the club logo"
+  },
+  "clubLogoRemove": "Remove logo",
+  "@clubLogoRemove": {
+    "description": "Club detail hero button for an owner or admin to delete the club logo"
+  },
+  "clubLogoCropTitle": "Adjust club logo",
+  "@clubLogoCropTitle": {
+    "description": "Title of the crop screen when picking a club logo"
+  },
+  "clubLogoSaved": "Club logo updated.",
+  "@clubLogoSaved": {
+    "description": "Banner shown after a club logo uploads"
+  },
+  "clubLogoRemoved": "Club logo removed.",
+  "@clubLogoRemoved": {
+    "description": "Banner shown after a club logo is removed"
+  },
+  "clubLogoFailed": "Couldn't update the club logo: {error}",
+  "@clubLogoFailed": {
+    "description": "Banner shown when a club logo upload or removal fails",
+    "placeholders": {
+      "error": {
+        "type": "Object"
+      }
+    }
+  },
+  "clubLogoRemoveTitle": "Remove club logo?",
+  "@clubLogoRemoveTitle": {
+    "description": "Title of the confirmation before deleting a club logo"
+  },
+  "clubLogoRemoveConfirm": "The club will show its initial until you upload a new logo.",
+  "@clubLogoRemoveConfirm": {
+    "description": "Body of the confirmation before deleting a club logo"
   }
 }

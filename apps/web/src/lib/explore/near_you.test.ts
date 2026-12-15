@@ -141,6 +141,17 @@ test('nearYouMetaParts: each kind lists its parts in reading order', () => {
 			{ type: 'away', metres: 3200 },
 		],
 	);
+	// A posted group run names its host, not a club (decisions § 2982).
+	assert.deepEqual(
+		nearYouMetaParts(
+			row('event', 'e2', 900, { club_name: 'Sam', host_run: true, timezone: 'America/New_York' }, '2026-12-19T13:00:00Z'),
+		),
+		[
+			{ type: 'hosted_by', name: 'Sam' },
+			{ type: 'starts', at: '2026-12-19T13:00:00Z', timeZone: 'America/New_York' },
+			{ type: 'away', metres: 900 },
+		],
+	);
 	assert.deepEqual(nearYouMetaParts(row('club', 'c1', 4000, { member_count: 42 })), [
 		{ type: 'kind', kind: 'club' },
 		{ type: 'members', count: 42 },
@@ -179,6 +190,10 @@ test('nearYouMetaParts: a part the row has no value for is left out', () => {
 
 test('nearYouHref: each kind opens its existing page', () => {
 	assert.equal(nearYouHref(row('event', 'e1', 1, { club_slug: 'riverside' })), '/clubs/riverside/events/e1');
+	// A posted group run opens its own page, never its hidden host club.
+	assert.equal(nearYouHref(row('event', 'e2', 1, { club_slug: 'host-0123456789ab', host_run: true })), '/events/e2');
+	assert.equal(nearYouHref(row('event', 'e3', 1, { host_run: true })), '/events/e3');
+	assert.equal(nearYouHref(row('event', 'e4', 1)), '/explore');
 	assert.equal(nearYouHref(row('club', 'c1', 1, { slug: 'riverside' })), '/clubs/riverside');
 	assert.equal(nearYouHref(row('race', 'r1', 1)), '/races/r1');
 	assert.equal(

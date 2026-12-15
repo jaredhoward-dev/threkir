@@ -53,6 +53,7 @@
 		startIsoFor,
 		startIsoIfMoved
 	} from '#lib/social/event_start_fields.ts';
+	import { paceSecPerKmHundredths, paceSecPerUnit } from '#lib/format/pace_format.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
@@ -88,7 +89,8 @@
 	let { clubId, clubName, clubIsPublic = true, existing, oncreated, onsaved, oncancel }: Props = $props();
 	// Snapshot the display unit once so the prefill (distance / pace) is derived
 	// off a stable value rather than the reactive metresPerUnit before it settles.
-	const initMetresPerUnit = getUnit() === 'mi' ? METRES_PER_MILE : 1000;
+	const initUnit: 'km' | 'mi' = getUnit() === 'mi' ? 'mi' : 'km';
+	const initMetresPerUnit = initUnit === 'mi' ? METRES_PER_MILE : 1000;
 	// Show the members-only toggle unless the club is explicitly private (a
 	// private club's events are already members-only; null/legacy → treat as
 	// public, matching the clubs.is_public default).
@@ -292,7 +294,7 @@
 	// the user's unit, so convert back through the snapshotted unit factor.
 	function initPaceSecPerUnit(paceSecPerKm: number | null | undefined): number | null {
 		if (paceSecPerKm == null) return null;
-		return Math.round(paceSecPerKm * (initMetresPerUnit / 1000));
+		return Math.round(paceSecPerUnit(paceSecPerKm, initUnit));
 	}
 	function initPaceMin(paceSecPerKm: number | null | undefined): number | null {
 		const perUnit = initPaceSecPerUnit(paceSecPerKm);
@@ -610,16 +612,12 @@
 		error = null;
 		try {
 			const startsAt = startIsoFor({ date, time }, startZone);
-			// Pace input is per the user's unit; the DB stores
-			// `pace_target_sec` as seconds per kilometre (the schema
-			// is unit-agnostic — pace_target_sec is always per-km).
-			// Convert mi-mode input back to per-km before saving.
-			const paceSecPerUnit =
-				paceMin != null ? paceMin * 60 + (paceSec ?? 0) : null;
+			// Pace input is per the user's unit; `pace_target_sec` is
+			// seconds per km to the hundredth, so a pace typed per mile
+			// reads back as typed (decisions § 2991).
+			const typedPace = paceMin != null ? paceMin * 60 + (paceSec ?? 0) : null;
 			const paceSecPerKm =
-				paceSecPerUnit != null
-					? Math.round(paceSecPerUnit * (1000 / metresPerUnit))
-					: null;
+				typedPace != null ? paceSecPerKmHundredths(typedPace, getUnit() === 'mi' ? 'mi' : 'km') : null;
 			const athletic = isAthleticCategory(category);
 			if (existing) {
 				const movedStart = startIsoIfMoved(existing.starts_at, { date, time }, startZone);

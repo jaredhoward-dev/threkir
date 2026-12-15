@@ -739,6 +739,7 @@ export type Database = {
           is_public: boolean | null
           is_verified: boolean
           join_policy: string
+          kind: string
           location_label: string | null
           location_point: unknown
           member_count: number
@@ -763,6 +764,7 @@ export type Database = {
           is_public?: boolean | null
           is_verified?: boolean
           join_policy?: string
+          kind?: string
           location_label?: string | null
           location_point?: unknown
           member_count?: number
@@ -787,6 +789,7 @@ export type Database = {
           is_public?: boolean | null
           is_verified?: boolean
           join_policy?: string
+          kind?: string
           location_label?: string | null
           location_point?: unknown
           member_count?: number
@@ -4423,6 +4426,7 @@ export type Database = {
       }
       plan_weeks: {
         Row: {
+          advice: string | null
           id: string
           notes: string | null
           phase: Database["public"]["Enums"]["plan_phase"]
@@ -4431,6 +4435,7 @@ export type Database = {
           week_index: number
         }
         Insert: {
+          advice?: string | null
           id?: string
           notes?: string | null
           phase?: Database["public"]["Enums"]["plan_phase"]
@@ -4439,6 +4444,7 @@ export type Database = {
           week_index: number
         }
         Update: {
+          advice?: string | null
           id?: string
           notes?: string | null
           phase?: Database["public"]["Enums"]["plan_phase"]
@@ -7784,6 +7790,10 @@ export type Database = {
         Args: { p_report_id: string }
         Returns: string
       }
+      admin_hide_target: {
+        Args: { p_target_id: string; p_target_kind: string }
+        Returns: boolean
+      }
       admin_home_coach_engagement_weeks: {
         Args: never
         Returns: {
@@ -8283,6 +8293,7 @@ export type Database = {
         Returns: string
       }
       clone_session_template: { Args: { template_id: string }; Returns: string }
+      club_logo_orphan_paths: { Args: { p_limit?: number }; Returns: string[] }
       club_verification_audit_log: {
         Args: { p_club_id: string }
         Returns: {
@@ -8331,6 +8342,7 @@ export type Database = {
           token: string
         }[]
       }
+      clubless_group_runs_enabled: { Args: never; Returns: boolean }
       clubs_in_bbox: {
         Args: {
           p_limit?: number
@@ -8577,6 +8589,7 @@ export type Database = {
         }
         Returns: undefined
       }
+      enqueue_club_logo_orphan_sweep: { Args: never; Returns: undefined }
       enqueue_course_line_surveys: { Args: never; Returns: number }
       enqueue_data_export: {
         Args: { p_format: string; p_user_id: string }
@@ -9379,6 +9392,13 @@ export type Database = {
           title: string
         }[]
       }
+      my_course_bests: {
+        Args: { p_segment_ids: string[] }
+        Returns: {
+          best_seconds: number
+          global_segment_id: string
+        }[]
+      }
       my_discoverable_area: { Args: never; Returns: string }
       my_organiser_disputes: {
         Args: never
@@ -9554,6 +9574,13 @@ export type Database = {
         Args: { p: Database["public"]["Tables"]["parks"]["Row"] }
         Returns: number
       }
+      park_ticks: {
+        Args: never
+        Returns: {
+          done_at: string
+          park_id: string
+        }[]
+      }
       personal_records: {
         Args: never
         Returns: {
@@ -9596,6 +9623,22 @@ export type Database = {
           p_listing_id: string
           p_message: string
           p_route_id: string
+        }
+        Returns: string
+      }
+      post_group_run: {
+        Args: {
+          p_cadence: string
+          p_distance_m?: number
+          p_meet_label: string
+          p_meet_lat: number
+          p_meet_lng: number
+          p_pace_target_sec?: number
+          p_public_place_ack: boolean
+          p_start_time: string
+          p_timezone: string
+          p_title: string
+          p_weekday: string
         }
         Returns: string
       }
@@ -9654,6 +9697,7 @@ export type Database = {
           club_name: string
           club_slug: string
           duration_min: number
+          host_run: boolean
           id: string
           lat: number
           lng: number
@@ -10247,6 +10291,7 @@ export type Database = {
           is_public: boolean | null
           is_verified: boolean
           join_policy: string
+          kind: string
           location_label: string | null
           location_point: unknown
           member_count: number
@@ -10303,6 +10348,7 @@ export type Database = {
           discipline: string
           distance_m: number
           duration_min: number
+          host_run: boolean
           id: string
           price_cents: number
           recurrence_byday: string[]

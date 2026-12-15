@@ -1,12 +1,14 @@
 {
   "feature_flags": {
+    "club_logo_orphan_sweep": { "enabled": false },
     "health_backlog_purge": { "enabled": false },
     "park_course_attestation": { "enabled": false },
     "park_course_signal_quality_review": { "enabled": false },
     "park_course_attempt_closures": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/pull/1456" },
     "park_course_records_verified": { "enabled": false },
     "park_course_line_survey": { "enabled": false },
-    "saved_place": { "enabled": false }
+    "saved_place": { "enabled": false },
+    "clubless_group_runs": { "enabled": false }
   },
   "function_env": {},
   "web_env": {},

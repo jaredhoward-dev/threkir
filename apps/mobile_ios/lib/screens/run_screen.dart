@@ -45,6 +45,7 @@ import '../ble_readiness_labels.dart';
 import '../ble_treadmill.dart';
 import '../course_timing_note.dart';
 import '../dev_auto_login.dart' show isLocalSupabaseUrl;
+import '../glance_courses.dart' show GlanceCourseSource;
 import '../gnss_location_bridge.dart';
 import '../embedded_bests.dart';
 import '../goal_time.dart';
@@ -295,6 +296,22 @@ FollowedCourse? followedCourseOf(cm.ParkCourseListing listing) {
     laps: course.laps,
     courseId: course.id,
   );
+}
+
+/// Reads [routeId]'s park course as the Run page holds it: from [lookup]
+/// when the page was given one, else the course row [fetchListing] returns,
+/// assembled by [followedCourseOf]. Null when the route is no course's, the
+/// course cannot be timed live, or there is nothing to read with. A failed
+/// read throws, for the caller's own L4 catch.
+Future<FollowedCourse?> readFollowedCourse(
+  String routeId, {
+  Future<FollowedCourse?> Function(String routeId)? lookup,
+  Future<cm.ParkCourseListing?> Function(String routeId)? fetchListing,
+}) async {
+  if (lookup != null) return lookup(routeId);
+  if (fetchListing == null) return null;
+  final listing = await fetchListing(routeId);
+  return listing == null ? null : followedCourseOf(listing);
 }
 
 /// Main run recording screen with GPS tracking, live stats, sync, audio cues,
@@ -1441,14 +1458,16 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         : null;
   }
 
-  Future<FollowedCourse?> _readCourseForRoute(String routeId) async {
-    final lookup = widget.liveCourseLookup;
-    if (lookup != null) return lookup(routeId);
-    final api = widget.apiClient;
-    if (api == null) return null;
-    final listing = await api.fetchParkCourseForRoute(routeId);
-    return listing == null ? null : followedCourseOf(listing);
-  }
+  Future<FollowedCourse?> _readCourseForRoute(String routeId) =>
+      readFollowedCourse(routeId,
+          lookup: widget.liveCourseLookup,
+          fetchListing: widget.apiClient?.fetchParkCourseForRoute);
+
+  /// The park courses near the runner for the Look around map (issue
+  /// #1630); none without a backend.
+  late final GlanceCourseSource? _glanceCourses = widget.apiClient == null
+      ? null
+      : GlanceCourseSource.api(widget.apiClient!, widget.preferences);
 
   /// The stored walk to the followed course's start line, for the map. A
   /// course the run adopted without following its route has none: the runner
@@ -6118,6 +6137,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       offlinePackRouteId: _selectedRoute?.id,
                       courseBoxes: _courseBoxes,
                       courseWalkIn: _courseWalkIn,
+                      glanceCourses: _glanceCourses,
                       bottomPadding: 8 + startArea,
                     ),
                   ),
@@ -6271,6 +6291,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     if (!hasUtilityColumn) _utilityColumnHeight = 0;
     if (isCountdown) _topOverlayBottom = 0;
     final stackLift = hasUtilityColumn ? _utilityColumnHeight : 0.0;
+    // The shell leaves the status bar over the map, so it is the top overlay
+    // when the band draws nothing.
+    final mapTop = math.max(
+        _topOverlayBottom, MediaQuery.paddingOf(context).top);
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
@@ -6306,7 +6330,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               // discard the start.
               controlStack: !isCountdown,
               controlStackLift: stackLift,
-              controlStackTop: _topOverlayBottom,
+              controlStackTop: mapTop,
             ),
           ),
         ),
@@ -6624,11 +6648,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // Top banner is rendered via the Overlay-based `showTopBanner`
         // helper (lib/widgets/top_banner.dart) — no inline pill needed
         // in the recording Stack.
+        // Bounded so a short page (a phone in landscape) keeps one row of
+        // the map's controls above the panel; the stats scroll instead.
         Positioned(
           left: 0,
           right: 0,
           bottom: 0,
-          child: _LaidOutSizeReporter(
+          top: LiveRunMap.controlStackRoom(
+              MediaQuery.paddingOf(context).top),
+          child: Align(
+            alignment: Alignment.bottomCenter,
+            child: _LaidOutSizeReporter(
             onSize: _onStatsOverlaySized,
             child: CollapsiblePanel(
               // The collapsed bar only shows elapsed time; listen to the
@@ -6689,6 +6719,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 ),
               ),
             ),
+          ),
           ),
         ),
         ],
@@ -7186,6 +7217,13 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
+          // When the panel is bounded the stats scroll and the controls stay.
+          Flexible(
+            child: SingleChildScrollView(
+              key: const Key('liveStatsScroll'),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
           _clock(context, theme, l10n),
           const SizedBox(height: _gap),
           // semantics-children: the stat values on the page stay readable under the pager
@@ -7219,6 +7257,10 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
                   ),
                   const SizedBox(height: _tightGap),
                   ExcludeSemantics(child: _dots(theme, page, pages.length)),
+                ],
+              ),
+            ),
+          ),
                 ],
               ),
             ),

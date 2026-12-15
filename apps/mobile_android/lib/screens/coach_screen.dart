@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
@@ -1322,11 +1323,12 @@ class _CoachScreenState extends State<CoachScreen> {
               rowHeight: 72,
               hasLeading: false,
             ),
-      // What the Coach reads and what is left today sit on the composer they
-      // shape, so nothing but the bar stands above the messages
-      // (decisions § 2726). The allowance in the header fell under its
-      // height cap on a 360 x 800 phone, scrolling the exhausted banner and
-      // its See Pro link out of sight (issue #1374 finding 11).
+      // What the Coach reads sits above the composer and what is left today
+      // under it, as on web, so nothing but the bar stands above the
+      // messages (decisions § 2726, § 2996). The allowance is outside the
+      // context row's height cap: in the header that cap scrolled the
+      // exhausted banner and its See Pro link out of sight on a 360 x 800
+      // phone (issue #1374 finding 11).
       footer: _viewingArchiveAt == null
           ? Column(
               mainAxisSize: MainAxisSize.min,
@@ -1334,6 +1336,14 @@ class _CoachScreenState extends State<CoachScreen> {
               children: [
                 ?contextRow,
                 _buildComposer(theme, l10n, cs),
+                if (_remaining <= 3)
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: _buildUsage(theme, l10n, cs),
+                    ),
+                  ),
               ],
             )
           : null,
@@ -1563,9 +1573,8 @@ class _CoachScreenState extends State<CoachScreen> {
     );
   }
 
-  /// The chips above the composer: the plan and runs window the Coach reads,
-  /// the settings it reads, and what is left of today's allowance. Null while
-  /// there is nothing to show.
+  /// The chips above the composer: the plan and runs window the Coach reads
+  /// and the settings it reads. Null while there is nothing to show.
   Widget? _buildContextRow(ThemeData theme, AppLocalizations l10n) {
     final c = _ctx;
     final cs = theme.colorScheme;
@@ -1602,7 +1611,6 @@ class _CoachScreenState extends State<CoachScreen> {
               icon: Icons.calendar_month, label: planLabel, muted: true));
       if (c != null) _addContextChips(items, theme, l10n, c);
     }
-    if (_remaining <= 3) items.add(_buildUsage(theme, l10n, cs));
     if (items.isEmpty) return null;
     // Wrapped, not scrolled sideways: a horizontal scroller clipped the runs
     // window at the right edge on a 360 dp phone, with nothing saying more
@@ -1612,11 +1620,21 @@ class _CoachScreenState extends State<CoachScreen> {
     // off the bottom.
     final room = MediaQuery.sizeOf(context).height -
         MediaQuery.viewInsetsOf(context).bottom;
+    // The allowance under the composer (§ 2996) comes out of the same
+    // quarter, so the footer stands no taller than when it ended this row.
+    final usageStyle = theme.textTheme.bodySmall;
+    final usageHeight = _remaining <= 3
+        ? MediaQuery.textScalerOf(context).scale(usageStyle?.fontSize ?? 12) *
+                (usageStyle?.height ?? 1.4) +
+            6 * 2 +
+            8
+        : 0.0;
     return Padding(
       key: const Key('coach-context-strip'),
       padding: const EdgeInsets.fromLTRB(12, 4, 12, 0),
       child: ConstrainedBox(
-        constraints: BoxConstraints(maxHeight: room * 0.25),
+        constraints: BoxConstraints(
+            maxHeight: math.max(0, room * 0.25 - usageHeight)),
         child: Scrollbar(
           controller: _contextRowScroll,
           thumbVisibility: true,
@@ -1837,7 +1855,7 @@ class _CoachScreenState extends State<CoachScreen> {
     );
   }
 
-  /// Today's allowance, last in the context row.
+  /// Today's allowance, under the composer.
   Widget _buildUsage(ThemeData theme, AppLocalizations l10n, ColorScheme cs) {
     final upsell = _limitReached && _tier != 'pro';
     final String text;

@@ -8,6 +8,8 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../catalogue_browse.dart' show fold;
+import '../event_nav.dart';
+import '../group_run.dart' show eventPath;
 import '../l10n/gen/app_localizations.dart';
 import '../fab_clearance.dart';
 import '../local_route_store.dart';
@@ -22,6 +24,7 @@ import '../widgets/top_banner.dart';
 import '../widgets/verified_badge.dart';
 import 'club_detail_screen.dart';
 import 'club_invite_screen.dart';
+import 'group_run_form_screen.dart';
 import 'help_screen.dart';
 import '../screen_names.dart';
 
@@ -84,11 +87,18 @@ class _ClubsScreenState extends State<ClubsScreen> {
   /// section is never built and Strava is never asked.
   StravaClubsController? _strava;
 
+  /// "Post a group run" shows only while posting is open (decisions § 2982);
+  /// a failed read keeps it hidden.
+  bool _canPostRun = false;
+
   @override
   void initState() {
     super.initState();
     widget.social.addListener(_onChange);
     _load();
+    widget.social.fetchClublessGroupRunsEnabled().then((on) {
+      if (mounted && on) setState(() => _canPostRun = true);
+    });
     final api = widget.apiClient;
     if (api != null && widget.stravaConfigured()) {
       _strava = StravaClubsController(api)..load();
@@ -191,6 +201,13 @@ class _ClubsScreenState extends State<ClubsScreen> {
       initialLocation: setup.location,
       stravaClubId: setup.stravaClubId,
     );
+  }
+
+  Future<void> _postGroupRun() async {
+    final id = await showGroupRunForm(context, social: widget.social);
+    if (id == null || !mounted) return;
+    await openEventPath(context, eventPath(id, hostRun: true),
+        social: widget.social, api: widget.apiClient);
   }
 
   Future<void> _openClub(String slug) async {
@@ -382,6 +399,16 @@ class _ClubsScreenState extends State<ClubsScreen> {
         icon: Icons.add,
         onPressed: _createClub,
       ),
+      menu: [
+        if (_canPostRun)
+          HubMenuItem(
+            itemKey: const ValueKey('clubs-post-group-run'),
+            label: l10n.groupRunPostCta,
+            description: l10n.groupRunClubsNudge,
+            icon: Icons.directions_run,
+            onSelected: _postGroupRun,
+          ),
+      ],
       onRefresh: _load,
       body: _buildList(l10n, _tab == 0 ? _browse : _mineShown),
     );
@@ -402,7 +429,8 @@ class _ClubTile extends StatelessWidget {
       dense: true,
       onTap: onTap,
       chevron: true,
-      leading: IdentityAvatar(seed: c.id, name: c.name, size: 44),
+      leading: IdentityAvatar(
+          seed: c.id, name: c.name, size: 44, imageUrl: c.avatarUrl),
       title: c.name,
       // The order stays name, verified, private for a screen reader.
       badge: c.isVerified || !(c.isPublic ?? true)

@@ -4,12 +4,12 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import { onMount, tick } from 'svelte';
-	import { goto } from '$app/navigation';
+	import { goto, snapshot } from '$app/navigation';
 	import { page } from '$app/state';
 	import {
 		fetchAllParkCourses,
-		fetchParkCollectionTicks,
 		fetchParkCourseRecords,
+		fetchParkTicks,
 		fetchParks,
 		fetchRaceCourseReviewQueue,
 		searchRaceListings,
@@ -37,9 +37,11 @@
 	import { formatDuration } from '#lib/format/time.ts';
 	import { fmtCompactDistance } from '#lib/format/units.svelte.ts';
 	import {
+		COURSES_PAGE_SIZE,
 		COURSE_DISTANCE_BANDS,
 		NO_COURSE_FILTERS,
 		anyTimeSearchHits,
+		anyTimeWindow,
 		courseFilterCount,
 		courseMatchesFilters,
 		orderAnyTimeCourses,
@@ -306,9 +308,9 @@
 		await auth.ready();
 		if (!auth.loggedIn) return;
 		try {
-			tickedParks = tickedParkIds(await fetchParkCollectionTicks());
+			tickedParks = tickedParkIds(await fetchParkTicks());
 		} catch (e) {
-			console.error('park collection ticks read failed', e);
+			console.error('park ticks read failed', e);
 		}
 	}
 
@@ -391,9 +393,55 @@
 		),
 	);
 
-	const anyTimeLimit = $derived(anyTimeCourseLimit(show) ?? undefined);
-	const anyTimeParks = $derived(allParks.slice(0, anyTimeLimit));
-	const orderedCourses = $derived(allHitCourses.slice(0, anyTimeLimit));
+	// All keeps a short preview; the Courses view pages its whole list by 20
+	// with a Load more footer (issue #1628). The count revealed belongs to the
+	// search and filters it was revealed under: changing either starts again
+	// at the first page, and the snapshot below brings it back with the list.
+	const pagingKey = $derived(JSON.stringify([courseTerms, courseFilters]));
+	let revealed = $state({ key: '', count: COURSES_PAGE_SIZE });
+	$effect(() => {
+		if (revealed.key !== pagingKey) revealed = { key: pagingKey, count: COURSES_PAGE_SIZE };
+	});
+	const courseWindow = $derived(
+		anyTimeWindow(
+			allParks.length,
+			allHitCourses.length,
+			revealed.key === pagingKey ? revealed.count : COURSES_PAGE_SIZE,
+		),
+	);
+	const anyTimePreview = $derived(anyTimeCourseLimit(show));
+	const anyTimeParks = $derived(allParks.slice(0, anyTimePreview ?? courseWindow.parks));
+	const orderedCourses = $derived(allHitCourses.slice(0, anyTimePreview ?? courseWindow.courses));
+	const moreCourses = $derived(anyTimePreview === null ? courseWindow.more : 0);
+
+	function seeAllCourses(e: MouseEvent) {
+		if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
+		e.preventDefault();
+		setShow('courses');
+		void tick().then(() => document.getElementById('races-any-time-heading')?.scrollIntoView({ block: 'start' }));
+	}
+
+	function loadMoreCourses() {
+		revealed = { key: pagingKey, count: courseWindow.parks + courseWindow.courses + COURSES_PAGE_SIZE };
+	}
+
+	// Opening a park and coming back keeps the parks revealed and the place in
+	// the list. The courses are read again on the way back, so the scroll
+	// waits for them rather than landing on a list still loading.
+	let restoreScrollY = $state<number | null>(null);
+	snapshot<{ revealed: { key: string; count: number }; scrollY: number }>({
+		capture: () => ({ revealed: { ...revealed }, scrollY: window.scrollY }),
+		restore: (s) => {
+			revealed = s.revealed;
+			if (s.scrollY > 0) restoreScrollY = s.scrollY;
+		},
+	});
+	$effect(() => {
+		if (coursesLoading || restoreScrollY === null) return;
+		const y = restoreScrollY;
+		restoreScrollY = null;
+		void tick().then(() => requestAnimationFrame(() => window.scrollTo(0, y)));
+	});
 	const anyTimeCount = $derived(anyTimeParks.length + orderedCourses.length);
 
 	// The way to the parks map, whenever there is a park to put on it: a cut
@@ -955,10 +1003,21 @@
 				<div class="section-title-row">
 					<h2 id="races-any-time-heading">{m('races.sectionAnyTime')}</h2>
 					{#if courses.length > 0 && !coursesLoading && !coursesFailed}
-						<a class="see-all" href={parksMapHref} aria-label={m('parks.mapLabel')} data-testid="races-any-time-map">
-							<span class="material-symbols" aria-hidden="true">map</span>
-							{m('races.anyTimeMap')}
-						</a>
+						<span class="section-links">
+							{#if show === 'all'}
+								<!-- The preview's way to the whole paged list (issue #1628). -->
+								<a
+									class="see-all"
+									href="?show=courses"
+									onclick={seeAllCourses}
+									data-testid="races-any-time-see-all"
+								>{m('races.anyTimeSeeAll')}</a>
+							{/if}
+							<a class="see-all" href={parksMapHref} aria-label={m('parks.mapLabel')} data-testid="races-any-time-map">
+								<span class="material-symbols" aria-hidden="true">map</span>
+								{m('races.anyTimeMap')}
+							</a>
+						</span>
 					{/if}
 				</div>
 				{#if show === 'courses'}
@@ -1103,6 +1162,16 @@
 						</li>
 					{/each}
 				</ul>
+				{/if}
+				{#if moreCourses > 0}
+					<div class="load-more-row">
+						<button
+							type="button"
+							class="btn btn-outline"
+							onclick={loadMoreCourses}
+							data-testid="races-any-time-load-more"
+						>{m('races.anyTimeLoadMore', { count: moreCourses })}</button>
+					</div>
 				{/if}
 			{/if}
 
@@ -1279,6 +1348,16 @@
 		align-items: center;
 		gap: 0.25rem;
 		font-weight: 600;
+	}
+	.section-links {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: var(--space-xs) var(--space-md);
+	}
+	.load-more-row {
+		display: flex;
+		justify-content: center;
+		padding: var(--space-md) 0 var(--space-lg);
 	}
 	.see-all .material-symbols {
 		font-size: 1.1rem;

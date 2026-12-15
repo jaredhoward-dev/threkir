@@ -20,7 +20,7 @@ ClubView _club({
   String joinPolicy = 'open',
 }) =>
     ClubView(
-      row: ClubRow(shadowHidden: false, 
+      row: ClubRow(kind: 'club', shadowHidden: false, 
         id: id,
         ownerId: 'owner-uuid',
         name: name,

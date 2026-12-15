@@ -12,16 +12,18 @@ import '../avatar_crop_image.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../screen_names.dart';
 
-/// Push the crop step for a picked profile photo. Resolves to the cropped,
-/// rotated, re-encoded JPEG, or null when the user backs out.
+/// Push the crop step for a picked profile photo or club logo. Resolves to
+/// the cropped, rotated, re-encoded JPEG, or null when the user backs out.
+/// [title] replaces the profile-photo title for another kind of picture.
 Future<Uint8List?> showAvatarCropScreen(
   BuildContext context,
-  Uint8List bytes,
-) => Navigator.of(context).push<Uint8List>(
+  Uint8List bytes, {
+  String? title,
+}) => Navigator.of(context).push<Uint8List>(
   MaterialPageRoute(
     settings: ScreenName.avatarCrop.settings,
     fullscreenDialog: true,
-    builder: (_) => AvatarCropScreen(bytes: bytes),
+    builder: (_) => AvatarCropScreen(bytes: bytes, title: title),
   ),
 );
 
@@ -39,9 +41,10 @@ Uint8List _encode(({img.Image image, CropState crop}) job) =>
 enum _Status { loading, ready, failed }
 
 class AvatarCropScreen extends StatefulWidget {
-  const AvatarCropScreen({super.key, required this.bytes});
+  const AvatarCropScreen({super.key, required this.bytes, this.title});
 
   final Uint8List bytes;
+  final String? title;
 
   @override
   State<AvatarCropScreen> createState() => _AvatarCropScreenState();
@@ -187,7 +190,7 @@ class _AvatarCropScreenState extends State<AvatarCropScreen> {
     return PopScope(
       canPop: !_encoding,
       child: EditorPage.fixed(
-        title: l10n.avatarCropTitle,
+        title: widget.title ?? l10n.avatarCropTitle,
         closeEnabled: !_encoding,
         placeholder: _status == _Status.failed
             ? Center(

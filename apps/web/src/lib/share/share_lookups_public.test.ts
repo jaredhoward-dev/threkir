@@ -54,6 +54,8 @@ test('club: the query excludes moderation-hidden clubs and matches on slug', asy
 	assert.equal(requests[0].pathname, '/rest/v1/clubs');
 	assert.equal(requests[0].searchParams.get('shadow_hidden'), 'eq.false');
 	assert.equal(requests[0].searchParams.get('slug'), 'eq.river-runners');
+	// A posted group run's host club never unfurls as a club.
+	assert.equal(requests[0].searchParams.get('kind'), 'eq.club');
 });
 
 test('club: a private club that slips past RLS is still not shown', async () => {
@@ -121,7 +123,24 @@ test("event: a public club's event carries the club's name, slug and location", 
 	assert.equal(event?.club_name, 'River Runners');
 	assert.equal(event?.club_slug, 'river-runners');
 	assert.equal(event?.club_location, 'Leeds');
+	assert.equal(event?.host_run, false);
 	assert.equal(requests[0].searchParams.get('id'), `eq.${ID}`);
+});
+
+test("event: a posted group run is marked, so its page links the run and not its host club", async () => {
+	stubPostgrest({
+		'/rest/v1/events': {
+			body: [
+				{
+					...EVENT_ROW,
+					clubs: { name: 'Sam', slug: 'host-0123456789ab', location_label: 'Park gates', is_public: true, shadow_hidden: false, kind: 'host' },
+				},
+			],
+		},
+	});
+	const { event } = await lookupSharedEvent(ID, CONFIG);
+	assert.equal(event?.host_run, true);
+	assert.equal(event?.club_name, 'Sam');
 });
 
 test('event, badge, race: a malformed id is a quiet not-found that never reaches PostgREST', async () => {

@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
-import { insertRun, deleteRun } from '../fixtures/simulate';
+import { insertRun, deleteRun, scoreRunOnServer } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
 
@@ -10,9 +10,8 @@ import { readRows } from '../fixtures/db-read';
  * free-standing catalogue layer that matches a run END-TO-END against its
  * OWN geometry, with NO linked route. This is the seam that fixes the
  * chicken-and-egg gap for imported runs (route_id null never matched any
- * route-slice segment): a Strava-migrant's route-less run now backfills
- * catalogue efforts on its own detail page and lands on a public
- * per-segment leaderboard.
+ * route-slice segment): a Strava-migrant's route-less run is scored by
+ * the server and lands on a public per-segment leaderboard.
  *
  *   1. A curator-grade catalogue segment is planted directly (service
  *      role) — a straight 800 m line in rural Victoria, far from every
@@ -21,14 +20,15 @@ import { readRows } from '../fixtures/db-read';
  *      a constant 2.0 m/s, from just before its start line through its end
  *      line → a deterministic 400 s (6:40) effort. No effort
  *      exists yet; the track is the only input.
- *   3. USER_A opens /runs/[id]. The Segments section renders even though
- *      route_id is null; RunSegmentEfforts walks the track via
- *      computeGlobalSegmentEffortsForRun (owner-match guard holds),
- *      INSERTs the catalogue effort, then renders the "Famous segments"
- *      chip → segment name, #1 gold pill, 6:40, linking to /segments/[id].
+ *   3. The `segment-match` Edge Function scores the run as the job worker
+ *      calls it (decisions § 2987). USER_A opens /runs/[id]. The Segments
+ *      section renders even though route_id is null, with the "Famous
+ *      segments" chip → segment name, #1 gold pill, 6:40, linking to
+ *      /segments/[id].
  *   4. Following that link, /segments/[id] shows the catalogue detail
  *      (name + distance) and the block-guarded leaderboard: USER_A alone,
- *      rank 1 (crown glyph), 6:40, the .viewer highlight on their own row.
+ *      rank 1 (crown glyph), 6:40 marked verified (the server matched it),
+ *      the .viewer highlight on their own row.
  *   5. Backend cross-check: exactly one global_segment_efforts row,
  *      USER_A's, ~400 s.
  *
@@ -63,7 +63,7 @@ function buildTrack(opts: {
 test.describe('global segment catalogue journey', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('route-less run backfills a catalogue effort → chip links to the segment detail leaderboard', async ({
+	test('a route-less run scored on the server → chip links to the segment detail leaderboard', async ({
 		page
 	}) => {
 		const admin = getAdminClient();
@@ -130,7 +130,8 @@ test.describe('global segment catalogue journey', () => {
 				expect(pre.length).toBe(0);
 			});
 
-			await test.step('opening /runs/[id] backfills the catalogue effort and renders the chip', async () => {
+			await test.step('the server scores the run and /runs/[id] renders the chip', async () => {
+				await scoreRunOnServer(runId);
 				await page.goto(`/runs/${runId}`);
 
 				// The Segments section renders despite route_id being null.
@@ -176,7 +177,9 @@ test.describe('global segment catalogue journey', () => {
 				await expect(page.locator('.crown-banner')).toBeVisible();
 				await expect(rows.nth(0)).toHaveClass(/viewer/);
 				await expect(rows.nth(0).locator('.rank .crown-icon')).toBeVisible();
-				await expect(rows.nth(0).locator('.time')).toHaveText('6:40');
+				await expect(rows.nth(0).locator('.time')).toContainText('6:40');
+				// The server pass stamped it, on a live app run: the board says so.
+				await expect(rows.nth(0).getByTestId('board-verified')).toBeVisible();
 				await expect(rows.nth(0).locator('a.athlete')).toHaveAttribute(
 					'href',
 					`/u/${USER_A.id}`

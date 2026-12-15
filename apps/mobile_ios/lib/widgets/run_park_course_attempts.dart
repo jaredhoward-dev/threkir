@@ -150,7 +150,6 @@ class _RunParkCourseAttemptsState extends State<RunParkCourseAttempts> {
         read: _timesRead && _attemptsRead,
         scored: courseTimeTreatedAsScored(
           serverScored: _serverScored,
-          metadata: widget.metadata,
           endedAt: widget.endedAt,
           now: widget.now(),
         ),

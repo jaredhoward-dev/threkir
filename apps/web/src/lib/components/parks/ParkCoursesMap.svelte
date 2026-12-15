@@ -31,9 +31,8 @@
 	import { distinctStarts, overviewDrawOrder, tappedCourse, type LatLng } from '#lib/parks/course_map.ts';
 	import { boundsOf } from '#lib/parks/course_preview.ts';
 	import { LOCATE_ZOOM, locateReader } from '#lib/explore/map_browse.ts';
-	import { readerPlaceElement } from '#lib/routes/reader_place.ts';
-	import { FramedView } from '#lib/routes/map_whole_view.ts';
-	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
+	import { readerPlace, readerPlaceElement, type ReaderPlace } from '#lib/routes/reader_place.ts';
+	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
 
@@ -77,17 +76,18 @@
 	let map: maplibregl.Map | null = null;
 	let ready = false;
 	let stopResize: (() => void) | null = null;
-	const wholeViewName = () => m(selectedId ? 'parks.mapJumpWholeCourse' : 'parks.mapEveryCourse');
 	// Every course again, or the previewed one, in one tap once the reader has
-	// moved the map. It sits under the credit: the stack has the other top corner.
-	const wholeView = wholeViewControl('park-map-whole-view', wholeViewName, () => {
+	// moved the map: the stack's round button at its top (issue #1631 rule 3).
+	let away = $state(false);
+	const wholeViewName = $derived(m(selectedId ? 'parks.mapJumpWholeCourse' : 'parks.mapEveryCourse'));
+	function backToFrame() {
 		view.wentBack();
 		frame(true);
-	});
+	}
 	// Claimed once the reader drags or zooms; from then on the camera is theirs.
-	const view = new FramedView((away) => wholeView.show(away));
+	const view = new FramedView((moved) => (away = moved));
 	let endMarkers: maplibregl.Marker[] = [];
-	let placeMarker: maplibregl.Marker | null = null;
+	let placeMarker: ReaderPlace | null = null;
 	let locating = $state(false);
 	const reducedMotion =
 		typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -253,15 +253,11 @@
 			zoom: 1,
 			cooperativeGestures: touch,
 			locale: twoFingerHint ? { 'CooperativeGesturesHandler.MobileHelpText': twoFingerHint } : undefined,
-			// The credit goes on the top edge rather than MapLibre's default
-			// bottom-right: below 64rem a course's preview floats over the foot
-			// of the screen, and with the map scrolled to the top that sheet
-			// covers the map's lower part. MapTiler and OpenStreetMap both
+			// The credit stays in MapLibre's bottom-right corner, under the
+			// stack: the page keeps the map's foot clear of the floating course
+			// preview (issue #1631 rule 7), and MapTiler and OpenStreetMap both
 			// require the credit on screen (issue #1484).
-			attributionControl: false,
 		});
-		map.addControl(new maplibregl.AttributionControl(), 'top-left');
-		map.addControl(wholeView, 'top-left');
 		stopResize = watchMapResize(container, map);
 		lockNorthUp(map);
 		for (const kind of ['dragstart', 'zoomstart'] as const) {
@@ -295,17 +291,14 @@
 		}
 		if (!map) return;
 		const at: [number, number] = [found.at.lng, found.at.lat];
-		placeMarker ??= new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map);
-		placeMarker.setLngLat(at);
+		placeMarker ??= readerPlace(map, new maplibregl.Marker({ element: readerPlaceElement() }).setLngLat(at).addTo(map));
+		placeMarker.show({ ...found.at, accuracyM: found.accuracyM });
 		view.readerMoved();
 		map.easeTo({ center: at, zoom: Math.max(map.getZoom(), LOCATE_ZOOM), duration: reducedMotion ? 0 : 600 });
 	}
 
-	function zoomBy(delta: 1 | -1) {
-		if (!map) return;
-		view.readerMoved();
-		if (delta > 0) map.zoomIn();
-		else map.zoomOut();
+	function zoomBy(delta: 1 | -1, press: MouseEvent) {
+		if (map) zoomStep(map, delta, press);
 	}
 
 	$effect(() => {
@@ -351,7 +344,15 @@
 			data-testid={testid}
 			data-selected={selectedId ?? undefined}
 		></div>
-		<MapControlStack idPrefix={testid ?? 'park-courses'} edge="top" onzoom={zoomBy} onlocate={() => void showWhereIAm()} {locating} />
+		<MapControlStack
+			idPrefix={testid ?? 'park-courses'}
+			onzoom={zoomBy}
+			onlocate={() => void showWhereIAm()}
+			{locating}
+			onwhole={backToFrame}
+			wholeLabel={wholeViewName}
+			wholeShown={away}
+		/>
 	</div>
 {:else}
 	<!-- audit/cookie-consent: MapTiler logs the requester IP per tile fetch, so

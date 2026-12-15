@@ -1,22 +1,14 @@
 <script lang="ts">
 	import type * as GeoJSON from 'geojson';
-	import { onMount, onDestroy } from 'svelte';
-	import maplibregl from '#lib/routes/maplibre.ts';
-	import MapControlStack from '#lib/components/MapControlStack.svelte';
+	import type maplibregl from '#lib/routes/maplibre.ts';
+	import MapPointPicker from '#lib/components/MapPointPicker.svelte';
 	import { PUBLIC_MAPTILER_KEY as PUBLIC_MAPTILER_KEY_ENV } from '$app/env/public';
 	const PUBLIC_MAPTILER_KEY = PUBLIC_MAPTILER_KEY_ENV ?? '';
-	import {
-		basemapIsDarkFromEnv,
-		mapStyleUrlFromEnv as mapStyleUrl,
-	} from '#lib/routes/map-style.svelte.ts';
+	import { basemapIsDarkFromEnv } from '#lib/routes/map-style.svelte.ts';
 	import { mapZoneBoundary } from '#lib/routes/basemap_contrast.ts';
-	import { watchMapResize } from '#lib/routes/map_resize.ts';
-	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
 	import type { PrivacyZone } from '#lib/routes/privacy.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { aroundSlot } from '#lib/i18n/slot_parts.ts';
-	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 
 	interface Props {
 		oncreated: (zone: PrivacyZone) => void;
@@ -24,23 +16,14 @@
 	}
 	let { oncreated, oncancel }: Props = $props();
 
-	let mapEl = $state<HTMLDivElement>();
+	// The map, its consent gate, the pin and "where I am" are MapPointPicker's;
+	// this adds the zone's circle and radius.
 	let map: maplibregl.Map | null = null;
-	let marker: maplibregl.Marker | null = null;
-	let stopResizeWatch: (() => void) | null = null;
 
 	let lat = $state<number | null>(null);
 	let lng = $state<number | null>(null);
 	let radius = $state(250);
 	const radiusParts = $derived(aroundSlot((slot) => m('common.labelValue', { label: m('privacyZonePicker.radiusLabel'), value: slot })));
-	let geoBusy = $state(false);
-	let geoError = $state<string | null>(null);
-	// MapTiler logs the requester IP per tile fetch, so we never
-	// instantiate maplibregl before the user has accepted the cookie
-	// banner (audit/cookie-consent). Starts true only if consent is
-	// already on record this session; otherwise the "Load map" tap is
-	// the affirmative act under ePrivacy Art 5(3).
-	let mapConsented = $state(hasAcceptedConsent());
 
 	const prefersDark =
 		typeof window !== 'undefined' &&
@@ -52,63 +35,9 @@
 	// preference signal is set by the root layout on mount.
 	const darkBasemap = $derived(basemapIsDarkFromEnv(PUBLIC_MAPTILER_KEY, prefersDark));
 
-	onMount(() => {
-		if (mapConsented) initMap();
-	});
-
-	function loadMapNow() {
-		mapConsented = true;
-		// The map container only mounts once `mapConsented` flips, so
-		// wait one microtask for the DOM before initialising.
-		queueMicrotask(initMap);
-	}
-
-	function initMap() {
-		if (map || !mapEl) return;
-
-		map = new maplibregl.Map({
-			container: mapEl,
-			style: mapStyleUrl(PUBLIC_MAPTILER_KEY, prefersDark),
-			center: [-74.006, 40.7128],
-			zoom: 13,
-		});
-
-		stopResizeWatch = watchMapResize(mapEl, map);
-		lockNorthUp(map);
-
-		map.on('click', (e) => {
-			setMarker(e.lngLat.lat, e.lngLat.lng);
-		});
-
-		map.on('load', () => {
-			drawCircle();
-		});
-	}
-
-	onDestroy(() => {
-		stopResizeWatch?.();
-		map?.remove();
-		map = null;
-	});
-
-	function setMarker(nextLat: number, nextLng: number) {
-		lat = nextLat;
-		lng = nextLng;
-		if (!map) return;
-		if (!marker) {
-			marker = new maplibregl.Marker({ color: mapZoneBoundary(darkBasemap), draggable: true })
-				.setLngLat([nextLng, nextLat])
-				.addTo(map);
-			marker.on('dragend', () => {
-				const ll = marker!.getLngLat();
-				lat = ll.lat;
-				lng = ll.lng;
-				drawCircle();
-			});
-		} else {
-			marker.setLngLat([nextLng, nextLat]);
-		}
-		drawCircle();
+	function mapReady(next: maplibregl.Map) {
+		map = next;
+		next.on('load', drawCircle);
 	}
 
 	/// Render a translucent circle around the marker. Re-runs whenever
@@ -159,36 +88,12 @@
 	}
 
 	$effect(() => {
-		// Re-render when radius changes.
+		// Re-render when the centre or the radius changes.
+		lat;
+		lng;
 		radius;
 		drawCircle();
 	});
-
-	async function useCurrentLocation() {
-		if (!navigator.geolocation) {
-			geoError = m('privacyZonePicker.geoUnavailable');
-			return;
-		}
-		geoBusy = true;
-		geoError = null;
-		try {
-			const pos = await new Promise<GeolocationPosition>((resolve, reject) => {
-				navigator.geolocation.getCurrentPosition(resolve, reject, {
-					enableHighAccuracy: false,
-					timeout: 10000,
-				});
-			});
-			setMarker(pos.coords.latitude, pos.coords.longitude);
-			map?.flyTo({ center: [pos.coords.longitude, pos.coords.latitude], zoom: 15 });
-		} catch (e) {
-			geoError =
-				e instanceof GeolocationPositionError
-					? m('privacyZonePicker.geoDenied')
-					: m('privacyZonePicker.geoError', { error: errorCopy(e, m, 'privacyZonePicker.geoError') });
-		} finally {
-			geoBusy = false;
-		}
-	}
 
 	function save() {
 		if (lat == null || lng == null) return;
@@ -199,28 +104,7 @@
 <div class="picker">
 	<p class="hint">{m('privacyZonePicker.hint')}</p>
 
-	{#if mapConsented}
-		<div class="map-frame">
-			<div class="map" bind:this={mapEl}></div>
-			<MapControlStack idPrefix="privacy-zone" onzoom={(d) => (d > 0 ? map?.zoomIn() : map?.zoomOut())} onlocate={useCurrentLocation} locating={geoBusy} />
-		</div>
-	{:else}
-		<!--
-			audit/cookie-consent: MapTiler logs the requester IP per tile
-			fetch. Load the picker map only after the visitor opts in.
-		-->
-		<div class="map map-consent" data-testid="privacy-zone-consent">
-			<div class="map-consent-card">
-				<h3>{m('runMap.consentTitle')}</h3>
-				<p>
-					{m('runMap.consentPrefix')}<strong>MapTiler</strong>{m('runMap.consentMiddle')}<strong>{m('runMap.loadMap')}</strong>{m('runMap.consentBeforeLink')}<a href="/cookie-notice">{m('runMap.cookieNotice')}</a>{m('runMap.consentSuffix')}
-				</p>
-				<button type="button" class="btn btn-primary" onclick={loadMapNow}>
-					{m('runMap.loadMap')}
-				</button>
-			</div>
-		</div>
-	{/if}
+	<MapPointPicker bind:lat bind:lng idPrefix="privacy-zone" testid="privacy-zone-consent" onready={mapReady} />
 
 	<div class="controls">
 		<label class="radius">
@@ -235,10 +119,6 @@
 			/>
 		</label>
 	</div>
-
-	{#if geoError}
-		<p class="error">{geoError}</p>
-	{/if}
 
 	<div class="actions">
 		<button type="button" class="btn btn-outline" onclick={oncancel}>{m('privacyZonePicker.cancel')}</button>
@@ -261,49 +141,6 @@
 		font-size: 0.9rem;
 	}
 
-	.map-frame {
-		position: relative;
-	}
-
-	.map {
-		height: 22rem;
-		width: 100%;
-		border-radius: var(--radius-md);
-		overflow: hidden;
-		border: 1px solid var(--color-border);
-	}
-
-	.map-consent {
-		display: flex;
-		align-items: center;
-		justify-content: center;
-		background: var(--color-bg-secondary);
-		padding: var(--space-md);
-	}
-
-	.map-consent-card {
-		max-width: 28rem;
-		text-align: center;
-		padding: var(--space-lg) var(--space-xl);
-		background: var(--color-surface);
-		border: 1px solid var(--color-border);
-		border-radius: var(--radius-md);
-		box-shadow: var(--shadow-md);
-		color: var(--color-text);
-	}
-
-	.map-consent-card h3 {
-		margin: 0 0 var(--space-sm);
-		font-size: 1.05rem;
-	}
-
-	.map-consent-card p {
-		margin: 0 0 var(--space-md);
-		color: var(--color-text-secondary);
-		line-height: 1.5;
-		font-size: 0.9rem;
-	}
-
 	.controls {
 		display: flex;
 		flex-wrap: wrap;
@@ -321,12 +158,6 @@
 
 	.radius input {
 		width: 100%;
-	}
-
-	.error {
-		color: var(--color-danger-text);
-		font-size: 0.85rem;
-		margin: 0;
 	}
 
 	.actions {

@@ -8,6 +8,7 @@
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import MapBrowsePage from '#lib/components/MapBrowsePage.svelte';
 	import ListRow from '#lib/components/ListRow.svelte';
+	import UnverifiedTag from '#lib/components/UnverifiedTag.svelte';
 	import type { MapLayerOption } from '#lib/components/MapLayersSection.svelte';
 	import ParksMap, { type ParkPin } from '#lib/components/parks/ParksMap.svelte';
 	import {
@@ -19,7 +20,7 @@
 		fetchExploreNearest,
 		fetchGlobalSegmentSummaries,
 		fetchHeatmapPoints,
-		fetchParkCollectionTicks,
+		fetchParkTicks,
 		fetchParks,
 		fetchPublicEventsInBbox,
 		fetchUpcomingRacesInBbox,
@@ -196,11 +197,11 @@
 			fetchParks(),
 			fetchAllParkCourses(),
 			fetchGlobalSegmentSummaries(),
-			auth.ready().then(() => (auth.loggedIn ? fetchParkCollectionTicks() : [])),
+			auth.ready().then(() => (auth.loggedIn ? fetchParkTicks() : [])),
 		]);
 		if (p.status === 'fulfilled') parks = p.value;
 		if (t.status === 'fulfilled') ticked = tickedParkIds(t.value);
-		else console.error('Explore: park collection ticks failed', t.reason);
+		else console.error('Explore: park ticks failed', t.reason);
 		if (c.status === 'fulfilled') {
 			courses = c.value;
 			coursesKnown = true;
@@ -419,6 +420,8 @@
 		/** A club pin's upcoming events (the Events layer), soonest first. */
 		events?: ClubEvent[];
 		clubSlug?: string | null;
+		/** A runner's posted group run (decisions § 2982): named by its title, opened on its own page. */
+		hostRun?: boolean;
 	}
 
 	function narrow(pin: ExplorePin): boolean {
@@ -483,6 +486,23 @@
 		for (const c of groupClubEvents(eventRows)) {
 			const events = terms.length === 0 || named(c.clubName) ? c.events : c.events.filter((e) => named(e.title));
 			if (events.length === 0) continue;
+			if (c.hostRun) {
+				const run = events[0];
+				out.push({
+					layer: 'events',
+					id: c.clubId,
+					name: run.title,
+					meta: [
+						m('groupRun.hostedBy', { name: c.clubName }),
+						m('explore.eventNext', { when: formatClubEventStart(run, activeFormatLocale()) }),
+					].join(' · '),
+					href: clubEventHref(c, run.id),
+					lat: c.lat,
+					lng: c.lng,
+					hostRun: true,
+				});
+				continue;
+			}
 			out.push({
 				layer: 'events',
 				id: c.clubId,
@@ -797,8 +817,12 @@
 		locating = true;
 		const found = await locateReader(navigator);
 		locating = false;
-		if (found.at) mapRef?.focus(found.at, LOCATE_ZOOM);
-		else locateNote = m(found.note);
+		if (!found.at) {
+			locateNote = m(found.note);
+			return;
+		}
+		mapRef?.showReaderPlace({ ...found.at, accuracyM: found.accuracyM });
+		mapRef?.focus(found.at, LOCATE_ZOOM);
 	}
 
 	const sheet = $derived(
@@ -1034,9 +1058,12 @@
 			{#if selected.official}
 				<p class="card-official" data-testid="explore-card-official">{m('exploreMap.officialCourse')}</p>
 			{/if}
+			{#if selected.hostRun}
+				<p class="card-unverified"><UnverifiedTag testid="explore-card-unverified" /></p>
+			{/if}
 			{#if selected.meta}<p class="card-meta">{selected.meta}</p>{/if}
 			{#if selected.events}
-				{@const club = { clubId: selected.id, clubSlug: selected.clubSlug ?? null }}
+				{@const club = { clubId: selected.id, clubSlug: selected.clubSlug ?? null, hostRun: false }}
 				<ul class="rows" data-testid="explore-card-events">
 					{#each selected.events.slice(0, CLUB_EVENTS_SHOWN) as ev (ev.id)}
 						<li>
@@ -1069,7 +1096,9 @@
 						{m('explore.zoomTo')}
 					</button>
 				{/if}
-				<a class="btn btn-primary" href={selected.href} data-testid="explore-card-open">{openFor[selected.layer]()}</a>
+				<a class="btn btn-primary" href={selected.href} data-testid="explore-card-open"
+					>{selected.hostRun ? m('groupRun.openRun') : openFor[selected.layer]()}</a
+				>
 			</div>
 		{/if}
 	{/snippet}
@@ -1245,6 +1274,9 @@
 	}
 	.card-meta {
 		margin: var(--space-2xs) 0 var(--space-sm);
+	}
+	.card-unverified {
+		margin: var(--space-2xs) 0 0;
 	}
 	.card-official {
 		margin: var(--space-2xs) 0 0;

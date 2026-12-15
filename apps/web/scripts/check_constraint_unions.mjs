@@ -245,6 +245,10 @@ export const PAIRS = [
 		clients: [{ file: TS_TYPES, decl: 'JoinPolicy', shape: 'union' }],
 	},
 	{
+		tableColumn: 'clubs.kind',
+		clients: [{ file: TS_TYPES, decl: 'ClubKind', shape: 'union' }],
+	},
+	{
 		tableColumn: 'coach_athletes.status',
 		clients: [{ file: TS_TYPES, decl: 'CoachAthleteStatus', shape: 'union' }],
 	},
@@ -897,6 +901,13 @@ export const PAIRS = [
 			{ file: 'apps/web/src/lib/share/pr_card.ts', decl: 'PR_BRACKETS', shape: 'strings' },
 			{ file: 'apps/mobile_android/lib/pr_card.dart', decl: 'prBrackets', shape: 'strings' },
 			{ file: 'apps/mobile_android/lib/pr_card.dart', decl: 'prBracketMetres', shape: 'keys' },
+		],
+	},
+	{
+		tableColumn: 'plan_weeks.advice',
+		clients: [
+			{ file: 'apps/web/src/lib/training/training.ts', decl: 'PLAN_WEEK_ADVICE', shape: 'strings' },
+			{ file: 'apps/mobile_android/lib/training.dart', decl: 'planWeekAdvice', shape: 'strings' },
 		],
 	},
 	{

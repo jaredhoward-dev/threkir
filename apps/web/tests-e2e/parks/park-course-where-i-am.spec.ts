@@ -1,4 +1,4 @@
-import type { Page } from '@playwright/test';
+import type { ElementHandle, Page } from '@playwright/test';
 
 import { expect, test } from '../fixtures/test';
 
@@ -236,5 +236,99 @@ test.describe('park page map: where I am', () => {
 
 		await page.getByTestId('park-course-preview-close').click();
 		await expect(note).toHaveCount(0);
+	});
+});
+
+/**
+ * A locate the reader starts and then walks away from (decisions § 2938): the
+ * browser's answer arrives after a client-side navigation has destroyed the
+ * map that asked. The held request survives the navigation (`window` is the
+ * same document, which `__answerLocation` still being there proves), and the
+ * answer is released on the next page. It must land nowhere: no dot and no
+ * camera move on the new page's map, and no error from the destroyed one.
+ *
+ * The new page's map never sees the old closure, so its assertions alone
+ * would pass with the `destroyed` guard gone. The old map is watched too: a
+ * handle on its canvas container (where MapLibre's `Marker.addTo` appends
+ * the dot, and which outlives `map.remove()` detached) is taken before
+ * leaving, and must still hold no dot once the answer has been handled.
+ */
+test.describe('a locate answered after its map page is left', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	type Held = { __answerLocation?: () => void };
+
+	/// From the browser's callback to the dot, a map's showWhereIAm only
+	/// resolves and awaits promises, so the whole of it runs in the microtasks
+	/// the answer queues; those drain before the next animation frame, which
+	/// is what this waits for.
+	async function releaseAndSettle(page: Page) {
+		expect(await page.evaluate(() => typeof (window as unknown as Held).__answerLocation)).toBe('function');
+		await page.evaluate(async () => {
+			(window as unknown as Held).__answerLocation!();
+			await new Promise((r) => requestAnimationFrame(r));
+		});
+	}
+
+	async function holdsDot(canvas: ElementHandle<HTMLElement | SVGElement>) {
+		return canvas.evaluate((el) => el.querySelector('[data-testid="map-reader-place"]') !== null);
+	}
+
+	test('the course map (RunMap) drops the answer once the reader is back on the park page', async ({ page }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (e) => errors.push(e.message));
+		await answerGeolocation(page, 'held');
+		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
+		await expect(page.getByRole('heading', { level: 1, name: COURSE_NAME })).toBeVisible({ timeout: 15_000 });
+		const courseMap = page.locator('.run-map');
+		const locate = courseMap.getByTestId('run-map-locate');
+		await expect(locate).toHaveAccessibleName('Show my location', { timeout: 15_000 });
+		await locate.click();
+		await expect(locate).toHaveAttribute('aria-busy', 'true');
+		const oldCanvas = (await courseMap.locator('.maplibregl-canvas-container').elementHandle())!;
+
+		await page.getByTestId('park-course-back').click();
+		await expect(page).toHaveURL(new RegExp(`/parks/us-va/${PARK_SLUG}\\?course=5k$`));
+		const parkMap = page.getByTestId('park-overview-map');
+		await expect(parkMap.locator('canvas')).toBeVisible({ timeout: 15_000 });
+		await expect(page.locator('.run-map')).toHaveCount(0);
+
+		await releaseAndSettle(page);
+
+		expect(await holdsDot(oldCanvas), 'the left course map drew the answer').toBe(false);
+		await expect(page.getByTestId('map-reader-place')).toHaveCount(0);
+		await expect(page.locator('[data-map-target="me"]')).toHaveCount(0);
+		await expect(page.getByTestId('park-overview-map-locate')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.getByTestId('park-locate-note')).toHaveCount(0);
+		expect(errors).toEqual([]);
+	});
+
+	test('the park map (ParkCoursesMap) drops the answer once the reader has opened a course', async ({ page }) => {
+		const errors: string[] = [];
+		page.on('pageerror', (e) => errors.push(e.message));
+		await answerGeolocation(page, 'held');
+		await page.goto(`/parks/us-va/${PARK_SLUG}?course=5k`);
+		const parkMap = page.getByTestId('park-overview-map');
+		await expect(parkMap.locator('canvas')).toBeVisible({ timeout: 15_000 });
+		const locate = page.getByTestId('park-overview-map-locate');
+		await expect(locate).toHaveAccessibleName('Show my location', { timeout: 15_000 });
+		await locate.click();
+		await expect(locate).toHaveAttribute('aria-busy', 'true');
+		const oldCanvas = (await parkMap.locator('.maplibregl-canvas-container').elementHandle())!;
+
+		await page.getByTestId('park-course-preview-open').click();
+		await expect(page.getByRole('heading', { level: 1, name: COURSE_NAME })).toBeVisible({ timeout: 15_000 });
+		await expect(page.getByTestId('park-overview-map')).toHaveCount(0);
+		const courseMap = page.locator('.run-map');
+		await expect(courseMap.getByRole('button', { name: 'Show the start on the map' })).toBeVisible({ timeout: 15_000 });
+
+		await releaseAndSettle(page);
+
+		expect(await holdsDot(oldCanvas), 'the left park map drew the answer').toBe(false);
+		await expect(page.getByTestId('map-reader-place')).toHaveCount(0);
+		await expect(courseMap).not.toHaveAttribute('data-map-target', 'me');
+		await expect(courseMap.getByTestId('run-map-locate')).toHaveAttribute('aria-busy', 'false');
+		await expect(page.getByTestId('park-course-locate-note')).toHaveCount(0);
+		expect(errors).toEqual([]);
 	});
 });

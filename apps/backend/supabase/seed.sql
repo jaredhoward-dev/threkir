@@ -3254,3 +3254,13 @@ insert into private.feature_flags (name, enabled) values ('group_messages', true
 -- and CI open it so the Collections save control and its specs exercise it.
 insert into private.feature_flags (name, enabled) values ('saved_place', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Group runs without a club (20280214100004) ───────────────
+--
+-- Posting a public group run without a club, and listing posted runs in
+-- discovery, are fail-closed behind a private.feature_flags row no migration
+-- writes, so prod stays off until prod_config.json turns it on (issue #1623,
+-- decisions § 2982). Local stacks and CI open it so the posting flow and its
+-- specs exercise it.
+insert into private.feature_flags (name, enabled) values ('clubless_group_runs', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

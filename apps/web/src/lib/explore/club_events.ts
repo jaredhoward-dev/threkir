@@ -10,6 +10,7 @@
 import type { Event } from '#lib/types.ts';
 import { nextLiveInstance } from '#lib/social/event_occurrence.ts';
 import { compareFoldedNames } from '../segments/catalogue_browse';
+import { eventPath } from '../social/group_run';
 
 export interface ClubEventRow {
 	id: string;
@@ -29,6 +30,8 @@ export interface ClubEventRow {
 	club_slug: string | null;
 	lng: number;
 	lat: number;
+	/** A runner's posted group run (decisions § 2982): `club_name` is the host's name. */
+	host_run: boolean;
 }
 
 export interface ClubEvent {
@@ -44,6 +47,8 @@ export interface ClubEventsPin {
 	clubId: string;
 	clubName: string;
 	clubSlug: string | null;
+	/** The club is a posted run's hidden host club: its one event is the pin, and it has no club page. */
+	hostRun: boolean;
 	lat: number;
 	lng: number;
 	/** Soonest first; never empty. */
@@ -78,7 +83,15 @@ export function groupClubEvents(rows: readonly ClubEventRow[], now: Date = new D
 		if (!next) continue;
 		let pin = byClub.get(r.club_id);
 		if (!pin) {
-			pin = { clubId: r.club_id, clubName: r.club_name, clubSlug: r.club_slug, lat: r.lat, lng: r.lng, events: [] };
+			pin = {
+				clubId: r.club_id,
+				clubName: r.club_name,
+				clubSlug: r.club_slug,
+				hostRun: r.host_run === true,
+				lat: r.lat,
+				lng: r.lng,
+				events: [],
+			};
 			byClub.set(r.club_id, pin);
 		}
 		pin.events.push({ id: r.id, title: r.title, next, timezone: r.timezone, recurring: r.recurrence_freq != null });
@@ -92,8 +105,10 @@ export function groupClubEvents(rows: readonly ClubEventRow[], now: Date = new D
 	);
 }
 
-/** An event's page; a club with no slug is addressed by its id, as the club page is. */
-export function clubEventHref(pin: Pick<ClubEventsPin, 'clubId' | 'clubSlug'>, eventId: string): string {
+/** An event's page; a club with no slug is addressed by its id, as the club
+ * page is, and a posted group run opens its own page. */
+export function clubEventHref(pin: Pick<ClubEventsPin, 'clubId' | 'clubSlug' | 'hostRun'>, eventId: string): string {
+	if (pin.hostRun) return eventPath(eventId, { hostRun: true });
 	return `/clubs/${pin.clubSlug ?? pin.clubId}/events/${eventId}`;
 }
 

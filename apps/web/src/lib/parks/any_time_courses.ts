@@ -288,3 +288,35 @@ export function courseFilterCount(filters: CourseFilters): number {
 		(filters.hideClosed ? 1 : 0)
 	);
 }
+
+/**
+ * How many entries the Courses view lists at first and adds per Load more:
+ * the app's one page size (conventions.md § Pagination, issue #1628).
+ */
+export const COURSES_PAGE_SIZE = 20;
+
+/** How much of the Courses view's list shows. */
+export interface AnyTimeWindow {
+	/** The first this many parks. */
+	parks: number;
+	/** Then the first this many courses found by their own name. */
+	courses: number;
+	/** How many the next Load more adds; 0 is no footer. */
+	more: number;
+}
+
+/**
+ * The Courses view's window over its already searched, filtered and ordered
+ * list: parks first, then the courses found by their own name, `revealed`
+ * entries in all. Fewer than a page, or a number that is not one, is the
+ * first page, so a stale or mangled count can never hide the list. The
+ * search and the filters run before it, so a match past the first page is
+ * in the first page of what they leave.
+ */
+export function anyTimeWindow(parkCount: number, courseCount: number, revealed: number): AnyTimeWindow {
+	const limit = Number.isFinite(revealed) ? Math.max(COURSES_PAGE_SIZE, Math.floor(revealed)) : COURSES_PAGE_SIZE;
+	const parks = Math.min(parkCount, limit);
+	const courses = Math.min(courseCount, limit - parks);
+	const left = parkCount + courseCount - parks - courses;
+	return { parks, courses, more: Math.min(COURSES_PAGE_SIZE, left) };
+}

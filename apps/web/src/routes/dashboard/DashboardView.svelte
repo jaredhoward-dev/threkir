@@ -144,6 +144,7 @@
 	} from '#lib/training/goals.ts';
 	import type { Run, RunSource, ActivePlanOverview } from '#lib/types.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { eventPath } from '#lib/social/group_run.ts';
 	import { progressSummary } from '#lib/training/progress_summary.ts';
 
 	// One loader, two pages (issue #1374, decisions § 2492; the web twin of
@@ -1674,7 +1675,7 @@
 					minute: '2-digit',
 				})}
 				<a
-					href="/clubs/{upcomingEvent.club_slug}/events/{upcomingEvent.event_id}"
+					href={eventPath(upcomingEvent.event_id, { slug: upcomingEvent.club_slug, kind: upcomingEvent.club_kind })}
 					class="event-card"
 					data-testid="dash-upcoming-event"
 				>

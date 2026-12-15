@@ -9,7 +9,9 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:ui_kit/ui_kit.dart'
     show ListCard, ListSkeleton, SectionHeader;
 
+import '../event_nav.dart';
 import '../geocoding.dart' show GeocodedPlace, geocodePlace;
+import '../group_run.dart' show eventPath;
 import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
@@ -25,6 +27,7 @@ import '../screens/challenges_screen.dart';
 import '../screens/club_detail_screen.dart';
 import '../screens/event_detail_screen.dart';
 import '../screens/explore_screen.dart';
+import '../screens/group_run_form_screen.dart';
 import '../screens/park_courses_screen.dart';
 import '../screens/plans_screen.dart';
 import '../screens/public_route_screen.dart';
@@ -37,6 +40,7 @@ import '../training_service.dart';
 import 'club_form_sheet.dart';
 import 'error_state.dart';
 import 'top_banner.dart';
+import 'unverified_tag.dart';
 
 enum _Phase { locating, ask, loading, rows, fallback, error }
 
@@ -95,10 +99,17 @@ class _NearYouSectionState extends State<NearYouSection> {
 
   late final SocialService _social = widget.social ?? SocialService();
 
+  /// "Post a group run" shows only while posting is open (decisions § 2982);
+  /// a failed read keeps it hidden.
+  bool _canPostRun = false;
+
   @override
   void initState() {
     super.initState();
     _resolve();
+    _social.fetchClublessGroupRunsEnabled().then((on) {
+      if (mounted && on) setState(() => _canPostRun = true);
+    });
   }
 
   @override
@@ -308,6 +319,13 @@ class _NearYouSectionState extends State<NearYouSection> {
     await _openClub(slug);
   }
 
+  Future<void> _postGroupRun() async {
+    final id = await showGroupRunForm(context, social: _social);
+    if (id == null || !mounted) return;
+    await openEventPath(context, eventPath(id, hostRun: true),
+        social: _social, api: widget.api);
+  }
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -392,6 +410,7 @@ class _NearYouSectionState extends State<NearYouSection> {
                   key: ValueKey('near-you-row-${row.kind}-${row.id}'),
                   leading: _KindBadge(kind: row.kind),
                   title: row.name,
+                  badge: isNearYouHostRun(row) ? const UnverifiedTag() : null,
                   subtitle: _meta(
                       l10n, localeToTag(Localizations.localeOf(context)), row),
                   chevron: true,
@@ -490,6 +509,14 @@ class _NearYouSectionState extends State<NearYouSection> {
         onTap: () =>
             showRaceListingForm(context, RaceService(api: widget.api)),
       ),
+      if (_canPostRun)
+        ListCard.row(
+          key: const ValueKey('near-you-post-group-run'),
+          leading: const Icon(Icons.directions_run),
+          title: l10n.groupRunPostCta,
+          chevron: true,
+          onTap: _postGroupRun,
+        ),
     ];
   }
 }
@@ -505,6 +532,11 @@ Future<void> _openDatedRow(
   if (id == null) return;
   final Widget screen;
   final ScreenName name;
+  if (isNearYouHostRun(row)) {
+    // A posted group run opens its own page, never its hidden host club.
+    return openEventPath(context, eventPath(id, hostRun: true),
+        social: social, api: api);
+  }
   if (row.kind == 'event') {
     final club =
         (row.details['club_slug'] ?? row.details['club_id']) as String?;
@@ -539,7 +571,8 @@ String _meta(AppLocalizations l10n, String tag, HappeningNearRow row) {
   final parts = <String?>[
     ...switch (row.kind) {
       'event' => [
-          d['club_name'] as String?,
+          if (d['club_name'] case final String name)
+            isNearYouHostRun(row) ? l10n.groupRunHostedBy(name) : name,
           if (row.startsAt case final at?)
             DateFormat.E(tag)
                 .add_jm()
@@ -658,6 +691,7 @@ class _NearYouWeekRowState extends State<NearYouWeekRow> {
             key: const ValueKey('near-you-week-row'),
             leading: _KindBadge(kind: row.kind),
             title: row.name,
+            badge: isNearYouHostRun(row) ? const UnverifiedTag() : null,
             subtitle: _meta(
                 l10n, localeToTag(Localizations.localeOf(context)), row),
             chevron: true,
@@ -697,3 +731,9 @@ class _KindBadge extends StatelessWidget {
     );
   }
 }
+
+/// A runner's posted group run (decisions § 2982): an event row whose club is
+/// the run's hidden host club, so `details.club_name` is the host's name and
+/// the row never opens a club page. Mirrors web `isNearYouHostRun`.
+bool isNearYouHostRun(HappeningNearRow row) =>
+    row.kind == 'event' && row.details['host_run'] == true;

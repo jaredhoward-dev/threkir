@@ -148,7 +148,7 @@ select is(
 select is(
   (select array_agg(k order by k) from hn_here, jsonb_object_keys(details) k
     where id = '0e572222-0000-0000-0000-000000000001'),
-  array['category', 'club_id', 'club_name', 'club_slug', 'discipline', 'duration_min', 'recurrence_freq', 'timezone'],
+  array['category', 'club_id', 'club_name', 'club_slug', 'discipline', 'duration_min', 'host_run', 'recurrence_freq', 'timezone'],
   'an event''s details carry its public fields only, never a meet_* key'
 );
 

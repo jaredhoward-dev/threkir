@@ -13,6 +13,8 @@
 	import { fromMinorUnits } from '#lib/format/minor_units.ts';
 	import FilterBar, { type ActiveFilter, type FilterChip } from './FilterBar.svelte';
 	import AppSearchField from './AppSearchField.svelte';
+	import UnverifiedTag from './UnverifiedTag.svelte';
+	import { eventPath } from '#lib/social/group_run.ts';
 
 	let query = $state('');
 	let category = $state<'' | 'run' | 'cycle' | 'class' | 'social'>('');
@@ -367,10 +369,17 @@
 		<ul class="results" data-testid="discover-results">
 			{#each results as r (r.id)}
 				<li>
-					<a class="card-elevated result" href="/clubs/{r.club_slug}/events/{r.id}">
+					<a class="card-elevated result" href={eventPath(r.id, { slug: r.club_slug, hostRun: r.host_run })}>
 						<div class="result-main">
 							<strong class="result-title">{r.discipline || r.title}</strong>
-							<span class="result-club">{r.club_name}</span>
+							{#if r.host_run}
+								<span class="result-club result-host" data-testid="discover-host-run">
+									<span class="result-host-name">{m('groupRun.hostedBy', { name: r.club_name })}</span>
+									<UnverifiedTag />
+								</span>
+							{:else}
+								<span class="result-club">{r.club_name}</span>
+							{/if}
 							<span class="result-meta">
 								{categoryLabel(r.category)} · {cadenceLabel(r)}
 								{#if distanceLabel(r)}
@@ -531,6 +540,15 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.result-host {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+	}
+	.result-host-name {
+		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 	.result-meta {
 		font-size: 0.85rem;

@@ -8450,6 +8450,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Back-to-back-Wochenende – zwei lange Läufe an aufeinanderfolgenden Tagen, der zweite auf müden Beinen.';
 
   @override
+  String get planDetailWeekAdviceStepBack =>
+      'Entlastungswoche – der Umfang sinkt, damit du dich vor dem nächsten Aufbau erholst.';
+
+  @override
   String get workoutAdviceTimeOnFeet =>
       'Zeit auf den Beinen in lockerem Tempo: Die Dauer ist das Ziel, nicht die Pace. Übe deine Wettkampfverpflegung.';
 
@@ -16238,6 +16242,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get racesAnyTimeMap => 'Karte';
 
   @override
+  String get racesAnyTimeSeeAll => 'Alle anzeigen';
+
+  @override
+  String racesAnyTimeLoadMore(int count) {
+    return '$count weitere laden';
+  }
+
+  @override
   String get racesAnyTimeFastestFailed =>
       'Die schnellsten Zeiten dieser Saison konnten nicht geladen werden.';
 
@@ -22848,6 +22860,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get parksWebsite => 'Website';
 
   @override
+  String get parksWebsiteHint => 'Die eigene Website des Parks, im Browser';
+
+  @override
   String get parksNoCourses =>
       'In diesem Park sind noch keine Strecken aufgeführt.';
 
@@ -25633,4 +25648,340 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nearYouStartClub => 'Club erstellen';
+
+  @override
+  String glanceCoursesCount(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Strecken in deiner Nähe',
+      one: '1 Strecke in deiner Nähe',
+      zero: 'Keine Strecken in deiner Nähe',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String glanceCoursesWithin(String distance) {
+    return 'Start im Umkreis von $distance, die nächste zuerst';
+  }
+
+  @override
+  String get glanceCoursesNoneHint =>
+      'Weiter entfernte Strecken findest du unter Entdecken im Menü';
+
+  @override
+  String glanceCourseAway(String distance) {
+    return '$distance entfernt';
+  }
+
+  @override
+  String glanceCourseYourBest(String time) {
+    return 'Deine Bestzeit $time';
+  }
+
+  @override
+  String get glanceCourseMarkersShow => 'Streckenmarkierungen zeigen';
+
+  @override
+  String get glanceCourseMarkersOn =>
+      'An: Streckenstarts erscheinen auf dieser Karte';
+
+  @override
+  String get glanceCourseMarkersOff => 'Aus: nur dein Standort wird gezeigt';
+
+  @override
+  String get glanceOpenInExplore => 'In Entdecken öffnen';
+
+  @override
+  String get glanceOpenInExploreHint =>
+      'Strecken, Routen und Rennen weiter weg';
+
+  @override
+  String get glanceMapMenu => 'Weitere Kartenaktionen';
+
+  @override
+  String get groupRunUnverified => 'Nicht verifiziert';
+
+  @override
+  String groupRunHostedBy(String name) {
+    return 'Veranstaltet von $name';
+  }
+
+  @override
+  String get groupRunOpenRun => 'Lauf öffnen';
+
+  @override
+  String get groupRunPostCta => 'Gruppenlauf eintragen';
+
+  @override
+  String get groupRunPostTitle => 'Gruppenlauf eintragen';
+
+  @override
+  String get groupRunPostIntro =>
+      'Für einen Lauf, den du leitest und der zu keinem Club gehört. Läuferinnen und Läufer in der Nähe sehen ihn unter „In deiner Nähe“ und auf der Karte.';
+
+  @override
+  String get groupRunNameLabel => 'Name';
+
+  @override
+  String get groupRunNamePlaceholder => 'Dienstagabend-5K';
+
+  @override
+  String get groupRunDayLabel => 'Tag';
+
+  @override
+  String get groupRunDayPlaceholder => 'Tag wählen';
+
+  @override
+  String get groupRunTimeLabel => 'Uhrzeit';
+
+  @override
+  String get groupRunCadenceLabel => 'Wie oft';
+
+  @override
+  String get groupRunCadenceWeekly => 'Jede Woche';
+
+  @override
+  String get groupRunCadenceBiweekly => 'Alle 2 Wochen';
+
+  @override
+  String get groupRunCadenceOnce => 'Einmalig';
+
+  @override
+  String groupRunDistanceLabel(String unit) {
+    return 'Distanz ($unit)';
+  }
+
+  @override
+  String groupRunPaceLabel(String unit) {
+    return 'Pace (pro $unit)';
+  }
+
+  @override
+  String get groupRunPaceMinutes => 'Pace-Minuten';
+
+  @override
+  String get groupRunPaceSeconds => 'Pace-Sekunden';
+
+  @override
+  String get groupRunEffortHint =>
+      'Beides ist optional. Es hilft anderen, einen Lauf auf ihrem Niveau zu finden.';
+
+  @override
+  String get groupRunPlaceLabel => 'Treffpunkt';
+
+  @override
+  String get groupRunPlacePlaceholder => 'Brunnen am Parkeingang';
+
+  @override
+  String get groupRunPlaceFind => 'Auf der Karte suchen';
+
+  @override
+  String get groupRunPlaceNotFound =>
+      'Ort nicht gefunden. Tippe auf die Karte, um die Markierung zu setzen.';
+
+  @override
+  String get groupRunPinHint =>
+      'Tippe auf der Karte auf den Treffpunkt, um die Markierung zu setzen, und ziehe sie zum Anpassen.';
+
+  @override
+  String get groupRunPublicPlaceAck =>
+      'Das ist ein öffentlicher Ort, keine Wohnadresse';
+
+  @override
+  String groupRunPublicNote(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n eingetragene Läufe',
+      one: '$n eingetragenen Lauf',
+    );
+    return 'Dein Lauf wird als „Nicht verifiziert“ angezeigt, mit deinem Namen als Veranstalter, und alle können ihn melden. Du kannst $_temp0 gleichzeitig haben.';
+  }
+
+  @override
+  String get groupRunPost => 'Eintragen';
+
+  @override
+  String get groupRunPosting => 'Wird eingetragen…';
+
+  @override
+  String get groupRunSave => 'Speichern';
+
+  @override
+  String get groupRunSaving => 'Wird gespeichert…';
+
+  @override
+  String get groupRunProblemTitle => 'Gib dem Lauf einen Namen.';
+
+  @override
+  String get groupRunProblemWeekday => 'Wähle einen Tag.';
+
+  @override
+  String get groupRunProblemTime => 'Wähle eine Uhrzeit.';
+
+  @override
+  String get groupRunProblemPlace =>
+      'Gib den Treffpunkt an, mit höchstens 80 Zeichen.';
+
+  @override
+  String get groupRunProblemPin =>
+      'Setze die Markierung auf der Karte an den Treffpunkt.';
+
+  @override
+  String get groupRunProblemDistance =>
+      'Gib eine Distanz über 0 ein oder lass das Feld leer.';
+
+  @override
+  String get groupRunProblemPace =>
+      'Gib die Pace in ganzen Minuten und Sekunden (0 bis 59) ein oder lass sie leer.';
+
+  @override
+  String get groupRunErrorDisabled =>
+      'Gruppenläufe können noch nicht eingetragen werden.';
+
+  @override
+  String get groupRunDisabledBody =>
+      'Such dir in der Zwischenzeit einen Club in deiner Nähe.';
+
+  @override
+  String get groupRunErrorAck =>
+      'Bestätige, dass der Treffpunkt ein öffentlicher Ort ist und keine Wohnadresse.';
+
+  @override
+  String groupRunErrorLimit(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n eingetragene Läufe',
+      one: '$n eingetragenen Lauf',
+    );
+    return 'Du hast schon $_temp0, das Maximum. Lösche einen, um einen neuen einzutragen.';
+  }
+
+  @override
+  String get groupRunErrorStaysPublic =>
+      'Ein eingetragener Gruppenlauf bleibt öffentlich.';
+
+  @override
+  String get groupRunErrorPlaceRequired =>
+      'Ein eingetragener Gruppenlauf braucht seinen Treffpunkt.';
+
+  @override
+  String get groupRunErrorDisplayName =>
+      'Lege zuerst in den Einstellungen einen Anzeigenamen fest. Er wird als Veranstalter des Laufs angezeigt.';
+
+  @override
+  String get groupRunErrorInvalid =>
+      'Etwas im Formular ist ungültig. Prüfe die Felder und versuche es erneut.';
+
+  @override
+  String get groupRunPostFailed => 'Der Lauf konnte nicht eingetragen werden.';
+
+  @override
+  String get groupRunSaveFailed => 'Der Lauf konnte nicht gespeichert werden.';
+
+  @override
+  String get groupRunPostedByRunner =>
+      'Von einer Person eingetragen, nicht von einem Club';
+
+  @override
+  String get groupRunMeetPublicNote =>
+      'Der Veranstalter hat diesen Treffpunkt öffentlich gemacht';
+
+  @override
+  String get groupRunDetailsLabel => 'Wann und wie weit';
+
+  @override
+  String get groupRunEnded => 'Für diesen Lauf stehen keine Termine mehr an.';
+
+  @override
+  String get groupRunRsvpHeading => 'Wer dabei ist';
+
+  @override
+  String groupRunGoingCount(int n) {
+    String _temp0 = intl.Intl.pluralLogic(
+      n,
+      locale: localeName,
+      other: '$n dabei',
+      one: '$n dabei',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get groupRunImGoing => 'Ich bin dabei';
+
+  @override
+  String get groupRunSignInToGo => 'Melde dich an, um zuzusagen';
+
+  @override
+  String get groupRunEdit => 'Lauf bearbeiten';
+
+  @override
+  String get groupRunDelete => 'Lauf löschen';
+
+  @override
+  String get groupRunDeleteTitle => 'Diesen Lauf löschen?';
+
+  @override
+  String groupRunDeleteBody(String title) {
+    return '„$title“ wird mit allen Zusagen endgültig entfernt. Das kann nicht rückgängig gemacht werden.';
+  }
+
+  @override
+  String get groupRunDeleted => 'Lauf gelöscht.';
+
+  @override
+  String get groupRunDeleteFailed => 'Der Lauf konnte nicht gelöscht werden.';
+
+  @override
+  String get groupRunSaved => 'Lauf aktualisiert.';
+
+  @override
+  String get groupRunBackHome => 'Zur Startseite';
+
+  @override
+  String get groupRunClubsNudge => 'Du leitest einen Lauf, der kein Club ist?';
+
+  @override
+  String get groupRunPinTapHint =>
+      'Tippe auf der Karte auf den Treffpunkt, um die Markierung zu setzen. Tippe woanders hin, um sie zu verschieben.';
+
+  @override
+  String get groupRunUsePin => 'Diese Markierung verwenden';
+
+  @override
+  String get groupRunPinSet => 'Markierung auf der Karte gesetzt';
+
+  @override
+  String get clubLogoAdd => 'Logo hinzufügen';
+
+  @override
+  String get clubLogoChange => 'Logo ändern';
+
+  @override
+  String get clubLogoRemove => 'Logo entfernen';
+
+  @override
+  String get clubLogoCropTitle => 'Club-Logo anpassen';
+
+  @override
+  String get clubLogoSaved => 'Club-Logo aktualisiert.';
+
+  @override
+  String get clubLogoRemoved => 'Club-Logo entfernt.';
+
+  @override
+  String clubLogoFailed(Object error) {
+    return 'Club-Logo konnte nicht aktualisiert werden: $error';
+  }
+
+  @override
+  String get clubLogoRemoveTitle => 'Club-Logo entfernen?';
+
+  @override
+  String get clubLogoRemoveConfirm =>
+      'Der Club zeigt seinen Anfangsbuchstaben, bis du ein neues Logo hochlädst.';
 }

@@ -66,6 +66,7 @@ values
    now() - interval '400 days', 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, true),
   ('b6b6b6b6-0000-0000-0000-0000000000a3', '00000000-0000-0000-0000-00000000a611',
    now(), 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('a6a6a6a6-0000-0000-0000-0000000000d1', 'b6b6b6b6-0000-0000-0000-0000000000a1',
@@ -74,15 +75,18 @@ values
    '00000000-0000-0000-0000-00000000a611', 280, now() - interval '400 days'),
   ('a6a6a6a6-0000-0000-0000-0000000000d3', 'b6b6b6b6-0000-0000-0000-0000000000a3',
    '00000000-0000-0000-0000-00000000a611', 300, now());
+set local role authenticated;
 
 -- B: 390 s this season, on a PRIVATE run, so C must not see it.
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-00000000b612"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('b6b6b6b6-0000-0000-0000-0000000000b1', '00000000-0000-0000-0000-00000000b612',
         now(), 5000, 1200, 'app', '{"activity_type":"run"}'::jsonb, false);
+reset role;
 insert into global_segment_efforts (global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('a6a6a6a6-0000-0000-0000-0000000000d1', 'b6b6b6b6-0000-0000-0000-0000000000b1',
         '00000000-0000-0000-0000-00000000b612', 390, now());
+set local role authenticated;
 
 -- ── Read by C ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-00000000c613"}';

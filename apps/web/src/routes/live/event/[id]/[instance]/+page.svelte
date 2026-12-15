@@ -25,8 +25,7 @@
 	} from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
-	import { FramedView } from '#lib/routes/map_whole_view.ts';
-	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
+	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { queryChunked } from '#lib/social/feed_merge.ts';
 	import {
@@ -591,12 +590,14 @@
 	// Gated on the global banner choice OR an explicit per-page "Load map".
 	let mapConsented = $state(false);
 	let didFitBounds = false;
-	// Everyone in view again, in one tap, once the reader has moved the map.
-	const everyone = wholeViewControl('live-event-whole-view', () => m('liveEvent.showEveryone'), () => {
+	// Everyone in view again, in one tap, once the reader has moved the map:
+	// the stack's round button (issue #1631 rule 3).
+	let away = $state(false);
+	function showEveryone() {
 		view.wentBack();
 		fitEveryone(!window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-	});
-	const view = new FramedView((away) => everyone.show(away && pings.length > 0));
+	}
+	const view = new FramedView((moved) => (away = moved));
 
 	function fitEveryone(animate: boolean) {
 		if (!map || pings.length === 0) return;
@@ -609,11 +610,8 @@
 		map.fitBounds(bounds, { padding: 60, maxZoom: 16, duration: animate ? 600 : 0 });
 	}
 
-	function zoomBy(delta: 1 | -1) {
-		if (!map) return;
-		view.readerMoved();
-		if (delta > 0) map.zoomIn();
-		else map.zoomOut();
+	function zoomBy(delta: 1 | -1, press: MouseEvent) {
+		if (map) zoomStep(map, delta, press);
 	}
 
 	function buildPositionsGeoJSON(): GeoJSON.FeatureCollection<GeoJSON.Point, { user_id: string; color: string; label: string; coarse: boolean }> {
@@ -734,7 +732,6 @@
 			fitEveryone(false);
 			didFitBounds = true;
 		}
-		everyone.show(view.away && pings.length > 0);
 	}
 
 	$effect(() => {
@@ -748,7 +745,6 @@
 		});
 		if (mapContainer) stopResizeWatch = watchMapResize(mapContainer, map);
 		lockNorthUp(map);
-		map.addControl(everyone, 'top-right');
 		for (const kind of ['dragstart', 'zoomstart'] as const) {
 			map.on(kind, (e: { originalEvent?: Event }) => {
 				if (e.originalEvent) view.readerMoved();
@@ -889,7 +885,13 @@
 					{#if mapConsented}
 						<div class="map-card">
 							<div bind:this={mapContainer} class="race-map"></div>
-							<MapControlStack idPrefix="live-event" onzoom={zoomBy} />
+							<MapControlStack
+								idPrefix="live-event"
+								onzoom={zoomBy}
+								onwhole={showEveryone}
+								wholeLabel={m('liveEvent.showEveryone')}
+								wholeShown={away && pings.length > 0}
+							/>
 						</div>
 					{:else}
 						<!--

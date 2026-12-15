@@ -54,11 +54,13 @@ test('event meet-point static map gates MapTiler on consent', () => {
 	// cookie-banner choice. A session is not consent under ePrivacy
 	// Art 5(3); the URL must only be built once consent is recorded or
 	// the member taps the Load-map placeholder.
-	const source = read('src/routes/clubs/[slug]/events/[id]/+page.svelte');
+	// The block lives in EventMeetPoint, shared by the club event page and a
+	// posted group run's page (decisions § 2982).
+	const source = read('src/lib/components/EventMeetPoint.svelte');
 	assert.match(
 		source,
 		/\(consent\.accepted \|\| meetMapConsented\)[\s\S]{0,200}buildStaticMarkerMapUrl/,
-		'the event page must gate buildStaticMarkerMapUrl behind consent.accepted or the explicit Load-map opt-in.',
+		'the event meet point must gate buildStaticMarkerMapUrl behind consent.accepted or the explicit Load-map opt-in.',
 	);
 	assert.doesNotMatch(
 		source,

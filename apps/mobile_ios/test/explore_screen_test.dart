@@ -170,17 +170,12 @@ class _Api extends ApiClient {
   String? get userId => signedIn ? 'u1' : null;
 
   @override
-  Future<List<cm.ParkCollectionTickRow>> fetchParkCollectionTicks() async {
+  Future<List<cm.ParkTickRow>> fetchParkTicks() async {
     tickReads++;
     if (failTicks) throw StateError('offline');
     return [
       for (final id in tickedParks)
-        cm.ParkCollectionTickRow(
-          collectionId: 'c1',
-          unitKey: 'unit-$id',
-          doneAt: '2026-06-01',
-          parkId: id,
-        ),
+        cm.ParkTickRow(parkId: id, doneAt: '2026-06-01'),
     ];
   }
 
@@ -694,8 +689,9 @@ void main() {
     expect(find.byKey(const ValueKey('park-card-done-p2')), findsNothing);
   });
 
-  // Decisions § 2939: a park the reader has a collection tick in carries a
-  // check on its pin, its row and its card, never colour alone.
+  // Decisions § 2939, § 2986: a park the reader has done (`park_ticks()`, in
+  // a collection or not) carries a check on its pin, its row and its card,
+  // never colour alone.
   testWidgets('a ticked park has a check on its pin, its row and its card, '
       'and is read as done', (tester) async {
     final api = _Api(

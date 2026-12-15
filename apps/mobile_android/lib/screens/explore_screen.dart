@@ -25,6 +25,8 @@ import 'package:ui_kit/ui_kit.dart'
 import '../auth_error.dart';
 import '../backend_timeout.dart';
 import '../club_events_layer.dart';
+import '../event_nav.dart';
+import '../group_run.dart' show eventPath;
 import '../explore_viewport.dart'
     show DistanceBucket, ExploreSort, LatLngPoint, ViewBounds, distanceBucketBounds, inBounds;
 import '../fab_clearance.dart';
@@ -64,15 +66,13 @@ import '../widgets/live_run_map.dart'
         basemapVoidColour,
         currentBasemapIsDark,
         currentTileUrl,
-        mapBoxInk,
-        mapClimbLine,
-        mapPinnedLine;
+        mapBoxInk;
 import '../widgets/map_attribution.dart';
+import '../widgets/map_pin_dot.dart';
 import '../widgets/sheet_note.dart';
 import '../widgets/top_banner.dart';
 import 'global_segments_screen.dart' show GlobalSegmentDetailScreen;
 import 'club_detail_screen.dart' show ClubDetailScreen;
-import 'event_detail_screen.dart' show EventDetailScreen;
 import 'park_courses_screen.dart' show ParkScreen;
 import 'parks_screen.dart' show ParksListScreen;
 import 'public_route_screen.dart';
@@ -158,7 +158,8 @@ class ExploreRaceItem extends ExploreItem {
 }
 
 /// A club's upcoming public events (`public_events_in_bbox`), one pin at the
-/// club's public point (issue #1596).
+/// club's public point (issue #1596). A runner's posted group run (decisions
+/// § 2982) is its own pin, named by the run.
 class ExploreEventsItem extends ExploreItem {
   const ExploreEventsItem(this.club);
 
@@ -169,7 +170,7 @@ class ExploreEventsItem extends ExploreItem {
   @override
   String get id => club.clubId;
   @override
-  String get name => club.clubName;
+  String get name => club.hostRun ? club.events.first.title : club.clubName;
   @override
   double get lat => club.lat;
   @override
@@ -598,8 +599,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (api == null || api.userId == null) return;
     _ticksAsked = true;
     try {
-      final ticks =
-          await api.fetchParkCollectionTicks().timeout(kBackendLoadTimeout);
+      final ticks = await api.fetchParkTicks().timeout(kBackendLoadTimeout);
       if (!mounted) return;
       setState(() => _tickedParks = tickedParkIds(ticks));
     } catch (e) {
@@ -890,6 +890,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             clubId: c.clubId,
             clubName: c.clubName,
             clubSlug: c.clubSlug,
+            hostRun: c.hostRun,
             lat: c.lat,
             lng: c.lng,
             events: events,
@@ -1206,16 +1207,15 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ));
   }
 
+  /// A posted group run opens its own page, never its hidden host club.
   void _openEvent(ClubEventsPin club, ClubEvent event) {
-    Navigator.of(context).push(MaterialPageRoute<void>(
-      settings: ScreenName.eventDetail.settings,
-      builder: (_) => EventDetailScreen(
-        social: SocialService(),
-        clubSlug: club.clubSlug ?? club.clubId,
-        eventId: event.id,
-        api: widget.apiClient,
-      ),
-    ));
+    openEventPath(
+      context,
+      eventPath(event.id,
+          slug: club.clubSlug ?? club.clubId, hostRun: club.hostRun),
+      social: SocialService(),
+      api: widget.apiClient,
+    );
   }
 
   /// "Sat, Dec 19 8:00 AM" on the reader's clock.
@@ -1319,7 +1319,10 @@ class _ExploreScreenState extends State<ExploreScreen> {
           if (race.locationLabel case final l? when l.trim().isNotEmpty) l,
         ].join(' · '),
       ExploreEventsItem(:final club) => [
-          l10n.exploreEventCount(club.events.length),
+          if (club.hostRun)
+            l10n.groupRunHostedBy(club.clubName)
+          else
+            l10n.exploreEventCount(club.events.length),
           l10n.exploreEventNext(_eventWhen(club.events.first)),
         ].join(' · '),
       ExploreClubItem(:final club) => exploreClubStats(l10n, club),
@@ -1338,13 +1341,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   /// climb-line rung), held to the basemap's contrast floor like the other
   /// map lines.
   Color _layerColour(ColorScheme scheme, MapLayerId id, {required bool dark}) =>
-      switch (id) {
-        MapLayerId.routes => scheme.primary,
-        MapLayerId.parks => scheme.tertiary,
-        MapLayerId.races => mapPinnedLine(darkBasemap: dark),
-        MapLayerId.events => mapClimbLine(darkBasemap: dark),
-        _ => scheme.secondary,
-      };
+      mapLayerColour(scheme, id, dark: dark);
 
   Map<DistanceBucket, String> _distanceLabels(AppLocalizations l10n) {
     final mi = widget.preferences.useMiles;
@@ -1654,7 +1651,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         VoidCallback onTap) {
       rows.add(ListTile(
         key: ValueKey('explore-nearest-${layer.name}'),
-        leading: _LayerDot(
+        leading: MapLayerDot(
           colour: _layerColour(theme.colorScheme, layer, dark: dark),
           glyph: _layerGlyph(layer),
           ink: mapBoxInk(darkBasemap: dark),
@@ -1822,7 +1819,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             for (final item in sortBrowseItems(inView, ExploreSort.nearest, _center))
               ListTile(
                 key: ValueKey('explore-row-${item.id}'),
-                leading: _LayerDot(
+                leading: MapLayerDot(
                   colour: _layerColour(theme.colorScheme, item.layer, dark: dark),
                   glyph: _layerGlyph(item.layer),
                   ink: mapBoxInk(darkBasemap: dark),
@@ -1910,6 +1907,19 @@ class _ExploreScreenState extends State<ExploreScreen> {
             child: Text(l10n.exploreZoomTo),
           ),
         ],
+      ExploreEventsItem(:final club) when club.hostRun => [
+          FilledButton.icon(
+            key: const ValueKey('explore-card-open-run'),
+            onPressed: () => _openEvent(club, club.events.first),
+            icon: const Icon(Icons.event),
+            label: Text(l10n.groupRunOpenRun),
+          ),
+          OutlinedButton(
+            key: const ValueKey('explore-card-zoom'),
+            onPressed: () => _moveTo(LatLngPoint(item.lat, item.lng), _pickZoom),
+            child: Text(l10n.exploreZoomTo),
+          ),
+        ],
       ExploreEventsItem(:final club) => [
           for (final e in club.events.take(clubEventsShown))
             SizedBox(
@@ -1962,6 +1972,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       key: ValueKey('explore-card-${item.id}'),
       name: item.name,
       official: item is ExploreRouteItem && item.pin.official,
+      unverified: item is ExploreEventsItem && item.club.hostRun,
       done: _done(item),
       stats: _stats(l10n, item),
       onClose: _close,
@@ -2079,7 +2090,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           onTap: () => _onTapCluster(c),
                           child: Opacity(
                             opacity: selected != null ? 0.4 : 1,
-                            child: _Dot(
+                            child: MapPinDot(
                               size: 32,
                               color: colour,
                               child: FittedBox(
@@ -2122,14 +2133,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _onTapCluster(c),
                           child: isSelected
-                              ? _Dot(
+                              ? MapPinDot(
                                   size: 28,
                                   color: theme.colorScheme.tertiary,
                                   child: tick,
                                 )
                               : Opacity(
                                   opacity: selected != null ? 0.4 : 1,
-                                  child: _Dot(
+                                  child: MapPinDot(
                                     size: done || glyph != null ? 24 : 20,
                                     color: colour,
                                     child: tick,
@@ -2291,51 +2302,4 @@ class _CardBackState extends State<_CardBack> {
 
   @override
   Widget build(BuildContext context) => widget.child;
-}
-
-class _LayerDot extends StatelessWidget {
-  const _LayerDot({required this.colour, this.glyph, this.ink});
-
-  final Color colour;
-  final IconData? glyph;
-  final Color? ink;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-        width: 24,
-        height: 24,
-        child: Center(
-          child: Container(
-            width: glyph == null ? 14 : 22,
-            height: glyph == null ? 14 : 22,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(color: colour, shape: BoxShape.circle),
-            child: glyph == null ? null : Icon(glyph, size: 14, color: ink),
-          ),
-        ),
-      );
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.size, required this.color, this.child});
-
-  final double size;
-  final Color color;
-  final Widget? child;
-
-  @override
-  Widget build(BuildContext context) => Center(
-        child: Container(
-          width: size,
-          height: size,
-          alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: color,
-            shape: BoxShape.circle,
-            border: Border.all(
-                color: Theme.of(context).colorScheme.surface, width: 2),
-          ),
-          child: child,
-        ),
-      );
 }

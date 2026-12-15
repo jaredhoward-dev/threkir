@@ -369,3 +369,29 @@ int courseFilterCount(CourseFilters filters) =>
     (filters.surface != null ? 1 : 0) +
     (filters.shape != null ? 1 : 0) +
     (filters.hideClosed ? 1 : 0);
+
+/// How many entries the Courses view lists at first and adds per Load more:
+/// the app's one page size (conventions.md § Pagination, issue #1628).
+const int coursesPageSize = 20;
+
+/// How much of the Courses view's list shows: the first [parks] parks, then
+/// the first [courses] courses found by their own name; [more] is how many
+/// the next Load more adds, 0 being no footer.
+typedef AnyTimeWindow = ({int parks, int courses, int more});
+
+/// The Courses view's window over its already searched, filtered and ordered
+/// list: parks first, then the courses found by their own name, [revealed]
+/// entries in all. Fewer than a page is the first page, so a stale count can
+/// never hide the list. The search and the filters run before it, so a match
+/// past the first page is in the first page of what they leave.
+AnyTimeWindow anyTimeWindow(int parkCount, int courseCount, int revealed) {
+  final limit = revealed < coursesPageSize ? coursesPageSize : revealed;
+  final parks = parkCount < limit ? parkCount : limit;
+  final courses = courseCount < limit - parks ? courseCount : limit - parks;
+  final left = parkCount + courseCount - parks - courses;
+  return (
+    parks: parks,
+    courses: courses,
+    more: left < coursesPageSize ? left : coursesPageSize,
+  );
+}

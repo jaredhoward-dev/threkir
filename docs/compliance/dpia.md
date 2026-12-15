@@ -64,6 +64,24 @@ GDPR Art 35 requires a DPIA whenever a processing activity is "likely to result 
 
 - **Sign-off.** Owner as controller, recorded on #1097 at flag-open. Pending.
 
+## Posted group runs (issue #1623)
+
+**Status: draft for the owner as controller.** Built behind the default-off `clubless_group_runs` flag (decisions § 2982); the sign-off list is [clubless_group_runs.md § Before the flag goes on](../features/clubless_group_runs.md#before-the-flag-goes-on).
+
+- **Purpose.** Let a runner without a club invite others to a run: a public listing with a weekday and time, a cadence and a meeting point.
+- **Lawful basis.** Art. 6(1)(b): the poster asks for the listing to be public. Nothing is inferred; no Art. 9 data is asked for.
+- **Data categories.** The run's title, time, cadence, optional distance and pace, the meeting place name and pin, and the poster's display name copied at posting time as "Hosted by". RSVPs as for club events.
+- **Recipients.** Anyone, signed out included, while the run is live and not hidden: that is the point of posting. The pin is public only after the poster ticks that it is a public place, not a home.
+- **Retention.** Until the poster deletes the run, or their account (the hidden host club and its run cascade); see [retention.md](retention.md). Exported in `events_authored.json`.
+
+| Risk | Severity | Likelihood | Mitigation | Residual |
+|---|---|---|---|---|
+| A poster pins their home, exposing where they live | High | Low | Required public-place tick before Post; the pin is the run's meeting point, never a profile field; Report and admin Hide | Medium, rests on the poster's tick |
+| A stranger uses a public run to find a runner | Medium | Low | Attendee lists stay as for club events; Report and Hide. Discovery (Near you, Explore's Events layer, event search) leaves a run out for anyone blocked either way with its host (decisions § 2993) | Low; a link to the run, or browsing signed out, still reaches it, as for any public listing |
+| Spam or fake runs | Low | Medium | 3 live runs per account, Unverified tag, Report and Hide | Low |
+
+- **Sign-off.** Owner as controller, recorded on #1097 at flag-open. Pending.
+
 ## Necessity + proportionality
 
 For each activity, the standard test:

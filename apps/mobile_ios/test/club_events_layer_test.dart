@@ -17,6 +17,7 @@ cm.PublicEventPin _row({
   List<DateTime> cancelled = const [],
   double lat = 40.7,
   double lng = -73.9,
+  bool hostRun = false,
 }) =>
     cm.PublicEventPin(
       id: id,
@@ -32,6 +33,7 @@ cm.PublicEventPin _row({
       clubSlug: clubId,
       lat: lat,
       lng: lng,
+      hostRun: hostRun,
     );
 
 void main() {
@@ -45,12 +47,15 @@ void main() {
           clubName: 'Hills',
           lat: 41,
           lng: -74,
-          startsAt: DateTime.utc(2026, 12, 15, 9)),
+          startsAt: DateTime.utc(2026, 12, 15, 9),
+          hostRun: true),
     ], now: _now);
     expect([for (final p in pins) p.clubId], ['c1', 'c2']);
     expect([for (final e in pins.first.events) e.id], ['soon', 'late']);
     expect(pins.first.lat, 40.7);
     expect(pins.last.lng, -74);
+    // A posted group run's host club (decisions § 2982) keeps its mark.
+    expect([for (final p in pins) p.hostRun], [false, true]);
   });
 
   test('a weekly series shows as its next occurrence on its own clock', () {

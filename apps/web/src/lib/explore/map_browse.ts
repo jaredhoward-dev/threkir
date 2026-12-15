@@ -308,7 +308,11 @@ export type LocateNote = 'mapBrowse.locationRefused' | 'mapBrowse.locationUnsupp
 /** `GeolocationPositionError.PERMISSION_DENIED`, which a test's stand-in error does not carry. */
 const GEOLOCATION_PERMISSION_DENIED = 1;
 
-export type LocateResult = { at: { lat: number; lng: number }; note?: undefined } | { at?: undefined; note: LocateNote };
+/** A found place carries the browser's accuracy radius in metres (0 when it
+ *  gave none), which the reader's-place dot draws as its ring. */
+export type LocateResult =
+	| { at: { lat: number; lng: number }; accuracyM: number; note?: undefined }
+	| { at?: undefined; note: LocateNote };
 
 /**
  * One locate for every map's Show my location: the reader's place, or the
@@ -323,7 +327,11 @@ export async function locateReader(nav: LocateNavigator | undefined): Promise<Lo
 	if (action === 'unsupported' || !geolocation) return { note: 'mapBrowse.locationUnsupported' };
 	return new Promise((resolve) => {
 		geolocation.getCurrentPosition(
-			(pos) => resolve({ at: { lat: pos.coords.latitude, lng: pos.coords.longitude } }),
+			(pos) =>
+				resolve({
+					at: { lat: pos.coords.latitude, lng: pos.coords.longitude },
+					accuracyM: Number.isFinite(pos.coords.accuracy) ? Math.max(0, pos.coords.accuracy) : 0,
+				}),
 			(err) =>
 				resolve({
 					note: err.code === GEOLOCATION_PERMISSION_DENIED ? 'mapBrowse.locationRefused' : 'mapBrowse.locationFailed',

@@ -40,6 +40,8 @@ class _MapSite {
 
 const _maps = <String, _MapSite>{
   'lib/screens/explore_screen.dart::_ExploreScreenState': _MapSite(),
+  'lib/screens/group_run_pin_screen.dart::_GroupRunPinScreenState':
+      _MapSite(),
   'lib/screens/privacy_zones_screen.dart::_PrivacyZonesScreenState':
       _MapSite(),
   'lib/screens/route_builder_screen.dart::_RouteBuilderScreenState':
@@ -265,6 +267,7 @@ void main() {
       'lib/screens/park_course_map_screen.dart': (locate: true, map: null),
       'lib/screens/park_courses_screen.dart':
           (locate: true, map: 'lib/widgets/park_course_map.dart'),
+      'lib/screens/group_run_pin_screen.dart': (locate: true, map: null),
       'lib/screens/privacy_zones_screen.dart': (locate: true, map: null),
       'lib/screens/route_builder_screen.dart': (locate: true, map: null),
       'lib/screens/course_lines_map_screen.dart': (locate: false, map: null),

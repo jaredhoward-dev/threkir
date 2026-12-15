@@ -1,26 +1,21 @@
 import type { MessageKey } from '../i18n/messages.ts';
 import { courseTimeLineKey, type CourseTimeStatus, type CourseTiming } from './course_time_status.ts';
 
-// What web run detail's course time line renders. Web-only: the page runs its
-// own scoring pass, which can fail, and a failed pass is neither "pending" nor
-// "nothing matched" (decisions § 2922). The phone scores nothing, so the
-// `course_time_status` pair carries no such state.
+// What web run detail's course time line renders (decisions § 2922). The
+// server's `segment-match` pass is the only scorer (decisions § 2987), so the
+// line waits on its answer, with the phone's 24-hour backstop, and has no
+// failed state of its own.
 
 export interface CourseTimeLineView {
 	key: MessageKey;
 	/** `data-status` on the line. */
-	state: 'pending' | 'notStarted' | 'failed';
-	/** Whether the line offers the scoring pass again. */
-	retry: boolean;
+	state: 'pending' | 'notStarted';
 }
 
-export function courseTimeLineView(status: CourseTimeStatus, failed: boolean): CourseTimeLineView | null {
-	if (status === 'pending' && failed) {
-		return { key: 'runDetail.courseTimeCheckFailed', state: 'failed', retry: true };
-	}
+export function courseTimeLineView(status: CourseTimeStatus): CourseTimeLineView | null {
 	const key = courseTimeLineKey(status);
 	if (key == null || status === 'none') return null;
-	return { key, state: status, retry: false };
+	return { key, state: status };
 }
 
 /**
@@ -47,13 +42,43 @@ export function courseTimeNeedsScoredRead(timing: CourseTiming | null): boolean 
 }
 
 /**
- * What the page hands `courseTimeStatus` as `scored`: its own pass held for
- * this run, or the server says its pass has written the run's times and
- * attempts. `serverScored` is null when the answer has not been read or the
- * read failed, and that is unknown, never "not scored" and never "scored".
+ * How long after a run ended the line stops saying its time is on the way.
+ * The backstop for a run the server never records a pass for (a track it
+ * cannot read, a pass that never ran), where "not ready yet" would otherwise
+ * stay for good. The phone's `kCourseTimePendingWindow`.
  */
-export function courseTimeScored(pagePassHeld: boolean, serverScored: boolean | null): boolean {
-	return pagePassHeld || serverScored === true;
+export const COURSE_TIME_PENDING_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+/**
+ * When the run ended on the wall clock, in ms: the later of start plus
+ * duration (which leaves out the time the recording was paused) and the last
+ * fix's own time. Null when the start cannot be read. The phone's
+ * `courseRunEndedAt`.
+ */
+export function courseRunEndedAtMs(
+	startedAt: string,
+	durationS: number,
+	lastFixTs: string | null | undefined,
+): number | null {
+	const start = Date.parse(startedAt);
+	if (!Number.isFinite(start)) return null;
+	const byDuration = start + (Number.isFinite(durationS) ? durationS : 0) * 1000;
+	const lastFix = lastFixTs ? Date.parse(lastFixTs) : Number.NaN;
+	return Number.isFinite(lastFix) && lastFix > byDuration ? lastFix : byDuration;
+}
+
+/**
+ * What the page hands `courseTimeStatus` as `scored`: the server says its
+ * pass has written the run's times and attempts, or the run ended more than
+ * `COURSE_TIME_PENDING_WINDOW_MS` ago. `serverScored` is null when the answer
+ * has not been read or the read failed, which is unknown, never "scored". A
+ * run with no readable end is not held as pending. The phone's
+ * `courseTimeTreatedAsScored`.
+ */
+export function courseTimeScored(serverScored: boolean | null, endedAtMs: number | null, nowMs: number): boolean {
+	if (serverScored === true) return true;
+	if (endedAtMs == null) return true;
+	return nowMs - endedAtMs >= COURSE_TIME_PENDING_WINDOW_MS;
 }
 
 /**

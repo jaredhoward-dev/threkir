@@ -162,7 +162,7 @@ There isn't one yet — the generator lives in `scripts/` and has no test suite.
 dart run scripts/gen_dart_models.dart
 ```
 
-This re-reads all migrations, re-emits the file, and overwrites `db_rows.dart`. If the generator throws, the migration SQL hit an unsupported form (a CHECK constraint that confuses the column parser, a `create extension`, etc.) — grow `_parseCreateTable` / `_parseAlterTable` in `scripts/gen_dart_models.dart` as needed. The parser intentionally covers only `create table`, `alter table ... add/drop column`. Everything else (`create index`, `create policy`, `insert into storage.buckets`, `$$...$$` function bodies) is silently ignored.
+This re-reads all migrations, re-emits the file, and overwrites `db_rows.dart`. If the generator throws, the migration SQL hit an unsupported form (a CHECK constraint that confuses the column parser, a `create extension`, etc.) — grow `_parseCreateTable` / `_parseAlterTable` in `scripts/gen_dart_models.dart` as needed. The parser intentionally covers only `create table`, `alter table ... add/drop column`, `rename column`, `alter column ... set/drop not null` and `alter column ... [set data] type ...` (the last since `20280214130000`, decisions § 2991; before it a retype was silently ignored and the row kept the old type). Everything else (`create index`, `create policy`, `insert into storage.buckets`, `$$...$$` function bodies) is silently ignored.
 
 A regression suite will become worth building if the SQL subset grows beyond what can be eyeballed in one read-through. Until then, the fact that the generator output is committed and CI builds with it is the test.
 

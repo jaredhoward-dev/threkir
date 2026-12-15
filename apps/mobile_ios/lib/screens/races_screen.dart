@@ -319,6 +319,9 @@ class _RacesScreenState extends State<RacesScreen> {
               limit: _show.value == RacesShow.courses
                   ? null
                   : kRunAnyTimeLimit,
+              onSeeAll: _show.value == RacesShow.all
+                  ? () => _show.value = RacesShow.courses
+                  : null,
               query: _settledQuery,
               onClearQuery: _clearSearch,
               filters: _courseFilters,

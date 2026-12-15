@@ -440,6 +440,35 @@ jobs:
 	assert.deepEqual(check({ root }).errors, []);
 });
 
+test('a restore-only step is read like a cache step, so its key is still checked', () => {
+	// ci.yml restores ~/.gradle on every run and saves it only from main, so the
+	// key lives on an actions/cache/restore step; the save step reuses it.
+	const root = fixture({
+		projects: PROJECTS,
+		workflow: `name: CI
+jobs:
+  build:
+    steps:
+      - id: gradle-cache
+        uses: actions/cache/restore@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: gradle-\${{ hashFiles('apps/watch_wear/android/**/*.gradle*') }}
+      - working-directory: apps/watch_wear/android
+        run: ./gradlew testDebugUnitTest --no-daemon
+      - working-directory: apps/host/android
+        run: ./gradlew testDebugUnitTest --no-daemon
+      - uses: actions/cache/save@v4
+        with:
+          path: ~/.gradle/caches/modules-2
+          key: \${{ steps.gradle-cache.outputs.cache-primary-key }}
+`,
+	});
+	const { errors } = check({ root });
+	assert.equal(errors.length, 1, errors.join('\n'));
+	assert.match(errors[0], /invokes Gradle in apps\/host\/android/);
+});
+
 test('a key with no hashFiles() covers nothing rather than everything', () => {
 	const root = fixture({
 		projects: PROJECTS,

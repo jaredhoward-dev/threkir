@@ -797,15 +797,17 @@ const double kLiveCourseDetectRadiusM = 400;
 /// more.
 const double kLiveCourseSecondLookM = 200;
 
-/// The box the nearby-course read asks for: [kLiveCourseDetectRadiusM]
-/// around ([lat], [lng]). Only this box leaves the phone.
+/// The box the nearby-course read asks for: [radiusM] (live timing's
+/// [kLiveCourseDetectRadiusM] unless said) around ([lat], [lng]). Only this
+/// box leaves the phone.
 ({double minLat, double minLng, double maxLat, double maxLng}) courseSearchBox(
-    double lat, double lng) {
+    double lat, double lng,
+    {double radiusM = kLiveCourseDetectRadiusM}) {
   const metresPerDeg = 111195.0;
-  final dLat = kLiveCourseDetectRadiusM / metresPerDeg;
+  final dLat = radiusM / metresPerDeg;
   final cosLat = math.cos(lat * math.pi / 180).abs();
-  final dLng = math.min(
-      180.0, kLiveCourseDetectRadiusM / (metresPerDeg * math.max(cosLat, 1e-6)));
+  final dLng =
+      math.min(180.0, radiusM / (metresPerDeg * math.max(cosLat, 1e-6)));
   return (
     minLat: math.max(-90.0, lat - dLat),
     minLng: math.max(-180.0, lng - dLng),

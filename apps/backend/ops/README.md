@@ -21,6 +21,12 @@ and reports `created` / `updated` / `unchanged`. Turning a switch off is the
 same edit with `"enabled": false`. Deleting an entry does **not** turn it off;
 it stops the release managing it.
 
+Turning a flag off stops what it gates from here on; it does not undo what
+users already made while it was on. `clubless_group_runs` is the sharp case:
+off refuses new posts and drops posted runs from discovery, but a run already
+posted stays reachable by its link with its public meeting point until the
+poster deletes it or an admin hides it (`/admin/reports`, decisions § 2982).
+
 `signoff` is required whenever `enabled` is `true`. It is the URL of the GitHub
 issue, PR or comment that records the approval (for example the #1097
 checkpoint comment), in a `jaredhoward-dev` repo (a link under the old

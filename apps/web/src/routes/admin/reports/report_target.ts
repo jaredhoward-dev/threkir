@@ -1,5 +1,6 @@
 import type { MessageKey } from '#lib/i18n/messages.ts';
 import type { ReportTargetKind } from '#lib/types.ts';
+import type { AdminHideTargetKind } from '#lib/core/data.ts';
 import { disputeTargetHref } from '#lib/social/organiser_dispute.ts';
 import { adminEffortHref } from '#lib/parks/admin_effort_link.ts';
 
@@ -36,7 +37,8 @@ export const REPORT_TARGETS: Record<ReportTargetKind, ReportTargetSpec> = {
 	// The group belongs to its members; the evidence is the title and inviter
 	// snapshotted on each report.
 	group_invite: { labelKey: 'admin.reports.kind.groupInvite', path: null },
-	// /events/[id] forwards to the event page under its club's slug.
+	// /events/[id] forwards to the event page under its club's slug, and is a
+	// posted group run's own page.
 	event: { labelKey: 'admin.reports.kind.event', path: (id) => `/events/${id}` },
 	// A flagged board time opens its exclude / restore panel on this page
 	// (decisions § 2634).
@@ -61,4 +63,22 @@ export function reportTargetHref(kind: ReportTargetKind, pageId: string | null):
  */
 export function resolvableByQueue(reason: string): boolean {
 	return reason !== 'organiser_dispute' && reason !== 'appeal';
+}
+
+/// The kinds an admin can hide by hand (`admin_hide_target`, decisions
+/// § 2982): an `event` is a posted group run, hidden through its host club;
+/// a club event is refused there and hidden through its club instead.
+const HIDEABLE: ReadonlySet<string> = new Set<AdminHideTargetKind>(['event', 'club', 'route', 'user']);
+
+export function adminHideKind(kind: ReportTargetKind): AdminHideTargetKind | null {
+	return HIDEABLE.has(kind) ? (kind as AdminHideTargetKind) : null;
+}
+
+/// The sentence for a refusal `admin_hide_target` raises on purpose, or null
+/// for any other failure.
+export function adminHideRefusalKey(e: unknown): MessageKey | null {
+	const message = e && typeof e === 'object' ? (e as { message?: unknown }).message : null;
+	return typeof message === 'string' && message.includes('a club event is hidden through its club')
+		? 'admin.reports.hideClubEvent'
+		: null;
 }

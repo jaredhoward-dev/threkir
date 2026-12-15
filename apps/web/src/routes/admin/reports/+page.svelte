@@ -11,6 +11,7 @@
 		fetchReportsForTarget,
 		resolveTargetReports,
 		adminUnhideTarget,
+		adminHideTarget,
 		fetchResolvedReports,
 		setReportLegalHold,
 		resolveOrganiserDispute,
@@ -34,9 +35,10 @@
 	import Modal from '#lib/components/Modal.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
+	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { reportTargetHref, reportTargetLabelKey, resolvableByQueue } from './report_target';
+	import { adminHideKind, adminHideRefusalKey, reportTargetHref, reportTargetLabelKey, resolvableByQueue } from './report_target';
 	import SegmentEffortPanel from './SegmentEffortPanel.svelte';
 	import { parseEffortId } from './segment_effort.ts';
 	import {
@@ -378,6 +380,39 @@
 			case 'unhide':
 				return t('admin.reports.dispute.historyUnhide');
 		}
+	}
+
+	function markHidden(kind: ReportTargetKind, id: string, hidden: boolean) {
+		const flip = <T extends QueueTarget>(q: T): T =>
+			q.target_kind === kind && q.target_id === id ? { ...q, shadow_hidden: hidden } : q;
+		if (selected) selected = flip(selected);
+		queue = queue.map(flip);
+		resolved = resolved.map(flip);
+	}
+
+	// Reversible (Unhide puts it back), so no dialog: the target reads as
+	// hidden at once and the write, with the notice it sends the owner, waits
+	// out the undo window (conventions.md § Destructive actions).
+	function doHide() {
+		if (!selected) return;
+		const kind = adminHideKind(selected.target_kind);
+		if (!kind) return;
+		const { target_kind, target_id } = selected;
+		markHidden(target_kind, target_id, true);
+		deferDestructive({
+			message: t('admin.reports.hiddenNow'),
+			commit: async () => {
+				await adminHideTarget(kind, target_id);
+			},
+			restore: () => markHidden(target_kind, target_id, false),
+			onCommitError: (e: unknown) => {
+				const key = adminHideRefusalKey(e);
+				showToast(
+					key ? t(key) : t('admin.reports.hideFailed', { error: errorCopy(e, t, 'admin.reports.hideFailed') }),
+					'error',
+				);
+			},
+		});
 	}
 
 	async function doUnhide() {
@@ -755,6 +790,13 @@
 						data-testid="admin-unhide"
 						onclick={() => (confirmUnhide = true)}
 					>{t('admin.reports.unhide')}</button>
+				</div>
+			{:else if adminHideKind(selected.target_kind)}
+				<div class="hide-action">
+					<p class="muted">{t('admin.reports.hideHint')}</p>
+					<button type="button" class="btn btn-secondary" data-testid="admin-hide" onclick={doHide}
+						>{t('admin.reports.hide')}</button
+					>
 				</div>
 			{/if}
 
@@ -1270,6 +1312,16 @@
 		background: var(--color-warning-light);
 	}
 	.hidden-notice p {
+		margin: 0;
+		font-size: 0.84rem;
+	}
+	.hide-action {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 0.75rem;
+	}
+	.hide-action p {
 		margin: 0;
 		font-size: 0.84rem;
 	}

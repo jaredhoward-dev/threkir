@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -127,6 +129,44 @@ class MapFirstPage extends StatefulWidget {
   State<MapFirstPage> createState() => _MapFirstPageState();
 }
 
+/// The one seat a map page's floating controls take (issue #1631): [end]
+/// in from the map's end edge, and [gap] above whatever is at the map's foot
+/// (the resting sheet, a panel, the system bar), never mid-map. A map that
+/// draws its own controls seats them here too, from [MapChromeInsets].
+abstract final class MapControlSeat {
+  static const double end = AppInsets.gutter;
+  static const double gap = AppSpace.sm;
+}
+
+/// What a map's own floating chrome (its buttons, its credit) keeps clear
+/// of: the system bars and the host's docked button the map is drawn under
+/// with nothing of the page's over them, and on a page with a sheet the
+/// sheet, up to the height the page's own controls ride to (above it the
+/// sheet has the page, and covers the chrome as it hides those controls).
+/// [MapFirstPage] provides it to its map, which runs edge to edge; outside
+/// one it is zero, and a host that covers the map's foot says so through the
+/// map's own parameters.
+class MapChromeInsets extends InheritedWidget {
+  const MapChromeInsets({
+    super.key,
+    required this.insets,
+    required super.child,
+  });
+
+  final EdgeInsets insets;
+
+  static EdgeInsets of(BuildContext context) =>
+      maybeOf(context) ?? EdgeInsets.zero;
+
+  /// Null outside a [MapFirstPage].
+  static EdgeInsets? maybeOf(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<MapChromeInsets>()?.insets;
+
+  @override
+  bool updateShouldNotify(MapChromeInsets oldWidget) =>
+      insets != oldWidget.insets;
+}
+
 /// Above this share of the map, the sheet has the page and the floating
 /// controls step aside rather than ride into the top band.
 const double _kControlsRideLimit = 0.6;
@@ -165,7 +205,9 @@ class _MapFirstPageState extends State<MapFirstPage> {
   /// wraps inside the map's width rather than running off its start edge.
   static Widget _control(Widget control) => Padding(
         padding: const EdgeInsetsDirectional.only(
-            start: AppInsets.gutter, end: AppInsets.gutter, bottom: AppSpace.sm),
+            start: AppInsets.gutter,
+            end: MapControlSeat.end,
+            bottom: MapControlSeat.gap),
         child: Align(alignment: AlignmentDirectional.centerEnd, child: control),
       );
 
@@ -209,6 +251,12 @@ class _MapFirstPageState extends State<MapFirstPage> {
     // sheet and the overlays keep below it, and the sheet is a fraction of
     // the height left, so the row moving never moves the sheet.
     final covered = MediaQuery.paddingOf(context).top;
+    final system = MediaQuery.paddingOf(context);
+    final chrome = EdgeInsets.only(
+      left: system.left,
+      right: system.right,
+      bottom: standsOnSystemBar ? system.bottom + widget.bottomClearance : 0,
+    );
     return LayoutBuilder(builder: (context, box) {
       final height = box.maxHeight - covered;
       return MediaQuery.removePadding(
@@ -217,7 +265,20 @@ class _MapFirstPageState extends State<MapFirstPage> {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            widget.map,
+            if (sheet == null)
+              MapChromeInsets(insets: chrome, child: widget.map)
+            else
+              // Only the map's chrome follows a drag: the map itself is
+              // passed through, not rebuilt.
+              ValueListenableBuilder<double>(
+                valueListenable: _extent,
+                builder: (context, extent, map) => MapChromeInsets(
+                  insets: chrome.copyWith(
+                      bottom: math.min(extent, _kControlsRideLimit) * height),
+                  child: map!,
+                ),
+                child: widget.map,
+              ),
             if (sheet == null)
               Positioned(
                 left: 0,
@@ -290,34 +351,40 @@ class _MapFirstPageState extends State<MapFirstPage> {
                   borderRadius: BorderRadius.vertical(
                       top: Radius.circular(AppRadius.xl))),
           clipBehavior: Clip.antiAlias,
-          child: NotificationListener<ScrollNotification>(
-            onNotification: (n) => sheet.onScroll?.call(n) ?? false,
-            child: CustomScrollView(
-              controller: scroll,
-              slivers: [
-                SliverToBoxAdapter(
-                  child: ExcludeSemantics(
-                    child: Center(
-                      child: Container(
-                        width: 32,
-                        height: 4,
-                        margin: const EdgeInsets.symmetric(
-                            vertical: AppSpace.smPlus),
-                        decoration: BoxDecoration(
-                          color: sheetTheme.dragHandleColor ??
-                              theme.colorScheme.outline,
-                          borderRadius:
-                              BorderRadius.circular(AppRadius.pill),
+          // The list ends above the nav bar and the sheet's surface runs on
+          // under it, so no resting row is drawn under a 3-button bar
+          // (issue #1631 rule 1); a spacer at the list's end cleared the bar
+          // only once scrolled to the end.
+          child: Padding(
+            padding: EdgeInsets.only(bottom: bottom),
+            child: NotificationListener<ScrollNotification>(
+              onNotification: (n) => sheet.onScroll?.call(n) ?? false,
+              child: CustomScrollView(
+                controller: scroll,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: ExcludeSemantics(
+                      child: Center(
+                        child: Container(
+                          width: 32,
+                          height: 4,
+                          margin: const EdgeInsets.symmetric(
+                              vertical: AppSpace.smPlus),
+                          decoration: BoxDecoration(
+                            color: sheetTheme.dragHandleColor ??
+                                theme.colorScheme.outline,
+                            borderRadius:
+                                BorderRadius.circular(AppRadius.pill),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-                for (final sliver in sheet.slivers)
-                  SliverSafeArea(
-                      top: false, bottom: false, sliver: sliver),
-                SliverToBoxAdapter(child: SizedBox(height: bottom)),
-              ],
+                  for (final sliver in sheet.slivers)
+                    SliverSafeArea(
+                        top: false, bottom: false, sliver: sliver),
+                ],
+              ),
             ),
           ),
         ),

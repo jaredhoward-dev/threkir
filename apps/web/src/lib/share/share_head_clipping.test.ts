@@ -110,6 +110,7 @@ const builders: Array<{ name: string; head: () => Record<string, unknown> }> = [
 					club_name: HUGE,
 					club_slug: 'hampstead-runners',
 					club_location: HUGE,
+					host_run: false,
 				},
 				siteUrl: SITE,
 			}) as unknown as Record<string, unknown>,

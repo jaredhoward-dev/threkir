@@ -103,7 +103,7 @@ class _ThrowingClubs extends _FakeSocial {
 }
 
 ClubView _club(String id, String name, {String role = 'owner'}) => ClubView(
-      row: ClubRow(
+      row: ClubRow(kind: 'club', 
         shadowHidden: false,
         id: id,
         ownerId: 'me',

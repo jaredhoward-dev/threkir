@@ -1009,9 +1009,11 @@ func TestStreamExportPersonalDataTables_IncludesCriticalCommsTables(t *testing.T
 // the Art 20 export: event_result_claims (own result claims),
 // user_blocks (own block list), club_posts (own authored posts), and
 // event_exceptions (own instance cancellations). Each must appear when
-// the subject has rows, scoped to the subject's own id column.
+// the subject has rows, scoped to the subject's own id column. The events
+// the subject authored (club events and posted group runs, issue #1623)
+// joined them.
 func TestStreamExportPersonalDataTables_IncludesHighBatchTables(t *testing.T) {
-	var claimsQ, blocksQ, postsQ, exceptionsQ string
+	var claimsQ, blocksQ, postsQ, exceptionsQ, eventsQ string
 	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		path := r.URL.Path
@@ -1029,6 +1031,9 @@ func TestStreamExportPersonalDataTables_IncludesHighBatchTables(t *testing.T) {
 		case strings.Contains(path, "/rest/v1/event_exceptions"):
 			exceptionsQ = query
 			_, _ = w.Write([]byte(`[{"event_id":"e1","reason":"weather"}]`))
+		case strings.HasSuffix(path, "/rest/v1/events"):
+			eventsQ = query
+			_, _ = w.Write([]byte(`[{"id":"e2","title":"Tuesday 5K"}]`))
 		default:
 			_, _ = w.Write([]byte(`[]`))
 		}
@@ -1043,6 +1048,7 @@ func TestStreamExportPersonalDataTables_IncludesHighBatchTables(t *testing.T) {
 		"user_blocks.json",
 		"club_posts.json",
 		"event_exceptions.json",
+		"events_authored.json",
 	} {
 		if rows, ok := out[key]; !ok || len(rows) == 0 {
 			t.Errorf("%s must appear in the export manifest with at least one row — audit-findings (2026-05-30) High; got out=%v", key, extraTableKeys(out))
@@ -1058,6 +1064,7 @@ func TestStreamExportPersonalDataTables_IncludesHighBatchTables(t *testing.T) {
 		{"user_blocks", blocksQ, "blocker_id=eq.user-A"},
 		{"club_posts", postsQ, "author_id=eq.user-A"},
 		{"event_exceptions", exceptionsQ, "cancelled_by=eq.user-A"},
+		{"events_authored", eventsQ, "author_id=eq.user-A"},
 	} {
 		if !strings.Contains(c.query, c.want) {
 			t.Errorf("%s must be filtered by %q (scoped to the subject); got query=%q", c.name, c.want, c.query)

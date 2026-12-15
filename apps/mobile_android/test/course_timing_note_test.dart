@@ -31,11 +31,10 @@ void main() {
 
   final ended = DateTime.utc(2027, 3, 1, 9);
 
-  test('a fresh run with no stamp is still waiting', () {
+  test('a fresh run the server has not scored is still waiting', () {
     expect(
       courseTimeTreatedAsScored(
         serverScored: false,
-        metadata: const {'course_timing': 'finished'},
         endedAt: ended,
         now: ended.add(const Duration(minutes: 5)),
       ),
@@ -44,7 +43,6 @@ void main() {
     expect(
       courseTimeTreatedAsScored(
         serverScored: false,
-        metadata: null,
         endedAt: ended,
         now: ended.add(kCourseTimePendingWindow - const Duration(seconds: 1)),
       ),
@@ -52,20 +50,10 @@ void main() {
     );
   });
 
-  test('the web scorer stamp, the window or an unknown end stops the wait', () {
+  test('the window or an unknown end stops the wait', () {
     expect(
       courseTimeTreatedAsScored(
         serverScored: false,
-        metadata: const {'global_segments_scored_count': 0},
-        endedAt: ended,
-        now: ended.add(const Duration(minutes: 5)),
-      ),
-      isTrue,
-    );
-    expect(
-      courseTimeTreatedAsScored(
-        serverScored: false,
-        metadata: null,
         endedAt: ended,
         now: ended.add(kCourseTimePendingWindow),
       ),
@@ -74,7 +62,6 @@ void main() {
     expect(
       courseTimeTreatedAsScored(
         serverScored: null,
-        metadata: null,
         endedAt: null,
         now: ended,
       ),
@@ -86,7 +73,6 @@ void main() {
     expect(
       courseTimeTreatedAsScored(
         serverScored: true,
-        metadata: const {'course_timing': 'finished'},
         endedAt: ended,
         now: ended.add(const Duration(seconds: 30)),
       ),
@@ -100,7 +86,6 @@ void main() {
       expect(
         courseTimeTreatedAsScored(
           serverScored: null,
-          metadata: const {'course_timing': 'finished'},
           endedAt: ended,
           now: ended.add(const Duration(minutes: 5)),
         ),
@@ -109,7 +94,6 @@ void main() {
       expect(
         courseTimeTreatedAsScored(
           serverScored: null,
-          metadata: const {'course_timing': 'finished'},
           endedAt: ended,
           now: ended.add(kCourseTimePendingWindow),
         ),

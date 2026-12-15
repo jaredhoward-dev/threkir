@@ -174,11 +174,17 @@ export const REGISTERED = [
 			'Not a copy, once the copied part was removed. `planSlug` derived its slug with `toLowerCase()` where `clubSlug` folds, which is § 1251\'s `İstanbul` -> `i-stanbul` reversal; it now folds through the same generated table (§ 1398), and § 1530 moved it out of `/plans/[id]/+page.svelte` so a unit suite could hold the pin. What is left shared is the kebab transform, because that is what a slug IS. They are not one contract: the club slug is a PERSISTED public identity with a length cap, its own fallback and a Dart twin under a registered parity pair, so its answer may never move; this is a download filename with two call sites and no persistence at all. A common `slugify` would put the filename inside the parity pair and make every future change to it a lockstep edit on the phone.',
 	},
 	{
+		kind: 'ops',
+		key: 'apps/web/src/lib/share/share_club_lookup.ts:lookupSharedClub|apps/web/src/lib/share/sitemap_source.ts:clubRows',
+		reason:
+			"Not a shared helper. Both state which clubs may appear on a public surface (`shadow_hidden = false`, the moderation hide; `kind = 'club'`, so a posted run's hidden host club never does, decisions § 2982), the same rule `browseClubs` states for the Clubs tab. `lookupSharedClub` reads one club by slug for its share page and returns `is_public` for the page to decide on; `clubRows` walks every public club in id pages for the sitemap. The two filters are the whole overlap.",
+	},
+	{
 		kind: 'clone',
 		key:
-			'apps/web/src/lib/share/share_challenge_meta.ts:renderShareChallengeHeadTags|apps/web/src/lib/share/share_course_meta.ts:renderShareCourseHeadTags|apps/web/src/lib/share/share_event_meta.ts:renderShareEventHeadTags|apps/web/src/lib/share/share_race_meta.ts:renderShareRaceHeadTags|apps/web/src/lib/share/share_route_meta.ts:renderShareRouteHeadTags',
+			'apps/web/src/lib/share/share_challenge_meta.ts:renderShareChallengeHeadTags|apps/web/src/lib/share/share_course_meta.ts:renderShareCourseHeadTags|apps/web/src/lib/share/share_race_meta.ts:renderShareRaceHeadTags|apps/web/src/lib/share/share_route_meta.ts:renderShareRouteHeadTags',
 		reason:
-			'Deliberate. Each renders the head tags for one `/share/{entity}` surface and they are identical only because the five surfaces currently carry the same tag set. They are per-entity by design (§ 205 gives each its own JSON-LD shape), so collapsing them would have to be undone the first time one surface needs a tag the others do not.',
+			'Deliberate. Each renders the head tags for one `/share/{entity}` surface and they are identical only because these four surfaces currently carry the same tag set (the event surface already diverged: it adds `noindex` for an unverified posted run, decisions § 2983). They are per-entity by design (§ 205 gives each its own JSON-LD shape), so collapsing them would have to be undone the first time one surface needs a tag the others do not.',
 	},
 	{
 		kind: 'clone',

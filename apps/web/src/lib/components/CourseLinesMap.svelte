@@ -15,8 +15,7 @@
 	import { mapTrackLine } from '#lib/routes/basemap_contrast.ts';
 	import { watchMapResize } from '#lib/routes/map_resize.ts';
 	import { lockNorthUp } from '#lib/geo/map_north_up.ts';
-	import { FramedView } from '#lib/routes/map_whole_view.ts';
-	import { wholeViewControl } from '#lib/routes/map_whole_view.svelte.ts';
+	import { FramedView, zoomStep } from '#lib/routes/map_whole_view.ts';
 	import { hasAcceptedConsent } from '#lib/settings/consent.svelte.ts';
 	import { addCourseGateLayers, courseGateBounds, type DrawnGate } from '#lib/races/course_gate_layers.ts';
 	import { bearingTo, gateArrowTip, type GatePoint, type GateWhich } from '#lib/races/course_gates.ts';
@@ -54,18 +53,17 @@
 	// or the route, or the organiser moved it. A map with nothing to show sits
 	// at 0,0, which is not a place to put a line (#1358).
 	let located = false;
-	// The lines and the route again, in one tap, once the organiser has moved the map.
-	const wholeView = wholeViewControl('course-lines-whole-view', () => m('parks.mapJumpWholeCourse'), () => {
+	// The lines and the route again, in one tap, once the organiser has moved
+	// the map: the stack's round button (issue #1631 rule 3).
+	let away = $state(false);
+	function backToFrame() {
 		view.wentBack();
 		fit();
-	});
-	const view = new FramedView((away) => wholeView.show(away));
+	}
+	const view = new FramedView((moved) => (away = moved));
 
-	function zoomBy(delta: 1 | -1) {
-		if (!map) return;
-		view.readerMoved();
-		if (delta > 0) map.zoomIn();
-		else map.zoomOut();
+	function zoomBy(delta: 1 | -1, press: MouseEvent) {
+		if (map) zoomStep(map, delta, press);
 	}
 
 	function shownGates(): DrawnGate[] {
@@ -198,10 +196,10 @@
 		});
 		located = first !== null;
 		map.on('moveend', (e) => {
-			if (e.originalEvent) located = true;
+			// A zoom button zooms about the centre, so a map that opened at 0,0 is still at 0,0 (#1358).
+			if (e.originalEvent && e.originalEvent.type !== 'click') located = true;
 		});
 		lockNorthUp(map);
-		map.addControl(wholeView, 'top-right');
 		for (const kind of ['dragstart', 'zoomstart'] as const) {
 			map.on(kind, (e: { originalEvent?: Event }) => {
 				if (e.originalEvent) view.readerMoved();
@@ -248,7 +246,13 @@
 {#if consented}
 	<div class="course-lines-frame">
 		<div class="course-lines-map" bind:this={container} role="region" aria-label={label} data-testid={testid}></div>
-		<MapControlStack idPrefix={testid ?? 'course-lines'} onzoom={zoomBy} />
+		<MapControlStack
+			idPrefix={testid ?? 'course-lines'}
+			onzoom={zoomBy}
+			onwhole={backToFrame}
+			wholeLabel={m('parks.mapJumpWholeCourse')}
+			wholeShown={away}
+		/>
 	</div>
 {:else}
 	<!-- audit/cookie-consent: MapTiler logs the requester IP per tile fetch, so

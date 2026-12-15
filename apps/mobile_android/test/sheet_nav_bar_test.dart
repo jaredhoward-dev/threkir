@@ -135,7 +135,7 @@ void main() {
 }
 
 ClubView _club(String id, String name) => ClubView(
-      row: ClubRow(
+      row: ClubRow(kind: 'club', 
         shadowHidden: false,
         id: id,
         ownerId: 'owner',

@@ -30,7 +30,7 @@ import '../screen_names.dart';
 import 'collections_strip.dart';
 
 /// How many parks (and searched courses) the section lists in the All view;
-/// Explore, behind the heading's Map, holds every one.
+/// the Courses view, behind the heading's See all, pages every one by 20.
 /// Mirrors `ANY_TIME_LIMIT` on web `/races`.
 const int kRunAnyTimeLimit = 8;
 
@@ -52,9 +52,14 @@ class RunAnyTimeSection extends StatefulWidget {
   /// Test seam; production reads the quiet browse fix, which never prompts.
   final Stream<Position> Function()? positions;
 
-  /// How many parks, and searched courses, to list; null lists every one, as
-  /// Races & courses does when the courses are all it shows.
+  /// How many parks, and searched courses, to list; null is the Courses
+  /// view, which pages every one by [coursesPageSize] behind a Load more
+  /// footer ([anyTimeWindow], issue #1628).
   final int? limit;
+
+  /// Opens the Courses view, offered in the heading beside Map. Null offers
+  /// no See all, as in the Courses view itself.
+  final VoidCallback? onSeeAll;
 
   /// The tab's search, already debounced. Every course is loaded, so it is
   /// matched here on the list rather than asked of the server
@@ -78,6 +83,7 @@ class RunAnyTimeSection extends StatefulWidget {
     required this.api,
     this.positions,
     this.limit = kRunAnyTimeLimit,
+    this.onSeeAll,
     this.query = '',
     this.onClearQuery,
     this.filters = CourseFilters.none,
@@ -91,10 +97,12 @@ class RunAnyTimeSection extends StatefulWidget {
 typedef _Entry = ({ParkListing park, ParkCourseSummary course});
 typedef _Park = ({ParkListing park, List<ParkCourseSummary> courses});
 
-/// What the section lists: the parks and searched courses after [limit].
+/// What the section lists: the parks and searched courses after [limit] or
+/// the Courses view's window, and how many its Load more adds (0: none).
 typedef _Listing = ({
   List<OrderedPark<_Park>> parks,
   List<OrderedCourse<_Entry>> courses,
+  int more,
 });
 
 class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
@@ -113,14 +121,23 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
   /// Mirrors `recordsLoaded` on web `/races`.
   bool _recordsLoaded = false;
 
-  /// The reader's collection ticks, read once for the collections strip and
-  /// the park cards' checks (decisions § 2939, § 2945). Auxiliary: signed
-  /// out there is nothing to read and none is done; while the read is out or
-  /// after it failed it stays null, the cards carry no check and the strip
-  /// shows its titles alone.
+  /// The reader's collection ticks, read once for the collections strip
+  /// (decisions § 2939, § 2945). Auxiliary: signed out there is nothing to
+  /// read; while the read is out or after it failed it stays null and the
+  /// strip shows its titles alone.
   List<ParkCollectionTickRow>? _ticks;
+
+  /// The parks the reader has done (`park_ticks()`, decisions § 2986), for
+  /// the park cards' checks, in a collection or not. Its own read, so a
+  /// failed one leaves the cards unchecked and the strip as it is.
   Set<String> _ticked = const {};
   ({double lat, double lng})? _origin;
+
+  /// How many parks and searched courses the Courses view has revealed. The
+  /// state outlives a pushed park page and a tab switch (the hub keeps the
+  /// tab alive), so coming back keeps it; a new search or filter starts
+  /// again at the first page.
+  int _revealed = coursesPageSize;
   StreamSubscription<Position>? _fixes;
   late final AppLifecycleListener _lifecycle;
 
@@ -152,6 +169,14 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
       );
     } catch (e) {
       debugPrint('run any time: location unavailable: $e');
+    }
+  }
+
+  @override
+  void didUpdateWidget(RunAnyTimeSection old) {
+    super.didUpdateWidget(old);
+    if (old.query != widget.query || old.filters != widget.filters) {
+      _revealed = coursesPageSize;
     }
   }
 
@@ -243,18 +268,31 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
       _ticks = const [];
       return;
     }
+    await Future.wait([_loadCollectionTicks(), _loadParkTicks()]);
+  }
+
+  Future<void> _loadCollectionTicks() async {
     try {
       final ticks = await widget.api
           .fetchParkCollectionTicks()
           .timeout(kBackendLoadTimeout);
       if (!mounted) return;
-      setState(() {
-        _ticks = ticks;
-        _ticked = tickedParkIds(ticks);
-      });
+      setState(() => _ticks = ticks);
+    } catch (e) {
+      // L4: the strip shows its titles alone.
+      debugPrint('run any time: collection ticks read failed: $e');
+    }
+  }
+
+  Future<void> _loadParkTicks() async {
+    try {
+      final ticks =
+          await widget.api.fetchParkTicks().timeout(kBackendLoadTimeout);
+      if (!mounted) return;
+      setState(() => _ticked = tickedParkIds(ticks));
     } catch (e) {
       // L4: the parks list as they would without it.
-      debugPrint('run any time: collection ticks read failed: $e');
+      debugPrint('run any time: park ticks read failed: $e');
     }
   }
 
@@ -321,14 +359,25 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
               // The way to the parks map, whenever there is a park to put on
               // it: a cut list and a whole one alike (decisions § 2613).
               trailing: listing != null && _courses.isNotEmpty
-                  ? TextButton.icon(
-                      key: const Key('races-any-time-map'),
-                      onPressed: _openMap,
-                      icon: const Icon(Icons.map_outlined),
-                      label: Text(
-                        l10n.racesAnyTimeMap,
-                        semanticsLabel: l10n.parksMapLabel,
-                      ),
+                  ? Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        if (widget.onSeeAll case final onSeeAll?)
+                          TextButton(
+                            key: const Key('races-any-time-see-all'),
+                            onPressed: onSeeAll,
+                            child: Text(l10n.racesAnyTimeSeeAll),
+                          ),
+                        TextButton.icon(
+                          key: const Key('races-any-time-map'),
+                          onPressed: _openMap,
+                          icon: const Icon(Icons.map_outlined),
+                          label: Text(
+                            l10n.racesAnyTimeMap,
+                            semanticsLabel: l10n.parksMapLabel,
+                          ),
+                        ),
+                      ],
                     )
                   : null,
             ),
@@ -401,9 +450,18 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
     );
     final courses = orderAnyTimeCourses(hits.courses, _key, _origin);
     final limit = widget.limit;
+    if (limit != null) {
+      return (
+        parks: parks.take(limit).toList(),
+        courses: courses.take(limit).toList(),
+        more: 0,
+      );
+    }
+    final window = anyTimeWindow(parks.length, courses.length, _revealed);
     return (
-      parks: limit == null ? parks : parks.take(limit).toList(),
-      courses: limit == null ? courses : courses.take(limit).toList(),
+      parks: parks.take(window.parks).toList(),
+      courses: courses.take(window.courses).toList(),
+      more: window.more,
     );
   }
 
@@ -512,6 +570,18 @@ class _RunAnyTimeSectionState extends State<RunAnyTimeSection> {
           showRecord: signedIn && _recordsLoaded,
           onTap: () => _open(row.course),
           onOpenPark: () => _openPark(row.course.park),
+        ),
+      if (listing.more > 0)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+          child: Center(
+            child: OutlinedButton(
+              key: const Key('races-any-time-load-more'),
+              onPressed: () => setState(() => _revealed =
+                  parks.length + ordered.length + coursesPageSize),
+              child: Text(l10n.racesAnyTimeLoadMore(listing.more)),
+            ),
+          ),
         ),
     ];
   }

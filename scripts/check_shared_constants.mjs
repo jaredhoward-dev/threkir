@@ -262,6 +262,8 @@ export const BOARD_READERS = [
 	'private.refresh_park_month_notices_for_effort',
 	'head_to_head',
 	'private.park_collection_ticks_for',
+	'park_ticks',
+	'my_course_bests',
 	'private.park_efforts_for',
 	'private.park_challenge_items',
 ];

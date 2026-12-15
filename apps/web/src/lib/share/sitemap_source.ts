@@ -116,8 +116,11 @@ async function eventRows(client: Client, base: string): Promise<SitemapRow[]> {
 		(after) => {
 			let q = client
 				.from('events')
-				.select('id, updated_at, clubs!inner(shadow_hidden)')
-				.eq('clubs.shadow_hidden', false);
+				.select('id, updated_at, clubs!inner(shadow_hidden, kind)')
+				.eq('clubs.shadow_hidden', false)
+				// A runner's posted group run is unverified (decisions § 2982):
+				// reachable by its link, not offered to crawlers.
+				.eq('clubs.kind', 'club');
 			if (after) q = q.or(after);
 			return q;
 		},
@@ -133,7 +136,8 @@ async function clubRows(client: Client, base: string): Promise<SitemapRow[]> {
 				.from('clubs')
 				.select('id, slug, updated_at')
 				.eq('is_public', true)
-				.eq('shadow_hidden', false);
+				.eq('shadow_hidden', false)
+				.eq('kind', 'club');
 			if (after) q = q.or(after);
 			return q;
 		},

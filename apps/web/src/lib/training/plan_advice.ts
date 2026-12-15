@@ -9,19 +9,29 @@
 
 import { isUltraDistance } from './training.ts';
 
-export type WeekAdviceKind = 'race' | 'taper' | 'graduation' | 'walk_breaks' | 'back_to_back';
+export type WeekAdviceKind =
+	| 'race'
+	| 'taper'
+	| 'graduation'
+	| 'step_back'
+	| 'walk_breaks'
+	| 'back_to_back';
 
 export interface AdviceWeekWorkout {
 	kind: string;
 }
 
+/// `advice` is the week's stored `plan_weeks.advice` key, for what the rows
+/// cannot show: a step-back week (decisions § 2980).
 export function weekAdviceKind(
 	phase: string,
-	workouts: readonly AdviceWeekWorkout[]
+	workouts: readonly AdviceWeekWorkout[],
+	advice: string | null = null
 ): WeekAdviceKind | null {
 	if (phase === 'race') return 'race';
 	if (phase === 'taper') return 'taper';
 	if (phase === 'graduation') return 'graduation';
+	if (advice === 'step_back') return 'step_back';
 	if (workouts.some((w) => w.kind === 'walk_run')) return 'walk_breaks';
 	// The ultra generator opens the week on Sunday's long run and closes it on
 	// Saturday's, the first half of the next weekend's pair.

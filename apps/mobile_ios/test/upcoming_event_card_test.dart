@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:ui_kit/ui_kit.dart';
+import '../lib/screens/event_detail_screen.dart';
+import '../lib/screens/group_run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/top_banner.dart';
@@ -54,14 +56,36 @@ Future<void> _pump(
 }
 
 class _ClubsSocial extends SocialService {
-  final reads = <Completer<List<ClubView>>>[];
+  final reads = <Completer<({String slug, String kind, String name})?>>[];
 
   @override
-  Future<List<ClubView>> fetchMyClubs() {
-    final c = Completer<List<ClubView>>();
+  Future<({String slug, String kind, String name})?> fetchEventClubRef(
+      String eventId) {
+    final c = Completer<({String slug, String kind, String name})?>();
     reads.add(c);
     return c.future;
   }
+}
+
+/// Resolves every event to [ref]; the posted run's own page then finds the
+/// run gone and reads nothing more.
+class _RefSocial extends SocialService {
+  _RefSocial(this.ref);
+
+  final ({String slug, String kind, String name}) ref;
+
+  @override
+  Future<({String slug, String kind, String name})?> fetchEventClubRef(
+          String eventId) async =>
+      ref;
+
+  @override
+  Future<EventView?> fetchEventById(String eventId) async => null;
+
+  @override
+  Future<({double lat, double lng})?> fetchEventMeetPoint(
+          String eventId) async =>
+      null;
 }
 
 Future<void> _pumpOpener(
@@ -96,7 +120,7 @@ void main() {
       await tester.tap(find.byType(UpcomingEventCard));
       await tester.pump();
       expect(social.reads, hasLength(1));
-      social.reads.single.complete(const []);
+      social.reads.single.complete(null);
       await tester.pump();
       await tester.pump(kTopBannerMaxDuration + const Duration(seconds: 1));
     });
@@ -108,16 +132,56 @@ void main() {
       await _pumpOpener(tester, social, event);
       await tester.tap(find.byType(UpcomingEventCard));
       await tester.pump();
-      social.reads.single.complete(const []);
+      social.reads.single.complete(null);
       await tester.pump();
       await tester.pump();
       expect(find.text("Couldn't open this event."), findsOneWidget);
       await tester.tap(find.text('Retry'));
       await tester.pump();
       expect(social.reads, hasLength(2));
-      social.reads.last.complete(const []);
+      social.reads.last.complete(null);
       await tester.pump();
       await tester.pump(kTopBannerMaxDuration + const Duration(seconds: 1));
+    });
+  });
+
+  // Issue #1623: a posted group run is an event of a hidden host club, so
+  // the card opens its own page, and a club event still opens the club's.
+  group('openUpcomingEvent hand-off', () {
+    // The opener's single flight is held while the page it pushed is open,
+    // so each case goes back from the page to free it for the next.
+    Future<void> back(WidgetTester tester) async {
+      tester.state<NavigatorState>(find.byType(Navigator)).pop();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    testWidgets('a posted run opens its own page', (tester) async {
+      final social =
+          _RefSocial((slug: 'host-0123456789ab', kind: 'host', name: 'Sam'));
+      await _pumpOpener(tester, social, _event());
+      await tester.tap(find.byType(UpcomingEventCard));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+          tester.widget<GroupRunScreen>(find.byType(GroupRunScreen)).eventId,
+          'e1');
+      expect(find.byType(EventDetailScreen), findsNothing);
+      await back(tester);
+    });
+
+    testWidgets('a club event opens the club event page', (tester) async {
+      final social = _RefSocial((slug: 'rrr', kind: 'club', name: 'RRR'));
+      await _pumpOpener(tester, social, _event());
+      await tester.tap(find.byType(UpcomingEventCard));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      final page =
+          tester.widget<EventDetailScreen>(find.byType(EventDetailScreen));
+      expect(page.clubSlug, 'rrr');
+      expect(page.eventId, 'e1');
+      expect(find.byType(GroupRunScreen), findsNothing);
+      await back(tester);
     });
   });
 

@@ -53,8 +53,10 @@ const MAP_SURFACES: Record<string, ['shared' | 'unkeyed', string]> = {
 	// 4.208:1 on the light land sample, 3.560 on the dark, 3.522 on the OSM
 	// backdrop, and 3.011 over light-basemap water. That last figure is a
 	// 0.4 % margin, i.e. a value sitting ON the floor rather than above it, so
-	// it splits into `mapZoneBoundary`'s keyed pair like every other rung.
-	'lib/components/PrivacyZonePicker.svelte': ['shared', 'the privacy-zone circle'],
+	// it splits into `mapZoneBoundary`'s keyed pair like every other rung. The
+	// pin is that rung too, on the map the privacy zone and a group run's
+	// meeting point are both chosen on.
+	'lib/components/MapPointPicker.svelte': ['shared', 'the pin a form drops: the privacy-zone centre, a group run meeting point'],
 	'lib/components/CoursePreview3D.svelte': ['shared', 'the 3D course preview'],
 	'lib/components/course_preview/flyover_video_export.ts': ['shared', 'the offscreen map the flyover video records'],
 	'lib/components/CourseLinesMap.svelte': ['shared', 'a course\'s start and finish lines, and the editor that moves them'],
@@ -85,6 +87,9 @@ const NOT_SURFACES = new Set([
 	'lib/explore/explore_overlays.ts',
 	'lib/geo/map_north_up.ts',
 	'lib/routes/map_whole_view.ts',
+	// Draws the zone circle onto the map MapPointPicker made, in the
+	// mapZoneBoundary rung it resolves through basemapIsDarkFromEnv itself.
+	'lib/components/PrivacyZonePicker.svelte',
 ]);
 
 function sourceFiles(dir: string, out: string[] = []): string[] {
@@ -352,7 +357,7 @@ test('no MapLibre paint value is a CSS expression MapLibre cannot parse', () => 
 const THUMBNAIL_SURFACES: Record<string, string> = {
 	'lib/components/RouteTrackPreview.svelte': 'routes list / explore / club card thumbnail',
 	'lib/components/RunTrackPreview.svelte': 'runs list / feed / profile thumbnail',
-	'routes/clubs/[slug]/events/[id]/+page.svelte': 'the event meet-point preview',
+	'lib/components/EventMeetPoint.svelte': 'the event meet-point preview (club event and posted group run pages)',
 };
 
 /// Static-image consumers that are deliberately NOT on the viewer's basemap,

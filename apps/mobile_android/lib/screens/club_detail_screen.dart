@@ -32,6 +32,7 @@ import '../widgets/activity_waiver_dialog.dart';
 import '../widgets/club_form_sheet.dart';
 import '../widgets/club_invite_card.dart';
 import '../widgets/club_verification_status_card.dart';
+import '../widgets/club_logo_control.dart';
 import '../widgets/club_photos.dart';
 import '../widgets/section_scroll_view.dart';
 import '../widgets/official_badge.dart';
@@ -55,6 +56,7 @@ import '../widgets/stale_refresh_banner.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
 import '../screen_names.dart';
+import 'group_run_screen.dart';
 
 class ClubDetailScreen extends StatefulWidget {
   final SocialService social;
@@ -115,6 +117,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   Object? _routesError;
   String? _error;
   bool _timedOut = false;
+  bool _logoBusy = false;
   late final TabController _tabs;
   final _postCtrl = TextEditingController();
   final Map<String, List<ClubPostView>> _threads = {};
@@ -143,6 +146,25 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
           .timeout(kBackendLoadTimeout);
       if (club == null) {
         if (mounted) setState(() => _loading = false);
+        return;
+      }
+      if (club.row.kind == 'host') {
+        // A host club is a posted group run's hidden container (decisions
+        // § 2982): it has no page of its own, so its address opens the run.
+        final runId = await widget.social
+            .fetchHostRunEventId(club.row.id)
+            .timeout(kBackendLoadTimeout);
+        if (!mounted) return;
+        if (runId == null) {
+          setState(() => _loading = false);
+          return;
+        }
+        // single-flight: the page's own load replacing itself, not a tap
+        await Navigator.of(context).pushReplacement(MaterialPageRoute<void>(
+          settings: ScreenName.groupRun.settings,
+          builder: (_) => GroupRunScreen(
+              social: widget.social, eventId: runId, api: widget.apiClient),
+        ));
         return;
       }
       final results = await Future.wait<dynamic>([
@@ -533,6 +555,19 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             label: l10n.clubDetailEditClub,
             onPressed: () => _openEdit(c),
           ),
+        if (c.isAdmin)
+          ...ClubLogoActions(
+            social: widget.social,
+            clubId: c.row.id,
+            onChanged: (url) => _setLogo(c, url),
+            onBusy: (busy) {
+              if (mounted) setState(() => _logoBusy = busy);
+            },
+          ).menu(
+            context,
+            hasLogo: (c.row.avatarUrl ?? '').isNotEmpty,
+            busy: _logoBusy,
+          ),
         AppBarAction(
           icon: const Icon(Icons.flag_outlined),
           label: l10n.clubDetailReportClub,
@@ -598,7 +633,12 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       title: c.row.name,
       padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
       leading: IdentityAvatar(
-          seed: c.row.id, name: c.row.name, size: 56, fontSize: 24),
+          key: const ValueKey('club-detail-logo'),
+          seed: c.row.id,
+          name: c.row.name,
+          size: 56,
+          fontSize: 24,
+          imageUrl: c.row.avatarUrl),
       // The verified-official badge disambiguates the authentic operator
       // from squatter or fan clubs holding the same name.
       badges: [if (c.row.isVerified) const VerifiedBadge(size: 18)],
@@ -613,10 +653,35 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
       description: description != null && description.isNotEmpty
           ? _ClubDescription(description: description, clubName: c.row.name)
           : null,
-      children: [_clubLinks(context, c)],
+      children: [
+        if (_logoBusy)
+          const Padding(
+            key: ValueKey('club-logo-busy'),
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
+        _clubLinks(context, c),
+      ],
       status: _statusFor(theme, l10n, c),
       cta: _ctaFor(l10n, c),
     );
+  }
+
+  // ClubRow.copyWith cannot clear a field, so a removed logo goes through
+  // the row's JSON.
+  void _setLogo(ClubView c, String? url) {
+    if (!mounted) return;
+    setState(() => _club = ClubView(
+          row: ClubRow.fromJson({...c.row.toJson(), 'avatar_url': url}),
+          memberCount: c.memberCount,
+          viewerRole: c.viewerRole,
+          viewerStatus: c.viewerStatus,
+          joinPolicy: c.joinPolicy,
+        ));
   }
 
   /// Where the viewer stands when there is nothing for them to press: a

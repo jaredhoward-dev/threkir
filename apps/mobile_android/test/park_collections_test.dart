@@ -195,13 +195,13 @@ void main() {
     expect(nearYouRadiiKm, contains(nearYouDefaultRadiusKm));
   });
 
-  test('tickedParkIds names the parks the ticks were earned in, once each', () {
-    final ids = tickedParkIds([
-      tick('nps:yell', 'yell-1', '2026-05-01T10:00:00Z'),
-      tick('nps:yell', 'yell-1', '2026-05-01T10:00:00Z', collection: 'c2'),
-      tick('park:shen', 'shen', '2026-07-01T10:00:00Z'),
+  test('tickedParkIds names the done parks once each, collection or not', () {
+    final ids = tickedParkIds(const [
+      ParkTickRow(parkId: 'yell-1', doneAt: '2026-05-01T10:00:00Z'),
+      ParkTickRow(parkId: 'yell-1', doneAt: '2026-05-01T10:00:00Z'),
+      ParkTickRow(parkId: 'fall-line-trail', doneAt: '2026-07-01T10:00:00Z'),
     ]);
-    expect(ids.toList()..sort(), ['shen', 'yell-1']);
+    expect(ids.toList()..sort(), ['fall-line-trail', 'yell-1']);
     expect(tickedParkIds([]), isEmpty);
   });
 }

@@ -146,7 +146,9 @@ class _AudienceOnApi extends _GatedPublicApi {
       const [];
 
   @override
-  Future<List<UserProfileRow>> fetchShareCandidates() async => const [];
+  Future<({List<UserProfileRow> followers, List<UserProfileRow> following})>
+      fetchFollowGraph(String userId) async =>
+          (followers: const <UserProfileRow>[], following: const <UserProfileRow>[]);
 }
 
 ClubView _club({
@@ -157,7 +159,7 @@ ClubView _club({
   String? viewerRole,
 }) =>
     ClubView(
-      row: ClubRow(shadowHidden: false, 
+      row: ClubRow(kind: 'club', shadowHidden: false, 
         id: id,
         ownerId: 'owner-uuid',
         name: name,

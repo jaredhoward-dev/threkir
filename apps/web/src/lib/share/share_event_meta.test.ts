@@ -5,6 +5,8 @@ import {
 	buildEventShareDescription,
 	buildEventShareCanonical,
 	buildEventJsonLd,
+	buildShareEventHead,
+	renderShareEventHeadTags,
 } from './share_event_meta';
 import type { SharedEvent } from './share_event_lookup';
 
@@ -22,6 +24,7 @@ function ev(over: Partial<SharedEvent> = {}): SharedEvent {
 		club_name: 'Hampstead Runners',
 		club_slug: 'hampstead-runners',
 		club_location: 'London, UK',
+		host_run: false,
 		...over,
 	};
 }
@@ -101,4 +104,31 @@ test('buildEventJsonLd — escapes angle brackets so a title cannot break out of
 	assert.ok(!json.includes('<'));
 	assert.ok(!json.includes('>'));
 	assert.equal(JSON.parse(json).name, '</script><img src=x onerror=alert(1)>');
+});
+
+test('buildEventJsonLd — a posted group run names its host as a person, with no club page', () => {
+	const obj = JSON.parse(
+		buildEventJsonLd(ev({ host_run: true, club_name: 'Sam', club_slug: 'host-0123456789ab' }), {
+			id: 'e-1',
+			base: 'https://threkir.com',
+		}),
+	);
+	assert.deepEqual(obj.organizer, { '@type': 'Person', name: 'Sam' });
+	assert.match(buildEventShareDescription(ev({ host_run: true, club_name: 'Sam' })), /hosted by Sam/);
+});
+
+// ---------------- robots ----------------
+
+const ROBOTS_NOINDEX = '<meta name="robots" content="noindex">';
+
+test('renderShareEventHeadTags — a posted group run is noindex while it is unverified', () => {
+	const head = buildShareEventHead({ id: 'e-1', event: ev({ host_run: true }), siteUrl: 'https://threkir.com' });
+	assert.equal(head.robots, 'noindex');
+	assert.ok(renderShareEventHeadTags(head).includes(ROBOTS_NOINDEX));
+});
+
+test('renderShareEventHeadTags — a club event carries no robots tag', () => {
+	const head = buildShareEventHead({ id: 'e-1', event: ev(), siteUrl: 'https://threkir.com' });
+	assert.equal(head.robots, null);
+	assert.ok(!renderShareEventHeadTags(head).includes('name="robots"'));
 });

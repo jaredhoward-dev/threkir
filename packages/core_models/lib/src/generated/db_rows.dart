@@ -937,6 +937,7 @@ class ClubRow {
   static const String colFacebookUrl = 'facebook_url';
   static const String colShadowHidden = 'shadow_hidden';
   static const String colStravaClubId = 'strava_club_id';
+  static const String colKind = 'kind';
 
   final String id;
   final String ownerId;
@@ -960,6 +961,7 @@ class ClubRow {
   final String? facebookUrl;
   final bool shadowHidden;
   final int? stravaClubId;
+  final String kind;
 
   const ClubRow({
     required this.id,
@@ -984,6 +986,7 @@ class ClubRow {
     this.facebookUrl,
     required this.shadowHidden,
     this.stravaClubId,
+    required this.kind,
   });
 
   factory ClubRow.fromJson(Map<String, dynamic> json) => ClubRow(
@@ -1009,6 +1012,7 @@ class ClubRow {
     facebookUrl: json['facebook_url'] as String?,
     shadowHidden: (json['shadow_hidden'] as bool?) ?? false,
     stravaClubId: (json['strava_club_id'] as num?)?.toInt(),
+    kind: json['kind'] as String,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -1034,6 +1038,7 @@ class ClubRow {
     colFacebookUrl: facebookUrl,
     colShadowHidden: shadowHidden,
     colStravaClubId: stravaClubId,
+    colKind: kind,
   };
 
   ClubRow copyWith({
@@ -1059,6 +1064,7 @@ class ClubRow {
     String? facebookUrl,
     bool? shadowHidden,
     int? stravaClubId,
+    String? kind,
   }) => ClubRow(
     id: id ?? this.id,
     ownerId: ownerId ?? this.ownerId,
@@ -1082,6 +1088,7 @@ class ClubRow {
     facebookUrl: facebookUrl ?? this.facebookUrl,
     shadowHidden: shadowHidden ?? this.shadowHidden,
     stravaClubId: stravaClubId ?? this.stravaClubId,
+    kind: kind ?? this.kind,
   );
 }
 
@@ -2612,7 +2619,7 @@ class EventRow {
   final String? meetLabel;
   final String? routeId;
   final double? distanceM;
-  final int? paceTargetSec;
+  final double? paceTargetSec;
   final int? capacity;
   final DateTime? createdAt;
   final DateTime? updatedAt;
@@ -2683,7 +2690,7 @@ class EventRow {
     meetLabel: json['meet_label'] as String?,
     routeId: json['route_id'] as String?,
     distanceM: _toDoubleOrNull(json['distance_m']),
-    paceTargetSec: (json['pace_target_sec'] as num?)?.toInt(),
+    paceTargetSec: _toDoubleOrNull(json['pace_target_sec']),
     capacity: (json['capacity'] as num?)?.toInt(),
     createdAt: parseIsoStrictValue(json['created_at']),
     updatedAt: parseIsoStrictValue(json['updated_at']),
@@ -2755,7 +2762,7 @@ class EventRow {
     String? meetLabel,
     String? routeId,
     double? distanceM,
-    int? paceTargetSec,
+    double? paceTargetSec,
     int? capacity,
     DateTime? createdAt,
     DateTime? updatedAt,
@@ -5840,6 +5847,7 @@ class PlanWeekRow {
   static const String colPhase = 'phase';
   static const String colTargetVolumeM = 'target_volume_m';
   static const String colNotes = 'notes';
+  static const String colAdvice = 'advice';
 
   final String id;
   final String planId;
@@ -5847,6 +5855,7 @@ class PlanWeekRow {
   final String phase;
   final double? targetVolumeM;
   final String? notes;
+  final String? advice;
 
   const PlanWeekRow({
     required this.id,
@@ -5855,6 +5864,7 @@ class PlanWeekRow {
     required this.phase,
     this.targetVolumeM,
     this.notes,
+    this.advice,
   });
 
   factory PlanWeekRow.fromJson(Map<String, dynamic> json) => PlanWeekRow(
@@ -5864,6 +5874,7 @@ class PlanWeekRow {
     phase: json['phase'] as String,
     targetVolumeM: _toDoubleOrNull(json['target_volume_m']),
     notes: json['notes'] as String?,
+    advice: json['advice'] as String?,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -5873,6 +5884,7 @@ class PlanWeekRow {
     colPhase: phase,
     colTargetVolumeM: targetVolumeM,
     colNotes: notes,
+    colAdvice: advice,
   };
 
   PlanWeekRow copyWith({
@@ -5882,6 +5894,7 @@ class PlanWeekRow {
     String? phase,
     double? targetVolumeM,
     String? notes,
+    String? advice,
   }) => PlanWeekRow(
     id: id ?? this.id,
     planId: planId ?? this.planId,
@@ -5889,6 +5902,7 @@ class PlanWeekRow {
     phase: phase ?? this.phase,
     targetVolumeM: targetVolumeM ?? this.targetVolumeM,
     notes: notes ?? this.notes,
+    advice: advice ?? this.advice,
   );
 }
 

@@ -89,6 +89,10 @@ class RaceLineWiringTest {
         val refresh = body(vm, "private suspend fun refreshRace(")
         assertTrue("every answered poll keeps or forgets it", refresh.contains("cacheActiveRace(uid, newState)"))
         assertTrue("a failed poll falls back to it", refresh.contains("restoreCachedRace()"))
+        assertTrue(
+            "a poll reads the course again when the race or its status moves",
+            refresh.contains("keepPolledRaceCourse(previous, it, raceCourseFromCacheKey)"),
+        )
         assertTrue(body(vm, "private suspend fun restoreCachedRace(").contains("raceResults.restoreActiveRace("))
         assertTrue(body(vm, "private suspend fun cacheActiveRace(").contains("activeRaceCacheEntry("))
         assertTrue("a host's End forgets it", body(vm, "private fun onRaceEndedByHost(").contains("forgetCachedRace()"))

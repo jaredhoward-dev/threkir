@@ -48,11 +48,36 @@ export function paceToleranceLabel(secPerKm: number, unit: 'km' | 'mi'): string 
 	return `±${paceToleranceToUnit(secPerKm, unit)}s/${unit}`;
 }
 
+/// Metres in one statute mile: what `unit === 'mi'` means to every pace and
+/// distance conversion here. The Dart twin is `kMetresPerMile` in
+/// `core_models`.
+export const METRES_PER_MILE = 1609.344;
+
+/// A pace stored as seconds per km, in seconds per `unit`, unrounded. Twin of
+/// `UnitFormat.paceSecPerUnit` in apps/mobile_android/lib/preferences.dart.
+export function paceSecPerUnit(secPerKm: number, unit: 'km' | 'mi'): number {
+	return unit === 'mi' ? secPerKm * (METRES_PER_MILE / 1000) : secPerKm;
+}
+
+/// The inverse of `paceSecPerUnit`: a pace typed in seconds per `unit`, as
+/// seconds per km, unrounded. Twin of `UnitFormat.paceSecPerKm`.
+export function paceSecPerKmFromUnit(secPerUnit: number, unit: 'km' | 'mi'): number {
+	return unit === 'mi' ? secPerUnit / (METRES_PER_MILE / 1000) : secPerUnit;
+}
+
+/// A pace typed in seconds per `unit`, as seconds per km to the hundredth
+/// `events.pace_target_sec` keeps (numeric(12, 2), decisions § 2991). A
+/// hundredth is at most 0.008 s/mi off, so a whole-second pace typed per km
+/// or per mile reads back as typed; a whole s/km put 9:00/mi back as 9:01/mi.
+export function paceSecPerKmHundredths(secPerUnit: number, unit: 'km' | 'mi'): number {
+	return Math.round(paceSecPerKmFromUnit(secPerUnit, unit) * 100) / 100;
+}
+
 /// A stored pace (seconds per km) as an "m:ss" field in the runner's unit,
 /// or '' when there is none.
 export function paceFieldFromSecPerKm(secPerKm: number | null, unit: 'km' | 'mi'): string {
 	if (secPerKm == null || secPerKm <= 0) return '';
-	return paceMinutesSeconds(unit === 'mi' ? secPerKm * (1609.344 / 1000) : secPerKm);
+	return paceMinutesSeconds(paceSecPerUnit(secPerKm, unit));
 }
 
 /// An "m:ss" field typed in the runner's unit, as whole seconds per km for
@@ -64,17 +89,17 @@ export function secPerKmFromPaceField(raw: string, unit: 'km' | 'mi'): number | 
 	if (!m) return null;
 	const perUnit = parseInt(m[1], 10) * 60 + parseInt(m[2], 10);
 	if (perUnit <= 0) return null;
-	return Math.round(unit === 'mi' ? perUnit / (1609.344 / 1000) : perUnit);
+	return Math.round(paceSecPerKmFromUnit(perUnit, unit));
 }
 
 /// The tolerance an editor shows, in whole seconds per the display unit.
 export function paceToleranceToUnit(secPerKm: number, unit: 'km' | 'mi'): number {
-	return Math.round(unit === 'mi' ? secPerKm * (1609.344 / 1000) : secPerKm);
+	return Math.round(paceSecPerUnit(secPerKm, unit));
 }
 
 /// What an editor stores for a tolerance typed per the display unit: whole
 /// seconds per km, the column's unit. Typed as-is, ±10 s/mi was saved as
 /// ±10 s/km and read back beside the pace as "±16s/mi".
 export function paceToleranceFromUnit(secPerUnit: number, unit: 'km' | 'mi'): number {
-	return Math.round(unit === 'mi' ? secPerUnit / (1609.344 / 1000) : secPerUnit);
+	return Math.round(paceSecPerKmFromUnit(secPerUnit, unit));
 }
