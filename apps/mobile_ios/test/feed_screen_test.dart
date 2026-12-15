@@ -11,6 +11,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/engagement_cache.dart';
 import '../lib/screens/feed_screen.dart';
 import '../lib/screens/profile_screen.dart' show ProfileScreen, ProfileTab;
+import '../lib/screens/public_run_screen.dart' show PublicRunScreen;
 import '../lib/widgets/error_state.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
@@ -308,6 +309,24 @@ void main() {
       expect(tester.widget<ExcludeSemantics>(thumb).excluding, isTrue);
       tester.takeException();
       handle.dispose();
+    });
+
+    testWidgets('the comment count opens the run, not the author',
+        (tester) async {
+      await _pump(
+        tester,
+        _FakeApi(
+          entries: [_runEntry()],
+          followees: [_profileRow('u-1', 'Alex Runner')],
+        ),
+      );
+      await _settle(tester);
+      await tester.tap(find.byIcon(Icons.chat_bubble_outline));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(PublicRunScreen), findsOneWidget);
+      expect(find.byType(ProfileScreen), findsNothing);
+      tester.takeException();
     });
 
     testWidgets('the kudos count from the engagement map renders',

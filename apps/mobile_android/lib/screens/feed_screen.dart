@@ -836,7 +836,7 @@ class _EntryCard extends StatelessWidget {
             api: api,
             runId: entry.run.id,
             initialEngagement: initialEngagement,
-            onCommentTap: onAuthorTap,
+            onCommentTap: onCardTap,
           ),
         ],
       ),
