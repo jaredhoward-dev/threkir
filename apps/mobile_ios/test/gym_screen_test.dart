@@ -892,7 +892,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // The replayed draft lands on set 2 of 2, not back at set 1.
-      expect(find.text('Bench · set 2 of 2'), findsOneWidget);
+      expect(find.text('Set 2 of 2 · 2 of 2 in session'), findsOneWidget);
 
       await tester.tap(find.widgetWithText(FilledButton, 'Complete set'));
       await tester.pump();

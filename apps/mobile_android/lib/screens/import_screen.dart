@@ -917,7 +917,8 @@ class _ImportScreenState extends State<ImportScreen> {
       const SizedBox(height: AppSpace.md),
       Semantics(
         key: const Key('import-status'),
-        liveRegion: true,
+        // The result is an event; the per-run progress before it is not.
+        liveRegion: !_busy,
         child: Row(
           children: [
             if (_busy)

@@ -1110,6 +1110,7 @@ void main() {
         WidgetTester tester, {
         required bool consent,
         String? unit,
+        bool thenSwitchToKm = false,
       }) async {
         final api = _FakeApi();
         final fake = _FakeSettingsService();
@@ -1143,6 +1144,16 @@ void main() {
           await tester.tap(find.byType(CheckboxListTile));
           await tester.pump();
         }
+        if (thenSwitchToKm) {
+          for (var i = 0; i < 2; i++) {
+            await tester.tap(find.widgetWithText(OutlinedButton, l10n.setupBack));
+            await tester.pumpAndSettle();
+          }
+          await tester.tap(find.text(l10n.setupUnitKm));
+          await tester.pump();
+          await _forward(tester, l10n);
+          await _forward(tester, l10n);
+        }
         for (var i = 3; i < _tapsToDone; i++) {
           await _forward(tester, l10n);
         }
@@ -1169,6 +1180,16 @@ void main() {
         expect(fake.universalWrites.single[SettingsKeys.weightUnit], 'kg');
         expect(fake.universalWrites.single[SettingsKeys.bodyWeightKg], 72.5);
         expect(api.recordedWeights, [72.5]);
+      });
+
+      testWidgets('a typed weight keeps its unit when the distance unit changes',
+          (tester) async {
+        final (api, fake) = await finishWithWeight(tester,
+            consent: true, thenSwitchToKm: true);
+        final bag = fake.universalWrites.single;
+        expect(bag[SettingsKeys.preferredUnit], 'km');
+        expect(bag[SettingsKeys.weightUnit], 'lbs');
+        expect(api.recordedWeights.single, closeTo(32.885, 0.001));
       });
 
       testWidgets('a runner on miles types pounds, and kilograms are stored',

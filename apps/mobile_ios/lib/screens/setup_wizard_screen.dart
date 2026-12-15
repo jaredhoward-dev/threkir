@@ -242,6 +242,15 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
 
   String get _step => _steps[_stepIndex.value];
 
+  /// A weight already typed keeps the unit it was typed in: following the new
+  /// distance unit would turn 70 kg into 70 lbs with the field unchanged.
+  void _setPreferredUnit(String unit) => setState(() {
+        if (_weightCtl.value.text.trim().isNotEmpty) {
+          _weightUnitChoice.value ??= WeightFormat.label(_weightUnit);
+        }
+        _preferredUnit.value = unit;
+      });
+
   WeightUnit get _weightUnit => WeightFormat.unitFromWire(
       _weightUnitChoice.value ?? (_preferredUnit.value == 'mi' ? 'lbs' : 'kg'));
 
@@ -531,13 +540,13 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
                 selected: _preferredUnit.value == 'km',
                 title: l10n.setupUnitKm,
                 subtitle: l10n.setupUnitKmSample,
-                onTap: () => setState(() => _preferredUnit.value = 'km'),
+                onTap: () => _setPreferredUnit('km'),
               ),
               _OptionCard(
                 selected: _preferredUnit.value == 'mi',
                 title: l10n.setupUnitMi,
                 subtitle: l10n.setupUnitMiSample,
-                onTap: () => setState(() => _preferredUnit.value = 'mi'),
+                onTap: () => _setPreferredUnit('mi'),
               ),
             ],
           ),
