@@ -1,6 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { clubEventHref, groupClubEvents, type ClubEventRow } from './club_events.ts';
+import {
+	clubEventHref,
+	formatClubEventStart,
+	formatClubEventTime,
+	groupClubEvents,
+	type ClubEventRow,
+} from './club_events.ts';
 
 const NOW = new Date('2026-12-12T12:00:00Z'); // a Saturday
 
@@ -124,4 +130,12 @@ test('an event page link uses the club slug, else its id; a posted group run ope
 	const [host] = groupClubEvents([row({ club_id: 'h1', club_slug: 'host-0123456789ab', host_run: true })], NOW);
 	assert.equal(host.hostRun, true);
 	assert.equal(clubEventHref(host, 'e1'), '/events/e1');
+});
+
+test('a start reads on the event clock, whatever the reader is in', () => {
+	const start = { next: new Date('2026-07-05T23:00:00Z'), timezone: 'America/New_York' };
+	// ICU writes a narrow no-break space before PM.
+	const plain = (s: string) => s.replace(/\u202f/g, ' ');
+	assert.equal(plain(formatClubEventStart(start, 'en-US')), 'Sun, Jul 5, 7:00 PM');
+	assert.equal(plain(formatClubEventTime(start, 'en-US')), '7:00 PM');
 });

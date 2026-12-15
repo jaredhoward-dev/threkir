@@ -644,7 +644,7 @@ class _HighlightCard extends StatelessWidget {
         child: ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
             child: Row(
               children: [
                 IdentityAvatar(
@@ -719,6 +719,8 @@ class _EntryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final activity = ActivityType.fromName(entry.run.activityType);
     return ListCard.flush(
       margin: EdgeInsets.zero,
       child: Column(
@@ -728,7 +730,7 @@ class _EntryCard extends StatelessWidget {
           InkWell(
             onTap: onAuthorTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Row(
                 children: [
                   IdentityAvatar(
@@ -782,7 +784,7 @@ class _EntryCard extends StatelessWidget {
                   height: 120,
                   color: theme.colorScheme.surfaceContainerHighest,
                   padding:
-                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                   child: RunTrackPreview(
                     runId: entry.run.id,
                     trackUrl: entry.run.trackUrl,
@@ -803,26 +805,39 @@ class _EntryCard extends StatelessWidget {
               // Expanded, not spaceAround: an intrinsically-sized cell has no
               // bound for its FittedBox to scale against, so a long value
               // overflowed the card instead of shrinking.
-              child: Row(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: _Stat(
-                      label: AppLocalizations.of(context).runStatDistance,
-                      value: formatDistanceForPref(entry.run.distanceM),
-                    ),
+                  _ActivityHeading(
+                    icon: activity.icon,
+                    title: activityTypeLabel(l10n, activity),
                   ),
-                  Expanded(
-                    child: _Stat(
-                      label: AppLocalizations.of(context).runStatTime,
-                      value:
-                          _fmtDuration(Duration(seconds: entry.run.durationS)),
-                    ),
-                  ),
-                  Expanded(
-                    child: _Stat(
-                      label: AppLocalizations.of(context).runStatPace,
-                      value: _fmtPace(entry.run.distanceM, entry.run.durationS),
-                    ),
+                  const SizedBox(height: 12),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: _Stat(
+                          label: AppLocalizations.of(context).runStatDistance,
+                          value: formatDistanceForPref(entry.run.distanceM),
+                        ),
+                      ),
+                      Expanded(
+                        child: _Stat(
+                          label: AppLocalizations.of(context).runStatTime,
+                          value:
+                              formatEffortTime(entry.run.durationS.toDouble()),
+                        ),
+                      ),
+                      Expanded(
+                        child: _Stat(
+                          label: activity.usesSpeed
+                              ? l10n.runStatSpeed
+                              : l10n.runStatPace,
+                          value: _fmtPace(activity, entry.run.distanceM,
+                              entry.run.durationS),
+                        ),
+                      ),
+                    ],
                   ),
                 ],
               ),
@@ -843,19 +858,42 @@ class _EntryCard extends StatelessWidget {
     );
   }
 
-  static String _fmtDuration(Duration d) {
-    final h = d.inHours;
-    final m = d.inMinutes % 60;
-    final s = d.inSeconds % 60;
-    if (h > 0) return '${h}h ${m}m';
-    return '${m}m ${s}s';
-  }
-
-  static String _fmtPace(double metres, int durationS) {
+  /// Pace, or speed for a ride, as the page the card opens shows it.
+  static String _fmtPace(ActivityType activity, double metres, int durationS) {
     if (metres <= 0 || durationS <= 0) return '—';
-    return formatPaceForPref(durationS / (metres / 1000));
+    final secPerKm = durationS / (metres / 1000);
+    return activity.usesSpeed
+        ? '${UnitFormat.speed(secPerKm, activeDistanceUnit)} '
+            '${UnitFormat.speedLabel(activeDistanceUnit)}'
+        : formatPaceForPref(secPerKm);
   }
+}
 
+/// What a feed card is of: an icon and its name, the same line on a run card
+/// and a lift card.
+class _ActivityHeading extends StatelessWidget {
+  final IconData icon;
+  final String title;
+
+  const _ActivityHeading({required this.icon, required this.title});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Row(
+      children: [
+        Icon(icon, size: 18, color: theme.colorScheme.primary),
+        const SizedBox(width: 8),
+        Expanded(
+          child: Text(
+            title,
+            style: theme.textTheme.titleMedium
+                ?.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _EngagementFooter extends StatefulWidget {
@@ -971,7 +1009,8 @@ class _EngagementFooterState extends State<_EngagementFooter> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 4, 8, 4),
+      // 4 plus the text button's own 12 puts the heart on the card's 16.
+      padding: const EdgeInsets.fromLTRB(4, 4, 4, 4),
       child: Row(
         children: [
           Semantics(
@@ -1050,7 +1089,7 @@ class _LiftEntryCard extends StatelessWidget {
           InkWell(
             onTap: onAuthorTap,
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 10, 12, 10),
+              padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
               child: Row(
                 children: [
                   IdentityAvatar(
@@ -1091,21 +1130,11 @@ class _LiftEntryCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Icon(Icons.fitness_center,
-                        size: 18, color: theme.colorScheme.primary),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        (title == null || title.isEmpty)
-                            ? l10n.feedLiftUntitled
-                            : title,
-                        style: theme.textTheme.titleMedium
-                            ?.copyWith(fontWeight: FontWeight.w700),
-                      ),
-                    ),
-                  ],
+                _ActivityHeading(
+                  icon: Icons.fitness_center,
+                  title: (title == null || title.isEmpty)
+                      ? l10n.feedLiftUntitled
+                      : title,
                 ),
                 const SizedBox(height: 12),
                 Row(

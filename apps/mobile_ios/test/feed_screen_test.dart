@@ -4,7 +4,8 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show AppInsets, ListSkeleton, PageHeading;
+import 'package:ui_kit/ui_kit.dart' 
+    show AppInsets, IdentityAvatar, ListCard, ListSkeleton, PageHeading;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/adaptive_width.dart';
 import '../lib/l10n/gen/app_localizations.dart';
@@ -37,6 +38,7 @@ RunFeedEntry _runEntry({
   String authorId = 'u-1',
   String? authorName = 'Alex Runner',
   String? trackUrl,
+  String activityType = 'run',
 }) =>
     RunFeedEntry(
       run: RunRow(safetyAudience: false, 
@@ -46,7 +48,7 @@ RunFeedEntry _runEntry({
         durationS: durationS,
         distanceM: distanceM,
         source: 'manual',
-        activityType: 'run',
+        activityType: activityType,
         isDnf: false,
         followersOnly: false,
         isPublic: true,
@@ -288,6 +290,54 @@ void main() {
       expect(find.text('Alex Runner'), findsWidgets);
       // 5 km distance stat in the default (km) unit.
       expect(find.textContaining('5.00'), findsOneWidget);
+    });
+
+    testWidgets('a card names its activity, and a ride reads its speed',
+        (tester) async {
+      await _pump(
+        tester,
+        _FakeApi(
+          entries: [
+            _runEntry(),
+            _runEntry(id: 'run-2', distanceM: 20000, durationS: 3600,
+                activityType: 'cycle'),
+          ],
+          followees: [_profileRow('u-1', 'Alex Runner')],
+        ),
+      );
+      await _settle(tester);
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      final run = find.widgetWithText(ListCard, l10n.activityTypeRun);
+      final ride = find.widgetWithText(ListCard, l10n.activityTypeCycle);
+      expect(find.descendant(of: run, matching: find.text('25:00')),
+          findsOneWidget, reason: 'as the page it opens writes it');
+      expect(find.descendant(of: run, matching: find.text('5:00 /km')),
+          findsOneWidget);
+      expect(find.descendant(of: ride, matching: find.text('20.0 km/h')),
+          findsOneWidget);
+      expect(find.descendant(of: ride, matching: find.text('1:00:00')),
+          findsOneWidget);
+
+      // One left edge down the card: face, heading, figures and heart.
+      final left = tester.getTopLeft(run).dx + 16;
+      expect(
+          tester
+              .getTopLeft(find.descendant(
+                  of: run, matching: find.byType(IdentityAvatar)))
+              .dx,
+          left);
+      expect(
+          tester
+              .getTopLeft(find.descendant(
+                  of: run, matching: find.byIcon(Icons.directions_run)))
+              .dx,
+          left);
+      expect(
+          tester
+              .getTopLeft(find.descendant(
+                  of: run, matching: find.byIcon(Icons.favorite_border)))
+              .dx,
+          left);
     });
 
     // #1374 A11Y-12: the track thumbnail was a second, unnamed button that

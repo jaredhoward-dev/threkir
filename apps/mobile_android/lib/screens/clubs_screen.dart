@@ -9,6 +9,7 @@ import 'package:ui_kit/ui_kit.dart';
 
 import '../catalogue_browse.dart' show fold;
 import '../event_nav.dart';
+import '../club_role_labels.dart';
 import '../group_run.dart' show eventPath;
 import '../l10n/gen/app_localizations.dart';
 import '../fab_clearance.dart';
@@ -498,19 +499,12 @@ class _ClubTile extends StatelessWidget {
             ],
           ),
           if (view.viewerRole != null)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-              decoration: BoxDecoration(
-                color: theme.colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(4),
-              ),
-              child: Text(
-                view.viewerRole!,
-                style: theme.textTheme.labelSmall?.copyWith(
-                  color: theme.colorScheme.onPrimaryContainer,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
+            StatusPill(
+              label: clubRoleLabel(
+                  AppLocalizations.of(context), view.viewerRole!),
+              foreground: theme.colorScheme.onPrimaryContainer,
+              fill: theme.colorScheme.primaryContainer,
+              size: StatusPillSize.compact,
             ),
         ],
       ),

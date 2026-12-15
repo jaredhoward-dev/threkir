@@ -30,6 +30,7 @@ import '../widgets/badge_grid.dart';
 import '../widgets/badge_share_sheet.dart';
 import '../widgets/collapsing_tab_host.dart';
 import '../widgets/error_state.dart';
+import '../widgets/notification_avatar.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/run_list_tile.dart';
 import '../widgets/sign_in_required_state.dart';
@@ -1395,21 +1396,9 @@ class _ProfileScreenState extends State<ProfileScreen>
           : null,
 
       contentPadding: isSub ? const EdgeInsets.only(left: 40, right: 8) : null,
-      leading: IdentityAvatar(
-        seed: item.actor?.id ?? item.row.id,
-        name: item.actor?.displayName,
-        size: isSub ? 32 : 40,
-        imageUrl: item.actor?.avatarUrl,
-      ),
+      leading: NotificationAvatar(item: item, size: isSub ? 32 : 40),
       title: Text(_verbFor(AppLocalizations.of(context), item)),
-      subtitle: item.commentExcerpt != null
-          ? Text(
-              '"${item.commentExcerpt}"',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            )
-          : null,
+      subtitle: _notifSubtitle(theme, item),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -1443,6 +1432,25 @@ class _ProfileScreenState extends State<ProfileScreen>
     );
   }
 
+  /// The comment a notification quotes, if any, over when it arrived.
+  Widget _notifSubtitle(ThemeData theme, NotificationView item) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (item.commentExcerpt != null)
+            Text(
+              '"${item.commentExcerpt}"',
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: theme.textTheme.bodySmall,
+            ),
+          Text(
+            fmtRelative(item.row.createdAt, activeLocaleTag),
+            style: theme.textTheme.bodySmall
+                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+          ),
+        ],
+      );
+
   Widget _buildNotifGroupRow(
     ThemeData theme,
     NotificationGroup group,
@@ -1473,21 +1481,9 @@ class _ProfileScreenState extends State<ProfileScreen>
           ? theme.colorScheme.primary.withValues(alpha: 0.06)
           : null,
 
-      leading: IdentityAvatar(
-        seed: lead.actor?.id ?? lead.row.id,
-        name: lead.actor?.displayName,
-        size: 40,
-        imageUrl: lead.actor?.avatarUrl,
-      ),
+      leading: NotificationAvatar(item: lead),
       title: Text(title),
-      subtitle: lead.commentExcerpt != null
-          ? Text(
-              '"${lead.commentExcerpt}"',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: theme.textTheme.bodySmall,
-            )
-          : null,
+      subtitle: _notifSubtitle(theme, lead),
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: [

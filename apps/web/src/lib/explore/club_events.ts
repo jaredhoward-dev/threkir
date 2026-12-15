@@ -114,13 +114,25 @@ export function clubEventHref(pin: Pick<ClubEventsPin, 'clubId' | 'clubSlug' | '
 
 /** "Sat, Dec 19, 8:00 AM" on the event's own clock, in the reader's locale. */
 export function formatClubEventStart(e: Pick<ClubEvent, 'next' | 'timezone'>, locale: string | undefined): string {
-	const opts: Intl.DateTimeFormatOptions = {
+	return formatOnEventClock(e, locale, {
 		weekday: 'short',
 		month: 'short',
 		day: 'numeric',
 		hour: 'numeric',
 		minute: '2-digit',
-	};
+	});
+}
+
+/** "8:00 AM" on the event's own clock, in the reader's locale. */
+export function formatClubEventTime(e: Pick<ClubEvent, 'next' | 'timezone'>, locale: string | undefined): string {
+	return formatOnEventClock(e, locale, { hour: 'numeric', minute: '2-digit' });
+}
+
+function formatOnEventClock(
+	e: Pick<ClubEvent, 'next' | 'timezone'>,
+	locale: string | undefined,
+	opts: Intl.DateTimeFormatOptions,
+): string {
 	try {
 		return new Intl.DateTimeFormat(locale, { ...opts, timeZone: e.timezone ?? undefined }).format(e.next);
 	} catch {

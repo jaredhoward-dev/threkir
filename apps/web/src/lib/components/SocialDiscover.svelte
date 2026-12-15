@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { activeFormatLocale } from '#lib/format/time.ts';
 	import { formatList } from '#lib/i18n/list_format.ts';
 	import type { MessageKey } from '#lib/i18n/messages.ts';
 	import {
@@ -14,7 +15,8 @@
 	import FilterBar, { type ActiveFilter, type FilterChip } from './FilterBar.svelte';
 	import AppSearchField from './AppSearchField.svelte';
 	import UnverifiedTag from './UnverifiedTag.svelte';
-	import { eventPath } from '#lib/social/group_run.ts';
+	import { eventPath, groupRunWeekdayTime } from '#lib/social/group_run.ts';
+	import { formatClubEventStart, formatClubEventTime } from '#lib/explore/club_events.ts';
 
 	let query = $state('');
 	let category = $state<'' | 'run' | 'cycle' | 'class' | 'social'>('');
@@ -232,16 +234,29 @@
 		return formatPrice(fromMinorUnits(r.price_cents, currency), { currency });
 	}
 
+	/**
+	 * "Sat, Dec 19, 8:00 AM" for a one-off, "Weekly · Sat · 8:00 AM" for a
+	 * series, on the event's own clock. A series names no date:
+	 * `search_public_events` returns neither its end nor the occurrences called
+	 * off, and `starts_at` is the first one ever. Twin of the phone's
+	 * `_whenLabel` in `discover_screen.dart`.
+	 */
+	function whenLabel(r: PublicEventResult): string {
+		const start = { next: new Date(r.starts_at), timezone: r.timezone };
+		if (!r.recurrence_freq) return formatClubEventStart(start, activeFormatLocale());
+		return `${cadenceLabel(r)} · ${formatClubEventTime(start, activeFormatLocale())}`;
+	}
+
 	function cadenceLabel(r: PublicEventResult): string {
-		if (!r.recurrence_freq) return m('discover.oneOff');
 		const freq =
 			r.recurrence_freq === 'weekly'
 				? m('discover.weekly')
 				: r.recurrence_freq === 'biweekly'
 					? m('discover.biweekly')
 					: m('discover.monthly');
+		const byday = r.recurrence_byday ?? [];
 		const days = formatList(
-			(r.recurrence_byday ?? []).map((d) => m(WEEKDAY_KEY[d as EventWeekday] ?? 'discover.dayMon')),
+			(byday.length === 0 && r.recurrence_freq !== 'monthly' ? [groupRunWeekdayTime(r.starts_at, r.timezone).weekday] : byday).map((d) => m(WEEKDAY_KEY[d as EventWeekday] ?? 'discover.dayMon')),
 			'plain',
 		);
 		return days ? `${freq} · ${days}` : freq;
@@ -371,7 +386,7 @@
 				<li>
 					<a class="card-elevated result" href={eventPath(r.id, { slug: r.club_slug, hostRun: r.host_run })}>
 						<div class="result-main">
-							<strong class="result-title">{r.discipline || r.title}</strong>
+							<strong class="result-title">{r.title}</strong>
 							{#if r.host_run}
 								<span class="result-club result-host" data-testid="discover-host-run">
 									<span class="result-host-name">{m('groupRun.hostedBy', { name: r.club_name })}</span>
@@ -381,7 +396,8 @@
 								<span class="result-club">{r.club_name}</span>
 							{/if}
 							<span class="result-meta">
-								{categoryLabel(r.category)} · {cadenceLabel(r)}
+								<span data-testid="discover-when">{whenLabel(r)}</span> · {categoryLabel(r.category)}
+								{#if r.discipline}· {r.discipline}{/if}
 								{#if distanceLabel(r)}
 									· <span class="result-distance" data-testid="discover-distance"
 										>{distanceLabel(r)}</span
