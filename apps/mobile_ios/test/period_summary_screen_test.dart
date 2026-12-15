@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -11,7 +12,9 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/period_summary_screen.dart';
+import '../lib/screens/run_detail_screen.dart';
 import '../lib/widgets/activity_heatmap.dart';
+import '../lib/widgets/run_list_tile.dart';
 import '../lib/widgets/this_week_strip.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
@@ -44,6 +47,7 @@ Future<void> _pump(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: PeriodSummaryScreen(
+        apiClient: null,
         initialPeriod: period,
         initialAnchor: anchor,
         runStore: runStore,
@@ -279,6 +283,7 @@ void main() {
     await tester.pumpWidget(worstCaseApp(
       locale: locale,
       home: PeriodSummaryScreen(
+        apiClient: null,
         initialPeriod: PeriodType.week,
         initialAnchor: DateTime.now(),
         runStore: s.runStore,
@@ -298,4 +303,48 @@ void main() {
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'Weekly summary');
   });
+
+  // Without the client the same run had no comments, photos, gear, segments
+  // or cloud map when opened from here.
+  testWidgets('a run opens with the page\'s own client', (tester) async {
+    final api = _Api();
+    final s = await _makeStores();
+    await tester.runAsync(() => s.runStore.save(Run(
+          id: 'r-1',
+          startedAt: DateTime(2026, 4, 27, 8),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          source: RunSource.app,
+        )));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: PeriodSummaryScreen(
+        apiClient: api,
+        initialPeriod: PeriodType.week,
+        initialAnchor: DateTime(2026, 4, 27),
+        runStore: s.runStore,
+        routeStore: s.routeStore,
+        preferences: s.prefs,
+      ),
+    ));
+    final row = find.byType(RunListTile, skipOffstage: false);
+    await pumpUntil(tester, () => row.evaluate().isNotEmpty,
+        describe: 'the run row');
+    final tile = tester.widget<RunListTile>(row);
+    expect(tile.api, same(api));
+    tile.onTap();
+    await pumpUntil(
+        tester, () => find.byType(RunDetailScreen).evaluate().isNotEmpty,
+        describe: 'run detail');
+    expect(
+        tester.widget<RunDetailScreen>(find.byType(RunDetailScreen)).apiClient,
+        same(api));
+    tester.takeException();
+  });
+}
+
+class _Api extends ApiClient {
+  @override
+  String? get userId => null;
 }

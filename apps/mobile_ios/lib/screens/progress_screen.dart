@@ -432,6 +432,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           runStore: widget.runStore,
           routeStore: widget.routeStore,
           preferences: widget.preferences,
+          apiClient: widget.apiClient,
           settingsSync: widget.settingsSync,
         ),
       ),

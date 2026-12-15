@@ -78,6 +78,7 @@ Future<void> _pump(
         child: child!,
       ),
       home: RunDetailScreen(
+        apiClient: null,
         run: run,
         runStore: runStore,
         routeStore: LocalRouteStore(),

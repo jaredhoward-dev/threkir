@@ -147,6 +147,9 @@ class RunDetailScreen extends StatefulWidget {
   final LocalRunStore runStore;
   final LocalRouteStore routeStore;
   final Preferences preferences;
+  /// Null only with no backend at all. Required, so a page that has a client
+  /// cannot forget it: without one the run has no comments, photos, gear,
+  /// segments or cloud track.
   final ApiClient? apiClient;
   final SettingsSyncService? settingsSync;
 
@@ -160,7 +163,7 @@ class RunDetailScreen extends StatefulWidget {
     required this.runStore,
     required this.routeStore,
     required this.preferences,
-    this.apiClient,
+    required this.apiClient,
     this.settingsSync,
     this.openPrCard = false,
   });

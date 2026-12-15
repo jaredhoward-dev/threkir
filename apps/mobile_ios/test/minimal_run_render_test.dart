@@ -186,6 +186,7 @@ void main() {
           await runStore.init(overrideDirectory: _tmp('detail_'));
 
           await tester.pumpWidget(_app(RunDetailScreen(
+            apiClient: null,
             run: _runOf(f),
             runStore: runStore,
             routeStore: LocalRouteStore(),
@@ -211,6 +212,7 @@ void main() {
         await runStore.init(overrideDirectory: _tmp('detail_ride_'));
 
         await tester.pumpWidget(_app(RunDetailScreen(
+          apiClient: null,
           run: _runOf(f, activity: 'cycle'),
           runStore: runStore,
           routeStore: LocalRouteStore(),

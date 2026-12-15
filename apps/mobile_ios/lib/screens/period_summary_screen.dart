@@ -226,6 +226,7 @@ class PeriodSummaryScreen extends StatefulWidget {
   final LocalRunStore runStore;
   final LocalRouteStore routeStore;
   final Preferences preferences;
+  final ApiClient? apiClient;
   final SettingsSyncService? settingsSync;
 
   const PeriodSummaryScreen({
@@ -235,6 +236,7 @@ class PeriodSummaryScreen extends StatefulWidget {
     required this.runStore,
     required this.routeStore,
     required this.preferences,
+    required this.apiClient,
     this.settingsSync,
   });
 
@@ -458,7 +460,7 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
                 key: ValueKey(run.id),
                 run: run,
                 unit: unit,
-                api: null,
+                api: widget.apiClient,
                 onTap: () => _openRun.openOnce(() async {
                   // `run` is a track-less summary; hydrate the full run (track
                   // + complete metadata) before opening detail, falling back to
@@ -474,6 +476,7 @@ class _PeriodSummaryScreenState extends State<PeriodSummaryScreen> {
                         runStore: widget.runStore,
                         routeStore: widget.routeStore,
                         preferences: widget.preferences,
+                        apiClient: widget.apiClient,
                         settingsSync: widget.settingsSync,
                       ),
                     ),

@@ -57,6 +57,7 @@ Future<void> _pump(WidgetTester tester, Size size) async {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: RunDetailScreen(
+        apiClient: null,
         run: _run(),
         runStore: runStore,
         routeStore: LocalRouteStore(),
