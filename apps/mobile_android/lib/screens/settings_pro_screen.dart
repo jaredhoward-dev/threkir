@@ -471,16 +471,13 @@ class _SettingsProScreenState extends State<SettingsProScreen>
                   enabled: !_proBusy,
                   onTap: () => _startProCheckout(context),
                 )
-              else if (_perks == null)
-                ListTile(
-                  leading: const Icon(Icons.workspace_premium_outlined),
-                  title: Text(l10n.commonLoading),
-                )
               else
                 ListTile(
                   leading: const Icon(Icons.workspace_premium_outlined),
-                  title: Text(l10n.proComingSoonTitle),
-                  subtitle: Text(l10n.proComingSoon),
+                  title: Text(_perks == null
+                      ? l10n.commonLoading
+                      : l10n.proComingSoonTitle),
+                  subtitle: _perks == null ? null : Text(l10n.proComingSoon),
                 ),
               // Honesty note mirroring web /settings/upgrade (audit-findings
               // 2026-05-30 Medium [regional]). Shown only when we're falling
