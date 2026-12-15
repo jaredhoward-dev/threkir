@@ -10,7 +10,10 @@ import 'package:core_models/core_models.dart'
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
-import 'package:ui_kit/ui_kit.dart' show AppInsets;
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppInsets,
+        AppSpace;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -138,6 +141,7 @@ import 'help_screen.dart';
 import 'plan_detail_screen.dart';
 import 'plans_screen.dart';
 import '../screen_names.dart';
+import '../widgets/activity_chips.dart';
 
 /// Whether the recording view should darken the live map to save battery
 /// (issue #271). Only while actually recording (not during the countdown,
@@ -5962,25 +5966,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                         children: [
                           const SizedBox(height: 4),
                           Center(
-                            child: Wrap(
-                              spacing: 8,
-                              children: ActivityType.values.map((t) {
-                                final selected = t == _activityType;
-                                // The icon is the chip's avatar, so the chip lays
-                                // the label out in the width it has; an icon and
-                                // label in a Row as the label overflowed the chip
-                                // by 27 dp at 2x on 320 dp (#1374 TO-6).
-                                return ChoiceChip(
-                                  showCheckmark: false,
-                                  avatar: Icon(t.icon, size: 16),
-                                  label: Text(activityTypeLabel(_l10n, t)),
-                                  selected: selected,
-                                  onSelected: (_) {
-                                    if (_state != _ScreenState.idle) return;
-                                    setState(() => _activityType = t);
-                                  },
-                                );
-                              }).toList(),
+                            child: ActivityChips(
+                              selected: _activityType,
+                              onChanged: (t) {
+                                if (_state != _ScreenState.idle) return;
+                                setState(() => _activityType = t);
+                              },
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -7425,150 +7416,172 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
     final semantic = AppSemanticColors.of(context);
     final paused = widget.paused;
     final lapCount = widget.lapCount;
-    // Fixed-size controls between gaps that give way first: every button
-    // keeps its tap size and the row cannot overflow on a narrow phone.
-    const gap = Flexible(child: SizedBox(width: 16));
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Discard button.
-        // audit/accessibility (May 2026) Critical: the bare
-        // GestureDetector + Container + Icon shape gave
-        // TalkBack no name or role — a screen-reader user
-        // couldn't end the run from this control.
-        // Semantics(button: true, label:) is the Flutter idiom.
-        Semantics(
-          excludeSemantics: true,
-          onTap: widget.onDiscard,
-          button: true,
-          enabled: true,
-          label: l10n.runDiscardA11yLabel,
-          hint: l10n.runDiscardA11yHint,
-          child: GestureDetector(
-            onTap: widget.onDiscard,
-            child: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.colorScheme.surfaceContainerHighest,
-                border: Border.all(color: theme.dividerColor),
-              ),
-              child: Icon(
-                Icons.delete_outline,
-                size: 24,
-                color: theme.colorScheme.outline,
+    // One cell each, so the row cannot overflow and a button never moves when
+    // another appears: Discard's cell is kept, empty, until the run is paused,
+    // which holds Pause under the thumb.
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            // Only while paused: beside a running clock it is one sweaty thumb
+            // away from the dialog that throws the run out.
+            Expanded(
+              child: paused
+                  ? _RunControl(
+                      label: l10n.runDiscardA11yLabel,
+                      hint: l10n.runDiscardA11yHint,
+                      caption: l10n.runDiscard,
+                      icon: Icons.delete_outline,
+                      fill: theme.colorScheme.surfaceContainerHighest,
+                      foreground: theme.colorScheme.onSurfaceVariant,
+                      onTap: widget.onDiscard,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            Expanded(
+              child: _RunControl(
+                label: paused ? l10n.runResumeA11yLabel : l10n.runPauseA11yLabel,
+                hint: paused ? l10n.runResumeA11yHint : l10n.runPauseA11yHint,
+                caption: paused ? l10n.runResumeAction : l10n.runPauseCaption,
+                toggled: paused,
+                icon: paused ? Icons.play_arrow : Icons.pause,
+                fill: paused ? semantic.success : semantic.warning,
+                foreground: paused ? semantic.onSuccess : semantic.onWarning,
+                onTap: widget.onPauseToggle,
               ),
             ),
-          ),
-        ),
-        gap,
-        // Pause / Resume.
-        // audit/accessibility (May 2026) Critical — see
-        // above. Toggle label reflects current state.
-        Semantics(
-          excludeSemantics: true,
-          onTap: widget.onPauseToggle,
-          button: true,
-          enabled: true,
-          toggled: paused,
-          label: paused ? l10n.runResumeA11yLabel : l10n.runPauseA11yLabel,
-          hint: paused
-              ? l10n.runResumeA11yHint
-              : l10n.runPauseA11yHint,
-          child: GestureDetector(
-            onTap: widget.onPauseToggle,
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: paused ? semantic.success : semantic.warning,
+            // Hold-to-stop, 800ms. Prevents accidental one-tap stops mid-run.
+            if (widget.onHoldComplete case final stop?)
+              Expanded(
+                child: Center(child: HoldToStopButton(onHoldComplete: stop)),
               ),
-              child: Center(
-                child: Icon(
-                  paused ? Icons.play_arrow : Icons.pause,
-                  size: 24,
-                  color: paused
-                      ? semantic.onSuccess
-                      : semantic.onWarning,
-                ),
+            Expanded(
+              child: _RunControl(
+                // The count is announced so a screen-reader user knows how
+                // many laps the gesture produced.
+                label: lapCount > 0
+                    ? l10n.runMarkLapWithCountA11yLabel(lapCount)
+                    : l10n.runMarkLapA11yLabel,
+                hint: l10n.runMarkLapA11yHint,
+                caption: l10n.runLapCaption,
+                icon: Icons.timer,
+                fill: theme.colorScheme.primaryContainer,
+                foreground: theme.colorScheme.onPrimaryContainer,
+                count: lapCount,
+                onTap: widget.onLap,
               ),
             ),
-          ),
+          ],
         ),
-        gap,
-        // Stop button — hold-to-stop, 800ms. Prevents accidental
-        // one-tap stops mid-run.
-        if (widget.onHoldComplete case final stop?) ...[
-          HoldToStopButton(onHoldComplete: stop),
-          gap,
-        ],
-        // Lap button.
-        // audit/accessibility (May 2026) Critical — same fix
-        // pattern. Lap count is announced so a screen-reader
-        // user knows how many laps the gesture produced.
-        Semantics(
-          excludeSemantics: true,
-          onTap: widget.onLap,
-          button: true,
-          enabled: true,
-          label: lapCount > 0
-              ? l10n.runMarkLapWithCountA11yLabel(lapCount)
-              : l10n.runMarkLapA11yLabel,
-          hint: l10n.runMarkLapA11yHint,
-          child: GestureDetector(
-            onTap: widget.onLap,
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.colorScheme.primaryContainer,
-              ),
-              child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  Icons.flag_outlined,
-                  size: 24,
-                  color: theme.colorScheme.onPrimaryContainer,
-                ),
-                if (lapCount > 0)
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: semantic.danger,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 14,
-                        minHeight: 14,
-                      ),
-                      child: Text(
-                        '$lapCount',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: semantic.onDanger,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _divider(ThemeData theme) {
     return Container(width: 1, height: 28, color: theme.dividerColor);
+  }
+}
+
+/// One round button of the recording panel with its name under it. The caption
+/// is part of the target, and shrinks rather than wrap or cut at a large text
+/// size; a screen reader hears [label] and [hint] instead of it.
+class _RunControl extends StatelessWidget {
+  const _RunControl({
+    required this.label,
+    required this.hint,
+    required this.caption,
+    required this.icon,
+    required this.fill,
+    required this.foreground,
+    required this.onTap,
+    this.toggled,
+    this.count = 0,
+  });
+
+  final String label;
+  final String hint;
+  final String caption;
+  final IconData icon;
+  final Color fill;
+  final Color foreground;
+  final VoidCallback onTap;
+  final bool? toggled;
+
+  /// Drawn as a badge on the button when above zero.
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = AppSemanticColors.of(context);
+    return Semantics(
+      excludeSemantics: true,
+      onTap: onTap,
+      button: true,
+      enabled: true,
+      toggled: toggled,
+      label: label,
+      hint: hint,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox.square(
+              dimension: 56,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    decoration:
+                        BoxDecoration(shape: BoxShape.circle, color: fill),
+                  ),
+                  Icon(icon, size: 24, color: foreground),
+                  if (count > 0)
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: semantic.danger,
+                        ),
+                        constraints:
+                            const BoxConstraints(minWidth: 14, minHeight: 14),
+                        child: Text(
+                          '$count',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: semantic.onDanger,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  caption,
+                  maxLines: 1,
+                  style: theme.textTheme.labelMedium
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 

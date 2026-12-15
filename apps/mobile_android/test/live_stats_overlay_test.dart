@@ -216,6 +216,8 @@ void main() {
             textScale: scale,
             taps: taps,
             dockedStop: false,
+            // Discard is there only while paused, when the row is fullest.
+            paused: true,
             paceCuesActive: true,
             onTogglePaceMute: () => mutes++,
           ),
@@ -223,7 +225,7 @@ void main() {
         final controls = <String, Finder>{
           'mute': find.byKey(const Key('liveStatsPaceMute')),
           'discard': _control('Discard run'),
-          'pause': _control('Pause run'),
+          'pause': _control('Resume run'),
           'stop': find.byType(HoldToStopButton),
           'lap': _control(RegExp(r'^Mark lap, 3 so far')),
         };

@@ -579,6 +579,10 @@ void main() {
       await tapCentre(tester);
       await recordARun(tester);
 
+      expect(labelled('Discard run'), findsNothing,
+          reason: 'a running recording cannot be thrown out by a stray tap');
+      await tester.tap(labelled('Pause run'));
+      await tester.pump();
       await tester.tap(labelled('Discard run'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));

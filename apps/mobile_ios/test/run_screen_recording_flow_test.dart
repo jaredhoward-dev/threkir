@@ -2120,7 +2120,7 @@ void main() {
         .onPauseToggle();
 
     recordingWidgetTest(
-        'under the phone dock the panel is Discard, Pause and Lap, expanded '
+        'under the phone dock the panel is Pause and Lap, expanded '
         'and collapsed', (tester) async {
       await pumpUnder(tester, docked: true);
       await reachRecording(tester);
@@ -2128,8 +2128,11 @@ void main() {
       expect(find.byType(HoldToStopButton), findsNothing,
           reason: 'the docked centre button is the Stop on a phone');
       expect(find.text('Hold to stop'), findsNothing);
-      expect(labelled('Discard run'), findsOneWidget);
+      expect(labelled('Discard run'), findsNothing,
+          reason: 'Discard is offered only while paused');
       expect(labelled('Pause run'), findsOneWidget);
+      expect(find.text('Pause'), findsOneWidget);
+      expect(find.text('Lap'), findsOneWidget);
       expect(labelled('Mark lap'), findsOneWidget);
 
       await collapsePanel(tester);
