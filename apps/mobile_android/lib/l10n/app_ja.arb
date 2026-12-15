@@ -622,6 +622,7 @@
   "runStatPace": "ペース",
   "runStatSpeed": "速度",
   "runStatAvgPace": "平均ペース",
+  "runPausedChip": "一時停止中",
   "runStoppedChip": "停止中",
   "runStatAvgSpeed": "平均速度",
   "runStatCalories": "カロリー",

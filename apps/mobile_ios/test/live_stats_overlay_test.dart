@@ -25,6 +25,7 @@ Widget _host({
   bool workoutActive = false,
   bool dockedStop = true,
   bool paceCuesActive = false,
+  bool paused = false,
   VoidCallback? onTogglePaceMute,
 }) {
   return MaterialApp(
@@ -54,7 +55,7 @@ Widget _host({
           cadence: '172',
           bpm: bpm,
           lapCount: 3,
-          paused: false,
+          paused: paused,
           stopped: true,
           workoutActive: workoutActive,
           onHoldComplete: dockedStop ? null : () => taps.stop++,
@@ -80,6 +81,18 @@ Future<void> _pump(WidgetTester tester, Widget w) async {
 Finder _control(Pattern label) => find.bySemanticsLabel(label);
 
 void main() {
+  for (final scale in const [1.0, 2.0]) {
+    testWidgets('a paused run says Paused beside the clock at ${scale}x',
+        (tester) async {
+      await _pump(
+          tester, _host(textScale: scale, taps: _Taps(), paused: true));
+      expect(find.text('Paused'), findsOneWidget);
+      expect(find.text('Stopped'), findsNothing,
+          reason: 'one state beside the clock, and the pause explains it');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   group('liveStatPages', () {
     const all = LiveStatField.values;
 

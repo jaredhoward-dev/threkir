@@ -622,6 +622,7 @@
   "runStatPace": "Ritmo",
   "runStatSpeed": "Velocidad",
   "runStatAvgPace": "Ritmo medio",
+  "runPausedChip": "En pausa",
   "runStoppedChip": "Detenido",
   "runStatAvgSpeed": "Velocidad media",
   "runStatCalories": "Calorías",

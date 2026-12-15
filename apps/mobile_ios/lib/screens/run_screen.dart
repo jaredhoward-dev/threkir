@@ -6668,6 +6668,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 valueListenable: _statsNotifier,
                 builder: (context, _, _) => _CollapsedStatsBar(
                   time: _formattedTime,
+                  paused: _manualPaused,
+                  onResume: _toggleManualPause,
                   onHoldComplete: dockedStop ? null : _requestStop,
                 ),
               ),
@@ -7017,13 +7019,16 @@ class FinishedSummary extends StatelessWidget {
 class _StoppedChip extends StatelessWidget {
   final String label;
 
-  const _StoppedChip({required this.label});
+  /// Off for Paused, whose announcement the pause itself already makes.
+  final bool announce;
+
+  const _StoppedChip({super.key, required this.label, this.announce = true});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      liveRegion: true,
+      liveRegion: announce,
       container: true,
       label: label,
       child: ExcludeSemantics(
@@ -7317,12 +7322,18 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: widget.stopped
+              child: widget.paused || widget.stopped
                   ? Padding(
                       padding: const EdgeInsetsDirectional.only(start: 8),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: _StoppedChip(label: l10n.runStoppedChip),
+                        child: widget.paused
+                            ? _StoppedChip(
+                                key: const Key('liveStatsPaused'),
+                                label: l10n.runPausedChip,
+                                announce: false,
+                              )
+                            : _StoppedChip(label: l10n.runStoppedChip),
                       ),
                     )
                   : const SizedBox.shrink(),
@@ -8039,29 +8050,65 @@ class _RenderLaidOutSizeReporter extends RenderProxyBox {
 /// ([RunStopDock]), which already sits under the bar.
 class _CollapsedStatsBar extends StatelessWidget {
   final String time;
+  final bool paused;
+  final VoidCallback onResume;
   final VoidCallback? onHoldComplete;
 
   const _CollapsedStatsBar({
     required this.time,
+    required this.paused,
+    required this.onResume,
     required this.onHoldComplete,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final semantic = AppSemanticColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              time,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontFeatures: [const FontFeature.tabularFigures()],
-                fontWeight: FontWeight.w700,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                time,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontFeatures: [const FontFeature.tabularFigures()],
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
+          if (paused) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _StoppedChip(
+                  key: const Key('collapsedStatsPaused'),
+                  label: l10n.runPausedChip,
+                  announce: false,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              key: const Key('collapsedStatsResume'),
+              tooltip: l10n.runResumeA11yLabel,
+              onPressed: onResume,
+              style: IconButton.styleFrom(
+                backgroundColor: semantic.success,
+                foregroundColor: semantic.onSuccess,
+                fixedSize: const Size.square(48),
+              ),
+              icon: const Icon(Icons.play_arrow),
+            ),
+            const SizedBox(width: 8),
+          ],
           if (onHoldComplete case final stop?)
             HoldToStopButton(
               size: 48,

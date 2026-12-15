@@ -622,6 +622,7 @@
   "runStatPace": "Tempo",
   "runStatSpeed": "Geschwindigkeit",
   "runStatAvgPace": "Ø Tempo",
+  "runPausedChip": "Pausiert",
   "runStoppedChip": "Angehalten",
   "runStatAvgSpeed": "Ø Geschwindigkeit",
   "runStatCalories": "Kalorien",

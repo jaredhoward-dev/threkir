@@ -3003,6 +3003,10 @@
   "@runStatAvgPace": {
     "description": "Stat label for average pace on the recording overlay"
   },
+  "runPausedChip": "Paused",
+  "@runPausedChip": {
+    "description": "Run recording — chip beside the clock while the runner has paused the run. Short: it shares a line with the elapsed time."
+  },
   "runStoppedChip": "Stopped",
   "@runStoppedChip": {
     "description": "Chip beside the clock on the recording overlay after about 10 s without moving. Display only: the clock keeps running, so this must not read as Paused."

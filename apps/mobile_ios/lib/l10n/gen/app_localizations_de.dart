@@ -2381,6 +2381,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runStatAvgPace => 'Ø Tempo';
 
   @override
+  String get runPausedChip => 'Pausiert';
+
+  @override
   String get runStoppedChip => 'Angehalten';
 
   @override

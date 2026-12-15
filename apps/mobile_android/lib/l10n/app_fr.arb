@@ -622,6 +622,7 @@
   "runStatPace": "Allure",
   "runStatSpeed": "Vitesse",
   "runStatAvgPace": "Allure moy.",
+  "runPausedChip": "En pause",
   "runStoppedChip": "À l'arrêt",
   "runStatAvgSpeed": "Vitesse moy.",
   "runStatCalories": "Calories",

@@ -2383,6 +2383,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runStatAvgPace => 'Ritmo médio';
 
   @override
+  String get runPausedChip => 'Em pausa';
+
+  @override
   String get runStoppedChip => 'Parado';
 
   @override
@@ -28375,6 +28378,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runStatAvgPace => 'Ritmo médio';
+
+  @override
+  String get runPausedChip => 'Pausado';
 
   @override
   String get runStoppedChip => 'Parado';

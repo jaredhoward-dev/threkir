@@ -3881,6 +3881,12 @@ abstract class AppLocalizations {
   /// **'Avg Pace'**
   String get runStatAvgPace;
 
+  /// Run recording — chip beside the clock while the runner has paused the run. Short: it shares a line with the elapsed time.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get runPausedChip;
+
   /// Chip beside the clock on the recording overlay after about 10 s without moving. Display only: the clock keeps running, so this must not read as Paused.
   ///
   /// In en, this message translates to:
