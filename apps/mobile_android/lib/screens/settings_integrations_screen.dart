@@ -1036,7 +1036,7 @@ class _TreadmillTileState extends State<TreadmillTile> {
         _loading
             ? l10n.integrationsTreadmillChecking
             : live != null
-                ? l10n.integrationsTreadmillLiveSpeed(live.toStringAsFixed(1))
+                ? UnitFormat.speedFromKmh(live, activeDistanceUnit)
                 : paired != null
                     ? l10n.integrationsTreadmillPaired(paired)
                     : l10n.integrationsTreadmillNotPaired,

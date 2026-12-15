@@ -28,6 +28,7 @@ import '../backend_timeout.dart';
 import '../club_events_layer.dart';
 import '../event_nav.dart';
 import '../group_run.dart' show eventPath;
+import '../distance_bucket_label.dart';
 import '../explore_viewport.dart'
     show DistanceBucket, ExploreSort, LatLngPoint, ViewBounds, distanceBucketBounds, inBounds;
 import '../fab_clearance.dart';
@@ -1387,20 +1388,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Color _layerColour(ColorScheme scheme, MapLayerId id, {required bool dark}) =>
       mapLayerColour(scheme, id, dark: dark);
 
-  Map<DistanceBucket, String> _distanceLabels(AppLocalizations l10n) {
-    final mi = widget.preferences.useMiles;
-    return {
-      DistanceBucket.any: l10n.exploreRoutesDistanceAny,
-      DistanceBucket.short:
-          mi ? l10n.exploreRoutesDistanceUnderMi : l10n.exploreRoutesDistanceUnderKm,
-      DistanceBucket.medium:
-          mi ? l10n.exploreRoutesDistanceMidMi : l10n.exploreRoutesDistanceMidKm,
-      DistanceBucket.long:
-          mi ? l10n.exploreRoutesDistanceLongMi : l10n.exploreRoutesDistanceLongKm,
-      DistanceBucket.ultra:
-          mi ? l10n.exploreRoutesDistanceUltraMi : l10n.exploreRoutesDistanceUltraKm,
-    };
-  }
+  Map<DistanceBucket, String> _distanceLabels(AppLocalizations l10n) => {
+        for (final bucket in DistanceBucket.values)
+          bucket: distanceBucketLabel(
+              l10n, bucket, widget.preferences.useMiles),
+      };
 
   Map<String?, String> _surfaceLabels(AppLocalizations l10n) => {
         null: l10n.exploreRoutesSurfaceAny,

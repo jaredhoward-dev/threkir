@@ -1109,6 +1109,7 @@ void main() {
       Future<(_FakeApi, _FakeSettingsService)> finishWithWeight(
         WidgetTester tester, {
         required bool consent,
+        String? unit,
       }) async {
         final api = _FakeApi();
         final fake = _FakeSettingsService();
@@ -1127,6 +1128,15 @@ void main() {
         await tester.pump();
         expect(find.byType(CheckboxListTile), findsOneWidget,
             reason: 'a weight alone asks for the health-data consent');
+        if (unit != null) {
+          final picker = find.byType(DropdownButtonFormField<WeightUnit>);
+          await tester.ensureVisible(picker);
+          await tester.pumpAndSettle();
+          await tester.tap(picker);
+          await tester.pumpAndSettle();
+          await tester.tap(find.text(unit).last);
+          await tester.pumpAndSettle();
+        }
         if (consent) {
           await tester.ensureVisible(find.byType(CheckboxListTile));
           await tester.pump();
@@ -1153,10 +1163,22 @@ void main() {
 
       testWidgets('with consent the weight lands in the bag and the series',
           (tester) async {
-        final (api, fake) = await finishWithWeight(tester, consent: true);
+        final (api, fake) = await finishWithWeight(tester,
+            consent: true, unit: 'kg');
         expect(api.completedConsent, isTrue);
+        expect(fake.universalWrites.single[SettingsKeys.weightUnit], 'kg');
         expect(fake.universalWrites.single[SettingsKeys.bodyWeightKg], 72.5);
         expect(api.recordedWeights, [72.5]);
+      });
+
+      testWidgets('a runner on miles types pounds, and kilograms are stored',
+          (tester) async {
+        // The test device is en-US, so the wizard starts on miles.
+        final (api, fake) = await finishWithWeight(tester, consent: true);
+        final bag = fake.universalWrites.single;
+        expect(bag[SettingsKeys.weightUnit], 'lbs');
+        expect(bag[SettingsKeys.bodyWeightKg], closeTo(32.885, 0.001));
+        expect(api.recordedWeights.single, closeTo(32.885, 0.001));
       });
     });
 

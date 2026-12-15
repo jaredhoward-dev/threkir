@@ -2108,10 +2108,12 @@ class AppLocalizationsEs extends AppLocalizations {
   String get setupDobPlaceholder => 'Toca para elegir';
 
   @override
-  String get setupWeightLabel => 'Peso (kg)';
+  String get setupWeightLabel => 'Peso';
 
   @override
-  String get setupWeightPlaceholder => 'p. ej. 70';
+  String setupWeightPlaceholder(String example) {
+    return 'p. ej. $example';
+  }
 
   @override
   String get setupHealthConsent =>
@@ -4125,9 +4127,6 @@ class AppLocalizationsEs extends AppLocalizations {
   String get routesSurfaceMixed => 'Mixta';
 
   @override
-  String get routesDistanceAny => 'Cualquier distancia';
-
-  @override
   String get routesSortNewest => 'Más recientes primero';
 
   @override
@@ -4356,14 +4355,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String routeBuilderStatusGain(String distance, int gain, int count) {
+  String routeBuilderStatusGain(String distance, String gain, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$count puntos',
       one: '$count punto',
     );
-    return '$distance · $gain m ↑ · $_temp0';
+    return '$distance · $gain ↑ · $_temp0';
   }
 
   @override
@@ -4826,17 +4825,17 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String routeDetailDescClimb(String gain, String elevation, String perKm) {
-    return 'Tiene $gain de desnivel positivo — $elevation, unos $perKm por km.';
+  String routeDetailDescClimb(
+    String gain,
+    String elevation,
+    String perKm,
+    String unit,
+  ) {
+    return 'Tiene $gain de desnivel positivo — $elevation, unos $perKm por $unit.';
   }
 
   @override
   String get routeDetailDescFlat => 'Apenas tiene desnivel.';
-
-  @override
-  String routeDetailDescPerKm(int m) {
-    return '$m m';
-  }
 
   @override
   String routeDetailRunCount(int count) {
@@ -9674,11 +9673,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String integrationsTreadmillPairFailed(Object error) {
     return 'Error al emparejar: $error';
-  }
-
-  @override
-  String integrationsTreadmillLiveSpeed(String speed) {
-    return '$speed km/h';
   }
 
   @override
@@ -16762,7 +16756,7 @@ class AppLocalizationsEs extends AppLocalizations {
   String get racesFieldDate => 'Fecha';
 
   @override
-  String get racesFieldDistance => 'Distancia (metros)';
+  String get racesFieldDistance => 'Distancia';
 
   @override
   String get racesFieldLocation => 'Ubicación';
@@ -18827,7 +18821,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String limitsHeightOutOfRange(String min, String max) {
-    return 'Introduce una altura entre $min y $max cm.';
+    return 'Introduce una altura entre $min y $max.';
   }
 
   @override

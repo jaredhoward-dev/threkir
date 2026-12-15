@@ -3434,14 +3434,14 @@ abstract class AppLocalizations {
   /// Setup wizard weight field label
   ///
   /// In en, this message translates to:
-  /// **'Weight (kg)'**
+  /// **'Weight'**
   String get setupWeightLabel;
 
   /// Setup wizard weight field placeholder
   ///
   /// In en, this message translates to:
-  /// **'e.g. 70'**
-  String get setupWeightPlaceholder;
+  /// **'e.g. {example}'**
+  String setupWeightPlaceholder(String example);
 
   /// Setup wizard health-data (GDPR Art 9) consent checkbox label
   ///
@@ -6693,12 +6693,6 @@ abstract class AppLocalizations {
   /// **'Mixed'**
   String get routesSurfaceMixed;
 
-  /// Distance-filter dropdown option that clears the distance filter
-  ///
-  /// In en, this message translates to:
-  /// **'Any distance'**
-  String get routesDistanceAny;
-
   /// Sort dropdown option: newest routes first
   ///
   /// In en, this message translates to:
@@ -7008,8 +7002,8 @@ abstract class AppLocalizations {
   /// Status pill text with distance, elevation gain, and waypoint count
   ///
   /// In en, this message translates to:
-  /// **'{distance} · {gain} m ↑ · {count, plural, one{{count} point} other{{count} points}}'**
-  String routeBuilderStatusGain(String distance, int gain, int count);
+  /// **'{distance} · {gain} ↑ · {count, plural, one{{count} point} other{{count} points}}'**
+  String routeBuilderStatusGain(String distance, String gain, int count);
 
   /// Status pill text with distance and waypoint count when elevation gain is unknown
   ///
@@ -7625,20 +7619,19 @@ abstract class AppLocalizations {
   /// Templated climb clause appended when the route has elevation gain
   ///
   /// In en, this message translates to:
-  /// **'It has {gain} of climbing — {elevation}, about {perKm} per km.'**
-  String routeDetailDescClimb(String gain, String elevation, String perKm);
+  /// **'It has {gain} of climbing — {elevation}, about {perKm} per {unit}.'**
+  String routeDetailDescClimb(
+    String gain,
+    String elevation,
+    String perKm,
+    String unit,
+  );
 
   /// Templated clause appended when the route is essentially flat
   ///
   /// In en, this message translates to:
   /// **'It has little to no elevation change.'**
   String get routeDetailDescFlat;
-
-  /// Per-kilometre gain figure embedded in the climb clause
-  ///
-  /// In en, this message translates to:
-  /// **'{m} m'**
-  String routeDetailDescPerKm(int m);
 
   /// Meta chip showing how many runs used this route
   ///
@@ -14851,12 +14844,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pair failed: {error}'**
   String integrationsTreadmillPairFailed(Object error);
-
-  /// Live belt speed shown while connected to a treadmill
-  ///
-  /// In en, this message translates to:
-  /// **'{speed} km/h'**
-  String integrationsTreadmillLiveSpeed(String speed);
 
   /// AppBar title for the Settings > Pro & support screen
   ///
@@ -26159,7 +26146,7 @@ abstract class AppLocalizations {
   /// Race distance field label
   ///
   /// In en, this message translates to:
-  /// **'Distance (metres)'**
+  /// **'Distance'**
   String get racesFieldDistance;
 
   /// Race location field label
@@ -29421,7 +29408,7 @@ abstract class AppLocalizations {
   /// Inline error when a typed height is outside the range its column accepts
   ///
   /// In en, this message translates to:
-  /// **'Enter a height between {min} and {max} cm.'**
+  /// **'Enter a height between {min} and {max}.'**
   String limitsHeightOutOfRange(String min, String max);
 
   /// Inline error when a typed serving count is outside the range its column accepts

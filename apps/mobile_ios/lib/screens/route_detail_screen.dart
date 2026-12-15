@@ -441,7 +441,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       final climb = l10n.routeDetailDescClimb(
         UnitFormat.elevation(parts.elevationM, unit),
         elevation,
-        l10n.routeDetailDescPerKm(parts.gainPerKm),
+        UnitFormat.elevation(
+            parts.gainPerKm * UnitFormat.distanceToMetres(1, unit) / 1000,
+            unit),
+        UnitFormat.distanceLabel(unit),
       );
       return '$sentence $climb';
     }

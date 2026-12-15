@@ -2670,13 +2670,18 @@
   "@setupDobPlaceholder": {
     "description": "Setup wizard date-of-birth empty-state text"
   },
-  "setupWeightLabel": "Weight (kg)",
+  "setupWeightLabel": "Weight",
   "@setupWeightLabel": {
     "description": "Setup wizard weight field label"
   },
-  "setupWeightPlaceholder": "e.g. 70",
+  "setupWeightPlaceholder": "e.g. {example}",
   "@setupWeightPlaceholder": {
-    "description": "Setup wizard weight field placeholder"
+    "description": "Setup wizard weight field placeholder",
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
   },
   "setupHealthConsent": "I consent to Threkir storing my gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with my activities, the heart-rate targets in my plans, my heart-rate medication setting and my food log, and using them and my date of birth as health data (GDPR Art 9(2)(a)) to personalise my training and nutrition targets and to place me in gender and age-band segment leaderboards. I can withdraw this consent at any time.",
   "@setupHealthConsent": {
@@ -5369,10 +5374,6 @@
   "@routesSurfaceMixed": {
     "description": "Surface-filter dropdown option for mixed-surface routes"
   },
-  "routesDistanceAny": "Any distance",
-  "@routesDistanceAny": {
-    "description": "Distance-filter dropdown option that clears the distance filter"
-  },
   "routesSortNewest": "Newest first",
   "@routesSortNewest": {
     "description": "Sort dropdown option: newest routes first"
@@ -5682,7 +5683,7 @@
       }
     }
   },
-  "routeBuilderStatusGain": "{distance} · {gain} m ↑ · {count, plural, one{{count} point} other{{count} points}}",
+  "routeBuilderStatusGain": "{distance} · {gain} ↑ · {count, plural, one{{count} point} other{{count} points}}",
   "@routeBuilderStatusGain": {
     "description": "Status pill text with distance, elevation gain, and waypoint count",
     "placeholders": {
@@ -5690,7 +5691,7 @@
         "type": "String"
       },
       "gain": {
-        "type": "int"
+        "type": "String"
       },
       "count": {
         "type": "int"
@@ -6235,7 +6236,7 @@
       }
     }
   },
-  "routeDetailDescClimb": "It has {gain} of climbing — {elevation}, about {perKm} per km.",
+  "routeDetailDescClimb": "It has {gain} of climbing — {elevation}, about {perKm} per {unit}.",
   "@routeDetailDescClimb": {
     "description": "Templated climb clause appended when the route has elevation gain",
     "placeholders": {
@@ -6247,21 +6248,15 @@
       },
       "perKm": {
         "type": "String"
+      },
+      "unit": {
+        "type": "String"
       }
     }
   },
   "routeDetailDescFlat": "It has little to no elevation change.",
   "@routeDetailDescFlat": {
     "description": "Templated clause appended when the route is essentially flat"
-  },
-  "routeDetailDescPerKm": "{m} m",
-  "@routeDetailDescPerKm": {
-    "description": "Per-kilometre gain figure embedded in the climb clause",
-    "placeholders": {
-      "m": {
-        "type": "int"
-      }
-    }
   },
   "routeDetailRunCount": "{count, plural, one{{count} run} other{{count} runs}}",
   "@routeDetailRunCount": {
@@ -12630,15 +12625,6 @@
     "placeholders": {
       "error": {
         "type": "Object"
-      }
-    }
-  },
-  "integrationsTreadmillLiveSpeed": "{speed} km/h",
-  "@integrationsTreadmillLiveSpeed": {
-    "description": "Live belt speed shown while connected to a treadmill",
-    "placeholders": {
-      "speed": {
-        "type": "String"
       }
     }
   },
@@ -21510,7 +21496,7 @@
   "@racesFieldDate": {
     "description": "Race date field label"
   },
-  "racesFieldDistance": "Distance (metres)",
+  "racesFieldDistance": "Distance",
   "@racesFieldDistance": {
     "description": "Race distance field label"
   },
@@ -23899,7 +23885,7 @@
       }
     }
   },
-  "limitsHeightOutOfRange": "Enter a height between {min} and {max} cm.",
+  "limitsHeightOutOfRange": "Enter a height between {min} and {max}.",
   "@limitsHeightOutOfRange": {
     "description": "Inline error when a typed height is outside the range its column accepts",
     "placeholders": {

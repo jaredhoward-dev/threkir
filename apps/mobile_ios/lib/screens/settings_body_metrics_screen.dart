@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppSpace,
         FieldColumn,
         ListSkeleton,
         PageHeader,
@@ -68,6 +70,9 @@ class SettingsBodyMetricsScreen extends StatefulWidget {
 
 class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
   final _heightCtl = TextEditingController();
+
+  /// The inches beside [_heightCtl]'s feet; unused when height is in cm.
+  final _heightInchesCtl = TextEditingController();
   final _weightCtl = TextEditingController();
 
   static const _weightKey = 'body_metrics.weight_kg';
@@ -79,6 +84,7 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
   bool _consent = false;
   DateTime? _consentAt;
   double? _loadedWeightKg;
+  double? _loadedHeightCm;
 
   String _activity = 'moderate';
   String _goal = 'maintain';
@@ -86,11 +92,13 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
   // The two sections save differently on purpose (Art 9 demographics behind
   // the explicit button, nutrition effort labels on pick), so each says which
   // it is, and the explicit one says when it holds edits Save hasn't taken.
-  ({bool consent, String height, String weight})? _baseline;
+  ({bool consent, String height, String inches, String weight})? _baseline;
   bool _prefSaved = false;
   Timer? _prefSavedTimer;
 
   WeightUnit get _unit => widget.preferences.weightUnit;
+  DistanceUnit get _heightUnit => widget.preferences.unit;
+  bool get _feet => _heightUnit == DistanceUnit.mi;
 
   @override
   void initState() {
@@ -102,6 +110,7 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
     // appears under the field the moment it goes out of range, the same
     // moment the web card disables its Save.
     _heightCtl.addListener(_onFieldChanged);
+    _heightInchesCtl.addListener(_onFieldChanged);
     _weightCtl.addListener(_onFieldChanged);
     _load();
   }
@@ -113,7 +122,24 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
   /// The typed height, or null when the field is empty. Out-of-range values
   /// are returned rather than dropped — [_heightError] is what refuses them,
   /// so the runner is told rather than silently saved without a height.
-  double? get _typedHeight => parseTypedDecimal(_heightCtl.text);
+  ///
+  /// An untouched feet-and-inches height is the stored one: whole inches
+  /// cannot hold 175 cm exactly, so reading it back from the fields would
+  /// move it on every save.
+  double? get _typedHeight {
+    final typed = parseTypedDecimal(_heightCtl.text);
+    if (!_feet) return typed;
+    final base = _baseline;
+    if (base != null &&
+        base.height == _heightCtl.text.trim() &&
+        base.inches == _heightInchesCtl.text.trim()) {
+      return _loadedHeightCm;
+    }
+    final inches = parseTypedDecimal(_heightInchesCtl.text);
+    if (typed == null && inches == null) return null;
+    return HeightFormat.toCm(typed ?? 0, inches ?? 0);
+  }
+
   double? get _typedWeightKg => WeightFormat.parseToKg(_weightCtl.text, _unit);
 
   bool get _heightError {
@@ -126,9 +152,11 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
     return w != null && !withinColumnLimit(_weightKey, w);
   }
 
-  ({bool consent, String height, String weight}) get _demographics => (
+  ({bool consent, String height, String inches, String weight})
+      get _demographics => (
     consent: _consent,
     height: _heightCtl.text.trim(),
+    inches: _heightInchesCtl.text.trim(),
     weight: _weightCtl.text.trim(),
   );
 
@@ -144,8 +172,10 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
   void dispose() {
     _prefSavedTimer?.cancel();
     _heightCtl.removeListener(_onFieldChanged);
+    _heightInchesCtl.removeListener(_onFieldChanged);
     _weightCtl.removeListener(_onFieldChanged);
     _heightCtl.dispose();
+    _heightInchesCtl.dispose();
     _weightCtl.dispose();
     super.dispose();
   }
@@ -165,7 +195,16 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
         _consentAt = profile?.healthDataConsentAt;
         _consent = _consentAt != null;
         final h = profile?.heightCm;
-        if (h != null && h > 0) _heightCtl.text = h.toStringAsFixed(0);
+        if (h != null && h > 0) {
+          _loadedHeightCm = h;
+          if (_feet) {
+            final split = HeightFormat.feetAndInches(h);
+            _heightCtl.text = '${split.feet}';
+            _heightInchesCtl.text = '${split.inches}';
+          } else {
+            _heightCtl.text = h.toStringAsFixed(0);
+          }
+        }
         final w = await api.fetchLatestBodyWeightKg();
         _loadedWeightKg = w;
         if (w != null && w > 0) {
@@ -204,10 +243,7 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
     if (_heightError || _weightError) {
       _snack(
         _heightError
-            ? l10n.limitsHeightOutOfRange(
-                _bound(columnMin(_heightKey)),
-                _bound(columnMax(_heightKey)),
-              )
+            ? _heightRangeMessage(l10n)
             : _weightRangeMessage(l10n),
       );
       return;
@@ -258,6 +294,7 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
           _consentAt = await api.grantHealthDataConsent();
         }
         await api.setMyHeightCm(heightVal);
+        _loadedHeightCm = heightVal;
         // Append a measurement only when it actually changed, so re-saving
         // the screen doesn't pad the body_metrics time-series.
         if (weightVal != null &&
@@ -282,7 +319,9 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
         await api.withdrawHealthDataConsent();
         _consentAt = null;
         _loadedWeightKg = null;
+        _loadedHeightCm = null;
         _heightCtl.clear();
+        _heightInchesCtl.clear();
         _weightCtl.clear();
         // Two DOB stores, two purposes (§ 718). The prefs-bag mirror is the
         // Art 9 health-use copy the coach + HR-max reads consume, so the
@@ -316,6 +355,27 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
     v.toDouble(),
     v == v.roundToDouble() ? 0 : 1,
     activeLocaleTag,
+  );
+
+  String _heightRangeMessage(AppLocalizations l10n) {
+    final b = HeightFormat.boundsIn(_heightUnit);
+    return l10n.limitsHeightOutOfRange(b.min, b.max);
+  }
+
+  Widget _heightField(
+    AppLocalizations l10n,
+    TextEditingController controller,
+    String unit, {
+    bool showError = false,
+  }) => TextField(
+    controller: controller,
+    keyboardType: const TextInputType.numberWithOptions(decimal: true),
+    decoration: InputDecoration(
+      labelText: l10n.bodyMetricsHeight,
+      suffixText: unit,
+      errorText: showError && _heightError ? _heightRangeMessage(l10n) : null,
+      errorMaxLines: 4,
+    ),
   );
 
   String _weightRangeMessage(AppLocalizations l10n) {
@@ -436,22 +496,30 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
                     padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
                     child: FieldColumn(
                       children: [
-                        TextField(
-                          controller: _heightCtl,
-                          keyboardType: const TextInputType.numberWithOptions(
-                            decimal: true,
-                          ),
-                          decoration: InputDecoration(
-                            labelText: l10n.bodyMetricsHeight,
-                            suffixText: 'cm',
-                            errorText: _heightError
-                                ? l10n.limitsHeightOutOfRange(
-                                    _bound(columnMin(_heightKey)),
-                                    _bound(columnMax(_heightKey)),
-                                  )
-                                : null,
-                          ),
-                        ),
+                        if (_feet)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: _heightField(
+                                  l10n,
+                                  _heightCtl,
+                                  'ft',
+                                  showError: true,
+                                ),
+                              ),
+                              const SizedBox(width: AppSpace.md),
+                              Expanded(
+                                child: _heightField(
+                                  l10n,
+                                  _heightInchesCtl,
+                                  'in',
+                                ),
+                              ),
+                            ],
+                          )
+                        else
+                          _heightField(l10n, _heightCtl, 'cm', showError: true),
                         TextField(
                           controller: _weightCtl,
                           keyboardType: const TextInputType.numberWithOptions(

@@ -318,6 +318,9 @@ void main() {
 
     expect(_paceTexts(tester).skip(1), everyElement(contains('/mi')));
     expect(_paceTexts(tester), everyElement(isNot(contains('/km'))));
+    expect(find.textContaining(RegExp(r'\+[\d,]+ ft')), findsWidgets,
+        reason: 'the leg climb follows the unit its total is in');
+    expect(find.textContaining(RegExp(r'\+\d+ ?m\b')), findsNothing);
   });
 
   testWidgets('editing the goal is persisted for the watch push',

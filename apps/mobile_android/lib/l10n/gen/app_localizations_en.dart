@@ -2083,10 +2083,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get setupDobPlaceholder => 'Tap to choose';
 
   @override
-  String get setupWeightLabel => 'Weight (kg)';
+  String get setupWeightLabel => 'Weight';
 
   @override
-  String get setupWeightPlaceholder => 'e.g. 70';
+  String setupWeightPlaceholder(String example) {
+    return 'e.g. $example';
+  }
 
   @override
   String get setupHealthConsent =>
@@ -4072,9 +4074,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routesSurfaceMixed => 'Mixed';
 
   @override
-  String get routesDistanceAny => 'Any distance';
-
-  @override
   String get routesSortNewest => 'Newest first';
 
   @override
@@ -4302,14 +4301,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String routeBuilderStatusGain(String distance, int gain, int count) {
+  String routeBuilderStatusGain(String distance, String gain, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$count points',
       one: '$count point',
     );
-    return '$distance · $gain m ↑ · $_temp0';
+    return '$distance · $gain ↑ · $_temp0';
   }
 
   @override
@@ -4771,17 +4770,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String routeDetailDescClimb(String gain, String elevation, String perKm) {
-    return 'It has $gain of climbing — $elevation, about $perKm per km.';
+  String routeDetailDescClimb(
+    String gain,
+    String elevation,
+    String perKm,
+    String unit,
+  ) {
+    return 'It has $gain of climbing — $elevation, about $perKm per $unit.';
   }
 
   @override
   String get routeDetailDescFlat => 'It has little to no elevation change.';
-
-  @override
-  String routeDetailDescPerKm(int m) {
-    return '$m m';
-  }
 
   @override
   String routeDetailRunCount(int count) {
@@ -9581,11 +9580,6 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String integrationsTreadmillPairFailed(Object error) {
     return 'Pair failed: $error';
-  }
-
-  @override
-  String integrationsTreadmillLiveSpeed(String speed) {
-    return '$speed km/h';
   }
 
   @override
@@ -16607,7 +16601,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get racesFieldDate => 'Date';
 
   @override
-  String get racesFieldDistance => 'Distance (metres)';
+  String get racesFieldDistance => 'Distance';
 
   @override
   String get racesFieldLocation => 'Location';
@@ -18648,7 +18642,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String limitsHeightOutOfRange(String min, String max) {
-    return 'Enter a height between $min and $max cm.';
+    return 'Enter a height between $min and $max.';
   }
 
   @override

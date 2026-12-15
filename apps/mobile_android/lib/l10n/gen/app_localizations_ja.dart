@@ -1987,10 +1987,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setupDobPlaceholder => 'タップして選択';
 
   @override
-  String get setupWeightLabel => '体重 (kg)';
+  String get setupWeightLabel => '体重';
 
   @override
-  String get setupWeightPlaceholder => '例：70';
+  String setupWeightPlaceholder(String example) {
+    return '例：$example';
+  }
 
   @override
   String get setupHealthConsent =>
@@ -3894,9 +3896,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routesSurfaceMixed => 'ミックス';
 
   @override
-  String get routesDistanceAny => 'すべての距離';
-
-  @override
   String get routesSortNewest => '新しい順';
 
   @override
@@ -4092,8 +4091,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String routeBuilderStatusGain(String distance, int gain, int count) {
-    return '$distance · $gain m ↑ · $countポイント';
+  String routeBuilderStatusGain(String distance, String gain, int count) {
+    return '$distance · $gain ↑ · $countポイント';
   }
 
   @override
@@ -4457,17 +4456,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String routeDetailDescClimb(String gain, String elevation, String perKm) {
-    return '獲得標高は$gain（$elevation、1kmあたり約$perKm）です。';
+  String routeDetailDescClimb(
+    String gain,
+    String elevation,
+    String perKm,
+    String unit,
+  ) {
+    return '獲得標高は$gain（$elevation、1$unitあたり約$perKm）です。';
   }
 
   @override
   String get routeDetailDescFlat => '標高差はほとんどありません。';
-
-  @override
-  String routeDetailDescPerKm(int m) {
-    return '$m m';
-  }
 
   @override
   String routeDetailRunCount(int count) {
@@ -8963,11 +8962,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String integrationsTreadmillPairFailed(Object error) {
     return 'ペアリングに失敗しました：$error';
-  }
-
-  @override
-  String integrationsTreadmillLiveSpeed(String speed) {
-    return '$speed km/h';
   }
 
   @override
@@ -15588,7 +15582,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesFieldDate => '日付';
 
   @override
-  String get racesFieldDistance => '距離（メートル）';
+  String get racesFieldDistance => '距離';
 
   @override
   String get racesFieldLocation => '場所';
@@ -17499,7 +17493,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String limitsHeightOutOfRange(String min, String max) {
-    return '$min〜${max}cmの範囲で身長を入力してください。';
+    return '$min〜$maxの範囲で身長を入力してください。';
   }
 
   @override

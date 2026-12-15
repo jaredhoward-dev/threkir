@@ -266,10 +266,13 @@ void main() {
     expect(find.textContaining('Recent results lists races from the last 30 days'), findsOneWidget);
     expect(find.text('Ran Last Week 10K'), findsOneWidget);
     expect(find.widgetWithText(FilledButton, 'Import my result'), findsOneWidget);
+    expect(find.text('Upcoming races'), findsNothing,
+        reason: 'the heading names the list under it');
 
     await tester.tap(find.widgetWithText(ChoiceChip, 'Upcoming'));
     await tester.pump();
     await tester.pump();
+    expect(find.text('Upcoming races'), findsOneWidget);
     expect(service.lastNewestFirst, isFalse);
     expect(service.lastFrom, isNull);
   });
@@ -821,6 +824,16 @@ void main() {
             of: find.byType(PopupMenuItem<int>),
             matching: find.text('Add a race')),
         findsOneWidget);
+  });
+
+  testWidgets('a card writes the race day as a date, not as stored',
+      (tester) async {
+    await tester.pumpWidget(_app(_FakeRaceService(results: [
+      _listing('r-d', 'Dated 10K', distanceM: 10000, raceDate: '2027-05-10'),
+    ])));
+    await tester.pump();
+    expect(find.textContaining('May 10, 2027'), findsOneWidget);
+    expect(find.textContaining('2027-05-10'), findsNothing);
   });
 
   group('RacesScreen — the runner\'s distance unit', () {

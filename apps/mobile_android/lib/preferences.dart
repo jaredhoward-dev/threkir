@@ -1374,6 +1374,18 @@ class UnitFormat {
     return formatFixed(value, 1, activeLocaleTag);
   }
 
+  /// A speed measured in km/h, in the runner's unit with its label: "9.5 km/h"
+  /// or "5.9 mph". For a belt that reports speed rather than pace.
+  static String speedFromKmh(double kmh, DistanceUnit unit) {
+    final value = unit == DistanceUnit.mi ? kmh / (kMetresPerMile / 1000) : kmh;
+    return '${formatFixed(value, 1, activeLocaleTag)} ${speedLabel(unit)}';
+  }
+
+  /// The inverse of [distance]'s conversion, for a field that collects a
+  /// distance in the runner's unit and stores metres.
+  static double distanceToMetres(double value, DistanceUnit unit) =>
+      value * (unit == DistanceUnit.mi ? kMetresPerMile : 1000);
+
   /// Speed unit label e.g. "km/h" or "mph".
   static String speedLabel(DistanceUnit unit) =>
       unit == DistanceUnit.mi ? 'mph' : 'km/h';
@@ -1420,6 +1432,48 @@ class UnitFormat {
   /// the same entry/exit split [paceSecPerUnit] / [paceSecPerKm] keeps.
   static double elevationToMetres(double value, DistanceUnit unit) =>
       unit == DistanceUnit.mi ? value / _feetPerMetre : value;
+}
+
+/// Height in the runner's unit: centimetres beside kilometres, feet and inches
+/// beside miles. Storage is always canonical centimetres
+/// (`user_profiles.height_cm`), the same display-only split as [UnitFormat].
+class HeightFormat {
+  static const _cmPerInch = 2.54;
+
+  /// "178 cm" / "5 ft 10 in", whole centimetres or inches.
+  static String format(double cm, DistanceUnit unit) {
+    if (unit != DistanceUnit.mi) {
+      return '${formatInteger(cm, activeLocaleTag)} cm';
+    }
+    return _ftIn((cm / _cmPerInch).round());
+  }
+
+  /// [cm] split for a feet field and an inches field.
+  static ({int feet, int inches}) feetAndInches(double cm) {
+    final total = (cm / _cmPerInch).round();
+    return (feet: total ~/ 12, inches: total % 12);
+  }
+
+  static double toCm(double feet, double inches) =>
+      (feet * 12 + inches) * _cmPerInch;
+
+  /// The height column's client range in the typed unit. The floor rounds up
+  /// and the ceiling down, so every height the sentence admits is one
+  /// [withinColumnLimit] accepts (see [WeightFormat.boundsIn]).
+  static ({String min, String max}) boundsIn(DistanceUnit unit) {
+    const key = 'user_profiles.height_cm';
+    final min = columnMin(key).toDouble();
+    final max = columnMax(key).toDouble();
+    if (unit != DistanceUnit.mi) {
+      return (min: format(min, unit), max: format(max, unit));
+    }
+    return (
+      min: _ftIn((min / _cmPerInch).ceil()),
+      max: _ftIn((max / _cmPerInch).floor()),
+    );
+  }
+
+  static String _ftIn(int inches) => '${inches ~/ 12} ft ${inches % 12} in';
 }
 
 /// Weight formatting + parsing helpers that respect the user's

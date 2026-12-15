@@ -57,8 +57,6 @@ import '../hr_prescription_gate.dart';
 import '../workout_target_label.dart';
 import '../in_progress_recovery.dart' show inProgressStats;
 import '../l10n/gen/app_localizations.dart';
-import '../l10n/locale_support.dart';
-import '../l10n/number_format.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../live_broadcaster.dart';
@@ -6787,10 +6785,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         case BleTreadmillStatus.connected:
           final kmh = _treadmillSpeedKmh;
           if (kmh != null) {
-            final value = _unit == DistanceUnit.mi ? kmh / 1.609344 : kmh;
-            final speed =
-                '${formatFixed(value, 1, activeLocaleTag)} ${UnitFormat.speedLabel(_unit)}';
-            subtitle = l10n.runTreadmillModeSpeed(speed);
+            subtitle = l10n
+                .runTreadmillModeSpeed(UnitFormat.speedFromKmh(kmh, _unit));
           }
       }
     }

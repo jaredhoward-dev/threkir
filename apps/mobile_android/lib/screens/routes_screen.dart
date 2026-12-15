@@ -27,6 +27,8 @@ import '../widgets/explore_map_chrome.dart';
 import '../auth_error.dart';
 import '../catalogue_browse.dart' show compareFoldedNames, fold;
 import '../l10n/gen/app_localizations.dart';
+import '../distance_bucket_label.dart';
+import '../explore_viewport.dart' show DistanceBucket, distanceBucketBounds;
 import '../fab_clearance.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
@@ -59,8 +61,6 @@ const int _kRoutesPageSize = 20;
 const String _kRoutesFiltersKey = 'routes_filters_v1';
 
 enum _RouteSort { newest, longest, shortest, mostRun, az }
-
-enum _DistanceBucket { any, lt5, t5to10, t10to20, gt20 }
 
 enum _SurfaceFilter { any, road, trail, mixed }
 
@@ -156,7 +156,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   String _search = '';
   final _searchCtl = TextEditingController();
   _SurfaceFilter _surfaceFilter = _SurfaceFilter.any;
-  _DistanceBucket _distanceFilter = _DistanceBucket.any;
+  DistanceBucket _distanceFilter = DistanceBucket.any;
   _RouteSort _sort = _RouteSort.newest;
   bool _starredOnly = false;
 
@@ -374,9 +374,9 @@ class RoutesScreenState extends State<RoutesScreen> {
           );
         }
         if (distance is String) {
-          _distanceFilter = _DistanceBucket.values.firstWhere(
+          _distanceFilter = DistanceBucket.values.firstWhere(
             (e) => e.name == distance,
-            orElse: () => _DistanceBucket.any,
+            orElse: () => DistanceBucket.any,
           );
         }
         if (sort is String) {
@@ -417,7 +417,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   bool _filtersActive() =>
       _search.trim().isNotEmpty ||
       _surfaceFilter != _SurfaceFilter.any ||
-      _distanceFilter != _DistanceBucket.any ||
+      _distanceFilter != DistanceBucket.any ||
       _starredOnly;
 
   /// Snapshot of route IDs that LocalRouteStore considers synced
@@ -442,28 +442,21 @@ class RoutesScreenState extends State<RoutesScreen> {
     setState(() {
       _search = '';
       _surfaceFilter = _SurfaceFilter.any;
-      _distanceFilter = _DistanceBucket.any;
+      _distanceFilter = DistanceBucket.any;
       _starredOnly = false;
       _visibleCount = _kRoutesPageSize;
     });
     _persistFilters();
   }
 
-  static bool _inDistanceBucket(double meters, _DistanceBucket b) {
-    final km = meters / 1000;
-    switch (b) {
-      case _DistanceBucket.any:
-        return true;
-      case _DistanceBucket.lt5:
-        return km < 5;
-      case _DistanceBucket.t5to10:
-        return km >= 5 && km < 10;
-      case _DistanceBucket.t10to20:
-        return km >= 10 && km < 20;
-      case _DistanceBucket.gt20:
-        return km >= 20;
-    }
+  bool _inDistanceBucket(double metres) {
+    final bounds = distanceBucketBounds(_distanceFilter, _useMiles);
+    final min = bounds.min;
+    final max = bounds.max;
+    return (min == null || metres >= min) && (max == null || metres < max);
   }
+
+  bool get _useMiles => activeDistanceUnit == cm.DistanceUnit.mi;
 
   /// Apply the current filter + sort to the merged owned + bookmarks
   /// list. Pure pass over the input — no setState, no I/O.
@@ -482,9 +475,8 @@ class RoutesScreenState extends State<RoutesScreen> {
     if (_surfaceFilter != _SurfaceFilter.any) {
       stream = stream.where((r) => r.surface == _surfaceFilter.name);
     }
-    if (_distanceFilter != _DistanceBucket.any) {
-      stream = stream
-          .where((r) => _inDistanceBucket(_shownM(r), _distanceFilter));
+    if (_distanceFilter != DistanceBucket.any) {
+      stream = stream.where((r) => _inDistanceBucket(_shownM(r)));
     }
     if (q.isNotEmpty) {
       stream = stream.where((r) => fold(r.name).contains(q));
@@ -1100,7 +1092,7 @@ class RoutesScreenState extends State<RoutesScreen> {
     _persistFilters();
   }
 
-  void _setDistance(_DistanceBucket v) {
+  void _setDistance(DistanceBucket v) {
     setState(() {
       _distanceFilter = v;
       _visibleCount = _kRoutesPageSize;
@@ -1151,9 +1143,9 @@ class RoutesScreenState extends State<RoutesScreen> {
       if (_surfaceFilter != _SurfaceFilter.any)
         active(_surfaceLabel(l10n, _surfaceFilter),
             () => _setSurface(_SurfaceFilter.any)),
-      if (_distanceFilter != _DistanceBucket.any)
-        active(_distanceLabel(l10n, _distanceFilter),
-            () => _setDistance(_DistanceBucket.any)),
+      if (_distanceFilter != DistanceBucket.any)
+        active(distanceBucketLabel(l10n, _distanceFilter, _useMiles),
+            () => _setDistance(DistanceBucket.any)),
       if (_sort != _RouteSort.newest)
         active(_sortLabel(l10n, _sort), () => _setSort(_RouteSort.newest)),
     ];
@@ -1226,8 +1218,12 @@ class RoutesScreenState extends State<RoutesScreen> {
           children: [
             group(l10n.filterBarSurface, _SurfaceFilter.values,
                 _surfaceFilter, (v) => _surfaceLabel(l10n, v), _setSurface),
-            group(l10n.filterBarDistance, _DistanceBucket.values,
-                _distanceFilter, (v) => _distanceLabel(l10n, v), _setDistance),
+            group(
+                l10n.filterBarDistance,
+                DistanceBucket.values,
+                _distanceFilter,
+                (v) => distanceBucketLabel(l10n, v, _useMiles),
+                _setDistance),
             group(l10n.filterBarSort, _RouteSort.values, _sort,
                 (v) => _sortLabel(l10n, v), _setSort),
           ],
@@ -1319,15 +1315,6 @@ String _surfaceLabel(AppLocalizations l10n, _SurfaceFilter v) => switch (v) {
       _SurfaceFilter.mixed => l10n.routesSurfaceMixed,
     };
 
-// Distance-bucket labels stay raw — the km/mi thresholds are numeric
-// formatting owned by Epic C, not UI copy.
-String _distanceLabel(AppLocalizations l10n, _DistanceBucket v) => switch (v) {
-      _DistanceBucket.any => l10n.routesDistanceAny,
-      _DistanceBucket.lt5 => '< 5 km',
-      _DistanceBucket.t5to10 => '5–10 km',
-      _DistanceBucket.t10to20 => '10–20 km',
-      _DistanceBucket.gt20 => '20+ km',
-    };
 
 String _sortLabel(AppLocalizations l10n, _RouteSort v) => switch (v) {
       _RouteSort.newest => l10n.routesSortNewest,

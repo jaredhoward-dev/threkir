@@ -2116,10 +2116,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get setupDobPlaceholder => 'Zum Auswählen tippen';
 
   @override
-  String get setupWeightLabel => 'Gewicht (kg)';
+  String get setupWeightLabel => 'Gewicht';
 
   @override
-  String get setupWeightPlaceholder => 'z. B. 70';
+  String setupWeightPlaceholder(String example) {
+    return 'z. B. $example';
+  }
 
   @override
   String get setupHealthConsent =>
@@ -4128,9 +4130,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routesSurfaceMixed => 'Gemischt';
 
   @override
-  String get routesDistanceAny => 'Beliebige Distanz';
-
-  @override
   String get routesSortNewest => 'Neueste zuerst';
 
   @override
@@ -4362,14 +4361,14 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String routeBuilderStatusGain(String distance, int gain, int count) {
+  String routeBuilderStatusGain(String distance, String gain, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$count Punkte',
       one: '$count Punkt',
     );
-    return '$distance · $gain m ↑ · $_temp0';
+    return '$distance · $gain ↑ · $_temp0';
   }
 
   @override
@@ -4833,17 +4832,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String routeDetailDescClimb(String gain, String elevation, String perKm) {
-    return 'Sie hat $gain Anstieg — $elevation, etwa $perKm pro km.';
+  String routeDetailDescClimb(
+    String gain,
+    String elevation,
+    String perKm,
+    String unit,
+  ) {
+    return 'Sie hat $gain Anstieg — $elevation, etwa $perKm pro $unit.';
   }
 
   @override
   String get routeDetailDescFlat => 'Sie hat kaum Höhenunterschied.';
-
-  @override
-  String routeDetailDescPerKm(int m) {
-    return '$m m';
-  }
 
   @override
   String routeDetailRunCount(int count) {
@@ -9691,11 +9690,6 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String integrationsTreadmillPairFailed(Object error) {
     return 'Kopplung fehlgeschlagen: $error';
-  }
-
-  @override
-  String integrationsTreadmillLiveSpeed(String speed) {
-    return '$speed km/h';
   }
 
   @override
@@ -16762,7 +16756,7 @@ class AppLocalizationsDe extends AppLocalizations {
   String get racesFieldDate => 'Datum';
 
   @override
-  String get racesFieldDistance => 'Distanz (Meter)';
+  String get racesFieldDistance => 'Distanz';
 
   @override
   String get racesFieldLocation => 'Ort';
@@ -18824,7 +18818,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String limitsHeightOutOfRange(String min, String max) {
-    return 'Gib eine Größe zwischen $min und $max cm ein.';
+    return 'Gib eine Größe zwischen $min und $max ein.';
   }
 
   @override

@@ -488,7 +488,7 @@ class _NutritionTargetsScreenState extends State<NutritionTargetsScreen> {
         ),
         _row(theme,
             term: l10n.bodyMetricsHeight,
-            value: h == null ? unset : '${h.round()} cm'),
+            value: h == null ? unset : HeightFormat.format(h, activeDistanceUnit)),
         _row(theme,
             term: l10n.bodyMetricsWeight,
             value: w == null ? unset : WeightFormat.format(w, activeWeightUnit)),

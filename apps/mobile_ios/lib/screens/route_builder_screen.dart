@@ -31,8 +31,6 @@ import '../auth_error.dart';
 import '../elevation.dart';
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
-import '../l10n/locale_support.dart';
-import '../l10n/number_format.dart';
 import '../local_route_store.dart';
 import '../map_zoom_step.dart';
 import '../preferences.dart';
@@ -1675,11 +1673,14 @@ class _StatusPill extends StatelessWidget {
       // user can compose the toggle + next tap with confidence.
       label = l10n.routeBuilderOnePointHint(_modeLabel(l10n, mode));
     } else {
-      final km = formatFixed(distanceM / 1000, 2, activeLocaleTag);
+      final unit = activeDistanceUnit;
+      final distance = UnitFormat.distance(distanceM, unit);
       label = elevationGainM > 0
           ? l10n.routeBuilderStatusGain(
-              '$km km', elevationGainM.round(), waypointCount)
-          : l10n.routeBuilderStatusNoGain('$km km', waypointCount);
+              distance,
+              UnitFormat.elevation(elevationGainM, unit),
+              waypointCount)
+          : l10n.routeBuilderStatusNoGain(distance, waypointCount);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

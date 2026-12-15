@@ -74,6 +74,7 @@ class _ConsentedWithDobApi extends ApiClient {
 /// decisions § 1811.
 class _ConsentedSaveApi extends ApiClient {
   final List<double> recorded = [];
+  final List<double?> heights = [];
 
   @override
   String? get userId => 'u1';
@@ -87,7 +88,7 @@ class _ConsentedSaveApi extends ApiClient {
   @override
   Future<double?> fetchLatestBodyWeightKg() async => 70.0;
   @override
-  Future<void> setMyHeightCm(double? heightCm) async {}
+  Future<void> setMyHeightCm(double? heightCm) async => heights.add(heightCm);
   @override
   Future<void> recordBodyWeightKg(double weightKg) async =>
       recorded.add(weightKg);
@@ -245,7 +246,7 @@ void main() {
 
       await tester.enterText(find.widgetWithText(TextField, 'Height'), '500');
       await tester.pump();
-      expect(find.text('Enter a height between 50 and 300 cm.'), findsOneWidget);
+      expect(find.text('Enter a height between 50 cm and 300 cm.'), findsOneWidget);
       expect(
         tester.widget<FilledButton>(find.byType(FilledButton)).onPressed,
         isNull,
@@ -551,9 +552,12 @@ void main() {
 
   group('SettingsBodyMetricsScreen — each section says how it saves', () {
     Future<void> pumpScreen(WidgetTester tester,
-        {ApiClient? api, SettingsSyncService? sync}) async {
+        {ApiClient? api,
+        SettingsSyncService? sync,
+        bool useMiles = false}) async {
       _tallView(tester);
       final prefs = await _prefs();
+      if (useMiles) await prefs.setUseMiles(true);
       await tester.pumpWidget(
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -580,6 +584,36 @@ void main() {
       expect(save.dy, lessThan(tester.getTopLeft(find.text('Activity level')).dy));
       expect(save.dy, lessThan(tester.getTopLeft(find.text('Nutrition targets')).dy));
       expect(find.text('Changes here save automatically.'), findsOneWidget);
+    });
+
+    testWidgets('on miles, height is feet and inches, and an untouched one is '
+        'saved as it was', (tester) async {
+      final api = _ConsentedSaveApi();
+      await pumpScreen(tester, api: api, useMiles: true);
+      final fields = find.widgetWithText(TextField, 'Height');
+      expect(fields, findsNWidgets(2));
+      expect(
+          [for (final f in tester.widgetList<TextField>(fields)) f.controller!.text],
+          ['5', '9']);
+
+      Future<void> save() async {
+        await tester.tap(find.widgetWithText(FilledButton, 'Save'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 7));
+      }
+
+      await save();
+      expect(api.heights, [175]);
+
+      await tester.enterText(fields.last, '11');
+      await tester.pump();
+      await save();
+      expect(api.heights.last, closeTo(180.34, 0.001));
+
+      await tester.enterText(fields.first, '12');
+      await tester.pump();
+      expect(find.text('Enter a height between 1 ft 8 in and 9 ft 10 in.'),
+          findsOneWidget);
     });
 
     testWidgets('editing height flips the save hint to Unsaved changes',
