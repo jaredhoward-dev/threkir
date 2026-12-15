@@ -201,6 +201,31 @@ void main() {
       }
     });
 
+    testWidgets('with one shoe a drag takes the heading, never the Shoes and '
+        'Bikes chips, which start at the page margin', (tester) async {
+      final f = await _makeFixtures();
+      try {
+        await tester.runAsync(() => f.store.replaceFromServer([
+              gearRow(id: 'a', name: 'Trainers', totalM: 1000, targetM: 800000),
+            ]));
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: GearScreen(api: null, preferences: f.prefs, store: f.store),
+        ));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(tester.getRect(find.byType(ChoiceChip).first).left,
+            lessThanOrEqualTo(24));
+        await tester.drag(find.text('Trainers'), const Offset(0, -300));
+        await tester.pump();
+        expect(find.text('Shoes').hitTestable(), findsOneWidget);
+        expect(find.text('Bikes').hitTestable(), findsOneWidget);
+      } finally {
+        f.dir.deleteSync(recursive: true);
+      }
+    });
+
     testWidgets('a retired worn shoe shows no wear badge', (tester) async {
       final f = await _makeFixtures();
       try {
