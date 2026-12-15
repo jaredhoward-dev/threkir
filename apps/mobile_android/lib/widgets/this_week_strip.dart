@@ -160,7 +160,7 @@ class _DayCell extends StatelessWidget {
           ? l10n.dashboardWeekStripDayAria(dow, distLabel!)
           : l10n.dashboardWeekStripDayRestAria(dow),
       child: Opacity(
-        opacity: day.isFuture ? 0.55 : 1,
+        opacity: day.isFuture ? AppTheme.dimmedSubtreeOpacity : 1,
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 6, horizontal: 2),
           decoration: BoxDecoration(
@@ -200,14 +200,18 @@ class _DayCell extends StatelessWidget {
                   ),
                 ),
               ),
+              // Compact, because the cell is a seventh of a phone: "13.11 mi"
+              // broke at its space and lost the unit. The full figure is in
+              // the cell's label.
               Text(
-                logged ? distLabel! : '·',
+                logged ? UnitFormat.compactDistance(day.distanceM, unit) : '·',
                 style: theme.textTheme.labelSmall?.copyWith(
                   color: logged
                       ? theme.colorScheme.onSurface
                       : theme.colorScheme.onSurfaceVariant,
                 ),
-                maxLines: 1,
+                textAlign: TextAlign.center,
+                maxLines: 2,
                 overflow: TextOverflow.clip,
               ),
             ],

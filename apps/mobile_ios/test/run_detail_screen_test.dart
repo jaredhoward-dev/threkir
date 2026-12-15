@@ -2531,14 +2531,35 @@ void main() {
       );
     }
 
+    testWidgets('a run split reads its pace once, under headings',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await _pump(tester, _run(track: _straightTrack(3)));
+
+      final row = find.byKey(const ValueKey('run-detail-split-row-1'));
+      expect(find.descendant(of: row, matching: find.text('5:00')),
+          findsOneWidget,
+          reason: 'a one-km split takes exactly its pace, so the time beside '
+              'it was the same number again');
+      final header = find.byKey(const Key('run-detail-splits-header'));
+      for (final heading in ['km', 'Pace /km']) {
+        expect(find.descendant(of: header, matching: find.text(heading)),
+            findsOneWidget);
+      }
+    });
+
     testWidgets('the split lanes scale with the text they hold',
         (tester) async {
-      // 30 s per 100 m makes every split 5:00. Its lane was once cropped at
+      // 30 s per 100 m makes every split 5:00, and a ride shows that time
+      // beside its speed. Its lane was once cropped at
       // 2x with no overflow stripe (the time wanted 72.3 px of 54 in Roboto).
       // The assertion is the derivation, not an absolute fit: this harness
       // renders in a fixed-advance test font, so only the ratio between the
       // lane and the text it holds is a font-independent claim.
-      final run = _run(track: _straightTrack(3));
+      final run = _run(
+          track: _straightTrack(3), metadata: {'activity_type': 'cycle'});
       tester.view.physicalSize = const Size(400, 6000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);

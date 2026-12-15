@@ -109,7 +109,7 @@ void main() {
     }
 
     test('a plain run glances at distance, pace and average pace', () {
-      final pages = liveStatPages(workoutActive: false, hasHeartRate: false);
+      final pages = liveStatPages(workoutActive: false, hasHeartRate: false, showCalories: true);
       expect(pages, [
         [LiveStatField.distance, LiveStatField.pace, LiveStatField.avgPace],
         [
@@ -122,8 +122,19 @@ void main() {
       expectWellFormed(pages, hr: false);
     });
 
+    test('a runner who hides calories gets every other tile', () {
+      for (final hr in [false, true]) {
+        final shown = liveStatPages(
+                workoutActive: false, hasHeartRate: hr, showCalories: false)
+            .expand((p) => p)
+            .toSet();
+        expect(shown, isNot(contains(LiveStatField.calories)));
+        expect(shown, containsAll([LiveStatField.elevation, LiveStatField.steps]));
+      }
+    });
+
     test('a workout step moves average pace off the glance row', () {
-      final pages = liveStatPages(workoutActive: true, hasHeartRate: false);
+      final pages = liveStatPages(workoutActive: true, hasHeartRate: false, showCalories: true);
       expect(pages.first, [LiveStatField.distance, LiveStatField.pace]);
       expect(pages[1].first, LiveStatField.avgPace);
       expectWellFormed(pages, hr: false);
@@ -131,7 +142,7 @@ void main() {
 
     test('a reporting strap takes the glance row third slot', () {
       for (final workout in [false, true]) {
-        final pages = liveStatPages(workoutActive: workout, hasHeartRate: true);
+        final pages = liveStatPages(workoutActive: workout, hasHeartRate: true, showCalories: true);
         expect(pages.first, [
           LiveStatField.distance,
           LiveStatField.pace,

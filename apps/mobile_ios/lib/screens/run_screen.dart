@@ -87,6 +87,8 @@ import '../safety_live_audience.dart';
 import '../streamer_overlay.dart';
 import '../safety_nudge.dart';
 import '../settings_sync.dart';
+import '../calories.dart' show estimateRunCalories;
+import '../viewer_gender.dart';
 import '../sim_watch_link.dart' show maybeDevBackendUrl;
 import '../sim_watch_sync.dart' show WatchBleTransport, WatchSyncClient;
 import '../turn_cue_announcer.dart';
@@ -776,6 +778,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // anchor of the "Stopped" chip, so the chip cannot open on a resume.
   DateTime? _activeSince;
   DateTime? _stillSince;
+
+  /// For the live calorie estimate, as run detail reads it; null until read.
+  String? _viewerGender;
   DateTime? _latestFixAt;
 
   // Reentrancy guard on start — prevents rapid taps from spawning
@@ -1057,6 +1062,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(fetchViewerGender(widget.apiClient).then((g) {
+      if (mounted && g != null) setState(() => _viewerGender = g);
+    }));
     widget.preferences.addListener(_onPrefsChange);
     widget.runStore.addListener(_onPrefsChange);
     widget.training.addListener(_onTrainingChange);
@@ -5882,14 +5890,20 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     );
   }
 
-  String get _formattedCalories {
-    // Assume 70 kg body weight; multiplier varies by activity. Uses the
-    // display distance so indoor runs show non-zero calories from the
-    // pedometer estimate rather than always 0.
-    final cals =
-        (70 * _activityType.kcalPerKgPerKm * _displayDistanceMetres / 1000)
-            .round();
-    return '$cals';
+  /// The estimate the saved run will show for the same distance, or null when
+  /// the runner hides calories. Uses the display distance so indoor runs show
+  /// non-zero calories from the pedometer estimate rather than always 0.
+  String? get _formattedCalories {
+    final shown = widget.settingsSync?.service
+            ?.effective<bool>(SettingsKeys.showCalories) !=
+        false;
+    if (!shown) return null;
+    return '${estimateRunCalories(
+      distanceM: _displayDistanceMetres,
+      weightKg: widget.preferences.bodyWeightKg,
+      activityKcalPerKgPerKm: _activityType.kcalPerKgPerKm,
+      gender: _viewerGender,
+    )}';
   }
 
   String get _formattedElevation =>
@@ -7076,10 +7090,12 @@ const int kLiveStatsPerPage = 4;
 /// workout step is showing, Avg pace leaves the glance row: the workout card
 /// already carries the step's progress and its pace against the target, and a
 /// whole-run average across warm-up and reps is the figure an interval
-/// session makes misleading. Nothing is dropped, only moved.
+/// session makes misleading. Nothing is dropped, only moved, except Calories
+/// for a runner who hides them.
 List<List<LiveStatField>> liveStatPages({
   required bool workoutActive,
   required bool hasHeartRate,
+  required bool showCalories,
 }) {
   final glance = <LiveStatField>[
     LiveStatField.distance,
@@ -7094,7 +7110,7 @@ List<List<LiveStatField>> liveStatPages({
     if (!glance.contains(LiveStatField.avgPace)) LiveStatField.avgPace,
     LiveStatField.elevation,
     LiveStatField.cadence,
-    LiveStatField.calories,
+    if (showCalories) LiveStatField.calories,
     LiveStatField.steps,
   ];
   // Spread the rest evenly over as few pages as hold it, so five tiles read
@@ -7122,7 +7138,9 @@ class LiveStatsOverlay extends StatefulWidget {
   final String primaryLabel;
   final String secondaryValue;
   final String secondaryLabel;
-  final String calories;
+
+  /// Null when the runner hides calories, which leaves the tile out.
+  final String? calories;
   final String elevation;
   final String elevationUnit;
   final String steps;
@@ -7210,6 +7228,7 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
     final pages = liveStatPages(
       workoutActive: widget.workoutActive,
       hasHeartRate: widget.bpm != null,
+      showCalories: widget.calories != null,
     );
     // A strap that drops out takes a page with it; never index past the end.
     final page = _page.clamp(0, pages.length - 1);
@@ -7368,7 +7387,7 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
       LiveStatField.cadence =>
         (l10n.runStatCadence, widget.cadence, l10n.runUnitSpm),
       LiveStatField.calories =>
-        (l10n.runStatCalories, widget.calories, l10n.runUnitKcal),
+        (l10n.runStatCalories, widget.calories ?? '', l10n.runUnitKcal),
       LiveStatField.steps => (l10n.runStatSteps, widget.steps, null),
     };
     return hero

@@ -11,7 +11,6 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/material.dart' hide Route;
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppBarAction,
@@ -89,6 +88,7 @@ import '../course_timing_note.dart' show courseRunEndedAt;
 import '../park_courses.dart' show RunParkCourseTime, pickShareCourse;
 import '../widgets/run_social_section.dart';
 import '../widgets/pacing_strategy_section.dart';
+import '../viewer_gender.dart';
 import '../widgets/workout_review_section.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
@@ -500,24 +500,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   }
 
   Future<void> _loadViewerGender() async {
-    final api = widget.apiClient;
-    if (api == null) return;
-    try {
-      final uid = api.userId;
-      if (uid == null) return;
-      final row = await Supabase.instance.client
-          .from('user_profiles')
-          .select('gender')
-          .eq('id', uid)
-          .maybeSingle();
-      final g = row?['gender'] as String?;
-      if (!mounted) return;
-      if (g == 'male' || g == 'female' || g == 'prefer_not_to_say') {
-        setState(() => _viewerGender = g);
-      }
-    } catch (_) {
-      /* L4 best-effort — fall back to null */
-    }
+    final gender = await fetchViewerGender(widget.apiClient);
+    if (mounted && gender != null) setState(() => _viewerGender = gender);
   }
 
   /// Auto-link discovery. Skips the round-trip when we already have a
@@ -2830,17 +2814,21 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: durationLane,
-              child: Text(
-                _formatDuration(s.duration),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
+            // A split is one km or mile long, so its time IS its pace; only a
+            // ride's speed leaves the time something to add.
+            if (_activityType.usesSpeed) ...[
+              const SizedBox(width: 8),
+              SizedBox(
+                width: durationLane,
+                child: Text(
+                  _formatDuration(s.duration),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  textAlign: TextAlign.end,
                 ),
-                textAlign: TextAlign.end,
               ),
-            ),
+            ],
             if (showGap) ...[
               const SizedBox(width: 8),
               SizedBox(
@@ -2861,29 +2849,53 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       );
     }).toList();
 
+    Widget heading(String label, TextAlign align) => Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          textAlign: align,
+        );
+
     final pacing = _pacing;
     return [
       if (pacing != null) _buildPacingCard(theme, l10n, unit, pacing),
-      if (showGap)
-        Padding(
-          key: const Key('run-detail-gap-header'),
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-          child: Row(
-            children: [
-              const Spacer(),
+      Padding(
+        key: const Key('run-detail-splits-header'),
+        padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
+        child: Row(
+          children: [
+            SizedBox(
+              width: tickLane,
+              child: heading(unitLabel, TextAlign.center),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: heading(
+                _activityType.usesSpeed
+                    ? '${l10n.runStatSpeed} ${UnitFormat.speedLabel(unit)}'
+                    : '${l10n.runStatPace} ${UnitFormat.paceLabel(unit)}',
+                TextAlign.start,
+              ),
+            ),
+            if (_activityType.usesSpeed) ...[
+              const SizedBox(width: 8),
               SizedBox(
                 width: durationLane,
-                child: Text(
-                  l10n.runDetailGapColumn,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.end,
-                ),
+                child: heading(l10n.runStatTime, TextAlign.end),
               ),
             ],
-          ),
+            if (showGap) ...[
+              const SizedBox(width: 8),
+              SizedBox(
+                key: const Key('run-detail-gap-header'),
+                width: durationLane,
+                child: heading(l10n.runDetailGapColumn, TextAlign.end),
+              ),
+            ],
+          ],
         ),
+      ),
       ...rows,
       if (showGap)
         Padding(
