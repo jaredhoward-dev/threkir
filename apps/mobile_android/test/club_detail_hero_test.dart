@@ -293,22 +293,46 @@ void main() {
               'image loads');
     });
 
-    for (final role in ['owner', 'admin']) {
-      testWidgets('an $role gets the logo control', (tester) async {
-        await _pump(tester, description: null, role: role);
-        expect(find.byKey(const ValueKey('club-logo-control')), findsOneWidget);
-        expect(find.text('Add logo'), findsOneWidget);
-      });
+    // The logo actions are page actions, so they sit in the app bar's
+    // overflow menu beside Edit club, not in the hero (decisions § 2989).
+    Future<void> openMenu(WidgetTester tester) async {
+      await tester.tap(find.byTooltip('More'));
+      await tester.pumpAndSettle();
     }
 
-    for (final role in [null, 'member', 'event_organiser']) {
-      testWidgets('a ${role ?? 'non-member'} gets no logo control',
+    for (final role in ['owner', 'admin']) {
+      testWidgets('an $role gets the logo actions in the overflow menu',
+          (tester) async {
+        await _pump(tester, description: null, role: role);
+        expect(find.text('Add logo'), findsNothing,
+            reason: 'no logo button in the hero');
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('club-logo-change')), findsOneWidget);
+        expect(find.text('Add logo'), findsOneWidget);
+        expect(find.text('Remove logo'), findsNothing);
+      });
+
+      testWidgets('an $role with a logo can change or remove it',
           (tester) async {
         await _pump(tester,
             description: null,
             role: role,
             avatarUrl: 'https://cdn.example/logo.jpg?v=1');
-        expect(find.byKey(const ValueKey('club-logo-control')), findsNothing);
+        await openMenu(tester);
+        expect(find.text('Change logo'), findsOneWidget);
+        expect(find.text('Remove logo'), findsOneWidget);
+      });
+    }
+
+    for (final role in [null, 'member', 'event_organiser']) {
+      testWidgets('a ${role ?? 'non-member'} gets no logo actions',
+          (tester) async {
+        await _pump(tester,
+            description: null,
+            role: role,
+            avatarUrl: 'https://cdn.example/logo.jpg?v=1');
+        await openMenu(tester);
+        expect(find.byKey(const ValueKey('club-logo-change')), findsNothing);
         expect(find.text('Remove logo'), findsNothing);
       });
     }

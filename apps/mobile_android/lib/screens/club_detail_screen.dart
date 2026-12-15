@@ -117,6 +117,7 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
   Object? _routesError;
   String? _error;
   bool _timedOut = false;
+  bool _logoBusy = false;
   late final TabController _tabs;
   final _postCtrl = TextEditingController();
   final Map<String, List<ClubPostView>> _threads = {};
@@ -554,6 +555,19 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
             label: l10n.clubDetailEditClub,
             onPressed: () => _openEdit(c),
           ),
+        if (c.isAdmin)
+          ...ClubLogoActions(
+            social: widget.social,
+            clubId: c.row.id,
+            onChanged: (url) => _setLogo(c, url),
+            onBusy: (busy) {
+              if (mounted) setState(() => _logoBusy = busy);
+            },
+          ).menu(
+            context,
+            hasLogo: (c.row.avatarUrl ?? '').isNotEmpty,
+            busy: _logoBusy,
+          ),
         AppBarAction(
           icon: const Icon(Icons.flag_outlined),
           label: l10n.clubDetailReportClub,
@@ -640,13 +654,8 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
           ? _ClubDescription(description: description, clubName: c.row.name)
           : null,
       children: [
-        if (c.isAdmin)
-          ClubLogoControl(
-            social: widget.social,
-            clubId: c.row.id,
-            hasLogo: (c.row.avatarUrl ?? '').isNotEmpty,
-            onChanged: (url) => _setLogo(c, url),
-          ),
+        if (_logoBusy)
+          const LinearProgressIndicator(key: ValueKey('club-logo-busy')),
         _clubLinks(context, c),
       ],
       status: _statusFor(theme, l10n, c),

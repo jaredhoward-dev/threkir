@@ -7,6 +7,7 @@ import 'package:image_picker/image_picker.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/social_service.dart';
+import '../lib/widgets/app_bar_actions.dart';
 import '../lib/widgets/club_logo_control.dart';
 
 class _FakeSocial extends SocialService {
@@ -45,21 +46,36 @@ Future<List<String?>> _pump(
   Future<XFile?> Function()? pick,
 }) async {
   final changes = <String?>[];
+  var busy = false;
   await tester.pumpWidget(MaterialApp(
     localizationsDelegates: AppLocalizations.localizationsDelegates,
     supportedLocales: AppLocalizations.supportedLocales,
-    home: Scaffold(
-      body: ClubLogoControl(
-        social: social,
-        clubId: 'club-1',
-        hasLogo: hasLogo,
-        onChanged: changes.add,
-        pickOverride: pick,
-        cropOverride: (_, bytes) async => bytes,
+    home: StatefulBuilder(
+      builder: (context, setState) => Scaffold(
+        appBar: AppBar(
+          actions: [
+            AppBarActions(
+              actions: ClubLogoActions(
+                social: social,
+                clubId: 'club-1',
+                onChanged: changes.add,
+                onBusy: (b) => setState(() => busy = b),
+                pickOverride: pick,
+                cropOverride: (_, bytes) async => bytes,
+              ).menu(context, hasLogo: hasLogo, busy: busy),
+            ),
+          ],
+        ),
       ),
     ),
   ));
   return changes;
+}
+
+/// The logo actions live in the page's overflow menu, never as buttons.
+Future<void> _openMenu(WidgetTester tester) async {
+  await tester.tap(find.byTooltip('More'));
+  await tester.pumpAndSettle();
 }
 
 void main() {
@@ -80,10 +96,11 @@ void main() {
     });
   });
 
-  group('ClubLogoControl', () {
+  group('ClubLogoActions', () {
     testWidgets('offers Add and no Remove when the club has no logo',
         (tester) async {
       await _pump(tester, _FakeSocial(), hasLogo: false);
+      await _openMenu(tester);
       expect(find.text('Add logo'), findsOneWidget);
       expect(find.text('Remove logo'), findsNothing);
     });
@@ -93,6 +110,7 @@ void main() {
       final social = _FakeSocial();
       final changes = await _pump(tester, social,
           hasLogo: false, pick: () async => XFile.fromData(_jpeg));
+      await _openMenu(tester);
       await tester.tap(find.text('Add logo'));
       await tester.pumpAndSettle();
       expect(social.calls, ['upload:club-1']);
@@ -108,6 +126,7 @@ void main() {
       final changes = await _pump(tester, social,
           hasLogo: false,
           pick: () async => XFile.fromData(Uint8List.fromList([1, 2, 3, 4])));
+      await _openMenu(tester);
       await tester.tap(find.text('Add logo'));
       await tester.pumpAndSettle();
       expect(social.calls, isEmpty);
@@ -122,13 +141,15 @@ void main() {
       final social = _FakeSocial(fail: true);
       final changes = await _pump(tester, social,
           hasLogo: true, pick: () async => XFile.fromData(_jpeg));
+      await _openMenu(tester);
       await tester.tap(find.text('Change logo'));
       await tester.pumpAndSettle();
       expect(changes, isEmpty);
       expect(find.textContaining("Couldn't update the club logo"),
           findsOneWidget);
+      await _openMenu(tester);
       expect(find.text('Change logo'), findsOneWidget,
-          reason: 'the control is usable again after a failure');
+          reason: 'the action is usable again after a failure');
       await tester.pump(const Duration(seconds: 5));
     });
 
@@ -136,6 +157,7 @@ void main() {
         (tester) async {
       final social = _FakeSocial();
       final changes = await _pump(tester, social, hasLogo: true);
+      await _openMenu(tester);
       await tester.tap(find.text('Remove logo'));
       await tester.pumpAndSettle();
       expect(find.text('Remove club logo?'), findsOneWidget);
@@ -148,6 +170,7 @@ void main() {
     testWidgets('confirming Remove clears the logo', (tester) async {
       final social = _FakeSocial();
       final changes = await _pump(tester, social, hasLogo: true);
+      await _openMenu(tester);
       await tester.tap(find.text('Remove logo'));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(
@@ -163,6 +186,7 @@ void main() {
         (tester) async {
       final social = _FakeSocial(fail: true);
       final changes = await _pump(tester, social, hasLogo: true);
+      await _openMenu(tester);
       await tester.tap(find.text('Remove logo'));
       await tester.pumpAndSettle();
       await tester.tap(find.descendant(

@@ -2234,3 +2234,7 @@ Found by the WCAG 2.2 AA hunt over `/races`, `/parks`, the park and course pages
 - [ ] **Mobile signed-out boards sit in a 220 dp box** (`park_courses_screen.dart`), which at 2x text puts Sign in inside a nested scroll (1.4.4); measured by estimate only, confirm with `worstCaseTestWidgets` at 320 dp before fixing.
 
 Checked and dismissed as passing: the four board dialogs (labelled, trapped, Escape, focus returned), every icon button's name, the period and kind buttons' `aria-pressed`, the 44-48 px step, flag and close targets, the board row and pill contrasts (4.62-9.25:1), the verified badge (3.70 / 4.97:1), checkpoints and start/finish marks against both basemaps, and reduced motion on every camera move. The faded unpicked course lines (1.39-2.81:1) are intended de-emphasis; every course stays reachable from its card.
+
+## Surfaced by consolidating PR #1617 into #1626 (2026-12-15)
+
+- [ ] **Web's club logo actions still sit in the club header.** Mobile moved Add / Change logo and Remove logo into the club page's overflow menu beside Edit club ([decisions § 2994](../architecture/decisions.md)), per the map page rule 5 that page actions live in the overflow menu (§ 2989). Web's `ClubLogoControl.svelte` is still rendered in `routes/clubs/[slug]/+page.svelte`'s header; move it into the page's `ActionMenu` the same way, keeping the crop and the confirmed remove, and update `clubs/club-logo*.spec.ts`.
