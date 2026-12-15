@@ -224,7 +224,7 @@ test('every map control stack zooms through zoomStep, never a bare zoomIn()', ()
 		'../components/RunMap.svelte',
 		'../components/CourseLinesMap.svelte',
 		'../components/CoursePreview3D.svelte',
-		'../components/PrivacyZonePicker.svelte',
+		'../components/MapPointPicker.svelte',
 		'../components/RouteBuilder.svelte',
 		'../components/parks/ParkCoursesMap.svelte',
 		'../../routes/live/[id]/+page.svelte',
