@@ -11,6 +11,7 @@ import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 import '../lib/detail_map_height.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
@@ -2533,6 +2534,37 @@ void main() {
       expect(find.byType(LiveRunMap), findsOneWidget);
     });
 
+    testWidgets('a track file that is gone gives up the map, with no Retry',
+        (tester) async {
+      final api = _CloudTrackApi();
+      await _pump(tester, cloudRun(), apiClient: api);
+      api.track.completeError(const StorageException('Object not found',
+          statusCode: '404', error: 'not_found'));
+      await tester.pump();
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.byKey(const Key('run-detail-map-waiting')), findsNothing);
+      expect(find.text(l10n.runDetailGpsUnavailable), findsNothing);
+    });
+
+    testWidgets('on a short map Re-match sits under it, at full size',
+        (tester) async {
+      tester.view.physicalSize = const Size(780, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = _CloudTrackApi()..track.complete(_straightTrack(3));
+      await _pump(tester, cloudRun(), apiClient: api);
+      await tester.pump();
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      final rematch = find.ancestor(
+          of: find.text(l10n.runDetailRematch),
+          matching: find.byWidgetPredicate((w) => w is TextButton));
+      expect(tester.getRect(rematch).height, greaterThanOrEqualTo(48));
+      expect(tester.getRect(rematch).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(LiveRunMap)).bottom));
+    });
+
     testWidgets('a track with no points leaves no empty map', (tester) async {
       final api = _CloudTrackApi()..track.complete(const []);
       await _pump(tester, cloudRun(), apiClient: api);
@@ -2568,6 +2600,14 @@ void main() {
         final chip = tester.getRect(
             find.widgetWithText(FilterChip, l10n.runDetailMapPaceColours));
         expect(pill.overlaps(chip), isFalse);
+        expect(
+            tester
+                .getRect(find.ancestor(
+                    of: rematch,
+                    matching: find.byWidgetPredicate((w) => w is TextButton)))
+                .height,
+            greaterThanOrEqualTo(48),
+            reason: 'scaled down with the map\'s corner');
         expect(tester.takeException(), isNull);
       });
     }

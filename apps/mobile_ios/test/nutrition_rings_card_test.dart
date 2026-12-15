@@ -123,7 +123,9 @@ void main() {
     testWidgets('four rings are one row or two by two, never three and one',
         (tester) async {
       addTearDown(tester.view.reset);
-      tester.view.physicalSize = const Size(411, 2400);
+      // The test font is a square per glyph, about twice the app's: a name
+      // that fits a 411 dp phone's cell needs this much room here.
+      tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1.0;
       for (final (half, perRow) in [(false, [4]), (true, [2, 2])]) {
         await tester.pumpWidget(const SizedBox.shrink());
@@ -132,7 +134,7 @@ void main() {
           // Beside the lift card, the row's height comes from an
           // IntrinsicHeight, which must be able to measure this card.
           SizedBox(
-            width: half ? 190 : 379,
+            width: half ? 190 : 768,
             child: IntrinsicHeight(
               child: NutritionRingsCard(
                   consumed: consumed,

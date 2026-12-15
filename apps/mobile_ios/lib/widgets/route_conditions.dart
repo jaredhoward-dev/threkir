@@ -339,7 +339,11 @@ class _RouteConditionsState extends State<RouteConditions> {
     AppLocalizations l10n,
   ) {
     final stale = routeConditionIsStale(c.createdAt);
-    final sevColor = routeConditionSeverityColor(theme, c.severity);
+    // An old report loses its colour, so it never reads as a live warning; a
+    // fade strong enough to say that on its own was too faint to read.
+    final sevColor = stale
+        ? cs.onSurfaceVariant
+        : routeConditionSeverityColor(theme, c.severity);
     return Opacity(
       opacity: stale ? AppTheme.dimmedSubtreeOpacity : 1,
       child: Padding(

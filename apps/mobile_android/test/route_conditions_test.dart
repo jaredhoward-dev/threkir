@@ -14,6 +14,7 @@ RouteConditionRow _row({
   String severity = 'caution',
   String? note,
   double? positionM,
+  DateTime? createdAt,
 }) =>
     RouteConditionRow(
       id: id,
@@ -23,7 +24,7 @@ RouteConditionRow _row({
       severity: severity,
       note: note,
       positionM: positionM,
-      createdAt: DateTime.now(),
+      createdAt: createdAt ?? DateTime.now(),
     );
 
 class _ConditionsApi extends ApiClient {
@@ -281,6 +282,30 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Report condition'), findsNothing);
+  });
+
+  testWidgets('an old report loses its warning colour', (tester) async {
+    Color severityColour() => tester
+        .widget<Text>(find.text('CAUTION'))
+        .style!
+        .color!;
+    for (final (days, stale) in [(1, false), (90, true)]) {
+      await tester.pumpWidget(const SizedBox());
+      await tester.pumpWidget(_host(RouteConditions(
+        api: _ConditionsApi(seed: [
+          _row(createdAt: DateTime.now().subtract(Duration(days: days))),
+        ]),
+        routeId: 'route-1',
+        routeOwnerId: 'owner-9',
+      )));
+      await tester.pumpAndSettle();
+      final theme = Theme.of(tester.element(find.text('CAUTION')));
+      expect(
+          severityColour(),
+          stale
+              ? theme.colorScheme.onSurfaceVariant
+              : routeConditionSeverityColor(theme, 'caution'));
+    }
   });
 
   test('a severity reads at 4.5:1 on a card and on its own pill, both themes',

@@ -38,6 +38,7 @@ import '../nutrition_week.dart';
 import '../settings_sync.dart';
 import '../widgets/nutrition_log_sheet.dart';
 import '../widgets/pending_sync_banner.dart';
+import '../widgets/text_measure.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import '../pro_sellable.dart';
@@ -1349,7 +1350,13 @@ class _NutritionScreenState extends State<NutritionScreen>
           // phone rather than overflowing it by 305 dp.
           // Even cells, so the four never break into three and one.
           StatGrid(
-            minCellWidth: 76,
+            // StatGrid scales this by the text size the width already has.
+            minCellWidth: math.max(
+                64,
+                4 +
+                    widestLabel(context, [for (final r in rings) r.label],
+                            theme.textTheme.bodySmall) /
+                        MediaQuery.textScalerOf(context).scale(1)),
             cells: [for (final r in rings) _ringWidget(theme, r)],
           ),
           if (_targets != null && _targets!.exerciseKcal > 0) ...[

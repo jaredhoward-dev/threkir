@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import '../entry_field_fit.dart';
+import 'text_measure.dart';
 
 /// One number field of an [EntryFieldGrid].
 typedef EntryField = ({
@@ -39,18 +40,13 @@ class EntryFieldGrid extends StatelessWidget {
     final scaler = MediaQuery.textScalerOf(context);
     final labelStyle =
         theme.inputDecorationTheme.labelStyle ?? theme.textTheme.bodyLarge;
-    var floor = scaler.scale(_valueWidth);
-    for (final f in fields) {
-      final painter = TextPainter(
-        text: TextSpan(text: f.label, style: labelStyle),
-        textDirection: Directionality.of(context),
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      floor = math.max(
-          floor, painter.width * _raisedLabelScale + 2 * _inset + 8);
-      painter.dispose();
-    }
+    final floor = math.max(
+      scaler.scale(_valueWidth),
+      widestLabel(context, [for (final f in fields) f.label], labelStyle) *
+              _raisedLabelScale +
+          2 * _inset +
+          8,
+    );
     return LayoutBuilder(builder: (context, constraints) {
       final perRow = fieldsPerRow(
         count: fields.length,

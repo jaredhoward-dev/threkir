@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show ListCard;
 
@@ -6,6 +8,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../nutrition_budget.dart';
 import '../nutrition_targets.dart' show NutritionTargets;
 import '../nutrition_totals.dart' show MacroTotals, ringFraction;
+import 'text_measure.dart';
 
 /// Home "today's nutrition" card (multi_modal.md § Home): the four macro
 /// rings (kcal / protein / carbs / fat) against the user's targets. When
@@ -51,9 +54,14 @@ class NutritionRingsCard extends StatelessWidget {
       _Ring(l10n.nutritionFat, consumed.fatG, targets?.fatG, budget?.fat,
           'g'),
     ];
-    // Four names side by side need about 76 dp each.
+    // Four across only where the longest name ("Kohlenhydrate") fits its cell.
     final fourFit = MediaQuery.sizeOf(context).width - 64 >=
-        MediaQuery.textScalerOf(context).scale(76) * 4;
+        4 *
+            math.max(
+                56,
+                4 +
+                    widestLabel(context, [for (final r in rings) r.label],
+                        theme.textTheme.bodySmall));
     final columns = half || !fourFit ? 2 : 4;
     return ListCard(
       margin: EdgeInsets.zero,
@@ -147,6 +155,10 @@ class NutritionRingsCard extends StatelessWidget {
         Text(
           r.label,
           textAlign: TextAlign.center,
+          // Half a small phone cannot hold the longest names; cut short they
+          // still read, where breaking mid-word they did not.
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style:
               theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,

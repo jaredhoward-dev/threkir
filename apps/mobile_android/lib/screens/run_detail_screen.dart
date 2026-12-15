@@ -47,6 +47,7 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../manual_duration_input.dart';
 import '../metrics.dart';
+import '../missing_object.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
 import '../preferences.dart';
@@ -794,7 +795,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       if (mounted) setState(() => run = updated);
     } catch (e) {
       debugPrint('Failed to fetch track for ${run.id}: $e');
-      if (mounted) setState(() => _trackFetchFailed = true);
+      if (mounted) {
+        setState(() {
+          // A file that is gone will not come back for a Retry.
+          if (isMissingStorageObject(e)) {
+            _trackEmpty = true;
+          } else {
+            _trackFetchFailed = true;
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _loadingTrack = false);
     }
@@ -1331,6 +1341,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ],
       );
     }
+    // LiveRunMap scales its top corner down on a map too short for it. With
+    // the match status there that shrank Re-match past a fingertip, so on a
+    // short map, or at large text, the status sits under the map instead.
+    final mapHeight = detailMapHeight(viewportHeight);
+    final matchOnMap =
+        mapHeight >= 170 + MediaQuery.textScalerOf(context).scale(90);
     return SectionScrollView(
       children: [
         // Map: show the recorded track if we have one; otherwise fall back
@@ -1344,10 +1360,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           // alive also pauses its pulse ticker while off-screen.
           KeepAliveChild(
             child: SizedBox(
-              height: detailMapHeight(viewportHeight),
-              child: _buildMapStack(l10n),
+              height: mapHeight,
+              child: _buildMapStack(l10n, matchOnMap: matchOnMap),
             ),
           ),
+        if (hasMap && !matchOnMap)
+          if (_buildMatchStatus() case final match?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppInsets.gutter, 8, AppInsets.gutter, 0),
+              child: Align(
+                  alignment: AlignmentDirectional.centerStart, child: match),
+            ),
         if (hasMap) ?_buildSegmentCard(),
         ...sections,
       ],
@@ -1404,19 +1428,21 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     );
   }
 
-  Widget _buildMapStack(AppLocalizations l10n) {
+  Widget _buildMapStack(AppLocalizations l10n, {bool matchOnMap = true}) {
     if (_awaitsTrack && _linkedRoute == null) return _buildMapWaiting(l10n);
     return LayoutBuilder(
-      builder: (context, map) => _buildMapLayers(l10n, map.maxWidth),
+      builder: (context, map) =>
+          _buildMapLayers(l10n, map.maxWidth, matchOnMap: matchOnMap),
     );
   }
 
   /// The pace-colours chip with its legend, and how the line was matched to
   /// the map under them, in the map's top end corner. [mapWidth] bounds the
   /// match status, which has a sentence and a button in it.
-  Widget? _buildMapTopEnd(AppLocalizations l10n, double mapWidth) {
-    final match = matchPillKind(_matchInfo, offline: _matchOffline);
-    if (!_mapTrackHasTiming && match == MatchPillKind.hidden) return null;
+  Widget? _buildMapTopEnd(AppLocalizations l10n, double mapWidth,
+      {required bool matchOnMap}) {
+    final match = matchOnMap ? _buildMatchStatus() : null;
+    if (!_mapTrackHasTiming && match == null) return null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.end,
       mainAxisSize: MainAxisSize.min,
@@ -1430,23 +1456,30 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           ),
           if (_colourByPace) const _MapPaceLegend(),
         ],
-        if (match != MatchPillKind.hidden)
+        if (match != null)
           ConstrainedBox(
             constraints: BoxConstraints(maxWidth: mapWidth - 24),
-            child: _MatchStatusPill(
-              kind: match,
-              // RLS on `run_matched_tracks` only returns the row to the
-              // owner, so a non-null `_matchInfo` already implies the viewer
-              // is the owner. The RPC self-gates with 42501 anyway.
-              onRematch: widget.apiClient == null ? null : _handleRematch,
-              busy: _rematchBusy,
-            ),
+            child: match,
           ),
       ],
     );
   }
 
-  Widget _buildMapLayers(AppLocalizations l10n, double mapWidth) {
+  Widget? _buildMatchStatus() {
+    final kind = matchPillKind(_matchInfo, offline: _matchOffline);
+    if (kind == MatchPillKind.hidden) return null;
+    return _MatchStatusPill(
+      kind: kind,
+      // RLS on `run_matched_tracks` only returns the row to the owner, so a
+      // non-null `_matchInfo` already implies the viewer is the owner. The
+      // RPC self-gates with 42501 anyway.
+      onRematch: widget.apiClient == null ? null : _handleRematch,
+      busy: _rematchBusy,
+    );
+  }
+
+  Widget _buildMapLayers(AppLocalizations l10n, double mapWidth,
+      {required bool matchOnMap}) {
     return Stack(
       children: [
         ValueListenableBuilder<int?>(
@@ -1481,7 +1514,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   ? _linkedRoute?.waypoints
                   : null,
               followRunner: false,
-              topEndControl: _buildMapTopEnd(l10n, mapWidth),
+              topEndControl: _buildMapTopEnd(l10n, mapWidth,
+                  matchOnMap: matchOnMap),
               cornerControl: run.track.length >= 2
                   ? FloatingActionButton.small(
                       heroTag: 'run-trace-replay',
