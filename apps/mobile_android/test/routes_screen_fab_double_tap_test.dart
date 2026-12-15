@@ -64,22 +64,20 @@ Future<void> _pump(WidgetTester tester, Preferences prefs) {
   );
 }
 
-// Build is the one FAB, labelled; Import is an AppBar action, named by its
-// tooltip.
-Finder _fab(String label) => label == 'Import'
-    ? find.ancestor(
-        of: find.byTooltip(label),
-        matching: find.byType(IconButton),
-      )
-    : find.ancestor(
-        of: find.text(label),
-        matching: find.byType(FloatingActionButton),
-      );
+// Build is the one FAB, labelled; Import is in the page's menu.
+VoidCallback? _build(WidgetTester tester) => tester
+    .widget<FloatingActionButton>(find.ancestor(
+      of: find.text('Build'),
+      matching: find.byType(FloatingActionButton),
+    ))
+    .onPressed;
 
-VoidCallback? _onPressed(WidgetTester tester, String label) =>
-    label == 'Import'
-        ? tester.widget<IconButton>(_fab(label)).onPressed
-        : tester.widget<FloatingActionButton>(_fab(label)).onPressed;
+Future<void> _pickImport(WidgetTester tester) async {
+  await tester.tap(find.byKey(const Key('hub-menu')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Import'));
+  await tester.pumpAndSettle();
+}
 
 void main() {
   late _HeldFilePicker picker;
@@ -91,16 +89,13 @@ void main() {
 
   tearDown(() => picker.remove());
 
-  testWidgets('a double-tap on Import opens exactly one picker',
-      (tester) async {
+  testWidgets('picking Import twice opens exactly one picker', (tester) async {
     final prefs = await _makePrefs();
     await _pump(tester, prefs);
     await tester.pump();
 
-    await tester.tap(_fab('Import'));
-    await tester.pump();
-    await tester.tap(_fab('Import'), warnIfMissed: false);
-    await tester.pump();
+    await _pickImport(tester);
+    await _pickImport(tester);
 
     expect(picker.calls, 1);
 
@@ -109,29 +104,22 @@ void main() {
     await tester.pumpAndSettle();
   });
 
-  testWidgets('Build and Import are disabled while one of them has a surface open',
+  testWidgets('Build is disabled while the Import picker is open',
       (tester) async {
     final prefs = await _makePrefs();
     await _pump(tester, prefs);
     await tester.pump();
 
-    expect(_onPressed(tester, 'Build'), isNotNull);
-    expect(_onPressed(tester, 'Import'), isNotNull);
+    expect(_build(tester), isNotNull);
 
-    await tester.tap(_fab('Import'));
-    await tester.pump();
-
-    expect(_onPressed(tester, 'Build'), isNull,
+    await _pickImport(tester);
+    expect(_build(tester), isNull,
         reason: 'the builder must not stack on top of an open picker');
-    expect(_onPressed(tester, 'Import'), isNull);
 
     picker.completer.complete(null);
-    await pumpUntil(tester, () => _onPressed(tester, 'Import') != null,
-        describe: 'the released picker to re-arm Build and Import');
+    await pumpUntil(tester, () => _build(tester) != null,
+        describe: 'the released picker to re-arm Build');
     await tester.pumpAndSettle();
-
-    expect(_onPressed(tester, 'Build'), isNotNull);
-    expect(_onPressed(tester, 'Import'), isNotNull);
   });
 
   group('import failures say what happened', () {
@@ -150,9 +138,9 @@ void main() {
       await _pump(tester, prefs);
       await tester.pump();
 
-      await tester.tap(_fab('Import'));
-      await pumpUntil(tester, () => _onPressed(tester, 'Import') != null,
-          describe: 'Import to re-arm after the refused picker');
+      await _pickImport(tester);
+      await pumpUntil(tester, () => _build(tester) != null,
+          describe: 'the page to re-arm after the refused picker');
       await tester.pump();
       expect(find.textContaining('Import failed'), findsOneWidget);
       expect(tester.takeException(), isNull);
@@ -178,7 +166,7 @@ void main() {
       await _pump(tester, prefs);
       await tester.pump();
 
-      await tester.tap(_fab('Import'));
+      await _pickImport(tester);
       await pumpUntil(
           tester,
           () => find

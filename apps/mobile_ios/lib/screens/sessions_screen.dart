@@ -7,6 +7,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../local_gym_store.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
+import '../widgets/stale_refresh_banner.dart';
 import 'session_detail_screen.dart';
 import '../screen_names.dart';
 
@@ -36,7 +37,7 @@ class _SessionsScreenState extends State<SessionsScreen> {
 
   Future<void> _load() async {
     setState(() {
-      _loading = true;
+      _loading = _plans.isEmpty;
       _error = false;
     });
     try {
@@ -49,9 +50,10 @@ class _SessionsScreenState extends State<SessionsScreen> {
     } catch (e) {
       debugPrint('SessionsScreen._load failed: $e');
       if (!mounted) return;
+      if (_plans.isNotEmpty) showStaleRefreshBanner(context, e);
       setState(() {
         _loading = false;
-        _error = true;
+        _error = _plans.isEmpty;
       });
     }
   }
@@ -60,58 +62,56 @@ class _SessionsScreenState extends State<SessionsScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return PushedPage(
-      title: l10n.sessionTitle,
+      title: l10n.gymPeerSessions,
       body: _loading
-          ? PageState(title: l10n.sessionTitle, child: ListSkeleton(label: l10n.commonLoading, hasLeading: false))
+          ? PageState(title: l10n.gymPeerSessions, child: ListSkeleton(label: l10n.commonLoading, hasLeading: false))
           : _error
-              ? PageState(title: l10n.sessionTitle, child: AppErrorState(message: l10n.sessionLoadError, onRetry: _load))
+              ? PageState(title: l10n.gymPeerSessions, child: AppErrorState(message: l10n.sessionLoadError, onRetry: _load))
               : _plans.isEmpty
-                  ? PageState(title: l10n.sessionTitle, child: EmptyState(
+                  ? PageState(title: l10n.gymPeerSessions, child: EmptyState(
                       icon: Icons.self_improvement,
                       title: l10n.sessionEmpty,
                       body: l10n.sessionEmptyHint,
                     ))
-                  : ListView.builder(
-                      itemCount: _plans.length + 1,
-                      itemBuilder: (context, index) {
-                        if (index == 0) {
-                          return PageHeader(title: l10n.sessionTitle);
-                        }
-                        final i = index - 1;
-                        final p = _plans[i].plan;
-                        final subtitleParts = <String>[
-                          if (p.discipline != null) p.discipline!,
-                          if (p.estDurationMin != null)
-                            l10n.sessionEstDuration(p.estDurationMin!),
-                        ];
-                        return ListTile(
-                          title: Text(p.title.isEmpty ? l10n.sessionUntitled : p.title),
-                          subtitle: subtitleParts.isEmpty && !_plans[i].isOfficial
-                              ? null
-                              : Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    if (_plans[i].isOfficial) const OfficialBadge(),
-                                    if (subtitleParts.isNotEmpty)
-                                      Text(subtitleParts.join(' · ')),
-                                  ],
-                                ),
-                          trailing: const Icon(Icons.chevron_right),
-                          onTap: () => Navigator.of(context).push(
-                            MaterialPageRoute<void>(
-                              settings: ScreenName.sessionDetail.settings,
-                              builder: (_) => SessionDetailScreen(
-                                api: widget.api,
-                                gymStore: widget.gymStore,
-                                planId: p.id,
-                                titleHint: p.title,
-                              ),
-                            ),
-                          ),
-                        );
-                      },
+                  : RefreshIndicator(
+                      onRefresh: _load,
+                      child: ListView.builder(
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: const EdgeInsets.only(bottom: AppSpace.xl),
+                        itemCount: _plans.length + 1,
+                        itemBuilder: (context, index) => index == 0
+                            ? PageHeader(title: l10n.gymPeerSessions)
+                            : _card(l10n, _plans[index - 1]),
+                      ),
                     ),
     );
   }
-}
 
+  Widget _card(AppLocalizations l10n,
+      ({SessionPlanRow plan, bool isOfficial}) entry) {
+    final p = entry.plan;
+    final facts = [
+      ?p.discipline,
+      if (p.estDurationMin case final min?) l10n.sessionEstDuration(min),
+    ];
+    return ListCard.row(
+      margin: const EdgeInsets.fromLTRB(
+          AppInsets.gutter, 0, AppInsets.gutter, AppInsets.itemGap),
+      title: p.title.isEmpty ? l10n.sessionUntitled : p.title,
+      badge: entry.isOfficial ? const OfficialBadge() : null,
+      subtitle: facts.isEmpty ? null : facts.join(' · '),
+      chevron: true,
+      onTap: () => Navigator.of(context).push(
+        MaterialPageRoute<void>(
+          settings: ScreenName.sessionDetail.settings,
+          builder: (_) => SessionDetailScreen(
+            api: widget.api,
+            gymStore: widget.gymStore,
+            planId: p.id,
+            titleHint: p.title,
+          ),
+        ),
+      ),
+    );
+  }
+}

@@ -1037,25 +1037,28 @@ class _NutritionScreenState extends State<NutritionScreen>
         tooltip: l10n.nutritionLogFood,
         onPressed: _logFood,
       ),
-      actions: [
+      menu: [
         if (_platePhotoAvailable)
-          IconButton(
-            tooltip: l10n.nutritionLogFromPhoto,
-            icon: const Icon(Icons.photo_camera),
-            onPressed: _logFromPhoto,
+          HubMenuItem(
+            label: l10n.nutritionLogFromPhoto,
+            description: l10n.nutritionLogFromPhotoDescription,
+            icon: Icons.photo_camera,
+            onSelected: _logFromPhoto,
           ),
-        if (today.isNotEmpty)
-          IconButton(
-            tooltip: l10n.nutritionSaveAsMeal,
-            icon: const Icon(Icons.bookmark_add_outlined),
-            onPressed: _savingMeal ? null : _saveAsMeal,
+        if (today.isNotEmpty) ...[
+          HubMenuItem(
+            label: l10n.nutritionSaveAsMeal,
+            description: l10n.nutritionSaveAsMealDescription,
+            icon: Icons.bookmark_add_outlined,
+            onSelected: _saveAsMeal,
           ),
-        if (today.isNotEmpty)
-          IconButton(
-            tooltip: l10n.nutritionSaveAsRecipe,
-            icon: const Icon(Icons.menu_book_outlined),
-            onPressed: _savingRecipe ? null : _saveAsRecipe,
+          HubMenuItem(
+            label: l10n.nutritionSaveAsRecipe,
+            description: l10n.nutritionSaveAsRecipeDescription,
+            icon: Icons.menu_book_outlined,
+            onSelected: _saveAsRecipe,
           ),
+        ],
       ],
       banner: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1124,8 +1127,6 @@ class _NutritionScreenState extends State<NutritionScreen>
                     ? l10n.nutritionEmptyTitle
                     : l10n.nutritionDayEmptyPast,
                 body: l10n.nutritionEmptyBody,
-                ctaLabel: l10n.nutritionLogFood,
-                onCta: _logFood,
               )
             else
               ...groups.map((g) => _mealGroup(theme, l10n, g)),
@@ -1778,8 +1779,9 @@ class _NutritionScreenState extends State<NutritionScreen>
           InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () => _openMealDetail(g.slot),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(minHeight: kMinInteractiveDimension),
               child: Row(
                 children: [
                   Expanded(

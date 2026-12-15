@@ -2419,6 +2419,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDiscard => '破棄';
 
   @override
+  String get runPauseCaption => '一時停止';
+
+  @override
+  String get runLapCaption => 'ラップ';
+
+  @override
   String get runResumeDialogTitle => 'ランを再開しますか？';
 
   @override
@@ -3835,6 +3841,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routesImport => 'インポート';
 
   @override
+  String get routesImportDescription => 'GPX、KMLなどのルートファイルから';
+
+  @override
   String get routesNoMatch => 'これらのフィルターに一致するルートはありません';
 
   @override
@@ -3865,9 +3874,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routesViewExplore => '探索';
-
-  @override
-  String get routesSyncFromCloud => 'クラウドから同期';
 
   @override
   String get routesPublicRoutes => '公開ルート';
@@ -4351,9 +4357,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String routeDetailStatReviews(int count) {
     return '$count件のレビュー';
   }
-
-  @override
-  String get routeDetailStatWaypoints => 'ウェイポイント';
 
   @override
   String get routeDetailPublicRoute => '公開ルート';
@@ -4970,9 +4973,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get publicRouteStatElevation => '標高';
-
-  @override
-  String get publicRouteStatWaypoints => 'ウェイポイント';
 
   @override
   String get routesLoadErrorRetry => 'ルートを読み込めませんでした。接続を確認して再試行してください。';
@@ -7033,6 +7033,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get plansBrowseLibrary => 'ライブラリを見る';
+
+  @override
+  String get plansBrowseLibraryDescription => 'ほかのランナーが共有したプラン';
 
   @override
   String get planNewStarterTitle => '組み込みプランから始める';
@@ -10314,6 +10317,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get periodAllTimeSummary => '全期間サマリー';
 
   @override
+  String get periodChipWeek => '週';
+
+  @override
+  String get periodChipMonth => '月';
+
+  @override
   String get periodShareTooltip => '共有';
 
   @override
@@ -10321,15 +10330,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get periodNextTooltip => '次へ';
-
-  @override
-  String get periodSwitchToWeekly => 'タップして週間表示に切り替え';
-
-  @override
-  String get periodSwitchToMonthly => 'タップして月間表示に切り替え';
-
-  @override
-  String get periodSwitchToAllTime => 'タップして全期間表示に切り替え';
 
   @override
   String get periodStatDistance => '距離';
@@ -13114,6 +13114,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionLogFromPhoto => '写真から記録';
 
   @override
+  String get nutritionLogFromPhotoDescription => 'お皿の写真を撮ります';
+
+  @override
   String get platePhotoTitle => '写真から記録';
 
   @override
@@ -13578,6 +13581,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionSaveAsMeal => '食事として保存';
 
   @override
+  String get nutritionSaveAsMealDescription => 'この日の食事をワンタップで再び記録';
+
+  @override
   String get nutritionSaveAsMealTitle => '食事テンプレートとして保存';
 
   @override
@@ -13636,6 +13642,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nutritionSaveAsRecipe => 'レシピとして保存';
+
+  @override
+  String get nutritionSaveAsRecipeDescription => 'この日の食事を何人分かの料理にまとめます';
 
   @override
   String get nutritionSaveAsRecipeTitle => 'レシピとして保存';
@@ -13701,9 +13710,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String nutritionDeleteRecipeMessage(String name) {
     return '$name を削除します。これまでに記録済みの食事は日記に残ります。';
   }
-
-  @override
-  String get sessionTitle => 'セッション';
 
   @override
   String get sessionEmpty => 'セッションプランはまだありません。';

@@ -271,13 +271,15 @@ void main() {
       expect(actions.of('challenges')?.label, 'Create challenge');
     });
 
-    testWidgets('an empty board offers Create challenge as its next step',
+    testWidgets('an empty board offers Create challenge once, as the FAB',
         (tester) async {
-      await tester.pumpWidget(_app(_FakeSocial(const [])));
+      await tester.pumpWidget(_standalone(_FakeSocial(const [])));
       await tester.pump();
 
       expect(find.byType(EmptyState), findsOneWidget);
-      expect(find.widgetWithText(FilledButton, 'Create challenge'),
+      expect(find.text('Create challenge'), findsOneWidget);
+      expect(
+          find.widgetWithText(FloatingActionButton, 'Create challenge'),
           findsOneWidget);
     });
 

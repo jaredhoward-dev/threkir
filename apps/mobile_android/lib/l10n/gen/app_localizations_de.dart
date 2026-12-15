@@ -2561,6 +2561,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runDiscard => 'Verwerfen';
 
   @override
+  String get runPauseCaption => 'Pause';
+
+  @override
+  String get runLapCaption => 'Runde';
+
+  @override
   String get runResumeDialogTitle => 'Lauf fortsetzen?';
 
   @override
@@ -4063,6 +4069,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routesImport => 'Importieren';
 
   @override
+  String get routesImportDescription =>
+      'Aus einer GPX-, KML- oder anderen Routendatei';
+
+  @override
   String get routesNoMatch => 'Keine Routen entsprechen diesen Filtern';
 
   @override
@@ -4093,9 +4103,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routesViewExplore => 'Entdecken';
-
-  @override
-  String get routesSyncFromCloud => 'Aus der Cloud synchronisieren';
 
   @override
   String get routesPublicRoutes => 'Öffentliche Routen';
@@ -4723,9 +4730,6 @@ class AppLocalizationsDe extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get routeDetailStatWaypoints => 'Wegpunkte';
 
   @override
   String get routeDetailPublicRoute => 'Öffentliche Route';
@@ -5413,9 +5417,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get publicRouteStatElevation => 'Höhe';
-
-  @override
-  String get publicRouteStatWaypoints => 'Wegpunkte';
 
   @override
   String get routesLoadErrorRetry =>
@@ -7610,6 +7611,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get plansBrowseLibrary => 'Bibliothek durchsuchen';
+
+  @override
+  String get plansBrowseLibraryDescription => 'Pläne, die andere geteilt haben';
 
   @override
   String get planNewStarterTitle => 'Mit einem integrierten Plan starten';
@@ -11101,6 +11105,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get periodAllTimeSummary => 'Gesamtübersicht';
 
   @override
+  String get periodChipWeek => 'Woche';
+
+  @override
+  String get periodChipMonth => 'Monat';
+
+  @override
   String get periodShareTooltip => 'Teilen';
 
   @override
@@ -11108,17 +11118,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get periodNextTooltip => 'Weiter';
-
-  @override
-  String get periodSwitchToWeekly => 'Tippen, um zur Wochenansicht zu wechseln';
-
-  @override
-  String get periodSwitchToMonthly =>
-      'Tippen, um zur Monatsansicht zu wechseln';
-
-  @override
-  String get periodSwitchToAllTime =>
-      'Tippen, um zur Gesamtansicht zu wechseln';
 
   @override
   String get periodStatDistance => 'Distanz';
@@ -14138,6 +14137,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionLogFromPhoto => 'Aus einem Foto eintragen';
 
   @override
+  String get nutritionLogFromPhotoDescription => 'Fotografiere deinen Teller';
+
+  @override
   String get platePhotoTitle => 'Aus einem Foto eintragen';
 
   @override
@@ -14638,6 +14640,10 @@ class AppLocalizationsDe extends AppLocalizations {
   String get nutritionSaveAsMeal => 'Als Mahlzeit speichern';
 
   @override
+  String get nutritionSaveAsMealDescription =>
+      'Das Essen dieses Tages mit einem Tipp wieder eintragen';
+
+  @override
   String get nutritionSaveAsMealTitle => 'Als Mahlzeitvorlage speichern';
 
   @override
@@ -14708,6 +14714,10 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get nutritionSaveAsRecipe => 'Als Rezept speichern';
+
+  @override
+  String get nutritionSaveAsRecipeDescription =>
+      'Aus dem Essen dieses Tages ein Gericht mit Portionen machen';
 
   @override
   String get nutritionSaveAsRecipeTitle => 'Als Rezept speichern';
@@ -14785,9 +14795,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String nutritionDeleteRecipeMessage(String name) {
     return '$name wird entfernt. Bereits daraus erfasste Mahlzeiten bleiben in deinem Tagebuch.';
   }
-
-  @override
-  String get sessionTitle => 'Sessions';
 
   @override
   String get sessionEmpty => 'Noch keine Session-Pläne.';

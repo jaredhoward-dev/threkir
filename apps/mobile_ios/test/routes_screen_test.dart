@@ -5,7 +5,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show EmptyState, FilterBar;
+    show FilterBar;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/preferences.dart';
@@ -84,8 +84,7 @@ class _BookmarksDownApi extends ApiClient {
   }
 }
 
-/// Signed in with nothing in the cloud, so Sync from cloud shows beside
-/// Import and every read answers empty.
+/// Signed in with nothing in the cloud: every read answers empty.
 class _SignedInApi extends _FakeApi {
   @override
   String? get userId => 'u';
@@ -1066,74 +1065,48 @@ void main() {
               'title of every card that scrolled under the pair');
       expect(find.widgetWithText(FloatingActionButton, 'Build'),
           findsOneWidget);
-      expect(find.byTooltip('Import'), findsOneWidget);
-      expect(
-          find.descendant(
-              of: find.byType(AppBar), matching: find.byTooltip('Import')),
-          findsNothing,
-          reason: 'a tab body\'s actions live in its control row, hosted or '
-              'pushed');
+      expect(find.byTooltip('Import'), findsNothing,
+          reason: 'Import is behind the ⋮');
     });
 
-    // Issue #1509: Import and Sync sat on a row of their own under the view
-    // menu (the trailing of a second, otherwise empty FilterBar), and the
-    // empty state's Build repeated the FAB.
+    // Import is taken now and then, so it is behind the ⋮ as on Runs and
+    // Races; a pull syncs, so there is no Sync button (decisions § 3001).
     for (final scale in [1.0, 2.0]) {
       testWidgets(
-          'at ${scale}x with no routes, Import and Sync sit on the view row, '
-          'centred on it, and Build shows once', (tester) async {
+          'at ${scale}x with no routes, Import is in the menu and Build shows '
+          'once', (tester) async {
         usePhone(tester);
         final prefs = await _makePrefs();
         await _pump(tester,
             prefs: prefs, api: _SignedInApi(), textScale: scale);
-        await pumpUntil(tester,
-            () => find.byIcon(Icons.cloud_download).evaluate().isNotEmpty,
+        await pumpUntil(
+            tester, () => find.text('No routes yet').evaluate().isNotEmpty,
             describe: 'the first sync settles');
         expect(tester.takeException(), isNull, reason: 'no overflow stripe');
 
-        final viewBar = find.byKey(const ValueKey('routes-view-bar'));
-        final menu = find.byKey(const ValueKey('routes-view-menu'));
-        final import = find.byKey(const ValueKey('routes-import-action'));
-        final sync = find.byTooltip('Sync from cloud');
         expect(find.byType(FilterBar), findsOneWidget,
-            reason: 'no second row is left holding only the icons');
-        final menuRect = tester.getRect(menu);
-        for (final (what, action) in [('Import', import), ('Sync', sync)]) {
-          expect(find.descendant(of: viewBar, matching: action),
-              findsOneWidget,
-              reason: '$what is on the My routes row');
-          expect(tester.getCenter(action).dy,
-              closeTo(menuRect.center.dy, 0.5),
-              reason: '$what is centred on the menu\'s line');
-          expect(tester.getRect(action).left,
-              greaterThanOrEqualTo(menuRect.right),
-              reason: '$what is after the menu');
-          expectInsideScreen(tester, action, what);
-        }
-        expect(tester.getRect(sync).right,
-            closeTo(phone.width - gutter, 0.5),
-            reason: 'the actions are right-aligned to the gutter');
-
-        expect(find.text('No routes yet'), findsOneWidget);
+            reason: 'the view row alone, with nothing to filter');
+        expect(find.byIcon(Icons.cloud_download), findsNothing);
         expect(find.text('Build'), findsOneWidget,
             reason: 'Build is the FAB alone, not also the empty state\'s '
                 'button');
         expect(find.widgetWithText(FloatingActionButton, 'Build'),
             findsOneWidget);
-        expect(
-            find.descendant(
-                of: find.byType(EmptyState),
-                matching: find.byWidgetPredicate((w) => w is ButtonStyleButton &&
-                    w is! TextButton)),
-            findsNothing,
-            reason: 'only the Public routes link stays in the empty state');
         expect(find.byKey(const ValueKey('routes-empty-explore')),
             findsOneWidget);
+
+        expect(find.byKey(const ValueKey('routes-import-action')),
+            findsNothing);
+        await tester.tap(find.byKey(const Key('hub-menu')));
+        await tester.pumpAndSettle();
+        expect(find.byKey(const ValueKey('routes-import-action')),
+            findsOneWidget);
+        expect(find.text('Import'), findsOneWidget);
       });
 
       testWidgets(
-          'at ${scale}x with routes, the actions stay on the view row and '
-          'search, Starred and Filters keep their row', (tester) async {
+          'at ${scale}x with routes, search, Starred and Filters keep their '
+          'row', (tester) async {
         usePhone(tester);
         final prefs = await _makePrefs();
         // ignore: invalid_use_of_visible_for_testing_member
@@ -1143,24 +1116,10 @@ void main() {
             api: _SignedInApi(),
             routeStore: store,
             textScale: scale);
-        await pumpUntil(tester,
-            () => find.byIcon(Icons.cloud_download).evaluate().isNotEmpty,
-            describe: 'the first sync settles');
+        await tester.pump();
         expect(tester.takeException(), isNull, reason: 'no overflow stripe');
 
-        final viewBar = find.byKey(const ValueKey('routes-view-bar'));
         final filterBar = find.byKey(const ValueKey('routes-filter-bar'));
-        final menu = find.byKey(const ValueKey('routes-view-menu'));
-        final import = find.byKey(const ValueKey('routes-import-action'));
-        final sync = find.byTooltip('Sync from cloud');
-        for (final action in [import, sync]) {
-          expect(find.descendant(of: viewBar, matching: action),
-              findsOneWidget);
-          expect(find.descendant(of: filterBar, matching: action),
-              findsNothing);
-          expect(tester.getCenter(action).dy,
-              closeTo(tester.getCenter(menu).dy, 0.5));
-        }
 
         final field = find.descendant(
             of: filterBar, matching: find.byType(TextField));
@@ -1175,7 +1134,9 @@ void main() {
               reason: 'search, Starred and Filters share one row');
         }
         expect(tester.getRect(field).top,
-            greaterThanOrEqualTo(tester.getRect(menu).bottom),
+            greaterThanOrEqualTo(tester
+                .getRect(find.byKey(const ValueKey('routes-view-menu')))
+                .bottom),
             reason: 'the search row is under the view row');
         expect(tester.getRect(starred).left,
             greaterThanOrEqualTo(tester.getRect(field).right));

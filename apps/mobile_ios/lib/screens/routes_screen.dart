@@ -14,8 +14,10 @@ import 'package:ui_kit/ui_kit.dart'
         EmptyState,
         FilterBar,
         FilterToggle,
+        HubMenuItem,
         HubSelection,
         HubTabBody,
+        ListSkeleton,
         ListSummary,
         PrimaryAction,
         SelectionHint,
@@ -784,30 +786,19 @@ class RoutesScreenState extends State<RoutesScreen> {
       );
 
   /// My routes · Explore routes · Explore segments, as one menu naming the
-  /// view on screen (decisions § 2611), on Mine's own row above its search,
-  /// with Mine's [actions] at the row's end, centred on its line. They used
-  /// to be the trailing of a second bar under it, which with no routes (so
-  /// no search) was a row holding only the two icons (issue #1509,
-  /// decisions § 2662). [last] is whether no bar follows it.
-  FilterBar _viewBar(AppLocalizations l10n, List<Widget> actions,
-          {required bool last}) =>
+  /// view on screen (decisions § 2611), on Mine's own row above its search.
+  /// [last] is whether no bar follows it.
+  FilterBar _viewBar({required bool last}) =>
       FilterBar(
         key: const ValueKey('routes-view-bar'),
         padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
             AppInsets.gutter, last ? AppSpace.xs : 0),
-        views: Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: RoutesViewMenu(
-                  show: _show.value,
-                  onSelected: (v) => _show.value = v,
-                ),
-              ),
-            ),
-            ...actions,
-          ],
+        views: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: RoutesViewMenu(
+            show: _show.value,
+            onSelected: (v) => _show.value = v,
+          ),
         ),
       );
 
@@ -842,11 +833,15 @@ class RoutesScreenState extends State<RoutesScreen> {
             message: l10n.routesLoadErrorRetry,
             onRetry: _fetchRemoteRoutes,
           )
+        // The first sync of an empty library has nothing to say yet: "No
+        // routes yet" would be a guess.
+        : mergedRoutes.isEmpty && _syncing
+        ? ListSkeleton(label: l10n.commonLoading)
         : mergedRoutes.isEmpty
           // Names the ways in that are on screen, so the state has no
           // button of its own; a second Build here showed the one action
           // twice (issue #1509, decisions § 2662). With an api client the
-          // body says Build and Import: the hub's FAB and the view row's
+          // body says Build and Import: the hub's FAB and the ⋮'s
           // Import. Without one the FAB is Import and there is no Build
           // ([_primaryAction]), so the body names Import alone. Public routes
           // opens Explore, where a runner with no routes of their own goes
@@ -1056,18 +1051,18 @@ class RoutesScreenState extends State<RoutesScreen> {
             );
 
     // The view row stays over the empty and error states too: it is the way
-    // to Explore, and it carries Import and Sync at its end. Search and
+    // to Explore. Search and
     // filters follow only once there is a library to search. Build is the
     // primary action only while Mine is showing.
-    final actions = _routeActions(l10n);
     return HubTabBody(
       title: l10n.fitnessRunsRoutes,
       primary: _show.value == RoutesShow.mine ? _primaryAction(l10n) : null,
+      menu: _routeMenu(l10n),
       filters: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _viewBar(l10n, actions, last: mergedRoutes.isEmpty),
+          _viewBar(last: mergedRoutes.isEmpty),
           if (mergedRoutes.isNotEmpty) _filterBar(theme, l10n),
         ],
       ),
@@ -1247,38 +1242,20 @@ class RoutesScreenState extends State<RoutesScreen> {
             : null,
       );
 
-  /// Import (when Build is the primary action) and the cloud sync, at the
-  /// end of the view row ([_viewBar]).
-  List<Widget> _routeActions(AppLocalizations l10n) => [
-        if (widget.apiClient != null)
-          IconButton(
-            key: const ValueKey('routes-import-action'),
-            icon: const Icon(Icons.upload_file),
-            tooltip: l10n.routesImport,
-            onPressed: _fabBusy ? null : _importFile,
-          ),
-        if (_syncing)
-          const SizedBox(
-            width: 48,
-            height: 48,
-            child: Center(
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
-        else if (widget.apiClient?.userId != null)
-          IconButton(
-            icon: const Icon(Icons.cloud_download),
-            tooltip: l10n.routesSyncFromCloud,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: _fetchRemoteRoutes,
+  /// Import, while Build is the primary action: taken now and then, so it is
+  /// behind the hub's ⋮ as on Runs and Races. A pull syncs the list.
+  List<HubMenuItem> _routeMenu(AppLocalizations l10n) => [
+        if (widget.apiClient != null && _show.value == RoutesShow.mine)
+          HubMenuItem(
+            itemKey: const ValueKey('routes-import-action'),
+            label: l10n.routesImport,
+            description: l10n.routesImportDescription,
+            icon: Icons.upload_file,
+            onSelected: _importFile,
           ),
       ];
 
-  /// Build, with Import among the actions. Without an api client there is
+  /// Build, with Import in the menu. Without an api client there is
   /// nothing to build against, so Import is the primary action.
   PrimaryAction _primaryAction(AppLocalizations l10n) => widget.apiClient ==
           null

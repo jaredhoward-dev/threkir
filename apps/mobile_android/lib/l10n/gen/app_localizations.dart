@@ -4193,6 +4193,18 @@ abstract class AppLocalizations {
   /// **'Discard'**
   String get runDiscard;
 
+  /// Short caption under the Pause button while recording
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get runPauseCaption;
+
+  /// Short caption under the Lap button while recording
+  ///
+  /// In en, this message translates to:
+  /// **'Lap'**
+  String get runLapCaption;
+
   /// Title of the cold-start prompt when a process-killed in-progress run is recovered
   ///
   /// In en, this message translates to:
@@ -6579,6 +6591,12 @@ abstract class AppLocalizations {
   /// **'Import'**
   String get routesImport;
 
+  /// Menu row description under Import on the Routes tab
+  ///
+  /// In en, this message translates to:
+  /// **'From a GPX, KML or other route file'**
+  String get routesImportDescription;
+
   /// Empty-state shown when the active filters exclude every route
   ///
   /// In en, this message translates to:
@@ -6638,12 +6656,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Explore'**
   String get routesViewExplore;
-
-  /// Tooltip on the cloud-download sync button in the routes list
-  ///
-  /// In en, this message translates to:
-  /// **'Sync from cloud'**
-  String get routesSyncFromCloud;
 
   /// Label on the button that opens the Explore public-routes screen from the embedded routes view
   ///
@@ -7432,12 +7444,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{count, plural, one{{count} review} other{{count} reviews}}'**
   String routeDetailStatReviews(int count);
-
-  /// Stat label for the waypoint count on the route-detail screen
-  ///
-  /// In en, this message translates to:
-  /// **'Waypoints'**
-  String get routeDetailStatWaypoints;
 
   /// Title of the inline visibility row when the route is public
   ///
@@ -8382,12 +8388,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Elevation'**
   String get publicRouteStatElevation;
-
-  /// Stat label for the waypoint count on the public route view
-  ///
-  /// In en, this message translates to:
-  /// **'Waypoints'**
-  String get publicRouteStatWaypoints;
 
   /// Full-page error state shown when the route library fails to load and there is nothing cached
   ///
@@ -11832,6 +11832,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Browse library'**
   String get plansBrowseLibrary;
+
+  /// Menu row description under Browse library on the Plans tab
+  ///
+  /// In en, this message translates to:
+  /// **'Plans other runners have shared'**
+  String get plansBrowseLibraryDescription;
 
   /// Plan-new built-in starter-plan picker
   ///
@@ -17064,6 +17070,18 @@ abstract class AppLocalizations {
   /// **'All-Time Summary'**
   String get periodAllTimeSummary;
 
+  /// Chip that shows the summary of one week
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get periodChipWeek;
+
+  /// Chip that shows the summary of one month
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get periodChipMonth;
+
   /// Tooltip for the share action on the period summary
   ///
   /// In en, this message translates to:
@@ -17081,24 +17099,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next'**
   String get periodNextTooltip;
-
-  /// Hint under the period title to switch to the weekly view
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to switch to weekly'**
-  String get periodSwitchToWeekly;
-
-  /// Hint under the period title to switch to the monthly view
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to switch to monthly'**
-  String get periodSwitchToMonthly;
-
-  /// Hint under the period title to switch to the all-time view
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to switch to all-time'**
-  String get periodSwitchToAllTime;
 
   /// Stat label for total distance on the period summary
   ///
@@ -21927,6 +21927,12 @@ abstract class AppLocalizations {
   /// **'Log from a photo'**
   String get nutritionLogFromPhoto;
 
+  /// Menu row description under Log from a photo on the Nutrition tab
+  ///
+  /// In en, this message translates to:
+  /// **'Take a picture of your plate'**
+  String get nutritionLogFromPhotoDescription;
+
   /// Title of the plate-photo logger screen
   ///
   /// In en, this message translates to:
@@ -22755,6 +22761,12 @@ abstract class AppLocalizations {
   /// **'Save as meal'**
   String get nutritionSaveAsMeal;
 
+  /// Menu row description under Save as meal on the Nutrition tab
+  ///
+  /// In en, this message translates to:
+  /// **'Log this day\'s food again in one tap'**
+  String get nutritionSaveAsMealDescription;
+
   /// No description provided for @nutritionSaveAsMealTitle.
   ///
   /// In en, this message translates to:
@@ -22851,6 +22863,12 @@ abstract class AppLocalizations {
   /// **'Save as recipe'**
   String get nutritionSaveAsRecipe;
 
+  /// Menu row description under Save as recipe on the Nutrition tab
+  ///
+  /// In en, this message translates to:
+  /// **'Turn this day\'s food into a dish with servings'**
+  String get nutritionSaveAsRecipeDescription;
+
   /// No description provided for @nutritionSaveAsRecipeTitle.
   ///
   /// In en, this message translates to:
@@ -22946,12 +22964,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{name} will be removed. Meals already logged from it stay in your diary.'**
   String nutritionDeleteRecipeMessage(String name);
-
-  /// App bar title for the session-plans list (yoga/pilates/class sequences)
-  ///
-  /// In en, this message translates to:
-  /// **'Sessions'**
-  String get sessionTitle;
 
   /// Empty-state line on the session-plans list
   ///

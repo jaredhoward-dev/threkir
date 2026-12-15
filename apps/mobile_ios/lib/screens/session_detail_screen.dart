@@ -18,6 +18,7 @@ import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
+import '../widgets/visibility_icon.dart';
 
 /// Read-only mobile view of a session plan's expanded sequence
 /// (session_planner.md P1) plus the timed follow-along runner (P2). The editor
@@ -196,11 +197,11 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     return DetailPage(
-      title: _title ?? l10n.sessionTitle,
+      title: _title ?? l10n.gymPeerSessions,
       actions: [
         if (_isOwner && !_loading)
           AppBarAction(
-            icon: Icon(_isPublic ? Icons.public : Icons.lock_outline),
+            icon: Icon(visibilityIcon(isPublic: _isPublic)),
             label:
                 _isPublic ? l10n.sessionMakePrivate : l10n.sessionMakePublic,
             onPressed: _visibilityBusy ? null : _toggleVisibility,
@@ -225,7 +226,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                       16, 16, 16, fabScrollClearance(context)),
                   children: [
                     DetailHero(
-                      title: _title ?? l10n.sessionTitle,
+                      title: _title ?? l10n.gymPeerSessions,
                       padding: const EdgeInsets.only(bottom: 16),
                       badges: [
                         if (_isOfficial) const OfficialBadge(size: 16),
@@ -550,7 +551,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
-    final title = widget.title ?? l10n.sessionTitle;
+    final title = widget.title ?? l10n.gymPeerSessions;
     // The close button and the system back both abandon the session, so
     // both ask first; finishing pops past the guard with the results.
     return PopScope<Object?>(

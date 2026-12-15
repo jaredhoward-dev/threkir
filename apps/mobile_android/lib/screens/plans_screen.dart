@@ -8,15 +8,16 @@ import 'package:ui_kit/ui_kit.dart'
         AppInsets,
         AppSpace,
         AsyncView,
+        buildChoiceChip,
         ChoiceChipOption,
         EmptyState,
         FilterBar,
+        HubMenuItem,
         HubTabBody,
         ListCard,
         ListSummary,
         LoadingState,
-        PrimaryAction,
-        buildChoiceChip;
+        PrimaryAction;
 
 import '../auth_error.dart';
 import '../l10n/date_format.dart';
@@ -283,19 +284,17 @@ class _PlansScreenState extends State<PlansScreen> {
     }
     return HubTabBody(
       title: l10n.runSurfaceTabPlans,
-      // "Browse library" is a second way to get a plan, as on web, so it is a
-      // secondary action rather than a tab or a second primary button. Over a
-      // list it is an icon at the end of the status chips' line (a labelled
-      // button took a whole row of its own, issue #1374); with no plans it is
-      // a labelled button under the starters, where a runner looking for a
-      // plan is.
-      actions: [
+      // A second way to get a plan, as on web, so it is behind the ⋮ rather
+      // than a tab or a second primary button; with no plans it is a labelled
+      // button under the starters, where a runner looking for a plan is.
+      menu: [
         if (_plans.isNotEmpty)
-          IconButton(
-            key: const ValueKey('plans-browse-library'),
-            tooltip: l10n.plansBrowseLibrary,
-            icon: const Icon(Icons.public),
-            onPressed: _openLibrary,
+          HubMenuItem(
+            itemKey: const ValueKey('plans-browse-library'),
+            label: l10n.plansBrowseLibrary,
+            description: l10n.plansBrowseLibraryDescription,
+            icon: Icons.public,
+            onSelected: _openLibrary,
           ),
       ],
       primary: PrimaryAction(
@@ -317,8 +316,6 @@ class _PlansScreenState extends State<PlansScreen> {
           icon: Icons.calendar_month,
           title: l10n.plansEmptyTitle,
           body: l10n.plansEmptyBody,
-          ctaLabel: l10n.plansNewPlan,
-          onCta: _openNewPlan,
           footer: Column(
             mainAxisSize: MainAxisSize.min,
             children: [

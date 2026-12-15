@@ -687,7 +687,8 @@ void main() {
       expect(
           find.descendant(
               of: find.byType(SurfacePeerStrip), matching: find.text('Log')),
-          findsOneWidget);
+          findsNothing,
+          reason: 'a switch between one view is no switch');
     });
 
     testWidgets('Gym routines opens the routine library', (tester) async {

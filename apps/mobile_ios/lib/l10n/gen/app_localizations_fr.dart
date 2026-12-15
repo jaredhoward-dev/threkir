@@ -2565,6 +2565,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runDiscard => 'Abandonner';
 
   @override
+  String get runPauseCaption => 'Pause';
+
+  @override
+  String get runLapCaption => 'Tour';
+
+  @override
   String get runResumeDialogTitle => 'Reprendre votre course ?';
 
   @override
@@ -4067,6 +4073,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routesImport => 'Importer';
 
   @override
+  String get routesImportDescription =>
+      'Depuis un fichier GPX, KML ou un autre fichier d’itinéraire';
+
+  @override
   String get routesNoMatch => 'Aucun itinéraire ne correspond à ces filtres';
 
   @override
@@ -4097,9 +4107,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routesViewExplore => 'Explorer';
-
-  @override
-  String get routesSyncFromCloud => 'Synchroniser depuis le cloud';
 
   @override
   String get routesPublicRoutes => 'Itinéraires publics';
@@ -4720,9 +4727,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String routeDetailStatReviews(int count) {
     return '$count avis';
   }
-
-  @override
-  String get routeDetailStatWaypoints => 'Points';
 
   @override
   String get routeDetailPublicRoute => 'Itinéraire public';
@@ -5411,9 +5415,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get publicRouteStatElevation => 'Dénivelé';
-
-  @override
-  String get publicRouteStatWaypoints => 'Points';
 
   @override
   String get routesLoadErrorRetry =>
@@ -7617,6 +7618,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get plansBrowseLibrary => 'Parcourir la bibliothèque';
+
+  @override
+  String get plansBrowseLibraryDescription =>
+      'Des plans partagés par d’autres coureurs';
 
   @override
   String get planNewStarterTitle => 'Partir d\'un plan intégré';
@@ -11131,6 +11136,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get periodAllTimeSummary => 'Résumé global';
 
   @override
+  String get periodChipWeek => 'Semaine';
+
+  @override
+  String get periodChipMonth => 'Mois';
+
+  @override
   String get periodShareTooltip => 'Partager';
 
   @override
@@ -11138,15 +11149,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get periodNextTooltip => 'Suivant';
-
-  @override
-  String get periodSwitchToWeekly => 'Touchez pour passer en hebdomadaire';
-
-  @override
-  String get periodSwitchToMonthly => 'Touchez pour passer en mensuel';
-
-  @override
-  String get periodSwitchToAllTime => 'Touchez pour passer en global';
 
   @override
   String get periodStatDistance => 'Distance';
@@ -14176,6 +14178,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionLogFromPhoto => 'Saisir depuis une photo';
 
   @override
+  String get nutritionLogFromPhotoDescription =>
+      'Prenez votre assiette en photo';
+
+  @override
   String get platePhotoTitle => 'Saisir depuis une photo';
 
   @override
@@ -14677,6 +14683,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionSaveAsMeal => 'Enregistrer comme repas';
 
   @override
+  String get nutritionSaveAsMealDescription =>
+      'Ressaisissez les aliments de ce jour en un geste';
+
+  @override
   String get nutritionSaveAsMealTitle => 'Enregistrer comme modèle de repas';
 
   @override
@@ -14748,6 +14758,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get nutritionSaveAsRecipe => 'Enregistrer comme recette';
+
+  @override
+  String get nutritionSaveAsRecipeDescription =>
+      'Faites des aliments de ce jour un plat avec des portions';
 
   @override
   String get nutritionSaveAsRecipeTitle => 'Enregistrer comme recette';
@@ -14825,9 +14839,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String nutritionDeleteRecipeMessage(String name) {
     return '$name sera supprimée. Les repas déjà enregistrés à partir d\'elle restent dans votre journal.';
   }
-
-  @override
-  String get sessionTitle => 'Séances';
 
   @override
   String get sessionEmpty => 'Aucun plan de séance pour le moment.';

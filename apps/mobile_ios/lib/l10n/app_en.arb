@@ -3249,6 +3249,14 @@
   "@runDiscard": {
     "description": "Confirm action on the confirm-discard dialog"
   },
+  "runPauseCaption": "Pause",
+  "@runPauseCaption": {
+    "description": "Short caption under the Pause button while recording"
+  },
+  "runLapCaption": "Lap",
+  "@runLapCaption": {
+    "description": "Short caption under the Lap button while recording"
+  },
   "runResumeDialogTitle": "Resume your run?",
   "@runResumeDialogTitle": {
     "description": "Title of the cold-start prompt when a process-killed in-progress run is recovered"
@@ -5285,6 +5293,10 @@
   "@routesImport": {
     "description": "Label on the import-route FAB and the empty-state legend reminder"
   },
+  "routesImportDescription": "From a GPX, KML or other route file",
+  "@routesImportDescription": {
+    "description": "Menu row description under Import on the Routes tab"
+  },
   "routesNoMatch": "No routes match these filters",
   "@routesNoMatch": {
     "description": "Empty-state shown when the active filters exclude every route"
@@ -5329,10 +5341,6 @@
   "routesViewExplore": "Explore",
   "@routesViewExplore": {
     "description": "Chip on the Routes tab showing public routes and the segment catalogue (with Routes / Segments chips). Same text as web routesPage.tabExplore"
-  },
-  "routesSyncFromCloud": "Sync from cloud",
-  "@routesSyncFromCloud": {
-    "description": "Tooltip on the cloud-download sync button in the routes list"
   },
   "routesPublicRoutes": "Public routes",
   "@routesPublicRoutes": {
@@ -6094,10 +6102,6 @@
         "type": "int"
       }
     }
-  },
-  "routeDetailStatWaypoints": "Waypoints",
-  "@routeDetailStatWaypoints": {
-    "description": "Stat label for the waypoint count on the route-detail screen"
   },
   "routeDetailPublicRoute": "Public route",
   "@routeDetailPublicRoute": {
@@ -6921,10 +6925,6 @@
   "publicRouteStatElevation": "Elevation",
   "@publicRouteStatElevation": {
     "description": "Stat label for elevation on the public route view"
-  },
-  "publicRouteStatWaypoints": "Waypoints",
-  "@publicRouteStatWaypoints": {
-    "description": "Stat label for the waypoint count on the public route view"
   },
   "routesLoadErrorRetry": "Couldn't load your routes. Check your connection and try again.",
   "@routesLoadErrorRetry": {
@@ -9913,6 +9913,10 @@
   "plansBrowseLibrary": "Browse library",
   "@plansBrowseLibrary": {
     "description": "Public plan library"
+  },
+  "plansBrowseLibraryDescription": "Plans other runners have shared",
+  "@plansBrowseLibraryDescription": {
+    "description": "Menu row description under Browse library on the Plans tab"
   },
   "planNewStarterTitle": "Start from a built-in plan",
   "@planNewStarterTitle": {
@@ -14469,6 +14473,14 @@
   "@periodAllTimeSummary": {
     "description": "App bar title for the all-time period summary"
   },
+  "periodChipWeek": "Week",
+  "@periodChipWeek": {
+    "description": "Chip that shows the summary of one week"
+  },
+  "periodChipMonth": "Month",
+  "@periodChipMonth": {
+    "description": "Chip that shows the summary of one month"
+  },
   "periodShareTooltip": "Share",
   "@periodShareTooltip": {
     "description": "Tooltip for the share action on the period summary"
@@ -14480,18 +14492,6 @@
   "periodNextTooltip": "Next",
   "@periodNextTooltip": {
     "description": "Tooltip for the next-period navigation arrow"
-  },
-  "periodSwitchToWeekly": "Tap to switch to weekly",
-  "@periodSwitchToWeekly": {
-    "description": "Hint under the period title to switch to the weekly view"
-  },
-  "periodSwitchToMonthly": "Tap to switch to monthly",
-  "@periodSwitchToMonthly": {
-    "description": "Hint under the period title to switch to the monthly view"
-  },
-  "periodSwitchToAllTime": "Tap to switch to all-time",
-  "@periodSwitchToAllTime": {
-    "description": "Hint under the period title to switch to the all-time view"
   },
   "periodStatDistance": "Distance",
   "@periodStatDistance": {
@@ -18071,6 +18071,10 @@
   "@nutritionLogFromPhoto": {
     "description": "Tooltip on the nutrition screen action that opens the plate-photo logger"
   },
+  "nutritionLogFromPhotoDescription": "Take a picture of your plate",
+  "@nutritionLogFromPhotoDescription": {
+    "description": "Menu row description under Log from a photo on the Nutrition tab"
+  },
   "platePhotoTitle": "Log from a photo",
   "@platePhotoTitle": {
     "description": "Title of the plate-photo logger screen"
@@ -18609,6 +18613,10 @@
   "@nutritionSaveAsMeal": {
     "description": "AppBar action: save today’s logged meals as a reusable template"
   },
+  "nutritionSaveAsMealDescription": "Log this day's food again in one tap",
+  "@nutritionSaveAsMealDescription": {
+    "description": "Menu row description under Save as meal on the Nutrition tab"
+  },
   "nutritionSaveAsMealTitle": "Save as a meal template",
   "nutritionTemplateName": "Template name",
   "nutritionTemplateNamePlaceholder": "e.g. Pre-run breakfast",
@@ -18678,6 +18686,10 @@
   "nutritionSaveAsRecipe": "Save as recipe",
   "@nutritionSaveAsRecipe": {
     "description": "AppBar action: save today’s logged meals as a reusable recipe (summed into one entry)"
+  },
+  "nutritionSaveAsRecipeDescription": "Turn this day's food into a dish with servings",
+  "@nutritionSaveAsRecipeDescription": {
+    "description": "Menu row description under Save as recipe on the Nutrition tab"
   },
   "nutritionSaveAsRecipeTitle": "Save as a recipe",
   "nutritionRecipeName": "Recipe name",
@@ -18749,10 +18761,6 @@
         "type": "String"
       }
     }
-  },
-  "sessionTitle": "Sessions",
-  "@sessionTitle": {
-    "description": "App bar title for the session-plans list (yoga/pilates/class sequences)"
   },
   "sessionEmpty": "No session plans yet.",
   "@sessionEmpty": {

@@ -118,6 +118,14 @@ Widget _app(LocalFoodStore store, {double textScale = 1.0, Locale? locale}) =>
       home: NutritionScreen(api: _OfflineFakeApi(), store: store),
     );
 
+/// Opens the page's ⋮ and picks [label].
+Future<void> _pickFromMenu(WidgetTester tester, String label) async {
+  await tester.tap(find.byKey(const Key('hub-menu')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(label));
+  await tester.pump();
+}
+
 void main() {
   // Pushed on its own, the tab says its title above its controls, which takes
   // the default 800 x 600 surface's last rows below the fold. These tests read
@@ -317,9 +325,7 @@ void main() {
       ));
       await tester.pump();
       await tester.pump();
-      expect(find.byTooltip('Log from a photo'), findsOneWidget);
-
-      await tester.tap(find.byTooltip('Log from a photo'));
+      await _pickFromMenu(tester, 'Log from a photo');
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 500));
       expect(find.textContaining('Take or choose a photo of your meal'),
@@ -346,7 +352,7 @@ void main() {
       ));
       await tester.pump();
       await tester.pump();
-      expect(find.byTooltip('Log from a photo'), findsNothing);
+      expect(find.byKey(const Key('hub-menu')), findsNothing);
       expect(find.byTooltip('Log food'), findsOneWidget);
     } finally {
       await pumpUntilStoreWritesSettle(tester);
@@ -602,7 +608,7 @@ void main() {
 
       // Open the autofocus name-entry dialog — its TextField grabs focus and
       // raises the soft keyboard.
-      await tester.tap(find.byTooltip('Save as meal'));
+      await _pickFromMenu(tester, 'Save as meal');
       await tester.pumpAndSettle();
       expect(find.byType(TextField), findsWidgets);
       expect(tester.testTextInput.isVisible, isTrue);
@@ -767,10 +773,9 @@ void main() {
     }
   });
 
-  // Pins the in-flight double-submit guard on Save as meal: the AppBar
-  // action disables while the create is running, so a second tap during the
-  // write window can't fire a duplicate template.
-  testWidgets('Save as meal disables while saving (no double-submit)',
+  // Save as meal is single-flight (`_savingMeal`), and the guard lets go once
+  // the write lands.
+  testWidgets('Save as meal saves once and can be picked again after',
       (tester) async {
     final f = await _store('save_meal_');
     final pp = Directory.systemTemp.createTempSync('nutrition_pp_');
@@ -785,7 +790,7 @@ void main() {
       await tester.pumpWidget(_app(f.store));
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Save as meal'));
+      await _pickFromMenu(tester, 'Save as meal');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'My breakfast');
 
@@ -798,13 +803,9 @@ void main() {
       await tester.runAsync(() async {
         await tester.tap(confirm);
       });
-      // The guard now releases only once the write actually lands, so wait for
-      // the persisted row AND the re-enable. `find.text` also matches the
-      // dialog's own EditableText, so polling the typed name alone passes
-      // before the save has even started.
-      IconButton saveBtn() => tester.widget<IconButton>(
-            find.widgetWithIcon(IconButton, Icons.bookmark_add_outlined),
-          );
+      // `find.text` also matches the dialog's own EditableText, so polling the
+      // typed name alone passes before the save has even started: wait for the
+      // row on disk.
       final templateDir = Directory('${pp.path}/meal_templates');
       await _pumpUntil(
           tester,
@@ -815,16 +816,18 @@ void main() {
                   .whereType<File>()
                   .any((e) =>
                       e.path.endsWith('.json') &&
-                      !e.path.endsWith('index.json')) &&
-              saveBtn().onPressed != null,
-          describe: 'the meal template to land on disk and the guard to release');
+                      !e.path.endsWith('index.json')),
+          describe: 'the meal template to land on disk');
       await tester.pumpAndSettle();
 
-      // Saved exactly once: the template section shows the one row, and the
-      // save action is re-enabled (the guard released in `finally`).
+      // Saved exactly once: the template section shows the one row. The guard
+      // released in `finally`, so the menu opens the dialog again.
       expect(find.text('My breakfast'), findsOneWidget);
-      expect(saveBtn().onPressed, isNotNull);
-
+      await _pumpUntil(tester, () => find.text('Meal template saved.').evaluate().isNotEmpty,
+          describe: 'the save to finish');
+      await _pickFromMenu(tester, 'Save as meal');
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsOneWidget);
     } finally {
       f.dir.deleteSync(recursive: true);
       pp.deleteSync(recursive: true);
@@ -1022,7 +1025,7 @@ void _diaryDayTests() {
       await tester.pumpWidget(_app(f.store));
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Save as meal'));
+      await _pickFromMenu(tester, 'Save as meal');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'My breakfast');
       final confirm = find.descendant(
@@ -1083,7 +1086,7 @@ void _diaryDayTests() {
       await tester.tap(find.byTooltip('Previous day'));
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Save as meal'));
+      await _pickFromMenu(tester, 'Save as meal');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Dinner again');
       await tester.runAsync(() async {
@@ -1144,7 +1147,7 @@ void _diaryDayTests() {
       await tester.tap(find.byTooltip('Previous day'));
       await tester.pump();
 
-      await tester.tap(find.byTooltip('Save as recipe'));
+      await _pickFromMenu(tester, 'Save as recipe');
       await tester.pumpAndSettle();
       await tester.enterText(find.byType(TextField).first, 'Big pot');
       await tester.runAsync(() async {

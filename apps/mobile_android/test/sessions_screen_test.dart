@@ -4,7 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
+import 'package:ui_kit/ui_kit.dart' show ListCard, ListSkeleton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gym_store.dart';
@@ -169,7 +169,7 @@ void main() {
       expect(official, findsOneWidget);
       expect(
         find.descendant(
-          of: find.ancestor(of: official, matching: find.byType(ListTile)),
+          of: find.ancestor(of: official, matching: find.byType(ListCard)),
           matching: find.text('Organiser Flow'),
         ),
         findsOneWidget,

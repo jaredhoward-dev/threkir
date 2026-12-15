@@ -141,8 +141,6 @@ class _ChallengesScreenState extends State<ChallengesScreen> {
           icon: Icons.emoji_events_outlined,
           title: l10n.challengesEmpty,
           body: l10n.challengesBrowseEmpty,
-          ctaLabel: create.label,
-          onCta: _create,
         ),
         builder: (context, all) {
           final shown = all.where(_matches);

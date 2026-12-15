@@ -412,18 +412,15 @@ void main() {
   });
 
   group('PlansScreen — actions', () {
-    testWidgets('over a list, Browse library is an icon at the end of the '
-        'status chips\' line, not a row of its own, and opens the library',
-        (tester) async {
+    testWidgets('over a list, Browse library is in the menu and opens the '
+        'library', (tester) async {
       final training = _FakeTraining([_activePlan()]);
       await _pumpSignedIn(tester, training);
       final browse = find.byKey(const ValueKey('plans-browse-library'));
-      expect(browse, findsOneWidget);
-      expect(find.byTooltip('Browse library'), findsOneWidget);
-      expect(tester.getCenter(browse).dy,
-          closeTo(tester.getCenter(find.widgetWithText(ChoiceChip, 'All')).dy, 4),
-          reason: 'it shares the chip line');
-      expect(find.widgetWithText(OutlinedButton, 'Browse library'), findsNothing);
+      expect(browse, findsNothing);
+      await tester.tap(find.byKey(const Key('hub-menu')));
+      await tester.pumpAndSettle();
+      expect(find.text('Browse library'), findsOneWidget);
       await tester.tap(browse);
       await tester.pumpAndSettle();
       expect(find.byType(PlanLibraryScreen), findsOneWidget);
@@ -432,7 +429,7 @@ void main() {
     testWidgets('with no plans, Browse library is labelled under the starters',
         (tester) async {
       await _pumpSignedIn(tester, _FakeTraining([]));
-      expect(find.byKey(const ValueKey('plans-browse-library')), findsNothing);
+      expect(find.byKey(const Key('hub-menu')), findsNothing);
       final browse = find.byKey(const ValueKey('plans-empty-browse-library'));
       expect(find.descendant(of: browse, matching: find.text('Browse library')),
           findsOneWidget);
@@ -444,7 +441,7 @@ void main() {
 
     for (final scale in [1.0, 2.0]) {
       testWidgets('at 320 dp and ${scale}x the control row is one line: the '
-          'chips scroll with a fade and Browse library stays on screen',
+          'chips scroll with a fade',
           (tester) async {
         tester.view.physicalSize = const Size(320, 900);
         tester.view.devicePixelRatio = 1.0;
@@ -453,10 +450,6 @@ void main() {
             textScale: scale);
         await tester.pump();
         expect(tester.takeException(), isNull);
-        final browse = find.byKey(const ValueKey('plans-browse-library'));
-        final r = tester.getRect(browse);
-        expect(r.left, greaterThanOrEqualTo(0));
-        expect(r.right, lessThanOrEqualTo(320));
         final fade = tester.state<EdgeFadeScrollState>(find.descendant(
             of: find.byKey(const ValueKey('plans-filter-bar')),
             matching: find.byType(EdgeFadeScroll)));

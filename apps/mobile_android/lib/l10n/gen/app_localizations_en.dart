@@ -2525,6 +2525,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDiscard => 'Discard';
 
   @override
+  String get runPauseCaption => 'Pause';
+
+  @override
+  String get runLapCaption => 'Lap';
+
+  @override
   String get runResumeDialogTitle => 'Resume your run?';
 
   @override
@@ -4007,6 +4013,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routesImport => 'Import';
 
   @override
+  String get routesImportDescription => 'From a GPX, KML or other route file';
+
+  @override
   String get routesNoMatch => 'No routes match these filters';
 
   @override
@@ -4037,9 +4046,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routesViewExplore => 'Explore';
-
-  @override
-  String get routesSyncFromCloud => 'Sync from cloud';
 
   @override
   String get routesPublicRoutes => 'Public routes';
@@ -4661,9 +4667,6 @@ class AppLocalizationsEn extends AppLocalizations {
     );
     return '$_temp0';
   }
-
-  @override
-  String get routeDetailStatWaypoints => 'Waypoints';
 
   @override
   String get routeDetailPublicRoute => 'Public route';
@@ -5339,9 +5342,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get publicRouteStatElevation => 'Elevation';
-
-  @override
-  String get publicRouteStatWaypoints => 'Waypoints';
 
   @override
   String get routesLoadErrorRetry =>
@@ -7523,6 +7523,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get plansBrowseLibrary => 'Browse library';
+
+  @override
+  String get plansBrowseLibraryDescription => 'Plans other runners have shared';
 
   @override
   String get planNewStarterTitle => 'Start from a built-in plan';
@@ -10982,6 +10985,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get periodAllTimeSummary => 'All-Time Summary';
 
   @override
+  String get periodChipWeek => 'Week';
+
+  @override
+  String get periodChipMonth => 'Month';
+
+  @override
   String get periodShareTooltip => 'Share';
 
   @override
@@ -10989,15 +10998,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get periodNextTooltip => 'Next';
-
-  @override
-  String get periodSwitchToWeekly => 'Tap to switch to weekly';
-
-  @override
-  String get periodSwitchToMonthly => 'Tap to switch to monthly';
-
-  @override
-  String get periodSwitchToAllTime => 'Tap to switch to all-time';
 
   @override
   String get periodStatDistance => 'Distance';
@@ -13997,6 +13997,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionLogFromPhoto => 'Log from a photo';
 
   @override
+  String get nutritionLogFromPhotoDescription => 'Take a picture of your plate';
+
+  @override
   String get platePhotoTitle => 'Log from a photo';
 
   @override
@@ -14492,6 +14495,10 @@ class AppLocalizationsEn extends AppLocalizations {
   String get nutritionSaveAsMeal => 'Save as meal';
 
   @override
+  String get nutritionSaveAsMealDescription =>
+      'Log this day\'s food again in one tap';
+
+  @override
   String get nutritionSaveAsMealTitle => 'Save as a meal template';
 
   @override
@@ -14562,6 +14569,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get nutritionSaveAsRecipe => 'Save as recipe';
+
+  @override
+  String get nutritionSaveAsRecipeDescription =>
+      'Turn this day\'s food into a dish with servings';
 
   @override
   String get nutritionSaveAsRecipeTitle => 'Save as a recipe';
@@ -14639,9 +14650,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String nutritionDeleteRecipeMessage(String name) {
     return '$name will be removed. Meals already logged from it stay in your diary.';
   }
-
-  @override
-  String get sessionTitle => 'Sessions';
 
   @override
   String get sessionEmpty => 'No session plans yet.';
