@@ -18,7 +18,10 @@
 //     one owner.
 //
 // And the seven map-page rules (issue #1631, conventions § Map pages, decisions
-// § 2989), three of which a scanner can see:
+// § 2989), four of which a scanner can see:
+//   * rule 2: a map page's `AppBar(` is titled with `MapBarTitle`, so its
+//     name is in the bar from the start (decisions § 2997). `MapFirstPage`
+//     itself asserts that no heading above the map is waiting for a scroll;
 //   * rule 3: no labelled button (`FilledButton`, `OutlinedButton`,
 //     `TextButton`, `ElevatedButton`, a chip, an extended FAB) in a
 //     `MapFirstPage` / `MapBrowsePage`'s `controls`, `footer` or `overlays`,
@@ -44,6 +47,11 @@ const _handPlaced = <String, int>{
 /// May only shrink.
 const _labelledOverMap = <String, int>{
   'lib/screens/route_builder_screen.dart': 1,
+};
+
+/// Map pages whose app bar holds something other than the page's name.
+const _barWithoutTitle = <String, String>{
+  'lib/screens/route_builder_screen.dart': 'the place search field',
 };
 
 /// System-inset reads left in a file that builds the template (rule 1),
@@ -329,6 +337,20 @@ void main() {
         unseatedIn('Padding(padding: MapControlSeat.end, '
             'child: MapRoundButton(a))'),
         0);
+  });
+
+  test('rule 2: a map page is named in its app bar', () {
+    final missing = <String>[];
+    final stale = {..._barWithoutTitle.keys};
+    for (final MapEntry(key: path, value: s) in _screens().entries) {
+      if (!RegExp(r'\bMapFirstPage\(').hasMatch(s)) continue;
+      if (s.contains('MapBarTitle(')) continue;
+      if (!stale.remove(path)) missing.add(path);
+    }
+    expect(missing, isEmpty,
+        reason: 'title the AppBar with MapBarTitle: a map never scrolls a '
+            'heading away');
+    expect(stale, isEmpty, reason: 'drop the exemption');
   });
 
   test('the counter sees each placement it is meant to', () {

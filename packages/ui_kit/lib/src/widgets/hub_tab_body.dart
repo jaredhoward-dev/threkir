@@ -401,7 +401,9 @@ class HubTabBody extends StatefulWidget {
   /// For content that does not scroll the page (a map): while this body
   /// shows, the hub collapses its large title into the compact bar, which a
   /// map could never scroll away. At a large text size the title kept a
-  /// sixth of a small phone from the map (decisions § 2610).
+  /// sixth of a small phone from the map (decisions § 2610). Mounted on its
+  /// own, the body has no heading either: the app bar says [title] from the
+  /// start (decisions § 2997).
   final bool collapsesHubTitle;
 
   @override
@@ -988,29 +990,35 @@ class _HubTabBodyState extends State<HubTabBody>
                   actions: selection.actions,
                 )
               : AppBar(
-                  title: PageBarTitle(widget.title),
+                  title: widget.collapsesHubTitle
+                      ? MapBarTitle(widget.title)
+                      : PageBarTitle(widget.title),
                   actions: [
                     if (_hubMenu.isNotEmpty)
                       _menuButton(context, () => widget.menu),
                   ],
                 ),
-          body: PageBody(
-            child: NestedScrollView(
-              headerSliverBuilder: (context, _) => [
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      PageHeader(title: widget.title),
-                      if (selection == null) ?_controlRow(),
-                      ?widget.banner,
+          // A map never scrolls a heading away, so its name is the bar's
+          // title and the map starts right under the bar (map-page rule 2).
+          body: widget.collapsesHubTitle
+              ? _overlaid(selection == null ? _controlRow() : null)
+              : PageBody(
+                  child: NestedScrollView(
+                    headerSliverBuilder: (context, _) => [
+                      SliverToBoxAdapter(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            PageHeader(title: widget.title),
+                            if (selection == null) ?_controlRow(),
+                            ?widget.banner,
+                          ],
+                        ),
+                      ),
                     ],
+                    body: _content(),
                   ),
                 ),
-              ],
-              body: _content(),
-            ),
-          ),
           floatingActionButton:
               selection == null ? widget.primary?.toFab() : null,
         ),

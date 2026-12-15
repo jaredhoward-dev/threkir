@@ -72,6 +72,19 @@ void main() {
         isFalse);
   });
 
+  // decisions § 2997: above the list instead of in it, the heading never
+  // left and the bar stayed an empty row.
+  testWidgets('a heading fixed above the list fails', (tester) async {
+    await tester.pumpWidget(_app(PushedPage(
+      title: 'Gear',
+      body: Column(children: [
+        const PageHeader(title: 'Gear'),
+        Expanded(child: ListView()),
+      ]),
+    )));
+    expect(tester.takeException(), isFlutterError);
+  });
+
   testWidgets('a placeholder titles the bar', (tester) async {
     await tester.pumpWidget(_app(
       const DetailPage.placeholder(title: 'Loading', child: SizedBox()),

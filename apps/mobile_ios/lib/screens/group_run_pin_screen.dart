@@ -7,7 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart' show Position;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show MapFirstPage, MapRoundButton, ReaderPlaceDot;
+    show MapBarTitle, MapFirstPage, MapRoundButton, ReaderPlaceDot;
 
 import '../geocoding.dart';
 import '../known_place.dart';
@@ -140,7 +140,7 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
     final dark = currentBasemapIsDark(context);
     final pin = _pin;
     return MapFirstPage(
-      appBar: AppBar(title: Text(l10n.groupRunPlaceLabel)),
+      appBar: AppBar(title: MapBarTitle(l10n.groupRunPlaceLabel)),
       map: FlutterMap(
         mapController: _map,
         options: MapOptions(

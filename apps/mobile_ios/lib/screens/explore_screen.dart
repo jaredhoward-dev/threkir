@@ -2255,7 +2255,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 /// Back closes a selected card before it leaves the page, through the hub's
 /// registry rather than a `PopScope` of this body's own: a tab body shares the
 /// shell's route, and a hidden tab's scope would answer Back pressed elsewhere
-/// (issue #1374 NS-2).
+/// (issue #1374 NS-2). Pushed on its own, outside a hub, the route is this
+/// page's and a `PopScope` is the only thing that can hold Back.
 class _CardBack extends StatefulWidget {
   const _CardBack({
     required this.open,
@@ -2301,5 +2302,11 @@ class _CardBackState extends State<_CardBack> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => PopScope(
+        canPop: _hold != null || !widget.open,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _hold == null && widget.open) widget.onClose();
+        },
+        child: widget.child,
+      );
 }

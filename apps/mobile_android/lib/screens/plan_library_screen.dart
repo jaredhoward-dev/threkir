@@ -149,88 +149,94 @@ class _PlanLibraryScreenState extends State<PlanLibraryScreen> {
     final showControls = !_signedOut;
     return PushedPage(
       title: l10n.planLibraryTitle,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          PageHeader(title: l10n.planLibraryTitle),
-          if (showControls) ...[
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: TextField(
-                controller: _searchCtrl,
-                textInputAction: TextInputAction.search,
-                decoration: InputDecoration(
-                  prefixIcon: const Icon(Icons.search),
-                  hintText: l10n.planLibrarySearchHint,
-                  suffixIcon: _query.isEmpty
-                      ? null
-                      : IconButton(
-                          key: const Key('planLibraryClearSearch'),
-                          icon: const Icon(Icons.close),
-                          tooltip: l10n.commonClearSearch,
-                          onPressed: _clearSearch,
-                        ),
+      // The heading scrolls away with the list; the search stays pinned
+      // above it, as in the routine library.
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(child: PageHeader(title: l10n.planLibraryTitle)),
+        ],
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (showControls) ...[
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+                child: TextField(
+                  controller: _searchCtrl,
+                  textInputAction: TextInputAction.search,
+                  decoration: InputDecoration(
+                    prefixIcon: const Icon(Icons.search),
+                    hintText: l10n.planLibrarySearchHint,
+                    suffixIcon: _query.isEmpty
+                        ? null
+                        : IconButton(
+                            key: const Key('planLibraryClearSearch'),
+                            icon: const Icon(Icons.close),
+                            tooltip: l10n.commonClearSearch,
+                            onPressed: _clearSearch,
+                          ),
+                  ),
+                  onChanged: _onSearch,
                 ),
-                onChanged: _onSearch,
               ),
-            ),
-            SizedBox(
-              height: ProgressBar.height,
-              child: _loading && _loaded
-                  ? const ProgressBar(value: null)
-                  : null,
-            ),
-          ],
-          Expanded(
-            child: _loading && !_loaded
-                ? ListSkeleton(label: l10n.commonLoading, hasLeading: false)
-                : _signedOut
-                    ? SignInRequiredState(onSignedIn: _load)
-                    : _error
-                    ? AppErrorState(message: l10n.planLibraryLoadError, onRetry: _load)
-                    : _plans.isEmpty
-                        ? RefreshIndicator(
-                            onRefresh: _load,
-                            child: EmptyState(
-                              icon: _query.trim().isEmpty
-                                  ? Icons.public
-                                  : Icons.search_off,
-                              title: _query.trim().isEmpty
-                                  ? l10n.planLibraryEmpty
-                                  : l10n.planLibraryEmptySearch(_query.trim()),
-                            ),
-                          )
-                        : RefreshIndicator(
-                            onRefresh: _load,
-                            child: ListView.separated(
-                              padding: const EdgeInsets.all(16),
-                              // The subheading scrolls with the cards: pinned
-                              // above the search, it left the list no room at
-                              // 320 dp and 2x (issue #1374).
-                              itemCount: _plans.length + 1,
-                              separatorBuilder: (_, __) => const SizedBox(height: 8),
-                              itemBuilder: (_, i) => i == 0
-                                  ? Text(
-                                      l10n.planLibrarySubheading,
-                                      style: theme.textTheme.bodyMedium?.copyWith(
-                                          color: theme.colorScheme.onSurfaceVariant),
-                                    )
-                                  : _LibraryCard(
-                                      entry: _plans[i - 1],
-                                      onTap: () => Navigator.of(context).push(
-                                        MaterialPageRoute<void>(
-                                          settings: ScreenName.planLibraryPreview.settings,
-                                          builder: (_) => PlanLibraryPreviewScreen(
-                                            training: widget.training,
-                                            entry: _plans[i - 1],
+              SizedBox(
+                height: ProgressBar.height,
+                child: _loading && _loaded
+                    ? const ProgressBar(value: null)
+                    : null,
+              ),
+            ],
+            Expanded(
+              child: _loading && !_loaded
+                  ? ListSkeleton(label: l10n.commonLoading, hasLeading: false)
+                  : _signedOut
+                      ? SignInRequiredState(onSignedIn: _load)
+                      : _error
+                      ? AppErrorState(message: l10n.planLibraryLoadError, onRetry: _load)
+                      : _plans.isEmpty
+                          ? RefreshIndicator(
+                              onRefresh: _load,
+                              child: EmptyState(
+                                icon: _query.trim().isEmpty
+                                    ? Icons.public
+                                    : Icons.search_off,
+                                title: _query.trim().isEmpty
+                                    ? l10n.planLibraryEmpty
+                                    : l10n.planLibraryEmptySearch(_query.trim()),
+                              ),
+                            )
+                          : RefreshIndicator(
+                              onRefresh: _load,
+                              child: ListView.separated(
+                                padding: const EdgeInsets.all(16),
+                                // The subheading scrolls with the cards: pinned
+                                // above the search, it left the list no room at
+                                // 320 dp and 2x (issue #1374).
+                                itemCount: _plans.length + 1,
+                                separatorBuilder: (_, __) => const SizedBox(height: 8),
+                                itemBuilder: (_, i) => i == 0
+                                    ? Text(
+                                        l10n.planLibrarySubheading,
+                                        style: theme.textTheme.bodyMedium?.copyWith(
+                                            color: theme.colorScheme.onSurfaceVariant),
+                                      )
+                                    : _LibraryCard(
+                                        entry: _plans[i - 1],
+                                        onTap: () => Navigator.of(context).push(
+                                          MaterialPageRoute<void>(
+                                            settings: ScreenName.planLibraryPreview.settings,
+                                            builder: (_) => PlanLibraryPreviewScreen(
+                                              training: widget.training,
+                                              entry: _plans[i - 1],
+                                            ),
                                           ),
                                         ),
                                       ),
-                                    ),
+                              ),
                             ),
-                          ),
-          ),
-        ],
+            ),
+          ],
+        ),
       ),
     );
   }

@@ -640,6 +640,38 @@ void main() {
     });
   });
 
+  // decisions § 2997: pushed, Explore kept an empty bar over a large title
+  // that no scroll could take away.
+  testWidgets('on its own a map body is named in the bar, the map right '
+      'under it', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: HubTabBody(
+        title: 'Explore',
+        collapsesHubTitle: true,
+        body: MapFirstPage(map: SizedBox.expand(key: Key('map'))),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(PageHeader), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(AppBar), matching: find.text('Explore')),
+        findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('map'))).top,
+        tester.getRect(find.byType(AppBar)).bottom);
+  });
+
+  testWidgets('a map under a heading that waits for a scroll fails',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: HubTabBody(
+        title: 'Explore',
+        body: MapFirstPage(map: SizedBox.expand()),
+      ),
+    ));
+    expect(tester.takeException(), isAssertionError);
+  });
+
   testWidgets('a map body asks for the hub\'s compact bar only while it is '
       'the view showing', (tester) async {
     final store = HubPrimaryActions();

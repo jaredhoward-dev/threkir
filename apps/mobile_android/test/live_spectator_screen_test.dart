@@ -1,10 +1,9 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show PageHeading, SkeletonBlock;
+import 'package:ui_kit/ui_kit.dart' show MapFirstPage, PageHeading, SkeletonBlock;
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
@@ -142,21 +141,19 @@ void main() {
   // it's the cheapest smoke test — confirms the screen mounts at all,
   // routes the constructor args, and wires the AppBar.
   group('LiveSpectatorScreen — initial render', () {
-    realtimeWidgetTest('names the page in a heading over the map', (
+    realtimeWidgetTest('names the page once, in the bar, with the map right '
+        'under it', (
       tester,
     ) async {
-      // The heading says the title in full; the bar repeats it, hidden while
-      // the heading is in view.
       await _pump(tester);
-      expect(
-          find.descendant(
-              of: find.byType(PageHeading),
-              matching: find.text('Live tracking')),
-          findsOneWidget);
+      expect(find.byType(PageHeading), findsNothing);
+      expect(find.text('Live tracking'), findsOneWidget);
       expect(
           find.descendant(
               of: find.byType(AppBar), matching: find.text('Live tracking')),
           findsOneWidget);
+      expect(tester.widget<MapFirstPage>(find.byType(MapFirstPage)).header,
+          isNull);
     });
 
     realtimeWidgetTest('shows the spinner before _hydrate resolves', (
@@ -888,17 +885,15 @@ void main() {
 
   // The error state is what a spectator opening a link in a dead zone sees
   // first, so it is laid out at the worst case in every locale, title and
-  // all. The finished state shares the caption, so the title check runs
+  // all. The finished state shares the bar, so the title check runs
   // there too.
-  void expectHeadingWhole(WidgetTester tester, Locale locale) {
-    final heading = find.descendant(
-        of: find.byType(PageHeading),
-        matching: find.text(l10nFor(locale).liveSpectatorTitle));
+  void expectTitleInBar(WidgetTester tester, Locale locale) {
+    final title = l10nFor(locale).liveSpectatorTitle;
     expect(
-        tester.renderObject<RenderParagraph>(heading).didExceedMaxLines,
-        isFalse);
-    expect(tester.getRect(heading).right,
-        lessThanOrEqualTo(kWorstCasePhone.width));
+        find.descendant(of: find.byType(AppBar), matching: find.text(title)),
+        findsOneWidget);
+    expect(find.byTooltip(title), findsOneWidget,
+        reason: 'a title the bar cuts is whole in its tooltip');
   }
 
   worstCaseTestWidgets('Live tracking, the error state',
@@ -911,7 +906,7 @@ void main() {
     await tester.pumpAndSettle();
     final l10n = l10nFor(locale);
     expect(find.text(l10n.liveSpectatorConnectError), findsOneWidget);
-    expectHeadingWhole(tester, locale);
+    expectTitleInBar(tester, locale);
     final retry = find.text(l10n.errorStateRetry);
     await tester.ensureVisible(retry);
     await tester.pumpAndSettle();
@@ -929,6 +924,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text(l10nFor(locale).liveSpectatorBadgeFinished),
         findsOneWidget);
-    expectHeadingWhole(tester, locale);
+    expectTitleInBar(tester, locale);
   });
 }

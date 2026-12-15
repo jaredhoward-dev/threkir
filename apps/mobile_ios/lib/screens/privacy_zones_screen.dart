@@ -7,7 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show MapFirstPage, MapRoundButton, ReaderPlaceDot;
+    show MapBarTitle, MapFirstPage, MapRoundButton, ReaderPlaceDot;
 
 import '../auth_error.dart';
 import '../geocoding.dart';
@@ -362,7 +362,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       // as one it sat on the footer and covered Clear all (issue #1374 IK-3).
       child: MapFirstPage(
         appBar: AppBar(
-          title: Text(l10n.privacyZonesTitle),
+          title: MapBarTitle(l10n.privacyZonesTitle),
           actions: [
             if (_saving)
               const Padding(

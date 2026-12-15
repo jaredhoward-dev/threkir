@@ -5,6 +5,7 @@ import 'package:flutter/rendering.dart';
 
 import '../theme/corner_radii.dart';
 import '../theme/spacing.dart';
+import 'pushed_page.dart' show PageTitleScope;
 import 'sheet_scaffold.dart' show systemBottomInset;
 
 /// The draggable sheet of a [MapFirstPage]: a list over the bottom of the
@@ -174,6 +175,21 @@ const double _kControlsRideLimit = 0.6;
 class _MapFirstPageState extends State<MapFirstPage> {
   late final ValueNotifier<double> _extent =
       ValueNotifier(widget.sheet?.initialSize ?? 0);
+
+  @override
+  void initState() {
+    super.initState();
+    assert(() {
+      // After the frame: the page's heading may build after the map.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        assert(
+            !mounted || !PageTitleScope.waitsForScroll(context),
+            'A map never scrolls a page heading away: give the app bar a '
+            'MapBarTitle, or pass HubTabBody(collapsesHubTitle: true).');
+      });
+      return true;
+    }());
+  }
 
   @override
   void didUpdateWidget(MapFirstPage oldWidget) {

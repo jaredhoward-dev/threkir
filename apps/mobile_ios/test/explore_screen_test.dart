@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show ReaderPlaceDot;
+import 'package:ui_kit/ui_kit.dart' show PageHeader, ReaderPlaceDot;
 
 import '../lib/fitness_surface_requests.dart';
 import '../lib/geocoding.dart' show GeocodingFetcher;
@@ -406,6 +406,17 @@ void main() {
     await initializeTestSupabase();
   });
 
+  testWidgets('pushed, the title is in the bar and the map starts under it',
+      (tester) async {
+    await _pump(tester, _Api());
+    expect(find.byType(PageHeader), findsNothing);
+    final bar = find.byType(AppBar);
+    expect(find.descendant(of: bar, matching: find.text('Explore')),
+        findsOneWidget);
+    expect(tester.getRect(find.byType(FlutterMap)).top,
+        tester.getRect(bar).bottom);
+  });
+
   testWidgets('the bar names the layers that are on, the sheet counts what is '
       'in view across them, and the locate, search and Filters buttons are '
       'there', (tester) async {
@@ -473,6 +484,23 @@ void main() {
     await tester.pump();
     expect(find.byKey(const ValueKey('explore-card-a')), findsNothing);
     expect(_count(1), findsOneWidget);
+  });
+
+  testWidgets('pushed on its own, Back closes an open card, then leaves',
+      (tester) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, _count(1), 'a route in view');
+    await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+    await _settle(tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+    final route = ModalRoute.of(tester.element(find.byType(ExploreScreen)))!;
+    expect(route.popDisposition, RoutePopDisposition.doNotPop);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-a')), findsNothing);
+    expect(find.byType(ExploreScreen), findsOneWidget);
+    expect(route.popDisposition, isNot(RoutePopDisposition.doNotPop));
   });
 
   testWidgets("a route card's Run this route, on the shell's Routes tab, lands "

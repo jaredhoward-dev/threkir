@@ -8,7 +8,7 @@ import 'package:geolocator/geolocator.dart'
     show Geolocator, PermissionDeniedException, Position;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show MapFirstPage, MapRoundButton, ReaderPlaceDot;
+    show MapBarTitle, MapFirstPage, MapRoundButton, ReaderPlaceDot;
 
 import '../gate_crossing.dart' show Gate;
 import '../l10n/gen/app_localizations.dart';
@@ -378,11 +378,7 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Tooltip(
-              message: widget.name,
-              child: Text(widget.name,
-                  maxLines: 1, overflow: TextOverflow.ellipsis),
-            ),
+            MapBarTitle(widget.name),
             Text(
               widget.meta,
               key: const Key('park-course-map-meta'),

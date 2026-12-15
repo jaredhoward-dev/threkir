@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
-import 'package:ui_kit/ui_kit.dart' show MapFirstPage, MapRoundButton;
+import 'package:ui_kit/ui_kit.dart' show MapBarTitle, MapFirstPage, MapRoundButton;
 
 import '../course_gates.dart' show CourseGate;
 import '../l10n/gen/app_localizations.dart';
@@ -78,11 +78,7 @@ class _CourseLinesMapScreenState extends State<CourseLinesMapScreen>
     final darkBasemap = currentBasemapIsDark(context);
     return MapFirstPage(
       appBar: AppBar(
-        title: Tooltip(
-          message: widget.title,
-          child:
-              Text(widget.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-        ),
+        title: MapBarTitle(widget.title),
       ),
       // semantics-children: the map's credit line keeps its own node
       map: Semantics(

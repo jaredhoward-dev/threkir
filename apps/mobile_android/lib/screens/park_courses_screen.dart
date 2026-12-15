@@ -27,6 +27,7 @@ import 'package:ui_kit/ui_kit.dart'
         DetailParentChip,
         ListCard,
         ListSkeleton,
+        MapBarTitle,
         MapFirstPage,
         MapFirstSheet,
         MapRoundButton,
@@ -1183,15 +1184,7 @@ class _ParkScreenState extends State<ParkScreen> {
         // The name is the bar's title, whole in its tooltip where the bar
         // cuts it; the region and type open the sheet (issue #1631 rule 2).
         appBar: AppBar(
-          title: Tooltip(
-            message: park.name,
-            child: Text(
-              park.name,
-              key: const Key('park-bar-title'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
+          title: MapBarTitle(park.name, key: const Key('park-bar-title')),
           actions: [
             if (_websiteAction(l10n) case final website?)
               AppMenuButton(

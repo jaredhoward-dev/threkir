@@ -12,6 +12,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppMenuButton,
         AppMotion,
         AppSpace,
+        MapBarTitle,
         MapBrowseSheet,
         MapFirstPage,
         MapFirstSheet;
@@ -366,7 +367,7 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
       },
       child: MapFirstPage(
         appBar: AppBar(
-          title: Text(l10n.exploreYourPlace),
+          title: MapBarTitle(l10n.exploreYourPlace),
           actions: [
             if (source != null)
               AppMenuButton(

@@ -344,6 +344,17 @@ class PageTitleScope extends StatefulWidget {
           ._everClaimed ??
       false;
 
+  /// Whether the page around [context] keeps its bar empty for a heading
+  /// that only a scroll of the body takes away. A map must not be that body.
+  static bool waitsForScroll(BuildContext context) {
+    final state = context
+        .getInheritedWidgetOfExactType<_PageTitleInherited>()
+        ?.state;
+    return state != null &&
+        state._everClaimed &&
+        state.widget.barTitleShown == null;
+  }
+
   @override
   State<PageTitleScope> createState() => _PageTitleScopeState();
 }
@@ -407,6 +418,7 @@ class _PageTitleScopeState extends State<PageTitleScope> {
 
   void _measure() {
     if (widget.barTitleShown != null) return;
+    assert(_headingCanScrollAway());
     final heading = _headingKey.currentContext?.findRenderObject();
     final body = _bodyKey.currentContext?.findRenderObject();
     final bool show;
@@ -425,6 +437,35 @@ class _PageTitleScopeState extends State<PageTitleScope> {
       show = _scrolled;
     }
     _showBarTitle.value = show;
+  }
+
+  /// A heading outside every vertical scroll view of the body never leaves,
+  /// so the bar above it stays an empty row for good (decisions § 2997).
+  bool _headingCanScrollAway() {
+    final heading = _headingKey.currentContext;
+    final body = _bodyKey.currentContext;
+    if (heading == null || body == null) return true;
+    var inBody = false;
+    var scrolls = false;
+    heading.visitAncestorElements((e) {
+      if (identical(e, body)) {
+        inBody = true;
+        return false;
+      }
+      final w = e.widget;
+      if (w is Scrollable && axisDirectionToAxis(w.axisDirection) == Axis.vertical) {
+        scrolls = true;
+      }
+      return true;
+    });
+    if (!inBody || scrolls) return true;
+    throw FlutterError.fromParts([
+      ErrorSummary('A page heading is pinned under an empty app bar.'),
+      ErrorDescription('"${_owner?.widget.text}" is outside every scroll view '
+          'of its page, so it never scrolls away and the bar never shows it.'),
+      ErrorHint('Put the heading in the page\'s scroll (a NestedScrollView '
+          'header over a list), or drop it so the bar shows the title.'),
+    ]);
   }
 
   bool _onScroll(ScrollNotification n) {
@@ -468,6 +509,23 @@ class PageBody extends StatelessWidget {
     final scope = PageTitleScope._of(context);
     return KeyedSubtree(key: scope?._bodyKey, child: child);
   }
+}
+
+/// The app-bar title of a page with no heading in its body because the body
+/// never scrolls (a map): shown from the start on one line, and whole in its
+/// tooltip when the bar cuts it.
+class MapBarTitle extends StatelessWidget {
+  const MapBarTitle(this.text, {super.key});
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) => Tooltip(
+        message: text,
+        // The text already says it; announcing the tooltip would repeat it.
+        excludeFromSemantics: true,
+        child: Text(text, maxLines: 1, overflow: TextOverflow.ellipsis),
+      );
 }
 
 /// The app-bar title of a page inside a [PageTitleScope]: hidden (and silent
