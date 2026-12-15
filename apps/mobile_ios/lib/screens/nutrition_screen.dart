@@ -59,28 +59,40 @@ Future<NutritionTargets?> loadNutritionTargets(
   double exerciseKcal = 0,
 }) async {
   try {
-    final profile = await api.fetchMyProfile();
-    final weightKg = await api.fetchLatestBodyWeightKg();
-    // The settings-bag mirror already follows consent in both directions;
-    // the profile column is the ungated age record, so its fallback takes the
-    // Art 9 term (§ 718 / § 722).
-    final dobIso = settings?.effective<String>(SettingsKeys.dateOfBirth) ??
-        healthUseDob(profile);
-    return computeNutritionTargets(BodyMetricsInput(
-      weightKg: weightKg,
-      heightCm: profile?.heightCm,
-      ageYears: ageFromDob(dobIso, DateTime.now().millisecondsSinceEpoch),
-      sex: profile?.gender,
-      activityLevel:
-          settings?.effective<String>(SettingsKeys.nutritionActivityLevel) ??
-              'moderate',
-      goal: settings?.effective<String>(SettingsKeys.nutritionGoal) ??
-          'maintain',
-      exerciseKcal: exerciseKcal,
-    ));
-  } catch (_) {
+    return await readNutritionTargets(api, settings,
+        exerciseKcal: exerciseKcal);
+  } catch (e) {
+    debugPrint('nutrition targets read failed: $e');
     return null;
   }
+}
+
+/// [loadNutritionTargets] that throws when a read fails, for a caller that
+/// must tell "no body metrics yet" (null) from "could not find out".
+Future<NutritionTargets?> readNutritionTargets(
+  ApiClient api,
+  SettingsService? settings, {
+  double exerciseKcal = 0,
+}) async {
+  final profile = await api.fetchMyProfile();
+  final weightKg = await api.fetchLatestBodyWeightKg();
+  // The settings-bag mirror already follows consent in both directions;
+  // the profile column is the ungated age record, so its fallback takes the
+  // Art 9 term (§ 718 / § 722).
+  final dobIso = settings?.effective<String>(SettingsKeys.dateOfBirth) ??
+      healthUseDob(profile);
+  return computeNutritionTargets(BodyMetricsInput(
+    weightKg: weightKg,
+    heightCm: profile?.heightCm,
+    ageYears: ageFromDob(dobIso, DateTime.now().millisecondsSinceEpoch),
+    sex: profile?.gender,
+    activityLevel:
+        settings?.effective<String>(SettingsKeys.nutritionActivityLevel) ??
+            'moderate',
+    goal: settings?.effective<String>(SettingsKeys.nutritionGoal) ??
+        'maintain',
+    exerciseKcal: exerciseKcal,
+  ));
 }
 
 /// Phase 4 multi-modal Nutrition (decisions §63, multi_modal.md § Nutrition).
@@ -131,6 +143,11 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   bool _isOnline = true;
   NutritionTargets? _targets;
+
+  /// Whether [_targets] is an answer. Until a read lands (and for as long as
+  /// the phone is offline) null means "not known", and asking for body
+  /// metrics the runner may have given already would be wrong.
+  bool _targetsKnown = false;
   int _waterMl = 0;
   double? _weightKg;
 
@@ -342,16 +359,23 @@ class _NutritionScreenState extends State<NutritionScreen>
           windowEnd: trend.end,
         );
         if (widget.store.hasPending) await widget.store.syncWithServer(api);
-        await _hydrateTemplates(api);
-        await _hydrateRecipes(api);
         _weightKg = await api.fetchLatestBodyWeightKg();
         final exercise = await _dayExercise(api, _weightKg);
         _exerciseMinutes = exercise.minutes;
-        _targets = await loadNutritionTargets(
-          api,
-          widget.settingsSync?.service,
-          exerciseKcal: exercise.kcal.toDouble(),
-        );
+        try {
+          _targets = await readNutritionTargets(
+            api,
+            widget.settingsSync?.service,
+            exerciseKcal: exercise.kcal.toDouble(),
+          );
+          _targetsKnown = true;
+        } catch (e) {
+          debugPrint('nutrition_screen: targets read failed: $e');
+        }
+        // The rings are what the page opens on, so the saved meals wait.
+        if (mounted) setState(() {});
+        await _hydrateTemplates(api);
+        await _hydrateRecipes(api);
       }).timeout(_kRefreshTimeout);
       _loadedDay = day;
       _isOnline = true;
@@ -1355,7 +1379,8 @@ class _NutritionScreenState extends State<NutritionScreen>
               ],
             ),
           ],
-          if (_targets == null) ...[
+          if (_targets == null &&
+              (_targetsKnown || widget.api?.userId == null)) ...[
             const SizedBox(height: 12),
             Text(
               l10n.nutritionNoTargets,

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' show FoodLogRow;
+import 'package:core_models/core_models.dart' show FoodLogRow, UserProfileRow;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -348,6 +348,42 @@ void main() {
       await tester.pump();
       expect(find.byTooltip('Log from a photo'), findsNothing);
       expect(find.byTooltip('Log food'), findsOneWidget);
+    } finally {
+      await pumpUntilStoreWritesSettle(tester);
+      f.dir.deleteSync(recursive: true);
+    }
+  });
+
+  testWidgets('a signed-in runner is not asked for body metrics until a read '
+      'says there are none', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    final prefs = Preferences();
+    await prefs.init();
+    registerActivePreferences(prefs);
+    final l10n = lookupAppLocalizations(const Locale('en'));
+    final f = await _store('unknown_');
+    Widget page(ApiClient api) => MaterialApp(
+          key: ValueKey(api),
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: NutritionScreen(api: api, store: f.store),
+        );
+    try {
+      final loading = _SlowFoodApi(hold: true);
+      await tester.pumpWidget(page(loading));
+      await tester.pump();
+      expect(find.text(l10n.nutritionNoTargets), findsNothing,
+          reason: 'still loading');
+      loading.gate.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text(l10n.nutritionNoTargets), findsNothing,
+          reason: 'offline');
+
+      await tester.pumpWidget(page(_NoMetricsApi()));
+      await pumpUntil(tester,
+          () => find.text(l10n.nutritionNoTargets).evaluate().isNotEmpty,
+          describe: 'the prompt, once the read says nothing is set');
     } finally {
       await pumpUntilStoreWritesSettle(tester);
       f.dir.deleteSync(recursive: true);
@@ -1178,6 +1214,27 @@ class _SlowFoodApi extends ApiClient {
     // already treats a mid-refresh failure as "offline, use the cache".
     throw StateError('offline');
   }
+}
+
+/// A signed-in runner who has given no body metrics.
+class _NoMetricsApi extends ApiClient {
+  @override
+  String? get userId => 'u1';
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => true;
+
+  @override
+  Future<List<FoodLogRow>> fetchFoodLog({
+    required DateTime from,
+    required DateTime to,
+  }) async => const [];
+
+  @override
+  Future<double?> fetchLatestBodyWeightKg() async => null;
+
+  @override
+  Future<UserProfileRow?> fetchMyProfile() async => null;
 }
 
 /// A signed-in runner without health-data consent (decisions § 2514).
