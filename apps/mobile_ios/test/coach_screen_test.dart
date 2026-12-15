@@ -690,6 +690,22 @@ void main() {
     await _drain(tester);
   });
 
+  testWidgets('a question that did not go is back in the box', (tester) async {
+    await _pump(tester, api: _ThreadApi());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(_composer, 'How should I taper?');
+    await tester.pump();
+    // No session in the harness, so the turn stops before the network.
+    await tester.tap(find.byKey(const ValueKey('message-send')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    expect(tester.widget<TextField>(_composer).controller!.text,
+        'How should I taper?');
+    await tester.pump(const Duration(seconds: 10));
+    await _drain(tester);
+  });
+
   group('CoachScreen — ConversationPage layout (#1374)', () {
     testWidgets('the composer clears a 48 dp navigation bar', (tester) async {
       _phone(tester, navBar: 48);

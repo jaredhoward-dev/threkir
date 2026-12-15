@@ -676,6 +676,7 @@
   "runDiscard": "Descartar",
   "runPauseCaption": "Pausar",
   "runLapCaption": "Vuelta",
+  "runDiscardCaption": "Descartar",
   "runResumeDialogTitle": "¿Reanudar tu carrera?",
   "runResumeDialogBody": "Una carrera de una sesión anterior sigue en curso ({distance}, {duration}). Reanuda la grabación donde la dejaste, finalízala ahora o descártala.",
   "runResumeAction": "Reanudar",

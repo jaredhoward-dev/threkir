@@ -676,6 +676,7 @@
   "runDiscard": "破棄",
   "runPauseCaption": "一時停止",
   "runLapCaption": "ラップ",
+  "runDiscardCaption": "破棄",
   "runResumeDialogTitle": "ランを再開しますか？",
   "runResumeDialogBody": "前回のセッションのランがまだ進行中です（{distance}、{duration}）。中断したところから記録を再開するか、今すぐ終了するか、破棄してください。",
   "runResumeAction": "再開",

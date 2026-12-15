@@ -2425,6 +2425,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runLapCaption => 'ラップ';
 
   @override
+  String get runDiscardCaption => '破棄';
+
+  @override
   String get runResumeDialogTitle => 'ランを再開しますか？';
 
   @override

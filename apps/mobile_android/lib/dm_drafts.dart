@@ -22,6 +22,14 @@ abstract final class DmDrafts {
   /// is gone, and between tests.
   static void clear() => _drafts.clear();
 
+  /// [body], a message that did not go, above anything typed [since]: dropping
+  /// either one loses the runner's words.
+  static String withUnsent(String body, String since) => body.isEmpty
+      ? since
+      : since.trim().isEmpty
+          ? body
+          : '$body\n$since';
+
   /// Stores [text] under [key]; an empty text drops the draft.
   static void write(String key, String text) {
     if (text.isEmpty) {

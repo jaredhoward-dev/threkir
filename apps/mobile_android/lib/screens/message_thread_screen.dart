@@ -821,6 +821,14 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
     try {
       final page = await widget.api.fetchDmThread(_target);
       if (!mounted || writesAtStart != _localWrites) return;
+      // The message being sent can already be stored while its send has not
+      // answered: merged now it would stand beside its own "sending" bubble.
+      final me = widget.api.userId;
+      if (_pending.isNotEmpty &&
+          page.messages.any((m) =>
+              m.senderId == me && !_messages.any((shown) => shown.id == m.id))) {
+        return;
+      }
       setState(() {
         _refreshTick++;
         final fresh = page.messages;
@@ -951,7 +959,8 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
       if (!mounted) {
         // Left mid-send: the text goes back to the draft the thread opens
         // with next time, rather than vanishing with the failure.
-        if (DmDrafts.read(_draftKey).isEmpty) DmDrafts.write(_draftKey, body);
+        DmDrafts.write(_draftKey,
+            DmDrafts.withUnsent(body, DmDrafts.read(_draftKey)));
         return;
       }
       setState(() => _pending.remove(pending));

@@ -535,6 +535,8 @@ class _MessagesScreenState extends State<MessagesScreen>
       debugPrint('messages search failed: ${safeErrorLabel(e)}');
       if (!mounted || seq != _searchSeq) return;
       setState(() {
+        // Another query's results would stand in for this one on Retry.
+        _searchHits = const [];
         _searchFailed = true;
         _searching = false;
       });

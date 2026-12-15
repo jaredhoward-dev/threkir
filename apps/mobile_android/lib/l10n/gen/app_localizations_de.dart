@@ -2567,6 +2567,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runLapCaption => 'Runde';
 
   @override
+  String get runDiscardCaption => 'Verwerfen';
+
+  @override
   String get runResumeDialogTitle => 'Lauf fortsetzen?';
 
   @override

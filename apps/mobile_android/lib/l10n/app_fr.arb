@@ -676,6 +676,7 @@
   "runDiscard": "Abandonner",
   "runPauseCaption": "Pause",
   "runLapCaption": "Tour",
+  "runDiscardCaption": "Abandonner",
   "runResumeDialogTitle": "Reprendre votre course ?",
   "runResumeDialogBody": "Une course d'une session précédente est toujours en cours ({distance}, {duration}). Reprenez l'enregistrement là où vous vous êtes arrêté, terminez-la maintenant ou supprimez-la.",
   "runResumeAction": "Reprendre",

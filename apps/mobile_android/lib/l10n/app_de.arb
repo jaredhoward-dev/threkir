@@ -676,6 +676,7 @@
   "runDiscard": "Verwerfen",
   "runPauseCaption": "Pause",
   "runLapCaption": "Runde",
+  "runDiscardCaption": "Verwerfen",
   "runResumeDialogTitle": "Lauf fortsetzen?",
   "runResumeDialogBody": "Ein Lauf aus einer früheren Sitzung läuft noch ({distance}, {duration}). Setze die Aufzeichnung dort fort, wo du aufgehört hast, beende ihn jetzt oder verwirf ihn.",
   "runResumeAction": "Fortsetzen",

@@ -747,7 +747,7 @@ class _CoachScreenState extends State<CoachScreen> {
           Supabase.instance.client.auth.currentSession?.accessToken;
       if (token == null) {
         showTopBanner(context, l10n.coachSignInFirst);
-        _rollback(assistantIdx, userText != null);
+        _rollback(assistantIdx, mode, userText);
         return;
       }
       final payloadMessages = _messages
@@ -851,7 +851,7 @@ class _CoachScreenState extends State<CoachScreen> {
             );
           }
         }
-        _rollback(assistantIdx, userText != null);
+        _rollback(assistantIdx, mode, userText);
         return;
       }
       if (mounted) setState(() => _usedToday++);
@@ -871,7 +871,7 @@ class _CoachScreenState extends State<CoachScreen> {
               _retryTurn(mode: mode, userText: userText, anchorId: anchorId),
         );
       }
-      _rollback(assistantIdx, userText != null);
+      _rollback(assistantIdx, mode, userText);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -891,11 +891,27 @@ class _CoachScreenState extends State<CoachScreen> {
   /// arguments reproduces the original request for all three modes.
   void _retryTurn({required String mode, String? userText, String? anchorId}) {
     if (_busy) return;
+    // [_rollback] put the question back in the box; what was typed after it
+    // stays there.
+    if (mode == 'send' && userText != null) {
+      final box = _draftCtrl.text;
+      if (box.trim() == userText) {
+        _draftCtrl.clear();
+      } else if (box.startsWith('$userText\n')) {
+        _draftCtrl.text = box.substring(userText.length + 1);
+      }
+    }
     _runTurn(mode: mode, userText: userText, anchorId: anchorId);
   }
 
-  void _rollback(int assistantIdx, bool hadUser) {
-    final cut = hadUser ? assistantIdx - 1 : assistantIdx;
+  /// Withdraws a turn that failed. A question just asked goes back in the
+  /// box, as a message that did not go does in the other chats.
+  void _rollback(int assistantIdx, String mode, String? userText) {
+    if (!mounted) return;
+    if (mode == 'send' && userText != null) {
+      restoreUnsentText(_draftCtrl, userText);
+    }
+    final cut = userText != null ? assistantIdx - 1 : assistantIdx;
     if (cut < 0) return;
     setState(() => _messages = _messages.sublist(0, cut));
   }

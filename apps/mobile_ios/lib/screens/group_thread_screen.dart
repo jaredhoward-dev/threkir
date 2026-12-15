@@ -374,6 +374,14 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       ]);
       final page = results.first as DmThreadPage;
       if (!mounted || writesAtStart != _localWrites) return;
+      // The message being sent can already be stored while its send has not
+      // answered: merged now it would stand beside its own "sending" bubble.
+      final me = widget.api.userId;
+      if (_pending.isNotEmpty &&
+          page.messages.any((m) =>
+              m.senderId == me && !_messages.any((shown) => shown.id == m.id))) {
+        return;
+      }
       setState(() {
         final fresh = _membership == _Membership.outside
             ? _ownOnly(page.messages)
@@ -626,7 +634,8 @@ class _GroupThreadScreenState extends State<GroupThreadScreen>
       if (!mounted) {
         // Left mid-send: the text goes back to the draft the group opens with
         // next time.
-        if (DmDrafts.read(_draftKey).isEmpty) DmDrafts.write(_draftKey, body);
+        DmDrafts.write(_draftKey,
+            DmDrafts.withUnsent(body, DmDrafts.read(_draftKey)));
         return;
       }
       setState(() => _pending.remove(pending));

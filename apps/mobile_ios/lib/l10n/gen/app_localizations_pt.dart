@@ -2568,6 +2568,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runLapCaption => 'Volta';
 
   @override
+  String get runDiscardCaption => 'Descartar';
+
+  @override
   String get runResumeDialogTitle => 'Retomar a sua corrida?';
 
   @override
@@ -28580,6 +28583,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runLapCaption => 'Volta';
+
+  @override
+  String get runDiscardCaption => 'Descartar';
 
   @override
   String get runResumeDialogTitle => 'Retomar sua corrida?';

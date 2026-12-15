@@ -36,20 +36,19 @@ class SurfacePeerStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (peers.length < 2) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.symmetric(
           horizontal: AppInsets.gutter, vertical: AppSpace.sm),
-      child: peers.length < 2
-          ? const SizedBox.shrink()
-          : ViewSwitch<int>(
-              label: label,
-              options: [
-                for (final (i, peer) in peers.indexed)
-                  ChoiceChipOption(value: i, label: peer.label),
-              ],
-              selected: peers.indexWhere((p) => p.isCurrent),
-              onChanged: (i) => peers[i].onTap?.call(),
-            ),
+      child: ViewSwitch<int>(
+        label: label,
+        options: [
+          for (final (i, peer) in peers.indexed)
+            ChoiceChipOption(value: i, label: peer.label),
+        ],
+        selected: peers.indexWhere((p) => p.isCurrent),
+        onChanged: (i) => peers[i].onTap?.call(),
+      ),
     );
   }
 }

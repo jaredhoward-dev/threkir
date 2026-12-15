@@ -4205,6 +4205,12 @@ abstract class AppLocalizations {
   /// **'Lap'**
   String get runLapCaption;
 
+  /// Short caption under the Discard button while a recording is paused
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get runDiscardCaption;
+
   /// Title of the cold-start prompt when a process-killed in-progress run is recovered
   ///
   /// In en, this message translates to:

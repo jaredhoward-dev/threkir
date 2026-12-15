@@ -2571,6 +2571,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runLapCaption => 'Tour';
 
   @override
+  String get runDiscardCaption => 'Abandonner';
+
+  @override
   String get runResumeDialogTitle => 'Reprendre votre course ?';
 
   @override

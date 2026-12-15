@@ -2531,6 +2531,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runLapCaption => 'Lap';
 
   @override
+  String get runDiscardCaption => 'Discard';
+
+  @override
   String get runResumeDialogTitle => 'Resume your run?';
 
   @override

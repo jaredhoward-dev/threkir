@@ -7432,7 +7432,7 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
                   ? _RunControl(
                       label: l10n.runDiscardA11yLabel,
                       hint: l10n.runDiscardA11yHint,
-                      caption: l10n.runDiscard,
+                      caption: l10n.runDiscardCaption,
                       icon: Icons.delete_outline,
                       fill: theme.colorScheme.surfaceContainerHighest,
                       foreground: theme.colorScheme.onSurfaceVariant,

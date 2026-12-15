@@ -793,6 +793,60 @@ void main() {
       expect(find.text('Unmute'), findsOneWidget);
     });
 
+    testWidgets('leaving mid-send keeps a failed message and what was typed '
+        'after it', (tester) async {
+      final api = _FakeApi()
+        ..messages = [_msg('m1')]
+        ..sendGate = Completer<void>();
+      await _pumpThread(tester, api);
+      final field = find.byKey(const ValueKey('message-composer'));
+      await tester.enterText(field, 'see you at 6');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('message-send')));
+      await tester.pump();
+      await tester.enterText(field, 'by the gate');
+      await tester.pumpWidget(const SizedBox());
+      api.sendGate!.completeError(StateError('down'));
+      await tester.pump();
+
+      await _pumpThread(tester, api);
+      expect(tester.widget<TextField>(field).controller!.text,
+          'see you at 6\nby the gate');
+    });
+
+    testWidgets('a poll that already holds the message being sent does not '
+        'show it twice', (tester) async {
+      const poll = Duration(seconds: 10);
+      final api = _FakeApi()
+        ..messages = [_msg('m1')]
+        ..sendGate = Completer<void>();
+      await tester.pumpWidget(_app(GroupThreadScreen(
+        api: api,
+        conversationId: _group,
+        title: 'Tuesday tempo',
+        pollInterval: poll,
+      )));
+      final field = find.byKey(const ValueKey('message-composer'));
+      await pumpUntil(tester, () => _shows(field), describe: 'the composer');
+      await tester.enterText(field, 'see you at 6');
+      await tester.pump();
+      await tester.tap(find.byKey(const ValueKey('message-send')));
+      await tester.pump();
+      // Stored on the server, its answer still on the way.
+      api.messages = [
+        _msg('m1'),
+        _msg('sent-1', from: _me, minute: 59, body: 'see you at 6'),
+      ];
+      await tester.pump(poll);
+      await tester.pump();
+      expect(find.text('see you at 6'), findsOneWidget);
+
+      api.sendGate!.complete();
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('see you at 6'), findsOneWidget);
+    });
+
     testWidgets('a message shows as sending at once, and a failed one comes '
         'back above what was typed since', (tester) async {
       final api = _FakeApi()

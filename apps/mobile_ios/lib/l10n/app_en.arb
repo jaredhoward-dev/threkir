@@ -3257,6 +3257,10 @@
   "@runLapCaption": {
     "description": "Short caption under the Lap button while recording"
   },
+  "runDiscardCaption": "Discard",
+  "@runDiscardCaption": {
+    "description": "Short caption under the Discard button while a recording is paused"
+  },
   "runResumeDialogTitle": "Resume your run?",
   "@runResumeDialogTitle": {
     "description": "Title of the cold-start prompt when a process-killed in-progress run is recovered"

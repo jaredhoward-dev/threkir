@@ -102,6 +102,21 @@ class _SignedInApi extends _FakeApi {
       const [];
 }
 
+class _CountingApi extends _SignedInApi {
+  int reads = 0;
+
+  @override
+  Future<cm.KeysetPage<cm.Route>> getRoutes({
+    int limit = 200,
+    List<Object?>? after,
+    bool starredOnly = false,
+  }) {
+    reads++;
+    return super
+        .getRoutes(limit: limit, after: after, starredOnly: starredOnly);
+  }
+}
+
 List<cm.Route> _makeRoutes(int count) {
   return [
     for (int i = 0; i < count; i++)
@@ -1067,6 +1082,22 @@ void main() {
           findsOneWidget);
       expect(find.byTooltip('Import'), findsNothing,
           reason: 'Import is behind the ⋮');
+    });
+
+    testWidgets('pulling down on an empty library syncs it', (tester) async {
+      usePhone(tester);
+      final api = _CountingApi();
+      await _pump(tester, prefs: await _makePrefs(), api: api);
+      await pumpUntil(
+          tester, () => find.text('No routes yet').evaluate().isNotEmpty,
+          describe: 'the first sync settles');
+      final before = api.reads;
+      await tester.fling(find.text('No routes yet'), const Offset(0, 400), 1000);
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(api.reads, before + 1);
+      await tester.pumpAndSettle();
     });
 
     // Import is taken now and then, so it is behind the ⋮ as on Runs and

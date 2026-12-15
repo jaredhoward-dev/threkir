@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LengthLimitingTextInputFormatter;
 import 'package:ui_kit/ui_kit.dart' show AppRadius, AppSpace;
 
+import '../dm_drafts.dart';
 import '../l10n/gen/app_localizations.dart';
 
 /// Where a conversation is typed: the direct and group threads and the Coach
@@ -165,12 +166,10 @@ class ChatComposer extends StatelessWidget {
   }
 }
 
-/// Puts a message that did not go back in the box, above anything typed since:
-/// dropping either one loses the runner's words.
+/// Puts a message that did not go back in the box ([DmDrafts.withUnsent]).
 void restoreUnsentText(TextEditingController controller, String body) {
   if (body.isEmpty) return;
-  final since = controller.text;
-  final text = since.trim().isEmpty ? body : '$body\n$since';
+  final text = DmDrafts.withUnsent(body, controller.text);
   controller.value = TextEditingValue(
     text: text,
     selection: TextSelection.collapsed(offset: text.length),
