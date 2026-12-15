@@ -886,6 +886,26 @@ void main() {
           'typed meanwhile');
     });
 
+    testWidgets('a failed send comes back above what was typed since',
+        (tester) async {
+      final api = _FakeApi()..sendGate = Completer<DirectMessageRow>();
+      await _pumpThread(tester, api);
+      await _type(tester, 'see you at 6');
+      await tester.tap(find.byKey(const ValueKey('message-send')));
+      await tester.pump();
+      await _type(tester, 'by the gate');
+      api.sendGate!.completeError(StateError('down'));
+      await pumpUntil(tester, () => _sendButton(tester).onPressed != null,
+          describe: 'the send to settle');
+      expect(
+          tester
+              .widget<TextField>(find.byKey(const ValueKey('message-composer')))
+              .controller!
+              .text,
+          'see you at 6\nby the gate');
+      await _drainBanner(tester);
+    });
+
     testWidgets('a refused send is withdrawn, the text comes back, and the '
         'follow/block reason is shown', (tester) async {
       final semantics = tester.ensureSemantics();
@@ -2918,7 +2938,7 @@ void main() {
       });
       expect(match?.style?.fontWeight, FontWeight.w700);
 
-      await tester.tap(find.byKey(const ValueKey('inbox-search-clear')));
+      await tester.tap(find.byTooltip(l10n.commonClearSearch));
       await tester.pump();
       expect(find.byKey(const ValueKey('dm-thread-p-1')), findsOneWidget);
     });
@@ -2974,6 +2994,13 @@ void main() {
       await tester.pump(kMessagesSearchDebounce);
       await tester.pump();
       expect(find.byKey(const ValueKey('inbox-search-error')), findsOneWidget);
+
+      api.searchErrors.remove('oops');
+      await tester.tap(find.text('Retry'));
+      await tester.pump(kMessagesSearchDebounce);
+      await tester.pump();
+      expect(find.byKey(const ValueKey('inbox-search-error')), findsNothing);
+      expect(find.byKey(const ValueKey('inbox-search-empty')), findsOneWidget);
     });
 
     testWidgets('a hit opens its conversation', (tester) async {

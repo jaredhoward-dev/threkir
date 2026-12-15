@@ -500,7 +500,9 @@ class _MessagesScreenState extends State<MessagesScreen>
 
   void _onSearchChanged(String text) {
     _searchTimer?.cancel();
-    final q = normalizeDmSearchQuery(text);
+    // Longer than the server takes is searched by its start, not ignored.
+    final q = normalizeDmSearchQuery(
+        String.fromCharCodes(text.trim().runes.take(kDmSearchMaxChars)));
     final seq = ++_searchSeq;
     if (q == null) {
       setState(() {
@@ -547,6 +549,14 @@ class _MessagesScreenState extends State<MessagesScreen>
     _searchHits = const [];
     _searching = false;
     _searchFailed = false;
+  }
+
+  /// The photo the conversation's inbox row shows; a hit carries none.
+  String? _partnerAvatar(String conversationId) {
+    for (final t in _threads) {
+      if (t.conversationId == conversationId) return t.partnerAvatarUrl;
+    }
+    return null;
   }
 
   /// Opens the conversation a hit belongs to, through its inbox row when the
@@ -800,29 +810,15 @@ class _MessagesScreenState extends State<MessagesScreen>
     return Column(
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(12, 8, 12, 4),
-          child: TextField(
-              key: const ValueKey('inbox-search'),
-              controller: _search,
-              onChanged: _onSearchChanged,
-              maxLength: kDmSearchMaxChars,
-              textInputAction: TextInputAction.search,
-              decoration: InputDecoration(
-                hintText: l10n.messagesSearchPlaceholder,
-                counterText: '',
-                prefixIcon: const Icon(Icons.search),
-                suffixIcon: _search.text.isEmpty
-                    ? null
-                    : IconButton(
-                        key: const ValueKey('inbox-search-clear'),
-                        tooltip: l10n.commonClearSearch,
-                        icon: const Icon(Icons.close),
-                        onPressed: () => setState(_clearSearch),
-                      ),
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
+          padding: const EdgeInsets.fromLTRB(
+              AppInsets.gutter, AppSpace.sm, AppInsets.gutter, AppSpace.xs),
+          child: AppSearchField(
+            key: const ValueKey('inbox-search'),
+            controller: _search,
+            hint: l10n.messagesSearchPlaceholder,
+            clearTooltip: l10n.commonClearSearch,
+            onChanged: _onSearchChanged,
+          ),
         ),
         Expanded(
           child: _searchQuery != null ? _searchBody(l10n) : _listBody(l10n),
@@ -833,20 +829,21 @@ class _MessagesScreenState extends State<MessagesScreen>
 
   Widget _searchBody(AppLocalizations l10n) {
     final theme = Theme.of(context);
-    final muted = theme.textTheme.bodyMedium
-        ?.copyWith(color: theme.colorScheme.onSurfaceVariant);
-    Widget note(String key, String text) => Padding(
-          key: ValueKey(key),
-          padding: const EdgeInsets.all(16),
-          child: Text(text, style: muted),
-        );
     if (_searchFailed) {
-      return note('inbox-search-error', l10n.messagesSearchFailed);
+      return AppErrorState(
+        key: const ValueKey('inbox-search-error'),
+        message: l10n.messagesSearchFailed,
+        onRetry: () => _onSearchChanged(_search.text),
+      );
     }
     if (_searchHits.isEmpty) {
       return _searching
           ? ListSkeleton(label: l10n.commonLoading, rows: 3)
-          : note('inbox-search-empty', l10n.messagesSearchEmpty);
+          : EmptyState(
+              key: const ValueKey('inbox-search-empty'),
+              icon: Icons.search_off,
+              title: l10n.messagesSearchEmpty,
+            );
     }
     final tag = localeToTag(Localizations.localeOf(context));
     final query = _searchQuery ?? '';
@@ -871,6 +868,14 @@ class _MessagesScreenState extends State<MessagesScreen>
                 : hit.partnerName ?? l10n.profileRunnerFallback;
         return ListTile(
           key: ValueKey('inbox-search-hit-${hit.id}'),
+          leading: hit.isGroup
+              ? const _GroupAvatar()
+              : IdentityAvatar(
+                  seed: hit.partnerId ?? hit.deletedPartnerKey ?? hit.id,
+                  name: hit.partnerName,
+                  imageUrl: _partnerAvatar(hit.conversationId),
+                  size: 40,
+                ),
           title: Text(name, maxLines: 1, overflow: TextOverflow.ellipsis),
           subtitle: Text.rich(
             TextSpan(children: [

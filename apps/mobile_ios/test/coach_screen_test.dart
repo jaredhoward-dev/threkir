@@ -5,8 +5,10 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show ListSkeleton, PageHeader;
+import 'package:ui_kit/ui_kit.dart' show ListSkeleton, PageHeader, ThreadTitle;
 import '../lib/ai_disclosure.dart';
+import '../lib/widgets/ai_tag.dart' show CoachAvatar;
+import '../lib/widgets/chat_composer.dart';
 import '../lib/ai_disclosure_memo.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
@@ -659,6 +661,33 @@ void main() {
       );
       await _drain(tester);
     });
+  });
+
+  testWidgets("the runner's words, the title and the ratings match the other "
+      'chats (decisions § 3002)', (tester) async {
+    await _pump(tester, api: _ThreadApi());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+
+    expect(
+        find.descendant(
+            of: find.byType(ThreadTitle), matching: find.byType(CoachAvatar)),
+        findsOneWidget);
+    expect(find.byType(ChatComposer), findsOneWidget);
+
+    final scheme = Theme.of(tester.element(find.byType(CoachScreen))).colorScheme;
+    final own = tester.widget<Container>(find
+        .ancestor(
+            of: find.text('And tomorrow?'), matching: find.byType(Container))
+        .first);
+    expect((own.decoration! as BoxDecoration).color, scheme.primary);
+
+    // Nothing rated yet: every thumb is an outline, so a chosen one differs
+    // by shape as well as colour.
+    expect(find.byIcon(Icons.thumb_up_outlined), findsNWidgets(2));
+    expect(find.byIcon(Icons.thumb_up), findsNothing);
+    expect(find.byIcon(Icons.thumb_down_outlined), findsNWidgets(2));
+    await _drain(tester);
   });
 
   group('CoachScreen — ConversationPage layout (#1374)', () {

@@ -5,8 +5,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint;
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart'
-    show LengthLimitingTextInputFormatter, PlatformException;
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:image_picker/image_picker.dart';
 import 'package:permission_handler/permission_handler.dart' show openAppSettings;
 import 'package:ui_kit/ui_kit.dart';
@@ -28,6 +27,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../undo_queue.dart';
 import '../widgets/coach_share_card.dart';
+import '../widgets/chat_composer.dart';
 import '../widgets/dm_bubble.dart';
 import '../widgets/dm_photo.dart';
 import '../widgets/dm_reaction_chips.dart';
@@ -153,13 +153,6 @@ class MessageThreadScreen extends StatefulWidget {
   State<MessageThreadScreen> createState() => _MessageThreadScreenState();
 }
 
-class _PendingMessage {
-  _PendingMessage(this.localId, this.body, this.createdAt);
-  final String localId;
-  final String body;
-  final DateTime createdAt;
-}
-
 class _MessageThreadScreenState extends State<MessageThreadScreen>
     with WidgetsBindingObserver {
   final _composer = TextEditingController();
@@ -179,7 +172,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
   int _window = 0;
   int _refreshTick = 0;
 
-  final List<_PendingMessage> _pending = [];
+  final List<PendingChatMessage> _pending = [];
   bool _sending = false;
   int _pendingSeq = 0;
 
@@ -931,7 +924,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
       return;
     }
     final l10n = AppLocalizations.of(context);
-    final pending = _PendingMessage('pending-${_pendingSeq++}',
+    final pending = PendingChatMessage('pending-${_pendingSeq++}',
         body.isEmpty ? l10n.messagesPhotoPreview : body, DateTime.now());
     setState(() {
       _sending = true;
@@ -962,12 +955,7 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
         return;
       }
       setState(() => _pending.remove(pending));
-      if (_composer.text.isEmpty) {
-        _composer.value = TextEditingValue(
-          text: body,
-          selection: TextSelection.collapsed(offset: body.length),
-        );
-      }
+      restoreUnsentText(_composer, body);
       showTopBanner(
         context,
         photo != null
@@ -1405,90 +1393,16 @@ class _MessageThreadScreenState extends State<MessageThreadScreen>
     );
   }
 
-  Widget _composerBar(AppLocalizations l10n) {
-    final theme = Theme.of(context);
-    final photo = _photoDraft;
-    final canSend = !_sending &&
-        !_preparingPhoto &&
-        (_composer.text.trim().isNotEmpty || photo != null);
-    return Container(
-      decoration: BoxDecoration(
-        border: Border(top: BorderSide(color: theme.dividerColor)),
-      ),
-      padding: const EdgeInsets.fromLTRB(12, 8, 8, 8),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (photo != null) ...[
-            Row(
-              key: const ValueKey('dm-photo-draft'),
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  child: Image.memory(
-                    photo,
-                    height: 96,
-                    fit: BoxFit.cover,
-                    semanticLabel: l10n.messagesPhotoDraftAlt,
-                  ),
-                ),
-                IconButton(
-                  key: const ValueKey('dm-photo-remove'),
-                  tooltip: l10n.messagesPhotoRemove,
-                  icon: const Icon(Icons.close),
-                  onPressed: _sending
-                      ? null
-                      : () => setState(() => _photoDraft = null),
-                ),
-              ],
-            ),
-            const SizedBox(height: 8),
-          ],
-          _composerRow(l10n, canSend),
-        ],
-      ),
-    );
-  }
-
-  Widget _composerRow(AppLocalizations l10n, bool canSend) => Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          if (_photosEnabled) ...[
-            IconButton(
-              key: const ValueKey('dm-attach-photo'),
-              tooltip: l10n.messagesPhotoAttach,
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              onPressed: _sending || _preparingPhoto ? null : _pickPhoto,
-            ),
-            const SizedBox(width: 4),
-          ],
-          Expanded(
-            child: TextField(
-              key: const ValueKey('message-composer'),
-              controller: _composer,
-              minLines: 1,
-              maxLines: 5,
-              textCapitalization: TextCapitalization.sentences,
-              inputFormatters: [
-                LengthLimitingTextInputFormatter(kDirectMessageMaxLength),
-              ],
-              decoration: InputDecoration(
-                hintText: l10n.messagesComposerHint,
-                border: const OutlineInputBorder(),
-                isDense: true,
-              ),
-            ),
-          ),
-          const SizedBox(width: 8),
-          IconButton.filled(
-            key: const ValueKey('message-send'),
-            tooltip: l10n.messagesSend,
-            icon: const Icon(Icons.send),
-            onPressed: canSend ? _send : null,
-          ),
-        ],
+  Widget _composerBar(AppLocalizations l10n) => ChatComposer(
+        controller: _composer,
+        hint: l10n.messagesComposerHint,
+        maxLength: kDirectMessageMaxLength,
+        busy: _sending,
+        attachEnabled: !_preparingPhoto,
+        photo: _photoDraft,
+        onAttachPhoto: _photosEnabled ? _pickPhoto : null,
+        onRemovePhoto: () => setState(() => _photoDraft = null),
+        onSend: _send,
       );
 }
 

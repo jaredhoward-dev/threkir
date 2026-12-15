@@ -11,6 +11,7 @@ import 'package:ui_kit/ui_kit.dart' show AppMenuButton;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/group_create_screen.dart';
 import '../lib/screens/group_thread_screen.dart';
+import '../lib/widgets/dm_bubble.dart';
 import '../lib/screens/messages_screen.dart';
 import '../lib/widgets/group_members_sheet.dart';
 import 'editor_layout.dart';
@@ -776,17 +777,49 @@ void main() {
       expect(find.byKey(const ValueKey('message-composer')), findsNothing);
     });
 
-    testWidgets('mute runs at once and the button says which way it goes',
+    testWidgets('mute is in the menu, runs at once and then offers unmute',
         (tester) async {
       final api = _FakeApi()..messages = [_msg('m1')];
       await _pumpThread(tester, api);
+      await tester.tap(find.byKey(const ValueKey('group-menu')));
+      await tester.pumpAndSettle();
+      expect(find.text('Mute'), findsOneWidget);
       await tester.tap(find.byKey(const ValueKey('group-mute-toggle')));
       await pumpUntil(tester, () => api.calls.contains('mute:true'),
           describe: 'the mute');
+      await _drainBanner(tester);
+      await tester.tap(find.byKey(const ValueKey('group-menu')));
+      await tester.pumpAndSettle();
+      expect(find.text('Unmute'), findsOneWidget);
+    });
+
+    testWidgets('a message shows as sending at once, and a failed one comes '
+        'back above what was typed since', (tester) async {
+      final api = _FakeApi()
+        ..messages = [_msg('m1')]
+        ..sendGate = Completer<void>();
+      await _pumpThread(tester, api);
+      final field = find.byKey(const ValueKey('message-composer'));
+      await tester.enterText(field, 'see you at 6');
       await tester.pump();
-      final mute = tester.widget<IconButton>(
-          find.byKey(const ValueKey('group-mute-toggle')));
-      expect(mute.isSelected, isTrue);
+      await tester.tap(find.byKey(const ValueKey('message-send')));
+      await tester.pump();
+      expect(tester.widget<TextField>(field).controller!.text, isEmpty);
+      expect(
+          find.byWidgetPredicate((w) =>
+              w is DmBubble && w.sending && w.body == 'see you at 6'),
+          findsOneWidget);
+
+      await tester.enterText(field, 'by the gate');
+      api.sendGate!.completeError(StateError('down'));
+      await pumpUntil(
+          tester,
+          () => !tester
+              .widgetList<DmBubble>(find.byType(DmBubble))
+              .any((b) => b.sending),
+          describe: 'the failure');
+      expect(tester.widget<TextField>(field).controller!.text,
+          'see you at 6\nby the gate');
       await _drainBanner(tester);
     });
   });
@@ -1080,7 +1113,6 @@ void main() {
           greaterThan(592 - kThreeButtonNavBar),
           reason: 'the composer pads the nav bar a second time');
       for (final k in const [
-        'group-mute-toggle',
         'group-members-button',
         'group-menu',
       ]) {
@@ -1106,7 +1138,7 @@ void main() {
         final count =
             tester.getRect(find.byKey(const ValueKey('group-member-count')));
         final actions =
-            tester.getRect(find.byKey(const ValueKey('group-mute-toggle')));
+            tester.getRect(find.byKey(const ValueKey('group-members-button')));
         for (final (what, r) in [('the name', name), ('the count', count)]) {
           expect(r.width, greaterThan(0), reason: '$what has no width');
           expect(r.height, greaterThan(0), reason: '$what has no height');
@@ -1130,7 +1162,6 @@ void main() {
             findsOneWidget,
             reason: 'a name the bar shortens is whole on a long press');
         for (final k in const [
-          'group-mute-toggle',
           'group-members-button',
           'group-menu',
         ]) {

@@ -17,7 +17,6 @@ import 'package:flutter_test/flutter_test.dart';
 /// onto `AppSearchField`.
 const _unmigratedSearch = <String, int>{
   'lib/screens/help_screen.dart': 1,
-  'lib/screens/messages_screen.dart': 1,
   'lib/screens/nearby_area_screen.dart': 1,
   'lib/screens/plan_library_screen.dart': 1,
   'lib/screens/privacy_zones_screen.dart': 1,
