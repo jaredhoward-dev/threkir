@@ -655,7 +655,15 @@ class _ClubDetailScreenState extends State<ClubDetailScreen>
           : null,
       children: [
         if (_logoBusy)
-          const LinearProgressIndicator(key: ValueKey('club-logo-busy')),
+          const Padding(
+            key: ValueKey('club-logo-busy'),
+            padding: EdgeInsets.symmetric(vertical: 8),
+            child: SizedBox(
+              width: 20,
+              height: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+          ),
         _clubLinks(context, c),
       ],
       status: _statusFor(theme, l10n, c),
