@@ -230,4 +230,33 @@ void main() {
           lessThanOrEqualTo(740 - _bar));
     });
   });
+
+  testWidgets('a list in the sheet does not add the nav bar a second time',
+      (tester) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    tester.view.viewPadding = const FakeViewPadding(bottom: _bar);
+    tester.view.padding = const FakeViewPadding(bottom: _bar);
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: SheetScaffold(
+            scrollBody: false,
+            body: ListView(
+              shrinkWrap: true,
+              children: const [SizedBox(height: 56, child: Text('last row'))],
+            ),
+            actions: FilledButton(onPressed: () {}, child: const Text('Save')),
+          ),
+        ),
+      ),
+    ));
+    final list = tester.getRect(find.byType(ListView));
+    expect(list.height, 56);
+    expect(tester.getRect(find.byType(FilledButton)).bottom,
+        lessThanOrEqualTo(740 - _bar));
+  });
 }
