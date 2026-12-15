@@ -2474,14 +2474,17 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
                 ),
               // Rows that sync through the settings bag are disabled until
               // it is ready, which signed out it never is; say why once, at
-              // the top, rather than leave a page of greyed-out rows.
+              // the top, rather than leave a page of greyed-out rows. Signed
+              // in, an unready bag is still loading or failed to load.
               if (!_bagReady)
                 Padding(
                   key: const ValueKey('prefs-sign-in-note'),
                   padding: const EdgeInsets.fromLTRB(
                       AppInsets.gutter, AppSpace.smPlus, AppInsets.gutter, 0),
                   child: Text(
-                    l10n.prefsSignInToEdit,
+                    widget.apiClient?.userId == null
+                        ? l10n.prefsSignInToEdit
+                        : l10n.prefsSyncNotReady,
                     style: TextStyle(color: theme.colorScheme.onSurfaceVariant),
                   ),
                 ),

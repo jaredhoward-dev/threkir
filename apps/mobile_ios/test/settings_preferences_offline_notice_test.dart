@@ -15,6 +15,11 @@ import '../lib/screens/settings_preferences_screen.dart';
 import '../lib/settings_sync.dart';
 import 'pump_until.dart';
 
+class _SignedInApi extends ApiClient {
+  @override
+  String? get userId => 'u1';
+}
+
 class _FakeSettingsService implements SettingsService {
   _FakeSettingsService({required this.serverHydrated});
 
@@ -101,5 +106,29 @@ void main() {
     expect(sync.synced, isFalse);
     expect(find.byIcon(Icons.cloud_off), findsNothing);
     expect(find.textContaining('PostgrestException'), findsNothing);
+  });
+
+  testWidgets('settings not loaded yet are not blamed on being signed out',
+      (tester) async {
+    final en = await AppLocalizations.delegate.load(const Locale('en'));
+    for (final api in [null, _SignedInApi()]) {
+      final prefs = await _prefs();
+      await tester.pumpWidget(MaterialApp(
+        key: ValueKey(api),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: SettingsPreferencesScreen(
+          page: PreferencesPage.display,
+          preferences: prefs,
+          apiClient: api,
+          settingsSync: SettingsSyncService(preferences: prefs),
+        ),
+      ));
+      await tester.pump();
+      expect(find.text(en.prefsSignInToEdit),
+          api == null ? findsOneWidget : findsNothing);
+      expect(find.text(en.prefsSyncNotReady),
+          api == null ? findsNothing : findsOneWidget);
+    }
   });
 }

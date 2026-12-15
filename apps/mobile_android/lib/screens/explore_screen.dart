@@ -385,7 +385,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _locating = false;
   ({LatLng at, double accuracyM})? _readerPlace;
 
-  SheetState? _raisedFor;
+  (SheetState, bool)? _raisedFor;
 
   Set<String> _bookmarkedIds = const {};
   final Set<String> _bookmarkBusy = {};
@@ -1801,6 +1801,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ];
   }
 
+  Widget _loadFailedNote(AppLocalizations l10n) => SheetNote(
+        key: const ValueKey('explore-load-failed'),
+        icon: Icons.cloud_off,
+        title: l10n.exploreLoadFailed,
+        action: TextButton(
+          key: const ValueKey('explore-retry'),
+          onPressed: _retry,
+          child: Text(l10n.errorStateRetry),
+        ),
+      );
+
   /// Why Locate found nothing.
   Widget? _locateNoteCard(AppLocalizations l10n) {
     final note = _locateNote;
@@ -1838,16 +1849,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ],
       SheetState.error => [
           SliverToBoxAdapter(
-            child: SheetNote(
-              key: const ValueKey('explore-load-failed'),
-              icon: Icons.cloud_off,
-              title: l10n.exploreLoadFailed,
-              action: TextButton(
-                key: const ValueKey('explore-retry'),
-                onPressed: _retry,
-                child: Text(l10n.errorStateRetry),
-              ),
-            ),
+            child: _loadFailedNote(l10n),
           ),
         ],
       SheetState.empty => _emptySlivers(l10n, theme),
@@ -2228,17 +2230,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final state = sheetState(
       selected: selected != null,
       layersOn: _layers.length,
-      failed: _failed,
+      // One failed layer leaves the others' pins and list standing, with the
+      // failure as a note over them ([partlyFailed]).
+      failed: _failed && inView.isEmpty,
       loading: _loading,
       inView: inView.length,
     );
+    final partlyFailed =
+        _failed && state == SheetState.peek && inView.isNotEmpty;
     final capped = _layers.contains(MapLayerId.routes) && routesCapped(_routes.length);
     // A card, a failed read or every-layer-off is raised into view; the peek
     // and the empty view are left where the reader put the sheet, since a
     // map that opens on open water would otherwise rise over itself.
-    if (state != _raisedFor) {
-      _raisedFor = state;
-      if (state != SheetState.peek && state != SheetState.empty) {
+    if ((state, partlyFailed) != _raisedFor) {
+      _raisedFor = (state, partlyFailed);
+      if (partlyFailed ||
+          (state != SheetState.peek && state != SheetState.empty)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
           if (mounted) _raiseSheet();
         });
@@ -2270,10 +2277,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
       bottomClearance: DockedFabInset.of(context),
       sheet: MapBrowseSheet(
         controller: _sheet,
-        countLabel:
-            capped ? l10n.exploreInViewCapped : l10n.exploreInView(inView.length),
+        // Nothing has answered yet, or nothing could: either is not "0".
+        countLabel: inView.isEmpty && _loading
+            ? l10n.commonLoading
+            : state == SheetState.error
+                ? l10n.exploreTitle
+                : capped
+                    ? l10n.exploreInViewCapped
+                    : l10n.exploreInView(inView.length),
         card: selected == null ? null : _card(l10n, selected),
-        note: _locateNoteCard(l10n),
+        note: _locateNoteCard(l10n) ??
+            (partlyFailed ? _loadFailedNote(l10n) : null),
         slivers: _sheetSlivers(l10n, theme, state, inView),
       ),
     );

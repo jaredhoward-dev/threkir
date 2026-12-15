@@ -10796,6 +10796,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Inicie sessão para editar as definições de perfil que são sincronizadas entre dispositivos.';
 
   @override
+  String get prefsSyncNotReady =>
+      'A carregar as definições sincronizadas. Se continuarem a cinzento, verifique a ligação.';
+
+  @override
   String get prefsUseMiles => 'Utilizar milhas';
 
   @override
@@ -14858,8 +14862,8 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymSessionStart => 'Iniciar sessão';
 
   @override
-  String gymSessionStep(Object exercise, Object set, Object total) {
-    return '$exercise · série $set de $total';
+  String gymSessionStep(int set, int sets, int position, int total) {
+    return 'Série $set de $sets · $position de $total na sessão';
   }
 
   @override
@@ -14938,8 +14942,14 @@ class AppLocalizationsPt extends AppLocalizations {
   String get gymSessionSaveFailed => 'Não foi possível guardar o treino';
 
   @override
-  String gymSessionSetProgress(Object done, Object total) {
-    return '$done/$total';
+  String gymSessionSetProgress(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done de $total séries concluídas',
+      one: '$done de $total série concluída',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -36764,6 +36774,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Entre para editar configurações de perfil que sincronizam entre dispositivos.';
 
   @override
+  String get prefsSyncNotReady =>
+      'Carregando suas configurações sincronizadas. Se continuarem em cinza, verifique sua conexão.';
+
+  @override
   String get prefsUseMiles => 'Usar milhas';
 
   @override
@@ -40828,8 +40842,8 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymSessionStart => 'Iniciar sessão';
 
   @override
-  String gymSessionStep(Object exercise, Object set, Object total) {
-    return '$exercise · série $set de $total';
+  String gymSessionStep(int set, int sets, int position, int total) {
+    return 'Série $set de $sets · $position de $total na sessão';
   }
 
   @override
@@ -40908,8 +40922,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get gymSessionSaveFailed => 'Não foi possível salvar o treino';
 
   @override
-  String gymSessionSetProgress(Object done, Object total) {
-    return '$done/$total';
+  String gymSessionSetProgress(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done de $total séries concluídas',
+      one: '$done de $total série concluída',
+    );
+    return '$_temp0';
   }
 
   @override

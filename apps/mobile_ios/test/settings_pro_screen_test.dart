@@ -132,7 +132,8 @@ void main() {
     expect(tester.widget<ListTile>(subscribeTile).onTap, isNotNull);
   });
 
-  testWidgets('storefront stays a teaser while the perk lookup is unresolved',
+  testWidgets('storefront says it is loading, and sells nothing, while the '
+      'perk lookup is unresolved',
       (tester) async {
     final pending = Completer<ProPerks>();
     await tester.pumpWidget(
@@ -144,7 +145,11 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Pro — coming soon'), findsOneWidget);
+    expect(find.text('Pro — coming soon'), findsNothing);
+    expect(
+        find.descendant(of: subscribeTile, matching: find.text('Loading…')),
+        findsOneWidget);
+    expect(tester.widget<ListTile>(subscribeTile).onTap, isNull);
     expect(find.textContaining('Subscribe to Pro'), findsNothing);
 
     pending.complete(

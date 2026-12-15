@@ -74,8 +74,8 @@ class _SettingsProScreenState extends State<SettingsProScreen>
 
   // Which Pro perks this deploy can actually deliver. Null until the
   // manifest resolves, and `sellable` reads false until then — the
-  // storefront must never offer a purchase it can't justify, so the
-  // teaser is what shows while we don't know (decisions §466).
+  // storefront must never offer a purchase it can't justify (decisions
+  // §466); until then the tile says it is loading, not "coming soon".
   ProPerks? _perks;
 
   // Pro status comes from two places that disagree for a while after every
@@ -470,6 +470,11 @@ class _SettingsProScreenState extends State<SettingsProScreen>
                   ),
                   enabled: !_proBusy,
                   onTap: () => _startProCheckout(context),
+                )
+              else if (_perks == null)
+                ListTile(
+                  leading: const Icon(Icons.workspace_premium_outlined),
+                  title: Text(l10n.commonLoading),
                 )
               else
                 ListTile(

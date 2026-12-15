@@ -50,6 +50,11 @@ class GymBandState {
   final GymRunnerStep? step;
   final int total;
   final int currentIndex;
+
+  /// Where the step sits in its own exercise (`gymSetPosition`); [total] and
+  /// [currentIndex] are the whole session's.
+  final int setNumber;
+  final int setCount;
   final int restRemainingS;
   // Whether the current set has any entered reps / weight / duration yet —
   // drives the reps/load-hit pip without coupling the band to the controllers.
@@ -63,6 +68,8 @@ class GymBandState {
     required this.step,
     required this.total,
     required this.currentIndex,
+    required this.setNumber,
+    required this.setCount,
     required this.restRemainingS,
     required this.entered,
     required this.targetHit,
@@ -74,6 +81,8 @@ class GymBandState {
     step: null,
     total: 0,
     currentIndex: 0,
+    setNumber: 0,
+    setCount: 0,
     restRemainingS: 0,
     entered: false,
     targetHit: false,
@@ -152,7 +161,8 @@ class _Band extends StatelessWidget {
                             const SizedBox(height: 2),
                             Text(
                               l10n.gymSessionStep(
-                                step.exerciseName,
+                                state.setNumber,
+                                state.setCount,
                                 state.currentIndex + 1,
                                 state.total,
                               ),

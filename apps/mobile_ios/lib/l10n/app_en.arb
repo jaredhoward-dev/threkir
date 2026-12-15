@@ -14066,6 +14066,10 @@
   "@prefsSignInToEdit": {
     "description": "Notice shown when the bag-backed settings are not yet available"
   },
+  "prefsSyncNotReady": "Loading your synced settings. If these stay greyed out, check your connection.",
+  "@prefsSyncNotReady": {
+    "description": "Shown to a signed-in runner over greyed-out settings while the synced settings load, or when they could not be loaded"
+  },
   "prefsUseMiles": "Use miles",
   "@prefsUseMiles": {
     "description": "Toggle title for using miles instead of kilometres"
@@ -18833,18 +18837,21 @@
   "@gymSessionStart": {
     "description": "Button to begin the guided weightlifting session runner"
   },
-  "gymSessionStep": "{exercise} · set {set} of {total}",
+  "gymSessionStep": "Set {set} of {sets} · {position} of {total} in session",
   "@gymSessionStep": {
     "description": "Current step label in the guided weightlifting session",
     "placeholders": {
-      "exercise": {
-        "type": "Object"
-      },
       "set": {
-        "type": "Object"
+        "type": "int"
+      },
+      "sets": {
+        "type": "int"
+      },
+      "position": {
+        "type": "int"
       },
       "total": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -18937,15 +18944,15 @@
   "@gymSessionSaveFailed": {
     "description": "Banner shown when saving a guided session fails"
   },
-  "gymSessionSetProgress": "{done}/{total}",
+  "gymSessionSetProgress": "{total, plural, one {{done} of {total} set done} other {{done} of {total} sets done}}",
   "@gymSessionSetProgress": {
     "description": "Logged-vs-planned set count on the guided-session finish view",
     "placeholders": {
       "done": {
-        "type": "Object"
+        "type": "int"
       },
       "total": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },

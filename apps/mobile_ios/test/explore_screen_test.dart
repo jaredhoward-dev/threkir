@@ -620,6 +620,7 @@ void main() {
     await _pump(tester, api, layers: const [MapLayerId.routes]);
     await _settle(tester, find.byKey(const ValueKey('explore-load-failed')),
         'the failed note');
+    expect(_count(0), findsNothing, reason: 'nothing was counted');
     await _raised(tester);
     final reads = api.routeReads;
     await tester.ensureVisible(find.byKey(const ValueKey('explore-retry')));
@@ -948,7 +949,10 @@ void main() {
         'the failed note');
     expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget,
         reason: 'a failed races read leaves the other layers drawing');
+    expect(_count(1), findsOneWidget);
     await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-row-a')), findsOneWidget,
+        reason: 'and listed under the note');
     final reads = api.raceReads;
     final routeReads = api.routeReads;
     await tester.ensureVisible(find.byKey(const ValueKey('explore-retry')));

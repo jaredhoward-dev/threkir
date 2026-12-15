@@ -11,6 +11,7 @@ import '../entry_field_fit.dart';
 import '../gym_adherence.dart';
 import '../gym_progression.dart';
 import '../gym_routine.dart';
+import '../gym_set_position.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_gym_store.dart';
 import '../local_routine_store.dart';
@@ -365,10 +366,15 @@ class _GymSessionScreenState extends State<GymSessionScreen> {
         e.weightKg != null ||
         e.durationS != null ||
         e.distanceM != null;
+    final position = step == null
+        ? (number: 0, count: 0)
+        : gymSetPosition(_steps, _runner.currentStepIndex);
     _band.value = GymBandState(
       step: step,
       total: _steps.length,
       currentIndex: _runner.currentStepIndex,
+      setNumber: position.number,
+      setCount: position.count,
       restRemainingS: _restRemaining,
       entered: entered,
       targetHit: _targetHit(step, e),

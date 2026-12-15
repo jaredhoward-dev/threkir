@@ -10673,6 +10673,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign in to edit profile-level settings that sync across devices.';
 
   @override
+  String get prefsSyncNotReady =>
+      'Loading your synced settings. If these stay greyed out, check your connection.';
+
+  @override
   String get prefsUseMiles => 'Use miles';
 
   @override
@@ -14692,8 +14696,8 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymSessionStart => 'Start session';
 
   @override
-  String gymSessionStep(Object exercise, Object set, Object total) {
-    return '$exercise · set $set of $total';
+  String gymSessionStep(int set, int sets, int position, int total) {
+    return 'Set $set of $sets · $position of $total in session';
   }
 
   @override
@@ -14772,8 +14776,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get gymSessionSaveFailed => 'Couldn\'t save workout';
 
   @override
-  String gymSessionSetProgress(Object done, Object total) {
-    return '$done/$total';
+  String gymSessionSetProgress(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done of $total sets done',
+      one: '$done of $total set done',
+    );
+    return '$_temp0';
   }
 
   @override

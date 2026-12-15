@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart' show
         ChoiceChipOption,
         ChoiceChipRow,
         EmptyState,
+        ListSkeleton,
         ProgressBar,
         StatusPill,
         StatusPillSize,
@@ -68,6 +69,9 @@ class GearScreen extends StatefulWidget {
 
 class _GearScreenState extends State<GearScreen> {
   bool _refreshing = false;
+
+  /// True once a read has answered or failed, so an empty list means none.
+  bool _answered = false;
   bool _isOnline = true;
   String _activeKind = 'shoe';
 
@@ -93,7 +97,12 @@ class _GearScreenState extends State<GearScreen> {
     if (api == null || api.userId == null) {
       // No api or signed-out — rely on whatever the local store holds.
       // The pending queue stays put for the next mount that has an api.
-      if (mounted) setState(() => _isOnline = false);
+      if (mounted) {
+        setState(() {
+          _isOnline = false;
+          _answered = true;
+        });
+      }
       return;
     }
     setState(() => _refreshing = true);
@@ -108,7 +117,12 @@ class _GearScreenState extends State<GearScreen> {
       _isOnline = false;
       debugPrint('gear_screen: refresh failed, using cache: $e');
     } finally {
-      if (mounted) setState(() => _refreshing = false);
+      if (mounted) {
+        setState(() {
+          _refreshing = false;
+          _answered = true;
+        });
+      }
     }
   }
 
@@ -318,7 +332,10 @@ class _GearScreenState extends State<GearScreen> {
                   ),
                 ],
               ),
-            if (!_isOnline && !widget.store.hasPending)
+            // Signed out is not offline: there is no server copy to be behind.
+            if (!_isOnline &&
+                widget.api?.userId != null &&
+                !widget.store.hasPending)
               Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -363,7 +380,9 @@ class _GearScreenState extends State<GearScreen> {
             Expanded(
               child: RefreshIndicator(
                 onRefresh: _refresh,
-                child: _visible.isEmpty
+                child: widget.store.rows.isEmpty && !_answered
+                    ? ListSkeleton(label: l10n.commonLoading)
+                    : _visible.isEmpty
                     ? EmptyState(
                         icon: _activeKind == 'shoe'
                             ? Icons.directions_run

@@ -10015,6 +10015,9 @@ class AppLocalizationsJa extends AppLocalizations {
       '複数のデバイスで同期されるプロフィールレベルの設定を編集するには、サインインしてください。';
 
   @override
+  String get prefsSyncNotReady => '同期された設定を読み込んでいます。グレー表示のままの場合は、接続を確認してください。';
+
+  @override
   String get prefsUseMiles => 'マイルを使用';
 
   @override
@@ -13748,8 +13751,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymSessionStart => 'セッションを開始';
 
   @override
-  String gymSessionStep(Object exercise, Object set, Object total) {
-    return '$exercise・セット $set/$total';
+  String gymSessionStep(int set, int sets, int position, int total) {
+    return 'セット $set/$sets・全体 $position/$total';
   }
 
   @override
@@ -13825,8 +13828,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymSessionSaveFailed => 'ワークアウトを保存できませんでした';
 
   @override
-  String gymSessionSetProgress(Object done, Object total) {
-    return '$done/$total';
+  String gymSessionSetProgress(int done, int total) {
+    return '$totalセット中$doneセット完了';
   }
 
   @override

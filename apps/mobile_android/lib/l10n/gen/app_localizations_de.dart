@@ -10790,6 +10790,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'Melde dich an, um profilbezogene Einstellungen zu bearbeiten, die geräteübergreifend synchronisiert werden.';
 
   @override
+  String get prefsSyncNotReady =>
+      'Deine synchronisierten Einstellungen werden geladen. Wenn sie ausgegraut bleiben, prüfe deine Verbindung.';
+
+  @override
   String get prefsUseMiles => 'Meilen verwenden';
 
   @override
@@ -14833,8 +14837,8 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gymSessionStart => 'Einheit starten';
 
   @override
-  String gymSessionStep(Object exercise, Object set, Object total) {
-    return '$exercise · Satz $set von $total';
+  String gymSessionStep(int set, int sets, int position, int total) {
+    return 'Satz $set von $sets · $position von $total im Training';
   }
 
   @override
@@ -14913,8 +14917,14 @@ class AppLocalizationsDe extends AppLocalizations {
   String get gymSessionSaveFailed => 'Training konnte nicht gespeichert werden';
 
   @override
-  String gymSessionSetProgress(Object done, Object total) {
-    return '$done/$total';
+  String gymSessionSetProgress(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done von $total Sätzen erledigt',
+      one: '$done von $total Satz erledigt',
+    );
+    return '$_temp0';
   }
 
   @override

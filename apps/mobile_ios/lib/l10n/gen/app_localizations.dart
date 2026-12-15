@@ -16579,6 +16579,12 @@ abstract class AppLocalizations {
   /// **'Sign in to edit profile-level settings that sync across devices.'**
   String get prefsSignInToEdit;
 
+  /// Shown to a signed-in runner over greyed-out settings while the synced settings load, or when they could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your synced settings. If these stay greyed out, check your connection.'**
+  String get prefsSyncNotReady;
+
   /// Toggle title for using miles instead of kilometres
   ///
   /// In en, this message translates to:
@@ -23016,8 +23022,8 @@ abstract class AppLocalizations {
   /// Current step label in the guided weightlifting session
   ///
   /// In en, this message translates to:
-  /// **'{exercise} · set {set} of {total}'**
-  String gymSessionStep(Object exercise, Object set, Object total);
+  /// **'Set {set} of {sets} · {position} of {total} in session'**
+  String gymSessionStep(int set, int sets, int position, int total);
 
   /// Heading shown when every set in the session is done
   ///
@@ -23148,8 +23154,8 @@ abstract class AppLocalizations {
   /// Logged-vs-planned set count on the guided-session finish view
   ///
   /// In en, this message translates to:
-  /// **'{done}/{total}'**
-  String gymSessionSetProgress(Object done, Object total);
+  /// **'{total, plural, one {{done} of {total} set done} other {{done} of {total} sets done}}'**
+  String gymSessionSetProgress(int done, int total);
 
   /// Button to log the current set's reps/weight and advance the guided session
   ///

@@ -1,9 +1,11 @@
+import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_gear_store.dart';
@@ -15,6 +17,16 @@ import 'worst_case_layout.dart';
 /// Widget tests for [GearScreen] covering the offline + signed-out
 /// flows added in the "Backend not configured" fix + the
 /// LocalGearStore commit.
+class _PendingGearApi extends ApiClient {
+  final read = Completer<List<Map<String, dynamic>>>();
+
+  @override
+  String? get userId => 'u1';
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchMyGearWithDistance() => read.future;
+}
+
 class _OfflineFakeApi extends ApiClient {
   @override
   String? get userId => null;
@@ -85,10 +97,34 @@ void main() {
         // un-gated now.
         expect(find.text('Backend not configured'), findsNothing);
         expect(find.text('No shoes yet'), findsOneWidget);
+        expect(find.textContaining('Offline'), findsNothing,
+            reason: 'signed out is not offline');
       } finally {
         f.dir.deleteSync(recursive: true);
       }
     });
+  });
+
+  testWidgets('an empty list waits for the first read before it says so',
+      (tester) async {
+    final f = await _makeFixtures();
+    addTearDown(() => f.dir.deleteSync(recursive: true));
+    final api = _PendingGearApi();
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: GearScreen(api: api, preferences: f.prefs, store: f.store),
+    ));
+    await tester.pump();
+    expect(find.byType(ListSkeleton), findsOneWidget);
+    expect(find.text('No shoes yet'), findsNothing);
+
+    api.read.completeError(Exception('offline'));
+    await tester.pump();
+    await tester.pump();
+    expect(find.byType(ListSkeleton), findsNothing);
+    expect(find.text('No shoes yet'), findsOneWidget);
+    expect(find.textContaining('Offline'), findsOneWidget);
   });
 
   group('GearScreen — wear badge', () {
