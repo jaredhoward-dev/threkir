@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
+        AppRadius,
         AppSearchField,
         AppSpace,
         EmptyState,
@@ -130,6 +131,7 @@ class ExploreSelectedCard extends StatelessWidget {
     required this.stats,
     required this.actions,
     required this.onClose,
+    this.onOpen,
     this.official = false,
     this.unverified = false,
     this.done = false,
@@ -148,6 +150,10 @@ class ExploreSelectedCard extends StatelessWidget {
   final List<Widget> actions;
   final VoidCallback onClose;
 
+  /// Opens the item's own page from its name, as the park page's picked course
+  /// does, so a card needs no Details button (issue #1631 rule 4).
+  final VoidCallback? onOpen;
+
   @override
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
@@ -155,18 +161,15 @@ class ExploreSelectedCard extends StatelessWidget {
     final muted = theme.textTheme.bodyMedium?.copyWith(
       color: theme.colorScheme.onSurfaceVariant,
     );
-    return Material(
-      color: theme.colorScheme.surface,
-      elevation: 4,
-      borderRadius: BorderRadius.circular(20),
-      child: Padding(
-        padding: const EdgeInsetsDirectional.fromSTEB(
-          AppSpace.md,
-          AppSpace.sm,
-          AppSpace.xs,
-          AppSpace.md,
-        ),
-        child: Column(
+    final open = onOpen;
+    final title = Text(
+      name,
+      key: const ValueKey('explore-card-name'),
+      style: theme.textTheme.titleLarge,
+    );
+    // Flat on the sheet, its text on the list's own edge, as the park page
+    // draws a picked course: a raised card indented it 16 dp more.
+    return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -175,16 +178,29 @@ class ExploreSelectedCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Padding(
-                    padding: const EdgeInsets.only(top: AppSpace.sm),
+                    padding: const EdgeInsets.only(top: 10),
                     child: Semantics(
                       header: true,
-                      child: Text(
-                        name,
-                        key: const ValueKey('explore-card-name'),
-                        style: theme.textTheme.titleLarge?.copyWith(
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
+                      link: open != null,
+                      child: open == null
+                          ? title
+                          : InkWell(
+                              key: const ValueKey('explore-card-open'),
+                              onTap: open,
+                              borderRadius: BorderRadius.circular(AppRadius.xs),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Flexible(child: title),
+                                  ExcludeSemantics(
+                                    child: Icon(
+                                      Icons.chevron_right,
+                                      color: theme.colorScheme.primary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
                     ),
                   ),
                 ),
@@ -229,8 +245,6 @@ class ExploreSelectedCard extends StatelessWidget {
               ),
             ),
           ],
-        ),
-      ),
     );
   }
 }

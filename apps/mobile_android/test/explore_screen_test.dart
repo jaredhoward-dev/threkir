@@ -478,7 +478,8 @@ void main() {
     expect(find.byKey(const ValueKey('explore-nothing-shown')), findsNothing);
   });
 
-  testWidgets('a tapped route pin is a card with Run this route and Details, '
+  testWidgets('a tapped route pin is a card with Run this route, its name '
+      'the way to its page, '
       'and Close returns to the peek', (tester) async {
     final api = _Api(pins: [_pin('a', 'Alpha')]);
     await _pump(tester, api, layers: const [MapLayerId.routes]);
@@ -488,7 +489,7 @@ void main() {
     await _settle(tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
     await _raised(tester);
     expect(find.byKey(const ValueKey('explore-card-run')), findsOneWidget);
-    expect(find.byKey(const ValueKey('explore-card-details')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-open')), findsOneWidget);
     expect(find.byKey(const ValueKey('explore-card-save')), findsOneWidget);
     expect(_count(1), findsNothing, reason: 'the card replaces the peek');
     expectPinClear(tester, 'a');

@@ -119,7 +119,7 @@ void main() {
     // Framed, there is nothing to go back to: Whole course waits for a move
     // (issue #1631 rule 3), and the stack holds round buttons alone.
     expect(_whole, findsNothing);
-    expect(find.byTooltip('Where I am'), findsOneWidget);
+    expect(find.byTooltip('Locate me'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(const ValueKey('map-first-controls')),
@@ -204,7 +204,7 @@ void main() {
     await _unmount(tester);
   });
 
-  testWidgets('Where I am marks the reader\'s place and centres on it without '
+  testWidgets('Locate me marks the reader\'s place and centres on it without '
       'zooming out', (tester) async {
     await _pump(
       tester,

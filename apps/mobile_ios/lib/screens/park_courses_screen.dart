@@ -1228,7 +1228,8 @@ class _ParkScreenState extends State<ParkScreen> {
           MapRoundButton(
             key: const Key('park-map-where-i-am'),
             icon: Icons.my_location,
-            label: l10n.parksMapWhereIAm,
+            label: l10n.heatmapLocateMe,
+          showsProgress: true,
             onPressed: _whereIAm,
           ),
           MapRoundButton(

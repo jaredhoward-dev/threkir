@@ -356,6 +356,9 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
                 l10n.glanceCourseYourBest(formatEffortTime(best)),
             ].join(' · '),
             stats: _stats(l10n, unit, c),
+            onOpen: openCourse == null
+                ? null
+                : () => openCourse(context, c.listing),
             onClose: _closeCard,
             actions: [
               FilledButton.icon(
@@ -371,12 +374,6 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
                     : const Icon(Icons.directions_run),
                 label: Text(l10n.parksRunThisCourse),
               ),
-              if (openCourse != null)
-                OutlinedButton(
-                  key: const ValueKey('glance-course-details'),
-                  onPressed: () => openCourse(context, c.listing),
-                  child: Text(l10n.parksCourseDetails),
-                ),
             ],
           ),
         ),

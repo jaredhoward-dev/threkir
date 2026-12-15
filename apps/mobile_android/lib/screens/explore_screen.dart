@@ -314,6 +314,10 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   static const _clusterRadiusPx = 44.0;
+
+  /// The gap kept between the centres of two layers' pins: a cluster dot is
+  /// 32 dp across.
+  static const double _pinGapPx = 36;
   static const _openZoom = 12.0;
   static const _pickZoom = 13.0;
 
@@ -1906,11 +1910,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
             icon: const Icon(Icons.directions_run),
             label: Text(l10n.exploreMapRunThisRoute),
           ),
-          OutlinedButton(
-            key: const ValueKey('explore-card-details'),
-            onPressed: () => _openItem(item),
-            child: Text(l10n.exploreMapDetails),
-          ),
           if (_signedIn)
             IconButton(
               key: const ValueKey('explore-card-save'),
@@ -2014,6 +2013,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       unverified: item is ExploreEventsItem && item.club.hostRun,
       done: _done(item),
       stats: _stats(l10n, item),
+      onOpen: () => _openItem(item),
       onClose: _close,
       actions: actions,
     );
@@ -2066,6 +2066,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         Builder(builder: (context) {
           final camera = MapCamera.of(context);
           final markers = <Marker>[];
+          final centres = <ScreenPoint>[];
+          int? fixed;
           for (final layer in _layers) {
             final items = [for (final i in inView) if (i.layer == layer) i];
             final colour =
@@ -2102,10 +2104,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           glyph,
                           key: ValueKey('explore-pin-glyph-${c.first.id}'),
                           size: isSelected ? 16 : 13,
-                          color: isSelected
-                              ? theme.colorScheme.onTertiary
-                              : mapBoxInk(darkBasemap: darkBasemap),
+                          color: mapBoxInk(darkBasemap: darkBasemap),
                         );
+              final at = camera.latLngToScreenOffset(LatLng(c.lat, c.lng));
+              if (isSelected) fixed = markers.length;
+              centres.add((x: at.dx, y: at.dy));
               markers.add(Marker(
                 point: LatLng(c.lat, c.lng),
                 width: 48,
@@ -2172,9 +2175,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _onTapCluster(c),
                           child: isSelected
+                              // Its layer's own colour: in the parks' one a
+                              // picked route read as a park. Size and the
+                              // fade of the rest mark the pick.
                               ? MapPinDot(
                                   size: 28,
-                                  color: theme.colorScheme.tertiary,
+                                  color: colour,
                                   child: tick,
                                 )
                               : Opacity(
@@ -2190,7 +2196,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ));
             }
           }
-          return MarkerLayer(markers: markers);
+          // Each layer groups its own pins, so two layers' can land on one
+          // spot: a park's tick hid a race count and took its taps.
+          final spread =
+              spreadPins(centres, minGapPx: _pinGapPx, fixed: fixed);
+          return MarkerLayer(markers: [
+            for (final (i, m) in markers.indexed)
+              spread[i] == centres[i]
+                  ? m
+                  : Marker(
+                      point: camera.screenOffsetToLatLng(
+                          Offset(spread[i].x, spread[i].y)),
+                      width: m.width,
+                      height: m.height,
+                      child: m.child,
+                    ),
+          ]);
         }),
         if (_readerPlace case final reader?) ...[
           if (reader.accuracyM > 0)

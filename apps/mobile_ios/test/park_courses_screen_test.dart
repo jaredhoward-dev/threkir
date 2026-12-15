@@ -1378,7 +1378,7 @@ void main() {
         ),
         findsNothing,
       );
-      expect(find.byTooltip('Where I am'), findsOneWidget);
+      expect(find.byTooltip('Locate me'), findsOneWidget);
       semantics.dispose();
       await _unmount(tester);
     });
@@ -1434,7 +1434,7 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('Where I am marks the place on the map; a refused location is '
+    testWidgets('Locate me marks the place on the map; a refused location is '
         'a note at the top of the sheet, never a toast', (tester) async {
       phoneView(tester);
       var refuse = true;

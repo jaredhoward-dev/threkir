@@ -563,7 +563,8 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
           MapRoundButton(
             key: const ValueKey('privacy-zones-locate'),
             icon: Icons.my_location,
-            label: l10n.privacyZonesLocateMe,
+            label: l10n.heatmapLocateMe,
+          showsProgress: true,
             onPressed: _locate,
           ),
           MapRoundButton(

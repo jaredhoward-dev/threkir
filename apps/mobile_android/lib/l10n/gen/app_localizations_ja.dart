@@ -4076,9 +4076,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderSave => '保存';
 
   @override
-  String get routeBuilderLocateMe => '現在地を表示';
-
-  @override
   String routeBuilderTapToMovePoint(int number) {
     return 'ポイント $number を移動するにはタップするか、アイコンを使ってください';
   }
@@ -8522,6 +8519,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountImport => '別のアプリからインポート';
 
   @override
+  String get settingsAccountSectionData => 'あなたのデータ';
+
+  @override
+  String get settingsAccountSectionSignIn => 'サインイン';
+
+  @override
   String get settingsAccountImportSubtitle =>
       'Strava のエクスポート、健康管理アプリ、CSV、バックアップ';
 
@@ -8631,6 +8634,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsTitle => '連携';
+
+  @override
+  String get integrationsSectionServices => 'サービス';
+
+  @override
+  String get integrationsSectionSensors => 'デバイス';
 
   @override
   String get integrationsJustNow => 'たった今';
@@ -8969,6 +8978,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get proTitle => 'Pro とサポート';
+
+  @override
+  String get proSubscribeButton => '登録する';
 
   @override
   String get proUpsellAction => 'Proを見る';
@@ -9595,9 +9607,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get privacyZonesSave => '保存';
-
-  @override
-  String get privacyZonesLocateMe => '現在地を取得';
 
   @override
   String get privacyZonesHint =>
@@ -11866,6 +11875,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get liveRunMapRecentre => '現在地に再センタリング';
+
+  @override
+  String get liveRunMapFollowRunner => 'ランナーの位置に戻る';
 
   @override
   String get liveRunMapWholeRoute => 'ルート全体を表示';
@@ -21361,9 +21373,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksMapWholeCourse => 'コース全体';
-
-  @override
-  String get parksMapWhereIAm => '現在地';
 
   @override
   String get parksOpenCourse => 'コースを開く';

@@ -4286,9 +4286,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routeBuilderSave => 'Save';
 
   @override
-  String get routeBuilderLocateMe => 'Locate me';
-
-  @override
   String routeBuilderTapToMovePoint(int number) {
     return 'Tap to move point $number, or use the icons';
   }
@@ -9115,6 +9112,12 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAccountImport => 'Import from another app';
 
   @override
+  String get settingsAccountSectionData => 'Your data';
+
+  @override
+  String get settingsAccountSectionSignIn => 'Sign-in';
+
+  @override
   String get settingsAccountImportSubtitle =>
       'Strava export, health app, CSV or backup';
 
@@ -9240,6 +9243,12 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get integrationsTitle => 'Integrations';
+
+  @override
+  String get integrationsSectionServices => 'Services';
+
+  @override
+  String get integrationsSectionSensors => 'Devices';
 
   @override
   String get integrationsJustNow => 'just now';
@@ -9587,6 +9596,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get proTitle => 'Pro & support';
+
+  @override
+  String get proSubscribeButton => 'Subscribe';
 
   @override
   String get proUpsellAction => 'See Pro';
@@ -10240,9 +10252,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get privacyZonesSave => 'Save';
-
-  @override
-  String get privacyZonesLocateMe => 'Locate me';
 
   @override
   String get privacyZonesHint =>
@@ -12589,6 +12598,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get liveRunMapRecentre => 'Re-centre on my location';
+
+  @override
+  String get liveRunMapFollowRunner => 'Back to the runner';
 
   @override
   String get liveRunMapWholeRoute => 'Show the whole route';
@@ -22712,9 +22724,6 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get parksMapWholeCourse => 'Whole course';
-
-  @override
-  String get parksMapWhereIAm => 'Where I am';
 
   @override
   String get parksOpenCourse => 'Open course';

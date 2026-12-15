@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -180,6 +182,14 @@ const double kMapAttributionFontSize = 11;
 @visibleForTesting
 const double kMapAttributionTapTarget = 24;
 
+/// What the one-line credit takes of a map's foot, for a control stack that
+/// stands above it.
+double mapAttributionHeight(BuildContext context) =>
+    4 +
+    math.max(
+        kMapAttributionTapTarget,
+        MediaQuery.textScalerOf(context).scale(kMapAttributionFontSize) * 1.4);
+
 /// Credit text colour. Same pair as the track casing: white over a dark
 /// basemap, the deep indigo ink over a light one.
 @visibleForTesting
@@ -194,5 +204,5 @@ Color attributionInk({required bool darkBasemap}) =>
 /// 4.5:1.
 @visibleForTesting
 Color attributionScrim({required bool darkBasemap}) => darkBasemap
-    ? Colors.black.withValues(alpha: 0.62)
-    : Colors.white.withValues(alpha: 0.78);
+    ? Colors.black.withValues(alpha: 0.85)
+    : Colors.white.withValues(alpha: 0.9);

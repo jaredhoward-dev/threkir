@@ -6981,12 +6981,6 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get routeBuilderSave;
 
-  /// Tooltip on the route builder's Locate-me FAB
-  ///
-  /// In en, this message translates to:
-  /// **'Locate me'**
-  String get routeBuilderLocateMe;
-
   /// Status pill text while a waypoint is lifted for dragging
   ///
   /// In en, this message translates to:
@@ -14166,6 +14160,18 @@ abstract class AppLocalizations {
   /// **'Import from another app'**
   String get settingsAccountImport;
 
+  /// Group heading on the Account page over import, export and backup
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get settingsAccountSectionData;
+
+  /// Group heading on the Account page over email, password, sign out and delete account
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in'**
+  String get settingsAccountSectionSignIn;
+
   /// Subtitle of the Import tile
   ///
   /// In en, this message translates to:
@@ -14327,6 +14333,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Integrations'**
   String get integrationsTitle;
+
+  /// Group heading on the Integrations page over online services such as Strava
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get integrationsSectionServices;
+
+  /// Group heading on the Integrations page over a heart-rate strap, a treadmill, a watch and the phone's health app
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get integrationsSectionSensors;
 
   /// Relative-time label for an event less than a minute ago
   ///
@@ -14856,6 +14874,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Pro & support'**
   String get proTitle;
+
+  /// The Pro page's button that opens the store's checkout, under the plan and its price
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe'**
+  String get proSubscribeButton;
 
   /// Link after every upsell message (coach limit, AI route descriptions, plate photo) that opens the Pro & support screen
   ///
@@ -15834,12 +15858,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save'**
   String get privacyZonesSave;
-
-  /// Tooltip on the Locate FAB
-  ///
-  /// In en, this message translates to:
-  /// **'Locate me'**
-  String get privacyZonesLocateMe;
 
   /// Instructional copy above the privacy-zones map
   ///
@@ -19832,6 +19850,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Re-centre on my location'**
   String get liveRunMapRecentre;
+
+  /// Name of the round button on a live run followed by someone else, which moves the map back to the runner
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the runner'**
+  String get liveRunMapFollowRunner;
 
   /// Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it
   ///
@@ -35730,12 +35754,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Whole course'**
   String get parksMapWholeCourse;
-
-  /// Park page (issue #1601): the round map button that marks the reader's place on the park map and moves the map to it.
-  ///
-  /// In en, this message translates to:
-  /// **'Where I am'**
-  String get parksMapWhereIAm;
 
   /// Park courses (#1313): web key parks.openCourse.
   ///

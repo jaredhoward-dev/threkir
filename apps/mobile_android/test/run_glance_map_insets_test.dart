@@ -2,6 +2,8 @@
 // bars, with nothing of the page between its foot and the 3-button bar, so
 // its own control stack and its credit have to stand clear of the bar
 // themselves (issue #1594). They used to sit at the map's foot, under it.
+import 'dart:math' as math;
+
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -90,8 +92,14 @@ void main() {
       WidgetTester tester, Size screen, EdgeInsets inset) async {
     final stack =
         tester.getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
-    expect(stack.bottom, screen.height - inset.bottom - MapControlSeat.gap,
-        reason: 'the stack takes the map page\'s one seat above the bar');
+    final credit = [
+      for (var i = 0; i < credits().evaluate().length; i++)
+        tester.getRect(credits().at(i)).top,
+    ].reduce(math.min);
+    expect(stack.bottom, lessThanOrEqualTo(credit),
+        reason: 'the stack stands above the credit, as on every map page');
+    expect(stack.bottom, greaterThan(credit - 16),
+        reason: 'and right above it');
     expect(stack.right, screen.width - inset.right - MapControlSeat.end,
         reason: 'the stack takes the map page\'s one end inset');
     for (final key in _controls) {

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../theme/corner_radii.dart';
@@ -98,7 +100,7 @@ class MapBrowsePage extends StatelessWidget {
   final int filtersCount;
   final VoidCallback onFilters;
   final String locateLabel;
-  final VoidCallback onLocate;
+  final FutureOr<void> Function() onLocate;
   final String zoomInLabel;
   final VoidCallback onZoomIn;
   final String zoomOutLabel;
@@ -183,6 +185,7 @@ class MapBrowsePage extends StatelessWidget {
           key: locateKey,
           icon: Icons.my_location,
           label: locateLabel,
+          showsProgress: true,
           onPressed: onLocate,
         ),
         MapRoundButton(
@@ -201,7 +204,7 @@ class MapBrowsePage extends StatelessWidget {
         snapSizes: const [MapBrowseSheet.listSize],
         peek: card != null
             ? null
-            : _Peek(count: sheet.countLabel, summary: layerSummary),
+            : _Peek(count: sheet.countLabel),
         slivers: [
           if (sheet.note case final note?) SliverToBoxAdapter(child: note),
           if (card != null)
@@ -320,38 +323,26 @@ class _SearchBar extends StatelessWidget {
   }
 }
 
+/// The collapsed sheet: how many items are in view. The layers that are on are
+/// named in the search bar, so they are not said again here.
 class _Peek extends StatelessWidget {
-  const _Peek({required this.count, required this.summary});
+  const _Peek({required this.count});
 
   final String count;
-  final String summary;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(
-          AppInsets.gutter, 0, AppInsets.gutter, AppSpace.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            count,
-            key: const ValueKey('map-browse-count'),
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w600),
-          ),
-          Text(
-            summary,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: theme.textTheme.bodySmall
-                ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+        padding: const EdgeInsets.fromLTRB(
+            AppInsets.gutter, 0, AppInsets.gutter, AppSpace.sm),
+        child: Text(
+          count,
+          key: const ValueKey('map-browse-count'),
+          style: Theme.of(context)
+              .textTheme
+              .titleMedium
+              ?.copyWith(fontWeight: FontWeight.w600),
+        ),
+      );
 }
 
 /// A round 48 dp button over a map, named by [label] for a screen reader and
@@ -360,7 +351,7 @@ class _Peek extends StatelessWidget {
 /// Given [selected], it is a toggle in the same stack (the recording map's
 /// heading-up): a screen reader hears it as toggled on or off, and on it
 /// wears the primary container with [selectedIcon].
-class MapRoundButton extends StatelessWidget {
+class MapRoundButton extends StatefulWidget {
   const MapRoundButton({
     super.key,
     required this.icon,
@@ -369,38 +360,75 @@ class MapRoundButton extends StatelessWidget {
     this.count = 0,
     this.selected,
     this.selectedIcon,
+    this.enabled = true,
+    this.showsProgress = false,
   });
 
   final IconData icon;
 
   /// Already localized.
   final String label;
-  final VoidCallback onPressed;
+
+  final FutureOr<void> Function() onPressed;
+
+  /// While the future [onPressed] returns runs, shows a spinner and takes no
+  /// second tap: for Locate, which can wait seconds on a fix and looked dead.
+  /// Off by default, since a button that opens a sheet also returns a future.
+  final bool showsProgress;
   final int count;
 
   /// Null for a plain button; true or false for a toggle.
   final bool? selected;
   final IconData? selectedIcon;
+  final bool enabled;
+
+  @override
+  State<MapRoundButton> createState() => _MapRoundButtonState();
+}
+
+class _MapRoundButtonState extends State<MapRoundButton> {
+  bool _busy = false;
+
+  Future<void> _press() async {
+    final running = widget.onPressed();
+    if (!widget.showsProgress || running is! Future<void>) return;
+    setState(() => _busy = true);
+    try {
+      await running;
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
+    final MapRoundButton(:icon, :label, :count, :selected, :selectedIcon) =
+        widget;
     final on = selected ?? false;
     final button = IconButton(
       tooltip: label,
-      onPressed: onPressed,
+      onPressed: _busy || !widget.enabled ? null : _press,
       style: IconButton.styleFrom(
         backgroundColor: on ? scheme.primaryContainer : scheme.surface,
         foregroundColor: on ? scheme.onPrimaryContainer : scheme.onSurface,
+        disabledBackgroundColor: scheme.surface,
+        disabledForegroundColor: scheme.onSurfaceVariant,
         elevation: 2,
         shadowColor: scheme.shadow,
         minimumSize: const Size.square(48),
       ),
-      icon: Badge(
-        isLabelVisible: count > 0,
-        label: Text('$count'),
-        child: Icon(on ? (selectedIcon ?? icon) : icon),
-      ),
+      icon: _busy
+          ? const SizedBox.square(
+              key: ValueKey('map-round-button-busy'),
+              dimension: 20,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            )
+          : Badge(
+              isLabelVisible: count > 0,
+              label: Text('$count'),
+              child: Icon(on ? (selectedIcon ?? icon) : icon),
+            ),
     );
     if (selected == null) return button;
     // Merged, so a screen reader hears one button that is named and toggled,

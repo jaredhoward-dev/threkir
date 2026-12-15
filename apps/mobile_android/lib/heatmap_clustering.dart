@@ -15,6 +15,8 @@
 /// injected), which keeps it unit-testable.
 library;
 
+import 'dart:math' as math;
+
 typedef ScreenPoint = ({double x, double y});
 
 /// One pin, or a merged group of pins, at a display position. [items]
@@ -69,4 +71,45 @@ List<PinCluster<T>> clusterPins<T>({
     ));
   }
   return out;
+}
+
+/// Moves pins that sit closer than [minGapPx] apart until none does, each as
+/// little as the pass allows, and returns their new centres in order.
+/// [clusterPins] groups one layer; this parts the layers from each other. The
+/// pin at [fixed] (the picked one) stays where it is. Pins on the very same
+/// spot part along a direction taken from their order, so a redraw never
+/// shuffles them.
+List<ScreenPoint> spreadPins(List<ScreenPoint> centres,
+    {required double minGapPx, int? fixed}) {
+  final at = [...centres];
+  for (var pass = 0; pass < 12; pass++) {
+    var moved = false;
+    for (var i = 0; i < at.length; i++) {
+      for (var j = i + 1; j < at.length; j++) {
+        var dx = at[j].x - at[i].x;
+        var dy = at[j].y - at[i].y;
+        var d = math.sqrt(dx * dx + dy * dy);
+        if (d >= minGapPx - 0.5) continue;
+        if (d < 0.01) {
+          final angle = (i + j) * 2.4;
+          dx = math.cos(angle);
+          dy = math.sin(angle);
+          d = 0;
+        } else {
+          dx /= d;
+          dy /= d;
+        }
+        final push = minGapPx - d;
+        final shareI = i == fixed ? 0.0 : (j == fixed ? 1.0 : 0.5);
+        at[i] = (x: at[i].x - dx * push * shareI, y: at[i].y - dy * push * shareI);
+        at[j] = (
+          x: at[j].x + dx * push * (1 - shareI),
+          y: at[j].y + dy * push * (1 - shareI),
+        );
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  return at;
 }

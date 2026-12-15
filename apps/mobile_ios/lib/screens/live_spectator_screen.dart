@@ -679,6 +679,7 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
               coarsePosition: coarse,
               weakPosition: weak,
               controlStack: true,
+              recentreLabel: l10n.liveRunMapFollowRunner,
             ),
       panel: Padding(
         padding: const EdgeInsets.all(20),

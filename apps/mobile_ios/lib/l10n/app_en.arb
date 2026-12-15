@@ -5656,10 +5656,6 @@
   "@routeBuilderSave": {
     "description": "Save button label in the route builder"
   },
-  "routeBuilderLocateMe": "Locate me",
-  "@routeBuilderLocateMe": {
-    "description": "Tooltip on the route builder's Locate-me FAB"
-  },
   "routeBuilderTapToMovePoint": "Tap to move point {number}, or use the icons",
   "@routeBuilderTapToMovePoint": {
     "description": "Status pill text while a waypoint is lifted for dragging",
@@ -12009,6 +12005,14 @@
   "@settingsAccountImport": {
     "description": "Tile title for importing runs"
   },
+  "settingsAccountSectionData": "Your data",
+  "@settingsAccountSectionData": {
+    "description": "Group heading on the Account page over import, export and backup"
+  },
+  "settingsAccountSectionSignIn": "Sign-in",
+  "@settingsAccountSectionSignIn": {
+    "description": "Group heading on the Account page over email, password, sign out and delete account"
+  },
   "settingsAccountImportSubtitle": "Strava export, health app, CSV or backup",
   "@settingsAccountImportSubtitle": {
     "description": "Subtitle of the Import tile"
@@ -12146,6 +12150,14 @@
   "integrationsTitle": "Integrations",
   "@integrationsTitle": {
     "description": "AppBar title for the Settings > Integrations screen"
+  },
+  "integrationsSectionServices": "Services",
+  "@integrationsSectionServices": {
+    "description": "Group heading on the Integrations page over online services such as Strava"
+  },
+  "integrationsSectionSensors": "Devices",
+  "@integrationsSectionSensors": {
+    "description": "Group heading on the Integrations page over a heart-rate strap, a treadmill, a watch and the phone's health app"
   },
   "integrationsJustNow": "just now",
   "@integrationsJustNow": {
@@ -12635,6 +12647,10 @@
   "proTitle": "Pro & support",
   "@proTitle": {
     "description": "AppBar title for the Settings > Pro & support screen"
+  },
+  "proSubscribeButton": "Subscribe",
+  "@proSubscribeButton": {
+    "description": "The Pro page's button that opens the store's checkout, under the plan and its price"
   },
   "proUpsellAction": "See Pro",
   "@proUpsellAction": {
@@ -13509,10 +13525,6 @@
   "privacyZonesSave": "Save",
   "@privacyZonesSave": {
     "description": "Save button in the AppBar"
-  },
-  "privacyZonesLocateMe": "Locate me",
-  "@privacyZonesLocateMe": {
-    "description": "Tooltip on the Locate FAB"
   },
   "privacyZonesHint": "Tap the map to add a zone. Tracks on public surfaces have their start and end clipped past the zone radius.",
   "@privacyZonesHint": {
@@ -16638,6 +16650,10 @@
   "liveRunMapRecentre": "Re-centre on my location",
   "@liveRunMapRecentre": {
     "description": "Tooltip on the re-centre map button"
+  },
+  "liveRunMapFollowRunner": "Back to the runner",
+  "@liveRunMapFollowRunner": {
+    "description": "Name of the round button on a live run followed by someone else, which moves the map back to the runner"
   },
   "liveRunMapWholeRoute": "Show the whole route",
   "@liveRunMapWholeRoute": {
@@ -29329,10 +29345,6 @@
   "parksMapWholeCourse": "Whole course",
   "@parksMapWholeCourse": {
     "description": "Park page (issue #1601): the labelled button at the bottom-left of the park map that frames the picked course, or every course of the park when none is picked, above the sheet."
-  },
-  "parksMapWhereIAm": "Where I am",
-  "@parksMapWhereIAm": {
-    "description": "Park page (issue #1601): the round map button that marks the reader's place on the park map and moves the map to it."
   },
   "parksOpenCourse": "Open course",
   "@parksOpenCourse": {

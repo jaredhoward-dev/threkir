@@ -404,7 +404,8 @@ class _ParkCourseMapScreenState extends State<ParkCourseMapScreen>
         MapRoundButton(
           key: const ValueKey('park-course-map-locate'),
           icon: Icons.my_location,
-          label: l10n.parksMapWhereIAm,
+          label: l10n.heatmapLocateMe,
+          showsProgress: true,
           onPressed: _locate,
         ),
         MapRoundButton(

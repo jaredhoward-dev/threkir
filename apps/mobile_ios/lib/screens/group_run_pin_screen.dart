@@ -196,7 +196,8 @@ class _GroupRunPinScreenState extends State<GroupRunPinScreen> {
         MapRoundButton(
           key: const ValueKey('group-run-pin-locate'),
           icon: Icons.my_location,
-          label: l10n.privacyZonesLocateMe,
+          label: l10n.heatmapLocateMe,
+          showsProgress: true,
           onPressed: _locate,
         ),
         MapRoundButton(

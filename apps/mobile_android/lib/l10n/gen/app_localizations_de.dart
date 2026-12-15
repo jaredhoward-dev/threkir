@@ -4346,9 +4346,6 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routeBuilderSave => 'Speichern';
 
   @override
-  String get routeBuilderLocateMe => 'Mich orten';
-
-  @override
   String routeBuilderTapToMovePoint(int number) {
     return 'Tippe, um Punkt $number zu verschieben, oder verwende die Symbole';
   }
@@ -9223,6 +9220,12 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsAccountImport => 'Aus einer anderen App importieren';
 
   @override
+  String get settingsAccountSectionData => 'Deine Daten';
+
+  @override
+  String get settingsAccountSectionSignIn => 'Anmeldung';
+
+  @override
   String get settingsAccountImportSubtitle =>
       'Strava-Export, Gesundheits-App, CSV oder Backup';
 
@@ -9347,6 +9350,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get integrationsTitle => 'Integrationen';
+
+  @override
+  String get integrationsSectionServices => 'Dienste';
+
+  @override
+  String get integrationsSectionSensors => 'Geräte';
 
   @override
   String get integrationsJustNow => 'gerade eben';
@@ -9697,6 +9706,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get proTitle => 'Pro & Support';
+
+  @override
+  String get proSubscribeButton => 'Abonnieren';
 
   @override
   String get proUpsellAction => 'Pro ansehen';
@@ -10355,9 +10367,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get privacyZonesSave => 'Speichern';
-
-  @override
-  String get privacyZonesLocateMe => 'Mich orten';
 
   @override
   String get privacyZonesHint =>
@@ -12721,6 +12730,9 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get liveRunMapRecentre => 'Auf meinen Standort zentrieren';
+
+  @override
+  String get liveRunMapFollowRunner => 'Zurück zur laufenden Person';
 
   @override
   String get liveRunMapWholeRoute => 'Ganze Route zeigen';
@@ -22946,9 +22958,6 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get parksMapWholeCourse => 'Ganze Strecke';
-
-  @override
-  String get parksMapWhereIAm => 'Mein Standort';
 
   @override
   String get parksOpenCourse => 'Strecke öffnen';

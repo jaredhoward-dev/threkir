@@ -723,7 +723,12 @@ class LiveRunMap extends StatefulWidget {
     this.topEndControl,
     this.cornerControl,
     this.tileHealth,
+    this.recentreLabel,
   });
+
+  /// Names the re-centre button where the dot is somebody else: a spectator's
+  /// map goes back to the runner, not to "my location".
+  final String? recentreLabel;
 
   /// A host's control in the map's top end corner (run detail's pace-colours
   /// chip). It shares the map's end edge with the control stack: on a map too
@@ -1631,7 +1636,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           MapRoundButton(
             key: const ValueKey('live-run-map-recentre'),
             icon: Icons.my_location,
-            label: l10n.liveRunMapRecentre,
+            label: widget.recentreLabel ?? l10n.liveRunMapRecentre,
             onPressed: () {
               setState(() => _userPanned = false);
               _moveCamera(currentLatLng);
@@ -1713,7 +1718,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final chrome = onMapPage ?? EdgeInsets.zero;
     final seatEnd =
         onMapPage == null ? 12.0 : chrome.right + MapControlSeat.end;
-    final seatGap = onMapPage == null ? 12.0 : MapControlSeat.gap;
+    // The stack stands above the credit, as it does on every other map page:
+    // beside it the zoom row reached the credit at large text. The recorder's
+    // map keeps its seat over the stats panel.
+    final seatGap = onMapPage != null
+        ? MapControlSeat.gap + mapAttributionHeight(context)
+        : widget.followRunner
+            ? 12.0
+            : 8.0 + mapAttributionHeight(context);
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];
