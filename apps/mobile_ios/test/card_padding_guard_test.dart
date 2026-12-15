@@ -45,11 +45,6 @@ const _lookAlikesLeft = <String, (int, String)>{
     'a workout row\'s kind-coloured inset inside the week grid',
   ),
   'lib/screens/route_builder_screen.dart': (2, 'two panels over the builder map'),
-  'lib/screens/run_detail_screen.dart': (
-    1,
-    'the map-match pill: a dark scrim over the hero map with an inline '
-        'Rematch action, which MapOverlayChip has no slot for',
-  ),
   'lib/screens/runs_screen.dart': (
     2,
     'the month / year navigation group and the date-range endpoint chips',

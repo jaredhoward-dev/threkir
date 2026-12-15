@@ -13,13 +13,17 @@ import '../theme/spacing.dart';
 /// (a `Positioned` with both edges, or a `Center` in a column), never a bare
 /// `Positioned(right:)`, which would give it no width to wrap in.
 class MapOverlayChip extends StatelessWidget {
-  const MapOverlayChip({super.key, required this.label, this.leading});
+  const MapOverlayChip(
+      {super.key, required this.label, this.leading, this.action});
 
   /// Already localized.
   final String label;
 
   /// A small glyph or a spinner, about 14 dp.
   final Widget? leading;
+
+  /// A short button after the label ("Re-match"); it brings its own target.
+  final Widget? action;
 
   @override
   Widget build(BuildContext context) {
@@ -49,6 +53,7 @@ class MapOverlayChip extends StatelessWidget {
                 style: theme.textTheme.labelLarge,
               ),
             ),
+            ?action,
           ],
         ),
       ),

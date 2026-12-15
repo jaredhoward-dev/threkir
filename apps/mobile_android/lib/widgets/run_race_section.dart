@@ -133,7 +133,7 @@ class _RunRaceSectionState extends State<RunRaceSection> {
         if (result.bib != null) _row(l.racesBib, result.bib!),
       ];
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

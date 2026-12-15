@@ -10,6 +10,7 @@ import 'package:core_models/core_models.dart'
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show AppInsets;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -5953,7 +5954,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 key: const ValueKey('run-idle-scroll'),
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                    padding: const EdgeInsets.fromLTRB(
+                        AppInsets.gutter, 16, AppInsets.gutter, 0),
                     sliver: SliverToBoxAdapter(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -6139,7 +6141,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                   // left: the map once location works, the one fix when it
                   // does not. It ends above the area Start floats in.
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppInsets.gutter),
                     sliver: PreRunStatusSliver(
                       probe: widget.preRunProbe,
                       shown: widget.shown,

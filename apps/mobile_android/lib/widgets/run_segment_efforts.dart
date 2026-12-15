@@ -2,7 +2,13 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSemanticColors, AppSpace, AppTheme, ListCard, StatusPill;
+    show
+        AppInsets,
+        AppSemanticColors,
+        AppSpace,
+        AppTheme,
+        ListCard,
+        StatusPill;
 
 import '../fitness_surface_requests.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -120,7 +126,7 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
 
     if (_loading) {
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 8),
         child: Text(
           l10n.runSegEffortsChecking,
           style: theme.textTheme.bodySmall?.copyWith(
@@ -135,7 +141,7 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
           ? l10n.runSegEffortsNoRoute
           : l10n.runSegEffortsEmpty;
       return Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 8),
         child: Text(
           hint,
           style: theme.textTheme.bodySmall?.copyWith(
@@ -146,7 +152,7 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
+      padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 4, AppInsets.gutter, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
