@@ -40,6 +40,32 @@ void main() {
     expect(await after, 7);
   });
 
+  test('work an operation started but did not wait for queues once it has ended',
+      () async {
+    // A store notifies its listeners inside its own write, and the sync
+    // service starts a whole cycle from one. That cycle outlives the write,
+    // and its own writes must take their turn like anyone else's.
+    final log = <String>[];
+    final ended = Completer<void>();
+    late Future<void> escaped;
+    await serialiseStoreWrite('dir', () async {
+      escaped = () async {
+        await ended.future;
+        await serialiseStoreWrite('dir', () async => log.add('escaped'));
+      }();
+    });
+
+    final other = serialiseStoreWrite('dir', () async {
+      log.add('other start');
+      ended.complete();
+      await Future<void>.delayed(const Duration(milliseconds: 20));
+      log.add('other end');
+    });
+    await Future.wait([other, escaped]);
+
+    expect(log, ['other start', 'other end', 'escaped']);
+  });
+
   test('a re-entrant call on the same key runs inline instead of deadlocking',
       () async {
     final done = serialiseStoreWrite('dir', () async {
