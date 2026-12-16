@@ -182,7 +182,7 @@ create table routes (
   user_id         uuid references auth.users not null,  -- uploader (audit trail)
   club_id         uuid references clubs(id) on delete cascade,  -- nullable; set = club-owned
   name            text not null,
-  waypoints       jsonb not null,           -- [{lat, lng, ele}, ...]
+  waypoints       jsonb not null,           -- [{lat, lng, ele?}, ...], nothing else per point
   distance_m      numeric(10, 2) not null,
   official_distance_m numeric(10, 2),       -- certified race distance; null = none (20271108000010)
   elevation_m     numeric(8, 2),            -- total gain in metres
@@ -212,6 +212,8 @@ create index routes_public_newest_sort on routes (created_at desc nulls last)
 -- branch above orders ALL public rows and is served by routes_public_featured_sort,
 -- so the old is_featured=true-only partial index served nothing (issue #407).
 ```
+
+**`waypoints` holds only the line's points.** Each entry is `{lat, lng}` plus an optional `ele`, in order. The `routes_canonical_waypoints` trigger (migration `20280215110000`) reduces every insert, and every update that sets the column, to that shape through `private.route_line_points(jsonb)`, whichever client writes it; an entry with no position, or flagged `offTrack`, is dropped, and a value that is not an array is still refused. It fires before the triggers that derive `geom`, `geom_public` and `start_point`. Values are kept as written, so the catalogue loaders' comparison of the stored line with the incoming one still reads an unchanged course as unchanged. Rows stored earlier were brought to the shape by `20280215110100`, without touching `updated_at`. On the web every write goes through `routeLinePoints` (`lib/routes/route_line_points.ts`). Pinned by `route_line_points_test.sql`.
 
 **`start_point`** is a PostGIS `geography(Point, 4326)` column storing the route's starting coordinates. It is auto-populated by a `BEFORE INSERT OR UPDATE` trigger which, since `20260925_001`, snaps it to the first waypoint that is **not** inside one of the owner's privacy zones (`NULL` when every waypoint is). A GiST spatial index powers the `nearby_routes` RPC for proximity search, which filters `start_point is not null` — so a route built entirely from home drops out of proximity search rather than pinning it.
 
@@ -2722,10 +2724,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 321 migrations write a function-level `from public, anon` revoke
-today (297 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 322 migrations write a function-level `from public, anon` revoke
+today (298 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 913 migrations in version order and fails the PR on
+keeps it — it replays all 915 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
@@ -3151,7 +3153,7 @@ What deleting a route takes with it or detaches, for the confirm the owner reads
 
 ### `clip_route_for_viewer(p_route_id uuid)`
 
-SECURITY DEFINER RPC for the routes equivalent of `clip_track_for_user` (decisions §33, migration `20260625_001`). Self-contained: caller passes only the route id. Looks up the row internally, applies the same visibility gate as `private.is_route_visible_to` (owner / public-and-not-`shadow_hidden` / club member / since `20270802000003` a follower of a followers-level route or a named `route_shares` recipient, not shadow-hidden and only while audience sharing is on — the shadow-hidden exclusion landed in `20270329_001`, decisions §206; raises `42501` otherwise so private- or hidden-route reads are loud), and returns either the unclipped `waypoints` (owner) or the clipped output (non-owner, delegated to `clip_track_for_user` so the zone walk has one implementation). Granted to `anon` + `authenticated`. Anon callers can only read non-hidden `is_public = true` routes. Routes carry waypoints inline (no Storage indirection like runs) so this is a straight RPC rather than an Edge Function.
+SECURITY DEFINER RPC for the routes equivalent of `clip_track_for_user` (decisions §33, migration `20260625_001`). Self-contained: caller passes only the route id. Looks up the row internally, applies the same visibility gate as `private.is_route_visible_to` (owner / public-and-not-`shadow_hidden` / club member / since `20270802000003` a follower of a followers-level route or a named `route_shares` recipient, not shadow-hidden and only while audience sharing is on — the shadow-hidden exclusion landed in `20270329_001`, decisions §206; raises `42501` otherwise so private- or hidden-route reads are loud), and returns either the unclipped `waypoints` (owner) or the clipped output (non-owner, delegated to `clip_track_for_user` so the zone walk has one implementation, then reduced to the stored point shape, `{lat, lng, ele?}`, by `private.route_line_points` since `20280215110000`). Granted to `anon` + `authenticated`. Anon callers can only read non-hidden `is_public = true` routes. Routes carry waypoints inline (no Storage indirection like runs) so this is a straight RPC rather than an Edge Function.
 
 ### `safety_audience_enabled() → boolean`
 
