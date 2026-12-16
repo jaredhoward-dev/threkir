@@ -11,7 +11,7 @@ import '../../lib/local_routine_store.dart';
 import '../../lib/local_run_store.dart';
 import '../../lib/main.dart';
 import '../../lib/orphaned_recording.dart';
-import '../../lib/screens/park_courses_screen.dart';
+import '../../lib/screens/park_course_board_screen.dart';
 import '../../lib/screens/plan_detail_screen.dart';
 import '../../lib/screens/progress_screen.dart';
 import '../../lib/screens/run_detail_screen.dart';
@@ -368,20 +368,18 @@ void main() {
         }));
     await close();
 
-    // ---- the park course, device width, light: scrolled to this season's
-    // board, seeded by store_demo_seed.sql.
+    // ---- the park course, device width, light: this season's board, seeded
+    // by store_demo_seed.sql.
     final found = await api.fetchParkCourseBySlugs(kDemoParkSlug, kDemoParkCourseSlug);
     if (found == null) {
       fail('the demo park course $kDemoParkSlug/$kDemoParkCourseSlug did not load');
     }
-    await open(StoreSelectors.parkCourse(api, found), find.byType(ParkCourseScreen),
+    await open(StoreSelectors.parkCourseBoard(api, found),
+        find.byType(ParkCourseBoardScreen),
         theme: ThemeMode.light);
-    await scrollUntilBuilt(tester, verticalListOf(ParkCourseScreen),
-        StoreSelectors.parkBoardControls);
     await pumpUntil(tester,
         () => StoreSelectors.parkBoardRows.evaluate().length >= kDemoParkBoardSize,
         describe: 'the park board to list its $kDemoParkBoardSize runners');
-    await revealNearTop(tester, StoreSelectors.parkBoardControls, marginDp: 96);
     await settle(tester, const Duration(seconds: 2));
     final park = parkBoardNumbers(tester);
     shots.captures.add(await captureScreen(tester,
