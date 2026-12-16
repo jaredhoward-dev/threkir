@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import { generateTurnCues, type TurnCueWaypoint } from './turn_cues';
 
 /**
- * Twin of `apps/mobile_android/test/turn_cues_test.dart` — keep these 14
+ * Twin of `apps/mobile_android/test/turn_cues_test.dart` — keep these 17
  * cases in lockstep (same inputs, same expected directions). The math is
  * pure geometry over the polyline (bearing deltas at each interior vertex),
  * so the two platforms must produce identical cue lists.
@@ -216,4 +216,37 @@ test('a densely sampled straight line with a 90 degree corner reports the corner
 			`spacing ${spacingM}: ${cues[0].positionM}`,
 		);
 	}
+});
+
+/** East then north, in metres from the equator. */
+const xy = (points: [number, number][]): TurnCueWaypoint[] =>
+	points.map(([east, north]) => ({ lat: north / M_PER_DEG, lng: east / M_PER_DEG }));
+
+test('a left and a right either side of a 14 m stagger are two turns', () => {
+	const cues = generateTurnCues(xy([[0, 0], [200, 0], [200, 14], [400, 14]]));
+	assert.deepEqual(
+		cues.map((c) => [c.direction, Math.round(c.positionM)]),
+		[
+			['left', 200],
+			['right', 214],
+		],
+	);
+});
+
+test('a 5 m jog in a straight line is a wiggle', () => {
+	assert.deepEqual(generateTurnCues(xy([[0, 0], [200, 0], [200, 5], [400, 5]])), []);
+});
+
+test('a recorded line keeps its corner and loses its wobble', () => {
+	// 2 m either side of the way, every 4 m: a third of the points are bends
+	// past the threshold.
+	const wobble = (i: number) => [2, -1.5, 0.5, -2, 1.5, -0.5, 2, -2][(i * 5 + (i >> 3)) % 8];
+	const points: [number, number][] = [];
+	for (let i = 0; i <= 150; i++) points.push([i * 4, wobble(i)]);
+	for (let i = 1; i <= 100; i++) points.push([600 + wobble(i), i * 4]);
+	const cues = generateTurnCues(xy(points));
+	assert.equal(cues.length, 1);
+	assert.equal(cues[0].direction, 'left');
+	const corner = generateTurnCues(xy(points.slice(0, 151)));
+	assert.deepEqual(corner, []);
 });
