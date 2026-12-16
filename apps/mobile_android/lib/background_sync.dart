@@ -16,7 +16,9 @@ import 'sync_service.dart'
         drainPendingRouteDeletes,
         drainUnsyncedRoutes,
         filterRunsForCurrentUser,
-        pushPendingRunEdits;
+        pushPendingRouteEdits,
+        pushPendingRunEdits,
+        watchDroppedRouteLinks;
 
 const backgroundSyncTaskName = 'com.threkir.backgroundSync';
 
@@ -64,9 +66,9 @@ void callbackDispatcher() {
 }
 
 /// Drain the local queues to the cloud from the WorkManager callback:
-/// unsynced runs, pending remote-deletes, unsynced routes, and pending
-/// route remote-deletes — the same four queues the foreground
-/// [SyncService] drains every cycle. Extracted from [callbackDispatcher]
+/// unsynced routes and route edits, unsynced runs and run edits, and the
+/// pending deletes of both — the same queues, in the same order, that the
+/// foreground [SyncService] drains every cycle. Extracted from [callbackDispatcher]
 /// so it can be unit-tested without the WorkManager + dotenv + Supabase
 /// bootstrap.
 ///
@@ -99,6 +101,18 @@ Future<void> runBackgroundSyncCycle(
     } catch (e) {
       debugPrint('Background sync foreign-row reconcile failed: $e');
     }
+  }
+  // Routes before runs: a run's route link is a foreign key.
+  watchDroppedRouteLinks(store, routeStore);
+  try {
+    await drainUnsyncedRoutes(api, routeStore);
+  } catch (e) {
+    debugPrint('Background sync route drain failed: $e');
+  }
+  try {
+    await pushPendingRouteEdits(api, routeStore);
+  } catch (e) {
+    debugPrint('Background sync route edit push failed: $e');
   }
   final allUnsynced = store.unsyncedRuns;
   final unsyncedForOwner = filterRunsForCurrentUser(allUnsynced, api.userId);
@@ -137,7 +151,7 @@ Future<void> runBackgroundSyncCycle(
     }
   }
   try {
-    await pushPendingRunEdits(api, store);
+    await pushPendingRunEdits(api, store, routeStore: routeStore);
   } catch (e) {
     debugPrint('Background sync edit push failed: $e');
   }
@@ -145,11 +159,6 @@ Future<void> runBackgroundSyncCycle(
     await drainPendingDeletes(api, store);
   } catch (e) {
     debugPrint('Background sync delete drain failed: $e');
-  }
-  try {
-    await drainUnsyncedRoutes(api, routeStore);
-  } catch (e) {
-    debugPrint('Background sync route drain failed: $e');
   }
   try {
     await drainPendingRouteDeletes(api, routeStore);

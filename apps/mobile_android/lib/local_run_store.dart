@@ -850,6 +850,47 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> adoptPushedEdit(Run landed, PendingRunEdit sent) =>
       _serialised(() => _adoptServerRow(landed, landed: sent));
 
+  /// Queue [runId]'s route link to be sent on its own, for a run that landed
+  /// without it because its route had not been pushed yet. The row is already
+  /// on the server, so the edit carries no base and reads the row first.
+  Future<void> queueRouteLink(String runId) =>
+      _serialised(() => _queueRouteLink(runId));
+
+  Future<void> _queueRouteLink(String runId) async {
+    final run = await _runByIdRaw(runId);
+    if (run == null || run.routeId == null) return;
+    final pending = _pendingEdits[runId];
+    _pendingEdits[runId] = PendingRunEdit(
+      fields: {...?pending?.fields, RunEditField.routeId},
+      baseUpdatedAt: pending?.baseUpdatedAt,
+    );
+    _clearedPendingEdits.remove(runId);
+    await _persistPendingEdits();
+    notifyListeners();
+  }
+
+  /// Take the route link out of [runId]'s pending edit: the route it names is
+  /// gone for good, and the rest of the edit must not wait on it.
+  Future<void> dropPendingRouteLink(String runId) =>
+      _serialised(() => _dropPendingRouteLink(runId));
+
+  Future<void> _dropPendingRouteLink(String runId) async {
+    final pending = _pendingEdits[runId];
+    if (pending == null) return;
+    final fields = {...pending.fields}..remove(RunEditField.routeId);
+    if (fields.isEmpty) {
+      _pendingEdits.remove(runId);
+    } else {
+      _pendingEdits[runId] =
+          PendingRunEdit(fields: fields, baseUpdatedAt: pending.baseUpdatedAt);
+    }
+    // Marked cleared either way: the write merges fields with the sidecar's,
+    // which still names the link.
+    _clearedPendingEdits.add(runId);
+    await _persistPendingEdits();
+    notifyListeners();
+  }
+
   /// Re-base the pending edit to [server]'s run onto [server], a fresh read
   /// of the row after a compare-and-swap found it moved.
   Future<void> rebasePendingEdit(Run server) =>

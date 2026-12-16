@@ -2630,11 +2630,41 @@ class ApiClient {
   /// server row had a different `serverId` — any later edit / delete
   /// by id would miss the server row. Routes now follow the same
   /// client-id-is-authoritative model that runs use.
+  ///
+  /// Throws [RouteAlreadySavedException] when the caller already owns a row
+  /// with this id, which is what a push whose answer was lost looks like on
+  /// the next try. The row is left as it is: [updateRouteFields] is the edit.
   Future<void> saveRoute(Route route) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     final body = buildSaveRouteBody(route, userId);
-    await _client.from(RouteRow.table).insert(body);
+    try {
+      await _client.from(RouteRow.table).insert(body);
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+      final owners = await fetchRouteOwners([route.id]);
+      if (owners[route.id] != userId) rethrow;
+      throw RouteAlreadySavedException(route.id);
+    }
+  }
+
+  /// Update [fields] (`routes` column names) of a route the caller owns to
+  /// [route]'s values, leaving every other column to whoever changed it last.
+  /// Returns false when no row matched: the route is gone, or is not theirs.
+  Future<bool> updateRouteFields(Route route, Set<String> fields) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final body = buildSaveRouteBody(route, userId);
+    final rows = await _client
+        .from(RouteRow.table)
+        .update({
+          for (final field in fields) field: body[field],
+          RouteRow.colUpdatedAt: DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq(RouteRow.colId, route.id)
+        .eq(RouteRow.colUserId, userId)
+        .select(RouteRow.colId);
+    return rows.isNotEmpty;
   }
 
   /// Pure helper that produces the insert body for [saveRoute]. Lifted

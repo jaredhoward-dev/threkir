@@ -40,6 +40,19 @@ class LocalRouteStore extends ChangeNotifier {
   /// map: only these keys override the on-disk map.
   final Set<String> _ownerTagsTouched = {};
 
+  /// Edits to routes still waiting to reach the server, as `<route id>/<routes
+  /// column>`. Separate from [_syncedIds] on purpose: a route absent from that
+  /// set has never been pushed and needs an INSERT, while an edit to one the
+  /// server holds is an UPDATE of these columns alone. Sharing one flag sent a
+  /// starred route back through the insert, which its own row refused forever.
+  final Set<String> _pendingEdits = {};
+  final Set<String> _pendingEditsCleared = {};
+  static const _pendingEditsFilename = 'pending_route_edits.json';
+  File get _pendingEditsFile => File('${_dir!.path}/$_pendingEditsFilename');
+
+  /// Ids deleted from this store since launch and not saved again.
+  final Set<String> _deletedIds = {};
+
   /// Per-device "save for offline" pins. A pinned route is one the
   /// user has explicitly marked to keep on this phone — surfaces a
   /// download_done badge in the routes list, and (forward-looking)
@@ -167,11 +180,44 @@ class LocalRouteStore extends ChangeNotifier {
   /// Whether [routeId] is confirmed pushed — the sidecar state, owner-blind.
   bool isSynced(String routeId) => _syncedIds.contains(routeId);
 
-  /// True when [routeId] is present locally and has NOT been confirmed
-  /// pushed to the cloud — i.e. it carries a pending local edit. Used by
-  /// [saveBatch] to keep a server ingest from clobbering an unsynced edit.
-  bool _hasUnsyncedLocalEdit(String routeId) =>
+  bool _neverPushed(String routeId) =>
       _routes.any((r) => r.id == routeId) && !_syncedIds.contains(routeId);
+
+  /// Whether [routeId] is held here, has never reached the server, and will
+  /// be pushed by the signed-in account's next sync. A run that followed it
+  /// keeps its link waiting until then.
+  bool awaitsPush(String routeId) =>
+      _neverPushed(routeId) &&
+      _visibleToActiveOwner(routeId) &&
+      !_pendingRemoteDeletes.containsKey(routeId);
+
+  /// Whether [routeId] was deleted from this device since launch, by the
+  /// runner or because the server no longer has it. Not the same as being
+  /// absent from [routes]: a shared route or a park course can be followed
+  /// without ever being held here.
+  bool wasDeleted(String routeId) => _deletedIds.contains(routeId);
+
+  /// The account that saved [routeId] into this store, or '' when it was
+  /// saved signed out.
+  String ownerTag(String routeId) => _ownerTags[routeId] ?? '';
+
+  Set<String> _pendingFields(String routeId) => {
+        for (final key in _pendingEdits)
+          if (key.startsWith('$routeId/')) key.substring(routeId.length + 1),
+      };
+
+  bool hasPendingEdit(String routeId) => _pendingFields(routeId).isNotEmpty;
+
+  /// Edits to routes the server holds that have not reached it, with the
+  /// `routes` columns each one changed. Owner-filtered like [unsyncedRoutes];
+  /// an edit to a route that was never pushed goes up inside its insert.
+  List<({Route route, Set<String> fields})> get pendingEdits => [
+        for (final r in _routes)
+          if (_syncedIds.contains(r.id) &&
+              _visibleToActiveOwner(r.id) &&
+              hasPendingEdit(r.id))
+            (route: r, fields: _pendingFields(r.id)),
+      ];
 
   /// Unmodifiable snapshot of every route the user has pinned for
   /// offline access. Order matches `_routes` (newest-first).
@@ -254,6 +300,7 @@ class LocalRouteStore extends ChangeNotifier {
       await _loadOfflinePinnedIds();
       await _loadOwnerTags();
       await _loadPendingRemoteDeletes();
+      await _loadPendingEdits();
       if (migrated.isEmpty) return;
       final rename = renamePack ??
           (overrideDirectory == null ? OfflineTilePackStore.renamePack : null);
@@ -374,13 +421,13 @@ class LocalRouteStore extends ChangeNotifier {
     await writeJsonAtomic(file, _routeRecord(route));
     _routes.removeWhere((r) => r.id == route.id);
     _routes.insert(0, route);
+    _deletedIds.remove(route.id);
     if (markSynced) {
       _syncedIds.add(route.id);
       _syncedIdsCleared.remove(route.id);
     } else {
-      // User-created route — clear the synced flag if it was set
-      // previously (rare, but a future "edit + re-save" path should
-      // re-queue the cloud push).
+      // User-created route, so any synced flag is stale. A change to a route
+      // the server holds goes through [editRoute], which leaves it alone.
       _syncedIds.remove(route.id);
       _syncedIdsCleared.add(route.id);
     }
@@ -394,6 +441,104 @@ class LocalRouteStore extends ChangeNotifier {
     _stampOwner(route.id);
     await _persistOwnerTags();
     notifyListeners();
+  }
+
+  /// Change [routeId]'s stored copy, leaving every other field and its sync
+  /// state as they are, and return the result (null when it is not held).
+  ///
+  /// [pushed] says the server already took the change. Otherwise, or when the
+  /// route has never been pushed, the changed columns stay in [pendingEdits]
+  /// until a sync lands them.
+  Future<Route?> editRoute(
+    String routeId, {
+    bool? isPublic,
+    bool? isStarred,
+    List<String>? tags,
+    required bool pushed,
+  }) =>
+      _serialised(
+          () => _editRoute(routeId, isPublic, isStarred, tags, pushed));
+
+  Future<Route?> _editRoute(String routeId, bool? isPublic, bool? isStarred,
+      List<String>? tags, bool pushed) async {
+    final at = _routes.indexWhere((r) => r.id == routeId);
+    if (at < 0) return null;
+    final dir = await _ensureDir();
+    final edited = _routes[at]
+        .copyWith(isPublic: isPublic, isStarred: isStarred, tags: tags);
+    await writeJsonAtomic(
+        File('${dir.path}/$routeId.json'), _routeRecord(edited));
+    _replaceInMemory(edited);
+    final keys = {
+      if (isPublic != null) '$routeId/${RouteRow.colIsPublic}',
+      if (isStarred != null) '$routeId/${RouteRow.colIsStarred}',
+      if (tags != null) '$routeId/${RouteRow.colTags}',
+    };
+    if (pushed && _syncedIds.contains(routeId)) {
+      await _clearPendingEdits(keys);
+    } else {
+      _pendingEdits.addAll(keys);
+      _pendingEditsCleared.removeAll(keys);
+      await _persistPendingEdits();
+    }
+    notifyListeners();
+    return edited;
+  }
+
+  void _replaceInMemory(Route route) {
+    final at = _routes.indexWhere((r) => r.id == route.id);
+    if (at >= 0) _routes[at] = route;
+  }
+
+  /// Drop the pending [fields] of [sent] that the server now holds. One that
+  /// was edited again while the push was in the air stays pending.
+  Future<void> settleEdit(Route sent, Set<String> fields) =>
+      _serialised(() => _settleEdit(sent, fields));
+
+  Future<void> _settleEdit(Route sent, Set<String> fields) async {
+    final now = _routes.where((r) => r.id == sent.id).firstOrNull;
+    if (now == null) return;
+    await _clearPendingEdits({
+      for (final field in fields)
+        if (switch (field) {
+          RouteRow.colIsPublic => now.isPublic == sent.isPublic,
+          RouteRow.colIsStarred => now.isStarred == sent.isStarred,
+          RouteRow.colTags => listEquals(now.tags, sent.tags),
+          _ => true,
+        })
+          '${sent.id}/$field',
+    });
+  }
+
+  /// Give up on [routeId]'s pending edit: the server has no such route of the
+  /// caller's to apply it to.
+  Future<void> dropPendingEdit(String routeId) =>
+      _serialised(() => _clearPendingEdits(
+          {for (final f in _pendingFields(routeId)) '$routeId/$f'}));
+
+  Future<void> _clearPendingEdits(Set<String> keys) async {
+    final held = _pendingEdits.intersection(keys);
+    if (held.isEmpty) return;
+    _pendingEdits.removeAll(held);
+    _pendingEditsCleared.addAll(held);
+    await _persistPendingEdits();
+    notifyListeners();
+  }
+
+  /// Keep [route] on this device. A copy already held is what stays, and so
+  /// does its sync state: the caller's copy is the one its page opened with,
+  /// and a route not pushed yet still has to be. Only a route this account
+  /// does not hold is written, as one the server already has.
+  Future<void> keepOffline(Route route) =>
+      _serialised(() => _keepOffline(_withCanonicalId(route)));
+
+  Future<void> _keepOffline(Route route) async {
+    final held = _routes.any((r) => r.id == route.id);
+    final theirs = held &&
+        _syncedIds.contains(route.id) &&
+        !_visibleToActiveOwner(route.id);
+    if (!held || theirs) await _save(route, true);
+    await _pinOffline(route.id);
   }
 
   /// Bulk variant of [save] — writes every file in parallel and only
@@ -410,17 +555,17 @@ class LocalRouteStore extends ChangeNotifier {
 
   Future<void> _saveBatch(Iterable<Route> routes, bool markSynced) async {
     if (routes.isEmpty) return;
-    // Server-ingest path (markSynced): never clobber a route that has
-    // unsynced local edits. Overwriting it with the server's (possibly
-    // older) copy AND flagging it synced would silently drop the pending
-    // push and revert the edit — the route-store equivalent of the
-    // newer-wins guard the per-row stores apply. Routes carry no per-row
-    // modification clock, so the sidecar sync-state is the conflict
-    // signal: an unsynced local route is the pending side and wins; a
-    // clean copy (synced, or not present locally) takes the server
-    // version. The non-markSynced path is a local save and is unaffected.
+    // Server-ingest path (markSynced): a route never confirmed pushed keeps
+    // its local copy, because overwriting it AND flagging it synced would
+    // silently drop the push. A route with a pending edit takes the server's
+    // copy with the edited columns laid back on top, as runs do (decisions
+    // § 2147), so a star waiting to sync does not stop everything else the
+    // web changed. The non-markSynced path is a local save and is unaffected.
     final list = markSynced
-        ? routes.where((r) => !_hasUnsyncedLocalEdit(r.id)).toList()
+        ? [
+            for (final r in routes)
+              if (!_neverPushed(r.id)) _withPendingEdit(r),
+          ]
         : routes.toList();
     if (list.isEmpty) return;
     final dir = await _ensureDir();
@@ -431,6 +576,7 @@ class LocalRouteStore extends ChangeNotifier {
     for (final route in list) {
       _routes.removeWhere((r) => r.id == route.id);
       _routes.insert(0, route);
+      _deletedIds.remove(route.id);
     }
     if (markSynced) {
       _syncedIds.addAll(list.map((r) => r.id));
@@ -447,20 +593,81 @@ class LocalRouteStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// Mark a route as confirmed-pushed to the cloud. Called by
-  /// [SyncService] after a successful `api.saveRoute(...)`.
+  Route _withPendingEdit(Route server) {
+    final fields = _pendingFields(server.id);
+    final local = _routes.where((r) => r.id == server.id).firstOrNull;
+    if (fields.isEmpty || local == null) return server;
+    return server.copyWith(
+      isPublic: fields.contains(RouteRow.colIsPublic) ? local.isPublic : null,
+      isStarred:
+          fields.contains(RouteRow.colIsStarred) ? local.isStarred : null,
+      tags: fields.contains(RouteRow.colTags) ? local.tags : null,
+    );
+  }
+
+  /// Record that the signed-in account's own row for [routeId] is on the
+  /// server. An edit made here that the row may lack stays pending.
   Future<void> markRouteSynced(String routeId) =>
       _serialised(() => _markRouteSynced(routeId));
 
   Future<void> _markRouteSynced(String routeId) async {
-    if (_syncedIds.add(routeId)) {
-      _syncedIdsCleared.remove(routeId);
-      await _persistSyncedIds();
-      notifyListeners();
+    await _stampAsServerCopy(routeId, _activeOwner);
+    await _markManyRoutesSynced([routeId]);
+  }
+
+  /// Record that [pushed] landed in [owner]'s account as they were sent. A
+  /// route starred or published while its push was in the air keeps that edit
+  /// pending.
+  Future<void> markRoutesPushed(Iterable<Route> pushed, String? owner) =>
+      _serialised(() => _markRoutesPushed(pushed, owner));
+
+  Future<void> _markRoutesPushed(Iterable<Route> pushed, String? owner) async {
+    for (final sent in pushed) {
+      await _stampAsServerCopy(sent.id, owner);
+      await _settleEdit(sent, _pendingFields(sent.id));
+    }
+    await _markManyRoutesSynced(pushed.map((r) => r.id));
+  }
+
+  /// Whether this copy of [route] is known to have been on the server: pulled
+  /// from it, or pushed and stamped by [_stampAsServerCopy]. Read off
+  /// `createdAt`, which the server sends in UTC and a route made on the phone
+  /// leaves out or fills with local time. A synced route without it was only
+  /// ever called synced by an older build.
+  static bool isServerCopy(Route route) => route.createdAt?.isUtc ?? false;
+
+  Future<void> _stampAsServerCopy(String routeId, String? owner) async {
+    final route = _routes.where((r) => r.id == routeId).firstOrNull;
+    if (route == null) return;
+    final stamped = route.copyWith(
+      userId: owner,
+      createdAt: (route.createdAt ?? DateTime.now()).toUtc(),
+    );
+    try {
+      await writeJsonAtomic(
+          File('${_dir!.path}/$routeId.json'), _routeRecord(stamped));
+      _replaceInMemory(stamped);
+    } catch (e) {
+      debugPrint('local_route_store: could not stamp $routeId: $e');
     }
   }
 
-  /// Bulk variant for the drain loop — one sidecar write per batch.
+  /// Queue routes for their first push that an older build called synced and
+  /// the server has never held.
+  Future<void> markNeverPushed(Iterable<String> routeIds) =>
+      _serialised(() => _markNeverPushed(routeIds));
+
+  Future<void> _markNeverPushed(Iterable<String> routeIds) async {
+    final ids = _syncedIds.intersection(routeIds.toSet());
+    if (ids.isEmpty) return;
+    _syncedIds.removeAll(ids);
+    _syncedIdsCleared.addAll(ids);
+    await _persistSyncedIds();
+    notifyListeners();
+  }
+
+  /// Stop [routeIds] being pushed: the server already holds each one, under
+  /// this account or another.
   Future<void> markManyRoutesSynced(Iterable<String> routeIds) =>
       _serialised(() => _markManyRoutesSynced(routeIds));
 
@@ -502,6 +709,9 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> _delete(String routeId) async {
     await _deleteRouteFile(await _ensureDir(), routeId);
     _routes.removeWhere((r) => r.id == routeId);
+    _deletedIds.add(routeId);
+    await _clearPendingEdits(
+        {for (final f in _pendingFields(routeId)) '$routeId/$f'});
     if (_syncedIds.remove(routeId)) {
       _syncedIdsCleared.add(routeId);
       await _persistSyncedIds();
@@ -542,6 +752,11 @@ class LocalRouteStore extends ChangeNotifier {
       await _deleteRouteFile(dir, id);
     }
     _routes.removeWhere((r) => ids.contains(r.id));
+    _deletedIds.addAll(ids);
+    await _clearPendingEdits({
+      for (final id in ids)
+        for (final f in _pendingFields(id)) '$id/$f',
+    });
     final touchedSynced = _syncedIds.intersection(ids).isNotEmpty;
     final touchedPinned = _offlinePinnedIds.intersection(ids).isNotEmpty;
     final touchedTags = ids.any(_ownerTags.containsKey);
@@ -728,6 +943,7 @@ class LocalRouteStore extends ChangeNotifier {
     _syncedIdsCleared.clear();
     _offlinePinnedCleared.clear();
     _ownerTagsTouched.clear();
+    _pendingEditsCleared.clear();
     final dir = _dir;
     if (dir == null) return; // init() not yet completed — nothing to load.
     sweepStoreScratchFiles(dir,
@@ -742,6 +958,7 @@ class LocalRouteStore extends ChangeNotifier {
         .where((f) => !f.path.endsWith(_offlinePinnedIdsFilename))
         .where((f) => !f.path.endsWith(_ownerTagsFilename))
         .where((f) => !f.path.endsWith(_pendingRemoteDeletesFilename))
+        .where((f) => !f.path.endsWith(_pendingEditsFilename))
         .where((f) => !isLegacyRouteId(_idOfFile(f)))
         .toList();
     files.addAll([
@@ -878,19 +1095,21 @@ class LocalRouteStore extends ChangeNotifier {
     return null;
   }
 
-  Future<Set<String>?> _readOfflinePinnedFromDisk() async {
-    final file = _offlinePinnedIdsFile;
+  Future<Set<String>?> _readOfflinePinnedFromDisk() async =>
+      (await _readIdSet(_offlinePinnedIdsFile))?.map(canonicalRouteId).toSet();
+
+  Future<Set<String>?> _readPendingEditsFromDisk() =>
+      _readIdSet(_pendingEditsFile);
+
+  Future<Set<String>?> _readIdSet(File file) async {
     if (!file.existsSync()) return null;
     try {
       final data = jsonDecode(await file.readAsString());
       if (data is Map && data['ids'] is List) {
-        return {
-          for (final id in data['ids'] as List)
-            if (id is String) canonicalRouteId(id),
-        };
+        return (data['ids'] as List).whereType<String>().toSet();
       }
     } catch (e) {
-      debugPrint('Failed to load offline pinned route ids sidecar: $e');
+      debugPrint('Failed to load ${file.uri.pathSegments.last}: $e');
     }
     return null;
   }
@@ -969,6 +1188,21 @@ class LocalRouteStore extends ChangeNotifier {
         live: _offlinePinnedIds,
         cleared: _offlinePinnedCleared,
         readDisk: _readOfflinePinnedFromDisk,
+        pruneMissing: false,
+      );
+
+  Future<void> _loadPendingEdits() async {
+    _pendingEdits
+      ..clear()
+      ..addAll(await _readPendingEditsFromDisk() ?? const <String>{});
+  }
+
+  Future<void> _persistPendingEdits() => _persistIdSetSidecar(
+        filename: _pendingEditsFilename,
+        file: _pendingEditsFile,
+        live: _pendingEdits,
+        cleared: _pendingEditsCleared,
+        readDisk: _readPendingEditsFromDisk,
         pruneMissing: false,
       );
 

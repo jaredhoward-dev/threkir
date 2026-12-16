@@ -431,6 +431,7 @@ class RoutesScreenState extends State<RoutesScreen> {
     // set by diffing against everything the local store knows about.
     final unsyncedIds = {
       for (final r in widget.routeStore.unsyncedRoutes) r.id,
+      for (final e in widget.routeStore.pendingEdits) e.route.id,
     };
     return {
       for (final r in widget.routeStore.routes)
@@ -672,30 +673,20 @@ class RoutesScreenState extends State<RoutesScreen> {
 
   Future<void> _toggleStar(cm.Route route) async {
     final next = !route.isStarred;
-    // copyWith keeps every field; a hand-built copy here once dropped
-    // `clubId` and `description`, and then `official` (issue #1374 FS-12).
-    final updated = route.copyWith(isStarred: next);
-    // Offline-tolerant flow (mirrors `_togglePublic` on the route
-    // detail screen): write the local store first so the toggle is
-    // durable across signed-out / network-down paths. SyncService
-    // drains the unsynced state on the next cycle.
-    await widget.routeStore.save(updated);
-    if (!mounted) return;
-    setState(() {});
+    final store = widget.routeStore;
     final api = widget.apiClient;
-    if (api == null || api.userId == null) {
-      // Signed-out — local-only is correct; the next sync push
-      // carries the new isStarred flag.
-      return;
-    }
+    final pushed = api != null &&
+        api.userId != null &&
+        !store.unsyncedRoutes.any((r) => r.id == route.id);
+    await store.editRoute(route.id, isStarred: next, pushed: pushed);
+    // Signed out, or a route not pushed yet: the next sync carries the star.
+    if (!pushed) return;
     try {
       await api.setRouteStar(route.id, next);
     } catch (e) {
       debugPrint('routes star update failed: $e');
-      // Cloud failed — revert local + surface.
-      await widget.routeStore.save(route);
+      await store.editRoute(route.id, isStarred: !next, pushed: true);
       if (mounted) {
-        setState(() {});
         showTopBanner(
             context, AppLocalizations.of(context).routesStarUpdateFailed(friendlyError(AppLocalizations.of(context), e)));
       }

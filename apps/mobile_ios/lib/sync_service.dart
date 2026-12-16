@@ -4,7 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' hide Route;
 
 import 'foreign_row_cleanup.dart';
 import 'local_route_store.dart';
@@ -108,6 +108,7 @@ class SyncService with WidgetsBindingObserver {
     );
     _localQueue = _localQueueSize();
     runStore.addListener(_onRunStoreChanged);
+    watchDroppedRouteLinks(runStore, routeStore);
     _fireSync('startup');
   }
 
@@ -157,6 +158,7 @@ class SyncService with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     runStore.removeListener(_onRunStoreChanged);
     _connectivitySub?.cancel();
+    ApiClient.onRunRouteLinkDropped = null;
   }
 
   @override
@@ -280,6 +282,7 @@ class SyncService with WidgetsBindingObserver {
         _syncing = false;
       }
     }
+    final store = routeStore;
     final allUnsynced = runStore.unsyncedRuns;
     // Owner-tag filter: skip runs whose `metadata.created_by_user_id`
     // names a different user. Without this, on a shared device where
@@ -318,17 +321,28 @@ class SyncService with WidgetsBindingObserver {
     final unsyncedRoutes = routeStore?.unsyncedRoutes ?? const [];
     final hasPendingRouteDeletes =
         routeStore?.pendingRemoteDeletesForUser(api.userId).isNotEmpty ?? false;
-    final hasPendingEdits = runStore.pendingEditIds.isNotEmpty;
+    final hasPendingRouteEdits = store?.pendingEdits.isNotEmpty ?? false;
     if (unsynced.isEmpty &&
-        !hasPendingEdits &&
+        runStore.pendingEditIds.isEmpty &&
         !hasPendingDeletes &&
         unsyncedRoutes.isEmpty &&
+        !hasPendingRouteEdits &&
         !hasPendingRouteDeletes)
       return;
 
     _syncing = true;
     var anyFailure = false;
     try {
+      // Routes first: `runs.route_id` is a foreign key, so a run lands without
+      // its link while the route it followed is still only on this device.
+      if (store != null && unsyncedRoutes.isNotEmpty) {
+        final ok = await drainUnsyncedRoutes(api, store, reason: reason);
+        if (!ok) anyFailure = true;
+      }
+      if (store != null && store.pendingEdits.isNotEmpty) {
+        final ok = await pushPendingRouteEdits(api, store, reason: reason);
+        if (!ok) anyFailure = true;
+      }
       if (unsynced.isNotEmpty) {
         debugPrint('SyncService: pushing ${unsynced.length} runs ($reason)');
         try {
@@ -368,17 +382,13 @@ class SyncService with WidgetsBindingObserver {
           anyFailure = true;
         }
       }
-      if (hasPendingEdits) {
-        final ok = await pushPendingRunEdits(api, runStore, reason: reason);
+      if (runStore.pendingEditIds.isNotEmpty) {
+        final ok = await pushPendingRunEdits(api, runStore,
+            routeStore: store, reason: reason);
         if (!ok) anyFailure = true;
       }
       if (hasPendingDeletes) {
         final ok = await drainPendingDeletes(api, runStore, reason: reason);
-        if (!ok) anyFailure = true;
-      }
-      final store = routeStore;
-      if (store != null && unsyncedRoutes.isNotEmpty) {
-        final ok = await drainUnsyncedRoutes(api, store, reason: reason);
         if (!ok) anyFailure = true;
       }
       if (store != null && hasPendingRouteDeletes) {
@@ -448,6 +458,7 @@ Future<bool> drainPendingDeletes(
 Future<bool> pushPendingRunEdits(
   ApiClient api,
   LocalRunStore runStore, {
+  LocalRouteStore? routeStore,
   String reason = 'background',
 }) async {
   final deleting = runStore.pendingRemoteDeletesForUser(api.userId);
@@ -458,7 +469,9 @@ Future<bool> pushPendingRunEdits(
   debugPrint('Sync: pushing ${ids.length} pending run edits ($reason)');
   var settled = true;
   for (final id in ids) {
-    if (!await pushPendingRunEdit(api, runStore, id)) settled = false;
+    if (!await pushPendingRunEdit(api, runStore, id, routeStore: routeStore)) {
+      settled = false;
+    }
   }
   return settled;
 }
@@ -471,13 +484,18 @@ Future<bool> pushPendingRunEdits(
 /// once more. A row the server no longer has takes the local copy and the
 /// edit with it, as a server-side delete does everywhere else.
 ///
+/// An edit that links the run to a route the server does not have waits while
+/// [routeStore] still has to push that route, and otherwise goes up without
+/// the link.
+///
 /// Returns `true` when nothing is left pending for the run. Never throws: a
 /// failure leaves the edit pending for the next sync (layered resilience).
 Future<bool> pushPendingRunEdit(
   ApiClient api,
   LocalRunStore runStore,
-  String runId,
-) async {
+  String runId, {
+  LocalRouteStore? routeStore,
+}) async {
   final initial = runStore.pendingEdit(runId);
   if (initial == null) return true;
   try {
@@ -518,9 +536,71 @@ Future<bool> pushPendingRunEdit(
     debugPrint('Sync: edit to $runId still pending after a re-based retry');
     return false;
   } catch (e) {
+    final edit = runStore.pendingEdit(runId);
+    final routeId = (await runStore.runById(runId))?.routeId;
+    if (routeStore != null &&
+        edit != null &&
+        edit.fields.contains(RunEditField.routeId) &&
+        ApiClient.isDeadRunRouteLink(e, routeId) &&
+        !routeStore.awaitsPush(routeId!)) {
+      await runStore.dropPendingRouteLink(runId);
+      return pushPendingRunEdit(api, runStore, runId, routeStore: routeStore);
+    }
     debugPrint('Sync: pushing the edit to $runId failed: $e');
     return false;
   }
+}
+
+/// Give a run its route link back when [ApiClient] had to land it without one
+/// because the route it followed is still waiting in [routeStore]. The link is
+/// queued as an edit, which [pushPendingRunEdits] sends after the route.
+void watchDroppedRouteLinks(LocalRunStore runStore, LocalRouteStore? routeStore) {
+  ApiClient.onRunRouteLinkDropped = (runId, routeId) {
+    if (routeStore == null || !routeStore.awaitsPush(routeId)) return;
+    unawaited(runStore.queueRouteLink(runId).catchError((Object e) {
+      debugPrint('Sync: could not queue the route link of $runId: $e');
+    }));
+  };
+}
+
+/// Longest one route push may take. Runs go up after the routes, so a stalled
+/// connection must not hold them.
+const Duration kRoutePushTimeout = Duration(seconds: 30);
+
+/// Push edits to routes the server already holds, each as an update of only
+/// the columns it changed. An edit to a route the caller no longer has there
+/// is dropped: there is nothing to apply it to. Returns `true` iff nothing
+/// was left pending by a failure.
+Future<bool> pushPendingRouteEdits(
+  ApiClient api,
+  LocalRouteStore routeStore, {
+  String reason = 'background',
+}) async {
+  final userId = api.userId;
+  final deleting = routeStore.pendingRemoteDeletesForUser(userId);
+  var settled = true;
+  for (final edit in routeStore.pendingEdits) {
+    final id = edit.route.id;
+    if (deleting.contains(id)) continue;
+    try {
+      final landed = await api
+          .updateRouteFields(edit.route, edit.fields)
+          .timeout(kRoutePushTimeout);
+      // Another account's session matches none of these rows, which says
+      // nothing about them.
+      if (api.userId != userId) return false;
+      if (landed) {
+        await routeStore.settleEdit(edit.route, edit.fields);
+      } else {
+        debugPrint('Sync: route $id is gone or not ours; dropping its edit');
+        await routeStore.dropPendingEdit(id);
+      }
+    } catch (e) {
+      debugPrint('Sync: route edit push failed for $id ($reason): $e');
+      settled = false;
+    }
+  }
+  return settled;
 }
 
 /// Push routes the user created offline (signed-out, network down,
@@ -528,7 +608,9 @@ Future<bool> pushPendingRunEdit(
 /// attempted independently so one bad row (e.g. RLS rejection on a
 /// stale club_id) doesn't poison the rest of the queue. Successful
 /// pushes are marked synced (and owner-tagged, §67); failures stay
-/// unsynced for the next cycle.
+/// unsynced for the next cycle. A route the server already has under this
+/// account counts as pushed, with any edit it may lack left pending. A push
+/// that times out ends the drain, so the runs behind it get their turn.
 ///
 /// Returns `true` iff every route was drained without error.
 ///
@@ -554,25 +636,40 @@ Future<bool> drainUnsyncedRoutes(
   );
   var ok = 0;
   var failed = 0;
+  final pushed = <Route>[];
   final succeededIds = <String>[];
+  final userId = api.userId;
   for (final route in unsyncedRoutes) {
+    // The insert is made as whoever is signed in when it is sent.
+    if (api.userId != userId) {
+      failed++;
+      break;
+    }
     try {
-      await api.saveRoute(route);
+      await api.saveRoute(route).timeout(kRoutePushTimeout);
+      pushed.add(route);
       succeededIds.add(route.id);
       ok++;
+    } on RouteAlreadySavedException {
+      await routeStore.markRouteSynced(route.id);
+      succeededIds.add(route.id);
+      ok++;
+    } on TimeoutException {
+      debugPrint('Sync: route push timed out for ${route.id}');
+      failed++;
+      break;
     } catch (e) {
       debugPrint('Sync: route push failed for ${route.id}: $e');
       failed++;
     }
   }
   if (succeededIds.isNotEmpty) {
-    await routeStore.markManyRoutesSynced(succeededIds);
+    await routeStore.markRoutesPushed(pushed, userId);
     // Adoption stamp (§67 semantics, issue #229): an untagged
     // (signed-out-built) route that just landed in this account now
     // belongs to it — tag it so it stops rendering for other accounts.
-    final uid = api.userId;
-    if (uid != null && uid.isNotEmpty) {
-      await routeStore.tagRoutesOwner(succeededIds, uid);
+    if (userId != null && userId.isNotEmpty) {
+      await routeStore.tagRoutesOwner(succeededIds, userId);
     }
   }
   debugPrint('Sync: drained $ok / ${unsyncedRoutes.length} unsynced routes');

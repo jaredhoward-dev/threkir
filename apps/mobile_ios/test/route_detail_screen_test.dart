@@ -100,10 +100,7 @@ class _FakePinStore extends LocalRouteStore {
   bool isOfflinePinned(String routeId) => _pinned;
 
   @override
-  Future<void> save(cm.Route route, {bool markSynced = false}) async {}
-
-  @override
-  Future<void> pinOffline(String routeId) async {
+  Future<void> keepOffline(cm.Route route) async {
     pinCalls++;
     await pinGate.future;
     _pinned = true;
@@ -113,6 +110,48 @@ class _FakePinStore extends LocalRouteStore {
   Future<void> unpinOffline(String routeId) async {
     unpinCalls++;
     _pinned = false;
+  }
+}
+
+/// Records what the page writes to the stored copy. [neverPushed] is a route
+/// still waiting for its first upload.
+class _EditStore extends LocalRouteStore {
+  _EditStore({this.neverPushed = false});
+  final bool neverPushed;
+  final List<({bool? isPublic, bool? isStarred, bool pushed})> edits = [];
+
+  @override
+  List<cm.Route> get unsyncedRoutes => [if (neverPushed) _route()];
+
+  @override
+  Future<cm.Route?> editRoute(
+    String routeId, {
+    bool? isPublic,
+    bool? isStarred,
+    List<String>? tags,
+    required bool pushed,
+  }) async {
+    edits.add((isPublic: isPublic, isStarred: isStarred, pushed: pushed));
+    return null;
+  }
+}
+
+/// Owner ApiClient that records each star and visibility write.
+class _FlagApi extends ApiClient {
+  bool fail = false;
+  final List<String> writes = [];
+  @override
+  String? get userId => 'test-user';
+  @override
+  Future<void> setRoutePublic(String routeId, bool isPublic) async {
+    if (fail) throw StateError('network down');
+    writes.add('public $isPublic');
+  }
+
+  @override
+  Future<void> setRouteStar(String routeId, bool starred) async {
+    if (fail) throw StateError('network down');
+    writes.add('star $starred');
   }
 }
 
@@ -542,6 +581,81 @@ void main() {
       expect(find.text(l10n.routeDetailShareConfirmTitle), findsOneWidget,
           reason: 'Public goes through the same make-public confirm');
       expect(api.publicCalls, 0);
+    });
+
+    group('star and visibility', () {
+      Future<void> open(WidgetTester tester, _EditStore store, _FlagApi api) async {
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = Preferences();
+        await prefs.init();
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RouteDetailScreen(
+            route: _route(),
+            routeStore: store,
+            preferences: prefs,
+            apiClient: api,
+            isOwner: true,
+          ),
+        ));
+        await tester.pump();
+        await tester.pump(Duration.zero);
+      }
+
+      Future<void> tapVisibility(WidgetTester tester) async {
+        final toggle = find.widgetWithText(SwitchListTile, 'Private route');
+        await tester.ensureVisible(toggle);
+        await tester.pump();
+        await tester.tap(toggle);
+        await tester.pump();
+        await tester.pump(Duration.zero);
+      }
+
+      testWidgets('a change the server took is stored as pushed',
+          (tester) async {
+        final store = _EditStore();
+        final api = _FlagApi();
+        await open(tester, store, api);
+
+        await tapVisibility(tester);
+
+        expect(api.writes, ['public true']);
+        expect(store.edits,
+            [(isPublic: true, isStarred: null, pushed: true)]);
+      });
+
+      testWidgets('a route not pushed yet keeps the change for its upload',
+          (tester) async {
+        final store = _EditStore(neverPushed: true);
+        final api = _FlagApi();
+        await open(tester, store, api);
+        final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+        await tapVisibility(tester);
+
+        expect(api.writes, isEmpty);
+        expect(store.edits,
+            [(isPublic: true, isStarred: null, pushed: false)]);
+        expect(find.text(l10n.routeDetailPublicWillSync), findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+      });
+
+      testWidgets('a change the server refused is not stored', (tester) async {
+        final store = _EditStore();
+        final api = _FlagApi()..fail = true;
+        await open(tester, store, api);
+
+        await tapVisibility(tester);
+
+        expect(store.edits, isEmpty);
+        expect(find.widgetWithText(SwitchListTile, 'Private route'),
+            findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+      });
     });
 
     testWidgets(

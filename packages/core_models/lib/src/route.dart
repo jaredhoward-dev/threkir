@@ -92,9 +92,11 @@ class Route {
   /// (`clubId`, `official`; issue #1374 FS-12). A nullable field can be
   /// changed, not cleared.
   Route copyWith({
+    String? userId,
     String? name,
     List<Waypoint>? waypoints,
     bool? isPublic,
+    DateTime? createdAt,
     List<String>? tags,
     bool? isStarred,
     String? clubId,
@@ -102,13 +104,13 @@ class Route {
   }) =>
       Route(
         id: id,
-        userId: userId,
+        userId: userId ?? this.userId,
         name: name ?? this.name,
         waypoints: waypoints ?? this.waypoints,
         distanceMetres: distanceMetres,
         elevationGainMetres: elevationGainMetres,
         isPublic: isPublic ?? this.isPublic,
-        createdAt: createdAt,
+        createdAt: createdAt ?? this.createdAt,
         surface: surface,
         tags: tags ?? this.tags,
         featured: featured,

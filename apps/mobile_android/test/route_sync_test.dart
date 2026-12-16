@@ -1,0 +1,472 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
+
+import '../lib/background_sync.dart';
+import '../lib/legacy_route_id.dart';
+import '../lib/local_route_store.dart';
+import '../lib/local_run_store.dart';
+import '../lib/sync_service.dart';
+
+const _me = 'user-a';
+const _legacy = '1760000000123';
+
+/// The server as a sync cycle sees it: a `routes` table, a `runs` table whose
+/// `route_id` is a foreign key onto it, and the caller's session.
+class _Server extends ApiClient {
+  String? session = _me;
+  final Map<String, Route> routes = {};
+  final Map<String, String> routeOwner = {};
+  final Map<String, Run> runs = {};
+  final Set<String> refusedRoutes = {};
+  bool failOwnedRead = false;
+  Future<void> Function()? duringOwnedRead;
+  Completer<void>? holdRoutePush;
+
+  /// Every write, in the order it arrived.
+  final List<String> log = [];
+
+  void addRoute(Route route, {String owner = _me}) {
+    routes[route.id] = route;
+    routeOwner[route.id] = owner;
+  }
+
+  @override
+  String? get userId => session;
+
+  @override
+  Future<void> saveRoute(Route route) async {
+    log.add('insert route ${route.id}');
+    await holdRoutePush?.future;
+    if (refusedRoutes.contains(route.id)) throw Exception('refused');
+    if (routes.containsKey(route.id)) {
+      if (routeOwner[route.id] == session) {
+        throw RouteAlreadySavedException(route.id);
+      }
+      throw const PostgrestException(message: 'duplicate key', code: '23505');
+    }
+    addRoute(route, owner: session!);
+  }
+
+  @override
+  Future<bool> updateRouteFields(Route route, Set<String> fields) async {
+    log.add('update route ${route.id} ${(fields.toList()..sort()).join(',')}');
+    if (routeOwner[route.id] != session) return false;
+    routes[route.id] = routes[route.id]!.copyWith(
+      isPublic: fields.contains('is_public') ? route.isPublic : null,
+      isStarred: fields.contains('is_starred') ? route.isStarred : null,
+      tags: fields.contains('tags') ? route.tags : null,
+    );
+    return true;
+  }
+
+  @override
+  Future<Set<String>> fetchOwnedRouteIds() async {
+    if (failOwnedRead) throw Exception('network down');
+    final ids = {
+      for (final e in routeOwner.entries)
+        if (e.value == session) e.key,
+    };
+    await duringOwnedRead?.call();
+    return ids;
+  }
+
+  Run _land(Run run, String? routeId) => runs[run.id] = Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        routeId: routeId,
+        source: run.source,
+        metadata: {
+          ...?run.metadata,
+          MetadataKeys.serverUpdatedAt: 'v${log.length}',
+        },
+      );
+
+  @override
+  Future<RunPushOutcome> saveRunsBatch(
+    List<Run> runs, {
+    int uploadConcurrency = 8,
+    int rowChunkSize = 100,
+    void Function(int saved)? onProgress,
+  }) async {
+    for (final run in runs) {
+      log.add('upsert run ${run.id}');
+      final dead = run.routeId != null && !routes.containsKey(run.routeId);
+      _land(run, dead ? null : run.routeId);
+      if (dead) ApiClient.onRunRouteLinkDropped?.call(run.id, run.routeId!);
+    }
+    return const RunPushOutcome();
+  }
+
+  @override
+  Future<List<Run>> getRunsByIds(Iterable<String> ids) async =>
+      [for (final id in ids) ?runs[id]];
+
+  @override
+  Future<Run?> updateRunFieldsIfUnchanged(
+    Run run, {
+    required Set<String> fields,
+    required String? baseUpdatedAt,
+  }) async {
+    log.add('edit run ${run.id}');
+    if (serverUpdatedAtOf(runs[run.id]!) != baseUpdatedAt) return null;
+    final route = run.routeId;
+    if (fields.contains(RunEditField.routeId) &&
+        route != null &&
+        !routes.containsKey(route)) {
+      throw const PostgrestException(
+        code: '23503',
+        message: 'violates foreign key constraint "runs_route_id_fkey"',
+      );
+    }
+    return _land(run, route);
+  }
+}
+
+Route _route(String id,
+        {String userId = '', bool starred = false, DateTime? createdAt}) =>
+    Route(
+      id: id,
+      userId: userId,
+      name: 'Loop $id',
+      waypoints: const [
+        Waypoint(lat: 10.0, lng: 20.0),
+        Waypoint(lat: 10.01, lng: 20.0),
+      ],
+      distanceMetres: 1100,
+      isStarred: starred,
+      createdAt: createdAt,
+    );
+
+/// A route as the server sends it.
+Route _pulled(String id, {String userId = _me}) =>
+    _route(id, userId: userId, createdAt: DateTime.utc(2026, 11, 1));
+
+Run _run(String id, {String? routeId}) => Run(
+      id: id,
+      startedAt: DateTime.utc(2026, 12, 1, 8),
+      duration: const Duration(minutes: 25),
+      distanceMetres: 5000,
+      track: const [Waypoint(lat: 10.0, lng: 20.0)],
+      routeId: routeId,
+      source: RunSource.app,
+    );
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Directory root;
+  late Directory routeDir;
+  late Directory runDir;
+  late _Server server;
+  late LocalRouteStore routes;
+  late LocalRunStore runs;
+  late SyncService sync;
+
+  Future<void> launch() async {
+    routes = LocalRouteStore()..currentUserIdProvider = () => server.session;
+    await routes.init(overrideDirectory: routeDir);
+    runs = LocalRunStore()..currentUserIdProvider = () => server.session;
+    await runs.init(overrideDirectory: runDir);
+    sync = SyncService(apiClient: server, runStore: runs, routeStore: routes);
+    watchDroppedRouteLinks(runs, routes);
+  }
+
+  setUp(() async {
+    root = Directory.systemTemp.createTempSync('route_sync_');
+    routeDir = Directory('${root.path}/routes')..createSync();
+    runDir = Directory('${root.path}/runs')..createSync();
+    server = _Server();
+    await launch();
+  });
+
+  tearDown(() async {
+    ApiClient.onRunRouteLinkDropped = null;
+    await routes.debugWritesSettled();
+    await runs.debugWritesSettled();
+    root.deleteSync(recursive: true);
+  });
+
+  Future<void> cycle() => sync.debugTrySync('manual');
+
+  Run stored(String id) => runs.runs.firstWhere((r) => r.id == id);
+
+  group('runs stuck on an older build', () {
+    void seedOldBuild({required bool savedOffline}) {
+      File('${routeDir.path}/$_legacy.json')
+          .writeAsStringSync(jsonEncode(_route(_legacy).toJson()));
+      File('${routeDir.path}/synced_route_ids.json').writeAsStringSync(
+          jsonEncode({
+        'ids': [if (savedOffline) _legacy],
+      }));
+      File('${routeDir.path}/route_owner_tags.json').writeAsStringSync(
+          jsonEncode({
+        'tags': {_legacy: _me},
+      }));
+      File('${runDir.path}/stuck.json').writeAsStringSync(jsonEncode({
+        'run': _run('stuck', routeId: _legacy).toJson(),
+        'synced': false,
+      }));
+    }
+
+    for (final savedOffline in [false, true]) {
+      test(
+          'upload on the first sync, linked to their route'
+          '${savedOffline ? ', even after Save for offline' : ''}', () async {
+        seedOldBuild(savedOffline: savedOffline);
+        await launch();
+
+        await cycle();
+
+        final routeId = canonicalRouteId(_legacy);
+        expect(server.log, ['insert route $routeId', 'upsert run stuck']);
+        expect(server.runs['stuck']!.routeId, routeId);
+        expect(runs.unsyncedCount, 0);
+        expect(routes.unsyncedCount, 0);
+        expect(sync.debugBackoffState().failures, 0);
+      });
+    }
+
+    test('upload from the background wake too', () async {
+      seedOldBuild(savedOffline: true);
+      await launch();
+
+      await runBackgroundSyncCycle(server, runs, routes);
+
+      expect(server.runs['stuck']!.routeId, canonicalRouteId(_legacy));
+      expect(runs.unsyncedCount, 0);
+    });
+  });
+
+  group('a run whose route has not landed', () {
+    test('lands without the link and gets it back with the route', () async {
+      await routes.save(_route('new'));
+      server.refusedRoutes.add('new');
+      await runs.save(_run('r', routeId: 'new'));
+
+      await cycle();
+
+      expect(server.runs['r']!.routeId, isNull);
+      expect(runs.unsyncedCount, 0);
+      expect(stored('r').routeId, 'new');
+      expect(stored('r').track, hasLength(1));
+      expect(runs.pendingEditIds, ['r']);
+
+      // The link survives a relaunch, and lands behind the route.
+      server.refusedRoutes.clear();
+      await launch();
+      await cycle();
+
+      expect(server.runs['r']!.routeId, 'new');
+      expect(runs.pendingEditIds, isEmpty);
+      expect(sync.debugBackoffState().failures, 0);
+    });
+
+    test('stops waiting when the route is deleted before it lands', () async {
+      await routes.save(_route('new'));
+      server.refusedRoutes.add('new');
+      await runs.save(_run('r', routeId: 'new'));
+      await cycle();
+
+      await routes.delete('new');
+      await cycle();
+
+      expect(runs.pendingEditIds, isEmpty);
+      expect(runs.hasRun('r'), isTrue);
+      expect(sync.debugBackoffState().failures, 0);
+      await launch();
+      expect(runs.pendingEditIds, isEmpty);
+    });
+
+    test('an edit made to it meanwhile still lands when the route never does',
+        () async {
+      await routes.save(_route('new'));
+      server.refusedRoutes.add('new');
+      await runs.save(_run('r', routeId: 'new'));
+      await cycle();
+      final run = stored('r');
+      await runs.update(Run(
+        id: run.id,
+        startedAt: run.startedAt,
+        duration: run.duration,
+        distanceMetres: run.distanceMetres,
+        track: run.track,
+        routeId: run.routeId,
+        source: run.source,
+        metadata: {...?run.metadata, 'title': 'Morning'},
+      ));
+
+      await routes.delete('new');
+      await cycle();
+
+      expect(server.runs['r']!.metadata!['title'], 'Morning');
+      expect(runs.pendingEditIds, isEmpty);
+    });
+
+    test('a link to a route deleted everywhere is not queued', () async {
+      await runs.save(_run('r', routeId: 'gone'));
+      await cycle();
+      expect(server.runs['r']!.routeId, isNull);
+      expect(runs.pendingEditIds, isEmpty);
+    });
+  });
+
+  group('editing a synced route', () {
+    setUp(() async {
+      server.addRoute(_pulled('r-1'));
+      await routes.saveBatch([_pulled('r-1')]);
+    });
+
+    test('an edit the server took leaves nothing to push', () async {
+      await routes.editRoute('r-1', isStarred: true, pushed: true);
+
+      expect(routes.routes.single.isStarred, isTrue);
+      expect(routes.unsyncedRoutes, isEmpty);
+      expect(routes.pendingEdits, isEmpty);
+      await cycle();
+      expect(server.log, isEmpty);
+    });
+
+    test('an edit made offline goes up as an update of that column', () async {
+      server.session = null;
+      // The page stays open through the sign-out.
+      await routes.editRoute('r-1', isPublic: true, pushed: false);
+      server.session = _me;
+      await launch();
+      expect(routes.unsyncedRoutes, isEmpty);
+      expect(routes.hasPendingEdit('r-1'), isTrue);
+
+      await cycle();
+
+      expect(server.log, ['update route r-1 is_public']);
+      expect(server.routes['r-1']!.isPublic, isTrue);
+      expect(routes.pendingEdits, isEmpty);
+    });
+
+    test('a pull keeps the waiting edit and takes everything else', () async {
+      await routes.editRoute('r-1', isStarred: true, pushed: false);
+
+      await routes.saveBatch([
+        Route(
+          id: 'r-1',
+          userId: _me,
+          name: 'Renamed on the web',
+          waypoints: _pulled('r-1').waypoints,
+          distanceMetres: 1100,
+          isPublic: true,
+          createdAt: DateTime.utc(2026, 11, 1),
+        ),
+      ]);
+
+      final route = routes.routes.single;
+      expect(route.name, 'Renamed on the web');
+      expect(route.isPublic, isTrue);
+      expect(route.isStarred, isTrue);
+      expect(routes.hasPendingEdit('r-1'), isTrue);
+    });
+
+    test("another account's waiting edit is not sent under this one",
+        () async {
+      await routes.editRoute('r-1', isStarred: true, pushed: false);
+      server.session = 'user-b';
+      await cycle();
+      expect(server.log, isEmpty);
+      server.session = _me;
+      expect(routes.hasPendingEdit('r-1'), isTrue);
+    });
+  });
+
+  group('pushing a new route', () {
+    test('a star set while it is in the air goes up after it', () async {
+      await routes.save(_route('new'));
+      server.holdRoutePush = Completer();
+      final pushing = cycle();
+      await pumpEventQueue();
+      while (server.log.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      await routes.editRoute('new', isStarred: true, pushed: false);
+      server.holdRoutePush!.complete();
+      await pushing;
+
+      expect(server.log, ['insert route new', 'update route new is_starred']);
+      expect(server.routes['new']!.isStarred, isTrue);
+      expect(routes.pendingEdits, isEmpty);
+    });
+
+    test('a sign-out between two pushes stops the second', () async {
+      await routes.save(_route('one'));
+      await routes.save(_route('two'));
+      server.holdRoutePush = Completer();
+      final pushing = drainUnsyncedRoutes(server, routes);
+      while (server.log.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      server.session = 'user-b';
+      server.holdRoutePush!.complete();
+
+      expect(await pushing, isFalse);
+      expect(server.log, hasLength(1));
+    });
+
+    test('a push whose answer was lost settles on the next one', () async {
+      await routes.save(_route('new'));
+      server.addRoute(_route('new'));
+
+      await cycle();
+
+      expect(routes.unsyncedRoutes, isEmpty);
+      expect(sync.debugBackoffState().failures, 0);
+    });
+
+    test('a starred route an older build left in the insert queue settles, '
+        'and the server keeps what it has', () async {
+      server.addRoute(_pulled('r-1').copyWith(isPublic: false));
+      await routes.saveBatch([_pulled('r-1')]);
+      await routes.save(_pulled('r-1').copyWith(isPublic: true));
+
+      await cycle();
+
+      expect(server.log, ['insert route r-1']);
+      expect(server.routes['r-1']!.isPublic, isFalse);
+      expect(routes.unsyncedRoutes, isEmpty);
+    });
+  });
+
+  group('keepOffline', () {
+    test('leaves a route not pushed yet in the queue', () async {
+      await routes.save(_route('new'));
+      await routes.keepOffline(_route('new'));
+      expect(routes.isOfflinePinned('new'), isTrue);
+      expect(routes.unsyncedRoutes.single.id, 'new');
+    });
+
+    test('does not put back what the page opened with', () async {
+      await routes.saveBatch([_pulled('r-1')]);
+      final opened = routes.routes.single;
+      await routes.editRoute('r-1',
+          isStarred: true, isPublic: true, pushed: true);
+
+      await routes.keepOffline(opened);
+
+      expect(routes.routes.single.isStarred, isTrue);
+      expect(routes.routes.single.isPublic, isTrue);
+      expect(routes.unsyncedRoutes, isEmpty);
+    });
+
+    test("stores someone else's route as one the server has", () async {
+      await routes.keepOffline(_pulled('theirs', userId: 'stranger'));
+      expect(routes.routes.single.id, 'theirs');
+      expect(routes.unsyncedRoutes, isEmpty);
+      await cycle();
+      expect(routes.routes.single.id, 'theirs');
+    });
+  });
+}

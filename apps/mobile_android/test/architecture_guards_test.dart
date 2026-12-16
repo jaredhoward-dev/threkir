@@ -888,6 +888,8 @@ void main() {
       r'Future<void> clearPendingRemoteDelete\(String runId\)',
       r'Future<void> adoptPushedEdit\(Run landed, PendingRunEdit sent\)',
       r'Future<void> rebasePendingEdit\(Run server\)',
+      r'Future<void> queueRouteLink\(String runId\)',
+      r'Future<void> dropPendingRouteLink\(String runId\)',
     ];
     for (final signature in runEntryPoints) {
       test('LocalRunStore.$signature is serialised', () {
@@ -908,6 +910,11 @@ void main() {
       r'Future<void> pinOffline\(String routeId\)',
       r'Future<void> unpinOffline\(String routeId\)',
       r'Future<void> clearPendingRemoteDelete\(String routeId\)',
+      r'Future<void> markRoutesPushed\(Iterable<Route> pushed, String\? owner\)',
+      r'Future<void> markNeverPushed\(Iterable<String> routeIds\)',
+      r'Future<void> settleEdit\(Route sent, Set<String> fields\)',
+      r'Future<void> dropPendingEdit\(String routeId\)',
+      r'Future<void> keepOffline\(Route route\)',
     ];
     for (final signature in routeEntryPoints) {
       test('LocalRouteStore.$signature is serialised', () {

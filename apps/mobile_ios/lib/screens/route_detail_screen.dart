@@ -751,60 +751,57 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
+  /// Whether the route is still only on this device, so a change to it is
+  /// saved here and goes up with the route itself.
+  bool get _neverPushed => widget.routeStore.unsyncedRoutes
+      .any((r) => r.id == widget.route.id);
+
+  /// Put a change on the stored copy. Once the server has it, failing to write
+  /// it here must not read as the change having failed.
+  Future<void> _storeEdit({
+    bool? isPublic,
+    bool? isStarred,
+    List<String>? tags,
+    required bool pushed,
+  }) async {
+    try {
+      await widget.routeStore.editRoute(widget.route.id,
+          isPublic: isPublic, isStarred: isStarred, tags: tags, pushed: pushed);
+    } catch (e) {
+      if (!pushed) rethrow;
+      debugPrint('route detail: local copy not updated: $e');
+    }
+  }
+
   Future<void> _togglePublic() async {
     // Serialize taps: a rapid on→off→on would otherwise fire overlapping
     // setRoutePublic calls that can land out of order, leaving the server on
     // one value while the UI shows the other.
     if (_publicBusy) return;
     final newValue = !_isPublic;
-    final r = widget.route;
-    cm.Route buildRoute(bool isPublic) =>
-        r.copyWith(isPublic: isPublic, tags: _tags, isStarred: _isStarred);
-    // Same offline-tolerant pattern as `_toggleStar`: write the
-    // local store first so the toggle is durable across the
-    // signed-out / network-down / cloud-not-ready paths. Pre-fix,
-    // _togglePublic bailed entirely when signed-out and rolled
-    // back local state on any cloud error — locally-built routes
-    // (which can't have a cloud row yet) could never be made
-    // public until after the next sync, which wasn't obvious.
     setState(() {
       _publicBusy = true;
       _isPublic = newValue;
     });
     try {
-      await widget.routeStore.save(buildRoute(newValue));
       final api = widget.apiClient;
-      if (api == null || api.userId == null) {
-        // Signed-out / no api → local-only is the right answer; the
-        // route's `isPublic` flag rides through the next
-        // SyncService cycle's `saveRoute` push (the route's still in
-        // `unsyncedRoutes`).
-        if (mounted) {
-          showTopBanner(
-            context,
-            newValue
-                ? AppLocalizations.of(context).routeDetailPublicWillSync
-                : AppLocalizations.of(context).routeDetailPrivateWillSync,
-          );
-        }
-        return;
+      final pushed = api != null && api.userId != null && !_neverPushed;
+      if (pushed) await api.setRoutePublic(widget.route.id, newValue);
+      await _storeEdit(isPublic: newValue, pushed: pushed);
+      if (!pushed && mounted) {
+        showTopBanner(
+          context,
+          newValue
+              ? AppLocalizations.of(context).routeDetailPublicWillSync
+              : AppLocalizations.of(context).routeDetailPrivateWillSync,
+        );
       }
-      try {
-        await api.setRoutePublic(widget.route.id, newValue);
-      } catch (e) {
-        debugPrint('route detail visibility failed: $e');
-        // Roll back local state to match what cloud thinks. Surface
-        // the error so the user knows the toggle didn't persist
-        // cloud-side. The route stays in the unsynced queue if it
-        // was locally-built so the SyncService will retry the
-        // saveRoute push on the next cycle.
-        if (mounted) {
-          setState(() => _isPublic = !newValue);
-          await widget.routeStore.save(buildRoute(!newValue));
-          if (!mounted) return;
-          showTopBanner(context,
-              AppLocalizations.of(context).routeDetailVisibilityFailed(friendlyError(AppLocalizations.of(context), e)));
-        }
+    } catch (e) {
+      debugPrint('route detail visibility failed: $e');
+      if (mounted) {
+        setState(() => _isPublic = !newValue);
+        showTopBanner(context,
+            AppLocalizations.of(context).routeDetailVisibilityFailed(friendlyError(AppLocalizations.of(context), e)));
       }
     } finally {
       if (mounted) setState(() => _publicBusy = false);
@@ -824,12 +821,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     });
     try {
       if (next) {
-        // Make sure the JSON file is actually on disk — for a non-owner
-        // viewer who only ever saw the route via the Explore tab, the
-        // detail row may not yet be persisted locally. Mark synced so
-        // the SyncService doesn't try to push someone else's route up.
-        await widget.routeStore.save(widget.route, markSynced: true);
-        await widget.routeStore.pinOffline(id);
+        await widget.routeStore.keepOffline(widget.route);
         _downloadTilePack();
       } else {
         await widget.routeStore.unpinOffline(id);
@@ -879,25 +871,20 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (api == null || api.userId == null) return;
     if (_starBusy) return;
     final newValue = !_isStarred;
-    final r = widget.route;
-    cm.Route buildRoute(bool starred) =>
-        r.copyWith(isPublic: _isPublic, tags: _tags, isStarred: starred);
     setState(() {
       _starBusy = true;
       _isStarred = newValue;
     });
     try {
-      await widget.routeStore.save(buildRoute(newValue));
-      try {
-        await api.setRouteStar(r.id, newValue);
-      } catch (e) {
-        debugPrint('route detail star failed: $e');
-        if (mounted) setState(() => _isStarred = !newValue);
-        await widget.routeStore.save(buildRoute(!newValue));
-        if (mounted) {
-          showTopBanner(
-              context, AppLocalizations.of(context).routeDetailStarFailed(friendlyError(AppLocalizations.of(context), e)));
-        }
+      final pushed = !_neverPushed;
+      if (pushed) await api.setRouteStar(widget.route.id, newValue);
+      await _storeEdit(isStarred: newValue, pushed: pushed);
+    } catch (e) {
+      debugPrint('route detail star failed: $e');
+      if (mounted) {
+        setState(() => _isStarred = !newValue);
+        showTopBanner(
+            context, AppLocalizations.of(context).routeDetailStarFailed(friendlyError(AppLocalizations.of(context), e)));
       }
     } finally {
       if (mounted) setState(() => _starBusy = false);
@@ -1446,6 +1433,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               apiClient: widget.apiClient,
               onChange: (next) {
                 setState(() => _tags = next);
+                unawaited(_storeEdit(tags: next, pushed: !_neverPushed)
+                    .catchError((Object e) =>
+                        debugPrint('route detail tags not stored: $e')));
               },
               initialTags: _tags,
             ),
