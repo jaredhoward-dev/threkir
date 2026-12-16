@@ -1893,7 +1893,9 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     final lines = [
       if (widget.api?.userId == null)
         l10n.parksSignInForBoards
-      else if (standing == null)
+      // A closed course with no times invites nobody to run it.
+      else if (standing == null ||
+          (leader == null && !courseOffersWayfinding(_c.course.status)))
         l10n.parksBoardCardOpen
       else if (leader == null)
         l10n.parksBoardCardNone

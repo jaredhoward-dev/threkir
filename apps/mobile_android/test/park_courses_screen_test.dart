@@ -3294,6 +3294,24 @@ void main() {
         await _unmount(tester);
       });
 
+      testWidgets('a closed course nobody has run this year invites nobody', (
+        tester,
+      ) async {
+        tallView(tester);
+        await tester.pumpWidget(
+          _host(
+            ParkCourseScreen(
+              api: _ParksApi(),
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: _course(status: 'closed'),
+            ),
+          ),
+        );
+        await _settle(tester);
+        expect(inCard("See who's fastest on this course."), findsOneWidget);
+        await _unmount(tester);
+      });
+
       testWidgets('a failed read still opens the board, and coming back reads '
           'the standing again', (tester) async {
         final api = await pump(tester, _ParksApi(failStanding: true));

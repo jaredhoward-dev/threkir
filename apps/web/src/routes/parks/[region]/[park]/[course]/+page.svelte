@@ -174,7 +174,7 @@
 		if (value) params.set('period', value);
 		else params.delete('period');
 		const rest = params.toString();
-		void goto(`${url.pathname}${rest ? `?${rest}` : ''}`, { replace: true, shallow: true });
+		void goto(`${url.pathname}${rest ? `?${rest}` : ''}${url.hash}`, { replace: true, shallow: true });
 	}
 
 	function thisMonth(): BoardPeriod | null {
@@ -601,7 +601,8 @@
 					<span class="board-card-title">{m('parks.boardTitle')}</span>
 					{#if !auth.loggedIn}
 						<span>{m('parks.signInForBoards')}</span>
-					{:else if !standing}
+					{:else if !standing || (standing.leaderSeconds == null && !wayfinding)}
+						<!-- A closed course invites nobody to run it. -->
 						<span>{m('parks.boardCardOpen')}</span>
 					{:else if standing.leaderSeconds == null}
 						<span>{m('parks.boardCardNone')}</span>

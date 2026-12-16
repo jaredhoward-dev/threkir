@@ -1147,7 +1147,7 @@ month is a filter on the same boards, not a stored period and not an entry.
   more. An empty month raises nothing; `notify_park_course_month = 'off'`
   raises nothing, and the worker holds the same mute on email and push. It is
   bell-only by default (email and push only under `all`), and the email and
-  push deep-link to `/parks/<region>/<park>/<course>?period=YYYY-MM`. The web
+  push deep-link to `/parks/<region>/<park>/<course>?period=YYYY-MM#leaderboard`. The web
   bell and inbox and the phone inbox read "{course}: the {month} board has
   closed. Your best: {time}" (the plain "A month has closed on a park course
   you ran" when the course is hidden or a part is missing), open the course on
