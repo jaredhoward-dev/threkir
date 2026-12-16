@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart';
+import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 
 /// Parses GPX, KML, and GeoJSON files into [Route] objects.
@@ -395,15 +396,13 @@ class RouteParser {
       );
     }
     return Route(
-      id: _id(),
+      id: const Uuid().v4(),
       name: name,
       waypoints: points,
       distanceMetres: distance,
       elevationGainMetres: importedElevationGain(points),
     );
   }
-
-  static String _id() => DateTime.now().millisecondsSinceEpoch.toString();
 
   static double _haversine(double lat1, double lng1, double lat2, double lng2) {
     const r = 6371000.0;

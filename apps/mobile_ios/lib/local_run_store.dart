@@ -6,6 +6,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'legacy_route_id.dart';
 import 'run_upload_signal.dart';
 
 /// Persists runs as JSON files on disk for offline-first sync.
@@ -447,7 +448,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<Run> save(Run run) => _serialised(() => _save(run));
 
   Future<Run> _save(Run run) async {
-    Run stamped = _withLastModified(run, DateTime.now());
+    Run stamped = _withLastModified(_withCanonicalRoute(run), DateTime.now());
     // Owner-tag the run with the userId that was signed in at save
     // time. Prevents the cross-user contamination bug on a shared
     // device — when User A records a run, signs out, and User B
@@ -781,6 +782,27 @@ class LocalRunStore extends ChangeNotifier {
     );
   }
 
+  /// [run] naming the route it followed by the id that route has now. A run
+  /// recorded on a file import saved before `legacy_route_id.dart` names the
+  /// import's clock time, which the server refuses. Every read maps it, so no
+  /// run file is rewritten.
+  static Run _withCanonicalRoute(Run run) {
+    final routeId = run.routeId;
+    if (routeId == null || !isLegacyRouteId(routeId)) return run;
+    return Run(
+      id: run.id,
+      startedAt: run.startedAt,
+      duration: run.duration,
+      distanceMetres: run.distanceMetres,
+      track: run.track,
+      routeId: canonicalRouteId(routeId),
+      source: run.source,
+      externalId: run.externalId,
+      metadata: run.metadata,
+      createdAt: run.createdAt,
+    );
+  }
+
   static DateTime _lastModifiedOf(Run run) {
     // The strict parser: `DateTime.tryParse` reads `2026-06-32` as the 2nd of
     // July, and a stamp in the future would win every index merge after it
@@ -1086,10 +1108,10 @@ class LocalRunStore extends ChangeNotifier {
       _inProgressRunId = data['id'] as String?;
       final wps = data['waypoints'] as List<dynamic>? ?? const [];
       _inProgressWaypointsWritten = wps.length;
-      return Run.fromJson({
+      return _withCanonicalRoute(Run.fromJson({
         ...?(data['header'] as Map<String, dynamic>?),
         'track': wps,
-      });
+      }));
     } catch (e) {
       debugPrint('Failed to load in-progress run: $e');
       try {
@@ -1493,7 +1515,12 @@ class LocalRunStore extends ChangeNotifier {
       if (list is! List) return null;
       return [
         for (final e in list)
-          if (e is Map<String, dynamic>) RunSummary.fromIndexJson(e),
+          if (e is Map<String, dynamic>)
+            RunSummary.fromIndexJson({
+              ...e,
+              if (e['route_id'] case final String routeId)
+                'route_id': canonicalRouteId(routeId),
+            }),
       ];
     } catch (e) {
       debugPrint('local_run_store: failed to read index: $e');
@@ -1911,7 +1938,8 @@ class LocalRunStore extends ChangeNotifier {
         debugPrint(
             'local_run_store: ${file.path} has _v=$version (> $kLocalStoreSchemaVersion); reading known fields only');
       }
-      final run = Run.fromJson(data['run'] as Map<String, dynamic>);
+      final run =
+          _withCanonicalRoute(Run.fromJson(data['run'] as Map<String, dynamic>));
       return _LoadedRun(run, data['synced'] == true);
     } catch (e) {
       debugPrint('Failed to load run file ${file.path}: $e');

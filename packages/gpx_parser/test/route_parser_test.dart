@@ -42,6 +42,21 @@ void main() {
     });
   });
 
+  test('every parsed route gets its own uuid, as routes.id requires', () {
+    final routes = RouteParser.routesFromGpx('<gpx>'
+        '${[for (var i = 0; i < 20; i++) '<trk><trkseg>'
+            '<trkpt lat="10.0" lon="$i"/><trkpt lat="10.1" lon="$i"/>'
+            '</trkseg></trk>'].join()}</gpx>');
+    expect(routes, hasLength(20));
+    expect(routes.map((r) => r.id).toSet(), hasLength(20));
+    for (final r in routes) {
+      expect(
+          r.id,
+          matches(RegExp(
+              r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    }
+  });
+
   group('RouteParser.fromGpx', () {
     test('parses trkpt nodes with elevation, summing distance', () {
       const gpx = '''<?xml version="1.0"?>

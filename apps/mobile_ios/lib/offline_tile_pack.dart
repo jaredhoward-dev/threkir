@@ -127,6 +127,28 @@ class OfflineTilePackStore extends ChangeNotifier {
   Directory _packDir(Directory root, String routeId) =>
       Directory('${root.path}/$routeId');
 
+  /// Move a route's pack to [newRouteId], for a route whose id was replaced
+  /// (`legacy_route_id.dart`). Best-effort: a pack can be downloaded again.
+  static Future<void> renamePack(
+    String oldRouteId,
+    String newRouteId, {
+    Directory? root,
+  }) async {
+    try {
+      final base = root?.path ??
+          '${(await getApplicationCacheDirectory()).path}/$kOfflinePacksDirName';
+      final from = Directory('$base/$oldRouteId');
+      if (!from.existsSync()) return;
+      if (Directory('$base/$newRouteId').existsSync()) {
+        await from.delete(recursive: true);
+      } else {
+        await from.rename('$base/$newRouteId');
+      }
+    } catch (e) {
+      debugPrint('OfflineTilePackStore.renamePack failed: $e');
+    }
+  }
+
   /// File path a tile is stored at inside a pack. Public so the live-map
   /// read-through can check the same location.
   File tileFile(Directory packDir, TileCoord t) =>

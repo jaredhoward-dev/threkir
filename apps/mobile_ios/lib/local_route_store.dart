@@ -5,6 +5,9 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'legacy_route_id.dart';
+import 'offline_tile_pack.dart' show OfflineTilePackStore;
+
 /// Persists routes as JSON files on disk.
 class LocalRouteStore extends ChangeNotifier {
   /// Nullable so a save / saveBatch / delete that races ahead of
@@ -227,7 +230,12 @@ class LocalRouteStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  Future<void> init({Directory? overrideDirectory}) async {
+  /// [renamePack] moves an offline tile pack to a route's new id during the
+  /// clock-time id migration; tests pass their own with [overrideDirectory].
+  Future<void> init({
+    Directory? overrideDirectory,
+    Future<void> Function(String oldId, String newId)? renamePack,
+  }) async {
     final Directory dir;
     if (overrideDirectory != null) {
       dir = overrideDirectory;
@@ -240,12 +248,81 @@ class LocalRouteStore extends ChangeNotifier {
     }
     _dir = dir;
     await _serialised(() async {
+      final migrated = await _rekeyLegacyFiles(dir);
       await _loadAll();
-      await _loadSyncedIds();
+      await _loadSyncedIds(neverPushed: migrated.keys.toSet());
       await _loadOfflinePinnedIds();
       await _loadOwnerTags();
       await _loadPendingRemoteDeletes();
+      if (migrated.isEmpty) return;
+      final rename = renamePack ??
+          (overrideDirectory == null ? OfflineTilePackStore.renamePack : null);
+      await _finishRekey(migrated, rename);
     });
+  }
+
+  /// Files still under a clock-time id because their copy could not be written
+  /// (a full disk) or they could not be removed, by the id the route is held
+  /// under in memory. Tried again on the next launch, so deleting the route
+  /// has to delete the old file too.
+  final Map<String, File> _unmigratedFiles = {};
+
+  /// Copy every route stored under a clock-time import id to its uuid
+  /// (`legacy_route_id.dart`), returning the old files by new id.
+  ///
+  /// The old file goes last ([_finishRekey]), so wherever this stops, the next
+  /// launch finds it and runs again to the same result. A copy that already
+  /// exists is kept, because it may have been edited since. The sidecars need
+  /// no step of their own: every reader maps an old id to its new one.
+  Future<Map<String, File>> _rekeyLegacyFiles(Directory dir) async {
+    _unmigratedFiles.clear();
+    final out = <String, File>{};
+    for (final file in dir.listSync().whereType<File>()) {
+      final oldId = _idOfFile(file);
+      if (!isLegacyRouteId(oldId)) continue;
+      final id = canonicalRouteId(oldId);
+      try {
+        final copy = File('${dir.path}/$id.json');
+        if (!copy.existsSync()) {
+          final data =
+              jsonDecode(await file.readAsString()) as Map<String, dynamic>;
+          await writeJsonAtomic(
+              copy, _routeRecord(Route.fromJson({...data, 'id': id})));
+        }
+        out[id] = file;
+      } catch (e) {
+        debugPrint('local_route_store: could not re-key $oldId: $e');
+        _unmigratedFiles[id] = file;
+      }
+    }
+    return out;
+  }
+
+  Future<void> _finishRekey(
+    Map<String, File> migrated,
+    Future<void> Function(String oldId, String newId)? renamePack,
+  ) async {
+    await _persistSyncedIds();
+    await _persistOfflinePinnedIds();
+    await _persistOwnerTags();
+    await _persistPendingRemoteDeletes();
+    // Without a readable sidecar the next cold load presumes every route is
+    // synced, and these have never been pushed. The old files are then the
+    // only record of that, so they stay for the next launch.
+    if (await _readSyncedIdsFromDisk() == null) {
+      _unmigratedFiles.addAll(migrated);
+      return;
+    }
+    for (final e in migrated.entries) {
+      final oldId = _idOfFile(e.value);
+      try {
+        await renamePack?.call(oldId, e.key);
+        if (e.value.existsSync()) await e.value.delete();
+      } catch (err) {
+        debugPrint('local_route_store: could not retire $oldId: $err');
+        _unmigratedFiles[e.key] = e.value;
+      }
+    }
   }
 
   /// Recover from a missed / failed init() by lazily creating the
@@ -281,7 +358,15 @@ class LocalRouteStore extends ChangeNotifier {
       };
 
   Future<void> save(Route route, {bool markSynced = false}) =>
-      _serialised(() => _save(route, markSynced));
+      _serialised(() => _save(_withCanonicalId(route), markSynced));
+
+  /// A backup made before the import ids changed still names the old ones.
+  static Route _withCanonicalId(Route route) => isLegacyRouteId(route.id)
+      ? Route.fromJson({
+          ...jsonDecode(jsonEncode(route.toJson())) as Map<String, dynamic>,
+          'id': canonicalRouteId(route.id),
+        })
+      : route;
 
   Future<void> _save(Route route, bool markSynced) async {
     final dir = await _ensureDir();
@@ -415,9 +500,7 @@ class LocalRouteStore extends ChangeNotifier {
   Future<void> delete(String routeId) => _serialised(() => _delete(routeId));
 
   Future<void> _delete(String routeId) async {
-    final dir = await _ensureDir();
-    final file = File('${dir.path}/$routeId.json');
-    if (file.existsSync()) await file.delete();
+    await _deleteRouteFile(await _ensureDir(), routeId);
     _routes.removeWhere((r) => r.id == routeId);
     if (_syncedIds.remove(routeId)) {
       _syncedIdsCleared.add(routeId);
@@ -434,6 +517,15 @@ class LocalRouteStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  Future<void> _deleteRouteFile(Directory dir, String routeId) async {
+    for (final file in [
+      File('${dir.path}/$routeId.json'),
+      ?_unmigratedFiles.remove(routeId),
+    ]) {
+      if (file.existsSync()) await file.delete();
+    }
+  }
+
   /// Bulk-delete a set of routes. Used by the multi-select / bulk-
   /// delete UI on `routes_screen.dart`. Issues a single
   /// `notifyListeners()` call instead of one per row so the list
@@ -447,8 +539,7 @@ class LocalRouteStore extends ChangeNotifier {
     final ids = routeIds.toSet();
     final dir = await _ensureDir();
     for (final id in ids) {
-      final file = File('${dir.path}/$id.json');
-      if (file.existsSync()) await file.delete();
+      await _deleteRouteFile(dir, id);
     }
     _routes.removeWhere((r) => ids.contains(r.id));
     final touchedSynced = _syncedIds.intersection(ids).isNotEmpty;
@@ -619,7 +710,7 @@ class LocalRouteStore extends ChangeNotifier {
         final raw = data['deletes'] as Map;
         final out = <String, String?>{};
         for (final entry in raw.entries) {
-          final key = entry.key as String;
+          final key = canonicalRouteId(entry.key as String);
           final value = entry.value;
           out[key] = value is String ? value : null;
         }
@@ -651,7 +742,13 @@ class LocalRouteStore extends ChangeNotifier {
         .where((f) => !f.path.endsWith(_offlinePinnedIdsFilename))
         .where((f) => !f.path.endsWith(_ownerTagsFilename))
         .where((f) => !f.path.endsWith(_pendingRemoteDeletesFilename))
+        .where((f) => !isLegacyRouteId(_idOfFile(f)))
         .toList();
+    files.addAll([
+      for (final e in _unmigratedFiles.entries)
+        if (e.value.existsSync() && !File('${dir.path}/${e.key}.json').existsSync())
+          e.value,
+    ]);
 
     // Read all files in parallel — cold-start is bounded by the slowest
     // single read, not the sum of them. Same pattern as LocalRunStore.
@@ -663,6 +760,13 @@ class LocalRouteStore extends ChangeNotifier {
       if (route != null) _routes.add(route);
     }
     notifyListeners();
+  }
+
+  static String _idOfFile(File file) {
+    final name = file.uri.pathSegments.last;
+    return name.endsWith('.json')
+        ? name.substring(0, name.length - '.json'.length)
+        : name;
   }
 
   Future<Route?> _readRouteFile(File file) async {
@@ -679,7 +783,9 @@ class LocalRouteStore extends ChangeNotifier {
         debugPrint(
             'local_route_store: ${file.path} has _v=$version (> $kLocalStoreSchemaVersion); reading known fields only');
       }
-      return Route.fromJson(data);
+      final id = data['id'];
+      return Route.fromJson(
+          id is String ? {...data, 'id': canonicalRouteId(id)} : data);
     } catch (e) {
       debugPrint('Failed to load route file ${file.path}: $e');
       return null;
@@ -692,14 +798,20 @@ class LocalRouteStore extends ChangeNotifier {
   /// already on disk before sync tracking existed, so they're
   /// presumed-pushed. Without this, the first sync after upgrade
   /// would re-push the user's entire route library.
-  Future<void> _loadSyncedIds() async {
+  ///
+  /// [neverPushed] are the routes just moved off a clock-time id. The server
+  /// refused every push of one, so neither default covers them.
+  Future<void> _loadSyncedIds({Set<String> neverPushed = const {}}) async {
     final dir = _dir;
     if (dir == null) return;
     _syncedIds.clear();
     final file = _syncedIdsFile;
     if (!file.existsSync()) {
       // Pre-existing routes count as synced for the upgrade path.
-      _syncedIds.addAll(_routes.map((r) => r.id));
+      _syncedIds
+        ..addAll(_routes.map((r) => r.id))
+        ..removeAll(neverPushed)
+        ..removeAll(_unmigratedFiles.keys);
       return;
     }
     final parsed = await _readSyncedIdsFromDisk();
@@ -717,13 +829,17 @@ class LocalRouteStore extends ChangeNotifier {
     // is not.
     _syncedIds
       ..clear()
-      ..addAll(_routes.map((r) => r.id));
+      ..addAll(_routes.map((r) => r.id))
+      ..removeAll(neverPushed)
+      ..removeAll(_unmigratedFiles.keys);
   }
 
   /// Parse half of [_loadSyncedIds]: the ids the sidecar actually records, or
   /// null when the file is absent / unreadable / malformed. Deliberately
   /// WITHOUT the presumed-synced fallback, which belongs only on cold load —
-  /// a merge that inherited it would mark every local route synced.
+  /// a merge that inherited it would mark every local route synced. A
+  /// clock-time id is dropped: "Save for offline" recorded one as synced, but
+  /// the server can never have held it.
   Future<Set<String>?> _readSyncedIdsFromDisk() async {
     final file = _syncedIdsFile;
     if (!file.existsSync()) return null;
@@ -732,7 +848,7 @@ class LocalRouteStore extends ChangeNotifier {
       if (data is Map && data['ids'] is List) {
         return {
           for (final id in data['ids'] as List)
-            if (id is String) id,
+            if (id is String && !isLegacyRouteId(id)) id,
         };
       }
       debugPrint('Synced route ids sidecar has an unexpected shape');
@@ -750,7 +866,9 @@ class LocalRouteStore extends ChangeNotifier {
       if (data is Map && data['tags'] is Map) {
         final out = <String, String>{};
         (data['tags'] as Map).forEach((id, owner) {
-          if (id is String && owner is String) out[id] = owner;
+          if (id is String && owner is String) {
+            out[canonicalRouteId(id)] = owner;
+          }
         });
         return out;
       }
@@ -768,7 +886,7 @@ class LocalRouteStore extends ChangeNotifier {
       if (data is Map && data['ids'] is List) {
         return {
           for (final id in data['ids'] as List)
-            if (id is String) id,
+            if (id is String) canonicalRouteId(id),
         };
       }
     } catch (e) {
@@ -839,22 +957,10 @@ class LocalRouteStore extends ChangeNotifier {
       );
 
   Future<void> _loadOfflinePinnedIds() async {
-    final dir = _dir;
-    if (dir == null) return;
-    _offlinePinnedIds.clear();
-    final file = _offlinePinnedIdsFile;
-    if (!file.existsSync()) return;
-    try {
-      final raw = await file.readAsString();
-      final data = jsonDecode(raw);
-      if (data is Map && data['ids'] is List) {
-        for (final id in data['ids'] as List) {
-          if (id is String) _offlinePinnedIds.add(id);
-        }
-      }
-    } catch (e) {
-      debugPrint('Failed to load offline pinned route ids sidecar: $e');
-    }
+    if (_dir == null) return;
+    _offlinePinnedIds
+      ..clear()
+      ..addAll(await _readOfflinePinnedFromDisk() ?? const <String>{});
   }
 
   Future<void> _persistOfflinePinnedIds() => _persistIdSetSidecar(
