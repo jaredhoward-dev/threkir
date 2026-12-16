@@ -17,8 +17,7 @@ void main() {
     if (tmp.existsSync()) tmp.deleteSync(recursive: true);
   });
 
-  // A small bbox at low zoom keeps the tile count tiny and deterministic.
-  const bbox = TileBbox(minLat: 51.50, minLng: -0.13, maxLat: 51.51, maxLng: -0.11);
+  const List<TilePoint> line = [(lat: 51.50, lng: -0.13), (lat: 51.51, lng: -0.11)];
 
   Uint8List fakeTile() => Uint8List.fromList([0x89, 0x50, 0x4E, 0x47]);
 
@@ -32,10 +31,9 @@ void main() {
       },
     );
     await store.init(overrideDirectory: tmp);
-    final expected =
-        tilesForBbox(bbox, minZoom: 12, maxZoom: 13).length;
+    final expected = tilesForRoute(line).length;
 
-    await store.downloadPack('r1', bbox, minZoom: 12, maxZoom: 13);
+    await store.downloadPack('r1', line);
 
     final p = store.progressFor('r1');
     expect(p.status, OfflinePackStatus.ready);
@@ -55,7 +53,7 @@ void main() {
     );
     await store.init(overrideDirectory: tmp);
 
-    await store.downloadPack('r2', bbox, minZoom: 12, maxZoom: 12);
+    await store.downloadPack('r2', line);
 
     final p = store.progressFor('r2');
     expect(p.status, OfflinePackStatus.partial);
@@ -69,7 +67,7 @@ void main() {
     );
     await store.init(overrideDirectory: tmp);
 
-    await store.downloadPack('r3', bbox, minZoom: 12, maxZoom: 12);
+    await store.downloadPack('r3', line);
 
     final p = store.progressFor('r3');
     expect(p.status, OfflinePackStatus.partial);
@@ -86,7 +84,7 @@ void main() {
       },
     );
     await store.init(overrideDirectory: tmp);
-    await store.downloadPack('r4', bbox, minZoom: 12, maxZoom: 12);
+    await store.downloadPack('r4', line);
     final firstRoundFetches = n;
     // Re-run with a fetcher that always succeeds — only the missing tile(s).
     var retryFetches = 0;
@@ -98,7 +96,7 @@ void main() {
       },
     );
     await store2.init(overrideDirectory: tmp);
-    await store2.downloadPack('r4', bbox, minZoom: 12, maxZoom: 12);
+    await store2.downloadPack('r4', line);
 
     expect(store2.progressFor('r4').status, OfflinePackStatus.ready);
     // Retry fetched fewer than the full first round (the on-disk tiles skip).
@@ -111,7 +109,7 @@ void main() {
       fetcher: (url) async => fakeTile(),
     );
     await store.init(overrideDirectory: tmp);
-    await store.downloadPack('r5', bbox, minZoom: 12, maxZoom: 12);
+    await store.downloadPack('r5', line);
     expect(Directory('${tmp.path}/r5').existsSync(), isTrue);
 
     await store.deletePack('r5');
@@ -130,10 +128,9 @@ void main() {
       },
     );
     await store.init(overrideDirectory: tmp);
-    // A world-spanning bbox at z16 vastly exceeds the per-pack cap.
-    const huge = TileBbox(minLat: -80, minLng: -179, maxLat: 80, maxLng: 179);
+    const List<TilePoint> huge = [(lat: -60, lng: -90), (lat: 60, lng: 70)];
 
-    await store.downloadPack('r6', huge, minZoom: 16, maxZoom: 16);
+    await store.downloadPack('r6', huge);
 
     expect(store.progressFor('r6').status, OfflinePackStatus.tooLarge);
     expect(fetched, 0);
@@ -145,8 +142,8 @@ void main() {
       fetcher: (url) async => fakeTile(),
     );
     await store.init(overrideDirectory: tmp);
-    final tiles = tilesForBbox(bbox, minZoom: 12, maxZoom: 12);
-    await store.downloadPack('r7', bbox, minZoom: 12, maxZoom: 12);
+    final tiles = tilesForRoute(line);
+    await store.downloadPack('r7', line);
 
     final first = tiles.first;
     final hit = await store.cachedTile('r7', first.z, first.x, first.y);
@@ -172,7 +169,7 @@ void main() {
     await store.init(overrideDirectory: tmp);
 
     // Start the download but don't await — it suspends on the first fetch.
-    final download = store.downloadPack('r9', bbox, minZoom: 12, maxZoom: 13);
+    final download = store.downloadPack('r9', line);
     await firstFetchStarted.future;
     expect(store.progressFor('r9').status, OfflinePackStatus.downloading);
 
@@ -192,7 +189,7 @@ void main() {
       fetcher: (url) async => fakeTile(),
     );
     await store.init(overrideDirectory: tmp);
-    await store.downloadPack('r8', bbox, minZoom: 12, maxZoom: 12);
+    await store.downloadPack('r8', line);
 
     // Fresh store over the same dir — cold start reflects the pack on disk.
     final store2 = OfflineTilePackStore(

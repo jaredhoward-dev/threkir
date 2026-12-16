@@ -55,8 +55,8 @@ typedef TileBytesFetcher = Future<Uint8List?> Function(String url);
 
 /// Downloads + manages on-disk offline map-tile packs for saved routes.
 ///
-/// A pack is the set of `{z}/{x}/{y}` raster tiles covering a route's bounding
-/// box across the live map's zoom band, written to a directory that is a
+/// A pack is the set of `{z}/{x}/{y}` raster tiles along a route's line
+/// (`tile_pack.dart`), written to a directory that is a
 /// **sibling** of the general LRU tile cache (`map_tiles`), so a pinned pack
 /// is never LRU-evicted out from under a runner heading offline (decisions
 /// §170). The live map checks this dir first for a followed route, then falls
@@ -174,24 +174,21 @@ class OfflineTilePackStore extends ChangeNotifier {
     return f.existsSync() ? f : null;
   }
 
-  /// Download (or re-attempt) the tile pack covering [bbox] for [routeId].
+  /// Download (or re-attempt) the tile pack along [line] for [routeId].
   /// Skips tiles already on disk so a retry only fetches the gaps. Updates
   /// progress as it goes; settles on `ready` (every tile cached) or `partial`
   /// (some tile fetches failed). Throws nothing — caller-facing failures are
   /// reflected in the progress status.
   Future<void> downloadPack(
     String routeId,
-    TileBbox bbox, {
-    int minZoom = kDefaultMinZoom,
-    int maxZoom = kDefaultMaxZoom,
-  }) {
+    Iterable<TilePoint> line,
+  ) {
     // Register the in-flight future synchronously (before the first await) so a
     // concurrent deletePack for the same route can find and await it.
     final existing = _inFlight[routeId];
     if (existing != null) return existing;
     _cancelled.remove(routeId);
-    final future =
-        _downloadPack(routeId, bbox, minZoom: minZoom, maxZoom: maxZoom);
+    final future = _downloadPack(routeId, line);
     _inFlight[routeId] = future;
     return future.whenComplete(() {
       if (identical(_inFlight[routeId], future)) _inFlight.remove(routeId);
@@ -200,13 +197,11 @@ class OfflineTilePackStore extends ChangeNotifier {
 
   Future<void> _downloadPack(
     String routeId,
-    TileBbox bbox, {
-    required int minZoom,
-    required int maxZoom,
-  }) async {
+    Iterable<TilePoint> line,
+  ) async {
     final List<TileCoord> tiles;
     try {
-      tiles = tilesForBbox(bbox, minZoom: minZoom, maxZoom: maxZoom);
+      tiles = tilesForRoute(line);
     } catch (e) {
       // Over the per-pack cap — surface "too large" rather than starting an
       // unbounded download.
@@ -336,7 +331,7 @@ class OfflineTilePackStore extends ChangeNotifier {
 /// Read-through tile provider for a followed route: serves a tile from the
 /// route's offline pack on disk when present, else from [fallback] (the shared
 /// network/LRU `TileCache.tileProvider`), else enlarged from the nearest
-/// shallower tile the pack holds. A pack stops at [kDefaultMaxZoom] while the
+/// shallower tile the pack holds. A pack stops at [kPackMaxZoom] while the
 /// recorder follows at zoom 19, so without that last step a runner with no
 /// signal has a blank map over a complete pack.
 ///

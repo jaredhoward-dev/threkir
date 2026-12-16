@@ -54,7 +54,6 @@ import '../sim_watch_link.dart' show maybeDevBackendUrl;
 import '../sim_watch_sync.dart'
     show WatchBleTransport, WatchPushRejected, WatchSyncClient;
 import '../social_service.dart' show ClubView, SocialService;
-import '../tile_pack.dart' show TileBbox;
 import '../undo_queue.dart';
 import '../watch_course.dart';
 import '../watch_roadbook.dart';
@@ -852,21 +851,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   void _downloadTilePack() {
     final wps = _displayWaypoints;
     if (wps.length < 2) return;
-    var minLat = wps.first.lat, maxLat = wps.first.lat;
-    var minLng = wps.first.lng, maxLng = wps.first.lng;
-    for (final w in wps) {
-      if (w.lat < minLat) minLat = w.lat;
-      if (w.lat > maxLat) maxLat = w.lat;
-      if (w.lng < minLng) minLng = w.lng;
-      if (w.lng > maxLng) maxLng = w.lng;
-    }
-    final bbox = TileBbox(
-      minLat: minLat,
-      minLng: minLng,
-      maxLat: maxLat,
-      maxLng: maxLng,
-    );
-    unawaited(_tilePacks.downloadPack(widget.route.id, bbox).catchError(
+    final line = [for (final w in wps) (lat: w.lat, lng: w.lng)];
+    unawaited(_tilePacks.downloadPack(widget.route.id, line).catchError(
         (Object e) => debugPrint('tile-pack download failed: $e')));
   }
 

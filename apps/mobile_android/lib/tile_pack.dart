@@ -1,26 +1,14 @@
 import 'dart:math';
 
-/// Pure slippy-map tile-enumeration math for offline tile packs. Dart twin of
+/// Pure slippy-map tile choice for offline tile packs. Dart twin of
 /// `apps/web/src/lib/routes/tile_pack.ts` — keep the two in lockstep
 /// (algorithm, edge cases, test counts).
 ///
 /// The actual tile fetch + disk write lives in `offline_tile_pack.dart`; this
-/// pure layer just turns a route bounding box + a zoom range into the
-/// `{z,x,y}` tile coordinates that cover it, and caps the count so a huge
-/// route × deep zoom can't blow up disk (decisions §170).
+/// pure layer just turns a route's line into the `{z,x,y}` tiles along it, and
+/// caps the count so a huge route can't blow up disk (decisions §170).
 
-class TileBbox {
-  const TileBbox({
-    required this.minLat,
-    required this.minLng,
-    required this.maxLat,
-    required this.maxLng,
-  });
-  final double minLat;
-  final double minLng;
-  final double maxLat;
-  final double maxLng;
-}
+typedef TilePoint = ({double lat, double lng});
 
 class TileCoord {
   const TileCoord(this.z, this.x, this.y);
@@ -34,119 +22,110 @@ class TileCoord {
 
   @override
   int get hashCode => Object.hash(z, x, y);
+
+  @override
+  String toString() => '$z/$x/$y';
 }
 
-/// Default zoom band for a route pack (decisions §170): z12 (neighbourhood
-/// overview) through z16 (street detail) — the band the live run map uses.
-const int kDefaultMinZoom = 12;
-const int kDefaultMaxZoom = 16;
+/// Street detail. Deeper maps enlarge these tiles rather than store their own:
+/// each further zoom would double the tiles taken from the provider.
+const int kPackMaxZoom = 16;
 
-/// Per-pack hard ceiling. Guards against a pathological bbox silently
+/// The zoom every pack goes down to. A route too long to fit the screen here
+/// goes lower, to the zoom that shows all of it.
+const int kPackMinZoom = 12;
+
+/// Per-pack hard ceiling. Guards against a pathological line silently
 /// downloading gigabytes.
 const int kMaxTilesPerPack = 5000;
 
 const double _maxMercatorLat = 85.05112878;
 
-/// Number of tiles a bbox would need across [minZoom, maxZoom]. Cheap
-/// O(zooms) — used by the cap guard and a size preview without enumerating.
-int estimateTileCount(
-  TileBbox bbox, {
-  int minZoom = kDefaultMinZoom,
-  int maxZoom = kDefaultMaxZoom,
-}) {
-  final norm = _normaliseBbox(bbox);
-  var total = 0;
-  for (var z = minZoom; z <= maxZoom; z++) {
-    final r = _tileRange(norm, z);
-    total += (r.xMax - r.xMin + 1) * (r.yMax - r.yMin + 1);
-  }
-  return total;
-}
+/// How far each side of the line is covered, in tiles of that zoom. At zoom 16
+/// half a tile is 150 to 300 m, room to leave the route and still see where
+/// you are; the shallower zooms only have to fill in behind it.
+double _marginAt(int z) => z == kPackMaxZoom ? 0.5 : 0.25;
 
-/// Enumerate every `{z,x,y}` tile covering [bbox] across the inclusive zoom
-/// range. Throws when the count would exceed [maxTiles] (default
-/// [kMaxTilesPerPack]) so the caller surfaces a "too large" warning rather
-/// than starting an unbounded download. A degenerate (zero-area) bbox still
-/// yields the single tile its point falls in.
-List<TileCoord> tilesForBbox(
-  TileBbox bbox, {
-  int minZoom = kDefaultMinZoom,
-  int maxZoom = kDefaultMaxZoom,
+/// Every tile within the margin of [line], shallowest zoom first so a download
+/// that stops early still covers the whole route. Throws a [StateError] once
+/// the count passes [maxTiles], and an [ArgumentError] for a point that is not
+/// finite.
+List<TileCoord> tilesForRoute(
+  Iterable<TilePoint> line, {
   int maxTiles = kMaxTilesPerPack,
 }) {
-  if (minZoom > maxZoom) {
-    throw ArgumentError('minZoom $minZoom > maxZoom $maxZoom');
-  }
-  final norm = _normaliseBbox(bbox);
-  final count = estimateTileCount(norm, minZoom: minZoom, maxZoom: maxZoom);
-  if (count > maxTiles) {
-    throw StateError('tile pack would need $count tiles, over the $maxTiles cap');
-  }
+  final points = _worldPoints(line);
   final tiles = <TileCoord>[];
-  for (var z = minZoom; z <= maxZoom; z++) {
-    final r = _tileRange(norm, z);
-    for (var x = r.xMin; x <= r.xMax; x++) {
-      for (var y = r.yMin; y <= r.yMax; y++) {
-        tiles.add(TileCoord(z, x, y));
-      }
-    }
+  for (var z = _lowestZoom(points); z <= kPackMaxZoom; z++) {
+    tiles.addAll(_tilesAlong(points, z, maxTiles - tiles.length));
   }
   return tiles;
 }
 
-/// Reject a non-finite corner, then clamp + order: latitudes into the Mercator
-/// range, min/max sorted so a caller passing them swapped still yields a sane
-/// range. Longitude is clamped to [-180, 180] rather than wrapped, so a route
-/// that genuinely crosses the antimeridian produces a wide-but-bounded pack
-/// instead of an empty one.
-TileBbox _normaliseBbox(TileBbox bbox) {
-  // A non-finite corner has no tile. It used to reach `.floor()`, which throws
-  // an unrelated "Unsupported operation" the caller then reported as "too
-  // large", while the web twin returned an EMPTY pack for the same NaN — two
-  // wrong answers to one question. Refusing outright is the honest one: the
-  // caller already has a failure path, and a silently empty offline pack is
-  // worse than a loud refusal for a runner who is about to lose signal.
-  for (final v in [bbox.minLat, bbox.maxLat, bbox.minLng, bbox.maxLng]) {
-    if (!v.isFinite) {
-      throw ArgumentError('tile bbox corner is not finite: $v');
+/// The line on a world one unit across, unrolled so a step over the
+/// antimeridian is a short step and not a trip round the planet.
+List<Point<double>> _worldPoints(Iterable<TilePoint> line) {
+  final out = <Point<double>>[];
+  for (final (:lat, :lng) in line) {
+    if (!lat.isFinite || !lng.isFinite) {
+      throw ArgumentError('route point is not finite: $lat, $lng');
+    }
+    var x = (lng + 180) / 360;
+    if (out.isNotEmpty) x -= (x - out.last.x + 0.5).floorToDouble();
+    final rad = min(_maxMercatorLat, max(-_maxMercatorLat, lat)) * pi / 180;
+    final y = (1 - log(tan(rad) + 1 / cos(rad)) / pi) / 2;
+    out.add(Point(x, y));
+  }
+  return out;
+}
+
+int _lowestZoom(List<Point<double>> points) {
+  var minX = double.infinity, maxX = double.negativeInfinity;
+  var minY = double.infinity, maxY = double.negativeInfinity;
+  for (final p in points) {
+    minX = min(minX, p.x);
+    maxX = max(maxX, p.x);
+    minY = min(minY, p.y);
+    maxY = max(maxY, p.y);
+  }
+  final span = max(maxX - minX, maxY - minY);
+  var z = kPackMinZoom;
+  while (z > 0 && span * (1 << z) > 1) {
+    z--;
+  }
+  return z;
+}
+
+List<TileCoord> _tilesAlong(List<Point<double>> points, int z, int budget) {
+  final n = 1 << z;
+  final margin = _marginAt(z);
+  final tiles = <TileCoord>{};
+  int? lastX0, lastX1, lastY0, lastY1;
+  for (var i = 0; i < points.length; i++) {
+    final to = points[i];
+    final from = points[max(0, i - 1)];
+    final steps = max(
+        1, (max((to.x - from.x).abs(), (to.y - from.y).abs()) * n * 4).ceil());
+    for (var s = 1; s <= steps; s++) {
+      final x = (from.x + (to.x - from.x) * s / steps) * n;
+      final y = (from.y + (to.y - from.y) * s / steps) * n;
+      final x0 = (x - margin).floor();
+      final x1 = (x + margin).floor();
+      final y0 = max(0, (y - margin).floor());
+      final y1 = min(n - 1, (y + margin).floor());
+      if (x0 == lastX0 && x1 == lastX1 && y0 == lastY0 && y1 == lastY1) {
+        continue;
+      }
+      (lastX0, lastX1, lastY0, lastY1) = (x0, x1, y0, y1);
+      for (var tx = x0; tx <= x1; tx++) {
+        for (var ty = y0; ty <= y1; ty++) {
+          if (tiles.add(TileCoord(z, tx % n, ty)) && tiles.length > budget) {
+            throw StateError(
+                'tile pack would need more than its cap, reached at zoom $z');
+          }
+        }
+      }
     }
   }
-  final minLat = _clamp(min(bbox.minLat, bbox.maxLat), -_maxMercatorLat, _maxMercatorLat);
-  final maxLat = _clamp(max(bbox.minLat, bbox.maxLat), -_maxMercatorLat, _maxMercatorLat);
-  final minLng = _clamp(min(bbox.minLng, bbox.maxLng), -180, 180);
-  final maxLng = _clamp(max(bbox.minLng, bbox.maxLng), -180, 180);
-  return TileBbox(minLat: minLat, minLng: minLng, maxLat: maxLat, maxLng: maxLng);
+  return tiles.toList();
 }
-
-class _Range {
-  const _Range(this.xMin, this.xMax, this.yMin, this.yMax);
-  final int xMin;
-  final int xMax;
-  final int yMin;
-  final int yMax;
-}
-
-_Range _tileRange(TileBbox bbox, int z) {
-  final n = 1 << z;
-  final xMin = _clampTile(_lngToTileX(bbox.minLng, z), n);
-  final xMax = _clampTile(_lngToTileX(bbox.maxLng, z), n);
-  // y grows southward, so maxLat → smaller y.
-  final yMin = _clampTile(_latToTileY(bbox.maxLat, z), n);
-  final yMax = _clampTile(_latToTileY(bbox.minLat, z), n);
-  return _Range(xMin, xMax, yMin, yMax);
-}
-
-int _lngToTileX(double lng, int z) {
-  final n = 1 << z;
-  return ((lng + 180) / 360 * n).floor();
-}
-
-int _latToTileY(double lat, int z) {
-  final n = 1 << z;
-  final rad = lat * pi / 180;
-  return ((1 - log(tan(rad) + 1 / cos(rad)) / pi) / 2 * n).floor();
-}
-
-int _clampTile(int v, int n) => min(n - 1, max(0, v));
-
-double _clamp(double v, double lo, double hi) => min(hi, max(lo, v));
