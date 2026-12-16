@@ -39,6 +39,7 @@ class _FakeHttp extends http.BaseClient {
 }
 
 const _leaderboardPath = '/rest/v1/rpc/global_segment_leaderboard';
+const _standingPath = '/rest/v1/rpc/global_segment_board_standing';
 const _completionsPath = '/rest/v1/rpc/global_segment_completions';
 const _runnersPath = '/rest/v1/rpc/park_course_month_runners';
 const _parksPath = '/rest/v1/parks';
@@ -104,6 +105,45 @@ void main() {
     expect(req.method, 'GET');
     expect(req.url.queryParameters['p_season'], '2026');
     expect(req.url.queryParameters['p_month'], '10');
+  });
+
+  test('the board standing passes the board filters by name, and reads a '
+      'place past the listed rows', () async {
+    fake.bodyByPath[_standingPath] = [
+      {
+        'leader_seconds': 1001,
+        'my_rank': 73,
+        'my_seconds': 2057,
+        'my_verified': true,
+      },
+    ];
+    final standing = await api.fetchGlobalSegmentBoardStanding('s1',
+        gender: 'female', ageBand: '35-39', season: 2026, month: 10);
+    final req = fake.to(_standingPath).single;
+    expect(req.method, 'GET');
+    expect(req.url.queryParameters, {
+      'p_segment_id': 's1',
+      'p_gender': 'female',
+      'p_age_band': '35-39',
+      'p_season': '2026',
+      'p_month': '10',
+    });
+    expect(standing.leaderSeconds, 1001);
+    expect(standing.mine, (rank: 73, seconds: 2057.0, verified: true));
+  });
+
+  test('a reader with no time holds no place', () async {
+    fake.bodyByPath[_standingPath] = [
+      {
+        'leader_seconds': 1001,
+        'my_rank': null,
+        'my_seconds': null,
+        'my_verified': false,
+      },
+    ];
+    final standing = await api.fetchGlobalSegmentBoardStanding('s1');
+    expect(standing.leaderSeconds, 1001);
+    expect(standing.mine, isNull);
   });
 
   test('a board row reads the server verified flag, false when absent', () async {

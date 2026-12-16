@@ -82,6 +82,7 @@ final class ScreenName {
   static const collection = ScreenName._('collections/collection');
   static const park = ScreenName._('park');
   static const parkCourse = ScreenName._('park/course');
+  static const parkCourseBoard = ScreenName._('park/course_board');
   static const parkCourseMap = ScreenName._('park/course_map');
   static const parksList = ScreenName._('parks/list');
   static const people = ScreenName._('people');

@@ -18,10 +18,7 @@ import 'package:ui_kit/ui_kit.dart'
         AppMotion,
         AppRadius,
         AppSemanticColors,
-        ChoiceChipOption,
-        ChoiceChipRow,
         EmptyState,
-        IdentityAvatar,
         DetailHero,
         DetailPage,
         DetailParentChip,
@@ -35,11 +32,9 @@ import 'package:ui_kit/ui_kit.dart'
         StatGrid,
         StatTile,
         StatusPill,
-        StatusPillSize,
-        TextLane;
+        StatusPillSize;
 import 'package:url_launcher/url_launcher.dart';
 
-import '../a11y_announce.dart';
 import '../adaptive_width.dart';
 import '../auth_error.dart';
 import '../backend_timeout.dart';
@@ -66,7 +61,6 @@ import '../saved_copy_refresher.dart';
 import '../share_sheet.dart';
 import '../walk_in.dart' show DirectionsEnd, courseDirections, parseWalkIn;
 import '../watch_park_courses.dart' show WatchParkCourses;
-import '../widgets/verified_effort_badge.dart';
 import '../widgets/course_ends_card.dart';
 import '../widgets/elevation_chart.dart';
 import '../widgets/error_state.dart';
@@ -74,19 +68,15 @@ import '../widgets/live_run_map.dart' show currentBasemapIsDark;
 import '../widgets/map_attribution.dart';
 import '../widgets/sheet_note.dart';
 import 'help_screen.dart' show openGuide;
+import 'park_course_board_screen.dart';
 import 'park_course_map_screen.dart';
 import 'public_route_screen.dart';
 import 'run_screen.dart' show runRecordingActive;
-import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
 import '../widgets/park_course_lines_thumb.dart';
 import '../widgets/park_course_map.dart';
 import '../widgets/park_part_of.dart';
-import '../widgets/board_flag_dialog.dart';
 import '../widgets/park_course_report_sheet.dart';
-import '../widgets/segments_panel.dart' show SegmentTierFilters;
-import '../widgets/sign_in_required_state.dart';
 import '../widgets/top_banner.dart';
-import '../widgets/old_match_note.dart';
 import '../screen_names.dart';
 
 /// One park as a card that opens it: its course lines, agency, and how many
@@ -1657,11 +1647,10 @@ class _ParkFootNote extends StatelessWidget {
   }
 }
 
-enum ParkBoardKind { fastest, completions }
-
 /// One park course: stats, map with its legend, the elevation profile, one
-/// credit line, the notices, the actions and the fastest / most-completions
-/// boards for a month, this season or all time. Mobile mirror of web
+/// credit line, the notices, the actions, and a card near the top with the
+/// runner's place this year that opens the course's boards
+/// ([ParkCourseBoardScreen], decisions § 3003). Mobile mirror of web
 /// `/parks/[region]/[park]/[course]`.
 class ParkCourseScreen extends StatefulWidget {
   final ApiClient? api;
@@ -1685,10 +1674,6 @@ class ParkCourseScreen extends StatefulWidget {
   /// rather than stacking a second copy of it.
   final bool fromPark;
 
-  /// The board period to open on, as a month-close notice opens on its month;
-  /// null opens on this year. Web carries it as `?period=`.
-  final BoardPeriod? initialPeriod;
-
   /// Test seam for the start and finish directions; production opens the
   /// maps app.
   final Future<bool> Function(Uri uri)? launch;
@@ -1704,7 +1689,6 @@ class ParkCourseScreen extends StatefulWidget {
     required ParkCourseListing this.course,
     this.savedAt,
     this.fromPark = false,
-    this.initialPeriod,
     this.launch,
     this.cache,
   })  : courseId = course.course.id,
@@ -1722,7 +1706,6 @@ class ParkCourseScreen extends StatefulWidget {
     required this.courseId,
     this.name,
     this.fromPark = false,
-    this.initialPeriod,
     this.launch,
     this.cache,
   })  : course = null,
@@ -1829,7 +1812,7 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
       _syncAutoRefresh();
       if (found != null) {
         unawaited(_cache.saveCourse(found.course));
-        _refreshBoard();
+        _readStanding();
         unawaited(_readRoute());
       }
     } catch (e) {
@@ -1855,39 +1838,84 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
         _savedAt = saved.savedAt;
       });
       _syncAutoRefresh();
-      _refreshBoard();
+      _readStanding();
       unawaited(_readRoute());
     }
   }
 
   /// The course map, which the key's start and finish entries move.
   final _map = GlobalKey<ParkCourseMapState>();
-  ParkBoardKind _kind = ParkBoardKind.fastest;
-  late BoardPeriod _period =
-      widget.initialPeriod ?? BoardPeriod.year(widget.listing.season);
-  String? _gender;
-  String? _ageBand;
-  List<GlobalSegmentLeaderboardEntry>? _fastest;
-  List<GlobalSegmentCompletionsEntry>? _completions;
-  bool _boardFailed = false;
+  /// The leaderboard card's reading of this year's fastest board. Null while
+  /// it loads and when the read failed: the card then only says what it opens,
+  /// since the board has its own failed state and retry.
+  BoardStanding? _standing;
+  int _standingRead = 0;
 
-  /// Whether nobody has a time on this course at all, in any season. Null
-  /// until known. While true the board is an invitation and its controls stay
-  /// hidden, since there is nothing for them to sort or filter.
-  bool? _neverRun;
+  Future<void> _readStanding() async {
+    final api = widget.api;
+    if (api == null || api.userId == null) return;
+    final read = ++_standingRead;
+    try {
+      final standing = await api
+          .fetchGlobalSegmentBoardStanding(
+            _c.segment.id,
+            season: widget.listing.season,
+          )
+          .timeout(kBackendLoadTimeout);
+      if (mounted && read == _standingRead) {
+        setState(() => _standing = standing);
+      }
+    } catch (e) {
+      debugPrint('park course: board standing read failed: $e');
+    }
+  }
 
-  ParkNow get _parkNow =>
-      (season: widget.listing.season, month: widget.listing.month);
+  Future<void> _openBoard() async {
+    await Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        settings: ScreenName.parkCourseBoard.settings,
+        builder: (_) => ParkCourseBoardScreen(
+          api: widget.api,
+          listing: widget.listing,
+          course: _c,
+          fromCourse: true,
+        ),
+      ),
+    );
+    // A sign-in on the board page, or a time scored meanwhile, changes it.
+    if (mounted) unawaited(_readStanding());
+  }
 
-  bool get _defaultSelection =>
-      _kind == ParkBoardKind.fastest &&
-      _period.kind == BoardPeriodKind.year &&
-      _gender == null &&
-      _ageBand == null;
-
-  void _setPeriod(BoardPeriod next) {
-    setState(() => _period = next);
-    _refreshBoard();
+  Widget _boardCard(AppLocalizations l10n) {
+    final standing = _standing;
+    final mine = standing?.mine;
+    final leader = standing?.leaderSeconds;
+    final lines = [
+      if (widget.api?.userId == null)
+        l10n.parksSignInForBoards
+      else if (standing == null)
+        l10n.parksBoardCardOpen
+      else if (leader == null)
+        l10n.parksBoardCardNone
+      else ...[
+        if (mine != null)
+          l10n.parksBoardCardMine(
+              '${mine.rank}', formatEffortTime(mine.seconds)),
+        if (mine == null || mine.rank > 1)
+          l10n.parksBoardCardFastest(formatEffortTime(leader)),
+      ],
+    ];
+    return ListCard.row(
+      key: const Key('park-course-board-card'),
+      margin: EdgeInsets.zero,
+      leading: const Icon(Icons.emoji_events_outlined),
+      title: l10n.segmentCatalogueLeaderboard,
+      subtitle: lines.join('\n'),
+      // At a large text size each line wraps; none is cut.
+      subtitleMaxLines: 8,
+      chevron: true,
+      onTap: _openBoard,
+    );
   }
 
   @override
@@ -1903,96 +1931,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
     // again: stamped now, old data would later read as today's.
     if (widget.savedAt == null) unawaited(_cache.saveCourse(given));
     _syncAutoRefresh();
-    _refreshBoard();
+    _readStanding();
     unawaited(_readRoute());
-  }
-
-  /// Bumped by every board read; a read that lands after a newer one began
-  /// is dropped, so a slow board never shows under a newer pick.
-  int _boardRead = 0;
-
-  /// Whether a board has already loaded on this screen. The kind, the period
-  /// and the filters each clear the list to "Loading…" and refill it in
-  /// place, so every board after the first says how many it shows (WCAG
-  /// 4.1.3, web's `park-board-status`); the first is part of the screen.
-  bool _boardShown = false;
-
-  void _settleBoard(int n) {
-    if (_boardShown) {
-      announceForAccessibility(
-          context, AppLocalizations.of(context).parksBoardStatus(n));
-    }
-    _boardShown = true;
-  }
-
-  Future<void> _refreshBoard() async {
-    final api = widget.api;
-    if (api == null || api.userId == null) return;
-    final read = ++_boardRead;
-    setState(() {
-      _fastest = null;
-      _completions = null;
-      _boardFailed = false;
-    });
-    final segmentId = _c.segment.id;
-    final args = boardPeriodArgs(_period);
-    try {
-      if (_kind == ParkBoardKind.fastest) {
-        final board = await api
-            .fetchGlobalSegmentLeaderboard(
-              segmentId,
-              gender: _gender,
-              ageBand: _ageBand,
-              season: args.season,
-              month: args.month,
-            )
-            .timeout(kBackendLoadTimeout);
-        if (!mounted || read != _boardRead) return;
-        setState(() {
-          _fastest = board;
-          if (board.isNotEmpty) _neverRun = false;
-        });
-        _settleBoard(board.length);
-        if (board.isEmpty && _defaultSelection && _neverRun == null) {
-          await _checkNeverRun();
-        }
-      } else {
-        final board = await api
-            .fetchGlobalSegmentCompletions(
-              segmentId,
-              season: args.season,
-              month: args.month,
-            )
-            .timeout(kBackendLoadTimeout);
-        if (!mounted || read != _boardRead) return;
-        setState(() => _completions = board);
-        _settleBoard(board.length);
-      }
-    } catch (_) {
-      if (!mounted || read != _boardRead) return;
-      setState(() => _boardFailed = true);
-    }
-  }
-
-  /// An empty board this season can still have times from earlier ones; the
-  /// all-time completions board says whether anyone has ever run the course.
-  /// A failed check keeps the controls, which still work.
-  Future<void> _checkNeverRun() async {
-    final api = widget.api;
-    if (api == null) return;
-    try {
-      final all = await api
-          .fetchGlobalSegmentCompletions(
-            _c.segment.id,
-            season: null,
-            limit: 1,
-          )
-          .timeout(kBackendLoadTimeout);
-      if (mounted) setState(() => _neverRun = all.isEmpty);
-    } catch (e) {
-      debugPrint('park course: all-time check failed: $e');
-      if (mounted) setState(() => _neverRun = false);
-    }
   }
 
   /// Shares the course line as GPX with its checkpoints and the geometry
@@ -2300,6 +2240,8 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                       ),
                   ],
                 ),
+                const SizedBox(height: 12),
+                _boardCard(l10n),
                 if (course.status == 'seasonal' &&
                     course.seasonReopensOn != null) ...[
                   const SizedBox(height: 8),
@@ -2448,8 +2390,6 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                   ),
                   sharedUse: parseSharedUse(course.sharedUse),
                 ),
-                const SizedBox(height: 24),
-                _buildBoards(context, l10n),
                 if (api != null) ...[
                   const SizedBox(height: 24),
                   // At the foot of the page, away from Navigate: it is for the
@@ -2471,266 +2411,6 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
                 ],
               ],
             ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildBoards(BuildContext context, AppLocalizations l10n) {
-    final api = widget.api;
-    if (api == null || api.userId == null) {
-      return SizedBox(
-        height: 220,
-        child: SignInRequiredState(
-          api: api,
-          message: l10n.parksSignInForBoards,
-          onSignedIn: _refreshBoard,
-        ),
-      );
-    }
-    final theme = Theme.of(context);
-    if (_neverRun == true && !_boardFailed) {
-      return EmptyState(
-        key: const Key('park-board-invitation'),
-        icon: Icons.emoji_events_outlined,
-        title: l10n.parksBoardEmptyTitle,
-      );
-    }
-    final settledEmptyDefault = _defaultSelection &&
-        !_boardFailed &&
-        _fastest != null &&
-        _fastest!.isEmpty &&
-        _neverRun == null;
-    if (settledEmptyDefault) {
-      return Text(
-        l10n.segmentsPanelLeaderboardLoading,
-        style: theme.textTheme.bodySmall?.copyWith(
-          color: theme.colorScheme.onSurfaceVariant,
-        ),
-      );
-    }
-    return Column(
-      key: const Key('park-board-controls'),
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ChoiceChipRow<ParkBoardKind>(
-          key: const Key('park-board-kind'),
-          options: [
-            ChoiceChipOption(
-              value: ParkBoardKind.fastest,
-              label: l10n.parksBoardFastest,
-            ),
-            ChoiceChipOption(
-              value: ParkBoardKind.completions,
-              label: l10n.parksBoardCompletions,
-            ),
-          ],
-          selected: _kind,
-          onChanged: (k) {
-            setState(() => _kind = k);
-            _refreshBoard();
-          },
-        ),
-        const SizedBox(height: 8),
-        ChoiceChipRow<BoardPeriodKind>(
-          key: const Key('park-board-season'),
-          options: [
-            ChoiceChipOption(
-              value: BoardPeriodKind.month,
-              label: l10n.parksPeriodThisMonth,
-            ),
-            ChoiceChipOption(
-              value: BoardPeriodKind.year,
-              label: l10n.parksSeasonThisYear(widget.listing.season),
-            ),
-            ChoiceChipOption(
-              value: BoardPeriodKind.all,
-              label: l10n.parksSeasonAllTime,
-            ),
-          ],
-          selected: _period.kind,
-          onChanged: (kind) => _setPeriod(switch (kind) {
-            BoardPeriodKind.month =>
-              BoardPeriod.month(widget.listing.season, widget.listing.month),
-            BoardPeriodKind.year => BoardPeriod.year(widget.listing.season),
-            BoardPeriodKind.all => const BoardPeriod.all(),
-          }),
-        ),
-        if (_period.kind == BoardPeriodKind.month)
-          _BoardMonthNav(
-            key: const Key('park-board-month-nav'),
-            period: _period,
-            previous: stepBoardMonth(_period, -1, _parkNow),
-            next: stepBoardMonth(_period, 1, _parkNow),
-            onChanged: _setPeriod,
-          ),
-        Align(
-          alignment: AlignmentDirectional.centerStart,
-          child: TextButton.icon(
-            onPressed: () => showHeadToHeadSheet(
-              context,
-              api: api,
-              kind: 'global_segment',
-              targetId: _c.segment.id,
-            ),
-            icon: const Icon(Icons.people_outline, size: 18),
-            label: Text(l10n.headToHeadCompare),
-          ),
-        ),
-        if (_kind == ParkBoardKind.fastest)
-          SegmentTierFilters(
-            framed: false,
-            genderFilter: _gender,
-            ageFilter: _ageBand,
-            onGenderChanged: (v) {
-              setState(() => _gender = v);
-              _refreshBoard();
-            },
-            onAgeChanged: (v) {
-              setState(() => _ageBand = v);
-              _refreshBoard();
-            },
-            onReset: () {
-              setState(() {
-                _gender = null;
-                _ageBand = null;
-              });
-              _refreshBoard();
-            },
-          ),
-        const SizedBox(height: 8),
-        if (_kind == ParkBoardKind.fastest && !_boardFailed)
-          OldMatchNote(api: api, segment: _c.segment),
-        ..._boardBody(theme, l10n, api.userId),
-      ],
-    );
-  }
-
-  Future<void> _flagEntry(GlobalSegmentLeaderboardEntry e) async {
-    final api = widget.api;
-    if (api == null) return;
-    final l10n = AppLocalizations.of(context);
-    final sent = await showBoardFlagDialog(
-      context,
-      runnerName: e.athlete.displayName ?? l10n.segmentsPanelRunnerFallback,
-      timeLabel: formatEffortTime(e.effort.timeSeconds),
-      submit: (note) =>
-          api.flagSegmentEffort(effortId: e.effort.id, notes: note),
-    );
-    if (sent && mounted) showTopBanner(context, l10n.boardFlagSent);
-  }
-
-  List<Widget> _boardBody(
-    ThemeData theme,
-    AppLocalizations l10n,
-    String? viewerId,
-  ) {
-    if (_boardFailed) {
-      return [
-        AppErrorState(message: l10n.parksBoardFailed, onRetry: _refreshBoard),
-      ];
-    }
-    final muted = theme.textTheme.bodySmall?.copyWith(
-      color: theme.colorScheme.onSurfaceVariant,
-    );
-    if (_kind == ParkBoardKind.fastest) {
-      final board = _fastest;
-      if (board == null) {
-        return [Text(l10n.segmentsPanelLeaderboardLoading, style: muted)];
-      }
-      // The course has times; filters that leave none say so, rather than
-      // "run it and yours is the first". The filters' Reset is just above.
-      if (board.isEmpty && (_gender != null || _ageBand != null)) {
-        return [
-          Text(
-            l10n.segmentsPanelLeaderboardEmptyFiltered,
-            key: const Key('park-board-empty-filtered'),
-            style: muted,
-          ),
-        ];
-      }
-      if (board.isEmpty) return [Text(l10n.parksNoEfforts, style: muted)];
-      return [
-        for (final e in board)
-          _ParkBoardRow(
-            rank: e.rank,
-            athlete: e.athlete,
-            value: formatEffortTime(e.effort.timeSeconds),
-            isViewer: e.effort.userId == viewerId,
-            verified: e.verified,
-            onFlag: canFlagEntry(e.effort.userId, viewerId)
-                ? () => _flagEntry(e)
-                : null,
-          ),
-      ];
-    }
-    final board = _completions;
-    if (board == null) {
-      return [Text(l10n.segmentsPanelLeaderboardLoading, style: muted)];
-    }
-    if (board.isEmpty) return [Text(l10n.parksNoEfforts, style: muted)];
-    return [
-      for (final e in board)
-        _ParkBoardRow(
-          rank: e.rank,
-          athlete: e.athlete,
-          value: l10n.parksCompletionDays(e.completions),
-          isViewer: e.athlete.id == viewerId,
-        ),
-    ];
-  }
-}
-
-/// The month a park course board shows, with arrows to the month before and
-/// after; an arrow with no month to go to (past the park's current month, or
-/// before the boards' first season) is disabled. Mirrors web's month row.
-class _BoardMonthNav extends StatelessWidget {
-  final BoardPeriod period;
-  final BoardPeriod? previous;
-  final BoardPeriod? next;
-  final ValueChanged<BoardPeriod> onChanged;
-
-  const _BoardMonthNav({
-    super.key,
-    required this.period,
-    required this.previous,
-    required this.next,
-    required this.onChanged,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
-    final theme = Theme.of(context);
-    final tag = localeToTag(Localizations.localeOf(context));
-    final label = formatMonthYear(DateTime(period.season!, period.month!), tag);
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(
-        children: [
-          IconButton(
-            key: const Key('park-board-month-prev'),
-            tooltip: l10n.parksPeriodPrevMonth,
-            onPressed: previous == null ? null : () => onChanged(previous!),
-            icon: const Icon(Icons.chevron_left),
-          ),
-          Expanded(
-            child: Semantics(
-              liveRegion: true,
-              child: Text(
-                label,
-                key: const Key('park-board-month-label'),
-                textAlign: TextAlign.center,
-                style: theme.textTheme.titleSmall,
-              ),
-            ),
-          ),
-          IconButton(
-            key: const Key('park-board-month-next'),
-            tooltip: l10n.parksPeriodNextMonth,
-            onPressed: next == null ? null : () => onChanged(next!),
-            icon: const Icon(Icons.chevron_right),
           ),
         ],
       ),
@@ -2970,105 +2650,6 @@ class _CourseNotices extends StatelessWidget {
             ),
           ],
         ),
-    );
-  }
-}
-
-class _ParkBoardRow extends StatelessWidget {
-  final int rank;
-  final PublicProfile athlete;
-  final String value;
-  final bool isViewer;
-  final VoidCallback? onFlag;
-
-  /// The server's verified flag (decisions § 2639); only the fastest board
-  /// passes it, a completions count has no single recording to verify.
-  final bool verified;
-
-  const _ParkBoardRow({
-    required this.rank,
-    required this.athlete,
-    required this.value,
-    required this.isViewer,
-    this.onFlag,
-    this.verified = false,
-  });
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final l10n = AppLocalizations.of(context);
-    return Container(
-      margin: const EdgeInsets.symmetric(vertical: 2),
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
-      decoration: BoxDecoration(
-        color: isViewer
-            ? theme.colorScheme.primaryContainer.withValues(alpha: 0.5)
-            : theme.colorScheme.surfaceContainerHighest,
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        children: [
-          TextLane(
-            width: 32,
-            child: Text(
-              '#$rank',
-              style: theme.textTheme.labelMedium?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-          ),
-          IdentityAvatar(
-            seed: athlete.id,
-            name: athlete.displayName,
-            size: 24,
-            imageUrl: athlete.avatarUrl,
-          ),
-          const SizedBox(width: 8),
-          // The "You" marker sits under the name, not beside it: inline at
-          // 320 dp and 2x it and the time left the name no width at all.
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  athlete.displayName ?? l10n.segmentsPanelRunnerFallback,
-                  style: theme.textTheme.bodyMedium?.copyWith(
-                    fontWeight: isViewer ? FontWeight.w700 : null,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                if (isViewer)
-                  Text(
-                    l10n.navYou,
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                      fontWeight: FontWeight.w700,
-                    ),
-                  ),
-              ],
-            ),
-          ),
-          const SizedBox(width: 6),
-          Text(
-            value,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: FontWeight.w700,
-            ),
-          ),
-          if (verified) const VerifiedEffortBadge(),
-          if (onFlag != null)
-            IconButton(
-              key: const Key('board-flag-open'),
-              icon: const Icon(Icons.flag_outlined, size: 20),
-              tooltip: l10n.boardFlagAction,
-              onPressed: onFlag,
-            ),
-        ],
-      ),
     );
   }
 }

@@ -31,6 +31,7 @@ import '../lib/screens/run_screen.dart' show RunScreen, runRecordingActive;
 import '../lib/park_courses.dart' show BoardPeriod;
 import '../lib/screens/park_course_map_screen.dart';
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
+import '../lib/screens/park_course_board_screen.dart';
 import '../lib/screens/park_courses_screen.dart';
 import '../lib/widgets/map_attribution.dart' show MapAttribution;
 import '../lib/screens/parks_screen.dart';
@@ -232,6 +233,8 @@ class _ParksApi extends ApiClient {
     this.failMonthRunners = false,
     this.failRoute = false,
     this.clipFailsClosed = false,
+    this.standing = const BoardStanding(),
+    this.failStanding = false,
   }) : courses = courses ?? [_course()];
 
   /// Run this course's read of the course route fails.
@@ -254,6 +257,12 @@ class _ParksApi extends ApiClient {
   /// This season's fastest board, in place of the default two rows.
   final List<GlobalSegmentLeaderboardEntry>? seasonBoard;
   final List<int?> leaderboardSeasons = [];
+
+  /// What the standing read answers: the course page's card and the board's
+  /// own-place line.
+  final BoardStanding standing;
+  bool failStanding;
+  final List<int?> standingSeasons = [];
   final List<int?> completionSeasons = [];
   final List<int?> leaderboardMonths = [];
   final List<int?> completionMonths = [];
@@ -396,6 +405,19 @@ class _ParksApi extends ApiClient {
     return season == null
         ? [_fast('viewer-1', 'Me', 1, 400), _fast('u2', 'Bea', 2, 410)]
         : [_fast('u2', 'Bea', 1, 410), _fast('viewer-1', 'Me', 2, 430)];
+  }
+
+  @override
+  Future<BoardStanding> fetchGlobalSegmentBoardStanding(
+    String segmentId, {
+    String? gender,
+    String? ageBand,
+    int? season,
+    int? month,
+  }) async {
+    standingSeasons.add(season);
+    if (failStanding) throw StateError('standing network down');
+    return standing;
   }
 
   @override
@@ -690,7 +712,7 @@ void main() {
         (tester, locale) async {
       await tester.pumpWidget(worstCaseApp(
         locale: locale,
-        home: ParkCourseScreen(
+        home: ParkCourseBoardScreen(
           api: _ParksApi(),
           listing: _park(id: 'p1', name: 'Pocahontas State Park'),
           course: _course(name: 'Beaver Lake Trail', distanceM: 3595),
@@ -2957,7 +2979,7 @@ void main() {
         final api = _ParksApi();
         await tester.pumpWidget(
           _host(
-            ParkCourseScreen(
+            ParkCourseBoardScreen(
               api: api,
               listing: _park(id: 'p1', name: 'Pocahontas State Park'),
               course: _course(),
@@ -2966,13 +2988,6 @@ void main() {
         );
         await _settle(tester);
         expect(api.leaderboardSeasons, [2026]);
-        expect(find.byKey(const Key('park-course-notices')), findsOneWidget);
-        expect(find.byKey(const Key('park-course-safety')), findsOneWidget);
-        expect(find.byKey(const Key('park-course-fine-print')), findsOneWidget);
-        expect(find.byKey(const Key('park-course-hours')), findsOneWidget);
-        expect(find.byKey(const Key('park-course-long')), findsNothing);
-        expect(find.byKey(const Key('park-course-share-gpx')), findsOneWidget);
-        expect(find.byKey(const Key('park-course-help')), findsOneWidget);
         expect(find.byKey(const Key('park-board-controls')), findsOneWidget);
         expect(find.text('This year (2026)'), findsOneWidget);
         expect(find.text('Bea'), findsOneWidget);
@@ -2997,7 +3012,7 @@ void main() {
         final api = _ParksApi();
         await tester.pumpWidget(
           _host(
-            ParkCourseScreen(
+            ParkCourseBoardScreen(
               api: api,
               listing: _park(id: 'p1', name: 'Pocahontas State Park'),
               course: _course(),
@@ -3033,7 +3048,7 @@ void main() {
         final api = _SlowAllTimeApi();
         await tester.pumpWidget(
           _host(
-            ParkCourseScreen(
+            ParkCourseBoardScreen(
               api: api,
               listing: _park(id: 'p1', name: 'Pocahontas State Park'),
               course: _course(),
@@ -3068,7 +3083,7 @@ void main() {
         final api = _ParksApi();
         await tester.pumpWidget(
           _host(
-            ParkCourseScreen(
+            ParkCourseBoardScreen(
               api: api,
               listing: _park(id: 'p1', name: 'Pocahontas State Park'),
               course: _course(),
@@ -3111,7 +3126,7 @@ void main() {
       final api = _ParksApi();
       await tester.pumpWidget(
         _host(
-          ParkCourseScreen(
+          ParkCourseBoardScreen(
             api: api,
             listing: _park(id: 'p1', name: 'Pocahontas State Park'),
             course: _course(),
@@ -3148,7 +3163,7 @@ void main() {
       );
       await tester.pumpWidget(
         _host(
-          ParkCourseScreen(
+          ParkCourseBoardScreen(
             api: api,
             listing: _park(id: 'p1', name: 'Pocahontas State Park'),
             course: _course(
@@ -3180,7 +3195,7 @@ void main() {
       );
       await tester.pumpWidget(
         _host(
-          ParkCourseScreen(
+          ParkCourseBoardScreen(
             api: api,
             listing: _park(id: 'p1', name: 'Pocahontas State Park'),
             course: _course(distanceM: 3595),
@@ -3203,6 +3218,173 @@ void main() {
         findsOneWidget,
       );
       semantics.dispose();
+      await _unmount(tester);
+    });
+
+    group('the leaderboard card', () {
+      Future<_ParksApi> pump(WidgetTester tester, _ParksApi api) async {
+        tallView(tester);
+        await tester.pumpWidget(
+          _host(
+            ParkCourseScreen(
+              api: api,
+              listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+              course: _course(),
+            ),
+          ),
+        );
+        await _settle(tester);
+        return api;
+      }
+
+      final card = find.byKey(const Key('park-course-board-card'));
+      Finder inCard(String text) =>
+          find.descendant(of: card, matching: find.text(text));
+
+      testWidgets('sits above the map and reads this year\'s standing, not a '
+          'board', (tester) async {
+        final api = await pump(
+          tester,
+          _ParksApi(
+            standing: const BoardStanding(
+              leaderSeconds: 1448,
+              mine: (rank: 73, seconds: 2057, verified: true),
+            ),
+          ),
+        );
+        expect(
+          inCard("You're #73 this year · 34:17\nFastest this year: 24:08"),
+          findsOneWidget,
+        );
+        expect(
+          tester.getBottomLeft(card).dy,
+          lessThan(tester.getTopLeft(find.byKey(const Key('park-course-map'))).dy),
+        );
+        expect(api.standingSeasons, [2026]);
+        expect(api.leaderboardSeasons, isEmpty);
+        await _unmount(tester);
+      });
+
+      testWidgets('the leader reads one line; a reader with no time reads the '
+          'fastest; an empty year invites', (tester) async {
+        await pump(
+          tester,
+          _ParksApi(
+            standing: const BoardStanding(
+              leaderSeconds: 2057,
+              mine: (rank: 1, seconds: 2057, verified: false),
+            ),
+          ),
+        );
+        expect(inCard("You're #1 this year · 34:17"), findsOneWidget);
+        await _unmount(tester);
+
+        await pump(
+          tester,
+          _ParksApi(standing: const BoardStanding(leaderSeconds: 1448)),
+        );
+        expect(inCard('Fastest this year: 24:08'), findsOneWidget);
+        await _unmount(tester);
+
+        await pump(tester, _ParksApi(standing: const BoardStanding()));
+        expect(
+          inCard('No times yet this year. Run it and yours is the first.'),
+          findsOneWidget,
+        );
+        await _unmount(tester);
+      });
+
+      testWidgets('a failed read still opens the board, and coming back reads '
+          'the standing again', (tester) async {
+        final api = await pump(tester, _ParksApi(failStanding: true));
+        expect(inCard("See who's fastest on this course."), findsOneWidget);
+
+        await tester.tap(card);
+        await tester.pumpAndSettle();
+        expect(find.byType(ParkCourseBoardScreen), findsOneWidget);
+        expect(find.text('Bea'), findsOneWidget);
+
+        api.failStanding = false;
+        // The course link goes back to the page underneath, not to a copy.
+        await tester.tap(find.byKey(const Key('park-board-course-link')));
+        await tester.pumpAndSettle();
+        expect(find.byType(ParkCourseBoardScreen), findsNothing);
+        expect(
+          find.byType(ParkCourseScreen, skipOffstage: false),
+          findsOneWidget,
+        );
+        expect(api.standingSeasons, [2026, 2026]);
+        expect(inCard("See who's fastest on this course."), findsNothing);
+        await _unmount(tester);
+      });
+
+      testWidgets('signed out it asks for a sign-in and reads nothing', (
+        tester,
+      ) async {
+        final api = await pump(tester, _ParksApi(viewer: null));
+        expect(
+          inCard("Sign in to see this course's boards."),
+          findsOneWidget,
+        );
+        expect(api.standingSeasons, isEmpty);
+        await _unmount(tester);
+      });
+    });
+
+    testWidgets('a runner past the listed rows gets their place under them, '
+        'for the filters on the board', (tester) async {
+      tallView(tester);
+      final api = _ParksApi(
+        seasonBoard: [
+          for (var i = 1; i <= 50; i++)
+            _fast('other-$i', 'Runner $i', i, 1000.0 + i),
+        ],
+        standing: const BoardStanding(
+          leaderSeconds: 1001,
+          mine: (rank: 73, seconds: 2057, verified: true),
+        ),
+      );
+      await tester.pumpWidget(
+        _host(
+          ParkCourseBoardScreen(
+            api: api,
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.text("You're #73 · 34:17"), findsOneWidget);
+      expect(api.standingSeasons, [2026]);
+
+      // All time lists me, so there is no second line for me.
+      await tester.tap(find.text('All time'));
+      await _settle(tester);
+      expect(find.byKey(const Key('park-board-my-place')), findsNothing);
+      expect(api.standingSeasons, [2026]);
+      await _unmount(tester);
+    });
+
+    testWidgets('the most-completions board takes no gender or age filter', (
+      tester,
+    ) async {
+      tallView(tester);
+      await tester.pumpWidget(
+        _host(
+          ParkCourseBoardScreen(
+            api: _ParksApi(),
+            listing: _park(id: 'p1', name: 'Pocahontas State Park'),
+            course: _course(),
+          ),
+        ),
+      );
+      await _settle(tester);
+      expect(find.byKey(const Key('filter-bar-filters')), findsOneWidget);
+      expect(find.byKey(const Key('park-board-compare')), findsOneWidget);
+      await tester.tap(find.text('Most completions'));
+      await _settle(tester);
+      expect(find.byKey(const Key('filter-bar-filters')), findsNothing);
+      expect(find.byKey(const Key('park-board-compare')), findsOneWidget);
       await _unmount(tester);
     });
 
@@ -4421,7 +4603,7 @@ void main() {
       final api = _ParksApi(emptyBoards: true);
       await tester.pumpWidget(
         _host(
-          ParkCourseScreen(
+          ParkCourseBoardScreen(
             api: api,
             listing: _park(id: 'p1', name: 'Pocahontas State Park'),
             course: _course(),
@@ -4444,12 +4626,12 @@ void main() {
       await _unmount(tester);
     });
 
-    testWidgets('filters that leave the board empty say so, and Reset brings '
-        'the times back', (tester) async {
+    testWidgets('filters that leave the board empty say so, and taking '
+        'the filter off brings the times back', (tester) async {
       tallView(tester);
       await tester.pumpWidget(
         _host(
-          ParkCourseScreen(
+          ParkCourseBoardScreen(
             api: _ParksApi(emptyWhenFiltered: true),
             listing: _park(id: 'p1', name: 'Pocahontas State Park'),
             course: _course(),
@@ -4458,10 +4640,12 @@ void main() {
       );
       await _settle(tester);
       expect(find.text('Bea'), findsOneWidget);
-      await tester.tap(find.text('All genders'));
+      await tester.tap(find.byKey(const Key('filter-bar-filters')));
       await tester.pumpAndSettle();
-      await tester.tap(find.text('Women').last);
-      await _settle(tester);
+      await tester.tap(find.text('Women'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const Key('filter-sheet-done')));
+      await tester.pumpAndSettle();
       expect(find.byKey(const Key('park-board-empty-filtered')), findsOneWidget);
       expect(
         find.text('No efforts match this filter — try widening it.'),
@@ -4469,7 +4653,8 @@ void main() {
       );
       expect(find.text('No times on this board yet. Run the course and yours '
           'is the first.'), findsNothing);
-      await tester.tap(find.text('Reset'));
+      // The filter stays in sight on the bar, and comes off there.
+      await tester.tap(find.byTooltip('Remove filter: Women'));
       await _settle(tester);
       expect(find.text('Bea'), findsOneWidget);
       await _unmount(tester);
@@ -4481,7 +4666,7 @@ void main() {
       tallView(tester);
       await tester.pumpWidget(
         _host(
-          ParkCourseScreen(
+          ParkCourseBoardScreen(
             api: _ParksApi(emptyThisSeasonOnly: true),
             listing: _park(id: 'p1', name: 'Pocahontas State Park'),
             course: _course(),
@@ -4579,7 +4764,7 @@ void main() {
       final api = _ParksApi(viewer: null);
       await tester.pumpWidget(
         _host(
-          ParkCourseScreen(
+          ParkCourseBoardScreen(
             api: api,
             listing: _park(id: 'p1', name: 'Pocahontas State Park'),
             course: _course(),
@@ -4640,7 +4825,7 @@ void main() {
       expect(find.byKey(const Key('park-course-report-sheet')), findsOneWidget);
     }
 
-    testWidgets('sits at the foot of the page, after the boards; Run this course is pinned under the page', (
+    testWidgets('sits at the foot of the page, after the notices; Run this course is pinned under the page', (
       tester,
     ) async {
       tester.view.physicalSize = const Size(800, 4000);
@@ -4658,8 +4843,8 @@ void main() {
       await _settle(tester);
       final report = tester.getTopLeft(find.byKey(const Key('park-course-report')));
       final run = tester.getTopLeft(find.byKey(const Key('park-course-run')));
-      final boards = tester.getTopLeft(find.byKey(const Key('park-board-controls')));
-      expect(report.dy, greaterThan(boards.dy));
+      final notices = tester.getTopLeft(find.byKey(const Key('park-course-notices')));
+      expect(report.dy, greaterThan(notices.dy));
       expect(run.dy, greaterThan(report.dy));
       expect(
         find.ancestor(

@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
-import '../lib/screens/park_courses_screen.dart';
+import '../lib/screens/park_course_board_screen.dart';
 import '../lib/widgets/run_park_course_chips.dart';
 
 Map<String, dynamic> _row(String name, int? rank, {int? monthRank}) => {
@@ -178,7 +178,8 @@ void main() {
     for (var i = 0; i < 5; i++) {
       await tester.pump();
     }
-    final screen = tester.widget<ParkCourseScreen>(find.byType(ParkCourseScreen));
+    final screen = tester.widget<ParkCourseBoardScreen>(
+        find.byType(ParkCourseBoardScreen));
     expect(screen.initialPeriod?.season, 2027);
     expect(screen.initialPeriod?.month, 5);
     await tester.pumpWidget(const SizedBox());
