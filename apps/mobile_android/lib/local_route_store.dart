@@ -50,6 +50,15 @@ class LocalRouteStore extends ChangeNotifier {
   static const _pendingEditsFilename = 'pending_route_edits.json';
   File get _pendingEditsFile => File('${_dir!.path}/$_pendingEditsFilename');
 
+  /// Never-pushed routes whose visibility and club are known to be the
+  /// runner's current choice: saved or published by this build, or never on
+  /// the server at all. One that is not here was left unpushed, or wrongly
+  /// called synced, by an older build, and may be a route the runner has since
+  /// deleted on the web, so [copyToPush] sends it private.
+  final Set<String> _choiceKnown = {};
+  static const _choiceKnownFilename = 'route_visibility_known.json';
+  File get _choiceKnownFile => File('${_dir!.path}/$_choiceKnownFilename');
+
   /// Ids deleted from this store since launch and not saved again.
   final Set<String> _deletedIds = {};
 
@@ -201,6 +210,57 @@ class LocalRouteStore extends ChangeNotifier {
   /// saved signed out.
   String ownerTag(String routeId) => _ownerTags[routeId] ?? '';
 
+  /// What to insert for [route]: the route itself, or a private copy in no
+  /// club when nothing says its stored visibility is still the runner's
+  /// choice. Follow a push of a private copy with [keepPrivateCopy].
+  Route copyToPush(Route route) =>
+      _choiceKnown.contains(route.id) || !_isShared(route)
+          ? route
+          : _privateCopy(route);
+
+  static bool _isShared(Route route) => route.isPublic || route.clubId != null;
+
+  static Route _privateCopy(Route route) =>
+      _withJson(route, const {'isPublic': false, 'clubId': null});
+
+  static Route _withJson(Route route, Map<String, Object?> changes) =>
+      Route.fromJson({
+        ...jsonDecode(jsonEncode(route.toJson())) as Map<String, dynamic>,
+        ...changes,
+      });
+
+  /// Make the stored copy of [routeId] as private as the one just pushed. A
+  /// choice the runner made while it was in the air stands.
+  Future<void> keepPrivateCopy(String routeId) =>
+      _serialised(() => _keepPrivateCopy(routeId));
+
+  Future<void> _keepPrivateCopy(String routeId) async {
+    final route = _routes.where((r) => r.id == routeId).firstOrNull;
+    if (route == null || _choiceKnown.contains(routeId)) return;
+    if (_isShared(route)) {
+      final private = _privateCopy(route);
+      await writeJsonAtomic(
+          File('${_dir!.path}/$routeId.json'), _routeRecord(private));
+      _replaceInMemory(private);
+    }
+    await _noteChoiceKnown([routeId]);
+    notifyListeners();
+  }
+
+  Future<void> _noteChoiceKnown(Iterable<String> routeIds) async {
+    final added = routeIds.toSet().difference(_choiceKnown);
+    if (added.isEmpty) return;
+    _choiceKnown.addAll(added);
+    await _persistIdSetSidecar(
+      filename: _choiceKnownFilename,
+      file: _choiceKnownFile,
+      live: _choiceKnown,
+      cleared: {},
+      readDisk: () => _readIdSet(_choiceKnownFile),
+      pruneMissing: true,
+    );
+  }
+
   Set<String> _pendingFields(String routeId) => {
         for (final key in _pendingEdits)
           if (key.startsWith('$routeId/')) key.substring(routeId.length + 1),
@@ -301,6 +361,10 @@ class LocalRouteStore extends ChangeNotifier {
       await _loadOwnerTags();
       await _loadPendingRemoteDeletes();
       await _loadPendingEdits();
+      _choiceKnown
+        ..clear()
+        ..addAll(await _readIdSet(_choiceKnownFile) ?? const <String>{});
+      await _noteChoiceKnown([...migrated.keys, ..._unmigratedFiles.keys]);
       if (migrated.isEmpty) return;
       final rename = renamePack ??
           (overrideDirectory == null ? OfflineTilePackStore.renamePack : null);
@@ -409,10 +473,7 @@ class LocalRouteStore extends ChangeNotifier {
 
   /// A backup made before the import ids changed still names the old ones.
   static Route _withCanonicalId(Route route) => isLegacyRouteId(route.id)
-      ? Route.fromJson({
-          ...jsonDecode(jsonEncode(route.toJson())) as Map<String, dynamic>,
-          'id': canonicalRouteId(route.id),
-        })
+      ? _withJson(route, {'id': canonicalRouteId(route.id)})
       : route;
 
   Future<void> _save(Route route, bool markSynced) async {
@@ -438,6 +499,7 @@ class LocalRouteStore extends ChangeNotifier {
     // and the cold-start would falsely promote the new route to
     // synced via the upgrade-safety default.
     await _persistSyncedIds();
+    if (!markSynced) await _noteChoiceKnown([route.id]);
     _stampOwner(route.id);
     await _persistOwnerTags();
     notifyListeners();
@@ -469,6 +531,7 @@ class LocalRouteStore extends ChangeNotifier {
     await writeJsonAtomic(
         File('${dir.path}/$routeId.json'), _routeRecord(edited));
     _replaceInMemory(edited);
+    if (isPublic != null) await _noteChoiceKnown([routeId]);
     final keys = {
       if (isPublic != null) '$routeId/${RouteRow.colIsPublic}',
       if (isStarred != null) '$routeId/${RouteRow.colIsStarred}',
@@ -587,6 +650,7 @@ class LocalRouteStore extends ChangeNotifier {
       _syncedIdsCleared.addAll(list.map((r) => r.id));
     }
     await _persistSyncedIds();
+    if (!markSynced) await _noteChoiceKnown(list.map((r) => r.id));
     for (final route in list) {
       _stampOwner(route.id);
     }
@@ -654,13 +718,17 @@ class LocalRouteStore extends ChangeNotifier {
   }
 
   /// Queue routes for their first push that an older build called synced and
-  /// the server has never held.
+  /// the server does not hold. One pushed by that build and since deleted on
+  /// the web looks the same, so each goes back private ([keepPrivateCopy]).
   Future<void> markNeverPushed(Iterable<String> routeIds) =>
       _serialised(() => _markNeverPushed(routeIds));
 
   Future<void> _markNeverPushed(Iterable<String> routeIds) async {
     final ids = _syncedIds.intersection(routeIds.toSet());
     if (ids.isEmpty) return;
+    for (final id in ids) {
+      await _keepPrivateCopy(id);
+    }
     _syncedIds.removeAll(ids);
     _syncedIdsCleared.addAll(ids);
     await _persistSyncedIds();
@@ -979,6 +1047,7 @@ class LocalRouteStore extends ChangeNotifier {
         .where((f) => !f.path.endsWith(_ownerTagsFilename))
         .where((f) => !f.path.endsWith(_pendingRemoteDeletesFilename))
         .where((f) => !f.path.endsWith(_pendingEditsFilename))
+        .where((f) => !f.path.endsWith(_choiceKnownFilename))
         .where((f) => !isLegacyRouteId(_idOfFile(f)))
         .toList();
     files.addAll([

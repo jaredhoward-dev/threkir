@@ -682,8 +682,10 @@ Future<bool> drainUnsyncedRoutes(
       break;
     }
     try {
-      await api.saveRoute(route).timeout(kRoutePushTimeout);
-      pushed.add(route);
+      final sent = routeStore.copyToPush(route);
+      await api.saveRoute(sent).timeout(kRoutePushTimeout);
+      if (!identical(sent, route)) await routeStore.keepPrivateCopy(route.id);
+      pushed.add(sent);
       succeededIds.add(route.id);
       ok++;
     } on RouteAlreadySavedException {

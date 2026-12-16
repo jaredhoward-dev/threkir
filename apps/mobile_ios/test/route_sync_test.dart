@@ -132,7 +132,11 @@ class _Server extends ApiClient {
 }
 
 Route _route(String id,
-        {String userId = '', bool starred = false, DateTime? createdAt}) =>
+        {String userId = '',
+        bool starred = false,
+        bool isPublic = false,
+        String? clubId,
+        DateTime? createdAt}) =>
     Route(
       id: id,
       userId: userId,
@@ -143,6 +147,8 @@ Route _route(String id,
       ],
       distanceMetres: 1100,
       isStarred: starred,
+      isPublic: isPublic,
+      clubId: clubId,
       createdAt: createdAt,
     );
 
@@ -275,6 +281,103 @@ void main() {
       expect(server.runs['r']!.routeId, 'drawn');
       expect(routes.unsyncedRoutes, isEmpty);
       expect(runs.pendingEditIds, isEmpty);
+    });
+  });
+
+  group('visibility of a route sent back up', () {
+    void seedOldBuild(Route route, {required bool synced}) {
+      File('${routeDir.path}/${route.id}.json')
+          .writeAsStringSync(jsonEncode(route.toJson()));
+      File('${routeDir.path}/synced_route_ids.json')
+          .writeAsStringSync(jsonEncode({
+        'ids': [if (synced) route.id],
+      }));
+      File('${routeDir.path}/route_owner_tags.json')
+          .writeAsStringSync(jsonEncode({
+        'tags': {route.id: _me},
+      }));
+    }
+
+    test('createdAt keeps its UTC flag on disk, and only a server one has it',
+        () async {
+      final fromServer = parseIsoStrictValue('2026-11-01T10:00:00.123456+00:00');
+      await routes.saveBatch([_route('a', userId: _me, createdAt: fromServer)]);
+      await routes.saveBatch(
+          [_route('b', userId: _me, createdAt: DateTime(2026, 11, 1))]);
+      await launch();
+      final byId = {for (final r in routes.routes) r.id: r};
+      expect(LocalRouteStore.isServerCopy(byId['a']!), isTrue);
+      expect(LocalRouteStore.isServerCopy(byId['b']!), isFalse);
+    });
+
+    for (final (label, synced, createdAt) in [
+      ('an older build pushed', true, null),
+      ('an older build starred after pushing', false, null),
+      ('an older build pulled, then starred', false, DateTime.utc(2026, 11)),
+    ]) {
+      test('a public club route $label goes up private, here too', () async {
+        seedOldBuild(
+            _route('old',
+                userId: _me,
+                isPublic: true,
+                clubId: 'club-1',
+                createdAt: createdAt),
+            synced: synced);
+        await launch();
+
+        await cycle();
+
+        for (final route in [server.routes['old']!, routes.routes.single]) {
+          expect(route.isPublic, isFalse);
+          expect(route.clubId, isNull);
+          expect(route.waypoints, hasLength(2));
+        }
+        expect(routes.unsyncedRoutes, isEmpty);
+        expect(routes.pendingEdits, isEmpty);
+        await launch();
+        expect(routes.routes.single.isPublic, isFalse);
+      });
+    }
+
+    test('a route made public here and never pushed goes up public', () async {
+      server.session = null;
+      await routes.save(_route('built', isPublic: true));
+      await routes.save(_route('toggled'));
+      await routes.editRoute('toggled', isPublic: true, pushed: false);
+      server.session = _me;
+      await launch();
+
+      await cycle();
+
+      expect(server.routes['built']!.isPublic, isTrue);
+      expect(server.routes['toggled']!.isPublic, isTrue);
+    });
+
+    test('an old import was never on the server, so its choice stands',
+        () async {
+      seedOldBuild(_route(_legacy, isPublic: true), synced: false);
+      await launch();
+      await launch();
+      await cycle();
+      expect(server.routes[canonicalRouteId(_legacy)]!.isPublic, isTrue);
+    });
+
+    test('a route published while its private copy is in the air ends public',
+        () async {
+      seedOldBuild(_route('old', userId: _me, isPublic: true), synced: false);
+      await launch();
+      server.holdRoutePush = Completer();
+      final pushing = cycle();
+      while (server.log.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      await routes.editRoute('old', isPublic: true, pushed: false);
+      server.holdRoutePush!.complete();
+      await pushing;
+
+      expect(server.log, ['insert route old', 'update route old is_public']);
+      expect(server.routes['old']!.isPublic, isTrue);
+      expect(routes.routes.single.isPublic, isTrue);
     });
   });
 

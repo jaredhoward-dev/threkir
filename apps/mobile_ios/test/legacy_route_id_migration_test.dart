@@ -73,6 +73,7 @@ void main() {
         for (final f in routeDir.listSync().whereType<File>())
           if (!f.path.contains('route_ids') &&
               !f.path.contains('route_owner') &&
+              !f.path.contains('route_visibility') &&
               !f.path.contains('route_deletes'))
             f.uri.pathSegments.last,
       };
