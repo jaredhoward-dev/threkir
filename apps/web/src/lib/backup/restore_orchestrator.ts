@@ -29,6 +29,7 @@ import { thrownMessage } from '../core/supabase_error';
 import { loggableMessage } from '../util/loggable_message';
 import { isEntityId } from '../core/entity_id';
 import { withoutHealthConsentPrefs } from '../settings/settings_write';
+import { routeLinePoints } from '../routes/route_line_points';
 
 export interface RestoreProgress {
 	stage: 'reading' | 'profile' | 'tracks' | 'runs' | 'routes' | 'done';
@@ -347,6 +348,7 @@ export async function restoreOrchestrate(
 			const newId = opts.generateNewIds ? newUUID() : (r.id as string);
 			const known = keepKnownColumns({ ...r, id: newId, user_id: userId }, ROUTE_RESTORE_COLUMNS);
 			for (const name of known.dropped) droppedRouteColumns.add(name);
+			if (Array.isArray(known.row.waypoints)) known.row.waypoints = routeLinePoints(known.row.waypoints);
 			try {
 				await backend.upsertRoute(known.row);
 				result.routesImported++;

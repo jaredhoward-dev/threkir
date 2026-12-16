@@ -716,6 +716,35 @@ test('happy-path route upserts with new user_id stamped', async () => {
 	assert.equal(row.name, 'Park loop');
 });
 
+test('a restored route stores only the line\'s points', async () => {
+	const backend = makeFakeBackend();
+	await restoreOrchestrate(
+		makeParsedBackup({
+			routes: [
+				{
+					id: 'rt-1',
+					name: 'Park loop',
+					waypoints: [
+						{ lat: 1, lng: 2, ele: 3, ts: '2030-01-01T00:00:00Z', bpm: 140 },
+						{ lat: 1.1, lng: 2.1, distM: 12 }
+					]
+				},
+				{ id: 'rt-2', name: 'No line', waypoints: null }
+			]
+		}),
+		'uid',
+		backend
+	);
+	const rows = backend.calls
+		.filter((c) => c.method === 'upsertRoute')
+		.map((c) => c.arg as Record<string, unknown>);
+	assert.deepEqual(rows[0].waypoints, [
+		{ lat: 1, lng: 2, ele: 3 },
+		{ lat: 1.1, lng: 2.1 }
+	]);
+	assert.equal(rows[1].waypoints, null, 'a line that is not a list is left for the server to refuse');
+});
+
 test('generateNewIds replaces route ids too', async () => {
 	const backend = makeFakeBackend();
 	await restoreOrchestrate(

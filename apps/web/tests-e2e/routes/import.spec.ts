@@ -46,7 +46,7 @@ const MINIMAL_GPX = `<?xml version="1.0" encoding="UTF-8"?>
   <trk>
     <name>e2e-import-route</name>
     <trkseg>
-      <trkpt lat="-33.8915" lon="151.2767"><ele>10</ele></trkpt>
+      <trkpt lat="-33.8915" lon="151.2767"><ele>10</ele><time>2030-01-01T00:00:00Z</time></trkpt>
       <trkpt lat="-33.8920" lon="151.2770"><ele>11</ele></trkpt>
       <trkpt lat="-33.8925" lon="151.2773"><ele>12</ele></trkpt>
       <trkpt lat="-33.8930" lon="151.2776"><ele>13</ele></trkpt>
@@ -205,13 +205,16 @@ test.describe('/routes — Import route modal', () => {
 			'routes by id',
 			admin
 				.from('routes')
-				.select('user_id, surface, name')
+				.select('user_id, surface, name, waypoints')
 				.eq('id', routeId)
 				.single()
 		);
 		expect(row.user_id).toBe(USER_A.id);
 		expect(row.surface).toBe('road');
 		expect(row.name).toBe(name);
+		const points = row.waypoints as Array<Record<string, number>>;
+		expect(points).toHaveLength(5);
+		expect(points[0]).toEqual({ lat: -33.8915, lng: 151.2767, ele: 10 });
 	});
 
 	test('multi-route GPX import: 3 tracks → multi-preview → import 2 selected', async ({

@@ -52,6 +52,7 @@ import {
 } from '../social/run_visibility';
 import { bandsToRanges, type DistanceBandKey } from '../routes/distance_bands';
 import { assemblePublicRoute } from '../routes/public_route_assembly';
+import { routeLinePoints } from '../routes/route_line_points';
 import type { RouteDetailsPatch } from '../routes/route_details';
 import { stripExifFromFile } from '../util/exif_strip';
 import { entriesFromTemplate } from '../nutrition/meal_template';
@@ -1777,7 +1778,7 @@ export async function saveRunAsRoute(
 			// future non-prompt caller (bulk run→route conversion, an
 			// automation) shouldn't be able to write whitespace.
 			name: name.trim(),
-			waypoints,
+			waypoints: routeLinePoints(waypoints),
 			distance_m,
 			elevation_m,
 			is_public: false,
@@ -2736,7 +2737,7 @@ export async function saveRoute(route: {
 		.insert({
 			user_id: userId,
 			name: route.name,
-			waypoints: route.waypoints,
+			waypoints: routeLinePoints(route.waypoints),
 			distance_m: route.distance_m,
 			elevation_m: route.elevation_m,
 			surface: route.surface,
