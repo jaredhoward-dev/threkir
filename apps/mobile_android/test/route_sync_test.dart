@@ -570,6 +570,13 @@ void main() {
       expect(routes.unsyncedRoutes, isEmpty);
     });
 
+    test('gives a line to a copy an older build stored without one', () async {
+      final theirs = _pulled('theirs', userId: 'stranger');
+      await routes.saveBatch([theirs.copyWith(waypoints: const [])]);
+      await routes.keepOffline(theirs);
+      expect(routes.routes.single.waypoints, hasLength(2));
+    });
+
     test("stores someone else's route as one the server has", () async {
       await routes.keepOffline(_pulled('theirs', userId: 'stranger'));
       expect(routes.routes.single.id, 'theirs');

@@ -6043,27 +6043,64 @@ class ApiClient {
     return row != null;
   }
 
-  /// All routes the current viewer has bookmarked, joined to the parent
-  /// `routes` row so callers can render full route cards. Sorted by
-  /// `saved_at` desc.
+  /// Every route the current viewer has bookmarked that they can still see,
+  /// newest bookmark first.
+  ///
+  /// The bodies are read by id rather than embedded off `saved_routes`: the
+  /// base `routes` policy shows a caller only their own and their clubs'
+  /// routes, so an embedded public route of someone else's, the usual
+  /// bookmark, came back null (decisions § 160). Public ones come from the
+  /// `public_routes` view. A route someone else owns carries no waypoints
+  /// here; its line is read through [clipRouteForViewer]. Throws when any of
+  /// the reads fails, so a missing class of bookmark never reads as none.
+  /// Mirrors web `fetchRoutesWithError`.
   Future<List<Route>> fetchBookmarkedRoutes({int limit = 200}) async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) return const [];
-    final rows = await _client
+    final saved = await _client
         .from(SavedRouteRow.table)
-        .select('saved_at, route:${RouteRow.table}(*)')
+        .select(SavedRouteRow.colRouteId)
         .eq(SavedRouteRow.colUserId, viewerId)
         .order(SavedRouteRow.colSavedAt, ascending: false)
         .limit(limit);
-    final out = <Route>[];
-    for (final r in rows) {
-      final inner = r['route'];
-      if (inner is Map<String, dynamic>) {
-        out.add(_routeFromRow(inner));
-      }
+    final ids = [for (final r in saved) r[SavedRouteRow.colRouteId] as String];
+    if (ids.isEmpty) return const [];
+    final reads = await Future.wait([
+      readChunked<Map<String, dynamic>>(
+        ids,
+        (chunk) async => _client
+            .from(RouteRow.table)
+            .select('*, is_official')
+            .eq(RouteRow.colUserId, viewerId)
+            .inFilter(RouteRow.colId, chunk),
+      ),
+      readChunked<Map<String, dynamic>>(
+        ids,
+        (chunk) async => _client
+            .from(RouteRow.table)
+            .select('$_bookmarkCols, is_starred, description')
+            .neq(RouteRow.colUserId, viewerId)
+            .inFilter(RouteRow.colId, chunk),
+      ),
+      readChunked<Map<String, dynamic>>(
+        ids,
+        (chunk) async => _client
+            .from('public_routes')
+            .select(_bookmarkCols)
+            .inFilter(RouteRow.colId, chunk),
+      ),
+    ]);
+    final byId = <String, Route>{};
+    for (final row in reads.expand((rows) => rows)) {
+      byId.putIfAbsent(row[RouteRow.colId] as String, () => _routeFromRow(row));
     }
-    return out;
+    return [for (final id in ids) ?byId[id]];
   }
+
+  static const _bookmarkCols =
+      'id, user_id, name, distance_m, elevation_m, surface, is_public, '
+      'created_at, tags, is_featured, run_count, club_id, is_official, '
+      'official_distance_m';
 
   /// Delete a segment. RLS lets the route owner remove segments on
   /// their own route; cascades drop the segment_efforts rows.

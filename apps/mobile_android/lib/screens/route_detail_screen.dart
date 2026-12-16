@@ -821,7 +821,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     });
     try {
       if (next) {
-        await widget.routeStore.keepOffline(widget.route);
+        // A route from a list of other people's carries no line of its own;
+        // the one on the page is the line this viewer may keep.
+        await widget.routeStore.keepOffline(_displayWaypoints.isEmpty
+            ? widget.route
+            : widget.route.copyWith(waypoints: _displayWaypoints));
         _downloadTilePack();
       } else {
         await widget.routeStore.unpinOffline(id);
@@ -846,7 +850,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// the whole effect is fire-and-forget and swallow-on-fail — a failed or
   /// partial pack never breaks the pin or the online map (decisions §170).
   void _downloadTilePack() {
-    final wps = widget.route.waypoints;
+    final wps = _displayWaypoints;
     if (wps.length < 2) return;
     var minLat = wps.first.lat, maxLat = wps.first.lat;
     var minLng = wps.first.lng, maxLng = wps.first.lng;

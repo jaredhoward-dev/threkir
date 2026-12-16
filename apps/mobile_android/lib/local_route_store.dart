@@ -528,16 +528,17 @@ class LocalRouteStore extends ChangeNotifier {
   /// Keep [route] on this device. A copy already held is what stays, and so
   /// does its sync state: the caller's copy is the one its page opened with,
   /// and a route not pushed yet still has to be. Only a route this account
-  /// does not hold is written, as one the server already has.
+  /// does not hold, or holds without a line, is written, as one the server
+  /// already has.
   Future<void> keepOffline(Route route) =>
       _serialised(() => _keepOffline(_withCanonicalId(route)));
 
   Future<void> _keepOffline(Route route) async {
-    final held = _routes.any((r) => r.id == route.id);
-    final theirs = held &&
+    final held = _routes.where((r) => r.id == route.id).firstOrNull;
+    final replace = held == null ||
         _syncedIds.contains(route.id) &&
-        !_visibleToActiveOwner(route.id);
-    if (!held || theirs) await _save(route, true);
+            (!_visibleToActiveOwner(route.id) || held.waypoints.isEmpty);
+    if (replace) await _save(route, true);
     await _pinOffline(route.id);
   }
 
