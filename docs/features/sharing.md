@@ -1,6 +1,6 @@
 # Sharing a run or a route without making it public
 
-Status: **built on web, backend and mobile (Android + iOS twin), behind a default-OFF server gate.** Prod stays closed until the CISO / Security Analyst review below. Decisions § 1874 to § 1879. Migrations `20270802000001` (gate + followers level), `20270802000002` (grant tables), `20270802000003` (visibility).
+Status: **built on web, backend and mobile (Android + iOS twin), behind a default-OFF server gate.** Declared enabled for prod in `prod_config.json` on 2026-12-16 by owner decision (PR #1635); the CISO / Security Analyst review below was not recorded before that. Decisions § 1874 to § 1879. Migrations `20270802000001` (gate + followers level), `20270802000002` (grant tables), `20270802000003` (visibility).
 
 ## What the owner gets
 
