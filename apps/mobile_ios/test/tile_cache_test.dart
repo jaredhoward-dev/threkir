@@ -75,6 +75,9 @@ class _FakePathProvider extends PathProviderPlatform
 
   @override
   Future<String?> getApplicationCachePath() async => _root.path;
+
+  @override
+  Future<String?> getApplicationDocumentsPath() async => '${_root.path}/docs';
 }
 
 Future<Uint8List> _png(int width, int height) async {
@@ -207,7 +210,7 @@ void main() {
           ..parent.createSync(recursive: true);
 
     setUp(() async {
-      packDir = Directory('${cacheRoot.path}/$kOfflinePacksDirName/$routeId')
+      packDir = Directory('${cacheRoot.path}/docs/offline_packs/$routeId')
         ..createSync(recursive: true);
       logs = [];
       originalDebugPrint = debugPrint;

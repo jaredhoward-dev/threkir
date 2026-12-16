@@ -141,6 +141,9 @@ class RouteDetailScreen extends StatefulWidget {
   /// with no radio attached.
   final WatchBleTransport Function()? watchTransportFactory;
 
+  /// Offline map packs. The app's shared store unless a test hands one in.
+  final OfflineTilePackStore? tilePacks;
+
   const RouteDetailScreen({
     super.key,
     required this.route,
@@ -153,6 +156,7 @@ class RouteDetailScreen extends StatefulWidget {
     this.checkPro,
     this.devBackendUrl,
     this.watchTransportFactory,
+    this.tilePacks,
   });
 
   @override
@@ -181,13 +185,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       widget.routeStore.isOfflinePinned(widget.route.id);
   late List<String> _tags = List.from(widget.route.tags);
 
-  // Offline map-tile pack for a route the user pins for offline use. Lazily
-  // built (device-led, owns its own download lifecycle); the download is a
-  // best-effort L4 effect kicked from the pin toggle and never blocks it.
-  OfflineTilePackStore? _tilePackStore;
-  OfflineTilePackStore get _tilePacks => _tilePackStore ??= OfflineTilePackStore(
-        tileUrlTemplate: currentTileUrl(context),
-      );
+  late final OfflineTilePackStore _tilePacks =
+      widget.tilePacks ?? OfflineTilePackStore.shared;
   // Mirrors widget.route.clubId initially so the transfer/detach button
   // can show the current ownership state and `_transferToClub` can
   // refresh it without rebuilding the screen.
@@ -300,7 +299,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   @override
   void dispose() {
-    _tilePackStore?.dispose();
     _parkCourses.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -814,6 +812,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (_offlinePinBusy) return;
     final id = widget.route.id;
     final next = !_isOfflinePinned;
+    final tileUrl = currentTileUrl(context);
     setState(() {
       _offlinePinBusy = true;
       _isOfflinePinned = next;
@@ -825,12 +824,10 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
         await widget.routeStore.keepOffline(_displayWaypoints.isEmpty
             ? widget.route
             : widget.route.copyWith(waypoints: _displayWaypoints));
-        _downloadTilePack();
+        _downloadTilePack(tileUrl);
       } else {
         await widget.routeStore.unpinOffline(id);
-        // Best-effort — never block the pin toggle on a disk delete (L4).
-        unawaited(_tilePacks.deletePack(id).catchError(
-            (Object e) => debugPrint('tile-pack delete failed: $e')));
+        unawaited(_tilePacks.deletePack(id));
       }
       if (mounted) {
         showTopBanner(
@@ -845,15 +842,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
-  /// Kick a best-effort offline tile-pack download for the pinned route. L4:
-  /// the whole effect is fire-and-forget and swallow-on-fail — a failed or
+  /// Fetch the map for the pinned route in the background. L4: a failed or
   /// partial pack never breaks the pin or the online map (decisions §170).
-  void _downloadTilePack() {
+  void _downloadTilePack(String tileUrl) {
     final wps = _displayWaypoints;
     if (wps.length < 2) return;
     final line = [for (final w in wps) (lat: w.lat, lng: w.lng)];
-    unawaited(_tilePacks.downloadPack(widget.route.id, line).catchError(
-        (Object e) => debugPrint('tile-pack download failed: $e')));
+    unawaited(_tilePacks.downloadPack(widget.route.id, line, tileUrl));
   }
 
   Future<void> _toggleStar() async {
@@ -2302,6 +2297,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       }
     }
     await widget.routeStore.delete(widget.route.id);
+    unawaited(_tilePacks.deletePack(widget.route.id));
     if (context.mounted) Navigator.pop(context);
   }
 

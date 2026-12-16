@@ -102,8 +102,12 @@ class TileCache {
   static Future<void> init() async {
     if (_store != null) return;
     try {
+      _offlinePacksRoot = (await OfflineTilePackStore.packsRoot()).path;
+    } catch (e) {
+      debugPrint('TileCache: offline packs unavailable: $e');
+    }
+    try {
       final cacheRoot = await getApplicationCacheDirectory();
-      _offlinePacksRoot = '${cacheRoot.path}/$kOfflinePacksDirName';
       final tilesDir = Directory('${cacheRoot.path}/map_tiles');
       if (!tilesDir.existsSync()) {
         tilesDir.createSync(recursive: true);
