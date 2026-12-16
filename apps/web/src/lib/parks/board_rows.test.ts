@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { boardEntriesFromRows, type GlobalSegmentBoardRow } from './board_rows.ts';
+import { boardEntriesFromRows, standingFromRow, type GlobalSegmentBoardRow } from './board_rows.ts';
 
 const row = (over: Partial<GlobalSegmentBoardRow>): GlobalSegmentBoardRow => ({
 	effort_id: 'e1',
@@ -55,4 +55,21 @@ test('boardEntriesFromRows: verified does not change the ranking', () => {
 			['slow', 2, 'seg'],
 		],
 	);
+});
+
+test('standingFromRow: a place past the listed rows comes through with its time', () => {
+	assert.deepEqual(standingFromRow({ leader_seconds: 1001, my_rank: 60, my_seconds: 1060, my_verified: true }), {
+		leaderSeconds: 1001,
+		mine: { rank: 60, seconds: 1060, verified: true },
+	});
+});
+
+test('standingFromRow: a reader with no time, an empty board and no row each hold no place', () => {
+	assert.deepEqual(standingFromRow({ leader_seconds: 1001, my_rank: null, my_seconds: null, my_verified: false }), {
+		leaderSeconds: 1001,
+		mine: null,
+	});
+	const empty = { leaderSeconds: null, mine: null };
+	assert.deepEqual(standingFromRow({ leader_seconds: null, my_rank: null, my_seconds: null, my_verified: false }), empty);
+	assert.deepEqual(standingFromRow(undefined), empty);
 });

@@ -1322,8 +1322,8 @@ func badgePath(base string, n NotificationRow) string {
 	return inboxPath(base, n)
 }
 
-// parkCourseMonthPath is /parks/{region}/{park}/{course}?period=YYYY-MM for a
-// 'park_course_month_closed' row, or "" when the row lacks any part of it.
+// parkCourseMonthPath is /parks/{region}/{park}/{course}?period=YYYY-MM#leaderboard
+// (the hash is the web's COURSE_BOARD_HASH) for a 'park_course_month_closed' row, or "" when the row lacks any part of it.
 // The region segment is the ISO 3166-2 code lower-cased, as the web routes it.
 func parkCourseMonthPath(n NotificationRow) string {
 	c := n.ParkCourse
@@ -1336,5 +1336,5 @@ func parkCourseMonthPath(n NotificationRow) string {
 	return "/parks/" + url.PathEscape(strings.ToLower(c.Park.RegionCode)) +
 		"/" + url.PathEscape(c.Park.Slug) +
 		"/" + url.PathEscape(c.Slug) +
-		"?period=" + (*n.ParkCourseMonth)[:7]
+		"?period=" + (*n.ParkCourseMonth)[:7] + "#leaderboard"
 }

@@ -361,6 +361,7 @@ test.describe('park course pages', () => {
 		await page.goto(`/parks/us-va/${PARK_SLUG}/5k`);
 		const ids = [
 			'park-course-stats',
+			'park-course-board-card',
 			'park-course-legend',
 			'park-course-ends-instruction',
 			'park-course-ends',
@@ -390,6 +391,7 @@ test.describe('park course pages', () => {
 		expect(ends.y, 'Getting there starts below the facts').toBeGreaterThanOrEqual(stats.y + stats.height);
 		expect(ends.y, 'Getting there is beside the map, not under it').toBeLessThan(legend.y);
 		expect(board.y, 'the board is under the map').toBeGreaterThan(legend.y);
+		await expect(page.getByTestId('park-course-board-card'), 'the board is in sight, so no card points at it').toBeHidden();
 	});
 
 	test('the course page gives its start and finish to copy and get directions to; one box gives one point', async ({

@@ -256,6 +256,69 @@ test.describe('monthly park course boards', () => {
 		await expect(page.getByTestId('park-period-month-nav')).toHaveCount(0);
 	});
 
+	test('on a phone the card names my place this year and jumps to the board, keeping the month it shows', async ({ page }) => {
+		const p = planted!;
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop?period=${period(thisMonth)}`);
+		const card = page.getByTestId('park-course-board-card');
+		// The card reads this year whatever month the board below is on; in
+		// January last month's times belong to the year before.
+		const best = lastMonth.year === thisMonth.year ? '8:20' : '10:00';
+		await expect(card).toContainText(`You're #1 this year · ${best}`);
+		await expect(card).not.toContainText('Fastest this year');
+		const board = page.getByTestId('park-board-section');
+		await expect(board).not.toBeInViewport();
+
+		await card.click();
+		await expect(board.getByRole('heading', { name: 'Leaderboard' })).toBeInViewport();
+		await expect(page).toHaveURL(/\?period=\d{4}-\d{2}#leaderboard$/);
+		await expect(page.getByTestId('park-period-month')).toHaveText(label(thisMonth));
+	});
+
+	test('a link to the board lands on it on a phone', async ({ page }) => {
+		const p = planted!;
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop?period=${period(lastMonth)}#leaderboard`);
+		await expect(page.getByTestId('park-board-section').getByRole('heading', { name: 'Leaderboard' })).toBeInViewport();
+		await expect(page.getByTestId('park-period-month')).toHaveText(label(lastMonth));
+	});
+
+	test('a runner past the listed rows gets their own place under them', async ({ page, mockRoute }) => {
+		const p = planted!;
+		// A full page of other runners, and a standing that puts me below it.
+		await mockRoute('**/rest/v1/rpc/global_segment_leaderboard*', (route) =>
+			route.fulfill({
+				json: Array.from({ length: 50 }, (_, i) => ({
+					effort_id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
+					user_id: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`,
+					run_id: `00000000-0000-4000-a000-${String(i).padStart(12, '0')}`,
+					time_seconds: 300 + i,
+					started_at: now.toISOString(),
+					display_name: `Runner ${i + 1}`,
+					avatar_url: null,
+					gender: null,
+					age: null,
+					verified: false,
+				})),
+			}),
+		);
+		await mockRoute('**/rest/v1/rpc/global_segment_board_standing*', (route) =>
+			route.fulfill({ json: [{ leader_seconds: 300, my_rank: 73, my_seconds: 600, my_verified: false }] }),
+		);
+		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop`);
+		await expect(page.getByTestId('park-board').locator('li')).toHaveCount(50);
+		await expect(page.getByTestId('park-board-my-place')).toHaveText("You're #73 · 10:00");
+	});
+
+	test('a failed standing leaves the card pointing at the board', async ({ page, mockRoute }) => {
+		const p = planted!;
+		await mockRoute('**/rest/v1/rpc/global_segment_board_standing*', (route) => route.fulfill({ status: 500, json: {} }));
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop`);
+		await expect(page.getByTestId('park-course-board-card')).toContainText("See who's fastest on this course.");
+		await expect(page.getByTestId('park-board').locator('li')).toHaveCount(2);
+	});
+
 	test('the park page says how many ran each course this month', async ({ page }) => {
 		const p = planted!;
 		await page.goto(`/parks/us-va/${p.parkSlug}`);
@@ -327,7 +390,7 @@ test.describe('monthly park course boards', () => {
 			await expect(item).toContainText(`${p.courseName}: the ${label(lastMonth)} board has closed. Your best: 8:20`);
 			await expect(item).not.toContainText('#');
 			await item.click();
-			await expect(page).toHaveURL(new RegExp(`/parks/us-va/${p.parkSlug}/month-loop\\?period=${period(lastMonth)}$`));
+			await expect(page).toHaveURL(new RegExp(`/parks/us-va/${p.parkSlug}/month-loop\\?period=${period(lastMonth)}#leaderboard$`));
 			await expect(page.getByTestId('park-period-month')).toHaveText(label(lastMonth));
 		} finally {
 			await admin.from('notifications').delete().eq('id', notice.id).then(() => {}, () => {});

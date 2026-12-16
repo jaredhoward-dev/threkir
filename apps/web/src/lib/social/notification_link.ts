@@ -9,6 +9,7 @@
 //
 // Typed against a structural subset of NotificationView so this module stays
 // free of a runtime import from core/data.ts and remains tsx-testable.
+import { COURSE_BOARD_HASH } from '../parks/park_courses';
 import { eventPath } from './group_run';
 
 export interface NotificationLinkInput {
@@ -137,7 +138,7 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 			// The course page on the closed month's board (issue #1343), the
 			// same target the worker's email and push carry.
 			return item.park_course_path && r.park_course_month && /^\d{4}-\d{2}/.test(r.park_course_month)
-				? `/parks/${item.park_course_path}?period=${r.park_course_month.slice(0, 7)}`
+				? `/parks/${item.park_course_path}?period=${r.park_course_month.slice(0, 7)}#${COURSE_BOARD_HASH}`
 				: null;
 		case 'effort_off_board':
 		case 'effort_back_on_board':

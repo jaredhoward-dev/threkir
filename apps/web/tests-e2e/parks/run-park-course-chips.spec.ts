@@ -100,7 +100,7 @@ test.describe('run detail park course chips', () => {
 			await expect(chip).toContainText('6:00');
 			// 12 May 2026 08:00 UTC is May in New York too.
 			await expect(chip).toContainText('#1 in May, #1 in 2026');
-			await expect(chip).toHaveAttribute('href', `/parks/us-va/${parkSlug}/chip-loop?period=2026-05`);
+			await expect(chip).toHaveAttribute('href', `/parks/us-va/${parkSlug}/chip-loop?period=2026-05#leaderboard`);
 		});
 
 		test('a failed read is a quiet line with Retry, and the page stands', async ({ page, mockRoute }) => {

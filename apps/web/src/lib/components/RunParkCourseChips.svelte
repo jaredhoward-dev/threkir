@@ -3,7 +3,7 @@
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { formatDuration } from '#lib/format/time.ts';
 	import { fetchRunParkCourseTimes } from '#lib/core/data.ts';
-	import { boardPeriodParam, regionSlug, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
+	import { boardPeriodParam, COURSE_BOARD_HASH, regionSlug, type RunParkCourseTime } from '#lib/parks/park_courses.ts';
 	import { monthName } from '#lib/format/calendar.ts';
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
 
@@ -59,7 +59,7 @@
 	/// The course on the effort's month board, the place the chip names first.
 	function href(t: RunParkCourseTime): string {
 		const period = boardPeriodParam({ kind: 'month', season: t.season, month: t.month });
-		return `/parks/${regionSlug(t.region_code)}/${t.park_slug}/${t.course_slug}?period=${period}`;
+		return `/parks/${regionSlug(t.region_code)}/${t.park_slug}/${t.course_slug}?period=${period}#${COURSE_BOARD_HASH}`;
 	}
 
 	/// "#2 in November, #9 in 2026": the place on the effort's month board

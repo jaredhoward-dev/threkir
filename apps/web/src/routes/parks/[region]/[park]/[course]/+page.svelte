@@ -2,7 +2,7 @@
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import AdminEffortLink from '#lib/components/AdminEffortLink.svelte';
 	import VerifiedTimeBadge from '#lib/components/VerifiedTimeBadge.svelte';
-	import { untrack } from 'svelte';
+	import { tick, untrack } from 'svelte';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
@@ -13,11 +13,13 @@
 	import { seasonReopensLabel } from '#lib/parks/season_reopens.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import {
+		fetchGlobalSegmentBoardStanding,
 		fetchGlobalSegmentCompletions,
 		fetchGlobalSegmentLeaderboard,
 		fetchPark,
 		fetchParkCourses,
 		SEGMENT_AGE_BANDS,
+		type BoardStanding,
 		type CompletionsEntry,
 		type GlobalSegmentLeaderboardEntry,
 		type Park,
@@ -28,6 +30,7 @@
 	import {
 		boardPeriodArgs,
 		boardPeriodParam,
+		COURSE_BOARD_HASH,
 		checkpointMarks,
 		courseAttribution,
 		courseEnds,
@@ -123,6 +126,13 @@
 	let fastest = $state<GlobalSegmentLeaderboardEntry[] | null>(null);
 	let completions = $state<CompletionsEntry[] | null>(null);
 	let boardFailed = $state(false);
+	// The leaderboard card's reading of this year's fastest board. Null while
+	// it loads and when the read failed: the card then only says where it
+	// goes, since the board has its own failed state and retry.
+	let standing = $state<BoardStanding | null>(null);
+	// The runner's own place when the listed rows stop short of it.
+	let myPlace = $state<BoardStanding['mine']>(null);
+	let boardSection = $state<HTMLElement>();
 	let showHeadToHead = $state(false);
 	let showReport = $state(false);
 	// The board entry being flagged ("Flag this time", decisions § 2634).
@@ -147,7 +157,13 @@
 	const shownUrl = () => page.shallow?.url ?? page.url;
 	$effect(() => {
 		const raw = shownUrl().searchParams.get('period');
-		if (parkNow) period = parseBoardPeriod(raw, parkNow) ?? { kind: 'year', season: parkNow.season };
+		if (!parkNow) return;
+		const next: BoardPeriod = parseBoardPeriod(raw, parkNow) ?? { kind: 'year', season: parkNow.season };
+		// The card's jump to the board changes the address but not the period:
+		// the same period set again would empty the board and read it afresh.
+		untrack(() => {
+			if (!period || boardPeriodParam(period) !== boardPeriodParam(next)) period = next;
+		});
 	});
 
 	function setPeriod(next: BoardPeriod) {
@@ -255,6 +271,8 @@
 	// before the last change) can answer after a later one.
 	let loadSeq = 0;
 	let boardSeq = 0;
+	let standingSeq = 0;
+	const BOARD_ROWS = 50;
 	// Board reads still out, the dropped ones included, so a test can tell
 	// when a late answer has been handled rather than sleeping on it. Counted
 	// untracked: the effects that start a read must not re-run when it ends.
@@ -294,6 +312,7 @@
 		boardFailed = false;
 		fastest = null;
 		completions = null;
+		myPlace = null;
 		boardStatus = '';
 		const args = periodArgs ?? { season: null, month: null };
 		try {
@@ -303,11 +322,27 @@
 					ageBand: ageFilter,
 					season: args.season,
 					month: args.month,
-				});
+				}, BOARD_ROWS);
 				if (seq === boardSeq) fastest = rows;
 				if (seq === boardSeq) settleBoard(rows.length);
+				if (rows.length >= BOARD_ROWS && !rows.some((r) => r.effort.user_id === auth.user?.id)) {
+					try {
+						const mine = (
+							await fetchGlobalSegmentBoardStanding(segmentId, {
+								gender: genderFilter,
+								ageBand: ageFilter,
+								season: args.season,
+								month: args.month,
+							})
+						).mine;
+						if (seq === boardSeq) myPlace = mine;
+					} catch (e) {
+						// The board stands without it.
+						console.warn('park course own place read failed', e);
+					}
+				}
 			} else {
-				const rows = await fetchGlobalSegmentCompletions(segmentId, args.season, 50, args.month);
+				const rows = await fetchGlobalSegmentCompletions(segmentId, args.season, BOARD_ROWS, args.month);
 				if (seq === boardSeq) completions = rows;
 				if (seq === boardSeq) settleBoard(rows.length);
 			}
@@ -348,6 +383,31 @@
 
 	$effect(() => {
 		if (course && auth.loggedIn) void probeBoard(course.segment.id);
+	});
+
+	async function readStanding(segmentId: string, season: number) {
+		const seq = ++standingSeq;
+		standing = null;
+		try {
+			const next = await fetchGlobalSegmentBoardStanding(segmentId, { season });
+			if (seq === standingSeq) standing = next;
+		} catch (e) {
+			console.warn('park course board standing read failed', e);
+		}
+	}
+
+	const standingSegment = $derived(course?.segment.id ?? null);
+	const standingSeason = $derived(parkNow?.season ?? null);
+	$effect(() => {
+		if (standingSegment && standingSeason && auth.loggedIn) void readStanding(standingSegment, standingSeason);
+	});
+
+	// A link to the board (a month-close notice, a run's course chip) lands
+	// before the course has loaded, when there is nothing to scroll to yet.
+	$effect(() => {
+		if (!boardSection || page.url.hash !== `#${COURSE_BOARD_HASH}`) return;
+		const section = boardSection;
+		void tick().then(() => section.scrollIntoView());
 	});
 
 	$effect(() => {
@@ -531,6 +591,31 @@
 			     beside them the summary, getting there, the actions and the guide.
 			     Below 72rem the wrappers step aside and the blocks read in one column
 			     in their own order. -->
+			<!-- On a wide screen the board sits under the map, in sight, and
+			     this steps aside. replaceState: Back leaves the page rather
+			     than undoing the jump. First in the document, so a keyboard reaches
+			     it before the board it leads to. -->
+			<a class="board-card" href="#{COURSE_BOARD_HASH}" data-sveltekit-replacestate data-testid="park-course-board-card">
+				<span class="material-symbols" aria-hidden="true">emoji_events</span>
+				<span class="board-card-text">
+					<span class="board-card-title">{m('parks.boardTitle')}</span>
+					{#if !auth.loggedIn}
+						<span>{m('parks.signInForBoards')}</span>
+					{:else if !standing}
+						<span>{m('parks.boardCardOpen')}</span>
+					{:else if standing.leaderSeconds == null}
+						<span>{m('parks.boardCardNone')}</span>
+					{:else}
+						{#if standing.mine}
+							<span>{m('parks.boardCardMine', { rank: standing.mine.rank, time: formatDuration(standing.mine.seconds) })}</span>
+						{/if}
+						{#if !standing.mine || standing.mine.rank > 1}
+							<span>{m('parks.boardCardFastest', { time: formatDuration(standing.leaderSeconds) })}</span>
+						{/if}
+					{/if}
+				</span>
+				<span class="material-symbols" aria-hidden="true">chevron_right</span>
+			</a>
 			<div class="col-main">
 				{#if mapTrack.length >= 2}
 					<section class="map-block" aria-label={m('parks.courseMapLabel')}>
@@ -566,6 +651,8 @@
 
 				<section
 					class="board"
+					id={COURSE_BOARD_HASH}
+					bind:this={boardSection}
 					aria-labelledby="park-board-title"
 					data-testid="park-board-section"
 					data-reads-out={boardReadsOut}
@@ -575,7 +662,7 @@
 					{#if !auth.loggedIn}
 						<p class="muted" data-testid="park-course-sign-in">
 							{m('parks.signInForBoards')}
-							<a href="/login?return_to={encodeURIComponent(shownUrl().pathname + shownUrl().search)}">{m('parks.signIn')}</a>
+							<a href="/login?return_to={encodeURIComponent(`${shownUrl().pathname}${shownUrl().search}#${COURSE_BOARD_HASH}`)}">{m('parks.signIn')}</a>
 						</p>
 					{:else if probeFailed}
 						<p class="muted board-error" role="alert" data-testid="park-board-error">
@@ -775,6 +862,12 @@
 										</li>
 									{/each}
 								</ol>
+								{#if myPlace}
+									<p class="my-place" data-testid="park-board-my-place">
+										{m('parks.boardMyPlace', { rank: myPlace.rank, time: formatDuration(myPlace.seconds) })}
+										{#if myPlace.verified}<VerifiedTimeBadge />{/if}
+									</p>
+								{/if}
 							{/if}
 						{:else if completions == null}
 							<p class="muted">{m('segments.loading')}</p>
@@ -1048,7 +1141,8 @@
 		color: var(--color-warning-text);
 	}
 	/* One column on a phone, in the order a runner needs it: what the course
-	   is, the map with the sentence about its boxes, getting there, the
+	   is, the card that jumps to the board, the map with the sentence about
+	   its boxes, getting there, the
 	   actions, the notices, the profile, the guide, then the board. From 72rem
 	   two independent columns, so neither one's length opens a gap in the
 	   other: the map with the board right under it, and beside them the
@@ -1067,26 +1161,52 @@
 	.summary {
 		order: 1;
 	}
-	.map-block {
+	.board-card {
 		order: 2;
+		display: flex;
+		align-items: center;
+		gap: var(--space-md);
+		padding: var(--space-md);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface);
+		color: var(--color-text);
+		text-decoration: none;
 	}
-	.ends-slot {
+	.board-card:hover {
+		border-color: var(--color-primary);
+	}
+	.board-card-text {
+		display: flex;
+		flex: 1;
+		flex-direction: column;
+		min-width: 0;
+		font-variant-numeric: tabular-nums;
+	}
+	.board-card-title {
+		font-weight: 600;
+	}
+	.map-block {
 		order: 3;
 	}
-	.course-actions {
+	.ends-slot {
 		order: 4;
 	}
-	.notices-slot {
+	.course-actions {
 		order: 5;
 	}
-	.elevation-slot {
+	.notices-slot {
 		order: 6;
 	}
-	.guide-slot {
+	.elevation-slot {
 		order: 7;
 	}
-	.board {
+	.guide-slot {
 		order: 8;
+	}
+	.board {
+		order: 9;
+		scroll-margin-top: var(--space-lg);
 	}
 	@media (min-width: 72rem) {
 		.course-layout.with-map {
@@ -1102,6 +1222,9 @@
 		}
 		.with-map .map-wrap {
 			height: 26rem;
+		}
+		.with-map .board-card {
+			display: none;
 		}
 	}
 	.locate-note {
@@ -1326,6 +1449,17 @@
 		overflow: hidden;
 		text-overflow: ellipsis;
 		white-space: nowrap;
+	}
+	.my-place {
+		display: flex;
+		align-items: center;
+		gap: var(--space-xs);
+		margin: var(--space-sm) 0 0;
+		padding: var(--space-sm);
+		background: var(--color-primary-light);
+		border-radius: var(--radius-sm);
+		font-weight: 600;
+		font-variant-numeric: tabular-nums;
 	}
 	.value-cell {
 		display: inline-flex;
