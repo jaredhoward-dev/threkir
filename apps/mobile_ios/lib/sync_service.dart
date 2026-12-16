@@ -701,7 +701,8 @@ Future<bool> pushPendingRouteEdits(
 /// stale club_id) doesn't poison the rest of the queue. Successful
 /// pushes are marked synced (and owner-tagged, §67); failures stay
 /// unsynced for the next cycle. A route the server already has under this
-/// account counts as pushed, with any edit it may lack left pending. A push
+/// account counts as pushed, with what the phone's copy changes left pending
+/// as an edit ([LocalRouteStore.adoptServerRow]). A push
 /// that times out ends the drain, so the runs behind it get their turn.
 ///
 /// Returns `true` iff every route was drained without error.
@@ -745,9 +746,12 @@ Future<bool> drainUnsyncedRoutes(
       succeededIds.add(route.id);
       ok++;
     } on RouteAlreadySavedException {
-      await routeStore.markRouteSynced(route.id);
-      succeededIds.add(route.id);
-      ok++;
+      if (await _adoptServerRoute(api, routeStore, route.id, userId)) {
+        succeededIds.add(route.id);
+        ok++;
+      } else {
+        failed++;
+      }
     } on TimeoutException {
       debugPrint('Sync: route push timed out for ${route.id}');
       failed++;
@@ -768,6 +772,28 @@ Future<bool> drainUnsyncedRoutes(
   }
   debugPrint('Sync: drained $ok / ${unsyncedRoutes.length} unsynced routes');
   return failed == 0;
+}
+
+/// Settle a route the server already has under this account against its row
+/// there. False, leaving the route queued, when that row could not be read.
+Future<bool> _adoptServerRoute(
+  ApiClient api,
+  LocalRouteStore routeStore,
+  String routeId,
+  String? userId,
+) async {
+  try {
+    final held = await api.fetchRouteById(routeId).timeout(kRoutePushTimeout);
+    final row = held.route;
+    if (row == null || held.ownerId != userId || api.userId != userId) {
+      return false;
+    }
+    await routeStore.adoptServerRow(row);
+    return true;
+  } catch (e) {
+    debugPrint('Sync: could not read the saved row of route $routeId: $e');
+    return false;
+  }
 }
 
 /// Retry remote-side route deletes that failed on first attempt (e.g.

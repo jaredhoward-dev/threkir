@@ -224,10 +224,10 @@ class LocalRouteStore extends ChangeNotifier {
       _withJson(route, const {'isPublic': false, 'clubId': null});
 
   static Route _withJson(Route route, Map<String, Object?> changes) =>
-      Route.fromJson({
-        ...jsonDecode(jsonEncode(route.toJson())) as Map<String, dynamic>,
-        ...changes,
-      });
+      Route.fromJson({..._json(route), ...changes});
+
+  static Map<String, dynamic> _json(Route route) =>
+      jsonDecode(jsonEncode(route.toJson())) as Map<String, dynamic>;
 
   /// Make the stored copy of [routeId] as private as the one just pushed. A
   /// choice the runner made while it was in the air stands.
@@ -563,13 +563,7 @@ class LocalRouteStore extends ChangeNotifier {
     if (now == null) return;
     await _clearPendingEdits({
       for (final field in fields)
-        if (switch (field) {
-          RouteRow.colIsPublic => now.isPublic == sent.isPublic,
-          RouteRow.colIsStarred => now.isStarred == sent.isStarred,
-          RouteRow.colTags => listEquals(now.tags, sent.tags),
-          _ => true,
-        })
-          '${sent.id}/$field',
+        if (!_differs(now, sent, field)) '${sent.id}/$field',
     });
   }
 
@@ -662,12 +656,85 @@ class LocalRouteStore extends ChangeNotifier {
     final fields = _pendingFields(server.id);
     final local = _routes.where((r) => r.id == server.id).firstOrNull;
     if (fields.isEmpty || local == null) return server;
-    return server.copyWith(
-      isPublic: fields.contains(RouteRow.colIsPublic) ? local.isPublic : null,
-      isStarred:
-          fields.contains(RouteRow.colIsStarred) ? local.isStarred : null,
-      tags: fields.contains(RouteRow.colTags) ? local.tags : null,
-    );
+    final values = _json(local);
+    return _withJson(server, {
+      for (final MapEntry(key: column, value: key) in _editColumns.entries)
+        if (fields.contains(column)) key: values[key],
+    });
+  }
+
+  /// The `routes` columns an edit can carry, by the [Route] field each is.
+  static const Map<String, String> _editColumns = {
+    RouteRow.colName: 'name',
+    RouteRow.colDescription: 'description',
+    RouteRow.colSurface: 'surface',
+    RouteRow.colTags: 'tags',
+    RouteRow.colIsStarred: 'isStarred',
+    RouteRow.colIsPublic: 'isPublic',
+    RouteRow.colWaypoints: 'waypoints',
+    RouteRow.colDistanceM: 'distanceMetres',
+    RouteRow.colElevationM: 'elevationGainMetres',
+  };
+
+  /// Whether [a] and [b] hold different values for [column] once stored: the
+  /// line keeps only its points, and the two lengths two decimals.
+  static bool _differs(Route a, Route b, String column) => switch (column) {
+        RouteRow.colName => a.name != b.name,
+        RouteRow.colDescription =>
+          (a.description?.trim() ?? '') != (b.description?.trim() ?? ''),
+        RouteRow.colSurface => a.surface != b.surface,
+        RouteRow.colTags => !listEquals(a.tags, b.tags),
+        RouteRow.colIsStarred => a.isStarred != b.isStarred,
+        RouteRow.colIsPublic => a.isPublic != b.isPublic,
+        RouteRow.colWaypoints => !listEquals(_line(a), _line(b)),
+        RouteRow.colDistanceM =>
+          (a.distanceMetres - b.distanceMetres).abs() > 0.01,
+        RouteRow.colElevationM =>
+          (a.elevationGainMetres - b.elevationGainMetres).abs() > 0.01,
+        _ => false,
+      };
+
+  static List<(double, double, double?)> _line(Route route) =>
+      [for (final w in route.waypoints) (w.lat, w.lng, w.elevationMetres)];
+
+  /// An insert found this account's own row, [server], already there. Mark the
+  /// route synced, and keep what the phone's copy says as an edit to send.
+  ///
+  /// A copy this build saved is the runner's latest act (a backup restored
+  /// over the route, or a push whose answer was lost), so every column it
+  /// changes goes up. One an older build left in the queue may be behind the
+  /// web, so only edits made since are kept. Either way the phone never makes
+  /// a route public that the server holds private.
+  Future<void> adoptServerRow(Route server) =>
+      _serialised(() => _adoptServerRow(server));
+
+  Future<void> _adoptServerRow(Route server) async {
+    final id = server.id;
+    final local = _routes.where((r) => r.id == id).firstOrNull;
+    if (local == null) return;
+    final fields = {
+      ..._pendingFields(id),
+      if (_choiceKnown.contains(id)) ..._editColumns.keys,
+    }..removeWhere((column) => !_differs(local, server, column));
+    if (!server.isPublic) fields.remove(RouteRow.colIsPublic);
+    final keys = {for (final f in fields) '$id/$f'};
+    final stale = {for (final f in _pendingFields(id)) '$id/$f'}
+      ..removeAll(keys);
+    _pendingEdits
+      ..removeAll(stale)
+      ..addAll(keys);
+    _pendingEditsCleared
+      ..addAll(stale)
+      ..removeAll(keys);
+    // The edit first: with the route marked synced and no edit on disk, the
+    // next pull would replace the phone's copy.
+    await _persistPendingEdits();
+    final merged = _withPendingEdit(server);
+    await writeJsonAtomic(
+        File('${_dir!.path}/$id.json'), _routeRecord(merged));
+    _replaceInMemory(merged);
+    await _markManyRoutesSynced([id]);
+    notifyListeners();
   }
 
   /// Record that the signed-in account's own row for [routeId] is on the

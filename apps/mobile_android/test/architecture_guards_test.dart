@@ -915,6 +915,7 @@ void main() {
       r'Future<void> markNeverPushed\(Iterable<String> routeIds\)',
       r'Future<bool> requeueUnlessOnServer\(String routeId\)',
       r'Future<void> keepPrivateCopy\(String routeId\)',
+      r'Future<void> adoptServerRow\(Route server\)',
       r'Future<void> settleEdit\(Route sent, Set<String> fields\)',
       r'Future<void> dropPendingEdit\(String routeId\)',
       r'Future<void> keepOffline\(Route route\)',

@@ -54,11 +54,23 @@ class _Server extends ApiClient {
     addRoute(route, owner: session!);
   }
 
+  bool failRouteRead = false;
+
+  @override
+  Future<({Route? route, String? ownerId})> fetchRouteById(
+      String routeId) async {
+    if (failRouteRead) throw Exception('network down');
+    return (route: routes[routeId], ownerId: routeOwner[routeId]);
+  }
+
   @override
   Future<bool> updateRouteFields(Route route, Set<String> fields) async {
     log.add('update route ${route.id} ${(fields.toList()..sort()).join(',')}');
     if (routeOwner[route.id] != session) return false;
     routes[route.id] = routes[route.id]!.copyWith(
+      name: fields.contains('name') ? route.name : null,
+      waypoints: fields.contains('waypoints') ? route.waypoints : null,
+      description: fields.contains('description') ? route.description : null,
       isPublic: fields.contains('is_public') ? route.isPublic : null,
       isStarred: fields.contains('is_starred') ? route.isStarred : null,
       tags: fields.contains('tags') ? route.tags : null,
@@ -635,16 +647,115 @@ void main() {
       expect(sync.debugBackoffState().failures, 0);
     });
 
-    test('a starred route an older build left in the insert queue settles, '
-        'and the server keeps what it has', () async {
-      server.addRoute(_pulled('r-1').copyWith(isPublic: false));
-      await routes.saveBatch([_pulled('r-1')]);
-      await routes.save(_pulled('r-1').copyWith(isPublic: true));
+  });
+
+  group('a route the server already has', () {
+    Route row({bool isPublic = false}) => Route(
+          id: 'r-1',
+          userId: _me,
+          name: 'On the web',
+          waypoints: _pulled('r-1').waypoints,
+          distanceMetres: 1100.004,
+          isPublic: isPublic,
+          createdAt: DateTime.utc(2026, 11, 1),
+        );
+
+    Route archived({bool isPublic = false}) => Route(
+          id: 'r-1',
+          userId: _me,
+          name: 'From the backup',
+          description: 'Muddy in winter',
+          waypoints: const [
+            Waypoint(lat: 11, lng: 21),
+            Waypoint(lat: 11.01, lng: 21),
+          ],
+          distanceMetres: 1100,
+          isPublic: isPublic,
+          createdAt: DateTime.utc(2026, 11, 1),
+        );
+
+    test('takes what a restored backup changes, and a pull keeps it',
+        () async {
+      server.addRoute(row());
+      await routes.saveBatch([row()]);
+      await routes.save(archived());
 
       await cycle();
 
-      expect(server.log, ['insert route r-1']);
+      expect(server.log,
+          ['insert route r-1', 'update route r-1 description,name,waypoints']);
+      final saved = server.routes['r-1']!;
+      expect(saved.name, 'From the backup');
+      expect(saved.waypoints.first.lat, 11);
+      await routes.saveBatch([saved]);
+      expect(routes.routes.single.name, 'From the backup');
+      expect(routes.routes.single.description, 'Muddy in winter');
+      expect(routes.unsyncedRoutes, isEmpty);
+      expect(routes.pendingEdits, isEmpty);
+    });
+
+    test('keeps the restored copy through a relaunch and a pull before the '
+        'edit lands', () async {
+      server.addRoute(row());
+      await routes.save(archived());
+      await routes.adoptServerRow(row());
+
+      await launch();
+      await routes.saveBatch([row()]);
+
+      expect(routes.routes.single.name, 'From the backup');
+      expect(routes.pendingEdits.single.fields,
+          {'name', 'description', 'waypoints'});
+    });
+
+    test('is never made public by the phone, but can be made private',
+        () async {
+      server.addRoute(row());
+      await routes.save(archived(isPublic: true));
+      await cycle();
       expect(server.routes['r-1']!.isPublic, isFalse);
+      expect(routes.routes.single.isPublic, isFalse);
+
+      server.addRoute(row(isPublic: true));
+      await routes.save(archived());
+      await cycle();
+      expect(server.routes['r-1']!.isPublic, isFalse);
+    });
+
+    test('wins over a copy an older build left in the queue, except for an '
+        'edit made since', () async {
+      server.addRoute(row());
+      File('${routeDir.path}/r-1.json')
+          .writeAsStringSync(jsonEncode(archived(isPublic: true).toJson()));
+      File('${routeDir.path}/synced_route_ids.json')
+          .writeAsStringSync(jsonEncode({'ids': <String>[]}));
+      await launch();
+      await routes.editRoute('r-1', isStarred: true, pushed: false);
+
+      await cycle();
+
+      expect(server.log, ['insert route r-1', 'update route r-1 is_starred']);
+      final route = routes.routes.single;
+      expect(route.name, 'On the web');
+      expect(route.isPublic, isFalse);
+      expect(route.isStarred, isTrue);
+    });
+
+    test('stays queued when its row cannot be read', () async {
+      server.addRoute(row());
+      await routes.save(archived());
+      server.failRouteRead = true;
+
+      await cycle();
+
+      expect(routes.unsyncedRoutes.single.name, 'From the backup');
+    });
+
+    test('with the same content settles without another write', () async {
+      server.addRoute(row());
+      await routes.save(row());
+      await cycle();
+      expect(server.log, ['insert route r-1']);
       expect(routes.unsyncedRoutes, isEmpty);
     });
   });

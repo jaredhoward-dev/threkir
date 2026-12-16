@@ -2672,7 +2672,8 @@ class ApiClient {
   ///
   /// Throws [RouteAlreadySavedException] when the caller already owns a row
   /// with this id, which is what a push whose answer was lost looks like on
-  /// the next try. The row is left as it is: [updateRouteFields] is the edit.
+  /// the next try, and what restoring a backup over a saved route looks like.
+  /// The row is left as it is: [updateRouteFields] is the edit.
   Future<void> saveRoute(Route route) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
