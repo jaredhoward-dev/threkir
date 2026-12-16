@@ -17,7 +17,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _notANoun = {
-  'is', 'has', 'was', 'as', 'across', 'says', 'wants', 'sees', 'asks', //
+  'is', 'this', 'has', 'was', 'as', 'across', 'says', 'wants', 'sees', 'asks', //
   'falls', 'ends', 'becomes', 'needs', 'crowns', 'scores', 'ms',
 };
 final _labelBefore = RegExp(r'\b(Week|Race|Step|Lap|Loop|Stage|Day)\s*$');
