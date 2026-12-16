@@ -191,13 +191,11 @@ void main() {
             '"runs"',
       };
 
-      await expectLater(
-        api.saveRunsBatch([
-          _run('run-live', eventId: 'event-live'),
-          _run('run-plain'),
-        ]),
-        throwsA(isA<PostgrestException>()),
-      );
+      final outcome = await api.saveRunsBatch([
+        _run('run-live', eventId: 'event-live'),
+        _run('run-plain'),
+      ]);
+      expect(outcome.failedIds, {'run-live', 'run-plain'});
       expect(fake.landedRows, isEmpty);
       expect(fake.runWrites.first.first['event_id'], 'event-live');
       for (final row in fake.runWrites.expand((w) => w)) {

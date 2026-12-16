@@ -43,6 +43,15 @@ class LocalRunStore extends ChangeNotifier {
   // about the exact bytes that were refused, and an edited run is different
   // bytes (decisions § 1070).
   final Map<String, RunPushBlockReason> _blocked = {};
+  // Runs the server refused over the row itself, with when to try each again.
+  // Unlike a blocked run the refusal may be lifted by a server change, so the
+  // run stays in `unsyncedRuns` and still reads as not synced; only an
+  // automatic push leaves it out ([pushableRuns]) until then.
+  final Map<String, RunRefusal> _refused = {};
+
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
   // Run ids whose cloud-side delete failed on the first attempt, mapped
   // to the user_id who queued the delete. The local copy was kept so the
   // UI stays consistent with the cloud; the SyncService drains this queue
@@ -245,14 +254,49 @@ class LocalRunStore extends ChangeNotifier {
   // architecture guards pin it. Owner-filtered like every read seam — the
   // drain's filterRunsForCurrentUser applies the same rule, so this is
   // defence in depth plus an honest unsyncedCount badge.
-  List<Run> get unsyncedRuns => _runs
-      .where((r) =>
-          !_syncedIds.contains(r.id) &&
-          !_blocked.containsKey(r.id) &&
-          _runVisible(r))
-      .toList();
+  //
+  // Refused runs go last, so that finding them again cannot use up the
+  // requests a push has for the runs that would land.
+  List<Run> get unsyncedRuns {
+    final out = _runs
+        .where((r) =>
+            !_syncedIds.contains(r.id) &&
+            !_blocked.containsKey(r.id) &&
+            _runVisible(r))
+        .toList();
+    if (_refused.isEmpty) return out;
+    return [
+      ...out.where((r) => !_refused.containsKey(r.id)),
+      ...out.where((r) => _refused.containsKey(r.id)),
+    ];
+  }
 
   int get unsyncedCount => unsyncedRuns.length;
+
+  /// [unsyncedRuns] without the ones whose last refusal is too recent to ask
+  /// about again ([noteRefused]). What an automatic push sends.
+  List<Run> get pushableRuns {
+    final now = clock();
+    return [
+      for (final r in unsyncedRuns)
+        if (_refused[r.id]?.holdsAt(now) != true) r,
+    ];
+  }
+
+  /// Record which runs a push had refused over their own row, by reason. The
+  /// same reason again doubles the wait, from an hour up to a day. Any local
+  /// change to a run, or its landing, forgets it: that is a different row.
+  Future<void> noteRefused(Map<String, String> reasons) =>
+      _serialised(() => _noteRefused(reasons));
+
+  Future<void> _noteRefused(Map<String, String> reasons) async {
+    if (reasons.isEmpty) return;
+    reasons.forEach((id, reason) {
+      _refused[id] = RunRefusal.after(_refused[id], reason, clock());
+      _clearedBlocked.remove(id);
+    });
+    await _persistBlockedRuns();
+  }
 
   /// Whether [runId] is confirmed pushed — the sidecar state, owner-blind.
   bool isSynced(String runId) => _syncedIds.contains(runId);
@@ -1215,6 +1259,7 @@ class LocalRunStore extends ChangeNotifier {
     _syncedIds.add(runId);
     _markSummariesSynced({runId});
     await _persistSyncedIds();
+    await _forgetRefused({runId});
     notifyListeners();
     landed.fire();
   }
@@ -1253,8 +1298,17 @@ class LocalRunStore extends ChangeNotifier {
     _syncedIds.addAll(ids);
     _markSummariesSynced(ids);
     await _persistSyncedIds();
+    await _forgetRefused(ids);
     notifyListeners();
     landed.fire();
+  }
+
+  Future<void> _forgetRefused(Set<String> ids) async {
+    final held = _refused.keys.where(ids.contains).toSet();
+    if (held.isEmpty) return;
+    held.forEach(_refused.remove);
+    _clearedBlocked.addAll(held);
+    await _persistBlockedRuns();
   }
 
   Future<void> _persistSyncedIds() async {
@@ -1339,12 +1393,13 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   /// The in-memory half, for the mutation paths that persist and notify on
-  /// their own. Returns whether anything was parked.
+  /// their own. Returns whether anything was parked or refused.
   bool _clearBlockedInMemory(Iterable<String> runIds) {
     var changed = false;
     for (final id in runIds) {
-      if (!_blocked.containsKey(id)) continue;
-      _blocked.remove(id);
+      final wasBlocked = _blocked.remove(id) != null;
+      final wasRefused = _refused.remove(id) != null;
+      if (!wasBlocked && !wasRefused) continue;
       _clearedBlocked.add(id);
       changed = true;
     }
@@ -1399,6 +1454,7 @@ class LocalRunStore extends ChangeNotifier {
     // delete() call, so its id would linger in the sidecar forever.
     final liveIds = _summaries.map((s) => s.id).toSet();
     _blocked.removeWhere((id, _) => !liveIds.contains(id));
+    _refused.removeWhere((id, _) => !liveIds.contains(id));
     await _serialised(() async {
       // Merge, never replace — `background_sync.dart` builds its own store over
       // this directory in the WorkManager isolate and is one of the five push
@@ -1410,8 +1466,14 @@ class LocalRunStore extends ChangeNotifier {
           if (!_clearedBlocked.contains(e.key) && File('${_dir.path}/${e.key}.json').existsSync())
             e.key: e.value,
       }..addAll(_blocked);
+      final refused = <String, RunRefusal>{
+        for (final e in (await _readRefusedRuns()).entries)
+          if (!_clearedBlocked.contains(e.key) &&
+              File('${_dir.path}/${e.key}.json').existsSync())
+            e.key: e.value,
+      }..addAll(_refused);
       try {
-        if (merged.isEmpty) {
+        if (merged.isEmpty && refused.isEmpty) {
           if (_blockedRunsFile.existsSync()) await _blockedRunsFile.delete();
           _clearedBlocked.clear();
           return;
@@ -1419,12 +1481,34 @@ class LocalRunStore extends ChangeNotifier {
         await writeJsonAtomic(_blockedRunsFile, {
           kLocalStoreVersionKey: kLocalStoreSchemaVersion,
           'blocked': {for (final e in merged.entries) e.key: e.value.name},
+          if (refused.isNotEmpty)
+            'refused': {
+              for (final e in refused.entries) e.key: e.value.toJson(),
+            },
         });
         _clearedBlocked.clear();
       } catch (e) {
         debugPrint('Failed to persist blocked_runs sidecar: $e');
       }
     });
+  }
+
+  Future<Map<String, RunRefusal>> _readRefusedRuns() async {
+    final file = _blockedRunsFile;
+    if (!file.existsSync()) return const {};
+    try {
+      final data = jsonDecode(await file.readAsString());
+      final raw = data is Map ? data['refused'] : null;
+      if (raw is! Map) return const {};
+      return {
+        for (final e in raw.entries)
+          if (e.key is String)
+            e.key as String: ?RunRefusal.fromJson(e.value),
+      };
+    } catch (e) {
+      debugPrint('Failed to read refused runs: $e');
+      return const {};
+    }
   }
 
   Future<Map<String, RunPushBlockReason>?> _readBlockedRuns() async {
@@ -1753,6 +1837,9 @@ class LocalRunStore extends ChangeNotifier {
     // the very track the parking exists to stop holding.
     final blocked = await _readBlockedRuns();
     if (blocked != null) _blocked.addAll(blocked);
+    _refused
+      ..clear()
+      ..addAll(await _readRefusedRuns());
 
     sweepStoreScratchFiles(_dir,
         onError: (m) => debugPrint('local_run_store: $m'));
@@ -1995,6 +2082,55 @@ class LocalRunStore extends ChangeNotifier {
       debugPrint('Failed to load run file ${file.path}: $e');
       return null;
     }
+  }
+}
+
+/// The server's last refusal of a run's row, and when to ask again.
+@immutable
+class RunRefusal {
+  const RunRefusal({
+    required this.reason,
+    required this.times,
+    required this.until,
+  });
+
+  static const Duration firstWait = Duration(hours: 1);
+  static const Duration longestWait = Duration(days: 1);
+
+  factory RunRefusal.after(RunRefusal? last, String reason, DateTime now) {
+    final times = last?.reason == reason ? last!.times + 1 : 1;
+    final wait = firstWait * (1 << (times - 1).clamp(0, 5));
+    return RunRefusal(
+      reason: reason,
+      times: times,
+      until: now.add(wait > longestWait ? longestWait : wait).toUtc(),
+    );
+  }
+
+  final String reason;
+  final int times;
+  final DateTime until;
+
+  /// A wait further off than the longest one is a clock that was moved back,
+  /// and holds nothing.
+  bool holdsAt(DateTime now) =>
+      now.isBefore(until) && until.difference(now) <= longestWait;
+
+  Map<String, Object> toJson() => {
+        'reason': reason,
+        'times': times,
+        'until': until.toIso8601String(),
+      };
+
+  static RunRefusal? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final reason = json['reason'];
+    final times = json['times'];
+    final until = parseIsoStrictValue(json['until']);
+    if (reason is! String || times is! int || times < 1 || until == null) {
+      return null;
+    }
+    return RunRefusal(reason: reason, times: times, until: until);
   }
 }
 

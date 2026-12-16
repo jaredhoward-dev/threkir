@@ -1203,6 +1203,7 @@ class ApiClient {
           ? '${RunRow.colUserId},${RunRow.colExternalId}'
           : null,
     );
+    _storedTracks.remove(_trackPath(userId, run.id));
     if (run.track.isNotEmpty) _notifyTracksSaved([run]);
   }
 
@@ -1273,9 +1274,11 @@ class ApiClient {
   /// mark only the runs NOT in this set as synced so the failed ones
   /// retry on the next cycle. Empty set on full success.
   ///
-  /// A row the server refuses on its own (a check, a key, RLS) is reported as
-  /// retryable the same way and never holds back the rows sent with it. When
-  /// every row is refused, the first refusal is thrown.
+  /// A row the server refuses on its own (a check, a key, RLS) never holds
+  /// back the rows sent with it. It is reported as retryable, and by reason in
+  /// [RunPushOutcome.refused]. Finding the refused rows costs at most
+  /// [kMaxRefusalProbes] extra requests a call; rows not reached by then are
+  /// retryable too, and go up once the refused ones are held back.
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
     int uploadConcurrency = 8,
@@ -1368,7 +1371,7 @@ class ApiClient {
       ).toJson());
     }).toList();
 
-    final refused = <String, Object>{};
+    final probe = _RefusalProbe();
     int saved = 0;
     for (var i = 0; i < rows.length; i += rowChunkSize) {
       final chunk = rows.skip(i).take(rowChunkSize).toList();
@@ -1392,34 +1395,46 @@ class ApiClient {
           })
           .toList();
       if (withExtId.isNotEmpty) {
-        await _upsertRunRows(withExtId, refused,
+        await _upsertRunRows(withExtId, probe,
             onConflict: '${RunRow.colUserId},${RunRow.colExternalId}');
       }
       if (withoutExtId.isNotEmpty) {
-        await _upsertRunRows(withoutExtId, refused);
+        await _upsertRunRows(withoutExtId, probe);
       }
       saved += chunk.length;
       onProgress?.call(saved);
     }
-    if (refused.length == rows.length && blocked.isEmpty) {
-      throw refused.values.first;
+    final landed = [
+      for (final r in eligibleRuns)
+        if (!probe.refused.containsKey(r.id) && !probe.unsent.contains(r.id)) r,
+    ];
+    for (final r in landed) {
+      _storedTracks.remove(_trackPath(userId, r.id));
     }
     _notifyTracksSaved([
-      for (final r in eligibleRuns)
-        if (trackUrls.containsKey(r.id) && !refused.containsKey(r.id)) r,
+      for (final r in landed)
+        if (trackUrls.containsKey(r.id)) r,
     ]);
-    return _outcome({...trackFailures, ...refused}, blocked);
+    return RunPushOutcome(
+      retryable: {
+        ...trackFailures.keys.where((id) => !blocked.containsKey(id)),
+        ...probe.refused.keys,
+        ...probe.unsent,
+      },
+      blocked: Map.unmodifiable(blocked),
+      refused: Map.unmodifiable(probe.refused),
+    );
   }
 
   /// Upsert `runs` rows, so that one the server refuses never holds back the
   /// rest. A multi-row statement is atomic and its error does not say which
   /// row it refused, so a refused statement is halved until each refusal is
-  /// down to its own row ([_upsertRunRow]), which is recorded in [refused] by
+  /// down to its own row ([_upsertRunRow]), which is recorded in [probe] by
   /// run id. Anything that is not about a row (a lost connection, an expired
   /// token, a missing column) propagates unchanged.
   Future<void> _upsertRunRows(
     List<Map<String, dynamic>> rows,
-    Map<String, Object> refused, {
+    _RefusalProbe probe, {
     String? onConflict,
   }) async {
     try {
@@ -1433,14 +1448,18 @@ class ApiClient {
       if (rows.length == 1) {
         final id = rows.single[RunRow.colId] as String;
         debugPrint('run $id refused: ${safeErrorLabel(e)}');
-        refused[id] = e;
+        probe.refused[id] = _refusalReason(e);
         return;
       }
-      final half = rows.length ~/ 2;
-      await _upsertRunRows(rows.sublist(0, half), refused,
-          onConflict: onConflict);
-      await _upsertRunRows(rows.sublist(half), refused,
-          onConflict: onConflict);
+      final middle = rows.length ~/ 2;
+      for (final half in [rows.sublist(0, middle), rows.sublist(middle)]) {
+        if (probe.left == 0) {
+          probe.unsent.addAll(half.map((r) => r[RunRow.colId] as String));
+          continue;
+        }
+        probe.left--;
+        await _upsertRunRows(half, probe, onConflict: onConflict);
+      }
     }
   }
 
@@ -1507,6 +1526,14 @@ class ApiClient {
         e.message.contains('"$routeId"');
   }
 
+  /// What refused a row, without the values in it: the SQLSTATE and the
+  /// constraint Postgres names. Stored on the phone and compared across tries.
+  static String _refusalReason(PostgrestException e) {
+    final constraint =
+        RegExp(r'constraint "([^"]+)"').firstMatch(e.message)?.group(1);
+    return [e.code, ?constraint].join(' ');
+  }
+
   /// Whether [e] is about a row's own values (SQLSTATE class 22 or 23) or its
   /// owner (RLS), rather than about the request or the session.
   static bool _isRunRowRefusal(PostgrestException e) {
@@ -1564,6 +1591,7 @@ class ApiClient {
       '$userId/${run.id}.matched.json.gz',
     ];
     try {
+      _storedTracks.remove(_trackPath(userId, run.id));
       await _client.storage.from(StorageBuckets.runs).remove(runPaths);
     } catch (e) {
       // Best-effort — the row delete is more important than the file cleanup.
@@ -2418,6 +2446,14 @@ class ApiClient {
 
   // -- Storage helpers --
 
+  /// Tracks this client stored whose run has not landed, by path, with what
+  /// identifies their content. A run refused over its row keeps its stored
+  /// track, so trying the row again does not send the same bytes again.
+  final Map<String, (int, int)> _storedTracks = {};
+
+  static String _trackPath(String userId, String runId) =>
+      '$userId/$runId.json.gz';
+
   Future<String> _uploadTrack({
     required String userId,
     required String runId,
@@ -2431,6 +2467,9 @@ class ApiClient {
       );
     }
     final json = _trackBlobJson(usable);
+    final path = _trackPath(userId, runId);
+    final content = (json.length, json.hashCode);
+    if (_storedTracks[path] == content) return path;
     final bytes = Uint8List.fromList(gzip.encode(utf8.encode(json)));
     // Storage refuses a blob past the bucket's own file_size_limit with a 413
     // whose only stable identity is an English message, and the drain retries
@@ -2445,7 +2484,6 @@ class ApiClient {
         waypoints: usable.length,
       );
     }
-    final path = '$userId/$runId.json.gz';
     await _client.storage.from(StorageBuckets.runs).uploadBinary(
           path,
           bytes,
@@ -2459,6 +2497,7 @@ class ApiClient {
             upsert: true,
           ),
         );
+    _storedTracks[path] = content;
     return path;
   }
 
@@ -12238,4 +12277,15 @@ Map<String, dynamic> _runUpsertBody(Map<String, dynamic> json) {
   }
   body.remove(RunRow.colSafetyAudience);
   return body;
+}
+
+/// The most extra requests one `saveRunsBatch` spends finding out which rows
+/// the server refuses. A handful of bad rows among a hundred costs about
+/// fourteen each; without a bound, a hundred bad rows cost two hundred.
+const int kMaxRefusalProbes = 64;
+
+class _RefusalProbe {
+  final Map<String, String> refused = {};
+  final Set<String> unsent = {};
+  int left = kMaxRefusalProbes;
 }

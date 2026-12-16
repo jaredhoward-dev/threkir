@@ -19,11 +19,16 @@ class _FakePostgrest extends http.BaseClient {
   int? statusForAll;
   final List<List<Map<String, dynamic>>> runWrites = [];
   final List<Map<String, dynamic>> landed = [];
+  int trackUploads = 0;
 
   @override
   Future<http.StreamedResponse> send(http.BaseRequest request) async {
     final isRunWrite = request.url.path.endsWith('/rest/v1/runs') &&
         request.method == 'POST';
+    if (request.url.path.contains('/storage/v1/object/')) {
+      trackUploads++;
+      return _json({'Key': 'runs/x', 'Id': 'x'}, 200, request);
+    }
     if (!isRunWrite) return _json(const <dynamic>[], 200, request);
     final decoded = jsonDecode((request as http.Request).body);
     final rows = [
@@ -197,12 +202,63 @@ void main() {
     expect(dropped, isEmpty);
   });
 
-  test('a refusal of every run is still thrown', () async {
-    fake.checkRefused.addAll(['a', 'b']);
-    await expectLater(
-      api.saveRunsBatch([_run('a'), _run('b')]),
-      throwsA(isA<PostgrestException>().having((e) => e.code, 'code', '23514')),
-    );
+  test('every run refused is reported, with what refused it', () async {
+    fake.checkRefused.add('a');
+    fake.rlsRefused.add('b');
+    final outcome = await api.saveRunsBatch([_run('a'), _run('b')]);
+    expect(outcome.retryable, {'a', 'b'});
+    expect(outcome.refused,
+        {'a': '23514 runs_distance_m_check', 'b': '42501'});
+  });
+
+  test('a hundred refused rows cost a bounded number of requests', () async {
+    final ids = [for (var i = 0; i < 100; i++) 'bad-$i'];
+    fake.checkRefused.addAll(ids);
+
+    final outcome = await api.saveRunsBatch([for (final id in ids) _run(id)]);
+
+    expect(fake.runWrites.length, 1 + kMaxRefusalProbes);
+    expect(outcome.retryable, ids.toSet(), reason: 'no run is dropped');
+    expect(outcome.refused.length, greaterThan(20));
+    expect(outcome.refused.length, lessThan(100));
+  });
+
+  test('a few refused rows are all found, and everything else lands',
+      () async {
+    final bad = {'r-3', 'r-41', 'r-77'};
+    fake.checkRefused.addAll(bad);
+    final outcome =
+        await api.saveRunsBatch([for (var i = 0; i < 100; i++) _run('r-$i')]);
+    expect(outcome.refused.keys.toSet(), bad);
+    expect(outcome.retryable, bad);
+    expect(fake.landed, hasLength(97));
+  });
+
+  test('a refused run does not send the same track again, and a changed one '
+      'does', () async {
+    fake.checkRefused.add('bad');
+    Run withTrack(double lat) => Run(
+          id: 'bad',
+          startedAt: DateTime.utc(2026, 12, 1, 7),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          track: [Waypoint(lat: lat, lng: 20)],
+          source: RunSource.app,
+        );
+
+    await api.saveRunsBatch([withTrack(10)]);
+    await api.saveRunsBatch([withTrack(10)]);
+    expect(fake.trackUploads, 1);
+    await api.saveRunsBatch([withTrack(11)]);
+    expect(fake.trackUploads, 2);
+
+    fake.checkRefused.clear();
+    await api.saveRunsBatch([withTrack(11)]);
+    expect(fake.trackUploads, 2);
+    expect(fake.landed.single['track_url'], 'user-1/bad.json.gz');
+    // Landed: the next push of the run stores its track as before.
+    await api.saveRunsBatch([withTrack(11)]);
+    expect(fake.trackUploads, 3);
   });
 
   test('a server outage is thrown once and never retried row by row',

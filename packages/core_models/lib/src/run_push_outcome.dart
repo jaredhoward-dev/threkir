@@ -32,9 +32,16 @@ class RunPushOutcome {
   /// Runs whose push can never succeed as they stand, mapped to why.
   final Map<String, RunPushBlockReason> blocked;
 
+  /// The members of [retryable] the server refused over the row itself (a
+  /// check, a key, its owner), mapped to what refused it. Sending the same row
+  /// again straight away gets the same answer, so a caller waits longer before
+  /// it does (`LocalRunStore.noteRefused`).
+  final Map<String, String> refused;
+
   const RunPushOutcome({
     this.retryable = const <String>{},
     this.blocked = const <String, RunPushBlockReason>{},
+    this.refused = const <String, String>{},
   });
 
   /// Every run that did NOT land, whichever way it failed. The set a caller

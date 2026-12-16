@@ -316,7 +316,9 @@ class SyncService with WidgetsBindingObserver {
         _syncing = false;
       }
     }
-    final allUnsynced = runStore.unsyncedRuns;
+    // Asking for a sync by hand tries a refused run too; a cycle waits.
+    final allUnsynced =
+        reason == 'manual' ? runStore.unsyncedRuns : runStore.pushableRuns;
     // Owner-tag filter: skip runs whose `metadata.created_by_user_id`
     // names a different user. Without this, on a shared device where
     // User A records a run, signs out, and User B signs in, User B's
@@ -393,6 +395,7 @@ class SyncService with WidgetsBindingObserver {
           if (outcome.blocked.isNotEmpty) {
             await runStore.markBlocked(outcome.blocked);
           }
+          await runStore.noteRefused(outcome.refused);
           final failed = outcome.failedIds;
           final succeeded = unsynced
               .where((r) => !failed.contains(r.id))
@@ -404,8 +407,11 @@ class SyncService with WidgetsBindingObserver {
             '${outcome.blocked.length} parked)',
           );
           // A parked run is not a failure to retry — scheduling a backoff
-          // retry for it would be the same forever-loop one layer up.
-          if (outcome.retryable.isNotEmpty) anyFailure = true;
+          // retry for it would be the same forever-loop one layer up. A
+          // refused one waits on its own clock, not the whole queue's.
+          if (outcome.retryable.any((id) => !outcome.refused.containsKey(id))) {
+            anyFailure = true;
+          }
           if (succeeded.isNotEmpty) {
             await socialService?.recomputeChallengesForRuns(
               succeeded.map((r) => r.startedAt),

@@ -121,7 +121,7 @@ Future<void> runBackgroundSyncCycle(
   } catch (e) {
     debugPrint('Background sync route edit push failed: $e');
   }
-  final allUnsynced = store.unsyncedRuns;
+  final allUnsynced = store.pushableRuns;
   final unsyncedForOwner = filterRunsForCurrentUser(allUnsynced, api.userId);
   final skippedForeignOwner = allUnsynced.length - unsyncedForOwner.length;
   if (skippedForeignOwner > 0) {
@@ -144,6 +144,7 @@ Future<void> runBackgroundSyncCycle(
       // which is the right default, but a blocked one re-sends bytes the bucket
       // has already refused (decisions § 1070).
       if (outcome.blocked.isNotEmpty) await store.markBlocked(outcome.blocked);
+      await store.noteRefused(outcome.refused);
       final failed = outcome.failedIds;
       await store.markManySynced(
         unsynced.where((r) => !failed.contains(r.id)),
