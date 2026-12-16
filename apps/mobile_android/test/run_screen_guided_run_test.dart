@@ -536,7 +536,7 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.pause));
       await tester.pump();
-      expect(find.byIcon(Icons.play_arrow), findsOneWidget,
+      expect(find.byIcon(Icons.play_arrow).hitTestable(), findsOneWidget,
           reason: 'the control must now offer Resume');
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(seconds: 1));
@@ -546,7 +546,7 @@ void main() {
           reason: 'a paused run holds its place in the script');
 
       // Resume, and the run is still the one that was armed.
-      await tester.tap(find.byIcon(Icons.play_arrow));
+      await tester.tap(find.byIcon(Icons.play_arrow).hitTestable());
       await tester.pump();
       for (var i = 0; i < 3; i++) {
         await tester.pump(const Duration(seconds: 1));

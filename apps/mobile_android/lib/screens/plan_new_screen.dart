@@ -2218,7 +2218,7 @@ class _PlanNewScreenState extends State<PlanNewScreen> {
         helperText: helperText,
         helperMaxLines: 3,
         errorText: _outOfRange(controller, min, max)
-            ? AppLocalizations.of(context).prefsValueOutOfRange(min, max)
+            ? AppLocalizations.of(context).prefsValueOutOfRange('$min', '$max')
             : null,
         errorMaxLines: 3,
       ),

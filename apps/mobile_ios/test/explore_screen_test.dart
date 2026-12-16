@@ -9,7 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:ui_kit/ui_kit.dart' show ReaderPlaceDot;
+import 'package:ui_kit/ui_kit.dart' show PageHeader, ReaderPlaceDot;
 
 import '../lib/fitness_surface_requests.dart';
 import '../lib/geocoding.dart' show GeocodingFetcher;
@@ -398,12 +398,35 @@ Future<void> _raised(WidgetTester tester) async {
   }
 }
 
+/// The picked pin is on the map still showing, between the search bar and the
+/// raised sheet.
+void expectPinClear(WidgetTester tester, String id) {
+  final pin = tester.getRect(find.byKey(ValueKey('explore-pin-$id')));
+  final sheet = find.descendant(
+      of: find.byKey(const ValueKey('map-first-sheet')),
+      matching: find.byType(Material));
+  expect(pin.bottom, lessThan(tester.getRect(sheet.first).top));
+  expect(pin.top,
+      greaterThan(tester.getRect(find.byKey(const ValueKey('explore-search'))).bottom));
+}
+
 void main() {
   setUpAll(() async {
     TestWidgetsFlutterBinding.ensureInitialized();
     SharedPreferences.setMockInitialValues({});
     dotenv.loadFromString(isOptional: true);
     await initializeTestSupabase();
+  });
+
+  testWidgets('pushed, the title is in the bar and the map starts under it',
+      (tester) async {
+    await _pump(tester, _Api());
+    expect(find.byType(PageHeader), findsNothing);
+    final bar = find.byType(AppBar);
+    expect(find.descendant(of: bar, matching: find.text('Explore')),
+        findsOneWidget);
+    expect(tester.getRect(find.byType(FlutterMap)).top,
+        tester.getRect(bar).bottom);
   });
 
   testWidgets('the bar names the layers that are on, the sheet counts what is '
@@ -455,7 +478,8 @@ void main() {
     expect(find.byKey(const ValueKey('explore-nothing-shown')), findsNothing);
   });
 
-  testWidgets('a tapped route pin is a card with Run this route and Details, '
+  testWidgets('a tapped route pin is a card with Run this route, its name '
+      'the way to its page, '
       'and Close returns to the peek', (tester) async {
     final api = _Api(pins: [_pin('a', 'Alpha')]);
     await _pump(tester, api, layers: const [MapLayerId.routes]);
@@ -465,14 +489,35 @@ void main() {
     await _settle(tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
     await _raised(tester);
     expect(find.byKey(const ValueKey('explore-card-run')), findsOneWidget);
-    expect(find.byKey(const ValueKey('explore-card-details')), findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-open')), findsOneWidget);
     expect(find.byKey(const ValueKey('explore-card-save')), findsOneWidget);
     expect(_count(1), findsNothing, reason: 'the card replaces the peek');
+    expectPinClear(tester, 'a');
 
     await tester.tap(find.byKey(const ValueKey('explore-card-close')));
     await tester.pump();
     expect(find.byKey(const ValueKey('explore-card-a')), findsNothing);
     expect(_count(1), findsOneWidget);
+    await _raised(tester);
+    expect(tester.getRect(_count(1)).top, greaterThan(700),
+        reason: 'the sheet goes back to its peek with the card');
+  });
+
+  testWidgets('pushed on its own, Back closes an open card, then leaves',
+      (tester) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await _pump(tester, api, layers: const [MapLayerId.routes]);
+    await _settle(tester, _count(1), 'a route in view');
+    await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+    await _settle(tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+    final route = ModalRoute.of(tester.element(find.byType(ExploreScreen)))!;
+    expect(route.popDisposition, RoutePopDisposition.doNotPop);
+
+    await tester.binding.handlePopRoute();
+    await tester.pump();
+    expect(find.byKey(const ValueKey('explore-card-a')), findsNothing);
+    expect(find.byType(ExploreScreen), findsOneWidget);
+    expect(route.popDisposition, isNot(RoutePopDisposition.doNotPop));
   });
 
   testWidgets("a route card's Run this route, on the shell's Routes tab, lands "
@@ -576,6 +621,7 @@ void main() {
     await _pump(tester, api, layers: const [MapLayerId.routes]);
     await _settle(tester, find.byKey(const ValueKey('explore-load-failed')),
         'the failed note');
+    expect(_count(0), findsNothing, reason: 'nothing was counted');
     await _raised(tester);
     final reads = api.routeReads;
     await tester.ensureVisible(find.byKey(const ValueKey('explore-retry')));
@@ -594,9 +640,31 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('explore-locate')));
     await _settle(tester, find.byKey(const ValueKey('explore-locate-note')),
         'the location note');
-    expect(find.byKey(const ValueKey('explore-locate-settings')), findsOneWidget);
+    await _raised(tester);
+    expect(
+        find.byKey(const ValueKey('explore-locate-settings')).hitTestable(),
+        findsOneWidget,
+        reason: 'the sheet rises to show why Locate did nothing');
     expect(find.byType(SnackBar), findsNothing);
     expect(_count(1), findsOneWidget, reason: 'the list stays under the note');
+  });
+
+  testWidgets('a refused location shows above an open card too',
+      (tester) async {
+    final api = _Api(pins: [_pin('a', 'Alpha')]);
+    await _pump(tester, api,
+        layers: const [MapLayerId.routes],
+        locateFn: () async => throw const LocationPermanentlyDeniedException());
+    await _settle(tester, _count(1), 'a route in view');
+    await tester.tap(find.byKey(const ValueKey('explore-pin-a')));
+    await _settle(tester, find.byKey(const ValueKey('explore-card-a')), 'the card');
+    await _raised(tester);
+    await tester.tap(find.byKey(const ValueKey('explore-locate')));
+    await tester.pump();
+    await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-locate-note')).hitTestable(),
+        findsOneWidget);
+    expect(find.byKey(const ValueKey('explore-card-a')), findsOneWidget);
   });
 
   testWidgets('the locate button goes to the reader at a nearby zoom, never '
@@ -859,8 +927,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('explore-card-zoom')));
     await tester.pump();
     expect(map.camera.zoom, 13);
-    expect(map.camera.center.latitude, closeTo(20, 1e-6));
     expect(map.camera.center.longitude, closeTo(5, 1e-6));
+    expectPinClear(tester, 'r1');
 
     await tester.tap(find.byKey(const ValueKey('explore-card-open-race')));
     await tester.pump();
@@ -882,7 +950,10 @@ void main() {
         'the failed note');
     expect(find.byKey(const ValueKey('explore-pin-a')), findsOneWidget,
         reason: 'a failed races read leaves the other layers drawing');
+    expect(_count(1), findsOneWidget);
     await _raised(tester);
+    expect(find.byKey(const ValueKey('explore-row-a')), findsOneWidget,
+        reason: 'and listed under the note');
     final reads = api.raceReads;
     final routeReads = api.routeReads;
     await tester.ensureVisible(find.byKey(const ValueKey('explore-retry')));
@@ -1081,7 +1152,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: 'no overflow stripe');
       expect(
           tester.getSize(find.byKey(const ValueKey('map-browse-query'))).width,
-          greaterThanOrEqualTo(72));
+          greaterThanOrEqualTo(68));
       final menu = find.byKey(const ValueKey('routes-view-menu'));
       expect(tester.widget<PopupMenuButton<RoutesShow>>(menu).tooltip,
           'Explore routes, change view');

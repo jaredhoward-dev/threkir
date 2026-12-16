@@ -285,7 +285,16 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
           onPressed: _busy ? null : _create,
         ),
       ],
-      body: AsyncView<List<GearRotationWithMembers>>(
+      body: NestedScrollView(
+        headerSliverBuilder: (_, _) => [
+          SliverToBoxAdapter(
+            child: PageHeader(
+              title: l10n.gearRotationsTitle,
+              subtitle: l10n.gearRotationsHint,
+            ),
+          ),
+        ],
+        body: AsyncView<List<GearRotationWithMembers>>(
         loading: _loading,
         error: _loadError,
         data: _rotations,
@@ -307,15 +316,10 @@ class _GearRotationsScreenState extends State<GearRotationsScreen> {
           physics: const AlwaysScrollableScrollPhysics(),
           padding: const EdgeInsets.all(16),
           children: [
-            PageHeader(
-              title: l10n.gearRotationsTitle,
-              subtitle: l10n.gearRotationsHint,
-              padding: const EdgeInsets.only(bottom: 16),
-            ),
             for (final r in rotations) _rotationTile(r, theme, l10n),
           ],
         ),
-      ),
+      )),
     );
   }
 

@@ -67,6 +67,8 @@ void main() {
           step: _step(repsMin: 8, repsMax: 12, weightKg: 80),
           total: 6,
           currentIndex: 2,
+          setNumber: 1,
+          setCount: 4,
           restRemainingS: 0,
           entered: false,
           targetHit: false,
@@ -74,9 +76,9 @@ void main() {
           abandoned: false,
         ),
       );
-      // Exercise name + the "exercise · set n of total" counter line.
+      // Exercise name, then its own set count apart from the session's.
       expect(find.text('Back Squat'), findsOneWidget);
-      expect(find.text('Back Squat · set 3 of 6'), findsOneWidget);
+      expect(find.text('Set 1 of 4 · 3 of 6 in session'), findsOneWidget);
       // Target: rep range × weight.
       expect(find.textContaining('8–12'), findsOneWidget);
       expect(find.textContaining('80.0 kg'), findsOneWidget);
@@ -94,6 +96,8 @@ void main() {
           step: _step(),
           total: 4,
           currentIndex: 1,
+          setNumber: 1,
+          setCount: 4,
           restRemainingS: 45,
           entered: false,
           targetHit: false,
@@ -112,6 +116,8 @@ void main() {
           step: _step(),
           total: 3,
           currentIndex: 0,
+          setNumber: 1,
+          setCount: 4,
           restRemainingS: 0,
           entered: true,
           targetHit: true,
@@ -134,6 +140,8 @@ void main() {
           step: _step(),
           total: 3,
           currentIndex: 0,
+          setNumber: 1,
+          setCount: 4,
           restRemainingS: 0,
           entered: false,
           targetHit: false,
@@ -158,6 +166,8 @@ void main() {
           step: null,
           total: 6,
           currentIndex: 6,
+          setNumber: 1,
+          setCount: 4,
           restRemainingS: 0,
           entered: false,
           targetHit: false,
@@ -175,6 +185,8 @@ void main() {
           step: null,
           total: 6,
           currentIndex: 2,
+          setNumber: 1,
+          setCount: 4,
           restRemainingS: 0,
           entered: false,
           targetHit: false,

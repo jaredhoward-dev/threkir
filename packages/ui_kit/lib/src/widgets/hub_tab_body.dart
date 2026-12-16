@@ -1,11 +1,12 @@
 import 'package:flutter/foundation.dart' show clampDouble;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderProxyBox, ScrollDirection;
+import 'package:flutter/rendering.dart' show ScrollDirection;
 
 import '../motion.dart';
 import 'app_menu.dart';
 import 'filter_bar.dart';
 import 'pushed_page.dart';
+import 'report_size.dart';
 import 'toolbar_actions.dart';
 
 /// A page's one primary action, as a value its page template places: the
@@ -401,7 +402,9 @@ class HubTabBody extends StatefulWidget {
   /// For content that does not scroll the page (a map): while this body
   /// shows, the hub collapses its large title into the compact bar, which a
   /// map could never scroll away. At a large text size the title kept a
-  /// sixth of a small phone from the map (decisions § 2610).
+  /// sixth of a small phone from the map (decisions § 2610). Mounted on its
+  /// own, the body has no heading either: the app bar says [title] from the
+  /// start (decisions § 2997).
   final bool collapsesHubTitle;
 
   @override
@@ -888,7 +891,7 @@ class _HubTabBodyState extends State<HubTabBody>
             top: 0,
             left: 0,
             right: 0,
-            child: _ReportSize(
+            child: ReportSize(
               onSize: _onOverlaySize,
               child: ColoredBox(
                 color: Theme.of(context).scaffoldBackgroundColor,
@@ -988,65 +991,45 @@ class _HubTabBodyState extends State<HubTabBody>
                   actions: selection.actions,
                 )
               : AppBar(
-                  title: PageBarTitle(widget.title),
+                  title: widget.collapsesHubTitle
+                      ? MapBarTitle(widget.title)
+                      : PageBarTitle(widget.title),
                   actions: [
                     if (_hubMenu.isNotEmpty)
                       _menuButton(context, () => widget.menu),
                   ],
                 ),
-          body: PageBody(
-            child: NestedScrollView(
-              headerSliverBuilder: (context, _) => [
-                SliverToBoxAdapter(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      PageHeader(title: widget.title),
-                      if (selection == null) ?_controlRow(),
-                      ?widget.banner,
-                    ],
+          // A map never scrolls a heading away, so its name is the bar's
+          // title and the map starts right under the bar (map-page rule 2).
+          body: widget.collapsesHubTitle
+              ? _overlaid(selection == null ? _controlRow() : null)
+              // In a hub the shell keeps the sides clear of a landscape nav bar
+              // or cutout; pushed on its own the page does it itself.
+              : SafeArea(
+                  top: false,
+                  bottom: false,
+                  child: PageBody(
+                    child: NestedScrollView(
+                      headerSliverBuilder: (context, _) => [
+                        SliverToBoxAdapter(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              PageHeader(title: widget.title),
+                              if (selection == null) ?_controlRow(),
+                              ?widget.banner,
+                            ],
+                          ),
+                        ),
+                      ],
+                      body: _content(),
+                    ),
                   ),
                 ),
-              ],
-              body: _content(),
-            ),
-          ),
           floatingActionButton:
               selection == null ? widget.primary?.toFab() : null,
         ),
       ),
     );
-  }
-}
-
-/// Reports its child's size after each layout that changes it.
-class _ReportSize extends SingleChildRenderObjectWidget {
-  const _ReportSize({required this.onSize, required super.child});
-
-  final ValueChanged<Size> onSize;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderReportSize(onSize);
-
-  @override
-  void updateRenderObject(
-          BuildContext context, _RenderReportSize renderObject) =>
-      renderObject.onSize = onSize;
-}
-
-class _RenderReportSize extends RenderProxyBox {
-  _RenderReportSize(this.onSize);
-
-  ValueChanged<Size> onSize;
-  Size? _last;
-
-  @override
-  void performLayout() {
-    super.performLayout();
-    if (size == _last) return;
-    _last = size;
-    final report = size;
-    WidgetsBinding.instance.addPostFrameCallback((_) => onSize(report));
   }
 }

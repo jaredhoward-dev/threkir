@@ -3,6 +3,7 @@
 // sheet that peeks the count and opens to the list, a picked course's card
 // whose Run this course loads it into the recorder, and a menu with Show
 // course markers and Open in Explore. A failed read leaves the map as it was.
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -12,6 +13,7 @@ import 'package:core_models/core_models.dart' as cm show Route;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_map/flutter_map.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:supabase_flutter/supabase_flutter.dart' show SupabaseClient;
@@ -385,17 +387,74 @@ void main() {
     expect(explored, ['explore']);
   });
 
+  testWidgets('the courses landing keep the map, the sheet and the controls '
+      'where they are, and glide the map out to the nearest', (tester) async {
+    final read = Completer<List<ParkCourseListing>>();
+    await pump(tester, source(near: (_, _) => read.future));
+    final map = find.byType(FlutterMap);
+    final opened = tester.state(map);
+    final controller = tester.widget<FlutterMap>(map).mapController!;
+    final stack = find.byKey(const ValueKey('live-run-map-control-stack'));
+    final at = tester.getRect(stack);
+    expect(find.text('Loading park courses…'), findsOneWidget);
+    expect(controller.camera.zoom, 19);
+
+    read.complete(_listings);
+    await tester.pump();
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final midway = controller.camera.zoom;
+    await settle(tester);
+    expect(find.text('2 courses near you'), findsOneWidget);
+    expect(tester.state(map), same(opened), reason: 'one map throughout');
+    expect(tester.getRect(stack), at);
+    final rested = controller.camera.zoom;
+    expect(rested, lessThan(19));
+    expect(midway, inExclusiveRange(rested, 19), reason: 'a glide, not a cut');
+  });
+
+  testWidgets('a picked course is framed above the raised sheet, and closing '
+      'its card lowers the sheet again', (tester) async {
+    await pump(tester, source());
+    final count = find.byKey(const ValueKey('glance-courses-count'));
+    final peek = tester.getRect(count).top;
+    await tester.tap(find.byKey(const ValueKey('glance-course-pin-near')));
+    await settle(tester);
+    final card = tester.getRect(
+      find.byKey(const ValueKey('glance-course-card-near')),
+    );
+    expect(
+      tester
+          .getRect(find.byKey(const ValueKey('glance-course-pin-near')))
+          .bottom,
+      lessThan(card.top),
+    );
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+    expect(find.byType(RunGlanceMapScreen), findsOneWidget);
+    expect(tester.getRect(count).top, closeTo(peek, 1));
+  });
+
   testWidgets('a failed read leaves the map, the runner and its controls as '
-      'they were, with no sheet', (tester) async {
+      'they were, and the sheet offers Retry', (tester) async {
+    var reads = 0;
     await pump(
       tester,
-      source(near: (_, _) async => throw StateError('offline')),
+      source(
+        near: (_, _) async {
+          if (reads++ == 0) throw StateError('offline');
+          return _listings;
+        },
+      ),
     );
     expect(find.byKey(const ValueKey('run-glance-full-map')), findsOneWidget);
     expect(find.byKey(const ValueKey('live-run-map-recentre')), findsOneWidget);
-    expect(find.byKey(const ValueKey('map-first-sheet')), findsNothing);
+    expect(find.text("Couldn't load park courses."), findsOneWidget);
     expect(find.byKey(const ValueKey('glance-course-pins')), findsNothing);
     expect(tester.takeException(), isNull);
+    await tester.tap(find.byKey(const ValueKey('glance-courses-retry')));
+    await settle(tester);
+    expect(find.text('2 courses near you'), findsOneWidget);
   });
 
   testWidgets('with no course source the map is as it was, with no menu', (

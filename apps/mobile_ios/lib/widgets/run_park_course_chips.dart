@@ -1,5 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show AppInsets;
 
 import '../backend_timeout.dart';
 import '../l10n/date_format.dart';
@@ -118,7 +119,7 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
     if (_failed) {
       return Padding(
         key: const Key('run-park-courses-error'),
-        padding: const EdgeInsets.fromLTRB(20, 8, 12, 0),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, 12, 0),
         child: Row(
           children: [
             Expanded(

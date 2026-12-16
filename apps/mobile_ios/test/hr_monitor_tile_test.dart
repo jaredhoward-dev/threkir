@@ -88,7 +88,7 @@ void main() {
 
     await tester.tap(find.descendant(
       of: find.byType(AlertDialog),
-      matching: find.widgetWithText(FilledButton, 'Forget'),
+      matching: find.widgetWithText(TextButton, 'Forget'),
     ));
     await tester.pumpAndSettle();
 

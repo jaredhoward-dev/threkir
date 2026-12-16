@@ -112,6 +112,31 @@ void main() {
     expect(tester.widget<TextField>(_field(1)).controller!.text, '0');
   });
 
+  testWidgets('both fields have room for their digits, and 60 seconds or more '
+      'is refused beside the field', (tester) async {
+    tester.view.physicalSize = const Size(360, 780);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final prefs = await _setUp({'use_miles': false});
+    await _pump(tester, prefs);
+    await _openTargetPace(tester);
+    for (final i in [0, 1]) {
+      final text = find.descendant(
+          of: _field(i), matching: find.byType(EditableText));
+      expect(tester.getSize(text).width, greaterThanOrEqualTo(36));
+    }
+    expect(
+        find.descendant(
+            of: find.byType(AlertDialog), matching: find.text('/km')),
+        findsOneWidget);
+
+    await _enter(tester, 5, 75);
+    expect(find.text('Seconds must be between 0 and 59'), findsOneWidget);
+    expect(prefs.targetPaceSecPerKm, 0);
+    await _enter(tester, 5, 45);
+    expect(prefs.targetPaceSecPerKm, 345);
+  });
+
   testWidgets('Clear turns the target off in either unit', (tester) async {
     final prefs = await _setUp({
       'use_miles': true,

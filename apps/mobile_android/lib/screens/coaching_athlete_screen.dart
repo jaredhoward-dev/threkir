@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart'
         ListCard,
         ListSkeleton,
         PageHeader,
+        PageState,
         ProgressBar,
         PushedPage,
         StatusPill,
@@ -253,12 +254,12 @@ class _CoachingAthleteScreenState extends State<CoachingAthleteScreen> {
     return PushedPage(
       title: widget.displayName ?? l10n.coachingAthleteAthleteFallback,
       body: _loading
-          ? ListSkeleton(
+          ? PageState(title: widget.displayName ?? l10n.coachingAthleteAthleteFallback, child: ListSkeleton(
               label: l10n.commonLoading,
               rows: 3,
               rowHeight: 120,
               hasLeading: false,
-            )
+            ))
           : RefreshIndicator(
               onRefresh: _load,
               child: ListView(

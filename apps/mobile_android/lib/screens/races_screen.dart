@@ -5,11 +5,17 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import '../l10n/date_format.dart' show formatIsoDay;
 import '../l10n/gen/app_localizations.dart';
+import '../l10n/locale_support.dart' show activeLocaleTag;
 import '../crash_context.dart';
 import '../fab_clearance.dart';
 import '../preferences.dart'
-    show compactDistanceForPref, formatDistanceForPref;
+    show
+        UnitFormat,
+        activeDistanceUnit,
+        compactDistanceForPref,
+        formatDistanceForPref;
 import '../race_plan_preset.dart';
 import '../race_provider_labels.dart';
 import '../provenance.dart';
@@ -21,6 +27,7 @@ import '../route_surface_label.dart';
 import 'park_courses_screen.dart' show courseShapeLabel;
 import '../training.dart' show toIsoDate;
 import '../training_service.dart';
+import '../typed_decimal.dart';
 import '../widgets/error_state.dart';
 import '../widgets/help_button.dart';
 import '../widgets/provenance_badge.dart';
@@ -436,7 +443,8 @@ class _RacesScreenState extends State<RacesScreen> {
                 AppInsets.pageTop, AppInsets.gutter, AppSpace.xs),
             child: Semantics(
               header: true,
-              child: Text(l.racesSectionUpcoming,
+              child: Text(
+                  _recent ? l.racesWhenRecent : l.racesSectionUpcoming,
                   style: theme.textTheme.titleMedium),
             ),
           ),
@@ -666,7 +674,7 @@ class _RaceCard extends StatelessWidget {
       isVerified: race.isVerified,
     );
     final meta = <String>[
-      _formatRaceDate(race.raceDate),
+      formatIsoDay(race.raceDate, activeLocaleTag),
       if (race.distanceM != null)
         formatDistanceForPref(race.distanceM!.toDouble()),
       if (race.locationLabel != null) race.locationLabel!,
@@ -742,12 +750,6 @@ class _RaceCard extends StatelessWidget {
   }
 }
 
-String _formatRaceDate(String iso) {
-  // YYYY-MM-DD only — display the date part verbatim (locale-agnostic so the
-  // calendar day never shifts across zones; mirrors the web card's formatDate).
-  return iso.length >= 10 ? iso.substring(0, 10) : iso;
-}
-
 /// Manual-listing submit form (modal). Resolves true when a listing was saved.
 Future<bool?> showRaceListingForm(BuildContext context, RaceService service) {
   return showDialog<bool>(
@@ -771,6 +773,7 @@ class _RaceListingFormState extends State<_RaceListingForm> {
   final _location = TextEditingController();
   final _entryUrl = TextEditingController();
   final _resultsUrl = TextEditingController();
+  String? _dateIso;
   bool _saving = false;
 
   @override
@@ -785,7 +788,21 @@ class _RaceListingFormState extends State<_RaceListingForm> {
   }
 
   bool get _canSave =>
-      _name.text.trim().isNotEmpty && _date.text.trim().isNotEmpty && !_saving;
+      _name.text.trim().isNotEmpty &&
+      _dateIso != null &&
+      !_distanceInvalid &&
+      !_saving;
+
+  /// The typed distance in metres, or null when the field is empty.
+  double? get _distanceM {
+    final v = parseTypedDecimal(_distance.text);
+    return v == null || v <= 0
+        ? null
+        : UnitFormat.distanceToMetres(v, activeDistanceUnit);
+  }
+
+  bool get _distanceInvalid =>
+      _distance.text.trim().isNotEmpty && _distanceM == null;
 
   Future<void> _pickDate() async {
     final now = DateTime.now();
@@ -797,8 +814,10 @@ class _RaceListingFormState extends State<_RaceListingForm> {
     );
     if (!mounted) return;
     if (picked != null) {
-      setState(() => _date.text =
-          '${picked.year.toString().padLeft(4, '0')}-${picked.month.toString().padLeft(2, '0')}-${picked.day.toString().padLeft(2, '0')}');
+      setState(() {
+        _dateIso = toIsoDate(picked);
+        _date.text = formatIsoDay(toIsoDate(picked), activeLocaleTag);
+      });
     }
   }
 
@@ -809,8 +828,8 @@ class _RaceListingFormState extends State<_RaceListingForm> {
     try {
       await widget.service.submitRaceListing(
         name: _name.text,
-        raceDate: _date.text,
-        distanceM: int.tryParse(_distance.text.trim()),
+        raceDate: _dateIso!,
+        distanceM: _distanceM?.round(),
         locationLabel: _location.text,
         entryUrl: _entryUrl.text,
         resultsUrl: _resultsUrl.text,
@@ -850,8 +869,14 @@ class _RaceListingFormState extends State<_RaceListingForm> {
               ),
               TextField(
                 controller: _distance,
-                keyboardType: TextInputType.number,
-                decoration: InputDecoration(labelText: l.racesFieldDistance),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
+                inputFormatters: typedDecimalInputFormatters,
+                decoration: InputDecoration(
+                  labelText: l.racesFieldDistance,
+                  suffixText: UnitFormat.distanceLabel(activeDistanceUnit),
+                ),
+                onChanged: (_) => setState(() {}),
               ),
               TextField(
                 controller: _location,

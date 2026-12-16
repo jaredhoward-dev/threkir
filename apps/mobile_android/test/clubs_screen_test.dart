@@ -313,11 +313,12 @@ void main() {
         (tester) async {
       await _pump(
         tester,
-        _FakeSocial(mine: [_club(viewerRole: 'admin')]),
+        _FakeSocial(mine: [_club(viewerRole: 'race_director')]),
       );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
-      expect(find.text('admin'), findsOneWidget);
+      expect(find.text('Race director'), findsOneWidget);
+      expect(find.text('race_director'), findsNothing);
     });
   });
 

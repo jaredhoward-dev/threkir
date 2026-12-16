@@ -4,6 +4,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../gym_prs.dart' show namesAnExercise, normaliseExerciseName;
 import '../l10n/gen/app_localizations.dart';
+import 'entry_field_grid.dart';
 import '../metrics.dart';
 import '../local_routine_store.dart';
 import '../preferences.dart';
@@ -524,90 +525,91 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
 
   Widget _setRow(_EditExercise ex, _EditSet s, int si, bool isRep,
       ThemeData theme, AppLocalizations l10n) {
-    // Type, the targets, rest, RPE and remove need about 440 dp side by
-    // side; on a phone rest and RPE take a second line so the targets keep
-    // a usable width and nothing runs off the edge (issue #1374 TO-7).
-    final targets = <Widget>[
-      SizedBox(
-        width: 96,
-        child: DropdownButtonFormField<String>(
-          initialValue: s.setType,
-          isDense: true,
-          isExpanded: true,
-          decoration: const InputDecoration(
-            isDense: true,
-            contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-          ),
-          items: [
-            for (final t in _setTypes)
-              DropdownMenuItem(
-                value: t,
-                child: Text(_setTypeLabel(t, l10n),
-                    overflow: TextOverflow.ellipsis),
-              ),
-          ],
-          onChanged: (v) => setState(() => s.setType = v ?? s.setType),
-        ),
-      ),
-      const SizedBox(width: 6),
-      if (isRep) ...[
-        Expanded(
-          child: _numField(s.reps, l10n.gymRoutineTargetReps, false),
-        ),
-        const SizedBox(width: 4),
-        Expanded(
-          child: _numField(s.repsMax, l10n.gymRoutineTargetRepsMax, false),
-        ),
-      ] else if (ex.modality == 'time')
-        Expanded(
-          child: _numField(s.duration, l10n.gymRoutineTargetDuration, false),
-        )
-      else
-        Expanded(
-          child: _numField(s.distance, l10n.gymRoutineTargetDistance, true),
-        ),
-      if (ex.modality == 'weight_reps') ...[
-        const SizedBox(width: 4),
-        Expanded(
-          child: _numField(
-              s.weight, WeightFormat.label(activeWeightUnit), true),
-        ),
-      ],
-    ];
-    final extras = <Widget>[
-      const SizedBox(width: 4),
-      SizedBox(
-        width: 60,
-        child: _numField(s.rest, l10n.gymRoutineRestLabel, false),
-      ),
-      const SizedBox(width: 4),
-      SizedBox(
-        width: 56,
-        child: _numField(s.rpe, metricText(l10n, Metric.rpe), true),
-      ),
-    ];
-    final remove = IconButton(
-      tooltip: l10n.gymEditorRemoveSet,
-      icon: const Icon(Icons.close, size: 18),
-      color: theme.colorScheme.outline,
-      constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-      onPressed: () => _removeSet(ex, si),
-    );
+    // The set's type and its remove button on one line, its numbers in a
+    // grid under them, so no name is cut on a phone (issue #1374 TO-7).
     return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          if (constraints.maxWidth >= 440) {
-            return Row(children: [...targets, ...extras, remove]);
-          }
-          return Column(
+      padding: const EdgeInsets.only(bottom: 12),
+      child: Column(
+        children: [
+          Row(
             children: [
-              Row(children: [...targets, remove]),
-              const SizedBox(height: 4),
-              Row(children: [...extras.skip(1)]),
+              Expanded(
+                child: DropdownButtonFormField<String>(
+                  initialValue: s.setType,
+                  isDense: true,
+                  isExpanded: true,
+                  decoration: InputDecoration(
+                    isDense: true,
+                    labelText: l10n.gymRoutineSetType,
+                    contentPadding: const EdgeInsets.symmetric(
+                        horizontal: 12, vertical: 10),
+                  ),
+                  items: [
+                    for (final t in _setTypes)
+                      DropdownMenuItem(
+                        value: t,
+                        child: Text(_setTypeLabel(t, l10n),
+                            overflow: TextOverflow.ellipsis),
+                      ),
+                  ],
+                  onChanged: (v) => setState(() => s.setType = v ?? s.setType),
+                ),
+              ),
+              IconButton(
+                tooltip: l10n.gymEditorRemoveSet,
+                icon: const Icon(Icons.close, size: 18),
+                color: theme.colorScheme.outline,
+                constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
+                onPressed: () => _removeSet(ex, si),
+              ),
             ],
-          );
-        },
+          ),
+          const SizedBox(height: 12),
+          EntryFieldGrid(
+            onChanged: _clearError,
+            fields: [
+              if (isRep) ...[
+                (
+                  controller: s.reps,
+                  label: l10n.gymRoutineTargetReps,
+                  decimal: false,
+                ),
+                (
+                  controller: s.repsMax,
+                  label: l10n.gymRoutineTargetRepsMax,
+                  decimal: false,
+                ),
+              ] else if (ex.modality == 'time')
+                (
+                  controller: s.duration,
+                  label: l10n.gymRoutineTargetDuration,
+                  decimal: false,
+                )
+              else
+                (
+                  controller: s.distance,
+                  label: l10n.gymRoutineTargetDistance,
+                  decimal: true,
+                ),
+              if (ex.modality == 'weight_reps')
+                (
+                  controller: s.weight,
+                  label: WeightFormat.label(activeWeightUnit),
+                  decimal: true,
+                ),
+              (
+                controller: s.rest,
+                label: l10n.gymRoutineRestLabel,
+                decimal: false,
+              ),
+              (
+                controller: s.rpe,
+                label: metricText(l10n, Metric.rpe),
+                decimal: true,
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
@@ -740,6 +742,10 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
     );
   }
 
+  void _clearError() {
+    if (_error != null) setState(() => _error = null);
+  }
+
   Widget _numField(
       TextEditingController controller, String hint, bool decimal) {
     return TextField(
@@ -750,11 +756,9 @@ class _RoutineBuilderSheetState extends State<RoutineBuilderSheet> {
         isDense: true,
         contentPadding:
             const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
-        hintText: hint,
+        labelText: hint,
       ),
-      onChanged: (_) {
-        if (_error != null) setState(() => _error = null);
-      },
+      onChanged: (_) => _clearError(),
     );
   }
 

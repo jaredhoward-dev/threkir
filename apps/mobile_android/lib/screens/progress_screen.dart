@@ -432,6 +432,7 @@ class _ProgressScreenState extends State<ProgressScreen> {
           runStore: widget.runStore,
           routeStore: widget.routeStore,
           preferences: widget.preferences,
+          apiClient: widget.apiClient,
           settingsSync: widget.settingsSync,
         ),
       ),
@@ -1088,17 +1089,15 @@ class _DashboardWeekLead extends StatelessWidget {
           );
 
     return ListCard(
+      key: const Key('dashboardWeekLeadOpenWeek'),
+      onTap: onOpenWeek,
+      semanticHint: l10n.periodWeeklySummary,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           ChartCardHeader(
             title: l10n.dashboardLeadTitle,
-            action: IconButton(
-              key: const Key('dashboardWeekLeadOpenWeek'),
-              tooltip: l10n.periodWeeklySummary,
-              icon: const Icon(Icons.chevron_right),
-              onPressed: onOpenWeek,
-            ),
+            action: Icon(Icons.chevron_right, color: muted),
           ),
           const SizedBox(height: 8),
           if (lead.count == 0)
@@ -1251,6 +1250,10 @@ class _TrainingLoadCard extends StatelessWidget {
               color: Colors.transparent,
               surfaceTintColor: Colors.transparent,
               shadowColor: Colors.transparent,
+              // The theme's card shape carries the hairline border, which drew
+              // a box round each row inside the card. A line above each row
+              // parts them instead, and goes with a row that hides itself.
+              shape: Border(top: BorderSide(color: theme.dividerColor)),
             ),
           ),
           child: Column(

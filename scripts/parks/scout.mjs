@@ -16,7 +16,7 @@
 //   node scripts/parks/scout.mjs --around 37.6466,-77.5762 --radius-m 1500 --name "Deep Run Park"
 // Offline, against a saved Overpass response (never committed: it is a
 // scratch copy of OSM data, and the park's snapshot.json is the reviewed one):
-//   node scripts/parks/scout.mjs --save /tmp/x.json scripts/parks/catalogue/us-va/deep-run
+//   node scripts/parks/scout.mjs --raw scripts/parks/catalogue/us-va/deep-run > /tmp/x.json
 //   node scripts/parks/scout.mjs --from /tmp/x.json --name "Deep Run Park"
 // Each pick says how far its start sits from the nearest public car park the
 // same query fetched (`nwr[amenity=parking]`, issue #1431); a response saved
@@ -28,7 +28,7 @@
 // the preference. --lot way/<id> fixes the lead-in to that one lot's trail and
 // searches laps through its junction only (planFromLot); --lot-junction <node>
 // names the junction instead of the nearest.
-// Options: --exclude-ways 1,2,3 (ways known closed, e.g. a trail the owner
+// Options: --raw (print the Overpass response and stop), --exclude-ways 1,2,3 (ways known closed, e.g. a trail the owner
 // has shut), --distances 5k,10k, --json (machine-readable picks),
 // --join-max <m> (near-miss joins; default the gate's JOIN_MAX_M, and a pick
 // needing a wider one rates Drop), --budget <steps> (the loop search's step
@@ -61,7 +61,8 @@ function parseArgs(argv) {
 	const rest = [];
 	for (let i = 0; i < argv.length; i++) {
 		const a = argv[i];
-		if (a === '--json' || a === '--no-lot') opts[a.slice(2)] = true;
+		if (a === '--json' || a === '--no-lot' || a === '--raw') opts[a.slice(2)] = true;
+		else if (a === '--save') throw new Error('--save is gone: use --raw and redirect it, e.g. --raw <park folder> > /tmp/x.json');
 		else if (a.startsWith('--')) {
 			const v = argv[++i];
 			if (v === undefined) throw new Error(`${a} needs a value`);
@@ -134,7 +135,10 @@ async function main() {
 		});
 		console.warn(`Overpass: answered by ${answer.endpoint}, OSM data as of ${answer.osmBase ?? 'unknown'}`);
 		body = answer.body;
-		if (typeof opts.save === 'string') fs.writeFileSync(opts.save, JSON.stringify(body));
+		if (opts.raw) {
+			process.stdout.write(`${JSON.stringify(body)}\n`);
+			return;
+		}
 	}
 	const { ways, nodes, lots } = parseOverpass(body);
 	const sawLots = body.elements.some((/** @type {any} */ el) => el?.tags?.amenity === 'parking');

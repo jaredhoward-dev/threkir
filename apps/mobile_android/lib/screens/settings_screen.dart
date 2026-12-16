@@ -104,18 +104,63 @@ class SettingsScreen extends StatefulWidget {
   State<SettingsScreen> createState() => _SettingsScreenState();
 }
 
+/// Rows on a page You opens, so the search finds them too: "password" is on
+/// Account, not here. Each must be a row its page draws in the state it is
+/// listed for; `you_screen_test.dart` opens the pages and checks.
+@visibleForTesting
+List<String> accountSearchRows(AppLocalizations l10n,
+        {required bool signedIn, required bool hasRunStore}) =>
+    [
+      if (signedIn) ...[
+        l10n.settingsAccountSignOut,
+        l10n.youEditProfile,
+      ] else
+        l10n.settingsAccountSignIn,
+      if (hasRunStore) ...[
+        l10n.settingsAccountImport,
+        l10n.settingsAccountAccountExport,
+        l10n.settingsAccountFullBackup,
+        l10n.settingsAccountExportCsv,
+        l10n.settingsAccountRestoreTile,
+      ],
+      if (signedIn) ...[
+        l10n.settingsAccountChangeEmail,
+        l10n.settingsAccountChangePassword,
+        l10n.settingsAccountDeleteAccount,
+      ],
+    ];
+
+/// As [accountSearchRows], for Integrations.
+@visibleForTesting
+List<String> integrationsSearchRows(AppLocalizations l10n,
+        {required bool signedIn}) =>
+    [
+      if (signedIn) ...[
+        l10n.parkrunBarcodeTitle,
+        l10n.planCalendarFeedTitle,
+      ],
+      l10n.integrationsHrTitle,
+      l10n.integrationsTreadmillTitle,
+      l10n.watchLiveTitle,
+    ];
+
 /// One searchable destination: its stable id, what it is called, where it
-/// lives (null for a row on this list) and how to open it.
+/// lives (null for a row on this list), the line under it, which the search
+/// matches too, and how to open it.
 typedef _Entry = ({
   String id,
   String title,
   String? where,
+  String? summary,
   VoidCallback? open,
 });
 
 class _SettingsScreenState extends State<SettingsScreen> {
   late final SocialService _social = widget.social ?? SocialService();
   final TextEditingController _search = TextEditingController();
+
+  // What the rows' own pages hold, gathered as the rows are built.
+  final List<_Entry> _inside = [];
 
   // Your shares is offered only while the share_attribution gate is open
   // (decisions § 2268).
@@ -190,6 +235,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
   List<(String, List<(ListRow, _Entry)>)> _groups(AppLocalizations l10n) {
     final api = widget.apiClient;
     final signedIn = api?.userId != null;
+    _inside.clear();
     (ListRow, _Entry) row({
       required String id,
       Key? key,
@@ -197,8 +243,12 @@ class _SettingsScreenState extends State<SettingsScreen> {
       required String title,
       required String subtitle,
       required VoidCallback? onTap,
-    }) =>
-        (
+      List<String> inside = const [],
+    }) {
+      for (final (i, t) in inside.indexed) {
+        _inside.add((id: '$id-$i', title: t, where: title, summary: null, open: onTap));
+      }
+      return (
           ListRow.nav(
             key: key,
             icon: icon,
@@ -206,8 +256,9 @@ class _SettingsScreenState extends State<SettingsScreen> {
             subtitle: subtitle,
             onTap: onTap,
           ),
-          (id: id, title: title, where: null, open: onTap),
+          (id: id, title: title, where: null, summary: subtitle, open: onTap),
         );
+    }
     final gearStore = widget.gearStore;
     return [
       (
@@ -218,6 +269,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.person_outline,
             title: l10n.settingsAccountTitle,
             subtitle: l10n.settingsTabAccountSubtitle,
+            inside: accountSearchRows(l10n,
+                signedIn: signedIn, hasRunStore: widget.runStore != null),
             onTap: () => _open(
                 ScreenName.settingsAccount,
                 (_) => SettingsAccountScreen(
@@ -294,6 +347,7 @@ class _SettingsScreenState extends State<SettingsScreen> {
             icon: Icons.link,
             title: l10n.integrationsTitle,
             subtitle: l10n.settingsTabIntegrationsSubtitle,
+            inside: integrationsSearchRows(l10n, signedIn: signedIn),
             onTap: () => _open(
                 ScreenName.settingsIntegrations,
                 (_) => SettingsIntegrationsScreen(
@@ -389,33 +443,63 @@ class _SettingsScreenState extends State<SettingsScreen> {
     ];
   }
 
+  /// False for a Preferences row its page leaves out as things stand, so a
+  /// result never opens a page without the row it named.
+  bool _preferenceDrawn(PreferencesRow r) => switch (r) {
+        PreferencesRow.cueSplits ||
+        PreferencesRow.cueStartFinish ||
+        PreferencesRow.cueOffRoute ||
+        PreferencesRow.cuePaceAlerts ||
+        PreferencesRow.cueWorkoutSteps ||
+        PreferencesRow.cueCutoffCatchUp ||
+        PreferencesRow.cueMarkerTargets ||
+        PreferencesRow.cuePhaseTransitions ||
+        PreferencesRow.cueGuidedRun ||
+        PreferencesRow.cueParkCourse ||
+        PreferencesRow.splitPaceMode =>
+          widget.preferences.audioCues,
+        PreferencesRow.showGym ||
+        PreferencesRow.showNutrition =>
+          widget.gymStore != null && widget.foodStore != null,
+        PreferencesRow.privateProfile ||
+        PreferencesRow.readReceipts ||
+        PreferencesRow.messageRequests =>
+          widget.apiClient != null,
+        // On You itself, and on the page only while the profile is private.
+        PreferencesRow.followRequests => false,
+        _ => true,
+      };
+
   /// Rows that match [query]: the landing's own rows, then every row of
-  /// every Preferences page, each opening its page landed on the row.
+  /// every Preferences page, each opening its page landed on the row. Account
+  /// and Integrations rows open their page.
   List<Widget> _results(
     AppLocalizations l10n,
     String query,
     List<(String, List<(ListRow, _Entry)>)> groups,
   ) {
     final q = query.toLowerCase();
-    bool hit(String title) => title.toLowerCase().contains(q);
+    bool hit(String? text) => text?.toLowerCase().contains(q) ?? false;
     final entries = <_Entry>[
       for (final (_, rows) in groups)
         for (final (_, entry) in rows) entry,
-      for (final r in PreferencesRow.values)
+      ..._inside,
+      for (final r in PreferencesRow.values.where(_preferenceDrawn))
         (
           id: r.name,
           title: preferencesRowTitle(l10n, r),
           where: preferencesPageTitle(l10n, r.page),
+          summary: null,
           open: () => _openPreferences(r.page, focus: r),
         ),
     ];
     return [
       for (final e in entries)
-        if (hit(e.title))
+        if (hit(e.title) || hit(e.summary))
           ListRow.nav(
             key: ValueKey('settings-search-result-${e.id}'),
             title: e.title,
-            subtitle: e.where,
+            subtitle: e.where ?? e.summary,
             onTap: e.open,
           ),
     ];

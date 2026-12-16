@@ -4,13 +4,14 @@ import 'dart:io';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart' hide Route;
-import 'package:ui_kit/ui_kit.dart' show DetailHero;
+import 'package:ui_kit/ui_kit.dart' show DetailHero, MapOverlayChip;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:share_plus_platform_interface/share_plus_platform_interface.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show StorageException;
 import '../lib/detail_map_height.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
@@ -410,6 +411,25 @@ class _MakePrivateGatedApi extends _MakePrivateApi {
     calls += 1;
     await gate.future;
   }
+}
+
+/// A run whose track is in the cloud: [track] answers the read.
+class _CloudTrackApi extends ApiClient {
+  Completer<List<Waypoint>> track = Completer();
+  int reads = 0;
+
+  @override
+  String? get userId => 'user-1';
+
+  @override
+  Future<List<Waypoint>> fetchTrack(Run run) {
+    reads++;
+    return track.future;
+  }
+
+  @override
+  Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async =>
+      const RunMatchInfo(status: MatchStatus.skipped);
 }
 
 /// Signed-in fake whose `deleteRun` succeeds.
@@ -2476,6 +2496,123 @@ void main() {
     await walkScrollable(tester, find.byType(Scrollable).first, 'Run detail with elevation');
   });
 
+  group('a run whose track is still in the cloud', () {
+    Run cloudRun() => _run(metadata: {
+          'activity_type': 'run',
+          'track_url': 'user-1/run-1.json.gz',
+        });
+
+    testWidgets('the map keeps its place from the first frame', (tester) async {
+      final api = _CloudTrackApi();
+      await _pump(tester, cloudRun(), apiClient: api);
+      final waiting = find.byKey(const Key('run-detail-map-waiting'));
+      expect(waiting, findsOneWidget);
+      final held = tester.getRect(waiting);
+
+      api.track.complete(_straightTrack(3));
+      await tester.pump();
+      await tester.pump();
+      expect(waiting, findsNothing);
+      expect(tester.getRect(find.byType(LiveRunMap)), held,
+          reason: 'the page below must not move when the line lands');
+    });
+
+    testWidgets('a failed read says so, and Retry asks again', (tester) async {
+      final api = _CloudTrackApi();
+      await _pump(tester, cloudRun(), apiClient: api);
+      api.track.completeError(Exception('offline'));
+      await tester.pump();
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.text(l10n.runDetailGpsUnavailable), findsOneWidget);
+
+      api.track = Completer()..complete(_straightTrack(3));
+      await tester.tap(find.text(l10n.errorStateRetry));
+      await tester.pump();
+      await tester.pump();
+      expect(api.reads, 2);
+      expect(find.byType(LiveRunMap), findsOneWidget);
+    });
+
+    testWidgets('a track file that is gone gives up the map, with no Retry',
+        (tester) async {
+      final api = _CloudTrackApi();
+      await _pump(tester, cloudRun(), apiClient: api);
+      api.track.completeError(const StorageException('Object not found',
+          statusCode: '404', error: 'not_found'));
+      await tester.pump();
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      expect(find.byKey(const Key('run-detail-map-waiting')), findsNothing);
+      expect(find.text(l10n.runDetailGpsUnavailable), findsNothing);
+    });
+
+    testWidgets('on a short map Re-match sits under it, at full size',
+        (tester) async {
+      tester.view.physicalSize = const Size(780, 360);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final api = _CloudTrackApi()..track.complete(_straightTrack(3));
+      await _pump(tester, cloudRun(), apiClient: api);
+      await tester.pump();
+      await tester.pump();
+      final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+      final rematch = find.ancestor(
+          of: find.text(l10n.runDetailRematch),
+          matching: find.byWidgetPredicate((w) => w is TextButton));
+      expect(tester.getRect(rematch).height, greaterThanOrEqualTo(48));
+      expect(tester.getRect(rematch).top,
+          greaterThanOrEqualTo(tester.getRect(find.byType(LiveRunMap)).bottom));
+    });
+
+    testWidgets('a track with no points leaves no empty map', (tester) async {
+      final api = _CloudTrackApi()..track.complete(const []);
+      await _pump(tester, cloudRun(), apiClient: api);
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('run-detail-map-waiting')), findsNothing);
+      expect(find.byType(LiveRunMap), findsNothing);
+    });
+
+    for (final (locale, scale) in [
+      (const Locale('en'), 1.0),
+      (const Locale('de'), 1.0),
+      (const Locale('es'), 1.3),
+    ]) {
+      testWidgets('Re-match stays on the map and off Pace colours in '
+          '$locale at ${scale}x', (tester) async {
+        tester.view.physicalSize = const Size(360, 780);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        final api = _CloudTrackApi()..track.complete(_straightTrack(3));
+        await _pump(tester, cloudRun(),
+            apiClient: api, locale: locale, textScale: scale);
+        await tester.pump();
+        await tester.pump();
+        final l10n = await AppLocalizations.delegate.load(locale);
+        final map = tester.getRect(find.byType(LiveRunMap));
+        final rematch = find.text(l10n.runDetailRematch);
+        expect(rematch, findsOneWidget);
+        final pill = tester.getRect(
+            find.ancestor(of: rematch, matching: find.byType(MapOverlayChip)));
+        expect(pill.left, greaterThanOrEqualTo(map.left));
+        expect(pill.right, lessThanOrEqualTo(map.right));
+        final chip = tester.getRect(
+            find.widgetWithText(FilterChip, l10n.runDetailMapPaceColours));
+        expect(pill.overlaps(chip), isFalse);
+        expect(
+            tester
+                .getRect(find.ancestor(
+                    of: rematch,
+                    matching: find.byWidgetPredicate((w) => w is TextButton)))
+                .height,
+            greaterThanOrEqualTo(48),
+            reason: 'scaled down with the map\'s corner');
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   group('splits bar at OS text scale (issue #666 V12)', () {
     // The bar is the only widget in the tree carrying this constraint.
     final bar = find.byWidgetPredicate(
@@ -2531,14 +2668,35 @@ void main() {
       );
     }
 
+    testWidgets('a run split reads its pace once, under headings',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 6000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await _pump(tester, _run(track: _straightTrack(3)));
+
+      final row = find.byKey(const ValueKey('run-detail-split-row-1'));
+      expect(find.descendant(of: row, matching: find.text('5:00')),
+          findsOneWidget,
+          reason: 'a one-km split takes exactly its pace, so the time beside '
+              'it was the same number again');
+      final header = find.byKey(const Key('run-detail-splits-header'));
+      for (final heading in ['km', 'Pace /km']) {
+        expect(find.descendant(of: header, matching: find.text(heading)),
+            findsOneWidget);
+      }
+    });
+
     testWidgets('the split lanes scale with the text they hold',
         (tester) async {
-      // 30 s per 100 m makes every split 5:00. Its lane was once cropped at
+      // 30 s per 100 m makes every split 5:00, and a ride shows that time
+      // beside its speed. Its lane was once cropped at
       // 2x with no overflow stripe (the time wanted 72.3 px of 54 in Roboto).
       // The assertion is the derivation, not an absolute fit: this harness
       // renders in a fixed-advance test font, so only the ratio between the
       // lane and the text it holds is a font-independent claim.
-      final run = _run(track: _straightTrack(3));
+      final run = _run(
+          track: _straightTrack(3), metadata: {'activity_type': 'cycle'});
       tester.view.physicalSize = const Size(400, 6000);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);

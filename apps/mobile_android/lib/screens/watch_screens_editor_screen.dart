@@ -28,6 +28,7 @@ import 'package:ui_kit/ui_kit.dart'
         ListCard,
         ListSkeleton,
         PageHeader,
+        PageState,
         PushedPage;
 
 import '../auth_error.dart';
@@ -422,19 +423,25 @@ class _WatchScreensEditorScreenState extends State<WatchScreensEditorScreen> {
         ),
       ],
       body: switch (_phase) {
-        _Phase.loading => ListSkeleton(
-            label: l10n.commonLoading,
-            rows: 3,
-            rowHeight: 96,
-            hasLeading: false,
+        _Phase.loading => PageState(
+            title: l10n.watchScreensTitle,
+            child: ListSkeleton(
+              label: l10n.commonLoading,
+              rows: 3,
+              rowHeight: 96,
+              hasLeading: false,
+            ),
           ),
         // A saved layout this build cannot read: the shared error state, whose
         // one way out is to start over rather than re-read the same bytes.
-        _Phase.unreadable => ErrorState(
-            message: l10n.watchScreensLoadFailed,
-            retryLabel: l10n.watchScreensStartOver,
-            onRetry: _startOver,
-            icon: Icons.error_outline,
+        _Phase.unreadable => PageState(
+            title: l10n.watchScreensTitle,
+            child: ErrorState(
+              message: l10n.watchScreensLoadFailed,
+              retryLabel: l10n.watchScreensStartOver,
+              onRetry: _startOver,
+              icon: Icons.error_outline,
+            ),
           ),
         _Phase.ready => _buildEditor(context, l10n),
       },

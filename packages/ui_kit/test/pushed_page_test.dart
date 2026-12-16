@@ -24,6 +24,39 @@ Finder _inBar(String text) =>
     find.descendant(of: find.byType(AppBar), matching: find.text(text));
 
 void main() {
+  testWidgets('a title that moves from the bar into the page fails in debug, '
+      'and a PageState keeps it still', (tester) async {
+    Future<void> load({required bool state}) async {
+      await tester.pumpWidget(const SizedBox());
+      const loading = Center(child: Text('Loading'));
+      await tester.pumpWidget(MaterialApp(
+        home: PushedPage(
+          title: 'Devices',
+          body: state
+              ? const PageState(title: 'Devices', child: loading)
+              : loading,
+        ),
+      ));
+      await tester.pump();
+      final before = find.descendant(
+          of: find.byType(PageHeading), matching: find.text('Devices'));
+      final at = state ? tester.getTopLeft(before) : null;
+      await tester.pumpWidget(MaterialApp(
+        home: PushedPage(
+          title: 'Devices',
+          body: ListView(children: const [PageHeader(title: 'Devices')]),
+        ),
+      ));
+      await tester.pump();
+      if (at != null) expect(tester.getTopLeft(before), at);
+    }
+
+    await load(state: true);
+    expect(tester.takeException(), isNull);
+    await load(state: false);
+    expect(tester.takeException(), isA<FlutterError>());
+  });
+
   testWidgets('the title is said in the body, wrapping, and the bar repeats '
       'it only once the heading has scrolled away', (tester) async {
     tester.view.physicalSize = const Size(320, 640);
@@ -70,6 +103,19 @@ void main() {
     expect(_barOpacity(tester), 1);
     expect(PageTitleScope.hasInBodyTitle(tester.element(find.byType(PageBarTitle))),
         isFalse);
+  });
+
+  // decisions § 2997: above the list instead of in it, the heading never
+  // left and the bar stayed an empty row.
+  testWidgets('a heading fixed above the list fails', (tester) async {
+    await tester.pumpWidget(_app(PushedPage(
+      title: 'Gear',
+      body: Column(children: [
+        const PageHeader(title: 'Gear'),
+        Expanded(child: ListView()),
+      ]),
+    )));
+    expect(tester.takeException(), isFlutterError);
   });
 
   testWidgets('a placeholder titles the bar', (tester) async {

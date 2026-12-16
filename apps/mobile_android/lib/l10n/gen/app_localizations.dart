@@ -947,6 +947,18 @@ abstract class AppLocalizations {
   /// **'Cancel'**
   String get commonCancel;
 
+  /// The value of a switch setting that is on, shown as text
+  ///
+  /// In en, this message translates to:
+  /// **'On'**
+  String get commonOn;
+
+  /// The value of a switch setting that is off, shown as text
+  ///
+  /// In en, this message translates to:
+  /// **'Off'**
+  String get commonOff;
+
   /// Dropdown row shown when a place search succeeded but matched nothing
   ///
   /// In en, this message translates to:
@@ -3155,12 +3167,6 @@ abstract class AppLocalizations {
   /// **'Not now'**
   String get onboardingAccountLater;
 
-  /// Bottom button label on the final onboarding page
-  ///
-  /// In en, this message translates to:
-  /// **'Grant permission'**
-  String get onboardingGrantPermission;
-
   /// Bottom button label advancing to the next onboarding page
   ///
   /// In en, this message translates to:
@@ -3434,14 +3440,14 @@ abstract class AppLocalizations {
   /// Setup wizard weight field label
   ///
   /// In en, this message translates to:
-  /// **'Weight (kg)'**
+  /// **'Weight'**
   String get setupWeightLabel;
 
   /// Setup wizard weight field placeholder
   ///
   /// In en, this message translates to:
-  /// **'e.g. 70'**
-  String get setupWeightPlaceholder;
+  /// **'e.g. {example}'**
+  String setupWeightPlaceholder(String example);
 
   /// Setup wizard health-data (GDPR Art 9) consent checkbox label
   ///
@@ -3881,6 +3887,12 @@ abstract class AppLocalizations {
   /// **'Avg Pace'**
   String get runStatAvgPace;
 
+  /// Run recording — chip beside the clock while the runner has paused the run. Short: it shares a line with the elapsed time.
+  ///
+  /// In en, this message translates to:
+  /// **'Paused'**
+  String get runPausedChip;
+
   /// Chip beside the clock on the recording overlay after about 10 s without moving. Display only: the clock keeps running, so this must not read as Paused.
   ///
   /// In en, this message translates to:
@@ -4180,6 +4192,24 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Discard'**
   String get runDiscard;
+
+  /// Short caption under the Pause button while recording
+  ///
+  /// In en, this message translates to:
+  /// **'Pause'**
+  String get runPauseCaption;
+
+  /// Short caption under the Lap button while recording
+  ///
+  /// In en, this message translates to:
+  /// **'Lap'**
+  String get runLapCaption;
+
+  /// Short caption under the Discard button while a recording is paused
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get runDiscardCaption;
 
   /// Title of the cold-start prompt when a process-killed in-progress run is recovered
   ///
@@ -6567,6 +6597,12 @@ abstract class AppLocalizations {
   /// **'Import'**
   String get routesImport;
 
+  /// Menu row description under Import on the Routes tab
+  ///
+  /// In en, this message translates to:
+  /// **'From a GPX, KML or other route file'**
+  String get routesImportDescription;
+
   /// Empty-state shown when the active filters exclude every route
   ///
   /// In en, this message translates to:
@@ -6627,12 +6663,6 @@ abstract class AppLocalizations {
   /// **'Explore'**
   String get routesViewExplore;
 
-  /// Tooltip on the cloud-download sync button in the routes list
-  ///
-  /// In en, this message translates to:
-  /// **'Sync from cloud'**
-  String get routesSyncFromCloud;
-
   /// Label on the button that opens the Explore public-routes screen from the embedded routes view
   ///
   /// In en, this message translates to:
@@ -6686,12 +6716,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Mixed'**
   String get routesSurfaceMixed;
-
-  /// Distance-filter dropdown option that clears the distance filter
-  ///
-  /// In en, this message translates to:
-  /// **'Any distance'**
-  String get routesDistanceAny;
 
   /// Sort dropdown option: newest routes first
   ///
@@ -6975,12 +6999,6 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get routeBuilderSave;
 
-  /// Tooltip on the route builder's Locate-me FAB
-  ///
-  /// In en, this message translates to:
-  /// **'Locate me'**
-  String get routeBuilderLocateMe;
-
   /// Status pill text while a waypoint is lifted for dragging
   ///
   /// In en, this message translates to:
@@ -7002,8 +7020,8 @@ abstract class AppLocalizations {
   /// Status pill text with distance, elevation gain, and waypoint count
   ///
   /// In en, this message translates to:
-  /// **'{distance} · {gain} m ↑ · {count, plural, one{{count} point} other{{count} points}}'**
-  String routeBuilderStatusGain(String distance, int gain, int count);
+  /// **'{distance} · {gain} ↑ · {count, plural, one{{count} point} other{{count} points}}'**
+  String routeBuilderStatusGain(String distance, String gain, int count);
 
   /// Status pill text with distance and waypoint count when elevation gain is unknown
   ///
@@ -7433,12 +7451,6 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} review} other{{count} reviews}}'**
   String routeDetailStatReviews(int count);
 
-  /// Stat label for the waypoint count on the route-detail screen
-  ///
-  /// In en, this message translates to:
-  /// **'Waypoints'**
-  String get routeDetailStatWaypoints;
-
   /// Title of the inline visibility row when the route is public
   ///
   /// In en, this message translates to:
@@ -7619,20 +7631,19 @@ abstract class AppLocalizations {
   /// Templated climb clause appended when the route has elevation gain
   ///
   /// In en, this message translates to:
-  /// **'It has {gain} of climbing — {elevation}, about {perKm} per km.'**
-  String routeDetailDescClimb(String gain, String elevation, String perKm);
+  /// **'It has {gain} of climbing — {elevation}, about {perKm} per {unit}.'**
+  String routeDetailDescClimb(
+    String gain,
+    String elevation,
+    String perKm,
+    String unit,
+  );
 
   /// Templated clause appended when the route is essentially flat
   ///
   /// In en, this message translates to:
   /// **'It has little to no elevation change.'**
   String get routeDetailDescFlat;
-
-  /// Per-kilometre gain figure embedded in the climb clause
-  ///
-  /// In en, this message translates to:
-  /// **'{m} m'**
-  String routeDetailDescPerKm(int m);
 
   /// Meta chip showing how many runs used this route
   ///
@@ -8383,12 +8394,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Elevation'**
   String get publicRouteStatElevation;
-
-  /// Stat label for the waypoint count on the public route view
-  ///
-  /// In en, this message translates to:
-  /// **'Waypoints'**
-  String get publicRouteStatWaypoints;
 
   /// Full-page error state shown when the route library fails to load and there is nothing cached
   ///
@@ -11834,6 +11839,12 @@ abstract class AppLocalizations {
   /// **'Browse library'**
   String get plansBrowseLibrary;
 
+  /// Menu row description under Browse library on the Plans tab
+  ///
+  /// In en, this message translates to:
+  /// **'Plans other runners have shared'**
+  String get plansBrowseLibraryDescription;
+
   /// Plan-new built-in starter-plan picker
   ///
   /// In en, this message translates to:
@@ -14161,6 +14172,18 @@ abstract class AppLocalizations {
   /// **'Import from another app'**
   String get settingsAccountImport;
 
+  /// Group heading on the Account page over import, export and backup
+  ///
+  /// In en, this message translates to:
+  /// **'Your data'**
+  String get settingsAccountSectionData;
+
+  /// Group heading on the Account page over email, password, sign out and delete account
+  ///
+  /// In en, this message translates to:
+  /// **'Sign-in'**
+  String get settingsAccountSectionSignIn;
+
   /// Subtitle of the Import tile
   ///
   /// In en, this message translates to:
@@ -14322,6 +14345,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Integrations'**
   String get integrationsTitle;
+
+  /// Group heading on the Integrations page over online services such as Strava
+  ///
+  /// In en, this message translates to:
+  /// **'Services'**
+  String get integrationsSectionServices;
+
+  /// Group heading on the Integrations page over a heart-rate strap, a treadmill, a watch and the phone's health app
+  ///
+  /// In en, this message translates to:
+  /// **'Devices'**
+  String get integrationsSectionSensors;
 
   /// Relative-time label for an event less than a minute ago
   ///
@@ -14846,17 +14881,17 @@ abstract class AppLocalizations {
   /// **'Pair failed: {error}'**
   String integrationsTreadmillPairFailed(Object error);
 
-  /// Live belt speed shown while connected to a treadmill
-  ///
-  /// In en, this message translates to:
-  /// **'{speed} km/h'**
-  String integrationsTreadmillLiveSpeed(String speed);
-
   /// AppBar title for the Settings > Pro & support screen
   ///
   /// In en, this message translates to:
   /// **'Pro & support'**
   String get proTitle;
+
+  /// The Pro page's button that opens the store's checkout, under the plan and its price
+  ///
+  /// In en, this message translates to:
+  /// **'Subscribe'**
+  String get proSubscribeButton;
 
   /// Link after every upsell message (coach limit, AI route descriptions, plate photo) that opens the Pro & support screen
   ///
@@ -15485,7 +15520,7 @@ abstract class AppLocalizations {
   /// Override key hint: map style
   ///
   /// In en, this message translates to:
-  /// **'MapLibre style for the map view.'**
+  /// **'The map drawn behind routes and runs.'**
   String get devicesKeyMapStyleHint;
 
   /// Override key label: pace format
@@ -15836,12 +15871,6 @@ abstract class AppLocalizations {
   /// **'Save'**
   String get privacyZonesSave;
 
-  /// Tooltip on the Locate FAB
-  ///
-  /// In en, this message translates to:
-  /// **'Locate me'**
-  String get privacyZonesLocateMe;
-
   /// Instructional copy above the privacy-zones map
   ///
   /// In en, this message translates to:
@@ -16056,7 +16085,7 @@ abstract class AppLocalizations {
   ///
   /// In en, this message translates to:
   /// **'Enter a value between {min} and {max}.'**
-  String prefsValueOutOfRange(int min, int max);
+  String prefsValueOutOfRange(String min, String max);
 
   /// Save button in Preferences dialogs
   ///
@@ -16165,12 +16194,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{pace} {paceLabel} — Off-pace alerts speak when you drift 30s+'**
   String prefsLivePaceAlertOn(String pace, String paceLabel);
-
-  /// Tile and picker title for the pace format
-  ///
-  /// In en, this message translates to:
-  /// **'Pace format'**
-  String get prefsPaceFormat;
 
   /// Pace-format option: minutes per kilometre
   ///
@@ -16586,6 +16609,12 @@ abstract class AppLocalizations {
   /// **'Sign in to edit profile-level settings that sync across devices.'**
   String get prefsSignInToEdit;
 
+  /// Shown to a signed-in runner over greyed-out settings while the synced settings load, or when they could not be loaded
+  ///
+  /// In en, this message translates to:
+  /// **'Loading your synced settings. If these stay greyed out, check your connection.'**
+  String get prefsSyncNotReady;
+
   /// Toggle title for using miles instead of kilometres
   ///
   /// In en, this message translates to:
@@ -16711,18 +16740,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Default run privacy'**
   String get prefsDefaultRunPrivacy;
-
-  /// Toggle title for Strava auto-share
-  ///
-  /// In en, this message translates to:
-  /// **'Strava auto-share'**
-  String get prefsStravaAutoShare;
-
-  /// Subtitle of the Strava auto-share toggle
-  ///
-  /// In en, this message translates to:
-  /// **'Auto-push every new run to Strava. Requires a connected Strava integration once that lands.'**
-  String get prefsStravaAutoShareSubtitle;
 
   /// Toggle title for being discoverable in name search
   ///
@@ -17059,6 +17076,18 @@ abstract class AppLocalizations {
   /// **'All-Time Summary'**
   String get periodAllTimeSummary;
 
+  /// Chip that shows the summary of one week
+  ///
+  /// In en, this message translates to:
+  /// **'Week'**
+  String get periodChipWeek;
+
+  /// Chip that shows the summary of one month
+  ///
+  /// In en, this message translates to:
+  /// **'Month'**
+  String get periodChipMonth;
+
   /// Tooltip for the share action on the period summary
   ///
   /// In en, this message translates to:
@@ -17076,24 +17105,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Next'**
   String get periodNextTooltip;
-
-  /// Hint under the period title to switch to the weekly view
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to switch to weekly'**
-  String get periodSwitchToWeekly;
-
-  /// Hint under the period title to switch to the monthly view
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to switch to monthly'**
-  String get periodSwitchToMonthly;
-
-  /// Hint under the period title to switch to the all-time view
-  ///
-  /// In en, this message translates to:
-  /// **'Tap to switch to all-time'**
-  String get periodSwitchToAllTime;
 
   /// Stat label for total distance on the period summary
   ///
@@ -19846,6 +19857,12 @@ abstract class AppLocalizations {
   /// **'Re-centre on my location'**
   String get liveRunMapRecentre;
 
+  /// Name of the round button on a live run followed by someone else, which moves the map back to the runner
+  ///
+  /// In en, this message translates to:
+  /// **'Back to the runner'**
+  String get liveRunMapFollowRunner;
+
   /// Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it
   ///
   /// In en, this message translates to:
@@ -21916,6 +21933,12 @@ abstract class AppLocalizations {
   /// **'Log from a photo'**
   String get nutritionLogFromPhoto;
 
+  /// Menu row description under Log from a photo on the Nutrition tab
+  ///
+  /// In en, this message translates to:
+  /// **'Take a picture of your plate'**
+  String get nutritionLogFromPhotoDescription;
+
   /// Title of the plate-photo logger screen
   ///
   /// In en, this message translates to:
@@ -22744,6 +22767,12 @@ abstract class AppLocalizations {
   /// **'Save as meal'**
   String get nutritionSaveAsMeal;
 
+  /// Menu row description under Save as meal on the Nutrition tab
+  ///
+  /// In en, this message translates to:
+  /// **'Log this day\'s food again in one tap'**
+  String get nutritionSaveAsMealDescription;
+
   /// No description provided for @nutritionSaveAsMealTitle.
   ///
   /// In en, this message translates to:
@@ -22839,6 +22868,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Save as recipe'**
   String get nutritionSaveAsRecipe;
+
+  /// Menu row description under Save as recipe on the Nutrition tab
+  ///
+  /// In en, this message translates to:
+  /// **'Turn this day\'s food into a dish with servings'**
+  String get nutritionSaveAsRecipeDescription;
 
   /// No description provided for @nutritionSaveAsRecipeTitle.
   ///
@@ -22936,12 +22971,6 @@ abstract class AppLocalizations {
   /// **'{name} will be removed. Meals already logged from it stay in your diary.'**
   String nutritionDeleteRecipeMessage(String name);
 
-  /// App bar title for the session-plans list (yoga/pilates/class sequences)
-  ///
-  /// In en, this message translates to:
-  /// **'Sessions'**
-  String get sessionTitle;
-
   /// Empty-state line on the session-plans list
   ///
   /// In en, this message translates to:
@@ -23035,8 +23064,8 @@ abstract class AppLocalizations {
   /// Current step label in the guided weightlifting session
   ///
   /// In en, this message translates to:
-  /// **'{exercise} · set {set} of {total}'**
-  String gymSessionStep(Object exercise, Object set, Object total);
+  /// **'Set {set} of {sets} · {position} of {total} in session'**
+  String gymSessionStep(int set, int sets, int position, int total);
 
   /// Heading shown when every set in the session is done
   ///
@@ -23167,8 +23196,8 @@ abstract class AppLocalizations {
   /// Logged-vs-planned set count on the guided-session finish view
   ///
   /// In en, this message translates to:
-  /// **'{done}/{total}'**
-  String gymSessionSetProgress(Object done, Object total);
+  /// **'{total, plural, one {{done} of {total} set done} other {{done} of {total} sets done}}'**
+  String gymSessionSetProgress(int done, int total);
 
   /// Button to log the current set's reps/weight and advance the guided session
   ///
@@ -26153,7 +26182,7 @@ abstract class AppLocalizations {
   /// Race distance field label
   ///
   /// In en, this message translates to:
-  /// **'Distance (metres)'**
+  /// **'Distance'**
   String get racesFieldDistance;
 
   /// Race location field label
@@ -29415,7 +29444,7 @@ abstract class AppLocalizations {
   /// Inline error when a typed height is outside the range its column accepts
   ///
   /// In en, this message translates to:
-  /// **'Enter a height between {min} and {max} cm.'**
+  /// **'Enter a height between {min} and {max}.'**
   String limitsHeightOutOfRange(String min, String max);
 
   /// Inline error when a typed serving count is outside the range its column accepts
@@ -35743,12 +35772,6 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Whole course'**
   String get parksMapWholeCourse;
-
-  /// Park page (issue #1601): the round map button that marks the reader's place on the park map and moves the map to it.
-  ///
-  /// In en, this message translates to:
-  /// **'Where I am'**
-  String get parksMapWhereIAm;
 
   /// Park courses (#1313): web key parks.openCourse.
   ///

@@ -11,10 +11,10 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart' show debugPrint, visibleForTesting;
 import 'package:flutter/material.dart' hide Route;
 import 'package:flutter/services.dart';
-import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppBarAction,
+        AppInsets,
         AppRadius,
         AppSemanticColors,
         ChartPalette,
@@ -47,6 +47,7 @@ import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../manual_duration_input.dart';
 import '../metrics.dart';
+import '../missing_object.dart';
 import '../widgets/metric_label.dart';
 import '../pace_analysis.dart';
 import '../preferences.dart';
@@ -66,6 +67,7 @@ import 'guided_runs_screen.dart';
 import 'settings_preferences_screen.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/elevation_chart.dart';
+import '../widgets/error_state.dart';
 import '../widgets/fundraiser_section.dart';
 import '../widgets/head_to_head_card.dart' show showHeadToHeadSheet;
 import '../widgets/live_run_map.dart';
@@ -89,6 +91,7 @@ import '../course_timing_note.dart' show courseRunEndedAt;
 import '../park_courses.dart' show RunParkCourseTime, pickShareCourse;
 import '../widgets/run_social_section.dart';
 import '../widgets/pacing_strategy_section.dart';
+import '../viewer_gender.dart';
 import '../widgets/workout_review_section.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
@@ -147,6 +150,9 @@ class RunDetailScreen extends StatefulWidget {
   final LocalRunStore runStore;
   final LocalRouteStore routeStore;
   final Preferences preferences;
+  /// Null only with no backend at all. Required, so a page that has a client
+  /// cannot forget it: without one the run has no comments, photos, gear,
+  /// segments or cloud track.
   final ApiClient? apiClient;
   final SettingsSyncService? settingsSync;
 
@@ -160,7 +166,7 @@ class RunDetailScreen extends StatefulWidget {
     required this.runStore,
     required this.routeStore,
     required this.preferences,
-    this.apiClient,
+    required this.apiClient,
     this.settingsSync,
     this.openPrCard = false,
   });
@@ -178,6 +184,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   late final TrainingService _training = TrainingService();
   bool _loadingTrack = false;
   bool _trackFetchFailed = false;
+
+  /// The stored track came back with no points: there is no map to wait for.
+  bool _trackEmpty = false;
+
+  /// The run has a track in the cloud that is not on this phone, so the map's
+  /// place is kept from the first frame: it used to arrive over the stats and
+  /// push the page down, or never arrive and say nothing.
+  bool get _awaitsTrack =>
+      run.track.isEmpty &&
+      !_trackEmpty &&
+      widget.apiClient != null &&
+      run.metadata?[MetadataKeys.trackUrl] is String;
   /// Indoor/treadmill HR sidecar samples (bpm + timestamp, no coordinates),
   /// fetched lazily when the GPS track has no per-point bpm but the run has an
   /// `hr_series_url`. Feeds the HR-zone breakdown so trackless runs still show
@@ -497,24 +515,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   }
 
   Future<void> _loadViewerGender() async {
-    final api = widget.apiClient;
-    if (api == null) return;
-    try {
-      final uid = api.userId;
-      if (uid == null) return;
-      final row = await Supabase.instance.client
-          .from('user_profiles')
-          .select('gender')
-          .eq('id', uid)
-          .maybeSingle();
-      final g = row?['gender'] as String?;
-      if (!mounted) return;
-      if (g == 'male' || g == 'female' || g == 'prefer_not_to_say') {
-        setState(() => _viewerGender = g);
-      }
-    } catch (_) {
-      /* L4 best-effort — fall back to null */
-    }
+    final gender = await fetchViewerGender(widget.apiClient);
+    if (mounted && gender != null) setState(() => _viewerGender = gender);
   }
 
   /// Auto-link discovery. Skips the round-trip when we already have a
@@ -762,10 +764,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final api = widget.apiClient;
     if (api == null) return;
 
-    setState(() => _loadingTrack = true);
+    setState(() {
+      _loadingTrack = true;
+      _trackFetchFailed = false;
+    });
     try {
       final track = await api.fetchTrack(run).timeout(kBackendLoadTimeout);
-      if (track.isEmpty) return;
+      if (track.isEmpty) {
+        if (mounted) setState(() => _trackEmpty = true);
+        return;
+      }
       // Update the in-memory run for display but don't persist the full
       // track back to LocalRunStore — it's already stored gzipped in
       // Supabase Storage and re-saving it as uncompressed JSON would
@@ -787,7 +795,16 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       if (mounted) setState(() => run = updated);
     } catch (e) {
       debugPrint('Failed to fetch track for ${run.id}: $e');
-      if (mounted) setState(() => _trackFetchFailed = true);
+      if (mounted) {
+        setState(() {
+          // A file that is gone will not come back for a Retry.
+          if (isMissingStorageObject(e)) {
+            _trackEmpty = true;
+          } else {
+            _trackFetchFailed = true;
+          }
+        });
+      }
     } finally {
       if (mounted) setState(() => _loadingTrack = false);
     }
@@ -1274,7 +1291,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     return DetailHero(
       key: const ValueKey('run-detail-hero'),
       title: _title,
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
       badges: [
         if (_isDnf)
           StatusPill(
@@ -1299,7 +1316,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
   Widget _buildBody(ThemeData theme, AppLocalizations l10n, DistanceUnit unit,
       double viewportHeight) {
-    final hasMap = run.track.isNotEmpty || _linkedRoute != null;
+    final hasMap =
+        run.track.isNotEmpty || _linkedRoute != null || _awaitsTrack;
     final sections = _buildSections(theme, l10n, unit);
     // Expanded (>= 840dp — a landscape tablet) mirrors the web run-detail
     // composition: the map as a full-height left pane (~55%) with the
@@ -1323,6 +1341,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ],
       );
     }
+    // LiveRunMap scales its top corner down on a map too short for it. With
+    // the match status there that shrank Re-match past a fingertip, so on a
+    // short map, or at large text, the status sits under the map instead.
+    final mapHeight = detailMapHeight(viewportHeight);
+    final matchOnMap =
+        mapHeight >= 170 + MediaQuery.textScalerOf(context).scale(90);
     return SectionScrollView(
       children: [
         // Map: show the recorded track if we have one; otherwise fall back
@@ -1336,10 +1360,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           // alive also pauses its pulse ticker while off-screen.
           KeepAliveChild(
             child: SizedBox(
-              height: detailMapHeight(viewportHeight),
-              child: _buildMapStack(l10n),
+              height: mapHeight,
+              child: _buildMapStack(l10n, matchOnMap: matchOnMap),
             ),
           ),
+        if (hasMap && !matchOnMap)
+          if (_buildMatchStatus() case final match?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(
+                  AppInsets.gutter, 8, AppInsets.gutter, 0),
+              child: Align(
+                  alignment: AlignmentDirectional.centerStart, child: match),
+            ),
         if (hasMap) ?_buildSegmentCard(),
         ...sections,
       ],
@@ -1359,7 +1391,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final segment = _selectedSegment;
     if (segment == null) return null;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 0),
+      padding: const EdgeInsets.fromLTRB(
+          AppInsets.gutter, 8, AppInsets.gutter, 0),
       child: _SegmentStatsCard(
         key: const ValueKey('run-detail-segment-card'),
         segment: segment,
@@ -1369,7 +1402,84 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     );
   }
 
-  Widget _buildMapStack(AppLocalizations l10n) {
+  /// The map's place before there is a line to draw on it.
+  Widget _buildMapWaiting(AppLocalizations l10n) {
+    final scheme = Theme.of(context).colorScheme;
+    return ColoredBox(
+      key: const Key('run-detail-map-waiting'),
+      color: scheme.surfaceContainerHighest,
+      child: Center(
+        child: _trackFetchFailed
+            ? SingleChildScrollView(
+                child: AppErrorState(
+                  message: l10n.runDetailGpsUnavailable,
+                  onRetry: _maybeFetchTrack,
+                ),
+              )
+            : MapOverlayChip(
+                label: l10n.runDetailLoadingGps,
+                leading: const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+      ),
+    );
+  }
+
+  Widget _buildMapStack(AppLocalizations l10n, {bool matchOnMap = true}) {
+    if (_awaitsTrack && _linkedRoute == null) return _buildMapWaiting(l10n);
+    return LayoutBuilder(
+      builder: (context, map) =>
+          _buildMapLayers(l10n, map.maxWidth, matchOnMap: matchOnMap),
+    );
+  }
+
+  /// The pace-colours chip with its legend, and how the line was matched to
+  /// the map under them, in the map's top end corner. [mapWidth] bounds the
+  /// match status, which has a sentence and a button in it.
+  Widget? _buildMapTopEnd(AppLocalizations l10n, double mapWidth,
+      {required bool matchOnMap}) {
+    final match = matchOnMap ? _buildMatchStatus() : null;
+    if (!_mapTrackHasTiming && match == null) return null;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (_mapTrackHasTiming) ...[
+          FilterChip(
+            label: Text(l10n.runDetailMapPaceColours),
+            selected: _colourByPace,
+            onSelected: (v) => setState(() => _colourByPace = v),
+            backgroundColor: Theme.of(context).colorScheme.surface,
+          ),
+          if (_colourByPace) const _MapPaceLegend(),
+        ],
+        if (match != null)
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: mapWidth - 24),
+            child: match,
+          ),
+      ],
+    );
+  }
+
+  Widget? _buildMatchStatus() {
+    final kind = matchPillKind(_matchInfo, offline: _matchOffline);
+    if (kind == MatchPillKind.hidden) return null;
+    return _MatchStatusPill(
+      kind: kind,
+      // RLS on `run_matched_tracks` only returns the row to the owner, so a
+      // non-null `_matchInfo` already implies the viewer is the owner. The
+      // RPC self-gates with 42501 anyway.
+      onRematch: widget.apiClient == null ? null : _handleRematch,
+      busy: _rematchBusy,
+    );
+  }
+
+  Widget _buildMapLayers(AppLocalizations l10n, double mapWidth,
+      {required bool matchOnMap}) {
     return Stack(
       children: [
         ValueListenableBuilder<int?>(
@@ -1404,22 +1514,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                   ? _linkedRoute?.waypoints
                   : null,
               followRunner: false,
-              topEndControl: _mapTrackHasTiming
-                  ? Column(
-                      crossAxisAlignment: CrossAxisAlignment.end,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        FilterChip(
-                          label: Text(l10n.runDetailMapPaceColours),
-                          selected: _colourByPace,
-                          onSelected: (v) => setState(() => _colourByPace = v),
-                          backgroundColor:
-                              Theme.of(context).colorScheme.surface,
-                        ),
-                        if (_colourByPace) const _MapPaceLegend(),
-                      ],
-                    )
-                  : null,
+              topEndControl: _buildMapTopEnd(l10n, mapWidth,
+                  matchOnMap: matchOnMap),
               cornerControl: run.track.length >= 2
                   ? FloatingActionButton.small(
                       heroTag: 'run-trace-replay',
@@ -1463,31 +1559,6 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                       mapTrack.length == _line.length
                   ? _chartHoverIdx
                   : null,
-            );
-          },
-        ),
-        Builder(
-          builder: (context) {
-            final kind = matchPillKind(_matchInfo,
-                offline: _matchOffline);
-            if (kind == MatchPillKind.hidden) {
-              return const SizedBox.shrink();
-            }
-            return Positioned(
-              top: 12,
-              left: 12,
-              child: _MatchStatusPill(
-                kind: kind,
-                // RLS on `run_matched_tracks` only returns the
-                // row to the owner, so a non-null `_matchInfo`
-                // already implies the viewer is the owner.
-                // The RPC self-gates with 42501 anyway as a
-                // defence in depth.
-                onRematch: widget.apiClient == null
-                    ? null
-                    : _handleRematch,
-                busy: _rematchBusy,
-              ),
             );
           },
         ),
@@ -1540,12 +1611,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           !_isDnf &&
           mascotShown())
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
           child: GrisnirMilestone(kind: milestone),
         ),
       if (blockedReason != null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
           child: _BlockedPushCard(
             reason: blockedReason,
             waypoints: run.track.length,
@@ -1561,7 +1632,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       // policy as web: dismissable, one-tap link.
       if (_suggestedRoute != null && run.routeId == null)
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
           child: _RouteSuggestBanner(
             routeName: _suggestedRoute!.name,
             onLink: _linkingRoute ? null : _acceptSuggestedRoute,
@@ -1571,7 +1642,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
       // Activity type + notes
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
         child: Row(
           children: [
             Icon(_activityType.icon, size: 18, color: theme.colorScheme.outline),
@@ -1606,7 +1677,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
       if (_notes.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
           child: Text(_notes, style: theme.textTheme.bodyMedium),
         ),
 
@@ -1615,7 +1686,8 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       // Primary stats. For runs with no GPS track (manual entries, summary
       // imports) the "Moving" column is dropped — it's identical to "Time".
       Padding(
-        padding: const EdgeInsets.all(20),
+        padding: const EdgeInsets.symmetric(
+            horizontal: AppInsets.gutter, vertical: 20),
         child: StatGrid(
           cells: [
             StatTile.large(
@@ -1650,7 +1722,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       if (_recordedDistanceM != null)
         Padding(
           key: const ValueKey('distance-recorded-note'),
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 0, AppInsets.gutter, 12),
           child: Text(
             l10n.runDetailOriginallyRecorded(
                 UnitFormat.distance(_recordedDistanceM!, unit)),
@@ -1663,7 +1735,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       // Secondary stats
       if (secondaryStats.isNotEmpty)
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 16),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 0, AppInsets.gutter, 16),
           child: StatGrid(cells: secondaryStats),
         ),
 
@@ -1676,12 +1748,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       // Elevation chart
       if (_hasElevationProfile) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
           child: Text(l10n.runDetailSectionElevation,
               style: theme.textTheme.titleMedium),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
           child: ElevationChart(
             track: _altitudeTrack,
             theme: theme,
@@ -1698,7 +1770,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       // Laps
       if (_laps.isNotEmpty) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
           child: Text(l10n.runDetailSectionLaps,
               style: theme.textTheme.titleMedium),
         ),
@@ -1710,7 +1782,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       // imported FIT session (persona round-5 garmin F2).
       if (_buildRunningDynamics(theme, l10n).isNotEmpty) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
           child: Text(l10n.runDetailSectionRunningDynamics,
               style: theme.textTheme.titleMedium),
         ),
@@ -1740,7 +1812,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       if (run.track.length >= 2) ...[
         Padding(
           key: const Key('run-detail-splits-title'),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
           child: Text(l10n.runDetailSectionSplits,
               style: theme.textTheme.titleMedium),
         ),
@@ -1751,7 +1823,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       // is linked to a saved route the viewer owns (decisions §37).
       if (widget.apiClient != null) ...[
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
           child: Text(l10n.runDetailSectionSegments,
               style: theme.textTheme.titleMedium),
         ),
@@ -2007,7 +2079,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final guided = findGuidedRun(l10n, id);
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
         child: guided == null
             ? Row(
                 children: [
@@ -2275,7 +2347,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
         child: Text(l10n.runDetailSectionBestEfforts,
             style: theme.textTheme.titleMedium),
       ),
@@ -2322,7 +2394,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
     return [
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, 8, 0),
         child: Row(
           children: [
             Expanded(
@@ -2334,7 +2406,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ),
       ),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
         child: ListCard(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -2448,12 +2520,12 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     return [
       Padding(
         key: const Key('run-detail-hr-zones-title'),
-        padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
         child: Text(l10n.runDetailSectionHeartRateZones,
             style: theme.textTheme.titleMedium),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 0, AppInsets.gutter, 8),
         child: StatGrid(
           cells: [
             StatTile.small(
@@ -2475,13 +2547,13 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ),
       ),
       Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
         child: bar(),
       ),
       const SizedBox(height: 12),
       Padding(
         key: const Key('run-detail-hr-zones-legend'),
-        padding: const EdgeInsets.symmetric(horizontal: 20),
+        padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
         child: Column(
           children: [
             for (final b in buckets)
@@ -2533,7 +2605,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       ),
       if (_zonesAreAgeEstimated())
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 6, 20, 0),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 6, AppInsets.gutter, 0),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -2710,7 +2782,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (run.track.length < 2) {
       return [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
           child: Text(l10n.runDetailNoGpsForSplits),
         ),
       ];
@@ -2725,7 +2797,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (splits.isEmpty) {
       return [
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
           child: Text(l10n.runDetailRunTooShortSplit(unitLabel)),
         ),
       ];
@@ -2736,6 +2808,15 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     final durationLane = scaler.scale(54);
 
     final showGap = _showSplitGap(unit, splits);
+    // "Höhenkorr." is wider than the paces under it, and broke mid-word.
+    final gapHeading = TextPainter(
+      text: TextSpan(
+          text: l10n.runDetailGapColumn, style: theme.textTheme.labelSmall),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final gapLane = math.max(durationLane, gapHeading.width.ceilToDouble() + 1);
+    gapHeading.dispose();
     final gapPaces = _splitGapPacesFor(unit);
 
     // Find fastest and slowest for highlighting + bar scaling.
@@ -2767,7 +2848,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
 
       return Padding(
         key: ValueKey('run-detail-split-row-${s.tick}'),
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 3),
+        padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter, vertical: 3),
         child: Row(
           children: [
             SizedBox(
@@ -2827,21 +2908,25 @@ class _RunDetailScreenState extends State<RunDetailScreen>
                 ),
               ),
             ),
-            const SizedBox(width: 8),
-            SizedBox(
-              width: durationLane,
-              child: Text(
-                _formatDuration(s.duration),
-                style: theme.textTheme.bodyMedium?.copyWith(
-                  fontWeight: FontWeight.w600,
-                ),
-                textAlign: TextAlign.end,
-              ),
-            ),
-            if (showGap) ...[
+            // A split is one km or mile long, so its time IS its pace; only a
+            // ride's speed leaves the time something to add.
+            if (_activityType.usesSpeed) ...[
               const SizedBox(width: 8),
               SizedBox(
                 width: durationLane,
+                child: Text(
+                  _formatDuration(s.duration),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    fontWeight: FontWeight.w600,
+                  ),
+                  textAlign: TextAlign.end,
+                ),
+              ),
+            ],
+            if (showGap) ...[
+              const SizedBox(width: 8),
+              SizedBox(
+                width: gapLane,
                 child: Text(
                   gapPaces[index] == null
                       ? '—'
@@ -2858,34 +2943,58 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       );
     }).toList();
 
+    Widget heading(String label, TextAlign align) => Text(
+          label,
+          style: theme.textTheme.labelSmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
+          textAlign: align,
+        );
+
     final pacing = _pacing;
     return [
       if (pacing != null) _buildPacingCard(theme, l10n, unit, pacing),
-      if (showGap)
-        Padding(
-          key: const Key('run-detail-gap-header'),
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 6),
-          child: Row(
-            children: [
-              const Spacer(),
+      Padding(
+        key: const Key('run-detail-splits-header'),
+        padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 0, AppInsets.gutter, 6),
+        child: Row(
+          children: [
+            SizedBox(
+              width: tickLane,
+              child: heading(unitLabel, TextAlign.center),
+            ),
+            const SizedBox(width: 8),
+            Expanded(
+              child: heading(
+                _activityType.usesSpeed
+                    ? '${l10n.runStatSpeed} ${UnitFormat.speedLabel(unit)}'
+                    : '${l10n.runStatPace} ${UnitFormat.paceLabel(unit)}',
+                TextAlign.start,
+              ),
+            ),
+            if (_activityType.usesSpeed) ...[
+              const SizedBox(width: 8),
               SizedBox(
                 width: durationLane,
-                child: Text(
-                  l10n.runDetailGapColumn,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  textAlign: TextAlign.end,
-                ),
+                child: heading(l10n.runStatTime, TextAlign.end),
               ),
             ],
-          ),
+            if (showGap) ...[
+              const SizedBox(width: 8),
+              SizedBox(
+                key: const Key('run-detail-gap-header'),
+                width: gapLane,
+                child: heading(l10n.runDetailGapColumn, TextAlign.end),
+              ),
+            ],
+          ],
         ),
+      ),
       ...rows,
       if (showGap)
         Padding(
           key: const Key('run-detail-splits-hint'),
-          padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
           child: Text(
             l10n.runDetailGapColumnHint,
             style: theme.textTheme.bodySmall?.copyWith(
@@ -2935,7 +3044,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 0, 20, 12),
+      padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 0, AppInsets.gutter, 12),
       child: Container(
         key: const Key('run-detail-pacing-card'),
         padding: const EdgeInsets.all(12),
@@ -3196,7 +3305,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         ? theme.colorScheme.primary
         : theme.colorScheme.onSurfaceVariant;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+      padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
       child: Align(
         alignment: AlignmentDirectional.centerStart,
         child: Semantics(
@@ -3681,7 +3790,18 @@ class _RouteSuggestBanner extends StatelessWidget {
       margin: EdgeInsets.zero,
       dense: true,
       color: theme.colorScheme.surfaceContainerHighest,
+      // The buttons sit under the sentence: beside it they left a German
+      // reader about one word a line.
+      actions: [
+        TextButton(
+            onPressed: onDismiss, child: Text(l10n.runDetailSuggestDismiss)),
+        FilledButton(
+          onPressed: onLink,
+          child: Text(l10n.runDetailSuggestLink),
+        ),
+      ],
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Icon(Icons.link, color: theme.colorScheme.primary),
           const SizedBox(width: 12),
@@ -3708,21 +3828,14 @@ class _RouteSuggestBanner extends StatelessWidget {
               ],
             ),
           ),
-          TextButton(
-              onPressed: onDismiss, child: Text(l10n.runDetailSuggestDismiss)),
-          const SizedBox(width: 4),
-          FilledButton(
-            onPressed: onLink,
-            child: Text(l10n.runDetailSuggestLink),
-          ),
         ],
       ),
     );
   }
 }
 
-/// Small frosted-glass pill that surfaces the map-match status when
-/// it's anything other than a clean `matched` (the silent default —
+/// The map-match status, shown when
+/// it is anything other than a clean `matched` (the silent default —
 /// the cleaner line speaks for itself). Mirrors the shape of the web's
 /// `.match-pill` on `/runs/[id]`.
 ///
@@ -3756,58 +3869,18 @@ class _MatchStatusPill extends StatelessWidget {
     };
     final showRematch = onRematch != null &&
         (kind == MatchPillKind.skipped || kind == MatchPillKind.failed);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.55),
-        borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: Colors.white70),
-          const SizedBox(width: 6),
-          Text(
-            label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          if (showRematch) ...[
-            const SizedBox(width: 10),
-            InkWell(
-              onTap: busy ? null : onRematch,
-              borderRadius: BorderRadius.circular(999),
-              child: Padding(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.refresh,
-                      size: 14,
-                      color: busy ? Colors.white38 : Colors.white,
-                    ),
-                    const SizedBox(width: 4),
-                    Text(
-                      busy ? l10n.runDetailRematchQueueing : l10n.runDetailRematch,
-                      style: TextStyle(
-                        color: busy ? Colors.white38 : Colors.white,
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
+    return MapOverlayChip(
+      label: label,
+      leading: Icon(icon,
+          size: 14, color: Theme.of(context).colorScheme.onSurfaceVariant),
+      action: showRematch
+          ? TextButton.icon(
+              onPressed: busy ? null : onRematch,
+              icon: const Icon(Icons.refresh, size: 16),
+              label: Text(
+                  busy ? l10n.runDetailRematchQueueing : l10n.runDetailRematch),
+            )
+          : null,
     );
   }
 }

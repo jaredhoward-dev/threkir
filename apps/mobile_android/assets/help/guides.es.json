@@ -3529,7 +3529,7 @@
           },
           {
             "type": "p",
-            "text": "Se te pregunta durante la configuración: después de la página **Acceso a la ubicación**, al tocar **Conceder permiso** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no lo has permitido cuando tocas **INICIAR**, puede que tu teléfono vuelva a preguntar."
+            "text": "Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no lo has permitido cuando tocas **INICIAR**, puede que tu teléfono vuelva a preguntar."
           }
         ]
       },

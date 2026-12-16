@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart';
@@ -11,7 +12,9 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/period_summary_screen.dart';
+import '../lib/screens/run_detail_screen.dart';
 import '../lib/widgets/activity_heatmap.dart';
+import '../lib/widgets/run_list_tile.dart';
 import '../lib/widgets/this_week_strip.dart';
 import 'pump_until.dart';
 import 'worst_case_layout.dart';
@@ -44,6 +47,7 @@ Future<void> _pump(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: PeriodSummaryScreen(
+        apiClient: null,
         initialPeriod: period,
         initialAnchor: anchor,
         runStore: runStore,
@@ -115,6 +119,9 @@ void main() {
     testWidgets('shows "No runs this week" empty state', (tester) async {
       // Reason: with an empty run store the period summary should
       // surface a no-runs hint rather than render a blank scaffold.
+      tester.view.physicalSize = const Size(412, 915);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       final s = await _makeStores();
       await _pump(
         tester,
@@ -141,7 +148,7 @@ void main() {
       expect(find.byType(ListView), findsOneWidget);
     });
 
-    testWidgets('period-type switcher exposes merged button semantics',
+    testWidgets('week, month and all time are chips, each one tap away',
         (tester) async {
       final s = await _makeStores();
       await _pump(
@@ -153,9 +160,21 @@ void main() {
         prefs: s.prefs,
       );
       await tester.pump();
-      final semantics =
-          tester.getSemantics(find.text('Tap to switch to monthly'));
-      expect(semantics.hasFlag(SemanticsFlag.isButton), isTrue);
+      bool selected(String label) => tester
+          .widget<ChoiceChip>(find.widgetWithText(ChoiceChip, label))
+          .selected;
+      expect(selected('Week'), isTrue);
+      expect(selected('Month'), isFalse);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'All time'));
+      await tester.pump();
+      expect(selected('All time'), isTrue);
+      expect(selected('Week'), isFalse);
+
+      await tester.tap(find.widgetWithText(ChoiceChip, 'Month'));
+      await tester.pump();
+      expect(selected('Month'), isTrue);
+      expect(find.text('April 2026'), findsWidgets);
     });
   });
 
@@ -279,6 +298,7 @@ void main() {
     await tester.pumpWidget(worstCaseApp(
       locale: locale,
       home: PeriodSummaryScreen(
+        apiClient: null,
         initialPeriod: PeriodType.week,
         initialAnchor: DateTime.now(),
         runStore: s.runStore,
@@ -298,4 +318,48 @@ void main() {
     await tester.pump();
     await walkScrollable(tester, primaryScrollable(), 'Weekly summary');
   });
+
+  // Without the client the same run had no comments, photos, gear, segments
+  // or cloud map when opened from here.
+  testWidgets('a run opens with the page\'s own client', (tester) async {
+    final api = _Api();
+    final s = await _makeStores();
+    await tester.runAsync(() => s.runStore.save(Run(
+          id: 'r-1',
+          startedAt: DateTime(2026, 4, 27, 8),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          source: RunSource.app,
+        )));
+    await tester.pumpWidget(MaterialApp(
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: PeriodSummaryScreen(
+        apiClient: api,
+        initialPeriod: PeriodType.week,
+        initialAnchor: DateTime(2026, 4, 27),
+        runStore: s.runStore,
+        routeStore: s.routeStore,
+        preferences: s.prefs,
+      ),
+    ));
+    final row = find.byType(RunListTile, skipOffstage: false);
+    await pumpUntil(tester, () => row.evaluate().isNotEmpty,
+        describe: 'the run row');
+    final tile = tester.widget<RunListTile>(row);
+    expect(tile.api, same(api));
+    tile.onTap();
+    await pumpUntil(
+        tester, () => find.byType(RunDetailScreen).evaluate().isNotEmpty,
+        describe: 'run detail');
+    expect(
+        tester.widget<RunDetailScreen>(find.byType(RunDetailScreen)).apiClient,
+        same(api));
+    tester.takeException();
+  });
+}
+
+class _Api extends ApiClient {
+  @override
+  String? get userId => null;
 }

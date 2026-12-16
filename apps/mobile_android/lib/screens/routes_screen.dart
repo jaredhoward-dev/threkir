@@ -14,8 +14,10 @@ import 'package:ui_kit/ui_kit.dart'
         EmptyState,
         FilterBar,
         FilterToggle,
+        HubMenuItem,
         HubSelection,
         HubTabBody,
+        ListSkeleton,
         ListSummary,
         PrimaryAction,
         SelectionHint,
@@ -27,6 +29,8 @@ import '../widgets/explore_map_chrome.dart';
 import '../auth_error.dart';
 import '../catalogue_browse.dart' show compareFoldedNames, fold;
 import '../l10n/gen/app_localizations.dart';
+import '../distance_bucket_label.dart';
+import '../explore_viewport.dart' show DistanceBucket, distanceBucketBounds;
 import '../fab_clearance.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
@@ -59,8 +63,6 @@ const int _kRoutesPageSize = 20;
 const String _kRoutesFiltersKey = 'routes_filters_v1';
 
 enum _RouteSort { newest, longest, shortest, mostRun, az }
-
-enum _DistanceBucket { any, lt5, t5to10, t10to20, gt20 }
 
 enum _SurfaceFilter { any, road, trail, mixed }
 
@@ -156,7 +158,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   String _search = '';
   final _searchCtl = TextEditingController();
   _SurfaceFilter _surfaceFilter = _SurfaceFilter.any;
-  _DistanceBucket _distanceFilter = _DistanceBucket.any;
+  DistanceBucket _distanceFilter = DistanceBucket.any;
   _RouteSort _sort = _RouteSort.newest;
   bool _starredOnly = false;
 
@@ -374,9 +376,9 @@ class RoutesScreenState extends State<RoutesScreen> {
           );
         }
         if (distance is String) {
-          _distanceFilter = _DistanceBucket.values.firstWhere(
+          _distanceFilter = DistanceBucket.values.firstWhere(
             (e) => e.name == distance,
-            orElse: () => _DistanceBucket.any,
+            orElse: () => DistanceBucket.any,
           );
         }
         if (sort is String) {
@@ -417,7 +419,7 @@ class RoutesScreenState extends State<RoutesScreen> {
   bool _filtersActive() =>
       _search.trim().isNotEmpty ||
       _surfaceFilter != _SurfaceFilter.any ||
-      _distanceFilter != _DistanceBucket.any ||
+      _distanceFilter != DistanceBucket.any ||
       _starredOnly;
 
   /// Snapshot of route IDs that LocalRouteStore considers synced
@@ -442,28 +444,21 @@ class RoutesScreenState extends State<RoutesScreen> {
     setState(() {
       _search = '';
       _surfaceFilter = _SurfaceFilter.any;
-      _distanceFilter = _DistanceBucket.any;
+      _distanceFilter = DistanceBucket.any;
       _starredOnly = false;
       _visibleCount = _kRoutesPageSize;
     });
     _persistFilters();
   }
 
-  static bool _inDistanceBucket(double meters, _DistanceBucket b) {
-    final km = meters / 1000;
-    switch (b) {
-      case _DistanceBucket.any:
-        return true;
-      case _DistanceBucket.lt5:
-        return km < 5;
-      case _DistanceBucket.t5to10:
-        return km >= 5 && km < 10;
-      case _DistanceBucket.t10to20:
-        return km >= 10 && km < 20;
-      case _DistanceBucket.gt20:
-        return km >= 20;
-    }
+  bool _inDistanceBucket(double metres) {
+    final bounds = distanceBucketBounds(_distanceFilter, _useMiles);
+    final min = bounds.min;
+    final max = bounds.max;
+    return (min == null || metres >= min) && (max == null || metres < max);
   }
+
+  bool get _useMiles => activeDistanceUnit == cm.DistanceUnit.mi;
 
   /// Apply the current filter + sort to the merged owned + bookmarks
   /// list. Pure pass over the input — no setState, no I/O.
@@ -482,9 +477,8 @@ class RoutesScreenState extends State<RoutesScreen> {
     if (_surfaceFilter != _SurfaceFilter.any) {
       stream = stream.where((r) => r.surface == _surfaceFilter.name);
     }
-    if (_distanceFilter != _DistanceBucket.any) {
-      stream = stream
-          .where((r) => _inDistanceBucket(_shownM(r), _distanceFilter));
+    if (_distanceFilter != DistanceBucket.any) {
+      stream = stream.where((r) => _inDistanceBucket(_shownM(r)));
     }
     if (q.isNotEmpty) {
       stream = stream.where((r) => fold(r.name).contains(q));
@@ -792,30 +786,19 @@ class RoutesScreenState extends State<RoutesScreen> {
       );
 
   /// My routes · Explore routes · Explore segments, as one menu naming the
-  /// view on screen (decisions § 2611), on Mine's own row above its search,
-  /// with Mine's [actions] at the row's end, centred on its line. They used
-  /// to be the trailing of a second bar under it, which with no routes (so
-  /// no search) was a row holding only the two icons (issue #1509,
-  /// decisions § 2662). [last] is whether no bar follows it.
-  FilterBar _viewBar(AppLocalizations l10n, List<Widget> actions,
-          {required bool last}) =>
+  /// view on screen (decisions § 2611), on Mine's own row above its search.
+  /// [last] is whether no bar follows it.
+  FilterBar _viewBar({required bool last}) =>
       FilterBar(
         key: const ValueKey('routes-view-bar'),
         padding: EdgeInsets.fromLTRB(AppInsets.gutter, AppSpace.sm,
             AppInsets.gutter, last ? AppSpace.xs : 0),
-        views: Row(
-          children: [
-            Expanded(
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: RoutesViewMenu(
-                  show: _show.value,
-                  onSelected: (v) => _show.value = v,
-                ),
-              ),
-            ),
-            ...actions,
-          ],
+        views: Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: RoutesViewMenu(
+            show: _show.value,
+            onSelected: (v) => _show.value = v,
+          ),
         ),
       );
 
@@ -850,11 +833,15 @@ class RoutesScreenState extends State<RoutesScreen> {
             message: l10n.routesLoadErrorRetry,
             onRetry: _fetchRemoteRoutes,
           )
+        // The first sync of an empty library has nothing to say yet: "No
+        // routes yet" would be a guess.
+        : mergedRoutes.isEmpty && _syncing
+        ? ListSkeleton(label: l10n.commonLoading)
         : mergedRoutes.isEmpty
           // Names the ways in that are on screen, so the state has no
           // button of its own; a second Build here showed the one action
           // twice (issue #1509, decisions § 2662). With an api client the
-          // body says Build and Import: the hub's FAB and the view row's
+          // body says Build and Import: the hub's FAB and the ⋮'s
           // Import. Without one the FAB is Import and there is no Build
           // ([_primaryAction]), so the body names Import alone. Public routes
           // opens Explore, where a runner with no routes of their own goes
@@ -1064,18 +1051,18 @@ class RoutesScreenState extends State<RoutesScreen> {
             );
 
     // The view row stays over the empty and error states too: it is the way
-    // to Explore, and it carries Import and Sync at its end. Search and
+    // to Explore. Search and
     // filters follow only once there is a library to search. Build is the
     // primary action only while Mine is showing.
-    final actions = _routeActions(l10n);
     return HubTabBody(
       title: l10n.fitnessRunsRoutes,
       primary: _show.value == RoutesShow.mine ? _primaryAction(l10n) : null,
+      menu: _routeMenu(l10n),
       filters: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          _viewBar(l10n, actions, last: mergedRoutes.isEmpty),
+          _viewBar(last: mergedRoutes.isEmpty),
           if (mergedRoutes.isNotEmpty) _filterBar(theme, l10n),
         ],
       ),
@@ -1100,7 +1087,7 @@ class RoutesScreenState extends State<RoutesScreen> {
     _persistFilters();
   }
 
-  void _setDistance(_DistanceBucket v) {
+  void _setDistance(DistanceBucket v) {
     setState(() {
       _distanceFilter = v;
       _visibleCount = _kRoutesPageSize;
@@ -1151,9 +1138,9 @@ class RoutesScreenState extends State<RoutesScreen> {
       if (_surfaceFilter != _SurfaceFilter.any)
         active(_surfaceLabel(l10n, _surfaceFilter),
             () => _setSurface(_SurfaceFilter.any)),
-      if (_distanceFilter != _DistanceBucket.any)
-        active(_distanceLabel(l10n, _distanceFilter),
-            () => _setDistance(_DistanceBucket.any)),
+      if (_distanceFilter != DistanceBucket.any)
+        active(distanceBucketLabel(l10n, _distanceFilter, _useMiles),
+            () => _setDistance(DistanceBucket.any)),
       if (_sort != _RouteSort.newest)
         active(_sortLabel(l10n, _sort), () => _setSort(_RouteSort.newest)),
     ];
@@ -1226,8 +1213,12 @@ class RoutesScreenState extends State<RoutesScreen> {
           children: [
             group(l10n.filterBarSurface, _SurfaceFilter.values,
                 _surfaceFilter, (v) => _surfaceLabel(l10n, v), _setSurface),
-            group(l10n.filterBarDistance, _DistanceBucket.values,
-                _distanceFilter, (v) => _distanceLabel(l10n, v), _setDistance),
+            group(
+                l10n.filterBarDistance,
+                DistanceBucket.values,
+                _distanceFilter,
+                (v) => distanceBucketLabel(l10n, v, _useMiles),
+                _setDistance),
             group(l10n.filterBarSort, _RouteSort.values, _sort,
                 (v) => _sortLabel(l10n, v), _setSort),
           ],
@@ -1251,38 +1242,20 @@ class RoutesScreenState extends State<RoutesScreen> {
             : null,
       );
 
-  /// Import (when Build is the primary action) and the cloud sync, at the
-  /// end of the view row ([_viewBar]).
-  List<Widget> _routeActions(AppLocalizations l10n) => [
-        if (widget.apiClient != null)
-          IconButton(
-            key: const ValueKey('routes-import-action'),
-            icon: const Icon(Icons.upload_file),
-            tooltip: l10n.routesImport,
-            onPressed: _fabBusy ? null : _importFile,
-          ),
-        if (_syncing)
-          const SizedBox(
-            width: 48,
-            height: 48,
-            child: Center(
-              child: SizedBox(
-                width: 16,
-                height: 16,
-                child: CircularProgressIndicator(strokeWidth: 2),
-              ),
-            ),
-          )
-        else if (widget.apiClient?.userId != null)
-          IconButton(
-            icon: const Icon(Icons.cloud_download),
-            tooltip: l10n.routesSyncFromCloud,
-            constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-            onPressed: _fetchRemoteRoutes,
+  /// Import, while Build is the primary action: taken now and then, so it is
+  /// behind the hub's ⋮ as on Runs and Races. A pull syncs the list.
+  List<HubMenuItem> _routeMenu(AppLocalizations l10n) => [
+        if (widget.apiClient != null && _show.value == RoutesShow.mine)
+          HubMenuItem(
+            itemKey: const ValueKey('routes-import-action'),
+            label: l10n.routesImport,
+            description: l10n.routesImportDescription,
+            icon: Icons.upload_file,
+            onSelected: _importFile,
           ),
       ];
 
-  /// Build, with Import among the actions. Without an api client there is
+  /// Build, with Import in the menu. Without an api client there is
   /// nothing to build against, so Import is the primary action.
   PrimaryAction _primaryAction(AppLocalizations l10n) => widget.apiClient ==
           null
@@ -1319,15 +1292,6 @@ String _surfaceLabel(AppLocalizations l10n, _SurfaceFilter v) => switch (v) {
       _SurfaceFilter.mixed => l10n.routesSurfaceMixed,
     };
 
-// Distance-bucket labels stay raw — the km/mi thresholds are numeric
-// formatting owned by Epic C, not UI copy.
-String _distanceLabel(AppLocalizations l10n, _DistanceBucket v) => switch (v) {
-      _DistanceBucket.any => l10n.routesDistanceAny,
-      _DistanceBucket.lt5 => '< 5 km',
-      _DistanceBucket.t5to10 => '5–10 km',
-      _DistanceBucket.t10to20 => '10–20 km',
-      _DistanceBucket.gt20 => '20+ km',
-    };
 
 String _sortLabel(AppLocalizations l10n, _RouteSort v) => switch (v) {
       _RouteSort.newest => l10n.routesSortNewest,

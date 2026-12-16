@@ -44,6 +44,51 @@ void main() {
       expect(taps, 1);
     });
 
+    testWidgets('action: no chevron, and busy blocks a second tap',
+        (tester) async {
+      var taps = 0;
+      await _pump(tester, ListRow.action(title: 'Export', onTap: () => taps++));
+      expect(find.byIcon(Icons.chevron_right), findsNothing);
+      await tester.tap(find.text('Export'));
+      expect(taps, 1);
+
+      await _pump(
+        tester,
+        ListRow.action(title: 'Export', busy: true, onTap: () => taps++),
+      );
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      await tester.tap(find.text('Export'), warnIfMissed: false);
+      expect(taps, 1);
+    });
+
+    testWidgets('a destructive action is drawn in the error colour',
+        (tester) async {
+      await _pump(
+        tester,
+        ListRow.action(title: 'Delete', destructive: true, onTap: () {}),
+      );
+      final context = tester.element(find.text('Delete'));
+      expect(DefaultTextStyle.of(context).style.color,
+          Theme.of(context).colorScheme.error);
+    });
+
+    testWidgets("a switch row's info sits beside the switch, as on other rows",
+        (tester) async {
+      await _pump(
+        tester,
+        ListRow.toggle(
+          title: 'Auto-pause',
+          value: true,
+          onChanged: (_) {},
+          info: IconButton(
+              icon: const Icon(Icons.info_outline), onPressed: () {}),
+        ),
+      );
+      final info = tester.getCenter(find.byIcon(Icons.info_outline)).dx;
+      expect(info, greaterThan(tester.getRect(find.text('Auto-pause')).right));
+      expect(info, lessThan(tester.getCenter(find.byType(Switch)).dx));
+    });
+
     testWidgets('nav with a null onTap is disabled, not a dead tap',
         (tester) async {
       await _pump(tester, const ListRow.nav(title: 'Gear', subtitle: 'why'));

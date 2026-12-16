@@ -11,8 +11,11 @@ import 'package:path_provider/path_provider.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         AppSemanticColors,
+        ListRow,
         PageHeader,
-        PushedPage;
+        PushedPage,
+        SettingsList,
+        SettingsSection;
 
 import '../ai_disclosure.dart';
 import '../ai_disclosure_memo.dart';
@@ -52,7 +55,6 @@ class SettingsAccountScreen extends StatefulWidget {
   /// it from `LIVE_HUB_URL`; tests inject a fake so the whole
   /// enqueue → poll → resume path can be driven without sockets.
   final BackupServerClient? exportClient;
-
 
   const SettingsAccountScreen({
     super.key,
@@ -914,7 +916,9 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       debugPrint('[SettingsAccountScreen] CSV export failed: $e');
       if (mounted) {
         showTopBanner(
-            context, l10n.settingsAccountCsvExportFailed(friendlyError(l10n, e)));
+          context,
+          l10n.settingsAccountCsvExportFailed(friendlyError(l10n, e)),
+        );
       }
     } finally {
       if (mounted) setState(() => _accountBusy = false);
@@ -965,7 +969,9 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       debugPrint('[SettingsAccountScreen] backup failed: $e');
       if (mounted) {
         showTopBanner(
-            context, l10n.settingsAccountBackupFailed(friendlyError(l10n, e)));
+          context,
+          l10n.settingsAccountBackupFailed(friendlyError(l10n, e)),
+        );
       }
     } finally {
       if (mounted) setState(() => _accountBusy = false);
@@ -1038,7 +1044,9 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       debugPrint('[SettingsAccountScreen] restore failed: $e');
       if (mounted) {
         showTopBanner(
-            context, l10n.settingsAccountRestoreFailed(importErrorText(l10n, e)));
+          context,
+          l10n.settingsAccountRestoreFailed(importErrorText(l10n, e)),
+        );
       }
     } finally {
       if (mounted) setState(() => _accountBusy = false);
@@ -1136,10 +1144,10 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
             ),
           );
           widgets.add(
-            ListTile(
+            ListRow.action(
               key: const Key('account-export-download'),
-              leading: const Icon(Icons.download_outlined),
-              title: Text(l10n.settingsAccountExportDownload),
+              icon: Icons.download_outlined,
+              title: l10n.settingsAccountExportDownload,
               enabled: !_exportBusy,
               onTap: _downloadAccountExport,
             ),
@@ -1203,239 +1211,227 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     return PushedPage(
       title: l10n.settingsAccountTitle,
       body: SafeArea(
-        child: ListView(
-          children: [
-            PageHeader(title: l10n.settingsAccountTitle),
-            ListTile(
-              leading: CircleAvatar(
-                backgroundColor: signedIn
-                    ? theme.colorScheme.primaryContainer
-                    : theme.colorScheme.surfaceContainerHighest,
-                child: Text(email.isNotEmpty ? email[0].toUpperCase() : '?'),
-              ),
-              title: Text(
-                email.isEmpty ? l10n.settingsAccountOfflineMode : email,
-              ),
-              subtitle: Text(
-                signedIn
-                    ? l10n.settingsAccountSignedInSync
-                    : l10n.settingsAccountSignInToSync,
-              ),
-              trailing: signedIn
-                  ? IconButton(
-                      icon: const Icon(Icons.logout),
-                      tooltip: l10n.settingsAccountSignOut,
-                      onPressed: _accountBusy ? null : _signOut,
-                    )
-                  : FilledButton.tonal(
-                      onPressed: _signIn,
-                      child: Text(l10n.settingsAccountSignIn),
+        child: SettingsList(
+          header: [PageHeader(title: l10n.settingsAccountTitle)],
+          sections: [
+            SettingsSection(
+              rows: [
+                ListTile(
+                  leading: CircleAvatar(
+                    backgroundColor: signedIn
+                        ? theme.colorScheme.primaryContainer
+                        : theme.colorScheme.surfaceContainerHighest,
+                    child: Text(
+                      email.isNotEmpty ? email[0].toUpperCase() : '?',
                     ),
+                  ),
+                  title: Text(
+                    email.isEmpty ? l10n.settingsAccountOfflineMode : email,
+                  ),
+                  subtitle: Text(
+                    signedIn
+                        ? l10n.settingsAccountSignedInSync
+                        : l10n.settingsAccountSignInToSync,
+                  ),
+                  trailing: signedIn
+                      ? null
+                      : FilledButton.tonal(
+                          onPressed: _signIn,
+                          child: Text(l10n.settingsAccountSignIn),
+                        ),
+                ),
+                if (signedIn)
+                  ListRow.nav(
+                    key: const ValueKey('account-edit-profile'),
+                    icon: Icons.badge_outlined,
+                    title: l10n.youEditProfile,
+                    subtitle: l10n.editProfileSubtitle,
+                    onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute<void>(
+                        settings: ScreenName.editProfile.settings,
+                        builder: (_) =>
+                            EditProfileScreen(apiClient: widget.apiClient!),
+                      ),
+                    ),
+                  ),
+                if (signedIn && !_aiConsentCurrent)
+                  ListRow.action(
+                    icon: Icons.verified_user_outlined,
+                    title: _aiConsentGranted
+                        ? l10n.settingsAccountAiConsentUpdateTitle
+                        : l10n.settingsAccountAiConsentGrantTitle,
+                    subtitle: _aiConsentGranted
+                        ? l10n.settingsAccountAiConsentUpdateSubtitle
+                        : l10n.settingsAccountAiConsentGrantSubtitle,
+                    onTap: _acceptAiDisclosure,
+                  ),
+                if (signedIn && _aiConsentGranted)
+                  ListRow.action(
+                    icon: Icons.block,
+                    title: l10n.settingsAccountCoachConsentWithdraw,
+                    subtitle: l10n.settingsAccountCoachConsentActive,
+                    busy: _coachConsentWithdrawing,
+                    onTap: _withdrawAiDisclosure,
+                  ),
+              ],
             ),
-            if (signedIn)
-              ListTile(
-                key: const ValueKey('account-edit-profile'),
-                leading: const Icon(Icons.badge_outlined),
-                title: Text(l10n.youEditProfile),
-                subtitle: Text(l10n.editProfileSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute<void>(
-                    settings: ScreenName.editProfile.settings,
-                    builder: (_) =>
-                        EditProfileScreen(apiClient: widget.apiClient!),
+            if (widget.runStore != null)
+              SettingsSection(
+                label: l10n.settingsAccountSectionData,
+                rows: [
+                  ListRow.nav(
+                    icon: Icons.move_to_inbox,
+                    title: l10n.settingsAccountImport,
+                    subtitle: l10n.settingsAccountImportSubtitle,
+                    onTap: () {
+                      Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          settings: ScreenName.importRuns.settings,
+                          builder: (importContext) => ImportScreen(
+                            apiClient: widget.apiClient,
+                            runStore: widget.runStore!,
+                            routeStore: widget.routeStore,
+                            preferences: widget.preferences,
+                            settingsSync: widget.settingsSync,
+                            onMakeBackup: () => Navigator.pop(importContext),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                ),
-              ),
-            if (signedIn && !_aiConsentCurrent)
-              ListTile(
-                leading: const Icon(Icons.verified_user_outlined),
-                title: Text(
-                  _aiConsentGranted
-                      ? l10n.settingsAccountAiConsentUpdateTitle
-                      : l10n.settingsAccountAiConsentGrantTitle,
-                ),
-                subtitle: Text(
-                  _aiConsentGranted
-                      ? l10n.settingsAccountAiConsentUpdateSubtitle
-                      : l10n.settingsAccountAiConsentGrantSubtitle,
-                ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _acceptAiDisclosure,
-              ),
-            if (signedIn && _aiConsentGranted)
-              ListTile(
-                leading: const Icon(Icons.block),
-                title: Text(l10n.settingsAccountCoachConsentWithdraw),
-                subtitle: Text(l10n.settingsAccountCoachConsentActive),
-                trailing: _coachConsentWithdrawing
-                    ? const SizedBox(
-                        width: 20,
-                        height: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : null,
-                onTap: _coachConsentWithdrawing ? null : _withdrawAiDisclosure,
-              ),
-            if (widget.runStore != null) ...[
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.move_to_inbox),
-                title: Text(l10n.settingsAccountImport),
-                subtitle: Text(l10n.settingsAccountImportSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      settings: ScreenName.importRuns.settings,
-                      builder: (importContext) => ImportScreen(
-                        apiClient: widget.apiClient,
-                        runStore: widget.runStore!,
-                        routeStore: widget.routeStore,
-                        preferences: widget.preferences,
-                        settingsSync: widget.settingsSync,
-                        onMakeBackup: () => Navigator.pop(importContext),
+                  ListRow.action(
+                    key: const Key('account-export-tile'),
+                    icon: Icons.cloud_download,
+                    title: l10n.settingsAccountAccountExport,
+                    subtitle: l10n.settingsAccountAccountExportSubtitle,
+                    enabled:
+                        !_exportBusy &&
+                        !_exportJobBuilding &&
+                        _resolveExportClient() != null,
+                    onTap: _requestAccountExport,
+                  ),
+                  ..._accountExportState(l10n),
+                  ListRow.action(
+                    icon: Icons.archive_outlined,
+                    title: l10n.settingsAccountFullBackup,
+                    subtitle: l10n.settingsAccountFullBackupSubtitle,
+                    enabled: !_accountBusy,
+                    onTap: _exportBackup,
+                  ),
+                  if (_lastBackupWasOnDevice)
+                    _accountNotice(
+                      key: const Key('backup-on-device'),
+                      text: l10n.settingsAccountBackupOnDeviceNotice,
+                      emphasis: false,
+                    ),
+                  if (_backupLocalShortfall != null)
+                    Padding(
+                      key: const Key('backup-tracks-shortfall'),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.settingsAccountBackupTracksPartialNotice(
+                                _backupLocalShortfall!.blobsMissing,
+                                _backupLocalShortfall!.blobsWanted,
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  );
-                },
-              ),
-              ListTile(
-                key: const Key('account-export-tile'),
-                leading: const Icon(Icons.cloud_download),
-                title: Text(l10n.settingsAccountAccountExport),
-                subtitle: Text(l10n.settingsAccountAccountExportSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                enabled:
-                    !_exportBusy &&
-                    !_exportJobBuilding &&
-                    _resolveExportClient() != null,
-                onTap: _requestAccountExport,
-              ),
-              ..._accountExportState(l10n),
-              ListTile(
-                leading: const Icon(Icons.archive_outlined),
-                title: Text(l10n.settingsAccountFullBackup),
-                subtitle: Text(l10n.settingsAccountFullBackupSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                enabled: !_accountBusy,
-                onTap: _exportBackup,
-              ),
-              if (_lastBackupWasOnDevice)
-                _accountNotice(
-                  key: const Key('backup-on-device'),
-                  text: l10n.settingsAccountBackupOnDeviceNotice,
-                  emphasis: false,
-                ),
-              if (_backupLocalShortfall != null)
-                Padding(
-                  key: const Key('backup-tracks-shortfall'),
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.warning_amber_rounded,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.settingsAccountBackupTracksPartialNotice(
-                            _backupLocalShortfall!.blobsMissing,
-                            _backupLocalShortfall!.blobsWanted,
-                          ),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                        ),
-                      ),
-                    ],
+                  ListRow.action(
+                    icon: Icons.table_chart_outlined,
+                    title: l10n.settingsAccountExportCsv,
+                    subtitle: l10n.settingsAccountExportCsvSubtitle,
+                    enabled: !_accountBusy,
+                    onTap: _exportRunsCsv,
                   ),
-                ),
-              ListTile(
-                leading: const Icon(Icons.table_chart_outlined),
-                title: Text(l10n.settingsAccountExportCsv),
-                subtitle: Text(l10n.settingsAccountExportCsvSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                enabled: !_accountBusy,
-                onTap: _exportRunsCsv,
-              ),
-              ListTile(
-                leading: const Icon(Icons.unarchive_outlined),
-                title: Text(l10n.settingsAccountRestoreTile),
-                subtitle: Text(l10n.settingsAccountRestoreTileSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                enabled: !_accountBusy,
-                onTap: _restoreBackup,
-              ),
-              if (_lastIncompleteRestore != null)
-                Padding(
-                  key: const Key('restore-incomplete-archive'),
-                  padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Icon(
-                        Icons.warning_amber_rounded,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.error,
-                      ),
-                      const SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          l10n.settingsAccountRestoreIncompleteArchive(
-                            _lastIncompleteRestore!.runsImported,
-                          ),
-                          style: Theme.of(context).textTheme.bodySmall
-                              ?.copyWith(
-                                color: Theme.of(context).colorScheme.error,
-                              ),
-                        ),
-                      ),
-                    ],
+                  ListRow.action(
+                    icon: Icons.unarchive_outlined,
+                    title: l10n.settingsAccountRestoreTile,
+                    subtitle: l10n.settingsAccountRestoreTileSubtitle,
+                    enabled: !_accountBusy,
+                    onTap: _restoreBackup,
                   ),
-                ),
-            ],
-            if (signedIn) ...[
-              const Divider(),
-              ListTile(
-                leading: const Icon(Icons.alternate_email),
-                title: Text(l10n.settingsAccountChangeEmail),
-                subtitle: _pendingEmailNew == null
-                    ? null
-                    : Text(
-                        l10n.settingsAccountEmailChangePending(
-                          _pendingEmailOld,
-                          _pendingEmailNew!,
-                        ),
+                  if (_lastIncompleteRestore != null)
+                    Padding(
+                      key: const Key('restore-incomplete-archive'),
+                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Icon(
+                            Icons.warning_amber_rounded,
+                            size: 18,
+                            color: Theme.of(context).colorScheme.error,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Text(
+                              l10n.settingsAccountRestoreIncompleteArchive(
+                                _lastIncompleteRestore!.runsImported,
+                              ),
+                              style: Theme.of(context).textTheme.bodySmall
+                                  ?.copyWith(
+                                    color: Theme.of(context).colorScheme.error,
+                                  ),
+                            ),
+                          ),
+                        ],
                       ),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _changeEmail,
+                    ),
+                ],
               ),
-              ListTile(
-                leading: const Icon(Icons.lock_outline),
-                title: Text(l10n.settingsAccountChangePassword),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _changePassword,
+            if (signedIn)
+              SettingsSection(
+                label: l10n.settingsAccountSectionSignIn,
+                rows: [
+                  ListRow.action(
+                    icon: Icons.alternate_email,
+                    title: l10n.settingsAccountChangeEmail,
+                    subtitle: _pendingEmailNew == null
+                        ? null
+                        : l10n.settingsAccountEmailChangePending(
+                            _pendingEmailOld,
+                            _pendingEmailNew!,
+                          ),
+                    onTap: _changeEmail,
+                  ),
+                  ListRow.action(
+                    icon: Icons.lock_outline,
+                    title: l10n.settingsAccountChangePassword,
+                    onTap: _changePassword,
+                  ),
+                  ListRow.action(
+                    key: const Key('account-sign-out'),
+                    icon: Icons.logout,
+                    title: l10n.settingsAccountSignOut,
+                    enabled: !_accountBusy,
+                    onTap: _signOut,
+                  ),
+                  ListRow.action(
+                    icon: Icons.delete_outline,
+                    title: l10n.settingsAccountDeleteAccount,
+                    subtitle: l10n.settingsAccountDeleteAccountSubtitle,
+                    destructive: true,
+                    onTap: _deleteAccount,
+                  ),
+                ],
               ),
-              ListTile(
-                leading: Icon(
-                  Icons.delete_outline,
-                  color: AppSemanticColors.of(context).danger,
-                ),
-                title: Text(
-                  l10n.settingsAccountDeleteAccount,
-                  style: TextStyle(color: AppSemanticColors.of(context).danger),
-                ),
-                subtitle: Text(l10n.settingsAccountDeleteAccountSubtitle),
-                trailing: const Icon(Icons.chevron_right),
-                onTap: _deleteAccount,
-              ),
-            ],
           ],
         ),
       ),

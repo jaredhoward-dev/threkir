@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -163,41 +165,66 @@ class _BarChart extends StatelessWidget {
   });
 
   static const double _barAreaHeight = 110;
-  // Headroom under the bar for the axis label only — the per-bar
-  // numeric labels are gone (the spotlight headline carries the
-  // current value) so the column needs less vertical slack.
-  static const double _labelsExtra = 24;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final accent = ChartPalette.of(context).bar;
     final dim = theme.colorScheme.onSurfaceVariant;
-    // The label lane holds text, so it is a text-derived dimension and has to
-    // track the OS text scale: at 2x a labelSmall line needs 32 px, and a
-    // fixed 24 px lane let the rotated label paint over the bars instead.
-    final labelLane = MediaQuery.textScalerOf(context).scale(_labelsExtra);
+    final style = theme.textTheme.labelSmall;
+    final scaler = MediaQuery.textScalerOf(context);
+    var labelWidth = 0.0;
+    var labelHeight = 0.0;
+    for (final p in periods) {
+      final painter = TextPainter(
+        text: TextSpan(text: p.label, style: style),
+        textDirection: Directionality.of(context),
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      labelWidth = math.max(labelWidth, painter.width);
+      labelHeight = math.max(labelHeight, painter.height);
+      painter.dispose();
+    }
     return SizedBox(
-      height: _barAreaHeight + labelLane,
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          for (final p in periods)
-            Expanded(
-              child: _BarColumn(
-                period: p,
-                fraction: maxDistanceM <= 0
-                    ? 0
-                    : (p.distanceM / maxDistanceM).clamp(0.0, 1.0),
-                accent: accent,
-                dim: dim,
-                unit: unit,
-                barAreaHeight: _barAreaHeight,
-                labelLane: labelLane,
+      height: _barAreaHeight + 4 + labelHeight,
+      child: LayoutBuilder(builder: (context, box) {
+        // Level labels under as many bars as they fit under, counted back
+        // from the latest, which always has one. Tilted under every bar they
+        // ran across the neighbour in any language with a long month name.
+        // The end labels lie along the chart's edge, so each reaches one and
+        // a half of its widths from the next one's bar.
+        final column = box.maxWidth / math.max(1, periods.length);
+        final step = math.max(
+            1, ((1.5 * labelWidth + 4 - column / 2) / column).ceil());
+        return Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            for (final (i, p) in periods.indexed)
+              Expanded(
+                child: _BarColumn(
+                  period: p,
+                  fraction: maxDistanceM <= 0
+                      ? 0
+                      : (p.distanceM / maxDistanceM).clamp(0.0, 1.0),
+                  accent: accent,
+                  dim: dim,
+                  unit: unit,
+                  barAreaHeight: _barAreaHeight,
+                  labelLane: labelHeight,
+                  labelled: (periods.length - 1 - i) % step == 0,
+                  labelAlignment: labelWidth <= column
+                      ? Alignment.topCenter
+                      : i == periods.length - 1
+                          ? Alignment.topRight
+                          : (i + 0.5) * column < labelWidth / 2
+                              ? Alignment.topLeft
+                              : Alignment.topCenter,
+                ),
               ),
-            ),
-        ],
-      ),
+          ],
+        );
+      }),
     );
   }
 }
@@ -210,6 +237,11 @@ class _BarColumn extends StatelessWidget {
   final DistanceUnit unit;
   final double barAreaHeight;
   final double labelLane;
+
+  /// Whether this bar carries its date, and which edge of the bar the date
+  /// lines up with.
+  final bool labelled;
+  final Alignment labelAlignment;
   const _BarColumn({
     required this.period,
     required this.fraction,
@@ -218,6 +250,8 @@ class _BarColumn extends StatelessWidget {
     required this.unit,
     required this.barAreaHeight,
     required this.labelLane,
+    required this.labelled,
+    required this.labelAlignment,
   });
 
   @override
@@ -242,25 +276,21 @@ class _BarColumn extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 4),
-          // Rotate the label -45° so 12 columns × "13 May"-style
-          // strings fit without clipping under each ~24 px-wide bar.
-          // The vertical headroom (_labelsExtra = 24 px) was sized
-          // for diagonal labels; horizontal labels under cramped
-          // columns truncated mid-character. Field report: "Mileage
-          // -> Week numbers below the vertical lines are cut off."
           SizedBox(
-            height: labelLane - 4,
-            child: Transform.rotate(
-              angle: -0.6,
-              alignment: Alignment.center,
-              child: Text(
-                period.label,
-                style: theme.textTheme.labelSmall?.copyWith(color: dim),
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.visible,
-              ),
-            ),
+            height: labelLane,
+            child: labelled
+                ? OverflowBox(
+                    alignment: labelAlignment,
+                    minWidth: 0,
+                    maxWidth: double.infinity,
+                    child: Text(
+                      period.label,
+                      style: theme.textTheme.labelSmall?.copyWith(color: dim),
+                      maxLines: 1,
+                      softWrap: false,
+                    ),
+                  )
+                : null,
           ),
         ],
       ),

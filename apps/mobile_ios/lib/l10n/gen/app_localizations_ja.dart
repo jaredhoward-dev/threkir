@@ -611,6 +611,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get commonCancel => 'キャンセル';
 
   @override
+  String get commonOn => 'オン';
+
+  @override
+  String get commonOff => 'オフ';
+
+  @override
   String get placeSearchNoResults => '場所が見つかりません';
 
   @override
@@ -1842,9 +1848,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get onboardingAccountLater => '今はしない';
 
   @override
-  String get onboardingGrantPermission => '権限を許可';
-
-  @override
   String get onboardingNext => '次へ';
 
   @override
@@ -1987,10 +1990,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get setupDobPlaceholder => 'タップして選択';
 
   @override
-  String get setupWeightLabel => '体重 (kg)';
+  String get setupWeightLabel => '体重';
 
   @override
-  String get setupWeightPlaceholder => '例：70';
+  String setupWeightPlaceholder(String example) {
+    return '例：$example';
+  }
 
   @override
   String get setupHealthConsent =>
@@ -2243,6 +2248,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runStatAvgPace => '平均ペース';
 
   @override
+  String get runPausedChip => '一時停止中';
+
+  @override
   String get runStoppedChip => '停止中';
 
   @override
@@ -2409,6 +2417,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get runDiscard => '破棄';
+
+  @override
+  String get runPauseCaption => '一時停止';
+
+  @override
+  String get runLapCaption => 'ラップ';
+
+  @override
+  String get runDiscardCaption => '破棄';
 
   @override
   String get runResumeDialogTitle => 'ランを再開しますか？';
@@ -3827,6 +3844,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routesImport => 'インポート';
 
   @override
+  String get routesImportDescription => 'GPX、KMLなどのルートファイルから';
+
+  @override
   String get routesNoMatch => 'これらのフィルターに一致するルートはありません';
 
   @override
@@ -3859,9 +3879,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routesViewExplore => '探索';
 
   @override
-  String get routesSyncFromCloud => 'クラウドから同期';
-
-  @override
   String get routesPublicRoutes => '公開ルート';
 
   @override
@@ -3889,9 +3906,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routesSurfaceMixed => 'ミックス';
-
-  @override
-  String get routesDistanceAny => 'すべての距離';
 
   @override
   String get routesSortNewest => '新しい順';
@@ -4071,9 +4085,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeBuilderSave => '保存';
 
   @override
-  String get routeBuilderLocateMe => '現在地を表示';
-
-  @override
   String routeBuilderTapToMovePoint(int number) {
     return 'ポイント $number を移動するにはタップするか、アイコンを使ってください';
   }
@@ -4089,8 +4100,8 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String routeBuilderStatusGain(String distance, int gain, int count) {
-    return '$distance · $gain m ↑ · $countポイント';
+  String routeBuilderStatusGain(String distance, String gain, int count) {
+    return '$distance · $gain ↑ · $countポイント';
   }
 
   @override
@@ -4351,9 +4362,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get routeDetailStatWaypoints => 'ウェイポイント';
-
-  @override
   String get routeDetailPublicRoute => '公開ルート';
 
   @override
@@ -4454,17 +4462,17 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String routeDetailDescClimb(String gain, String elevation, String perKm) {
-    return '獲得標高は$gain（$elevation、1kmあたり約$perKm）です。';
+  String routeDetailDescClimb(
+    String gain,
+    String elevation,
+    String perKm,
+    String unit,
+  ) {
+    return '獲得標高は$gain（$elevation、1$unitあたり約$perKm）です。';
   }
 
   @override
   String get routeDetailDescFlat => '標高差はほとんどありません。';
-
-  @override
-  String routeDetailDescPerKm(int m) {
-    return '$m m';
-  }
 
   @override
   String routeDetailRunCount(int count) {
@@ -4968,9 +4976,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get publicRouteStatElevation => '標高';
-
-  @override
-  String get publicRouteStatWaypoints => 'ウェイポイント';
 
   @override
   String get routesLoadErrorRetry => 'ルートを読み込めませんでした。接続を確認して再試行してください。';
@@ -7033,6 +7038,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get plansBrowseLibrary => 'ライブラリを見る';
 
   @override
+  String get plansBrowseLibraryDescription => 'ほかのランナーが共有したプラン';
+
+  @override
   String get planNewStarterTitle => '組み込みプランから始める';
 
   @override
@@ -8517,6 +8525,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountImport => '別のアプリからインポート';
 
   @override
+  String get settingsAccountSectionData => 'あなたのデータ';
+
+  @override
+  String get settingsAccountSectionSignIn => 'サインイン';
+
+  @override
   String get settingsAccountImportSubtitle =>
       'Strava のエクスポート、健康管理アプリ、CSV、バックアップ';
 
@@ -8626,6 +8640,12 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get integrationsTitle => '連携';
+
+  @override
+  String get integrationsSectionServices => 'サービス';
+
+  @override
+  String get integrationsSectionSensors => 'デバイス';
 
   @override
   String get integrationsJustNow => 'たった今';
@@ -8963,12 +8983,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String integrationsTreadmillLiveSpeed(String speed) {
-    return '$speed km/h';
-  }
+  String get proTitle => 'Pro とサポート';
 
   @override
-  String get proTitle => 'Pro とサポート';
+  String get proSubscribeButton => '登録する';
 
   @override
   String get proUpsellAction => 'Proを見る';
@@ -9376,7 +9394,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devicesKeyMapStyleLabel => '地図スタイル';
 
   @override
-  String get devicesKeyMapStyleHint => '地図ビューのMapLibreスタイル。';
+  String get devicesKeyMapStyleHint => 'ルートやランの背景に表示する地図。';
 
   @override
   String get devicesKeyPaceFormatLabel => 'ペース形式';
@@ -9597,9 +9615,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get privacyZonesSave => '保存';
 
   @override
-  String get privacyZonesLocateMe => '現在地を取得';
-
-  @override
   String get privacyZonesHint =>
       '地図をタップしてゾーンを追加します。公開面のトラックは、ゾーン半径を超える開始部分と終了部分が切り取られます。';
 
@@ -9727,7 +9742,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get prefsCancel => 'キャンセル';
 
   @override
-  String prefsValueOutOfRange(int min, int max) {
+  String prefsValueOutOfRange(String min, String max) {
     return '$min〜$maxの範囲で入力してください。';
   }
 
@@ -9790,9 +9805,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String prefsLivePaceAlertOn(String pace, String paceLabel) {
     return '$pace $paceLabel — 30秒以上ずれると「ペースずれアラート」が読み上げます';
   }
-
-  @override
-  String get prefsPaceFormat => 'ペース形式';
 
   @override
   String get prefsPaceFormatMinPerKm => '分/km';
@@ -10018,6 +10030,9 @@ class AppLocalizationsJa extends AppLocalizations {
       '複数のデバイスで同期されるプロフィールレベルの設定を編集するには、サインインしてください。';
 
   @override
+  String get prefsSyncNotReady => '同期された設定を読み込んでいます。グレー表示のままの場合は、接続を確認してください。';
+
+  @override
   String get prefsUseMiles => 'マイルを使用';
 
   @override
@@ -10084,13 +10099,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get prefsDefaultRunPrivacy => 'ランのデフォルトプライバシー';
-
-  @override
-  String get prefsStravaAutoShare => 'Stravaへ自動共有';
-
-  @override
-  String get prefsStravaAutoShareSubtitle =>
-      '新しいランをすべてStravaに自動送信します。実装後はStrava連携の接続が必要です。';
 
   @override
   String get prefsDiscoverable => '名前検索に表示する';
@@ -10312,6 +10320,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get periodAllTimeSummary => '全期間サマリー';
 
   @override
+  String get periodChipWeek => '週';
+
+  @override
+  String get periodChipMonth => '月';
+
+  @override
   String get periodShareTooltip => '共有';
 
   @override
@@ -10319,15 +10333,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get periodNextTooltip => '次へ';
-
-  @override
-  String get periodSwitchToWeekly => 'タップして週間表示に切り替え';
-
-  @override
-  String get periodSwitchToMonthly => 'タップして月間表示に切り替え';
-
-  @override
-  String get periodSwitchToAllTime => 'タップして全期間表示に切り替え';
 
   @override
   String get periodStatDistance => '距離';
@@ -11875,6 +11880,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapRecentre => '現在地に再センタリング';
 
   @override
+  String get liveRunMapFollowRunner => 'ランナーの位置に戻る';
+
+  @override
   String get liveRunMapWholeRoute => 'ルート全体を表示';
 
   @override
@@ -13109,6 +13117,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionLogFromPhoto => '写真から記録';
 
   @override
+  String get nutritionLogFromPhotoDescription => 'お皿の写真を撮ります';
+
+  @override
   String get platePhotoTitle => '写真から記録';
 
   @override
@@ -13573,6 +13584,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get nutritionSaveAsMeal => '食事として保存';
 
   @override
+  String get nutritionSaveAsMealDescription => 'この日の食事をワンタップで再び記録';
+
+  @override
   String get nutritionSaveAsMealTitle => '食事テンプレートとして保存';
 
   @override
@@ -13631,6 +13645,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get nutritionSaveAsRecipe => 'レシピとして保存';
+
+  @override
+  String get nutritionSaveAsRecipeDescription => 'この日の食事を何人分かの料理にまとめます';
 
   @override
   String get nutritionSaveAsRecipeTitle => 'レシピとして保存';
@@ -13698,9 +13715,6 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get sessionTitle => 'セッション';
-
-  @override
   String get sessionEmpty => 'セッションプランはまだありません。';
 
   @override
@@ -13758,8 +13772,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymSessionStart => 'セッションを開始';
 
   @override
-  String gymSessionStep(Object exercise, Object set, Object total) {
-    return '$exercise・セット $set/$total';
+  String gymSessionStep(int set, int sets, int position, int total) {
+    return 'セット $set/$sets・全体 $position/$total';
   }
 
   @override
@@ -13835,8 +13849,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get gymSessionSaveFailed => 'ワークアウトを保存できませんでした';
 
   @override
-  String gymSessionSetProgress(Object done, Object total) {
-    return '$done/$total';
+  String gymSessionSetProgress(int done, int total) {
+    return '$totalセット中$doneセット完了';
   }
 
   @override
@@ -15585,7 +15599,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get racesFieldDate => '日付';
 
   @override
-  String get racesFieldDistance => '距離（メートル）';
+  String get racesFieldDistance => '距離';
 
   @override
   String get racesFieldLocation => '場所';
@@ -17496,7 +17510,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String limitsHeightOutOfRange(String min, String max) {
-    return '$min〜${max}cmの範囲で身長を入力してください。';
+    return '$min〜$maxの範囲で身長を入力してください。';
   }
 
   @override
@@ -21368,9 +21382,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get parksMapWholeCourse => 'コース全体';
-
-  @override
-  String get parksMapWhereIAm => '現在地';
 
   @override
   String get parksOpenCourse => 'コースを開く';

@@ -3,13 +3,14 @@ import 'package:ui_kit/ui_kit.dart'
     show
         AppSpace,
         EmptyState,
+        kStatLargeCellMinWidth,
         ListCard,
         ListSkeleton,
         PageHeader,
+        PageState,
         PushedPage,
         StatGrid,
-        StatTile,
-        kStatLargeCellMinWidth;
+        StatTile;
 
 import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -71,15 +72,15 @@ class _YourSharesScreenState extends State<YourSharesScreen> {
     return PushedPage(
       title: l10n.sharesTitle,
       body: _loading
-          ? ListSkeleton.section(label: l10n.commonLoading, rowHeight: 72)
+          ? PageState(title: l10n.sharesTitle, child: ListSkeleton.section(label: l10n.commonLoading, rowHeight: 72))
           : _error
-              ? AppErrorState(message: l10n.sharesLoadFailed, onRetry: _load)
+              ? PageState(title: l10n.sharesTitle, child: AppErrorState(message: l10n.sharesLoadFailed, onRetry: _load))
               : rows.isEmpty
-                  ? EmptyState(
+                  ? PageState(title: l10n.sharesTitle, child: EmptyState(
                       icon: Icons.share_outlined,
                       title: l10n.sharesEmptyTitle,
                       body: l10n.sharesEmptyBody,
-                    )
+                    ))
                   : RefreshIndicator(
                       onRefresh: _load,
                       child: ListView(

@@ -31,8 +31,6 @@ import '../auth_error.dart';
 import '../elevation.dart';
 import '../geocoding.dart';
 import '../l10n/gen/app_localizations.dart';
-import '../l10n/locale_support.dart';
-import '../l10n/number_format.dart';
 import '../local_route_store.dart';
 import '../map_zoom_step.dart';
 import '../preferences.dart';
@@ -1476,13 +1474,14 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
                       ),
               ),
               const SizedBox(width: 12),
-              IconButton.filledTonal(
+              MapRoundButton(
                 key: const Key('route-builder-draw-toggle'),
-                tooltip: l10n.routeBuilderDrawShape,
-                isSelected: _drawing,
-                icon: const Icon(Icons.gesture),
-                selectedIcon: const Icon(Icons.edit_off),
-                onPressed: _routing || _saving ? null : _toggleDrawing,
+                label: l10n.routeBuilderDrawShape,
+                selected: _drawing,
+                icon: Icons.gesture,
+                selectedIcon: Icons.edit_off,
+                enabled: !_routing && !_saving,
+                onPressed: _toggleDrawing,
               ),
             ],
           ),
@@ -1492,7 +1491,8 @@ class _RouteBuilderScreenState extends State<RouteBuilderScreen> {
         MapRoundButton(
           key: const ValueKey('route-builder-locate'),
           icon: Icons.my_location,
-          label: l10n.routeBuilderLocateMe,
+          label: l10n.heatmapLocateMe,
+          showsProgress: true,
           onPressed: _locate,
         ),
         MapRoundButton(
@@ -1675,11 +1675,14 @@ class _StatusPill extends StatelessWidget {
       // user can compose the toggle + next tap with confidence.
       label = l10n.routeBuilderOnePointHint(_modeLabel(l10n, mode));
     } else {
-      final km = formatFixed(distanceM / 1000, 2, activeLocaleTag);
+      final unit = activeDistanceUnit;
+      final distance = UnitFormat.distance(distanceM, unit);
       label = elevationGainM > 0
           ? l10n.routeBuilderStatusGain(
-              '$km km', elevationGainM.round(), waypointCount)
-          : l10n.routeBuilderStatusNoGain('$km km', waypointCount);
+              distance,
+              UnitFormat.elevation(elevationGainM, unit),
+              waypointCount)
+          : l10n.routeBuilderStatusNoGain(distance, waypointCount);
     }
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),

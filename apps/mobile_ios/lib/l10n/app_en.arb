@@ -831,6 +831,14 @@
   "@commonCancel": {
     "description": "Generic cancel action for a destructive-confirm dialog whose surface has no cancel label of its own"
   },
+  "commonOn": "On",
+  "@commonOn": {
+    "description": "The value of a switch setting that is on, shown as text"
+  },
+  "commonOff": "Off",
+  "@commonOff": {
+    "description": "The value of a switch setting that is off, shown as text"
+  },
   "placeSearchNoResults": "No places found",
   "@placeSearchNoResults": {
     "description": "Dropdown row shown when a place search succeeded but matched nothing"
@@ -2476,10 +2484,6 @@
   "@onboardingAccountLater": {
     "description": "Action that finishes onboarding without an account"
   },
-  "onboardingGrantPermission": "Grant permission",
-  "@onboardingGrantPermission": {
-    "description": "Bottom button label on the final onboarding page"
-  },
   "onboardingNext": "Next",
   "@onboardingNext": {
     "description": "Bottom button label advancing to the next onboarding page"
@@ -2670,13 +2674,18 @@
   "@setupDobPlaceholder": {
     "description": "Setup wizard date-of-birth empty-state text"
   },
-  "setupWeightLabel": "Weight (kg)",
+  "setupWeightLabel": "Weight",
   "@setupWeightLabel": {
     "description": "Setup wizard weight field label"
   },
-  "setupWeightPlaceholder": "e.g. 70",
+  "setupWeightPlaceholder": "e.g. {example}",
   "@setupWeightPlaceholder": {
-    "description": "Setup wizard weight field placeholder"
+    "description": "Setup wizard weight field placeholder",
+    "placeholders": {
+      "example": {
+        "type": "String"
+      }
+    }
   },
   "setupHealthConsent": "I consent to Threkir storing my gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with my activities, the heart-rate targets in my plans, my heart-rate medication setting and my food log, and using them and my date of birth as health data (GDPR Art 9(2)(a)) to personalise my training and nutrition targets and to place me in gender and age-band segment leaderboards. I can withdraw this consent at any time.",
   "@setupHealthConsent": {
@@ -3003,6 +3012,10 @@
   "@runStatAvgPace": {
     "description": "Stat label for average pace on the recording overlay"
   },
+  "runPausedChip": "Paused",
+  "@runPausedChip": {
+    "description": "Run recording — chip beside the clock while the runner has paused the run. Short: it shares a line with the elapsed time."
+  },
   "runStoppedChip": "Stopped",
   "@runStoppedChip": {
     "description": "Chip beside the clock on the recording overlay after about 10 s without moving. Display only: the clock keeps running, so this must not read as Paused."
@@ -3235,6 +3248,18 @@
   "runDiscard": "Discard",
   "@runDiscard": {
     "description": "Confirm action on the confirm-discard dialog"
+  },
+  "runPauseCaption": "Pause",
+  "@runPauseCaption": {
+    "description": "Short caption under the Pause button while recording"
+  },
+  "runLapCaption": "Lap",
+  "@runLapCaption": {
+    "description": "Short caption under the Lap button while recording"
+  },
+  "runDiscardCaption": "Discard",
+  "@runDiscardCaption": {
+    "description": "Short caption under the Discard button while a recording is paused"
   },
   "runResumeDialogTitle": "Resume your run?",
   "@runResumeDialogTitle": {
@@ -5272,6 +5297,10 @@
   "@routesImport": {
     "description": "Label on the import-route FAB and the empty-state legend reminder"
   },
+  "routesImportDescription": "From a GPX, KML or other route file",
+  "@routesImportDescription": {
+    "description": "Menu row description under Import on the Routes tab"
+  },
   "routesNoMatch": "No routes match these filters",
   "@routesNoMatch": {
     "description": "Empty-state shown when the active filters exclude every route"
@@ -5317,10 +5346,6 @@
   "@routesViewExplore": {
     "description": "Chip on the Routes tab showing public routes and the segment catalogue (with Routes / Segments chips). Same text as web routesPage.tabExplore"
   },
-  "routesSyncFromCloud": "Sync from cloud",
-  "@routesSyncFromCloud": {
-    "description": "Tooltip on the cloud-download sync button in the routes list"
-  },
   "routesPublicRoutes": "Public routes",
   "@routesPublicRoutes": {
     "description": "Label on the button that opens the Explore public-routes screen from the embedded routes view"
@@ -5364,10 +5389,6 @@
   "routesSurfaceMixed": "Mixed",
   "@routesSurfaceMixed": {
     "description": "Surface-filter dropdown option for mixed-surface routes"
-  },
-  "routesDistanceAny": "Any distance",
-  "@routesDistanceAny": {
-    "description": "Distance-filter dropdown option that clears the distance filter"
   },
   "routesSortNewest": "Newest first",
   "@routesSortNewest": {
@@ -5647,10 +5668,6 @@
   "@routeBuilderSave": {
     "description": "Save button label in the route builder"
   },
-  "routeBuilderLocateMe": "Locate me",
-  "@routeBuilderLocateMe": {
-    "description": "Tooltip on the route builder's Locate-me FAB"
-  },
   "routeBuilderTapToMovePoint": "Tap to move point {number}, or use the icons",
   "@routeBuilderTapToMovePoint": {
     "description": "Status pill text while a waypoint is lifted for dragging",
@@ -5678,7 +5695,7 @@
       }
     }
   },
-  "routeBuilderStatusGain": "{distance} · {gain} m ↑ · {count, plural, one{{count} point} other{{count} points}}",
+  "routeBuilderStatusGain": "{distance} · {gain} ↑ · {count, plural, one{{count} point} other{{count} points}}",
   "@routeBuilderStatusGain": {
     "description": "Status pill text with distance, elevation gain, and waypoint count",
     "placeholders": {
@@ -5686,7 +5703,7 @@
         "type": "String"
       },
       "gain": {
-        "type": "int"
+        "type": "String"
       },
       "count": {
         "type": "int"
@@ -6090,10 +6107,6 @@
       }
     }
   },
-  "routeDetailStatWaypoints": "Waypoints",
-  "@routeDetailStatWaypoints": {
-    "description": "Stat label for the waypoint count on the route-detail screen"
-  },
   "routeDetailPublicRoute": "Public route",
   "@routeDetailPublicRoute": {
     "description": "Title of the inline visibility row when the route is public"
@@ -6231,7 +6244,7 @@
       }
     }
   },
-  "routeDetailDescClimb": "It has {gain} of climbing — {elevation}, about {perKm} per km.",
+  "routeDetailDescClimb": "It has {gain} of climbing — {elevation}, about {perKm} per {unit}.",
   "@routeDetailDescClimb": {
     "description": "Templated climb clause appended when the route has elevation gain",
     "placeholders": {
@@ -6243,21 +6256,15 @@
       },
       "perKm": {
         "type": "String"
+      },
+      "unit": {
+        "type": "String"
       }
     }
   },
   "routeDetailDescFlat": "It has little to no elevation change.",
   "@routeDetailDescFlat": {
     "description": "Templated clause appended when the route is essentially flat"
-  },
-  "routeDetailDescPerKm": "{m} m",
-  "@routeDetailDescPerKm": {
-    "description": "Per-kilometre gain figure embedded in the climb clause",
-    "placeholders": {
-      "m": {
-        "type": "int"
-      }
-    }
   },
   "routeDetailRunCount": "{count, plural, one{{count} run} other{{count} runs}}",
   "@routeDetailRunCount": {
@@ -6922,10 +6929,6 @@
   "publicRouteStatElevation": "Elevation",
   "@publicRouteStatElevation": {
     "description": "Stat label for elevation on the public route view"
-  },
-  "publicRouteStatWaypoints": "Waypoints",
-  "@publicRouteStatWaypoints": {
-    "description": "Stat label for the waypoint count on the public route view"
   },
   "routesLoadErrorRetry": "Couldn't load your routes. Check your connection and try again.",
   "@routesLoadErrorRetry": {
@@ -9915,6 +9918,10 @@
   "@plansBrowseLibrary": {
     "description": "Public plan library"
   },
+  "plansBrowseLibraryDescription": "Plans other runners have shared",
+  "@plansBrowseLibraryDescription": {
+    "description": "Menu row description under Browse library on the Plans tab"
+  },
   "planNewStarterTitle": "Start from a built-in plan",
   "@planNewStarterTitle": {
     "description": "Plan-new built-in starter-plan picker"
@@ -12006,6 +12013,14 @@
   "@settingsAccountImport": {
     "description": "Tile title for importing runs"
   },
+  "settingsAccountSectionData": "Your data",
+  "@settingsAccountSectionData": {
+    "description": "Group heading on the Account page over import, export and backup"
+  },
+  "settingsAccountSectionSignIn": "Sign-in",
+  "@settingsAccountSectionSignIn": {
+    "description": "Group heading on the Account page over email, password, sign out and delete account"
+  },
   "settingsAccountImportSubtitle": "Strava export, health app, CSV or backup",
   "@settingsAccountImportSubtitle": {
     "description": "Subtitle of the Import tile"
@@ -12143,6 +12158,14 @@
   "integrationsTitle": "Integrations",
   "@integrationsTitle": {
     "description": "AppBar title for the Settings > Integrations screen"
+  },
+  "integrationsSectionServices": "Services",
+  "@integrationsSectionServices": {
+    "description": "Group heading on the Integrations page over online services such as Strava"
+  },
+  "integrationsSectionSensors": "Devices",
+  "@integrationsSectionSensors": {
+    "description": "Group heading on the Integrations page over a heart-rate strap, a treadmill, a watch and the phone's health app"
   },
   "integrationsJustNow": "just now",
   "@integrationsJustNow": {
@@ -12629,18 +12652,13 @@
       }
     }
   },
-  "integrationsTreadmillLiveSpeed": "{speed} km/h",
-  "@integrationsTreadmillLiveSpeed": {
-    "description": "Live belt speed shown while connected to a treadmill",
-    "placeholders": {
-      "speed": {
-        "type": "String"
-      }
-    }
-  },
   "proTitle": "Pro & support",
   "@proTitle": {
     "description": "AppBar title for the Settings > Pro & support screen"
+  },
+  "proSubscribeButton": "Subscribe",
+  "@proSubscribeButton": {
+    "description": "The Pro page's button that opens the store's checkout, under the plan and its price"
   },
   "proUpsellAction": "See Pro",
   "@proUpsellAction": {
@@ -13212,7 +13230,7 @@
   "@devicesKeyMapStyleLabel": {
     "description": "Override key label: map style"
   },
-  "devicesKeyMapStyleHint": "MapLibre style for the map view.",
+  "devicesKeyMapStyleHint": "The map drawn behind routes and runs.",
   "@devicesKeyMapStyleHint": {
     "description": "Override key hint: map style"
   },
@@ -13516,10 +13534,6 @@
   "@privacyZonesSave": {
     "description": "Save button in the AppBar"
   },
-  "privacyZonesLocateMe": "Locate me",
-  "@privacyZonesLocateMe": {
-    "description": "Tooltip on the Locate FAB"
-  },
   "privacyZonesHint": "Tap the map to add a zone. Tracks on public surfaces have their start and end clipped past the zone radius.",
   "@privacyZonesHint": {
     "description": "Instructional copy above the privacy-zones map"
@@ -13673,10 +13687,10 @@
     "description": "Inline error in a Preferences number dialog when the typed value falls outside the accepted range",
     "placeholders": {
       "min": {
-        "type": "int"
+        "type": "String"
       },
       "max": {
-        "type": "int"
+        "type": "String"
       }
     }
   },
@@ -13767,10 +13781,6 @@
         "type": "String"
       }
     }
-  },
-  "prefsPaceFormat": "Pace format",
-  "@prefsPaceFormat": {
-    "description": "Tile and picker title for the pace format"
   },
   "prefsPaceFormatMinPerKm": "Minutes per km",
   "@prefsPaceFormatMinPerKm": {
@@ -14076,6 +14086,10 @@
   "@prefsSignInToEdit": {
     "description": "Notice shown when the bag-backed settings are not yet available"
   },
+  "prefsSyncNotReady": "Loading your synced settings. If these stay greyed out, check your connection.",
+  "@prefsSyncNotReady": {
+    "description": "Shown to a signed-in runner over greyed-out settings while the synced settings load, or when they could not be loaded"
+  },
   "prefsUseMiles": "Use miles",
   "@prefsUseMiles": {
     "description": "Toggle title for using miles instead of kilometres"
@@ -14159,14 +14173,6 @@
   "prefsDefaultRunPrivacy": "Default run privacy",
   "@prefsDefaultRunPrivacy": {
     "description": "Tile title for the default run privacy"
-  },
-  "prefsStravaAutoShare": "Strava auto-share",
-  "@prefsStravaAutoShare": {
-    "description": "Toggle title for Strava auto-share"
-  },
-  "prefsStravaAutoShareSubtitle": "Auto-push every new run to Strava. Requires a connected Strava integration once that lands.",
-  "@prefsStravaAutoShareSubtitle": {
-    "description": "Subtitle of the Strava auto-share toggle"
   },
   "prefsDiscoverable": "Show me in name search",
   "@prefsDiscoverable": {
@@ -14471,6 +14477,14 @@
   "@periodAllTimeSummary": {
     "description": "App bar title for the all-time period summary"
   },
+  "periodChipWeek": "Week",
+  "@periodChipWeek": {
+    "description": "Chip that shows the summary of one week"
+  },
+  "periodChipMonth": "Month",
+  "@periodChipMonth": {
+    "description": "Chip that shows the summary of one month"
+  },
   "periodShareTooltip": "Share",
   "@periodShareTooltip": {
     "description": "Tooltip for the share action on the period summary"
@@ -14482,18 +14496,6 @@
   "periodNextTooltip": "Next",
   "@periodNextTooltip": {
     "description": "Tooltip for the next-period navigation arrow"
-  },
-  "periodSwitchToWeekly": "Tap to switch to weekly",
-  "@periodSwitchToWeekly": {
-    "description": "Hint under the period title to switch to the weekly view"
-  },
-  "periodSwitchToMonthly": "Tap to switch to monthly",
-  "@periodSwitchToMonthly": {
-    "description": "Hint under the period title to switch to the monthly view"
-  },
-  "periodSwitchToAllTime": "Tap to switch to all-time",
-  "@periodSwitchToAllTime": {
-    "description": "Hint under the period title to switch to the all-time view"
   },
   "periodStatDistance": "Distance",
   "@periodStatDistance": {
@@ -16653,6 +16655,10 @@
   "@liveRunMapRecentre": {
     "description": "Tooltip on the re-centre map button"
   },
+  "liveRunMapFollowRunner": "Back to the runner",
+  "@liveRunMapFollowRunner": {
+    "description": "Name of the round button on a live run followed by someone else, which moves the map back to the runner"
+  },
   "liveRunMapWholeRoute": "Show the whole route",
   "@liveRunMapWholeRoute": {
     "description": "Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it"
@@ -18069,6 +18075,10 @@
   "@nutritionLogFromPhoto": {
     "description": "Tooltip on the nutrition screen action that opens the plate-photo logger"
   },
+  "nutritionLogFromPhotoDescription": "Take a picture of your plate",
+  "@nutritionLogFromPhotoDescription": {
+    "description": "Menu row description under Log from a photo on the Nutrition tab"
+  },
   "platePhotoTitle": "Log from a photo",
   "@platePhotoTitle": {
     "description": "Title of the plate-photo logger screen"
@@ -18607,6 +18617,10 @@
   "@nutritionSaveAsMeal": {
     "description": "AppBar action: save today’s logged meals as a reusable template"
   },
+  "nutritionSaveAsMealDescription": "Log this day's food again in one tap",
+  "@nutritionSaveAsMealDescription": {
+    "description": "Menu row description under Save as meal on the Nutrition tab"
+  },
   "nutritionSaveAsMealTitle": "Save as a meal template",
   "nutritionTemplateName": "Template name",
   "nutritionTemplateNamePlaceholder": "e.g. Pre-run breakfast",
@@ -18676,6 +18690,10 @@
   "nutritionSaveAsRecipe": "Save as recipe",
   "@nutritionSaveAsRecipe": {
     "description": "AppBar action: save today’s logged meals as a reusable recipe (summed into one entry)"
+  },
+  "nutritionSaveAsRecipeDescription": "Turn this day's food into a dish with servings",
+  "@nutritionSaveAsRecipeDescription": {
+    "description": "Menu row description under Save as recipe on the Nutrition tab"
   },
   "nutritionSaveAsRecipeTitle": "Save as a recipe",
   "nutritionRecipeName": "Recipe name",
@@ -18747,10 +18765,6 @@
         "type": "String"
       }
     }
-  },
-  "sessionTitle": "Sessions",
-  "@sessionTitle": {
-    "description": "App bar title for the session-plans list (yoga/pilates/class sequences)"
   },
   "sessionEmpty": "No session plans yet.",
   "@sessionEmpty": {
@@ -18851,18 +18865,21 @@
   "@gymSessionStart": {
     "description": "Button to begin the guided weightlifting session runner"
   },
-  "gymSessionStep": "{exercise} · set {set} of {total}",
+  "gymSessionStep": "Set {set} of {sets} · {position} of {total} in session",
   "@gymSessionStep": {
     "description": "Current step label in the guided weightlifting session",
     "placeholders": {
-      "exercise": {
-        "type": "Object"
-      },
       "set": {
-        "type": "Object"
+        "type": "int"
+      },
+      "sets": {
+        "type": "int"
+      },
+      "position": {
+        "type": "int"
       },
       "total": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -18955,15 +18972,15 @@
   "@gymSessionSaveFailed": {
     "description": "Banner shown when saving a guided session fails"
   },
-  "gymSessionSetProgress": "{done}/{total}",
+  "gymSessionSetProgress": "{total, plural, one {{done} of {total} set done} other {{done} of {total} sets done}}",
   "@gymSessionSetProgress": {
     "description": "Logged-vs-planned set count on the guided-session finish view",
     "placeholders": {
       "done": {
-        "type": "Object"
+        "type": "int"
       },
       "total": {
-        "type": "Object"
+        "type": "int"
       }
     }
   },
@@ -21506,7 +21523,7 @@
   "@racesFieldDate": {
     "description": "Race date field label"
   },
-  "racesFieldDistance": "Distance (metres)",
+  "racesFieldDistance": "Distance",
   "@racesFieldDistance": {
     "description": "Race distance field label"
   },
@@ -23895,7 +23912,7 @@
       }
     }
   },
-  "limitsHeightOutOfRange": "Enter a height between {min} and {max} cm.",
+  "limitsHeightOutOfRange": "Enter a height between {min} and {max}.",
   "@limitsHeightOutOfRange": {
     "description": "Inline error when a typed height is outside the range its column accepts",
     "placeholders": {
@@ -29340,10 +29357,6 @@
   "parksMapWholeCourse": "Whole course",
   "@parksMapWholeCourse": {
     "description": "Park page (issue #1601): the labelled button at the bottom-left of the park map that frames the picked course, or every course of the park when none is picked, above the sheet."
-  },
-  "parksMapWhereIAm": "Where I am",
-  "@parksMapWhereIAm": {
-    "description": "Park page (issue #1601): the round map button that marks the reader's place on the park map and moves the map to it."
   },
   "parksOpenCourse": "Open course",
   "@parksOpenCourse": {

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -89,7 +91,7 @@ class MapAttribution extends StatelessWidget {
               borderRadius: BorderRadius.circular(4),
             ),
             child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 5),
+              padding: const EdgeInsets.symmetric(horizontal: _creditPad),
               // A Wrap, not a Row: the credits are a legal requirement, so
               // the strip may never crop one. Two credits at 2x OS text
               // scale want 175 px more than a 320 dp map is wide, and a
@@ -98,7 +100,7 @@ class MapAttribution extends StatelessWidget {
               // floor rather than a fixed height so a credit that took two
               // lines is not then cut off vertically.
               child: Wrap(
-                spacing: 6,
+                spacing: _creditGap,
                 crossAxisAlignment: WrapCrossAlignment.center,
                 children: [
                   for (final credit in credits)
@@ -115,12 +117,7 @@ class MapAttribution extends StatelessWidget {
                             widthFactor: 1,
                             child: Text(
                               mapCreditLabel(l10n, credit),
-                              style: TextStyle(
-                                fontSize: kMapAttributionFontSize,
-                                height: 1.3,
-                                fontWeight: FontWeight.w500,
-                                color: ink,
-                              ),
+                              style: _creditStyle.copyWith(color: ink),
                             ),
                           ),
                         ),
@@ -180,6 +177,47 @@ const double kMapAttributionFontSize = 11;
 @visibleForTesting
 const double kMapAttributionTapTarget = 24;
 
+/// What the credit takes of the foot of a map [mapWidth] wide, for a control
+/// stack that stands above it. Measured, because the credits wrap: two of them
+/// at large text on a narrow phone are two rows, and the stack stood on the
+/// second.
+double mapAttributionHeight(BuildContext context, double mapWidth) {
+  final credits = currentBasemapCredits();
+  if (credits.isEmpty) return 0;
+  final l10n = AppLocalizations.of(context);
+  final style = DefaultTextStyle.of(context).style.merge(_creditStyle);
+  final available = math.max(0.0, mapWidth - 4 - 2 * _creditPad);
+  var height = 0.0;
+  var rowWidth = 0.0;
+  var rowHeight = 0.0;
+  for (final credit in credits) {
+    final painter = TextPainter(
+      text: TextSpan(text: mapCreditLabel(l10n, credit), style: style),
+      textScaler: MediaQuery.textScalerOf(context),
+      textDirection: Directionality.of(context),
+    )..layout(maxWidth: available);
+    final width = painter.width;
+    final tall = math.max(kMapAttributionTapTarget, painter.height);
+    painter.dispose();
+    if (rowWidth > 0 && rowWidth + _creditGap + width > available) {
+      height += rowHeight;
+      rowWidth = 0;
+      rowHeight = 0;
+    }
+    rowWidth += (rowWidth > 0 ? _creditGap : 0) + width;
+    rowHeight = math.max(rowHeight, tall);
+  }
+  return 4 + height + rowHeight;
+}
+
+const double _creditPad = 5;
+const double _creditGap = 6;
+const TextStyle _creditStyle = TextStyle(
+  fontSize: kMapAttributionFontSize,
+  height: 1.3,
+  fontWeight: FontWeight.w500,
+);
+
 /// Credit text colour. Same pair as the track casing: white over a dark
 /// basemap, the deep indigo ink over a light one.
 @visibleForTesting
@@ -194,5 +232,5 @@ Color attributionInk({required bool darkBasemap}) =>
 /// 4.5:1.
 @visibleForTesting
 Color attributionScrim({required bool darkBasemap}) => darkBasemap
-    ? Colors.black.withValues(alpha: 0.62)
-    : Colors.white.withValues(alpha: 0.78);
+    ? Colors.black.withValues(alpha: 0.85)
+    : Colors.white.withValues(alpha: 0.9);

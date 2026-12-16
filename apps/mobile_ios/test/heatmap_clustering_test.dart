@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/heatmap_clustering.dart';
@@ -80,5 +82,40 @@ void main() {
     ];
     expect(_cluster(pins, radiusPx: 60).length, 1); // 50 < 60 → merge
     expect(_cluster(pins, radiusPx: 40).length, 2); // 50 > 40 → split
+  });
+
+  group('spreadPins', () {
+    double gap(ScreenPoint a, ScreenPoint b) =>
+        math.sqrt(math.pow(a.x - b.x, 2) + math.pow(a.y - b.y, 2));
+
+    test('leaves pins that do not touch where they are', () {
+      const pins = [(x: 0.0, y: 0.0), (x: 40.0, y: 0.0), (x: 0.0, y: 90.0)];
+      expect(spreadPins(pins, minGapPx: 36), pins);
+    });
+
+    test('parts pins that overlap, the same way every time', () {
+      const pins = [
+        (x: 100.0, y: 100.0),
+        (x: 100.0, y: 100.0),
+        (x: 104.0, y: 100.0),
+        (x: 130.0, y: 96.0),
+      ];
+      final out = spreadPins(pins, minGapPx: 36);
+      for (var i = 0; i < out.length; i++) {
+        for (var j = i + 1; j < out.length; j++) {
+          expect(gap(out[i], out[j]), greaterThanOrEqualTo(30),
+              reason: '$i and $j');
+        }
+        expect(gap(out[i], pins[i]), lessThan(60), reason: '$i went far');
+      }
+      expect(spreadPins(pins, minGapPx: 36), out);
+    });
+
+    test('the picked pin does not move', () {
+      const pins = [(x: 10.0, y: 10.0), (x: 12.0, y: 10.0)];
+      final out = spreadPins(pins, minGapPx: 36, fixed: 1);
+      expect(out[1], pins[1]);
+      expect(gap(out[0], out[1]), closeTo(36, 1));
+    });
   });
 }

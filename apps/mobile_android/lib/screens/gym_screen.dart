@@ -518,8 +518,6 @@ class _GymScreenState extends State<GymScreen>
                 icon: Icons.fitness_center,
                 title: l10n.gymEmptyTitle,
                 body: l10n.gymEmptyBody,
-                ctaLabel: l10n.gymLog,
-                onCta: _create,
               )
             : _list(workouts, theme, l10n),
       ),

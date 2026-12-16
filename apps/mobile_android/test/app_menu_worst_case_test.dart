@@ -54,7 +54,9 @@ void main() {
             moreKey: const Key('more'),
             actions: routeActions(l10n),
             // A pushed page says its title in its body, where it wraps.
-            body: PageHeader(title: l10n.routeDetailBookmarkRoute),
+            body: ListView(
+              children: [PageHeader(title: l10n.routeDetailBookmarkRoute)],
+            ),
           );
         },
       ),

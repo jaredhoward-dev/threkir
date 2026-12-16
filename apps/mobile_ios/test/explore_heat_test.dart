@@ -388,6 +388,9 @@ void main() {
     await tester.pumpAndSettle();
     expect(api.clubReads, 1);
     expect(find.byKey(_clubPin), findsOneWidget);
+    // The open Filters sheet hides the page from a screen reader.
+    await tester.tap(find.text('Done'));
+    await tester.pumpAndSettle();
     expect(find.bySemanticsLabel('Harbour Harriers, Club'), findsOneWidget);
     expect(find.byKey(const ValueKey('explore-pin-glyph-c1')), findsOneWidget,
         reason: 'a verified club wears the verified mark');

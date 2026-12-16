@@ -7,7 +7,7 @@ import 'package:flutter_map/flutter_map.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show MapFirstPage, MapRoundButton, ReaderPlaceDot;
+    show MapBarTitle, MapFirstPage, MapRoundButton, ReaderPlaceDot;
 
 import '../auth_error.dart';
 import '../geocoding.dart';
@@ -362,7 +362,7 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
       // as one it sat on the footer and covered Clear all (issue #1374 IK-3).
       child: MapFirstPage(
         appBar: AppBar(
-          title: Text(l10n.privacyZonesTitle),
+          title: MapBarTitle(l10n.privacyZonesTitle),
           actions: [
             if (_saving)
               const Padding(
@@ -498,6 +498,27 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                   ),
               ],
             ),
+            // Under the zones' remove buttons: a zone at home has both at one
+            // spot, and the dot hid the button.
+            if (_userLatLng case final me?)
+              MarkerLayer(
+                markers: [
+                  Marker(
+                    point: me,
+                    width: 24,
+                    height: 24,
+                    child: IgnorePointer(
+                      child: Semantics(
+                        label: l10n.exploreYourPlace,
+                        excludeSemantics: true,
+                        child: const ReaderPlaceDot(
+                          key: ValueKey('privacy-zones-reader-place'),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             MarkerLayer(
               markers: [
                 for (var i = 0; i < _zones.length; i++)
@@ -524,25 +545,6 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
                   ),
               ],
             ),
-            if (_userLatLng case final me?)
-              MarkerLayer(
-                markers: [
-                  Marker(
-                    point: me,
-                    width: 24,
-                    height: 24,
-                    child: IgnorePointer(
-                      child: Semantics(
-                        label: l10n.exploreYourPlace,
-                        excludeSemantics: true,
-                        child: const ReaderPlaceDot(
-                          key: ValueKey('privacy-zones-reader-place'),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
           ],
         ),
         overlays: [
@@ -561,7 +563,8 @@ class _PrivacyZonesScreenState extends State<PrivacyZonesScreen> {
           MapRoundButton(
             key: const ValueKey('privacy-zones-locate'),
             icon: Icons.my_location,
-            label: l10n.privacyZonesLocateMe,
+            label: l10n.heatmapLocateMe,
+          showsProgress: true,
             onPressed: _locate,
           ),
           MapRoundButton(

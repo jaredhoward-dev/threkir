@@ -18,6 +18,7 @@ import '../screen_names.dart';
 import '../widgets/error_state.dart';
 import 'collection_checklist_screen.dart';
 import 'park_courses_screen.dart' show ParkScreen;
+import '../widgets/stale_refresh_banner.dart';
 
 /// Every active park collection with the reader's progress (issue #1586 S5,
 /// decisions § 2901): the mobile twin of web's `/collections`. The
@@ -348,9 +349,10 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     } catch (e) {
       debugPrint('collections: load failed: $e');
       if (!mounted) return;
+      if (_collections.isNotEmpty) showStaleRefreshBanner(context, e);
       setState(() {
         _loading = false;
-        _failed = true;
+        _failed = _collections.isEmpty;
       });
       return;
     }
@@ -389,55 +391,55 @@ class _CollectionsScreenState extends State<CollectionsScreen> {
     final l10n = AppLocalizations.of(context);
     return PushedPage(
       title: l10n.collectionsTitle,
-      body: Column(
-        children: [
-          PageHeader(title: l10n.collectionsTitle),
-          Expanded(
-            child: AsyncView<List<ParkCollection>>(
-              loading: _loading,
-              error: _failed ? l10n.collectionsFailed : null,
-              data: _collections,
-              isEmpty: (c) => c.isEmpty,
-              loadingState: LoadingState.list(
-                label: l10n.collectionsLoading,
-                hasLeading: false,
-              ),
-              errorBuilder: (_, _) => AppErrorState(
-                message: l10n.collectionsFailed,
-                onRetry: _load,
-              ),
-              empty: EmptyState(
-                icon: Icons.park_outlined,
-                title: l10n.collectionsEmptyTitle,
-                body: l10n.collectionsEmptyBody,
-              ),
-              onRefresh: _load,
-              builder: (context, collections) => ListView.builder(
-                primary: true,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, AppSpace.lg),
-                itemCount: collections.length + 1,
-                itemBuilder: (context, i) {
-                  if (i == collections.length) return _nearYou(context, l10n);
-                  final c = collections[i];
-                  final progress = progressFromRows(c.id, _units, _ticks);
-                  return ListCard.row(
-                    key: Key('collection-${c.slug}'),
-                    title: c.title,
-                    subtitle: c.description,
-                    meta: Text(
-                      _ticksFailed
-                          ? l10n.collectionsProgressFailed
-                          : l10n.collectionsProgress(
-                              progress.done, progress.total),
-                    ),
-                    chevron: true,
-                    onTap: () => _open(c),
-                  );
-                },
-              ),
-            ),
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(
+            child: PageHeader(title: l10n.collectionsTitle),
           ),
         ],
+        body: AsyncView<List<ParkCollection>>(
+          loading: _loading,
+          error: _failed ? l10n.collectionsFailed : null,
+          data: _collections,
+          isEmpty: (c) => c.isEmpty,
+          loadingState: LoadingState.list(
+            label: l10n.collectionsLoading,
+            hasLeading: false,
+          ),
+          errorBuilder: (_, _) => AppErrorState(
+            message: l10n.collectionsFailed,
+            onRetry: _load,
+          ),
+          empty: EmptyState(
+            icon: Icons.park_outlined,
+            title: l10n.collectionsEmptyTitle,
+            body: l10n.collectionsEmptyBody,
+          ),
+          onRefresh: _load,
+          builder: (context, collections) => ListView.builder(
+            primary: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, AppSpace.lg),
+            itemCount: collections.length + 1,
+            itemBuilder: (context, i) {
+              if (i == collections.length) return _nearYou(context, l10n);
+              final c = collections[i];
+              final progress = progressFromRows(c.id, _units, _ticks);
+              return ListCard.row(
+                key: Key('collection-${c.slug}'),
+                title: c.title,
+                subtitle: c.description,
+                meta: Text(
+                  _ticksFailed
+                      ? l10n.collectionsProgressFailed
+                      : l10n.collectionsProgress(
+                          progress.done, progress.total),
+                ),
+                chevron: true,
+                onTap: () => _open(c),
+              );
+            },
+          ),
+        ),
       ),
     );
   }

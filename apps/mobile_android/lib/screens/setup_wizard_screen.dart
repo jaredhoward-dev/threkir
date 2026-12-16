@@ -4,7 +4,7 @@ import 'package:api_client/api_client.dart';
 import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show EditorPage, EditorSave, FieldColumn, ListCard;
+    show AppSpace, EditorPage, EditorSave, FieldColumn, ListCard;
 
 import '../auth_error.dart';
 import '../column_limits.dart';
@@ -14,7 +14,6 @@ import '../onboarding.dart';
 import '../preferences.dart';
 import '../text_limits.dart';
 import '../settings_sync.dart';
-import '../typed_decimal.dart';
 import '../widgets/confirm_destructive.dart';
 import '../widgets/top_banner.dart';
 import 'import_screen.dart' show healthLabelFor;
@@ -132,6 +131,9 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
   final RestorableDateTimeN _dateOfBirth = RestorableDateTimeN(null);
   final RestorableTextEditingController _weightCtl =
       RestorableTextEditingController();
+  // The weight field's unit, null until the runner picks one: it follows the
+  // distance unit until then, and stays theirs after (UK: miles and kg).
+  final RestorableStringN _weightUnitChoice = RestorableStringN(null);
   final RestorableBool _healthDataConsent = RestorableBool(false);
   late final RestorableString _privacyDefault;
   // Mobile's notification control is the universal `push_notifications`
@@ -208,6 +210,7 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
     registerForRestoration(_gender, 'gender');
     registerForRestoration(_dateOfBirth, 'date_of_birth');
     registerForRestoration(_weightCtl, 'weight');
+    registerForRestoration(_weightUnitChoice, 'weight_unit');
     registerForRestoration(_healthDataConsent, 'health_consent');
     registerForRestoration(_privacyDefault, 'privacy_default');
     registerForRestoration(_pushNotifications, 'push_notifications');
@@ -226,6 +229,7 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
     _gender.dispose();
     _dateOfBirth.dispose();
     _weightCtl.dispose();
+    _weightUnitChoice.dispose();
     _healthDataConsent.dispose();
     _privacyDefault.dispose();
     _pushNotifications.dispose();
@@ -237,6 +241,18 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
   }
 
   String get _step => _steps[_stepIndex.value];
+
+  /// A weight already typed keeps the unit it was typed in: following the new
+  /// distance unit would turn 70 kg into 70 lbs with the field unchanged.
+  void _setPreferredUnit(String unit) => setState(() {
+        if (_weightCtl.value.text.trim().isNotEmpty) {
+          _weightUnitChoice.value ??= WeightFormat.label(_weightUnit);
+        }
+        _preferredUnit.value = unit;
+      });
+
+  WeightUnit get _weightUnit => WeightFormat.unitFromWire(
+      _weightUnitChoice.value ?? (_preferredUnit.value == 'mi' ? 'lbs' : 'kg'));
 
   bool get _isLastStep => _stepIndex.value == _steps.length - 1;
 
@@ -330,12 +346,17 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
       // Weight is health data: it is kept only with health-data consent, and
       // the database refuses the bag key without it (decisions § 2542).
       // Without it the calorie estimate uses its 70 kg default.
-      final w = parseTypedDecimal(_weightCtl.value.text);
+      final w = WeightFormat.parseToKg(_weightCtl.value.text, _weightUnit);
       final consentedWeight = _healthDataConsent.value && w != null && w > 0
           ? w
           : null;
       if (consentedWeight != null) {
         bag[SettingsKeys.bodyWeightKg] = consentedWeight;
+      }
+      // Kept once it was used: the unit a weight was typed in, or one picked.
+      if (_weightUnitChoice.value != null || consentedWeight != null) {
+        bag[SettingsKeys.weightUnit] = WeightFormat.label(_weightUnit);
+        await widget.preferences.setWeightUnit(_weightUnit);
       }
       // DOB mirrors into the bag only under health consent — the bag copy
       // feeds the coach / leaderboard read paths (Art 9 surfaces). The
@@ -519,13 +540,13 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
                 selected: _preferredUnit.value == 'km',
                 title: l10n.setupUnitKm,
                 subtitle: l10n.setupUnitKmSample,
-                onTap: () => setState(() => _preferredUnit.value = 'km'),
+                onTap: () => _setPreferredUnit('km'),
               ),
               _OptionCard(
                 selected: _preferredUnit.value == 'mi',
                 title: l10n.setupUnitMi,
                 subtitle: l10n.setupUnitMiSample,
-                onTap: () => setState(() => _preferredUnit.value = 'mi'),
+                onTap: () => _setPreferredUnit('mi'),
               ),
             ],
           ),
@@ -780,15 +801,44 @@ class _SetupWizardBodyState extends State<_SetupWizardBody>
                   ),
                 ),
               ),
-              TextField(
-                controller: _weightCtl.value,
-                keyboardType: const TextInputType.numberWithOptions(
-                  decimal: true,
-                ),
-                decoration: InputDecoration(
-                  labelText: l10n.setupWeightLabel,
-                  hintText: l10n.setupWeightPlaceholder,
-                ),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 3,
+                    child: TextField(
+                      controller: _weightCtl.value,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      decoration: InputDecoration(
+                        labelText: l10n.setupWeightLabel,
+                        hintText: l10n.setupWeightPlaceholder(
+                            _weightUnit == WeightUnit.lbs ? '155' : '70'),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: AppSpace.md),
+                  Expanded(
+                    flex: 2,
+                    child: DropdownButtonFormField<WeightUnit>(
+                      key: ValueKey('setup-weight-unit-${_weightUnit.name}'),
+                      initialValue: _weightUnit,
+                      isExpanded: true,
+                      decoration:
+                          InputDecoration(labelText: l10n.prefsWeightUnit),
+                      items: [
+                        for (final unit in WeightUnit.values)
+                          DropdownMenuItem(
+                            value: unit,
+                            child: Text(WeightFormat.label(unit)),
+                          ),
+                      ],
+                      onChanged: (v) => setState(
+                          () => _weightUnitChoice.value = WeightFormat.label(v!)),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),

@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart' show
         ChoiceChipOption,
         ChoiceChipRow,
         EmptyState,
+        ListSkeleton,
         ProgressBar,
         StatusPill,
         StatusPillSize,
@@ -68,6 +69,9 @@ class GearScreen extends StatefulWidget {
 
 class _GearScreenState extends State<GearScreen> {
   bool _refreshing = false;
+
+  /// True once a read has answered or failed, so an empty list means none.
+  bool _answered = false;
   bool _isOnline = true;
   String _activeKind = 'shoe';
 
@@ -93,7 +97,12 @@ class _GearScreenState extends State<GearScreen> {
     if (api == null || api.userId == null) {
       // No api or signed-out — rely on whatever the local store holds.
       // The pending queue stays put for the next mount that has an api.
-      if (mounted) setState(() => _isOnline = false);
+      if (mounted) {
+        setState(() {
+          _isOnline = false;
+          _answered = true;
+        });
+      }
       return;
     }
     setState(() => _refreshing = true);
@@ -108,7 +117,12 @@ class _GearScreenState extends State<GearScreen> {
       _isOnline = false;
       debugPrint('gear_screen: refresh failed, using cache: $e');
     } finally {
-      if (mounted) setState(() => _refreshing = false);
+      if (mounted) {
+        setState(() {
+          _refreshing = false;
+          _answered = true;
+        });
+      }
     }
   }
 
@@ -294,105 +308,117 @@ class _GearScreenState extends State<GearScreen> {
           onPressed: _refreshing ? null : _create,
         ),
       ],
-      body: Column(
-        children: [
-          PageHeader(title: l10n.gearTitle),
-          // Rotations hung off an `Icons.sync_alt` AppBar glyph whose name
-          // existed only as a tooltip — undiscoverable on a touch device, and
-          // the glyph read as "sync" besides (#666 I8 + I15). Web renders it
-          // as a labelled link; the peer strip is the mobile shape.
-          if (widget.api != null && widget.api!.userId != null)
-            SurfacePeerStrip(
-              label: l10n.gearTitle,
-              peers: [
-                SurfacePeer(label: l10n.gearTitle),
-                SurfacePeer(
-                  label: l10n.gearRotationsTitle,
-                  onTap: _openRotations,
-                ),
-              ],
-            ),
-          if (!_isOnline && !widget.store.hasPending)
-            Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              color: theme.colorScheme.surfaceContainerHigh,
-              child: Row(
-                children: [
-                  const Icon(Icons.cloud_off, size: 16),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Text(
-                      l10n.gearOfflineCached,
-                      style: theme.textTheme.bodySmall,
-                    ),
+      // The heading scrolls away with the list; what picks the list stays, so
+      // a short list never hides its Shoes / Bikes chips.
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(child: PageHeader(title: l10n.gearTitle)),
+        ],
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // Rotations hung off an `Icons.sync_alt` AppBar glyph whose name
+            // existed only as a tooltip — undiscoverable on a touch device, and
+            // the glyph read as "sync" besides (#666 I8 + I15). Web renders it
+            // as a labelled link; the peer strip is the mobile shape.
+            if (widget.api != null && widget.api!.userId != null)
+              SurfacePeerStrip(
+                label: l10n.gearTitle,
+                peers: [
+                  SurfacePeer(label: l10n.gearTitle),
+                  SurfacePeer(
+                    label: l10n.gearRotationsTitle,
+                    onTap: _openRotations,
                   ),
                 ],
               ),
-            ),
-          PendingSyncBanner(
-            api: widget.api,
-            isOnline: _isOnline,
-            stores: [widget.store],
-          ),
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-            child: ChoiceChipRow<String>(
-              options: [
-                ChoiceChipOption(
-                  value: 'shoe',
-                  label: l10n.gearShoes,
-                  icon: Icons.directions_run,
-                ),
-                ChoiceChipOption(
-                  value: 'bike',
-                  label: l10n.gearBikes,
-                  icon: Icons.directions_bike,
-                ),
-              ],
-              selected: _activeKind,
-              onChanged: (v) => setState(() => _activeKind = v),
-            ),
-          ),
-          Expanded(
-            child: RefreshIndicator(
-              onRefresh: _refresh,
-              child: _visible.isEmpty
-                  ? EmptyState(
-                      icon: _activeKind == 'shoe'
-                          ? Icons.directions_run
-                          : Icons.directions_bike,
-                      title: _activeKind == 'shoe'
-                          ? l10n.gearEmptyShoes
-                          : l10n.gearEmptyBikes,
-                      body: l10n.gearEmptySubtitle,
-                      ctaLabel: l10n.gearAddGear,
-                      onCta: _create,
-                    )
-                  : ListView(
-                      padding: const EdgeInsets.all(16),
-                      children: [
-                        for (final row in _active) _gearTile(row, theme),
-                        if (_retired.isNotEmpty) ...[
-                          const SizedBox(height: 16),
-                          Text(
-                            l10n.gearRetired,
-                            style: theme.textTheme.labelSmall?.copyWith(
-                              color: theme.colorScheme.onSurfaceVariant,
-                              letterSpacing: 1.1,
-                            ),
-                          ),
-                          const SizedBox(height: 8),
-                          for (final row in _retired)
-                            Opacity(
-                                opacity: AppTheme.dimmedSubtreeOpacity,
-                                child: _gearTile(row, theme)),
-                        ],
-                      ],
+            // Signed out is not offline: there is no server copy to be behind.
+            if (!_isOnline &&
+                widget.api?.userId != null &&
+                !widget.store.hasPending)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+                color: theme.colorScheme.surfaceContainerHigh,
+                child: Row(
+                  children: [
+                    const Icon(Icons.cloud_off, size: 16),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        l10n.gearOfflineCached,
+                        style: theme.textTheme.bodySmall,
+                      ),
                     ),
+                  ],
+                ),
+              ),
+            PendingSyncBanner(
+              api: widget.api,
+              isOnline: _isOnline,
+              stores: [widget.store],
             ),
-          ),
-        ],
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+              child: ChoiceChipRow<String>(
+                options: [
+                  ChoiceChipOption(
+                    value: 'shoe',
+                    label: l10n.gearShoes,
+                    icon: Icons.directions_run,
+                  ),
+                  ChoiceChipOption(
+                    value: 'bike',
+                    label: l10n.gearBikes,
+                    icon: Icons.directions_bike,
+                  ),
+                ],
+                selected: _activeKind,
+                onChanged: (v) => setState(() => _activeKind = v),
+              ),
+            ),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: _refresh,
+                child: widget.store.rows.isEmpty && !_answered
+                    ? ListSkeleton(label: l10n.commonLoading)
+                    : _visible.isEmpty
+                    ? EmptyState(
+                        icon: _activeKind == 'shoe'
+                            ? Icons.directions_run
+                            : Icons.directions_bike,
+                        title: _activeKind == 'shoe'
+                            ? l10n.gearEmptyShoes
+                            : l10n.gearEmptyBikes,
+                        body: l10n.gearEmptySubtitle,
+                        ctaLabel: l10n.gearAddGear,
+                        onCta: _create,
+                      )
+                    : ListView(
+                        padding: const EdgeInsets.all(16),
+                        children: [
+                          for (final row in _active) _gearTile(row, theme),
+                          if (_retired.isNotEmpty) ...[
+                            const SizedBox(height: 16),
+                            Text(
+                              l10n.gearRetired,
+                              style: theme.textTheme.labelSmall?.copyWith(
+                                color: theme.colorScheme.onSurfaceVariant,
+                                letterSpacing: 1.1,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            for (final row in _retired)
+                              Opacity(
+                                  opacity: AppTheme.dimmedSubtreeOpacity,
+                                  child: _gearTile(row, theme)),
+                          ],
+                        ],
+                      ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

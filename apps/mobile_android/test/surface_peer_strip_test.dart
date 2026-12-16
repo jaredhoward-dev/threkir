@@ -1,20 +1,19 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show AppTheme;
+import 'package:ui_kit/ui_kit.dart' show AppTheme, EdgeFadeScroll, EdgeFadeScrollState, ViewSwitch;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/surface_peer_strip.dart';
 
-/// A full peer row must wrap rather than scroll: as a sideways scroller the
-/// run surface's last peer, Races, sat past the right edge with nothing
-/// saying it was there (decisions § 1954). The run surface became the Fitness
-/// hub's tab strip (decisions § 2437), so the gym surface's four peers are
-/// the row measured now. Asserted geometrically, so it holds under the
-/// harness's fixed-advance font as well as the real one.
+/// A peer past the edge has to say it is there: as a bare sideways scroller
+/// the run surface's last peer, Races, sat past the right edge with nothing
+/// saying so (decisions § 1954). The strip is a `ViewSwitch`, which spans the
+/// row while every label fits and otherwise scrolls with an edge fade.
 void main() {
   for (final locale in const [Locale('en'), Locale('fr'), Locale('es')]) {
     for (final scale in const [1.0, 1.3]) {
-      testWidgets('every peer is on screen at 360 dp ($locale, ${scale}x)',
+      testWidgets('every peer is on screen or behind a fade at 360 dp '
+          '($locale, ${scale}x)',
           (tester) async {
         tester.view.physicalSize = const Size(360, 800);
         tester.view.devicePixelRatio = 1.0;
@@ -42,13 +41,20 @@ void main() {
           }),
         ));
         await tester.pumpAndSettle();
-        final screen = Offset.zero & const Size(360, 800);
-        final chips = find.byType(ChoiceChip);
-        expect(chips, findsNWidgets(4));
-        for (final element in chips.evaluate()) {
-          final rect = tester.getRect(find.byWidget(element.widget));
-          expect(screen.intersect(rect), rect,
-              reason: 'a peer chip ($rect) runs off a 360 dp screen');
+        expect(find.byType(ChoiceChip), findsNothing,
+            reason: 'a chip filters; it never opens a page');
+        final peers = [
+          for (var i = 0; i < 4; i++)
+            find.byKey(ValueKey('view-switch-segment-$i')),
+        ];
+        for (final p in peers) {
+          expect(p, findsOneWidget);
+        }
+        if (tester.getRect(peers.last).right > 360) {
+          final fade =
+              tester.state<EdgeFadeScrollState>(find.byType(EdgeFadeScroll));
+          expect(fade.fadesEnd, isTrue,
+              reason: 'the last peer is past the edge, and the strip says so');
         }
         expect(tester.takeException(), isNull);
       });
@@ -70,8 +76,8 @@ void main() {
     await tester.tap(find.text('Races'));
     expect(opened, 1);
     expect(
-      tester.widget<ChoiceChip>(find.widgetWithText(ChoiceChip, 'Runs')).selected,
-      isTrue,
+      tester.widget<ViewSwitch<int>>(find.byType(ViewSwitch<int>)).selected,
+      0,
     );
   });
 }

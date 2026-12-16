@@ -711,6 +711,7 @@ class LiveRunMap extends StatefulWidget {
     this.keepInView,
     this.liveCheckpoints = const [],
     this.pinLayers = const [],
+    this.coveredBottom,
     this.markerPlacing = false,
     this.onMarkerPlace,
     this.onMarkerTap,
@@ -722,7 +723,12 @@ class LiveRunMap extends StatefulWidget {
     this.topEndControl,
     this.cornerControl,
     this.tileHealth,
+    this.recentreLabel,
   });
+
+  /// Names the re-centre button where the dot is somebody else: a spectator's
+  /// map goes back to the runner, not to "my location".
+  final String? recentreLabel;
 
   /// A host's control in the map's top end corner (run detail's pace-colours
   /// chip). It shares the map's end edge with the control stack: on a map too
@@ -819,6 +825,11 @@ class LiveRunMap extends StatefulWidget {
   /// (issue #1630). Each is a flutter_map layer.
   final List<Widget> pinLayers;
 
+  /// The height a sheet over the map's foot will rest at, read when the map
+  /// frames [keepInView]. [MapChromeInsets] alone has the height the sheet
+  /// still has while a pick is raising it.
+  final double Function()? coveredBottom;
+
   /// When true, a map tap reports its lat/lng up via [onMarkerPlace]
   /// (the marker-editor "tap to drop a pin" mode) instead of doing
   /// segment selection.
@@ -870,6 +881,12 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   static const _positionTweenDuration = Duration(milliseconds: 900);
   late final AnimationController _positionController;
   LatLng? _animatedLatLng;
+
+  // The glide to a new [LiveRunMap.keepInView] frame. Both ends are null
+  // when no glide is running.
+  late final AnimationController _easeController;
+  ({LatLng center, double zoom})? _easeFrom;
+  ({LatLng center, double zoom})? _easeTo;
   LatLng? _tweenStart;
   LatLng? _tweenEnd;
 
@@ -933,6 +950,17 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       vsync: this,
       duration: _positionTweenDuration,
     )..addListener(_onPositionTick);
+    _easeController = AnimationController(
+      vsync: this,
+      duration: AppMotion.standard,
+    )
+      ..addListener(_onEaseTick)
+      ..addStatusListener((status) {
+        if (status != AnimationStatus.completed) return;
+        _easeFrom = _easeTo = null;
+        final pos = _animatedLatLng;
+        if (mounted && pos != null && !_userPanned) _moveCamera(pos);
+      });
     final first = _latestPosition;
     if (first != null && widget.followRunner) _feedHeading(first);
   }
@@ -957,6 +985,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   void dispose() {
     _pulseController.dispose();
     _positionController.dispose();
+    _easeController.dispose();
     _mapController.dispose();
     super.dispose();
   }
@@ -1292,6 +1321,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       _moveCamera(pos, zoom: _followZoom);
       return;
     }
+    _stopEase();
     setState(() => _userPanned = true);
     final z = mapZoomStep(camera, delta);
     _followZoom = _clampFollowZoom(z);
@@ -1301,24 +1331,74 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   static double _clampFollowZoom(double z) =>
       z.clamp(_followZoomMin, _followZoomMax).toDouble();
 
+  /// The frame holding [target] and [LiveRunMap.keepInView], or null with
+  /// nothing to keep in view.
+  CameraFit? _frameWith(LatLng target) {
+    final also = widget.keepInView;
+    if (also == null) return null;
+    // Clear of a sheet the map stands under, which covers its foot, and
+    // never so much that no map is left to frame in.
+    final covered = math.max(
+        MapChromeInsets.of(context).bottom, widget.coveredBottom?.call() ?? 0);
+    final room = _mapController.camera.nonRotatedSize.height - 88 - 80;
+    return CameraFit.bounds(
+      bounds: LatLngBounds.fromPoints([
+        target,
+        LatLng(also.lat, also.lng),
+        for (final p in _walkIn ?? const <({double lat, double lng})>[])
+          LatLng(p.lat, p.lng),
+      ]),
+      padding: EdgeInsets.fromLTRB(
+          40, 88, 40, math.max(0, math.min(40 + covered, room))),
+      maxZoom: 19,
+    );
+  }
+
+  /// Glides to the frame for a new [LiveRunMap.keepInView]: the courses near
+  /// the runner land a moment after the map opens, and a cut from street
+  /// zoom out to the nearest one read as a glitch.
+  void _easeCamera(LatLng target) {
+    if (!_mapReady) return;
+    final frame = _frameWith(target);
+    if (frame == null || reduceMotion(context)) {
+      _stopEase();
+      _moveCamera(target);
+      return;
+    }
+    final camera = _mapController.camera;
+    final to = frame.fit(camera);
+    _easeFrom = (center: camera.center, zoom: camera.zoom);
+    _easeTo = (center: to.center, zoom: to.zoom);
+    _easeController.forward(from: 0);
+  }
+
+  void _stopEase() {
+    _easeController.stop();
+    _easeFrom = _easeTo = null;
+  }
+
+  void _onEaseTick() {
+    final from = _easeFrom;
+    final to = _easeTo;
+    if (from == null || to == null || !_mapReady) return;
+    final t = AppMotion.curveStandard.transform(_easeController.value);
+    double lerp(double a, double b) => a + (b - a) * t;
+    _mapController.move(
+      LatLng(lerp(from.center.latitude, to.center.latitude),
+          lerp(from.center.longitude, to.center.longitude)),
+      lerp(from.zoom, to.zoom),
+    );
+  }
+
   void _moveCamera(LatLng target, {double? zoom}) {
     if (!_mapReady) return;
-    final also = widget.keepInView;
-    if (also != null && zoom == null) {
-      _mapController.fitCamera(
-        CameraFit.bounds(
-          bounds: LatLngBounds.fromPoints([
-            target,
-            LatLng(also.lat, also.lng),
-            for (final p in _walkIn ?? const <({double lat, double lng})>[])
-              LatLng(p.lat, p.lng),
-          ]),
-          // Clear of a sheet the map stands under, which covers its foot.
-          padding: EdgeInsets.fromLTRB(
-              40, 88, 40, 40 + MapChromeInsets.of(context).bottom),
-          maxZoom: 19,
-        ),
-      );
+    if (_easeTo != null) {
+      if (zoom == null) return;
+      _stopEase();
+    }
+    final frame = zoom == null ? _frameWith(target) : null;
+    if (frame != null) {
+      _mapController.fitCamera(frame);
       return;
     }
     _mapController.move(target, zoom ?? _followZoom, offset: _cameraOffset);
@@ -1398,13 +1478,16 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
 
     final also = widget.keepInView;
     final was = oldWidget.keepInView;
-    if ((also?.lat != was?.lat || also?.lng != was?.lng) &&
+    final reframed = (also?.lat != was?.lat || also?.lng != was?.lng) &&
         widget.followRunner &&
-        !_userPanned) {
-      final pos = _animatedLatLng;
+        !_userPanned;
+    if (reframed) {
+      final here = widget.currentPosition;
+      final pos = _animatedLatLng ??
+          (here == null ? null : LatLng(here.lat, here.lng));
       if (pos != null) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted) _moveCamera(pos);
+          if (mounted && !_userPanned) _easeCamera(pos);
         });
       }
     }
@@ -1479,7 +1562,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
       _tweenStart = target;
       _tweenEnd = target;
       _rotation = _rotationEnd;
-      if (widget.followRunner && !_userPanned) {
+      if (widget.followRunner && !_userPanned && !reframed) {
         _moveCamera(target);
       }
       return;
@@ -1553,7 +1636,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
           MapRoundButton(
             key: const ValueKey('live-run-map-recentre'),
             icon: Icons.my_location,
-            label: l10n.liveRunMapRecentre,
+            label: widget.recentreLabel ?? l10n.liveRunMapRecentre,
             onPressed: () {
               setState(() => _userPanned = false);
               _moveCamera(currentLatLng);
@@ -1635,7 +1718,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final chrome = onMapPage ?? EdgeInsets.zero;
     final seatEnd =
         onMapPage == null ? 12.0 : chrome.right + MapControlSeat.end;
-    final seatGap = onMapPage == null ? 12.0 : MapControlSeat.gap;
+    // The stack stands above the credit, as it does on every other map page:
+    // beside it the zoom row reached the credit at large text. The recorder's
+    // map keeps its seat over the stats panel.
+    double seatGap(double mapWidth) => onMapPage == null && widget.followRunner
+        ? 12.0
+        : MapControlSeat.gap +
+            mapAttributionHeight(
+                context, mapWidth - chrome.left - chrome.right);
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];
@@ -1737,6 +1827,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             // follow; the zoom it leaves is the one Re-centre comes back at.
             onPositionChanged: (pos, hasGesture) {
               if (!hasGesture) return;
+              _stopEase();
               _followZoom = _clampFollowZoom(pos.zoom);
               setState(() => _userPanned = true);
             },
@@ -2035,17 +2126,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
         ),
 
         if (_stack || widget.topEndControl != null || widget.cornerControl != null)
-          Positioned(
-            top: 0,
-            bottom: 0,
-            right: seatEnd,
+          Positioned.fill(
             child: LayoutBuilder(builder: (context, map) {
             final seatTop =
                 LiveRunMap.controlStackSeatTop(widget.controlStackTop);
             // A sheet the map stands under can rise past the stack's room;
             // the seat keeps one row of the stack on the map.
             final seatBase = math.min(
-              widget.bottomPadding + chrome.bottom + seatGap,
+              widget.bottomPadding + chrome.bottom + seatGap(map.maxWidth),
               math.max(0.0, map.maxHeight - seatTop - 48),
             );
             // The lift is the part that gives way: one 48 dp row of the stack
@@ -2054,11 +2142,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               widget.controlStackLift > 0 ? widget.controlStackLift + 8 : 0.0,
               math.max(0.0, map.maxHeight - seatTop - seatBase - 48),
             );
-            return AnimatedPadding(
+            return Align(
+              alignment: Alignment.centerRight,
+              child: AnimatedPadding(
               key: const ValueKey('live-run-map-control-stack-seat'),
               duration: motionDuration(context, AppMotion.brief),
               curve: AppMotion.curveEmphasised,
-              padding: EdgeInsets.only(top: seatTop, bottom: seatBase + lift),
+              padding: EdgeInsets.only(
+                  top: seatTop, right: seatEnd, bottom: seatBase + lift),
               child: LayoutBuilder(
                 builder: (context, edge) => Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
@@ -2093,6 +2184,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                     ),
                   ],
                 ),
+              ),
               ),
             );
             }),

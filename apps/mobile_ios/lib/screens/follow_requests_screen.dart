@@ -91,16 +91,26 @@ class _FollowRequestsScreenState extends State<FollowRequestsScreen> {
   }
 
   Widget _body(AppLocalizations l10n) {
-    if (_loading) return ListSkeleton(label: l10n.commonLoading);
+    final title = l10n.followRequestsTitle;
+    if (_loading) {
+      return PageState(
+          title: title, child: ListSkeleton(label: l10n.commonLoading));
+    }
     if (_error != null) {
-      return AppErrorState(message: l10n.followRequestsLoadError, onRetry: _load);
+      return PageState(
+          title: title,
+          child: AppErrorState(
+              message: l10n.followRequestsLoadError, onRetry: _load));
     }
     if (_requests.isEmpty) {
-      return EmptyState(
-        key: const ValueKey('follow-requests-empty'),
-        icon: Icons.person_add_alt_1,
-        title: l10n.followRequestsEmptyTitle,
-        body: l10n.followRequestsEmptyBody,
+      return PageState(
+        title: title,
+        child: EmptyState(
+          key: const ValueKey('follow-requests-empty'),
+          icon: Icons.person_add_alt_1,
+          title: l10n.followRequestsEmptyTitle,
+          body: l10n.followRequestsEmptyBody,
+        ),
       );
     }
     return ListView.separated(

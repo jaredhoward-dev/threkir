@@ -2,7 +2,7 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' show UserDeviceSettingRow;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton;
+import 'package:ui_kit/ui_kit.dart' show EmptyState, ListSkeleton, PageHeader;
 import 'package:shared_preferences/shared_preferences.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/devices_screen.dart';
@@ -79,7 +79,8 @@ void main() {
   group('DevicesScreen — initial render', () {
     testWidgets('renders the Signed-in devices app-bar title', (tester) async {
       await _pump(tester);
-      expect(find.text('Signed-in devices'), findsOneWidget);
+      expect(find.widgetWithText(PageHeader, 'Signed-in devices'),
+          findsOneWidget);
     });
 
     testWidgets('first frame shows the list skeleton', (tester) async {
@@ -125,6 +126,28 @@ void main() {
           reason: 'registry must include every D/UD key from settings.md '
               'and exclude purely-universal keys (hr_zones, weekly goal, '
               'privacy_default, etc.) that have no device-scope semantics');
+    });
+
+    test('a stored value reads as Settings names it', () {
+      final l10n = lookupAppLocalizations(const Locale('en'));
+      expect(overrideValueLabel(l10n, 'voice_feedback_enabled', true), 'On');
+      expect(overrideValueLabel(l10n, 'keep_screen_on', false), 'Off');
+      expect(overrideValueLabel(l10n, 'preferred_unit', 'mi'), 'Miles');
+      for (final locale in AppLocalizations.supportedLocales) {
+        final l = lookupAppLocalizations(locale);
+        for (final s in overrideKeyRegistry) {
+          for (final o in s.options ?? const <String>[]) {
+            if (o == 'mph') continue; // its own name everywhere
+            expect(overrideValueLabel(l, s.key, o), isNot(o),
+                reason: '${s.key}: $o has no name in $locale');
+          }
+        }
+      }
+    });
+
+    test('a setting nothing reads is not offered', () {
+      expect([for (final s in overrideKeyRegistry) if (!s.offered) s.key],
+          ['units_pace_format']);
     });
 
     test('every spec resolves a non-empty localized label + hint in every '

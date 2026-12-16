@@ -12,17 +12,20 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppMenuButton, AppSemanticColors,
-        ConversationPage,
+        AppMenuButton,
         AppRadius,
+        AppSemanticColors,
+        ConversationPage,
         ListSkeleton,
         PageHeader,
+        PageState,
         PushedPage,
+        reduceMotion,
         SheetScaffold,
         SkeletonBlock,
         StatusPill,
-        reduceMotion,
-        syncMotionLoop;
+        syncMotionLoop,
+        ThreadTitle;
 
 import '../fitness_surface_requests.dart';
 import '../ai_disclosure.dart';
@@ -42,6 +45,7 @@ import '../training_service.dart';
 import '../web_base_url.dart';
 import '../weekly_goal.dart';
 import '../widgets/ai_disclosure_notice.dart';
+import '../widgets/chat_composer.dart';
 import '../widgets/ai_tag.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/chat_stick_to_bottom.dart';
@@ -743,7 +747,7 @@ class _CoachScreenState extends State<CoachScreen> {
           Supabase.instance.client.auth.currentSession?.accessToken;
       if (token == null) {
         showTopBanner(context, l10n.coachSignInFirst);
-        _rollback(assistantIdx, userText != null);
+        _rollback(assistantIdx, mode, userText);
         return;
       }
       final payloadMessages = _messages
@@ -847,7 +851,7 @@ class _CoachScreenState extends State<CoachScreen> {
             );
           }
         }
-        _rollback(assistantIdx, userText != null);
+        _rollback(assistantIdx, mode, userText);
         return;
       }
       if (mounted) setState(() => _usedToday++);
@@ -867,7 +871,7 @@ class _CoachScreenState extends State<CoachScreen> {
               _retryTurn(mode: mode, userText: userText, anchorId: anchorId),
         );
       }
-      _rollback(assistantIdx, userText != null);
+      _rollback(assistantIdx, mode, userText);
     } finally {
       if (mounted) {
         setState(() => _busy = false);
@@ -887,11 +891,27 @@ class _CoachScreenState extends State<CoachScreen> {
   /// arguments reproduces the original request for all three modes.
   void _retryTurn({required String mode, String? userText, String? anchorId}) {
     if (_busy) return;
+    // [_rollback] put the question back in the box; what was typed after it
+    // stays there.
+    if (mode == 'send' && userText != null) {
+      final box = _draftCtrl.text;
+      if (box.trim() == userText) {
+        _draftCtrl.clear();
+      } else if (box.startsWith('$userText\n')) {
+        _draftCtrl.text = box.substring(userText.length + 1);
+      }
+    }
     _runTurn(mode: mode, userText: userText, anchorId: anchorId);
   }
 
-  void _rollback(int assistantIdx, bool hadUser) {
-    final cut = hadUser ? assistantIdx - 1 : assistantIdx;
+  /// Withdraws a turn that failed. A question just asked goes back in the
+  /// box, as a message that did not go does in the other chats.
+  void _rollback(int assistantIdx, String mode, String? userText) {
+    if (!mounted) return;
+    if (mode == 'send' && userText != null) {
+      restoreUnsentText(_draftCtrl, userText);
+    }
+    final cut = userText != null ? assistantIdx - 1 : assistantIdx;
     if (cut < 0) return;
     setState(() => _messages = _messages.sublist(0, cut));
   }
@@ -1269,7 +1289,9 @@ class _CoachScreenState extends State<CoachScreen> {
     if (!_consentChecked) {
       return PushedPage(
         title: l10n.coachTitle,
-        body: Column(
+        body: PageState(
+          title: l10n.coachTitle,
+          child: Column(
           key: const ValueKey('coach-consent-skeleton'),
           children: [
             Expanded(
@@ -1285,7 +1307,7 @@ class _CoachScreenState extends State<CoachScreen> {
               child: SkeletonBlock(height: 56, radius: 28),
             ),
           ],
-        ),
+        )),
       );
     }
     if (!checkAiDisclosure(_disclosure, kAiDisclosureVersionCoach).ok) {
@@ -1294,7 +1316,12 @@ class _CoachScreenState extends State<CoachScreen> {
 
     final contextRow = _buildContextRow(theme, l10n);
     return ConversationPage(
-      title: Text(l10n.coachTitle),
+      titleSpacing: 0,
+      toolbarHeight: ThreadTitle.toolbarHeight(context, subtitle: false),
+      title: ThreadTitle(
+        avatar: const CoachAvatar(size: 32),
+        title: l10n.coachTitle,
+      ),
       actions: [
         Builder(
           builder: (ctx) => AppBarActions(
@@ -1335,7 +1362,7 @@ class _CoachScreenState extends State<CoachScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 ?contextRow,
-                _buildComposer(theme, l10n, cs),
+                _buildComposer(l10n),
                 if (_remaining <= 3)
                   Padding(
                     padding: const EdgeInsets.fromLTRB(12, 0, 12, 8),
@@ -1975,9 +2002,12 @@ class _CoachScreenState extends State<CoachScreen> {
   Widget _buildBubble(ThemeData theme, AppLocalizations l10n, _Msg m) {
     final cs = theme.colorScheme;
     final isUser = m.role == 'user';
-    final bg = isUser ? cs.primaryContainer : cs.surfaceContainerHigh;
-    final fg = isUser ? cs.onPrimaryContainer : cs.onSurface;
     final isEditing = _editingId == m.id && m.id != null && isUser;
+    // The colours of a [DmBubble]: the runner's own words look the same in
+    // every chat. The edit form is a field, so it sits on the plain surface.
+    final own = isUser && !isEditing;
+    final bg = own ? cs.primary : cs.surfaceContainerHighest;
+    final fg = own ? cs.onPrimary : cs.onSurface;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 6),
@@ -2161,10 +2191,11 @@ class _CoachScreenState extends State<CoachScreen> {
             ),
             IconButton(
               tooltip: l10n.coachActionHelpful,
+              isSelected: m.reaction == 'up',
               icon: Icon(
                 m.reaction == 'up'
                     ? Icons.thumb_up
-                    : Icons.thumb_up,
+                    : Icons.thumb_up_outlined,
                 size: 16,
                 color: m.reaction == 'up' ? cs.primary : iconColor,
               ),
@@ -2174,10 +2205,11 @@ class _CoachScreenState extends State<CoachScreen> {
             ),
             IconButton(
               tooltip: l10n.coachActionNotHelpful,
+              isSelected: m.reaction == 'down',
               icon: Icon(
                 m.reaction == 'down'
                     ? Icons.thumb_down
-                    : Icons.thumb_down,
+                    : Icons.thumb_down_outlined,
                 size: 16,
                 color: m.reaction == 'down' ? cs.error : iconColor,
               ),
@@ -2200,52 +2232,16 @@ class _CoachScreenState extends State<CoachScreen> {
     );
   }
 
-  Widget _buildComposer(
-      ThemeData theme, AppLocalizations l10n, ColorScheme cs) {
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.end,
-        children: [
-          Expanded(
-            child: TextField(
-              controller: _draftCtrl,
-              enabled: !_busy && !_limitReached,
-              minLines: 1,
-              maxLines: 6,
-              textInputAction: TextInputAction.newline,
-              decoration: InputDecoration(
-                hintText: _limitReached
-                    ? l10n.coachComposerHintLimit
-                    : l10n.coachComposerHint,
-                border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(20)),
-                isDense: true,
-                contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 14, vertical: 12),
-              ),
-              onSubmitted: (_) => _send(),
-            ),
-          ),
-          const SizedBox(width: 8),
-          FilledButton(
-            onPressed: _busy || _limitReached ? null : _send,
-            style: FilledButton.styleFrom(
-              shape: const CircleBorder(),
-              padding: const EdgeInsets.all(16),
-            ),
-            child: _busy
-                ? const SizedBox(
-                    width: 16,
-                    height: 16,
-                    child: CircularProgressIndicator(
-                        strokeWidth: 2, color: Colors.white))
-                : const Icon(Icons.send),
-          ),
-        ],
-      ),
-    );
-  }
+  Widget _buildComposer(AppLocalizations l10n) => ChatComposer(
+        controller: _draftCtrl,
+        hint: _limitReached
+            ? l10n.coachComposerHintLimit
+            : l10n.coachComposerHint,
+        enabled: !_busy && !_limitReached,
+        busy: _busy,
+        showBusy: true,
+        onSend: _send,
+      );
 }
 
 class _Dot extends StatefulWidget {

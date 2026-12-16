@@ -57,19 +57,19 @@ Map<String, Object?> splitNumbers(
       fail('split row $km is not on screen; the demo account must show '
           'kilometres, and every row must fit the run-splits capture');
     }
-    // tick, bar label (raw pace), duration, grade-adjusted pace.
+    // tick, bar label (raw pace), grade-adjusted pace.
     final texts = textsUnder(tester, row);
-    if (texts.length != 4 || texts[0] != '$km') {
-      fail('split row $km reads $texts; expected its km, raw pace, '
-          'duration and grade-adjusted pace');
+    if (texts.length != 3 || texts[0] != '$km') {
+      fail('split row $km reads $texts; expected its km, raw pace and '
+          'grade-adjusted pace');
     }
     final raw = UnitFormat.pace(
         splits[i].duration.inSeconds.toDouble(), DistanceUnit.km);
     final g = gap[i];
     final gapText =
         g == null ? null : UnitFormat.pace(g.toDouble(), DistanceUnit.km);
-    if (texts[1] != raw || texts[3] != gapText) {
-      fail('split row $km shows ${texts[1]} / ${texts[3]}, the run detail '
+    if (texts[1] != raw || texts[2] != gapText) {
+      fail('split row $km shows ${texts[1]} / ${texts[2]}, the run detail '
           'helpers give $raw / $gapText');
     }
     final climb = splits[i].elevationMetres;
@@ -77,7 +77,7 @@ Map<String, Object?> splitNumbers(
     rows.add({
       'km': km,
       'raw': texts[1],
-      'gap': texts[3],
+      'gap': texts[2],
       'elev_delta_m': climb.toDouble(),
     });
   }

@@ -14,7 +14,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Se te pregunta durante la configuración: después de la página **Acceso a la ubicación**, al tocar **Conceder permiso** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no lo has permitido cuando tocas **INICIAR**, puede que tu teléfono vuelva a preguntar.',
+					text: 'Se te pregunta durante la configuración: en la página **Acceso a la ubicación**, al tocar **Siguiente** se abre la solicitud de tu teléfono. Si la rechazas, la app te lo indica y te ofrece **Abrir ajustes**. Si aún no lo has permitido cuando tocas **INICIAR**, puede que tu teléfono vuelva a preguntar.',
 				},
 			],
 		},
@@ -135,7 +135,7 @@ export const translation: GuideTranslation = {
 		'summary': '56769a6e224ff156',
 		's0.heading': '794b04c19c7668d8',
 		's0.b0': 'af2524b060ff7e41',
-		's0.b1': 'c4efda4e34e087e7',
+		's0.b1': '4f3567f92dee3074',
 		's1.heading': 'd085d4c0606e9a65',
 		's1.b0': 'f87947ee024ca95d',
 		's1.b1.i0': '74eca884f8eb053b',

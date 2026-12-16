@@ -117,4 +117,22 @@ void main() {
       expect(find.text(l10n.profileNotifGeneric('Ana')), findsNothing);
     });
   }
+
+  testWidgets('a row says when, and one with nobody behind it has an icon',
+      (tester) async {
+    final earned = NotificationView(
+      row: NotificationRow(
+        id: 'n-badge',
+        userId: 'me',
+        kind: 'achievement',
+        createdAt: DateTime.now().subtract(const Duration(hours: 3)),
+        refunded: false,
+      ),
+    );
+    await _pump(tester, _NotifApi([earned]));
+    final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+    expect(find.text(l10n.relativeHoursAgo(3)), findsOneWidget);
+    expect(find.byIcon(Icons.military_tech), findsOneWidget);
+    expect(find.text('?'), findsNothing);
+  });
 }

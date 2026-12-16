@@ -40,6 +40,20 @@ DateTime _local(DateTime dt) => dt.isUtc ? dt.toLocal() : dt;
 String formatDateMed(DateTime dt, String tag) =>
     DateFormat.yMMMd(tag).format(_local(dt));
 
+/// [formatDateMed] for a calendar day stored as `YYYY-MM-DD`, read as that day
+/// wherever the runner is. A value that isn't one comes back as it was.
+String formatIsoDay(String iso, String tag) {
+  final day = iso.length >= 10 ? DateTime.tryParse(iso.substring(0, 10)) : null;
+  return day == null ? iso : formatDateMed(day, tag);
+}
+
+/// [formatDateMed] for a stored instant, on the runner's own calendar day.
+/// A value that isn't one comes back as it was.
+String formatIsoInstantDay(String iso, String tag) {
+  final at = DateTime.tryParse(iso);
+  return at == null ? iso : formatDateMed(at, tag);
+}
+
 /// Short absolute date without the year, locale-ordered: `May 15` (en),
 /// `15. Mai` (de), `5月15日` (ja). Used for period summaries, compact
 /// run-list rows, event date chips, and chart axis endpoints.

@@ -2113,8 +2113,14 @@ void main() {
       tester.takeException();
     }
 
+    /// Pauses as the lock screen or the workout does, with the panel shut.
+    void labelledPause(WidgetTester tester) => tester
+        .widget<LiveStatsOverlay>(
+            find.byType(LiveStatsOverlay, skipOffstage: false))
+        .onPauseToggle();
+
     recordingWidgetTest(
-        'under the phone dock the panel is Discard, Pause and Lap, expanded '
+        'under the phone dock the panel is Pause and Lap, expanded '
         'and collapsed', (tester) async {
       await pumpUnder(tester, docked: true);
       await reachRecording(tester);
@@ -2122,13 +2128,26 @@ void main() {
       expect(find.byType(HoldToStopButton), findsNothing,
           reason: 'the docked centre button is the Stop on a phone');
       expect(find.text('Hold to stop'), findsNothing);
-      expect(labelled('Discard run'), findsOneWidget);
+      expect(labelled('Discard run'), findsNothing,
+          reason: 'Discard is offered only while paused');
       expect(labelled('Pause run'), findsOneWidget);
+      expect(find.text('Pause'), findsOneWidget);
+      expect(find.text('Lap'), findsOneWidget);
       expect(labelled('Mark lap'), findsOneWidget);
 
       await collapsePanel(tester);
       expect(find.byType(HoldToStopButton), findsNothing,
           reason: 'the collapsed bar sits over the same docked Stop');
+
+      final resume = find.byKey(const Key('collapsedStatsResume'));
+      expect(resume, findsNothing, reason: 'only a paused run offers Resume');
+      labelledPause(tester);
+      await tester.pump();
+      expect(find.byKey(const Key('collapsedStatsPaused')).hitTestable(),
+          findsOneWidget);
+      await tester.tap(resume);
+      await tester.pump();
+      expect(resume, findsNothing, reason: 'Resume resumes the run');
 
       await unmount(tester);
     });

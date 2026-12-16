@@ -8,6 +8,7 @@ import 'package:ui_kit/ui_kit.dart'
 
 import '../course_drive.dart' show DriveMarkerInput, DrivePoint;
 import '../course_drive_flag.dart';
+import '../l10n/date_format.dart' show formatIsoDay, formatIsoInstantDay;
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart' show activeLocaleTag;
 import '../preferences.dart'
@@ -39,6 +40,7 @@ import 'course_drive_screen.dart';
 import 'plan_new_screen.dart';
 import 'races_screen.dart' show showRaceImportSheet;
 import '../screen_names.dart';
+import '../entity_link.dart' show openRunLink;
 
 /// Who listed a race. Provider names are brands and stay untranslated;
 /// `manual` (or anything unknown) is a hand-added listing, credited to the
@@ -918,7 +920,7 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           title: race.name,
           padding: const EdgeInsets.only(top: 16),
           meta: [
-            DetailMeta(icon: Icons.event, text: race.raceDate),
+            DetailMeta(icon: Icons.event, text: formatIsoDay(race.raceDate, activeLocaleTag)),
             if (race.distanceM != null)
               DetailMeta(
                 icon: Icons.straighten,
@@ -961,7 +963,9 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             padding: const EdgeInsets.only(top: 8),
             child: Text(
               l.racesAddToSeasonHint(
-                  chain.planName, chain.planEndIso, '${chain.recoveryDays}'),
+                  chain.planName,
+                  formatIsoDay(chain.planEndIso, activeLocaleTag),
+                  '${chain.recoveryDays}'),
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -969,7 +973,8 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: Text(
-              l.racesDetailImportAfterRace(race.raceDate),
+              l.racesDetailImportAfterRace(
+                  formatIsoDay(race.raceDate, activeLocaleTag)),
               style: theme.textTheme.bodySmall,
             ),
           ),
@@ -1047,9 +1052,9 @@ class _RaceDetailScreenState extends State<RaceDetailScreen> {
             ListCard.row(
               margin: const EdgeInsets.only(bottom: AppInsets.itemGap),
               dense: true,
-              title: r.startedAt.length >= 10
-                  ? r.startedAt.substring(0, 10)
-                  : r.startedAt,
+              chevron: true,
+              onTap: () => openRunLink(r.id),
+              title: formatIsoInstantDay(r.startedAt, activeLocaleTag),
               subtitle: '${formatDistanceForPref(r.distanceM)} · '
                   '${r.chipTime != null ? '${l.racesChipTime} ${r.chipTime}' : formatEffortTime(r.durationS.toDouble())}',
             ),

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show ListCard;
 
@@ -6,6 +8,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../nutrition_budget.dart';
 import '../nutrition_targets.dart' show NutritionTargets;
 import '../nutrition_totals.dart' show MacroTotals, ringFraction;
+import 'text_measure.dart';
 
 /// Home "today's nutrition" card (multi_modal.md § Home): the four macro
 /// rings (kcal / protein / carbs / fat) against the user's targets. When
@@ -17,11 +20,15 @@ class NutritionRingsCard extends StatelessWidget {
   final MacroTotals consumed;
   final NutritionTargets? targets;
   final VoidCallback onTap;
+
+  /// The card shares its row with another, so it is half the page wide.
+  final bool half;
   const NutritionRingsCard({
     super.key,
     required this.consumed,
     required this.targets,
     required this.onTap,
+    this.half = false,
   });
 
   @override
@@ -41,10 +48,21 @@ class NutritionRingsCard extends StatelessWidget {
       _Ring(l10n.nutritionCalories, consumed.calories, targets?.calories,
           budget?.calories),
       _Ring(l10n.nutritionProtein, consumed.proteinG, targets?.proteinG,
-          budget?.protein),
-      _Ring(l10n.nutritionCarbs, consumed.carbsG, targets?.carbsG, budget?.carbs),
-      _Ring(l10n.nutritionFat, consumed.fatG, targets?.fatG, budget?.fat),
+          budget?.protein, 'g'),
+      _Ring(l10n.nutritionCarbs, consumed.carbsG, targets?.carbsG,
+          budget?.carbs, 'g'),
+      _Ring(l10n.nutritionFat, consumed.fatG, targets?.fatG, budget?.fat,
+          'g'),
     ];
+    // Four across only where the longest name ("Kohlenhydrate") fits its cell.
+    final fourFit = MediaQuery.sizeOf(context).width - 64 >=
+        4 *
+            math.max(
+                56,
+                4 +
+                    widestLabel(context, [for (final r in rings) r.label],
+                        theme.textTheme.bodySmall));
+    final columns = half || !fourFit ? 2 : 4;
     return ListCard(
       margin: EdgeInsets.zero,
       onTap: onTap,
@@ -68,18 +86,20 @@ class NutritionRingsCard extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 12),
-          // A Wrap, not a Row: the rings are bounded but the labels
-          // under them are not, and four macro names in Portuguese
-          // want 184 px more than a 320 dp card at 2x OS text scale.
-          // One run of four is byte-identical to the Row it replaces —
-          // spaceAround distributes a run the same way — and the
-          // reflow only happens once the names genuinely do not fit,
-          // which beats truncating "Carbohidratos" to "Carboh…".
-          Wrap(
-            alignment: WrapAlignment.spaceAround,
-            runSpacing: 12,
-            children: [for (final r in rings) _ringWidget(theme, r)],
-          ),
+          // Four rings in one row or two by two, never three and one, which is
+          // what the half-width card beside a lift gave.
+          // Rows of [columns], not a StatGrid: the half-width card is measured
+          // by an IntrinsicHeight, which a LayoutBuilder cannot answer.
+          for (var i = 0; i < rings.length; i += columns) ...[
+            if (i > 0) const SizedBox(height: 12),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (final r in rings.skip(i).take(columns))
+                  Expanded(child: _ringWidget(theme, r)),
+              ],
+            ),
+          ],
         ],
       ),
     );
@@ -116,7 +136,8 @@ class NutritionRingsCard extends StatelessWidget {
               if (over)
                 FittedBox(
                   fit: BoxFit.scaleDown,
-                  child: Text('+${r.budget!.over}',
+                  child: Text(
+                      '+${r.budget!.over}${r.unit == null ? '' : ' ${r.unit}'}',
                       style: theme.textTheme.labelSmall
                           ?.copyWith(color: theme.colorScheme.error)),
                 )
@@ -124,7 +145,8 @@ class NutritionRingsCard extends StatelessWidget {
                 FittedBox(
                   fit: BoxFit.scaleDown,
                   child:
-                      Text('${r.consumed}', style: theme.textTheme.labelSmall),
+                      Text(r.unit == null ? '${r.consumed}' : '${r.consumed} ${r.unit}',
+                          style: theme.textTheme.labelSmall),
                 ),
             ],
           ),
@@ -132,6 +154,11 @@ class NutritionRingsCard extends StatelessWidget {
         const SizedBox(height: 4),
         Text(
           r.label,
+          textAlign: TextAlign.center,
+          // Half a small phone cannot hold the longest names; cut short they
+          // still read, where breaking mid-word they did not.
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
           style:
               theme.textTheme.bodySmall?.copyWith(
                 color: theme.colorScheme.onSurfaceVariant,
@@ -147,5 +174,8 @@ class _Ring {
   final int consumed;
   final int? target;
   final MacroBudget? budget;
-  const _Ring(this.label, this.consumed, this.target, this.budget);
+
+  /// Null for calories, whose name says it.
+  final String? unit;
+  const _Ring(this.label, this.consumed, this.target, this.budget, [this.unit]);
 }

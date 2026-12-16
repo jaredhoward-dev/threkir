@@ -46,6 +46,27 @@ class _HubState extends State<_Hub> with SingleTickerProviderStateMixin {
 }
 
 void main() {
+  testWidgets('pushed on its own in landscape, the body clears a side nav bar',
+      (tester) async {
+    tester.view.physicalSize = const Size(780, 360);
+    tester.view.devicePixelRatio = 1;
+    const bar = FakeViewPadding(right: 48);
+    tester.view.padding = bar;
+    tester.view.viewPadding = bar;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(MaterialApp(
+      home: HubTabBody(
+        title: 'Runs',
+        body: ListView(children: const [
+          SizedBox(key: Key('row'), height: 48, width: double.infinity),
+        ]),
+      ),
+    ));
+    await tester.pump();
+    expect(tester.getRect(find.byKey(const Key('row'))).right,
+        lessThanOrEqualTo(780 - 48));
+  });
+
   testWidgets('on its own it is a pushed page: titled app bar, actions, FAB',
       (tester) async {
     var pressed = 0;
@@ -638,6 +659,38 @@ void main() {
       ));
       expect(row, findsNothing);
     });
+  });
+
+  // decisions § 2997: pushed, Explore kept an empty bar over a large title
+  // that no scroll could take away.
+  testWidgets('on its own a map body is named in the bar, the map right '
+      'under it', (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: HubTabBody(
+        title: 'Explore',
+        collapsesHubTitle: true,
+        body: MapFirstPage(map: SizedBox.expand(key: Key('map'))),
+      ),
+    ));
+    await tester.pumpAndSettle();
+    expect(find.byType(PageHeader), findsNothing);
+    expect(
+        find.descendant(
+            of: find.byType(AppBar), matching: find.text('Explore')),
+        findsOneWidget);
+    expect(tester.getRect(find.byKey(const Key('map'))).top,
+        tester.getRect(find.byType(AppBar)).bottom);
+  });
+
+  testWidgets('a map under a heading that waits for a scroll fails',
+      (tester) async {
+    await tester.pumpWidget(const MaterialApp(
+      home: HubTabBody(
+        title: 'Explore',
+        body: MapFirstPage(map: SizedBox.expand()),
+      ),
+    ));
+    expect(tester.takeException(), isAssertionError);
   });
 
   testWidgets('a map body asks for the hub\'s compact bar only while it is '

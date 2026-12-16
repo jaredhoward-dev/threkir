@@ -10,7 +10,8 @@
 //   2. a section title built by hand: a `titleMedium` / `titleSmall` text
 //      style (`SectionHeader.title` is the heading form);
 //   3. a settings row built by hand: a `ListTile(` or `SwitchListTile(`
-//      (`ListRow.nav` / `.value` / `.toggle`).
+//      (`ListRow.nav` / `.value` / `.toggle` /
+//      `.action`).
 // Outside them, an uppercased `labelSmall` label is counted per file against
 // `_eyebrowsLeft`, each with the reason it is not a group heading.
 // The counts below are what is left to migrate. They may only shrink: a
@@ -23,12 +24,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// Hand-built rows still on the pages not yet moved to `SettingsList`.
 const _rowsLeft = <String, int>{
-  'lib/screens/settings_about_screen.dart': 8,
-  'lib/screens/settings_account_screen.dart': 13,
-  'lib/screens/settings_body_metrics_screen.dart': 3,
-  'lib/screens/settings_integrations_screen.dart': 11,
-  'lib/screens/settings_pro_screen.dart': 7,
-  'lib/screens/settings_safety_screen.dart': 7,
+  'lib/screens/settings_about_screen.dart': 4,
+  'lib/screens/settings_account_screen.dart': 1,
+  'lib/screens/settings_integrations_screen.dart': 5,
+  'lib/screens/settings_pro_screen.dart': 4,
+  'lib/screens/settings_safety_screen.dart': 5,
 };
 
 /// Title styles that are not section headings.
@@ -170,7 +170,7 @@ void main() {
       final allowed = _rowsLeft[_path(f)] ?? 0;
       if (n > allowed) {
         problems.add('${_path(f)}: $n hand-built rows, $allowed allowed — use '
-            'ListRow.nav / .value / .toggle');
+            'ListRow.nav / .value / .toggle / .action');
       } else if (n < allowed) {
         problems.add('${_path(f)}: $n hand-built rows, $allowed listed — '
             'lower the count in _rowsLeft');

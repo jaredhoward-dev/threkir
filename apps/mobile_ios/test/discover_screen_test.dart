@@ -118,7 +118,7 @@ Future<void> _openFilters(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('renders a result card with discipline title, club, and price',
+  testWidgets('a result card shows its own title, when it is, its club and price',
       (tester) async {
     final api = _FakeApi([_ev()]);
     await tester.pumpWidget(_wrap(
@@ -126,8 +126,11 @@ void main() {
     ));
     await _settle(tester);
 
-    // Discipline wins over title when present (web parity).
-    expect(find.text('Reformer Pilates'), findsOneWidget);
+    // The title is the one the event's page opens with; the discipline sits
+    // in the line under it. 22:00 UTC is 6:00 PM on the event's own clock.
+    expect(find.text('Sunday Long Run'), findsOneWidget);
+    expect(find.textContaining(RegExp(r'^Weekly · Mon · 6:00\sPM · Class · Reformer Pilates$')),
+        findsOneWidget);
     expect(find.text('Norfolk Botanical Runners'), findsOneWidget);
     // Priced event → a currency-formatted chip on the card. ($18.00).
     // (The price *filter* row also has a "Free" chip, so we can't assert
@@ -135,11 +138,22 @@ void main() {
     expect(find.textContaining('18.00'), findsOneWidget);
   });
 
+  testWidgets('a one-off event card names its date', (tester) async {
+    await tester.pumpWidget(_wrap(
+      DiscoverScreen(
+          api: _FakeApi([_ev(freq: null, byday: null, discipline: null)]),
+          social: SocialService()),
+    ));
+    await _settle(tester);
+    expect(find.textContaining(RegExp(r'^Mon, Jun 15\W+6:00\sPM · Class$')),
+        findsOneWidget);
+  });
+
   testWidgets('long title + club name truncate with an ellipsis (no overflow)',
       (tester) async {
     final api = _FakeApi([
       _ev(
-        discipline:
+        title:
             'Extremely Long Reformer Pilates Mobility And Core Conditioning Class Name',
       ),
     ]);
@@ -413,7 +427,7 @@ void main() {
     await _settle(tester);
     expect(find.byType(FilterBar), findsOneWidget);
     expect(find.byType(DropdownButton<String>), findsNothing);
-    expect(find.text('Reformer Pilates'), findsOneWidget);
+    expect(find.text('Sunday Long Run'), findsOneWidget);
   });
 
   testWidgets('a filtered search with no results offers Clear filters',

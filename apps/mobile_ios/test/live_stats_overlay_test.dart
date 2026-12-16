@@ -25,6 +25,7 @@ Widget _host({
   bool workoutActive = false,
   bool dockedStop = true,
   bool paceCuesActive = false,
+  bool paused = false,
   VoidCallback? onTogglePaceMute,
 }) {
   return MaterialApp(
@@ -54,7 +55,7 @@ Widget _host({
           cadence: '172',
           bpm: bpm,
           lapCount: 3,
-          paused: false,
+          paused: paused,
           stopped: true,
           workoutActive: workoutActive,
           onHoldComplete: dockedStop ? null : () => taps.stop++,
@@ -80,6 +81,18 @@ Future<void> _pump(WidgetTester tester, Widget w) async {
 Finder _control(Pattern label) => find.bySemanticsLabel(label);
 
 void main() {
+  for (final scale in const [1.0, 2.0]) {
+    testWidgets('a paused run says Paused beside the clock at ${scale}x',
+        (tester) async {
+      await _pump(
+          tester, _host(textScale: scale, taps: _Taps(), paused: true));
+      expect(find.text('Paused'), findsOneWidget);
+      expect(find.text('Stopped'), findsNothing,
+          reason: 'one state beside the clock, and the pause explains it');
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   group('liveStatPages', () {
     const all = LiveStatField.values;
 
@@ -96,7 +109,7 @@ void main() {
     }
 
     test('a plain run glances at distance, pace and average pace', () {
-      final pages = liveStatPages(workoutActive: false, hasHeartRate: false);
+      final pages = liveStatPages(workoutActive: false, hasHeartRate: false, showCalories: true);
       expect(pages, [
         [LiveStatField.distance, LiveStatField.pace, LiveStatField.avgPace],
         [
@@ -109,8 +122,19 @@ void main() {
       expectWellFormed(pages, hr: false);
     });
 
+    test('a runner who hides calories gets every other tile', () {
+      for (final hr in [false, true]) {
+        final shown = liveStatPages(
+                workoutActive: false, hasHeartRate: hr, showCalories: false)
+            .expand((p) => p)
+            .toSet();
+        expect(shown, isNot(contains(LiveStatField.calories)));
+        expect(shown, containsAll([LiveStatField.elevation, LiveStatField.steps]));
+      }
+    });
+
     test('a workout step moves average pace off the glance row', () {
-      final pages = liveStatPages(workoutActive: true, hasHeartRate: false);
+      final pages = liveStatPages(workoutActive: true, hasHeartRate: false, showCalories: true);
       expect(pages.first, [LiveStatField.distance, LiveStatField.pace]);
       expect(pages[1].first, LiveStatField.avgPace);
       expectWellFormed(pages, hr: false);
@@ -118,7 +142,7 @@ void main() {
 
     test('a reporting strap takes the glance row third slot', () {
       for (final workout in [false, true]) {
-        final pages = liveStatPages(workoutActive: workout, hasHeartRate: true);
+        final pages = liveStatPages(workoutActive: workout, hasHeartRate: true, showCalories: true);
         expect(pages.first, [
           LiveStatField.distance,
           LiveStatField.pace,
@@ -192,6 +216,8 @@ void main() {
             textScale: scale,
             taps: taps,
             dockedStop: false,
+            // Discard is there only while paused, when the row is fullest.
+            paused: true,
             paceCuesActive: true,
             onTogglePaceMute: () => mutes++,
           ),
@@ -199,7 +225,7 @@ void main() {
         final controls = <String, Finder>{
           'mute': find.byKey(const Key('liveStatsPaceMute')),
           'discard': _control('Discard run'),
-          'pause': _control('Pause run'),
+          'pause': _control('Resume run'),
           'stop': find.byType(HoldToStopButton),
           'lap': _control(RegExp(r'^Mark lap, 3 so far')),
         };

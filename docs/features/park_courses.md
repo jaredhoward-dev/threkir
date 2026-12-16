@@ -1366,9 +1366,10 @@ because a course is something you go and do, not a stretch you happen to run.
   course markers** (a device-local preference, `glance_course_markers`,
   default on; [settings.md](../backend/settings.md)) and **Open in
   Explore**. Courses only: clubs, routes and events stay in Explore. Every
-  read is L4: a failed course read leaves the map with no sheet and no
-  pins, as it was before courses, and a failed best-time read leaves the
-  rows without times.
+  read is L4: a failed course read leaves the map with no
+  pins and the sheet offering Retry, and a failed best-time read leaves the
+  rows without times. The sheet is there from the first frame, so the
+  courses landing move nothing (decisions § 2998).
 - The run-surface strip has no Parks tab, and since issue #1374 no Segments
   tab either (four tabs: Runs · Plans · Races & courses · Routes, in the
   mobile order; the catalogue is Routes → Explore → Segments).

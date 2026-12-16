@@ -107,8 +107,22 @@ void main() {
         now: wed,
       );
       // One day cell carries the distance; the other six are rest dots.
-      expect(find.text('4.00 km'), findsWidgets);
+      expect(find.text('4 km'), findsOneWidget);
       expect(find.text('·'), findsNWidgets(6));
+    });
+
+    testWidgets('a long day keeps its unit in a phone-width cell',
+        (tester) async {
+      await _pump(
+        tester,
+        runs: [_run(startedAt: DateTime(2026, 6, 9, 7), distanceM: 21097)],
+        unit: DistanceUnit.mi,
+        now: wed,
+        width: 328,
+      );
+      // "13.11 mi" broke at its space and showed "13.11" alone.
+      expect(find.text('13 mi'), findsOneWidget);
+      expect(find.bySemanticsLabel(RegExp('13.11 mi')), findsWidgets);
     });
 
     testWidgets('honours the mile unit in the header total', (tester) async {
@@ -239,7 +253,9 @@ void main() {
 
       testWidgets('the cell grows instead of clipping, and cells stay uniform',
           (tester) async {
-        await _pump(tester, runs: runs, now: wed, textScale: 1.0);
+        // Wide, because the test font is a square per glyph: "12 km" takes one
+        // line of a phone's cell in the app's font and two in this one.
+        await _pump(tester, runs: runs, now: wed, textScale: 1.0, width: 700);
         final small = tester.getSize(find.byType(IntrinsicHeight)).height;
         // The cell was a fixed 76 before the fix; letting it size itself must
         // not inflate the 1.0x rhythm. (77, not 76: today's cell carries a

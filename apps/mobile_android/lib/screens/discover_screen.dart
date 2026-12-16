@@ -15,7 +15,9 @@ import '../known_place.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../group_run.dart' show eventPath;
 import '../l10n/list_format.dart';
+import '../l10n/locale_support.dart' show activeLocaleTag;
 import '../preferences.dart' show compactDistanceForPref;
+import '../recurrence.dart' show wallTimeInZoneOrLocal;
 import '../social_service.dart';
 import '../widgets/error_state.dart';
 import '../widgets/unverified_tag.dart';
@@ -177,17 +179,36 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
     }
   }
 
-  String _cadenceLabel(AppLocalizations l10n, PublicEventResult e) {
-    if (e.recurrenceFreq == null) return l10n.discoverOneOff;
+  /// When an event is, on its own clock: "Sat, Dec 19, 8:00 AM" for a one-off,
+  /// "Weekly · Sat · 8:00 AM" for a series. A series names no date, because
+  /// `search_public_events` returns neither its end nor the occurrences called
+  /// off, and `startsAt` is the first one ever.
+  String _whenLabel(AppLocalizations l10n, PublicEventResult e) {
+    final tag = activeLocaleTag;
+    final start = wallTimeInZoneOrLocal(e.startsAt, e.timezone);
+    if (e.recurrenceFreq == null) {
+      return DateFormat.MMMEd(tag).add_jm().format(start);
+    }
+    return '${_cadenceLabel(l10n, e, start)} · ${DateFormat.jm(tag).format(start)}';
+  }
+
+  String _cadenceLabel(
+      AppLocalizations l10n, PublicEventResult e, DateTime start) {
     final freq = switch (e.recurrenceFreq) {
       'weekly' => l10n.discoverWeekly,
       'biweekly' => l10n.discoverBiweekly,
       'monthly' => l10n.discoverMonthly,
       _ => l10n.discoverWeekly,
     };
+    final byday = e.recurrenceByday ?? const <String>[];
     final days = formatList(
       l10n,
-      [for (final d in e.recurrenceByday ?? <String>[]) _weekdayLabel(l10n, d)],
+      [
+        for (final d in byday.isEmpty && e.recurrenceFreq != 'monthly'
+            ? [_weekdays[start.weekday - 1]]
+            : byday)
+          _weekdayLabel(l10n, d)
+      ],
       kind: ListKind.plain,
     );
     return days.isEmpty ? freq : '$freq · $days';
@@ -562,12 +583,11 @@ class _DiscoverScreenState extends State<DiscoverScreen> {
           separatorBuilder: (_, _) => const SizedBox(height: AppInsets.itemGap),
           itemBuilder: (_, i) => _ResultCard(
             event: results[i],
-            title: (results[i].discipline?.isNotEmpty ?? false)
-                ? results[i].discipline!
-                : results[i].title,
+            title: results[i].title,
             meta: [
+              _whenLabel(l10n, results[i]),
               _categoryLabel(l10n, results[i].category),
-              _cadenceLabel(l10n, results[i]),
+              if (results[i].discipline case final d? when d.isNotEmpty) d,
               if (results[i].distanceM case final d?)
                 l10n.discoverDistanceAway(compactDistanceForPref(d)),
             ].join(' · '),

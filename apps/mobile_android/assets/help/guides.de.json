@@ -3529,7 +3529,7 @@
           },
           {
             "type": "p",
-            "text": "Du wirst bei der Einrichtung gefragt: Nach der Seite **Standortzugriff** öffnet ein Tippen auf **Berechtigung erteilen** die Abfrage deines Handys. Lehnst du ab, sagt dir die App das und bietet **Einstellungen öffnen** an. Hast du den Zugriff noch nicht erlaubt, wenn du auf **START** tippst, fragt dein Handy möglicherweise erneut."
+            "text": "Du wirst bei der Einrichtung gefragt: Auf der Seite **Standortzugriff** öffnet ein Tippen auf **Weiter** die Abfrage deines Handys. Lehnst du ab, sagt dir die App das und bietet **Einstellungen öffnen** an. Hast du den Zugriff noch nicht erlaubt, wenn du auf **START** tippst, fragt dein Handy möglicherweise erneut."
           }
         ]
       },

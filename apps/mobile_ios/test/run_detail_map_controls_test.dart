@@ -14,6 +14,7 @@ import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/run_detail_screen.dart';
 import '../lib/widgets/live_run_map.dart';
+import '../lib/widgets/map_attribution.dart';
 
 late Directory _runsDir;
 
@@ -60,6 +61,7 @@ Future<void> _pump(
         child: child!,
       ),
       home: RunDetailScreen(
+        apiClient: null,
         run: _timedRun(),
         runStore: runStore,
         routeStore: LocalRouteStore(),
@@ -89,7 +91,9 @@ void _expectApart(WidgetTester tester, {required bool legend}) {
     tester.getRect(_replay),
   ];
   for (final control in controls) {
-    expect(control.size, const Size(48, 48));
+    // A hair under at 2x, where the foot of the map is scaled to fit.
+    expect(control.width, closeTo(48, 0.05));
+    expect(control.height, closeTo(48, 0.05));
     expect(map.contains(control.topLeft), isTrue, reason: '$control in $map');
     expect(map.contains(control.bottomRight - const Offset(1, 1)), isTrue,
         reason: '$control in $map');
@@ -119,7 +123,8 @@ void main() {
     final zoomIn = tester.getRect(_zoomIn);
     final zoomOut = tester.getRect(_zoomOut);
     final replay = tester.getRect(_replay);
-    expect(replay.bottomRight, map.bottomRight - const Offset(12, 12));
+    // Above the credit, as on every other map.
+    expect(replay.bottomRight, map.bottomRight - const Offset(12, 36));
     expect(zoomOut.bottomRight, replay.topRight - const Offset(0, 8));
     expect(zoomIn.bottomRight, zoomOut.topRight - const Offset(0, 8));
     expect(tester.getRect(_chip).topRight, map.topRight + const Offset(-12, 12));
@@ -141,8 +146,15 @@ void main() {
         expect(tester.getSize(_map).height, lessThanOrEqualTo(160));
         _expectApart(tester, legend: false);
         final replay = tester.getRect(_replay);
-        expect(replay.bottomRight,
-            tester.getRect(_map).bottomRight - const Offset(12, 12));
+        expect(replay.right, tester.getRect(_map).right - 12);
+        expect(
+            replay.bottom,
+            lessThanOrEqualTo(tester
+                .getRect(find.descendant(
+                    of: find.byType(MapAttribution),
+                    matching: find.byType(GestureDetector)).first)
+                .top),
+            reason: 'the stack stands above the credit');
         expect(tester.getRect(_zoomOut).centerRight,
             replay.centerLeft - const Offset(8, 0));
 

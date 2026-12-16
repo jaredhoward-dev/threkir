@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -29,7 +31,7 @@ MapBrowsePage _page({
   List<String> rows = const ['Oak loop', 'Birch park'],
   VoidCallback? onSearch,
   VoidCallback? onFilters,
-  VoidCallback? onLocate,
+  FutureOr<void> Function()? onLocate,
   VoidCallback? onClearQuery,
 }) =>
     MapBrowsePage(
@@ -84,8 +86,8 @@ void main() {
     );
     expect(find.byType(MapFirstPage), findsOneWidget);
     expect(find.text('Search routes'), findsOneWidget);
-    expect(find.text('Routes · Park courses'), findsNWidgets(2),
-        reason: 'the bar and the collapsed sheet both name the layers');
+    expect(find.text('Routes · Park courses'), findsOneWidget,
+        reason: 'on the bar only: the peek does not repeat it');
     expect(find.text('2'), findsOneWidget, reason: 'the badge');
     expect(find.text('2 in view'), findsOneWidget);
     expect(find.byType(TextField), findsNothing);
@@ -184,10 +186,105 @@ void main() {
     final filters = tester.getRect(find.byKey(const ValueKey('explore-filters')));
     final row = _size.width - 2 * AppInsets.gutter;
     expect(menu.width,
-        closeTo(row - filters.width - AppSpace.xs - MapBrowsePage.minSearchWidth, 1));
+        closeTo(
+            row -
+                filters.width -
+                AppSpace.sm -
+                AppSpace.xs -
+                MapBrowsePage.minSearchWidth,
+            1));
+    expect(filters.left - search.right, AppSpace.sm,
+        reason: 'the bar and Filters never touch');
     expect(search.width, closeTo(MapBrowsePage.minSearchWidth, 1));
     expect(filters.right, lessThanOrEqualTo(_size.width));
     expect(tester.takeException(), isNull);
+  });
+
+  // The peek was 18% of the map with the nav bar taken out of it, so its
+  // text was cut on a small phone, at larger text and in landscape.
+  for (final (size, bar) in const [
+    (Size(360, 780), 48.0),
+    (Size(360, 640), 48.0),
+    (Size(412, 915), 48.0),
+    (Size(412, 915), 0.0),
+    (Size(800, 360), 0.0),
+  ]) {
+    for (final scale in const [1.0, 1.3, 2.0]) {
+      testWidgets(
+          'the collapsed sheet shows its count whole above a $bar dp bar '
+          'at ${size.width}x${size.height}, text $scale', (tester) async {
+        tester.view.physicalSize = size;
+        tester.view.devicePixelRatio = 1;
+        tester.view.viewPadding = FakeViewPadding(bottom: bar);
+        tester.view.padding = FakeViewPadding(bottom: bar);
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(MaterialApp(
+          theme: AppTheme.light,
+          home: MediaQuery.withClampedTextScaling(
+            minScaleFactor: scale,
+            maxScaleFactor: scale,
+            child: Scaffold(body: _page()),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump();
+        final sheet = find.byKey(const ValueKey('map-first-sheet'));
+        expect(
+            find.descendant(
+                of: sheet, matching: find.text('Routes · Park courses')),
+            findsNothing,
+            reason: 'the search bar names the layers');
+        final count =
+            find.descendant(of: sheet, matching: find.text('2 in view'));
+        final gap = size.height - bar - tester.getRect(count).bottom;
+        expect(gap, inInclusiveRange(12, 24),
+            reason: 'clear of the bar, with no dead space');
+        final locate = find.byKey(const ValueKey('explore-locate'));
+        if (locate.hitTestable().evaluate().isNotEmpty) {
+          expect(tester.getRect(locate).bottom,
+              lessThan(tester.getRect(find.text('2 in view')).top));
+        }
+        expect(tester.takeException(), isNull);
+      });
+    }
+  }
+
+  testWidgets('Locate spins and takes no second tap until it answers; Filters, '
+      'which opens a sheet, never does', (tester) async {
+    final fix = Completer<void>();
+    final sheet = Completer<void>();
+    var locates = 0;
+    await tester.pumpWidget(MaterialApp(
+      theme: AppTheme.light,
+      home: Scaffold(
+        body: _page(
+          onLocate: () {
+            locates++;
+            return fix.future;
+          },
+          onFilters: () => sheet.future,
+        ),
+      ),
+    ));
+    await tester.pump();
+    final busy = find.byKey(const ValueKey('map-round-button-busy'));
+    await tester.tap(find.byKey(const ValueKey('explore-filters')));
+    await tester.pump();
+    expect(busy, findsNothing);
+
+    final locate = find.byKey(const ValueKey('explore-locate'));
+    await tester.tap(locate);
+    await tester.pump();
+    expect(find.descendant(of: locate, matching: busy), findsOneWidget);
+    await tester.tap(locate, warnIfMissed: false);
+    expect(locates, 1);
+
+    fix.complete();
+    await tester.pump();
+    await tester.pump();
+    expect(busy, findsNothing);
+    await tester.tap(locate);
+    expect(locates, 2);
   });
 
   testWidgets('MapLayersSection flips one layer at a time', (tester) async {

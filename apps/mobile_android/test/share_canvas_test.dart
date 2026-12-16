@@ -144,6 +144,7 @@ void main() {
     await tester.pumpWidget(worstCaseApp(
       locale: locale,
       home: PeriodSummaryScreen(
+        apiClient: null,
         initialPeriod: PeriodType.month,
         initialAnchor: now,
         runStore: runStore,

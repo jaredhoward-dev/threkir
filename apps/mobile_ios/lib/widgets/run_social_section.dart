@@ -2,7 +2,12 @@ import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSpace, IdentityAvatar, ListCard, ListSkeleton;
+    show
+        AppInsets,
+        AppSpace,
+        IdentityAvatar,
+        ListCard,
+        ListSkeleton;
 import '../auth_error.dart';
 import '../engagement_cache.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -482,7 +487,7 @@ class _RunSocialSectionState extends State<RunSocialSection> {
     final isOwn = widget.runOwnerId != null && widget.runOwnerId == _viewerId;
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+      padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

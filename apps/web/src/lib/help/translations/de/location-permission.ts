@@ -14,7 +14,7 @@ export const translation: GuideTranslation = {
 				},
 				{
 					type: 'p',
-					text: 'Du wirst bei der Einrichtung gefragt: Nach der Seite **Standortzugriff** öffnet ein Tippen auf **Berechtigung erteilen** die Abfrage deines Handys. Lehnst du ab, sagt dir die App das und bietet **Einstellungen öffnen** an. Hast du den Zugriff noch nicht erlaubt, wenn du auf **START** tippst, fragt dein Handy möglicherweise erneut.',
+					text: 'Du wirst bei der Einrichtung gefragt: Auf der Seite **Standortzugriff** öffnet ein Tippen auf **Weiter** die Abfrage deines Handys. Lehnst du ab, sagt dir die App das und bietet **Einstellungen öffnen** an. Hast du den Zugriff noch nicht erlaubt, wenn du auf **START** tippst, fragt dein Handy möglicherweise erneut.',
 				},
 			],
 		},
@@ -135,7 +135,7 @@ export const translation: GuideTranslation = {
 		'summary': '56769a6e224ff156',
 		's0.heading': '794b04c19c7668d8',
 		's0.b0': 'af2524b060ff7e41',
-		's0.b1': 'c4efda4e34e087e7',
+		's0.b1': '4f3567f92dee3074',
 		's1.heading': 'd085d4c0606e9a65',
 		's1.b0': 'f87947ee024ca95d',
 		's1.b1.i0': '74eca884f8eb053b',

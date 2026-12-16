@@ -54,6 +54,10 @@ Future<void> _pump(
   );
 }
 
+/// The dates under the bars.
+Iterable<Text> _axisLabels(WidgetTester tester) => tester.widgetList<Text>(
+    find.descendant(of: find.byType(OverflowBox), matching: find.byType(Text)));
+
 void main() {
   final now = DateTime(2026, 5, 19, 12); // Tuesday
 
@@ -171,30 +175,31 @@ void main() {
       expect(find.text('10.00 km'), findsNothing);
     });
 
-    testWidgets(
-        'the axis-label lane scales with the OS text size (issue #666 V12)',
+    testWidgets('the dates sit under their bars, whole, at any text size',
         (tester) async {
-      final runs = [_run(startedAt: DateTime(2026, 5, 18, 7), distanceM: 10000)];
-
-      // The label lane is the only fixed-height box under each bar. It holds
-      // a rotated labelSmall line, so at 2x it needs 32 px, not 20 — a fixed
-      // lane let the label paint back over the bars.
-      final lane = find.byWidgetPredicate((w) =>
-          w is SizedBox &&
-          w.child is Transform &&
-          w.height != null);
-
-      final label = find.descendant(of: lane.first, matching: find.byType(Text));
-
-      await _pump(tester, runs: runs, now: now);
-      final small = tester.getSize(lane.first).height;
-      expect(small, 20);
-      expect(tester.getSize(label).height, lessThanOrEqualTo(small));
-
-      await _pump(tester, runs: runs, now: now, textScale: 2.0);
-      final grown = tester.getSize(lane.first).height;
-      expect(grown, greaterThan(small));
-      expect(tester.getSize(label).height, lessThanOrEqualTo(grown));
+      // Twelve weeks. Tilted under every bar, a date ran across the bar beside
+      // it ("14 de dez." by 14 dp); now as many are labelled as fit.
+      final runs = [
+        for (var w = 0; w < 12; w++)
+          _run(
+              startedAt: DateTime(2026, 5, 18, 7).subtract(Duration(days: 7 * w)),
+              distanceM: 10000),
+      ];
+      for (final scale in [1.0, 1.3, 2.0]) {
+        await _pump(tester, runs: runs, now: now, textScale: scale);
+        expect(tester.takeException(), isNull);
+        final card = tester.getRect(find.byType(MileageTrendCard));
+        final rects = [
+          for (final e in _axisLabels(tester)) tester.getRect(find.byWidget(e)),
+        ]..sort((a, b) => a.left.compareTo(b.left));
+        expect(rects.length, greaterThanOrEqualTo(1), reason: '${scale}x');
+        expect(rects.first.left, greaterThanOrEqualTo(card.left));
+        expect(rects.last.right, lessThanOrEqualTo(card.right));
+        for (var i = 1; i < rects.length; i++) {
+          expect(rects[i].left, greaterThanOrEqualTo(rects[i - 1].right),
+              reason: '${scale}x: dates ${i - 1} and $i touch');
+        }
+      }
     });
 
     testWidgets('switching views does not resize the toggle mid-animation',
@@ -328,9 +333,7 @@ void main() {
           now: now,
           theme: theme,
         );
-        final labels = tester
-            .widgetList<Text>(find.byType(Text))
-            .where((t) => t.softWrap == false && t.overflow == TextOverflow.visible)
+        final labels = _axisLabels(tester)
             .map((t) => t.style?.color)
             .toSet();
         expect(labels, isNotEmpty);

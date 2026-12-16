@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart'
         EmptyState,
         ListCard,
         PageHeader,
+        PageState,
         ProgressBar,
         PushedPage;
 
@@ -82,10 +83,10 @@ class _GymExerciseScreenState extends State<GymExerciseScreen> {
     return PushedPage(
       title: title,
       body: progress == null
-          ? EmptyState(
+          ? PageState(title: title, child: EmptyState(
               icon: Icons.fitness_center,
               title: l10n.gymExerciseEmpty,
-            )
+            ))
           : _body(progress, title, theme, l10n),
     );
   }

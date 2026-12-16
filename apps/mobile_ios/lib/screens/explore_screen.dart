@@ -11,7 +11,6 @@ import 'package:intl/intl.dart' show DateFormat;
 import 'package:latlong2/latlong.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
-        AppMotion,
         AppSpace,
         HubControlsHold,
         HubTabBody,
@@ -19,6 +18,8 @@ import 'package:ui_kit/ui_kit.dart'
         MapBrowseSheet,
         MapLayerSwitch,
         MapLayersSection,
+        MapSheetController,
+        reduceMotion,
         ReaderPlaceDot,
         showFilterSheet;
 
@@ -27,6 +28,7 @@ import '../backend_timeout.dart';
 import '../club_events_layer.dart';
 import '../event_nav.dart';
 import '../group_run.dart' show eventPath;
+import '../distance_bucket_label.dart';
 import '../explore_viewport.dart'
     show DistanceBucket, ExploreSort, LatLngPoint, ViewBounds, distanceBucketBounds, inBounds;
 import '../fab_clearance.dart';
@@ -312,11 +314,15 @@ class ExploreScreen extends StatefulWidget {
 
 class _ExploreScreenState extends State<ExploreScreen> {
   static const _clusterRadiusPx = 44.0;
+
+  /// The gap kept between the centres of two layers' pins: a cluster dot is
+  /// 32 dp across.
+  static const double _pinGapPx = 36;
   static const _openZoom = 12.0;
   static const _pickZoom = 13.0;
 
   final _map = MapController();
-  final _sheet = DraggableScrollableController();
+  final _sheet = MapSheetController();
 
   late List<MapLayerId> _layers = canonicalLayers(widget.initialLayers);
   late MapFacets _facets = widget.initialFacets;
@@ -383,7 +389,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   bool _locating = false;
   ({LatLng at, double accuracyM})? _readerPlace;
 
-  SheetState? _raisedFor;
+  (SheetState, bool)? _raisedFor;
 
   Set<String> _bookmarkedIds = const {};
   final Set<String> _bookmarkBusy = {};
@@ -695,10 +701,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
     if (_heatSource != HeatSource.mine) return;
     final b = _heat.mine?.bounds;
     if ((_heat.mineFailed || (_heat.mine != null && b == null)) &&
-        _sheet.isAttached &&
-        _sheet.size < MapBrowseSheet.listSize) {
-      _sheet.animateTo(MapBrowseSheet.listSize,
-          duration: AppMotion.brief, curve: AppMotion.curveStandard);
+        _sheet.isAttached) {
+      _raiseSheet();
     }
     if (b == null || _mineFramed) return;
     _mineFramed = true;
@@ -958,6 +962,33 @@ class _ExploreScreenState extends State<ExploreScreen> {
 
   void _claim() => _moved = true;
 
+  void _raiseSheet() => unawaited(_sheet.raiseTo(MapBrowseSheet.listSize,
+      reduceMotion: reduceMotion(context)));
+
+  void _settleSheet() =>
+      unawaited(_sheet.settle(reduceMotion: reduceMotion(context)));
+
+  /// Room the floating search bar takes at the map's top.
+  static const double _searchBand = 72;
+
+  /// Moves the picked thing out from under the raised sheet, to the middle
+  /// of the map still showing; one already in clear view stays put.
+  void _reveal(LatLngPoint at) {
+    try {
+      final camera = _map.camera;
+      final height = camera.nonRotatedSize.height;
+      final foot = height - _sheet.coveredPx;
+      final point = LatLng(at.lat, at.lng);
+      final y = camera.latLngToScreenOffset(point).dy;
+      if (foot <= _searchBand || (y >= _searchBand && y <= foot - 48)) return;
+      _claim();
+      _map.move(point, camera.zoom,
+          offset: Offset(0, (_searchBand + foot) / 2 - height / 2));
+    } catch (e) {
+      debugPrint('ExploreScreen: map not ready to reveal: $e');
+    }
+  }
+
   void _moveTo(LatLngPoint at, double zoom) {
     _claim();
     try {
@@ -965,6 +996,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
     } catch (e) {
       debugPrint('ExploreScreen: map not ready to move: $e');
     }
+    if (_selected != null) _reveal(at);
   }
 
   void _zoomBy(double delta) {
@@ -980,9 +1012,13 @@ class _ExploreScreenState extends State<ExploreScreen> {
   void _frame(List<LatLng> line) {
     _claim();
     try {
+      const top = _searchBand + 24;
+      // At least a strip of map is left to frame in, on a short screen too.
+      final room = _map.camera.nonRotatedSize.height - top - 80;
       _map.fitCamera(CameraFit.bounds(
         bounds: LatLngBounds.fromPoints(line),
-        padding: const EdgeInsets.fromLTRB(40, 96, 40, 260),
+        padding: EdgeInsets.fromLTRB(
+            40, top, 40, math.max(0, math.min(_sheet.coveredPx + 40, room))),
         maxZoom: 15,
       ));
     } catch (e) {
@@ -1019,6 +1055,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _locateNote = null;
         _locateOffersSettings = false;
       });
+      if (_selected == null) _settleSheet();
       _placeReader(pos);
       _goToReader(pos);
     } on LocationPermanentlyDeniedException {
@@ -1042,7 +1079,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
         _locateOffersSettings = false;
       });
     } finally {
-      if (mounted) setState(() => _locating = false);
+      if (mounted) {
+        setState(() => _locating = false);
+        // The collapsed sheet has no room for the note, and a button that
+        // answers out of sight looks dead.
+        if (_locateNote != null) _raiseSheet();
+      }
     }
   }
 
@@ -1054,8 +1096,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
       _selectedLine = const [];
       _viewable = null;
     });
+    _raiseSheet();
+    final at = LatLngPoint(item.lat, item.lng);
     if (frame && item is! ExploreRouteItem) {
-      _moveTo(LatLngPoint(item.lat, item.lng), _pickZoom);
+      _moveTo(at, _pickZoom);
+    } else {
+      _reveal(at);
     }
     if (item is! ExploreRouteItem) return;
     final api = widget.apiClient;
@@ -1074,11 +1120,14 @@ class _ExploreScreenState extends State<ExploreScreen> {
     }
   }
 
-  void _close() => setState(() {
-        _selected = null;
-        _selectedLine = const [];
-        _viewable = null;
-      });
+  void _close() {
+    setState(() {
+      _selected = null;
+      _selectedLine = const [];
+      _viewable = null;
+    });
+    _settleSheet();
+  }
 
   Future<void> _onTapCluster(PinCluster<ExploreItem> c) async {
     if (c.count == 1) {
@@ -1343,20 +1392,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
   Color _layerColour(ColorScheme scheme, MapLayerId id, {required bool dark}) =>
       mapLayerColour(scheme, id, dark: dark);
 
-  Map<DistanceBucket, String> _distanceLabels(AppLocalizations l10n) {
-    final mi = widget.preferences.useMiles;
-    return {
-      DistanceBucket.any: l10n.exploreRoutesDistanceAny,
-      DistanceBucket.short:
-          mi ? l10n.exploreRoutesDistanceUnderMi : l10n.exploreRoutesDistanceUnderKm,
-      DistanceBucket.medium:
-          mi ? l10n.exploreRoutesDistanceMidMi : l10n.exploreRoutesDistanceMidKm,
-      DistanceBucket.long:
-          mi ? l10n.exploreRoutesDistanceLongMi : l10n.exploreRoutesDistanceLongKm,
-      DistanceBucket.ultra:
-          mi ? l10n.exploreRoutesDistanceUltraMi : l10n.exploreRoutesDistanceUltraKm,
-    };
-  }
+  Map<DistanceBucket, String> _distanceLabels(AppLocalizations l10n) => {
+        for (final bucket in DistanceBucket.values)
+          bucket: distanceBucketLabel(
+              l10n, bucket, widget.preferences.useMiles),
+      };
 
   Map<String?, String> _surfaceLabels(AppLocalizations l10n) => {
         null: l10n.exploreRoutesSurfaceAny,
@@ -1765,26 +1805,38 @@ class _ExploreScreenState extends State<ExploreScreen> {
     ];
   }
 
+  Widget _loadFailedNote(AppLocalizations l10n) => SheetNote(
+        key: const ValueKey('explore-load-failed'),
+        icon: Icons.cloud_off,
+        title: l10n.exploreLoadFailed,
+        action: TextButton(
+          key: const ValueKey('explore-retry'),
+          onPressed: _retry,
+          child: Text(l10n.errorStateRetry),
+        ),
+      );
+
+  /// Why Locate found nothing.
+  Widget? _locateNoteCard(AppLocalizations l10n) {
+    final note = _locateNote;
+    if (note == null) return null;
+    return SheetNote(
+      key: const ValueKey('explore-locate-note'),
+      icon: Icons.location_off,
+      title: note,
+      action: _locateOffersSettings
+          ? TextButton(
+              key: const ValueKey('explore-locate-settings'),
+              onPressed: () => unawaited(Geolocator.openAppSettings()),
+              child: Text(l10n.runOpenSettings),
+            )
+          : null,
+    );
+  }
+
   List<Widget> _sheetSlivers(AppLocalizations l10n, ThemeData theme,
       SheetState state, List<ExploreItem> inView) {
-    final note = _locateNote;
     final dark = currentBasemapIsDark(context);
-    final locate = note == null
-        ? null
-        : SliverToBoxAdapter(
-            child: SheetNote(
-              key: const ValueKey('explore-locate-note'),
-              icon: Icons.location_off,
-              title: note,
-              action: _locateOffersSettings
-                  ? TextButton(
-                      key: const ValueKey('explore-locate-settings'),
-                      onPressed: () => unawaited(Geolocator.openAppSettings()),
-                      child: Text(l10n.runOpenSettings),
-                    )
-                  : null,
-            ),
-          );
     final body = switch (state) {
       SheetState.nothing => [
           SliverToBoxAdapter(
@@ -1801,16 +1853,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
         ],
       SheetState.error => [
           SliverToBoxAdapter(
-            child: SheetNote(
-              key: const ValueKey('explore-load-failed'),
-              icon: Icons.cloud_off,
-              title: l10n.exploreLoadFailed,
-              action: TextButton(
-                key: const ValueKey('explore-retry'),
-                onPressed: _retry,
-                child: Text(l10n.errorStateRetry),
-              ),
-            ),
+            child: _loadFailedNote(l10n),
           ),
         ],
       SheetState.empty => _emptySlivers(l10n, theme),
@@ -1855,7 +1898,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
             ),
           )
         : null;
-    return [?locate, ?heat, ...body];
+    return [?heat, ...body];
   }
 
   Widget _card(AppLocalizations l10n, ExploreItem item) {
@@ -1866,11 +1909,6 @@ class _ExploreScreenState extends State<ExploreScreen> {
             onPressed: _arming ? null : () => _runThisRoute(item),
             icon: const Icon(Icons.directions_run),
             label: Text(l10n.exploreMapRunThisRoute),
-          ),
-          OutlinedButton(
-            key: const ValueKey('explore-card-details'),
-            onPressed: () => _openItem(item),
-            child: Text(l10n.exploreMapDetails),
           ),
           if (_signedIn)
             IconButton(
@@ -1975,6 +2013,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
       unverified: item is ExploreEventsItem && item.club.hostRun,
       done: _done(item),
       stats: _stats(l10n, item),
+      onOpen: () => _openItem(item),
       onClose: _close,
       actions: actions,
     );
@@ -2027,6 +2066,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
         Builder(builder: (context) {
           final camera = MapCamera.of(context);
           final markers = <Marker>[];
+          final centres = <ScreenPoint>[];
+          int? fixed;
           for (final layer in _layers) {
             final items = [for (final i in inView) if (i.layer == layer) i];
             final colour =
@@ -2063,10 +2104,11 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           glyph,
                           key: ValueKey('explore-pin-glyph-${c.first.id}'),
                           size: isSelected ? 16 : 13,
-                          color: isSelected
-                              ? theme.colorScheme.onTertiary
-                              : mapBoxInk(darkBasemap: darkBasemap),
+                          color: mapBoxInk(darkBasemap: darkBasemap),
                         );
+              final at = camera.latLngToScreenOffset(LatLng(c.lat, c.lng));
+              if (isSelected) fixed = markers.length;
+              centres.add((x: at.dx, y: at.dy));
               markers.add(Marker(
                 point: LatLng(c.lat, c.lng),
                 width: 48,
@@ -2133,9 +2175,12 @@ class _ExploreScreenState extends State<ExploreScreen> {
                           behavior: HitTestBehavior.opaque,
                           onTap: () => _onTapCluster(c),
                           child: isSelected
+                              // Its layer's own colour: in the parks' one a
+                              // picked route read as a park. Size and the
+                              // fade of the rest mark the pick.
                               ? MapPinDot(
                                   size: 28,
-                                  color: theme.colorScheme.tertiary,
+                                  color: colour,
                                   child: tick,
                                 )
                               : Opacity(
@@ -2151,7 +2196,22 @@ class _ExploreScreenState extends State<ExploreScreen> {
               ));
             }
           }
-          return MarkerLayer(markers: markers);
+          // Each layer groups its own pins, so two layers' can land on one
+          // spot: a park's tick hid a race count and took its taps.
+          final spread =
+              spreadPins(centres, minGapPx: _pinGapPx, fixed: fixed);
+          return MarkerLayer(markers: [
+            for (final (i, m) in markers.indexed)
+              spread[i] == centres[i]
+                  ? m
+                  : Marker(
+                      point: camera.screenOffsetToLatLng(
+                          Offset(spread[i].x, spread[i].y)),
+                      width: m.width,
+                      height: m.height,
+                      child: m.child,
+                    ),
+          ]);
         }),
         if (_readerPlace case final reader?) ...[
           if (reader.accuracyM > 0)
@@ -2191,23 +2251,24 @@ class _ExploreScreenState extends State<ExploreScreen> {
     final state = sheetState(
       selected: selected != null,
       layersOn: _layers.length,
-      failed: _failed,
+      // One failed layer leaves the others' pins and list standing, with the
+      // failure as a note over them ([partlyFailed]).
+      failed: _failed && inView.isEmpty,
       loading: _loading,
       inView: inView.length,
     );
+    final partlyFailed =
+        _failed && state == SheetState.peek && inView.isNotEmpty;
     final capped = _layers.contains(MapLayerId.routes) && routesCapped(_routes.length);
     // A card, a failed read or every-layer-off is raised into view; the peek
     // and the empty view are left where the reader put the sheet, since a
     // map that opens on open water would otherwise rise over itself.
-    if (state != _raisedFor) {
-      _raisedFor = state;
-      if (state != SheetState.peek && state != SheetState.empty) {
+    if ((state, partlyFailed) != _raisedFor) {
+      _raisedFor = (state, partlyFailed);
+      if (partlyFailed ||
+          (state != SheetState.peek && state != SheetState.empty)) {
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted || !_sheet.isAttached) return;
-          if (_sheet.size < MapBrowseSheet.listSize) {
-            _sheet.animateTo(MapBrowseSheet.listSize,
-                duration: AppMotion.brief, curve: AppMotion.curveStandard);
-          }
+          if (mounted) _raiseSheet();
         });
       }
     }
@@ -2237,9 +2298,17 @@ class _ExploreScreenState extends State<ExploreScreen> {
       bottomClearance: DockedFabInset.of(context),
       sheet: MapBrowseSheet(
         controller: _sheet,
-        countLabel:
-            capped ? l10n.exploreInViewCapped : l10n.exploreInView(inView.length),
+        // Nothing has answered yet, or nothing could: either is not "0".
+        countLabel: inView.isEmpty && _loading
+            ? l10n.commonLoading
+            : state == SheetState.error
+                ? l10n.exploreTitle
+                : capped
+                    ? l10n.exploreInViewCapped
+                    : l10n.exploreInView(inView.length),
         card: selected == null ? null : _card(l10n, selected),
+        note: _locateNoteCard(l10n) ??
+            (partlyFailed ? _loadFailedNote(l10n) : null),
         slivers: _sheetSlivers(l10n, theme, state, inView),
       ),
     );
@@ -2255,7 +2324,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
 /// Back closes a selected card before it leaves the page, through the hub's
 /// registry rather than a `PopScope` of this body's own: a tab body shares the
 /// shell's route, and a hidden tab's scope would answer Back pressed elsewhere
-/// (issue #1374 NS-2).
+/// (issue #1374 NS-2). Pushed on its own, outside a hub, the route is this
+/// page's and a `PopScope` is the only thing that can hold Back.
 class _CardBack extends StatefulWidget {
   const _CardBack({
     required this.open,
@@ -2301,5 +2371,11 @@ class _CardBackState extends State<_CardBack> {
   }
 
   @override
-  Widget build(BuildContext context) => widget.child;
+  Widget build(BuildContext context) => PopScope(
+        canPop: _hold != null || !widget.open,
+        onPopInvokedWithResult: (didPop, _) {
+          if (!didPop && _hold == null && widget.open) widget.onClose();
+        },
+        child: widget.child,
+      );
 }

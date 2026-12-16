@@ -1,4 +1,3 @@
-import '../activity_type_labels.dart';
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart' hide Route;
@@ -21,6 +20,7 @@ import '../widgets/route_picker_sheet.dart';
 import '../widgets/top_banner.dart';
 import 'route_builder_screen.dart';
 import '../screen_names.dart';
+import '../widgets/activity_chips.dart';
 
 /// Form for adding a run to history without recording it live.
 ///
@@ -365,17 +365,9 @@ class _AddRunScreenState extends State<AddRunScreen> {
           const SizedBox(height: 20),
           Text(l10n.addRunSectionActivity, style: theme.textTheme.labelLarge),
           const SizedBox(height: 8),
-          Wrap(
-            spacing: 8,
-            children: ActivityType.values.map((a) {
-              final selected = _activityType == a;
-              return ChoiceChip(
-                label: Text(activityTypeLabel(l10n, a)),
-                avatar: Icon(a.icon, size: 18),
-                selected: selected,
-                onSelected: (_) => setState(() => _activityType = a),
-              );
-            }).toList(),
+          ActivityChips(
+            selected: _activityType,
+            onChanged: (a) => setState(() => _activityType = a),
           ),
           const SizedBox(height: 20),
           Text(l10n.addRunSectionRoute, style: theme.textTheme.labelLarge),

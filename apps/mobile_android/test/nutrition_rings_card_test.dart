@@ -120,6 +120,41 @@ void main() {
       expect(at2x.width, greaterThanOrEqualTo(at1x.width));
     });
 
+    testWidgets('four rings are one row or two by two, never three and one',
+        (tester) async {
+      addTearDown(tester.view.reset);
+      // The test font is a square per glyph, about twice the app's: a name
+      // that fits a 411 dp phone's cell needs this much room here.
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1.0;
+      for (final (half, perRow) in [(false, [4]), (true, [2, 2])]) {
+        await tester.pumpWidget(const SizedBox.shrink());
+        await _pump(
+          tester,
+          // Beside the lift card, the row's height comes from an
+          // IntrinsicHeight, which must be able to measure this card.
+          SizedBox(
+            width: half ? 190 : 768,
+            child: IntrinsicHeight(
+              child: NutritionRingsCard(
+                  consumed: consumed,
+                  targets: targets,
+                  onTap: _noop,
+                  half: half),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final tops = <double, int>{};
+        for (final e in find.byType(CircularProgressIndicator).evaluate()) {
+          final y = (e.renderObject! as RenderBox).localToGlobal(Offset.zero).dy;
+          tops[y] = (tops[y] ?? 0) + 1;
+        }
+        expect(tops.values, perRow);
+      }
+      expect(find.textContaining(' g'), findsWidgets);
+    });
+
     testWidgets('the ring strip reflows rather than bursting the card',
         (tester) async {
       // Issue #666 round 9. The labels UNDER the rings are not bounded by

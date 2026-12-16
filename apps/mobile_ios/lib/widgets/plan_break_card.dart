@@ -389,7 +389,7 @@ class _PlanBreakCardState extends State<PlanBreakCard> {
             runSpacing: 8,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              FilledButton(
+              FilledButton.tonal(
                 key: const Key('planBreakRepeat'),
                 onPressed: _busy ? null : () => _propose(found, 1),
                 child: Text(l10n.planBreakRepeat),

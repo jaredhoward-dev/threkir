@@ -197,7 +197,9 @@ class _Segment extends StatelessWidget {
             child: DecoratedBox(
               decoration: BoxDecoration(
                 color: selected ? scheme.secondaryContainer : null,
-                borderRadius: radius,
+                // Null, not zero, in the middle: a one-sided border refuses
+                // any radius but a rounded one.
+                borderRadius: first || last ? radius : null,
                 border: last
                     ? null
                     : BorderDirectional(

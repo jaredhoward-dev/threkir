@@ -322,11 +322,6 @@ class _PublicRouteScreenState extends State<PublicRouteScreen> {
                     route.elevationGainMetres, activeDistanceUnit),
                 unit: UnitFormat.elevationLabel(activeDistanceUnit),
               ),
-              if (_waypoints.isNotEmpty)
-                StatTile.large(
-                  label: l10n.publicRouteStatWaypoints,
-                  value: '${_waypoints.length}',
-                ),
             ],
           ),
         ),

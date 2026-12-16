@@ -38,6 +38,7 @@ import '../nutrition_week.dart';
 import '../settings_sync.dart';
 import '../widgets/nutrition_log_sheet.dart';
 import '../widgets/pending_sync_banner.dart';
+import '../widgets/text_measure.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import '../pro_sellable.dart';
@@ -59,28 +60,40 @@ Future<NutritionTargets?> loadNutritionTargets(
   double exerciseKcal = 0,
 }) async {
   try {
-    final profile = await api.fetchMyProfile();
-    final weightKg = await api.fetchLatestBodyWeightKg();
-    // The settings-bag mirror already follows consent in both directions;
-    // the profile column is the ungated age record, so its fallback takes the
-    // Art 9 term (§ 718 / § 722).
-    final dobIso = settings?.effective<String>(SettingsKeys.dateOfBirth) ??
-        healthUseDob(profile);
-    return computeNutritionTargets(BodyMetricsInput(
-      weightKg: weightKg,
-      heightCm: profile?.heightCm,
-      ageYears: ageFromDob(dobIso, DateTime.now().millisecondsSinceEpoch),
-      sex: profile?.gender,
-      activityLevel:
-          settings?.effective<String>(SettingsKeys.nutritionActivityLevel) ??
-              'moderate',
-      goal: settings?.effective<String>(SettingsKeys.nutritionGoal) ??
-          'maintain',
-      exerciseKcal: exerciseKcal,
-    ));
-  } catch (_) {
+    return await readNutritionTargets(api, settings,
+        exerciseKcal: exerciseKcal);
+  } catch (e) {
+    debugPrint('nutrition targets read failed: $e');
     return null;
   }
+}
+
+/// [loadNutritionTargets] that throws when a read fails, for a caller that
+/// must tell "no body metrics yet" (null) from "could not find out".
+Future<NutritionTargets?> readNutritionTargets(
+  ApiClient api,
+  SettingsService? settings, {
+  double exerciseKcal = 0,
+}) async {
+  final profile = await api.fetchMyProfile();
+  final weightKg = await api.fetchLatestBodyWeightKg();
+  // The settings-bag mirror already follows consent in both directions;
+  // the profile column is the ungated age record, so its fallback takes the
+  // Art 9 term (§ 718 / § 722).
+  final dobIso = settings?.effective<String>(SettingsKeys.dateOfBirth) ??
+      healthUseDob(profile);
+  return computeNutritionTargets(BodyMetricsInput(
+    weightKg: weightKg,
+    heightCm: profile?.heightCm,
+    ageYears: ageFromDob(dobIso, DateTime.now().millisecondsSinceEpoch),
+    sex: profile?.gender,
+    activityLevel:
+        settings?.effective<String>(SettingsKeys.nutritionActivityLevel) ??
+            'moderate',
+    goal: settings?.effective<String>(SettingsKeys.nutritionGoal) ??
+        'maintain',
+    exerciseKcal: exerciseKcal,
+  ));
 }
 
 /// Phase 4 multi-modal Nutrition (decisions §63, multi_modal.md § Nutrition).
@@ -131,6 +144,11 @@ class _NutritionScreenState extends State<NutritionScreen>
 
   bool _isOnline = true;
   NutritionTargets? _targets;
+
+  /// Whether [_targets] is an answer. Until a read lands (and for as long as
+  /// the phone is offline) null means "not known", and asking for body
+  /// metrics the runner may have given already would be wrong.
+  bool _targetsKnown = false;
   int _waterMl = 0;
   double? _weightKg;
 
@@ -342,16 +360,23 @@ class _NutritionScreenState extends State<NutritionScreen>
           windowEnd: trend.end,
         );
         if (widget.store.hasPending) await widget.store.syncWithServer(api);
-        await _hydrateTemplates(api);
-        await _hydrateRecipes(api);
         _weightKg = await api.fetchLatestBodyWeightKg();
         final exercise = await _dayExercise(api, _weightKg);
         _exerciseMinutes = exercise.minutes;
-        _targets = await loadNutritionTargets(
-          api,
-          widget.settingsSync?.service,
-          exerciseKcal: exercise.kcal.toDouble(),
-        );
+        try {
+          _targets = await readNutritionTargets(
+            api,
+            widget.settingsSync?.service,
+            exerciseKcal: exercise.kcal.toDouble(),
+          );
+          _targetsKnown = true;
+        } catch (e) {
+          debugPrint('nutrition_screen: targets read failed: $e');
+        }
+        // The rings are what the page opens on, so the saved meals wait.
+        if (mounted) setState(() {});
+        await _hydrateTemplates(api);
+        await _hydrateRecipes(api);
       }).timeout(_kRefreshTimeout);
       _loadedDay = day;
       _isOnline = true;
@@ -1012,25 +1037,28 @@ class _NutritionScreenState extends State<NutritionScreen>
         tooltip: l10n.nutritionLogFood,
         onPressed: _logFood,
       ),
-      actions: [
+      menu: [
         if (_platePhotoAvailable)
-          IconButton(
-            tooltip: l10n.nutritionLogFromPhoto,
-            icon: const Icon(Icons.photo_camera),
-            onPressed: _logFromPhoto,
+          HubMenuItem(
+            label: l10n.nutritionLogFromPhoto,
+            description: l10n.nutritionLogFromPhotoDescription,
+            icon: Icons.photo_camera,
+            onSelected: _logFromPhoto,
           ),
-        if (today.isNotEmpty)
-          IconButton(
-            tooltip: l10n.nutritionSaveAsMeal,
-            icon: const Icon(Icons.bookmark_add_outlined),
-            onPressed: _savingMeal ? null : _saveAsMeal,
+        if (today.isNotEmpty) ...[
+          HubMenuItem(
+            label: l10n.nutritionSaveAsMeal,
+            description: l10n.nutritionSaveAsMealDescription,
+            icon: Icons.bookmark_add_outlined,
+            onSelected: _saveAsMeal,
           ),
-        if (today.isNotEmpty)
-          IconButton(
-            tooltip: l10n.nutritionSaveAsRecipe,
-            icon: const Icon(Icons.menu_book_outlined),
-            onPressed: _savingRecipe ? null : _saveAsRecipe,
+          HubMenuItem(
+            label: l10n.nutritionSaveAsRecipe,
+            description: l10n.nutritionSaveAsRecipeDescription,
+            icon: Icons.menu_book_outlined,
+            onSelected: _saveAsRecipe,
           ),
+        ],
       ],
       banner: Column(
         mainAxisSize: MainAxisSize.min,
@@ -1099,8 +1127,6 @@ class _NutritionScreenState extends State<NutritionScreen>
                     ? l10n.nutritionEmptyTitle
                     : l10n.nutritionDayEmptyPast,
                 body: l10n.nutritionEmptyBody,
-                ctaLabel: l10n.nutritionLogFood,
-                onCta: _logFood,
               )
             else
               ...groups.map((g) => _mealGroup(theme, l10n, g)),
@@ -1323,11 +1349,16 @@ class _NutritionScreenState extends State<NutritionScreen>
           ],
           // A Wrap, so the four rings take two lines at 2x text on a 320 dp
           // phone rather than overflowing it by 305 dp.
-          Wrap(
-            alignment: WrapAlignment.spaceAround,
-            spacing: 8,
-            runSpacing: 12,
-            children: [for (final r in rings) _ringWidget(theme, r)],
+          // Even cells, so the four never break into three and one.
+          StatGrid(
+            // StatGrid scales this by the text size the width already has.
+            minCellWidth: math.max(
+                64,
+                4 +
+                    widestLabel(context, [for (final r in rings) r.label],
+                            theme.textTheme.bodySmall) /
+                        MediaQuery.textScalerOf(context).scale(1)),
+            cells: [for (final r in rings) _ringWidget(theme, r)],
           ),
           if (_targets != null && _targets!.exerciseKcal > 0) ...[
             const SizedBox(height: 10),
@@ -1355,7 +1386,8 @@ class _NutritionScreenState extends State<NutritionScreen>
               ],
             ),
           ],
-          if (_targets == null) ...[
+          if (_targets == null &&
+              (_targetsKnown || widget.api?.userId == null)) ...[
             const SizedBox(height: 12),
             Text(
               l10n.nutritionNoTargets,
@@ -1457,12 +1489,22 @@ class _NutritionScreenState extends State<NutritionScreen>
         ),
         const SizedBox(height: 4),
         Text(
-          r.target != null ? '${r.label} / ${r.target} ${r.unit}' : r.label,
-          style:
-              theme.textTheme.bodySmall?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
+          r.label,
+          textAlign: TextAlign.center,
+          style: theme.textTheme.bodySmall?.copyWith(
+            color: theme.colorScheme.onSurfaceVariant,
+          ),
         ),
+        // The amount stays here when the ring swaps it for a tick or the
+        // overshoot.
+        if (r.target != null)
+          Text(
+            '${r.consumed} / ${r.target} ${r.unit}',
+            textAlign: TextAlign.center,
+            style: theme.textTheme.labelSmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
       ],
     );
   }
@@ -1523,17 +1565,32 @@ class _NutritionScreenState extends State<NutritionScreen>
     final coverage = n.partial
         ? l10n.nutritionNutrientPartial(n.reportedEntries, n.totalEntries, label)
         : null;
-    return Row(
-      children: [
-        Expanded(child: Text(label, style: theme.textTheme.bodyMedium)),
-        // semantics-children: the coverage sentence qualifies the number beside it; the number still reads
-        Semantics(
-          label: coverage,
-          child: Text(amount.toString(), style: theme.textTheme.bodyMedium),
-        ),
-        const SizedBox(width: 8),
-        _nutrientChip(theme, l10n, tag, n),
-      ],
+    // The name and amount on one line while they fit, the pill with them or
+    // under them, so large text reflows instead of running off the card.
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 8,
+        runSpacing: 2,
+        children: [
+          Text(label, style: theme.textTheme.bodyMedium),
+          Wrap(
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: 8,
+            runSpacing: 2,
+            children: [
+              // semantics-children: the coverage sentence qualifies the number beside it; the number still reads
+              Semantics(
+                label: coverage,
+                child: Text(amount.toString(), style: theme.textTheme.bodyMedium),
+              ),
+              _nutrientChip(theme, l10n, tag, n),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -1722,8 +1779,9 @@ class _NutritionScreenState extends State<NutritionScreen>
           InkWell(
             borderRadius: BorderRadius.circular(8),
             onTap: () => _openMealDetail(g.slot),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 2),
+            child: ConstrainedBox(
+              constraints:
+                  const BoxConstraints(minHeight: kMinInteractiveDimension),
               child: Row(
                 children: [
                   Expanded(
@@ -1831,24 +1889,27 @@ class _NutritionScreenState extends State<NutritionScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                    _viewingToday
-                        ? l10n.nutritionWeeklyTrend
-                        : l10n.nutritionDayTrendEnding(
-                            formatDateMed(_dayWindow.start, tag)),
-                    style: theme.textTheme.titleSmall),
-              ),
-              if (summary.deltaPerDay != null)
-                _weekDeltaChip(theme, l10n, summary.deltaPerDay!),
-              if (protein.daysMetGoal != null) ...[
-                const SizedBox(width: 6),
-                _weekProteinChip(theme, l10n, protein),
+          Text(
+              _viewingToday
+                  ? l10n.nutritionWeeklyTrend
+                  : l10n.nutritionDayTrendEnding(
+                      formatDateMed(_dayWindow.start, tag)),
+              style: theme.textTheme.titleSmall),
+          // Under the title: beside it the two pills left a French reader
+          // 66 dp for the words.
+          if (summary.deltaPerDay != null || protein.daysMetGoal != null) ...[
+            const SizedBox(height: 6),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                if (summary.deltaPerDay != null)
+                  _weekDeltaChip(theme, l10n, summary.deltaPerDay!),
+                if (protein.daysMetGoal != null)
+                  _weekProteinChip(theme, l10n, protein),
               ],
-            ],
-          ),
+            ),
+          ],
           const SizedBox(height: 12),
           SizedBox(
             height: barArea + labelLane,

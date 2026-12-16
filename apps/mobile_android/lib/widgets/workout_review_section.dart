@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:run_recorder/run_recorder.dart' show PaceAdherence;
 import 'package:ui_kit/ui_kit.dart'
-    show AppSemanticColors, ListCard, StatusPill;
+    show
+        AppInsets,
+        AppSemanticColors,
+        ListCard,
+        StatusPill;
 
 import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart';
@@ -38,7 +42,7 @@ class WorkoutReviewSection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
           child: Row(
             children: [
               Expanded(
@@ -52,7 +56,7 @@ class WorkoutReviewSection extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
           child: ListCard.flush(
             margin: EdgeInsets.zero,
             child: Column(

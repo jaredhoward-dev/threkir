@@ -695,7 +695,7 @@ class _RoadbookScreenState extends State<RoadbookScreen> {
                   [
                     _elapsedLabel(leg.projectedElapsedS),
                     if (leg.projectedClockMin != null) _clockLabel(leg.projectedClockMin!),
-                    if (leg.legGainM >= 1) '+${leg.legGainM.round()}m',
+                    if (leg.legGainM >= 1) '+${UnitFormat.elevation(leg.legGainM, unit)}',
                   ].join(' · '),
                   style: theme.textTheme.bodySmall,
                 ),

@@ -10,6 +10,7 @@ import '../park_collections.dart';
 import '../screen_names.dart';
 import '../widgets/error_state.dart';
 import 'park_courses_screen.dart' show ParkScreen;
+import '../widgets/stale_refresh_banner.dart';
 
 /// One collection's checklist (issue #1586 S5, decisions § 2901): every park
 /// unit, ticked or not, named by `unit_name` else the park's name, a ticked
@@ -62,9 +63,10 @@ class _CollectionChecklistScreenState extends State<CollectionChecklistScreen> {
     } catch (e) {
       debugPrint('collection checklist: load failed: $e');
       if (!mounted) return;
+      if (_units.isNotEmpty) showStaleRefreshBanner(context, e);
       setState(() {
         _loading = false;
-        _failed = true;
+        _failed = _units.isEmpty;
       });
       return;
     }
@@ -108,72 +110,76 @@ class _CollectionChecklistScreenState extends State<CollectionChecklistScreen> {
     final theme = Theme.of(context);
     final progress = collectionProgress(_units);
     final signedIn = widget.api.userId != null;
-    final subtitle = _loading || _failed
+    // A refresh keeps the last line: dropping it while loading moved the list.
+    final subtitle = _units.isEmpty
         ? null
         : _ticksFailed
             ? l10n.collectionsProgressFailed
             : l10n.collectionsProgress(progress.done, progress.total);
     return PushedPage(
       title: widget.collection.title,
-      body: Column(
-        children: [
-          PageHeader(title: widget.collection.title, subtitle: subtitle),
-          Expanded(
-            child: AsyncView<List<ChecklistUnit>>(
-              loading: _loading,
-              error: _failed ? l10n.collectionsFailed : null,
-              data: _units,
-              isEmpty: (u) => u.isEmpty,
-              loadingState: LoadingState.list(label: l10n.collectionsLoading),
-              errorBuilder: (_, _) => AppErrorState(
-                message: l10n.collectionsFailed,
-                onRetry: _load,
-              ),
-              empty: EmptyState(
-                icon: Icons.park_outlined,
-                title: l10n.collectionsChecklistEmpty,
-              ),
-              onRefresh: _load,
-              builder: (context, units) => ListView.builder(
-                primary: true,
-                padding: const EdgeInsets.fromLTRB(16, 0, 16, AppSpace.lg),
-                itemCount: units.length + (signedIn ? 0 : 1),
-                itemBuilder: (context, i) {
-                  if (!signedIn && i == 0) {
-                    return Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpace.sm),
-                      child: Text(
-                        l10n.collectionsSignIn,
-                        key: const Key('collection-sign-in'),
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                    );
-                  }
-                  final unit = units[signedIn ? i : i - 1];
-                  final done = unit.doneAt != null;
-                  return ListCard.row(
-                    key: Key('collection-unit-${unit.unitKey}'),
-                    title: unit.name,
-                    leading: Icon(
-                      done ? Icons.check_circle : Icons.radio_button_unchecked,
-                      color: done
-                          ? theme.colorScheme.primary
-                          : theme.colorScheme.outline,
-                      semanticLabel: done ? l10n.collectionsUnitDone : null,
-                    ),
-                    subtitle: !done && !unit.hasOpenCourse
-                        ? l10n.collectionsClosedForNow
-                        : null,
-                    chevron: unit.linkPark != null,
-                    onTap: unit.linkPark == null ? null : () => _openUnit(unit),
-                  );
-                },
-              ),
+      body: NestedScrollView(
+        headerSliverBuilder: (context, _) => [
+          SliverToBoxAdapter(
+            child: PageHeader(
+              title: widget.collection.title,
+              subtitle: subtitle,
             ),
           ),
         ],
+        body: AsyncView<List<ChecklistUnit>>(
+          loading: _loading,
+          error: _failed ? l10n.collectionsFailed : null,
+          data: _units,
+          isEmpty: (u) => u.isEmpty,
+          loadingState: LoadingState.list(label: l10n.collectionsLoading),
+          errorBuilder: (_, _) => AppErrorState(
+            message: l10n.collectionsFailed,
+            onRetry: _load,
+          ),
+          empty: EmptyState(
+            icon: Icons.park_outlined,
+            title: l10n.collectionsChecklistEmpty,
+          ),
+          onRefresh: _load,
+          builder: (context, units) => ListView.builder(
+            primary: true,
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, AppSpace.lg),
+            itemCount: units.length + (signedIn ? 0 : 1),
+            itemBuilder: (context, i) {
+              if (!signedIn && i == 0) {
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: AppSpace.sm),
+                  child: Text(
+                    l10n.collectionsSignIn,
+                    key: const Key('collection-sign-in'),
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.onSurfaceVariant,
+                    ),
+                  ),
+                );
+              }
+              final unit = units[signedIn ? i : i - 1];
+              final done = unit.doneAt != null;
+              return ListCard.row(
+                key: Key('collection-unit-${unit.unitKey}'),
+                title: unit.name,
+                leading: Icon(
+                  done ? Icons.check_circle : Icons.radio_button_unchecked,
+                  color: done
+                      ? theme.colorScheme.primary
+                      : theme.colorScheme.outline,
+                  semanticLabel: done ? l10n.collectionsUnitDone : null,
+                ),
+                subtitle: !done && !unit.hasOpenCourse
+                    ? l10n.collectionsClosedForNow
+                    : null,
+                chevron: unit.linkPark != null,
+                onTap: unit.linkPark == null ? null : () => _openUnit(unit),
+              );
+            },
+          ),
+        ),
       ),
     );
   }

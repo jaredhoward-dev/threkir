@@ -326,21 +326,6 @@ void main() {
       expect(find.text('Waypoints'), findsNothing);
     });
 
-    testWidgets('a route with a line counts its waypoints', (tester) async {
-      tester.view.physicalSize = const Size(800, 3000);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.reset);
-      await _pump(
-          tester,
-          _route(userId: '', waypoints: const [
-            cm.Waypoint(lat: 51.5, lng: -0.12),
-            cm.Waypoint(lat: 51.51, lng: -0.13),
-            cm.Waypoint(lat: 51.52, lng: -0.14),
-          ]));
-      expect(find.text('Waypoints'), findsOneWidget);
-      expect(find.text('3'), findsOneWidget);
-    });
-
     testWidgets('Start run wears the theme\'s start colour, not success green',
         (tester) async {
       await _pump(
@@ -404,6 +389,9 @@ void main() {
     testWidgets(
         'public toggle guards a double-tap so overlapping visibility writes '
         'cannot race', (tester) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       final api = _GatedPublicApi();
       final store = _FakePinStore();
       SharedPreferences.setMockInitialValues({});
@@ -424,53 +412,31 @@ void main() {
       await tester.pump();
       await tester.pump(Duration.zero);
 
-      // The visibility toggle lives in the toolbar's overflow menu (#666 C4).
-      // A popup menu builds its rows once, at open time, so every check
-      // below reopens it rather than reading a stale route.
-      Future<void> openOverflow() async {
-        await tester.tap(find.byTooltip('More'));
-        // Timed pumps, not pumpAndSettle — LiveRunMap's pulse animation
-        // never settles.
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-      }
-
-      Future<void> closeOverflow() async {
-        await tester.tap(find.byType(ModalBarrier).last, warnIfMissed: false);
-        await tester.pump();
-        await tester.pump(const Duration(milliseconds: 400));
-      }
-
-      Finder row(String label) =>
-          find.widgetWithText(PopupMenuItem<int>, label);
+      final toggle = find.widgetWithText(SwitchListTile, 'Private route');
+      final toggled = find.widgetWithText(SwitchListTile, 'Public route');
+      await tester.ensureVisible(toggle);
+      await tester.pump();
 
       // First tap flips private → public and blocks on the cloud write.
-      await openOverflow();
-      await tester.tap(row('Make public'));
+      await tester.tap(toggle);
       await tester.pump();
       await tester.pump(Duration.zero);
       expect(api.publicCalls, 1);
 
       // Busy → the control is disabled; a second tap can't fire a second,
       // out-of-order visibility write.
-      await openOverflow();
-      expect(tester.widget<PopupMenuItem<int>>(row('Make private')).enabled,
-          isFalse,
+      expect(tester.widget<SwitchListTile>(toggled).onChanged, isNull,
           reason:
               'visibility control must be disabled while a write is in flight');
-      await tester.tap(row('Make private'), warnIfMissed: false);
+      await tester.tap(toggled, warnIfMissed: false);
       await tester.pump();
       expect(api.publicCalls, 1, reason: 'second tap must not fire another write');
-      await closeOverflow();
 
       // Completing the write re-enables the control.
       api.gate.complete();
       await tester.pump();
       await tester.pump(Duration.zero);
-      await openOverflow();
-      expect(tester.widget<PopupMenuItem<int>>(row('Make private')).enabled,
-          isTrue);
-      await closeOverflow();
+      expect(tester.widget<SwitchListTile>(toggled).onChanged, isNotNull);
     });
 
     testWidgets(
@@ -582,6 +548,9 @@ void main() {
         'offline-pin toggle guards a double-tap race — a second tap while the '
         'pin is in flight is ignored, then the control re-enables',
         (tester) async {
+      tester.view.physicalSize = const Size(800, 3000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
       final store = _FakePinStore();
       SharedPreferences.setMockInitialValues({});
       final prefs = Preferences();
@@ -599,10 +568,15 @@ void main() {
       await tester.pump();
       await tester.pump(Duration.zero);
 
-      final appBar = find.byType(AppBar);
+      Finder pinSwitch(IconData icon) => find.ancestor(
+          of: find.byIcon(icon), matching: find.byType(SwitchListTile));
+      final off = pinSwitch(Icons.download_outlined);
+      final on = pinSwitch(Icons.download_done);
+      await tester.ensureVisible(off);
+      await tester.pump();
+
       // First tap starts the pin, which blocks on the store gate.
-      await tester.tap(find.descendant(
-          of: appBar, matching: find.byIcon(Icons.download_outlined)));
+      await tester.tap(off);
       await tester.pump();
       await tester.pump(Duration.zero);
       expect(store.pinCalls, 1);
@@ -611,16 +585,10 @@ void main() {
       // The control is now disabled (busy) — a second tap must not fire
       // another pin/unpin, which is what would race the tile-pack download
       // against its own delete.
-      final pinBtn = tester.widget<IconButton>(find.ancestor(
-          of: find.byIcon(Icons.download_done),
-          matching: find.byType(IconButton)));
-      expect(pinBtn.onPressed, isNull,
+      expect(tester.widget<SwitchListTile>(on).onChanged, isNull,
           reason: 'pin control must be disabled while a pin is in flight');
       // Belt-and-suspenders: even a forced tap changes nothing.
-      await tester.tap(
-          find.descendant(
-              of: appBar, matching: find.byIcon(Icons.download_done)),
-          warnIfMissed: false);
+      await tester.tap(on, warnIfMissed: false);
       await tester.pump();
       expect(store.pinCalls, 1, reason: 'second tap must not fire another pin');
       expect(store.unpinCalls, 0);
@@ -630,10 +598,7 @@ void main() {
       store.pinGate.complete();
       await tester.pump();
       await tester.pump(Duration.zero);
-      final pinBtnAfter = tester.widget<IconButton>(find.ancestor(
-          of: find.byIcon(Icons.download_done),
-          matching: find.byType(IconButton)));
-      expect(pinBtnAfter.onPressed, isNotNull,
+      expect(tester.widget<SwitchListTile>(on).onChanged, isNotNull,
           reason: 'control re-enables once the pin completes');
     });
 

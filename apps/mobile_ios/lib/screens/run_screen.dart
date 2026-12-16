@@ -10,6 +10,10 @@ import 'package:core_models/core_models.dart'
 import 'package:flutter/foundation.dart'
     show ValueListenable, defaultTargetPlatform, kDebugMode, visibleForTesting;
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart'
+    show
+        AppInsets,
+        AppSpace;
 import 'package:flutter/rendering.dart' show RenderProxyBox;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/semantics.dart';
@@ -57,8 +61,6 @@ import '../hr_prescription_gate.dart';
 import '../workout_target_label.dart';
 import '../in_progress_recovery.dart' show inProgressStats;
 import '../l10n/gen/app_localizations.dart';
-import '../l10n/locale_support.dart';
-import '../l10n/number_format.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../live_broadcaster.dart';
@@ -89,6 +91,8 @@ import '../safety_live_audience.dart';
 import '../streamer_overlay.dart';
 import '../safety_nudge.dart';
 import '../settings_sync.dart';
+import '../calories.dart' show estimateRunCalories;
+import '../viewer_gender.dart';
 import '../sim_watch_link.dart' show maybeDevBackendUrl;
 import '../sim_watch_sync.dart' show WatchBleTransport, WatchSyncClient;
 import '../turn_cue_announcer.dart';
@@ -137,6 +141,7 @@ import 'help_screen.dart';
 import 'plan_detail_screen.dart';
 import 'plans_screen.dart';
 import '../screen_names.dart';
+import '../widgets/activity_chips.dart';
 
 /// Whether the recording view should darken the live map to save battery
 /// (issue #271). Only while actually recording (not during the countdown,
@@ -778,6 +783,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // anchor of the "Stopped" chip, so the chip cannot open on a resume.
   DateTime? _activeSince;
   DateTime? _stillSince;
+
+  /// For the live calorie estimate, as run detail reads it; null until read.
+  String? _viewerGender;
   DateTime? _latestFixAt;
 
   // Reentrancy guard on start — prevents rapid taps from spawning
@@ -1059,6 +1067,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(fetchViewerGender(widget.apiClient).then((g) {
+      if (mounted && g != null) setState(() => _viewerGender = g);
+    }));
     widget.preferences.addListener(_onPrefsChange);
     widget.runStore.addListener(_onPrefsChange);
     widget.training.addListener(_onTrainingChange);
@@ -5884,14 +5895,20 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     );
   }
 
-  String get _formattedCalories {
-    // Assume 70 kg body weight; multiplier varies by activity. Uses the
-    // display distance so indoor runs show non-zero calories from the
-    // pedometer estimate rather than always 0.
-    final cals =
-        (70 * _activityType.kcalPerKgPerKm * _displayDistanceMetres / 1000)
-            .round();
-    return '$cals';
+  /// The estimate the saved run will show for the same distance, or null when
+  /// the runner hides calories. Uses the display distance so indoor runs show
+  /// non-zero calories from the pedometer estimate rather than always 0.
+  String? get _formattedCalories {
+    final shown = widget.settingsSync?.service
+            ?.effective<bool>(SettingsKeys.showCalories) !=
+        false;
+    if (!shown) return null;
+    return '${estimateRunCalories(
+      distanceM: _displayDistanceMetres,
+      weightKg: widget.preferences.bodyWeightKg,
+      activityKcalPerKgPerKm: _activityType.kcalPerKgPerKm,
+      gender: _viewerGender,
+    )}';
   }
 
   String get _formattedElevation =>
@@ -5941,32 +5958,20 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 key: const ValueKey('run-idle-scroll'),
                 slivers: [
                   SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
+                    padding: const EdgeInsets.fromLTRB(
+                        AppInsets.gutter, 16, AppInsets.gutter, 0),
                     sliver: SliverToBoxAdapter(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           const SizedBox(height: 4),
                           Center(
-                            child: Wrap(
-                              spacing: 8,
-                              children: ActivityType.values.map((t) {
-                                final selected = t == _activityType;
-                                // The icon is the chip's avatar, so the chip lays
-                                // the label out in the width it has; an icon and
-                                // label in a Row as the label overflowed the chip
-                                // by 27 dp at 2x on 320 dp (#1374 TO-6).
-                                return ChoiceChip(
-                                  showCheckmark: false,
-                                  avatar: Icon(t.icon, size: 16),
-                                  label: Text(activityTypeLabel(_l10n, t)),
-                                  selected: selected,
-                                  onSelected: (_) {
-                                    if (_state != _ScreenState.idle) return;
-                                    setState(() => _activityType = t);
-                                  },
-                                );
-                              }).toList(),
+                            child: ActivityChips(
+                              selected: _activityType,
+                              onChanged: (t) {
+                                if (_state != _ScreenState.idle) return;
+                                setState(() => _activityType = t);
+                              },
                             ),
                           ),
                           const SizedBox(height: 12),
@@ -6127,7 +6132,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                   // left: the map once location works, the one fix when it
                   // does not. It ends above the area Start floats in.
                   SliverPadding(
-                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: AppInsets.gutter),
                     sliver: PreRunStatusSliver(
                       probe: widget.preRunProbe,
                       shown: widget.shown,
@@ -6668,6 +6674,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                 valueListenable: _statsNotifier,
                 builder: (context, _, _) => _CollapsedStatsBar(
                   time: _formattedTime,
+                  paused: _manualPaused,
+                  onResume: _toggleManualPause,
                   onHoldComplete: dockedStop ? null : _requestStop,
                 ),
               ),
@@ -6785,10 +6793,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         case BleTreadmillStatus.connected:
           final kmh = _treadmillSpeedKmh;
           if (kmh != null) {
-            final value = _unit == DistanceUnit.mi ? kmh / 1.609344 : kmh;
-            final speed =
-                '${formatFixed(value, 1, activeLocaleTag)} ${UnitFormat.speedLabel(_unit)}';
-            subtitle = l10n.runTreadmillModeSpeed(speed);
+            subtitle = l10n
+                .runTreadmillModeSpeed(UnitFormat.speedFromKmh(kmh, _unit));
           }
       }
     }
@@ -7017,13 +7023,16 @@ class FinishedSummary extends StatelessWidget {
 class _StoppedChip extends StatelessWidget {
   final String label;
 
-  const _StoppedChip({required this.label});
+  /// Off for Paused, whose announcement the pause itself already makes.
+  final bool announce;
+
+  const _StoppedChip({super.key, required this.label, this.announce = true});
 
   @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Semantics(
-      liveRegion: true,
+      liveRegion: announce,
       container: true,
       label: label,
       child: ExcludeSemantics(
@@ -7075,10 +7084,12 @@ const int kLiveStatsPerPage = 4;
 /// workout step is showing, Avg pace leaves the glance row: the workout card
 /// already carries the step's progress and its pace against the target, and a
 /// whole-run average across warm-up and reps is the figure an interval
-/// session makes misleading. Nothing is dropped, only moved.
+/// session makes misleading. Nothing is dropped, only moved, except Calories
+/// for a runner who hides them.
 List<List<LiveStatField>> liveStatPages({
   required bool workoutActive,
   required bool hasHeartRate,
+  required bool showCalories,
 }) {
   final glance = <LiveStatField>[
     LiveStatField.distance,
@@ -7093,7 +7104,7 @@ List<List<LiveStatField>> liveStatPages({
     if (!glance.contains(LiveStatField.avgPace)) LiveStatField.avgPace,
     LiveStatField.elevation,
     LiveStatField.cadence,
-    LiveStatField.calories,
+    if (showCalories) LiveStatField.calories,
     LiveStatField.steps,
   ];
   // Spread the rest evenly over as few pages as hold it, so five tiles read
@@ -7121,7 +7132,9 @@ class LiveStatsOverlay extends StatefulWidget {
   final String primaryLabel;
   final String secondaryValue;
   final String secondaryLabel;
-  final String calories;
+
+  /// Null when the runner hides calories, which leaves the tile out.
+  final String? calories;
   final String elevation;
   final String elevationUnit;
   final String steps;
@@ -7209,6 +7222,7 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
     final pages = liveStatPages(
       workoutActive: widget.workoutActive,
       hasHeartRate: widget.bpm != null,
+      showCalories: widget.calories != null,
     );
     // A strap that drops out takes a page with it; never index past the end.
     final page = _page.clamp(0, pages.length - 1);
@@ -7317,12 +7331,18 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
           Expanded(
             child: Align(
               alignment: AlignmentDirectional.centerStart,
-              child: widget.stopped
+              child: widget.paused || widget.stopped
                   ? Padding(
                       padding: const EdgeInsetsDirectional.only(start: 8),
                       child: FittedBox(
                         fit: BoxFit.scaleDown,
-                        child: _StoppedChip(label: l10n.runStoppedChip),
+                        child: widget.paused
+                            ? _StoppedChip(
+                                key: const Key('liveStatsPaused'),
+                                label: l10n.runPausedChip,
+                                announce: false,
+                              )
+                            : _StoppedChip(label: l10n.runStoppedChip),
                       ),
                     )
                   : const SizedBox.shrink(),
@@ -7361,7 +7381,7 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
       LiveStatField.cadence =>
         (l10n.runStatCadence, widget.cadence, l10n.runUnitSpm),
       LiveStatField.calories =>
-        (l10n.runStatCalories, widget.calories, l10n.runUnitKcal),
+        (l10n.runStatCalories, widget.calories ?? '', l10n.runUnitKcal),
       LiveStatField.steps => (l10n.runStatSteps, widget.steps, null),
     };
     return hero
@@ -7396,150 +7416,172 @@ class _LiveStatsOverlayState extends State<LiveStatsOverlay> {
     final semantic = AppSemanticColors.of(context);
     final paused = widget.paused;
     final lapCount = widget.lapCount;
-    // Fixed-size controls between gaps that give way first: every button
-    // keeps its tap size and the row cannot overflow on a narrow phone.
-    const gap = Flexible(child: SizedBox(width: 16));
-    return Row(
-      mainAxisAlignment: MainAxisAlignment.center,
-      children: [
-        // Discard button.
-        // audit/accessibility (May 2026) Critical: the bare
-        // GestureDetector + Container + Icon shape gave
-        // TalkBack no name or role — a screen-reader user
-        // couldn't end the run from this control.
-        // Semantics(button: true, label:) is the Flutter idiom.
-        Semantics(
-          excludeSemantics: true,
-          onTap: widget.onDiscard,
-          button: true,
-          enabled: true,
-          label: l10n.runDiscardA11yLabel,
-          hint: l10n.runDiscardA11yHint,
-          child: GestureDetector(
-            onTap: widget.onDiscard,
-            child: Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.colorScheme.surfaceContainerHighest,
-                border: Border.all(color: theme.dividerColor),
-              ),
-              child: Icon(
-                Icons.delete_outline,
-                size: 24,
-                color: theme.colorScheme.outline,
+    // One cell each, so the row cannot overflow and a button never moves when
+    // another appears: Discard's cell is kept, empty, until the run is paused,
+    // which holds Pause under the thumb.
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 420),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            // Only while paused: beside a running clock it is one sweaty thumb
+            // away from the dialog that throws the run out.
+            Expanded(
+              child: paused
+                  ? _RunControl(
+                      label: l10n.runDiscardA11yLabel,
+                      hint: l10n.runDiscardA11yHint,
+                      caption: l10n.runDiscardCaption,
+                      icon: Icons.delete_outline,
+                      fill: theme.colorScheme.surfaceContainerHighest,
+                      foreground: theme.colorScheme.onSurfaceVariant,
+                      onTap: widget.onDiscard,
+                    )
+                  : const SizedBox.shrink(),
+            ),
+            Expanded(
+              child: _RunControl(
+                label: paused ? l10n.runResumeA11yLabel : l10n.runPauseA11yLabel,
+                hint: paused ? l10n.runResumeA11yHint : l10n.runPauseA11yHint,
+                caption: paused ? l10n.runResumeAction : l10n.runPauseCaption,
+                toggled: paused,
+                icon: paused ? Icons.play_arrow : Icons.pause,
+                fill: paused ? semantic.success : semantic.warning,
+                foreground: paused ? semantic.onSuccess : semantic.onWarning,
+                onTap: widget.onPauseToggle,
               ),
             ),
-          ),
-        ),
-        gap,
-        // Pause / Resume.
-        // audit/accessibility (May 2026) Critical — see
-        // above. Toggle label reflects current state.
-        Semantics(
-          excludeSemantics: true,
-          onTap: widget.onPauseToggle,
-          button: true,
-          enabled: true,
-          toggled: paused,
-          label: paused ? l10n.runResumeA11yLabel : l10n.runPauseA11yLabel,
-          hint: paused
-              ? l10n.runResumeA11yHint
-              : l10n.runPauseA11yHint,
-          child: GestureDetector(
-            onTap: widget.onPauseToggle,
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: paused ? semantic.success : semantic.warning,
+            // Hold-to-stop, 800ms. Prevents accidental one-tap stops mid-run.
+            if (widget.onHoldComplete case final stop?)
+              Expanded(
+                child: Center(child: HoldToStopButton(onHoldComplete: stop)),
               ),
-              child: Center(
-                child: Icon(
-                  paused ? Icons.play_arrow : Icons.pause,
-                  size: 24,
-                  color: paused
-                      ? semantic.onSuccess
-                      : semantic.onWarning,
-                ),
+            Expanded(
+              child: _RunControl(
+                // The count is announced so a screen-reader user knows how
+                // many laps the gesture produced.
+                label: lapCount > 0
+                    ? l10n.runMarkLapWithCountA11yLabel(lapCount)
+                    : l10n.runMarkLapA11yLabel,
+                hint: l10n.runMarkLapA11yHint,
+                caption: l10n.runLapCaption,
+                icon: Icons.timer,
+                fill: theme.colorScheme.primaryContainer,
+                foreground: theme.colorScheme.onPrimaryContainer,
+                count: lapCount,
+                onTap: widget.onLap,
               ),
             ),
-          ),
+          ],
         ),
-        gap,
-        // Stop button — hold-to-stop, 800ms. Prevents accidental
-        // one-tap stops mid-run.
-        if (widget.onHoldComplete case final stop?) ...[
-          HoldToStopButton(onHoldComplete: stop),
-          gap,
-        ],
-        // Lap button.
-        // audit/accessibility (May 2026) Critical — same fix
-        // pattern. Lap count is announced so a screen-reader
-        // user knows how many laps the gesture produced.
-        Semantics(
-          excludeSemantics: true,
-          onTap: widget.onLap,
-          button: true,
-          enabled: true,
-          label: lapCount > 0
-              ? l10n.runMarkLapWithCountA11yLabel(lapCount)
-              : l10n.runMarkLapA11yLabel,
-          hint: l10n.runMarkLapA11yHint,
-          child: GestureDetector(
-            onTap: widget.onLap,
-            child: Container(
-              width: 56,
-              height: 56,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: theme.colorScheme.primaryContainer,
-              ),
-              child: Stack(
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  Icons.flag_outlined,
-                  size: 24,
-                  color: theme.colorScheme.onPrimaryContainer,
-                ),
-                if (lapCount > 0)
-                  Positioned(
-                    right: 6,
-                    top: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(2),
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        color: semantic.danger,
-                      ),
-                      constraints: const BoxConstraints(
-                        minWidth: 14,
-                        minHeight: 14,
-                      ),
-                      child: Text(
-                        '$lapCount',
-                        style: theme.textTheme.labelSmall?.copyWith(
-                          color: semantic.onDanger,
-                          fontWeight: FontWeight.w700,
-                        ),
-                        textAlign: TextAlign.center,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-        ),
-      ],
+      ),
     );
   }
 
   Widget _divider(ThemeData theme) {
     return Container(width: 1, height: 28, color: theme.dividerColor);
+  }
+}
+
+/// One round button of the recording panel with its name under it. The caption
+/// is part of the target, and shrinks rather than wrap or cut at a large text
+/// size; a screen reader hears [label] and [hint] instead of it.
+class _RunControl extends StatelessWidget {
+  const _RunControl({
+    required this.label,
+    required this.hint,
+    required this.caption,
+    required this.icon,
+    required this.fill,
+    required this.foreground,
+    required this.onTap,
+    this.toggled,
+    this.count = 0,
+  });
+
+  final String label;
+  final String hint;
+  final String caption;
+  final IconData icon;
+  final Color fill;
+  final Color foreground;
+  final VoidCallback onTap;
+  final bool? toggled;
+
+  /// Drawn as a badge on the button when above zero.
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final semantic = AppSemanticColors.of(context);
+    return Semantics(
+      excludeSemantics: true,
+      onTap: onTap,
+      button: true,
+      enabled: true,
+      toggled: toggled,
+      label: label,
+      hint: hint,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            SizedBox.square(
+              dimension: 56,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  Container(
+                    decoration:
+                        BoxDecoration(shape: BoxShape.circle, color: fill),
+                  ),
+                  Icon(icon, size: 24, color: foreground),
+                  if (count > 0)
+                    Positioned(
+                      right: 6,
+                      top: 6,
+                      child: Container(
+                        padding: const EdgeInsets.all(2),
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: semantic.danger,
+                        ),
+                        constraints:
+                            const BoxConstraints(minWidth: 14, minHeight: 14),
+                        child: Text(
+                          '$count',
+                          style: theme.textTheme.labelSmall?.copyWith(
+                            color: semantic.onDanger,
+                            fontWeight: FontWeight.w700,
+                          ),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpace.xs),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpace.xs),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  caption,
+                  maxLines: 1,
+                  style: theme.textTheme.labelMedium
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
 
@@ -8039,29 +8081,65 @@ class _RenderLaidOutSizeReporter extends RenderProxyBox {
 /// ([RunStopDock]), which already sits under the bar.
 class _CollapsedStatsBar extends StatelessWidget {
   final String time;
+  final bool paused;
+  final VoidCallback onResume;
   final VoidCallback? onHoldComplete;
 
   const _CollapsedStatsBar({
     required this.time,
+    required this.paused,
+    required this.onResume,
     required this.onHoldComplete,
   });
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    final semantic = AppSemanticColors.of(context);
     return Padding(
       padding: const EdgeInsets.fromLTRB(20, 4, 20, 4),
       child: Row(
         children: [
           Expanded(
-            child: Text(
-              time,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontFeatures: [const FontFeature.tabularFigures()],
-                fontWeight: FontWeight.w700,
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                time,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontFeatures: [const FontFeature.tabularFigures()],
+                  fontWeight: FontWeight.w700,
+                ),
               ),
             ),
           ),
+          if (paused) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: _StoppedChip(
+                  key: const Key('collapsedStatsPaused'),
+                  label: l10n.runPausedChip,
+                  announce: false,
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            IconButton.filled(
+              key: const Key('collapsedStatsResume'),
+              tooltip: l10n.runResumeA11yLabel,
+              onPressed: onResume,
+              style: IconButton.styleFrom(
+                backgroundColor: semantic.success,
+                foregroundColor: semantic.onSuccess,
+                fixedSize: const Size.square(48),
+              ),
+              icon: const Icon(Icons.play_arrow),
+            ),
+            const SizedBox(width: 8),
+          ],
           if (onHoldComplete case final stop?)
             HoldToStopButton(
               size: 48,

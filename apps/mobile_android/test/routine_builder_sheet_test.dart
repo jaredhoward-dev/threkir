@@ -190,12 +190,15 @@ void main() {
       // First exercise's superset toggle (the last exercise has none).
       final toggle = find.byType(SwitchListTile);
       expect(toggle, findsOneWidget);
+      await tester.ensureVisible(toggle);
+      await tester.pump();
       await tester.tap(toggle);
       await tester.pump();
 
       // Set the first exercise's first-set rest field (last numeric field in
       // the row — width-60 SizedBox holds the rest field).
       final rest = find.widgetWithText(TextField, 'Rest (s)').first;
+      await tester.ensureVisible(rest);
       await tester.enterText(rest, '90');
       await tester.pump();
 

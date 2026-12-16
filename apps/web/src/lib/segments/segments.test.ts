@@ -20,7 +20,6 @@ import {
 	SEGMENT_AGE_BANDS,
 	diagnoseGlobalSegmentAttempt,
 	effortWorldBestSeconds,
-	EFFORT_SPRINT_CEILING_FOOT_MPS,
 	globalSegmentEffortPhysicsRefusal,
 } from './segments';
 import type { TrackPoint } from '../types';

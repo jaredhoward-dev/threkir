@@ -13,7 +13,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
-/// The two survivors, each with the reason it is not a `StatusPill`. Count-
+/// The survivor, with the reason it is not a `StatusPill`. Count-
 /// pinned on § 480's model: the number may only shrink, and an entry that
 /// matches nothing fails rather than rotting.
 const Map<String, ({int count, String why})> _allowed = {
@@ -21,12 +21,6 @@ const Map<String, ({int count, String why})> _allowed = {
     count: 1,
     why: 'an unread COUNT badge, which is Material `Badge`\'s role — a numeral '
         'in a disc, not a status word in a stadium',
-  ),
-  'lib/screens/run_detail_screen.dart': (
-    count: 1,
-    why: 'the map-matching pill floats over the MAP, so its ground is a black '
-        'scrim rather than the theme (§ 526), and it carries a trailing '
-        'action rather than only a label',
   ),
 };
 

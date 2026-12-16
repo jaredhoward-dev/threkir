@@ -5612,8 +5612,8 @@ void main() {
     //
     // The line: destructive means it destroys data, or a relationship the
     // user cannot restore on their own — delete, remove, clear, erase,
-    // discard, revoke, unlink, deny, leave. Merely consequential is not
-    // destructive: reconnecting an integration, un-archiving a conversation,
+    // discard, revoke, unlink, forget, disconnect, deny, leave. Merely consequential is not
+    // destructive: un-archiving a conversation,
     // replacing an active plan, an upsert-only restore.
 
     /// Index just past the bracket matching the one opening at [start],
@@ -5737,7 +5737,6 @@ void main() {
       // here is ticked back in the same dialog (decisions § 2386, § 2492).
       'screens/settings_preferences_screen.dart::l10n.prefsProgressCards': 1,
       'screens/settings_preferences_screen.dart::title': 3,
-      'screens/settings_safety_screen.dart::l10n.safetyTitle': 1,
       'screens/workout_detail_screen.dart::l10n.workoutRelinkTitle': 1,
       'widgets/fitness_card.dart::label': 1,
       // Grants AI-processing consent: accepting writes a consent record and
@@ -5787,10 +5786,6 @@ void main() {
       // Restore is an upsert — it never deletes a run or route absent from
       // the backup, and the copy says so.
       'screens/settings_account_screen.dart::l10n.settingsAccountRestoreTitle': 1,
-      // Every integration here reconnects in one tap.
-      'screens/settings_integrations_screen.dart::l10n.integrationsHrTitle': 1,
-      'screens/settings_integrations_screen.dart::l10n.integrationsStravaDisconnectTitle': 1,
-      'screens/settings_integrations_screen.dart::l10n.integrationsTreadmillTitle': 1,
       // The athlete-number form on the barcode screen: it opens prefilled with
       // the current number, so the same dialog puts back whatever it replaced.
       'screens/parkrun_barcode_screen.dart::l10n.parkrunBarcodeTitle': 1,

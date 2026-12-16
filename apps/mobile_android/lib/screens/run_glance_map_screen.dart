@@ -10,11 +10,13 @@ import 'package:ui_kit/ui_kit.dart'
         AppBarAction,
         AppInsets,
         AppMenuButton,
-        AppMotion,
         AppSpace,
+        MapBarTitle,
         MapBrowseSheet,
         MapFirstPage,
-        MapFirstSheet;
+        MapFirstSheet,
+        MapSheetController,
+        reduceMotion;
 
 import '../gate_crossing.dart' show Gate;
 import '../glance_courses.dart';
@@ -51,8 +53,9 @@ typedef RunGlanceView = ({
 /// peeks "N courses near you" and opens to the list, nearest first, and a
 /// picked course's card whose Run this course loads it into the recorder and
 /// returns to the Run page. The menu holds Show course markers and Open in
-/// Explore. The read is the one live timing makes, over a wider box; a failed
-/// one leaves the map as it is without courses.
+/// Explore. The read is the one live timing makes, over a wider box; while it
+/// runs the sheet says so, and a failed one offers Retry there and leaves the
+/// map as it is without courses.
 class RunGlanceMapScreen extends StatefulWidget {
   const RunGlanceMapScreen({
     super.key,
@@ -76,10 +79,12 @@ class RunGlanceMapScreen extends StatefulWidget {
 }
 
 class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
-  final DraggableScrollableController _sheet = DraggableScrollableController();
+  final MapSheetController _sheet = MapSheetController();
 
-  /// Null until the first read lands; a failed first read leaves it null.
+  /// Null until the first read lands; a failed first read leaves it null and
+  /// sets [_failed].
   List<GlanceCourse>? _courses;
+  bool _failed = false;
   Map<String, double> _bests = const {};
   ({double lat, double lng})? _readAt;
   bool _reading = false;
@@ -133,6 +138,7 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
       final near = glanceCoursesNear(await source.near(lat, lng), lat, lng);
       if (!mounted || load != _load) return;
       setState(() {
+        _failed = false;
         _courses = near;
         final picked = _picked;
         if (picked != null && !near.any((c) => c.id == picked.id)) {
@@ -142,6 +148,9 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
       await _readBests(source, near, load);
     } catch (e) {
       debugPrint('look around: nearby courses read failed: $e');
+      if (mounted && load == _load && _courses == null) {
+        setState(() => _failed = true);
+      }
     } finally {
       if (load == _load) _reading = false;
     }
@@ -165,27 +174,31 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
 
   double? _best(GlanceCourse c) => _bests[c.listing.segment.id];
 
-  void _raise() {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_sheet.isAttached) return;
-      if (_sheet.size < MapBrowseSheet.listSize) {
-        _sheet.animateTo(
-          MapBrowseSheet.listSize,
-          duration: AppMotion.brief,
-          curve: AppMotion.curveStandard,
-        );
-      }
-    });
+  void _retry() {
+    final v = widget.view.value;
+    if (v == null || _reading) return;
+    setState(() => _failed = false);
+    unawaited(_read(v.lat, v.lng));
   }
 
+  // Raised before the pick is drawn, so the map frames the course above the
+  // height the sheet is going to.
+  void _raise() => unawaited(_sheet.raiseTo(MapBrowseSheet.listSize,
+      reduceMotion: reduceMotion(context)));
+
   void _pick(GlanceCourse course) {
-    setState(() => _picked = course);
     _raise();
+    setState(() => _picked = course);
   }
 
   void _showList() {
-    setState(() => _picked = null);
     _raise();
+    setState(() => _picked = null);
+  }
+
+  void _closeCard() {
+    setState(() => _picked = null);
+    unawaited(_sheet.settle(reduceMotion: reduceMotion(context)));
   }
 
   Future<void> _run(GlanceCourseSource source, GlanceCourse course) async {
@@ -217,6 +230,67 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
         UnitFormat.distance(c.distanceM, unit).replaceAll(' ', ' '),
       );
 
+  /// The collapsed sheet, two lines in every state, so nothing moves when
+  /// the courses land.
+  Widget _peek(
+    BuildContext context,
+    AppLocalizations l10n,
+    DistanceUnit unit,
+  ) {
+    final theme = Theme.of(context);
+    final courses = _courses;
+    final radius = UnitFormat.distance(kGlanceCourseRadiusM, unit);
+    final open = courses != null && courses.isNotEmpty;
+    final text = Padding(
+      padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            courses != null
+                ? l10n.glanceCoursesCount(courses.length)
+                : _failed
+                ? l10n.parksLoadFailed
+                : l10n.parksLoading,
+            key: const ValueKey('glance-courses-count'),
+            style: theme.textTheme.titleMedium?.copyWith(
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          Text(
+            courses != null && courses.isEmpty
+                ? l10n.glanceCoursesNoneHint
+                : l10n.glanceCoursesWithin(radius),
+            style: theme.textTheme.bodySmall?.copyWith(
+              color: theme.colorScheme.onSurfaceVariant,
+            ),
+          ),
+        ],
+      ),
+    );
+    if (_failed && courses == null) {
+      return Row(
+        children: [
+          Expanded(child: text),
+          TextButton(
+            key: const ValueKey('glance-courses-retry'),
+            onPressed: _retry,
+            child: Text(l10n.errorStateRetry),
+          ),
+          const SizedBox(width: AppSpace.sm),
+        ],
+      );
+    }
+    return Semantics(
+      button: open,
+      child: InkWell(
+        key: const ValueKey('glance-courses-peek'),
+        onTap: open ? _showList : null,
+        child: text,
+      ),
+    );
+  }
+
   List<Widget> _listSlivers(
     BuildContext context,
     AppLocalizations l10n,
@@ -225,45 +299,7 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
   ) {
     final theme = Theme.of(context);
     final dark = currentBasemapIsDark(context);
-    final radius = UnitFormat.distance(kGlanceCourseRadiusM, unit);
     return [
-      SliverToBoxAdapter(
-        child: Semantics(
-          button: courses.isNotEmpty,
-          child: InkWell(
-            key: const ValueKey('glance-courses-peek'),
-            onTap: courses.isEmpty ? null : _showList,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppInsets.gutter,
-                0,
-                AppInsets.gutter,
-                AppSpace.sm,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    l10n.glanceCoursesCount(courses.length),
-                    key: const ValueKey('glance-courses-count'),
-                    style: theme.textTheme.titleMedium?.copyWith(
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                  Text(
-                    courses.isEmpty
-                        ? l10n.glanceCoursesNoneHint
-                        : l10n.glanceCoursesWithin(radius),
-                    style: theme.textTheme.bodySmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
       SliverList.list(
         children: [
           for (final c in courses)
@@ -320,7 +356,10 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
                 l10n.glanceCourseYourBest(formatEffortTime(best)),
             ].join(' · '),
             stats: _stats(l10n, unit, c),
-            onClose: _showList,
+            onOpen: openCourse == null
+                ? null
+                : () => openCourse(context, c.listing),
+            onClose: _closeCard,
             actions: [
               FilledButton.icon(
                 key: const ValueKey('glance-course-run'),
@@ -335,12 +374,6 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
                     : const Icon(Icons.directions_run),
                 label: Text(l10n.parksRunThisCourse),
               ),
-              if (openCourse != null)
-                OutlinedButton(
-                  key: const ValueKey('glance-course-details'),
-                  onPressed: () => openCourse(context, c.listing),
-                  child: Text(l10n.parksCourseDetails),
-                ),
             ],
           ),
         ),
@@ -362,11 +395,11 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
     return PopScope(
       canPop: picked == null,
       onPopInvokedWithResult: (didPop, _) {
-        if (!didPop) setState(() => _picked = null);
+        if (!didPop) _closeCard();
       },
       child: MapFirstPage(
         appBar: AppBar(
-          title: Text(l10n.exploreYourPlace),
+          title: MapBarTitle(l10n.exploreYourPlace),
           actions: [
             if (source != null)
               AppMenuButton(
@@ -424,6 +457,7 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
                   ? null
                   : Waypoint(lat: keep.lat, lng: keep.lng),
               controlStack: true,
+              coveredBottom: () => _sheet.coveredPx,
               coarsePosition: !v.current,
               weakPosition: v.weak,
               pinLayers: [
@@ -442,16 +476,19 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
             );
           },
         ),
-        sheet: source == null || courses == null
+        // From the first frame: a sheet arriving with the courses pushed the
+        // controls up under the reader's thumb.
+        sheet: source == null
             ? null
             : MapFirstSheet(
+                peek: picked == null ? _peek(context, l10n, unit) : null,
                 controller: _sheet,
                 initialSize: MapBrowseSheet.peekSize,
                 minSize: MapBrowseSheet.peekSize,
                 maxSize: MapBrowseSheet.fullSize,
                 snapSizes: const [MapBrowseSheet.listSize],
                 slivers: picked == null
-                    ? _listSlivers(context, l10n, unit, courses)
+                    ? _listSlivers(context, l10n, unit, courses ?? const [])
                     : _cardSlivers(context, l10n, unit, source, picked),
               ),
       ),

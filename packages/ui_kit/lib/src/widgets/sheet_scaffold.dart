@@ -154,7 +154,13 @@ class SheetScaffold extends StatelessWidget {
       padding: padding.copyWith(
         bottom: padding.bottom + systemBottomInset(context),
       ),
-      child: content,
+      // Spent here: a list inside with no padding of its own adds the inset
+      // again, a gap the height of the nav bar under its last row.
+      child: MediaQuery.removePadding(
+        context: context,
+        removeBottom: true,
+        child: content,
+      ),
     );
   }
 }

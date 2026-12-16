@@ -206,7 +206,7 @@ class TodaysWorkoutCard extends StatelessWidget {
 
     return Material(
       color: theme.colorScheme.primary,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
+      borderRadius: BorderRadius.circular(AppRadius.md),
       clipBehavior: Clip.antiAlias,
       child: showStart
           ? Column(

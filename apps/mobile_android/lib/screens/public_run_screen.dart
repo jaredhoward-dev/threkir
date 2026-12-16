@@ -209,7 +209,7 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
         if (isLiveBroadcast(row)) _LiveBanner(runId: row.id, api: widget.api),
         if (_shared)
           const Padding(
-            padding: EdgeInsets.fromLTRB(20, 16, 20, 0),
+            padding: EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
             child: Align(
               alignment: AlignmentDirectional.centerStart,
               child: SharedWithYouChip(),
@@ -217,7 +217,7 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
           ),
         DetailHero(
           title: _runTitle(l10n, row),
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
           meta: [
             if (_author != null)
               DetailMeta(
@@ -232,7 +232,8 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
           ],
         ),
         Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.symmetric(
+            horizontal: AppInsets.gutter, vertical: 20),
           child: StatGrid(
             cells: [
               StatTile.large(
@@ -254,7 +255,7 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
         ),
         const Divider(),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 8),
           child: SectionHeader.title(label: l10n.publicRunSectionSegments),
         ),
         RunSegmentEfforts(
@@ -265,7 +266,7 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
           track: _track,
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
           child: RunGearChips(
             api: widget.api,
             runId: row.id,
@@ -282,7 +283,7 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
           api: widget.api,
           runId: row.id,
           runOwnerId: row.userId,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
         ),
         const SizedBox(height: 32),
       ],
@@ -314,7 +315,7 @@ class _LiveBanner extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final live = AppSemanticColors.of(context).success;
     return ListCard(
-      margin: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+      margin: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
       color: live.withValues(alpha: 0.12),
       outline: live,
       child: Column(

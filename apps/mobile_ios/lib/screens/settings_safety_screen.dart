@@ -4,8 +4,10 @@ import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
     show
         FieldColumn,
+        ListRow,
         ListSkeleton,
         PageHeader,
+        PageState,
         PushedPage,
         SectionHeader;
 
@@ -47,6 +49,8 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
 
   final _emailCtl = TextEditingController();
   final _phoneCtl = TextEditingController();
+  String? _emailError;
+  String? _phoneError;
 
   // Per-request SMS opt-in choice. Only offered where the requester stored a
   // number (`hasPhone`) — an opt-in against no number consents to nothing.
@@ -299,17 +303,16 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
   Future<void> _add() async {
     final l10n = AppLocalizations.of(context);
     final value = _emailCtl.text.trim();
-    if (!_emailRe.hasMatch(value)) {
-      _banner(l10n.safetyInvalidEmail);
-      return;
-    }
+    final emailOk = _emailRe.hasMatch(value);
     // A number typed on a phone keypad arrives punctuated; normalise before
     // grading so only a genuinely unreachable entry is refused.
     final phone = normaliseE164(_phoneCtl.text);
-    if (_phoneCtl.text.trim().isNotEmpty && phone == null) {
-      _banner(l10n.safetyInvalidPhone);
-      return;
-    }
+    final phoneOk = _phoneCtl.text.trim().isEmpty || phone != null;
+    setState(() {
+      _emailError = emailOk ? null : l10n.safetyInvalidEmail;
+      _phoneError = phoneOk ? null : l10n.safetyInvalidPhone;
+    });
+    if (!emailOk || !phoneOk) return;
     final api = widget.api;
     if (api == null) return;
     setState(() => _adding = true);
@@ -332,24 +335,13 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     final l10n = AppLocalizations.of(context);
     final api = widget.api;
     if (api == null) return;
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text(l10n.safetyTitle),
-        content: Text(l10n.safetyRemoveConfirm),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: Text(MaterialLocalizations.of(ctx).cancelButtonLabel),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: Text(l10n.safetyRemove),
-          ),
-        ],
-      ),
+    final confirmed = await confirmDestructive(
+      context,
+      title: l10n.safetyTitle,
+      body: l10n.safetyRemoveConfirm,
+      confirmLabel: l10n.safetyRemove,
     );
-    if (confirmed != true) return;
+    if (!confirmed) return;
     try {
       await api.removeSafetyContact(contact.id);
       if (await _reload()) _banner(l10n.safetyRemovedToast);
@@ -464,14 +456,14 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
     return PushedPage(
       title: l10n.safetyTitle,
       body: _loading
-          ? ListSkeleton(
+          ? PageState(title: l10n.safetyTitle, child: ListSkeleton(
               label: l10n.commonLoading,
               rows: 5,
               rowHeight: 56,
               hasLeading: false,
-            )
+            ))
           : ListView(
-              padding: const EdgeInsets.symmetric(vertical: 8),
+              padding: const EdgeInsets.only(bottom: 8),
               children: [
                 PageHeader(title: l10n.safetyTitle),
                 Padding(
@@ -494,7 +486,14 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                         decoration: InputDecoration(
                           labelText: l10n.safetyAddLabel,
                           hintText: l10n.safetyAddHint,
+                          errorText: _emailError,
+                          errorMaxLines: 3,
                         ),
+                        onChanged: (_) {
+                          if (_emailError != null) {
+                            setState(() => _emailError = null);
+                          }
+                        },
                         onSubmitted: (_) => _adding ? null : _add(),
                       ),
                       TextField(
@@ -504,8 +503,15 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                         enabled: !_adding,
                         decoration: InputDecoration(
                           labelText: l10n.safetyPhoneLabel,
+                          errorText: _phoneError,
+                          errorMaxLines: 3,
                           hintText: '+447700900123',
                         ),
+                        onChanged: (_) {
+                          if (_phoneError != null) {
+                            setState(() => _phoneError = null);
+                          }
+                        },
                         onSubmitted: (_) => _adding ? null : _add(),
                       ),
                     ],
@@ -588,10 +594,9 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                       ),
                       trailing: TextButton(
                         onPressed: () => _remove(c),
-                        child: Text(
-                          l10n.safetyRemove,
-                          style: TextStyle(color: theme.colorScheme.error),
-                        ),
+                        style: TextButton.styleFrom(
+                            foregroundColor: theme.colorScheme.error),
+                        child: Text(l10n.safetyRemove),
                       ),
                     ),
                 const SizedBox(height: 16),
@@ -630,18 +635,18 @@ class _SettingsSafetyScreenState extends State<SettingsSafetyScreen> {
                     ],
                   ),
                 ),
-                SwitchListTile(
-                  title: Text(l10n.safetyAutoLiveShareTitle),
-                  subtitle: Text(_safetyAudienceEnabled
+                ListRow.toggle(
+                  title: l10n.safetyAutoLiveShareTitle,
+                  subtitle: _safetyAudienceEnabled
                       ? l10n.safetyAutoLiveShareSafetySubtitle
-                      : l10n.safetyAutoLiveShareSubtitle),
+                      : l10n.safetyAutoLiveShareSubtitle,
                   value: _autoLiveShare,
                   onChanged: _prefsEditable ? _setAutoLiveShare : null,
                 ),
                 if (_offRouteEnabled)
-                  SwitchListTile(
-                    title: Text(l10n.safetyOffRouteTitle),
-                    subtitle: Text(l10n.safetyOffRouteSubtitle),
+                  ListRow.toggle(
+                    title: l10n.safetyOffRouteTitle,
+                    subtitle: l10n.safetyOffRouteSubtitle,
                     value: _offRouteAlerts,
                     onChanged: _prefsEditable ? _setOffRouteAlerts : null,
                   ),

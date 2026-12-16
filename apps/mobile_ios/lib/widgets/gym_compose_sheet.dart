@@ -10,6 +10,7 @@ import 'package:ui_kit/ui_kit.dart'
 import '../gym_compose_draft.dart';
 import '../gym_prs.dart';
 import '../l10n/gen/app_localizations.dart';
+import 'entry_field_grid.dart';
 import '../local_gym_store.dart';
 import '../metrics.dart';
 import '../preferences.dart';
@@ -828,34 +829,30 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
                       ),
                     ),
                     Expanded(
-                      child: _setNumberField(
-                        ex.sets[si].reps,
-                        l10n.gymReps,
-                        const TextInputType.numberWithOptions(decimal: false),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _setNumberField(
-                        ex.sets[si].weight,
-                        WeightFormat.label(activeWeightUnit),
-                        const TextInputType.numberWithOptions(decimal: true),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _setNumberField(
-                        ex.sets[si].rpe,
-                        metricText(l10n, Metric.rpe),
-                        const TextInputType.numberWithOptions(decimal: true),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: _setNumberField(
-                        ex.sets[si].duration,
-                        l10n.gymDuration,
-                        const TextInputType.numberWithOptions(decimal: false),
+                      child: EntryFieldGrid(
+                        onChanged: _clearError,
+                        fields: [
+                          (
+                            controller: ex.sets[si].reps,
+                            label: l10n.gymReps,
+                            decimal: false,
+                          ),
+                          (
+                            controller: ex.sets[si].weight,
+                            label: WeightFormat.label(activeWeightUnit),
+                            decimal: true,
+                          ),
+                          (
+                            controller: ex.sets[si].rpe,
+                            label: metricText(l10n, Metric.rpe),
+                            decimal: true,
+                          ),
+                          (
+                            controller: ex.sets[si].duration,
+                            label: l10n.gymDuration,
+                            decimal: false,
+                          ),
+                        ],
                       ),
                     ),
                     const SizedBox(width: 4),
@@ -956,22 +953,8 @@ class _GymComposeSheetState extends State<GymComposeSheet> {
     );
   }
 
-  Widget _setNumberField(
-      TextEditingController controller, String hint, TextInputType keyboard) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboard,
-      textInputAction: TextInputAction.next,
-      decoration: InputDecoration(
-        isDense: true,
-        contentPadding:
-            const EdgeInsets.symmetric(horizontal: 10, vertical: 10),
-        hintText: hint,
-      ),
-      onChanged: (_) {
-        if (_error != null) setState(() => _error = null);
-      },
-    );
+  void _clearError() {
+    if (_error != null) setState(() => _error = null);
   }
 
   /// Render a stored numeric back into an input string: integral values drop

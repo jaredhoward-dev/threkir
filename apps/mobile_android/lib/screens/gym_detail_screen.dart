@@ -37,6 +37,7 @@ import '../widgets/top_banner.dart';
 import 'gym_exercise_screen.dart';
 import 'gym_screen.dart' show gymExerciseSuggestions, gymSetHistory;
 import '../screen_names.dart';
+import '../widgets/visibility_icon.dart';
 
 typedef _SetRef = ({int index, Map<String, dynamic> set});
 typedef _Block = ({String name, List<_SetRef> sets});
@@ -585,8 +586,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
           ? const []
           : [
               AppBarAction(
-                icon: Icon(
-                    w.workout.isPublic ? Icons.public : Icons.public_off),
+                icon: Icon(visibilityIcon(isPublic: w.workout.isPublic)),
                 label: w.workout.isPublic
                     ? l10n.gymMakePrivate
                     : l10n.gymMakePublic,
@@ -855,8 +855,12 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
       ),
       borderRadius: BorderRadius.circular(8),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 2),
-        child: Row(
+        // A link of its own, so a full-height target.
+        padding: EdgeInsets.zero,
+        child: ConstrainedBox(
+          constraints:
+              const BoxConstraints(minHeight: kMinInteractiveDimension),
+          child: Row(
           children: [
             Flexible(
               child: Text(
@@ -888,6 +892,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
             ],
             Icon(Icons.chevron_right, size: 16, color: theme.colorScheme.outline),
           ],
+        ),
         ),
       ),
     );
@@ -923,7 +928,7 @@ class _GymDetailScreenState extends State<GymDetailScreen> {
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
-          Icon(isPublic ? Icons.public : Icons.lock, size: 14, color: fg),
+          Icon(visibilityIcon(isPublic: isPublic), size: 14, color: fg),
           const SizedBox(width: 4),
           Text(
             isPublic ? l10n.gymPublic : l10n.gymPrivate,

@@ -58,6 +58,7 @@ class StatTile extends StatelessWidget {
     required this.value,
   })  : unit = null,
         labelTrailing = null,
+        labelMaxLines = 2,
         _emphasis = _StatEmphasis.small;
 
   /// A live-updating column — the recording overlay, the finished-run summary.
@@ -68,6 +69,7 @@ class StatTile extends StatelessWidget {
     this.unit,
   })  : icon = null,
         labelTrailing = null,
+        labelMaxLines = 1,
         _emphasis = _StatEmphasis.medium;
 
   /// A hero stat: the headline row of a detail or summary surface.
@@ -77,6 +79,7 @@ class StatTile extends StatelessWidget {
     required this.value,
     this.unit,
     this.labelTrailing,
+    this.labelMaxLines = 1,
   })  : icon = null,
         _emphasis = _StatEmphasis.large;
 
@@ -90,6 +93,9 @@ class StatTile extends StatelessWidget {
   /// A glyph beside the label: an info affordance, a trend arrow. The gesture
   /// belongs to the caller; this slot only reserves the space beside the name.
   final Widget? labelTrailing;
+
+  /// Two where the end of the name carries its meaning ("Fitness (CTL)").
+  final int labelMaxLines;
 
   final _StatEmphasis _emphasis;
 
@@ -110,7 +116,7 @@ class StatTile extends StatelessWidget {
     final labelText = Text(
       label,
       textAlign: TextAlign.center,
-      maxLines: _emphasis == _StatEmphasis.small ? 2 : 1,
+      maxLines: labelMaxLines,
       overflow: TextOverflow.ellipsis,
       style: (large ? theme.textTheme.bodySmall : theme.textTheme.labelSmall)
           ?.copyWith(color: muted),

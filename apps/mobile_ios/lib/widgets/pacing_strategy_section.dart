@@ -2,7 +2,11 @@ import 'package:core_models/core_models.dart' show DistanceUnit, Waypoint;
 import 'package:flutter/material.dart';
 import 'package:run_recorder/run_recorder.dart' show PaceAdherence;
 import 'package:ui_kit/ui_kit.dart'
-    show AppSemanticColors, ListCard, StatusPill;
+    show
+        AppInsets,
+        AppSemanticColors,
+        ListCard,
+        StatusPill;
 
 import '../goal_time.dart' show formatGoalTimeS;
 import '../l10n/gen/app_localizations.dart';
@@ -67,7 +71,7 @@ class PacingStrategySection extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 4),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 4),
           child: Row(
             children: [
               Expanded(
@@ -82,11 +86,11 @@ class PacingStrategySection extends StatelessWidget {
           ),
         ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 0, 20, 8),
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 0, AppInsets.gutter, 8),
           child: Text(subtitle, style: noteStyle),
         ),
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
           child: ListCard.flush(
             margin: EdgeInsets.zero,
             child: Column(
@@ -101,7 +105,7 @@ class PacingStrategySection extends StatelessWidget {
         ),
         for (final note in notes)
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 8, 20, 0),
+            padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 8, AppInsets.gutter, 0),
             child: Text(note, style: noteStyle),
           ),
         const SizedBox(height: 12),

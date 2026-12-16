@@ -137,14 +137,14 @@ class _HelpLibraryBuilderState extends State<HelpLibraryBuilder> {
         return PushedPage(
           title: widget.title,
           body: loading
-              ? ListSkeleton(label: l10n.helpLoading)
-              : AppErrorState(
+              ? PageState(title: widget.title, child: ListSkeleton(label: l10n.helpLoading))
+              : PageState(title: widget.title, child: AppErrorState(
                   icon: Icons.menu_book_outlined,
                   message: l10n.helpUnavailable,
                   onRetry: () => setState(() {
                     _future = helpLibraryLoader(_localeTag!);
                   }),
-                ),
+                )),
         );
       },
     );
@@ -318,13 +318,13 @@ class GuideScreen extends StatelessWidget {
         return PushedPage(
           title: guide?.title ?? l10n.helpTitle,
           body: guide == null
-              ? EmptyState(
+              ? PageState(title: guide?.title ?? l10n.helpTitle, child: EmptyState(
                   icon: Icons.menu_book_outlined,
                   title: l10n.helpGuideMissing,
                   ctaLabel: l10n.helpBrowseAll,
                   ctaIcon: Icons.chevron_right,
                   onCta: () => openHelp(context),
-                )
+                ))
               : GuideView(guide: guide, library: library),
         );
       },

@@ -667,6 +667,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get commonCancel => 'Annuler';
 
   @override
+  String get commonOn => 'Activé';
+
+  @override
+  String get commonOff => 'Désactivé';
+
+  @override
   String get placeSearchNoResults => 'Aucun lieu trouvé';
 
   @override
@@ -1969,9 +1975,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get onboardingAccountLater => 'Pas maintenant';
 
   @override
-  String get onboardingGrantPermission => 'Accorder l\'autorisation';
-
-  @override
   String get onboardingNext => 'Suivant';
 
   @override
@@ -2118,10 +2121,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get setupDobPlaceholder => 'Touchez pour choisir';
 
   @override
-  String get setupWeightLabel => 'Poids (kg)';
+  String get setupWeightLabel => 'Poids';
 
   @override
-  String get setupWeightPlaceholder => 'ex. 70';
+  String setupWeightPlaceholder(String example) {
+    return 'ex. $example';
+  }
 
   @override
   String get setupHealthConsent =>
@@ -2384,6 +2389,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runStatAvgPace => 'Allure moy.';
 
   @override
+  String get runPausedChip => 'En pause';
+
+  @override
   String get runStoppedChip => 'À l\'arrêt';
 
   @override
@@ -2555,6 +2563,15 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get runDiscard => 'Abandonner';
+
+  @override
+  String get runPauseCaption => 'Pause';
+
+  @override
+  String get runLapCaption => 'Tour';
+
+  @override
+  String get runDiscardCaption => 'Abandonner';
 
   @override
   String get runResumeDialogTitle => 'Reprendre votre course ?';
@@ -4059,6 +4076,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routesImport => 'Importer';
 
   @override
+  String get routesImportDescription =>
+      'Depuis un fichier GPX, KML ou un autre fichier d’itinéraire';
+
+  @override
   String get routesNoMatch => 'Aucun itinéraire ne correspond à ces filtres';
 
   @override
@@ -4089,9 +4110,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routesViewExplore => 'Explorer';
-
-  @override
-  String get routesSyncFromCloud => 'Synchroniser depuis le cloud';
 
   @override
   String get routesPublicRoutes => 'Itinéraires publics';
@@ -4127,9 +4145,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routesSurfaceMixed => 'Mixte';
-
-  @override
-  String get routesDistanceAny => 'Toute distance';
 
   @override
   String get routesSortNewest => 'Plus récents d\'abord';
@@ -4342,9 +4357,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routeBuilderSave => 'Enregistrer';
 
   @override
-  String get routeBuilderLocateMe => 'Me localiser';
-
-  @override
   String routeBuilderTapToMovePoint(int number) {
     return 'Touchez pour déplacer le point $number, ou utilisez les icônes';
   }
@@ -4360,14 +4372,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String routeBuilderStatusGain(String distance, int gain, int count) {
+  String routeBuilderStatusGain(String distance, String gain, int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
       other: '$count points',
       one: '$count point',
     );
-    return '$distance · $gain m ↑ · $_temp0';
+    return '$distance · $gain ↑ · $_temp0';
   }
 
   @override
@@ -4720,9 +4732,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get routeDetailStatWaypoints => 'Points';
-
-  @override
   String get routeDetailPublicRoute => 'Itinéraire public';
 
   @override
@@ -4828,17 +4837,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String routeDetailDescClimb(String gain, String elevation, String perKm) {
-    return 'Il présente $gain de dénivelé positif — $elevation, environ $perKm par km.';
+  String routeDetailDescClimb(
+    String gain,
+    String elevation,
+    String perKm,
+    String unit,
+  ) {
+    return 'Il présente $gain de dénivelé positif — $elevation, environ $perKm par $unit.';
   }
 
   @override
   String get routeDetailDescFlat => 'Il présente peu ou pas de dénivelé.';
-
-  @override
-  String routeDetailDescPerKm(int m) {
-    return '$m m';
-  }
 
   @override
   String routeDetailRunCount(int count) {
@@ -5409,9 +5418,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get publicRouteStatElevation => 'Dénivelé';
-
-  @override
-  String get publicRouteStatWaypoints => 'Points';
 
   @override
   String get routesLoadErrorRetry =>
@@ -7617,6 +7623,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get plansBrowseLibrary => 'Parcourir la bibliothèque';
 
   @override
+  String get plansBrowseLibraryDescription =>
+      'Des plans partagés par d’autres coureurs';
+
+  @override
   String get planNewStarterTitle => 'Partir d\'un plan intégré';
 
   @override
@@ -9237,6 +9247,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsAccountImport => 'Importer depuis une autre app';
 
   @override
+  String get settingsAccountSectionData => 'Vos données';
+
+  @override
+  String get settingsAccountSectionSignIn => 'Connexion';
+
+  @override
   String get settingsAccountImportSubtitle =>
       'Export Strava, app de santé, CSV ou sauvegarde';
 
@@ -9362,6 +9378,12 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get integrationsTitle => 'Intégrations';
+
+  @override
+  String get integrationsSectionServices => 'Services';
+
+  @override
+  String get integrationsSectionSensors => 'Appareils';
 
   @override
   String get integrationsJustNow => 'à l\'instant';
@@ -9712,12 +9734,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String integrationsTreadmillLiveSpeed(String speed) {
-    return '$speed km/h';
-  }
+  String get proTitle => 'Pro et soutien';
 
   @override
-  String get proTitle => 'Pro et soutien';
+  String get proSubscribeButton => 'S’abonner';
 
   @override
   String get proUpsellAction => 'Voir Pro';
@@ -10146,7 +10166,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get devicesKeyMapStyleLabel => 'Style de carte';
 
   @override
-  String get devicesKeyMapStyleHint => 'Style MapLibre pour la vue carte.';
+  String get devicesKeyMapStyleHint =>
+      'La carte affichée derrière les itinéraires et les courses.';
 
   @override
   String get devicesKeyPaceFormatLabel => 'Format d\'allure';
@@ -10379,9 +10400,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String get privacyZonesSave => 'Enregistrer';
 
   @override
-  String get privacyZonesLocateMe => 'Me localiser';
-
-  @override
   String get privacyZonesHint =>
       'Touchez la carte pour ajouter une zone. Les traces sur les surfaces publiques voient leur début et leur fin masqués au-delà du rayon de la zone.';
 
@@ -10524,7 +10542,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get prefsCancel => 'Annuler';
 
   @override
-  String prefsValueOutOfRange(int min, int max) {
+  String prefsValueOutOfRange(String min, String max) {
     return 'Saisissez une valeur entre $min et $max.';
   }
 
@@ -10588,9 +10606,6 @@ class AppLocalizationsFr extends AppLocalizations {
   String prefsLivePaceAlertOn(String pace, String paceLabel) {
     return '$pace $paceLabel — les alertes d\'écart d\'allure parlent dès 30 s d\'écart';
   }
-
-  @override
-  String get prefsPaceFormat => 'Format d\'allure';
 
   @override
   String get prefsPaceFormatMinPerKm => 'Minutes par km';
@@ -10818,6 +10833,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Connectez-vous pour modifier les réglages de profil qui se synchronisent sur tous vos appareils.';
 
   @override
+  String get prefsSyncNotReady =>
+      'Chargement de vos réglages synchronisés. S’ils restent grisés, vérifiez votre connexion.';
+
+  @override
   String get prefsUseMiles => 'Utiliser les miles';
 
   @override
@@ -10889,13 +10908,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get prefsDefaultRunPrivacy => 'Confidentialité par défaut des courses';
-
-  @override
-  String get prefsStravaAutoShare => 'Partage auto Strava';
-
-  @override
-  String get prefsStravaAutoShareSubtitle =>
-      'Pousse automatiquement chaque nouvelle course vers Strava. Nécessite une intégration Strava connectée une fois disponible.';
 
   @override
   String get prefsDiscoverable => 'Apparaître dans la recherche par nom';
@@ -11127,6 +11139,12 @@ class AppLocalizationsFr extends AppLocalizations {
   String get periodAllTimeSummary => 'Résumé global';
 
   @override
+  String get periodChipWeek => 'Semaine';
+
+  @override
+  String get periodChipMonth => 'Mois';
+
+  @override
   String get periodShareTooltip => 'Partager';
 
   @override
@@ -11134,15 +11152,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get periodNextTooltip => 'Suivant';
-
-  @override
-  String get periodSwitchToWeekly => 'Touchez pour passer en hebdomadaire';
-
-  @override
-  String get periodSwitchToMonthly => 'Touchez pour passer en mensuel';
-
-  @override
-  String get periodSwitchToAllTime => 'Touchez pour passer en global';
 
   @override
   String get periodStatDistance => 'Distance';
@@ -12759,6 +12768,9 @@ class AppLocalizationsFr extends AppLocalizations {
   String get liveRunMapRecentre => 'Recentrer sur ma position';
 
   @override
+  String get liveRunMapFollowRunner => 'Revenir au coureur';
+
+  @override
   String get liveRunMapWholeRoute => 'Afficher tout l\'itinéraire';
 
   @override
@@ -14169,6 +14181,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionLogFromPhoto => 'Saisir depuis une photo';
 
   @override
+  String get nutritionLogFromPhotoDescription =>
+      'Prenez votre assiette en photo';
+
+  @override
   String get platePhotoTitle => 'Saisir depuis une photo';
 
   @override
@@ -14670,6 +14686,10 @@ class AppLocalizationsFr extends AppLocalizations {
   String get nutritionSaveAsMeal => 'Enregistrer comme repas';
 
   @override
+  String get nutritionSaveAsMealDescription =>
+      'Ressaisissez les aliments de ce jour en un geste';
+
+  @override
   String get nutritionSaveAsMealTitle => 'Enregistrer comme modèle de repas';
 
   @override
@@ -14741,6 +14761,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get nutritionSaveAsRecipe => 'Enregistrer comme recette';
+
+  @override
+  String get nutritionSaveAsRecipeDescription =>
+      'Faites des aliments de ce jour un plat avec des portions';
 
   @override
   String get nutritionSaveAsRecipeTitle => 'Enregistrer comme recette';
@@ -14820,9 +14844,6 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get sessionTitle => 'Séances';
-
-  @override
   String get sessionEmpty => 'Aucun plan de séance pour le moment.';
 
   @override
@@ -14881,8 +14902,8 @@ class AppLocalizationsFr extends AppLocalizations {
   String get gymSessionStart => 'Démarrer la séance';
 
   @override
-  String gymSessionStep(Object exercise, Object set, Object total) {
-    return '$exercise · série $set sur $total';
+  String gymSessionStep(int set, int sets, int position, int total) {
+    return 'Série $set sur $sets · $position sur $total dans la séance';
   }
 
   @override
@@ -14962,8 +14983,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Impossible d\'enregistrer l\'entraînement';
 
   @override
-  String gymSessionSetProgress(Object done, Object total) {
-    return '$done/$total';
+  String gymSessionSetProgress(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$done séries sur $total terminées',
+      one: '$done série sur $total terminée',
+    );
+    return '$_temp0';
   }
 
   @override
@@ -16803,7 +16830,7 @@ class AppLocalizationsFr extends AppLocalizations {
   String get racesFieldDate => 'Date';
 
   @override
-  String get racesFieldDistance => 'Distance (mètres)';
+  String get racesFieldDistance => 'Distance';
 
   @override
   String get racesFieldLocation => 'Lieu';
@@ -18872,7 +18899,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String limitsHeightOutOfRange(String min, String max) {
-    return 'Indiquez une taille entre $min et $max cm.';
+    return 'Indiquez une taille entre $min et $max.';
   }
 
   @override
@@ -23002,9 +23029,6 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get parksMapWholeCourse => 'Tout le parcours';
-
-  @override
-  String get parksMapWhereIAm => 'Où je suis';
 
   @override
   String get parksOpenCourse => 'Ouvrir le parcours';

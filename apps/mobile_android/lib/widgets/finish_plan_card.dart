@@ -117,7 +117,7 @@ class _FinishPlanCardState extends State<FinishPlanCard> {
           const SizedBox(height: 12),
           Align(
             alignment: AlignmentDirectional.centerEnd,
-            child: FilledButton(
+            child: FilledButton.tonal(
               key: const Key('finishPlanButton'),
               onPressed: _busy ? null : _finish,
               child: Text(

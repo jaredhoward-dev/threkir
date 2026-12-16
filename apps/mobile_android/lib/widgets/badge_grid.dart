@@ -411,8 +411,10 @@ class _BadgeTile extends StatelessWidget {
                             const SizedBox(height: 6),
                             Text(
                               badgeTierLabel(l10n, badge.tier).toUpperCase(),
+                              // The icon and ring carry the metal; as text
+                              // it was 1.7:1 to 3.1:1 on white.
                               style: theme.textTheme.labelSmall?.copyWith(
-                                color: tierColor,
+                                color: theme.colorScheme.onSurfaceVariant,
                                 fontWeight: FontWeight.w700,
                                 letterSpacing: 0.5,
                               ),
