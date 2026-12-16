@@ -187,6 +187,20 @@ class ApiClient {
     }
   }
 
+  /// Called when a run landed without its `route_id` because the server holds
+  /// no such route. The mobile sync listens, so a run that followed a route
+  /// still waiting to be pushed gets its link back once the route lands
+  /// (`watchDroppedRouteLinks` in `sync_service.dart`).
+  static void Function(String runId, String routeId)? onRunRouteLinkDropped;
+
+  static void _notifyRunRouteLinkDropped(String runId, String routeId) {
+    try {
+      onRunRouteLinkDropped?.call(runId, routeId);
+    } catch (e) {
+      debugPrint('ApiClient.onRunRouteLinkDropped listener failed: $e');
+    }
+  }
+
   /// Default constructor — uses the global `Supabase.instance.client`.
   /// Every production callsite uses this form.
   ///
@@ -1183,9 +1197,9 @@ class ApiClient {
       followersOnly: followersOnly,
     );
     final json = _runUpsertBody(row.toJson());
-    await _upsertRunRows(
-      [json],
-      onConflict: run.externalId != null && run.externalId!.isNotEmpty
+    await _upsertRunRow(
+      json,
+      run.externalId != null && run.externalId!.isNotEmpty
           ? '${RunRow.colUserId},${RunRow.colExternalId}'
           : null,
     );
@@ -1258,6 +1272,10 @@ class ApiClient {
   /// background-sync / runs-screen "Sync all" / import screen) should
   /// mark only the runs NOT in this set as synced so the failed ones
   /// retry on the next cycle. Empty set on full success.
+  ///
+  /// A row the server refuses on its own (a check, a key, RLS) is reported as
+  /// retryable the same way and never holds back the rows sent with it. When
+  /// every row is refused, the first refusal is thrown.
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
     int uploadConcurrency = 8,
@@ -1350,6 +1368,7 @@ class ApiClient {
       ).toJson());
     }).toList();
 
+    final refused = <String, Object>{};
     int saved = 0;
     for (var i = 0; i < rows.length; i += rowChunkSize) {
       final chunk = rows.skip(i).take(rowChunkSize).toList();
@@ -1373,70 +1392,89 @@ class ApiClient {
           })
           .toList();
       if (withExtId.isNotEmpty) {
-        await _upsertRunRows(withExtId,
+        await _upsertRunRows(withExtId, refused,
             onConflict: '${RunRow.colUserId},${RunRow.colExternalId}');
       }
       if (withoutExtId.isNotEmpty) {
-        await _upsertRunRows(withoutExtId);
+        await _upsertRunRows(withoutExtId, refused);
       }
       saved += chunk.length;
       onProgress?.call(saved);
     }
+    if (refused.length == rows.length && blocked.isEmpty) {
+      throw refused.values.first;
+    }
     _notifyTracksSaved([
       for (final r in eligibleRuns)
-        if (trackUrls.containsKey(r.id)) r,
+        if (trackUrls.containsKey(r.id) && !refused.containsKey(r.id)) r,
     ]);
-    return _outcome(trackFailures, blocked);
+    return _outcome({...trackFailures, ...refused}, blocked);
   }
 
-  /// Upsert `runs` rows, landing a run without its `event_id` when that link
-  /// is the only thing Postgres refused.
-  ///
-  /// `event_id` is an L4 link on an L1 write: a watch stamps it at Arm, and an
-  /// event deleted before the run syncs makes `runs_event_id_fkey` refuse the
-  /// whole row with 23503 — which every caller retries forever, so the run
-  /// never lands. Only a violation of that one foreign key drops the stamp,
-  /// and only from rows that carry one; any other failure propagates
-  /// unchanged. A multi-row statement is atomic and its error does not say
-  /// which row's event is gone, so the unstamped rows are sent together and
-  /// each stamped row is tried on its own before its stamp is given up.
+  /// Upsert `runs` rows, so that one the server refuses never holds back the
+  /// rest. A multi-row statement is atomic and its error does not say which
+  /// row it refused, so a refused statement is halved until each refusal is
+  /// down to its own row ([_upsertRunRow]), which is recorded in [refused] by
+  /// run id. Anything that is not about a row (a lost connection, an expired
+  /// token, a missing column) propagates unchanged.
   Future<void> _upsertRunRows(
-    List<Map<String, dynamic>> rows, {
+    List<Map<String, dynamic>> rows,
+    Map<String, Object> refused, {
     String? onConflict,
   }) async {
     try {
-      await _sendRunUpsert(rows, onConflict);
+      if (rows.length == 1) {
+        await _upsertRunRow(rows.single, onConflict);
+      } else {
+        await _sendRunUpsert(rows, onConflict);
+      }
     } on PostgrestException catch (e) {
-      final stamped =
-          rows.where((r) => r.containsKey(RunRow.colEventId)).toList();
-      if (!_isDeadRunEventStamp(e) || stamped.isEmpty) rethrow;
-      final unstamped =
-          rows.where((r) => !r.containsKey(RunRow.colEventId)).toList();
-      if (unstamped.isNotEmpty) await _sendRunUpsert(unstamped, onConflict);
-      if (stamped.length == 1) {
-        await _sendRunUpsertWithoutEventStamp(stamped.single, onConflict);
+      if (!_isRunRowRefusal(e)) rethrow;
+      if (rows.length == 1) {
+        final id = rows.single[RunRow.colId] as String;
+        debugPrint('run $id refused: ${safeErrorLabel(e)}');
+        refused[id] = e;
         return;
       }
-      for (final row in stamped) {
-        try {
-          await _sendRunUpsert([row], onConflict);
-        } on PostgrestException catch (e) {
-          if (!_isDeadRunEventStamp(e)) rethrow;
-          await _sendRunUpsertWithoutEventStamp(row, onConflict);
-        }
-      }
+      final half = rows.length ~/ 2;
+      await _upsertRunRows(rows.sublist(0, half), refused,
+          onConflict: onConflict);
+      await _upsertRunRows(rows.sublist(half), refused,
+          onConflict: onConflict);
     }
   }
 
-  Future<void> _sendRunUpsertWithoutEventStamp(
+  /// Upsert one `runs` row, landing it without `event_id` or `route_id` when
+  /// that link is the only thing Postgres refused.
+  ///
+  /// Both are L4 links on an L1 write: a watch stamps the event at Arm, and
+  /// the phone stamps the route a run followed. An event or route deleted
+  /// before the run syncs (23503), or a route id that is not a uuid (22P02,
+  /// what file imports once minted), makes Postgres refuse the whole row,
+  /// which every caller would retry forever. Only a refusal naming that one
+  /// link drops it, and any other failure propagates unchanged.
+  Future<void> _upsertRunRow(
     Map<String, dynamic> row,
     String? onConflict,
   ) async {
-    debugPrint('run ${row[RunRow.colId]}: its event no longer exists — '
-        'saving the run without the event link');
-    await _sendRunUpsert(
-        [Map<String, dynamic>.from(row)..remove(RunRow.colEventId)],
-        onConflict);
+    try {
+      await _sendRunUpsert([row], onConflict);
+    } on PostgrestException catch (e) {
+      final link = _isDeadRunEventStamp(e) && row.containsKey(RunRow.colEventId)
+          ? RunRow.colEventId
+          : isDeadRunRouteLink(e, row[RunRow.colRouteId] as String?)
+              ? RunRow.colRouteId
+              : null;
+      if (link == null) rethrow;
+      debugPrint('run ${row[RunRow.colId]}: the server has no such $link, '
+          'saving the run without the link');
+      await _upsertRunRow(
+          Map<String, dynamic>.from(row)..remove(link), onConflict);
+      if (link == RunRow.colRouteId) {
+        _notifyRunRouteLinkDropped(
+            row[RunRow.colId] as String, row[link] as String);
+      }
+    }
   }
 
   Future<void> _sendRunUpsert(
@@ -1455,6 +1493,27 @@ class ApiClient {
       e.code == '23503' &&
       (e.message.contains('runs_event_id_fkey') ||
           '${e.details}'.contains('(${RunRow.colEventId})'));
+
+  /// Whether [e] is Postgres refusing a write because [routeId] names no
+  /// route: the foreign key (23503), or an id that is not a uuid (22P02).
+  static bool isDeadRunRouteLink(Object e, String? routeId) {
+    if (routeId == null || e is! PostgrestException) return false;
+    if (e.code == '23503') {
+      return e.message.contains('runs_route_id_fkey') ||
+          '${e.details}'.contains('(${RunRow.colRouteId})');
+    }
+    return e.code == '22P02' &&
+        e.message.contains('uuid') &&
+        e.message.contains('"$routeId"');
+  }
+
+  /// Whether [e] is about a row's own values (SQLSTATE class 22 or 23) or its
+  /// owner (RLS), rather than about the request or the session.
+  static bool _isRunRowRefusal(PostgrestException e) {
+    final code = e.code ?? '';
+    if (code == '42501') return e.message.contains('row-level security');
+    return code.length == 5 && (code.startsWith('22') || code.startsWith('23'));
+  }
 
   /// `runs_duration_s_max_check` refuses a run past ten days, and Postgres
   /// refuses a multi-row upsert whole, so one such run would fail every run in

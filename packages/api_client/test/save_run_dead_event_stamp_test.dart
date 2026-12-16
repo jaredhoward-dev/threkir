@@ -148,11 +148,10 @@ void main() {
         () async {
       fake.otherError = {
         'code': '23503',
-        'details': 'Key (route_id)=(route-gone) is not present in table '
-            '"routes".',
+        'details': 'Key (user_id)=(user-1) is not present in table "users".',
         'hint': null,
         'message': 'insert or update on table "runs" violates foreign key '
-            'constraint "runs_route_id_fkey"',
+            'constraint "runs_user_id_fkey"',
       };
 
       await expectLater(
@@ -199,8 +198,11 @@ void main() {
         ]),
         throwsA(isA<PostgrestException>()),
       );
-      expect(fake.runWrites, hasLength(1));
-      expect(fake.runWrites.single.first['event_id'], 'event-live');
+      expect(fake.landedRows, isEmpty);
+      expect(fake.runWrites.first.first['event_id'], 'event-live');
+      for (final row in fake.runWrites.expand((w) => w)) {
+        if (row['id'] == 'run-live') expect(row['event_id'], 'event-live');
+      }
     });
   });
 }
