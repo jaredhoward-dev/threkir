@@ -370,10 +370,12 @@ void main() {
       final routes = RouteParser.routesFromTcx(tcx);
 
       expect(routes.map((r) => r.name),
-          ['2026-01-01T00:00:00Z', 'North', 'South']);
+          ['Imported route', 'North', 'South'],
+          reason: "an activity's Id is its start time, not a name, and the "
+              "Creator's Name is the watch's");
       expect(routes.map((r) => r.waypoints.length), [2, 2, 3]);
       expect(routes.every((r) => r.distanceMetres < 1000), isTrue);
-      expect(RouteParser.fromTcx(tcx).name, '2026-01-01T00:00:00Z');
+      expect(RouteParser.fromTcx(tcx).name, 'Imported route');
     });
 
     test('a TCX with no course or activity is one route', () {

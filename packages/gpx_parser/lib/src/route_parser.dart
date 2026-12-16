@@ -162,8 +162,10 @@ class RouteParser {
     for (final scope in courses.isEmpty ? [doc.rootElement] : courses) {
       final points = _tcxTrack(scope).points;
       if (points.isEmpty) continue;
-      final name = const ['Notes', 'Id', 'Name']
-          .map((tag) => scope.findAllElements(tag).firstOrNull?.innerText.trim())
+      // Its own notes or name only: an activity's `<Id>` is its start time,
+      // and the `<Name>` further down is the watch's.
+      final name = const ['Notes', 'Name']
+          .map((tag) => scope.findElements(tag).firstOrNull?.innerText.trim())
           .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
       routes.add(_buildRoute(name ?? _fallbackName, points));
     }

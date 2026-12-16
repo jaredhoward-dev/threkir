@@ -85,14 +85,10 @@ function parseTcx(xml: string): ImportedRoute[] {
 
 	// If no explicit Activity/Course wrapper, fall back to one route for
 	// the whole file — some exporters emit a bare `<Trackpoint>` list.
-	const scopes = activities.length > 0 ? activities : [doc as unknown as Element];
+	const scopes = activities.length > 0 ? activities : [doc.documentElement];
 
 	for (const scope of scopes) {
-		const name =
-			scope.querySelector('Notes')?.textContent?.trim() ||
-			scope.querySelector('Id')?.textContent?.trim() ||
-			scope.querySelector('Name')?.textContent?.trim() ||
-			DEFAULT_ROUTE_NAME;
+		const name = tcxName(scope, DEFAULT_ROUTE_NAME);
 
 		const tps = Array.from(scope.querySelectorAll('Trackpoint'));
 		const waypoints: TrackPoint[] = [];
@@ -133,6 +129,25 @@ function parseTcx(xml: string): ImportedRoute[] {
 	}
 
 	return routes;
+}
+
+/**
+ * What a TCX activity or course is called: its own `<Notes>`, else its own
+ * `<Name>`, else `fallback`. Never an activity's `<Id>`, which is its start
+ * time, nor a `<Name>` further down, which is the watch's. Mirrors
+ * `RouteParser.routesFromTcx` in packages/gpx_parser.
+ */
+export function tcxName(
+	scope: { children: ArrayLike<{ localName: string; textContent: string | null }> },
+	fallback: string,
+): string {
+	for (const tag of ['Notes', 'Name']) {
+		const text = Array.from(scope.children)
+			.find((c) => c.localName === tag)
+			?.textContent?.trim();
+		if (text) return text;
+	}
+	return fallback;
 }
 
 /**
