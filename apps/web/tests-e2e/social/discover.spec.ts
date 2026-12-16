@@ -59,9 +59,9 @@ test.describe('/social — activity discovery', () => {
 			new RegExp(`/clubs/richmond-run-club/events/${eventId}`)
 		);
 		// The title is the event's own, as on the page it opens, and the card
-		// says when on the event's clock.
+		// says when on the event's clock, in the suite's en-GB.
 		await expect(row.locator('strong')).toHaveText('E2E Discover Class');
-		await expect(row.getByTestId('discover-when')).toHaveText(/^Weekly · Sun · 7:00\sPM$/);
+		await expect(row.getByTestId('discover-when')).toHaveText('Weekly · Sun · 19:00');
 
 		// Category 'class' keeps it; 'run' filters it out.
 		await page.getByTestId('discover-cat-class').click();
