@@ -2173,245 +2173,251 @@ class _ParkCourseScreenState extends State<ParkCourseScreen> {
         children: [
           contentColumn(
             context,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                DetailHero(
-                  title: segment.name,
-                  padding: EdgeInsets.zero,
-                  parent: DetailParentChip(
-                    key: const Key('park-course-park-link'),
-                    icon: Icons.park_outlined,
-                    label: park.name,
-                    semanticsLabel: l10n.racesAnyTimeParkLink(
-                        '${park.name} · ${regionName(park.regionCode)}'),
-                    onPressed: _openPark,
-                  ),
-                  badges: pills,
-                ),
-                if (_savedAt case final at?) ...[
-                  const SizedBox(height: 12),
-                  ParkSavedCopyNote(
-                    savedAt: at,
-                    refreshing: _refreshing,
-                    onRefresh: _refresh,
-                  ),
-                ],
-                if (widget.api case final api?) ...[
-                  const SizedBox(height: 12),
-                  ParkPartOf(api: api, parkId: park.id),
-                ],
-                if (course.status == 'closed') ...[
-                  const SizedBox(height: 12),
-                  ListCard(
-                    key: const Key('park-course-closed'),
-                    dense: true,
-                    color: theme.colorScheme.errorContainer,
-                    child: Text(
-                      l10n.parksClosedBanner,
-                      style: TextStyle(
-                        color: theme.colorScheme.onErrorContainer,
-                      ),
+            // Each block its own node: left to merge, the page's plain texts
+            // and the one button that is not a node of its own read as a
+            // single button to a screen reader.
+            Semantics(
+              explicitChildNodes: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  DetailHero(
+                    title: segment.name,
+                    padding: EdgeInsets.zero,
+                    parent: DetailParentChip(
+                      key: const Key('park-course-park-link'),
+                      icon: Icons.park_outlined,
+                      label: park.name,
+                      semanticsLabel: l10n.racesAnyTimeParkLink(
+                          '${park.name} · ${regionName(park.regionCode)}'),
+                      onPressed: _openPark,
                     ),
+                    badges: pills,
                   ),
-                ],
-                const SizedBox(height: 12),
-                StatGrid(
-                  cells: [
-                    StatTile.medium(
-                      label: l10n.parksStatDistance,
-                      value: courseDistanceForPref(segment.distanceM),
+                  if (_savedAt case final at?) ...[
+                    const SizedBox(height: 12),
+                    ParkSavedCopyNote(
+                      savedAt: at,
+                      refreshing: _refreshing,
+                      onRefresh: _refresh,
                     ),
-                    if (elevation != null && elevation > 0)
-                      StatTile.medium(
-                        label: l10n.parksStatElevation,
-                        value: formatElevationForPref(elevation),
-                      ),
-                    StatTile.medium(
-                      label: l10n.parksStatSurface,
-                      // A stored `road` surface is a paved course: it reads
-                      // "Paved", never as a run on a road (decisions § 2582).
-                      value: segment.surface == 'road'
-                          ? l10n.parksSurfacePaved
-                          : routeSurfaceLabel(l10n, segment.surface),
-                    ),
-                    if (difficulty != null)
-                      StatTile.medium(
-                        label: l10n.parksStatDifficulty,
-                        value: difficulty,
-                      ),
                   ],
-                ),
-                const SizedBox(height: 12),
-                _boardCard(l10n),
-                if (course.status == 'seasonal' &&
-                    course.seasonReopensOn != null) ...[
-                  const SizedBox(height: 8),
-                  // A park-local calendar day: rebuilt from its parts so no
-                  // zone shift moves it.
-                  Text(
-                    l10n.parksSeasonReopens(formatDateMed(
-                        DateTime(
-                            course.seasonReopensOn!.year,
-                            course.seasonReopensOn!.month,
-                            course.seasonReopensOn!.day),
-                        localeToTag(Localizations.localeOf(context)))),
-                    key: const Key('park-course-season-reopens'),
-                  ),
-                ],
-                if (course.status != 'open' &&
-                    course.statusNote != null &&
-                    course.statusNote!.trim().isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(course.statusNote!),
-                ],
-                if (description != null && description.isNotEmpty) ...[
+                  if (widget.api case final api?) ...[
+                    const SizedBox(height: 12),
+                    ParkPartOf(api: api, parkId: park.id),
+                  ],
+                  if (course.status == 'closed') ...[
+                    const SizedBox(height: 12),
+                    ListCard(
+                      key: const Key('park-course-closed'),
+                      dense: true,
+                      color: theme.colorScheme.errorContainer,
+                      child: Text(
+                        l10n.parksClosedBanner,
+                        style: TextStyle(
+                          color: theme.colorScheme.onErrorContainer,
+                        ),
+                      ),
+                    ),
+                  ],
                   const SizedBox(height: 12),
-                  Text(description, key: const Key('park-course-description')),
-                ],
-                if (geometry.length >= 2) ...[
-                  const SizedBox(height: 16),
-                  KeyedSubtree(
-                    key: const Key('park-course-map'),
-                    child: ParkCourseMap(
-                      key: _map,
-                      line: geometry,
-                      checkpoints: checkpoints,
-                      shape: course.courseShape,
-                      zones: zones,
-                      distanceM: segment.distanceM,
-                      laps: course.laps,
-                      walkIn: walkIn?.line,
-                      onLookAround: () => _openFullMap(
-                        meta: [
-                          courseDistanceForPref(segment.distanceM),
-                          if (elevation != null && elevation > 0)
-                            l10n.parksCourseClimb(
-                                formatElevationForPref(elevation)),
-                          segment.surface == 'road'
-                              ? l10n.parksSurfacePaved
-                              : routeSurfaceLabel(l10n, segment.surface),
-                        ].join(' · '),
+                  StatGrid(
+                    cells: [
+                      StatTile.medium(
+                        label: l10n.parksStatDistance,
+                        value: courseDistanceForPref(segment.distanceM),
+                      ),
+                      if (elevation != null && elevation > 0)
+                        StatTile.medium(
+                          label: l10n.parksStatElevation,
+                          value: formatElevationForPref(elevation),
+                        ),
+                      StatTile.medium(
+                        label: l10n.parksStatSurface,
+                        // A stored `road` surface is a paved course: it reads
+                        // "Paved", never as a run on a road (decisions § 2582).
+                        value: segment.surface == 'road'
+                            ? l10n.parksSurfacePaved
+                            : routeSurfaceLabel(l10n, segment.surface),
+                      ),
+                      if (difficulty != null)
+                        StatTile.medium(
+                          label: l10n.parksStatDifficulty,
+                          value: difficulty,
+                        ),
+                    ],
+                  ),
+                  const SizedBox(height: 12),
+                  _boardCard(l10n),
+                  if (course.status == 'seasonal' &&
+                      course.seasonReopensOn != null) ...[
+                    const SizedBox(height: 8),
+                    // A park-local calendar day: rebuilt from its parts so no
+                    // zone shift moves it.
+                    Text(
+                      l10n.parksSeasonReopens(formatDateMed(
+                          DateTime(
+                              course.seasonReopensOn!.year,
+                              course.seasonReopensOn!.month,
+                              course.seasonReopensOn!.day),
+                          localeToTag(Localizations.localeOf(context)))),
+                      key: const Key('park-course-season-reopens'),
+                    ),
+                  ],
+                  if (course.status != 'open' &&
+                      course.statusNote != null &&
+                      course.statusNote!.trim().isNotEmpty) ...[
+                    const SizedBox(height: 8),
+                    Text(course.statusNote!),
+                  ],
+                  if (description != null && description.isNotEmpty) ...[
+                    const SizedBox(height: 12),
+                    Text(description, key: const Key('park-course-description')),
+                  ],
+                  if (geometry.length >= 2) ...[
+                    const SizedBox(height: 16),
+                    KeyedSubtree(
+                      key: const Key('park-course-map'),
+                      child: ParkCourseMap(
+                        key: _map,
                         line: geometry,
                         checkpoints: checkpoints,
+                        shape: course.courseShape,
                         zones: zones,
+                        distanceM: segment.distanceM,
+                        laps: course.laps,
                         walkIn: walkIn?.line,
-                        onRun: canNavigate
-                            ? () => _runThisCourse(api, routeId)
-                            : null,
-                        directions: ends != null && wayfinding
-                            ? courseDirections(ends.start, walkIn)
-                            : null,
+                        onLookAround: () => _openFullMap(
+                          meta: [
+                            courseDistanceForPref(segment.distanceM),
+                            if (elevation != null && elevation > 0)
+                              l10n.parksCourseClimb(
+                                  formatElevationForPref(elevation)),
+                            segment.surface == 'road'
+                                ? l10n.parksSurfacePaved
+                                : routeSurfaceLabel(l10n, segment.surface),
+                          ].join(' · '),
+                          line: geometry,
+                          checkpoints: checkpoints,
+                          zones: zones,
+                          walkIn: walkIn?.line,
+                          onRun: canNavigate
+                              ? () => _runThisCourse(api, routeId)
+                              : null,
+                          directions: ends != null && wayfinding
+                              ? courseDirections(ends.start, walkIn)
+                              : null,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(height: 8),
-                  ParkCourseMapLegend(
-                    line: geometry,
-                    checkpointCount: marks.where((k) => !k.isTurn).length,
-                    hasTurn: hasTurn,
-                    zones: zones,
-                    hasWalkIn: walkIn != null,
-                    onJump: (target) => _map.currentState?.jumpTo(target),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    courseCredit(l10n, course),
-                    key: const Key('park-course-attribution'),
-                    style: theme.textTheme.labelSmall?.copyWith(
-                      color: theme.colorScheme.onSurfaceVariant,
+                    const SizedBox(height: 8),
+                    ParkCourseMapLegend(
+                      line: geometry,
+                      checkpointCount: marks.where((k) => !k.isTurn).length,
+                      hasTurn: hasTurn,
+                      zones: zones,
+                      hasWalkIn: walkIn != null,
+                      onJump: (target) => _map.currentState?.jumpTo(target),
                     ),
-                  ),
-                ],
-                if (instruction != null) ...[
-                  const SizedBox(height: 12),
-                  Text(
-                    instruction,
-                    key: const Key('course-ends-instruction'),
-                    style: theme.textTheme.titleMedium,
-                  ),
-                ],
-                // A closed course invites nobody to its start.
-                if (ends != null && wayfinding) ...[
-                  const SizedBox(height: 20),
-                  CourseEndsCard(
-                    ends: ends,
-                    launch: widget.launch,
-                    gettingThere: guide?.gettingThere,
-                    walkIn: walkIn,
-                    // One filled action: Run this course when there is
-                    // one, the way to the start otherwise.
-                    primary: !canNavigate,
-                  ),
-                ],
-                if (canShare) ...[
-                  const SizedBox(height: 12),
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Builder(
-                      builder: (anchor) => OutlinedButton.icon(
-                        key: const Key('park-course-share-gpx'),
-                        onPressed:
-                            _sharingGpx ? null : () => _shareGpx(anchor),
-                        icon: const Icon(Icons.ios_share),
-                        label: Text(l10n.parksShareGpx),
+                    const SizedBox(height: 8),
+                    Text(
+                      courseCredit(l10n, course),
+                      key: const Key('park-course-attribution'),
+                      style: theme.textTheme.labelSmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
                       ),
                     ),
-                  ),
-                ],
-                if (elevationSeries(geometry) != null) ...[
-                  const SizedBox(height: 20),
-                  SectionHeader.title(label: l10n.parksElevationProfile),
-                  const SizedBox(height: 8),
-                  ElevationChart(
-                    key: const Key('park-course-elevation'),
-                    track: geometry,
-                    theme: theme,
-                    unit: activeDistanceUnit,
-                    totalGainM: elevation != null && elevation > 0
-                        ? elevation
-                        : null,
-                  ),
-                ],
-                if (guide != null && wayfinding) ...[
-                  const SizedBox(height: 20),
-                  _CourseRouteGuide(
-                    guide: guide,
-                    checkedAt: course.routeGuideCheckedAt,
-                    // Getting there carries the note when it is shown.
-                    gettingThereAbove: ends != null,
-                  ),
-                ],
-                const SizedBox(height: 20),
-                _CourseNotices(
-                  notices: courseNotices(
-                    parkKind: widget.listing.kind,
-                    surface: segment.surface,
-                    distanceM: segment.distanceM,
-                    guide: guide,
-                  ),
-                  sharedUse: parseSharedUse(course.sharedUse),
-                ),
-                if (api != null) ...[
-                  const SizedBox(height: 24),
-                  // At the foot of the page, away from Navigate: it is for the
-                  // rare runner or land manager with a problem (decisions § 2449).
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: TextButton.icon(
-                      key: const Key('park-course-report'),
-                      onPressed: () => showParkCourseReportSheet(
-                        context,
-                        api: api,
-                        courseId: course.id,
-                        courseName: segment.name,
-                      ),
-                      icon: const Icon(Icons.flag_outlined),
-                      label: Text(l10n.parkCourseReportAction),
+                  ],
+                  if (instruction != null) ...[
+                    const SizedBox(height: 12),
+                    Text(
+                      instruction,
+                      key: const Key('course-ends-instruction'),
+                      style: theme.textTheme.titleMedium,
                     ),
+                  ],
+                  // A closed course invites nobody to its start.
+                  if (ends != null && wayfinding) ...[
+                    const SizedBox(height: 20),
+                    CourseEndsCard(
+                      ends: ends,
+                      launch: widget.launch,
+                      gettingThere: guide?.gettingThere,
+                      walkIn: walkIn,
+                      // One filled action: Run this course when there is
+                      // one, the way to the start otherwise.
+                      primary: !canNavigate,
+                    ),
+                  ],
+                  if (canShare) ...[
+                    const SizedBox(height: 12),
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: Builder(
+                        builder: (anchor) => OutlinedButton.icon(
+                          key: const Key('park-course-share-gpx'),
+                          onPressed:
+                              _sharingGpx ? null : () => _shareGpx(anchor),
+                          icon: const Icon(Icons.ios_share),
+                          label: Text(l10n.parksShareGpx),
+                        ),
+                      ),
+                    ),
+                  ],
+                  if (elevationSeries(geometry) != null) ...[
+                    const SizedBox(height: 20),
+                    SectionHeader.title(label: l10n.parksElevationProfile),
+                    const SizedBox(height: 8),
+                    ElevationChart(
+                      key: const Key('park-course-elevation'),
+                      track: geometry,
+                      theme: theme,
+                      unit: activeDistanceUnit,
+                      totalGainM: elevation != null && elevation > 0
+                          ? elevation
+                          : null,
+                    ),
+                  ],
+                  if (guide != null && wayfinding) ...[
+                    const SizedBox(height: 20),
+                    _CourseRouteGuide(
+                      guide: guide,
+                      checkedAt: course.routeGuideCheckedAt,
+                      // Getting there carries the note when it is shown.
+                      gettingThereAbove: ends != null,
+                    ),
+                  ],
+                  const SizedBox(height: 20),
+                  _CourseNotices(
+                    notices: courseNotices(
+                      parkKind: widget.listing.kind,
+                      surface: segment.surface,
+                      distanceM: segment.distanceM,
+                      guide: guide,
+                    ),
+                    sharedUse: parseSharedUse(course.sharedUse),
                   ),
+                  if (api != null) ...[
+                    const SizedBox(height: 24),
+                    // At the foot of the page, away from Navigate: it is for the
+                    // rare runner or land manager with a problem (decisions § 2449).
+                    Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: TextButton.icon(
+                        key: const Key('park-course-report'),
+                        onPressed: () => showParkCourseReportSheet(
+                          context,
+                          api: api,
+                          courseId: course.id,
+                          courseName: segment.name,
+                        ),
+                        icon: const Icon(Icons.flag_outlined),
+                        label: Text(l10n.parkCourseReportAction),
+                      ),
+                    ),
+                  ],
                 ],
-              ],
+              ),
             ),
           ),
         ],

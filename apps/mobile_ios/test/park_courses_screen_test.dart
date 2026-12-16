@@ -3256,6 +3256,15 @@ void main() {
           inCard("You're #73 this year · 34:17\nFastest this year: 24:08"),
           findsOneWidget,
         );
+        final semantics = tester.ensureSemantics();
+        expect(
+          find.bySemanticsLabel(
+            'Leaderboard\n'
+            "You're #73 this year · 34:17\nFastest this year: 24:08",
+          ),
+          findsOneWidget,
+        );
+        semantics.dispose();
         expect(
           tester.getBottomLeft(card).dy,
           lessThan(tester.getTopLeft(find.byKey(const Key('park-course-map'))).dy),
@@ -4671,8 +4680,7 @@ void main() {
       );
       expect(find.text('No times on this board yet. Run the course and yours '
           'is the first.'), findsNothing);
-      // The filter stays in sight on the bar, and comes off there.
-      await tester.tap(find.byTooltip('Remove filter: Women'));
+      await tester.tap(find.byKey(const Key('park-board-clear-filters')));
       await _settle(tester);
       expect(find.text('Bea'), findsOneWidget);
       await _unmount(tester);

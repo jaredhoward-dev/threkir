@@ -318,25 +318,28 @@ class _ParkCourseBoardScreenState extends State<ParkCourseBoardScreen> {
         children: [
           contentColumn(
             context,
-            Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                PageHeader(title: l10n.segmentCatalogueLeaderboard),
-                Padding(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
-                  child: Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: DetailParentChip(
-                      key: const Key('park-board-course-link'),
-                      icon: Icons.route_outlined,
-                      label: name,
-                      onPressed: _openCourse,
+            Semantics(
+              explicitChildNodes: true,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  PageHeader(title: l10n.segmentCatalogueLeaderboard),
+                  Padding(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
+                    child: Align(
+                      alignment: AlignmentDirectional.centerStart,
+                      child: DetailParentChip(
+                        key: const Key('park-board-course-link'),
+                        icon: Icons.route,
+                        label: name,
+                        onPressed: _openCourse,
+                      ),
                     ),
                   ),
-                ),
-                ..._buildBoards(context, l10n),
-              ],
+                  ..._buildBoards(context, l10n),
+                ],
+              ),
             ),
           ),
         ],
@@ -523,13 +526,22 @@ class _ParkCourseBoardScreenState extends State<ParkCourseBoardScreen> {
         return [Text(l10n.segmentsPanelLeaderboardLoading, style: muted)];
       }
       // The course has times; filters that leave none say so, rather than
-      // "run it and yours is the first". The filters' Reset is just above.
+      // "run it and yours is the first". The way out is here too, since on a
+      // narrow phone the active filter's chip is past the bar's edge.
       if (board.isEmpty && (_gender != null || _ageBand != null)) {
         return [
           Text(
             l10n.segmentsPanelLeaderboardEmptyFiltered,
             key: const Key('park-board-empty-filtered'),
             style: muted,
+          ),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton(
+              key: const Key('park-board-clear-filters'),
+              onPressed: _clearFilters,
+              child: Text(l10n.segmentsPanelResetFilters),
+            ),
           ),
         ];
       }
