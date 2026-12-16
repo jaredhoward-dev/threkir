@@ -847,8 +847,11 @@ class LocalRunStore extends ChangeNotifier {
   /// server row replaces the local copy. When the runner edited again while it
   /// was in flight, the newer edit stays pending on top of the returned row,
   /// re-based onto its `updated_at`.
-  Future<void> adoptPushedEdit(Run landed, PendingRunEdit sent) =>
-      _serialised(() => _adoptServerRow(landed, landed: sent));
+  ///
+  /// [held] are fields of [sent] the push left out. They stay pending.
+  Future<void> adoptPushedEdit(Run landed, PendingRunEdit sent,
+          {Set<String> held = const {}}) =>
+      _serialised(() => _adoptServerRow(landed, landed: sent, held: held));
 
   /// Queue [runId]'s route link to be sent on its own, for a run that landed
   /// without it because its route had not been pushed yet. The row is already
@@ -896,11 +899,17 @@ class LocalRunStore extends ChangeNotifier {
   Future<void> rebasePendingEdit(Run server) =>
       _serialised(() => _adoptServerRow(server));
 
-  Future<void> _adoptServerRow(Run server, {PendingRunEdit? landed}) async {
+  Future<void> _adoptServerRow(Run server,
+      {PendingRunEdit? landed, Set<String> held = const {}}) async {
     final id = server.id;
     final current = _pendingEdits[id];
     if (landed != null && identical(current, landed)) {
-      _pendingEdits.remove(id);
+      if (held.isEmpty) {
+        _pendingEdits.remove(id);
+      } else {
+        _pendingEdits[id] = PendingRunEdit(
+            fields: held, baseUpdatedAt: serverUpdatedAtOf(server));
+      }
       _clearedPendingEdits.add(id);
     }
     final local = await _runByIdRaw(id);

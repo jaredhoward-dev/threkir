@@ -519,9 +519,9 @@ Future<bool> pushPendingRunEdits(
 /// once more. A row the server no longer has takes the local copy and the
 /// edit with it, as a server-side delete does everywhere else.
 ///
-/// An edit that links the run to a route the server does not have waits while
-/// [routeStore] still has to push that route, and otherwise goes up without
-/// the link.
+/// A link to a route the server does not have yet waits on its own while
+/// [routeStore] still has to push that route: the edit's other fields go up
+/// without it. It is dropped once the route can no longer land.
 ///
 /// Returns `true` when nothing is left pending for the run. Never throws: a
 /// failure leaves the edit pending for the next sync (layered resilience).
@@ -530,9 +530,19 @@ Future<bool> pushPendingRunEdit(
   LocalRunStore runStore,
   String runId, {
   LocalRouteStore? routeStore,
+}) =>
+    _pushRunEdit(api, runStore, runId, routeStore, holdLink: false);
+
+Future<bool> _pushRunEdit(
+  ApiClient api,
+  LocalRunStore runStore,
+  String runId,
+  LocalRouteStore? routeStore, {
+  required bool holdLink,
 }) async {
   final initial = runStore.pendingEdit(runId);
   if (initial == null) return true;
+  const link = {RunEditField.routeId};
   try {
     var reread = initial.baseUpdatedAt == null;
     for (var attempt = 0; attempt < 2; attempt++) {
@@ -553,13 +563,20 @@ Future<bool> pushPendingRunEdit(
       if (edit == null) return true;
       final rebased = await runStore.runById(runId);
       if (rebased == null) return true;
+      final routeId = rebased.routeId;
+      final waits = holdLink ||
+          routeId != null && (routeStore?.awaitsPush(routeId) ?? false);
+      final held = waits ? edit.fields.intersection(link) : const <String>{};
+      final fields = edit.fields.difference(held);
+      if (fields.isEmpty) return false;
       final landed = await api.updateRunFieldsIfUnchanged(
         rebased,
-        fields: edit.fields,
+        fields: fields,
         baseUpdatedAt: edit.baseUpdatedAt,
       );
       if (landed != null) {
-        await runStore.adoptPushedEdit(landed, edit);
+        await runStore.adoptPushedEdit(landed, edit, held: held);
+        if (held.isNotEmpty) return false;
         if (runStore.pendingEdit(runId) == null) return true;
         // Edited again while the swap was in flight: the newer edit is
         // already re-based onto the row that came back.
@@ -573,13 +590,15 @@ Future<bool> pushPendingRunEdit(
   } catch (e) {
     final edit = runStore.pendingEdit(runId);
     final routeId = (await runStore.runById(runId))?.routeId;
-    if (routeStore != null &&
+    if (!holdLink &&
         edit != null &&
         edit.fields.contains(RunEditField.routeId) &&
-        ApiClient.isDeadRunRouteLink(e, routeId) &&
-        !routeStore.awaitsPush(routeId!)) {
-      await runStore.dropPendingRouteLink(runId);
-      return pushPendingRunEdit(api, runStore, runId, routeStore: routeStore);
+        ApiClient.isDeadRunRouteLink(e, routeId)) {
+      // Without the route store nothing says whether the route can still
+      // land, so the link waits for a sync cycle to decide.
+      final canLand = routeStore?.awaitsPush(routeId!) ?? true;
+      if (!canLand) await runStore.dropPendingRouteLink(runId);
+      return _pushRunEdit(api, runStore, runId, routeStore, holdLink: canLand);
     }
     debugPrint('Sync: pushing the edit to $runId failed: $e');
     return false;

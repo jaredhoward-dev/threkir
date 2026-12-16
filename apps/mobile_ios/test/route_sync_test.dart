@@ -127,7 +127,11 @@ class _Server extends ApiClient {
         message: 'violates foreign key constraint "runs_route_id_fkey"',
       );
     }
-    return _land(run, route);
+    return _land(
+        run,
+        fields.contains(RunEditField.routeId)
+            ? route
+            : runs[run.id]!.routeId);
   }
 }
 
@@ -443,29 +447,61 @@ void main() {
       expect(runs.pendingEditIds, isEmpty);
     });
 
-    test('an edit made to it meanwhile still lands when the route never does',
-        () async {
-      await routes.save(_route('new'));
-      server.refusedRoutes.add('new');
-      await runs.save(_run('r', routeId: 'new'));
-      await cycle();
-      final run = stored('r');
-      await runs.update(Run(
-        id: run.id,
-        startedAt: run.startedAt,
-        duration: run.duration,
-        distanceMetres: run.distanceMetres,
-        track: run.track,
-        routeId: run.routeId,
-        source: run.source,
-        metadata: {...?run.metadata, 'title': 'Morning'},
-      ));
+    group('and the runner renames it meanwhile', () {
+      setUp(() async {
+        await routes.save(_route('new'));
+        server.refusedRoutes.add('new');
+        await runs.save(_run('r', routeId: 'new'));
+        await cycle();
+        final run = stored('r');
+        await runs.update(Run(
+          id: run.id,
+          startedAt: run.startedAt,
+          duration: run.duration,
+          distanceMetres: run.distanceMetres,
+          track: run.track,
+          routeId: run.routeId,
+          source: run.source,
+          metadata: {...?run.metadata, 'title': 'Morning'},
+        ));
+      });
 
-      await routes.delete('new');
-      await cycle();
+      test('the name goes up while the link waits, and then the link',
+          () async {
+        await cycle();
 
-      expect(server.runs['r']!.metadata!['title'], 'Morning');
-      expect(runs.pendingEditIds, isEmpty);
+        expect(server.runs['r']!.metadata!['title'], 'Morning');
+        expect(server.runs['r']!.routeId, isNull);
+        expect(runs.pendingEdit('r')!.fields, {RunEditField.routeId});
+        expect(stored('r').routeId, 'new');
+        final edits = server.log.where((l) => l == 'edit run r').length;
+
+        await launch();
+        expect(runs.pendingEdit('r')!.fields, {RunEditField.routeId});
+        await cycle();
+        expect(server.log.where((l) => l == 'edit run r'), hasLength(edits),
+            reason: 'a link that can only be refused is not sent');
+
+        server.refusedRoutes.clear();
+        await cycle();
+        expect(server.runs['r']!.routeId, 'new');
+        expect(server.runs['r']!.metadata!['title'], 'Morning');
+        expect(runs.pendingEditIds, isEmpty);
+      });
+
+      test('run detail, which has no route store, sends the name too',
+          () async {
+        expect(await pushPendingRunEdit(server, runs, 'r'), isFalse);
+        expect(server.runs['r']!.metadata!['title'], 'Morning');
+        expect(runs.pendingEdit('r')!.fields, {RunEditField.routeId});
+      });
+
+      test('the name lands when the route is deleted instead', () async {
+        await routes.delete('new');
+        await cycle();
+        expect(server.runs['r']!.metadata!['title'], 'Morning');
+        expect(runs.pendingEditIds, isEmpty);
+      });
     });
 
     test('a link to a route deleted everywhere is not queued', () async {

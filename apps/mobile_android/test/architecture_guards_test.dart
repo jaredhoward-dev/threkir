@@ -886,7 +886,7 @@ void main() {
       r'Future<void> markSynced\(String runId\)',
       r'Future<void> markManySynced\(Iterable<Run> pushed\)',
       r'Future<void> clearPendingRemoteDelete\(String runId\)',
-      r'Future<void> adoptPushedEdit\(Run landed, PendingRunEdit sent\)',
+      r'Future<void> adoptPushedEdit\(Run landed, PendingRunEdit sent,\s*\{Set<String> held = const \{\}\}\)',
       r'Future<void> rebasePendingEdit\(Run server\)',
       r'Future<void> queueRouteLink\(String runId\)',
       r'Future<void> dropPendingRouteLink\(String runId\)',
