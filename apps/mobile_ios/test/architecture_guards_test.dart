@@ -912,6 +912,7 @@ void main() {
       r'Future<void> clearPendingRemoteDelete\(String routeId\)',
       r'Future<void> markRoutesPushed\(Iterable<Route> pushed, String\? owner\)',
       r'Future<void> markNeverPushed\(Iterable<String> routeIds\)',
+      r'Future<bool> requeueUnlessOnServer\(String routeId\)',
       r'Future<void> settleEdit\(Route sent, Set<String> fields\)',
       r'Future<void> dropPendingEdit\(String routeId\)',
       r'Future<void> keepOffline\(Route route\)',

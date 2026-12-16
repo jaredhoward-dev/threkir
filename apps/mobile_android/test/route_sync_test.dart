@@ -195,7 +195,13 @@ void main() {
     root.deleteSync(recursive: true);
   });
 
-  Future<void> cycle() => sync.debugTrySync('manual');
+  /// One cycle, and the link a dropped `route_id` queues behind it.
+  Future<void> cycle() async {
+    await sync.debugTrySync('manual');
+    await routes.debugWritesSettled();
+    await pumpEventQueue();
+    await runs.debugWritesSettled();
+  }
 
   Run stored(String id) => runs.runs.firstWhere((r) => r.id == id);
 
@@ -255,6 +261,20 @@ void main() {
 
       expect(server.runs['r']!.routeId, 'drawn');
       expect(routes.isOfflinePinned('drawn'), isTrue);
+    });
+
+    test('its run keeps the link when the owned list could not be read',
+        () async {
+      await routes.save(_route('drawn', userId: _me), markSynced: true);
+      await runs.save(_run('r', routeId: 'drawn'));
+      server.failOwnedRead = true;
+
+      await cycle();
+      await cycle();
+
+      expect(server.runs['r']!.routeId, 'drawn');
+      expect(routes.unsyncedRoutes, isEmpty);
+      expect(runs.pendingEditIds, isEmpty);
     });
   });
 

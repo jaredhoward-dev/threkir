@@ -667,6 +667,25 @@ class LocalRouteStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The server has just said it holds no [routeId]. When this account's own
+  /// copy is only called synced by an older build ([isServerCopy]), queue it
+  /// for its first push. Returns whether the route is now waiting to go up.
+  Future<bool> requeueUnlessOnServer(String routeId) =>
+      _serialised(() => _requeueUnlessOnServer(routeId));
+
+  Future<bool> _requeueUnlessOnServer(String routeId) async {
+    final route = _routes.where((r) => r.id == routeId).firstOrNull;
+    final owner = _activeOwner;
+    if (route != null &&
+        owner != null &&
+        ownerTag(routeId) == owner &&
+        (route.userId.isEmpty || route.userId == owner) &&
+        !isServerCopy(route)) {
+      await _markNeverPushed([routeId]);
+    }
+    return awaitsPush(routeId);
+  }
+
   /// Stop [routeIds] being pushed: the server already holds each one, under
   /// this account or another.
   Future<void> markManyRoutesSynced(Iterable<String> routeIds) =>

@@ -585,12 +585,18 @@ Future<bool> pushPendingRunEdit(
 /// because the route it followed is still waiting in [routeStore]. The link is
 /// queued as an edit, which [pushPendingRunEdits] sends after the route.
 void watchDroppedRouteLinks(LocalRunStore runStore, LocalRouteStore? routeStore) {
-  ApiClient.onRunRouteLinkDropped = (runId, routeId) {
-    if (routeStore == null || !routeStore.awaitsPush(routeId)) return;
-    unawaited(runStore.queueRouteLink(runId).catchError((Object e) {
+  Future<void> keepLink(String runId, String routeId) async {
+    try {
+      if (routeStore == null) return;
+      if (!await routeStore.requeueUnlessOnServer(routeId)) return;
+      await runStore.queueRouteLink(runId);
+    } catch (e) {
       debugPrint('Sync: could not queue the route link of $runId: $e');
-    }));
-  };
+    }
+  }
+
+  ApiClient.onRunRouteLinkDropped =
+      (runId, routeId) => unawaited(keepLink(runId, routeId));
 }
 
 /// Longest one route push may take. Runs go up after the routes, so a stalled
