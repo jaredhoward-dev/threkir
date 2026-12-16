@@ -8,7 +8,8 @@
     "park_course_records_verified": { "enabled": false },
     "park_course_line_survey": { "enabled": false },
     "saved_place": { "enabled": false },
-    "clubless_group_runs": { "enabled": false }
+    "clubless_group_runs": { "enabled": false },
+    "audience_sharing": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/pull/1635" }
   },
   "function_env": {},
   "web_env": {},
