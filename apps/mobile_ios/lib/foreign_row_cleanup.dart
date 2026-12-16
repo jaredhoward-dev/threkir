@@ -161,6 +161,13 @@ class ForeignRowCleanup {
     final synced = <String>{};
     final unsynced = <String>{};
     for (final r in routes.routes) {
+      // The caller's own route is not foreign however absent it is: a route
+      // an older build called synced may exist only here. What its absence
+      // means is `reconcileServerRoutes`' question.
+      if (routes.isSynced(r.id) &&
+          (r.userId.isEmpty || r.userId == userId)) {
+        continue;
+      }
       (routes.isSynced(r.id) ? synced : unsynced).add(r.id);
     }
     if (synced.isEmpty && unsynced.isEmpty) return;

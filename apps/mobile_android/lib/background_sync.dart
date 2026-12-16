@@ -6,10 +6,12 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'backend_timeout.dart';
 import 'foreign_row_cleanup.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'preferences.dart';
+import 'server_route_reconcile.dart';
 import 'sync_service.dart'
     show
         drainPendingDeletes,
@@ -101,6 +103,11 @@ Future<void> runBackgroundSyncCycle(
     } catch (e) {
       debugPrint('Background sync foreign-row reconcile failed: $e');
     }
+  }
+  try {
+    await reconcileServerRoutes(api, routeStore).timeout(kBackendLoadTimeout);
+  } catch (e) {
+    debugPrint('Background sync route reconcile failed: $e');
   }
   // Routes before runs: a run's route link is a foreign key.
   watchDroppedRouteLinks(store, routeStore);

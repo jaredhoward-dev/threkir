@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:api_client/api_client.dart';
@@ -38,6 +39,7 @@ import '../map_view_memory.dart' show lastRunStart;
 import '../official_distance.dart';
 import '../preferences.dart';
 import '../route_file_import.dart';
+import '../server_route_reconcile.dart';
 import '../routes_views.dart';
 import '../social_service.dart';
 import '../backend_timeout.dart';
@@ -274,6 +276,8 @@ class RoutesScreenState extends State<RoutesScreen> {
         _remoteNext = page.next;
         _remoteHasMore = page.next != null;
       });
+      unawaited(reconcileServerRoutes(api, widget.routeStore).catchError(
+          (Object e) => debugPrint('Route reconcile failed: $e')));
     } catch (e) {
       debugPrint('Fetch routes failed: $e');
       if (mounted) {

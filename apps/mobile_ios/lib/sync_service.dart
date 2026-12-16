@@ -6,9 +6,11 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' hide Route;
 
+import 'backend_timeout.dart';
 import 'foreign_row_cleanup.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
+import 'server_route_reconcile.dart';
 import 'social_service.dart';
 import 'watch_ingest_queue.dart';
 
@@ -260,6 +262,20 @@ class SyncService with WidgetsBindingObserver {
     }
   }
 
+  /// How often a cycle asks which of the runner's routes the server still
+  /// has. The read is ids only, but a cycle runs on every foreground.
+  static const _routeReconcileInterval = Duration(minutes: 15);
+
+  (String, DateTime)? _routesReconciled;
+
+  bool _routeReconcileDue(String userId, String reason) {
+    final last = _routesReconciled;
+    return last == null ||
+        last.$1 != userId ||
+        reason == 'manual' ||
+        DateTime.now().difference(last.$2) >= _routeReconcileInterval;
+  }
+
   Future<void> _runCycle(ApiClient api, String reason) async {
     // Unawaited and outside `_syncing`: the queue serialises its own drains,
     // and a stalled watch upload must not hold the run-store cycle behind it.
@@ -283,6 +299,20 @@ class SyncService with WidgetsBindingObserver {
       }
     }
     final store = routeStore;
+    final userId = api.userId;
+    if (store != null && userId != null && _routeReconcileDue(userId, reason)) {
+      // Before the drains: a route an older build wrongly called synced is
+      // queued here, and has to land before the runs that followed it.
+      _syncing = true;
+      try {
+        await reconcileServerRoutes(api, store).timeout(kBackendLoadTimeout);
+        _routesReconciled = (userId, DateTime.now());
+      } catch (e) {
+        debugPrint('SyncService: route reconcile failed: $e');
+      } finally {
+        _syncing = false;
+      }
+    }
     final allUnsynced = runStore.unsyncedRuns;
     // Owner-tag filter: skip runs whose `metadata.created_by_user_id`
     // names a different user. Without this, on a shared device where

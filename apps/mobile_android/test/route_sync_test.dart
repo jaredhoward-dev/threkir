@@ -11,6 +11,7 @@ import '../lib/background_sync.dart';
 import '../lib/legacy_route_id.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/server_route_reconcile.dart';
 import '../lib/sync_service.dart';
 
 const _me = 'user-a';
@@ -243,6 +244,18 @@ void main() {
       expect(server.runs['stuck']!.routeId, canonicalRouteId(_legacy));
       expect(runs.unsyncedCount, 0);
     });
+
+    test('a drawn route whose upload "Save for offline" cancelled is pushed',
+        () async {
+      await routes.save(_route('drawn', userId: _me), markSynced: true);
+      await routes.pinOffline('drawn');
+      await runs.save(_run('r', routeId: 'drawn'));
+
+      await cycle();
+
+      expect(server.runs['r']!.routeId, 'drawn');
+      expect(routes.isOfflinePinned('drawn'), isTrue);
+    });
   });
 
   group('a run whose route has not landed', () {
@@ -372,6 +385,21 @@ void main() {
       expect(routes.hasPendingEdit('r-1'), isTrue);
     });
 
+    test('an edit to a route deleted elsewhere never brings it back',
+        () async {
+      await routes.editRoute('r-1', isStarred: true, pushed: false);
+      server.routes.clear();
+      server.routeOwner.clear();
+
+      await cycle();
+      await cycle();
+
+      expect(server.routes, isEmpty);
+      expect(server.log, ['update route r-1 is_starred']);
+      expect(routes.routes, isEmpty);
+      expect(sync.debugBackoffState().failures, 0);
+    });
+
     test("another account's waiting edit is not sent under this one",
         () async {
       await routes.editRoute('r-1', isStarred: true, pushed: false);
@@ -437,6 +465,87 @@ void main() {
       expect(server.log, ['insert route r-1']);
       expect(server.routes['r-1']!.isPublic, isFalse);
       expect(routes.unsyncedRoutes, isEmpty);
+    });
+  });
+
+  group('routes deleted on the server', () {
+    Future<void> seed() async {
+      for (final id in ['kept', 'deleted', 'pinned']) {
+        await routes.saveBatch([_pulled(id)]);
+      }
+      await routes.pinOffline('pinned');
+      await routes.save(_route('offline'));
+      await routes.saveBatch([_pulled('bookmark', userId: 'stranger')]);
+      server.addRoute(_pulled('kept'));
+      server.refusedRoutes.add('offline');
+    }
+
+    Set<String> held() => {for (final r in routes.routes) r.id};
+
+    test('go from the phone, and nothing else does', () async {
+      await seed();
+
+      await cycle();
+
+      expect(held(), {'kept', 'pinned', 'offline', 'bookmark'});
+      expect(routes.wasDeleted('deleted'), isTrue);
+      expect(routes.wasDeleted('kept'), isFalse);
+      expect(routes.wasDeleted('never-held'), isFalse);
+      expect(routes.unsyncedRoutes.single.id, 'offline');
+      await launch();
+      expect(held(), {'kept', 'pinned', 'offline', 'bookmark'});
+    });
+
+    test('a route pushed from here and deleted on the web goes too', () async {
+      await routes.save(_route('new'));
+      await cycle();
+      expect(server.routes.keys, ['new']);
+      server.routes.clear();
+      server.routeOwner.clear();
+      await launch();
+
+      await cycle();
+
+      expect(routes.routes, isEmpty);
+      expect(server.routes, isEmpty);
+    });
+
+    test('a read that fails changes nothing', () async {
+      await seed();
+      server.failOwnedRead = true;
+      final before = held();
+      await cycle();
+      expect(held(), before);
+    });
+
+    test('a session that changes during the read changes nothing', () async {
+      await seed();
+      final before = held();
+      server.duringOwnedRead = () async => server.session = 'user-b';
+      await reconcileServerRoutes(server, routes);
+      server.session = _me;
+      expect(held(), before);
+    });
+
+    test('a route saved or edited during the read is left alone', () async {
+      await routes.saveBatch([_pulled('edited')]);
+      server.duringOwnedRead = () async {
+        await routes.saveBatch([_pulled('arrived')]);
+        await routes.editRoute('edited', isStarred: true, pushed: false);
+      };
+      await reconcileServerRoutes(server, routes);
+      expect(held(), {'edited', 'arrived'});
+    });
+
+    test("another account's routes are not judged by this account's list",
+        () async {
+      await routes.saveBatch([_pulled('theirs')]);
+      server.session = 'user-b';
+      await reconcileServerRoutes(server, routes);
+      server.session = null;
+      await reconcileServerRoutes(server, routes);
+      server.session = _me;
+      expect(held(), {'theirs'});
     });
   });
 
