@@ -1,10 +1,19 @@
 import 'dart:async';
 import 'dart:io';
-import 'dart:ui' show ImmutableBuffer;
+import 'dart:math' show max;
+import 'dart:ui'
+    show
+        Canvas,
+        FilterQuality,
+        Image,
+        Offset,
+        Paint,
+        PictureRecorder,
+        instantiateImageCodec;
 
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart';
+import 'package:flutter/widgets.dart' hide Image;
 import 'package:flutter_map/flutter_map.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -34,6 +43,9 @@ class OfflinePackProgress {
 
   static const absent = OfflinePackProgress(status: OfflinePackStatus.absent);
 }
+
+File _tileFileIn(Directory packDir, TileCoord t) =>
+    File('${packDir.path}/${t.z}/${t.x}/${t.y}.png');
 
 /// Signature of the per-tile fetcher. Returns the raw tile bytes, or null when
 /// the fetch failed (a 404, a network drop). Injected so tests can drive the
@@ -151,8 +163,7 @@ class OfflineTilePackStore extends ChangeNotifier {
 
   /// File path a tile is stored at inside a pack. Public so the live-map
   /// read-through can check the same location.
-  File tileFile(Directory packDir, TileCoord t) =>
-      File('${packDir.path}/${t.z}/${t.x}/${t.y}.png');
+  File tileFile(Directory packDir, TileCoord t) => _tileFileIn(packDir, t);
 
   /// Look up an on-disk tile for a followed route's pack, or null when the
   /// pack or tile is absent. The read-through entry point for the live map.
@@ -323,16 +334,21 @@ class OfflineTilePackStore extends ChangeNotifier {
 }
 
 /// Read-through tile provider for a followed route: serves a tile from the
-/// route's offline pack on disk when present, else delegates to [fallback]
-/// (the shared network/LRU `TileCache.tileProvider`). A pinned pack thus
-/// renders the map with zero connectivity, while an absent tile or an
-/// un-pinned route falls through to the online path.
+/// route's offline pack on disk when present, else from [fallback] (the shared
+/// network/LRU `TileCache.tileProvider`), else enlarged from the nearest
+/// shallower tile the pack holds. A pack stops at [kDefaultMaxZoom] while the
+/// recorder follows at zoom 19, so without that last step a runner with no
+/// signal has a blank map over a complete pack.
+///
+/// The enlarged tile never waits for the network to give up: it is drawn as
+/// soon as [fallback] fails, or after [_kFallbackHeadStart] if it is slow, and
+/// the real tile replaces it when one arrives.
 ///
 /// The pack is never the reason a tile is missing: an absent file, a stat or
-/// read that throws, and a truncated or corrupt file all resolve the
-/// [fallback]'s image instead, each logged. The lookup runs inside the image
-/// load rather than in [getImageWithCancelLoadingSupport] so building the
-/// map never does synchronous disk I/O.
+/// read that throws, and a truncated or corrupt file all move on to the next
+/// source, each logged. The lookup runs inside the image load rather than in
+/// [getImageWithCancelLoadingSupport] so building the map never does
+/// synchronous disk I/O.
 class OfflinePackTileProvider extends TileProvider {
   OfflinePackTileProvider({
     required this.packDir,
@@ -357,8 +373,9 @@ class OfflinePackTileProvider extends TileProvider {
     Future<void> cancelLoading,
   ) =>
       _PackTileImage(
-        file: File('${packDir.path}/${coordinates.z}/${coordinates.x}/'
-            '${coordinates.y}.png'),
+        packDir: packDir,
+        tile: TileCoord(coordinates.z, coordinates.x, coordinates.y),
+        cancelLoading: cancelLoading,
         fallback: () => fallback.supportsCancelLoading
             ? fallback.getImageWithCancelLoadingSupport(
                 coordinates, options, cancelLoading)
@@ -366,13 +383,27 @@ class OfflinePackTileProvider extends TileProvider {
       );
 }
 
-/// One tile: the pack file if it decodes, else the fallback provider's image.
-/// The fallback is built lazily so a pack hit never opens a network request.
-class _PackTileImage extends ImageProvider<_PackTileImage> {
-  _PackTileImage({required this.file, required this.fallback});
+/// How long the network or the general tile cache gets to answer before an
+/// enlarged pack tile is drawn in the meantime. Long enough that a cached tile
+/// or a good connection never shows a soft tile first.
+const _kFallbackHeadStart = Duration(milliseconds: 150);
 
-  final File file;
+/// The fallback provider's image is built lazily so a pack hit never opens a
+/// network request.
+class _PackTileImage extends ImageProvider<_PackTileImage> {
+  _PackTileImage({
+    required this.packDir,
+    required this.tile,
+    required this.cancelLoading,
+    required this.fallback,
+  });
+
+  final Directory packDir;
+  final TileCoord tile;
+  final Future<void> cancelLoading;
   final ImageProvider Function() fallback;
+
+  File get file => _tileFileIn(packDir, tile);
 
   @override
   Future<_PackTileImage> obtainKey(ImageConfiguration configuration) =>
@@ -383,35 +414,79 @@ class _PackTileImage extends ImageProvider<_PackTileImage> {
     _PackTileImage key,
     ImageDecoderCallback decode,
   ) =>
-      OneFrameImageStreamCompleter(
-        _load(decode),
-        informationCollector: () =>
-            [DiagnosticsProperty('Pack tile', file.path)],
-      );
+      _PackTileCompleter(this);
+}
 
-  Future<ImageInfo> _load(ImageDecoderCallback decode) async {
-    try {
-      if (await file.exists()) {
-        final bytes = await file.readAsBytes();
-        final codec =
-            await decode(await ImmutableBuffer.fromUint8List(bytes));
-        try {
-          final frame = await codec.getNextFrame();
-          return ImageInfo(image: frame.image, debugLabel: file.path);
-        } finally {
-          codec.dispose();
-        }
-      }
-    } catch (e) {
-      debugPrint('OfflinePackTileProvider: pack tile ${file.path} unreadable, '
-          'falling back to the network/LRU cache: $e');
-    }
-    return _firstImage(fallback());
+class _PackTileCompleter extends ImageStreamCompleter {
+  _PackTileCompleter(this._source) {
+    unawaited(_source.cancelLoading.then((_) => _cancelled = true));
+    unawaited(_load());
   }
 
-  static Future<ImageInfo> _firstImage(ImageProvider provider) {
+  final _PackTileImage _source;
+  bool _cancelled = false;
+  bool _closed = false;
+
+  @override
+  void onDisposed() {
+    _closed = true;
+    super.onDisposed();
+  }
+
+  void _show(ImageInfo info) => _closed ? info.dispose() : setImage(info);
+
+  Future<void> _load() async {
+    final stored = await _decodeTile(_source.file);
+    if (stored != null) {
+      return _show(ImageInfo(image: stored, debugLabel: _source.file.path));
+    }
+
+    ImageInfo? fetched;
+    Object? failure;
+    StackTrace? failureStack;
+    final settled = _firstImage(_source.fallback).then(
+      (info) {
+        fetched = info;
+      },
+      onError: (Object e, StackTrace st) {
+        failure = e;
+        failureStack = st;
+      },
+    );
+    await settled.timeout(_kFallbackHeadStart, onTimeout: () {});
+
+    var enlarged = false;
+    if (fetched == null && !_cancelled) {
+      final image = await _ParentTiles.enlarge(_source.packDir, _source.tile);
+      if (image != null && fetched == null) {
+        enlarged = true;
+        _show(ImageInfo(image: image, debugLabel: _source.file.path));
+      } else {
+        image?.dispose();
+      }
+    }
+
+    await settled;
+    final info = fetched;
+    if (info != null) {
+      _show(info);
+    } else if (!enlarged && !_closed) {
+      reportError(
+        context: ErrorDescription('resolving a map tile'),
+        exception: failure!,
+        stack: failureStack,
+        informationCollector: () =>
+            [DiagnosticsProperty('Pack tile', _source.file.path)],
+        silent: true,
+      );
+    }
+  }
+
+  static Future<ImageInfo> _firstImage(
+    ImageProvider Function() provider,
+  ) async {
     final completer = Completer<ImageInfo>();
-    final stream = provider.resolve(ImageConfiguration.empty);
+    final stream = provider().resolve(ImageConfiguration.empty);
     late final ImageStreamListener listener;
     listener = ImageStreamListener(
       (info, _) {
@@ -431,6 +506,108 @@ class _PackTileImage extends ImageProvider<_PackTileImage> {
     );
     stream.addListener(listener);
     return completer.future;
+  }
+}
+
+/// A stored tile's image, or null when the file is absent or does not decode.
+Future<Image?> _decodeTile(File file) async {
+  try {
+    if (!await file.exists()) return null;
+    final codec = await instantiateImageCodec(await file.readAsBytes());
+    try {
+      return (await codec.getNextFrame()).image;
+    } finally {
+      codec.dispose();
+    }
+  } catch (e) {
+    debugPrint('OfflinePackTileProvider: pack tile ${file.path} unreadable: '
+        '$e');
+    return null;
+  }
+}
+
+/// Cuts a missing tile out of the nearest shallower tile its pack holds.
+///
+/// One zoom 16 tile covers 64 tiles at zoom 19, and a screen asks for about 20
+/// at once, so the decoded parents are kept: enough for the few a screen sits
+/// on, at about 4 MB each.
+abstract final class _ParentTiles {
+  static const _kept = 6;
+
+  /// Past this a tile is a few source pixels of flat colour.
+  static const _maxLevelsUp = 7;
+  static const _minTilePx = 256;
+
+  static final _parents = <String, _ParentTile>{};
+
+  static Future<Image?> enlarge(Directory packDir, TileCoord tile) async {
+    try {
+      if (!await packDir.exists()) return null;
+      for (var up = 1; up <= _maxLevelsUp && up <= tile.z; up++) {
+        final file = _tileFileIn(
+            packDir, TileCoord(tile.z - up, tile.x >> up, tile.y >> up));
+        if (!await file.exists()) continue;
+        final parent = _hold(file);
+        try {
+          final image = await parent.image;
+          if (image != null) return await _cut(image, tile, up);
+        } finally {
+          parent.users--;
+          parent.disposeIfUnused();
+        }
+      }
+    } catch (e) {
+      debugPrint('OfflinePackTileProvider: could not enlarge a pack tile for '
+          '${tile.z}/${tile.x}/${tile.y}: $e');
+    }
+    return null;
+  }
+
+  static _ParentTile _hold(File file) {
+    final parent = _parents.remove(file.path) ?? _ParentTile(_decodeTile(file));
+    _parents[file.path] = parent;
+    parent.users++;
+    if (_parents.length > _kept) {
+      _parents.remove(_parents.keys.first)!
+        ..evicted = true
+        ..disposeIfUnused();
+    }
+    return parent;
+  }
+
+  static Future<Image> _cut(Image parent, TileCoord tile, int up) async {
+    final across = 1 << up;
+    final size = max(_minTilePx, parent.width ~/ across);
+    final recorder = PictureRecorder();
+    // The whole parent is drawn and clipped by the target, not a source rect
+    // copied out, so the filter blends across the cut edges and neighbouring
+    // tiles meet without a seam.
+    Canvas(recorder)
+      ..scale(size * across / parent.width, size * across / parent.height)
+      ..translate(
+        -(tile.x % across) * parent.width / across,
+        -(tile.y % across) * parent.height / across,
+      )
+      ..drawImage(
+          parent, Offset.zero, Paint()..filterQuality = FilterQuality.high);
+    final picture = recorder.endRecording();
+    try {
+      return await picture.toImage(size, size);
+    } finally {
+      picture.dispose();
+    }
+  }
+}
+
+class _ParentTile {
+  _ParentTile(this.image);
+
+  final Future<Image?> image;
+  int users = 0;
+  bool evicted = false;
+
+  void disposeIfUnused() {
+    if (evicted && users == 0) image.then((i) => i?.dispose());
   }
 }
 
