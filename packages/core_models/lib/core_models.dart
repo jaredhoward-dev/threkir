@@ -38,6 +38,7 @@ export 'src/park_collections.dart';
 export 'src/park_course_attempt.dart';
 export 'src/profile_query.dart';
 export 'src/route.dart';
+export 'src/route_follow.dart';
 export 'src/route_match_candidate.dart';
 export 'src/run.dart';
 export 'src/run_duration.dart';

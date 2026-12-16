@@ -124,6 +124,7 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   // a public route carrying cutoff markers; the card stays hidden otherwise.
   List<RoadbookLeg> _cutoffLegs = const [];
   List<Waypoint> _routeWaypoints = const [];
+  RouteLine? _routeLine;
 
   // The runner's latest position + a sliding buffer of the most recent
   // distance/elapsed samples. The pace used for the projection is the average
@@ -335,6 +336,7 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
       if (!legs.any((l) => l.cutoff != null)) return;
       _cutoffLegs = legs;
       _routeWaypoints = waypoints;
+      _routeLine = RouteLine.of(waypoints);
     } catch (e) {
       // Fail closed: keep the card hidden on any route/marker fetch error.
       debugPrint('spectator cutoff-leg load failed: $e');
@@ -479,15 +481,16 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
     return dElapsed / (dDist / 1000);
   }
 
-  /// Where the runner is along the linked route. The runner's own recorded
-  /// distance stands in for the matcher's "travelled since the start": without
-  /// it a loop runner at the start reads as finished and an out-and-back runner
-  /// on the way home reads as outbound.
+  /// Where the runner is along the linked route. A viewer joins at any point of
+  /// the run and has no track to follow, so the runner's own recorded distance
+  /// says which lap or leg they are on: without it a loop runner at the start
+  /// reads as finished and an out-and-back runner on the way home reads as
+  /// outbound.
   double? get _alongRouteM {
+    final line = _routeLine;
     final pos = _latestPos;
-    if (pos == null) return null;
-    return progressAlongRoute(pos, _routeWaypoints, 0, travelledM: _distanceM)
-        ?.alongM;
+    if (line == null || pos == null) return null;
+    return positionAtDistance(line, pos, _distanceM);
   }
 
   /// The next-cutoff projection for the current position, or null when there's
@@ -528,12 +531,10 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   /// route with >=2 waypoints / no position yet. Backs the live progress
   /// bar (mirror of the web spectator's `courseProgressPct`).
   double? get _courseProgressPct {
-    if (_routeWaypoints.length < 2 || _latestPos == null) return null;
+    final line = _routeLine;
     final along = _alongRouteM;
-    if (along == null) return null;
-    final total = polylineLengthMetres(_routeWaypoints);
-    if (total <= 0) return null;
-    return (along / total).clamp(0.0, 1.0);
+    if (line == null || along == null) return null;
+    return (along / line.totalM).clamp(0.0, 1.0);
   }
 
   /// While live, re-check the run's concluded_at marker. The recorder now

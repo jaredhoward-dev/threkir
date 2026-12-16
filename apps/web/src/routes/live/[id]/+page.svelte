@@ -24,11 +24,8 @@
 	import { parseSafetyLinkToken, SAFETY_LINK_POLL_MS } from '#lib/safety/safety_live_link.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { buildRoadbook, type RoadbookLeg } from '#lib/routes/roadbook.ts';
-	import {
-		polylineLengthMetres,
-		progressAlongRoute,
-		type RouteWaypoint,
-	} from '#lib/routes/route_geometry.ts';
+	import { RouteLine, positionAtDistance } from '#lib/routes/route_follow.ts';
+	import type { RouteWaypoint } from '#lib/routes/route_geometry.ts';
 	import { nextCutoffEta } from '#lib/runs/live_cutoff_eta.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { dbError } from '#lib/core/supabase_error.ts';
@@ -180,22 +177,22 @@
 		return dElapsed / (dDist / 1000);
 	});
 
-	// The runner's own recorded distance stands in for the matcher's
-	// "travelled since the start": without it a loop runner at the start reads
-	// as finished and an out-and-back runner on the way home reads as outbound.
+	// A viewer joins at any point of the run and has no track to follow, so the
+	// runner's own recorded distance says which lap or leg they are on: without
+	// it a loop runner at the start reads as finished and an out-and-back runner
+	// on the way home reads as outbound.
+	const routeLine = $derived(RouteLine.of(routeWaypoints));
 	const distAlongRouteM = $derived.by((): number | null => {
-		if (!latestPosition || routeWaypoints.length < 2) return null;
-		return progressAlongRoute(latestPosition, routeWaypoints, 0, distance)?.alongM ?? null;
+		if (!latestPosition || !routeLine) return null;
+		return positionAtDistance(routeLine, latestPosition, distance);
 	});
 
 	// Course progress (0..100) — how far along a linked route the runner is.
 	// Only meaningful when the run follows a public route we could load
 	// waypoints for; otherwise null and the bar hides.
 	const courseProgressPct = $derived.by((): number | null => {
-		if (distAlongRouteM == null || routeWaypoints.length < 2) return null;
-		const total = polylineLengthMetres(routeWaypoints);
-		if (!(total > 0)) return null;
-		return Math.max(0, Math.min(100, (distAlongRouteM / total) * 100));
+		if (distAlongRouteM == null || !routeLine) return null;
+		return Math.max(0, Math.min(100, (distAlongRouteM / routeLine.totalM) * 100));
 	});
 
 	// The strip renders two different quantities that used to share one label.

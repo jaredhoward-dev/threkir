@@ -1,0 +1,405 @@
+/**
+ * Builds `fixtures/route_follow_cases.json`: made-up routes, the runs that
+ * follow them, and what `RouteFollower` answers on every fix. The phone
+ * recorder, Wear OS and Apple Watch suites replay the same file, so a change to
+ * one copy of the model fails the others until it lands there too.
+ *
+ * `checks` are written from the runner's true position, which the generator
+ * knows because it moved them; `route_follow.test.ts` holds the model to them.
+ * `answers` are the model's own output and only say that the copies agree.
+ */
+
+import { RouteFollower, RouteLine, type LinePoint, type RouteProgress } from './route_follow';
+import { generateTurnCues, type TurnDirection } from './turn_cues';
+import { TurnGuide } from './turn_guide';
+
+/** Metres east and north of the origin. */
+export type Xy = [number, number];
+
+const ORIGIN = { lat: 10, lng: 20 };
+const M_PER_DEG = (6_371_000 * Math.PI) / 180;
+
+export function toPoint([east, north]: Xy): LinePoint {
+	return {
+		lat: ORIGIN.lat + north / M_PER_DEG,
+		lng: ORIGIN.lng + east / (M_PER_DEG * Math.cos((ORIGIN.lat * Math.PI) / 180)),
+	};
+}
+
+/** What is true of the runner after `ranM` of their path. Distances within `tolM`. */
+export interface Check {
+	ranM: number;
+	joined?: boolean;
+	alongM?: number;
+	remainingM?: number;
+	direction?: RouteProgress['direction'];
+	lap?: number;
+	complete?: boolean;
+	held?: boolean;
+	tolM?: number;
+}
+
+export interface FollowCase {
+	key: string;
+	about: string;
+	line: Xy[];
+	fixes: Xy[];
+	checks: (Check & { fix: number })[];
+	/** Per fix: [joined, along, remaining, off route, direction, lap, complete, held]. */
+	answers: Answer[];
+	/** The turns of the line, [position, direction], in the order it was drawn. */
+	turns: [number, TurnDirection][];
+	/** [fix, direction, then, returning, distance] wherever the next turn changes; a null direction is none. */
+	next: NextTurn[];
+}
+
+export type NextTurn = [number, TurnDirection | null, TurnDirection | null, 0 | 1, number | null];
+
+export type Answer = [0 | 1, number | null, number | null, number, 'f' | 'r' | '?', number, 0 | 1, 0 | 1];
+
+/** A repeatable spread of noise, so the file does not change between runs. */
+function noise(seed: number): () => number {
+	let s = seed;
+	const uniform = () => {
+		s = (Math.imul(s, 1_103_515_245) + 12_345) & 0x7fffffff;
+		return (s + 1) / 0x80000001;
+	};
+	return () => Math.sqrt(-2 * Math.log(uniform())) * Math.cos(2 * Math.PI * uniform());
+}
+
+const round1 = (v: number) => Math.round(v * 10) / 10 + 0;
+
+interface Walk {
+	fixes: Xy[];
+	ran: number[];
+}
+
+/** One fix every `stepM` along `path`, with `jitterM` of noise and none between the `gaps`. */
+export function walk(
+	path: Xy[],
+	opts: { stepM?: number; jitterM?: number; gaps?: [number, number][]; seed?: number } = {},
+): Walk {
+	const { stepM = 10, jitterM = 0, gaps = [], seed = 7 } = opts;
+	const next = noise(seed);
+	const fixes: Xy[] = [];
+	const ran: number[] = [];
+	let total = 0;
+	let due = 0;
+	for (let i = 1; i < path.length; i++) {
+		const [ax, ay] = path[i - 1];
+		const [bx, by] = path[i];
+		const len = Math.hypot(bx - ax, by - ay);
+		while (due <= total + len + 1e-9) {
+			const t = len > 0 ? (due - total) / len : 0;
+			if (!gaps.some(([from, to]) => due > from && due < to)) {
+				fixes.push([
+					round1(ax + (bx - ax) * t + jitterM * next()),
+					round1(ay + (by - ay) * t + jitterM * next()),
+				]);
+				ran.push(due);
+			}
+			due += stepM;
+		}
+		total += len;
+	}
+	return { fixes, ran };
+}
+
+export const reversed = (line: Xy[]): Xy[] => [...line].reverse();
+
+/** A line re-sampled every `stepM` with `jitterM` of noise: a recorded run saved as a route. */
+export function recorded(line: Xy[], stepM: number, jitterM: number, seed: number): Xy[] {
+	return walk(line, { stepM, jitterM, seed }).fixes;
+}
+
+/** 5 km square, anticlockwise: east, north, west, south back to the start. */
+export const SQUARE: Xy[] = [[0, 0], [1250, 0], [1250, 1250], [0, 1250], [0, 0]];
+/** 2.5 km out and the same way back. */
+const OUT_AND_BACK: Xy[] = [[0, 0], [2500, 0], [0, 0]];
+const POINT_TO_POINT: Xy[] = [[0, 0], [1000, 0], [1000, 1000], [2000, 1000]];
+/** A 3 km loop with a 1 km spur run out and back from its far side. */
+export const SPUR: Xy[] = [[0, 0], [1000, 0], [1000, 500], [2000, 500], [1000, 500], [0, 500], [0, 0]];
+/** Left, left, right, 17 m and 14 m apart, then a doubled-back kilometre each way and home. */
+export const TIGHT_TURNS: Xy[] = [
+	[0, 0], [900, 0], [900, 17], [886, 17], [886, 1000], [1886, 1000], [886, 1000], [0, 1000], [0, 0],
+];
+
+interface Spec {
+	key: string;
+	about: string;
+	line: Xy[];
+	run: Walk;
+	checks: Check[];
+}
+
+function specs(): Spec[] {
+	const join = (...parts: Xy[][]): Xy[] => parts.flat();
+	return [
+		{
+			key: 'loop',
+			about: 'a closed loop from its start',
+			line: SQUARE,
+			run: walk(SQUARE),
+			checks: [
+				{ ranM: 0, joined: true, alongM: 0, remainingM: 5000, direction: 'unknown', lap: 1 },
+				{ ranM: 100, alongM: 100, remainingM: 4900, direction: 'forward' },
+				{ ranM: 2500, alongM: 2500, remainingM: 2500, complete: false },
+				{ ranM: 4950, alongM: 4950, remainingM: 50, complete: false },
+				{ ranM: 5000, remainingM: 0, complete: true, held: false },
+			],
+		},
+		{
+			key: 'two_laps',
+			about: 'the same loop twice round',
+			line: SQUARE,
+			run: walk(join(SQUARE, SQUARE.slice(1))),
+			checks: [
+				{ ranM: 4000, alongM: 4000, remainingM: 1000, lap: 1 },
+				{ ranM: 5050, lap: 1, complete: true, remainingM: 0 },
+				{ ranM: 5200, lap: 2, complete: false, alongM: 200, remainingM: 4800 },
+				{ ranM: 7500, lap: 2, alongM: 2500, remainingM: 2500 },
+				{ ranM: 10000, lap: 2, complete: true },
+			],
+		},
+		{
+			key: 'start_away',
+			about: 'starts 70 m from the first leg and 10 m from the last',
+			line: SQUARE,
+			run: walk([[-10, 70], [-10, 0], [1250, 0], [1250, 1250], [0, 1250], [0, 0]]),
+			checks: [
+				{ ranM: 0, joined: true, alongM: 0, remainingM: 5070 },
+				{ ranM: 280, alongM: 200, remainingM: 4800, direction: 'forward', lap: 1 },
+				{ ranM: 1280, alongM: 1200, remainingM: 3800 },
+				{ ranM: 5080, complete: true },
+			],
+		},
+		{
+			key: 'start_off_route',
+			about: 'walks 300 m to the start, crossing the middle of the route square on',
+			line: [[0, 0], [1000, 0], [1000, 600], [-100, 600], [-100, 200], [-900, 200]],
+			run: walk([[500, 900], [500, 100], [0, 0], [1000, 0], [1000, 300]]),
+			checks: [
+				{ ranM: 0, joined: false },
+				{ ranM: 300, joined: false },
+				{ ranM: 600, joined: false },
+				{ ranM: 1400, joined: true, alongM: 90, remainingM: 3810, direction: 'forward', tolM: 15 },
+			],
+		},
+		{
+			key: 'start_mid_route',
+			about: 'joins the loop 2 km round and carries on past its start',
+			line: SQUARE,
+			run: walk([[1250, 750], [1250, 1250], [0, 1250], [0, 0], [1250, 0], [1250, 750]]),
+			checks: [
+				{ ranM: 0, joined: true, alongM: 2000, remainingM: 3000 },
+				{ ranM: 1000, alongM: 3000, remainingM: 2000, direction: 'forward' },
+				{ ranM: 3000, complete: true },
+				{ ranM: 3500, alongM: 500, remainingM: 4500, lap: 2 },
+			],
+		},
+		{
+			key: 'loop_reversed',
+			about: 'the loop run the other way round',
+			line: SQUARE,
+			run: walk(reversed(SQUARE)),
+			checks: [
+				{ ranM: 100, alongM: 4900, remainingM: 4900, direction: 'reverse' },
+				{ ranM: 1300, alongM: 3700, remainingM: 3700, direction: 'reverse' },
+				{ ranM: 4900, alongM: 100, remainingM: 100, complete: false },
+				{ ranM: 5000, complete: true, remainingM: 0 },
+			],
+		},
+		{
+			key: 'out_and_back',
+			about: 'out, round the far end, and home',
+			line: OUT_AND_BACK,
+			run: walk(OUT_AND_BACK),
+			checks: [
+				{ ranM: 1000, alongM: 1000, remainingM: 4000, direction: 'forward' },
+				{ ranM: 2600, alongM: 2600, remainingM: 2400, direction: 'forward' },
+				{ ranM: 4000, alongM: 4000, remainingM: 1000 },
+				{ ranM: 5000, complete: true },
+			],
+		},
+		{
+			key: 'turned_early',
+			about: 'an out-and-back turned round 700 m short',
+			line: OUT_AND_BACK,
+			run: walk([[0, 0], [1800, 0], [0, 0]]),
+			checks: [
+				{ ranM: 1700, alongM: 1700, remainingM: 3300 },
+				{ ranM: 1900, alongM: 3300, remainingM: 1700, direction: 'forward' },
+				{ ranM: 3000, alongM: 4400, remainingM: 600 },
+				{ ranM: 3600, complete: true },
+			],
+		},
+		{
+			key: 'spur_reversed',
+			about: 'a loop with a doubled-back spur, run the other way round',
+			line: SPUR,
+			run: walk(reversed(SPUR)),
+			checks: [
+				{ ranM: 100, alongM: 4900, remainingM: 4900, direction: 'reverse' },
+				{ ranM: 2000, alongM: 3000, remainingM: 3000, direction: 'reverse' },
+				{ ranM: 3000, alongM: 2000, remainingM: 2000, direction: 'reverse' },
+				{ ranM: 4500, alongM: 500, remainingM: 500, direction: 'reverse' },
+				{ ranM: 5000, complete: true },
+			],
+		},
+		{
+			key: 'turned_back',
+			about: 'turns round 1.5 km into the loop and goes home the way they came',
+			line: SQUARE,
+			run: walk([[0, 0], [1250, 0], [1250, 250], [1250, 0], [0, 0]]),
+			checks: [
+				{ ranM: 1400, alongM: 1400, remainingM: 3600, direction: 'forward' },
+				{ ranM: 1600, alongM: 1400, remainingM: 1400, direction: 'reverse' },
+				{ ranM: 2800, alongM: 200, remainingM: 200, direction: 'reverse' },
+				{ ranM: 3000, complete: false },
+			],
+		},
+		{
+			key: 'missed_turn',
+			about: 'runs 200 m past a turn, comes back and takes it',
+			line: POINT_TO_POINT,
+			run: walk([[0, 0], [1200, 0], [1000, 0], [1000, 1000], [2000, 1000]]),
+			checks: [
+				{ ranM: 900, alongM: 900, remainingM: 2100 },
+				{ ranM: 1150, alongM: 1000, remainingM: 2000, held: true },
+				{ ranM: 1300, alongM: 1000, remainingM: 2000, held: true },
+				{ ranM: 1500, alongM: 1100, remainingM: 1900, held: false, direction: 'forward' },
+				{ ranM: 3400, complete: true },
+			],
+		},
+		{
+			key: 'rejoin_ahead',
+			about: 'cuts a corner of the loop and rejoins further on',
+			line: SQUARE,
+			run: walk([[0, 0], [800, 0], [800, 600], [1250, 600], [1250, 1250], [0, 1250]]),
+			checks: [
+				{ ranM: 1200, alongM: 800, remainingM: 4200, held: true, tolM: 40 },
+				{ ranM: 1920, alongM: 1920, remainingM: 3080, held: false, direction: 'forward' },
+			],
+		},
+		{
+			key: 'rejoin_behind',
+			about: 'leaves the loop and comes back to a stretch already run',
+			line: SQUARE,
+			run: walk([[0, 0], [1100, 0], [1100, -300], [500, -300], [500, 0], [1250, 0], [1250, 500]]),
+			checks: [
+				{ ranM: 1800, alongM: 1100, held: true, tolM: 40 },
+				{ ranM: 2400, alongM: 600, remainingM: 4400, held: false, direction: 'forward' },
+				{ ranM: 3300, alongM: 1500, remainingM: 3500 },
+			],
+		},
+		{
+			key: 'close_turns',
+			about: 'left, left, right 17 m and 14 m apart, then a doubled-back kilometre',
+			line: TIGHT_TURNS,
+			run: walk(TIGHT_TURNS, { stepM: 5, jitterM: 2 }),
+			checks: [
+				{ ranM: 860, alongM: 860, remainingM: 4940 },
+				{ ranM: 950, alongM: 950, remainingM: 4850, direction: 'forward' },
+				{ ranM: 2800, alongM: 2800, remainingM: 3000, direction: 'forward' },
+				{ ranM: 5000, alongM: 5000, remainingM: 800 },
+			],
+		},
+		{
+			key: 'noisy_line',
+			about: 'a route that is itself a recording, 4 m apart with 2 m of noise, run with 4 m of noise',
+			line: recorded([[0, 0], [800, 0], [800, 400]], 4, 2, 11),
+			run: walk([[0, 0], [800, 0], [800, 400]], { jitterM: 4 }),
+			checks: [
+				{ ranM: 100, joined: true, direction: 'forward', held: false },
+				{ ranM: 1200, complete: true },
+			],
+		},
+		{
+			key: 'gap_in_fixes',
+			about: 'no fixes for 600 m round the far end of an out-and-back, then for 400 m of the way home',
+			line: OUT_AND_BACK,
+			run: walk(OUT_AND_BACK, { gaps: [[2300, 2900], [3500, 3900]] }),
+			checks: [
+				{ ranM: 2300, alongM: 2300, remainingM: 2700 },
+				{ ranM: 3000, alongM: 3000, remainingM: 2000, direction: 'forward' },
+				{ ranM: 3950, alongM: 3950, remainingM: 1050 },
+				{ ranM: 5000, complete: true },
+			],
+		},
+	];
+}
+
+function answerOf(p: RouteProgress): Answer {
+	const metres = (v: number | null) => (v === null ? null : round1(v));
+	const bit = (v: boolean) => (v ? 1 : 0);
+	return [
+		bit(p.joined),
+		metres(p.alongM),
+		metres(p.remainingM),
+		round1(p.offRouteM),
+		p.direction === 'forward' ? 'f' : p.direction === 'reverse' ? 'r' : '?',
+		p.lap,
+		bit(p.complete),
+		bit(p.held),
+	];
+}
+
+export function buildCases(): FollowCase[] {
+	return specs().map(({ key, about, line, run, checks }) => {
+		const points = line.map(toPoint);
+		const route = RouteLine.of(points)!;
+		const follower = new RouteFollower(route);
+		const turns = generateTurnCues(points);
+		const guide = new TurnGuide(route, turns);
+		const answers: Answer[] = [];
+		const next: NextTurn[] = [];
+		let last = '';
+		run.fixes.forEach((f, i) => {
+			const at = toPoint(f);
+			const progress = follower.update(at)!;
+			answers.push(answerOf(progress));
+			const turn = guide.update(progress, at);
+			const now = JSON.stringify(turn && [turn.positionM, turn.direction, turn.then, turn.returning]);
+			if (now === last) return;
+			last = now;
+			next.push(
+				turn === null
+					? [i, null, null, 0, null]
+					: [i, turn.direction, turn.then, turn.returning ? 1 : 0, round1(turn.distanceM)],
+			);
+		});
+		return {
+			key,
+			about,
+			line,
+			fixes: run.fixes,
+			checks: checks.map((c) => {
+				const fix = run.ran.findIndex((r) => r >= c.ranM - 1e-6);
+				if (fix < 0) throw new Error(`${key}: no fix at ${c.ranM} m`);
+				return { fix, ...c };
+			}),
+			answers,
+			turns: turns.map((t) => [round1(t.positionM), t.direction]),
+			next,
+		};
+	});
+}
+
+/** The committed file, byte for byte: one row per line, so a diff reads. */
+export function fixtureText(): string {
+	const rows = (v: unknown[]) => `[\n${v.map((r) => `\t\t\t${JSON.stringify(r)}`).join(',\n')}\n\t\t]`;
+	const chunk = <T>(v: T[], n: number): T[][] =>
+		Array.from({ length: Math.ceil(v.length / n) }, (_, i) => v.slice(i * n, (i + 1) * n));
+	const dense = (v: unknown[]) =>
+		`[\n${chunk(v, 12)
+			.map((c) => `\t\t\t${c.map((r) => JSON.stringify(r)).join(', ')}`)
+			.join(',\n')}\n\t\t]`;
+	const cases = buildCases().map(
+		(c) =>
+			`\t{\n\t\t"key": ${JSON.stringify(c.key)},\n\t\t"about": ${JSON.stringify(c.about)},\n` +
+			`\t\t"line": ${dense(c.line)},\n\t\t"fixes": ${dense(c.fixes)},\n` +
+			`\t\t"checks": ${rows(c.checks)},\n\t\t"answers": ${dense(c.answers)},\n` +
+			`\t\t"turns": ${dense(c.turns)},\n\t\t"next": ${dense(c.next)}\n\t}`,
+	);
+	return `{\n"origin": ${JSON.stringify(ORIGIN)},\n"cases": [\n${cases.join(',\n')}\n]\n}\n`;
+}
