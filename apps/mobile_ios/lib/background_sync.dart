@@ -14,13 +14,13 @@ import 'preferences.dart';
 import 'server_route_reconcile.dart';
 import 'sync_service.dart'
     show
+        RouteLinkKeeper,
         drainPendingDeletes,
         drainPendingRouteDeletes,
         drainUnsyncedRoutes,
         filterRunsForCurrentUser,
         pushPendingRouteEdits,
-        pushPendingRunEdits,
-        watchDroppedRouteLinks;
+        pushPendingRunEdits;
 
 const backgroundSyncTaskName = 'com.threkir.backgroundSync';
 
@@ -110,7 +110,7 @@ Future<void> runBackgroundSyncCycle(
     debugPrint('Background sync route reconcile failed: $e');
   }
   // Routes before runs: a run's route link is a foreign key.
-  watchDroppedRouteLinks(store, routeStore);
+  final routeLinks = RouteLinkKeeper(store, routeStore)..listen();
   try {
     await drainUnsyncedRoutes(api, routeStore);
   } catch (e) {
@@ -157,6 +157,7 @@ Future<void> runBackgroundSyncCycle(
       debugPrint('Background sync batch failed: $e');
     }
   }
+  await routeLinks.kept;
   try {
     await pushPendingRunEdits(api, store, routeStore: routeStore);
   } catch (e) {

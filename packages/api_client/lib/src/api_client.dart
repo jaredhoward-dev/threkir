@@ -190,7 +190,7 @@ class ApiClient {
   /// Called when a run landed without its `route_id` because the server holds
   /// no such route. The mobile sync listens, so a run that followed a route
   /// still waiting to be pushed gets its link back once the route lands
-  /// (`watchDroppedRouteLinks` in `sync_service.dart`).
+  /// (`RouteLinkKeeper` in `sync_service.dart`).
   static void Function(String runId, String routeId)? onRunRouteLinkDropped;
 
   static void _notifyRunRouteLinkDropped(String runId, String routeId) {

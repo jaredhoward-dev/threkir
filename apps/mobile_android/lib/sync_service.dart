@@ -92,6 +92,9 @@ class SyncService with WidgetsBindingObserver {
   /// banner can tell an upload in flight from one that failed.
   final ValueNotifier<bool> syncing = ValueNotifier(false);
 
+  late final RouteLinkKeeper _routeLinks =
+      RouteLinkKeeper(runStore, routeStore);
+
   int _localQueue = 0;
 
   SyncService({
@@ -110,7 +113,7 @@ class SyncService with WidgetsBindingObserver {
     );
     _localQueue = _localQueueSize();
     runStore.addListener(_onRunStoreChanged);
-    watchDroppedRouteLinks(runStore, routeStore);
+    _routeLinks.listen();
     _fireSync('startup');
   }
 
@@ -160,7 +163,7 @@ class SyncService with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     runStore.removeListener(_onRunStoreChanged);
     _connectivitySub?.cancel();
-    ApiClient.onRunRouteLinkDropped = null;
+    _routeLinks.stop();
   }
 
   @override
@@ -363,6 +366,7 @@ class SyncService with WidgetsBindingObserver {
     _syncing = true;
     var anyFailure = false;
     try {
+      _routeLinks.listen();
       // Routes first: `runs.route_id` is a foreign key, so a run lands without
       // its link while the route it followed is still only on this device.
       if (store != null && unsyncedRoutes.isNotEmpty) {
@@ -412,6 +416,7 @@ class SyncService with WidgetsBindingObserver {
           anyFailure = true;
         }
       }
+      await _routeLinks.kept;
       if (runStore.pendingEditIds.isNotEmpty) {
         final ok = await pushPendingRunEdits(api, runStore,
             routeStore: store, reason: reason);
@@ -581,22 +586,48 @@ Future<bool> pushPendingRunEdit(
   }
 }
 
-/// Give a run its route link back when [ApiClient] had to land it without one
+/// Gives a run its route link back when [ApiClient] had to land it without one
 /// because the route it followed is still waiting in [routeStore]. The link is
 /// queued as an edit, which [pushPendingRunEdits] sends after the route.
-void watchDroppedRouteLinks(LocalRunStore runStore, LocalRouteStore? routeStore) {
-  Future<void> keepLink(String runId, String routeId) async {
+class RouteLinkKeeper {
+  RouteLinkKeeper(this.runStore, this.routeStore);
+
+  final LocalRunStore runStore;
+  final LocalRouteStore? routeStore;
+
+  Future<void> _kept = Future<void>.value();
+
+  /// Completes once every link dropped so far is queued. A cycle awaits it
+  /// before it ends: the WorkManager isolate is torn down the moment its
+  /// cycle returns, and a link not on disk by then is lost.
+  Future<void> get kept => _kept;
+
+  void listen() => ApiClient.onRunRouteLinkDropped = _onDropped;
+
+  void stop() {
+    if (ApiClient.onRunRouteLinkDropped == _onDropped) {
+      ApiClient.onRunRouteLinkDropped = null;
+    }
+  }
+
+  void _onDropped(String runId, String routeId) {
+    final before = _kept;
+    _kept = () async {
+      await before;
+      await _keep(runId, routeId);
+    }();
+  }
+
+  Future<void> _keep(String runId, String routeId) async {
     try {
-      if (routeStore == null) return;
-      if (!await routeStore.requeueUnlessOnServer(routeId)) return;
+      final routes = routeStore;
+      if (routes == null) return;
+      if (!await routes.requeueUnlessOnServer(routeId)) return;
       await runStore.queueRouteLink(runId);
     } catch (e) {
       debugPrint('Sync: could not queue the route link of $runId: $e');
     }
   }
-
-  ApiClient.onRunRouteLinkDropped =
-      (runId, routeId) => unawaited(keepLink(runId, routeId));
 }
 
 /// Longest one route push may take. Runs go up after the routes, so a stalled

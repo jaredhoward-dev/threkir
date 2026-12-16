@@ -183,7 +183,6 @@ void main() {
     runs = LocalRunStore()..currentUserIdProvider = () => server.session;
     await runs.init(overrideDirectory: runDir);
     sync = SyncService(apiClient: server, runStore: runs, routeStore: routes);
-    watchDroppedRouteLinks(runs, routes);
   }
 
   setUp(() async {
@@ -201,13 +200,7 @@ void main() {
     root.deleteSync(recursive: true);
   });
 
-  /// One cycle, and the link a dropped `route_id` queues behind it.
-  Future<void> cycle() async {
-    await sync.debugTrySync('manual');
-    await routes.debugWritesSettled();
-    await pumpEventQueue();
-    await runs.debugWritesSettled();
-  }
+  Future<void> cycle() => sync.debugTrySync('manual');
 
   Run stored(String id) => runs.runs.firstWhere((r) => r.id == id);
 
@@ -403,6 +396,35 @@ void main() {
       expect(server.runs['r']!.routeId, 'new');
       expect(runs.pendingEditIds, isEmpty);
       expect(sync.debugBackoffState().failures, 0);
+    });
+
+    test('has the link on disk by the time a background wake returns',
+        () async {
+      for (var i = 0; i < 5; i++) {
+        await routes.save(_route('new-$i'));
+        server.refusedRoutes.add('new-$i');
+        await runs.save(_run('r-$i', routeId: 'new-$i'));
+      }
+
+      await runBackgroundSyncCycle(server, runs, routes);
+
+      // The isolate ends here: nothing still in the air would be written.
+      final sidecar =
+          File('${runDir.path}/pending_edits.json').readAsStringSync();
+      for (var i = 0; i < 5; i++) {
+        expect(sidecar, contains('"r-$i"'));
+      }
+    });
+
+    test('keeps its link when a run lands outside a cycle', () async {
+      await routes.save(_route('new'));
+      await runs.save(_run('r', routeId: 'new'));
+      final links = RouteLinkKeeper(runs, routes)..listen();
+      await server.saveRunsBatch(runs.unsyncedRuns);
+      await links.kept;
+      expect(runs.pendingEditIds, ['r']);
+      links.stop();
+      expect(ApiClient.onRunRouteLinkDropped, isNull);
     });
 
     test('stops waiting when the route is deleted before it lands', () async {
