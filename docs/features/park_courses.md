@@ -20,6 +20,7 @@ decisions § 2383.
 | Season argument on `global_segment_leaderboard` (`p_season`) | Shipped |
 | Most-completions board (`global_segment_completions`) | Shipped |
 | `park_season` computed field (current year where the park is) | Shipped |
+| Leaderboard card near the top of the course page: the runner's place and time this year and the fastest time, leading to the boards; a runner placed past the 50 rows listed gets their own place under them (`global_segment_board_standing`, migration `20280215100000`, decisions § 3003). On the phone the boards are their own page (`ParkCourseBoardScreen`), which a month-close notice and a run's course chip open directly; on the web they stay on the course page, the card shows below 72rem only, and links that name a board end in `#leaderboard` | Built: backend, web, Android + iOS |
 | Monthly boards: `p_month` on both boards, `park_month` computed field, `month` / `month_rank` on `run_park_course_times` (issue #1343, migration `20271226001343`, decisions § 2426 / § 2511). See *Months* | Shipped: backend, and on web and mobile the This month / This year / All time control with month arrows (`?period=YYYY-MM` on web), the run-detail places and the sticker |
 | Month-close notice `park_course_month_closed` (migrations `20271226011343`..`41343`). See *Months* | Shipped: backend, worker, the web bell and inbox, the phone inbox, and the `notify_park_course_month` switch on both platforms' Notifications. Off behind `park_course_month_notices` until the owner declares it in `prod_config.json` with sign-off |
 | Official monthly passport "Run 3 Virginia park courses in {period}" (official catalogue, issue #1343) | Shipped; published by the release's official catalogue stage |
@@ -1113,15 +1114,16 @@ month is a filter on the same boards, not a stored period and not an entry.
   the boards) the run gets no course sticker (issue #1494). The issue's "2nd" ordinals were
   not taken: neither catalogue format has an ordinal selector, so the places
   read "#2" as the yearly chip always has.
-- **The period control.** Both boards on the course page have **This month /
+- **The period control.** Both boards have **This month /
   This year / All time**; This month shows the park's current month with
   arrows to step back a month at a time (to January 2000, the boards' first
   season) and forward to the park's current month, never past it. On web the
   choice is a shallow navigation to `?period=YYYY-MM` or `?period=all`; the
   year, the default, keeps the URL bare. A `?period=` the page cannot use (a
   malformed value, a month after the park's current one) opens on the year.
-  On mobile it is screen state, and `ParkCourseScreen.initialPeriod` opens a
-  month from a notice or a run's chip. The parse, the parameter, the
+  On mobile it is screen state, and `ParkCourseBoardScreen.initialPeriod` opens a
+  month from a notice or a run's chip (the web links for both end in
+  `#leaderboard`, which lands on the board on a phone, decisions § 3003). The parse, the parameter, the
   `p_season` / `p_month` pair and the step are pure helpers in the
   `park_courses` parity pair (`parseBoardPeriod`, `boardPeriodParam`,
   `boardPeriodArgs`, `stepBoardMonth`); each platform words the month
