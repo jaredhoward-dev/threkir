@@ -324,6 +324,65 @@ void main() {
     });
   });
 
+  // The same documents the web importer reads this way
+  // (apps/web/src/lib/integrations/import.ts, parseKml / parseTcx).
+  group('multi-route files read as on web', () {
+    test('a KML Placemark of several lines is one route, joined in order', () {
+      final routes = RouteParser.routesFromKml('''<?xml version="1.0"?>
+<kml><Document><name>Map</name>
+  <Placemark><name>Split loop</name><MultiGeometry>
+    <LineString><coordinates>20.0,10.0 20.001,10.0</coordinates></LineString>
+    <LineString><coordinates>20.002,10.0 20.003,10.0</coordinates></LineString>
+  </MultiGeometry></Placemark>
+  <Placemark><LineString><coordinates>21.0,11.0 21.001,11.0</coordinates>
+  </LineString></Placemark>
+  <Placemark><name>Stub</name><LineString><coordinates>22.0,12.0</coordinates>
+  </LineString></Placemark>
+</Document></kml>''');
+      expect(routes.map((r) => r.name), ['Split loop', 'Map']);
+      expect(routes.first.waypoints.map((w) => w.lng),
+          [20.0, 20.001, 20.002, 20.003]);
+    });
+
+    test('a KML with no Placemark reads its bare coordinates as one route', () {
+      final routes = RouteParser.routesFromKml(
+          '<kml><Document><LineString><coordinates>20.0,10.0 20.001,10.0'
+          '</coordinates></LineString></Document></kml>');
+      expect(routes.single.waypoints, hasLength(2));
+    });
+
+    String point(double lng) => '<Trackpoint><Position><LatitudeDegrees>10.0'
+        '</LatitudeDegrees><LongitudeDegrees>$lng</LongitudeDegrees></Position>'
+        '</Trackpoint>';
+
+    test('each TCX course and activity is its own route', () {
+      final tcx = '<TrainingCenterDatabase>'
+          '<Activities><Activity><Id>2026-01-01T00:00:00Z</Id><Lap><Track>'
+          '${point(20.0)}${point(20.001)}</Track></Lap>'
+          '<Creator><Name>Some watch</Name></Creator></Activity></Activities>'
+          '<Courses><Course><Name>North</Name><Track>'
+          '${point(21.0)}${point(21.001)}</Track></Course>'
+          '<Course><Name>Empty</Name><Track></Track></Course>'
+          '<Course><Name>South</Name><Track>'
+          '${point(22.0)}${point(22.001)}${point(22.002)}</Track></Course>'
+          '</Courses></TrainingCenterDatabase>';
+
+      final routes = RouteParser.routesFromTcx(tcx);
+
+      expect(routes.map((r) => r.name),
+          ['2026-01-01T00:00:00Z', 'North', 'South']);
+      expect(routes.map((r) => r.waypoints.length), [2, 2, 3]);
+      expect(routes.every((r) => r.distanceMetres < 1000), isTrue);
+      expect(RouteParser.fromTcx(tcx).name, '2026-01-01T00:00:00Z');
+    });
+
+    test('a TCX with no course or activity is one route', () {
+      final routes = RouteParser.routesFromTcx(
+          '<Track>${point(20.0)}${point(20.001)}</Track>');
+      expect(routes.single.waypoints, hasLength(2));
+    });
+  });
+
   group('RouteParser.fromKml', () {
     test('parses LineString coordinates with elevation', () {
       const kml = '''<?xml version="1.0"?>

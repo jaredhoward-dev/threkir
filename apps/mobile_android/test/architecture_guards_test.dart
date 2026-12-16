@@ -1940,19 +1940,22 @@ void main() {
     test('Single-file route import dispatches to compute()', () {
       // Reason: a 5MB GPX file (long ride exported as a route) parses on
       // a single XmlDocument call that takes hundreds of ms on a phone.
-      // The shared route-file import (Routes and Add run) must wrap the
-      // parse in compute() so the user-tap → save flow doesn't lock up.
-      final src = File('lib/route_file_import.dart').readAsStringSync();
+      // Both ways in (the picker and a shared file) go through one parse,
+      // which must run in compute() so the screen does not lock up.
+      final shared = File('lib/shared_file_import.dart').readAsStringSync();
       final body = _extractMethodBody(
-        src,
-        r'Future<List<cm\.Route>> pickAndImportRouteFile\([^)]*\)\s*async\s*\{',
+        shared,
+        r'Future<List<cm\.Route>> parseRouteFile\([^)]*\)\s*async\s*\{',
       );
-      expect(
-        body,
-        contains('compute('),
-        reason: 'pickAndImportRouteFile must run the parse inside compute() '
-            'so a large file does not freeze the screen that opened it.',
-      );
+      expect(body, contains('compute('),
+          reason: 'parseRouteFile must run the parse inside compute()');
+      for (final path in [
+        'lib/route_file_import.dart',
+        'lib/shared_file_import.dart',
+      ]) {
+        expect(File(path).readAsStringSync(), contains('await parseRouteFile('),
+            reason: '$path must import through the shared parse');
+      }
     });
   });
 

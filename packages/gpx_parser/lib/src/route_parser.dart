@@ -87,38 +87,38 @@ class RouteParser {
         (name == null || name.isEmpty) ? _fallbackName : name, const []);
   }
 
-  /// Every route in a KML file: one per `<LineString>`.
+  /// Every route in a KML file: one per `<Placemark>` that draws a line.
   ///
-  /// Scoped to LineStrings on purpose. Taking the first `<coordinates>`
-  /// anywhere in the document meant a `<Point>` placemark — the "start pin" a
-  /// Google My Maps export writes BEFORE the track — won the lookup, so the
-  /// whole route imported as a single point with zero distance and the real
-  /// line was dropped without a word.
+  /// Several lines inside one Placemark (a MultiGeometry) are stretches of the
+  /// same route and are joined in order, as a GPX track's `<trkseg>`s are. A
+  /// `<Point>` is skipped while there is a line: the "start pin" a Google My Maps
+  /// export writes BEFORE the track once won the lookup, so the whole route
+  /// imported as a single point with zero distance. A file with no line in any
+  /// Placemark is read as one route from its bare `<coordinates>`. Mirrors
+  /// `parseKml` in the web importer (`integrations/import.ts`).
   static List<Route> routesFromKml(String xmlString) {
     final doc = XmlDocument.parse(xmlString);
-    final docName = doc
-            .findAllElements('Document')
-            .firstOrNull
-            ?.findElements('name')
-            .firstOrNull
-            ?.innerText
-            .trim() ??
-        _fallbackName;
+    final document = doc.findAllElements('Document').firstOrNull;
+    final docName =
+        (document == null ? null : _elementName(document)) ?? _fallbackName;
 
     final routes = <Route>[];
-    for (final line in doc.findAllElements('LineString')) {
-      final coordsNode = line.findElements('coordinates').firstOrNull;
-      if (coordsNode == null) continue;
-      final points = _kmlCoords(coordsNode.innerText);
-      if (points.isEmpty) continue;
-      // The name lives on the enclosing Placemark, not the LineString.
-      final placemark = line.ancestors
-          .whereType<XmlElement>()
-          .where((e) => e.name.local == 'Placemark')
-          .firstOrNull;
-      final name =
-          (placemark == null ? null : _elementName(placemark)) ?? docName;
-      routes.add(_buildRoute(name, points));
+    for (final placemark in doc.findAllElements('Placemark')) {
+      final points = [
+        for (final line in placemark.descendantElements)
+          if (line.name.local == 'LineString' || line.name.local == 'LinearRing')
+            for (final coords in line.findAllElements('coordinates'))
+              ..._kmlCoords(coords.innerText),
+      ];
+      if (points.length < 2) continue;
+      routes.add(_buildRoute(_elementName(placemark) ?? docName, points));
+    }
+    if (routes.isEmpty) {
+      final points = [
+        for (final coords in doc.findAllElements('coordinates'))
+          ..._kmlCoords(coords.innerText),
+      ];
+      if (points.length >= 2) routes.add(_buildRoute(docName, points));
     }
     return routes;
   }
@@ -138,17 +138,39 @@ class RouteParser {
     return points;
   }
 
-  /// Parse a TCX (Training Center XML) string into a [Route]. Reads
-  /// `<Trackpoint>` elements from the first activity and uses
-  /// `<Position><LatitudeDegrees>` / `<LongitudeDegrees>` / `<AltitudeMeters>`.
+  /// Parse a TCX (Training Center XML) string into a [Route] — the FIRST
+  /// activity or course in it. Use [routesFromTcx] to get every one.
   ///
   /// TCX is the format Garmin Connect, COROS, Suunto, and many fitness
   /// devices export to. It can also include heart rate and cadence streams,
   /// which we ignore here — we only care about the lat/lng/elevation track
   /// for route purposes.
-  static Route fromTcx(String xmlString) => tcxWithDistances(xmlString).route;
+  static Route fromTcx(String xmlString) =>
+      routesFromTcx(xmlString).firstOrNull ?? tcxWithDistances(xmlString).route;
 
-  /// [fromTcx], plus the device's cumulative distance (`<DistanceMeters>` on
+  /// Every route in a TCX file: one per `<Activity>` or `<Course>`, else one
+  /// from the whole file's `<Trackpoint>`s. Joining them drew a leg between
+  /// unrelated courses. Mirrors `parseTcx` in the web importer
+  /// (`integrations/import.ts`), names included.
+  static List<Route> routesFromTcx(String xmlString) {
+    final doc = XmlDocument.parse(xmlString);
+    final courses = [
+      for (final el in doc.descendantElements)
+        if (el.name.local == 'Activity' || el.name.local == 'Course') el,
+    ];
+    final routes = <Route>[];
+    for (final scope in courses.isEmpty ? [doc.rootElement] : courses) {
+      final points = _tcxTrack(scope).points;
+      if (points.isEmpty) continue;
+      final name = const ['Notes', 'Id', 'Name']
+          .map((tag) => scope.findAllElements(tag).firstOrNull?.innerText.trim())
+          .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
+      routes.add(_buildRoute(name ?? _fallbackName, points));
+    }
+    return routes;
+  }
+
+  /// A whole TCX file as one track, plus the device's cumulative distance (`<DistanceMeters>` on
   /// each `<Trackpoint>`, metres) at each of the route's waypoints,
   /// index-aligned with `route.waypoints`. An entry is null where that point
   /// carried none or an unreadable one; the whole list is null when none
@@ -170,10 +192,19 @@ class RouteParser {
         doc.findAllElements('Notes').firstOrNull?.innerText.trim() ??
         'Imported route';
 
+    final track = _tcxTrack(doc.rootElement);
+    return (
+      route: _buildRoute(name, track.points),
+      distancesMetres:
+          track.distances.any((d) => d != null) ? track.distances : null,
+    );
+  }
+
+  static ({List<Waypoint> points, List<double?> distances}) _tcxTrack(
+      XmlElement scope) {
     final points = <Waypoint>[];
     final distances = <double?>[];
-    var anyDistance = false;
-    for (final pt in doc.findAllElements('Trackpoint')) {
+    for (final pt in scope.findAllElements('Trackpoint')) {
       final position = pt.findElements('Position').firstOrNull;
       if (position == null) continue;
 
@@ -201,14 +232,9 @@ class RouteParser {
       final distNode = pt.findElements('DistanceMeters').firstOrNull;
       final dist = _finiteOrNull(
           distNode != null ? double.tryParse(distNode.innerText.trim()) : null);
-      if (dist != null) anyDistance = true;
       distances.add(dist);
     }
-
-    return (
-      route: _buildRoute(name, points),
-      distancesMetres: anyDistance ? distances : null,
-    );
+    return (points: points, distances: distances);
   }
 
   /// Parse a GeoJSON document into a [Route] — the FIRST line in it. Use
