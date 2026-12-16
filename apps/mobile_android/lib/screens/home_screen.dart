@@ -1036,7 +1036,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// A GPX/KML handed to the app by another app (WhatsApp "Open with" /
   /// share, iOS document open) was imported into the route library; drain
-  /// the handoff, confirm it, and open the freshly-imported route. Every
+  /// the handoff, confirm it, and open the route when there was one. Every
   /// failure collapses to one generic banner (the service logged the cause).
   void _onIncomingRouteImport() {
     final result = incomingRouteImport.value;
@@ -1048,6 +1048,11 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     final route = result.route!;
+    if (result.routes.length > 1) {
+      // No one of them is the route that was shared, so none is opened.
+      showTopBanner(context, l10n.routesImportedMany(result.routes.length));
+      return;
+    }
     showTopBanner(context, l10n.routesImported(route.name));
     Navigator.of(context).push(
       MaterialPageRoute<void>(
