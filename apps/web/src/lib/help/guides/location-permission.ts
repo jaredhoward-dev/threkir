@@ -18,7 +18,7 @@ export const guide: Guide = {
 				},
 				{
 					type: 'p',
-					text: 'You are asked during setup: after the **Location access** page, tapping **Grant permission** opens your phone\'s own prompt. If you decline, the app tells you so and offers **Open settings**. If you still haven\'t allowed it when you tap **START**, your phone may ask again.',
+					text: 'You are asked during setup: tapping **Next** on the **Location access** page opens your phone\'s own prompt. If you decline, the app tells you so and offers **Open settings**. If you still haven\'t allowed it when you tap **START**, your phone may ask again.',
 				},
 			],
 		},

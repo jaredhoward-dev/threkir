@@ -3529,7 +3529,7 @@
           },
           {
             "type": "p",
-            "text": "O pedido aparece durante a configuração: depois da página **Acesso à localização**, tocar em **Conceder permissão** abre a solicitação do seu celular. Se você recusar, o app avisa e oferece **Abrir configurações**. Se você ainda não tiver permitido quando tocar em **INICIAR**, o celular pode perguntar de novo."
+            "text": "O pedido aparece durante a configuração: na página **Acesso à localização**, tocar em **Avançar** abre a solicitação do seu celular. Se você recusar, o app avisa e oferece **Abrir configurações**. Se você ainda não tiver permitido quando tocar em **INICIAR**, o celular pode perguntar de novo."
           }
         ]
       },

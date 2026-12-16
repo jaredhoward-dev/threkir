@@ -3529,7 +3529,7 @@
           },
           {
             "type": "p",
-            "text": "O pedido surge durante a configuração: depois da página **Acesso à localização**, tocar em **Conceder permissão** abre o pedido do seu telemóvel. Se recusar, a app avisa-o e propõe **Abrir definições**. Se ainda não tiver dado acesso quando tocar em **INICIAR**, o telemóvel pode voltar a perguntar."
+            "text": "O pedido surge durante a configuração: na página **Acesso à localização**, tocar em **Avançar** abre o pedido do seu telemóvel. Se recusar, a app avisa-o e propõe **Abrir definições**. Se ainda não tiver dado acesso quando tocar em **INICIAR**, o telemóvel pode voltar a perguntar."
           }
         ]
       },

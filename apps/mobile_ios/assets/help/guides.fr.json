@@ -3529,7 +3529,7 @@
           },
           {
             "type": "p",
-            "text": "La demande arrive pendant la configuration : après la page **Accès à la localisation**, toucher **Accorder l'autorisation** ouvre la demande de votre téléphone. Si vous refusez, l'app vous le signale et propose **Ouvrir les réglages**. Si vous n'avez toujours pas autorisé l'accès quand vous touchez **DÉMARRER**, votre téléphone peut vous le redemander."
+            "text": "La demande arrive pendant la configuration : sur la page **Accès à la localisation**, toucher **Suivant** ouvre la demande de votre téléphone. Si vous refusez, l'app vous le signale et propose **Ouvrir les réglages**. Si vous n'avez toujours pas autorisé l'accès quand vous touchez **DÉMARRER**, votre téléphone peut vous le redemander."
           }
         ]
       },
