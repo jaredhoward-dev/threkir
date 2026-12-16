@@ -286,7 +286,7 @@ test.describe('monthly park course boards', () => {
 	test('a runner past the listed rows gets their own place under them', async ({ page, mockRoute }) => {
 		const p = planted!;
 		// A full page of other runners, and a standing that puts me below it.
-		await mockRoute('**/rest/v1/rpc/global_segment_leaderboard*', (route) =>
+		await mockRoute(page, '**/rest/v1/rpc/global_segment_leaderboard*', (route) =>
 			route.fulfill({
 				json: Array.from({ length: 50 }, (_, i) => ({
 					effort_id: `00000000-0000-4000-8000-${String(i).padStart(12, '0')}`,
@@ -302,7 +302,7 @@ test.describe('monthly park course boards', () => {
 				})),
 			}),
 		);
-		await mockRoute('**/rest/v1/rpc/global_segment_board_standing*', (route) =>
+		await mockRoute(page, '**/rest/v1/rpc/global_segment_board_standing*', (route) =>
 			route.fulfill({ json: [{ leader_seconds: 300, my_rank: 73, my_seconds: 600, my_verified: false }] }),
 		);
 		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop`);
@@ -312,7 +312,7 @@ test.describe('monthly park course boards', () => {
 
 	test('a failed standing leaves the card pointing at the board', async ({ page, mockRoute }) => {
 		const p = planted!;
-		await mockRoute('**/rest/v1/rpc/global_segment_board_standing*', (route) => route.fulfill({ status: 500, json: {} }));
+		await mockRoute(page, '**/rest/v1/rpc/global_segment_board_standing*', (route) => route.fulfill({ status: 500, json: {} }));
 		await page.setViewportSize({ width: 390, height: 844 });
 		await page.goto(`/parks/us-va/${p.parkSlug}/month-loop`);
 		await expect(page.getByTestId('park-course-board-card')).toContainText("See who's fastest on this course.");
