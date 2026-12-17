@@ -29,8 +29,8 @@ struct ArmedRoute: Codable, Equatable {
     /// `apple_watch_route_bridge.dart`); anything over it is a payload this
     /// side never agreed to and is dropped whole. 512 keeps the frame around
     /// 8 KB of coordinate data — far inside the transport's ceiling — while
-    /// leaving the per-fix projection in `RouteGeometry.project` (linear in
-    /// the point count, run at ~1 Hz) inconsequential on a watch CPU.
+    /// leaving the per-fix work of `RouteFollower` (linear in the point
+    /// count, run at ~1 Hz) inconsequential on a watch CPU.
     static let maxPoints = 512
 
     var coordinates: [CLLocationCoordinate2D] {

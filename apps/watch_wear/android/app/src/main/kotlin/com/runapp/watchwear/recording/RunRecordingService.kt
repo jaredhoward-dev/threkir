@@ -132,15 +132,15 @@ class RunRecordingService : Service() {
     private var runId: String = ""
     private var activityType: String = "run"
     /// Planned route waypoints for this run, parsed once from the
-    /// ACTION_START intent. Empty when the runner didn't pick a route;
-    /// `RouteMath` helpers below skip when this is empty.
+    /// ACTION_START intent. Empty when the runner didn't pick a route.
     private var routeWaypoints: List<com.runapp.watchwear.recording.RouteMath.LatLng> =
         emptyList()
-    /// The last route match and the run distance at that moment: the next fix
-    /// is searched for around it, so a loop's start is not read as its finish
-    /// and an out-and-back's return leg is not read as its outbound one.
-    private var routeMatchedAlongM: Double? = null
-    private var routeMatchedAtDistanceM = 0.0
+    /// Where the runner is on that route; null on a free run or a line with
+    /// nothing to follow.
+    private var routeFollower: RouteFollower? = null
+    /// The run distance when the follower last heard of the runner: what a
+    /// weak fix has added since is what it is credited.
+    private var routeHeardAtDistanceM = 0.0
     private val offRouteLatch = OffRouteLatch()
     /// Seconds-per-km target set via the pre-run pace chip. Null means
     /// no target; the pace-alert branch in `onGps` is a no-op in that
@@ -347,8 +347,8 @@ class RunRecordingService : Service() {
         lastPaceAlertAtMs = 0L
         routeWaypoints = parseRouteWaypoints(routeWaypointsJson)
         this.routeId = routeId?.takeIf { routeWaypoints.isNotEmpty() }
-        routeMatchedAlongM = null
-        routeMatchedAtDistanceM = 0.0
+        routeFollower = RouteLine.of(routeWaypoints)?.let(::RouteFollower)
+        routeHeardAtDistanceM = 0.0
         offRouteLatch.reset()
         // The view model already refused a push from another day; a payload
         // that does not decode here runs the recording free rather than
@@ -897,39 +897,32 @@ class RunRecordingService : Service() {
         }
         trackWriter?.append(p, distM = newDistance, offTrack = !track, segmentStart = segmentStart)
         publishCourseFix(p, offTrack = !track)
+        val follower = routeFollower
         if (!track) {
-            RecordingRepository.update { it.copy(distanceM = newDistance, paceSecPerKm = pace) }
+            val progress = follower?.credit(newDistance - routeHeardAtDistanceM)
+            routeHeardAtDistanceM = newDistance
+            RecordingRepository.update {
+                it.copy(
+                    distanceM = newDistance,
+                    paceSecPerKm = pace,
+                    routeRemainingM = progress?.remainingM,
+                )
+            }
             announceProgress(newDistance, pace)
             return
         }
-        val posLL = RouteMath.LatLng(p.lat, p.lng)
-        val progress = if (routeWaypoints.isNotEmpty()) {
-            RouteMath.routeProgress(
-                posLL,
-                routeWaypoints,
-                previousAlongM = routeMatchedAlongM,
-                travelledM = newDistance - routeMatchedAtDistanceM,
-            )
-        } else {
-            null
-        }
-        if (progress != null) {
-            routeMatchedAlongM = progress.alongM
-            routeMatchedAtDistanceM = newDistance
-        }
-        val offRoute = progress?.offRouteDistanceM
-        val remaining = progress?.remainingM
-        val leftRoute = offRouteLatch.update(offRoute)
-        val isOffRoute = offRouteLatch.isOff
+        val progress = follower?.update(RouteMath.LatLng(p.lat, p.lng))
+        routeHeardAtDistanceM = newDistance
+        val leftRoute = offRouteLatch.update(progress)
         RecordingRepository.update {
             it.copy(
                 distanceM = newDistance,
                 paceSecPerKm = pace,
                 latestPoint = p,
                 trackPointCount = trackWriter?.pointCount ?: 0,
-                offRouteDistanceM = offRoute,
-                offRoute = isOffRoute,
-                routeRemainingM = remaining,
+                offRouteDistanceM = progress?.offRouteM,
+                offRoute = offRouteLatch.isOff,
+                routeRemainingM = progress?.remainingM,
             )
         }
         if (leftRoute) {

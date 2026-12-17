@@ -230,13 +230,15 @@ data class UiState(
     /// a signed-out or offline watch told a runner with fifty saved routes
     /// to go and build one.
     val routesUnavailable: Boolean = false,
-    /// Live off-route distance in metres (perpendicular distance to the
-    /// nearest segment). Null when no route is loaded. Published by the
-    /// recording service per GPS sample via `RouteMath.routeProgress`.
+    /// Distance to the nearest point of the route in metres. Null when no
+    /// route is loaded. Published by the recording service per GPS sample
+    /// from its `RouteFollower`.
     val offRouteDistanceM: Double? = null,
-    /// Off the route by the recording service's 40 m / 20 m latch.
+    /// Off the route by the route model: past 40 m once joined, until back
+    /// within 20 m.
     val offRoute: Boolean = false,
-    /// Live "distance to end of route" in metres. Null when no route.
+    /// Route left to the end the runner is heading for, in metres. Null with
+    /// no route and until the route is joined; zero once it is complete.
     val routeRemainingM: Double? = null,
     /// Resolved zone upper-bound cutoffs (5 strictly-ascending BPMs).
     /// Null until `applyUniversalPrefsAsync` lands the user's
