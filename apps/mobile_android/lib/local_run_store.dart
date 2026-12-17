@@ -125,6 +125,7 @@ class LocalRunStore extends ChangeNotifier {
   String? Function()? currentUserIdProvider;
 
   static const _inProgressFilename = 'in_progress.json';
+  static const _inProgressRouteFilename = 'in_progress_route.json';
   // Sidecar file listing the ids of runs that have synced to the cloud.
   // The per-run JSON used to carry a `synced` boolean and `markSynced`
   // read-decoded-re-encoded-rewrote the whole run file just to flip that
@@ -146,6 +147,8 @@ class LocalRunStore extends ChangeNotifier {
   static const _indexFilename = 'index.json';
 
   File get _inProgressFile => File('${_dir.path}/$_inProgressFilename');
+  File get _inProgressRouteFile =>
+      File('${_dir.path}/$_inProgressRouteFilename');
   File get _syncedIdsFile => File('${_dir.path}/$_syncedIdsFilename');
   File get _pendingRemoteDeletesFile =>
       File('${_dir.path}/$_pendingRemoteDeletesFilename');
@@ -1171,6 +1174,37 @@ class LocalRunStore extends ChangeNotifier {
     }
   }
 
+  /// Store the line [runId] is following beside the run in progress, so a
+  /// run picked up after the process died still has it. The route library
+  /// holds only the runner's own and saved routes; a shared route or a park
+  /// course is in neither, and without this the resumed run had no route and
+  /// then lost its link to it (issue #1636 § 8). Written once per run, apart
+  /// from the checkpoint that is rewritten every few seconds. Atomic: a
+  /// half-written file must never stand in for a route.
+  Future<void> saveInProgressRoute(String runId, Route route) async {
+    await writeJsonAtomic(
+      _inProgressRouteFile,
+      {'run_id': runId, 'route': route.toJson()},
+    );
+  }
+
+  /// The line [runId] was following when it was last checkpointed, or null
+  /// when none was stored for it or the file cannot be read.
+  Future<Route?> loadInProgressRoute(String runId) async {
+    final file = _inProgressRouteFile;
+    if (!file.existsSync()) return null;
+    try {
+      final data = jsonDecode(await file.readAsString());
+      if (data is! Map<String, dynamic> || data['run_id'] != runId) return null;
+      final route = data['route'];
+      if (route is! Map<String, dynamic>) return null;
+      return Route.fromJson(route);
+    } catch (e) {
+      debugPrint('Failed to load the in-progress route: $e');
+      return null;
+    }
+  }
+
   /// Load an in-progress run left over from a previous session, if any.
   /// Returns null when there's nothing to recover.
   ///
@@ -1245,6 +1279,14 @@ class LocalRunStore extends ChangeNotifier {
         await file.delete();
       } catch (e) {
         debugPrint('Failed to delete in-progress run: $e');
+      }
+    }
+    final route = _inProgressRouteFile;
+    if (route.existsSync()) {
+      try {
+        await route.delete();
+      } catch (e) {
+        debugPrint('Failed to delete the in-progress route: $e');
       }
     }
   }

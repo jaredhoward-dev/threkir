@@ -26033,6 +26033,117 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get clubLogoRemoveConfirm =>
       'O clube mostrará a sua inicial até carregar um novo logótipo.';
+
+  @override
+  String ttsSlightLeftIn(String distance) {
+    return 'Em $distance, mantenha-se à esquerda';
+  }
+
+  @override
+  String ttsSlightRightIn(String distance) {
+    return 'Em $distance, mantenha-se à direita';
+  }
+
+  @override
+  String ttsUturnIn(String distance) {
+    return 'Em $distance, faça inversão de marcha';
+  }
+
+  @override
+  String ttsTurnThenLeft(String first) {
+    return '$first, depois à esquerda';
+  }
+
+  @override
+  String ttsTurnThenRight(String first) {
+    return '$first, depois à direita';
+  }
+
+  @override
+  String ttsTurnThenSlightLeft(String first) {
+    return '$first, depois mantenha-se à esquerda';
+  }
+
+  @override
+  String ttsTurnThenSlightRight(String first) {
+    return '$first, depois mantenha-se à direita';
+  }
+
+  @override
+  String ttsTurnThenUturn(String first) {
+    return '$first, depois faça inversão de marcha';
+  }
+
+  @override
+  String ttsOffRouteAhead(String distance) {
+    return 'Fora da rota. A rota está $distance à frente.';
+  }
+
+  @override
+  String ttsOffRouteLeft(String distance) {
+    return 'Fora da rota. A rota está a $distance à sua esquerda.';
+  }
+
+  @override
+  String ttsOffRouteRight(String distance) {
+    return 'Fora da rota. A rota está a $distance à sua direita.';
+  }
+
+  @override
+  String ttsOffRouteBehind(String distance) {
+    return 'Fora da rota. A rota está $distance atrás de si.';
+  }
+
+  @override
+  String ttsOffRouteAway(String distance) {
+    return 'Fora da rota. A rota está a $distance.';
+  }
+
+  @override
+  String get ttsBackOnRoute => 'De volta à rota';
+
+  @override
+  String get ttsBackOnCourse => 'De volta ao percurso';
+
+  @override
+  String get ttsRouteComplete => 'Rota concluída';
+
+  @override
+  String ttsRouteLapComplete(int lap) {
+    return 'Volta $lap concluída';
+  }
+
+  @override
+  String runRouteToRoute(String distance) {
+    return '$distance até à rota';
+  }
+
+  @override
+  String runRouteThenRemaining(String distance) {
+    return 'depois faltam $distance';
+  }
+
+  @override
+  String runRouteRemainingApprox(String distance) {
+    return 'faltam cerca de $distance';
+  }
+
+  @override
+  String runRouteLapRemaining(int lap, String distance) {
+    return 'Volta $lap, faltam $distance';
+  }
+
+  @override
+  String runRouteLapRemainingApprox(int lap, String distance) {
+    return 'Volta $lap, faltam cerca de $distance';
+  }
+
+  @override
+  String get runRouteOnHold => 'Em espera: GPS fraco';
+
+  @override
+  String get runResumedRouteLost =>
+      'Corrida retomada. Não foi possível recuperar a rota que seguia, por isso não há orientação de rota.';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -52040,4 +52151,115 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get clubLogoRemoveConfirm =>
       'O clube vai mostrar a inicial até você enviar um novo logo.';
+
+  @override
+  String ttsSlightLeftIn(String distance) {
+    return 'Em $distance, mantenha-se à esquerda';
+  }
+
+  @override
+  String ttsSlightRightIn(String distance) {
+    return 'Em $distance, mantenha-se à direita';
+  }
+
+  @override
+  String ttsUturnIn(String distance) {
+    return 'Em $distance, faça um retorno';
+  }
+
+  @override
+  String ttsTurnThenLeft(String first) {
+    return '$first, depois à esquerda';
+  }
+
+  @override
+  String ttsTurnThenRight(String first) {
+    return '$first, depois à direita';
+  }
+
+  @override
+  String ttsTurnThenSlightLeft(String first) {
+    return '$first, depois mantenha-se à esquerda';
+  }
+
+  @override
+  String ttsTurnThenSlightRight(String first) {
+    return '$first, depois mantenha-se à direita';
+  }
+
+  @override
+  String ttsTurnThenUturn(String first) {
+    return '$first, depois faça um retorno';
+  }
+
+  @override
+  String ttsOffRouteAhead(String distance) {
+    return 'Fora da rota. A rota está $distance à frente.';
+  }
+
+  @override
+  String ttsOffRouteLeft(String distance) {
+    return 'Fora da rota. A rota está a $distance à sua esquerda.';
+  }
+
+  @override
+  String ttsOffRouteRight(String distance) {
+    return 'Fora da rota. A rota está a $distance à sua direita.';
+  }
+
+  @override
+  String ttsOffRouteBehind(String distance) {
+    return 'Fora da rota. A rota está $distance atrás de você.';
+  }
+
+  @override
+  String ttsOffRouteAway(String distance) {
+    return 'Fora da rota. A rota está a $distance.';
+  }
+
+  @override
+  String get ttsBackOnRoute => 'De volta à rota';
+
+  @override
+  String get ttsBackOnCourse => 'De volta ao percurso';
+
+  @override
+  String get ttsRouteComplete => 'Rota concluída';
+
+  @override
+  String ttsRouteLapComplete(int lap) {
+    return 'Volta $lap concluída';
+  }
+
+  @override
+  String runRouteToRoute(String distance) {
+    return '$distance até a rota';
+  }
+
+  @override
+  String runRouteThenRemaining(String distance) {
+    return 'depois faltam $distance';
+  }
+
+  @override
+  String runRouteRemainingApprox(String distance) {
+    return 'faltam cerca de $distance';
+  }
+
+  @override
+  String runRouteLapRemaining(int lap, String distance) {
+    return 'Volta $lap, faltam $distance';
+  }
+
+  @override
+  String runRouteLapRemainingApprox(int lap, String distance) {
+    return 'Volta $lap, faltam cerca de $distance';
+  }
+
+  @override
+  String get runRouteOnHold => 'Em espera: GPS fraco';
+
+  @override
+  String get runResumedRouteLost =>
+      'Corrida retomada. Não foi possível recuperar a rota que ela seguia, então não há orientação de rota.';
 }

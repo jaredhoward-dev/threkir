@@ -24192,4 +24192,115 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get clubLogoRemoveConfirm => '新しいロゴをアップロードするまで、クラブには頭文字が表示されます。';
+
+  @override
+  String ttsSlightLeftIn(String distance) {
+    return '$distance先、やや左へ';
+  }
+
+  @override
+  String ttsSlightRightIn(String distance) {
+    return '$distance先、やや右へ';
+  }
+
+  @override
+  String ttsUturnIn(String distance) {
+    return '$distance先、Uターンします';
+  }
+
+  @override
+  String ttsTurnThenLeft(String first) {
+    return '$first。その先、左折します';
+  }
+
+  @override
+  String ttsTurnThenRight(String first) {
+    return '$first。その先、右折します';
+  }
+
+  @override
+  String ttsTurnThenSlightLeft(String first) {
+    return '$first。その先、やや左へ';
+  }
+
+  @override
+  String ttsTurnThenSlightRight(String first) {
+    return '$first。その先、やや右へ';
+  }
+
+  @override
+  String ttsTurnThenUturn(String first) {
+    return '$first。その先、Uターンします';
+  }
+
+  @override
+  String ttsOffRouteAhead(String distance) {
+    return 'ルートから外れています。ルートは前方$distanceです。';
+  }
+
+  @override
+  String ttsOffRouteLeft(String distance) {
+    return 'ルートから外れています。ルートは左に$distanceです。';
+  }
+
+  @override
+  String ttsOffRouteRight(String distance) {
+    return 'ルートから外れています。ルートは右に$distanceです。';
+  }
+
+  @override
+  String ttsOffRouteBehind(String distance) {
+    return 'ルートから外れています。ルートは後方$distanceです。';
+  }
+
+  @override
+  String ttsOffRouteAway(String distance) {
+    return 'ルートから外れています。ルートまで$distanceです。';
+  }
+
+  @override
+  String get ttsBackOnRoute => 'ルートに戻りました';
+
+  @override
+  String get ttsBackOnCourse => 'コースに戻りました';
+
+  @override
+  String get ttsRouteComplete => 'ルート完了';
+
+  @override
+  String ttsRouteLapComplete(int lap) {
+    return '$lap周目完了';
+  }
+
+  @override
+  String runRouteToRoute(String distance) {
+    return 'ルートまで $distance';
+  }
+
+  @override
+  String runRouteThenRemaining(String distance) {
+    return 'その後 残り $distance';
+  }
+
+  @override
+  String runRouteRemainingApprox(String distance) {
+    return '残り 約$distance';
+  }
+
+  @override
+  String runRouteLapRemaining(int lap, String distance) {
+    return '$lap周目、残り $distance';
+  }
+
+  @override
+  String runRouteLapRemainingApprox(int lap, String distance) {
+    return '$lap周目、残り 約$distance';
+  }
+
+  @override
+  String get runRouteOnHold => '保留中：GPSが弱い';
+
+  @override
+  String get runResumedRouteLost =>
+      'ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。';
 }

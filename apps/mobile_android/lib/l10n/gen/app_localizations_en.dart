@@ -25719,4 +25719,115 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get clubLogoRemoveConfirm =>
       'The club will show its initial until you upload a new logo.';
+
+  @override
+  String ttsSlightLeftIn(String distance) {
+    return 'In $distance, bear left';
+  }
+
+  @override
+  String ttsSlightRightIn(String distance) {
+    return 'In $distance, bear right';
+  }
+
+  @override
+  String ttsUturnIn(String distance) {
+    return 'In $distance, make a U-turn';
+  }
+
+  @override
+  String ttsTurnThenLeft(String first) {
+    return '$first, then left';
+  }
+
+  @override
+  String ttsTurnThenRight(String first) {
+    return '$first, then right';
+  }
+
+  @override
+  String ttsTurnThenSlightLeft(String first) {
+    return '$first, then bear left';
+  }
+
+  @override
+  String ttsTurnThenSlightRight(String first) {
+    return '$first, then bear right';
+  }
+
+  @override
+  String ttsTurnThenUturn(String first) {
+    return '$first, then make a U-turn';
+  }
+
+  @override
+  String ttsOffRouteAhead(String distance) {
+    return 'Off route. The route is $distance ahead.';
+  }
+
+  @override
+  String ttsOffRouteLeft(String distance) {
+    return 'Off route. The route is $distance to your left.';
+  }
+
+  @override
+  String ttsOffRouteRight(String distance) {
+    return 'Off route. The route is $distance to your right.';
+  }
+
+  @override
+  String ttsOffRouteBehind(String distance) {
+    return 'Off route. The route is $distance behind you.';
+  }
+
+  @override
+  String ttsOffRouteAway(String distance) {
+    return 'Off route. The route is $distance away.';
+  }
+
+  @override
+  String get ttsBackOnRoute => 'Back on route';
+
+  @override
+  String get ttsBackOnCourse => 'Back on the course';
+
+  @override
+  String get ttsRouteComplete => 'Route complete';
+
+  @override
+  String ttsRouteLapComplete(int lap) {
+    return 'Lap $lap complete';
+  }
+
+  @override
+  String runRouteToRoute(String distance) {
+    return '$distance to the route';
+  }
+
+  @override
+  String runRouteThenRemaining(String distance) {
+    return 'then $distance to go';
+  }
+
+  @override
+  String runRouteRemainingApprox(String distance) {
+    return 'About $distance to go';
+  }
+
+  @override
+  String runRouteLapRemaining(int lap, String distance) {
+    return 'Lap $lap, $distance to go';
+  }
+
+  @override
+  String runRouteLapRemainingApprox(int lap, String distance) {
+    return 'Lap $lap, about $distance to go';
+  }
+
+  @override
+  String get runRouteOnHold => 'On hold: weak GPS';
+
+  @override
+  String get runResumedRouteLost =>
+      'Resumed your run. The route it was following could not be restored, so there is no route guidance.';
 }
