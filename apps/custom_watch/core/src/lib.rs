@@ -11,9 +11,6 @@
 //! - [`backyard`] — backyard-ultra mode: the wall-clock-anchored corral bell,
 //!   the loop count riding the recorder's lap, the projected return margin,
 //!   and the 3/2/1-minute whistles (watch-native, no web twin)
-//! - [`auto_segment_effort`] — pick the route a route-less run followed +
-//!   batch its segment-effort rows (port of web
-//!   `segments/auto_segment_effort.ts`; reuses [`segments`])
 //! - [`fix`] — the GPS fix domain model + the RMC/GGA accumulator
 //! - [`gps_distance`] — the spec-v1 GPS distance estimator: Kalman-filtered
 //!   position, Doppler speed-over-ground credit, a stationary floor and a gap
@@ -274,7 +271,6 @@
 pub mod age_grade;
 pub mod alerts;
 pub mod auto_lap;
-pub mod auto_segment_effort;
 pub mod backyard;
 pub mod badges;
 pub mod bar_chart;
