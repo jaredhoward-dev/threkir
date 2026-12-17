@@ -3,6 +3,7 @@ import type { Browser, BrowserContext, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { expectStackSeat } from '../fixtures/map-seat';
 import { getAdminClient, getUserClient } from '../fixtures/local-supabase';
 import { readRow, readRows } from '../fixtures/db-read';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
@@ -38,6 +39,7 @@ async function fillRun(page: Page, title: string) {
 	await page.getByTestId('group-run-place').fill('Fountain at the park gates');
 	const canvas = page.locator('[data-testid="group-run-map-consent-map"] .maplibregl-canvas');
 	await expect(canvas).toBeVisible({ timeout: 15_000 });
+	await expectStackSeat(page.getByTestId('group-run-pin-controls'));
 	// The canvas sits below the fold: a locator click scrolls it into view
 	// and lands on its centre, the position the map opened on.
 	await canvas.click();

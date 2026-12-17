@@ -3,6 +3,7 @@ import type { Page } from '@playwright/test';
 
 import { resetRateLimit } from '../fixtures/local-supabase';
 import { deleteRoute } from '../fixtures/simulate';
+import { expectStackSeat } from '../fixtures/map-seat';
 import { settleTransitions } from '../fixtures/transitions';
 import { USER_A } from '../fixtures/users';
 
@@ -162,6 +163,14 @@ test.describe('/routes/new — Route Builder control surface', () => {
 			await expect(page.getByRole('button', { name: 'Satellite' })).toBeVisible();
 			await expect(page.getByRole('button', { name: 'Terrain' })).toBeVisible();
 		}
+	});
+
+	test('the control stack takes the bottom seat on the canvas, 1rem in from its end edge (issue #1631 rule 7)', async ({ page }) => {
+		await page.goto('/routes/new');
+		await waitForRouteBuilder(page);
+		const controls = page.getByTestId('route-builder-controls');
+		await expect(controls.getByTestId('route-builder-locate')).toBeVisible({ timeout: 10_000 });
+		await expectStackSeat(controls);
 	});
 
 	test('mode toggle: road is active by default, click Trail flips the active class', async ({

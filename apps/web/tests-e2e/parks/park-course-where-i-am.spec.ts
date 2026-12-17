@@ -3,6 +3,7 @@ import type { ElementHandle, Page } from '@playwright/test';
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
+import { expectStackSeat } from '../fixtures/map-seat';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -154,6 +155,7 @@ test.describe('park course map: where I am', () => {
 		await expect(map.locator('.maplibregl-ctrl-compass')).toHaveCount(0);
 		await expect(map.locator('.maplibregl-ctrl-zoom-in')).toHaveCount(0);
 		await expect(map.getByTestId('run-map-controls')).toBeVisible();
+		await expectStackSeat(map.getByTestId('run-map-controls'));
 
 		await startTag.click();
 		await expect(map).toHaveAttribute('data-map-target', 'start', { timeout: 10_000 });

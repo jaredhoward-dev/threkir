@@ -6,6 +6,7 @@ import { setStorageOnLoad } from '../fixtures/helpers';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { BLANK_TILE, FALLBACK_TILE_ORIGINS } from '../fixtures/map-tiles';
 import { deleteRoute, insertRouteMarker } from '../fixtures/simulate';
+import { expectStackSeat } from '../fixtures/map-seat';
 import { USER_A } from '../fixtures/users';
 
 /**
@@ -203,6 +204,7 @@ test.describe('/routes/[id] 3D course preview', () => {
 			// the viewer's, so the flight stays paused until Play.
 			const whole = dialog.getByTestId('course-preview-controls').getByTestId('course-preview-whole');
 			await expect(whole).toBeVisible();
+			await expectStackSeat(dialog.getByTestId('course-preview-controls'));
 			await whole.click();
 			await expect(whole).toBeHidden();
 			await expect(dialog.getByTestId('course-preview-play')).toHaveText(/Play/);

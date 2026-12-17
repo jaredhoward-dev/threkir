@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { deleteRun, insertLivePings, insertRun } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { expectStackSeat } from '../fixtures/map-seat';
 
 // Issue #602. The follow-cam pans to the runner on every ping, so without
 // a user-pan latch a spectator who drags away to read the course gets
@@ -129,6 +130,43 @@ test.describe('/live/[id] — pan latch + re-center on runner', () => {
 			await recentre.click();
 			await expect(recentre).toBeHidden();
 			expect(await zoomOut.boundingBox()).toEqual(before);
+		} finally {
+			await deleteRun(runId);
+		}
+	});
+});
+
+test.describe('/live/[id] on a phone — the stack and the sheet', () => {
+	test.use({ storageState: { cookies: [], origins: [] }, viewport: { width: 390, height: 844 } });
+
+	test.beforeEach(async ({ context }) => {
+		await acceptCookieConsent(context);
+	});
+
+	test('the stack stands above the stats sheet and the credit, and the sheet ends inside the screen (issue #1631)', async ({
+		page
+	}) => {
+		const startedAt = new Date(Date.now() - 5 * 60 * 1000).toISOString();
+		const runId = await insertRun({
+			user_id: USER_A.id,
+			started_at: startedAt,
+			distance_m: 5_000,
+			duration_s: 3_600,
+			is_public: true
+		});
+		try {
+			await insertLivePings({
+				run_id: runId,
+				user_id: USER_A.id,
+				points: [{ lat: -37.816, lng: 144.97, distance_m: 1_000, elapsed_s: 300 }]
+			});
+
+			await page.goto(`/live/${runId}`);
+			await expect(page.locator('.live-map .maplibregl-canvas')).toBeVisible({
+				timeout: 10_000
+			});
+			await expect(page.getByTestId('live-zoom-in')).toBeVisible();
+			await expectStackSeat(page.getByTestId('live-controls'), { sheet: page.getByTestId('live-sheet') });
 		} finally {
 			await deleteRun(runId);
 		}
