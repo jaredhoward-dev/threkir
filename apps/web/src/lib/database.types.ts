@@ -10219,6 +10219,7 @@ export type Database = {
         Args: { p_run_id: string }
         Returns: {
           line_md5: string
+          line_start_m: number
           route_id: string
           segments: Json
           waypoints: Json

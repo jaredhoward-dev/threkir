@@ -121,6 +121,7 @@ void main() {
       List<Waypoint>? route,
       Waypoint? at,
       bool followRunner = true,
+      bool reversed = false,
     }) =>
         MaterialApp(
           localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -131,6 +132,7 @@ void main() {
               currentPosition: at ?? _at(400, 0),
               plannedRoute: route ?? outAndBack,
               routeAlongM: along,
+              routeReversed: reversed,
               activity: ActivityType.run,
               followRunner: followRunner,
             ),
@@ -204,6 +206,23 @@ void main() {
       await tester.pump(const Duration(milliseconds: 22));
       expect(identical(lines(tester), line), isFalse);
       expect(_east(lines(tester).last.points.first), closeTo(380, 3));
+    });
+
+    testWidgets('run in reverse, the way ahead is the stretch towards the '
+        "line's first point, arrows and all", (tester) async {
+      final line = [_at(0, 0), _at(500, 0)];
+      await pumpMap(tester, map(along: 400, route: line));
+      expect(_east(lines(tester).last.points.last), closeTo(500, 3));
+      final outward = arrows(tester).first.child as Transform;
+
+      await pumpMap(tester, map(along: 400, route: line, reversed: true));
+      final points = lines(tester).last.points;
+      expect(_east(points.first), closeTo(400, 3));
+      expect(_east(points.last), closeTo(100, 3));
+      final homeward = arrows(tester).first.child as Transform;
+      // Half a turn apart: the arrow's x axis flips sign.
+      expect(homeward.transform.getRotation().entry(0, 0),
+          closeTo(-outward.transform.getRotation().entry(0, 0), 1e-3));
     });
 
     testWidgets('a new route is measured again', (tester) async {

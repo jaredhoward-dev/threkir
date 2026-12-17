@@ -53,9 +53,6 @@ enum RunFormat {
         return "\(numberStr) \(unitStr)"
     }
 
-    /// `5:30 /km` / `8:51 /mi`. Returns the em-dash placeholder when no
-    /// pace is available yet. `secondsPerKm` is converted to the user's
-    /// preferred unit before display.
     static let yardsPerMetre = 1.09361
 
     /// A distance in the unit a runner reads at that size, the phone's
@@ -80,6 +77,9 @@ enum RunFormat {
             : Measurement(value: metres.rounded(), unit: UnitLength.meters))
     }
 
+    /// `5:30 /km` / `8:51 /mi`. Returns the em-dash placeholder when no
+    /// pace is available yet. `secondsPerKm` is converted to the user's
+    /// preferred unit before display.
     static func pace(secondsPerKm: Double?) -> String {
         guard let perKm = secondsPerKm, perKm > 0 else { return "--:--" }
         let miles = prefersMiles

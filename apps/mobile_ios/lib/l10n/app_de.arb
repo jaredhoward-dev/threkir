@@ -6918,6 +6918,7 @@
   "ttsBackOnCourse": "Zurück auf der Strecke",
   "ttsRouteComplete": "Route geschafft",
   "ttsRouteLapComplete": "Runde {lap} geschafft",
+  "runNextTurnBack": "{distance} zurück",
   "runRouteToRoute": "noch {distance} bis zur Route",
   "runRouteThenRemaining": "dann noch {distance}",
   "runRouteRemainingApprox": "noch etwa {distance}",

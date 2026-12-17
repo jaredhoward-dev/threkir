@@ -381,6 +381,19 @@ void main() {
             expectClear(tester, find.byKey(recentre), 'Re-centre', screen,
                 inset, where);
 
+            // The top band (the next turn, "to go", every warning) has height
+            // to draw in: under the map, the panel left it none here.
+            final band = tester.widget<RunTopOverlay>(find.byType(RunTopOverlay));
+            final body = tester.getSize(find.byType(RunScreen));
+            expect(band.endInset, greaterThanOrEqualTo(320), reason: where);
+            expect(
+                body.height - _statusBar - 8 - band.bottomClearance -
+                    band.stackClearance,
+                // The test font is twice as wide as the app's, so at 2x the
+                // credit under the band takes three lines, not two.
+                greaterThanOrEqualTo(scale == 1 ? 80 : 28),
+                reason: where);
+
             await tapControl(tester, labelled('Mark lap'));
             expect(labelled('Mark lap, 1 so far'), findsOneWidget,
                 reason: 'the tap on Lap reached it $where');

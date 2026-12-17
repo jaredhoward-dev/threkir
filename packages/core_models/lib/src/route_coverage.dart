@@ -12,8 +12,9 @@
 /// line and against it are kept apart, and the larger share is the coverage:
 /// a route run backwards is covered, an out-and-back over the same ground is
 /// not counted twice. A run is an attempt at the route when it covered enough
-/// of it and reached both of its ends, because an attempt is ranked on the
-/// run's whole time against runs that ran it all.
+/// of it and reached both of its ends, or on a loop came round to where it
+/// joined, because an attempt is ranked on the run's whole time against runs
+/// that ran it all.
 library;
 
 import 'dart:math';
@@ -55,7 +56,8 @@ class RouteCoverage {
   /// The run covered the line from its end towards its start.
   final bool reversed;
 
-  /// The covered stretches come within [kOnRouteM] of both ends of the line.
+  /// The covered stretches come within [kOnRouteM] of both ends of the line;
+  /// on a closed line, the run came round to where it joined.
   final bool endsReached;
 
   const RouteCoverage({
@@ -86,6 +88,38 @@ List<(double, double)> _merged(List<(double, double)> spans) {
 double _length(List<(double, double)> spans) =>
     spans.fold(0.0, (sum, s) => sum + (s.$2 - s.$1));
 
+/// Whether a run on a closed line came round: it went on past every stretch it
+/// missed. A closed line has one end, so a run along its last 300 m to the
+/// start, then most of a lap, has been at both sides of that end and still
+/// stopped short; what tells it from a detour is that nothing after the
+/// stretch it missed was run after it. [steps] are the covered direction's, in
+/// order.
+bool _cameRound(
+  List<({double fromM, double toM})> steps,
+  List<(double, double)> covered,
+  double totalM,
+  bool reversed,
+) {
+  bool near(double a, double b) {
+    final d = (a - b).abs() % totalM;
+    return min(d, totalM - d) <= kOnRouteM;
+  }
+
+  for (var i = 0; i < covered.length; i++) {
+    final from = covered[i].$2;
+    final to =
+        i + 1 < covered.length ? covered[i + 1].$1 : covered[0].$1 + totalM;
+    if (to - from <= kOnRouteM) continue;
+    final (before, beyond) = reversed ? (to, from) : (from, to);
+    final reachedAt = steps.indexWhere((s) => near(s.toM, before));
+    if (reachedAt < 0) return false;
+    if (!steps.skip(reachedAt + 1).any((s) => near(s.fromM, beyond))) {
+      return false;
+    }
+  }
+  return true;
+}
+
 /// How much of the route the run covered. Null when there is nothing to
 /// judge: a route with no line to follow, or a run with under two positions.
 RouteCoverage? routeCoverage(List<Waypoint> routePoints, List<Waypoint> track) {
@@ -101,6 +135,7 @@ RouteCoverage? routeCoverage(List<Waypoint> routePoints, List<Waypoint> track) {
   final totalM = line.totalM;
   final forward = <(double, double)>[];
   final backward = <(double, double)>[];
+  final steps = <({double fromM, double toM})>[];
   final follower = RouteFollower(line);
   final stride =
       max(1, (fixes.length * line.segments / _coverageBudget).ceil());
@@ -132,6 +167,7 @@ RouteCoverage? routeCoverage(List<Waypoint> routePoints, List<Waypoint> track) {
         }
       }
       if (moved != 0 && moved.abs() <= groundM + _stepSlackM) {
+        steps.add((fromM: prevM, toM: prevM + moved));
         final spans = moved > 0 ? forward : backward;
         final lo = min(prevM, prevM + moved);
         final hi = max(prevM, prevM + moved);
@@ -169,13 +205,23 @@ RouteCoverage? routeCoverage(List<Waypoint> routePoints, List<Waypoint> track) {
     coveredM: min(totalM, _length(covered)),
     reversed: reversed,
     endsReached: covered.isNotEmpty &&
-        covered.first.$1 <= kOnRouteM &&
-        covered.last.$2 >= totalM - kOnRouteM,
+        (line.closed
+            ? _cameRound(
+                [
+                  for (final s in steps)
+                    if (reversed ? s.toM < s.fromM : s.toM > s.fromM) s,
+                ],
+                covered,
+                totalM,
+                reversed,
+              )
+            : covered.first.$1 <= kOnRouteM &&
+                covered.last.$2 >= totalM - kOnRouteM),
   );
 }
 
 /// Whether a run with this coverage is an attempt at the route: it reached
-/// both ends and covered enough of the line between them. A recording begun
+/// both ends, or came round a loop, and covered enough of the line between. A recording begun
 /// part of the way along, or stopped short, is not, however much it covered.
 bool coversRoute(RouteCoverage? coverage) =>
     coverage != null &&

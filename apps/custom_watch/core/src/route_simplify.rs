@@ -103,6 +103,62 @@ fn dp_budgeted(points: &[LatLng], eps: f64) -> Vec<usize, MAX_SIMPLIFY_POINTS> {
     })
 }
 
+/// Which of `len` points Ramer-Douglas-Peucker keeps at `eps` metres, as flags
+/// by index: the recursive twin's kept set for a line already bounded to `CAP`
+/// points, `at(i)` giving point `i` as `(lat, lng)` degrees. [`simplify_track`]
+/// rescans the whole line for every point it keeps, which its unbounded input
+/// needs and which costs seconds of software `f64` on a full course; here each
+/// split looks only at its own stretch.
+pub fn kept_within<const CAP: usize>(
+    len: usize,
+    eps: f64,
+    at: impl Fn(usize) -> (f64, f64),
+) -> [bool; CAP] {
+    let mut keep = [false; CAP];
+    let len = len.min(CAP);
+    if len == 0 {
+        return keep;
+    }
+    keep[0] = true;
+    keep[len - 1] = true;
+    let point = |i: usize| {
+        let (lat, lng) = at(i);
+        LatLng {
+            lat,
+            lng,
+            ele: None,
+        }
+    };
+    // Waiting stretches never overlap and each spans a point, so `CAP` is more
+    // than can ever wait at once.
+    let mut waiting: Vec<(usize, usize), CAP> = Vec::new();
+    let mut next = Some((0, len - 1));
+    while let Some((first, last)) = next {
+        next = None;
+        let mut best_dev = 0.0;
+        let mut best_index = first;
+        if last > first + 1 {
+            let (a, b) = (point(first), point(last));
+            for i in first + 1..last {
+                let d = perp_distance_metres(&point(i), &a, &b);
+                if d > best_dev {
+                    best_dev = d;
+                    best_index = i;
+                }
+            }
+        }
+        if best_dev > eps {
+            keep[best_index] = true;
+            let _ = waiting.push((best_index, last));
+            next = Some((first, best_index));
+        }
+        if next.is_none() {
+            next = waiting.pop();
+        }
+    }
+    keep
+}
+
 /// Priority Douglas-Peucker to a fixed point count rather than to a tolerance —
 /// the firmware sibling of the mobile `simplifyToBudget`. Reduces a polyline of
 /// `len` points to exactly `min(budget, len)` kept indices (never fewer than
@@ -471,6 +527,29 @@ mod tests {
             idx.iter().any(|&i| i > MAX_SIMPLIFY_POINTS && i < n - 1),
             "an interior corner past the 256th point must survive"
         );
+    }
+
+    #[test]
+    fn kept_within_keeps_exactly_what_simplify_track_does() {
+        let wander = |i: i32| f64::from((i * 37) % 23 - 11) * 1e-5;
+        for len in [0, 1, 2, 3, 5, 64, 200] {
+            let pts: std::vec::Vec<LatLng> = (0..len)
+                .map(|i| ll(wander(i), f64::from(i) * 4e-5))
+                .collect();
+            for eps in [1.0, 4.0, 10.0] {
+                let keep = kept_within::<200>(pts.len(), eps, |i| (pts[i].lat, pts[i].lng));
+                let kept: std::vec::Vec<LatLng> = pts
+                    .iter()
+                    .zip(keep)
+                    .filter_map(|(p, k)| k.then_some(*p))
+                    .collect();
+                assert_eq!(
+                    &simplify_track(&pts, eps)[..],
+                    &kept[..],
+                    "{len} at {eps} m"
+                );
+            }
+        }
     }
 
     #[test]

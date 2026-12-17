@@ -13,8 +13,9 @@
  * line and against it are kept apart, and the larger share is the coverage:
  * a route run backwards is covered, an out-and-back over the same ground is
  * not counted twice. A run is an attempt at the route when it covered enough
- * of it and reached both of its ends, because an attempt is ranked on the
- * run's whole time against runs that ran it all.
+ * of it and reached both of its ends, or on a loop came round to where it
+ * joined, because an attempt is ranked on the run's whole time against runs
+ * that ran it all.
  */
 
 import { lineLat, lineLng, trackLine, type LinePointSource } from '../runs/track_line';
@@ -63,7 +64,10 @@ export interface RouteCoverage {
 	fraction: number;
 	/** The run covered the line from its end towards its start. */
 	reversed: boolean;
-	/** The covered stretches come within `ON_ROUTE_M` of both ends of the line. */
+	/**
+	 * The covered stretches come within `ON_ROUTE_M` of both ends of the line;
+	 * on a closed line, the run came round to where it joined.
+	 */
 	endsReached: boolean;
 }
 
@@ -134,6 +138,32 @@ function merged(spans: [number, number][]): [number, number][] {
 	return out;
 }
 
+/**
+ * Whether a run on a closed line came round: it went on past every stretch it
+ * missed. A closed line has one end, so a run along its last 300 m to the
+ * start, then most of a lap, has been at both sides of that end and still
+ * stopped short; what tells it from a detour is that nothing after the stretch
+ * it missed was run after it. `steps` are the covered direction's, in order.
+ */
+function cameRound(
+	steps: readonly RouteStep[],
+	covered: readonly [number, number][],
+	totalM: number,
+	reversed: boolean,
+): boolean {
+	const near = (a: number, b: number) => {
+		const d = Math.abs(a - b) % totalM;
+		return Math.min(d, totalM - d) <= ON_ROUTE_M;
+	};
+	return covered.every(([, from], i) => {
+		const to = i + 1 < covered.length ? covered[i + 1][0] : covered[0][0] + totalM;
+		if (to - from <= ON_ROUTE_M) return true;
+		const [before, beyond] = reversed ? [to, from] : [from, to];
+		const reachedAt = steps.findIndex((s) => near(s.toM, before));
+		return reachedAt >= 0 && steps.slice(reachedAt + 1).some((s) => near(s.fromM, beyond));
+	});
+}
+
 /** The run's line positions that are positions at all. */
 export function coverageFixes<T extends LinePointSource>(track: readonly T[]): T[] {
 	return trackLine(track).filter(
@@ -160,7 +190,8 @@ export function routeCoverage(
 	const forward: [number, number][] = [];
 	const backward: [number, number][] = [];
 	const totalM = line.totalM;
-	for (const s of routeSteps(line, fixes)) {
+	const steps = routeSteps(line, fixes);
+	for (const s of steps) {
 		if (s.toM === s.fromM) continue;
 		const spans = s.toM > s.fromM ? forward : backward;
 		const lo = Math.min(s.fromM, s.toM);
@@ -178,14 +209,20 @@ export function routeCoverage(
 	const coveredM = Math.min(totalM, length(covered));
 	const endsReached =
 		covered.length > 0 &&
-		covered[0][0] <= ON_ROUTE_M &&
-		covered[covered.length - 1][1] >= totalM - ON_ROUTE_M;
+		(line.closed
+			? cameRound(
+					steps.filter((s) => (reversed ? s.toM < s.fromM : s.toM > s.fromM)),
+					covered,
+					totalM,
+					reversed,
+				)
+			: covered[0][0] <= ON_ROUTE_M && covered[covered.length - 1][1] >= totalM - ON_ROUTE_M);
 	return { routeM: totalM, coveredM, fraction: coveredM / totalM, reversed, endsReached };
 }
 
 /**
  * Whether a run with this coverage is an attempt at the route: it reached
- * both ends and covered enough of the line between them. A recording begun
+ * both ends, or came round a loop, and covered enough of the line between. A recording begun
  * part of the way along, or stopped short, is not, however much it covered.
  */
 export function coversRoute(coverage: RouteCoverage | null): boolean {

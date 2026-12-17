@@ -40529,6 +40529,12 @@ abstract class AppLocalizations {
   /// **'Lap {lap} complete'**
   String ttsRouteLapComplete(int lap);
 
+  /// The next-turn pill over the recording map while the runner is off the followed route, beside an arrow pointing at it: how far back to the route ("353 yd back"). Keep it very short
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} back'**
+  String runNextTurnBack(String distance);
+
   /// Top chip while recording, before the runner has reached the followed route or while they are off it: how far the route line is ("437 yd")
   ///
   /// In en, this message translates to:
