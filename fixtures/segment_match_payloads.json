@@ -1,0 +1,41 @@
+{
+  "about": "The payloads a segment_match job may carry. The job worker (handler_segment_match.go) checks one before it calls the segment-match Edge Function, whose parsePayload checks it again; both suites replay this file, so a shape added to one fails until the other takes it.",
+  "accept": [
+    {"kind": "run", "payload": {"run_id": "5b000000-0000-4000-8000-000000000001"}},
+    {"kind": "backfill", "payload": {"segment_id": "5a5a0000-0000-4000-8000-0000000000d1"}},
+    {"kind": "backfill", "payload": {"segment_id": "5a5a0000-0000-4000-8000-0000000000d1", "after_run_id": "5b000000-0000-4000-8000-000000000002"}},
+    {"kind": "backfill", "payload": {"segment_id": "5a5a0000-0000-4000-8000-0000000000d1", "after_run_id": null}},
+    {"kind": "coverage_run", "payload": {"coverage_run_id": "5b000000-0000-4000-8000-000000000001"}},
+    {"kind": "coverage_route", "payload": {"coverage_route_id": "5c000000-0000-4000-8000-0000000000e1"}},
+    {"kind": "coverage_route", "payload": {"coverage_route_id": "5c000000-0000-4000-8000-0000000000e1", "after_run_id": "5b000000-0000-4000-8000-000000000002"}},
+    {"kind": "run", "payload": {"run_id": "5b000000-0000-4000-8000-000000000001", "note": "a key neither reads"}},
+    {"kind": "coverage_run", "payload": {"coverage_run_id": "5b000000-0000-4000-8000-000000000001", "note": "a key neither reads"}}
+  ],
+  "refuse": [
+    {},
+    [],
+    null,
+    "text",
+    7,
+    {"after_run_id": "5b000000-0000-4000-8000-000000000002"},
+    {"run_id": null},
+    {"run_id": "nope"},
+    {"run_id": 7},
+    {"run_id": "5B000000-0000-4000-8000-00000000000A"},
+    {"run_id": "5b000000-0000-4000-8000-000000000001", "after_run_id": "5b000000-0000-4000-8000-000000000002"},
+    {"run_id": "5b000000-0000-4000-8000-000000000001", "segment_id": "5a5a0000-0000-4000-8000-0000000000d1"},
+    {"run_id": "5b000000-0000-4000-8000-000000000001", "segment_id": null},
+    {"run_id": "5b000000-0000-4000-8000-000000000001", "coverage_run_id": "5b000000-0000-4000-8000-000000000001"},
+    {"run_id": "5b000000-0000-4000-8000-000000000001", "coverage_route_id": "5c000000-0000-4000-8000-0000000000e1"},
+    {"segment_id": "nope"},
+    {"segment_id": "5a5a0000-0000-4000-8000-0000000000d1", "after_run_id": 7},
+    {"segment_id": "5a5a0000-0000-4000-8000-0000000000d1", "after_run_id": "nope"},
+    {"segment_id": "5a5a0000-0000-4000-8000-0000000000d1", "coverage_route_id": "5c000000-0000-4000-8000-0000000000e1"},
+    {"coverage_run_id": "nope"},
+    {"coverage_run_id": "5b000000-0000-4000-8000-000000000001", "after_run_id": "5b000000-0000-4000-8000-000000000002"},
+    {"coverage_run_id": "5b000000-0000-4000-8000-000000000001", "coverage_route_id": "5c000000-0000-4000-8000-0000000000e1"},
+    {"coverage_route_id": "nope"},
+    {"coverage_route_id": "5c000000-0000-4000-8000-0000000000e1", "after_run_id": 7},
+    {"coverage_route_id": "5c000000-0000-4000-8000-0000000000e1", "after_run_id": "nope"}
+  ]
+}
