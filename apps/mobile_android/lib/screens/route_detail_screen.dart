@@ -60,6 +60,7 @@ import '../watch_course.dart';
 import '../watch_roadbook.dart';
 import 'course_drive_screen.dart';
 import 'message_thread_screen.dart';
+import 'help_screen.dart' show openGuide;
 import 'roadbook_screen.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/app_bar_actions.dart';
@@ -942,8 +943,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     );
     return Padding(
       padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
-      child: _canReverse
-          ? SwitchListTile(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_canReverse)
+            SwitchListTile(
               key: const Key('route-reverse'),
               contentPadding: EdgeInsets.zero,
               title: Row(
@@ -964,7 +968,14 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                   ? null
                   : (on) => setState(() => _reversed = on),
             )
-          : said,
+          else
+            said,
+          TextButton(
+            onPressed: () => openGuide(context, 'follow-a-route'),
+            child: Text(l10n.infoTipReadGuide),
+          ),
+        ],
+      ),
     );
   }
 

@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import { siteOrigin } from '#lib/core/site_url.ts';
 	import ProUpsellLink from '#lib/components/ProUpsellLink.svelte';
 	import { onMount } from 'svelte';
@@ -1245,6 +1246,7 @@
 								? m('routeDetail.directionLoop')
 								: m('routeDetail.directionOneWay')}
 					</p>
+					<HelpLink guide="follow-a-route" />
 				</section>
 
 				<section class="section preview-section">

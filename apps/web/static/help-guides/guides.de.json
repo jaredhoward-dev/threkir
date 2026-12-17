@@ -3151,6 +3151,112 @@
     ]
   },
   {
+    "id": "follow-a-route",
+    "lang": "de",
+    "title": "Einer Route folgen",
+    "summary": "Wähle eine gespeicherte Route, sieh, in welche Richtung sie führt, und lass dir vom Handy jede Abbiegung und die Reststrecke zeigen und ansagen.",
+    "kind": "how-to",
+    "category": "running",
+    "audience": [
+      "runner"
+    ],
+    "platforms": [
+      "android",
+      "ios"
+    ],
+    "routes": [
+      "/routes/[id]"
+    ],
+    "sections": [
+      {
+        "heading": "Route und Richtung wählen",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Erstelle eine Route auf der Website oder dem Handy oder importiere eine Datei. Routen von der Website kommen von selbst auf das Handy."
+          },
+          {
+            "type": "steps",
+            "items": [
+              "Öffne die Route auf dem Handy. Der grüne Pfeil auf der Karte ist der Start, die rote Flagge das Ziel, und die Pfeile auf der Linie zeigen den Weg. Eine Runde hat eine grüne Flagge.",
+              "Für die andere Richtung schalte **Umgekehrt laufen** ein. Linie, Abbiegungen und Streckenmarker drehen sich mit, und die gespeicherte Route bleibt, wie sie ist.",
+              "Tippe auf **Lauf starten**."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Du kannst auch auf der Laufseite beginnen: **Route wählen** listet deine Routen auf und unter **Mit Lesezeichen** Routen anderer, die du dir gemerkt hast."
+          },
+          {
+            "type": "note",
+            "tone": "tip",
+            "text": "Kein Empfang unterwegs? Schalte vorher auf der Seite der Route **Für offline speichern** ein und warte, bis dort steht, dass die Karte gespeichert ist."
+          }
+        ]
+      },
+      {
+        "heading": "Was die Karte dir zeigt",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Der Pfeil mit der Entfernung oben links auf der Karte ist deine nächste Abbiegung. Ein kleinerer zweiter Pfeil heißt, dass gleich danach noch eine kommt.",
+              "Die Anzeige oben rechts ist die Reststrecke. Bis du die Route erreichst, zeigt sie, wie weit die Route entfernt ist, und auf einer Runde zählt sie die Runden.",
+              "Steht „etwa“ bei der Entfernung, ist das GPS-Signal schwach und das Handy rechnet mit der Strecke, die du gelaufen bist."
+            ]
+          }
+        ]
+      },
+      {
+        "heading": "Gesprochene Abbiegehinweise",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Ist **Sprachnavigation (Abbiegehinweise)** eingeschaltet, sagt das Handy jede Abbiegung früh mit ihrer Entfernung an und noch einmal, wenn du dort bist. Zwei dicht aufeinanderfolgende werden zusammen angesagt. Es sagt auch, wenn die Route geschafft ist."
+          }
+        ]
+      },
+      {
+        "heading": "Wenn du die Route verlässt",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Bist du auf der Route gewesen und mehr als 40 Meter von ihr entfernt, warnt dich das Handy und sagt, in welcher Richtung sie liegt. Der Pfeil oben links zeigt dann den Weg zurück. Bist du wieder auf der Route, sagt es auch das."
+          }
+        ]
+      },
+      {
+        "heading": "Punkte aus einer Datei",
+        "blocks": [
+          {
+            "type": "p",
+            "text": "Verpflegungsstellen, Cut-offs und andere Punkte in einer GPX-Datei werden zu **Streckenmarker** auf der importierten Route. In umgekehrter Richtung fehlen Cut-offs und Zielzeiten, die ab dem Start zählen, weil sie zur anderen Richtung gehören."
+          }
+        ]
+      },
+      {
+        "heading": "Auf einer Uhr",
+        "blocks": [
+          {
+            "type": "list",
+            "items": [
+              "Wear OS: Markiere die Route mit **Markieren, um auf der Uhr anzuzeigen** und wähle sie vor dem Start auf der Uhr aus.",
+              "Apple Watch: Öffne die Route auf deinem iPhone, tippe auf **Teilen** und dann auf **An Apple Watch senden**."
+            ]
+          },
+          {
+            "type": "p",
+            "text": "Die Uhr zeigt die Reststrecke und vibriert, wenn du die Route verlässt. Abbiegepfeile und gesprochene Hinweise gibt es nur auf dem Handy."
+          }
+        ]
+      }
+    ],
+    "related": [
+      "record-your-first-run",
+      "import-your-history"
+    ]
+  },
+  {
     "id": "how-segment-times-are-measured",
     "lang": "de",
     "title": "Wie Segmentzeiten gemessen werden",
