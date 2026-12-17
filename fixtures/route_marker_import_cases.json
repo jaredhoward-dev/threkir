@@ -1,0 +1,407 @@
+{
+  "about": "A GPX file’s <wpt> points read as course markers. Read by route_marker_import.test.ts and route_marker_import_test.dart.",
+  "cases": [
+    {
+      "key": "foreign_symbols",
+      "about": "Kinds come from the words of the symbol and type.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10.001\" lon=\"20\"><name>Spring</name><sym>Drinking Water</sym></wpt><wpt lat=\"10.002\" lon=\"20\"><name>Hut</name><sym>Restaurant</sym><type>user</type></wpt><wpt lat=\"10.003\" lon=\"20\"><name>Tent</name><type>First Aid</type></wpt><wpt lat=\"10.004\" lon=\"20\"><name>Block</name><sym>Restroom</sym></wpt><wpt lat=\"10.005\" lon=\"20\"><name>Aid 3</name><type>Aid Station</type></wpt><wpt lat=\"10.006\" lon=\"20\"><name>Scree</name><sym>Danger Area</sym><desc>Loose after rain</desc></wpt><wpt lat=\"10.007\" lon=\"20\"><name>Top</name><sym>Summit</sym></wpt><wpt lat=\"10.008\" lon=\"20\"><name>Lot B</name><sym>Parking Area</sym></wpt><wpt lat=\"10.009\" lon=\"20\"><name>Board</name><sym>Information</sym></wpt><wpt lat=\"10.01\" lon=\"20\"><name>Photo spot</name><sym>Flag, Blue</sym></wpt><trk><name>Ridge</name><trkseg><trkpt lat=\"10\" lon=\"20\"/><trkpt lat=\"10.01\" lon=\"20\"/><trkpt lat=\"10.02\" lon=\"20\"/></trkseg></trk></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "aid_station",
+            "label": "Spring",
+            "lat": 10.001,
+            "lng": 20,
+            "meta": {
+              "services": [
+                "water"
+              ]
+            }
+          },
+          {
+            "kind": "aid_station",
+            "label": "Hut",
+            "lat": 10.002,
+            "lng": 20,
+            "meta": {
+              "services": [
+                "food"
+              ]
+            }
+          },
+          {
+            "kind": "aid_station",
+            "label": "Tent",
+            "lat": 10.003,
+            "lng": 20,
+            "meta": {
+              "services": [
+                "medical"
+              ]
+            }
+          },
+          {
+            "kind": "aid_station",
+            "label": "Block",
+            "lat": 10.004,
+            "lng": 20,
+            "meta": {
+              "services": [
+                "toilets"
+              ]
+            }
+          },
+          {
+            "kind": "aid_station",
+            "label": "Aid 3",
+            "lat": 10.005,
+            "lng": 20,
+            "meta": {}
+          },
+          {
+            "kind": "hazard",
+            "label": "Scree",
+            "lat": 10.006,
+            "lng": 20,
+            "meta": {
+              "note": "Loose after rain"
+            }
+          },
+          {
+            "kind": "climb",
+            "label": "Top",
+            "lat": 10.007,
+            "lng": 20,
+            "meta": {}
+          },
+          {
+            "kind": "crew_access",
+            "label": "Lot B",
+            "lat": 10.008,
+            "lng": 20,
+            "meta": {}
+          },
+          {
+            "kind": "note",
+            "label": "Board",
+            "lat": 10.009,
+            "lng": 20,
+            "meta": {}
+          },
+          {
+            "kind": "custom",
+            "label": "Photo spot",
+            "lat": 10.01,
+            "lng": 20,
+            "meta": {}
+          }
+        ]
+      ]
+    },
+    {
+      "key": "words_not_letters",
+      "about": "A word inside another word names nothing.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10.001\" lon=\"20\"><name>Waterloo</name><sym>Waterfall</sym></wpt><wpt lat=\"10.002\" lon=\"20\"><name>Raid camp</name><type>Raided</type></wpt><trk><name>Ridge</name><trkseg><trkpt lat=\"10\" lon=\"20\"/><trkpt lat=\"10.01\" lon=\"20\"/><trkpt lat=\"10.02\" lon=\"20\"/></trkseg></trk></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "custom",
+            "label": "Waterloo",
+            "lat": 10.001,
+            "lng": 20,
+            "meta": {}
+          },
+          {
+            "kind": "custom",
+            "label": "Raid camp",
+            "lat": 10.002,
+            "lng": 20,
+            "meta": {}
+          }
+        ]
+      ]
+    },
+    {
+      "key": "turn_instructions",
+      "about": "A planner’s turns are not places on the course.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10.001\" lon=\"20\"><name>Turn left onto Mill Rd</name><type>Left</type></wpt><wpt lat=\"10.002\" lon=\"20\"><name>Onto path</name><sym>Slight_Right</sym></wpt><wpt lat=\"10.003\" lon=\"20\"><name>Back</name><type>U-Turn</type></wpt><wpt lat=\"10.004\" lon=\"20\"><name>Left bank cafe</name><sym>Restaurant</sym></wpt><trk><name>Ridge</name><trkseg><trkpt lat=\"10\" lon=\"20\"/><trkpt lat=\"10.01\" lon=\"20\"/><trkpt lat=\"10.02\" lon=\"20\"/></trkseg></trk></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "aid_station",
+            "label": "Left bank cafe",
+            "lat": 10.004,
+            "lng": 20,
+            "meta": {
+              "services": [
+                "food"
+              ]
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "key": "no_name",
+      "about": "Without a name, the comment and then the symbol names it; with nothing, the label is empty.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10.001\" lon=\"20\"><cmt>Gate  by the\n barn</cmt><sym>Flag</sym></wpt><wpt lat=\"10.002\" lon=\"20\"><name> </name><sym>Campground</sym></wpt><wpt lat=\"10.003\" lon=\"20\"></wpt><trk><name>Ridge</name><trkseg><trkpt lat=\"10\" lon=\"20\"/><trkpt lat=\"10.01\" lon=\"20\"/><trkpt lat=\"10.02\" lon=\"20\"/></trkseg></trk></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "custom",
+            "label": "Gate by the barn",
+            "lat": 10.001,
+            "lng": 20,
+            "meta": {}
+          },
+          {
+            "kind": "custom",
+            "label": "Campground",
+            "lat": 10.002,
+            "lng": 20,
+            "meta": {}
+          },
+          {
+            "kind": "custom",
+            "label": "",
+            "lat": 10.003,
+            "lng": 20,
+            "meta": {}
+          }
+        ]
+      ]
+    },
+    {
+      "key": "long_text",
+      "about": "A label keeps 120 characters, counted as characters, and a note 500.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10.001\" lon=\"20\"><name>🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔</name><desc>nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn</desc></wpt><trk><name>Ridge</name><trkseg><trkpt lat=\"10\" lon=\"20\"/><trkpt lat=\"10.01\" lon=\"20\"/><trkpt lat=\"10.02\" lon=\"20\"/></trkseg></trk></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "custom",
+            "label": "🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔🏔",
+            "lat": 10.001,
+            "lng": 20,
+            "meta": {
+              "note": "nnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnnn"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "key": "description",
+      "about": "A description that repeats the name is not a note; one that gives a cut-off makes a cut-off.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10.001\" lon=\"20\"><name>Bridge</name><desc>Bridge</desc></wpt><wpt lat=\"10.002\" lon=\"20\"><name>CP1</name><desc>Cutoff 14:30</desc></wpt><wpt lat=\"10.003\" lon=\"20\"><name>CP2</name><desc>Cutoff 25:00 | bring a light</desc></wpt><trk><name>Ridge</name><trkseg><trkpt lat=\"10\" lon=\"20\"/><trkpt lat=\"10.01\" lon=\"20\"/><trkpt lat=\"10.02\" lon=\"20\"/></trkseg></trk></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "custom",
+            "label": "Bridge",
+            "lat": 10.001,
+            "lng": 20,
+            "meta": {}
+          },
+          {
+            "kind": "cutoff",
+            "label": "CP1",
+            "lat": 10.002,
+            "lng": 20,
+            "meta": {
+              "cutoff_clock": "14:30"
+            }
+          },
+          {
+            "kind": "custom",
+            "label": "CP2",
+            "lat": 10.003,
+            "lng": 20,
+            "meta": {
+              "note": "Cutoff 25:00 | bring a light"
+            }
+          }
+        ]
+      ]
+    },
+    {
+      "key": "bad_positions_and_repeats",
+      "about": "A point that is nowhere is skipped and one written twice is one marker.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"95\" lon=\"20\"><name>Off the map</name></wpt><wpt lat=\"x\" lon=\"20\"><name>No number</name></wpt><wpt lat=\"10\"><name>No longitude</name></wpt><wpt lat=\"10.001\" lon=\"20\"><name>Spring</name></wpt><wpt lat=\"10.001\" lon=\"20\"><name>Spring</name></wpt><trk><name>Ridge</name><trkseg><trkpt lat=\"10\" lon=\"20\"/><trkpt lat=\"10.01\" lon=\"20\"/><trkpt lat=\"10.02\" lon=\"20\"/></trkseg></trk></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "custom",
+            "label": "Spring",
+            "lat": 10.001,
+            "lng": 20,
+            "meta": {}
+          }
+        ]
+      ]
+    },
+    {
+      "key": "two_lines",
+      "about": "Each point goes to the line it is nearest, however far off it is.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10.005\" lon=\"20.1\"><name>West</name></wpt><wpt lat=\"10.005\" lon=\"21.4\"><name>Far east</name></wpt><trk><name>One</name><trkseg><trkpt lat=\"10\" lon=\"20\"/><trkpt lat=\"10.01\" lon=\"20\"/><trkpt lat=\"10.02\" lon=\"20\"/></trkseg></trk><trk><name>Two</name><trkseg><trkpt lat=\"10\" lon=\"21\"/><trkpt lat=\"10.01\" lon=\"21\"/></trkseg></trk></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "custom",
+            "label": "West",
+            "lat": 10.005,
+            "lng": 20.1,
+            "meta": {}
+          }
+        ],
+        [
+          {
+            "kind": "custom",
+            "label": "Far east",
+            "lat": 10.005,
+            "lng": 21.4,
+            "meta": {}
+          }
+        ]
+      ]
+    },
+    {
+      "key": "planned_route",
+      "about": "A planned route draws a line too.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10.001\" lon=\"20\"><name>Spring</name></wpt><rte><name>Plan</name><rtept lat=\"10\" lon=\"20\"/><rtept lat=\"10.01\" lon=\"20\"/></rte></gpx>",
+      "routes": [
+        [
+          {
+            "kind": "custom",
+            "label": "Spring",
+            "lat": 10.001,
+            "lng": 20,
+            "meta": {}
+          }
+        ]
+      ]
+    },
+    {
+      "key": "only_waypoints",
+      "about": "With no line in the file the points are the line, and none is a marker.",
+      "gpx": "<?xml version=\"1.0\" encoding=\"UTF-8\"?><gpx version=\"1.1\" creator=\"Planner\" xmlns=\"http://www.topografix.com/GPX/1/1\"><wpt lat=\"10\" lon=\"20\"><name>One</name></wpt><wpt lat=\"10.01\" lon=\"20\"><name>Two</name></wpt></gpx>",
+      "routes": [
+        []
+      ]
+    },
+    {
+      "key": "prefixed",
+      "about": "A namespace prefix changes nothing.",
+      "gpx": "<?xml version=\"1.0\"?><g:gpx version=\"1.1\" xmlns:g=\"http://www.topografix.com/GPX/1/1\"><g:wpt lat=\"10.001\" lon=\"20\"><g:name>Spring</g:name><g:sym>Water</g:sym></g:wpt><g:trk><g:trkseg><g:trkpt lat=\"10\" lon=\"20\"/><g:trkpt lat=\"10.01\" lon=\"20\"/></g:trkseg></g:trk></g:gpx>",
+      "routes": [
+        [
+          {
+            "kind": "aid_station",
+            "label": "Spring",
+            "lat": 10.001,
+            "lng": 20,
+            "meta": {
+              "services": [
+                "water"
+              ]
+            }
+          }
+        ]
+      ]
+    }
+  ],
+  "round_trip": {
+    "about": "The app’s own \"GPX + markers\" export, read back.",
+    "line": [
+      [
+        10,
+        20
+      ],
+      [
+        10.01,
+        20
+      ],
+      [
+        10.02,
+        20
+      ]
+    ],
+    "markers": [
+      {
+        "kind": "aid_station",
+        "label": "Aid 1 & \"Café\" <2>",
+        "lat": 10.001,
+        "lng": 20,
+        "meta": {
+          "services": [
+            "water",
+            "drop_bag"
+          ]
+        }
+      },
+      {
+        "kind": "aid_station",
+        "label": "Bare aid",
+        "lat": 10.002,
+        "lng": 20,
+        "meta": {}
+      },
+      {
+        "kind": "cutoff",
+        "label": "Gate",
+        "lat": 10.003,
+        "lng": 20,
+        "meta": {
+          "cutoff_clock": "18:05"
+        }
+      },
+      {
+        "kind": "cutoff",
+        "label": "Half",
+        "lat": 10.004,
+        "lng": 20,
+        "meta": {
+          "cutoff_elapsed_s": 9000
+        }
+      },
+      {
+        "kind": "crew_access",
+        "label": "Lay-by",
+        "lat": 10.005,
+        "lng": 20.02,
+        "meta": {}
+      },
+      {
+        "kind": "hazard",
+        "label": "Ford",
+        "lat": 10.006,
+        "lng": 20,
+        "meta": {
+          "note": "Deep after rain | use the bridge"
+        }
+      },
+      {
+        "kind": "note",
+        "label": "Ranger’s post",
+        "lat": 10.007,
+        "lng": 20,
+        "meta": {
+          "note": "Open at weekends"
+        }
+      },
+      {
+        "kind": "climb",
+        "label": "The wall",
+        "lat": 10.008,
+        "lng": 20,
+        "meta": {}
+      },
+      {
+        "kind": "custom",
+        "label": "Photo",
+        "lat": 10.009,
+        "lng": 20,
+        "meta": {}
+      }
+    ]
+  }
+}

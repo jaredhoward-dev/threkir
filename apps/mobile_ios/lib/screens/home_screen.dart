@@ -1053,7 +1053,11 @@ class _HomeScreenState extends State<HomeScreen>
       showTopBanner(context, l10n.routesImportedMany(result.routes.length));
       return;
     }
-    showTopBanner(context, l10n.routesImported(route.name));
+    showTopBanner(
+        context,
+        result.markerCount > 0
+            ? l10n.routesImportedWithMarkers(route.name, result.markerCount)
+            : l10n.routesImported(route.name));
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: ScreenName.routeDetail.settings,
@@ -1461,6 +1465,8 @@ class _HomeScreenState extends State<HomeScreen>
       routes: widget.routeStore.routes,
       unit: widget.preferences.unit,
       offerNoRoute: false,
+      store: widget.routeStore,
+      api: widget.apiClient,
     );
     if (picked is! RoutePicked || !mounted) return;
     _followRoute(picked.route);

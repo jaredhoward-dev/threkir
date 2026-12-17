@@ -1795,6 +1795,44 @@ class ApiClient {
     return RouteMarkerRow.fromJson(row);
   }
 
+  /// Add [markers] to [routeId] as the signed-in account's own, each under the
+  /// id it carries, so sending the same list again after a lost answer adds
+  /// nothing twice.
+  Future<void> addRouteMarkers(
+    String routeId,
+    List<
+            ({
+              String id,
+              String kind,
+              String label,
+              double lat,
+              double lng,
+              Map<String, dynamic> meta
+            })>
+        markers,
+  ) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    if (markers.isEmpty) return;
+    await _client.from(RouteMarkerRow.table).upsert(
+      [
+        for (final m in markers)
+          {
+            RouteMarkerRow.colId: m.id,
+            RouteMarkerRow.colRouteId: routeId,
+            RouteMarkerRow.colUserId: userId,
+            RouteMarkerRow.colKind: m.kind,
+            RouteMarkerRow.colLabel: m.label,
+            RouteMarkerRow.colLat: m.lat,
+            RouteMarkerRow.colLng: m.lng,
+            RouteMarkerRow.colMeta: m.meta,
+          },
+      ],
+      onConflict: RouteMarkerRow.colId,
+      ignoreDuplicates: true,
+    );
+  }
+
   Future<void> updateRouteMarker(
     String id, {
     String? kind,
@@ -2731,7 +2769,7 @@ class ApiClient {
       id: route.id,
       userId: userId,
       name: route.name,
-      waypoints: route.waypoints
+      waypoints: route.asSaved.waypoints
           .map((w) => <String, dynamic>{
                 'lat': w.lat,
                 'lng': w.lng,

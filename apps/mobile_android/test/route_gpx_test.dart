@@ -64,6 +64,17 @@ void main() {
     expect(xml.contains('<desc>'), isFalse);
   });
 
+  test('toRouteGpxWithMarkers — a note is the last part of the desc', () {
+    final xml = toRouteGpxWithMarkers('Loop', coords3, elevs3, [
+      _marker(
+          kind: 'hazard',
+          meta: {'cutoff_clock': '14:30', 'note': ' Loose rock '}),
+      _marker(kind: 'note', meta: {'note': '  '}),
+    ]);
+    expect(xml, contains('<desc>Cutoff 14:30 | Loose rock</desc>'));
+    expect('<desc>'.allMatches(xml).length, 1);
+  });
+
   test('toRouteGpxWithMarkers — maps kind to a Garmin sym, omits for custom/unknown', () {
     const cases = <List<String?>>[
       ['aid_station', 'Water Source'],

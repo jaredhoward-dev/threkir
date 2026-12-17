@@ -10471,6 +10471,29 @@ export async function addRouteMarker(input: {
 	return asRouteMarker(data);
 }
 
+/// Add an imported file's markers to a route the caller owns, in one write:
+/// all of them land or none does.
+export async function addRouteMarkers(
+	routeId: string,
+	markers: { kind: RouteMarkerKind; label: string; lat: number; lng: number; meta: JsonObject }[],
+): Promise<void> {
+	const userId = auth.user?.id;
+	if (!userId) throw new Error('Not signed in');
+	if (markers.length === 0) return;
+	const { error } = await supabase.from(TABLES.route_markers).insert(
+		markers.map((mk) => ({
+			route_id: routeId,
+			user_id: userId,
+			kind: mk.kind,
+			label: mk.label,
+			lat: mk.lat,
+			lng: mk.lng,
+			meta: mk.meta,
+		})),
+	);
+	if (error) throw dbError(error);
+}
+
 export async function updateRouteMarker(
 	id: string,
 	patch: { kind?: RouteMarkerKind; label?: string; lat?: number; lng?: number; meta?: JsonObject }

@@ -5,6 +5,7 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' hide Route;
+import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'backend_timeout.dart';
 import 'foreign_row_cleanup.dart';
@@ -368,6 +369,7 @@ class SyncService with WidgetsBindingObserver {
         !hasPendingDeletes &&
         unsyncedRoutes.isEmpty &&
         !hasPendingRouteEdits &&
+        (store?.pushableMarkers.isEmpty ?? true) &&
         !hasPendingRouteDeletes)
       return;
 
@@ -383,6 +385,10 @@ class SyncService with WidgetsBindingObserver {
       }
       if (store != null && store.pendingEdits.isNotEmpty) {
         final ok = await pushPendingRouteEdits(api, store, reason: reason);
+        if (!ok) anyFailure = true;
+      }
+      if (store != null && store.pushableMarkers.isNotEmpty) {
+        final ok = await pushPendingRouteMarkers(api, store, reason: reason);
         if (!ok) anyFailure = true;
       }
       if (unsynced.isNotEmpty) {
@@ -695,6 +701,50 @@ Future<bool> pushPendingRouteEdits(
       }
     } catch (e) {
       debugPrint('Sync: route edit push failed for $id ($reason): $e');
+      settled = false;
+    }
+  }
+  return settled;
+}
+
+/// Give the server the course markers an imported file carried, once their
+/// route is there. A route it refuses markers for (deleted since, or no longer
+/// the caller's) lets them go: there is nothing to pin them to. Returns `true`
+/// iff nothing was left pending by a failure.
+Future<bool> pushPendingRouteMarkers(
+  ApiClient api,
+  LocalRouteStore routeStore, {
+  String reason = 'background',
+}) async {
+  final userId = api.userId;
+  final deleting = routeStore.pendingRemoteDeletesForUser(userId);
+  var settled = true;
+  for (final MapEntry(key: id, value: markers)
+      in routeStore.pushableMarkers.entries) {
+    if (deleting.contains(id)) continue;
+    try {
+      await api.addRouteMarkers(id, [
+        for (final m in markers)
+          (
+            id: m.id,
+            kind: m.kind,
+            label: m.label,
+            lat: m.lat,
+            lng: m.lng,
+            meta: m.meta,
+          ),
+      ]).timeout(kRoutePushTimeout);
+      if (api.userId != userId) return false;
+      await routeStore.settleMarkers(id);
+    } on PostgrestException catch (e) {
+      debugPrint('Sync: markers of route $id refused ($reason): $e');
+      if (api.userId == userId && const {'42501', '23503'}.contains(e.code)) {
+        await routeStore.settleMarkers(id);
+      } else {
+        settled = false;
+      }
+    } catch (e) {
+      debugPrint('Sync: marker push failed for route $id ($reason): $e');
       settled = false;
     }
   }

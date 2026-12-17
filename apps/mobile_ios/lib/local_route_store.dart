@@ -8,6 +8,57 @@ import 'package:path_provider/path_provider.dart';
 import 'legacy_route_id.dart';
 import 'offline_tile_pack.dart' show OfflineTilePackStore;
 
+/// A course marker waiting for its route to reach the server. [id] becomes the
+/// row's id, so a push whose answer was lost adds nothing twice.
+class PendingRouteMarker {
+  final String id;
+  final String kind;
+  final String label;
+  final double lat;
+  final double lng;
+  final Map<String, dynamic> meta;
+
+  const PendingRouteMarker({
+    required this.id,
+    required this.kind,
+    required this.label,
+    required this.lat,
+    required this.lng,
+    this.meta = const {},
+  });
+
+  Map<String, dynamic> toJson() => {
+        'id': id,
+        'kind': kind,
+        'label': label,
+        'lat': lat,
+        'lng': lng,
+        'meta': meta,
+      };
+
+  static PendingRouteMarker? fromJson(Object? json) => switch (json) {
+        {
+          'id': String id,
+          'kind': String kind,
+          'label': String label,
+          'lat': num lat,
+          'lng': num lng,
+        } =>
+          PendingRouteMarker(
+            id: id,
+            kind: kind,
+            label: label,
+            lat: lat.toDouble(),
+            lng: lng.toDouble(),
+            meta: switch (json['meta']) {
+              final Map<String, dynamic> meta => meta,
+              _ => const {},
+            },
+          ),
+        _ => null,
+      };
+}
+
 /// Persists routes as JSON files on disk.
 class LocalRouteStore extends ChangeNotifier {
   /// Nullable so a save / saveBatch / delete that races ahead of
@@ -58,6 +109,15 @@ class LocalRouteStore extends ChangeNotifier {
   final Set<String> _choiceKnown = {};
   static const _choiceKnownFilename = 'route_visibility_known.json';
   File get _choiceKnownFile => File('${_dir!.path}/$_choiceKnownFilename');
+
+  /// Course markers read from an imported file, by the route they belong to,
+  /// until the server holds that route and takes them. A marker row needs its
+  /// route's row, and an import may be made with no signal or signed out.
+  final Map<String, List<PendingRouteMarker>> _pendingMarkers = {};
+  final Set<String> _pendingMarkersCleared = {};
+  static const _pendingMarkersFilename = 'pending_route_markers.json';
+  File get _pendingMarkersFile =>
+      File('${_dir!.path}/$_pendingMarkersFilename');
 
   /// Ids deleted from this store since launch and not saved again.
   final Set<String> _deletedIds = {};
@@ -361,6 +421,7 @@ class LocalRouteStore extends ChangeNotifier {
       await _loadOwnerTags();
       await _loadPendingRemoteDeletes();
       await _loadPendingEdits();
+      await _loadPendingMarkers();
       _choiceKnown
         ..clear()
         ..addAll(await _readIdSet(_choiceKnownFile) ?? const <String>{});
@@ -476,7 +537,50 @@ class LocalRouteStore extends ChangeNotifier {
       ? _withJson(route, {'id': canonicalRouteId(route.id)})
       : route;
 
-  Future<void> _save(Route route, bool markSynced) async {
+  /// Save a route read from a file together with the markers the file carried.
+  /// The markers are written first, so a route is never left without the ones
+  /// it came with; markers whose route was never written are dropped at launch.
+  Future<void> saveImported(Route route, List<PendingRouteMarker> markers) =>
+      _serialised(() async {
+        final kept = _withCanonicalId(route);
+        if (markers.isNotEmpty) {
+          await _ensureDir();
+          _pendingMarkers[kept.id] = List.unmodifiable(markers);
+          _pendingMarkersCleared.remove(kept.id);
+          await _persistPendingMarkers();
+        }
+        await _save(kept, false);
+      });
+
+  /// The markers [routeId] is still waiting to give the server.
+  List<PendingRouteMarker> pendingMarkersFor(String routeId) =>
+      _pendingMarkers[routeId] ?? const [];
+
+  /// Markers whose route the server now holds, for the signed-in account's
+  /// own routes ([unsyncedRoutes] says why others wait).
+  Map<String, List<PendingRouteMarker>> get pushableMarkers => {
+        for (final e in _pendingMarkers.entries)
+          if (_syncedIds.contains(e.key) && _visibleToActiveOwner(e.key))
+            e.key: e.value,
+      };
+
+  /// [routeId]'s markers reached the server, or never can.
+  Future<void> settleMarkers(String routeId) =>
+      _serialised(() => _settleMarkers([routeId]));
+
+  Future<void> _settleMarkers(Iterable<String> routeIds) async {
+    final held = routeIds.where(_pendingMarkers.containsKey).toList();
+    if (held.isEmpty) return;
+    for (final id in held) {
+      _pendingMarkers.remove(id);
+      _pendingMarkersCleared.add(id);
+    }
+    await _persistPendingMarkers();
+    notifyListeners();
+  }
+
+  Future<void> _save(Route given, bool markSynced) async {
+    final route = given.asSaved;
     final dir = await _ensureDir();
     final file = File('${dir.path}/${route.id}.json');
     await writeJsonAtomic(file, _routeRecord(route));
@@ -619,12 +723,13 @@ class LocalRouteStore extends ChangeNotifier {
     // copy with the edited columns laid back on top, as runs do (decisions
     // § 2147), so a star waiting to sync does not stop everything else the
     // web changed. The non-markSynced path is a local save and is unaffected.
-    final list = markSynced
-        ? [
-            for (final r in routes)
-              if (!_neverPushed(r.id)) _withPendingEdit(r),
-          ]
-        : routes.toList();
+    final list = [
+      for (final r in routes)
+        if (!markSynced)
+          r.asSaved
+        else if (!_neverPushed(r.id))
+          _withPendingEdit(r.asSaved),
+    ];
     if (list.isEmpty) return;
     final dir = await _ensureDir();
     await Future.wait(list.map((route) {
@@ -867,6 +972,7 @@ class LocalRouteStore extends ChangeNotifier {
     _deletedIds.add(routeId);
     await _clearPendingEdits(
         {for (final f in _pendingFields(routeId)) '$routeId/$f'});
+    await _settleMarkers([routeId]);
     if (_syncedIds.remove(routeId)) {
       _syncedIdsCleared.add(routeId);
       await _persistSyncedIds();
@@ -912,6 +1018,7 @@ class LocalRouteStore extends ChangeNotifier {
       for (final id in ids)
         for (final f in _pendingFields(id)) '$id/$f',
     });
+    await _settleMarkers(ids);
     final touchedSynced = _syncedIds.intersection(ids).isNotEmpty;
     final touchedPinned = _offlinePinnedIds.intersection(ids).isNotEmpty;
     final touchedTags = ids.any(_ownerTags.containsKey);
@@ -1099,6 +1206,7 @@ class LocalRouteStore extends ChangeNotifier {
     _offlinePinnedCleared.clear();
     _ownerTagsTouched.clear();
     _pendingEditsCleared.clear();
+    _pendingMarkersCleared.clear();
     final dir = _dir;
     if (dir == null) return; // init() not yet completed — nothing to load.
     sweepStoreScratchFiles(dir,
@@ -1114,6 +1222,7 @@ class LocalRouteStore extends ChangeNotifier {
         .where((f) => !f.path.endsWith(_ownerTagsFilename))
         .where((f) => !f.path.endsWith(_pendingRemoteDeletesFilename))
         .where((f) => !f.path.endsWith(_pendingEditsFilename))
+        .where((f) => !f.path.endsWith(_pendingMarkersFilename))
         .where((f) => !f.path.endsWith(_choiceKnownFilename))
         .where((f) => !isLegacyRouteId(_idOfFile(f)))
         .toList();
@@ -1351,6 +1460,63 @@ class LocalRouteStore extends ChangeNotifier {
     _pendingEdits
       ..clear()
       ..addAll(await _readPendingEditsFromDisk() ?? const <String>{});
+  }
+
+  Future<void> _loadPendingMarkers() async {
+    final known = {for (final r in _routes) r.id};
+    _pendingMarkers
+      ..clear()
+      ..addAll(await _readPendingMarkers() ?? const {})
+      ..removeWhere((id, _) => !known.contains(id));
+  }
+
+  Future<Map<String, List<PendingRouteMarker>>?> _readPendingMarkers() async {
+    final file = _pendingMarkersFile;
+    if (!file.existsSync()) return null;
+    try {
+      final data = jsonDecode(await file.readAsString());
+      if (data is! Map || data['routes'] is! Map) return null;
+      return {
+        for (final e in (data['routes'] as Map).entries)
+          if (e.key is String && e.value is List)
+            e.key as String: [
+              for (final m in e.value as List)
+                if (PendingRouteMarker.fromJson(m) case final marker?) marker,
+            ],
+      };
+    } catch (e) {
+      debugPrint('Failed to read pending_route_markers sidecar: $e');
+      return null;
+    }
+  }
+
+  /// Merge, never replace, for the reason [_persistIdSetSidecar] gives.
+  Future<void> _persistPendingMarkers() async {
+    await _serialised(() async {
+      final merged = {
+        for (final e in (await _readPendingMarkers() ?? const {}).entries)
+          if (!_pendingMarkersCleared.contains(e.key)) e.key: e.value,
+        ..._pendingMarkers,
+      };
+      try {
+        if (merged.isEmpty) {
+          if (_pendingMarkersFile.existsSync()) {
+            await _pendingMarkersFile.delete();
+          }
+        } else {
+          await writeJsonAtomic(_pendingMarkersFile, {
+            kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+            'routes': {
+              for (final e in merged.entries)
+                e.key: [for (final m in e.value) m.toJson()],
+            },
+          });
+        }
+        _pendingMarkersCleared.clear();
+      } catch (e) {
+        debugPrint('Failed to persist pending_route_markers sidecar: $e');
+      }
+    });
   }
 
   Future<void> _persistPendingEdits() => _persistIdSetSidecar(

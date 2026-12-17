@@ -158,5 +158,7 @@ function buildDesc(meta: Record<string, unknown>): string {
 		if (named.length > 0) segments.push(`Services: ${named.join(', ')}`);
 	}
 
+	if (typeof meta.note === 'string' && meta.note.trim()) segments.push(meta.note.trim());
+
 	return segments.join(' | ');
 }
