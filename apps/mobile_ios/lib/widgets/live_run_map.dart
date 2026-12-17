@@ -796,6 +796,11 @@ class LiveRunMap extends StatefulWidget {
   /// gives way before the stack's last row would cross it.
   final double controlStackTop;
 
+  /// What a [controlStackLift] raises the stack by: the host's cards and the
+  /// seat's gap above them, or nothing without cards.
+  static double controlStackLifted(double lift) =>
+      lift > 0 ? lift + MapControlSeat.gap : 0;
+
   /// What one row of the stack needs under a host's top overlay: a 48 dp
   /// button and the 8 dp gap above it.
   static const double controlStackRow = 56;
@@ -1837,12 +1842,15 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   @override
   Widget build(BuildContext context) {
     // On a map-first page the stack takes the page's one control seat, clear
-    // of the bars the map is drawn under.
+    // of the bars the map is drawn under. A page that asks for the control
+    // stack is a map page wherever it is hosted, so it takes the same seat.
     final onMapPage = MapChromeInsets.maybeOf(context);
     final chrome = (onMapPage ?? EdgeInsets.zero) +
         EdgeInsets.only(right: widget.endPadding);
-    final seatEnd =
-        chrome.right + (onMapPage == null ? 12.0 : MapControlSeat.end);
+    final seatEnd = chrome.right +
+        (onMapPage == null && !widget.controlStack
+            ? 12.0
+            : MapControlSeat.end);
     // The stack stands above the credit on every map: beside it the zoom row
     // reached the credit at large text.
     double seatGap(double mapWidth) => LiveRunMap.controlStackBase(
@@ -2296,7 +2304,7 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             // The lift is the part that gives way: one 48 dp row of the stack
             // has to stay between the seat's top and its base.
             final lift = math.min(
-              widget.controlStackLift > 0 ? widget.controlStackLift + 8 : 0.0,
+              LiveRunMap.controlStackLifted(widget.controlStackLift),
               math.max(0.0, map.maxHeight - seatTop - seatBase - 48),
             );
             return Align(
