@@ -6397,7 +6397,7 @@
       }
     }
   },
-  "routeDetailOfflineSaved": "Saved for offline use.",
+  "routeDetailOfflineSaved": "Route saved on this phone.",
   "@routeDetailOfflineSaved": {
     "description": "Banner shown when a route is pinned for offline use"
   },
@@ -21767,15 +21767,13 @@
   "@ttsUturn": {
     "description": "Spoken turn cue: u-turn"
   },
-  "routeOfflinePackDownloading": "Caching map: {done} / {total}",
+  "routeOfflinePackDownloading": "Saving map: {percent}",
   "@routeOfflinePackDownloading": {
-    "description": "Progress label while an offline map tile pack downloads",
+    "description": "Status of a saved route's map while its tiles download",
     "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
+      "percent": {
+        "type": "String",
+        "example": "43%"
       }
     }
   },
@@ -21783,21 +21781,23 @@
   "@routeOfflinePackReady": {
     "description": "Status when an offline map tile pack finished downloading"
   },
-  "routeOfflinePackPartial": "Map partly saved ({done} / {total}) — retry",
+  "routeOfflinePackPartial": "Map partly saved: {percent}",
   "@routeOfflinePackPartial": {
-    "description": "Status when an offline map tile pack only partly downloaded",
+    "description": "Status of a saved route's map when its download stopped part way; a Retry button sits beside it",
     "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
+      "percent": {
+        "type": "String",
+        "example": "43%"
       }
     }
   },
-  "routeOfflinePackTooLarge": "This route is too large to cache offline",
+  "routeOfflinePackNone": "Map not saved yet",
+  "@routeOfflinePackNone": {
+    "description": "Status of a saved route's map when none of it could be downloaded; a Retry button sits beside it"
+  },
+  "routeOfflinePackTooLarge": "This route is too long to save its map. The route itself is saved.",
   "@routeOfflinePackTooLarge": {
-    "description": "Error when a route's offline tile pack would exceed the tile cap"
+    "description": "Status of a saved route's map when the route is too long to save one; the route itself is still saved"
   },
   "badgesSectionTitle": "Achievements",
   "@badgesSectionTitle": {

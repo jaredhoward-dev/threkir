@@ -64,6 +64,7 @@ import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/missing_map_tiles_hint.dart';
+import '../widgets/offline_pack_status.dart';
 import '../park_course_routes.dart';
 import '../widgets/report_sheet.dart';
 import '../widgets/route_markers_panel.dart';
@@ -837,9 +838,61 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               : AppLocalizations.of(context).routeDetailOfflineRemoved,
         );
       }
+    } catch (e) {
+      debugPrint('route detail offline save failed: $e');
+      if (mounted) {
+        setState(() => _isOfflinePinned = !next);
+        showTopBanner(context, friendlyError(AppLocalizations.of(context), e));
+      }
     } finally {
       if (mounted) setState(() => _offlinePinBusy = false);
     }
+  }
+
+  /// Says "saved" only for what is saved: not while the map is still coming
+  /// down, or when it could not be.
+  Widget _offlineSwitch(
+    ThemeData theme,
+    AppLocalizations l10n,
+    AppSemanticColors semantic,
+  ) {
+    final saved = _isOfflinePinned &&
+        !_offlinePinBusy &&
+        switch (_tilePacks.progressFor(widget.route.id).status) {
+          OfflinePackStatus.ready || OfflinePackStatus.absent => true,
+          _ => false,
+        };
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Row(
+        children: [
+          Icon(
+            saved ? Icons.download_done : Icons.download_outlined,
+            size: 20,
+            color: saved ? semantic.success : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              saved
+                  ? l10n.routeDetailSavedForOffline
+                  : l10n.routeDetailSaveForOfflineTitle,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+      subtitle: Text(
+        _isOfflinePinned
+            ? l10n.routeDetailOfflinePinnedSubtitle
+            : l10n.routeDetailOfflineUnpinnedSubtitle,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      value: _isOfflinePinned,
+      onChanged: _offlinePinBusy ? null : (_) => _toggleOfflinePin(),
+    );
   }
 
   /// Fetch the map for the pinned route in the background. L4: a failed or
@@ -1291,40 +1344,20 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Row(
-                  children: [
-                    Icon(
-                      _isOfflinePinned
-                          ? Icons.download_done
-                          : Icons.download_outlined,
-                      size: 20,
-                      color: _isOfflinePinned
-                          ? semantic.success
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
+              child: Column(
+                children: [
+                  ListenableBuilder(
+                    listenable: _tilePacks,
+                    builder: (context, _) =>
+                        _offlineSwitch(theme, l10n, semantic),
+                  ),
+                  if (_isOfflinePinned && !_offlinePinBusy)
+                    OfflinePackStatusRow(
+                      routeId: route.id,
+                      line: _displayWaypoints,
+                      packs: widget.tilePacks,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _isOfflinePinned
-                            ? l10n.routeDetailSavedForOffline
-                            : l10n.routeDetailSaveForOfflineTitle,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                subtitle: Text(
-                  _isOfflinePinned
-                      ? l10n.routeDetailOfflinePinnedSubtitle
-                      : l10n.routeDetailOfflineUnpinnedSubtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-                value: _isOfflinePinned,
-                onChanged: _offlinePinBusy ? null : (_) => _toggleOfflinePin(),
+                ],
               ),
             ),
 

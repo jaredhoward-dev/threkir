@@ -7792,7 +7792,7 @@ abstract class AppLocalizations {
   /// Banner shown when a route is pinned for offline use
   ///
   /// In en, this message translates to:
-  /// **'Saved for offline use.'**
+  /// **'Route saved on this phone.'**
   String get routeDetailOfflineSaved;
 
   /// Banner shown when a route is unpinned from offline use
@@ -26515,11 +26515,11 @@ abstract class AppLocalizations {
   /// **'Make a U-turn'**
   String get ttsUturn;
 
-  /// Progress label while an offline map tile pack downloads
+  /// Status of a saved route's map while its tiles download
   ///
   /// In en, this message translates to:
-  /// **'Caching map: {done} / {total}'**
-  String routeOfflinePackDownloading(int done, int total);
+  /// **'Saving map: {percent}'**
+  String routeOfflinePackDownloading(String percent);
 
   /// Status when an offline map tile pack finished downloading
   ///
@@ -26527,16 +26527,22 @@ abstract class AppLocalizations {
   /// **'Map saved for offline'**
   String get routeOfflinePackReady;
 
-  /// Status when an offline map tile pack only partly downloaded
+  /// Status of a saved route's map when its download stopped part way; a Retry button sits beside it
   ///
   /// In en, this message translates to:
-  /// **'Map partly saved ({done} / {total}) — retry'**
-  String routeOfflinePackPartial(int done, int total);
+  /// **'Map partly saved: {percent}'**
+  String routeOfflinePackPartial(String percent);
 
-  /// Error when a route's offline tile pack would exceed the tile cap
+  /// Status of a saved route's map when none of it could be downloaded; a Retry button sits beside it
   ///
   /// In en, this message translates to:
-  /// **'This route is too large to cache offline'**
+  /// **'Map not saved yet'**
+  String get routeOfflinePackNone;
+
+  /// Status of a saved route's map when the route is too long to save one; the route itself is still saved
+  ///
+  /// In en, this message translates to:
+  /// **'This route is too long to save its map. The route itself is saved.'**
   String get routeOfflinePackTooLarge;
 
   /// Achievements tab / section title

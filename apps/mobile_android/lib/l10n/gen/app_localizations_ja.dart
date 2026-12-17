@@ -4561,7 +4561,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get routeDetailOfflineSaved => 'オフライン用に保存しました。';
+  String get routeDetailOfflineSaved => 'ルートをこのスマートフォンに保存しました。';
 
   @override
   String get routeDetailOfflineRemoved => 'オフライン保存から削除しました。';
@@ -15781,20 +15781,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ttsUturn => 'Uターンします';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return '地図をキャッシュ中：$done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return '地図を保存中：$percent';
   }
 
   @override
   String get routeOfflinePackReady => '地図をオフライン保存しました';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return '地図を一部保存 ($done / $total) — 再試行';
+  String routeOfflinePackPartial(String percent) {
+    return '地図を一部保存済み：$percent';
   }
 
   @override
-  String get routeOfflinePackTooLarge => 'このルートはオフライン保存には大きすぎます';
+  String get routeOfflinePackNone => '地図はまだ保存されていません';
+
+  @override
+  String get routeOfflinePackTooLarge =>
+      'このルートは長すぎるため、地図を保存できません。ルート自体は保存されています。';
 
   @override
   String get badgesSectionTitle => '実績';

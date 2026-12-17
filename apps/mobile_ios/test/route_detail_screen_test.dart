@@ -682,15 +682,14 @@ void main() {
       await tester.pump();
       await tester.pump(Duration.zero);
 
-      Finder pinSwitch(IconData icon) => find.ancestor(
-          of: find.byIcon(icon), matching: find.byType(SwitchListTile));
-      final off = pinSwitch(Icons.download_outlined);
-      final on = pinSwitch(Icons.download_done);
-      await tester.ensureVisible(off);
+      final control = find.ancestor(
+          of: find.byIcon(Icons.download_outlined),
+          matching: find.byType(SwitchListTile));
+      await tester.ensureVisible(control);
       await tester.pump();
 
       // First tap starts the pin, which blocks on the store gate.
-      await tester.tap(off);
+      await tester.tap(control);
       await tester.pump();
       await tester.pump(Duration.zero);
       expect(store.pinCalls, 1);
@@ -699,10 +698,13 @@ void main() {
       // The control is now disabled (busy) — a second tap must not fire
       // another pin/unpin, which is what would race the tile-pack download
       // against its own delete.
-      expect(tester.widget<SwitchListTile>(on).onChanged, isNull,
+      expect(tester.widget<SwitchListTile>(control).onChanged, isNull,
           reason: 'pin control must be disabled while a pin is in flight');
+      expect(tester.widget<SwitchListTile>(control).value, isTrue);
+      expect(find.text('Saved for offline'), findsNothing,
+          reason: 'nothing is saved yet');
       // Belt-and-suspenders: even a forced tap changes nothing.
-      await tester.tap(on, warnIfMissed: false);
+      await tester.tap(control, warnIfMissed: false);
       await tester.pump();
       expect(store.pinCalls, 1, reason: 'second tap must not fire another pin');
       expect(store.unpinCalls, 0);
@@ -712,7 +714,10 @@ void main() {
       store.pinGate.complete();
       await tester.pump();
       await tester.pump(Duration.zero);
-      expect(tester.widget<SwitchListTile>(on).onChanged, isNotNull,
+      final saved = find.ancestor(
+          of: find.text('Saved for offline'),
+          matching: find.byType(SwitchListTile));
+      expect(tester.widget<SwitchListTile>(saved).onChanged, isNotNull,
           reason: 'control re-enables once the pin completes');
     });
 

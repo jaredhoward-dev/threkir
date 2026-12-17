@@ -341,6 +341,9 @@ TileLayer basemapTileLayer({
     }
   },
   tileProvider: TileCache.tileProviderForRoute(offlinePackRouteId),
+  // A tile enlarged from an offline pack is replaced in place when the real
+  // one arrives; fading the second in from nothing would blink.
+  tileDisplay: const TileDisplay.fadeIn(reloadStartOpacity: 1),
 );
 
 /// Separator between an overlay and the basemap: the casing under the

@@ -4945,7 +4945,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeDetailOfflineSaved =>
-      'Enregistré pour une utilisation hors ligne.';
+      'Itinéraire enregistré sur ce téléphone.';
 
   @override
   String get routeDetailOfflineRemoved =>
@@ -17020,21 +17020,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get ttsUturn => 'Faites demi-tour';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return 'Mise en cache de la carte : $done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return 'Enregistrement de la carte : $percent';
   }
 
   @override
   String get routeOfflinePackReady => 'Carte enregistrée hors ligne';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return 'Carte partiellement enregistrée ($done / $total) — réessayer';
+  String routeOfflinePackPartial(String percent) {
+    return 'Carte partiellement enregistrée : $percent';
   }
 
   @override
+  String get routeOfflinePackNone => 'Carte pas encore enregistrée';
+
+  @override
   String get routeOfflinePackTooLarge =>
-      'Cet itinéraire est trop grand pour la mise en cache hors ligne';
+      'Cet itinéraire est trop long pour enregistrer sa carte. L\'itinéraire lui-même est enregistré.';
 
   @override
   String get badgesSectionTitle => 'Distinctions';

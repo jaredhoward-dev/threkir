@@ -4947,7 +4947,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get routeDetailOfflineSaved => 'Für offline gespeichert.';
+  String get routeDetailOfflineSaved => 'Route auf diesem Telefon gespeichert.';
 
   @override
   String get routeDetailOfflineRemoved =>
@@ -16971,21 +16971,24 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ttsUturn => 'Wenden';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return 'Karte wird zwischengespeichert: $done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return 'Karte wird gespeichert: $percent';
   }
 
   @override
   String get routeOfflinePackReady => 'Karte offline gespeichert';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return 'Karte teilweise gespeichert ($done / $total) — erneut versuchen';
+  String routeOfflinePackPartial(String percent) {
+    return 'Karte teilweise gespeichert: $percent';
   }
 
   @override
+  String get routeOfflinePackNone => 'Karte noch nicht gespeichert';
+
+  @override
   String get routeOfflinePackTooLarge =>
-      'Diese Route ist zu groß für den Offline-Cache';
+      'Diese Route ist zu lang, um ihre Karte zu speichern. Die Route selbst ist gespeichert.';
 
   @override
   String get badgesSectionTitle => 'Erfolge';

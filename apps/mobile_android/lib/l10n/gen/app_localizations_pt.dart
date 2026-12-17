@@ -4945,7 +4945,7 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get routeDetailOfflineSaved => 'Guardado para uso offline.';
+  String get routeDetailOfflineSaved => 'Rota guardada neste telemóvel.';
 
   @override
   String get routeDetailOfflineRemoved => 'Removido dos gravações offline.';
@@ -17004,21 +17004,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get ttsUturn => 'Faça inversão de marcha';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return 'A guardar mapa: $done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return 'A guardar mapa: $percent';
   }
 
   @override
   String get routeOfflinePackReady => 'Mapa guardado para uso offline';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return 'Mapa parcialmente guardado ($done / $total) — tentar novamente';
+  String routeOfflinePackPartial(String percent) {
+    return 'Mapa parcialmente guardado: $percent';
   }
 
   @override
+  String get routeOfflinePackNone => 'Mapa ainda não guardado';
+
+  @override
   String get routeOfflinePackTooLarge =>
-      'Esta rota é demasiado grande para guardar offline';
+      'Esta rota é demasiado longa para guardar o mapa. A rota em si está guardada.';
 
   @override
   String get badgesSectionTitle => 'Conquistas';
@@ -30963,7 +30966,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get routeDetailOfflineSaved => 'Salvo para uso offline.';
+  String get routeDetailOfflineSaved => 'Rota salva neste telefone.';
 
   @override
   String get routeDetailOfflineRemoved => 'Removido dos salvamentos offline.';
@@ -43005,21 +43008,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get ttsUturn => 'Faça um retorno';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return 'Salvando mapa: $done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return 'Salvando mapa: $percent';
   }
 
   @override
   String get routeOfflinePackReady => 'Mapa salvo para uso offline';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return 'Mapa parcialmente salvo ($done / $total) — tentar de novo';
+  String routeOfflinePackPartial(String percent) {
+    return 'Mapa parcialmente salvo: $percent';
   }
 
   @override
+  String get routeOfflinePackNone => 'Mapa ainda não salvo';
+
+  @override
   String get routeOfflinePackTooLarge =>
-      'Esta rota é grande demais para salvar offline';
+      'Esta rota é longa demais para salvar o mapa. A rota em si está salva.';
 
   @override
   String get badgesSectionTitle => 'Conquistas';

@@ -4939,7 +4939,7 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get routeDetailOfflineSaved => 'Guardado para uso sin conexión.';
+  String get routeDetailOfflineSaved => 'Ruta guardada en este teléfono.';
 
   @override
   String get routeDetailOfflineRemoved =>
@@ -16973,21 +16973,24 @@ class AppLocalizationsEs extends AppLocalizations {
   String get ttsUturn => 'Haga un cambio de sentido';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return 'Almacenando mapa: $done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return 'Guardando mapa: $percent';
   }
 
   @override
   String get routeOfflinePackReady => 'Mapa guardado sin conexión';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return 'Mapa parcialmente guardado ($done / $total) — reintentar';
+  String routeOfflinePackPartial(String percent) {
+    return 'Mapa guardado en parte: $percent';
   }
 
   @override
+  String get routeOfflinePackNone => 'Mapa aún no guardado';
+
+  @override
   String get routeOfflinePackTooLarge =>
-      'Esta ruta es demasiado grande para guardar sin conexión';
+      'Esta ruta es demasiado larga para guardar su mapa. La ruta sí está guardada.';
 
   @override
   String get badgesSectionTitle => 'Logros';

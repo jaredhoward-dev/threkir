@@ -4883,7 +4883,7 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get routeDetailOfflineSaved => 'Saved for offline use.';
+  String get routeDetailOfflineSaved => 'Route saved on this phone.';
 
   @override
   String get routeDetailOfflineRemoved => 'Removed from offline saves.';
@@ -16813,21 +16813,24 @@ class AppLocalizationsEn extends AppLocalizations {
   String get ttsUturn => 'Make a U-turn';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return 'Caching map: $done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return 'Saving map: $percent';
   }
 
   @override
   String get routeOfflinePackReady => 'Map saved for offline';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return 'Map partly saved ($done / $total) — retry';
+  String routeOfflinePackPartial(String percent) {
+    return 'Map partly saved: $percent';
   }
 
   @override
+  String get routeOfflinePackNone => 'Map not saved yet';
+
+  @override
   String get routeOfflinePackTooLarge =>
-      'This route is too large to cache offline';
+      'This route is too long to save its map. The route itself is saved.';
 
   @override
   String get badgesSectionTitle => 'Achievements';
