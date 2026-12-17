@@ -100,7 +100,16 @@ export type RenderTrackPoint = {
 };
 
 /// What a per-run GPX needs, and nothing else.
-export type GpxRef = { id: string; startedAt: string; title: string; key: string };
+export type GpxRef = { id: string; startedAt: string; title: string; key: string; activityType?: string };
+
+/// The GPX `<type>` other apps read an activity from. Go twin: `gpxActivity`.
+const GPX_ACTIVITY: Readonly<Record<string, string>> = {
+	run: 'running',
+	stroller: 'running',
+	walk: 'walking',
+	hike: 'hiking',
+	cycle: 'cycling',
+};
 
 /// Every column of `public.runs` except `CSV_OMIT`, plus the five
 /// `metadata` keys the header names outright. New metadata KEYS go in the
@@ -276,13 +285,15 @@ export function buildGpx(run: GpxRef, track: readonly RenderTrackPoint[]): strin
 	const lines: string[] = [];
 	lines.push('<?xml version="1.0" encoding="UTF-8"?>');
 	lines.push(
-		'<gpx version="1.1" creator="Runonward" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">',
+		'<gpx version="1.1" creator="Threkir" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">',
 	);
 	lines.push(
 		`  <metadata><name>${escapedTitle}</name><time>${xmlEscape(run.startedAt)}</time></metadata>`,
 	);
 	lines.push('  <trk>');
 	lines.push(`    <name>${escapedTitle}</name>`);
+	const activity = GPX_ACTIVITY[run.activityType ?? ''];
+	if (activity) lines.push(`    <type>${activity}</type>`);
 	lines.push('    <trkseg>');
 	for (const p of track) {
 		const lat = gpxNumber(p.lat);
