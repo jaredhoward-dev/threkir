@@ -5,7 +5,7 @@
 -- service RPCs or an effort insert.
 
 begin;
-select plan(41);
+select plan(45);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -75,6 +75,39 @@ select is(
 select is(
   (select count(*)::int from route_coverage_run_source('c3000000-0000-0000-0000-000000000005')),
   0, 'nor has a run linked to a route its runner cannot see');
+
+-- A public route whose owner hides the place it starts: 1112 m of it, to the
+-- first point past the zone.
+insert into routes (id, user_id, name, waypoints, distance_m, is_public)
+values
+  ('c1000000-0000-0000-0000-000000000004', 'c0000000-0000-0000-0000-0000000000b2', 'Cov Zoned',
+   '[{"lat":37.600,"lng":-77.500},{"lat":37.601,"lng":-77.500},{"lat":37.610,"lng":-77.500},{"lat":37.620,"lng":-77.500}]',
+   2224, true);
+insert into user_settings (user_id, prefs)
+values ('c0000000-0000-0000-0000-0000000000b2',
+        '{"privacy_zones":[{"lat":37.600,"lng":-77.500,"radius_m":200}]}')
+on conflict (user_id) do update set prefs = user_settings.prefs || excluded.prefs;
+insert into runs (id, user_id, route_id, started_at, distance_m, duration_s, source, activity_type)
+values
+  ('c3000000-0000-0000-0000-000000000006', 'c0000000-0000-0000-0000-0000000000a1', 'c1000000-0000-0000-0000-000000000004',
+   '2026-09-06 09:00:00+00', 2200, 800, 'app', 'run'),
+  ('c3000000-0000-0000-0000-000000000007', 'c0000000-0000-0000-0000-0000000000b2', 'c1000000-0000-0000-0000-000000000004',
+   '2026-09-07 09:00:00+00', 2200, 800, 'app', 'run');
+select is(
+  (select waypoints -> 0 ->> 'lat' from route_coverage_run_source('c3000000-0000-0000-0000-000000000006')),
+  '37.610', 'someone else''s run is scored against the line its runner can see, past the owner''s privacy zone');
+select is(
+  (select round(line_start_m)::int from route_coverage_run_source('c3000000-0000-0000-0000-000000000006')),
+  1112, 'with where that line starts along the whole route');
+select is(
+  (select line_md5 from route_coverage_run_source('c3000000-0000-0000-0000-000000000006')),
+  (select md5(waypoints::text) from routes where id = 'c1000000-0000-0000-0000-000000000004'),
+  'and the stored line''s digest, so the write still checks against it');
+select results_eq(
+  $$ select waypoints -> 0 ->> 'lat', line_start_m
+       from route_coverage_run_source('c3000000-0000-0000-0000-000000000007') $$,
+  $$ values ('37.600', 0::double precision) $$,
+  'the route''s owner is scored against the whole of it');
 
 -- ── the write ────────────────────────────────────────────────────────────
 

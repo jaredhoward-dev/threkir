@@ -69,20 +69,55 @@ comment on table public.run_route_coverage is
 
 -- ─────────────────── 2. the processor's read and write ───────────────────
 
--- The route a run is linked to, as the processor scores it: the owner's full
--- line (the segments' distances are measured along it), a digest of that line
--- to write against, and the route's segments. No row when the run is gone,
--- has no link, or links a route its runner cannot see: a link is not a way to
--- measure a line the runner may not read.
+-- The route a run is linked to, as the processor scores it: the line, where
+-- that line starts along the whole route (the segments' distances are measured
+-- along the whole of it), a digest of the stored line to write against, and
+-- the route's segments. No row when the run is gone, has no link, or links a
+-- route its runner cannot see: a link is not a way to measure a line the
+-- runner may not read.
+--
+-- The line is the one the runner can see, as clip_route_for_viewer gives it:
+-- whole for the route's owner, without the ends inside the owner's privacy
+-- zones for anyone else. Scored against the whole line, a stranger could link
+-- made-up tracks to a public route and read off, from the coverage and the
+-- segment times, where its hidden end lies.
 create or replace function public.route_coverage_run_source(p_run_id uuid)
-returns table (route_id uuid, waypoints jsonb, line_md5 text, segments jsonb)
+returns table (
+  route_id uuid,
+  waypoints jsonb,
+  line_start_m double precision,
+  line_md5 text,
+  segments jsonb
+)
 language sql
 stable
 security definer
 set search_path = public, private, pg_temp
 as $$
   select ro.id,
-         ro.waypoints,
+         seen.line,
+         case when ro.user_id = r.user_id then 0::double precision else coalesce((
+           select sum(2 * 6371000 * asin(least(1, sqrt(
+                    power(sin(radians(w.lat - w.lat0) / 2), 2)
+                    + cos(radians(w.lat0)) * cos(radians(w.lat))
+                      * power(sin(radians(w.lng - w.lng0) / 2), 2)))))
+             from (
+               select p.ord, p.lat, p.lng,
+                      lag(p.lat) over (order by p.ord) as lat0,
+                      lag(p.lng) over (order by p.ord) as lng0,
+                      min(p.ord) filter (
+                        where p.lat = (seen.line -> 0 ->> 'lat')::double precision
+                          and p.lng = (seen.line -> 0 ->> 'lng')::double precision
+                      ) over () as first_seen
+                 from (
+                   select e.ord,
+                          (e.pt ->> 'lat')::double precision as lat,
+                          (e.pt ->> 'lng')::double precision as lng
+                     from jsonb_array_elements(ro.waypoints) with ordinality as e(pt, ord)
+                 ) p
+             ) w
+            where w.ord > 1 and w.ord <= w.first_seen
+         ), 0) end,
          md5(ro.waypoints::text),
          coalesce((
            select jsonb_agg(
@@ -96,6 +131,10 @@ as $$
          ), '[]'::jsonb)
     from public.runs r
     join public.routes ro on ro.id = r.route_id
+   cross join lateral (
+     select case when ro.user_id = r.user_id then ro.waypoints
+                 else public.clip_track_for_user(ro.user_id, ro.waypoints) end as line
+   ) seen
    where r.id = p_run_id
      and private.is_route_visible_to(ro.id, r.user_id);
 $$;
