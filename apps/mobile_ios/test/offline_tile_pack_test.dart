@@ -132,6 +132,17 @@ void main() {
     expect(seen, everyElement(OfflinePackStatus.ready));
   });
 
+  test('a disk that cannot be written to is a map not saved, not silence',
+      () async {
+    File('${packs.path}/r13').writeAsStringSync('in the way');
+    final (store, _) = working();
+
+    await store.downloadPack('r13', _line, _url);
+
+    final p = store.progressFor('r13');
+    expect((p.status, p.done), (OfflinePackStatus.partial, 0));
+  });
+
   test('no signal ends the attempt instead of asking for every tile',
       () async {
     final List<TilePoint> long = [(lat: 51.5, lng: -0.5), (lat: 51.5, lng: 0)];

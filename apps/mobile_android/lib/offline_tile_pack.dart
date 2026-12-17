@@ -217,10 +217,14 @@ class OfflineTilePackStore extends ChangeNotifier {
             .catchError(
       (Object e) {
         debugPrint('OfflineTilePackStore.downloadPack failed: $e');
+        if (download.cancelled) return;
         final p = progressFor(routeId);
-        if (!download.cancelled && p.status == OfflinePackStatus.downloading) {
-          _settle(routeId, p.done, p.total);
-        }
+        _packs[routeId] = OfflinePackProgress(
+          status: OfflinePackStatus.partial,
+          done: p.done,
+          total: p.total,
+        );
+        notifyListeners();
       },
     ).whenComplete(() {
       if (identical(_downloads[routeId], download)) _downloads.remove(routeId);
