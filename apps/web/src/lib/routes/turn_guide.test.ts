@@ -67,6 +67,10 @@ test('a passed turn is dropped at once and the next is due', () => {
 		[['left', 'left'], ['left', 'right'], ['right', null], ['right', null]],
 	);
 	assert.ok(Math.abs(at(rows, 901)!.distanceM - 16) < 1);
+	assert.deepEqual(
+		[895, 901, 918].map((m) => Math.round(at(rows, m)!.thenDistanceM ?? -1)),
+		[17, 14, -1],
+	);
 });
 
 test('a runner coming back to a missed turn is told the side from where they are', () => {
@@ -102,4 +106,52 @@ test('a second lap gets its turns again, and the finish names none far off', () 
 	assert.equal(at(rows, 5050), null);
 	assert.equal(at(rows, 5200)!.direction, 'left');
 	assert.ok(Math.abs(at(rows, 5200)!.distanceM - 1050) < 6);
+	assert.deepEqual([at(rows, 1000)!.lap, at(rows, 5200)!.lap, at(rows, 6300)!.lap], [1, 2, 2]);
+});
+
+test('a slight turn and a U-turn carry their distance like any other', () => {
+	const bend = at(told([[0, 0], [500, 0], [900, 280]], [[0, 0], [500, 0], [900, 280]]), 300)!;
+	assert.equal(bend.direction, 'slight_left');
+	assert.ok(Math.abs(bend.distanceM - 200) < 1);
+	const back = at(told([[0, 0], [1000, 0], [0, 0]], [[0, 0], [1000, 0], [0, 0]]), 700)!;
+	assert.equal(back.direction, 'uturn');
+	assert.ok(Math.abs(back.distanceM - 300) < 1);
+});
+
+test('the distance to a turn is worked out when it is asked for, and gone once the turn is passed', () => {
+	const points = TIGHT_TURNS.map(toPoint);
+	const route = RouteLine.of(points)!;
+	const follower = new RouteFollower(route);
+	const guide = new TurnGuide(route, generateTurnCues(points));
+	const run = walk(TIGHT_TURNS, { stepM: 5 });
+	const upTo = (ranM: number) =>
+		run.fixes.forEach((f, i) => {
+			if (run.ran[i] <= ranM && run.ran[i] > (follower.progress?.alongM ?? -1)) {
+				guide.update(follower.update(toPoint(f))!, toPoint(f));
+			}
+		});
+	upTo(800);
+	const queued = guide.next!;
+	assert.ok(Math.abs(queued.distanceM - 100) < 1);
+	upTo(860);
+	assert.ok(Math.abs(guide.distanceTo(queued)! - 40) < 1);
+	upTo(905);
+	assert.equal(guide.distanceTo(queued), null);
+	assert.equal(guide.next!.direction, 'left');
+});
+
+test('a turn passed under weak GPS is dropped by the distance credited', () => {
+	const points = SQUARE.map(toPoint);
+	const route = RouteLine.of(points)!;
+	const follower = new RouteFollower(route);
+	const guide = new TurnGuide(route, generateTurnCues(points));
+	let last = toPoint([0, 0]);
+	for (const f of walk([[0, 0], [1200, 0]]).fixes) {
+		last = toPoint(f);
+		guide.update(follower.update(last)!, last);
+	}
+	assert.ok(Math.abs(guide.next!.distanceM - 50) < 1);
+	const ahead = guide.update(follower.credit(100)!, last)!;
+	assert.ok(Math.abs(ahead.positionM - 2500) < 1);
+	assert.ok(Math.abs(ahead.distanceM - 1200) < 1);
 });

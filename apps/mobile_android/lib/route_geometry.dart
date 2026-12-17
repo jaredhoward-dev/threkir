@@ -1,5 +1,3 @@
-import 'dart:math';
-
 import 'package:core_models/core_models.dart' show Waypoint;
 
 import 'geo.dart' show lonDeltaDeg, wrapLonDeg;

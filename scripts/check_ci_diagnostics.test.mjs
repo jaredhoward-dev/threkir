@@ -619,6 +619,10 @@ const NOT_A_GUARD = new Map([
 		'a generator; apps/web/src/lib/parks/course_run_fixture.test.ts rebuilds both outputs and fails the web unit suite when either is stale',
 	],
 	[
+		'scripts/gen_route_follow_cases.mjs',
+		'a generator; apps/web/src/lib/routes/route_follow.test.ts rebuilds the fixture and fails the web unit suite when it is stale',
+	],
+	[
 		'scripts/gen_static_asset_versions.mjs',
 		'a generator; apps/web/src/lib/static_asset_fingerprint_guard.test.ts recomputes every hash it writes and fails the web unit suite when one is stale',
 	],

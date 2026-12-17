@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show ProgressBar;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
@@ -24,9 +25,10 @@ List<cm.Waypoint> _line({double degrees = 0.02}) => [
       cm.Waypoint(lat: 51.5, lng: -0.1 + degrees),
     ];
 
+/// Built on this phone and not yet pushed, so it has no owner id: the page
+/// draws the line of such a route without an account to ask.
 cm.Route _route({double degrees = 0.02}) => cm.Route(
       id: _id,
-      userId: 'u1',
       name: 'Test loop',
       waypoints: _line(degrees: degrees),
       distanceMetres: 1400,
@@ -131,7 +133,7 @@ void main() {
     };
     await pumpRow(tester);
     await untilShown(tester, 'Saving map: 0%');
-    expect(find.byType(LinearProgressIndicator), findsOneWidget);
+    expect(find.byType(ProgressBar), findsOneWidget);
 
     final total = tilesForRoute(
         [for (final w in _line()) (lat: w.lat, lng: w.lng)]).length;
@@ -142,7 +144,7 @@ void main() {
       }
       return find.text('Map saved for offline').evaluate().isNotEmpty;
     }, describe: 'the pack to be whole');
-    expect(find.byType(LinearProgressIndicator), findsNothing);
+    expect(find.byType(ProgressBar), findsNothing);
     expect(find.text('Retry'), findsNothing);
   });
 

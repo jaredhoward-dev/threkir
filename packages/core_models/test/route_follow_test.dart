@@ -13,9 +13,9 @@ typedef Xy = (double, double);
 const double _mPerDeg = 6371000 * pi / 180;
 
 LinePoint toPoint(Xy p) => (
-      lat: 10 + p.$2 / _mPerDeg,
-      lng: 20 + p.$1 / (_mPerDeg * cos(10 * pi / 180)),
-    );
+  lat: 10 + p.$2 / _mPerDeg,
+  lng: 20 + p.$1 / (_mPerDeg * cos(10 * pi / 180)),
+);
 
 Waypoint toWaypoint(Xy p) {
   final at = toPoint(p);
@@ -46,7 +46,10 @@ RouteLine lineOf(List<Xy> xy) => RouteLine.of(xy.map(toWaypoint).toList())!;
     final len = sqrt(pow(bx - ax, 2) + pow(by - ay, 2));
     while (due <= total + len + 1e-9) {
       final t = len > 0 ? (due - total) / len : 0.0;
-      fixes.add((ax + (bx - ax) * t + throwBy(), ay + (by - ay) * t + throwBy()));
+      fixes.add((
+        ax + (bx - ax) * t + throwBy(),
+        ay + (by - ay) * t + throwBy(),
+      ));
       ran.add(due);
       due += stepM;
     }
@@ -55,25 +58,63 @@ RouteLine lineOf(List<Xy> xy) => RouteLine.of(xy.map(toWaypoint).toList())!;
   return (fixes: fixes, ran: ran);
 }
 
-List<RouteProgress> follow(List<Xy> line, List<Xy> fixes) {
+/// [credit] holds the fixes, as [from, to), that count toward distance only.
+List<RouteProgress> follow(
+  List<Xy> line,
+  List<Xy> fixes, [
+  List<Object?> credit = const [],
+]) {
   final follower = RouteFollower(lineOf(line));
-  return [for (final f in fixes) follower.update(toPoint(f))!];
+  bool weak(int i) => credit.any((r) {
+    final [from, to] = r! as List;
+    return i >= (from as int) && i < (to as int);
+  });
+  return [
+    for (var i = 0; i < fixes.length; i++)
+      weak(i)
+          ? follower.credit(
+              metresBetween(toPoint(fixes[i - 1]), toPoint(fixes[i])),
+            )!
+          : follower.update(toPoint(fixes[i]))!,
+  ];
 }
 
+Matcher _degrees(Object? expected) => expected == null
+    ? isNull
+    : predicate<double?>(
+        (v) =>
+            v != null &&
+            turnBetween(v, (expected as num).toDouble()).abs() <= 0.2,
+        'within 0.2 degrees of $expected',
+      );
+
+Matcher _metres(Object? expected) =>
+    expected == null ? isNull : closeTo(expected as num, 0.2);
+
 const square = <Xy>[(0, 0), (1250, 0), (1250, 1250), (0, 1250), (0, 0)];
+const pointToPoint = <Xy>[(0, 0), (1000, 0), (1000, 1000), (2000, 1000)];
+const startAway = (10.0, 70.0);
 
 void main() {
-  final fixture = jsonDecode(
-      File('../../fixtures/route_follow_cases.json').readAsStringSync()) as Map;
+  final fixture =
+      jsonDecode(
+            File('../../fixtures/route_follow_cases.json').readAsStringSync(),
+          )
+          as Map;
   List<Xy> xys(Object? v) => [
-        for (final p in v! as List)
-          (((p as List)[0] as num).toDouble(), (p[1] as num).toDouble())
-      ];
+    for (final p in v! as List)
+      (((p as List)[0] as num).toDouble(), (p[1] as num).toDouble()),
+  ];
 
   for (final c in fixture['cases'] as List) {
     test('${c['key']}: ${c['about']}', () {
-      final answers = follow(xys(c['line']), xys(c['fixes']));
+      final answers = follow(
+        xys(c['line']),
+        xys(c['fixes']),
+        c['credit'] as List,
+      );
       final expected = c['answers'] as List;
+      final more = c['more'] as List;
       expect(answers, hasLength(expected.length));
       for (var i = 0; i < expected.length; i++) {
         final [joined, along, remaining, off, direction, lap, complete, held] =
@@ -81,36 +122,200 @@ void main() {
         final at = '${c['key']} fix $i';
         final p = answers[i];
         expect(p.joined, joined == 1, reason: '$at: joined');
-        expect(p.alongM, along == null ? isNull : closeTo(along as num, 0.2),
-            reason: '$at: along');
-        expect(p.remainingM,
-            remaining == null ? isNull : closeTo(remaining as num, 0.2),
-            reason: '$at: to go');
-        expect(p.offRouteM, closeTo(off as num, 0.2), reason: '$at: off');
         expect(
-            p.direction,
-            switch (direction) {
-              'f' => RouteDirection.forward,
-              'r' => RouteDirection.reverse,
-              _ => RouteDirection.unknown,
-            },
-            reason: '$at: direction');
+          p.alongM,
+          along == null ? isNull : closeTo(along as num, 0.2),
+          reason: '$at: along',
+        );
+        expect(
+          p.remainingM,
+          remaining == null ? isNull : closeTo(remaining as num, 0.2),
+          reason: '$at: to go',
+        );
+        expect(p.offRouteM, closeTo(off as num, 0.2), reason: '$at: off');
+        expect(p.direction, switch (direction) {
+          'f' => RouteDirection.forward,
+          'r' => RouteDirection.reverse,
+          _ => RouteDirection.unknown,
+        }, reason: '$at: direction');
         expect(p.lap, lap, reason: '$at: lap');
         expect(p.complete, complete == 1, reason: '$at: complete');
         expect(p.held, held == 1, reason: '$at: held');
+        final [
+          state,
+          basis,
+          lapsDone,
+          heading,
+          backAlong,
+          backLeft,
+          backBearing,
+          backTurn,
+        ] = more[i] as List;
+        expect(p.state, switch (state) {
+          'a' => RouteState.approaching,
+          'f' => RouteState.following,
+          'o' => RouteState.offRoute,
+          _ => RouteState.complete,
+        }, reason: '$at: state');
+        expect(p.basis, switch (basis) {
+          'm' => ProgressBasis.matched,
+          'e' => ProgressBasis.estimated,
+          _ => ProgressBasis.held,
+        }, reason: '$at: basis');
+        expect(p.lapsDone, lapsDone, reason: '$at: laps done');
+        expect(p.headingDeg, _degrees(heading), reason: '$at: heading');
+        expect(p.back?.alongM, _metres(backAlong), reason: '$at: back along');
+        expect(
+          p.back?.remainingM,
+          _metres(backLeft),
+          reason: '$at: back to go',
+        );
+        expect(
+          p.back?.bearingDeg,
+          _degrees(backBearing),
+          reason: '$at: back bearing',
+        );
+        expect(p.back?.turnDeg, _degrees(backTurn), reason: '$at: back turn');
       }
     });
   }
 
+  test(
+    'the replays are the ones the issue describes, by their own measure',
+    () {
+      Map caseOf(String key) =>
+          (fixture['cases'] as List).firstWhere((c) => c['key'] == key) as Map;
+      final turns = caseOf('close_turns')['turns'] as List;
+      expect(
+        [for (final t in turns.take(3)) (t as List)[1]],
+        ['left', 'left', 'right'],
+      );
+      expect((turns[1][0] as num) - (turns[0][0] as num), closeTo(17, 0.5));
+      expect((turns[2][0] as num) - (turns[1][0] as num), closeTo(14, 0.5));
+      RouteLine leg(int from) => lineOf(square.sublist(from, from + 2));
+      expect(lineOf(square).totalM, closeTo(5000, 1));
+      expect(leg(0).nearest(toPoint(startAway)).offM, closeTo(70, 0.5));
+      expect(leg(3).nearest(toPoint(startAway)).offM, closeTo(10, 0.5));
+      final straight = caseOf('noisy_straight');
+      expect(straight['turns'], isEmpty);
+      expect(straight['next'], [
+        [0, null, null, 0, null, null],
+      ]);
+      final line = xys(straight['line']);
+      final wobbleM = sqrt(
+        line.fold(0.0, (sum, p) => sum + p.$2 * p.$2) / line.length,
+      );
+      expect(wobbleM, closeTo(2, 0.3));
+    },
+  );
+
+  test('distance credited under weak GPS neither finishes the route nor moves '
+      'the match', () {
+    final follower = RouteFollower(lineOf([(0, 0), (1000, 0)]));
+    expect(follower.credit(50), isNull);
+    for (final f in walk([(0, 0), (900, 0)]).fixes) {
+      follower.update(toPoint(f));
+    }
+    final before = follower.progress;
+    expect(follower.credit(double.nan), same(before));
+    expect(follower.credit(0), same(before));
+    final lag = follower.credit(15)!;
+    expect(lag.basis, ProgressBasis.matched);
+    expect(lag.alongM, closeTo(900, 0.1), reason: 'under 20 m credited');
+    final far = follower.credit(500)!;
+    expect(far.basis, ProgressBasis.estimated);
+    expect(far.alongM, closeTo(1000, 0.1));
+    expect(far.remainingM, closeTo(0, 0.1));
+    expect(
+      (far.complete, far.state, far.lapsDone),
+      (false, RouteState.following, 0),
+    );
+    final found = follower.update(toPoint((950, 0)))!;
+    expect(found.basis, ProgressBasis.matched);
+    expect(found.alongM, closeTo(950, 1));
+  });
+
+  test('off the route past 40 m, and back on it within 20 m', () {
+    final all = follow(
+      [(0, 0), (2000, 0)],
+      [
+        ...walk([(0, 0), (500, 0)]).fixes,
+        (510, 30), (520, 45), (530, 35), (540, 25), (550, 18), (560, 30), //
+      ],
+    );
+    final answers = all.sublist(all.length - 6);
+    const following = RouteState.following;
+    const off = RouteState.offRoute;
+    expect(
+      [for (final p in answers) p.state],
+      [following, off, off, off, following, following],
+    );
+    expect(
+      [for (final p in answers) p.back != null],
+      [false, true, true, true, false, false],
+    );
+    expect(
+      [for (final p in answers) p.basis],
+      [
+        ProgressBasis.matched,
+        ProgressBasis.held,
+        for (var i = 0; i < 4; i++) ProgressBasis.matched,
+      ],
+    );
+    expect(answers[1].back!.turnDeg, closeTo(146, 1));
+  });
+
+  test('the end of the route is counted once each time it is reached', () {
+    List<int> rises(List<RouteProgress> answers) => [
+      for (var i = 0; i < answers.length; i++)
+        if (i == 0 || answers[i].lapsDone != answers[i - 1].lapsDone)
+          answers[i].lapsDone,
+    ];
+    expect(rises(follow(square, walk([...square, ...square.skip(1)]).fixes)), [
+      0,
+      1,
+      2,
+    ]);
+    expect(
+      rises(follow(pointToPoint, walk([...pointToPoint, (2400, 1000)]).fixes)),
+      [0, 1],
+    );
+  });
+
+  test('bearings are compass angles and turns are measured from the direction '
+      'of travel', () {
+    expect(
+      bearingBetween(toPoint((0, 0)), toPoint((0, 100))),
+      closeTo(0, 0.01),
+    );
+    expect(
+      bearingBetween(toPoint((0, 0)), toPoint((100, 0))),
+      closeTo(90, 0.01),
+    );
+    expect(
+      bearingBetween(toPoint((0, 0)), toPoint((-100, -100))),
+      closeTo(225, 0.01),
+    );
+    expect(turnBetween(350, 10), 20);
+    expect(turnBetween(10, 350), -20);
+    expect(turnBetween(0, 180), 180);
+    expect(turnBetween(90, 0), -90);
+  });
+
   test('a line with nothing to follow is refused', () {
     expect(RouteLine.of([]), isNull);
     expect(RouteLine.of([Waypoint(lat: 0, lng: 0)]), isNull);
-    expect(RouteLine.of([Waypoint(lat: 0, lng: 0), Waypoint(lat: 0, lng: 0)]),
-        isNull);
     expect(
-        RouteLine.of(
-            [Waypoint(lat: 0, lng: 0), Waypoint(lat: double.nan, lng: 0.001)]),
-        isNull);
+      RouteLine.of([Waypoint(lat: 0, lng: 0), Waypoint(lat: 0, lng: 0)]),
+      isNull,
+    );
+    expect(
+      RouteLine.of([
+        Waypoint(lat: 0, lng: 0),
+        Waypoint(lat: double.nan, lng: 0.001),
+      ]),
+      isNull,
+    );
   });
 
   test('a fix that is not a position changes nothing', () {
@@ -127,8 +332,7 @@ void main() {
     expect(at.offM, closeTo(10, 0.5));
   });
 
-  test(
-      'the nearest of two legs over the same ground is the earlier, whatever '
+  test('the nearest of two legs over the same ground is the earlier, whatever '
       'the jitter', () {
     final line = RouteLine.of([
       Waypoint(lat: 45, lng: 0),
@@ -136,14 +340,18 @@ void main() {
       Waypoint(lat: 45, lng: 0),
     ])!;
     for (final lng in [0.0, 1e-7, -1e-7]) {
-      expect(line.nearest((lat: 45.015625, lng: lng)).alongM,
-          closeTo(line.totalM / 4, 1));
+      expect(
+        line.nearest((lat: 45.015625, lng: lng)).alongM,
+        closeTo(line.totalM / 4, 1),
+      );
     }
   });
 
   test('a line across the antimeridian is followed', () {
-    final line = RouteLine.of(
-        [Waypoint(lat: 0, lng: 179.98), Waypoint(lat: 0, lng: -179.96)])!;
+    final line = RouteLine.of([
+      Waypoint(lat: 0, lng: 179.98),
+      Waypoint(lat: 0, lng: -179.96),
+    ])!;
     final at = line.nearest((lat: 0, lng: -179.99));
     expect(at.alongM, closeTo(line.totalM / 2, 1));
     expect(at.offM, closeTo(0, 0.5));
@@ -165,11 +373,19 @@ void main() {
     expect(p.direction, RouteDirection.unknown);
     expect(p.complete, isFalse);
     expect(p.held, isFalse);
+    expect(p.state, RouteState.approaching);
+    expect(p.lapsDone, 0);
+    expect(p.headingDeg, isNull);
+    expect(p.back!.alongM, closeTo(900, 1));
+    expect(p.back!.bearingDeg, closeTo(180, 0.5));
+    expect(p.back!.turnDeg, isNull);
   });
 
   test('a point to point run from its far end counts down to its start', () {
-    final answers =
-        follow([(0, 0), (3000, 0)], walk([(3000, 0), (0, 0)]).fixes);
+    final answers = follow([
+      (0, 0),
+      (3000, 0),
+    ], walk([(3000, 0), (0, 0)]).fixes);
     expect(answers.first.remainingM, closeTo(3000, 1));
     expect(answers[10].direction, RouteDirection.reverse);
     expect(answers[100].remainingM, closeTo(2000, 1));
@@ -178,14 +394,14 @@ void main() {
 
   test('standing still under poor GPS does not read as turning round', () {
     final here = walk([(0, 0), (300, 0)], stepM: 1, jitterM: 6);
-    final answers = follow([
-      (0, 0),
-      (3000, 0)
-    ], [
-      ...walk([(0, 0), (1000, 0)]).fixes,
-      for (var i = 0; i < here.fixes.length; i++)
-        (1000 + here.fixes[i].$1 - here.ran[i], here.fixes[i].$2),
-    ]);
+    final answers = follow(
+      [(0, 0), (3000, 0)],
+      [
+        ...walk([(0, 0), (1000, 0)]).fixes,
+        for (var i = 0; i < here.fixes.length; i++)
+          (1000 + here.fixes[i].$1 - here.ran[i], here.fixes[i].$2),
+      ],
+    );
     for (final p in answers.skip(10)) {
       expect(p.direction, RouteDirection.forward);
     }
@@ -197,17 +413,21 @@ void main() {
       for (var i = 0; i <= 72; i++)
         (63.66 * cos(i / 72 * 2 * pi), 63.66 * sin(i / 72 * 2 * pi)),
     ];
-    final run = walk([
-      ...track,
-      for (var i = 0; i < 3; i++) ...track.skip(1),
-    ], stepM: 4, jitterM: 3);
+    final run = walk(
+      [...track, for (var i = 0; i < 3; i++) ...track.skip(1)],
+      stepM: 4,
+      jitterM: 3,
+    );
     final answers = follow(track, run.fixes);
     for (var i = 0; i < answers.length; i++) {
       final into = run.ran[i] % 400;
       if (into < 60 || into > 370) continue;
       expect(answers[i].lap, 1 + run.ran[i] ~/ 400, reason: '${run.ran[i]} m');
-      expect(answers[i].remainingM, closeTo(400 - into, 20),
-          reason: '${run.ran[i]} m');
+      expect(
+        answers[i].remainingM,
+        closeTo(400 - into, 20),
+        reason: '${run.ran[i]} m',
+      );
     }
   });
 
@@ -238,29 +458,37 @@ void main() {
     expect(p.remainingM, closeTo(5000, 1));
   });
 
-  test('positionAtDistance reads the lap and the leg from the distance run',
-      () {
-    final loop = lineOf(square);
-    double? on(Xy p, double ranM) => positionAtDistance(loop, toPoint(p), ranM);
-    expect(on((0, 5), 0), closeTo(0, 6));
-    expect(on((300, 0), 5300), closeTo(300, 1));
-    expect(on((0, 100), 5080), closeTo(4900, 1),
-        reason: 'nearly round, the recorded distance long');
-    expect(on((4, 0), 4990), closeTo(5000, 0.1));
-    final back = lineOf([(0, 0), (1000, 0), (0, 0)]);
-    expect(positionAtDistance(back, toPoint((900, 0)), 900), closeTo(900, 1));
-    expect(positionAtDistance(back, toPoint((900, 0)), 1100), closeTo(1100, 1));
-    expect(positionAtDistance(back, toPoint((500, 200)), 500), isNull);
-    expect(positionAtDistance(back, (lat: double.nan, lng: 0), 500), isNull);
-  });
+  test(
+    'positionAtDistance reads the lap and the leg from the distance run',
+    () {
+      final loop = lineOf(square);
+      double? on(Xy p, double ranM) =>
+          positionAtDistance(loop, toPoint(p), ranM);
+      expect(on((0, 5), 0), closeTo(0, 6));
+      expect(on((300, 0), 5300), closeTo(300, 1));
+      expect(
+        on((0, 100), 5080),
+        closeTo(4900, 1),
+        reason: 'nearly round, the recorded distance long',
+      );
+      expect(on((4, 0), 4990), closeTo(5000, 0.1));
+      final back = lineOf([(0, 0), (1000, 0), (0, 0)]);
+      expect(positionAtDistance(back, toPoint((900, 0)), 900), closeTo(900, 1));
+      expect(
+        positionAtDistance(back, toPoint((900, 0)), 1100),
+        closeTo(1100, 1),
+      );
+      expect(positionAtDistance(back, toPoint((500, 200)), 500), isNull);
+      expect(positionAtDistance(back, (lat: double.nan, lng: 0), 500), isNull);
+    },
+  );
 
   test('a fix on a 5000-segment route costs well under a millisecond', () {
     final long = <Xy>[
       for (var i = 0; i <= 5000; i++) (i * 4.0, 30 * sin(i / 9)),
     ];
     final follower = RouteFollower(lineOf(long));
-    final fixes =
-        walk(long, stepM: 5, jitterM: 3).fixes.map(toPoint).toList();
+    final fixes = walk(long, stepM: 5, jitterM: 3).fixes.map(toPoint).toList();
     final clock = Stopwatch()..start();
     fixes.forEach(follower.update);
     expect(clock.elapsedMicroseconds / fixes.length, lessThan(1000));
