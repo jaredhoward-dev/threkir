@@ -67,6 +67,7 @@ import '../live_broadcaster.dart';
 import '../live_hub_client.dart';
 import '../live_publish_point.dart';
 import '../main.dart' show pendingArmGuidedRun, pendingStartWorkout;
+import '../cutoff_plan.dart';
 import '../live_cutoff_eta.dart';
 import '../off_route_flag.dart';
 import '../preferences.dart';
@@ -541,6 +542,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // The route [_cutoffLegs] and [_targetMarkers] were built from, so a failed
   // reload keeps them for that route and drops them for any other.
   String? _cutoffLegsRouteId;
+  // The markers behind them, kept so Start can measure the cut-offs from the
+  // true start whether or not the network answers.
+  CutoffPlan? _cutoffPlan;
   // Distance-along-route at the previous fix; a marker between this and the
   // current along-value has just been crossed.
   double? _lastAlongM;
@@ -586,15 +590,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// cached; any failure — offline, no markers, malformed geometry — leaves
   /// the card hidden, never disturbing the core live stats. A mid-run dead
   /// zone simply keeps whatever was loaded at the start.
-  /// Minute-of-day the cutoff clocks are measured from. Before the run starts
-  /// that is "about now" — the runner is staging — so the pre-start card still
-  /// reads true; [_startRecording] and the partial-run restore re-run the load
-  /// once the real start is known.
-  double _startClockMin() {
-    final start = _runStartedAtWall ?? DateTime.now();
-    return (start.hour * 60 + start.minute).toDouble();
-  }
-
+  ///
+  /// The cutoff clocks are measured from the run's start. Before it, that is
+  /// "about now" — the runner is staging — so the pre-start card still reads
+  /// true; [_startRecording] and the partial-run restore rebind them once the
+  /// real start is known ([_rebindCutoffLegs]).
   Future<void> _loadCutoffLegs() async {
     final route = _selectedRoute;
     final api = widget.apiClient;
@@ -604,75 +604,63 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         routeId == null ||
         routeId.isEmpty ||
         route.waypoints.length < 2) {
-      if ((_cutoffLegs.isNotEmpty || _targetMarkers.isNotEmpty) && mounted) {
-        setState(() {
-          _cutoffLegs = const [];
-          _targetMarkers = const [];
-          _cutoffLegsRouteId = null;
-        });
-      }
+      _dropCutoffLegs();
       return;
     }
     try {
-      final waypoints = route.waypoints;
       final markers = await api.fetchRouteMarkers(routeId);
-      final targets = <_TargetMarker>[
-        for (final m in markers)
-          if (m.positionM != null && parseTarget(m.meta)?.elapsedS != null)
-            _TargetMarker(
-              positionM: m.positionM!,
-              kind: m.kind,
-              label: m.label,
-              targetS: parseTarget(m.meta)!.elapsedS!,
-            ),
-      ]..sort((a, b) => a.positionM.compareTo(b.positionM));
-      final legs = buildRoadbook(
-        [
-          for (final w in waypoints)
-            RoadbookWaypoint(lat: w.lat, lng: w.lng, ele: w.elevationMetres),
-        ],
-        [
-          for (final m in markers)
-            RoadbookMarker(
-              positionM: m.positionM,
-              kind: m.kind,
-              label: m.label,
-              meta: m.meta,
-            ),
-        ],
-        // A cutoff clock is a wall-clock time and resolves to an elapsed limit
-        // only against the start's time of day — without this every
-        // `cutoff_clock` marker (the only kind either editor can author)
-        // yields no cutoff at all and the live card never appears.
-        startClockMin: _startClockMin(),
-        // The nominal goal doesn't reach the card (the live projection comes
-        // from the runner's own pace), but it does pick which DAY a cutoff
-        // clock lands on for a race that runs past midnight.
-        goalSeconds: polylineLengthMetres(waypoints),
-        model: PacingModel.even,
-      ).legs;
-      final next = legs.any((l) => l.cutoff != null)
-          ? legs
-          : const <RoadbookLeg>[];
-      if (mounted) {
-        setState(() {
-          _cutoffLegs = next;
-          _targetMarkers = targets;
-          _cutoffLegsRouteId = routeId;
-        });
-      }
+      _applyCutoffPlan(CutoffPlan(
+        routeId: routeId,
+        waypoints: route.waypoints,
+        markers: markers,
+      ));
     } catch (e) {
       debugPrint('cutoff-leg load failed: $e');
-      if (_cutoffLegsRouteId != routeId &&
-          (_cutoffLegs.isNotEmpty || _targetMarkers.isNotEmpty) &&
-          mounted) {
-        setState(() {
-          _cutoffLegs = const [];
-          _targetMarkers = const [];
-          _cutoffLegsRouteId = null;
-        });
-      }
+      if (_cutoffLegsRouteId != routeId) _dropCutoffLegs();
     }
+  }
+
+  /// Measure the held cut-offs from the start as it now stands. Start and the
+  /// partial-run restore call it before asking the server again, so a runner
+  /// out of signal at the line still gets limits counted from when they set
+  /// off rather than from when they chose the route.
+  void _rebindCutoffLegs() {
+    final plan = _cutoffPlan;
+    if (plan == null || plan.routeId != _selectedRoute?.id) return;
+    _applyCutoffPlan(plan);
+  }
+
+  void _applyCutoffPlan(CutoffPlan plan) {
+    final targets = <_TargetMarker>[
+      for (final m in plan.markers)
+        if (m.positionM != null && parseTarget(m.meta)?.elapsedS != null)
+          _TargetMarker(
+            positionM: m.positionM!,
+            kind: m.kind,
+            label: m.label,
+            targetS: parseTarget(m.meta)!.elapsedS!,
+          ),
+    ]..sort((a, b) => a.positionM.compareTo(b.positionM));
+    // A cutoff clock is a wall-clock time and resolves to an elapsed limit
+    // only against the start's time of day.
+    final legs = plan.legsFrom(_runStartedAtWall ?? DateTime.now());
+    _cutoffPlan = plan;
+    if (!mounted) return;
+    setState(() {
+      _cutoffLegs = legs;
+      _targetMarkers = targets;
+      _cutoffLegsRouteId = plan.routeId;
+    });
+  }
+
+  void _dropCutoffLegs() {
+    _cutoffPlan = null;
+    if ((_cutoffLegs.isEmpty && _targetMarkers.isEmpty) || !mounted) return;
+    setState(() {
+      _cutoffLegs = const [];
+      _targetMarkers = const [];
+      _cutoffLegsRouteId = null;
+    });
   }
 
   /// The next-cutoff projection for the current live position, or null when
@@ -3225,7 +3213,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _runId ??= _uuid.v4();
     _runStartedAtWall = DateTime.now();
     // Rebind the cutoff clocks to the real start — the legs were built while
-    // staging, off an approximate one.
+    // staging, off an approximate one. From the markers already held first,
+    // since the start line is often out of signal.
+    _rebindCutoffLegs();
     _loadCutoffLegs();
 
     // Reset the pedometer baseline so steps taken during the countdown
@@ -3582,6 +3572,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
     _runId = partial.id;
     _runStartedAtWall = partial.startedAt;
+    _rebindCutoffLegs();
     // Same rebind as a fresh start: a run resumed hours later must measure its
     // cutoff clocks from when it actually began, not from now.
     _loadCutoffLegs();
