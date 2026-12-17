@@ -1194,9 +1194,12 @@ A group run can name the park course it is run on. Backend shipped
   page's job, from the course's own status.
 - **Distance.** `event_distance_m(event)` is the event's own distance when
   one was given, else the course's length. It is derived at read and never
-  written into `events.distance_m`. No reader calls it yet: every client
-  still reads `events.distance_m`, so an event that names a course and gives
-  no distance shows none until the card and page slice reads it.
+  written into `events.distance_m`. The web event page and group run page
+  call it (`fetchEventCourseDistanceM`) for an event with no distance of its
+  own and show the answer as "Course distance". The web event lists read the
+  same length from the course embed they already fetch
+  (`EVENT_PARK_COURSE_EMBED`), not one call per row. Mobile still reads
+  `events.distance_m` only.
 - **Course times from this run.** `event_course_times(event, occurrence)`
   lists, for each person going to that occurrence, their fastest counted
   time on the course that started between 30 minutes before the occurrence
@@ -1216,14 +1219,27 @@ A group run can name the park course it is run on. Backend shipped
 - **Times, not placings.** The read lists times from a run and writes
   nothing. Official placings stay with club races; race mode is unchanged.
   Copy for this list follows *Wording and safety* like every course surface.
+- **On the web event (shipped).** `EventParkCourse.svelte`, on the club
+  event page and the posted group run's page, says "Runs <course>" with a
+  link to the course page, the park's name, the course's length when the
+  event gives no distance, and "Course times from this run" for the
+  occurrence on screen, each time linking to its run. A `closed` course and
+  a `seasonal` one each get a line on the event (the seasonal line carries
+  the reopening day from `seasonReopensLabel`, the course page's own
+  helper); the link stays. The club page's event rows and next-event card
+  and the dashboard's upcoming-event card say "Runs <course>" as text,
+  because the card is itself a link to the event. Every event read embeds
+  the course (`EVENT_PARK_COURSE_EMBED` in `social/event_park_course.ts`),
+  and an event whose course, segment or park the reader cannot see shows no
+  course block.
 - **Posted group runs.** The host edits a posted run through its event row,
   and the host-club freeze does not cover this column, so a host sets it
   like any organiser. `post_group_run` takes no course yet; when it does, it
   only has to put the id in its insert, and the same trigger checks it.
 
 Still to build: the course picker in the web and phone event editors and in
-the posting form, the course on event cards and the event page (with the
-times list), the park and course pages' list of upcoming group runs, and
+the posting form, the course on the Near you row, the event surfaces on the
+phone, the park and course pages' list of upcoming group runs, and
 the phone pre-selecting the course when a runner starts recording from the
 event.
 
