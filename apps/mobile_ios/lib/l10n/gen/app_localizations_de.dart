@@ -12737,6 +12737,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get liveRunMapFollowRunner => 'Zurück zur laufenden Person';
 
   @override
+  String get liveRunMapFollowStopped => 'Die Karte folgt nicht mehr';
+
+  @override
   String get liveRunMapWholeRoute => 'Ganze Route zeigen';
 
   @override

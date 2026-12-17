@@ -12746,6 +12746,9 @@ class AppLocalizationsPt extends AppLocalizations {
   String get liveRunMapFollowRunner => 'Voltar ao corredor';
 
   @override
+  String get liveRunMapFollowStopped => 'O mapa deixou de seguir a posição';
+
+  @override
   String get liveRunMapWholeRoute => 'Mostrar a rota completa';
 
   @override
@@ -38747,6 +38750,9 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get liveRunMapFollowRunner => 'Voltar ao corredor';
+
+  @override
+  String get liveRunMapFollowStopped => 'O mapa parou de seguir a posição';
 
   @override
   String get liveRunMapWholeRoute => 'Mostrar a rota inteira';

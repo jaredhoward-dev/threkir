@@ -3325,6 +3325,7 @@
   "liveRunMapApproximateLocation": "正確な位置情報がオフです — 地図に現在地を表示できません",
   "liveRunMapRecentre": "現在地に再センタリング",
   "liveRunMapFollowRunner": "ランナーの位置に戻る",
+  "liveRunMapFollowStopped": "地図の追従が停止しています",
   "liveRunMapWholeRoute": "ルート全体を表示",
   "liveRunMapHeadingUp": "進行方向を上に",
   "ttsRunStarted": "ランを開始しました",

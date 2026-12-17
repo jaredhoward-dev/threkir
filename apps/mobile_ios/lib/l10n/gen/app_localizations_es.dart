@@ -12727,6 +12727,10 @@ class AppLocalizationsEs extends AppLocalizations {
   String get liveRunMapFollowRunner => 'Volver al corredor';
 
   @override
+  String get liveRunMapFollowStopped =>
+      'El mapa ha dejado de seguir la posición';
+
+  @override
   String get liveRunMapWholeRoute => 'Mostrar la ruta completa';
 
   @override

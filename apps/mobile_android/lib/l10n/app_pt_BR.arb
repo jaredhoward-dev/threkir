@@ -3325,6 +3325,7 @@
   "liveRunMapApproximateLocation": "A localização precisa está desativada — o mapa não consegue mostrar onde você está",
   "liveRunMapRecentre": "Recentralizar na minha localização",
   "liveRunMapFollowRunner": "Voltar ao corredor",
+  "liveRunMapFollowStopped": "O mapa parou de seguir a posição",
   "liveRunMapWholeRoute": "Mostrar a rota inteira",
   "liveRunMapHeadingUp": "Direção para cima",
   "ttsRunStarted": "Corrida iniciada",

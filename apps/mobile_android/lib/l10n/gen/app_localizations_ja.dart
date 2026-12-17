@@ -11883,6 +11883,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapFollowRunner => 'ランナーの位置に戻る';
 
   @override
+  String get liveRunMapFollowStopped => '地図の追従が停止しています';
+
+  @override
   String get liveRunMapWholeRoute => 'ルート全体を表示';
 
   @override

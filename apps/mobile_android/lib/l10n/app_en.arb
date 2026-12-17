@@ -16659,6 +16659,10 @@
   "@liveRunMapFollowRunner": {
     "description": "Name of the round button on a live run followed by someone else, which moves the map back to the runner"
   },
+  "liveRunMapFollowStopped": "The map has stopped following",
+  "@liveRunMapFollowStopped": {
+    "description": "State a screen reader hears on the Re-centre button after the reader has dragged or pinched the map, so it no longer moves with the runner; also on a live run followed by someone else"
+  },
   "liveRunMapWholeRoute": "Show the whole route",
   "@liveRunMapWholeRoute": {
     "description": "Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it"

@@ -19863,6 +19863,12 @@ abstract class AppLocalizations {
   /// **'Back to the runner'**
   String get liveRunMapFollowRunner;
 
+  /// State a screen reader hears on the Re-centre button after the reader has dragged or pinched the map, so it no longer moves with the runner; also on a live run followed by someone else
+  ///
+  /// In en, this message translates to:
+  /// **'The map has stopped following'**
+  String get liveRunMapFollowStopped;
+
   /// Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it
   ///
   /// In en, this message translates to:
