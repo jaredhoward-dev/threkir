@@ -383,3 +383,39 @@ func TestRunExports_TakesExportsPastAnyOtherBacklog(t *testing.T) {
 		}
 	}
 }
+
+func TestDataExport_AFailureIsAnnouncedOnceNoRetryIsComing(t *testing.T) {
+	be := queuedExportBackend("exp-1")
+	b := &fakeExportBuilder{err: &ExportBuildError{Code: "upload_failed", Err: &HTTPError{StatusCode: 503}}}
+	w := exportWorker(be, b)
+	if err := w.handleDataExport(context.Background(), exportJob("exp-1", 1)); err == nil {
+		t.Fatal("want the build error back")
+	}
+	if len(be.exportFailNotifies) != 0 {
+		t.Fatal("a build about to be tried again has not failed yet")
+	}
+	_ = w.handleDataExport(context.Background(), exportJob("exp-1", ExportJobMaxAttempts))
+	if len(be.exportFailNotifies) != 1 || be.exportFailNotifies[0] != "exp-1" {
+		t.Fatalf("want one notice, got %v", be.exportFailNotifies)
+	}
+}
+
+func TestDataExport_RunningOutOfTimeIsStillRecordedAndAnnounced(t *testing.T) {
+	be := queuedExportBackend("exp-1")
+	ctx, cancel := context.WithCancel(context.Background())
+	w := exportWorker(be, &cancellingBuilder{cancel: cancel})
+	_ = w.handleDataExport(ctx, exportJob("exp-1", ExportJobMaxAttempts))
+	if got := be.exportJobs["exp-1"].Status; got != "failed" {
+		t.Fatalf("want failed, got %q: the person would be told it is still building", got)
+	}
+	if len(be.exportFailNotifies) != 1 {
+		t.Fatalf("want one notice, got %v", be.exportFailNotifies)
+	}
+}
+
+type cancellingBuilder struct{ cancel context.CancelFunc }
+
+func (b *cancellingBuilder) BuildExportArtifact(context.Context, string, string) (ExportArtifact, error) {
+	b.cancel()
+	return ExportArtifact{}, context.Canceled
+}

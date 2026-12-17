@@ -32,6 +32,7 @@ IconData notificationKindIcon(String kind) => switch (kind) {
       'park_course_report' || 'park_course_month_closed' => Icons.park_outlined,
       'effort_off_board' || 'effort_back_on_board' => Icons.leaderboard_outlined,
       'data_export_ready' => Icons.download_outlined,
+      'data_export_failed' => Icons.error_outline,
       'refund_failed' => Icons.payments_outlined,
       _ => Icons.notifications_none,
     };

@@ -1615,6 +1615,10 @@
   "profileNotifEffortOffBoard": "Eine deiner Zeiten steht nicht mehr in der Bestenliste. Öffne den Lauf, um zu sehen, warum.",
   "profileNotifEffortBackOnBoard": "Deine Zeit steht wieder in der Bestenliste.",
   "profileNotifDataExportReady": "Dein Datenexport steht zum Download bereit",
+  "profileNotifDataExportFailed": "Dein Datenexport konnte nicht erstellt werden",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "Eine von uns gestartete Erstattung konnte nicht abgeschlossen werden. Das Geld liegt noch bei uns, und wir finden einen anderen Weg, es zurückzuzahlen.",
   "profileNotifGeneric": "{name} hat mit deiner Aktivität interagiert",
   "socialTabFeed": "Feed",

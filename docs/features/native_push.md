@@ -160,7 +160,7 @@ works from anywhere.
 3. **A notification delivers — and the kind you pick decides whether it can.**
    `push_notifications` defaults to `important`, and `importantKinds`
    (`mailer.go`) is exactly `event_reminder`, `event_cancel`, `plan_update`,
-   `message`, `data_export_ready`, `refund_failed`, `event_waitlist_slot`,
+   `message`, `data_export_ready`, `data_export_failed`, `refund_failed`, `event_waitlist_slot`,
    `mention`, `follow_request`, `workout_reminder`. A kudos is **not** in that
    set, so testing with one on a default account produces no push and looks
    identical to a bad credential. Either flip the pref to `all` on

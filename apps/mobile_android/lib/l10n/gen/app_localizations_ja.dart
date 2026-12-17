@@ -5664,6 +5664,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNotifDataExportReady => 'データのエクスポートをダウンロードできます';
 
   @override
+  String get profileNotifDataExportFailed => 'データのエクスポートを作成できませんでした';
+
+  @override
   String get profileNotifRefundFailed =>
       '開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。';
 

@@ -1615,6 +1615,10 @@
   "profileNotifEffortOffBoard": "L'un de vos temps ne figure plus au classement. Ouvrez la sortie pour savoir pourquoi.",
   "profileNotifEffortBackOnBoard": "Votre temps figure de nouveau au classement.",
   "profileNotifDataExportReady": "Votre export de données est prêt à télécharger",
+  "profileNotifDataExportFailed": "Votre export de données n'a pas pu être créé",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "Un remboursement que nous avions lancé n'a pas pu aboutir. L'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.",
   "profileNotifGeneric": "{name} a interagi avec votre activité",
   "socialTabFeed": "Fil",

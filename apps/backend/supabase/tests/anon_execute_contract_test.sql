@@ -219,6 +219,7 @@ insert into server_only (fn, keeps_service_role) values
   ('health_data_consented', true),
   ('live_heart_rate_shared', true),
   ('map_match_track_source', true),
+  ('notify_data_export_failed', true),
   ('notify_data_export_ready', true),
   ('park_nps_sweep_targets', true),
   ('plan_calendar_feed_events', true),

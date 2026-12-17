@@ -6167,6 +6167,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre export de données est prêt à télécharger';
 
   @override
+  String get profileNotifDataExportFailed =>
+      'Votre export de données n\'a pas pu être créé';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un remboursement que nous avions lancé n\'a pas pu aboutir. L\'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.';
 

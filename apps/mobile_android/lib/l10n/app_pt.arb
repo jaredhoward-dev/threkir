@@ -1615,6 +1615,10 @@
   "profileNotifEffortOffBoard": "Um dos seus tempos saiu da classificação. Abra a atividade para ver o motivo.",
   "profileNotifEffortBackOnBoard": "O seu tempo voltou à classificação.",
   "profileNotifDataExportReady": "A sua exportação de dados está pronta para transferir",
+  "profileNotifDataExportFailed": "Não foi possível criar a sua exportação de dados",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.",
   "profileNotifGeneric": "{name} interagiu com a sua atividade",
   "socialTabFeed": "Feed",

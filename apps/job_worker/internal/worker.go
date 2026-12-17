@@ -192,6 +192,9 @@ type Backend interface {
 	// at-least-once redelivery; reports whether it was the caller that
 	// announced.
 	NotifyDataExportReady(ctx context.Context, exportJobID string) (bool, error)
+	// NotifyDataExportFailed is the same for an export that could not be
+	// made (migration 20280220100000, decisions § 3017).
+	NotifyDataExportFailed(ctx context.Context, exportJobID string) (bool, error)
 	// Distance-recompute path — kind='distance_recompute', enqueued by the
 	// owner-only request_distance_recompute RPC. Replays the stored track
 	// through the spec-v1.2 smoother (internal/gpsdistance) and rewrites

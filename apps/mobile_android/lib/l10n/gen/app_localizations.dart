@@ -9457,6 +9457,12 @@ abstract class AppLocalizations {
   /// **'Your data export is ready to download'**
   String get profileNotifDataExportReady;
 
+  /// Inbox line when an account export could not be made.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data export couldn\'t be made'**
+  String get profileNotifDataExportFailed;
+
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
   /// In en, this message translates to:

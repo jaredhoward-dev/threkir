@@ -29,8 +29,9 @@ type fakeBackend struct {
 	mu sync.Mutex
 
 	// Inputs
-	jobs        []*Job // queued in order; ClaimNextJob pops from the front
-	trackByPath map[string][]TrackPoint
+	exportFailNotifies []string
+	jobs               []*Job // queued in order; ClaimNextJob pops from the front
+	trackByPath        map[string][]TrackPoint
 	// Storage-retention doubles, keyed by bucket.
 	storageObjects        map[string][]StorageObject
 	storageDeleted        [][]string
@@ -737,6 +738,16 @@ func (f *fakeBackend) FinishDataExportJob(_ context.Context, exportJobID string,
 		}
 	}
 	return nil
+}
+
+func (f *fakeBackend) NotifyDataExportFailed(ctx context.Context, exportJobID string) (bool, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if err := ctx.Err(); err != nil {
+		return false, err
+	}
+	f.exportFailNotifies = append(f.exportFailNotifies, exportJobID)
+	return true, f.notifyExportErr
 }
 
 func (f *fakeBackend) NotifyDataExportReady(_ context.Context, exportJobID string) (bool, error) {

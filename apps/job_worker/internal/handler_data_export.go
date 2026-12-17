@@ -207,6 +207,10 @@ func (w *Worker) announceExportReady(ctx context.Context, exportJobID string, lo
 }
 
 func (w *Worker) recordExportFailure(ctx context.Context, exportJobID, code string, logger *slog.Logger) {
+	// A build that ran out of time fails with its context already dead, and
+	// that is the failure most worth recording.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
 	err := w.Backend.FinishDataExportJob(ctx, exportJobID, ExportJobResult{
 		Status:     "failed",
 		ErrorCode:  &code,
@@ -217,5 +221,11 @@ func (w *Worker) recordExportFailure(ctx context.Context, exportJobID, code stri
 		// staleness derivation is what stops that reading as "still
 		// building" for ever.
 		logger.Error("data export: recording the failure failed", "err", err, "code", code)
+		return
+	}
+	// Only once the row says failed, because that is what the notice claims.
+	// Like the ready one, a notice that cannot be sent does not fail the job.
+	if _, err := w.Backend.NotifyDataExportFailed(ctx, exportJobID); err != nil {
+		logger.Error("data export: announcing the failed export failed", "err", err)
 	}
 }

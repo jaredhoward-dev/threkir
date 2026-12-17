@@ -7972,6 +7972,10 @@
   "@profileNotifDataExportReady": {
     "description": "Notification text for the user's own Art 20 data export finishing its build"
   },
+  "profileNotifDataExportFailed": "Your data export couldn't be made",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"

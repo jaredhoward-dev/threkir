@@ -1615,6 +1615,10 @@
   "profileNotifEffortOffBoard": "あなたのタイムの1つがランキングから外れました。理由はアクティビティで確認できます。",
   "profileNotifEffortBackOnBoard": "あなたのタイムがランキングに戻りました。",
   "profileNotifDataExportReady": "データのエクスポートをダウンロードできます",
+  "profileNotifDataExportFailed": "データのエクスポートを作成できませんでした",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。",
   "profileNotifGeneric": "{name}があなたのアクティビティに反応しました",
   "socialTabFeed": "フィード",

@@ -6149,6 +6149,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'A sua exportação de dados está pronta para transferir';
 
   @override
+  String get profileNotifDataExportFailed =>
+      'Não foi possível criar a sua exportação de dados';
+
+  @override
   String get profileNotifRefundFailed =>
       'Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.';
 
@@ -32463,6 +32467,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get profileNotifDataExportReady =>
       'Sua exportação de dados está pronta para baixar';
+
+  @override
+  String get profileNotifDataExportFailed =>
+      'Não foi possível criar sua exportação de dados';
 
   @override
   String get profileNotifRefundFailed =>

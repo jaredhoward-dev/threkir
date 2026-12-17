@@ -1615,6 +1615,10 @@
   "profileNotifEffortOffBoard": "Um dos seus tempos saiu do ranking. Abra a atividade para ver o motivo.",
   "profileNotifEffortBackOnBoard": "Seu tempo voltou ao ranking.",
   "profileNotifDataExportReady": "Sua exportação de dados está pronta para baixar",
+  "profileNotifDataExportFailed": "Não foi possível criar sua exportação de dados",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "Um reembolso que iniciamos não pôde ser concluído. O dinheiro ainda está conosco e vamos combinar outra forma de devolver.",
   "profileNotifGeneric": "{name} interagiu com sua atividade",
   "socialTabFeed": "Feed",
