@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'As corridas importadas seguem a privacidade predefinida das suas corridas, por isso verifique-a antes de uma importação grande se não quiser que anos de corridas apareçam publicamente de uma só vez. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]].',
+					text: 'As corridas de uma exportação do Strava chegam privadas, e pode alterar isso em cada corrida. As outras importações seguem a privacidade predefinida das suas corridas, por isso verifique-a antes de uma importação grande se não quiser que anos de corridas apareçam publicamente de uma só vez. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]].',
 				},
 			],
 		},
@@ -118,7 +118,7 @@ export const translation: GuideTranslation = {
 		's3.b1': '5dbef244bd55926e',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
-		's4.b1': '69e6cfdbe0110cea',
+		's4.b1': '83eb6ad953e627c7',
 		's0.b2': '38746dc95049a57f',
 	},
 };

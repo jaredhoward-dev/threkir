@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'インポートしたランには、ランのデフォルトプライバシー設定が適用されます。何年分ものランが一度に公開されるのを避けたい場合は、大量にインポートする前に確認してください。[[guide:your-data-and-privacy|あなたのデータとプライバシー]]を参照してください。',
+					text: 'Stravaのアーカイブから取り込んだランは非公開になり、公開範囲はランごとに変更できます。それ以外のインポートには、ランのデフォルトプライバシー設定が適用されます。何年分ものランが一度に公開されるのを避けたい場合は、大量にインポートする前に確認してください。[[guide:your-data-and-privacy|あなたのデータとプライバシー]]を参照してください。',
 				},
 			],
 		},
@@ -118,7 +118,7 @@ export const translation: GuideTranslation = {
 		's3.b1': '5dbef244bd55926e',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
-		's4.b1': '69e6cfdbe0110cea',
+		's4.b1': '83eb6ad953e627c7',
 		's0.b2': '38746dc95049a57f',
 	},
 };

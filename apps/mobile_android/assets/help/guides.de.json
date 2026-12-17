@@ -3453,7 +3453,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Importierte Läufe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]]."
+            "text": "Läufe aus einem Strava-Archiv sind nach dem Import privat, und du kannst das bei jedem Lauf ändern. Andere Importe folgen deinem Standard-Datenschutz für Läufe. Prüfe ihn also vor einem großen Import, wenn nicht auf einen Schlag Läufe aus mehreren Jahren öffentlich erscheinen sollen. Siehe [[guide:your-data-and-privacy|Deine Daten und deine Privatsphäre]]."
           }
         ]
       }

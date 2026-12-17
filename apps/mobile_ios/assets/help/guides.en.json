@@ -3453,7 +3453,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Imported runs follow your default run privacy, so check it before a big import if you don't want years of runs to appear publicly at once. See [[guide:your-data-and-privacy|Your data and privacy]]."
+            "text": "Runs from a Strava archive arrive private, and you can change that on each run. Other imports follow your default run privacy, so check it before a big import if you don't want years of runs to appear publicly at once. See [[guide:your-data-and-privacy|Your data and privacy]]."
           }
         ]
       }

@@ -3453,7 +3453,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "Les courses importées suivent la confidentialité par défaut de vos courses : vérifiez-la avant un gros import si vous ne voulez pas que des années de courses deviennent publiques d'un coup. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]]."
+            "text": "Les courses d'une archive Strava arrivent privées, et vous pouvez changer cela sur chaque course. Les autres imports suivent la confidentialité par défaut de vos courses : vérifiez-la avant un gros import si vous ne voulez pas que des années de courses deviennent publiques d'un coup. Voir [[guide:your-data-and-privacy|Vos données et votre vie privée]]."
           }
         ]
       }
