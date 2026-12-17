@@ -183,6 +183,17 @@ Future<void> revealNearTop(WidgetTester tester, Finder target,
   await tester.pump();
 }
 
+/// Scroll the hero band of [screen]'s [NestedScrollView] away, as a drag up its
+/// body does, leaving the app bar and whatever the header pins.
+Future<void> collapseHeader(WidgetTester tester, Type screen) async {
+  final nested = find.descendant(
+      of: find.byType(screen), matching: find.byType(NestedScrollView));
+  final outer =
+      tester.state<NestedScrollViewState>(nested.first).outerController.position;
+  outer.jumpTo(outer.maxScrollExtent);
+  await tester.pump();
+}
+
 /// The visible area of the scrollable that holds [inside], global logical.
 Rect viewportOf(WidgetTester tester, Finder inside) => tester.getRect(
     find.ancestor(of: inside, matching: find.byType(Scrollable)).first);

@@ -3,7 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart' show MarkdownBody;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show DetailHero, ListCard;
+import 'package:ui_kit/ui_kit.dart' show DetailHero, ListCard, PageBarTitle;
 import 'package:run_recorder/run_recorder.dart' show RunRecorder;
 
 import '../../lib/dashboard_layout.dart';
@@ -167,6 +167,13 @@ abstract final class StoreSelectors {
   static Finder get clubNextEvent => find.descendant(
       of: find.byType(ClubDetailScreen),
       matching: find.text(kDemoClubEventTitle));
+  /// The club's name in the app bar, shown once the hero has scrolled under
+  /// it.
+  static Finder get clubNameInBar => find.descendant(
+      of: find.descendant(
+          of: find.byType(ClubDetailScreen), matching: find.byType(PageBarTitle)),
+      matching: find.byWidgetPredicate(
+          (w) => w is AnimatedOpacity && w.opacity == 1));
   /// One card per post on the club's feed.
   static Finder get clubPostCards => find.descendant(
       of: find.byType(ClubDetailScreen), matching: find.byType(ListCard));

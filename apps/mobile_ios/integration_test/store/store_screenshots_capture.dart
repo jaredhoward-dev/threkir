@@ -11,6 +11,7 @@ import '../../lib/local_routine_store.dart';
 import '../../lib/local_run_store.dart';
 import '../../lib/main.dart';
 import '../../lib/orphaned_recording.dart';
+import '../../lib/screens/club_detail_screen.dart';
 import '../../lib/screens/park_course_board_screen.dart';
 import '../../lib/screens/plan_detail_screen.dart';
 import '../../lib/screens/progress_screen.dart';
@@ -355,9 +356,15 @@ void main() {
     await routines.deleteLocal(created.id);
 
     // ---- the club, device width, light: its feed with the next event and
-    // the members' posts, seeded by store_demo_seed.sql.
+    // the members' posts, seeded by store_demo_seed.sql. The hero is scrolled
+    // under the app bar, which then names the club: with the hero showing,
+    // the event card and the composer leave room for one post.
     await open(StoreSelectors.club(app), StoreSelectors.clubNextEvent,
         theme: ThemeMode.light);
+    await collapseHeader(tester, ClubDetailScreen);
+    await pumpUntilFound(tester, StoreSelectors.clubNameInBar,
+        describe: "the app bar to name the club once its hero has scrolled under");
+    await settle(tester, const Duration(seconds: 1));
     final club = clubNumbers(tester, l10n);
     shots.captures.add(await captureScreen(tester,
         name: 'club',
