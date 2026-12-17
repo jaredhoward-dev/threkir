@@ -87,9 +87,12 @@ void main() {
     // plan on proving it again.
     final src =
         File('../../packages/api_client/lib/src/api_client.dart').readAsStringSync();
+    // To the return after the send: an earlier one answers for a track the
+    // bucket already holds.
+    final from = src.indexOf('    final json = _trackBlobJson(usable);');
     final upload = src.substring(
-      src.indexOf('    final json = _trackBlobJson(usable);'),
-      src.indexOf('return path;', src.indexOf('final json = _trackBlobJson(usable);')),
+      from,
+      src.indexOf('return path;', src.indexOf('uploadBinary', from)),
     );
     final guardAt = upload.indexOf('TrackTooLargeException');
     final sendAt = upload.indexOf('uploadBinary');
