@@ -1365,6 +1365,12 @@
 									{upcoming[0].meet_label}
 								</span>
 							{/if}
+							{#if upcoming[0].park_course}
+								<span data-testid="next-event-course">
+									<span class="material-symbols" aria-hidden="true">forest</span>
+									{tr('eventCourse.page.runs', { course: upcoming[0].park_course.name })}
+								</span>
+							{/if}
 							<span>
 								<span class="material-symbols" aria-hidden="true">group</span>
 								{tr('clubHome.goingCount', { n: upcoming[0].attendee_count })}
@@ -1528,10 +1534,16 @@
 											{evt.meet_label}
 										</span>
 									{/if}
-									{#if evt.distance_m != null}
+									{#if evt.park_course}
+										<span data-testid="event-row-course">
+											<span class="material-symbols" aria-hidden="true">forest</span>
+											{tr('eventCourse.page.runs', { course: evt.park_course.name })}
+										</span>
+									{/if}
+									{#if (evt.distance_m ?? evt.park_course?.distanceM) != null}
 										<span>
 											<span class="material-symbols" aria-hidden="true">straighten</span>
-											{fmtKm(evt.distance_m)}
+											{fmtKm(evt.distance_m ?? evt.park_course?.distanceM)}
 										</span>
 									{/if}
 									<span>

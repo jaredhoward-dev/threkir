@@ -110,6 +110,7 @@
 	import GymEditor from '#lib/components/GymEditor.svelte';
 	import CheckpointManager from '#lib/components/CheckpointManager.svelte';
 	import FundraiserSection from '#lib/components/FundraiserSection.svelte';
+	import EventParkCourse from '#lib/components/EventParkCourse.svelte';
 	import { expandInstances, describeRecurrence } from '#lib/social/recurrence.ts';
 	import { isAthleticCategory } from '#lib/social/event_category.ts';
 	import type { FinisherStatus } from '#lib/types.ts';
@@ -3431,6 +3432,15 @@
 				</div>
 			{/if}
 		</section>
+
+		{#if event.park_course}
+			<EventParkCourse
+				eventId={event.id}
+				course={event.park_course}
+				ownDistanceM={event.distance_m}
+				instanceStart={activeInstance}
+			/>
+		{/if}
 
 		<FundraiserSection eventId={event.id} isOwner={isEventOrganiser} />
 
