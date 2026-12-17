@@ -126,18 +126,18 @@ export async function createBackup(
 
 	onProgress?.({ stage: 'logs', current: 0, total: 1 });
 	const gymRead = await walkById<Record<string, unknown>>((after, limit) => {
-		const q = supabase.from('gym_workouts').select('*').eq('user_id', userId);
+		const q = supabase.from(TABLES.gym_workouts).select('*').eq('user_id', userId);
 		return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 	});
 	const setsRead = await walkById<Record<string, unknown>>((after, limit) => {
 		const q = supabase
-			.from('gym_sets')
+			.from(TABLES.gym_sets)
 			.select('*, gym_workouts!inner(user_id)')
 			.eq('gym_workouts.user_id', userId);
 		return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 	});
 	const foodRead = await walkById<Record<string, unknown>>((after, limit) => {
-		const q = supabase.from('food_log').select('*').eq('user_id', userId);
+		const q = supabase.from(TABLES.food_log).select('*').eq('user_id', userId);
 		return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 	});
 
@@ -331,11 +331,11 @@ function supabaseRestoreBackend(): RestoreBackend {
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
-					const q = supabase.from('gym_workouts').select('id').eq('user_id', userId);
+					const q = supabase.from(TABLES.gym_workouts).select('id').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				})),
 				wholeWalk(walkById((after, limit) => {
-					const q = supabase.from('food_log').select('id').eq('user_id', userId);
+					const q = supabase.from(TABLES.food_log).select('id').eq('user_id', userId);
 					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
 				}))
 			]);
@@ -350,15 +350,16 @@ function supabaseRestoreBackend(): RestoreBackend {
 			};
 		},
 		async upsertGymWorkout(row) {
+			markListsStale('history');
 			const { error } = await supabase
-				.from('gym_workouts')
+				.from(TABLES.gym_workouts)
 				.upsert(row as Insertable<'gym_workouts'>, { onConflict: 'id' });
 			if (error) throw dbError(error);
 		},
 		async upsertGymSets(rows) {
 			const send = async (sets: JsonObject[]) => {
 				const { error } = await supabase
-					.from('gym_sets')
+					.from(TABLES.gym_sets)
 					.upsert(sets as Insertable<'gym_sets'>[], { onConflict: 'id' });
 				if (error) throw dbError(error);
 			};
@@ -372,8 +373,9 @@ function supabaseRestoreBackend(): RestoreBackend {
 			}
 		},
 		async upsertFood(rows) {
+			markListsStale('history');
 			const { error } = await supabase
-				.from('food_log')
+				.from(TABLES.food_log)
 				.upsert(rows as Insertable<'food_log'>[], { onConflict: 'id' });
 			if (error) throw dbError(error);
 		},
