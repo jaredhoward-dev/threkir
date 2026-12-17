@@ -69,6 +69,7 @@ import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
+import { EVENT_PARK_COURSE_EMBED, parseEventParkCourse, type EventParkCourse } from '../social/event_park_course';
 import type { RepacePatch } from '../training/plan_repace';
 import type { ResumeShift } from '../training/plan_resume';
 import type { RaceDateChange } from '../training/plan_race_date';
@@ -2998,6 +2999,11 @@ const CLUB_SELECT_COLS =
 const EVENT_SELECT_COLS =
 	'id, club_id, title, description, starts_at, timezone, duration_min, meet_label, route_id, distance_m, pace_target_sec, capacity, author_id, created_at, updated_at, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, category, discipline, gym_template, session_plan_id, gym_routine_id, is_public, race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, race_window_length_s, race_auto_approve' as const;
 
+// The event READS also embed the park course an event says it runs (issue
+// #1627), so a card can say "Runs <course>" without a second round trip.
+// Writes keep `EVENT_SELECT_COLS`: what they return is re-read by the page.
+const EVENT_READ_COLS = `${EVENT_SELECT_COLS}, ${EVENT_PARK_COURSE_EMBED}` as const;
+
 /** Browse public clubs. Most recently created first. A host club (the
  * hidden container of a posted group run, decisions § 2982) is not a club
  * anyone can browse to. */
@@ -4576,6 +4582,7 @@ export async function fetchNextRsvpedEvent(
 	club_kind: ClubKind;
 	title: string;
 	meet_label: string | null;
+	park_course: EventParkCourse | null;
 } | null> {
 	const { data: { user } } = await supabase.auth.getUser();
 	if (!user) return null;
@@ -4584,7 +4591,7 @@ export async function fetchNextRsvpedEvent(
 	const { data } = await supabase
 		.from(TABLES.event_attendees)
 		.select(
-			'event_id, instance_start, events(title, meet_label, clubs(slug, kind))',
+			`event_id, instance_start, events(title, meet_label, clubs(slug, kind), ${EVENT_PARK_COURSE_EMBED})` as const,
 		)
 		.eq('user_id', user.id)
 		.eq('status', 'going')
@@ -4619,6 +4626,7 @@ export async function fetchNextRsvpedEvent(
 					title: string;
 					meet_label: string | null;
 					clubs: { slug: string; kind: string } | { slug: string; kind: string }[] | null;
+					park_course?: unknown;
 			  }
 			| null;
 		if (!ev) continue;
@@ -4634,6 +4642,7 @@ export async function fetchNextRsvpedEvent(
 			club_kind: parseClubKind(club.kind),
 			title: ev.title,
 			meet_label: ev.meet_label ?? null,
+			park_course: parseEventParkCourse(ev.park_course),
 		};
 	}
 	return null;
@@ -4661,7 +4670,7 @@ export async function fetchUpcomingEvents(clubId: string): Promise<EventWithMeta
 	const nowIso = new Date().toISOString();
 	const { data } = await supabase
 		.from('events')
-		.select(EVENT_SELECT_COLS)
+		.select(EVENT_READ_COLS)
 		.eq('club_id', clubId)
 		.or(
 			`starts_at.gte.${nowIso},` +
@@ -4685,7 +4694,7 @@ export async function fetchPastEvents(clubId: string, limit = 12): Promise<Event
 	const nowIso = new Date().toISOString();
 	const { data } = await supabase
 		.from('events')
-		.select(EVENT_SELECT_COLS)
+		.select(EVENT_READ_COLS)
 		.eq('club_id', clubId)
 		.lt('starts_at', nowIso)
 		.order('starts_at', { ascending: false })
@@ -4733,7 +4742,7 @@ export async function fetchHostRunEventId(clubId: string): Promise<string | null
 }
 
 export async function fetchEventById(id: string): Promise<EventWithMeta | null> {
-	const { data } = await supabase.from('events').select(EVENT_SELECT_COLS).eq('id', id).maybeSingle();
+	const { data } = await supabase.from('events').select(EVENT_READ_COLS).eq('id', id).maybeSingle();
 	if (!data) return null;
 	const [enriched] = await enrichEvents([data as Event]);
 	return enriched ?? null;
@@ -4824,6 +4833,7 @@ async function enrichEvents(events: Event[]): Promise<EventWithMeta[]> {
 
 	return events.map((e) => ({
 		...normaliseEvent(e),
+		park_course: parseEventParkCourse((e as { park_course?: unknown }).park_course),
 		attendee_count: counts.get(e.id) ?? 0,
 		viewer_rsvp: rsvps.get(e.id) ?? null,
 		next_instance_start: liveMap.get(e.id) ?? null
