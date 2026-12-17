@@ -523,7 +523,26 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // course alike.
   final OffRouteWatch _offRouteWatch = OffRouteWatch();
 
+  // Bumped when the route being followed changes or the run ends, so a cue
+  // about it still waiting to be spoken is dropped.
+  int _routeCueEpoch = 0;
+
+  // The newest cue decided for a turn. One waiting behind it would give the
+  // same instruction twice.
+  RouteCue? _latestTurnCue;
+
+  /// Queues a cue about the followed route. [compose] words it when its turn
+  /// comes, and is not asked once the route or the run it was for is over.
+  void _announceRouteCue(String label, String? Function() compose) {
+    final epoch = _routeCueEpoch;
+    _ttsCue(
+        label,
+        () => widget.audioCues.announceRouteCue(
+            () => epoch == _routeCueEpoch ? compose() : null));
+  }
+
   void _rebuildRouteVoice() {
+    _routeCueEpoch++;
     _offRouteWatch.reset();
     final route = _selectedRoute;
     if (route == null) {
@@ -1816,8 +1835,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     try {
       if (widget.preferences.audioCues &&
           widget.preferences.voiceCueEnabled(VoiceCue.offRoute)) {
-        _ttsCue('offRouteCue',
-            () => widget.audioCues.announceRouteCue(sentence));
+        _announceRouteCue('offRouteCue', sentence);
       }
     } catch (e) {
       debugPrint('off-route cue failed: $e');
@@ -1846,19 +1864,18 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       final turn = cue.turn;
       if (turn != null) {
         if (!speak) continue;
-        _ttsCue(
-          'routeTurnCue',
-          () => widget.audioCues.announceRouteCue(() {
-            final d = voice.distanceTo(cue);
-            if (d == null) return null;
-            return turnUtterance(
-              turn.direction,
-              distanceM: cue.atTurn || d <= kAtTurnM ? null : d,
-              then: turn.then,
-              unit: unit,
-            );
-          }),
-        );
+        _latestTurnCue = cue;
+        _announceRouteCue('routeTurnCue', () {
+          if (!identical(cue, _latestTurnCue)) return null;
+          final d = voice.distanceTo(cue);
+          if (d == null) return null;
+          return turnUtterance(
+            turn.direction,
+            distanceM: cue.atTurn || d <= kAtTurnM ? null : d,
+            then: turn.then,
+            unit: unit,
+          );
+        });
         continue;
       }
       final lap = cue.lap;
@@ -1872,8 +1889,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }
       try {
         if (speak) {
-          _ttsCue('routeCompleteCue',
-              () => widget.audioCues.announceRouteCue(() => message));
+          _announceRouteCue('routeCompleteCue', () => message);
         }
       } catch (e) {
         debugPrint('route complete cue failed: $e');
@@ -2703,8 +2719,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// and the cut-offs move together, before a run, in its countdown or while it
   /// records.
   void _setFollowedRoute(cm.Route? route) {
-    final changed = route?.id != _selectedRoute?.id ||
-        route?.reversed != _selectedRoute?.reversed;
+    final changed = !_sameLine(route, _selectedRoute);
+    // Picking the route already being followed is no change: starting it again
+    // would lose the laps, a departure in progress and an alert still owed.
+    // "No route" on a resumed run whose line was lost still drops its link.
+    final dropsLostLink = _selectedRoute == null && _resumedRouteId != null;
+    if (!changed && _state == _ScreenState.recording && !dropsLostLink) return;
     setState(() => _selectedRoute = route);
     _resumedRouteId = null;
     _rebuildRouteVoice();
@@ -2716,6 +2736,21 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     unawaited(_lookUpFollowedCourse());
     if (_state != _ScreenState.idle) _recorder?.followRoute(route);
     if (_state == _ScreenState.recording) _onRouteChangedMidRun(route);
+  }
+
+  /// The same route, the same way round, along the same points: an edited one
+  /// keeps its id.
+  static bool _sameLine(cm.Route? a, cm.Route? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null) return false;
+    if (a.id != b.id || a.reversed != b.reversed) return false;
+    final p = a.waypoints;
+    final q = b.waypoints;
+    if (p.length != q.length) return false;
+    for (var i = 0; i < p.length; i++) {
+      if (p[i].lat != q[i].lat || p[i].lng != q[i].lng) return false;
+    }
+    return true;
   }
 
   /// The run carries on, measured as before; everything that reads the route
@@ -5263,6 +5298,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final recorder = _recorder;
     if (_stopRequested || recorder == null) return;
     _stopRequested = true;
+    _routeCueEpoch++;
     _raceUndoTimer?.cancel();
     _raceUndoTimer = null;
     if (_raceUndoOpen && mounted) setState(() => _raceUndoOpen = false);
@@ -5785,6 +5821,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _lastSnapshotAt = null;
     _startRequested = false;
     _stopRequested = false;
+    _routeCueEpoch++;
     _runId = null;
     _runStartedAtWall = null;
     _raceUndoTimer?.cancel();

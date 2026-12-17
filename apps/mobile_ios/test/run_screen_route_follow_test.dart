@@ -27,6 +27,7 @@ import '../lib/race_controller.dart';
 import '../lib/run_haptics_bridge.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/widgets/collapsible_panel.dart';
+import '../lib/widgets/route_picker_sheet.dart';
 import '../lib/widgets/workout_execution_band.dart';
 import '../lib/social_service.dart';
 import '../lib/training_service.dart';
@@ -102,11 +103,26 @@ class _NoOpWakelock extends WakelockPlusPlatformInterface {
 class _SpyAudioCues extends AudioCues {
   final List<String> route = [];
 
+  /// Cues held behind a long line already being spoken, when [busy].
+  bool busy = false;
+  final List<String? Function()> waiting = [];
+
+  /// What the cues held would say now that their turn has come.
+  List<String> speakWaiting() {
+    final said = [for (final c in waiting) ?c()];
+    waiting.clear();
+    return said;
+  }
+
   @override
   Future<void> announceRouteCue(
     String? Function() compose, {
     Duration keepFor = const Duration(seconds: 20),
   }) async {
+    if (busy) {
+      waiting.add(compose);
+      return;
+    }
     final text = compose();
     if (text != null) route.add(text);
   }
@@ -644,6 +660,85 @@ void main() {
     expect(run.routeId, 'lane');
     expect(run.distanceMetres, greaterThan(700),
         reason: 'one run throughout');
+    await unmount(tester);
+  });
+
+  Future<void> choose(WidgetTester tester, Finder row) async {
+    final chip = find.byKey(chipKey);
+    await tester.tap(chip.evaluate().isEmpty
+        ? find.byKey(const ValueKey('run-route-options'))
+        : chip);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(row);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+  }
+
+  testWidgets(
+      'a cue still waiting to be spoken is dropped with its route, and at '
+      'Stop', (tester) async {
+    final cues = await pumpRunScreen(tester);
+    await startRecording(tester);
+    final stop = find.byKey(const ValueKey('followed-route-stop'));
+    cues.busy = true;
+
+    // A turn and an off-route warning, each true while the loop is followed.
+    await runThrough(tester, [(0, 0), (190, 0)]);
+    expect(cues.waiting, isNotEmpty);
+    expect([for (final c in cues.waiting) ?c()], isNotEmpty);
+    await choose(tester, stop);
+    expect(cues.speakWaiting(), isEmpty, reason: 'the turn of a dropped route');
+
+    await tester.tap(find.byKey(const ValueKey('run-route-options')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Park loop'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await runThrough(tester, [(190, 0), (240, 0), (240, -60), (240, 0)]);
+    expect([for (final c in cues.waiting) ?c()], contains('Back on route'));
+    await choose(tester, stop);
+    expect(cues.speakWaiting(), isEmpty,
+        reason: 'back on a route no longer followed');
+
+    await tester.tap(find.byKey(const ValueKey('run-route-options')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.tap(find.text('Park loop'));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 400));
+    await runThrough(tester, [(240, 0), (180, 0), (240, 0), (240, -60)]);
+    expect([for (final c in cues.waiting) ?c()], isNotEmpty);
+    await holdFinish(tester);
+    expect(cues.speakWaiting(), isEmpty, reason: 'the run is over');
+    await unmount(tester);
+  });
+
+  testWidgets('picking the route already followed changes nothing mid-run',
+      (tester) async {
+    final cues = await pumpRunScreen(tester);
+    await startRecording(tester);
+    await runThrough(tester,
+        [(0, 0), (300, 0), (300, 300), (0, 300), (0, 0), (180, 0)]);
+    expect(chipLabel(tester), 'Lap 2, 1.02 km to go');
+    cues.route.clear();
+
+    await choose(tester, find.byKey(const ValueKey('followed-route-change')));
+    // The sheet's own row for the route already chosen does not answer a tap,
+    // so the answer is given for it: an equal copy, as a refreshed library
+    // hands over.
+    Navigator.of(tester.element(find.byType(RoutePickerSheet)))
+        .pop<RoutePick>(RoutePicked(_loop.copyWith()));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    await runThrough(tester, [(180, 0), (200, 0)]);
+    expect(chipLabel(tester), 'Lap 2, 1.00 km to go');
+    expect(cues.route, isEmpty, reason: 'nothing is said again');
+    expect(notice(tester), isNot('Following Park loop'));
+
+    await holdFinish(tester);
     await unmount(tester);
   });
 
