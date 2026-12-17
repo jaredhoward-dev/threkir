@@ -2997,7 +2997,7 @@ const CLUB_SELECT_COLS =
 // enumerates these safe columns; the two coords are write-only
 // today (no UI consumer).
 const EVENT_SELECT_COLS =
-	'id, club_id, title, description, starts_at, timezone, duration_min, meet_label, route_id, distance_m, pace_target_sec, capacity, author_id, created_at, updated_at, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, category, discipline, gym_template, session_plan_id, gym_routine_id, is_public, race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, race_window_length_s, race_auto_approve' as const;
+	'id, club_id, title, description, starts_at, timezone, duration_min, meet_label, route_id, distance_m, pace_target_sec, capacity, author_id, created_at, updated_at, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, category, discipline, gym_template, session_plan_id, gym_routine_id, is_public, race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, race_window_length_s, race_auto_approve, park_course_id' as const;
 
 // The event READS also embed the park course an event says it runs (issue
 // #1627), so a card can say "Runs <course>" without a second round trip.
@@ -4748,7 +4748,7 @@ export async function fetchEventById(id: string): Promise<EventWithMeta | null> 
 	return enriched ?? null;
 }
 
-async function enrichEvents(events: Event[]): Promise<EventWithMeta[]> {
+async function enrichEvents(events: (Event & { park_course?: unknown })[]): Promise<EventWithMeta[]> {
 	if (events.length === 0) return [];
 
 	const ids = events.map((e) => e.id);
@@ -4833,7 +4833,7 @@ async function enrichEvents(events: Event[]): Promise<EventWithMeta[]> {
 
 	return events.map((e) => ({
 		...normaliseEvent(e),
-		park_course: parseEventParkCourse((e as { park_course?: unknown }).park_course),
+		park_course: parseEventParkCourse(e.park_course),
 		attendee_count: counts.get(e.id) ?? 0,
 		viewer_rsvp: rsvps.get(e.id) ?? null,
 		next_instance_start: liveMap.get(e.id) ?? null
