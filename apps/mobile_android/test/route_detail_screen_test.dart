@@ -8,6 +8,7 @@ import 'package:flutter/rendering.dart' show RenderParagraph;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show SectionHeader;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/main.dart' show pendingStartRunWithRoute;
@@ -422,6 +423,31 @@ void main() {
     testWidgets('delete button is hidden when isOwner is false', (tester) async {
       await _pump(tester, _route(), isOwner: false);
       expect(find.byIcon(Icons.delete_outline), findsNothing);
+    });
+
+    // Issue #1644: Segments stood 20 dp in, Reviews 24, and Photos and
+    // Conditions ran flush to the screen's edges.
+    testWidgets('every section heading below the map shares one inset',
+        (tester) async {
+      tester.view.physicalSize = const Size(400, 4000);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.reset);
+      await _pump(tester, _route(), isOwner: true, apiClient: _GatedPublicApi());
+      await tester.pump(const Duration(milliseconds: 50));
+
+      final headers = find.byType(SectionHeader);
+      final labels = [
+        for (final h in tester.widgetList<SectionHeader>(headers)) h.label,
+      ];
+      expect(labels, containsAll(['Segments', 'Reviews', 'Conditions']));
+      for (final element in headers.evaluate()) {
+        final label = (element.widget as SectionHeader).label;
+        final box = element.renderObject! as RenderBox;
+        final left = box.localToGlobal(Offset.zero).dx;
+        expect(left, 24, reason: '"$label" starts $left dp in, not 24');
+        expect(left + box.size.width, 400 - 24,
+            reason: '"$label" does not end 24 dp from the edge');
+      }
     });
 
     testWidgets(
