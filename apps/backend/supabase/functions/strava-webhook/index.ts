@@ -50,6 +50,7 @@ import {
 	ingestActivity,
 	isAlreadyImported,
 	isStravaRunFamily,
+	stravaSport,
 	narrowRunToStrava,
 	refreshStravaToken,
 	StravaGearLinker,
@@ -365,7 +366,7 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	// Drop activities Strava records but we don't surface — rides etc.
 	// ingestActivity now also rejects defensively, but a graceful early
 	// 200 OK here avoids logging an error on each non-run webhook hit.
-	if (!isStravaRunFamily(activity.sport_type ?? activity.type)) {
+	if (!isStravaRunFamily(stravaSport(activity))) {
 		return new Response('OK');
 	}
 

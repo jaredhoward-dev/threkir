@@ -13,6 +13,7 @@ import {
 	RUN_DEDUPE_ORDER,
 	runExceedsStravaAudience,
 	StravaGearLinker,
+	stravaSport,
 } from '../_shared/strava.ts';
 
 // The page walk behind both `connect` and `sync`, lifted out of `index.ts` so
@@ -289,7 +290,7 @@ export async function backfill(
 			// `type` is the legacy fallback. Routed through the shared
 			// helper so the allowlist stays in one place — ingestActivity
 			// now also rejects defensively (persona-hunt Pro #3).
-			if (!isStravaRunFamily(act.sport_type ?? act.type)) continue;
+			if (!isStravaRunFamily(stravaSport(act))) continue;
 			const already = seen.get(String(act.id));
 			if (already) {
 				skipped++;

@@ -12,6 +12,7 @@
 import type { DbClient, Json, TablesUpdate } from './database.ts';
 import { type GpsEvent, smoothDistance } from './gps_distance.ts';
 import { type ImportAudience, OWNER_ONLY } from './privacy_default.ts';
+import { classifyStravaActivity } from './strava_activity_kind.ts';
 import { KEYSET_WALK_PAGE_SIZE, type KeysetKey, walkKeyset } from './keyset_page.ts';
 
 export type StravaTokens = {
@@ -274,21 +275,16 @@ export async function isAlreadyImported(
 	return (count ?? 0) > 0;
 }
 
-/// Allowlist of Strava sport_type / type strings that map to a runs row.
-/// The /sport_type/ field is the new model (Run, TrailRun, VirtualRun,
-/// Walk, Hike); /type/ is the legacy fallback. Both can carry the same
-/// substring patterns. Anything not matching this allowlist is rejected
-/// upstream (callers should pre-filter via this list); ingestActivity
-/// also re-validates as a defence-in-depth so a future code path that
-/// reaches this function with a Swim / Ride / Ski payload can't end up
-/// in the user's weekly mileage with activity_type='run'. Persona-hunt
-/// finding Pro #3.
-export const STRAVA_RUN_SPORT_PATTERNS = ['run', 'walk', 'hike'] as const;
+/// What Strava calls an activity: the newer `sport_type`, or the older `type`.
+export function stravaSport(act: Pick<StravaActivity, 'sport_type' | 'type'>): string {
+	return act.sport_type ?? act.type ?? '';
+}
 
-/// True when the Strava sport_type / type field maps to a runs-table row.
+/// Whether a Strava sport becomes a run, walk or hike here. Everything else is
+/// left out, by the classifier every import path shares. Callers filter on it;
+/// `ingestActivity` asks again, so a ride can't reach weekly mileage as a run.
 export function isStravaRunFamily(sport: string | null | undefined): boolean {
-	const s = (sport ?? '').toLowerCase();
-	return STRAVA_RUN_SPORT_PATTERNS.some((p) => s.includes(p));
+	return classifyStravaActivity(sport).activityType !== null;
 }
 
 /// A service-role client bound to the signed-in caller it writes for.
@@ -352,19 +348,14 @@ export async function ingestActivity(
 	// a Strava-side reclassification arriving mid-flight) must not
 	// silently ship swim / ride / ski load into weekly mileage with
 	// activity_type='run'. Persona-hunt finding Pro #3.
-	const sport = act.sport_type ?? act.type ?? '';
-	if (!isStravaRunFamily(sport)) {
+	const sport = stravaSport(act);
+	const { activityType } = classifyStravaActivity(sport);
+	if (activityType === null) {
 		throw new Error(
 			`ingestActivity rejected non-run-family sport: ${sport || '<empty>'} ` +
 				`(activity ${act.id}). Callers must pre-filter to run / walk / hike.`,
 		);
 	}
-	const sportLower = sport.toLowerCase();
-	const activityType = sportLower.includes('walk')
-		? 'walk'
-		: sportLower.includes('hike')
-			? 'hike'
-			: 'run';
 
 	// Stringify the Strava id so `metadata.strava_id` is the same
 	// type in JSON regardless of writer (EF / Go / mobile ZIP). PG's
