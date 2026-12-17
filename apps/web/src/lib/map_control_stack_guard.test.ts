@@ -81,6 +81,15 @@ const TOP_SEAT: Record<string, string> = {};
 /// shrink.
 const WHOLE_VIEW_OFF_STACK: Record<string, string> = {};
 
+/// Pages still reading the browser's inset themselves rather than through
+/// `--safe-area-bottom` (rule 1: one owner). May only shrink.
+const READS_THE_INSET_ITSELF: Record<string, string> = {
+	'routes/parks/[region]/[park]/+page.svelte':
+		"the park page's picked-course preview, fixed to the viewport foot on a phone; it pads the same inset, read by hand",
+};
+
+const systemBarInset = /env\(safe-area-inset-bottom/;
+
 const offStackWholeView = /wholeViewControl\(|class="maplibregl-ctrl maplibregl-ctrl-group/;
 
 function walk(dir: string, out: string[] = []): string[] {
@@ -203,8 +212,8 @@ test('the sheet and a card floating over a map end above the system bar (rule 1)
 	const phone = sheet.slice(sheet.indexOf('<style>'), sheet.indexOf('@media (min-width: 64rem)'));
 	assert.match(
 		phone,
-		/\.sheet\s*\{[^}]*padding:[^;]*env\(safe-area-inset-bottom\)/,
-		'MapSheet lies on the viewport foot on a phone and does not pad env(safe-area-inset-bottom)',
+		/\.sheet\s*\{[^}]*padding:[^;]*var\(--safe-area-bottom\)/,
+		'MapSheet lies on the viewport foot on a phone and does not pad --safe-area-bottom',
 	);
 	const fixedCard = /\{[^{}]*position:\s*fixed;[^{}]*\}/g;
 	for (const [path, source] of files) {
@@ -214,10 +223,37 @@ test('the sheet and a card floating over a map end above the system bar (rule 1)
 			if (!/(?<![-\w])(inset-block-end|bottom):/.test(block) && !/inset:\s*auto\s/.test(block)) continue;
 			assert.match(
 				block,
-				/env\(safe-area-inset-bottom\)/,
-				`${path} pins a card to the viewport foot over a map without padding env(safe-area-inset-bottom)`,
+				READS_THE_INSET_ITSELF[path] ? systemBarInset : /var\(--safe-area-bottom\)/,
+				`${path} pins a card to the viewport foot over a map without padding --safe-area-bottom`,
 			);
 		}
+	}
+});
+
+test('the system bar inset has one owner, --safe-area-bottom (rule 1)', () => {
+	const tokens = readFileSync(join(SRC, 'app.css'), 'utf8');
+	assert.equal(
+		(tokens.match(/--safe-area-bottom:/g) ?? []).length,
+		1,
+		'app.css declares --safe-area-bottom once, so a page or a test that sets it moves everything that pads it',
+	);
+	assert.match(
+		tokens,
+		/--safe-area-bottom:\s*env\(safe-area-inset-bottom, 0px\);/,
+		'--safe-area-bottom is the inset the browser reports, and 0 where it reports none',
+	);
+	assert.equal((tokens.match(systemBarInset) ?? []).length, 1, 'app.css reads the inset in the token alone');
+	for (const [path, source] of files) {
+		if (!systemBarInset.test(source)) continue;
+		assert.ok(
+			READS_THE_INSET_ITSELF[path],
+			`${path} reads env(safe-area-inset-bottom) itself; pad var(--safe-area-bottom), which the seat's e2e measures`,
+		);
+	}
+	for (const path of Object.keys(READS_THE_INSET_ITSELF)) {
+		const source = byPath.get(path);
+		assert.ok(source, `${path} is listed but missing; drop it from READS_THE_INSET_ITSELF`);
+		assert.match(source, systemBarInset, `${path} pads the token now; drop it from READS_THE_INSET_ITSELF`);
 	}
 });
 

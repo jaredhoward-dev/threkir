@@ -58,7 +58,7 @@
 		max-height: var(--sheet-peek-max);
 		display: flex;
 		flex-direction: column;
-		padding: 0 var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom));
+		padding: 0 var(--space-md) calc(var(--space-md) + var(--safe-area-bottom));
 		border-radius: var(--radius-xl) var(--radius-xl) 0 0;
 		background: var(--color-surface);
 		box-shadow: var(--shadow-lg);
