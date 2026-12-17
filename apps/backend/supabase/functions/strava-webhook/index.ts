@@ -50,8 +50,12 @@ import {
 	ingestActivity,
 	isAlreadyImported,
 	isStravaRunFamily,
+	stravaSport,
+	narrowRunToStrava,
 	refreshStravaToken,
+	StravaGearLinker,
 } from '../_shared/strava.ts';
+import { resolveImportAudience } from '../_shared/privacy_default.ts';
 import { discardBody, readJsonWithLimit } from '../_shared/body_limit.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
 import { withSentry } from '../_shared/sentry.ts';
@@ -160,10 +164,10 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	// POST: event from Strava. Payload shape:
 	//   { object_type, object_id, aspect_type, owner_id, subscription_id,
 	//     event_time, updates }
-	// Two events are acted on: 'athlete' / 'update' with
-	// `updates.authorized: "false"` (the athlete revoked our access) and
-	// 'activity' / 'create'. Activity updates and deletes are ignored (the
-	// backfill picks up edits on the next manual sync).
+	// Three events are acted on: 'athlete' / 'update' with
+	// `updates.authorized: "false"` (the athlete revoked our access),
+	// 'activity' / 'create', and an 'activity' / 'update' that carries
+	// `updates.private`. Other updates, and deletes, are ignored.
 	const guarded = await readJsonWithLimit<StravaWebhookEvent>(req, 4096);
 	if ('tooLarge' in guarded) return guarded.tooLarge;
 	const event = guarded.body ?? {};
@@ -194,7 +198,11 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 		return new Response('OK');
 	}
 
-	if (event.object_type !== 'activity' || event.aspect_type !== 'create') {
+	// An activity whose privacy changed on Strava. Other updates (a title, a
+	// type) are still left to the next sync.
+	const privacyChanged = event.object_type === 'activity' && event.aspect_type === 'update' &&
+		event.updates?.private !== undefined;
+	if (event.object_type !== 'activity' || (event.aspect_type !== 'create' && !privacyChanged)) {
 		// Strava expects a 200 within 2s for any POST; logging 'OK' for
 		// non-actionable events keeps the subscription healthy without
 		// implying we did work. Don't burn a webhook_events row for
@@ -283,7 +291,8 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 
 	// Dedupe early. A backfill running concurrently may have already
 	// written this activity; no point fetching the detail again.
-	if (await isAlreadyImported(supabase, userId, activityId)) {
+	const imported = await isAlreadyImported(supabase, userId, activityId);
+	if (imported !== privacyChanged) {
 		return new Response('OK');
 	}
 
@@ -341,15 +350,38 @@ Deno.serve(withSentry('strava-webhook', async (req: Request) => {
 	}
 	const activity = fetchResult.activity;
 
+	if (privacyChanged) {
+		try {
+			await narrowRunToStrava(supabase, userId, activity);
+		} catch (err) {
+			// The one failure here that leaves a private activity open, so ask
+			// Strava to send the event again.
+			await supabase.from('webhook_events').delete().eq('provider', 'strava').eq('event_id', eventId);
+			Sentry.captureException(sanitizeErrorForCapture(err), { tags: { alert: 'strava_privacy_failure' } });
+			return Response.json({ error: 'privacy_update_failed' }, { status: 500 });
+		}
+		return new Response('OK');
+	}
+
 	// Drop activities Strava records but we don't surface — rides etc.
 	// ingestActivity now also rejects defensively, but a graceful early
 	// 200 OK here avoids logging an error on each non-run webhook hit.
-	if (!isStravaRunFamily(activity.sport_type ?? activity.type)) {
+	if (!isStravaRunFamily(stravaSport(activity))) {
 		return new Response('OK');
 	}
 
 	try {
-		await ingestActivity(supabase, userId, accessToken, activity);
+		// Capped to who can see the activity on Strava inside ingestActivity.
+		const audience = await resolveImportAudience(supabase, userId);
+		const { runId } = await ingestActivity(
+			supabase,
+			userId,
+			accessToken,
+			activity,
+			audience.isPublic,
+			audience.followersOnly,
+		);
+		await new StravaGearLinker(supabase, accessToken).link(runId, activity.gear_id);
 	} catch (err) {
 		// Log but ack 200 so Strava doesn't retry — a retried import
 		// would create a duplicate before the dedupe can catch it.

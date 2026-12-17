@@ -1,14 +1,19 @@
 import type { DbClient } from '../_shared/database.ts';
+import { KEYSET_WALK_PAGE_SIZE, walkKeyset } from '../_shared/keyset_page.ts';
 import { resolveImportAudience } from '../_shared/privacy_default.ts';
 import {
 	assertServiceWriteForCaller,
 	type ServiceRunWriter,
+	type RunIdentity,
 	type StravaActivity,
-	collectRunIdentities,
+	fetchAndStoreStravaTrack,
 	ingestActivity,
 	isCrossProviderDuplicate,
 	isStravaRunFamily,
 	RUN_DEDUPE_ORDER,
+	runExceedsStravaAudience,
+	StravaGearLinker,
+	stravaSport,
 } from '../_shared/strava.ts';
 
 // The page walk behind both `connect` and `sync`, lifted out of `index.ts` so
@@ -23,6 +28,31 @@ export interface BackfillResult {
 	/// A re-sync continues from where this walk stopped rather than starting
 	/// the window again. Implies `complete === false`.
 	resumable: boolean;
+	/// Runs still waiting for their GPS track from Strava. `complete` is never
+	/// true while one is.
+	tracks_owed: number;
+	/// Tracks stored by this sync for runs an earlier one left without.
+	tracks_filled: number;
+	/// Runs already here that more people can see than on Strava. Counted,
+	/// never changed: the runner may have published them here on purpose.
+	wider_than_strava: number;
+}
+
+/// How long one sync may work before it stops and leaves the rest to the next
+/// one. The platform kills the function at 150 s, and a killed sync saves no
+/// resume point and answers the client nothing.
+export const SYNC_BUDGET_MS = 110_000;
+
+/// A run already here, as the walk needs it.
+interface ExistingRun {
+	id: string;
+	started_at: string;
+	distance_m: number | null;
+	external_id: string | null;
+	is_public: boolean | null;
+	followers_only: boolean | null;
+	strava_id: string | null;
+	run_gear: unknown[] | null;
 }
 
 /// The slice of Strava's activity list a walk still has to cover, in epoch
@@ -116,9 +146,11 @@ export async function backfill(
 	accessToken: string,
 	lookbackDays: number,
 	writer?: ServiceRunWriter,
+	now: () => number = Date.now,
 ): Promise<BackfillResult> {
 	if (writer) assertServiceWriteForCaller(userId, writer.callerId);
-	const requestedAfter = Math.floor((Date.now() - lookbackDays * 86400_000) / 1000);
+	const deadline = now() + SYNC_BUDGET_MS;
+	const requestedAfter = Math.floor((now() - lookbackDays * 86400_000) / 1000);
 	let page = 1;
 	const pageSize = 50;
 	let imported = 0;
@@ -130,40 +162,38 @@ export async function backfill(
 	// closed to owner-only (`_shared/privacy_default.ts`).
 	const audience = await resolveImportAudience(supabase, userId);
 
-	// Pull existing Strava-sourced runs in one shot so we can dedupe
-	// without hitting the DB per activity. Keyed by Strava activity ID
-	// stored in metadata.
-	const { data: existing } = await supabase
-		.from('runs')
-		.select('metadata')
-		.eq('user_id', userId)
-		.eq('source', 'strava');
-	const seen = new Set<string>();
-	for (const r of existing ?? []) {
-		const sid = (r.metadata as Record<string, unknown> | null)?.strava_id;
-		if (sid) seen.add(String(sid));
-	}
-
-	// Cross-provider near-duplicate guard. The `seen` set above only catches
-	// a re-import of the SAME Strava activity; it never sees the same effort
-	// that already arrived under another source (a Garmin watch auto-uploaded
-	// to Strava, an Apple HealthKit copy, a Garmin bulk-export ZIP). Pull
-	// every existing run's start time + distance ACROSS ALL SOURCES so we can
-	// skip an activity that already exists under any provider.
+	// Every run already here, across all sources, read once. Two guards use it:
+	// the Strava id (from the metadata key, or the `strava:<id>` external_id
+	// every path writes, which is all a phone archive import has) and the
+	// cross-provider one, for an effort that arrived under another source (a
+	// Garmin watch that also uploads to Strava, an Apple HealthKit copy).
 	//
 	// WALK the read: PostgREST caps an unbounded SELECT at 1000 rows, so a pro
 	// with 1000+ runs would otherwise compare against an arbitrary slice and
-	// re-import duplicates anyway — the exact failure this guard exists to
-	// close. `collectRunIdentities` walks the whole history by keyset cursor
-	// (mirrors the web ZIP importers).
-	const existingIdentities = await collectRunIdentities((after, limit) => {
-		let q = supabase.from('runs').select('id, started_at, distance_m').eq('user_id', userId);
+	// re-import duplicates anyway.
+	const walk = await walkKeyset<ExistingRun>(RUN_DEDUPE_ORDER, (after, limit) => {
+		let q = supabase.from('runs')
+			.select(
+				'id, started_at, distance_m, external_id, is_public, followers_only, ' +
+					'strava_id:metadata->>strava_id, run_gear(gear_id)',
+			)
+			.eq('user_id', userId);
 		if (after) q = q.or(after);
 		for (const k of RUN_DEDUPE_ORDER) {
 			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
 		}
-		return q.limit(limit);
-	});
+		return q.limit(limit) as unknown as PromiseLike<{ data: ExistingRun[] | null; error: unknown }>;
+	}, { pageSize: KEYSET_WALK_PAGE_SIZE });
+	if (!walk.complete) console.warn('strava backfill: the history read ended short');
+	const seen = new Map<string, ExistingRun>();
+	const existingIdentities: RunIdentity[] = [];
+	for (const r of walk.rows) {
+		const sid = r.strava_id ??
+			(r.external_id?.startsWith('strava:') ? r.external_id.slice('strava:'.length) : null);
+		if (sid) seen.set(String(sid), r);
+		const ms = Date.parse(r.started_at ?? '');
+		if (Number.isFinite(ms)) existingIdentities.push({ startedAtMs: ms, distanceM: Number(r.distance_m ?? 0) });
+	}
 
 	// Resume where the last walk stopped. A stored cursor is honoured only when
 	// the caller has not asked to reach FURTHER BACK than it does: a runner
@@ -198,8 +228,16 @@ export async function backfill(
 	// reachable by a re-sync ONLY until they age past `lookbackDays`: a sync
 	// that reports "complete" when it is not is a data loss on a 90-day fuse,
 	// because the runner has been told there is nothing left to fetch.
-	let complete = false;
+	let windowDone = false;
+	// Strava throttled a per-activity request. The activities already listed are
+	// still inserted, as owed their tracks, because that costs Strava nothing;
+	// nothing further is asked for in this sync.
+	let throttled = false;
+	let widerThanStrava = 0;
+	const outOfTime = () => now() >= deadline;
+	const gear = writer ? new StravaGearLinker(writer.client, accessToken) : null;
 	while (true) {
+		if (outOfTime()) break;
 		const beforeParam = window.before === null ? '' : `&before=${window.before}`;
 		const url =
 			`https://www.strava.com/api/v3/athlete/activities?after=${window.after}${beforeParam}` +
@@ -241,7 +279,7 @@ export async function backfill(
 		// A non-array body is a malformed page, not the end of the window.
 		if (!Array.isArray(activities)) break;
 		if (activities.length === 0) {
-			complete = true;
+			windowDone = true;
 			break;
 		}
 		walked = extendWalkedSpan(walked, activities);
@@ -252,9 +290,14 @@ export async function backfill(
 			// `type` is the legacy fallback. Routed through the shared
 			// helper so the allowlist stays in one place — ingestActivity
 			// now also rejects defensively (persona-hunt Pro #3).
-			if (!isStravaRunFamily(act.sport_type ?? act.type)) continue;
-			if (seen.has(String(act.id))) {
+			if (!isStravaRunFamily(stravaSport(act))) continue;
+			const already = seen.get(String(act.id));
+			if (already) {
 				skipped++;
+				if (runExceedsStravaAudience(already, act)) widerThanStrava++;
+				if (gear && !throttled && act.gear_id && (already.run_gear?.length ?? 0) === 0) {
+					throttled = (await gear.link(already.id, act.gear_id)) === 'rate_limited';
+				}
 				continue;
 			}
 			const startMs = Date.parse(act.start_date);
@@ -271,7 +314,7 @@ export async function backfill(
 				continue;
 			}
 			try {
-				await ingestActivity(
+				const ingested = await ingestActivity(
 					writer?.client ?? supabase,
 					userId,
 					accessToken,
@@ -279,31 +322,44 @@ export async function backfill(
 					audience.isPublic,
 					audience.followersOnly,
 					writer?.callerId,
+					throttled || outOfTime(),
 				);
 				imported++;
+				if (ingested.track === 'rate_limited') throttled = true;
+				if (gear && !throttled) {
+					throttled = (await gear.link(ingested.runId, act.gear_id)) === 'rate_limited';
+				}
 			} catch (_) {
 				failed++;
 			}
 		}
 
 		if (activities.length < pageSize) {
-			complete = true;
+			windowDone = true;
 			break;
 		}
+		if (throttled) break;
 		page++;
 		if (page > 20) break; // safety cap — 1000 activities per sync
 	}
+
+	const owed = await fillOwedTracks(writer?.client ?? supabase, userId, accessToken, {
+		stop: () => throttled || rateLimited || outOfTime(),
+	});
+	rateLimited ||= throttled || owed.rateLimited;
+	const complete = windowDone && !rateLimited && owed.remaining === 0;
 
 	// `last_sync_at` is the moment the whole window was last walked, and both
 	// tiles render it as "Last synced <ago>". Stamping it after a truncated
 	// backfill is the second sentence telling the runner the import finished;
 	// leaving it alone keeps the previous, true value — or, on a first connect
 	// that never completed, the honest "waiting for first sync".
-	const nextCursor = complete ? null : nextWalkWindow(window, walked);
+	// A finished window subsumes any resume point inside it, even while tracks
+	// are still owed: those are found by `strava_tracks_owed`, not the walk.
+	const nextCursor = windowDone ? null : nextWalkWindow(window, walked);
 	const patch: { last_sync_at?: string; sync_cursor?: string | null } = {};
-	if (complete) {
-		patch.last_sync_at = new Date().toISOString();
-		// A finished window subsumes any resume point inside it.
+	if (complete) patch.last_sync_at = new Date(now()).toISOString();
+	if (windowDone) {
 		patch.sync_cursor = null;
 	} else if (nextCursor) {
 		patch.sync_cursor = serialiseSyncCursor(nextCursor);
@@ -324,8 +380,51 @@ export async function backfill(
 		failed,
 		rate_limited: rateLimited,
 		complete,
-		resumable: !complete && (nextCursor !== null || resumedFrom !== null),
+		resumable: !complete &&
+			(nextCursor !== null || (resumedFrom !== null && !windowDone) || owed.remaining > 0),
+		tracks_owed: owed.remaining,
+		tracks_filled: owed.filled,
+		wider_than_strava: widerThanStrava,
 	};
+}
+
+/// Ask Strava again for the tracks earlier imports left owed: the marked runs
+/// first, then older Strava runs without a track that nobody marked. Stops at
+/// the first throttle. `remaining` counts marked runs only, so an old run
+/// Strava may have nothing for never holds a sync open; one that fails now is
+/// tried again next time.
+async function fillOwedTracks(
+	client: DbClient,
+	userId: string,
+	accessToken: string,
+	opts: { stop: () => boolean },
+): Promise<{ filled: number; remaining: number; rateLimited: boolean }> {
+	const { data, error } = await client.rpc('strava_tracks_owed', { p_user_id: userId, p_limit: 1000 });
+	if (error) {
+		console.warn('strava backfill: owed tracks not read');
+		return { filled: 0, remaining: 0, rateLimited: false };
+	}
+	const runs = data ?? [];
+	let remaining = runs.filter((r) => r.marked).length;
+	let filled = 0;
+	let rateLimited = false;
+	if (runs.length === 0 || opts.stop()) return { filled, remaining, rateLimited };
+	const { data: consented } = await client.rpc('health_data_consented', { p_user_id: userId });
+	for (const run of runs) {
+		if (rateLimited || opts.stop()) break;
+		const outcome = await fetchAndStoreStravaTrack(client, accessToken, {
+			runId: run.run_id,
+			userId,
+			stravaId: run.strava_id,
+			activityType: run.activity_type,
+			startIso: run.started_at,
+			keepHeartRate: consented === true,
+		});
+		if (outcome === 'stored') filled++;
+		if (run.marked && (outcome === 'stored' || outcome === 'none')) remaining--;
+		rateLimited = outcome === 'rate_limited';
+	}
+	return { filled, remaining, rateLimited };
 }
 
 function extendWalkedSpan(

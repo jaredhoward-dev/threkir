@@ -11,6 +11,8 @@
 
 import type { DbClient, Json, TablesUpdate } from './database.ts';
 import { type GpsEvent, smoothDistance } from './gps_distance.ts';
+import { type ImportAudience, OWNER_ONLY } from './privacy_default.ts';
+import { classifyStravaActivity } from './strava_activity_kind.ts';
 import { KEYSET_WALK_PAGE_SIZE, type KeysetKey, walkKeyset } from './keyset_page.ts';
 
 export type StravaTokens = {
@@ -44,6 +46,11 @@ export type StravaActivity = {
 	manual?: boolean;
 	trainer?: boolean;
 	flagged?: boolean;
+	// Who can see it on Strava (issue #1638). Read by `audienceWithinStrava`.
+	private?: boolean;
+	visibility?: string;
+	// Strava's id for the shoe ('g…') or bike ('b…') it was recorded with.
+	gear_id?: string | null;
 };
 
 /// The `runs.metadata.import_provenance` values (docs/backend/metadata.md).
@@ -65,6 +72,70 @@ export function stravaImportProvenance(
 	if (act.trainer === true) return 'trainer';
 	if (act.flagged === false || act.manual === false || act.trainer === false) return 'recorded';
 	return null;
+}
+
+/// The audience an imported run may have, given who can see the activity on
+/// Strava: never more people than there. `only_me` (or the older `private`
+/// flag) is owner-only whatever the runner's default here, and
+/// `followers_only` is at most followers-only. `private: false` alone cannot
+/// tell "everyone" from "followers", so without `visibility` it stops at
+/// followers; a payload with neither field, or a value Strava added since, is
+/// owner-only. Mirrored by the Go worker's `AudienceWithinStrava`.
+export function audienceWithinStrava(
+	wanted: ImportAudience,
+	act: Pick<StravaActivity, 'private' | 'visibility'>,
+): ImportAudience {
+	const followersAtMost: ImportAudience = {
+		isPublic: false,
+		followersOnly: wanted.isPublic || wanted.followersOnly,
+	};
+	if (act.private === true) return OWNER_ONLY;
+	if (act.visibility === 'everyone') return wanted;
+	if (act.visibility === 'followers_only') return followersAtMost;
+	if (act.visibility == null && act.private === false) return followersAtMost;
+	return OWNER_ONLY;
+}
+
+const audienceRank = (a: ImportAudience): number => (a.isPublic ? 2 : a.followersOnly ? 1 : 0);
+
+/// Whether a stored run is open to more people here than Strava now allows.
+export function runExceedsStravaAudience(
+	run: { is_public: boolean | null; followers_only: boolean | null },
+	act: Pick<StravaActivity, 'private' | 'visibility'>,
+): boolean {
+	const here = { isPublic: run.is_public === true, followersOnly: run.followers_only === true };
+	return audienceRank(audienceWithinStrava(here, act)) < audienceRank(here);
+}
+
+/// Narrow an imported run to the audience its activity now has on Strava.
+/// Never widens: the runner may have chosen a smaller audience here. Called
+/// when Strava says the activity's privacy changed, not on an ordinary sync,
+/// so a run the runner published here themselves stays as they set it.
+export async function narrowRunToStrava(
+	supabase: DbClient,
+	userId: string,
+	act: StravaActivity,
+): Promise<boolean> {
+	const { data, error } = await supabase
+		.from('runs')
+		.select('id, is_public, followers_only')
+		.eq('user_id', userId)
+		.eq('source', 'strava')
+		.or(stravaRunFilter(act.id))
+		.limit(1)
+		.maybeSingle();
+	if (error) throw error;
+	if (!data || !runExceedsStravaAudience(data, act)) return false;
+	const to = audienceWithinStrava(
+		{ isPublic: data.is_public === true, followersOnly: data.followers_only === true },
+		act,
+	);
+	const { error: upErr } = await supabase
+		.from('runs')
+		.update({ is_public: to.isPublic, followers_only: to.followersOnly })
+		.eq('id', data.id);
+	if (upErr) throw upErr;
+	return true;
 }
 
 /// Reason a Strava refresh permanently failed. `invalid_grant` — the
@@ -182,9 +253,14 @@ export async function fetchStravaActivity(
 	return { status: 'ok', activity: (await resp.json()) as StravaActivity };
 }
 
-/// Has this user already imported this Strava activity? Cheap dedupe
-/// check via metadata.strava_id. Both EFs use this so a webhook fired
-/// during a backfill doesn't double-insert.
+/// The runs a Strava activity arrived as: by `strava:<id>`, which every path
+/// writes today and is all a phone archive import has, or by the metadata key,
+/// which is all an older web import has.
+const stravaRunFilter = (stravaId: number): string =>
+	`external_id.eq.strava:${stravaId},metadata->>strava_id.eq.${stravaId}`;
+
+/// Has this user already imported this Strava activity? Both EFs use this so a
+/// webhook fired during a backfill doesn't double-insert.
 export async function isAlreadyImported(
 	supabase: DbClient,
 	userId: string,
@@ -195,25 +271,20 @@ export async function isAlreadyImported(
 		.select('id', { count: 'exact', head: true })
 		.eq('user_id', userId)
 		.eq('source', 'strava')
-		.eq('metadata->>strava_id', String(stravaId));
+		.or(stravaRunFilter(stravaId));
 	return (count ?? 0) > 0;
 }
 
-/// Allowlist of Strava sport_type / type strings that map to a runs row.
-/// The /sport_type/ field is the new model (Run, TrailRun, VirtualRun,
-/// Walk, Hike); /type/ is the legacy fallback. Both can carry the same
-/// substring patterns. Anything not matching this allowlist is rejected
-/// upstream (callers should pre-filter via this list); ingestActivity
-/// also re-validates as a defence-in-depth so a future code path that
-/// reaches this function with a Swim / Ride / Ski payload can't end up
-/// in the user's weekly mileage with activity_type='run'. Persona-hunt
-/// finding Pro #3.
-export const STRAVA_RUN_SPORT_PATTERNS = ['run', 'walk', 'hike'] as const;
+/// What Strava calls an activity: the newer `sport_type`, or the older `type`.
+export function stravaSport(act: Pick<StravaActivity, 'sport_type' | 'type'>): string {
+	return act.sport_type ?? act.type ?? '';
+}
 
-/// True when the Strava sport_type / type field maps to a runs-table row.
+/// Whether a Strava sport becomes a run, walk or hike here. Everything else is
+/// left out, by the classifier every import path shares. Callers filter on it;
+/// `ingestActivity` asks again, so a ride can't reach weekly mileage as a run.
 export function isStravaRunFamily(sport: string | null | undefined): boolean {
-	const s = (sport ?? '').toLowerCase();
-	return STRAVA_RUN_SPORT_PATTERNS.some((p) => s.includes(p));
+	return classifyStravaActivity(sport).activityType !== null;
 }
 
 /// A service-role client bound to the signed-in caller it writes for.
@@ -234,8 +305,20 @@ export function assertServiceWriteForCaller(runUserId: string, callerId: string)
 	}
 }
 
-/// Insert a Strava activity as a `runs` row + (best-effort) upload its
-/// gzipped GPS track to Storage. Caller is responsible for dedupe.
+/// What became of a run's track: stored; Strava has none; Strava throttled the
+/// request; or anything else went wrong. The last two leave the run marked
+/// `metadata.strava_track = 'owed'`, which a later sync reads and fills.
+export type TrackOutcome = 'stored' | 'none' | 'rate_limited' | 'failed';
+
+export interface IngestResult {
+	runId: string;
+	/// `owed` when the caller asked for no track request (`skipTrack`).
+	track: TrackOutcome | 'owed';
+}
+
+/// Insert a Strava activity as a `runs` row and store its gzipped GPS track.
+/// Caller is responsible for dedupe. A track that cannot be fetched or stored
+/// never fails the import: the run is marked as owed one.
 ///
 /// Note: `runs` has no `title` column — it lives on
 /// `metadata` per docs/backend/metadata.md (matches the apps/web/src/lib/data.ts
@@ -255,26 +338,24 @@ export async function ingestActivity(
 	// Set when `supabase` is a service-role writer acting for a signed-in
 	// caller (`ServiceRunWriter.callerId`); the run must be theirs.
 	serviceCallerId?: string,
-): Promise<void> {
+	// Insert the run as owed its track without asking Strava for it: the
+	// caller has been throttled or is out of time.
+	skipTrack = false,
+): Promise<IngestResult> {
 	if (serviceCallerId !== undefined) assertServiceWriteForCaller(userId, serviceCallerId);
 	// Reject non-run-family payloads ahead of the insert. The webhook +
 	// backfill paths pre-filter, but a future caller that doesn't (or
 	// a Strava-side reclassification arriving mid-flight) must not
 	// silently ship swim / ride / ski load into weekly mileage with
 	// activity_type='run'. Persona-hunt finding Pro #3.
-	const sport = act.sport_type ?? act.type ?? '';
-	if (!isStravaRunFamily(sport)) {
+	const sport = stravaSport(act);
+	const { activityType } = classifyStravaActivity(sport);
+	if (activityType === null) {
 		throw new Error(
 			`ingestActivity rejected non-run-family sport: ${sport || '<empty>'} ` +
 				`(activity ${act.id}). Callers must pre-filter to run / walk / hike.`,
 		);
 	}
-	const sportLower = sport.toLowerCase();
-	const activityType = sportLower.includes('walk')
-		? 'walk'
-		: sportLower.includes('hike')
-			? 'hike'
-			: 'run';
 
 	// Stringify the Strava id so `metadata.strava_id` is the same
 	// type in JSON regardless of writer (EF / Go / mobile ZIP). PG's
@@ -304,6 +385,13 @@ export async function ingestActivity(
 	if (keepHeartRate && act.average_heartrate) metadata.avg_bpm = Math.round(act.average_heartrate);
 	if (act.name) metadata.title = act.name;
 	if (act.total_elevation_gain != null) metadata.elevation_m = Math.round(act.total_elevation_gain);
+	// Marked before Strava is asked, so a run whose import dies between the
+	// two is still found by `strava_tracks_owed`.
+	const trackExpected = act.distance >= 200 && act.manual !== true;
+	if (trackExpected) metadata.strava_track = 'owed';
+
+	// The last word on visibility, whatever the caller resolved.
+	const audience = audienceWithinStrava({ isPublic, followersOnly }, act);
 
 	const { data: inserted, error } = await supabase
 		.from('runs')
@@ -316,8 +404,8 @@ export async function ingestActivity(
 			// activity_type is a real column now (F3 / 20261207_001), no
 			// longer a metadata key. is_dnf defaults to false at the DB.
 			activity_type: activityType,
-			is_public: isPublic,
-			followers_only: !isPublic && followersOnly,
+			is_public: audience.isPublic,
+			followers_only: !audience.isPublic && audience.followersOnly,
 			// `external_id = 'strava:<id>'` is the cross-source dedupe key
 			// — same shape mobile ZIP writes. A future unique constraint
 			// on `(user_id, external_id) WHERE external_id IS NOT NULL`
@@ -341,58 +429,86 @@ export async function ingestActivity(
 
 	const runId = inserted.id as string;
 
-	// Best-effort GPS stream fetch. Short / indoor activities have no
-	// stream and Strava returns 404 — don't treat that as a failure.
-	if (act.distance >= 200) {
-		try {
-			const streamResp = await fetch(
-				`https://www.strava.com/api/v3/activities/${act.id}/streams?keys=latlng,altitude,time,heartrate,distance&key_by_type=true`,
-				{ headers: { Authorization: `Bearer ${accessToken}` } },
-			);
-			if (streamResp.ok) {
-				const streams = await streamResp.json();
-				if (!keepHeartRate && streams && typeof streams === 'object') delete streams.heartrate;
-				const { track, distance } = buildTrackAndDistanceFromStreams(streams, act.start_date);
-				if (track.length >= 2) {
-					await uploadTrack(supabase, userId, runId, track);
-					// Embedded best efforts: a fast 5k/10k inside a long run
-					// misses every whole-run canonical bracket, so without the
-					// promoted fastest_*_s columns (20270325_001) it never reaches
-					// `personal_records`. Computed here — the one place the Strava
-					// stream is materialised — so both `strava-import` and
-					// `strava-webhook` get it off a single fetch. Skipped silently
-					// (no write) when the track is too short to cover any
-					// canonical distance. Measured on Strava's own `distance`
-					// stream when it is usable, the estimator otherwise.
-					const bests = computeEmbeddedBests(track, activityType, distance);
-					if (Object.keys(bests).length > 0) {
-						await supabase
-							.from('runs')
-							.update(bests)
-							.eq('id', runId);
-					}
-				}
-			}
-		} catch (err) {
-			// The row is still valid without a track, so this never fails the
-			// import — but it is logged rather than swallowed. Silent, the arm
-			// covered a 404 for an indoor activity (expected, frequent) and a
-			// systematic breakage — a changed streams endpoint, a revoked
-			// Storage grant, a quota — with the same perfect silence, and the
-			// second one loses the GPS trace of every run imported while it
-			// lasts with nothing anywhere recording that it happened.
-			// Message only: an error off PostgREST carries `details`/`hint`
-			// that can echo row values into the shared log aggregator. It is
-			// also not an `Error` — supabase-js resolves `{ error: {...} }` and
-			// `uploadTrack` rethrows that object as it stands — so an
-			// `instanceof` test alone reports every storage and pointer fault
-			// as 'unknown' and the line names no cause at all.
-			console.error('strava ingest: track unavailable for activity', {
-				activityId: act.id,
-				runId,
-				error: errorMessage(err),
-			});
+	if (!trackExpected) return { runId, track: 'none' };
+	if (skipTrack) return { runId, track: 'owed' };
+	const track = await fetchAndStoreStravaTrack(supabase, accessToken, {
+		runId,
+		userId,
+		stravaId,
+		activityType,
+		startIso: act.start_date,
+		keepHeartRate,
+	});
+	return { runId, track };
+}
+
+export interface StravaTrackTarget {
+	runId: string;
+	userId: string;
+	stravaId: string;
+	activityType: string;
+	startIso: string;
+	keepHeartRate: boolean;
+}
+
+/// Ask Strava for an imported run's streams, store the track, and settle the
+/// run: pointer, embedded bests and the `strava_track` mark in one statement
+/// (`settle_strava_track`). Never throws.
+export async function fetchAndStoreStravaTrack(
+	supabase: DbClient,
+	accessToken: string,
+	target: StravaTrackTarget,
+): Promise<TrackOutcome> {
+	const { runId, userId, stravaId, activityType } = target;
+	const settle = async (trackUrl: string | null, bests: Json = {}): Promise<void> => {
+		const { error } = await supabase.rpc('settle_strava_track', {
+			p_run_id: runId,
+			// `supabase gen types` never marks an argument nullable (§ 1362).
+			p_track_url: trackUrl as string,
+			p_bests: bests,
+		});
+		if (error) throw error;
+	};
+	try {
+		const resp = await fetch(
+			`https://www.strava.com/api/v3/activities/${stravaId}/streams?keys=latlng,altitude,time,heartrate,distance&key_by_type=true`,
+			{ headers: { Authorization: `Bearer ${accessToken}` } },
+		);
+		if (resp.status === 429 || resp.status === 503) return 'rate_limited';
+		if (resp.status === 404) {
+			// An indoor or hand-typed activity: expected, and final.
+			await settle(null);
+			return 'none';
 		}
+		if (!resp.ok) {
+			console.warn('strava ingest: streams refused', { runId, status: resp.status });
+			return 'failed';
+		}
+		const streams = await resp.json();
+		if (!target.keepHeartRate && streams && typeof streams === 'object') delete streams.heartrate;
+		const { track, distance } = buildTrackAndDistanceFromStreams(streams, target.startIso);
+		if (track.length < 2) {
+			await settle(null);
+			return 'none';
+		}
+		// Embedded best efforts: a fast 5k/10k inside a long run misses every
+		// whole-run bracket, so without the promoted fastest_*_s columns
+		// (20270325_001) it never reaches `personal_records`. Measured on
+		// Strava's own `distance` stream when usable, the estimator otherwise.
+		const bests = computeEmbeddedBests(track, activityType, distance);
+		await settle(await uploadTrack(supabase, userId, runId, track), bests);
+		return 'stored';
+	} catch (err) {
+		// Logged rather than swallowed: a revoked Storage grant or a changed
+		// streams endpoint would otherwise lose every track in silence. Message
+		// only: an error off PostgREST carries `details`/`hint` that can echo
+		// row values into the shared log aggregator, and it is not an `Error`.
+		console.error('strava ingest: track unavailable for activity', {
+			activityId: Number(stravaId),
+			runId,
+			error: errorMessage(err),
+		});
+		return 'failed';
 	}
 }
 
@@ -491,12 +607,13 @@ function errorMessage(err: unknown): string {
 	return typeof m === 'string' && m.length > 0 ? m : 'unknown';
 }
 
+/// Store the gzipped track and answer the path `runs.track_url` takes.
 export async function uploadTrack(
 	supabase: DbClient,
 	userId: string,
 	runId: string,
 	track: unknown[],
-): Promise<void> {
+): Promise<string> {
 	const path = `${userId}/${runId}.json.gz`;
 	const json = new TextEncoder().encode(JSON.stringify(track));
 	const gzipped = await gzipBytes(json);
@@ -507,17 +624,55 @@ export async function uploadTrack(
 			upsert: true,
 		});
 	if (upErr) throw upErr;
-	// And the pointer, checked. A swallowed error here is the mirror of the
-	// swallowed upload above: the object is in Storage and no row names it, so
-	// every reader shows a run with no trace while the bytes sit there. It is
-	// unrecoverable without operator work — `isAlreadyImported` matches on
-	// `metadata.strava_id`, so the next sync skips the activity and never
-	// retries the pointer.
-	const { error: ptrErr } = await supabase
-		.from('runs')
-		.update({ track_url: path })
-		.eq('id', runId);
-	if (ptrErr) throw ptrErr;
+	return path;
+}
+
+const STRAVA_SHOE_ID = /^g\d+$/;
+
+/// Links imported runs to their Strava shoe, asking Strava for each shoe's
+/// name at most once per sync. Auxiliary: nothing here fails an import, and a
+/// run left without its shoe is linked by a later sync.
+export class StravaGearLinker {
+	#unavailable = new Set<string>();
+	constructor(private readonly supabase: DbClient, private readonly accessToken: string) {}
+
+	/// Answers 'rate_limited' when Strava throttled the name lookup.
+	async link(runId: string, gearId: string | null | undefined): Promise<'ok' | 'rate_limited'> {
+		if (!gearId || !STRAVA_SHOE_ID.test(gearId) || this.#unavailable.has(gearId)) return 'ok';
+		try {
+			const { data: known, error } = await this.supabase.rpc('link_strava_gear', {
+				p_run_id: runId,
+				p_strava_gear_id: gearId,
+			});
+			if (error) throw error;
+			if (known !== false) return 'ok';
+			const resp = await fetch(`https://www.strava.com/api/v3/gear/${gearId}`, {
+				headers: { Authorization: `Bearer ${this.accessToken}` },
+			});
+			if (resp.status === 429 || resp.status === 503) {
+				this.#unavailable.add(gearId);
+				return 'rate_limited';
+			}
+			const gear = resp.ok ? await resp.json() : null;
+			if (typeof gear?.name !== 'string' || gear.name.trim() === '') {
+				this.#unavailable.add(gearId);
+				return 'ok';
+			}
+			const { error: linkErr } = await this.supabase.rpc('link_strava_gear', {
+				p_run_id: runId,
+				p_strava_gear_id: gearId,
+				p_name: gear.name,
+				p_brand: typeof gear.brand_name === 'string' ? gear.brand_name : '',
+				p_model: typeof gear.model_name === 'string' ? gear.model_name : '',
+				p_retired: gear.retired === true,
+			});
+			if (linkErr) throw linkErr;
+		} catch (err) {
+			this.#unavailable.add(gearId);
+			console.warn('strava ingest: shoe not linked', { runId, error: errorMessage(err) });
+		}
+		return 'ok';
+	}
 }
 
 // ---------------------------------------------------------------------------
