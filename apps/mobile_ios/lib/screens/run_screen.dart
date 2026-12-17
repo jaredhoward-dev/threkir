@@ -129,6 +129,7 @@ import '../fab_clearance.dart';
 import '../widgets/collapsible_panel.dart';
 import '../widgets/ghost_pacer.dart';
 import '../widgets/live_run_map.dart';
+import '../widgets/next_turn_pill.dart';
 import '../widgets/run_side_panel.dart';
 import '../widgets/expected_return_dialog.dart';
 import '../widgets/live_share_indicator.dart';
@@ -6659,6 +6660,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                   onAbandon: _onAbandonWorkout,
                   effortTarget: _workoutEffortTarget(),
                 ),
+          nextTurn: ValueListenableBuilder<_LiveStats>(
+            valueListenable: _statsNotifier,
+            builder: (context, stats, _) => NextTurnPill(
+              turn: _routeVoice?.guide.next,
+              progress: stats.routeProgress,
+              unit: _unit,
+              quietOffRoute: _routeOffRouteQuiet,
+            ),
+          ),
           // Persistent live-share indicator on the left while a
           // broadcast is active (issue #613) — standing confirmation
           // the feed is on, and the only mid-run tap target to

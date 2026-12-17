@@ -1578,6 +1578,8 @@ void main() {
       expect(find.byKey(const ValueKey('route-end-start')), findsOneWidget);
       expect(map().showRouteEnds, isTrue);
       expect(map().routeReversed, isFalse);
+      expect(find.byKey(const ValueKey('next-turn-pill')), findsOneWidget,
+          reason: 'the next turn is on the map');
       expect(map().dimTiles, isTrue);
       expect(veils, findsOneWidget);
       expect(
