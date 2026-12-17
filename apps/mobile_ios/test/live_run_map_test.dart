@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/live_run_map.dart';
+import '../lib/widgets/map_attribution.dart' show MapAttribution;
 
 Waypoint _w(double lat, double lng) => Waypoint(lat: lat, lng: lng);
 
@@ -295,7 +296,7 @@ void main() {
                 controlStack: true,
                 headingUp: false,
                 onHeadingUpChanged: (_) {},
-                bottomPadding: 420,
+                bottomPadding: 400,
                 controlStackLift: lift,
                 controlStackTop: top,
               ),
@@ -308,23 +309,68 @@ void main() {
             .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
       }
 
-      // 640 - (104 + 8) - (420 + 12) leaves 96: the 48 dp row and 48 of the
-      // 108 the lift asks for.
+      // 640 - 112 - (400 + 36) leaves 92: the 48 dp row and 44 of the 108 the
+      // lift asks for. The 36 is the one-line credit (4 + 24) and its gap.
       final squeezed = await stackRect(top: 104, lift: 100);
       expect(squeezed.top, 112);
       expect(squeezed.height, 48);
-      expect(squeezed.bottom, 640 - 432 - 48);
+      expect(squeezed.bottom, 640 - 436 - 44);
 
       // With no overlay the seat starts 12 dp down and the lift is whole.
       final free = await stackRect(top: 0, lift: 100);
-      expect(free.bottom, 640 - 432 - 108);
+      expect(free.bottom, 640 - 436 - 108);
       expect(free.top, greaterThanOrEqualTo(12));
 
-      // No room for the lift at all: the row keeps its seat over the panel.
-      final none = await stackRect(top: 152, lift: 100);
-      expect(none.top, 160);
-      expect(none.bottom, 640 - 432);
+      // No room for the lift at all: the row keeps its seat over the credit.
+      final none = await stackRect(top: 148, lift: 100);
+      expect(none.top, 156);
+      expect(none.bottom, 640 - 436);
     });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('on a 320 dp phone at ${scale}x text the control stack '
+          'clears every credit over the stats panel', (tester) async {
+        // Both credits a production map carries.
+        dotenv.loadFromString(envString: 'MAPTILER_KEY=test');
+        addTearDown(() => dotenv.loadFromString(isOptional: true));
+        tester.view.devicePixelRatio = 2;
+        tester.view.physicalSize = const Size(320, 640) * 2;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        for (final padding in [0.0, 200.0, 360.0]) {
+          await tester.pumpWidget(MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: LiveRunMap(
+                track: const [],
+                currentPosition: _w(51.5, -0.1),
+                controlStack: true,
+                onHeadingUpChanged: (_) {},
+                bottomPadding: padding,
+                controlStackTop: 100,
+              ),
+            ),
+          ));
+          await tester.pump();
+          await tester.pump(const Duration(seconds: 1));
+          final stack = tester.getRect(
+              find.byKey(const ValueKey('live-run-map-control-stack')));
+          final credits = find.descendant(
+              of: find.byType(MapAttribution), matching: find.byType(Text));
+          expect(credits, findsNWidgets(2));
+          for (final credit in credits.evaluate()) {
+            final rect = tester.getRect(find.byWidget(credit.widget));
+            expect(rect.bottom, lessThanOrEqualTo(640 - padding));
+            expect(stack.bottom, lessThanOrEqualTo(rect.top),
+                reason: 'stack $stack over credit $rect, panel $padding');
+          }
+          expect(stack.top, greaterThanOrEqualTo(108),
+              reason: 'and stays under the top overlay');
+        }
+      });
+    }
 
     testWidgets('without the control stack the map rotates and shows no '
         'zoom pair (the recording map)', (tester) async {
@@ -904,6 +950,114 @@ void main() {
       final trackAt = layers.lastIndexWhere((w) => w is PolylineLayer);
       expect(tileAt, lessThan(plannedAt));
       expect(plannedAt, lessThan(trackAt));
+    });
+
+    testWidgets('the battery saver dims the tiles and nothing drawn on them',
+        (tester) async {
+      Future<void> pumpDim(bool dim) async {
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LiveRunMap(
+              track: [_w(51.5, -0.1), _w(51.501, -0.101)],
+              currentPosition: _w(51.501, -0.101),
+              plannedRoute: route,
+              controlStack: true,
+              dimTiles: dim,
+            ),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump(Duration.zero);
+      }
+
+      const dimKey = ValueKey('live-run-map-tile-dim');
+      await pumpDim(false);
+      expect(find.byKey(dimKey), findsNothing);
+      expectSolidLine(
+          plannedLines(tester), mapCourseGuideLine(darkBasemap: false));
+
+      await pumpDim(true);
+      final veils = find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == LiveRunMap.tileDim);
+      expect(veils, findsOneWidget);
+      expect(tester.getRect(veils), tester.getRect(find.byType(FlutterMap)));
+      final layers =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).children;
+      expect(layers[0], isA<TileLayer>());
+      expect(layers[1].key, dimKey,
+          reason: 'straight over the tiles, so every line, pin and the dot '
+              'is drawn on top of it');
+      expectSolidLine(
+          plannedLines(tester), mapCourseGuideLine(darkBasemap: true));
+      expect(
+          find
+              .byKey(const ValueKey('live-run-map-zoom-in'))
+              .hitTestable(),
+          findsOneWidget);
+
+      final controller =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+      final before = controller.camera.center;
+      await tester.dragFrom(const Offset(200, 300), const Offset(0, 80));
+      await tester.pump();
+      expect(controller.camera.center, isNot(before),
+          reason: 'the veil lets a drag through');
+    });
+
+    testWidgets('the battery saver dims the tiles and nothing drawn on them',
+        (tester) async {
+      Future<void> pumpDim(bool dim) async {
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LiveRunMap(
+              track: [_w(51.5, -0.1), _w(51.501, -0.101)],
+              currentPosition: _w(51.501, -0.101),
+              plannedRoute: route,
+              controlStack: true,
+              dimTiles: dim,
+            ),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump(Duration.zero);
+      }
+
+      const dimKey = ValueKey('live-run-map-tile-dim');
+      await pumpDim(false);
+      expect(find.byKey(dimKey), findsNothing);
+      expectSolidLine(
+          plannedLines(tester), mapCourseGuideLine(darkBasemap: false));
+
+      await pumpDim(true);
+      final veils = find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == LiveRunMap.tileDim);
+      expect(veils, findsOneWidget);
+      expect(tester.getRect(veils), tester.getRect(find.byType(FlutterMap)));
+      final layers =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).children;
+      expect(layers[0], isA<TileLayer>());
+      expect(layers[1].key, dimKey,
+          reason: 'straight over the tiles, so every line, pin and the dot '
+              'is drawn on top of it');
+      expectSolidLine(
+          plannedLines(tester), mapCourseGuideLine(darkBasemap: true));
+      expect(
+          find
+              .byKey(const ValueKey('live-run-map-zoom-in'))
+              .hitTestable(),
+          findsOneWidget);
+
+      final controller =
+          tester.widget<FlutterMap>(find.byType(FlutterMap)).mapController!;
+      final before = controller.camera.center;
+      await tester.dragFrom(const Offset(200, 300), const Offset(0, 80));
+      await tester.pump();
+      expect(controller.camera.center, isNot(before),
+          reason: 'the veil lets a drag through');
     });
 
     test('the guide colour clears 3:1 against both basemaps', () {

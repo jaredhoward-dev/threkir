@@ -143,11 +143,11 @@ import 'plans_screen.dart';
 import '../screen_names.dart';
 import '../widgets/activity_chips.dart';
 
-/// Whether the recording view should darken the live map to save battery
-/// (issue #271). Only while actually recording (not during the countdown,
-/// which paints its own scrim) and only when the wakelock is holding the
-/// screen on — with the display already free to sleep there is nothing to
-/// dim.
+/// Whether the recording view should darken the live map's tiles to save
+/// battery (issue #271), leaving the route, track, dot and controls bright.
+/// Only while actually recording (not during the countdown, which paints its
+/// own scrim) and only when the wakelock is holding the screen on — with the
+/// display already free to sleep there is nothing to dim.
 bool shouldDimRecordingMap({
   required bool isCountdown,
   required bool keepScreenOn,
@@ -6301,6 +6301,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // when the band draws nothing.
     final mapTop = math.max(
         _topOverlayBottom, MediaQuery.paddingOf(context).top);
+    return LayoutBuilder(builder: (context, screen) {
+    // The stats panel, the top band and the bottom cards all leave the map's
+    // credit and one row of its controls on the map.
+    final stackBase = LiveRunMap.controlStackBase(context, screen.maxWidth);
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
@@ -6317,6 +6321,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               currentPosition: stats.currentPosition ?? _currentPosition,
               plannedRoute:
                   _selectedRoute?.waypoints ?? _liveCourse?.segment.points,
+              routeAlongM: isCountdown ? null : stats.routeAlong,
               liveCheckpoints:
                   isCountdown ? const [] : _liveCheckpointMarks(),
               offlinePackRouteId: _selectedRoute?.id,
@@ -6337,25 +6342,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               controlStack: !isCountdown,
               controlStackLift: stackLift,
               controlStackTop: mapTop,
+              dimTiles: shouldDimRecordingMap(
+                isCountdown: isCountdown,
+                keepScreenOn: widget.preferences.keepScreenOn,
+                dimWhileRecording: widget.preferences.dimScreenWhileRecording,
+              ),
             ),
           ),
         ),
-
-        // Battery-saver dim: darken the bright live map (the dominant
-        // draw) while recording, leaving the stats + controls that render
-        // in later Stack children at full brightness. IgnorePointer keeps
-        // map pan/zoom working through the scrim. Only meaningful with the
-        // wakelock holding the screen on (issue #271).
-        if (shouldDimRecordingMap(
-          isCountdown: isCountdown,
-          keepScreenOn: widget.preferences.keepScreenOn,
-          dimWhileRecording: widget.preferences.dimScreenWhileRecording,
-        ))
-          const Positioned.fill(
-            child: IgnorePointer(
-              child: ColoredBox(color: Color(0x99000000)),
-            ),
-          ),
 
         // Countdown chrome — scrim + digit + cancel hint, layered on top
         // of the same map. Tap-anywhere cancels and resets to idle.
@@ -6439,7 +6433,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
         // Every top-anchored overlay in ONE column — see [RunTopOverlay].
         RunTopOverlay(
-          bottomClearance: _statsOverlayHeight + 12,
+          bottomClearance: _statsOverlayHeight + stackBase,
           stackClearance: LiveRunMap.controlStackRow +
               (stackLift > 0 ? stackLift + 8 : 0),
           onBottom: _onTopOverlayBottom,
@@ -6528,7 +6522,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           Positioned(
             left: 12,
             right: 12,
-            bottom: _statsOverlayHeight + 12,
+            bottom: _statsOverlayHeight + stackBase,
             child: _LaidOutSizeReporter(
               onSize: _onUtilityColumnSized,
               child: Column(
@@ -6660,7 +6654,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           left: 0,
           right: 0,
           bottom: 0,
-          top: LiveRunMap.controlStackRoom(
+          top: LiveRunMap.controlStackRoom(context, screen.maxWidth,
               MediaQuery.paddingOf(context).top),
           child: Align(
             alignment: Alignment.bottomCenter,
@@ -6733,6 +6727,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         ],
       ],
     );
+    });
   }
 
   /// Adopts the stats panel's laid-out height. Fires from inside layout, so
