@@ -148,9 +148,6 @@
 	}
 
 	const oneSpot = $derived(startFinishShareSpot({ line: savedLine }));
-	const shownClimbM = $derived(
-		reversed ? reverseClimbM(route?.elevation_m, savedLine, isOwner) : (route?.elevation_m ?? null),
-	);
 	const shownName = $derived(
 		route ? (reversed ? m('routeDetail.reversedName', { name: route.name }) : route.name) : '',
 	);
@@ -281,6 +278,9 @@
 	let tagsSaving = $state(false);
 
 	let isOwner = $derived(route !== null && auth.user?.id === route.user_id);
+	const shownClimbM = $derived(
+		reversed ? reverseClimbM(route?.elevation_m, savedLine, isOwner) : (route?.elevation_m ?? null),
+	);
 	/// Audience sharing (followers level + named people, decisions
 	/// § 1874) is server-gated; the owner's audience control and the
 	/// narrower share link render only when the server says it is on.
