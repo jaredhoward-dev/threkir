@@ -73,6 +73,56 @@ export async function parseRouteFile(file: File): Promise<ImportedRoute[]> {
 	});
 }
 
+/** An activity file read as a recording rather than as a route. */
+export interface ActivityFile {
+	/** Null when the file is sound but was recorded without GPS. */
+	route: ImportedRoute | null;
+	/** Heart rate from points that carry no position; empty when `route` is set. */
+	hrSeries: { bpm: number; ts?: string }[];
+}
+
+/**
+ * Read one activity's own file out of an export. Where `parseRouteFile`
+ * refuses a file with no positions, because a route needs a line, a treadmill
+ * run has none and is still a run. A file that is not readable XML still
+ * throws, so a damaged member is never taken for an indoor one.
+ */
+export async function parseActivityFile(file: File): Promise<ActivityFile> {
+	const ext = file.name.split('.').pop()?.toLowerCase();
+	if (ext !== 'gpx' && ext !== 'tcx') {
+		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [] };
+	}
+	const doc = parseXml(await file.text());
+	const routes = ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc);
+	if (routes.length > 0) return { route: routes[0], hrSeries: [] };
+	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
+	if (doc.documentElement?.localName !== root || doc.querySelector('parsererror')) {
+		throw new Error(`Malformed ${ext.toUpperCase()} file`);
+	}
+	const points = Array.from(doc.querySelectorAll(ext === 'gpx' ? 'trkpt' : 'Trackpoint'));
+	const hrSeries: ActivityFile['hrSeries'] = [];
+	for (const pt of points) {
+		const bpm = ext === 'gpx' ? gpxBpm(pt) : tcxBpm(pt);
+		if (bpm === undefined) continue;
+		const ts = pt.querySelector(ext === 'gpx' ? 'time' : 'Time')?.textContent?.trim();
+		hrSeries.push(ts ? { bpm, ts } : { bpm });
+	}
+	return { route: null, hrSeries };
+}
+
+/**
+ * The text an XML parser can read. A browser's DOMParser refuses a document
+ * whose `<?xml ?>` declaration is not its first character, and Strava writes
+ * ten spaces ahead of it in its TCX files.
+ */
+export function xmlSource(text: string): string {
+	return text.trimStart();
+}
+
+function parseXml(text: string): Document {
+	return new DOMParser().parseFromString(xmlSource(text), 'text/xml');
+}
+
 // --- TCX ---
 
 /**
@@ -84,7 +134,24 @@ export async function parseRouteFile(file: File): Promise<ImportedRoute[]> {
  * Each `<Activity>` (or `<Course>`) becomes its own route.
  */
 function parseTcx(xml: string): ImportedRoute[] {
-	const doc = new DOMParser().parseFromString(xml, 'text/xml');
+	const routes = tcxRoutes(parseXml(xml));
+	if (routes.length === 0) {
+		throw new AppError('importRoute.noRouteInFile', { message: 'TCX file contains no track points' });
+	}
+	return routes;
+}
+
+function tcxBpm(tp: Element): number | undefined {
+	// TCX `<HeartRateBpm><Value>180</Value></HeartRateBpm>`.
+	return usableBpm(tp.querySelector('HeartRateBpm > Value')?.textContent);
+}
+
+function usableBpm(text: string | null | undefined): number | undefined {
+	const v = text ? parseInt(text, 10) : NaN;
+	return Number.isFinite(v) && v >= 30 && v <= 230 ? v : undefined;
+}
+
+function tcxRoutes(doc: Document): ImportedRoute[] {
 	const activities = Array.from(doc.querySelectorAll('Activity, Course'));
 	const routes: ImportedRoute[] = [];
 
@@ -111,15 +178,12 @@ function parseTcx(xml: string): ImportedRoute[] {
 			const eleStr = tp.querySelector('AltitudeMeters')?.textContent;
 			const ele = eleStr ? parseFloat(eleStr) : undefined;
 			const tsStr = tp.querySelector('Time')?.textContent;
-			// TCX `<HeartRateBpm><Value>180</Value></HeartRateBpm>`.
-			const hrStr = tp.querySelector('HeartRateBpm > Value')?.textContent;
-			const bpm = hrStr ? parseInt(hrStr, 10) : NaN;
 			waypoints.push({
 				lat,
 				lng,
 				ele: Number.isFinite(ele as number) ? (ele as number) : undefined,
 				ts: tsStr || undefined,
-				bpm: Number.isFinite(bpm) && bpm >= 30 && bpm <= 230 ? bpm : undefined,
+				bpm: tcxBpm(tp),
 			});
 			const dist = trackpointDistance(tp);
 			if (Number.isFinite(dist)) anyDistance = true;
@@ -127,10 +191,6 @@ function parseTcx(xml: string): ImportedRoute[] {
 		}
 
 		if (waypoints.length > 0) routes.push(buildRoute(name, waypoints, anyDistance ? distances : null));
-	}
-
-	if (routes.length === 0) {
-		throw new AppError('importRoute.noRouteInFile', { message: 'TCX file contains no track points' });
 	}
 
 	return routes;
@@ -172,7 +232,14 @@ export function trackpointDistance(tp: {
 // --- GPX ---
 
 function parseGpx(xml: string): ImportedRoute[] {
-	const doc = new DOMParser().parseFromString(xml, 'text/xml');
+	const routes = gpxRoutes(parseXml(xml));
+	if (routes.length === 0) {
+		throw new AppError('importRoute.noRouteInFile', { message: 'GPX file contains no track, route, or waypoints' });
+	}
+	return routes;
+}
+
+function gpxRoutes(doc: Document): ImportedRoute[] {
 	const metadata = Array.from(doc.documentElement?.children ?? []).find((c) => c.localName === 'metadata');
 	const defaultName = metadata ? childName(metadata, DEFAULT_ROUTE_NAME) : DEFAULT_ROUTE_NAME;
 
@@ -210,11 +277,18 @@ function parseGpx(xml: string): ImportedRoute[] {
 		routes.forEach((r, i) => (r.markers = byRoute[i]));
 	}
 
-	if (routes.length === 0) {
-		throw new AppError('importRoute.noRouteInFile', { message: 'GPX file contains no track, route, or waypoints' });
-	}
-
 	return routes;
+}
+
+function gpxBpm(pt: Element): number | undefined {
+	// Garmin's `gpxtpx:TrackPointExtension` puts `<hr>` under
+	// `<extensions>`; namespace prefixes vary by exporter so match
+	// any element with localName === 'hr' (or 'heartrate').
+	const ext = pt.getElementsByTagName('extensions')[0];
+	if (!ext) return undefined;
+	const node =
+		ext.getElementsByTagNameNS('*', 'hr')[0] ?? ext.getElementsByTagNameNS('*', 'heartrate')[0];
+	return usableBpm(node?.textContent);
 }
 
 function toWaypoints(points: Element[]): TrackPoint[] {
@@ -223,25 +297,12 @@ function toWaypoints(points: Element[]): TrackPoint[] {
 		const coord = gpxPosition(pt);
 		if (!coord) continue;
 		const ts = pt.querySelector('time')?.textContent?.trim() || undefined;
-		// Garmin's `gpxtpx:TrackPointExtension` puts `<hr>` under
-		// `<extensions>`; namespace prefixes vary by exporter so match
-		// any element with localName === 'hr' (or 'heartrate').
-		let bpm: number | undefined;
-		const ext = pt.getElementsByTagName('extensions')[0];
-		if (ext) {
-			const hrEls = ext.getElementsByTagNameNS('*', 'hr');
-			const node = hrEls[0] ?? ext.getElementsByTagNameNS('*', 'heartrate')[0];
-			if (node?.textContent) {
-				const v = parseInt(node.textContent, 10);
-				if (Number.isFinite(v) && v >= 30 && v <= 230) bpm = v;
-			}
-		}
 		out.push({
 			lat: coord.lat,
 			lng: coord.lng,
 			ele: parseEle(pt.querySelector('ele')?.textContent),
 			ts,
-			bpm,
+			bpm: gpxBpm(pt),
 		});
 	}
 	return out;
@@ -266,7 +327,7 @@ export function parseEle(text: string | null | undefined): number | undefined {
 // --- KML ---
 
 function parseKml(xml: string): ImportedRoute[] {
-	const doc = new DOMParser().parseFromString(xml, 'text/xml');
+	const doc = parseXml(xml);
 	const kmlDocument = doc.querySelector('Document');
 	const defaultName = kmlDocument ? childName(kmlDocument, DEFAULT_ROUTE_NAME) : DEFAULT_ROUTE_NAME;
 
