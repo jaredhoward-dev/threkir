@@ -22,8 +22,10 @@ import '../preferences.dart';
 import '../restore_warning.dart';
 import '../settings_destination.dart';
 import '../settings_sync.dart';
-import '../strava_importer.dart';
+import '../fitness_surface_requests.dart';
+import '../strava_import_service.dart';
 import '../widgets/import_failure_report.dart';
+import '../widgets/strava_import_status.dart';
 
 /// Build the post-import status line. Appends a no-route note when the batch
 /// came in without any GPS geometry, so a map-less run detail reads as
@@ -113,7 +115,7 @@ class ImportScreen extends StatefulWidget {
 
 /// Which card an import was started from, so its progress and result show
 /// there rather than under four cards.
-enum _ImportSource { strava, health, csv, backup }
+enum _ImportSource { health, csv, backup }
 
 enum _ImportOutcome {
   done,
@@ -124,6 +126,8 @@ enum _ImportOutcome {
 }
 
 class _ImportScreenState extends State<ImportScreen> {
+  late final _stravaImport = StravaImportService.of(widget.runStore);
+
   bool _busy = false;
   _ImportSource? _source;
   _ImportOutcome _outcome = _ImportOutcome.done;
@@ -389,7 +393,7 @@ class _ImportScreenState extends State<ImportScreen> {
     }
   }
 
-  /// Common save loop used by both Strava and Health Connect imports.
+  /// Common save loop used by the Health Connect and CSV imports.
   /// Saves each run locally, then batch-pushes to the cloud if signed in.
   /// [failures] carries whatever the parse stage already recorded, so the
   /// report is one list rather than a parse list plus a save list.
@@ -594,7 +598,6 @@ class _ImportScreenState extends State<ImportScreen> {
   }
 
   Future<void> _importStrava() async {
-    final l10n = AppLocalizations.of(context);
     final result = await _pickFiles(
       type: FileType.custom,
       allowedExtensions: ['zip'],
@@ -604,24 +607,13 @@ class _ImportScreenState extends State<ImportScreen> {
     if (path == null) return;
 
     if (!mounted) return;
-    _begin(_ImportSource.strava, l10n.importStatusReadingExport);
+    _stravaImport.start(path, api: widget.apiClient);
+  }
 
-    try {
-      final parsed = await StravaImporter.importFromZip(File(path));
-      await _saveImportedRuns(
-        parsed.runs,
-        label: 'Strava',
-        provider: 'strava',
-        failures: parsed.failures,
-      );
-    } catch (e) {
-      debugPrint('[ImportScreen] Strava import failed: $e');
-      if (!mounted) return;
-      setState(() {
-        _busy = false;
-        _outcome = _ImportOutcome.failed;
-        _status = l10n.importStravaFailed(importErrorText(l10n, e));
-      });
+  /// A link to the Fitness hub's Runs tab, closing whatever is over it.
+  void _seeRuns() {
+    if (!fitnessSurfaceRequests.request(FitnessTab.runs)) {
+      Navigator.of(context).maybePop();
     }
   }
 
@@ -685,19 +677,40 @@ class _ImportScreenState extends State<ImportScreen> {
                   style: theme.textTheme.bodySmall?.copyWith(height: 1.5),
                 ),
                 const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: FilledButton.tonalIcon(
-                    onPressed: _busy ? null : _importStrava,
-                    icon: const Icon(Icons.upload_file),
-                    label: Text(l10n.importStravaButton),
+                ListenableBuilder(
+                  listenable: _stravaImport,
+                  builder: (context, _) => SizedBox(
+                    width: double.infinity,
+                    child: FilledButton.tonalIcon(
+                      onPressed: _busy || _stravaImport.progress.running
+                          ? null
+                          : _importStrava,
+                      icon: const Icon(Icons.upload_file),
+                      label: Text(l10n.importStravaButton),
+                    ),
                   ),
                 ),
-                ..._statusFor(_ImportSource.strava, theme, l10n),
+                StravaImportStatus(
+                  service: _stravaImport,
+                  onSeeRuns: _seeRuns,
+                ),
               ],
             ),
           ),
-          ..._failuresFor(_ImportSource.strava),
+          ListenableBuilder(
+            listenable: _stravaImport,
+            builder: (context, _) => _stravaImport.progress.running ||
+                    _stravaImport.failures.isEmpty
+                ? const SizedBox.shrink()
+                : Padding(
+                    padding: const EdgeInsets.only(top: AppSpace.lg),
+                    child: ImportFailureReport(
+                      log: _stravaImport.failures,
+                      provider: 'strava',
+                      onDismiss: _stravaImport.dismissFailures,
+                    ),
+                  ),
+          ),
           const SizedBox(height: 16),
           ListCard(
             child: Column(

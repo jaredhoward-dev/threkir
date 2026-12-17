@@ -314,11 +314,6 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importFileUnreadable => 'This file isn\'t in the expected format.';
 
   @override
-  String importRefusedTooLarge(int sizeMb, int limitMb) {
-    return 'This file is $sizeMb MB, over the $limitMb MB limit. Split it into smaller exports and import each one.';
-  }
-
-  @override
   String get importRefusedNotStravaExport =>
       'This isn\'t a Strava export: there\'s no activities.csv inside it.';
 
@@ -368,6 +363,167 @@ class AppLocalizationsEn extends AppLocalizations {
   String get importStatusReadingExport => 'Reading export…';
 
   @override
+  String importStravaReading(int done, int total, int added) {
+    return 'Read $done of $total activities. $added added so far.';
+  }
+
+  @override
+  String importStravaUploading(int done, int total) {
+    return 'Uploaded $done of $total runs.';
+  }
+
+  @override
+  String get importStravaCanLeave =>
+      'You can leave this screen and use the app. If the app closes, the import carries on the next time you open it.';
+
+  @override
+  String get importStravaStopped =>
+      'The import stopped before the end. What it added is kept. Choose the file again to get the rest.';
+
+  @override
+  String importResultAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs added',
+      one: '1 run added',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultDates(Object first, Object last) {
+    return 'From $first to $last';
+  }
+
+  @override
+  String importResultAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count were already here',
+      one: '1 was already here',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultLeftOut(Object kinds) {
+    return 'Left out: $kinds. Only runs, walks and hikes are imported.';
+  }
+
+  @override
+  String importLeftOutRide(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count rides',
+      one: '1 ride',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutSwim(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count swims',
+      one: '1 swim',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutGym(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count gym sessions',
+      one: '1 gym session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutYoga(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count yoga or Pilates sessions',
+      one: '1 yoga or Pilates session',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutSnow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count snow or ice activities',
+      one: '1 snow or ice activity',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutWater(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count water sports',
+      one: '1 water sport',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count other activities',
+      one: '1 other activity',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count photos were not imported',
+      one: '1 photo was not imported',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultToUpload(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count runs are on this phone and still have to upload. They go up by themselves when you are signed in and online.',
+      one:
+          '1 run is on this phone and still has to upload. It goes up by itself when you are signed in and online.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultPrivate =>
+      'Only you can see imported runs. You can share any of them from its page.';
+
+  @override
+  String get importResultSeeRuns => 'See your runs';
+
+  @override
+  String get importResultClose => 'Close';
+
+  @override
   String importStravaFailed(Object error) {
     return 'Import failed: $error';
   }
@@ -387,7 +543,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get importStravaHowToSteps =>
-      '1. Open Strava → Settings → My Account\n2. Scroll to \"Download or Delete Your Account\"\n3. Tap \"Get Started\" → \"Request your archive\"\n4. You\'ll get an email with a download link in a few hours\n5. Download the .zip and tap Import below';
+      '1. Sign in at strava.com in a browser and open Settings → My Account\n2. Under \"Download or Delete Your Account\", choose \"Get Started\"\n3. Choose \"Request Your Archive\"\n4. Strava emails you a link, usually within a few hours\n5. Download the .zip to this phone and tap the button below. Any size works, and it can stay zipped';
 
   @override
   String get importStravaButton => 'Import Strava ZIP';

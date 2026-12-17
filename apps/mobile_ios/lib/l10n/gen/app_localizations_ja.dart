@@ -281,11 +281,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get importFileUnreadable => 'このファイルは想定された形式ではありません。';
 
   @override
-  String importRefusedTooLarge(int sizeMb, int limitMb) {
-    return 'このファイルは$sizeMb MBで、上限の$limitMb MBを超えています。小さなエクスポートに分けて、1つずつインポートしてください。';
-  }
-
-  @override
   String get importRefusedNotStravaExport =>
       'これはStravaのエクスポートではありません。activities.csvが含まれていません。';
 
@@ -331,6 +326,154 @@ class AppLocalizationsJa extends AppLocalizations {
   String get importStatusReadingExport => 'エクスポートを読み込み中…';
 
   @override
+  String importStravaReading(int done, int total, int added) {
+    return '$total件中$done件のアクティビティを読み込みました。これまでに$added件追加。';
+  }
+
+  @override
+  String importStravaUploading(int done, int total) {
+    return '$total件中$done件のランをアップロードしました。';
+  }
+
+  @override
+  String get importStravaCanLeave =>
+      'この画面を離れてアプリを使えます。アプリが閉じても、次に開いたときにインポートの続きが始まります。';
+
+  @override
+  String get importStravaStopped =>
+      'インポートは途中で止まりました。追加済みのランは残っています。残りを取り込むには、もう一度ファイルを選んでください。';
+
+  @override
+  String importResultAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のランを追加しました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultDates(Object first, Object last) {
+    return '$firstから$lastまで';
+  }
+
+  @override
+  String importResultAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件はすでにありました',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultLeftOut(Object kinds) {
+    return '取り込まなかったもの：$kinds。取り込むのはラン、ウォーキング、ハイキングだけです。';
+  }
+
+  @override
+  String importLeftOutRide(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ライド$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutSwim(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '水泳$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutGym(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ジム$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutYoga(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ヨガ・ピラティス$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutSnow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '雪・氷上$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutWater(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'ウォータースポーツ$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: 'その他$count件',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '写真$count枚は取り込まれませんでした',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultToUpload(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count件のランはこのスマートフォンにあり、まだアップロードされていません。サインインしてオンラインになると自動でアップロードされます。',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultPrivate => '取り込んだランはあなただけに表示されます。各ランのページから共有できます。';
+
+  @override
+  String get importResultSeeRuns => 'ランを見る';
+
+  @override
+  String get importResultClose => '閉じる';
+
+  @override
   String importStravaFailed(Object error) {
     return 'インポートに失敗しました：$error';
   }
@@ -349,7 +492,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get importStravaHowToSteps =>
-      '1. Stravaを開く → 設定 → マイアカウント\n2. 「アカウントのダウンロードまたは削除」までスクロール\n3. 「始める」→「アーカイブをリクエスト」をタップ\n4. 数時間後にダウンロードリンク付きのメールが届きます\n5. .zipをダウンロードし、下の「インポート」をタップ';
+      '1. ブラウザでstrava.comにログインし、設定 → マイアカウントを開く\n2. 「アカウントのダウンロードまたは削除」で「始める」を選ぶ\n3. 「アーカイブをリクエスト」を選ぶ\n4. 通常は数時間以内に、Stravaからリンク付きのメールが届きます\n5. .zipをこのスマートフォンにダウンロードし、下のボタンをタップ。サイズの制限はなく、解凍も不要です';
 
   @override
   String get importStravaButton => 'Strava ZIPをインポート';

@@ -1,0 +1,209 @@
+import 'dart:async';
+
+import 'package:core_models/core_models.dart';
+import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show AppSpace, ProgressBar;
+import 'package:wakelock_plus/wakelock_plus.dart';
+
+import '../import_refusal.dart';
+import '../l10n/date_format.dart';
+import '../l10n/gen/app_localizations.dart';
+import '../l10n/locale_support.dart';
+import '../strava_import_service.dart';
+
+/// The Strava import's progress, then what it did, inside its card. The
+/// result stays until the runner closes it: an import can take an hour, and
+/// the person who started it is not watching when it ends.
+class StravaImportStatus extends StatefulWidget {
+  const StravaImportStatus({
+    super.key,
+    required this.service,
+    required this.onSeeRuns,
+  });
+
+  final StravaImportService service;
+  final VoidCallback onSeeRuns;
+
+  @override
+  State<StravaImportStatus> createState() => _StravaImportStatusState();
+}
+
+class _StravaImportStatusState extends State<StravaImportStatus> {
+  bool _awake = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.service.addListener(_keepAwake);
+    _keepAwake();
+  }
+
+  @override
+  void dispose() {
+    widget.service.removeListener(_keepAwake);
+    _setAwake(false);
+    super.dispose();
+  }
+
+  /// A phone left on this screen to finish must not sleep and stop it.
+  void _keepAwake() => _setAwake(widget.service.progress.running);
+
+  void _setAwake(bool on) {
+    if (_awake == on) return;
+    _awake = on;
+    (on ? WakelockPlus.enable() : WakelockPlus.disable())
+        .catchError((Object e) => debugPrint('import wakelock: $e'));
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+        listenable: widget.service,
+        builder: (context, _) {
+          final p = widget.service.progress;
+          return switch (p.phase) {
+            StravaImportPhase.idle => const SizedBox.shrink(),
+            StravaImportPhase.done ||
+            StravaImportPhase.failed =>
+              _result(context, p),
+            _ => _running(context, p),
+          };
+        },
+      );
+
+  Widget _running(BuildContext context, StravaImportProgress p) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final toUpload = widget.service.toUpload;
+    final uploaded = (p.added - toUpload).clamp(0, p.added);
+    final (text, value) = switch (p.phase) {
+      StravaImportPhase.reading => (
+          l10n.importStravaReading(p.nextRow, p.rows, p.added),
+          p.rows == 0 ? null : p.nextRow / p.rows,
+        ),
+      StravaImportPhase.uploading => (
+          l10n.importStravaUploading(uploaded, p.added),
+          p.added == 0 ? null : uploaded / p.added,
+        ),
+      _ => (l10n.importStatusReadingExport, null),
+    };
+    return Padding(
+      key: const Key('strava-import-running'),
+      padding: const EdgeInsets.only(top: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(text),
+          if (value != null) ...[
+            const SizedBox(height: AppSpace.sm),
+            ProgressBar(value: value),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          Text(l10n.importStravaCanLeave, style: _quiet(theme)),
+        ],
+      ),
+    );
+  }
+
+  Widget _result(BuildContext context, StravaImportProgress p) {
+    final l10n = AppLocalizations.of(context);
+    final theme = Theme.of(context);
+    final tag = localeToTag(Localizations.localeOf(context));
+    final failed = p.phase == StravaImportPhase.failed;
+    final error = p.error;
+    final first = p.firstRun;
+    final last = p.lastRun;
+    final photos = p.photos;
+    final toUpload = widget.service.toUpload;
+    final lines = <String>[
+      if (first != null && last != null)
+        l10n.importResultDates(formatDateMed(first.toLocal(), tag),
+            formatDateMed(last.toLocal(), tag)),
+      if (p.alreadyHere > 0) l10n.importResultAlreadyHere(p.alreadyHere),
+      if (p.leftOutTotal > 0) l10n.importResultLeftOut(_kinds(l10n, p.leftOut)),
+      if (photos > 0) l10n.importResultPhotos(photos),
+      if (toUpload > 0) l10n.importResultToUpload(toUpload),
+      if (p.added > 0) l10n.importResultPrivate,
+    ];
+    return Padding(
+      key: const Key('strava-import-result'),
+      padding: const EdgeInsets.only(top: AppSpace.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Semantics(
+            liveRegion: true,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Icon(
+                  failed ? Icons.error_outline : Icons.check_circle,
+                  size: 20,
+                  color: failed
+                      ? theme.colorScheme.error
+                      : theme.colorScheme.primary,
+                ),
+                const SizedBox(width: AppSpace.sm),
+                Expanded(
+                  child: Text(
+                    !failed
+                        ? l10n.importResultAdded(p.added)
+                        : error is ImportRefused
+                            ? l10n.importStravaFailed(
+                                importErrorText(l10n, error))
+                            : l10n.importStravaStopped,
+                    style: theme.textTheme.titleSmall,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          if (failed && p.added > 0) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(l10n.importResultAdded(p.added)),
+          ],
+          for (final line in lines) ...[
+            const SizedBox(height: AppSpace.sm),
+            Text(line, style: _quiet(theme)),
+          ],
+          const SizedBox(height: AppSpace.sm),
+          Wrap(
+            spacing: AppSpace.sm,
+            children: [
+              if (p.added + p.alreadyHere > 0)
+                FilledButton.tonal(
+                  onPressed: widget.onSeeRuns,
+                  child: Text(l10n.importResultSeeRuns),
+                ),
+              TextButton(
+                onPressed: () => unawaited(widget.service.dismiss()),
+                child: Text(l10n.importResultClose),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  static TextStyle? _quiet(ThemeData theme) =>
+      theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+        height: 1.4,
+      );
+
+  static String _kinds(
+          AppLocalizations l10n, Map<StravaLeftOutKind, int> leftOut) =>
+      [
+        for (final kind in StravaLeftOutKind.values)
+          if (leftOut[kind] case final n?)
+            switch (kind) {
+              StravaLeftOutKind.ride => l10n.importLeftOutRide(n),
+              StravaLeftOutKind.swim => l10n.importLeftOutSwim(n),
+              StravaLeftOutKind.gym => l10n.importLeftOutGym(n),
+              StravaLeftOutKind.yoga => l10n.importLeftOutYoga(n),
+              StravaLeftOutKind.snow => l10n.importLeftOutSnow(n),
+              StravaLeftOutKind.water => l10n.importLeftOutWater(n),
+              StravaLeftOutKind.other => l10n.importLeftOutOther(n),
+            },
+      ].join(l10n.localeName == 'ja' ? '、' : ', ');
+}

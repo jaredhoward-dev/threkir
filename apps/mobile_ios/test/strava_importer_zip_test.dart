@@ -8,7 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/import_failures.dart';
 import '../lib/run_stats.dart';
-import '../lib/strava_importer.dart';
+import 'strava_archive_helper.dart';
 
 const _gpxOnePoint = '''<?xml version="1.0"?>
 <gpx version="1.1" creator="test"><trk><trkseg>
@@ -96,7 +96,7 @@ void main() {
         ]),
         gpxFiles: {'activities/1.gpx': _gpxTwoPoint},
       );
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       expect(r.runs, hasLength(1), reason: 'failed for "$stravaType"');
       return r.runs.first.metadata!['activity_type'] as String;
     }
@@ -121,8 +121,30 @@ void main() {
       expect(await activityTypeFor('WALKING'), 'walk');
     });
 
-    test('Unknown activity type falls back to "run"', () async {
-      expect(await activityTypeFor('Yoga'), 'run');
+    test('a ride, a swim and a gym session are counted, never made runs',
+        () async {
+      final zip = await writeZip(
+        tmpDir,
+        csvContent: csv([
+          _stravaHeader,
+          for (final (i, type) in const [
+            'Ride', 'Virtual Ride', 'Swim', 'Weight Training', 'Yoga',
+            'Hybrid Racing', 'Run',
+          ].indexed)
+            ['$i', 'Apr ${i + 1}, 2026, 7:30:00 AM', type, type, '25', '3000',
+                ''],
+        ]),
+      );
+      final r = await readWholeArchive(zip);
+      expect(r.runs.map((x) => x.metadata!['title']), ['Run']);
+      expect(r.leftOut, {
+        StravaLeftOutKind.ride: 2,
+        StravaLeftOutKind.swim: 1,
+        StravaLeftOutKind.gym: 1,
+        StravaLeftOutKind.yoga: 1,
+        StravaLeftOutKind.other: 1,
+      });
+      expect(r.failures.items, isEmpty);
     });
   });
 
@@ -134,7 +156,7 @@ void main() {
         ..writeAsBytesSync(ZipEncoder().encode(archive));
 
       await expectLater(
-        StravaImporter.importFromZip(zip),
+        readWholeArchive(zip),
         throwsA(isA<FormatException>()),
       );
     });
@@ -148,7 +170,7 @@ void main() {
         ]),
       );
       await expectLater(
-        StravaImporter.importFromZip(zip),
+        readWholeArchive(zip),
         throwsA(isA<FormatException>()),
       );
     });
@@ -162,14 +184,14 @@ void main() {
         ]),
       );
       await expectLater(
-        StravaImporter.importFromZip(zip),
+        readWholeArchive(zip),
         throwsA(isA<FormatException>()),
       );
     });
 
     test('header-only CSV produces empty result, no errors', () async {
       final zip = await writeZip(tmpDir, csvContent: csv([_stravaHeader]));
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       expect(r.runs, isEmpty);
       expect(r.failures.items, isEmpty);
     });
@@ -188,7 +210,7 @@ void main() {
           ['1', 'Apr 9, 2026, 7:30:00 AM', 'X', 'Run', '5', '1500', ''],
         ]),
       );
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       expect(r.runs, hasLength(1));
       expect(r.runs.first.track, isEmpty);
       expect(r.runs.first.distanceMetres, 5000);
@@ -208,7 +230,7 @@ void main() {
         ]),
         gpxFiles: {'activities/1.gpx': _gpxOnePoint},
       );
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       expect(r.runs, hasLength(1));
       expect(r.runs.first.distanceMetres, 8500);
     });
@@ -239,7 +261,7 @@ void main() {
         csvContent: csv([header, row]),
         gpxFiles: {'activities/1.gpx': _gpxOnePoint},
       );
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       expect(r.runs, hasLength(1));
       return r.runs.first.distanceMetres;
     }
@@ -262,51 +284,6 @@ void main() {
       ]);
       expect(d.round(), 8050);
     });
-
-    test('pure helper: two-column export prefers the raw metres column', () {
-      expect(
-        stravaCsvDistanceMetres(
-          ['distance', 'x', 'distance'],
-          ['5.0', 'y', '8046.72'],
-        ).round(),
-        8047,
-      );
-    });
-
-    test('pure helper: single bare Distance falls back to km', () {
-      expect(stravaCsvDistanceMetres(['distance'], ['8.5']), 8500);
-    });
-
-    test('pure helper: explicit "distance in miles" converts from miles', () {
-      expect(
-        stravaCsvDistanceMetres(['distance in miles'], ['5']).round(),
-        8047,
-      );
-    });
-
-    test('pure helper: a non-finite cell reads as 0, like the web twin', () {
-      // `double.tryParse` returns a VALUE for these three literals, so the
-      // old `?? 0` -- which only tested for an unparseable cell -- let them
-      // through into the imported run's distance_m, a numeric(10, 2) column
-      // with no CHECK whose aggregates then read NaN. The web
-      // `stravaDistanceMetres` this function's doc names as its mirror has
-      // guarded on Number.isFinite since it was written.
-      for (final bad in ['NaN', 'Infinity', '-Infinity']) {
-        expect(stravaCsvDistanceMetres(['distance (m)'], [bad]), 0,
-            reason: bad);
-        expect(
-          stravaCsvDistanceMetres(['distance', 'x', 'distance'],
-              ['5.0', 'y', bad]),
-          0,
-          reason: 'raw column $bad',
-        );
-      }
-    });
-
-    test('pure helper: an unparseable cell still reads as 0', () {
-      expect(stravaCsvDistanceMetres(['distance (m)'], ['not a number']), 0);
-      expect(stravaCsvDistanceMetres(['distance (m)'], ['']), 0);
-    });
   });
 
   group('multi-row imports', () {
@@ -326,7 +303,7 @@ void main() {
         },
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
 
       expect(r.runs, hasLength(2));
       expect(r.runs.map((r) => r.externalId), ['strava:1', 'strava:2']);
@@ -347,7 +324,7 @@ void main() {
         gpxFiles: {'activities/2.gpx': _gpxTwoPoint},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
 
       expect(r.runs, hasLength(1));
       expect(r.runs.single.externalId, 'strava:2');
@@ -374,7 +351,7 @@ void main() {
         gpxFiles: {'activities/1.bin': '<not real>'},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
 
       expect(r.runs, isEmpty);
       expect(r.failures.items, hasLength(1));
@@ -396,7 +373,7 @@ void main() {
         gpxFiles: {'activities/1.gpx': _gpxNoPoints},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
 
       expect(r.runs.single.distanceMetres, 7500);
     });
@@ -413,7 +390,7 @@ void main() {
         gpxFiles: {'activities/1.gpx': _gpxOnePoint},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
 
       expect(r.runs.single.duration, const Duration(seconds: 1234));
     });
@@ -429,7 +406,7 @@ void main() {
         gpxFiles: {'activities/1.gpx': _gpxTwoPoint},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
 
       expect(r.runs.single.duration, const Duration(minutes: 30));
     });
@@ -447,7 +424,7 @@ void main() {
         gpxFiles: {'activities/1.gpx': _gpxTwoPoint},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       final m = r.runs.single.metadata!;
 
       expect(m['imported_from'], 'strava');
@@ -468,7 +445,7 @@ void main() {
         gpxFiles: {'activities/1.gpx': _gpxTwoPoint},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       expect(r.runs.single.metadata!['title'], 'Strava import');
     });
   });
@@ -504,7 +481,7 @@ void main() {
         gpxFiles: {'activities/1.gpx': evenGpx(60, 100, 30)},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       final m = r.runs.single.metadata!;
       expect(m.containsKey('fastest_5k_s'), isTrue,
           reason: 'a fast 5 km inside an imported run must reach PRs');
@@ -526,7 +503,7 @@ void main() {
         gpxFiles: {'activities/1.gpx': evenGpx(40, 100, 30)},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       final m = r.runs.single.metadata!;
       expect(m.containsKey('fastest_5k_s'), isFalse);
     });
@@ -543,7 +520,7 @@ void main() {
         gpxFiles: {'activities/1.gpx': _gpxNoPoints},
       );
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
       final m = r.runs.single.metadata!;
       expect(m.containsKey('fastest_5k_s'), isFalse);
       expect(m.containsKey('fastest_10k_s'), isFalse);
@@ -607,7 +584,7 @@ void main() {
     test(
         'every waypoint carries the watch distance, so mile splits match its '
         'auto-laps (#1387)', () async {
-      final r = await StravaImporter.importFromZip(await fitZip(fitBytes()));
+      final r = await readWholeArchive(await fitZip(fitBytes()));
       final run = r.runs.single;
       expect(run.track, hasLength(618));
       expect(run.track.first.cumulativeDistanceMetres, 0);
@@ -638,7 +615,7 @@ void main() {
     });
 
     test('a stream with a gap leaves the track on its positions', () async {
-      final r = await StravaImporter.importFromZip(await fitZip(
+      final r = await readWholeArchive(await fitZip(
           fitBytes(distance: (i, d) => i == 300 ? null : d),
           csvKm: ''));
       final run = r.runs.single;
@@ -647,7 +624,7 @@ void main() {
     });
 
     test('without a CSV distance the run is the stream total', () async {
-      final r = await StravaImporter.importFromZip(
+      final r = await readWholeArchive(
           await fitZip(fitBytes(), csvKm: ''));
       expect(r.runs.single.distanceMetres, closeTo(3702, 0.01));
     });
@@ -696,7 +673,7 @@ void main() {
 
     test('every waypoint carries the device distance, so mile splits land on '
         'it (#1387)', () async {
-      final r = await StravaImporter.importFromZip(await tcxZip(tcxDoc()));
+      final r = await readWholeArchive(await tcxZip(tcxDoc()));
       final run = r.runs.single;
       expect(run.track, hasLength(618));
       expect(run.track.first.cumulativeDistanceMetres, 0);
@@ -718,7 +695,7 @@ void main() {
         'the first fix included', () async {
       // Rebased, the stream ends at 3702 m; the web Garmin ZIP importer stores
       // the same file at 3714 m.
-      final r = await StravaImporter.importFromZip(
+      final r = await readWholeArchive(
           await tcxZip(tcxDoc(), csvKm: ''));
       final run = r.runs.single;
       expect(run.track.last.cumulativeDistanceMetres, closeTo(3702, 0.01));
@@ -726,7 +703,7 @@ void main() {
     });
 
     test('a stream with a gap leaves the track on its positions', () async {
-      final r = await StravaImporter.importFromZip(await tcxZip(
+      final r = await readWholeArchive(await tcxZip(
           tcxDoc(distance: (i, d) => i == 300 ? null : d),
           csvKm: ''));
       final run = r.runs.single;
@@ -754,7 +731,7 @@ void main() {
       final bytes = ZipEncoder().encode(archive);
       final zip = File('${tmpDir.path}/gz.zip')..writeAsBytesSync(bytes);
 
-      final r = await StravaImporter.importFromZip(zip);
+      final r = await readWholeArchive(zip);
 
       expect(r.runs, hasLength(1));
       expect(r.runs.single.track, hasLength(2));
