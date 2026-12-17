@@ -181,11 +181,16 @@ Each define is passed from a GitHub Secret; `main.dart`'s `String.fromEnvironmen
 |---|---|---|
 | `PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` | `PLAY_INTEGRITY_CLOUD_PROJECT_NUMBER` | The Google Cloud project number linked to Play Integrity (digits only; anything else is dropped with a warning). Unset → the app never asks for a Play Integrity token. `release-watch-wear.yml` reads the same variable (decisions § 2670, § 2702). |
 
+**Sign-off-gated define the workflow passes, from a secret that stays unset until sign-off:**
+
+| Secret | Define | Value / effect |
+|---|---|---|
+| `PUBLIC_OFF_ROUTE_ESCALATION_ENABLED` | `OFF_ROUTE_ESCALATION_ENABLED` | off-route → notify-a-contact escalation; unset → the whole path stays inert. The web and iOS releases read the same secret, so one flip covers all three. Owner + CISO + counsel sign-off; the checklist is in [safety.md](../../docs/features/safety.md) § feature D. |
+
 **Sign-off-gated + optional defines — the bridge carries them, the workflow does not pass them (yet):**
 
 | Define | Value / effect |
 |---|---|
-| `OFF_ROUTE_ESCALATION_ENABLED` | off-route → notify-a-contact escalation; unset → the whole path stays inert. Owner + CISO + counsel sign-off. |
 | `ADAPTIVE_FITNESS_GATE` | plan-generator-v2 P2 health-derived load → prescription; unset → exactly shipped P1. CISO / Security-Analyst sign-off. |
 | `WEIGH_IN_GATE` | Art 9 checkpoint weigh-in fields; unset → never collected or sent. Owner + CISO + counsel sign-off. |
 | `WEIGHT_FLUID_ENABLED` | the roadbook's "Fluid from body weight" toggle (decisions § 1976); unset → no body weight is read and the flat fluid rate stands. CISO + counsel review of the new Art 9 use; flip together with web's `PUBLIC_WEIGHT_FLUID_ENABLED`. |
