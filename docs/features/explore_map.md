@@ -59,6 +59,31 @@ a page still owed that may only shrink; the pages are measured by their own
 widget and e2e tests (the stack's seat above the sheet, the sheet's last line
 above the nav bar).
 
+Web, swept 2026-12-17 (decisions § 3025). `MapSheet` itself pads
+`env(safe-area-inset-bottom)` on a phone, so Explore and the live tracker end
+above the system bar as the park page's floating card does; the guard fails on
+a sheet, or a card fixed to the viewport foot of a map page, that does not.
+Every web stack is measured by `expectStackSeat`
+(`apps/web/tests-e2e/fixtures/map-seat.ts`): 1rem in from its map's end edge,
+over the credit, at least 1rem above the map's foot (in its lower half where no sheet lifts it), and
+on a sheet page above the sheet, whose foot ends inside the screen with its
+inset. It runs on Explore, the live tracker (both at 390 px), the live event
+hub, the course page, the route builder, the privacy-zone picker, the group-run
+meeting point, the course lines editor and the 3D preview; the park page keeps
+its own measurements in `parks-map-first.spec.ts`. Still owed on web, each
+needing a choice the sweep did not make: the course page's Whole course is
+`wholeViewControl` in MapLibre's top-right corner beside its jump tags (rule 3;
+`RunMap` is pinned by its own guard test, outside `WHOLE_VIEW_OFF_STACK`); the
+live tracker adds MapLibre's `GeolocateControl` beside the stack, whose locate
+seat is Re-centre (rule 3); the route builder's keyboard-shortcut hint is
+pinned to the canvas's bottom-right corner, on the credit and in the stack's
+corner (rules 1 and 7); the share course page shows two `btn-primary` to a
+signed-out reader (See the boards and the sign-up card), and the 3D preview's
+Play and Save video are both filled once a video is ready (rule 6). A run's or
+a route's `RunMap` keeps its labelled Replay button and pace-colours chip over
+the map with MapLibre's group: a recorded track is not a tool map, as § Page
+list records.
+
 ## The "Every map" baseline
 
 Part of the template contract (issue #1601, [decisions § 2915](../architecture/decisions.md)).
@@ -223,6 +248,13 @@ search names rather than on the kept view (`searchOpening`, decisions § 2971).
   zoom pair, replay button and pace-colours chip on roomy and short maps at
   1x and 2x text) and `apps/web/src/lib/map_control_stack_guard.test.ts`
   (the live grip's two names, in every locale).
+- Stack seat and bottom inset on web (issue #1631, decisions § 3025):
+  `expectStackSeat` in `apps/web/tests-e2e/fixtures/map-seat.ts`, called from
+  `explore/page.spec.ts`, `live/recenter.spec.ts`, `live/event-zoom.spec.ts`,
+  `parks/park-course-where-i-am.spec.ts`, `routes/builder.spec.ts`,
+  `settings/privacy-zones-picker.spec.ts`, `social/group-runs.spec.ts`,
+  `clubs/event-course-lines.spec.ts` and `routes/course-preview-3d.spec.ts`;
+  the sheet's safe-area padding in `map_control_stack_guard.test.ts`.
 - Playwright: `apps/web/tests-e2e/explore/page.spec.ts` (layer switches in
   Filters, the summary, the badge, the URL across a reload, a park pin's card
   and back, every layer off, the empty view's closest park, anon access) and
