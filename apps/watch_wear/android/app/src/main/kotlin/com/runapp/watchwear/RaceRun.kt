@@ -228,6 +228,26 @@ internal fun keepPolledRaceCourse(
         previous.status == polled.status &&
         courseFromCacheKey != "${polled.eventId}|${polled.instanceStart}"
 
+/// The race and status a course read was answered for.
+internal fun raceCourseReadMark(eventId: String, instanceStart: String, status: String): String =
+    "$eventId|$instanceStart|$status"
+
+/// Whether a bound race's course is read again on this poll: the server has
+/// not answered a course read for the race at [polledStatus] ([courseReadFor]
+/// is the last [raceCourseReadMark] it did answer), so the status moved or
+/// the read at this status failed and the copy held came off the watch's
+/// cache. Never without a polled status, and never once the runner's outcome
+/// is [decided]: the course that timed it stands.
+internal fun rereadBoundRaceCourse(
+    bound: ActiveRaceState,
+    polledStatus: String?,
+    courseReadFor: String?,
+    decided: Boolean,
+): Boolean =
+    !decided &&
+        polledStatus != null &&
+        courseReadFor != raceCourseReadMark(bound.eventId, bound.instanceStart, polledStatus)
+
 /// How a race run is being stopped, decided before the service is told to
 /// stop so `handleFinishedRun` builds the result from the finish, not from
 /// whenever the service got round to publishing `Finished`.

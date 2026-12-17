@@ -230,6 +230,40 @@ class RaceActiveCacheTest {
     }
 
     @Test
+    fun `a bound race reads its course again until the server has answered for the polled status`() {
+        val bound = scheduled.copy(status = "running")
+        val atArmed = raceCourseReadMark(bound.eventId, bound.instanceStart, "armed")
+        val atRunning = raceCourseReadMark(bound.eventId, bound.instanceStart, "running")
+        assertEquals(
+            "the copy answered for this status is kept",
+            false,
+            rereadBoundRaceCourse(bound, "running", atRunning, decided = false),
+        )
+        assertTrue(
+            "the status moved since the last answered read",
+            rereadBoundRaceCourse(bound, "running", atArmed, decided = false),
+        )
+        assertTrue(
+            "no read answered this session: the copy held came off the cache",
+            rereadBoundRaceCourse(bound, "running", null, decided = false),
+        )
+        assertTrue(
+            "another race's read is not this one's",
+            rereadBoundRaceCourse(bound, "running", raceCourseReadMark("other", bound.instanceStart, "running"), false),
+        )
+        assertEquals(
+            "a failed status poll reads nothing",
+            false,
+            rereadBoundRaceCourse(bound, null, atArmed, decided = false),
+        )
+        assertEquals(
+            "a decided outcome keeps the course that timed it",
+            false,
+            rereadBoundRaceCourse(bound, "finished", atRunning, decided = true),
+        )
+    }
+
+    @Test
     fun `the effective status follows the window on the device`() {
         fun at(status: String, mode: String, nowMs: Long) =
             raceEffectiveStatus(status, mode, startInstantMs = 1_000L, windowClosesAtMs = 2_000L, nowMs = nowMs)

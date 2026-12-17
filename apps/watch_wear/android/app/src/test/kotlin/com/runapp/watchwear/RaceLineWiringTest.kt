@@ -75,8 +75,40 @@ class RaceLineWiringTest {
     @Test
     fun `the course is cached on the watch and read back with no signal`() {
         val load = body(vm, "private suspend fun loadRaceCourse(")
-        assertTrue(load.contains("raceResults.cacheCourse("))
+        assertTrue(load.contains("readRaceCourse("))
         assertTrue(load.contains("raceResults.cachedCourse("))
+        val read = body(vm, "private suspend fun readRaceCourse(")
+        assertTrue(read.contains("raceResults.cacheCourse("))
+        assertTrue(
+            "only an answered read is marked, so a failed one is asked again",
+            read.indexOf("raceClient.fetchCourse(") in 0 until read.indexOf("raceCourseReadFor = raceCourseReadMark("),
+        )
+    }
+
+    @Test
+    fun `a bound race reads its course again, and a failed read changes nothing`() {
+        val bound = body(vm, "private suspend fun refreshBoundRace(")
+        val gate = bound.indexOf("if (!rereadBoundRaceCourse(bound, status, raceCourseReadFor,")
+        assertTrue("the re-read is decided by the pure rule", gate >= 0)
+        val reread = bound.substring(gate)
+        assertFalse(
+            "the re-read never falls back to the cached copy: that is the one being replaced",
+            reread.contains("loadRaceCourse("),
+        )
+        assertTrue(
+            "a failed read is contained and returns before the bound race is touched",
+            Regex("""readRaceCourse\([^)]*\)\s+\} catch \(e: Throwable\) \{[^}]*null\s+\} \?: return""")
+                .containsMatchIn(reread),
+        )
+        assertTrue(
+            "an unchanged copy, or a race that moved on meanwhile, changes nothing",
+            reread.contains("if (boundRace !== bound || course == bound.course) return"),
+        )
+        assertTrue(reread.contains("boundRace = bound.copy(course = course)"))
+        assertTrue(
+            "the timer takes the bound race's course on every tick",
+            body(vm, "private fun updateRaceTimer(").contains("boundRace?.course"),
+        )
     }
 
     @Test
