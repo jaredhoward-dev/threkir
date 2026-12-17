@@ -16,6 +16,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'live_course_timing.dart' show liveCourseGeometry;
 import 'local_route_store.dart';
 import 'watch_route_visibility.dart';
+import 'watch_sent_routes.dart';
 import 'route_simplify.dart' show simplifyToBudget;
 
 /// Positions one Apple Watch route push may carry. Must match
@@ -205,6 +206,9 @@ class AppleWatchRouteBridge {
       'route_lat': [for (final p in points) p.lat],
       'route_lng': [for (final p in points) p.lng],
     });
+    // A course line is not a route of the runner's, so a run on it is not
+    // linked to one.
+    if (parkCourse == null) await WatchSentRoutes.record([id]);
   }
 
   // ---- The park course timed on the wrist (phone -> watch) ---------------
@@ -434,6 +438,10 @@ class AppleWatchRouteBridge {
       await _channel.invokeMethod<void>('push_saved', {
         'saved_routes': savedRoutes,
       });
+      await WatchSentRoutes.record([
+        for (final r in savedRoutes)
+          if (r['route_id'] case final String id) id,
+      ]);
       return true;
     } on MissingPluginException catch (e) {
       debugPrint('Apple Watch saved-route push has no native side: $e');

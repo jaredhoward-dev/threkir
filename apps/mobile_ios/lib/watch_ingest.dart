@@ -3,6 +3,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'watch_ingest_queue.dart';
+import 'watch_sent_routes.dart';
 
 /// Receives runs from the paired Apple Watch via a method channel owned
 /// by `Runner/AppDelegate.swift` + `Runner/WatchIngestBridge.swift` on
@@ -87,7 +88,10 @@ class WatchIngest {
     if (api == null || owner == null) return false;
     try {
       await api.saveRun(
-        runFromWatchPayload(payload),
+        runFromWatchPayload(
+          payload,
+          sentRouteIds: await WatchSentRoutes.load(),
+        ),
         isPublic: isPublicFromWatchPayload(payload),
       );
       queue.landed.fire();

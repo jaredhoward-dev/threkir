@@ -57,6 +57,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
     /// is unguided. Built once at `start()` and fed from the GPS stream as an
     /// auxiliary (L4) effect — see `didUpdateLocations`.
     @Published var routeNavigator: RouteNavigator?
+    /// The followed route's id when it can be a `runs.route_id`.
+    private(set) var followedRouteId: String?
 
     /// Live park course timing (#1446): the box rule run on this run's own
     /// line fixes against the course the phone sent (`ParkCourseStore`), or
@@ -292,6 +294,9 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         /// workout; nil on a free run. Rides the envelope as
         /// `plan_workout_id`, `workout_step_results` and `workout_adherence`.
         var workoutReview: WorkoutReview? = nil
+        /// `runs.route_id`: the saved route the run followed. Nil on a free
+        /// run. The phone checks it before it reaches the row.
+        var routeId: String? = nil
     }
 
     /// A track point in the wire shape the phone, web and mobile clients
@@ -444,7 +449,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         lastPaceAlertAt = nil
         resetDistanceEstimator()
         announcer.reset()
-        armRouteGuidance()
+        followArmedRoute(runId: runId)
         armCourseTiming()
         armWorkout()
         mapTrail.reset()
@@ -524,12 +529,30 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         }
     }
 
-    /// The armed route's guidance and its map line, from whatever the phone
-    /// last armed.
-    private func armRouteGuidance() {
+    /// A new run follows whatever the phone last armed, and keeps that line
+    /// under its own id so a continued run follows the same one.
+    func followArmedRoute(runId: String) {
         let armedRoute = ArmedRouteStore.load()
-        routeNavigator = armedRoute.map { RouteNavigator(routePoints: $0.locations) }
-        mapRoute = armedRoute?.coordinates.map {
+        if let armedRoute {
+            FollowedRouteStore.save(armedRoute, runId: runId)
+        } else {
+            FollowedRouteStore.clear()
+        }
+        follow(armedRoute, resumeAlongMetres: nil)
+    }
+
+    /// The line this run started on, with its place on it. Not the armed
+    /// route: the phone may have armed another, or cleared it, since.
+    func followStoredRoute(runId: String, resumeAlongMetres: Double?) {
+        follow(FollowedRouteStore.load(runId: runId), resumeAlongMetres: resumeAlongMetres)
+    }
+
+    private func follow(_ route: ArmedRoute?, resumeAlongMetres: Double?) {
+        followedRouteId = route?.runRouteId
+        routeNavigator = route.map {
+            RouteNavigator(routePoints: $0.locations, resumeAlongMetres: resumeAlongMetres)
+        }
+        mapRoute = route?.coordinates.map {
             MiniMapPoint(latitude: $0.latitude, longitude: $0.longitude)
         } ?? []
     }
@@ -762,7 +785,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // without a buzz: the runner felt those when they happened.
         publishCourseTiming(courseEvents, buzz: false)
 
-        armRouteGuidance()
+        followStoredRoute(runId: cp.id, resumeAlongMetres: cp.routeAlongMetres)
         announcer.reset()
         announcer.primeSplits(distanceMetres: distanceMetres)
 
@@ -891,7 +914,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             distanceStepOverChordMetres: distanceStepOverChordMetres,
             distanceSegments: storedSegmentCount > 0 ? storedSegmentCount : nil,
             trackComplete: storedTrackComplete && trackPointCount > 0,
-            workoutReview: workoutRunner?.review() ?? carriedWorkoutReview
+            workoutReview: workoutRunner?.review() ?? carriedWorkoutReview,
+            routeId: followedRouteId
         )
         workoutRunner = nil
         workoutView = nil
@@ -946,6 +970,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         preciseLocationOff = false
         fullAccuracyAsked = false
         routeNavigator = nil
+        followedRouteId = nil
+        FollowedRouteStore.clear()
         courseTimer = nil
         courseTiming = nil
         mapRoute = []
@@ -1360,7 +1386,9 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             hrMeanUngraded: measured.mean,
             hrCoveredSeconds: measured.coveredSeconds,
             trackComplete: storedTrackComplete,
-            workoutReview: workoutRunner?.review() ?? carriedWorkoutReview
+            workoutReview: workoutRunner?.review() ?? carriedWorkoutReview,
+            routeId: followedRouteId,
+            routeAlongMetres: routeNavigator?.matchedAlongMetres
         )
         store.write(checkpoint: cp)
         // Match the track's crash-durability window to the checkpoint's.
@@ -1413,7 +1441,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             distanceStepOverChordMetres: cp.distanceStepOverChordMetres,
             distanceSegments: segments > 0 ? segments : nil,
             trackComplete: (cp.trackComplete ?? false) && count > 0,
-            workoutReview: cp.workoutReview
+            workoutReview: cp.workoutReview,
+            routeId: cp.routeId
         )
     }
 

@@ -79,16 +79,6 @@ final class RouteGuidanceTests: XCTestCase {
 
     // MARK: - Deviation
 
-    func testDeviationTextStaysMetricInBothUnitModes() {
-        let km = RouteGuidance.deviationText(metres: 62.4)
-        XCTAssertNotNil(km)
-        XCTAssertTrue(km!.contains("62"), "Got: \(km!)")
-
-        UserDefaults.standard.set("mi", forKey: "preferred_unit")
-        let mi = RouteGuidance.deviationText(metres: 62.4)
-        XCTAssertEqual(mi, km, "A deviation is metres in mi-mode too")
-    }
-
     func testDeviationTextRoundsToWholeMetres() {
         let s = RouteGuidance.deviationText(metres: 41.6)
         XCTAssertNotNil(s)
@@ -100,5 +90,27 @@ final class RouteGuidanceTests: XCTestCase {
         XCTAssertNil(RouteGuidance.deviationText(metres: nil))
         XCTAssertNil(RouteGuidance.deviationText(metres: .infinity))
         XCTAssertNil(RouteGuidance.deviationText(metres: -5))
+    }
+
+    // MARK: - Deviation in the runner's unit (issue #1636)
+
+    func testDeviationIsWholeYardsForARunnerWhoUsesMiles() {
+        UserDefaults.standard.set("mi", forKey: "preferred_unit")
+        let en = Locale(identifier: "en_US")
+        XCTAssertEqual(RouteGuidance.deviationText(metres: 55, locale: en), "60 yd")
+        XCTAssertEqual(RouteGuidance.deviationText(metres: 400, locale: en), "437 yd")
+        XCTAssertEqual(RouteGuidance.deviationText(metres: 1700, locale: en),
+                       RunFormat.distance(metres: 1700, fractionDigits: 2, locale: en),
+                       "from a mile up it reads as every other distance does")
+    }
+
+    func testDeviationIsWholeMetresForARunnerWhoUsesKilometres() {
+        let en = Locale(identifier: "en_US")
+        XCTAssertEqual(RouteGuidance.deviationText(metres: 55.4, locale: en), "55 m")
+        XCTAssertEqual(RouteGuidance.deviationText(metres: 999.4, locale: en), "999 m")
+        XCTAssertEqual(RouteGuidance.deviationText(metres: 1250, locale: en),
+                       RunFormat.distance(metres: 1250, fractionDigits: 2, locale: en))
+        XCTAssertEqual(RouteGuidance.deviationText(metres: 1250, locale: Locale(identifier: "de_DE")),
+                       RunFormat.distance(metres: 1250, fractionDigits: 2, locale: Locale(identifier: "de_DE")))
     }
 }

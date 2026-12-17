@@ -56,6 +56,30 @@ enum RunFormat {
     /// `5:30 /km` / `8:51 /mi`. Returns the em-dash placeholder when no
     /// pace is available yet. `secondsPerKm` is converted to the user's
     /// preferred unit before display.
+    static let yardsPerMetre = 1.09361
+
+    /// A distance in the unit a runner reads at that size, the phone's
+    /// `UnitFormat.shortDistance`: whole yards under a mile and miles from
+    /// there for a runner who uses miles, whole metres under a kilometre and
+    /// kilometres from there otherwise. "55 m", "60 yd", "1.25 km".
+    static func shortDistance(metres: Double, locale: Locale = .current) -> String {
+        let miles = prefersMiles
+        if metres >= (miles ? metresPerMile : 1000.0) {
+            return distance(metres: metres, fractionDigits: 2, locale: locale)
+        }
+        // A measurement, not a bare unit: a unit alone is spelled out
+        // ("yards"), which is too long for the line it sits on.
+        let formatter = MeasurementFormatter()
+        formatter.locale = locale
+        formatter.unitOptions = .providedUnit
+        formatter.unitStyle = .medium
+        formatter.numberFormatter.maximumFractionDigits = 0
+        formatter.numberFormatter.usesGroupingSeparator = false
+        return formatter.string(from: miles
+            ? Measurement(value: (metres * yardsPerMetre).rounded(), unit: UnitLength.yards)
+            : Measurement(value: metres.rounded(), unit: UnitLength.meters))
+    }
+
     static func pace(secondsPerKm: Double?) -> String {
         guard let perKm = secondsPerKm, perKm > 0 else { return "--:--" }
         let miles = prefersMiles
