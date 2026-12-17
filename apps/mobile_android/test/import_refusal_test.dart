@@ -12,8 +12,6 @@ void main() {
   test('each refusal reads as its own catalogue copy, never its message', () {
     const english = 'English log sentence';
     final cases = {
-      const ImportRefused(ImportRefusalKind.tooLarge, english,
-          sizeMb: 612, limitMb: 500): l10n.importRefusedTooLarge(612, 500),
       const ImportRefused(ImportRefusalKind.notStravaExport, english):
           l10n.importRefusedNotStravaExport,
       const ImportRefused(ImportRefusalKind.stravaColumnsMissing, english):

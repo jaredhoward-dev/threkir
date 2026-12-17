@@ -9,6 +9,7 @@ import 'package:supabase_flutter/supabase_flutter.dart' show PostgrestException;
 
 import 'backend_timeout.dart';
 import 'foreign_row_cleanup.dart';
+import 'import_queue_drain.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'server_route_reconcile.dart';
@@ -294,6 +295,13 @@ class SyncService with WidgetsBindingObserver {
       queue.drain(api).catchError((Object e) {
         debugPrint('SyncService: watch ingest drain failed: $e');
       });
+    }
+    // The same for a bulk import's runs: thousands of them can take an hour,
+    // and a run just finished must not wait behind them.
+    if (runStore.queuedImportCount > 0) {
+      unawaited(drainImportQueue(api, runStore).then<void>((_) {},
+          onError: (Object e) =>
+              debugPrint('SyncService: import queue drain failed: $e')));
     }
     final cleanup = foreignRowCleanup;
     if (cleanup != null) {

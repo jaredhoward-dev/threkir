@@ -32,6 +32,7 @@ const _registered = <String, (int, String)>{
   'lib/widgets/route_picker_sheet.dart': (1, 'each failed read, once: the routes, the bookmarks, or a chosen bookmark\'s line'),
   'lib/widgets/send_route_sheet.dart': (2, 'the send result and its error'),
   'lib/widgets/streamer_overlay_sheet.dart': (1, 'the copy result after a tap'),
+  'lib/widgets/strava_import_status.dart': (1, 'the result when a Strava import ends; its progress is not one'),
   'lib/widgets/top_banner.dart': (1, 'the banner message, once per banner'),
   'lib/widgets/undo_bar.dart': (1, 'the undo message, once per pending action; its countdown is excluded'),
   'lib/widgets/workout_move_sheet.dart': (1, 'the move error after a confirm'),

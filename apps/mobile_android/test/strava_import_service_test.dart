@@ -1,0 +1,339 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
+import 'package:api_client/api_client.dart';
+import 'package:archive/archive.dart';
+import 'package:core_models/core_models.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../lib/import_queue_drain.dart';
+import '../lib/imported_run_id.dart';
+import '../lib/local_run_store.dart';
+import '../lib/strava_import_service.dart';
+
+/// The whole import against a fake server: what is saved, what is sent, and
+/// what survives a kill, a second import and an edit.
+
+class _FakeServer extends ApiClient {
+  _FakeServer({this.consent = true});
+
+  String? user = 'user-1';
+  bool consent;
+
+  /// external id to run id, as `(user_id, external_id)` holds them.
+  final Map<String, String> rows = {};
+  final List<OwnedRunIdentity> identities = [];
+  final List<Run> sent = [];
+  int pushes = 0;
+  int largestPush = 0;
+  bool offline = false;
+  FutureOr<void> Function()? onPush;
+
+  @override
+  String? get userId => user;
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => consent;
+
+  @override
+  Future<List<OwnedRunIdentity>> fetchOwnedRunIdentities() async {
+    if (offline) throw const SocketException('offline');
+    return identities;
+  }
+
+  @override
+  Future<RunPushOutcome> saveImportedRuns(List<Run> runs) async {
+    if (offline) throw const SocketException('offline');
+    pushes++;
+    if (runs.length > largestPush) largestPush = runs.length;
+    await onPush?.call();
+    final already = <String, String>{};
+    for (final r in runs) {
+      final held = rows[r.externalId];
+      if (held != null && held != r.id) {
+        already[r.id] = held;
+      } else {
+        rows[r.externalId!] = r.id;
+        sent.add(r);
+      }
+    }
+    return RunPushOutcome(alreadyStored: already);
+  }
+}
+
+void main() {
+  late Directory dir;
+  late LocalRunStore store;
+  late File state;
+
+  Future<LocalRunStore> openStore() async {
+    final s = LocalRunStore();
+    await s.init(overrideDirectory: Directory('${dir.path}/runs'));
+    return s;
+  }
+
+  StravaImportService serviceOf(LocalRunStore s) {
+    StravaImportService.debugUseStateFile(s, state);
+    return StravaImportService.of(s);
+  }
+
+  setUp(() async {
+    dir = Directory.systemTemp.createTempSync('strava_import_service_');
+    state = File('${dir.path}/strava_import.json');
+    store = await openStore();
+  });
+  tearDown(() => dir.deleteSync(recursive: true));
+
+  String archive(int runs, {String extra = ''}) {
+    final csv = StringBuffer('Activity ID,Activity Date,Activity Name,'
+        'Activity Type,Moving Time,Distance,Average Heart Rate,Filename\n');
+    for (var i = 1; i <= runs; i++) {
+      final date = DateTime.utc(2020, 1, i);
+      csv.writeln('$i,${date.toIso8601String()},Run $i,Run,1800,5,150,');
+    }
+    csv.write(extra);
+    final bytes = utf8.encode('$csv');
+    final path = '${dir.path}/strava.zip';
+    File(path).writeAsBytesSync(ZipEncoder().encode(Archive()
+      ..addFile(ArchiveFile('activities.csv', bytes.length, bytes))));
+    return path;
+  }
+
+  Future<StravaImportService> run(String path, ApiClient? api) async {
+    final service = serviceOf(store);
+    service.start(path, api: api);
+    await service.debugRunning;
+    return service;
+  }
+
+  test('every run is saved, sent in small pushes, and none stays in memory',
+      () async {
+    final server = _FakeServer();
+    final service = await run(
+        archive(50, extra: '90,"Jan 1, 2021, 7:00:00 AM",Ride,Ride,9,9,,\n'),
+        server);
+    final p = service.progress;
+    expect(p.phase, StravaImportPhase.done);
+    expect(p.rows, 51);
+    expect(p.added, 50);
+    expect(p.leftOut, {StravaLeftOutKind.ride: 1});
+    expect(p.firstRun, DateTime.utc(2020, 1, 1));
+    expect(p.lastRun, DateTime.utc(2020, 2, 19));
+    expect(server.sent, hasLength(50));
+    expect(server.largestPush, lessThanOrEqualTo(16));
+    expect(service.toUpload, 0);
+    expect(store.runs, isEmpty, reason: 'imported tracks are not resident');
+    expect(store.unsyncedCount, 0);
+    expect(store.summaries.every((s) => s.synced), isTrue);
+
+    final reopened = await openStore();
+    expect(reopened.summaries, hasLength(50));
+    expect(reopened.unsyncedCount, 0);
+    expect(reopened.queuedImportCount, 0);
+  });
+
+  test('importing it again adds nothing and keeps an edited title and notes',
+      () async {
+    final server = _FakeServer();
+    final path = archive(3);
+    await run(path, server);
+    final id = stableRunIdFromExternalId('strava:2');
+    final mine = (await store.runById(id))!;
+    await store.update(Run(
+      id: mine.id,
+      startedAt: mine.startedAt,
+      duration: mine.duration,
+      distanceMetres: mine.distanceMetres,
+      track: mine.track,
+      source: mine.source,
+      externalId: mine.externalId,
+      metadata: {...?mine.metadata, 'title': 'My title', 'notes': 'My note'},
+    ));
+    server.sent.clear();
+
+    final again = await run(path, server);
+    expect(again.progress.added, 0);
+    expect(again.progress.alreadyHere, 3);
+    expect(server.sent, isEmpty);
+    final kept = (await store.runById(id))!;
+    expect(kept.metadata!['title'], 'My title');
+    expect(kept.metadata!['notes'], 'My note');
+  });
+
+  test('a run web already imported is skipped, and never sent', () async {
+    final server = _FakeServer()
+      ..rows['strava:1'] = 'web-id'
+      ..identities.add((
+        id: 'web-id',
+        startedAt: DateTime.utc(2020, 1, 1),
+        distanceMetres: 5000,
+        externalId: 'strava:1',
+      ));
+    final service = await run(archive(2), server);
+    expect(service.progress.added, 1);
+    expect(service.progress.alreadyHere, 1);
+    expect(server.sent.map((r) => r.externalId), ['strava:2']);
+    expect(server.rows['strava:1'], 'web-id');
+  });
+
+  test('imported offline over a web copy, the server row wins at upload',
+      () async {
+    final server = _FakeServer()
+      ..rows['strava:1'] = 'web-id'
+      ..offline = true;
+    final service = await run(archive(2), server);
+    expect(service.progress.phase, StravaImportPhase.done);
+    expect(service.progress.added, 2);
+    expect(service.toUpload, 2, reason: 'they wait on the phone');
+
+    server.offline = false;
+    expect(await drainImportQueue(server, store), ImportDrain.finished);
+    expect(server.rows['strava:1'], 'web-id');
+    expect(store.summaries.map((s) => s.externalId), ['strava:2'],
+        reason: 'the second copy is gone and the pull brings the server row');
+  });
+
+  test('signed out, the runs are kept and go up after sign-in', () async {
+    final service = await run(archive(2), null);
+    expect(service.progress.phase, StravaImportPhase.done);
+    expect(service.toUpload, 2);
+    final reopened = await openStore();
+    expect(reopened.queuedImportCount, 2);
+    expect(reopened.unsyncedRuns, isEmpty,
+        reason: 'queued imports must not be loaded at launch');
+    final server = _FakeServer();
+    await drainImportQueue(server, reopened);
+    expect(server.sent, hasLength(2));
+  });
+
+  test('killed while reading, the next launch carries on from there', () async {
+    final path = archive(50);
+    final service = serviceOf(store);
+    final killed = Completer<void>();
+    service.addListener(() {
+      if (service.progress.added >= 20 && !killed.isCompleted) {
+        killed.complete();
+      }
+    });
+    service.start(path);
+    await killed.future;
+    // The position as it was on disk at that moment.
+    final snapshot = await _waitForRow(state, 20);
+    await service.debugRunning;
+    final partial = await _storeWith(
+        '${dir.path}/runs2', (await store.loadQueuedImports(50)).reversed.take(20));
+    state.writeAsStringSync(jsonEncode(snapshot));
+
+    StravaImportService.debugUseStateFile(partial, state);
+    final next = StravaImportService.of(partial);
+    final server = _FakeServer();
+    await next.resume(api: server);
+    expect(next.progress.running, isTrue);
+    await next.debugRunning;
+    expect(next.progress.phase, StravaImportPhase.done);
+    expect(next.progress.added, 50);
+    expect(next.progress.alreadyHere, 0);
+    expect(server.sent.map((r) => r.id).toSet(), hasLength(50));
+  });
+
+  test('an archive that stops the app is not tried on every launch', () async {
+    final path = archive(2);
+    Map<String, Object?> at(int tries) => {
+          'v': 1, 'path': path, 'owner': null, 'phase': 'reading',
+          'tries': tries, 'rows': 2, 'next_row': 1, 'added': 1,
+          'already_here': 0, 'left_out': <String, int>{}, 'photos': 0,
+          'heart_rate_dropped': 0, 'first_run': null, 'last_run': null,
+          'failures': <Object>[], 'failures_truncated': 0,
+        };
+    state.writeAsStringSync(jsonEncode(at(2)));
+    final service = serviceOf(store);
+    await service.resume();
+    expect(service.progress.phase, StravaImportPhase.failed);
+    expect(store.summaries, isEmpty);
+  });
+
+  test('the result outlives the app until it is dismissed', () async {
+    await run(archive(2), _FakeServer());
+    final later = await openStore();
+    final service = serviceOf(later);
+    await service.resume();
+    expect(service.progress.phase, StravaImportPhase.done);
+    expect(service.progress.added, 2);
+    await service.dismiss();
+    expect(service.progress.phase, StravaImportPhase.idle);
+    expect(state.existsSync(), isFalse);
+  });
+
+  test('without health-data consent the runs come in without heart rate',
+      () async {
+    final server = _FakeServer(consent: false);
+    final service = await run(archive(2), server);
+    expect(service.progress.heartRateDropped, 2);
+    expect(server.sent.any(runHasHeartRate), isFalse);
+  });
+
+  test('a run edited while it uploads is still to be sent', () async {
+    final server = _FakeServer();
+    final id = stableRunIdFromExternalId('strava:1');
+    server.onPush = () async {
+      server.onPush = null;
+      final r = (await store.runById(id))!;
+      await store.update(Run(
+        id: r.id,
+        startedAt: r.startedAt,
+        duration: r.duration,
+        distanceMetres: r.distanceMetres,
+        source: r.source,
+        externalId: r.externalId,
+        metadata: {...?r.metadata, 'title': 'Mine'},
+      ));
+    };
+    await run(archive(1), server);
+    expect(store.isSynced(id), isFalse);
+    expect(store.unsyncedRuns.single.metadata!['title'], 'Mine');
+  });
+
+  test('a pulled server row replaces the copy under another id', () async {
+    await run(archive(2), _FakeServer());
+    await store.saveManyFromRemote([
+      Run(
+        id: '11111111-1111-4111-8111-111111111111',
+        startedAt: DateTime.utc(2020, 1, 1),
+        duration: const Duration(minutes: 30),
+        distanceMetres: 5000,
+        source: RunSource.strava,
+        externalId: 'strava:1',
+        metadata: const {'title': 'From web'},
+      ),
+    ]);
+    expect(store.summaries.map((s) => s.title), unorderedEquals(['From web', 'Run 2']));
+  });
+
+  test('a second start is ignored while one is running', () async {
+    final service = serviceOf(store);
+    service.start(archive(30));
+    service.start('${dir.path}/nothing.zip');
+    await service.debugRunning;
+    expect(service.progress.phase, StravaImportPhase.done);
+    expect(service.progress.added, 30);
+  });
+}
+
+Future<Map<String, Object?>> _waitForRow(File state, int row) async {
+  while (true) {
+    try {
+      final j = jsonDecode(state.readAsStringSync()) as Map<String, Object?>;
+      if (j['next_row'] == row) return j;
+      if ((j['next_row'] as int) > row) return {...j, 'next_row': row, 'added': row, 'phase': 'reading'};
+    } catch (_) {/* being replaced */}
+    await Future<void>.delayed(const Duration(milliseconds: 1));
+  }
+}
+
+Future<LocalRunStore> _storeWith(String path, Iterable<Run> runs) async {
+  final s = LocalRunStore();
+  await s.init(overrideDirectory: Directory(path));
+  await s.saveImportedRuns(runs.toList());
+  return s;
+}

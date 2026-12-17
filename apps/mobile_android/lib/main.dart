@@ -52,6 +52,7 @@ import 'club_invite_link.dart';
 import 'entity_link.dart';
 import 'shared_file_import.dart';
 import 'social_service.dart';
+import 'strava_import_service.dart';
 import 'sync_service.dart';
 import 'ble_heart_rate.dart';
 import 'ble_treadmill.dart';
@@ -439,6 +440,9 @@ void main() async {
     ),
   );
   syncService.start();
+  // An import the app was closed in carries on; a finished one nobody has
+  // closed is there to be read.
+  unawaited(StravaImportService.of(store).resume(api: api));
 
   final raceController = RaceController(social);
   // start() -> _refresh() reads Supabase.instance.client, which throws until

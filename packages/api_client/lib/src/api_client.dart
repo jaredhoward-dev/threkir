@@ -69,6 +69,15 @@ String instanceStartKey(DateTime at) => at.toUtc().toIso8601String();
 String? instanceStartKeyOrNull(DateTime? at) =>
     at == null ? null : instanceStartKey(at);
 
+/// What tells one of the caller's runs from another: its id, when and how far,
+/// and the id the service it came from gave it.
+typedef OwnedRunIdentity = ({
+  String id,
+  DateTime startedAt,
+  double distanceMetres,
+  String? externalId,
+});
+
 /// Typed client for the Supabase REST API.
 ///
 /// Must call [initialize] before using any methods.
@@ -1284,6 +1293,84 @@ class ApiClient {
     int uploadConcurrency = 8,
     int rowChunkSize = 100,
     void Function(int saved)? onProgress,
+  }) =>
+      _saveRuns(runs,
+          uploadConcurrency: uploadConcurrency,
+          rowChunkSize: rowChunkSize,
+          onProgress: onProgress);
+
+  /// Push runs a bulk import read, adding only. A run the server already
+  /// holds, matched on its external id, is left as it is there and reported
+  /// in [RunPushOutcome.alreadyStored]: [saveRunsBatch]'s upsert would write
+  /// the archive's values, and the phone's id, over a row whose title, notes
+  /// and heart rate another client wrote (decisions § 3019).
+  ///
+  /// The rows carry no visibility, so each is born private.
+  Future<RunPushOutcome> saveImportedRuns(List<Run> runs) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final externalIds = [
+      for (final r in runs)
+        if (r.externalId case final ext? when ext.isNotEmpty) ext,
+    ];
+    final storedAs = <String, String>{};
+    for (var i = 0; i < externalIds.length; i += 100) {
+      final rows = await _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colExternalId}')
+          .eq(RunRow.colUserId, userId)
+          .inFilter(
+              RunRow.colExternalId, externalIds.skip(i).take(100).toList());
+      for (final row in rows) {
+        storedAs[row[RunRow.colExternalId] as String] =
+            row[RunRow.colId] as String;
+      }
+    }
+    // One with our own id is a push whose answer was lost: it has landed.
+    final outcome = await _saveRuns(
+        [for (final r in runs) if (storedAs[r.externalId] == null) r],
+        insertOnly: true);
+    return RunPushOutcome(
+      retryable: outcome.retryable,
+      blocked: outcome.blocked,
+      refused: outcome.refused,
+      alreadyStored: {
+        for (final r in runs)
+          if (storedAs[r.externalId] case final id? when id != r.id) r.id: id,
+      },
+    );
+  }
+
+  /// The start, distance and identity of every run the caller owns, for an
+  /// import to tell what is already here. Walked like [fetchOwnedRunIds].
+  Future<List<OwnedRunIdentity>> fetchOwnedRunIdentities() async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final rows = await _walk(
+      _runRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colStartedAt}, '
+              '${RunRow.colDistanceM}, ${RunRow.colExternalId}')
+          .eq(RunRow.colUserId, userId),
+    );
+    return [
+      for (final r in rows)
+        (
+          id: r[RunRow.colId] as String,
+          startedAt: DateTime.parse(r[RunRow.colStartedAt] as String),
+          distanceMetres: (r[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
+          externalId: r[RunRow.colExternalId] as String?,
+        ),
+    ];
+  }
+
+  Future<RunPushOutcome> _saveRuns(
+    List<Run> runs, {
+    int uploadConcurrency = 8,
+    int rowChunkSize = 100,
+    void Function(int saved)? onProgress,
+    bool insertOnly = false,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
@@ -1396,7 +1483,8 @@ class ApiClient {
           .toList();
       if (withExtId.isNotEmpty) {
         await _upsertRunRows(withExtId, probe,
-            onConflict: '${RunRow.colUserId},${RunRow.colExternalId}');
+            onConflict: '${RunRow.colUserId},${RunRow.colExternalId}',
+            insertOnly: insertOnly);
       }
       if (withoutExtId.isNotEmpty) {
         await _upsertRunRows(withoutExtId, probe);
@@ -1436,12 +1524,13 @@ class ApiClient {
     List<Map<String, dynamic>> rows,
     _RefusalProbe probe, {
     String? onConflict,
+    bool insertOnly = false,
   }) async {
     try {
       if (rows.length == 1) {
-        await _upsertRunRow(rows.single, onConflict);
+        await _upsertRunRow(rows.single, onConflict, insertOnly: insertOnly);
       } else {
-        await _sendRunUpsert(rows, onConflict);
+        await _sendRunUpsert(rows, onConflict, insertOnly: insertOnly);
       }
     } on PostgrestException catch (e) {
       if (!_isRunRowRefusal(e)) rethrow;
@@ -1458,7 +1547,8 @@ class ApiClient {
           continue;
         }
         probe.left--;
-        await _upsertRunRows(half, probe, onConflict: onConflict);
+        await _upsertRunRows(half, probe,
+            onConflict: onConflict, insertOnly: insertOnly);
       }
     }
   }
@@ -1474,10 +1564,11 @@ class ApiClient {
   /// link drops it, and any other failure propagates unchanged.
   Future<void> _upsertRunRow(
     Map<String, dynamic> row,
-    String? onConflict,
-  ) async {
+    String? onConflict, {
+    bool insertOnly = false,
+  }) async {
     try {
-      await _sendRunUpsert([row], onConflict);
+      await _sendRunUpsert([row], onConflict, insertOnly: insertOnly);
     } on PostgrestException catch (e) {
       final link = _isDeadRunEventStamp(e) && row.containsKey(RunRow.colEventId)
           ? RunRow.colEventId
@@ -1488,7 +1579,8 @@ class ApiClient {
       debugPrint('run ${row[RunRow.colId]}: the server has no such $link, '
           'saving the run without the link');
       await _upsertRunRow(
-          Map<String, dynamic>.from(row)..remove(link), onConflict);
+          Map<String, dynamic>.from(row)..remove(link), onConflict,
+          insertOnly: insertOnly);
       if (link == RunRow.colRouteId) {
         _notifyRunRouteLinkDropped(
             row[RunRow.colId] as String, row[link] as String);
@@ -1498,13 +1590,15 @@ class ApiClient {
 
   Future<void> _sendRunUpsert(
     List<Map<String, dynamic>> rows,
-    String? onConflict,
-  ) async {
+    String? onConflict, {
+    bool insertOnly = false,
+  }) async {
     final Object body = rows.length == 1 ? rows.single : rows;
     if (onConflict == null) {
       await _client.from(RunRow.table).upsert(body);
     } else {
-      await _client.from(RunRow.table).upsert(body, onConflict: onConflict);
+      await _client.from(RunRow.table).upsert(body,
+          onConflict: onConflict, ignoreDuplicates: insertOnly);
     }
   }
 

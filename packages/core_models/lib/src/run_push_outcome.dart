@@ -38,10 +38,15 @@ class RunPushOutcome {
   /// it does (`LocalRunStore.noteRefused`).
   final Map<String, String> refused;
 
+  /// Runs not sent because the server already holds the same activity under
+  /// another id, mapped to that id. Only an import push reports these.
+  final Map<String, String> alreadyStored;
+
   const RunPushOutcome({
     this.retryable = const <String>{},
     this.blocked = const <String, RunPushBlockReason>{},
     this.refused = const <String, String>{},
+    this.alreadyStored = const <String, String>{},
   });
 
   /// Every run that did NOT land, whichever way it failed. The set a caller

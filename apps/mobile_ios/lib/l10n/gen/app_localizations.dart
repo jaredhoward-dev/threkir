@@ -509,12 +509,6 @@ abstract class AppLocalizations {
   /// **'This file isn\'t in the expected format.'**
   String get importFileUnreadable;
 
-  /// Error detail inside an import-failed status when the chosen file is over the importer's size limit
-  ///
-  /// In en, this message translates to:
-  /// **'This file is {sizeMb} MB, over the {limitMb} MB limit. Split it into smaller exports and import each one.'**
-  String importRefusedTooLarge(int sizeMb, int limitMb);
-
   /// Error detail inside an import-failed status when the chosen ZIP has no activities.csv, so it is not a Strava account export
   ///
   /// In en, this message translates to:
@@ -569,6 +563,126 @@ abstract class AppLocalizations {
   /// **'Reading export…'**
   String get importStatusReadingExport;
 
+  /// Progress while a Strava archive is read: activities gone through, and runs added so far
+  ///
+  /// In en, this message translates to:
+  /// **'Read {done} of {total, plural, one{{total} activity} other{{total} activities}}. {added} added so far.'**
+  String importStravaReading(int done, int total, int added);
+
+  /// Progress while the imported runs are uploaded: how many are up, out of how many added
+  ///
+  /// In en, this message translates to:
+  /// **'Uploaded {done} of {total, plural, one{{total} run} other{{total} runs}}.'**
+  String importStravaUploading(int done, int total);
+
+  /// Shown under a running Strava import
+  ///
+  /// In en, this message translates to:
+  /// **'You can leave this screen and use the app. If the app closes, the import carries on the next time you open it.'**
+  String get importStravaCanLeave;
+
+  /// A Strava import that ended before the end of the file. What it added is listed below it
+  ///
+  /// In en, this message translates to:
+  /// **'The import stopped before the end. What it added is kept. Choose the file again to get the rest.'**
+  String get importStravaStopped;
+
+  /// First line of a finished Strava import
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run added} other{{count} runs added}}'**
+  String importResultAdded(int count);
+
+  /// The earliest and latest day among the runs an import added
+  ///
+  /// In en, this message translates to:
+  /// **'From {first} to {last}'**
+  String importResultDates(Object first, Object last);
+
+  /// Activities an import skipped because the runner already has them
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 was already here} other{{count} were already here}}'**
+  String importResultAlreadyHere(int count);
+
+  /// Activities an import left out because the app keeps only runs, walks and hikes. {kinds} is a list such as "12 rides, 3 swims"
+  ///
+  /// In en, this message translates to:
+  /// **'Left out: {kinds}. Only runs, walks and hikes are imported.'**
+  String importResultLeftOut(Object kinds);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 ride} other{{count} rides}}'**
+  String importLeftOutRide(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 swim} other{{count} swims}}'**
+  String importLeftOutSwim(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 gym session} other{{count} gym sessions}}'**
+  String importLeftOutGym(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 yoga or Pilates session} other{{count} yoga or Pilates sessions}}'**
+  String importLeftOutYoga(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 snow or ice activity} other{{count} snow or ice activities}}'**
+  String importLeftOutSnow(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 water sport} other{{count} water sports}}'**
+  String importLeftOutWater(int count);
+
+  /// One kind in the list of activities an import left out
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 other activity} other{{count} other activities}}'**
+  String importLeftOutOther(int count);
+
+  /// Photos in the Strava archive that were not imported
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 photo was not imported} other{{count} photos were not imported}}'**
+  String importResultPhotos(int count);
+
+  /// Runs an import saved on the phone that are not on the server yet
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{1 run is on this phone and still has to upload. It goes up by itself when you are signed in and online.} other{{count} runs are on this phone and still have to upload. They go up by themselves when you are signed in and online.}}'**
+  String importResultToUpload(int count);
+
+  /// Says who can see the runs an import added
+  ///
+  /// In en, this message translates to:
+  /// **'Only you can see imported runs. You can share any of them from its page.'**
+  String get importResultPrivate;
+
+  /// Button from a finished import to the run list
+  ///
+  /// In en, this message translates to:
+  /// **'See your runs'**
+  String get importResultSeeRuns;
+
+  /// Button that puts a finished import's result away
+  ///
+  /// In en, this message translates to:
+  /// **'Close'**
+  String get importResultClose;
+
   /// Status when the Strava ZIP import fails
   ///
   /// In en, this message translates to:
@@ -602,7 +716,7 @@ abstract class AppLocalizations {
   /// Step-by-step instructions for requesting a Strava data export
   ///
   /// In en, this message translates to:
-  /// **'1. Open Strava → Settings → My Account\n2. Scroll to \"Download or Delete Your Account\"\n3. Tap \"Get Started\" → \"Request your archive\"\n4. You\'ll get an email with a download link in a few hours\n5. Download the .zip and tap Import below'**
+  /// **'1. Sign in at strava.com in a browser and open Settings → My Account\n2. Under \"Download or Delete Your Account\", choose \"Get Started\"\n3. Choose \"Request Your Archive\"\n4. Strava emails you a link, usually within a few hours\n5. Download the .zip to this phone and tap the button below. Any size works, and it can stay zipped'**
   String get importStravaHowToSteps;
 
   /// Button to pick and import a Strava export ZIP
