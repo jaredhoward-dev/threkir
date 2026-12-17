@@ -1,4 +1,4 @@
-import 'package:core_models/core_models.dart' show RouteLine, Waypoint;
+import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/route_geometry.dart';
@@ -17,8 +17,6 @@ void main() {
   const metresPerDegLngAtEquator = 111320.0;
 
   Waypoint wp(double lat, double lng) => Waypoint(lat: lat, lng: lng);
-  double? alongOf(({double lat, double lng}) point, List<Waypoint> wps) =>
-      RouteLine.of(wps)?.nearest(point).alongM;
 
   group('interpolateAlongRoute — guard rails', () {
     test('null on empty waypoints', () {
