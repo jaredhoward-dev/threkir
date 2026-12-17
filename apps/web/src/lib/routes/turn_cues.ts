@@ -30,9 +30,9 @@
  * its distance on the line as given. A clean line is read as it is.
  */
 
-import { haversineMetres } from '../runs/run_stats';
 import { lonDeltaDeg, wrapLonDeg } from './geo';
 import { simplifyTrack } from './route_simplify';
+import { haversineM } from './routing_quality';
 
 export interface TurnCueWaypoint {
 	lat: number;
@@ -126,7 +126,7 @@ export function generateTurnCues(
 	const given: LinePoint[] = [{ wp: waypoints[0], cumM: 0, positionM: 0 }];
 	let cum = 0;
 	for (let i = 1; i < waypoints.length; i++) {
-		cum += metres(waypoints[i - 1], waypoints[i]);
+		cum += haversineM(waypoints[i - 1], waypoints[i]);
 		if (cum - given[given.length - 1].cumM < MIN_LEG_M) continue;
 		given.push({ wp: waypoints[i], cumM: cum, positionM: cum });
 	}
@@ -195,10 +195,6 @@ export function generateTurnCues(
 	return cues;
 }
 
-function metres(a: TurnCueWaypoint, b: TurnCueWaypoint): number {
-	return haversineMetres(a.lat, a.lng, b.lat, b.lng);
-}
-
 /// Whether the line is a recording. A point's distance from the straight way
 /// between its neighbours changes smoothly along a real bend and jumps about
 /// along a recorded one; only points close together can say which.
@@ -250,7 +246,7 @@ function withoutWobble(pts: LinePoint[]): LinePoint[] {
 	let next = 0;
 	for (const wp of simplifyTrack(smooth, SIMPLIFY_M)) {
 		while (smooth[next] !== wp) next++;
-		if (out.length > 0) cum += metres(out[out.length - 1].wp, wp);
+		if (out.length > 0) cum += haversineM(out[out.length - 1].wp, wp);
 		out.push({ wp, cumM: cum, positionM: pts[next].positionM });
 		next++;
 	}

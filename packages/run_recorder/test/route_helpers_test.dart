@@ -1,3 +1,7 @@
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
@@ -165,22 +169,39 @@ void main() {
       expect(r.debugRouteRemaining(at(0, 0.001)), closeTo(111.195, 0.5));
     });
 
-    test('at the route end, remaining is approximately zero', () {
+    test('a first fix at the far end has the whole route to go, the other way',
+        () {
       final r = RunRecorder()
         ..debugPrepareWithoutStream(route: route([
           [0, 0],
           [0, 0.001],
         ]));
-      expect(r.debugRouteRemaining(at(0, 0.001)), closeTo(0, 0.5));
+      expect(r.debugRouteRemaining(at(0, 0.001)), closeTo(111.195, 0.5));
     });
 
-    test('past the route end clamps to zero (t=1 on the last segment)', () {
+    test('run to its end, remaining is zero and stays zero beyond it', () {
+      final r = RunRecorder()
+        ..debugPrepareWithoutStream(route: route([
+          [0, 0],
+          [0, 0.002],
+        ]));
+      for (var i = 0; i <= 20; i++) {
+        r.debugRouteProgress(at(0, i * 0.0001));
+      }
+      expect(r.debugRouteRemaining(at(0, 0.002)), closeTo(0, 0.5));
+      final beyond = r.debugRouteProgress(at(0, 0.005))!;
+      expect(beyond.remainingM, 0);
+      expect(beyond.state, RouteState.complete);
+    });
+
+    test('a first fix beyond the end has not joined the route', () {
       final r = RunRecorder()
         ..debugPrepareWithoutStream(route: route([
           [0, 0],
           [0, 0.001],
         ]));
-      expect(r.debugRouteRemaining(at(0, 0.005)), closeTo(0, 0.5));
+      expect(r.debugRouteRemaining(at(0, 0.005)), isNull);
+      expect(r.debugOffRouteDistance(at(0, 0.005)), closeTo(445, 2));
     });
 
     test('perpendicular offset projects onto the nearest segment', () {
@@ -599,13 +620,161 @@ void main() {
     });
 
     test('a first fix beside the middle of the route is matched there', () {
-      // No earlier match to hold on to, so the window at the start must not
-      // win over the nearest point on the line.
+      final r = RunRecorder()
+        ..debugPrepareWithoutStream(route: route([en(0, 0), en(2000, 0)]));
+      final p = r.debugRouteProgress(at(20 / mPerDeg, 900 / mPerDeg))!;
+      expect(p.alongM, closeTo(900, 2));
+      expect(p.offRouteM, closeTo(20, 1));
+    });
+
+    test('a first fix 100 m from the route says only how far the route is',
+        () {
       final r = RunRecorder()
         ..debugPrepareWithoutStream(route: route([en(0, 0), en(2000, 0)]));
       final p = r.debugRouteProgress(at(100 / mPerDeg, 900 / mPerDeg))!;
-      expect(p.along, closeTo(900, 2));
-      expect(p.offRoute, closeTo(100, 1));
+      expect(p.state, RouteState.approaching);
+      expect(p.alongM, isNull);
+      expect(p.remainingM, isNull);
+      expect(p.offRouteM, closeTo(100, 1));
+    });
+  });
+
+  group('the recorder follows a route with the shared model', () {
+    // `fixtures/route_follow_cases.json` is what the web model answers; the
+    // phone model, both watches and this recorder replay it.
+    const mPerDeg = 6371000 * pi / 180;
+    Waypoint point(Object? xy) {
+      final [east, north] = xy! as List;
+      return Waypoint(
+        lat: 10 + (north as num) / mPerDeg,
+        lng: 20 + (east as num) / (mPerDeg * cos(10 * pi / 180)),
+      );
+    }
+
+    final cases = (jsonDecode(File('../../fixtures/route_follow_cases.json')
+            .readAsStringSync()) as Map)['cases'] as List;
+
+    for (final c in cases.where((c) => (c['credit'] as List).isEmpty)) {
+      test('${c['key']}: ${c['about']}', () {
+        final r = RunRecorder()
+          ..debugPrepareWithoutStream(
+            route: Route(
+              id: 'test',
+              name: 'fixture',
+              waypoints: (c['line'] as List).map(point).toList(),
+              distanceMetres: 0,
+            ),
+          );
+        addTearDown(r.dispose);
+        final fixes = c['fixes'] as List;
+        final answers = c['answers'] as List;
+        final more = c['more'] as List;
+        for (var i = 0; i < fixes.length; i++) {
+          final p = r.debugRouteProgress(point(fixes[i]))!;
+          final [joined, along, remaining, off, _, lap, complete, held] =
+              answers[i] as List;
+          final where = '${c['key']} fix $i';
+          expect(p.joined, joined == 1, reason: where);
+          expect(p.alongM, along == null ? isNull : closeTo(along as num, 0.2),
+              reason: where);
+          expect(p.remainingM,
+              remaining == null ? isNull : closeTo(remaining as num, 0.2),
+              reason: where);
+          expect(p.offRouteM, closeTo(off as num, 0.2), reason: where);
+          expect(p.lap, lap, reason: where);
+          expect(p.complete, complete == 1, reason: where);
+          expect(p.held, held == 1, reason: where);
+          expect(p.state.name[0], (more[i] as List)[0], reason: where);
+        }
+      });
+    }
+
+    const metrePerDegLng = 111320.0;
+    Position fix(double metresEast, int seconds, {double accuracy = 5}) =>
+        Position(
+          longitude: metresEast / metrePerDegLng,
+          latitude: 0,
+          timestamp:
+              DateTime(2026, 4, 10, 10).add(Duration(seconds: seconds)),
+          accuracy: accuracy,
+          altitude: 100,
+          altitudeAccuracy: 2,
+          heading: 90,
+          headingAccuracy: 5,
+          speed: 2.5,
+          speedAccuracy: 1,
+        );
+
+    Future<List<RunSnapshot>> snapshotsFor(List<Position> fixes) async {
+      final r = RunRecorder()
+        ..debugPrepareWithoutStream(
+            route: route([
+          for (var m = 0; m <= 3000; m += 100) [0.0, m / metrePerDegLng],
+        ]));
+      final seen = <RunSnapshot>[];
+      final sub = r.snapshots.listen(seen.add);
+      addTearDown(() async {
+        await sub.cancel();
+        r.dispose();
+      });
+      r.begin();
+      for (final f in fixes) {
+        r.debugInjectPosition(f);
+      }
+      await Future<void>.delayed(Duration.zero);
+      return seen;
+    }
+
+    test(
+        'under canopy "to go" comes down by the distance counted and is marked '
+        'estimated, then is matched again', () async {
+      final snaps = await snapshotsFor([
+        for (var i = 0; i <= 40; i++) fix(i * 10.0, i * 4),
+        for (var i = 41; i <= 60; i++) fix(i * 10.0, i * 4, accuracy: 30),
+        for (var i = 61; i <= 65; i++) fix(i * 10.0, i * 4),
+      ]);
+      final open = snaps[40].routeProgress!;
+      expect(open.basis, ProgressBasis.matched);
+      expect(open.remainingM, closeTo(2600, 5));
+      final trees = snaps[60];
+      final credited = trees.distanceMetres - snaps[40].distanceMetres;
+      expect(credited, greaterThan(100),
+          reason: 'the estimator keeps 30 m fixes');
+      expect(trees.routeProgress!.basis, ProgressBasis.estimated);
+      expect(trees.routeProgress!.state, RouteState.following);
+      expect(trees.routeRemainingMetres,
+          closeTo(open.remainingM! - credited, 0.01));
+      expect(trees.routeAlongMetres, closeTo(open.alongM! + credited, 0.01));
+      final clear = snaps.last.routeProgress!;
+      expect(clear.basis, ProgressBasis.matched);
+      expect(clear.remainingM, closeTo(2350, 5));
+    });
+
+    test('the fixes of the countdown do not join the route for the run',
+        () async {
+      final r = RunRecorder()
+        ..debugPrepareWithoutStream(
+            route: route([
+          for (var m = 0; m <= 3000; m += 100) [0.0, m / metrePerDegLng],
+        ]));
+      final seen = <RunSnapshot>[];
+      final sub = r.snapshots.listen(seen.add);
+      addTearDown(() async {
+        await sub.cancel();
+        r.dispose();
+      });
+      for (var i = 0; i <= 10; i++) {
+        r.debugInjectPosition(fix(1500 + i * 10.0, i * 4));
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(seen.last.routeProgress!.direction, RouteDirection.forward);
+      r.begin();
+      r.debugInjectPosition(fix(1600, 60));
+      await Future<void>.delayed(Duration.zero);
+      final first = seen.last.routeProgress!;
+      expect(first.direction, RouteDirection.unknown);
+      expect(first.alongM, closeTo(1600, 2));
+      expect(first.lapsDone, 0);
     });
   });
 }

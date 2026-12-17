@@ -123,7 +123,6 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   // cutoff legs + waypoints are resolved once on hydrate when the run links to
   // a public route carrying cutoff markers; the card stays hidden otherwise.
   List<RoadbookLeg> _cutoffLegs = const [];
-  List<Waypoint> _routeWaypoints = const [];
   RouteLine? _routeLine;
 
   // The runner's latest position + a sliding buffer of the most recent
@@ -335,7 +334,6 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
       ).legs;
       if (!legs.any((l) => l.cutoff != null)) return;
       _cutoffLegs = legs;
-      _routeWaypoints = waypoints;
       _routeLine = RouteLine.of(waypoints);
     } catch (e) {
       // Fail closed: keep the card hidden on any route/marker fetch error.
