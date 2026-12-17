@@ -7,6 +7,7 @@ import 'package:ui_kit/ui_kit.dart' show DetailHero, ListCard, PageBarTitle;
 import 'package:run_recorder/run_recorder.dart' show RunRecorder;
 
 import '../../lib/dashboard_layout.dart';
+import '../../lib/l10n/gen/app_localizations.dart';
 import '../../lib/local_routine_store.dart';
 import '../../lib/main.dart';
 import '../../lib/screens/club_detail_screen.dart';
@@ -22,6 +23,8 @@ import '../../lib/screens/session_detail_screen.dart';
 import '../../lib/screens/today_screen.dart';
 import '../../lib/widgets/current_week_strip.dart';
 import '../../lib/widgets/live_run_map.dart';
+import '../../lib/widgets/old_match_note.dart';
+import '../../lib/widgets/pending_sync_banner.dart';
 import '../../lib/widgets/race_predictor_card.dart' show raceLadderSlug;
 import 'demo_data.dart';
 
@@ -186,6 +189,11 @@ abstract final class StoreSelectors {
           api: api, listing: found.park, course: found.course);
   static Finder get parkBoardControls =>
       find.byKey(const Key('park-board-controls'));
+  static Finder parkBoardYearChip(AppLocalizations l10n, int season) =>
+      find.descendant(
+          of: parkBoardControls,
+          matching: find.text(l10n.parksSeasonThisYear(season)));
+
   /// One row per runner on the board (a private widget, so by type name).
   static Finder get parkBoardRows => find.byWidgetPredicate(
       (w) => w.runtimeType.toString() == '_ParkBoardRow');
@@ -259,5 +267,17 @@ abstract final class StoreSelectors {
     'coach-limit-banner': find.byKey(const Key('coach-limit-banner')),
     'coach-typing': find.byWidgetPredicate(
         (w) => w.runtimeType.toString() == '_Dot'),
+  };
+
+  /// The note above a board that still holds efforts timed by the older rule.
+  static Map<String, Finder> get parkBoardForbidden => {
+    'old-match-note': find.descendant(
+        of: find.byType(OldMatchNote), matching: find.byType(Text)),
+  };
+
+  /// The banner over a routine that has not reached the server.
+  static Map<String, Finder> get gymRoutineForbidden => {
+    'pending-sync-banner': find.descendant(
+        of: find.byType(PendingSyncBanner), matching: find.byType(Text)),
   };
 }
