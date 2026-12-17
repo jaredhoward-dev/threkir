@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:io' show Platform;
 
 import 'package:core_models/core_models.dart' show DistanceUnit;
@@ -12,6 +13,7 @@ import 'l10n/gen/app_localizations.dart';
 import 'l10n/locale_support.dart';
 import 'l10n/number_format.dart';
 import 'route_voice.dart' show WayBackSide;
+import 'speech_focus.dart';
 import 'speech_queue.dart';
 import 'race_phases.dart' show RacePhaseIntent;
 import 'turn_cues.dart' show TurnDirection;
@@ -369,10 +371,9 @@ String offRouteUtterance(double offRouteM, WayBackSide side, DistanceUnit unit,
 
 /// How a platform is set up so a cue lowers the runner's music. Android
 /// marks the voice as navigation guidance, which only says what kind of sound
-/// it is: the music is lowered by the audio focus each utterance asks for
-/// (`speak(text, focus: true)`, see [AudioCues._speakNow]). iOS uses the
-/// playback category with duckOthers, which lowers it for as long as an
-/// utterance plays. Every other platform has neither.
+/// it is: the music is lowered by audio focus ([SpeechFocus]). iOS uses the
+/// playback category with duckOthers, which lowers it for as long as the
+/// session is open. Every other platform has neither.
 enum TtsDuckingStrategy { androidNavigation, iosDuck, none }
 
 TtsDuckingStrategy ttsDuckingStrategyFor({
@@ -400,20 +401,28 @@ int? ttsQueueModeFor({required bool isAndroid}) =>
     isAndroid ? kTtsQueueAdd : null;
 
 class AudioCues {
-  final FlutterTts _tts = FlutterTts();
+  AudioCues({
+    @visibleForTesting FlutterTts? tts,
+    @visibleForTesting SpeechFocus Function(FlutterTts tts)? focus,
+  }) : _tts = tts ?? FlutterTts() {
+    _focus = (focus ?? SpeechFocus.new)(_tts);
+  }
+
+  final FlutterTts _tts;
+  late final SpeechFocus _focus;
   bool _initialized = false;
   String? _appliedLanguageTag;
 
-  late final SpeechQueue _queue = SpeechQueue(speak: _speakNow);
+  late final SpeechQueue _queue =
+      SpeechQueue(speak: _speakNow, onIdle: () => unawaited(_focus.release()));
 
-  /// One utterance to the engine, asking for audio focus so music is lowered
-  /// under it. The plugin gives focus back when the utterance ends (Android)
-  /// or closes the audio session (iOS); [SpeechQueue] sends the next cue at
-  /// once, so music stays down until the last cue waiting has been spoken,
-  /// bar the moment between two.
+  /// One utterance to the engine, with other audio lowered from the first cue
+  /// waiting to the last ([SpeechFocus]). Where the app could not take the
+  /// focus itself, the plugin asks for it for this utterance alone.
   Future<void> _speakNow(String text) async {
     await _applyLanguage();
-    await _tts.speak(text, focus: true);
+    final held = await _focus.hold(SpeechQueue.budgetFor(text));
+    await _tts.speak(text, focus: !held);
   }
 
   Future<void> _say(String text) async => _queue.add(() => text);
@@ -431,6 +440,7 @@ class AudioCues {
       _tts.setCompletionHandler(_queue.done);
       _tts.setCancelHandler(_queue.done);
       _tts.setErrorHandler((_) => _queue.done());
+      await _focus.prepare();
       await _applyLanguage();
       await _tts.setSpeechRate(0.5);
       await _tts.setVolume(1.0);

@@ -5,20 +5,22 @@ import 'package:flutter/foundation.dart';
 /// Handing every cue straight to the speech engine left three faults (issue
 /// #1636 § 9): a turn waited behind a split and was heard after the corner,
 /// with the distance worked out when it was queued; nothing could be dropped
-/// once it no longer applied; and the engine gives audio focus back at the end
-/// of each utterance, so with two cues in its own queue the runner's music
-/// came back up under the second. Here a cue is held as the function that
+/// once it no longer applied; and nothing knew when the last of them had been
+/// said, so the runner's music came back up between two. Here a cue is held as the function that
 /// words it: it is worded when its turn comes, a cue marked [first] goes ahead
 /// of the rest, and one that answers null, or has waited past [keepFor], is
-/// never spoken. The engine is handed one utterance at a time, each asking for
-/// focus, and the next goes the moment the engine reports the last one done.
+/// never spoken. The engine is handed one utterance at a time, the next the
+/// moment it reports the last one done, and [onIdle] says when none is left.
 class SpeechQueue {
-  SpeechQueue({required this.speak, DateTime Function()? now})
+  SpeechQueue({required this.speak, this.onIdle, DateTime Function()? now})
       : _now = now ?? DateTime.now;
 
   /// Starts [text] and returns once the engine has accepted it, not when it
   /// has finished: [done] reports that.
   final Future<void> Function(String text) speak;
+
+  /// Nothing is being spoken and nothing is waiting.
+  final void Function()? onIdle;
   final DateTime Function() _now;
 
   final List<_Waiting> _waiting = [];
@@ -57,6 +59,7 @@ class SpeechQueue {
   void clear() {
     _waiting.clear();
     _busyUntil = null;
+    onIdle?.call();
   }
 
   /// How long an utterance is given before the engine is taken to be free
@@ -88,6 +91,7 @@ class SpeechQueue {
       });
       return;
     }
+    onIdle?.call();
   }
 }
 
