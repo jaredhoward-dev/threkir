@@ -169,6 +169,13 @@ export const TIGHT_TURNS: Xy[] = [
 	[0, 0], [900, 0], [900, 17], [886, 17], [886, 1000], [1886, 1000], [886, 1000], [0, 1000], [0, 0],
 ];
 
+/** Left, then right 60 m on. */
+export const STAGGER: Xy[] = [[0, 0], [500, 0], [500, 60], [900, 60]];
+/** `STAGGER` run with fixes up to 38 m out from 40 m before the first corner to the second. */
+export const STAGGER_DRIFT: Xy[] = [
+	[0, 0], [400, 0], [440, -27], [527, -27], [527, 33], [560, 60], [900, 60],
+];
+
 interface Spec {
 	key: string;
 	about: string;
@@ -440,6 +447,18 @@ function specs(): Spec[] {
 			checks: [
 				{ ranM: 100, joined: true, direction: 'forward', held: false },
 				{ ranM: 1200, complete: true },
+			],
+		},
+		{
+			key: 'drift_at_corners',
+			about: 'takes both corners of a stagger with fixes 27 to 38 m off the line, never off the route',
+			line: STAGGER,
+			run: walk(STAGGER_DRIFT, { stepM: 5 }),
+			checks: [
+				{ ranM: 470, joined: true, state: 'following', held: false, offRouteM: 27, tolM: 1 },
+				{ ranM: 530, state: 'following', held: false },
+				{ ranM: 590, state: 'following', held: false },
+				{ ranM: 900, state: 'following', direction: 'forward' },
 			],
 		},
 		{

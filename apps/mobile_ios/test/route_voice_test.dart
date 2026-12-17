@@ -81,6 +81,20 @@ void main() {
       ]);
     });
 
+    test('a corner taken with fixes 27 to 38 m out is called like any other, '
+        'and never as a turn being come back to', () {
+      expect(
+        [for (final s in replayVoice('drift_at_corners')) s.$2],
+        [
+          'In 320 metres, turn left',
+          'In 120 metres, turn left',
+          'Turn left',
+          'In 60 metres, turn right',
+          'Route complete',
+        ],
+      );
+    });
+
     test('a second lap: every turn is spoken again, and each lap ends once', () {
       expect(replayVoice('two_laps'), [
         (93, 'In 320 metres, turn left'),

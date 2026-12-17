@@ -1,3 +1,4 @@
+import 'dart:async' show Timer, unawaited;
 import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart';
@@ -25,6 +26,7 @@ class SpeechFocus {
   final FlutterTts _tts;
   final bool _isAndroid;
   final bool _isIOS;
+  Timer? _limit;
 
   /// Stop the iOS plugin closing the session at the end of each utterance.
   /// Before the first cue.
@@ -38,11 +40,15 @@ class SpeechFocus {
   }
 
   /// Lower other audio, or keep it lowered, for an utterance that takes at
-  /// most [longest]. The native side gives the focus back by itself after
-  /// that, so a completion the engine never reports cannot leave the music low
-  /// for the rest of the run. False when it was not granted here and the
+  /// most [longest]. It comes back up by itself after that (natively on
+  /// Android, on a timer here on iOS), so a completion the engine never reports
+  /// cannot leave the music low for the rest of the run. False when it was not granted here and the
   /// plugin should ask for it.
   Future<bool> hold(Duration longest) async {
+    if (_isIOS) {
+      _limit?.cancel();
+      _limit = Timer(longest, () => unawaited(release()));
+    }
     if (!_isAndroid) return false;
     try {
       return await _channel.invokeMethod<bool>('hold', longest.inMilliseconds) ??
@@ -55,6 +61,8 @@ class SpeechFocus {
 
   /// Nothing more to say: other audio comes back up.
   Future<void> release() async {
+    _limit?.cancel();
+    _limit = null;
     try {
       if (_isAndroid) await _channel.invokeMethod<void>('release');
       if (_isIOS) await _tts.setSharedInstance(false);

@@ -53,13 +53,16 @@ const double kAtTurnM = 25;
 /// lands on the corner reads the same in every copy.
 const double _passedM = 0.5;
 
-/// Off the line by this much beside a turn: the runner did not take it.
-const double _missedOffM = 25;
+/// Off the route with a turn this near: the runner did not take it. Off is the
+/// route model's word, never a distance of this file's own: a fix 25 to 40 m
+/// out is poor GPS beside a corner that is being taken.
 const double _missedBesideM = 40;
 
 /// This far back towards a missed turn is a runner returning to it.
 const double _returningM = 15;
-const double _backOnLineM = 15;
+
+/// On the route and this far along it from the turn: it is no longer missed.
+const double _clearOfTurnM = 15;
 
 /// Too close to a missed turn for the way to it to be a heading.
 const double _headingMinM = 15;
@@ -171,7 +174,7 @@ class TurnGuide {
   ) {
     var missed = _missed;
     if (missed == null) {
-      if (progress.offRouteM <= _missedOffM) return;
+      if (progress.state != RouteState.offRoute) return;
       var index = -1;
       var beside = _missedBesideM;
       for (var i = 0; i < _cues.length; i++) {
@@ -185,9 +188,9 @@ class TurnGuide {
       missed = _missed = _Missed(index);
     } else {
       final past = (alongM - _cues[missed.index].positionM) * sense;
-      final backOnLine =
-          progress.offRouteM <= _backOnLineM && past.abs() > _backOnLineM;
-      if (backOnLine || past.abs() > 2 * _missedBesideM) {
+      final onRoute =
+          progress.state != RouteState.offRoute && past.abs() > _clearOfTurnM;
+      if (onRoute || past.abs() > 2 * _missedBesideM) {
         _missed = null;
         return;
       }

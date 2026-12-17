@@ -4,6 +4,7 @@ import 'package:flutter_tts/flutter_tts.dart';
 
 import '../lib/audio_cues.dart';
 import '../lib/speech_focus.dart';
+import '../lib/speech_queue.dart';
 
 class _Engine extends FlutterTts {
   _Engine(this.calls);
@@ -120,6 +121,38 @@ void main() {
     ]);
     await spoken();
     expect(calls.last, 'setSharedInstance false');
+  });
+
+  testWidgets('iOS: a completion the engine never reports still lets the music '
+      'back up', (tester) async {
+    final cues = AudioCues(
+        tts: _Engine(calls),
+        focus: (t) => SpeechFocus(t, isAndroid: false, isIOS: true));
+    await cues.announceGuidedCue('one');
+    await tester.pump();
+    expect(calls.last, 'speak one, focus true');
+    await tester.pump(SpeechQueue.budgetFor('one'));
+    await tester.pump();
+    expect(calls.last, 'setSharedInstance false');
+  });
+
+  testWidgets('iOS: a reported completion leaves no release behind to cut a '
+      'later cue short', (tester) async {
+    final cues = AudioCues(
+        tts: _Engine(calls),
+        focus: (t) => SpeechFocus(t, isAndroid: false, isIOS: true));
+    await cues.announceGuidedCue('one');
+    await tester.pump(const Duration(seconds: 2));
+    await messenger().handlePlatformMessage('flutter_tts',
+        tts.codec.encodeMethodCall(const MethodCall('speak.onComplete')), (_) {});
+    await tester.pump();
+    await cues.announceGuidedCue('two');
+    await tester.pump();
+    final before = calls.length;
+    await tester.pump(const Duration(seconds: 3));
+    expect(calls, hasLength(before), reason: 'the first cue\'s limit is gone');
+    await cues.stop();
+    await tester.pump();
   });
 
   test('stopping the voice mid-run gives the focus back', () async {

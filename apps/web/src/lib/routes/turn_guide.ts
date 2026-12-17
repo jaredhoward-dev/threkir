@@ -41,12 +41,16 @@ export const TURN_PAIR_M = 30;
 export const AT_TURN_M = 25;
 /** A turn is behind the runner once they are this far beyond it, so a fix that lands on the corner reads the same in every copy. */
 const PASSED_M = 0.5;
-/** Off the line by this much beside a turn: the runner did not take it. */
-const MISSED_OFF_M = 25;
+/**
+ * Off the route with a turn this near: the runner did not take it. Off is the
+ * route model's word, never a distance of this file's own: a fix 25 to 40 m out
+ * is poor GPS beside a corner that is being taken.
+ */
 const MISSED_BESIDE_M = 40;
 /** This far back towards a missed turn is a runner returning to it. */
 const RETURNING_M = 15;
-const BACK_ON_LINE_M = 15;
+/** On the route and this far along it from the turn: it is no longer missed. */
+const CLEAR_OF_TURN_M = 15;
 /** Too close to a missed turn for the way to it to be a heading. */
 const HEADING_MIN_M = 15;
 
@@ -156,7 +160,7 @@ export class TurnGuide {
 	): void {
 		const missed = this.missed;
 		if (missed === null) {
-			if (progress.offRouteM <= MISSED_OFF_M) return;
+			if (progress.state !== 'off_route') return;
 			let index = -1;
 			let beside = MISSED_BESIDE_M;
 			this.cues.forEach((c, i) => {
@@ -170,8 +174,8 @@ export class TurnGuide {
 			this.missed = { index, farthestM: 0, direction: 'straight', returning: false };
 		} else {
 			const past = (alongM - this.cues[missed.index].positionM) * sense;
-			const backOnLine = progress.offRouteM <= BACK_ON_LINE_M && Math.abs(past) > BACK_ON_LINE_M;
-			if (backOnLine || Math.abs(past) > 2 * MISSED_BESIDE_M) {
+			const onRoute = progress.state !== 'off_route' && Math.abs(past) > CLEAR_OF_TURN_M;
+			if (onRoute || Math.abs(past) > 2 * MISSED_BESIDE_M) {
 				this.missed = null;
 				return;
 			}

@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 
 import { RouteFollower, RouteLine } from './route_follow';
-import { SPUR, SQUARE, TIGHT_TURNS, reversed, toPoint, walk, type Xy } from './route_follow_fixture';
+import { SPUR, SQUARE, STAGGER, STAGGER_DRIFT, TIGHT_TURNS, reversed, toPoint, walk, type Xy } from './route_follow_fixture';
 import { generateTurnCues } from './turn_cues';
 import { TurnGuide, type UpcomingTurn } from './turn_guide';
 
@@ -83,6 +83,19 @@ test('a runner coming back to a missed turn is told the side from where they are
 	assert.equal(back.direction, 'right');
 	assert.ok(Math.abs(back.distanceM - 100) < 2);
 	assert.equal(at(rows, 1500), null, 'taken');
+});
+
+test('poor fixes beside a corner that is taken neither hide the turn nor call it missed', () => {
+	const rows = told(STAGGER, STAGGER_DRIFT);
+	assert.ok(rows.every((r) => r.turn?.returning !== true));
+	const left = rows.filter((r) => r.turn?.direction === 'left');
+	assert.ok(left.length > 0 && left.at(-1)!.turn!.distanceM <= 5, 'counted down to the corner');
+	const right = rows.filter((r) => r.turn?.direction === 'right');
+	assert.ok(right.length > 0 && right[0].turn!.distanceM >= 50, 'the second is next once the first is taken');
+	assert.ok(right.at(-1)!.turn!.distanceM <= 30, 'until the drifting match passes it');
+	const last = rows.indexOf(right.at(-1)!);
+	const silent = rows.slice(0, last).filter((r) => r.turn === null);
+	assert.deepEqual(silent, []);
 });
 
 test('coming back beside the route needs no turn when the line carries straight on', () => {
