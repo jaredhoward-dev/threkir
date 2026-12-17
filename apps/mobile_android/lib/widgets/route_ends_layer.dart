@@ -52,6 +52,7 @@ class RouteEndsLayer extends StatelessWidget {
             height: 24,
             child: Semantics(
               key: ValueKey('route-end-$key'),
+              excludeSemantics: true,
               label: label,
               child: CourseEndMarker(
                   icon: icon, fill: fill, ink: ink, ring: ring),
