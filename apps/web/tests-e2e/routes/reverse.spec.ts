@@ -20,6 +20,14 @@ const LINE = [
 	{ lat: 10.01, lng: 20, ele: 100 },
 ];
 
+/**
+ * Both units of each figure: `preferred_unit` is one setting shared by every
+ * spec signed in as this user, and what is under test is which figure is shown.
+ */
+const CLIMB_SAVED = /^(110 m|361 ft)$/;
+const CLIMB_REVERSED = /^(30 m|98 ft)$/;
+const GATE_REVERSED = /0\.89 km|0\.55 mi/;
+
 test.describe('/routes/[id] — Reverse', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
@@ -72,7 +80,7 @@ test.describe('/routes/[id] — Reverse', () => {
 		const direction = page.getByTestId('route-direction');
 		const rows = page.locator('.markers-list .marker-row');
 		await expect(direction).toContainText('Starts at the green pin');
-		await expect(page.getByTestId('route-key-gain')).toHaveText('110 m');
+		await expect(page.getByTestId('route-key-gain')).toHaveText(CLIMB_SAVED);
 		await expect(rows.locator('.marker-label')).toHaveText(['Gate', 'Park shuts']);
 		await expect(rows.nth(0)).toContainText('1:30:00');
 		await expect(rows.nth(0).getByRole('button', { name: 'Edit' })).toBeVisible();
@@ -81,9 +89,11 @@ test.describe('/routes/[id] — Reverse', () => {
 
 		await expect(page).toHaveURL(/[?&]dir=reverse/);
 		await expect(direction).toContainText('Shown in reverse');
-		await expect(page.getByTestId('route-key-gain')).toHaveText('30 m');
+		await expect(page.getByTestId('route-key-gain')).toHaveText(CLIMB_REVERSED);
 		await expect(rows.locator('.marker-label')).toHaveText(['Park shuts', 'Gate']);
 		await expect(rows.nth(0)).toContainText('18:00');
+		await expect(rows.nth(1).locator('.marker-kind')).toHaveText('Cut-off');
+		await expect(rows.nth(1).locator('.marker-dist')).toHaveText(GATE_REVERSED);
 		await expect(rows.nth(1)).not.toContainText('1:30:00');
 		await expect(rows.nth(0).getByRole('button', { name: 'Edit' })).toHaveCount(0);
 		await expect(page.getByTestId('markers-reversed-note')).toContainText('are left out');
