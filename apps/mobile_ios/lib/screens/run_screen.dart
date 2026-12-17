@@ -6301,10 +6301,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // when the band draws nothing.
     final mapTop = math.max(
         _topOverlayBottom, MediaQuery.paddingOf(context).top);
-    return LayoutBuilder(builder: (context, screen) {
-    // The stats panel, the top band and the bottom cards all leave the map's
-    // credit and one row of its controls on the map.
-    final stackBase = LiveRunMap.controlStackBase(context, screen.maxWidth);
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
@@ -6433,7 +6429,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
         // Every top-anchored overlay in ONE column — see [RunTopOverlay].
         RunTopOverlay(
-          bottomClearance: _statsOverlayHeight + stackBase,
+          bottomClearance: _statsOverlayHeight + 12,
           stackClearance: LiveRunMap.controlStackRow +
               (stackLift > 0 ? stackLift + 8 : 0),
           onBottom: _onTopOverlayBottom,
@@ -6522,7 +6518,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           Positioned(
             left: 12,
             right: 12,
-            bottom: _statsOverlayHeight + stackBase,
+            bottom: _statsOverlayHeight + 12,
             child: _LaidOutSizeReporter(
               onSize: _onUtilityColumnSized,
               child: Column(
@@ -6654,7 +6650,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           left: 0,
           right: 0,
           bottom: 0,
-          top: LiveRunMap.controlStackRoom(context, screen.maxWidth,
+          top: LiveRunMap.controlStackRoom(
               MediaQuery.paddingOf(context).top),
           child: Align(
             alignment: Alignment.bottomCenter,
@@ -6727,7 +6723,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         ],
       ],
     );
-    });
   }
 
   /// Adopts the stats panel's laid-out height. Fires from inside layout, so
