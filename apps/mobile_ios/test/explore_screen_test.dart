@@ -23,7 +23,6 @@ import '../lib/routes_views.dart';
 import '../lib/screens/explore_screen.dart';
 import '../lib/screens/parks_screen.dart' show ParksListScreen;
 import '../lib/screens/race_detail_screen.dart' show RaceDetailScreen;
-import '../lib/screens/run_screen.dart' show RunScreen;
 import '../lib/widgets/explore_map_chrome.dart' show RoutesViewMenu;
 import 'pump_until.dart';
 import 'shell_harness.dart';
@@ -523,6 +522,7 @@ void main() {
   testWidgets("a route card's Run this route, on the shell's Routes tab, lands "
       'on the recorder with the route loaded', (tester) async {
     addTearDown(() => pendingArmRunWithRoute.value = null);
+    final routes = captureRouteRequests();
     final starts = captureStartRequests();
     tester.view.physicalSize = const Size(412, 915);
     tester.view.devicePixelRatio = 1;
@@ -544,10 +544,7 @@ void main() {
     await settleShell(tester);
     expect(shellNavigator(tester).canPop(), isFalse);
     expect(shellPage(tester), shellRunPage);
-    expect(
-      tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
-      'a',
-    );
+    expect(routes, ['a']);
     expect(pendingArmRunWithRoute.value, isNull);
     expect(starts, isEmpty, reason: 'loaded, not started');
     // Today hydrates the gym and food stores from the api it was given; the

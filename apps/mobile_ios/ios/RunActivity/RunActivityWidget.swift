@@ -45,6 +45,7 @@ struct RunActivityWidget: Widget {
                 DynamicIslandExpandedRegion(.bottom) {
                     VStack(spacing: 6) {
                         RunActivityStepLine(state: context.state)
+                        RunActivityRouteLine(state: context.state)
                         RunActivityStat(
                             label: context.state.timeLabel,
                             value: nil,
@@ -146,6 +147,21 @@ struct RunActivityStepLine: View {
     }
 }
 
+/// What is left of the followed route and the next turn, or nothing on a run
+/// that follows none.
+struct RunActivityRouteLine: View {
+    let state: RunActivityAttributes.ContentState
+
+    var body: some View {
+        if let text = state.routeText {
+            Text(text)
+                .font(.subheadline.weight(.semibold).monospacedDigit())
+                .lineLimit(2)
+                .frame(maxWidth: .infinity, alignment: .leading)
+        }
+    }
+}
+
 /// One labelled stat. `value` renders as text; pass `content` instead for a
 /// stat whose value is a view, which is what the clock needs.
 struct RunActivityStat<Content: View>: View {
@@ -194,6 +210,7 @@ struct RunActivityLockScreenView: View {
                 .foregroundStyle(.secondary)
                 .lineLimit(1)
             RunActivityStepLine(state: state)
+            RunActivityRouteLine(state: state)
             HStack(alignment: .firstTextBaseline, spacing: 12) {
                 RunActivityStat(label: state.timeLabel, value: nil) {
                     RunActivityClock(state: state)

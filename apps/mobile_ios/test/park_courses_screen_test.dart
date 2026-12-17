@@ -27,7 +27,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/main.dart' show pendingArmRunWithRoute;
 import '../lib/park_course_cache.dart';
 import '../lib/saved_copy_refresher.dart';
-import '../lib/screens/run_screen.dart' show RunScreen, runRecordingActive;
+import '../lib/screens/run_screen.dart' show runRecordingActive;
 import '../lib/park_courses.dart' show BoardPeriod;
 import '../lib/screens/park_course_map_screen.dart';
 import '../lib/quiet_location.dart' show LocationPermanentlyDeniedException;
@@ -1960,6 +1960,7 @@ void main() {
         (tester) async {
       tallView(tester);
       addTearDown(() => pendingArmRunWithRoute.value = null);
+      final routes = captureRouteRequests();
       final starts = captureStartRequests();
       final api = _ParksApi(courses: [_course(routeId: 'route-1')]);
       await pumpShell(tester, await makeShellStores());
@@ -1978,10 +1979,7 @@ void main() {
       expect(find.byType(ParkScreen), findsNothing);
       expect(shellNavigator(tester).canPop(), isFalse);
       expect(shellPage(tester), shellRunPage);
-      expect(
-        tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
-        'route-1',
-      );
+      expect(routes, ['route-1']);
       expect(pendingArmRunWithRoute.value, isNull);
       expect(starts, isEmpty, reason: 'loaded, not started');
       await _unmount(tester);
@@ -1992,6 +1990,7 @@ void main() {
         (tester) async {
       tallView(tester);
       addTearDown(() => pendingArmRunWithRoute.value = null);
+      final routes = captureRouteRequests();
       final starts = captureStartRequests();
       await pumpShell(tester, await makeShellStores());
       await pushOverShell(
@@ -2008,10 +2007,7 @@ void main() {
       expect(find.byType(ParkCourseScreen), findsNothing);
       expect(shellNavigator(tester).canPop(), isFalse);
       expect(shellPage(tester), shellRunPage);
-      expect(
-        tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
-        'route-1',
-      );
+      expect(routes, ['route-1']);
       expect(pendingArmRunWithRoute.value, isNull);
       expect(starts, isEmpty, reason: 'loaded, not started');
       await _unmount(tester);

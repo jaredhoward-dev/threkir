@@ -14,7 +14,6 @@ import '../lib/main.dart' show pendingStartRunWithRoute;
 import '../lib/preferences.dart';
 import '../lib/screens/route_detail_screen.dart';
 import '../lib/run_stop_dock.dart' show RunStartRequest;
-import '../lib/screens/run_screen.dart' show RunScreen;
 import '../lib/social_service.dart' show ClubView;
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
@@ -1203,6 +1202,7 @@ void main() {
     testWidgets('Start run above the shell lands on the recorder with the '
         'route selected, asks for the start and leaves nothing over the shell',
         (tester) async {
+      final routes = captureRouteRequests();
       final starts = captureStartRequests();
       final s = await makeShellStores();
       await pumpShell(tester, s);
@@ -1222,10 +1222,7 @@ void main() {
       expect(find.byType(RouteDetailScreen), findsNothing);
       expect(shellNavigator(tester).canPop(), isFalse);
       expect(shellPage(tester), shellRunPage);
-      expect(
-        tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
-        'r1',
-      );
+      expect(routes, ['r1']);
       expect(pendingStartRunWithRoute.value, isNull);
       expect(starts, [RunStartRequest.start]);
     });

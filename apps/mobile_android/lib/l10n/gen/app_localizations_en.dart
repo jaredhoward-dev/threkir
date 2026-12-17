@@ -2319,6 +2319,33 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runClearRouteTooltip => 'Remove route';
 
   @override
+  String runFollowingRoute(String route) {
+    return 'Following $route';
+  }
+
+  @override
+  String runRouteRefused(String route) {
+    return 'A run is already under way, so $route was not loaded.';
+  }
+
+  @override
+  String runRouteDeleted(String route) {
+    return '$route was deleted, so the next run will not follow it.';
+  }
+
+  @override
+  String get runCountdownDropRoute => 'Run without the route';
+
+  @override
+  String get runStopFollowingRoute => 'Stop following this route';
+
+  @override
+  String get runRouteStopped => 'No longer following a route';
+
+  @override
+  String get runRouteOptions => 'Route options';
+
+  @override
   String get runRaceFallbackTitle => 'Race';
 
   @override

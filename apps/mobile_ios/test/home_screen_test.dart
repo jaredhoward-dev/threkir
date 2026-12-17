@@ -1536,6 +1536,7 @@ void main() {
 
     testWidgets("a route's Start run starts the run with the route selected",
         (tester) async {
+      final routes = captureRouteRequests();
       final starts = captureStartRequests();
       addTearDown(() => pendingStartRunWithRoute.value = null);
       final s = await makeShellStores();
@@ -1554,6 +1555,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       tester.takeException();
       expect(pendingStartRunWithRoute.value, isNull);
+      expect(routes, ['r1']);
+      await tester.pump();
+      expect(find.text('Park loop'), findsOneWidget,
+          reason: 'the recorder took it');
       expect(starts, [RunStartRequest.start]);
       expect(shellPage(tester), 2);
     });
@@ -1578,6 +1583,8 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       tester.takeException();
       expect(pendingArmRunWithRoute.value, isNull);
+      await tester.pump();
+      expect(find.text('Pocahontas 5K'), findsOneWidget);
       expect(starts, isEmpty);
       expect(shellPage(tester), 2);
     });

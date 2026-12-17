@@ -2356,6 +2356,33 @@ class AppLocalizationsFr extends AppLocalizations {
   String get runClearRouteTooltip => 'Retirer le parcours';
 
   @override
+  String runFollowingRoute(String route) {
+    return 'Parcours suivi : $route';
+  }
+
+  @override
+  String runRouteRefused(String route) {
+    return 'Une course est déjà en cours : $route n\'a pas été chargé.';
+  }
+
+  @override
+  String runRouteDeleted(String route) {
+    return '$route a été supprimé : la prochaine course ne le suivra pas.';
+  }
+
+  @override
+  String get runCountdownDropRoute => 'Courir sans le parcours';
+
+  @override
+  String get runStopFollowingRoute => 'Ne plus suivre ce parcours';
+
+  @override
+  String get runRouteStopped => 'Plus aucun parcours suivi';
+
+  @override
+  String get runRouteOptions => 'Options du parcours';
+
+  @override
   String get runRaceFallbackTitle => 'Course';
 
   @override

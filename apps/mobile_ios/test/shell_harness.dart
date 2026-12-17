@@ -17,6 +17,7 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
+import '../lib/run_route_request.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/screens/home_screen.dart';
 import '../lib/screens/run_screen.dart'
@@ -190,6 +191,23 @@ Future<void> settleShell(WidgetTester tester) async {
   for (var i = 0; i < 8; i++) {
     await tester.pump(const Duration(milliseconds: 200));
   }
+}
+
+/// The id of every route the shell asks the recorder to follow, in order.
+/// Call it before the shell is pumped; the recorder still takes each request.
+List<String> captureRouteRequests() {
+  final asked = <String>[];
+  void listener() {
+    final route = runRouteRequests.pending;
+    if (route != null) asked.add(route.id);
+  }
+
+  runRouteRequests.addListener(listener);
+  addTearDown(() {
+    runRouteRequests.removeListener(listener);
+    runRouteRequests.take();
+  });
+  return asked;
 }
 
 /// Takes every start request the shell makes, so a test can read them in

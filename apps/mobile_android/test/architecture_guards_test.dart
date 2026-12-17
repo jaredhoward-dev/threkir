@@ -5061,6 +5061,17 @@ void main() {
         reason: 'the cut-off plan must be given the start or no '
             'cutoff_clock marker ever produces a cutoff.',
       );
+      // The rebuild reads the markers already held: the start line is often
+      // out of signal, and a limit left counting from when the route was
+      // chosen is wrong by however long the runner stood there.
+      final rebind = source.indexOf('void _rebindCutoffLegs() {');
+      expect(rebind, isNonNegative);
+      final rebindBody =
+          source.substring(rebind, source.indexOf('\n  }\n', rebind));
+      expect(rebindBody, contains('final plan = _cutoffPlan;'));
+      expect(rebindBody, contains('_applyCutoffPlan(plan);'));
+      expect(rebindBody, isNot(contains('await')),
+          reason: 'the rebuild must not wait on the network');
       // The legs are built while staging, before the real start exists, so
       // both entry points into a running state must rebuild them.
       expect(

@@ -98,7 +98,7 @@ hangs off route-detail and the run screen).
 
 ### C. Turn-by-turn voice cues
 - Generate cues from the polyline via the new parity helper (below), at run start when following a route.
-- In `run_screen.dart`, while following a route, on each snapshot compute distance-to-next-turn from the recorder's route match (`RunSnapshot.routeAlongMetres`) and fire a best-effort TTS cue through the existing `_ttsCue(...)` wrapper + `audio_cues.dart` (e.g. announce at ~300 m, ~100 m, and at the turn). Reuse the off-route detection already running in `packages/run_recorder`. **L4:** wrap in `_ttsCue` exactly like the existing split/off-route cues — a TTS failure never disturbs the recording. Gate on a new `Preferences.turnByTurnCues` toggle (Settings → Preferences, default on when audio cues are on) so a road runner can silence it.
+- `route_voice.dart` decides the cues from the route model and `TurnGuide`; `run_screen.dart` speaks them through `_ttsCue` and the cue queue, so a speech failure never disturbs the recording ([run_recording.md § Following a route](run_recording.md#following-a-route)). Gated on `Preferences.turnByTurnCues`, with the other voice cues in Settings, beside the chosen route on the Run tab, and in the route's options mid-run.
 
 ## Where the runner is
 
@@ -110,7 +110,7 @@ Issue #1636 § 2, § 3 and § 8; decisions § 3006 and § 3009. One model places
 | The next turn | `apps/web/src/lib/routes/turn_guide.ts` | `apps/mobile_android/lib/turn_guide.dart` (+ iOS twin) |
 | The turns of a line | `apps/web/src/lib/routes/turn_cues.ts` | `apps/mobile_android/lib/turn_cues.dart` (+ iOS twin) |
 
-`packages/run_recorder` holds a `RouteFollower` and publishes its answer as `RunSnapshot.routeProgress`. Wear OS (`recording/RouteFollower.kt`) and the Apple Watch (`RouteFollower.swift`) run one-way ports that replay the same fixture; neither watch has turn cues. The custom watch ports only the turns of a line and keeps its own follower (decisions § 3016). On the phone the voice (`route_voice.dart`), the top chip, the off-route warning and the next-turn pill all read that one answer.
+`packages/run_recorder` holds a `RouteFollower` and publishes its answer as `RunSnapshot.routeProgress`. Wear OS (`recording/RouteFollower.kt`) and the Apple Watch (`RouteFollower.swift`) run one-way ports that replay the same fixture; neither watch has turn cues. The custom watch ports only the turns of a line and keeps its own follower (decisions § 3016). On the phone the voice (`route_voice.dart`), the top chip, the off-route warning and the next-turn pill and the lock screen all read that one answer ([run_recording.md § Following a route](run_recording.md#following-a-route)).
 
 **`RouteFollower`.** `update(fix)` for every fix the recording trusts for position, `credit(metres)` for distance counted from a fix it does not (weak GPS), `replay(track)` after a restart, `reset()`. Each returns a `RouteProgress`:
 

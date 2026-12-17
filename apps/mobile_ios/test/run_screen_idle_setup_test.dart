@@ -19,6 +19,7 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
+import '../lib/run_route_request.dart';
 import '../lib/run_stop_dock.dart';
 import '../lib/widgets/route_picker_sheet.dart';
 import '../lib/screens/run_screen.dart';
@@ -215,6 +216,17 @@ final _loop = cm.Route(
   ],
 );
 
+final _hill = cm.Route(
+  id: 'route-hill',
+  userId: 'u1',
+  name: 'Hill repeat',
+  distanceMetres: 3000,
+  waypoints: const [
+    cm.Waypoint(lat: 47.38, lng: 8.55),
+    cm.Waypoint(lat: 47.381, lng: 8.551),
+  ],
+);
+
 const _workoutKeys = [
   cm.MetadataKeys.planWorkoutId,
   cm.MetadataKeys.workoutStepResults,
@@ -278,6 +290,9 @@ void main() {
     if (runsDir.existsSync()) runsDir.deleteSync(recursive: true);
   });
 
+  late LocalRouteStore routeStore;
+  late Preferences preferences;
+
   Future<_CapturingRunStore> pumpRunScreen(
     WidgetTester tester, {
     cm.PlanWorkoutRow? initialWorkout,
@@ -287,13 +302,14 @@ void main() {
     ApiClient? api,
   }) async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = Preferences();
+    final prefs = preferences = Preferences();
     await prefs.init();
     await markPreRunDialogsSeen(prefs);
     final runStore = _CapturingRunStore();
     await runStore.init(overrideDirectory: runsDir);
     final social = SocialService();
-    final routeStore = LocalRouteStore()..debugSeed(routes);
+    routeStore = LocalRouteStore()
+      ..debugSeed(routes, dir: runsDir, markSynced: false);
     await tester.pumpWidget(
       MaterialApp(
         localizationsDelegates: AppLocalizations.localizationsDelegates,
@@ -338,11 +354,15 @@ void main() {
     tester.takeException();
   }
 
-  /// Record a short run, stop it, and close the summary back to idle.
-  Future<void> recordAndFinish(
+  String? followedName(WidgetTester tester) {
+    final f = find.byKey(const ValueKey('run-followed-route-name'));
+    return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+  }
+
+  /// Move a little, stop, and wait for the saved run's summary.
+  Future<void> finishRecording(
       WidgetTester tester, _CapturingRunStore store) async {
     final before = store.captured.length;
-    await reachRecording(tester);
     for (var i = 0; i < 6; i++) {
       geolocator.emit(_pos(metresEast: i * 12.0, secondsFromStart: i * 2));
       await tester.pump(const Duration(milliseconds: 50));
@@ -353,6 +373,18 @@ void main() {
         describe: 'the stop to save the run');
     await pumpUntil(tester, () => runSummaryShowing.value,
         describe: 'the finished summary');
+  }
+
+  Future<void> reachSummary(
+      WidgetTester tester, _CapturingRunStore store) async {
+    await reachRecording(tester);
+    await finishRecording(tester, store);
+  }
+
+  /// Record a short run, stop it, and close the summary back to idle.
+  Future<void> recordAndFinish(
+      WidgetTester tester, _CapturingRunStore store) async {
+    await reachSummary(tester, store);
     runSummaryDismissRequests.request();
     await tester.pump();
     expect(runIdleShowing.value, isTrue);
@@ -455,6 +487,22 @@ void main() {
       await unmount(tester);
     });
 
+    testWidgets('its card switches the turn cues, and has no switch while '
+        'spoken cues are off', (tester) async {
+      await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
+      final toggle = find.byKey(const ValueKey('run-route-turn-cues'));
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      expect(preferences.turnByTurnCues, isFalse);
+
+      await preferences.setAudioCues(false);
+      await tester.pump();
+      expect(toggle, findsNothing);
+      await unmount(tester);
+    });
+
     testWidgets('opens the picker when its card is tapped', (tester) async {
       await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
 
@@ -471,6 +519,125 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pumpAndSettle();
       expect(find.text('FOLLOWING'), findsOneWidget);
+      await unmount(tester);
+    });
+  });
+
+  group('a route handed over by a route page', () {
+    testWidgets('Start run on A after a run on A and a pick of B follows A, '
+        'and the run after that follows nothing', (tester) async {
+      final store = await pumpRunScreen(tester, routes: [_loop, _hill]);
+
+      runRouteRequests.request(_loop);
+      await tester.pump();
+      expect(followedName(tester), 'River loop');
+      expect(runRouteRequests.pending, isNull, reason: 'a one-time request');
+      await recordAndFinish(tester, store);
+      expect(store.captured.last.routeId, _loop.id);
+      expect(followedName(tester), isNull,
+          reason: 'a finished run has spent its route');
+
+      await tester.tap(find.text('Choose route'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Hill repeat'));
+      await tester.pumpAndSettle();
+      expect(followedName(tester), 'Hill repeat');
+
+      runRouteRequests.request(_loop);
+      await recordAndFinish(tester, store);
+      expect(store.captured.last.routeId, _loop.id);
+
+      await recordAndFinish(tester, store);
+      expect(store.captured.last.routeId, isNull);
+      await unmount(tester);
+    });
+
+    testWidgets('over a finished run\'s summary closes it and is taken',
+        (tester) async {
+      final store = await pumpRunScreen(tester, routes: [_loop, _hill]);
+      await reachSummary(tester, store);
+      runRouteRequests.request(_hill);
+      await tester.pump();
+      expect(runIdleShowing.value, isTrue);
+      expect(followedName(tester), 'Hill repeat');
+      await unmount(tester);
+    });
+
+    testWidgets('is refused out loud during a countdown and a recording',
+        (tester) async {
+      await pumpRunScreen(tester, routes: [_loop, _hill], initialRoute: _loop);
+      await tapStart(tester);
+      runRouteRequests.request(_hill);
+      await tester.pump();
+      const refused = 'A run is already under way, so Hill repeat was not '
+          'loaded.';
+      expect(find.text(refused), findsOneWidget);
+      expect(find.text('Following River loop'), findsOneWidget);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump(kTopBannerMaxDuration);
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+
+      expect(runRecordingActive.value, isTrue);
+      runRouteRequests.request(_hill);
+      await tester.pump();
+      expect(find.text(refused), findsOneWidget);
+      expect(runRouteRequests.pending, isNull,
+          reason: 'spent, so it cannot load a route nobody asks for later');
+      await tester.pump(kTopBannerMaxDuration);
+      await unmount(tester);
+    });
+
+    testWidgets('the countdown names the route and can drop it without '
+        'cancelling the start', (tester) async {
+      final store =
+          await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
+      await tapStart(tester);
+      await tester.tap(find.text('Following River loop'));
+      await tester.pump();
+      expect(runCountdownShowing.value, isTrue,
+          reason: 'a tap on the card is not a tap on the screen behind it');
+
+      final drop = find.byKey(const ValueKey('countdown-route-drop'));
+      expect(tester.getSize(drop).height, greaterThanOrEqualTo(48));
+      await tester.tap(drop);
+      await tester.pump();
+      expect(runCountdownShowing.value, isTrue);
+      expect(find.byKey(const ValueKey('countdown-route')), findsNothing);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await finishRecording(tester, store);
+      expect(store.captured.single.routeId, isNull);
+      runSummaryDismissRequests.request();
+      await tester.pump();
+      await unmount(tester);
+    });
+
+    testWidgets('a route deleted elsewhere is let go on the start screen, and '
+        'says so; during a run it stays until the run ends', (tester) async {
+      await pumpRunScreen(tester, routes: [_loop, _hill], initialRoute: _loop);
+      await tester.runAsync(() => routeStore.delete(_hill.id));
+      await tester.pump();
+      expect(followedName(tester), 'River loop');
+
+      await reachRecording(tester);
+      await tester.runAsync(() => routeStore.delete(_loop.id));
+      await tester.pump();
+      expect(find.textContaining('was deleted'), findsNothing);
+      await unmount(tester);
+
+      await pumpRunScreen(tester, routes: [_hill], initialRoute: _hill);
+      await tester.runAsync(() => routeStore.delete(_hill.id));
+      await tester.pump();
+      expect(followedName(tester), isNull);
+      expect(
+          find.text('Hill repeat was deleted, so the next run will not follow '
+              'it.'),
+          findsOneWidget);
+      await tester.pump(kTopBannerMaxDuration);
       await unmount(tester);
     });
   });

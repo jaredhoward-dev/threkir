@@ -400,7 +400,7 @@ mechanical change. Do not "fix" any of these without deciding the rule first.
   source-polyline density — and dense is the normal case (`route_save_polyline`
   persists the full OSRM polyline; GPX imports are 1 Hz; a power-hiked climb is
   ~1 m spacing). The live consumer is mobile: `run_screen.dart` builds
-  `TurnCueAnnouncer` from `route.waypoints` and speaks these cues mid-run.
+  `RouteVoice` from `route.waypoints` and speaks these cues mid-run.
   **Deleting the offending line is NOT sufficient** — verified: it fixes the
   on-grid case but a 35° bend at 5 m spacing is still suppressed and an
   off-grid corner still reports 63.4° for a 90° turn, because the distance-based

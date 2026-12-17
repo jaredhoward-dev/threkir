@@ -2355,6 +2355,33 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runClearRouteTooltip => 'Remover rota';
 
   @override
+  String runFollowingRoute(String route) {
+    return 'A seguir $route';
+  }
+
+  @override
+  String runRouteRefused(String route) {
+    return 'Já há uma corrida em curso, por isso a rota $route não foi carregada.';
+  }
+
+  @override
+  String runRouteDeleted(String route) {
+    return 'A rota $route foi eliminada, por isso a próxima corrida não a vai seguir.';
+  }
+
+  @override
+  String get runCountdownDropRoute => 'Correr sem a rota';
+
+  @override
+  String get runStopFollowingRoute => 'Deixar de seguir esta rota';
+
+  @override
+  String get runRouteStopped => 'Já não segue nenhuma rota';
+
+  @override
+  String get runRouteOptions => 'Opções da rota';
+
+  @override
   String get runRaceFallbackTitle => 'Prova';
 
   @override
@@ -28557,6 +28584,33 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runClearRouteTooltip => 'Remover rota';
+
+  @override
+  String runFollowingRoute(String route) {
+    return 'Seguindo $route';
+  }
+
+  @override
+  String runRouteRefused(String route) {
+    return 'Já há uma corrida em andamento, então a rota $route não foi carregada.';
+  }
+
+  @override
+  String runRouteDeleted(String route) {
+    return 'A rota $route foi excluída, então a próxima corrida não vai segui-la.';
+  }
+
+  @override
+  String get runCountdownDropRoute => 'Correr sem a rota';
+
+  @override
+  String get runStopFollowingRoute => 'Parar de seguir esta rota';
+
+  @override
+  String get runRouteStopped => 'Você não está mais seguindo uma rota';
+
+  @override
+  String get runRouteOptions => 'Opções da rota';
 
   @override
   String get runRaceFallbackTitle => 'Prova';

@@ -12,6 +12,9 @@ import 'live_activity_bridge.dart' show LiveActivityFrame;
 /// of the button just pressed matters more than the step, and the step moves
 /// to the top of the expanded text instead of disappearing.
 ///
+/// Following a route, what is left and the next turn take the title where no
+/// step claims it, for the same reason, and lead the expanded text otherwise.
+///
 /// [labelValue] is the locale's label-value template
 /// (`AppLocalizations.commonLabelValue`): "Time: 12:00" in English, "時間：12:00"
 /// in Japanese, never a literal ": " (decisions § 2714).
@@ -24,18 +27,14 @@ import 'live_activity_bridge.dart' show LiveActivityFrame;
   final statsBig = '${labelValue(frame.timeLabel, frame.elapsedText)}\n'
       '${labelValue(frame.distanceLabel, frame.distanceText)}\n'
       '${labelValue(frame.paceLabel, frame.paceText)}';
-  final step = frame.step;
-  if (step == null) {
-    return (title: frame.title, text: stats, bigText: statsBig);
-  }
-  if (frame.paused) {
-    return (
-      title: frame.title,
-      text: stats,
-      bigText: '${step.line}\n$statsBig',
-    );
-  }
-  return (title: step.line, text: stats, bigText: statsBig);
+  final lines = [?frame.step?.line, ?frame.route?.text];
+  final title =
+      frame.paused || lines.isEmpty ? frame.title : lines.removeAt(0);
+  return (
+    title: title,
+    text: stats,
+    bigText: [...lines, statsBig].join('\n'),
+  );
 }
 
 /// Dart client for the native `RunNotificationBridge` method channel.
