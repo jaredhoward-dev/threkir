@@ -197,6 +197,30 @@ test('a map on the sheet renders MapSheet and lifts the stack and the credit by 
 	}
 });
 
+test('the sheet and a card floating over a map end above the system bar (rule 1)', () => {
+	const sheet = byPath.get('lib/components/MapSheet.svelte');
+	assert.ok(sheet);
+	const phone = sheet.slice(sheet.indexOf('<style>'), sheet.indexOf('@media (min-width: 64rem)'));
+	assert.match(
+		phone,
+		/\.sheet\s*\{[^}]*padding:[^;]*env\(safe-area-inset-bottom\)/,
+		'MapSheet lies on the viewport foot on a phone and does not pad env(safe-area-inset-bottom)',
+	);
+	const fixedCard = /\{[^{}]*position:\s*fixed;[^{}]*\}/g;
+	for (const [path, source] of files) {
+		if (path === STACK || !/<MapControlStack\b|maplibregl\.Map\(|Map\.svelte'/.test(source)) continue;
+		const style = source.slice(source.lastIndexOf('<style>'));
+		for (const block of style.match(fixedCard) ?? []) {
+			if (!/(?<![-\w])(inset-block-end|bottom):/.test(block) && !/inset:\s*auto\s/.test(block)) continue;
+			assert.match(
+				block,
+				/env\(safe-area-inset-bottom\)/,
+				`${path} pins a card to the viewport foot over a map without padding env(safe-area-inset-bottom)`,
+			);
+		}
+	}
+});
+
 test("the live page's runner, stats and cards are the sheet's content, not blocks above the map", () => {
 	const source = byPath.get('routes/live/[id]/+page.svelte');
 	assert.ok(source);
