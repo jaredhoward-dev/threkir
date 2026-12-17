@@ -252,11 +252,12 @@ void main() {
       expect(hit.waypoints.length, track.length,
           reason: 'the candidate carries the line the coverage measure '
               'scores the run against');
-      // A track that is the route's own line covers it and is its length.
+      // A track that is the route's own line covers it. Its length is the
+      // line's: the seed states a rounder distance than it draws.
       final fits = routesTheRunFits(
         candidates,
         track,
-        hit.distanceM,
+        RouteLine.of(track)!.totalM,
         waypointsOf: (c) => c.waypoints,
       );
       expect(fits.map((c) => c.id), contains(commute['id']));
