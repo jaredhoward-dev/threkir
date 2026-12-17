@@ -123,6 +123,31 @@ test('release-web.yml threads every feature-flag env var into the build', () => 
 	);
 });
 
+test('both phone releases pass the off-route alert gate, from the secret the web release reads', () => {
+	// The alert is decided on the phone. A web build with the flag on and a
+	// phone build that never receives it is a feature switched on in the
+	// docs and inert on every device (issue #1636 § 13).
+	const mapped =
+		/OFF_ROUTE_ESCALATION_ENABLED:\s*\$\{\{\s*secrets\.PUBLIC_OFF_ROUTE_ESCALATION_ENABLED\s*\}\}/;
+	const android = read('../../.github/workflows/release-android.yml');
+	assert.match(android, mapped, 'release-android.yml must map the secret into the build step');
+	assert.ok(
+		android.includes('--dart-define=OFF_ROUTE_ESCALATION_ENABLED="$OFF_ROUTE_ESCALATION_ENABLED"'),
+		'release-android.yml must hand the flag to `flutter build` as a --dart-define',
+	);
+	const ios = read('../../.github/workflows/release-ios.yml');
+	assert.match(ios, mapped, 'release-ios.yml must map the secret into the dart_defines step');
+	assert.ok(
+		ios.includes('OFF_ROUTE_ESCALATION_ENABLED: env.OFF_ROUTE_ESCALATION_ENABLED'),
+		'release-ios.yml must write the flag into dart_defines.json',
+	);
+	const main = read('../mobile_android/lib/main.dart');
+	assert.ok(
+		main.includes("String.fromEnvironment('OFF_ROUTE_ESCALATION_ENABLED')"),
+		'main.dart must seed the define into dotenv, where off_route_flag.dart reads it',
+	);
+});
+
 test('no PR-triggered workflow is scoped to a base branch, so a stacked PR is still gated', () => {
 	const dir = resolve(__dirname, '../../../..', '.github/workflows');
 	const exempt = new Set(['dependabot-auto-merge.yml']);

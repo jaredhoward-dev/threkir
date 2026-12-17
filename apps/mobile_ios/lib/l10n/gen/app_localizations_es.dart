@@ -7006,6 +7006,14 @@ class AppLocalizationsEs extends AppLocalizations {
       'Señal perdida: no se puede estimar la llegada';
 
   @override
+  String get liveCutoffOffRoute => 'Sin estimación fuera del recorrido';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'Fuera del recorrido, a unos $distance';
+  }
+
+  @override
   String get liveCutoffExpired => 'El tiempo de corte ya ha pasado';
 
   @override

@@ -67,6 +67,7 @@ import '../live_broadcaster.dart';
 import '../live_hub_client.dart';
 import '../live_publish_point.dart';
 import '../main.dart' show pendingArmGuidedRun, pendingStartWorkout;
+import '../cutoff_plan.dart';
 import '../live_cutoff_eta.dart';
 import '../off_route_flag.dart';
 import '../preferences.dart';
@@ -541,6 +542,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // The route [_cutoffLegs] and [_targetMarkers] were built from, so a failed
   // reload keeps them for that route and drops them for any other.
   String? _cutoffLegsRouteId;
+  // The markers behind them, kept so Start can measure the cut-offs from the
+  // true start whether or not the network answers.
+  CutoffPlan? _cutoffPlan;
   // Distance-along-route at the previous fix; a marker between this and the
   // current along-value has just been crossed.
   double? _lastAlongM;
@@ -586,15 +590,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// cached; any failure — offline, no markers, malformed geometry — leaves
   /// the card hidden, never disturbing the core live stats. A mid-run dead
   /// zone simply keeps whatever was loaded at the start.
-  /// Minute-of-day the cutoff clocks are measured from. Before the run starts
-  /// that is "about now" — the runner is staging — so the pre-start card still
-  /// reads true; [_startRecording] and the partial-run restore re-run the load
-  /// once the real start is known.
-  double _startClockMin() {
-    final start = _runStartedAtWall ?? DateTime.now();
-    return (start.hour * 60 + start.minute).toDouble();
-  }
-
+  ///
+  /// The cutoff clocks are measured from the run's start. Before it, that is
+  /// "about now" — the runner is staging — so the pre-start card still reads
+  /// true; [_startRecording] and the partial-run restore rebind them once the
+  /// real start is known ([_rebindCutoffLegs]).
   Future<void> _loadCutoffLegs() async {
     final route = _selectedRoute;
     final api = widget.apiClient;
@@ -604,75 +604,63 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         routeId == null ||
         routeId.isEmpty ||
         route.waypoints.length < 2) {
-      if ((_cutoffLegs.isNotEmpty || _targetMarkers.isNotEmpty) && mounted) {
-        setState(() {
-          _cutoffLegs = const [];
-          _targetMarkers = const [];
-          _cutoffLegsRouteId = null;
-        });
-      }
+      _dropCutoffLegs();
       return;
     }
     try {
-      final waypoints = route.waypoints;
       final markers = await api.fetchRouteMarkers(routeId);
-      final targets = <_TargetMarker>[
-        for (final m in markers)
-          if (m.positionM != null && parseTarget(m.meta)?.elapsedS != null)
-            _TargetMarker(
-              positionM: m.positionM!,
-              kind: m.kind,
-              label: m.label,
-              targetS: parseTarget(m.meta)!.elapsedS!,
-            ),
-      ]..sort((a, b) => a.positionM.compareTo(b.positionM));
-      final legs = buildRoadbook(
-        [
-          for (final w in waypoints)
-            RoadbookWaypoint(lat: w.lat, lng: w.lng, ele: w.elevationMetres),
-        ],
-        [
-          for (final m in markers)
-            RoadbookMarker(
-              positionM: m.positionM,
-              kind: m.kind,
-              label: m.label,
-              meta: m.meta,
-            ),
-        ],
-        // A cutoff clock is a wall-clock time and resolves to an elapsed limit
-        // only against the start's time of day — without this every
-        // `cutoff_clock` marker (the only kind either editor can author)
-        // yields no cutoff at all and the live card never appears.
-        startClockMin: _startClockMin(),
-        // The nominal goal doesn't reach the card (the live projection comes
-        // from the runner's own pace), but it does pick which DAY a cutoff
-        // clock lands on for a race that runs past midnight.
-        goalSeconds: polylineLengthMetres(waypoints),
-        model: PacingModel.even,
-      ).legs;
-      final next = legs.any((l) => l.cutoff != null)
-          ? legs
-          : const <RoadbookLeg>[];
-      if (mounted) {
-        setState(() {
-          _cutoffLegs = next;
-          _targetMarkers = targets;
-          _cutoffLegsRouteId = routeId;
-        });
-      }
+      _applyCutoffPlan(CutoffPlan(
+        routeId: routeId,
+        waypoints: route.waypoints,
+        markers: markers,
+      ));
     } catch (e) {
       debugPrint('cutoff-leg load failed: $e');
-      if (_cutoffLegsRouteId != routeId &&
-          (_cutoffLegs.isNotEmpty || _targetMarkers.isNotEmpty) &&
-          mounted) {
-        setState(() {
-          _cutoffLegs = const [];
-          _targetMarkers = const [];
-          _cutoffLegsRouteId = null;
-        });
-      }
+      if (_cutoffLegsRouteId != routeId) _dropCutoffLegs();
     }
+  }
+
+  /// Measure the held cut-offs from the start as it now stands. Start and the
+  /// partial-run restore call it before asking the server again, so a runner
+  /// out of signal at the line still gets limits counted from when they set
+  /// off rather than from when they chose the route.
+  void _rebindCutoffLegs() {
+    final plan = _cutoffPlan;
+    if (plan == null || plan.routeId != _selectedRoute?.id) return;
+    _applyCutoffPlan(plan);
+  }
+
+  void _applyCutoffPlan(CutoffPlan plan) {
+    final targets = <_TargetMarker>[
+      for (final m in plan.markers)
+        if (m.positionM != null && parseTarget(m.meta)?.elapsedS != null)
+          _TargetMarker(
+            positionM: m.positionM!,
+            kind: m.kind,
+            label: m.label,
+            targetS: parseTarget(m.meta)!.elapsedS!,
+          ),
+    ]..sort((a, b) => a.positionM.compareTo(b.positionM));
+    // A cutoff clock is a wall-clock time and resolves to an elapsed limit
+    // only against the start's time of day.
+    final legs = plan.legsFrom(_runStartedAtWall ?? DateTime.now());
+    _cutoffPlan = plan;
+    if (!mounted) return;
+    setState(() {
+      _cutoffLegs = legs;
+      _targetMarkers = targets;
+      _cutoffLegsRouteId = plan.routeId;
+    });
+  }
+
+  void _dropCutoffLegs() {
+    _cutoffPlan = null;
+    if ((_cutoffLegs.isEmpty && _targetMarkers.isEmpty) || !mounted) return;
+    setState(() {
+      _cutoffLegs = const [];
+      _targetMarkers = const [];
+      _cutoffLegsRouteId = null;
+    });
   }
 
   /// The next-cutoff projection for the current live position, or null when
@@ -690,6 +678,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         recentPaceSecPerKm: stats.pace,
         legs: _cutoffLegs,
         stale: stale,
+        offRoute: (stats.offRouteDistance ?? 0) > _offRouteThresholdMetres,
       );
       return eta.checkpoint == null ? null : eta;
     } catch (e) {
@@ -962,12 +951,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   static const double _offRouteThresholdMetres = 40;
 
   // Off-route → auto-notify safety contact (docs/features/safety.md).
-  // Armed in _attachRecordingSideEffects only when the deploy flag + the
-  // runner's opt-in pref are on and a route is selected; null = inert.
-  // _offRouteAlertFiring guards a second RPC while the first is in flight
-  // (the detector also latches once-per-run).
-  OffRouteAlertDetector? _offRouteAlertDetector;
-  bool _offRouteAlertFiring = false;
+  // Created at Start only when the deploy flag + the runner's opt-in pref are
+  // on and a route is selected; null = inert. It owns the once-per-run latch,
+  // which closes only when the server has answered.
+  OffRouteEscalation? _offRouteEscalation;
 
   // Solo-safety nudge — a persistent, dismissible in-tree banner (not a
   // transient toast) so it can't be missed. Set true by _maybeShowSafetyNudge
@@ -2981,6 +2968,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             startedAt: _runStartedAtWall ?? DateTime.now(),
             activityType: _activityType.name,
             safetyAudience: !wantPublic,
+            routeId: _selectedRoute?.id,
           )
           .timeout(kBackendLoadTimeout);
       // The begin ignores duplicates, so a manual share over a stub the
@@ -3087,16 +3075,43 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _runId != null &&
       (_liveBroadcaster?.isActive ?? false);
 
-  /// Fire the off-route trusted-contact escalation once (docs/features/safety.md).
+  /// What the escalation reads at [snapshot]: the route model's answer to
+  /// whether the route has been joined and how far off it the runner is, with
+  /// the age of the fix behind that and whether the recording is paused. Null
+  /// with no route, and once the route is complete, after which the way home
+  /// is not a departure.
+  OffRouteReading? _offRouteReading(RunSnapshot snapshot) {
+    final progress = snapshot.routeProgress;
+    if (progress == null || progress.state == cm.RouteState.complete) {
+      return null;
+    }
+    return OffRouteReading(
+      joined: progress.joined,
+      offRouteM: progress.offRouteM,
+      fixAtMs: snapshot.positionFixedAt?.millisecondsSinceEpoch,
+      paused: _manualPaused || _state != _ScreenState.recording,
+    );
+  }
+
+  /// Send the off-route trusted-contact escalation (docs/features/safety.md).
   /// The RPC re-checks every server-side gate (owner, opt-in, confirmed
-  /// contact, once-per-run). L4 — best-effort, its own catch path; a failure
+  /// contact, once-per-run) and stamps the run in the same statement that
+  /// queues the messages, so a repeat after a lost answer cannot send twice.
+  /// Any answer ends it for the run; no answer leaves the alert owed and
+  /// [escalation] asks again. L4 — best-effort, its own catch path; a failure
   /// must never touch the recording.
-  void _escalateOffRoute() {
+  void _escalateOffRoute(OffRouteEscalation escalation) {
     final api = widget.apiClient;
     final runId = _runId;
-    if (api == null || runId == null) return;
-    _offRouteAlertFiring = true;
-    unawaited(api.escalateRunOffRoute(runId).then((escalated) {
+    if (api == null || runId == null) {
+      escalation.sendFailed(DateTime.now().millisecondsSinceEpoch);
+      return;
+    }
+    unawaited(api
+        .escalateRunOffRoute(runId)
+        .timeout(kBackendLoadTimeout)
+        .then((escalated) {
+      escalation.sendAnswered();
       if (escalated && mounted) {
         _showTopBanner(
           _l10n.runOffRouteAlertSent,
@@ -3105,6 +3120,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }
     }).catchError((Object e) {
       debugPrint('escalateRunOffRoute failed: $e');
+      escalation.sendFailed(DateTime.now().millisecondsSinceEpoch);
     }));
   }
 
@@ -3223,7 +3239,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _runId ??= _uuid.v4();
     _runStartedAtWall = DateTime.now();
     // Rebind the cutoff clocks to the real start — the legs were built while
-    // staging, off an approximate one.
+    // staging, off an approximate one. From the markers already held first,
+    // since the start line is often out of signal.
+    _rebindCutoffLegs();
     _loadCutoffLegs();
 
     // Reset the pedometer baseline so steps taken during the countdown
@@ -3316,6 +3334,21 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }).catchError((Object e) {
         debugPrint('auto live share failed: $e');
       }));
+    } else if (_liveBroadcaster?.isActive ?? false) {
+      final api = widget.apiClient;
+      final started = _runStartedAtWall;
+      if (api != null && started != null) {
+        unawaited(api
+            .updateLiveBroadcastStart(
+              runId: _runId!,
+              startedAt: started,
+              routeId: _selectedRoute?.id,
+            )
+            .timeout(kBackendLoadTimeout)
+            .catchError((Object e) {
+          debugPrint('updateLiveBroadcastStart failed: $e');
+        }));
+      }
     }
 
     // Solo-run safety nudge (docs/features/safety.md): the complement of
@@ -3330,15 +3363,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // deploy flag + the runner's opt-in pref are on, a route is selected (so
     // an off-route distance is computed), and we can reach the backend. The
     // escalation itself also requires an active live broadcast at fire time
-    // (checked in _escalateOffRoute). Fail-closed: any gate off → null (inert).
-    _offRouteAlertFiring = false;
+    // (checked where it is fed, in _onSnapshot). Fail-closed: any gate off →
+    // null (inert).
     if (_offRouteEscalationEnabled &&
         _offRouteAlertsPrefEnabled &&
         _selectedRoute != null &&
         widget.apiClient?.userId != null) {
-      _offRouteAlertDetector = OffRouteAlertDetector();
+      _offRouteEscalation = OffRouteEscalation();
     } else {
-      _offRouteAlertDetector = null;
+      _offRouteEscalation = null;
     }
 
     // Subscribe to the BLE chest strap's BPM stream if a strap has been
@@ -3565,6 +3598,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
     _runId = partial.id;
     _runStartedAtWall = partial.startedAt;
+    _rebindCutoffLegs();
     // Same rebind as a fresh start: a run resumed hours later must measure its
     // cutoff clocks from when it actually began, not from now.
     _loadCutoffLegs();
@@ -4179,25 +4213,24 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }
 
       // L4 — Off-route → auto-notify trusted contact (docs/features/safety.md).
-      // Feed the debounced detector; a sustained departure fires ONCE and
-      // escalates to confirmed safety contacts via escalate_run_off_route.
+      // A departure sustained on fresh fixes after the route was joined makes
+      // an alert due; it is sent, and sent again until the server answers.
       // Pure decision + best-effort RPC; a failure here can't disturb the
       // core stats above.
       try {
-        final detector = _offRouteAlertDetector;
-        // Deliverability is part of the gate, not a post-hoc check: the
-        // detector fires ONCE per run, so letting the sustain clock run
-        // while the escalation cannot be delivered (no live broadcast → the
-        // contact gets a dead link) spends the latch and leaves the runner
-        // with a silently-dead safety net for the rest of the run.
-        if (detector != null &&
-            !_offRouteAlertFiring &&
-            _offRouteEscalationDeliverable) {
-          final fired = detector.update(
-            snapshot.offRouteDistanceMetres,
+        final escalation = _offRouteEscalation;
+        if (escalation != null) {
+          // Deliverability gates the clock, not only the send: while no live
+          // share is running the contact would be sent a dead link, so the
+          // departure is not counted until one is.
+          if (!_offRouteEscalationDeliverable) {
+            escalation.interrupt();
+          } else if (escalation.update(
+            _offRouteReading(snapshot),
             DateTime.now().millisecondsSinceEpoch,
-          );
-          if (fired) _escalateOffRoute();
+          )) {
+            _escalateOffRoute(escalation);
+          }
         }
       } catch (e) {
         debugPrint('off-route escalation check failed: $e');
@@ -5485,8 +5518,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _offRouteDistance = null;
       _offRouteWarned = false;
       _joinedRoute = false;
-      _offRouteAlertDetector = null;
-      _offRouteAlertFiring = false;
+      _offRouteEscalation = null;
       _safetyNudgeVisible = false;
       _routeRemaining = null;
       _lastPaceAlertAt = null;

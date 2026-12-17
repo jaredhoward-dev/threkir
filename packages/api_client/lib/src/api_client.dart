@@ -8536,35 +8536,86 @@ class ApiClient {
   /// carries (decisions § 1964). Ask [safetyAudienceEnabled] first — with
   /// the server gate closed the mark is stored false and the stub is simply
   /// private. Because the upsert ignores duplicates, widening an existing
-  /// safety stub to a public share is [makeRunPublic]'s job.
+  /// safety stub to a public share is [makeRunPublic]'s job, and moving its
+  /// start or its route is [updateLiveBroadcastStart]'s.
+  ///
+  /// [routeId] is the route being followed. Both spectator views need it for
+  /// the course line and the next cut-off, and neither read path hands it to
+  /// a viewer unless the route is public (`public_runs`, `safety_live_run`).
+  /// A route the server does not hold is dropped and the stub still lands,
+  /// as [saveRun] does.
   Future<void> beginLiveBroadcast({
     required String runId,
     required DateTime startedAt,
     String activityType = 'run',
     bool safetyAudience = false,
+    String? routeId,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     // activity_type is a column (migration 20261207_001); default to `run` —
     // the recorder updates the same row on stop with the user's actual
     // activity choice via saveRun's upsert.
-    await _client.from(RunRow.table).upsert(
-      {
-        RunRow.colId: runId,
-        RunRow.colUserId: userId,
-        RunRow.colStartedAt: startedAt.toUtc().toIso8601String(),
-        RunRow.colDurationS: 0,
-        RunRow.colDistanceM: 0,
-        RunRow.colSource: 'app',
-        RunRow.colIsPublic: !safetyAudience,
-        if (safetyAudience) RunRow.colSafetyAudience: true,
-        RunRow.colActivityType: activityType,
-        RunRow.colMetadata: {
-          'in_progress': true,
-        },
-      },
-      ignoreDuplicates: true,
-    );
+    Future<void> send(String? route) => _client.from(RunRow.table).upsert(
+          {
+            RunRow.colId: runId,
+            RunRow.colUserId: userId,
+            RunRow.colStartedAt: startedAt.toUtc().toIso8601String(),
+            RunRow.colDurationS: 0,
+            RunRow.colDistanceM: 0,
+            RunRow.colSource: 'app',
+            RunRow.colIsPublic: !safetyAudience,
+            if (safetyAudience) RunRow.colSafetyAudience: true,
+            RunRow.colActivityType: activityType,
+            if (route != null) RunRow.colRouteId: route,
+            RunRow.colMetadata: {
+              'in_progress': true,
+            },
+          },
+          ignoreDuplicates: true,
+        );
+    try {
+      await send(routeId);
+    } on PostgrestException catch (e) {
+      if (!isDeadRunRouteLink(e, routeId)) rethrow;
+      debugPrint('live run $runId: the server has no route $routeId, '
+          'starting the broadcast without it');
+      await send(null);
+    }
+  }
+
+  /// Move a live stub to the run's true start and the route it follows.
+  ///
+  /// A link shared before Start creates the stub then, with that moment as
+  /// `started_at` and whatever route was chosen at the time. Spectators
+  /// measure the race clock and every clock-time cut-off from `started_at`,
+  /// so the recorder calls this once the run really begins. Only a stub that
+  /// is still running is touched: a concluded or saved run keeps its row.
+  Future<void> updateLiveBroadcastStart({
+    required String runId,
+    required DateTime startedAt,
+    String? routeId,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    Future<void> send(bool withRoute) => _client
+        .from(RunRow.table)
+        .update(<String, dynamic>{
+          RunRow.colStartedAt: startedAt.toUtc().toIso8601String(),
+          if (withRoute) RunRow.colRouteId: routeId,
+        })
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .eq(RunRow.colDurationS, 0)
+        .isFilter(RunRow.colConcludedAt, null);
+    try {
+      await send(true);
+    } on PostgrestException catch (e) {
+      if (!isDeadRunRouteLink(e, routeId)) rethrow;
+      debugPrint('live run $runId: the server has no route $routeId, '
+          'moving the start without it');
+      await send(false);
+    }
   }
 
   /// Whether a live share may run on the safety-contacts-only audience (the

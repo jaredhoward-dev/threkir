@@ -3441,6 +3441,8 @@ export const messages = {
 	"live.cutoffBehind": "{n} de retraso",
 	"live.cutoffWaitingSignal": "Esperando una señal reciente",
 	"live.cutoffSignalLost": "Señal perdida: no se puede estimar la llegada",
+	"live.cutoffOffRoute": "Sin estimación fuera del recorrido",
+	"live.offRoute": "Fuera del recorrido, a unos {d}",
 	"live.cutoffExpired": "El tiempo de corte ya ha pasado",
 	"live.cutoffRequiredPace": "Necesita {p} desde aquí",
 	"live.cutoffRequiredPaceStale": "Necesita {p} desde la última posición",

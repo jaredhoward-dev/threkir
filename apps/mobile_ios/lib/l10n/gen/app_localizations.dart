@@ -10951,6 +10951,18 @@ abstract class AppLocalizations {
   /// **'Signal lost — can\'t project arrival'**
   String get liveCutoffSignalLost;
 
+  /// Next-cutoff card — shown instead of a verdict while the runner is off the route being followed
+  ///
+  /// In en, this message translates to:
+  /// **'No estimate while off the route'**
+  String get liveCutoffOffRoute;
+
+  /// Live spectator screen — the runner being watched has left the route; distance is how far off it they are, already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'Off the route, about {distance} away'**
+  String liveOffRoute(String distance);
+
   /// Spectator next-cutoff card — the checkpoint's limit is already in the past; no pace can make it
   ///
   /// In en, this message translates to:

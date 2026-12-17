@@ -169,7 +169,7 @@ unwired gate now fails in `src/lib/ci_workflow_guards.test.ts`. Setting one to
 | `PUBLIC_AI_PLAN_EDIT_ENABLED` | Adjust with AI on `/plans/[id]` (also needs `PUBLIC_COACH_ENABLED`; not a Pro perk). Flip it together with `AI_PLAN_EDIT_ENABLED=true` in the coach Lambda's sops config, the endpoint's server half, which also turns on the Coach's plan-edit handoff | owner + counsel sign-off on decisions § 1979, and sign-off on the v4 AI-disclosure copy |
 | `PUBLIC_COACH_FUEL_ENABLED` | `/nutrition/fuel`, the deterministic fuelling page the Coach links a fuelling question to. Flip it together with `COACH_FUEL_ENABLED=true` in the coach Lambda's sops config, which adds the handoff to the Coach's system prompt. Adds no model call and no AI-disclosure rung (decisions § 1975) | owner + counsel sign-off ([race_fueling_plan.md § Pre-deploy checklist (Coach fuelling handoff)](../../docs/features/race_fueling_plan.md)) |
 | `PUBLIC_GOOGLE_AUTH_ENABLED` | Google sign-in on `/login` | the Supabase `google` provider configured ([google_provisioning.md](../../docs/ops/google_provisioning.md)) |
-| `PUBLIC_OFF_ROUTE_ESCALATION_ENABLED` | off-route → auto-notify-contact | owner + CISO + counsel |
+| `PUBLIC_OFF_ROUTE_ESCALATION_ENABLED` | off-route → auto-notify-contact. The Android and iOS releases read this same secret, so setting it switches the alert on in the next phone builds too | owner + CISO + counsel |
 | `PUBLIC_WEIGH_IN_ENABLED` | the Art 9 weigh-in / medical UI | owner + CISO + counsel |
 | `PUBLIC_ENABLE_NEARBY_RUNNERS` | the nearby-runners discovery surface | owner + CISO + counsel |
 | `PUBLIC_ADAPTIVE_FITNESS_GATE` | fitness-directed plan generation (P2) | CISO / Security Analyst |

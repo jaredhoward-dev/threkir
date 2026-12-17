@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
-import 'package:core_models/core_models.dart' hide Route;
+import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart' hide Route;
 import 'package:flutter/services.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
@@ -37,6 +37,8 @@ import 'supabase_test_init.dart';
 class _LiveApi extends ApiClient {
   final List<String> calls = [];
   final List<({double lat, double lng, bool weakGps})> pings = [];
+  final List<({DateTime startedAt, String? routeId})> begins = [];
+  final List<({DateTime startedAt, String? routeId})> startUpdates = [];
 
   @override
   String? get userId => 'user-1';
@@ -47,9 +49,24 @@ class _LiveApi extends ApiClient {
     required DateTime startedAt,
     String activityType = 'run',
     bool safetyAudience = false,
+    String? routeId,
   }) async {
     calls.add('begin');
+    begins.add((startedAt: startedAt, routeId: routeId));
   }
+
+  @override
+  Future<void> updateLiveBroadcastStart({
+    required String runId,
+    required DateTime startedAt,
+    String? routeId,
+  }) async {
+    startUpdates.add((startedAt: startedAt, routeId: routeId));
+  }
+
+  @override
+  Future<List<RouteMarkerRow>> fetchRouteMarkers(String routeId) async =>
+      const [];
 
   @override
   Future<void> insertLivePing({
@@ -272,7 +289,7 @@ void main() {
 
   Future<({_LiveApi api, _CapturingRunStore runStore, Preferences prefs})>
       pumpLiveRunScreen(WidgetTester tester,
-          {String privacyDefault = 'private'}) async {
+          {String privacyDefault = 'private', Route? initialRoute}) async {
     SharedPreferences.setMockInitialValues({});
     final prefs = Preferences();
     await prefs.init();
@@ -291,6 +308,7 @@ void main() {
         home: RunScreen(
           apiClient: api,
           liveClock: () => DateTime.now().add(clockSkew),
+          initialRoute: initialRoute,
           runStore: runStore,
           routeStore: LocalRouteStore(),
           preferences: prefs,
@@ -372,6 +390,32 @@ void main() {
       expect(s.api.pings.last.lng, closeTo(lastGood.longitude, 1e-9),
           reason: 'it is sent the end of the recorder line instead');
       expect(s.api.pings.last.weakGps, false);
+
+      await drainAndUnmount(tester);
+    });
+
+    testWidgets('the live run carries the route being followed',
+        (tester) async {
+      final route = Route(
+        id: '5b0f2c1e-9d1a-4c57-8a3e-1f2d3c4b5a69',
+        name: 'Followed',
+        waypoints: const [
+          Waypoint(lat: 47.37, lng: 8.54),
+          Waypoint(lat: 47.37, lng: 8.56),
+        ],
+        distanceMetres: 1500,
+      );
+      final s = await pumpLiveRunScreen(tester, initialRoute: route);
+      await shareAndStart(tester, s.api);
+
+      expect(s.api.begins.single.routeId, route.id,
+          reason: 'spectators get no course line or cut-off without it');
+      expect(s.api.startUpdates.single.routeId, route.id);
+      expect(
+          s.api.startUpdates.single.startedAt
+              .isBefore(s.api.begins.single.startedAt),
+          false,
+          reason: 'a link shared before Start is moved to the true start');
 
       await drainAndUnmount(tester);
     });

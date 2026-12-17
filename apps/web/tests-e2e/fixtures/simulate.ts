@@ -1,6 +1,7 @@
+import { randomUUID } from 'node:crypto';
 import { gzipSync } from 'zlib';
 
-import { getAdminClient, loadSupabaseEnv } from './local-supabase';
+import { getAdminClient, getUserClient, loadSupabaseEnv } from './local-supabase';
 
 /// The one bucket every run-scoped object in this file lives in.
 const BUCKET_RUNS = 'runs';
@@ -671,6 +672,44 @@ export async function setClubMemberRole(
 	if (error) {
 		throw new Error(`simulate.setClubMemberRole failed: ${error.message}`);
 	}
+}
+
+/**
+ * Start a live share the way the phone does: the stub `runs` row
+ * `ApiClient.beginLiveBroadcast` upserts, written as the runner under RLS.
+ * A spec that inserts a finished-looking run with the service role proves
+ * nothing about what a real live run carries (it is how the spectator's
+ * cut-off card stayed green while no real run had a route). The Dart call
+ * itself is pinned against the spectator's reads by the cross-client live
+ * round-trip (`cross_client_roundtrip_live_test.dart`).
+ */
+export async function beginLiveBroadcast(opts: {
+	user: { id: string; email: string; password: string };
+	started_at?: string;
+	route_id?: string;
+}): Promise<string> {
+	const client = await getUserClient(opts.user);
+	const id = randomUUID();
+	const { error } = await client.from('runs').upsert(
+		{
+			id,
+			user_id: opts.user.id,
+			started_at: opts.started_at ?? new Date().toISOString(),
+			duration_s: 0,
+			distance_m: 0,
+			source: 'app',
+			is_public: true,
+			activity_type: 'run',
+			...(opts.route_id ? { route_id: opts.route_id } : {}),
+			metadata: { in_progress: true }
+		},
+		{ ignoreDuplicates: true }
+	);
+	await client.auth.signOut();
+	if (error) {
+		throw new Error(`simulate.beginLiveBroadcast failed: ${error.message}`);
+	}
+	return id;
 }
 
 export async function insertLivePings(opts: {

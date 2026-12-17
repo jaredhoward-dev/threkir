@@ -6942,6 +6942,14 @@ class AppLocalizationsEn extends AppLocalizations {
   String get liveCutoffSignalLost => 'Signal lost — can\'t project arrival';
 
   @override
+  String get liveCutoffOffRoute => 'No estimate while off the route';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'Off the route, about $distance away';
+  }
+
+  @override
   String get liveCutoffExpired => 'Cut-off time has passed';
 
   @override

@@ -113,6 +113,7 @@ class _LiveApi extends ApiClient {
     required DateTime startedAt,
     String activityType = 'run',
     bool safetyAudience = false,
+    String? routeId,
   }) async {
     calls.add('begin');
   }

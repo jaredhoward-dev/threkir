@@ -7025,6 +7025,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Signal verloren – Ankunft nicht berechenbar';
 
   @override
+  String get liveCutoffOffRoute => 'Keine Prognose abseits der Strecke';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'Abseits der Strecke, etwa $distance entfernt';
+  }
+
+  @override
   String get liveCutoffExpired => 'Cut-off-Zeit ist abgelaufen';
 
   @override

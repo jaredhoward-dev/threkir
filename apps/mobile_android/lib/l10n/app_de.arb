@@ -1845,6 +1845,8 @@
   "liveCutoffBehind": "{margin} im Rückstand",
   "liveCutoffWaitingSignal": "Warte auf ein frisches Signal für die Ankunftsprognose",
   "liveCutoffSignalLost": "Signal verloren – Ankunft nicht berechenbar",
+  "liveCutoffOffRoute": "Keine Prognose abseits der Strecke",
+  "liveOffRoute": "Abseits der Strecke, etwa {distance} entfernt",
   "liveCutoffExpired": "Cut-off-Zeit ist abgelaufen",
   "liveCutoffRequiredPace": "Ab hier {pace} nötig",
   "liveCutoffRequiredPaceStale": "Ab der letzten Ortung {pace} nötig",

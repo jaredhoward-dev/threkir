@@ -1,12 +1,12 @@
 import { expect, test } from '../fixtures/test';
 
 import {
+	beginLiveBroadcast,
 	deleteRoute,
 	deleteRun,
 	insertLivePings,
 	insertRoute,
-	insertRouteMarker,
-	insertRun
+	insertRouteMarker
 } from '../fixtures/simulate';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
@@ -25,6 +25,11 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  *      "waiting for a fresh signal" line and NO chip. This is the staleness-
  *      honesty contract — never a fabricated ETA off an old fix.
  *
+ * Every run here is started the way the phone starts one (`beginLiveBroadcast`:
+ * the stub row, written as the runner), so the card is proven on what a real
+ * live run carries rather than on a finished-looking row with the route
+ * already set.
+ *
  * Geometry: a due-east two-point line at lat -37.80 (Melbourne, well clear of
  * the Sydney seed privacy zone). The cutoff marker sits ~90% along; the
  * runner's latest ping sits ~20% along, so a cutoff is always ahead. The
@@ -38,6 +43,10 @@ const ROUTE_WAYPOINTS = [
 ];
 // ~20% along the line — leaves a cutoff (placed near the end) ahead.
 const RUNNER_NEAR_START = { lat: -37.8, lng: 144.96 };
+// ~220 m south of the line, a little further east: off the course.
+const RUNNER_OFF_COURSE = { lat: -37.802, lng: 144.962 };
+// Back on the line, further along.
+const RUNNER_BACK_ON = { lat: -37.8, lng: 144.964 };
 // ~90% along — the cutoff sits here.
 const CUTOFF_NEAR_END = { lat: -37.8, lng: 144.99 };
 
@@ -87,12 +96,9 @@ test.describe('/live/[id] — Next cut-off card (anon)', () => {
 	test('fresh pings + cutoff ahead → card + margin chip render', async ({ page }) => {
 		const { routeId, cleanup } = await seedCourse({ publicRoute: true });
 		const startedAt = new Date(Date.now() - 12 * 60 * 1000).toISOString();
-		const runId = await insertRun({
-			user_id: USER_A.id,
+		const runId = await beginLiveBroadcast({
+			user: USER_A,
 			started_at: startedAt,
-			distance_m: 4_400,
-			duration_s: 3_600,
-			is_public: true,
 			route_id: routeId
 		});
 		try {
@@ -129,12 +135,9 @@ test.describe('/live/[id] — Next cut-off card (anon)', () => {
 		const { routeId, cleanup } = await seedCourse({ publicRoute: true });
 		const startedAt = new Date(Date.now() - 30 * 60 * 1000).toISOString();
 		const staleAt = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-		const runId = await insertRun({
-			user_id: USER_A.id,
+		const runId = await beginLiveBroadcast({
+			user: USER_A,
 			started_at: startedAt,
-			distance_m: 4_400,
-			duration_s: 3_600,
-			is_public: true,
 			route_id: routeId
 		});
 		try {
@@ -194,12 +197,9 @@ test.describe('/live/[id] — Next cut-off card (anon)', () => {
 		// started broadcasting is never mislabelled as having lost signal.
 		const { routeId, cleanup } = await seedCourse({ publicRoute: true });
 		const startedAt = new Date(Date.now() - 3 * 60 * 1000).toISOString();
-		const runId = await insertRun({
-			user_id: USER_A.id,
+		const runId = await beginLiveBroadcast({
+			user: USER_A,
 			started_at: startedAt,
-			distance_m: 4_400,
-			duration_s: 3_600,
-			is_public: true,
 			route_id: routeId
 		});
 		try {
@@ -242,12 +242,9 @@ test.describe('/live/[id] — Next cut-off card (anon)', () => {
 		// the course (and its cutoffs) stay private to the owner.
 		const { routeId, cleanup } = await seedCourse({ publicRoute: false });
 		const startedAt = new Date(Date.now() - 12 * 60 * 1000).toISOString();
-		const runId = await insertRun({
-			user_id: USER_A.id,
+		const runId = await beginLiveBroadcast({
+			user: USER_A,
 			started_at: startedAt,
-			distance_m: 4_400,
-			duration_s: 3_600,
-			is_public: true,
 			route_id: routeId
 		});
 		try {
@@ -293,12 +290,9 @@ test.describe('/live/[id] — Next cut-off card (anon)', () => {
 		});
 		const startedAt = new Date(Date.now() - 20 * 60 * 1000).toISOString();
 		const staleAt = new Date(Date.now() - 5 * 60 * 1000).toISOString();
-		const runId = await insertRun({
-			user_id: USER_A.id,
+		const runId = await beginLiveBroadcast({
+			user: USER_A,
 			started_at: startedAt,
-			distance_m: 4_400,
-			duration_s: 3_600,
-			is_public: true,
 			route_id: routeId
 		});
 		try {
@@ -321,6 +315,67 @@ test.describe('/live/[id] — Next cut-off card (anon)', () => {
 			// A passed limit cannot be made at any pace — the required-pace
 			// line must not fire from the same null it produces.
 			await expect(card.locator('[data-testid="cutoff-required"]')).toHaveCount(0);
+		} finally {
+			await deleteRun(runId);
+			await cleanup();
+		}
+	});
+
+	test('a runner who leaves the course: off route is said and the estimate withheld, then both return', async ({
+		page
+	}) => {
+		const { routeId, cleanup } = await seedCourse({ publicRoute: true });
+		const startedAt = new Date(Date.now() - 12 * 60 * 1000).toISOString();
+		const runId = await beginLiveBroadcast({
+			user: USER_A,
+			started_at: startedAt,
+			route_id: routeId
+		});
+		try {
+			await insertLivePings({
+				run_id: runId,
+				user_id: USER_A.id,
+				points: [
+					{ ...RUNNER_NEAR_START, distance_m: 700, elapsed_s: 540 },
+					{ ...RUNNER_NEAR_START, distance_m: 900, elapsed_s: 600 }
+				]
+			});
+
+			await page.goto(`/live/${runId}`);
+
+			const card = page.locator('.cutoff-card');
+			const offRoute = page.getByTestId('off-route');
+			await expect(card.locator('.cutoff-chip')).toBeVisible({ timeout: 10_000 });
+			await expect(offRoute).toHaveCount(0);
+
+			await insertLivePings({
+				run_id: runId,
+				user_id: USER_A.id,
+				points: [{ ...RUNNER_OFF_COURSE, distance_m: 1_200, elapsed_s: 690 }]
+			});
+
+			await expect(offRoute).toBeVisible({ timeout: 20_000 });
+			await expect(offRoute).toContainText(/Off the route, about/i);
+			// The checkpoint is still named; nothing is projected from ground
+			// that is not the course.
+			await expect(card.locator('.cutoff-checkpoint')).toHaveText('Final gate');
+			await expect(card.getByTestId('cutoff-waiting')).toHaveText(
+				'No estimate while off the route'
+			);
+			await expect(card.locator('.cutoff-chip')).toHaveCount(0);
+			await expect(card.locator('.cutoff-eta')).toHaveCount(0);
+			await expect(card.locator('.cutoff-togo')).toHaveCount(0);
+			await expect(card.getByTestId('cutoff-required')).toHaveCount(0);
+
+			await insertLivePings({
+				run_id: runId,
+				user_id: USER_A.id,
+				points: [{ ...RUNNER_BACK_ON, distance_m: 1_500, elapsed_s: 780 }]
+			});
+
+			await expect(offRoute).toHaveCount(0, { timeout: 20_000 });
+			await expect(card.locator('.cutoff-chip')).toBeVisible();
+			await expect(card.locator('.cutoff-togo')).toBeVisible();
 		} finally {
 			await deleteRun(runId);
 			await cleanup();

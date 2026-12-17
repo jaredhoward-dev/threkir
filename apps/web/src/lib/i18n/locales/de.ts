@@ -3441,6 +3441,8 @@ export const messages = {
 	"live.cutoffBehind": "{n} Rückstand",
 	"live.cutoffWaitingSignal": "Warte auf ein frisches Signal",
 	"live.cutoffSignalLost": "Signal verloren – Ankunft nicht berechenbar",
+	"live.cutoffOffRoute": "Keine Prognose abseits der Strecke",
+	"live.offRoute": "Abseits der Strecke, etwa {d} entfernt",
 	"live.cutoffExpired": "Cut-off-Zeit ist abgelaufen",
 	"live.cutoffRequiredPace": "Ab hier {p} nötig",
 	"live.cutoffRequiredPaceStale": "Ab der letzten Ortung {p} nötig",

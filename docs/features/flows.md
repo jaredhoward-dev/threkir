@@ -288,20 +288,30 @@ Both spectator surfaces — web `/live/[id]` and mobile `live_spectator_screen.d
 
 **How a spectator reaches the tracker (issue #666).** On web the `/live/[id]` URL the runner shared is itself the entry — paste it in a browser and it works. On mobile it was not: the shared link opens the web page in a browser, and nothing in the app pushed `live_spectator_screen.dart`, so the screen was an orphan reachable only from its own tests. Both platforms now also surface the run *while it is live* on the public run surface — web `/share/run/[id]`, mobile `PublicRunScreen` — with a "Watch live" CTA. The detection is the shared `isLiveBroadcast` predicate (`apps/web/src/lib/runs/live_broadcast.ts` ↔ `apps/mobile_android/lib/live_broadcast.dart`): `concluded_at` first, then a zero `duration_s`, failing closed when the duration is absent. Before this, an in-progress broadcast — a stub row until the recorder saves — presented on both surfaces as a finished run of 0 km in 0:00.
 
+### The live run carries its route and its true start
+
+`beginLiveBroadcast` writes the followed route's id on the stub, and a link shared before Start is moved to the run's real start and the route chosen since (`updateLiveBroadcastStart`) when the recording begins: the race clock and every clock-time cut-off are measured from `started_at`, which used to be the moment of the share tap. Before this no real live run had a `route_id`, so neither viewer could draw the course or the next cut-off; the tests passed because they inserted the run with the route already set (decisions § 3012). A route the server does not hold is dropped and the broadcast still starts.
+
+What a viewer is handed is unchanged and fail-closed: `public_runs` and `safety_live_run` return `route_id` only for a public route, the line itself comes through `clip_route_for_viewer`, and the markers through `route_markers_for_viewer`. A run following a private route shows the dot and the trace and nothing of the course. The cross-client live round-trip pins all three cases (public route, private route, a route the server lacks) through the real Dart call, read back signed out.
+
 ### Predictive next cut-off ("will they make it?")
 
 When the live run is linked to a **public route that carries cut-off markers** ([route_markers.md](route_markers.md)), the spectator page fuses the live feed with the roadbook cut-off math ([race_roadbook.md](race_roadbook.md)) and answers the spectator personas' real question — *"is my person going to make the next cut-off?"* — not just *"where is the dot?"*. Shipped web (`/live/[id]` next-cut-off card) + mobile (`live_spectator_screen.dart`), 2026-06-14.
 
 ```
-each ping → project the runner onto the planned line
-  progressAlongRoute(lastPos, waypoints, 0, distance_m)  (route_geometry pair)
+each ping → place the runner on the planned line
+  coursePlaceAfter(place, line, { lat, lng, ranM, approximate })
+      → { alongM, offRouteM }                      (live_cutoff_eta pair,
+                                                    over route_follow)
   recentPaceSecPerKm = Δdist / Δtime over the last ~5 pings
   legs = buildRoadbook(waypoints, markers, …)   (cut-off limits only; goal-independent)
-  → nextCutoffEta({ distAlongRouteM, elapsedS, recentPaceSecPerKm, legs, stale })
+  → nextCutoffEta({ distAlongRouteM, elapsedS, recentPaceSecPerKm, legs, stale, offRoute })
       (live_cutoff_eta pair)
-  → { checkpoint, distanceToM, projectedArrivalElapsedS, marginS, status }
+  → { checkpoint, distanceToM, projectedArrivalElapsedS, marginS, offRoute, status }
        status ∈ on | tight | behind | unknown
 ```
+
+**Off the route.** A viewer has no track, so the runner's place is kept from fix to fix: on the line it is where the position and the distance run put them; more than 40 m off it, the place is held where they left the line and the distance off is reported. Both views then say "Off the route, about 120 m away", and the cut-off card names the checkpoint with "No estimate while off the route": no arrival, no margin, no distance to go and no required pace, because none of them is known from ground that is not the course. A coarse (privacy-zone) or weak-GPS fix is too loose to judge and changes nothing, and a stale fix is never called off route. The recorder's own card withholds the same way.
 
 The card shows the next cut-off's name, distance to go, projected arrival, and a green/amber/red margin chip. **The staleness contract is the whole point:** when `live_freshness` flags the last fix as stale (or pace is unknown), the helper returns `status: 'unknown'` — the card still names the checkpoint + distance but shows "waiting for a fresh signal" and **suppresses the verdict**, never fabricating an ETA off an 18 h-old fix. Projection is flat recent pace (grade-adjusted remaining deferred, mirroring `checkpoint_projection`). All reads, works logged-out. See [predictive_live_tracking.md](predictive_live_tracking.md) + [decisions.md § 156](../architecture/decisions.md#156-predictive-live-tracking-reuses-the-roadbook-cut-off-legs-and-fails-to-unknown-when-the-fix-is-stale).
 

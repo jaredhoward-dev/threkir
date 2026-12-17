@@ -3440,6 +3440,8 @@ export const messages = {
 	"live.cutoffBehind": "{n} de atraso",
 	"live.cutoffWaitingSignal": "Aguardando um sinal recente",
 	"live.cutoffSignalLost": "Sinal perdido — não é possível estimar a chegada",
+	"live.cutoffOffRoute": "Sem estimativa fora do percurso",
+	"live.offRoute": "Fora do percurso, a cerca de {d}",
 	"live.cutoffExpired": "O tempo de corte já passou",
 	"live.cutoffRequiredPace": "Precisa de {p} a partir daqui",
 	"live.cutoffRequiredPaceStale": "Precisa de {p} desde a última posição",

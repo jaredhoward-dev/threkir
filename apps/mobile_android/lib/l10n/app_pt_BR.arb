@@ -1845,6 +1845,8 @@
   "liveCutoffBehind": "{margin} de atraso",
   "liveCutoffWaitingSignal": "Aguardando um sinal recente para prever a chegada",
   "liveCutoffSignalLost": "Sinal perdido — não é possível estimar a chegada",
+  "liveCutoffOffRoute": "Sem estimativa fora do percurso",
+  "liveOffRoute": "Fora do percurso, a cerca de {distance}",
   "liveCutoffExpired": "O tempo de corte já passou",
   "liveCutoffRequiredPace": "Precisa de {pace} a partir daqui",
   "liveCutoffRequiredPaceStale": "Precisa de {pace} desde a última posição",
