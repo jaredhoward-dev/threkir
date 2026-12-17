@@ -26,9 +26,12 @@
 -- instead of an error.
 --
 -- Locks: ADD COLUMN with a constant default is catalogue-only, CREATE TRIGGER
--- is too. The UPDATE touches queued rows only. The index is in the next file.
+-- is too. The UPDATE touches queued rows only. The index and the constraint's
+-- validation each have a file of their own.
 
 alter table public.jobs add column lane smallint not null default 1;
+alter table public.jobs
+  add constraint jobs_lane_check check (lane between 0 and 2) not valid;
 
 comment on column public.jobs.lane is
   '0 urgent, 1 normal, 2 bulk import work. Set by jobs_set_lane from private.job_lane; claim_next_job claims in this order (decisions § 3018).';

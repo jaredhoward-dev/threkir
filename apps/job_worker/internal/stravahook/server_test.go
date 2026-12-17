@@ -701,7 +701,7 @@ func TestServer_PostAthleteUpdateOtherThanDeauthorizationIsSkipped(t *testing.T)
 // Only an update that says the privacy changed is acted on: the test above
 // pins that any other update enqueues nothing.
 func TestHandler_PrivacyUpdateEnqueuesWithItsUpdates(t *testing.T) {
-	events := newFakeEvents()
+	events := newFakeWebhookEvents()
 	enqueuer := &fakeEnqueuer{}
 	srv := &Server{
 		WebhookSecret: "url-secret-32-chars-long-deadbeef", VerifyToken: "verify-tok",

@@ -217,6 +217,7 @@ insert into server_only (fn, keeps_service_role) values
   ('jobs_failed_summary', true),
   ('jobs_stuck_summary', true),
   ('health_data_consented', true),
+  ('link_strava_gear', true),
   ('live_heart_rate_shared', true),
   ('map_match_track_source', true),
   ('notify_data_export_ready', true),
@@ -254,8 +255,10 @@ insert into server_only (fn, keeps_service_role) values
   ('segment_match_run_source', true),
   ('set_apple_refresh_token', true),
   ('set_club_strava_link', true),
+  ('settle_strava_track', true),
   ('sign_in_browser_class', true),
   ('sign_in_platform_class', true),
+  ('strava_tracks_owed', true),
   ('submit_park_course_report', true),
   ('sweep_challenge_completions', false),
   ('try_consume_strava_quota', true);
