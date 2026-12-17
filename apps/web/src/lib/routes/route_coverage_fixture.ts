@@ -313,9 +313,9 @@ export function buildLinkCases(): LinkCase[] {
 
 /** The committed file, byte for byte. */
 export function fixtureText(): string {
-	const row = (v: unknown) => `\t${JSON.stringify(v)}`;
-	return (
-		`{\n"origin": {"lat":10,"lng":20},\n"cases": [\n${buildCases().map(row).join(',\n')}\n],\n` +
-		`"links": [\n${buildLinkCases().map(row).join(',\n')}\n]\n}\n`
+	const lists = Object.entries({ cases: buildCases(), links: buildLinkCases() }).map(
+		([name, rows]) =>
+			`"${name}": [\n${rows.map((row) => `\t${JSON.stringify(row)}`).join(',\n')}\n]`,
 	);
+	return `{\n"origin": {"lat":10,"lng":20},\n${lists.join(',\n')}\n}\n`;
 }

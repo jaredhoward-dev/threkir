@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { validLatLon } from './import';
+import { validLatLon } from './gpx_position';
 
 test('validLatLon — accepts a real coordinate pair', () => {
 	assert.deepEqual(validLatLon('40.7128', '-74.0060'), { lat: 40.7128, lng: -74.006 });

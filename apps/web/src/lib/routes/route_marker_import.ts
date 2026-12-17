@@ -17,7 +17,8 @@
  * Twin of `apps/mobile_android/lib/route_marker_import.dart`.
  */
 
-import { AID_SERVICES, ROUTE_MARKER_KINDS, type RouteMarkerKind } from './route_markers';
+import { gpxPosition } from '../integrations/gpx_position';
+import { AID_SERVICES, ROUTE_MARKER_KINDS, type AidService, type RouteMarkerKind } from './route_markers';
 import { snapToPolyline } from './route_snap';
 
 /** What a `<wpt>` says, as written. */
@@ -46,25 +47,24 @@ export const MAX_IMPORTED_MARKERS = 200;
 const LABEL_MAX = 120;
 const NOTE_MAX = 500;
 
-const TURN_INSTRUCTIONS = new Set([
-	'left', 'right', 'straight', 'slight left', 'slight right', 'sharp left', 'sharp right',
-	'turn left', 'turn right', 'keep left', 'keep right', 'bear left', 'bear right',
-	'left fork', 'right fork', 'middle fork', 'u turn', 'uturn', 'turn around',
-]);
+// Patterns and not lists of quoted words: the web icon font carries every quoted
+// word that is also an icon's name, drawn or not (decisions § 780).
+const TURN_INSTRUCTION =
+	/^(?:(?:(?:slight|sharp|turn|keep|bear) )?(?:left|right)|straight|(?:left|right|middle) fork|u ?turn|turn around)$/;
 
-const SERVICE_WORDS: [service: string, words: string[]][] = [
-	['water', ['water', 'drink', 'drinking', 'fountain']],
-	['food', ['food', 'restaurant', 'feed', 'gel', 'energy']],
-	['medical', ['medical', 'hospital', 'first aid']],
-	['toilets', ['toilet', 'toilets', 'restroom', 'restrooms', 'wc']],
+const SERVICE_WORDS: [service: AidService, words: RegExp][] = [
+	['water', /\b(?:water|drink|drinking|fountain)\b/],
+	['food', /\b(?:food|restaurant|feed|gel|energy)\b/],
+	['medical', /\b(?:medical|hospital|first aid)\b/],
+	['toilets', /\b(?:toilets?|restrooms?|wc)\b/],
 ];
 
-const KIND_WORDS: [kind: RouteMarkerKind, words: string[]][] = [
-	['aid_station', ['aid station', 'aid']],
-	['hazard', ['danger', 'hazard', 'caution', 'warning', 'skull']],
-	['climb', ['summit', 'climb', 'peak', 'category']],
-	['crew_access', ['parking', 'crew']],
-	['note', ['information', 'info', 'note']],
+const KIND_WORDS: [kind: RouteMarkerKind, words: RegExp][] = [
+	['aid_station', /\baid\b/],
+	['hazard', /\b(?:danger|hazard|caution|warning|skull)\b/],
+	['climb', /\b(?:summit|climb|peak|category)\b/],
+	['crew_access', /\b(?:parking|crew)\b/],
+	['note', /\b(?:information|info|note)\b/],
 ];
 
 const CUTOFF_CLOCK = /^Cutoff ((?:[01]\d|2[0-3]):[0-5]\d)$/;
@@ -76,10 +76,6 @@ function plain(text: string): string {
 	return text.toLowerCase().replace(/[^a-z0-9]+/g, ' ').trim();
 }
 
-function hasWord(text: string, words: readonly string[]): boolean {
-	return words.some((w) => ` ${text} `.includes(` ${w} `));
-}
-
 function oneLine(text: string, max: number): string {
 	return Array.from(text.replace(/\s+/g, ' ').trim()).slice(0, max).join('').trim();
 }
@@ -89,7 +85,7 @@ export function markerFromWaypoint(wpt: GpxWaypoint): ImportedMarker | null {
 	if (!Number.isFinite(wpt.lat) || !Number.isFinite(wpt.lng)) return null;
 	const type = plain(wpt.type);
 	const sym = plain(wpt.sym);
-	if (TURN_INSTRUCTIONS.has(type) || TURN_INSTRUCTIONS.has(sym)) return null;
+	if (TURN_INSTRUCTION.test(type) || TURN_INSTRUCTION.test(sym)) return null;
 
 	const meta: ImportedMarker['meta'] = {};
 	const rest: string[] = [];
@@ -113,14 +109,14 @@ export function markerFromWaypoint(wpt: GpxWaypoint): ImportedMarker | null {
 		kind = own.kind;
 	} else {
 		const words = `${sym} ${type}`;
-		const services = SERVICE_WORDS.filter(([, w]) => hasWord(words, w)).map(([s]) => s);
+		const services = SERVICE_WORDS.filter(([, w]) => w.test(words)).map(([s]) => s);
 		if (services.length > 0) {
 			kind = 'aid_station';
 			meta.services ??= services;
 		} else {
 			const cutoff = meta.cutoff_clock !== undefined || meta.cutoff_elapsed_s !== undefined;
 			kind =
-				KIND_WORDS.find(([, w]) => hasWord(words, w))?.[0] ?? (cutoff ? 'cutoff' : 'custom');
+				KIND_WORDS.find(([, w]) => w.test(words))?.[0] ?? (cutoff ? 'cutoff' : 'custom');
 		}
 	}
 
@@ -176,16 +172,14 @@ export interface WaypointElement {
 
 /** A `<wpt>` element's fields, or null when its position is not a place on Earth. */
 export function readWaypoint(el: WaypointElement): GpxWaypoint | null {
-	const lat = parseFloat(el.getAttribute('lat') ?? '');
-	const lng = parseFloat(el.getAttribute('lon') ?? '');
-	if (!(Math.abs(lat) <= 90) || !(Math.abs(lng) <= 180)) return null;
+	const at = gpxPosition(el);
+	if (!at) return null;
 	const text = (tag: string) =>
 		Array.from(el.children)
 			.find((c) => c.localName === tag)
 			?.textContent?.trim() ?? '';
 	return {
-		lat,
-		lng,
+		...at,
 		name: text('name'),
 		cmt: text('cmt'),
 		desc: text('desc'),

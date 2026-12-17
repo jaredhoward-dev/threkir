@@ -49,25 +49,23 @@ const int maxImportedMarkers = 200;
 const int _labelMax = 120;
 const int _noteMax = 500;
 
-const Set<String> _turnInstructions = {
-  'left', 'right', 'straight', 'slight left', 'slight right', 'sharp left', 'sharp right',
-  'turn left', 'turn right', 'keep left', 'keep right', 'bear left', 'bear right',
-  'left fork', 'right fork', 'middle fork', 'u turn', 'uturn', 'turn around',
+// Patterns, as on web, where a quoted word can be read as an icon's name.
+final RegExp _turnInstruction = RegExp(
+    r'^(?:(?:(?:slight|sharp|turn|keep|bear) )?(?:left|right)|straight|(?:left|right|middle) fork|u ?turn|turn around)$');
+
+final Map<String, RegExp> _serviceWords = {
+  'water': RegExp(r'\b(?:water|drink|drinking|fountain)\b'),
+  'food': RegExp(r'\b(?:food|restaurant|feed|gel|energy)\b'),
+  'medical': RegExp(r'\b(?:medical|hospital|first aid)\b'),
+  'toilets': RegExp(r'\b(?:toilets?|restrooms?|wc)\b'),
 };
 
-const Map<String, List<String>> _serviceWords = {
-  'water': ['water', 'drink', 'drinking', 'fountain'],
-  'food': ['food', 'restaurant', 'feed', 'gel', 'energy'],
-  'medical': ['medical', 'hospital', 'first aid'],
-  'toilets': ['toilet', 'toilets', 'restroom', 'restrooms', 'wc'],
-};
-
-const Map<String, List<String>> _kindWords = {
-  'aid_station': ['aid station', 'aid'],
-  'hazard': ['danger', 'hazard', 'caution', 'warning', 'skull'],
-  'climb': ['summit', 'climb', 'peak', 'category'],
-  'crew_access': ['parking', 'crew'],
-  'note': ['information', 'info', 'note'],
+final Map<String, RegExp> _kindWords = {
+  'aid_station': RegExp(r'\baid\b'),
+  'hazard': RegExp(r'\b(?:danger|hazard|caution|warning|skull)\b'),
+  'climb': RegExp(r'\b(?:summit|climb|peak|category)\b'),
+  'crew_access': RegExp(r'\b(?:parking|crew)\b'),
+  'note': RegExp(r'\b(?:information|info|note)\b'),
 };
 
 final RegExp _cutoffClock = RegExp(r'^Cutoff ((?:[01]\d|2[0-3]):[0-5]\d)$');
@@ -78,9 +76,6 @@ final RegExp _services = RegExp(r'^Services: (.+)$');
 String _plain(String text) =>
     text.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), ' ').trim();
 
-bool _hasWord(String text, List<String> words) =>
-    words.any((w) => ' $text '.contains(' $w '));
-
 String _oneLine(String text, int max) => String.fromCharCodes(
         text.replaceAll(RegExp(r'\s+'), ' ').trim().runes.take(max))
     .trim();
@@ -90,7 +85,7 @@ ImportedMarker? markerFromWaypoint(GpxWaypoint wpt) {
   if (!wpt.lat.isFinite || !wpt.lng.isFinite) return null;
   final type = _plain(wpt.type);
   final sym = _plain(wpt.sym);
-  if (_turnInstructions.contains(type) || _turnInstructions.contains(sym)) {
+  if (_turnInstruction.hasMatch(type) || _turnInstruction.hasMatch(sym)) {
     return null;
   }
 
@@ -123,7 +118,7 @@ ImportedMarker? markerFromWaypoint(GpxWaypoint wpt) {
     final words = '$sym $type';
     final services = [
       for (final e in _serviceWords.entries)
-        if (_hasWord(words, e.value)) e.key,
+        if (e.value.hasMatch(words)) e.key,
     ];
     if (services.isNotEmpty) {
       kind = 'aid_station';
@@ -132,7 +127,7 @@ ImportedMarker? markerFromWaypoint(GpxWaypoint wpt) {
       final cutoff = meta.containsKey('cutoff_clock') ||
           meta.containsKey('cutoff_elapsed_s');
       kind = _kindWords.entries
-              .where((e) => _hasWord(words, e.value))
+              .where((e) => e.value.hasMatch(words))
               .firstOrNull
               ?.key ??
           (cutoff ? 'cutoff' : 'custom');
