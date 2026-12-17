@@ -7,11 +7,13 @@
 > doc claims it's built. Read [CLAUDE.md](../../CLAUDE.md) for conventions. Web
 > is canonical; mobile mirrors; iOS twin byte-identical.
 >
+> **Read back on import** since 2026-12-17: [route_markers.md § Import](route_markers.md#import).
+>
 > **Shipped surfaces / names:**
 > - Pure emitter: `apps/web/src/lib/routes/route_gpx.ts`
 >   (`toRouteGpxWithMarkers(name, coordinates[lng,lat], elevations, markers)`)
 >   ↔ `apps/mobile_android/lib/route_gpx.dart` (`routeGpxFromRoute`), iOS twin —
->   a TS↔Dart parity pair, 10 mirror tests each.
+>   a TS↔Dart parity pair.
 > - Web download: `routeDetail.exportGpxMarkers` ("GPX + markers") action on
 >   `/routes/[id]` + `/routes/[id]/roadbook`, shown only when the route has ≥1
 >   marker; exports the privacy-clipped `displayWaypoints`. Playwright in

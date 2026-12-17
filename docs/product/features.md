@@ -34,6 +34,8 @@ Supported formats:
 - `.kml` / `.kmz` — Google My Maps / Earth export format
 - `.geojson` — web mapping standard
 
+A GPX's `<wpt>` points come in as course markers on the route ([route_markers.md § Import](../features/route_markers.md#import)).
+
 On receipt, the file is parsed into a `Route` object (name, waypoint list, total distance, elevation gain). The route is displayed on the map with a summary card showing distance and elevation. The user can rename it before saving.
 
 Routes are stored locally in JSON files (mobile Android via `path_provider` + `dart:convert`) and synced to Supabase in the background.
@@ -106,7 +108,7 @@ See [run_recording.md](../features/run_recording.md) for the full technical refe
 **Spec:**
 
 When a user starts a run with a route selected, the map shows:
-- The planned route as a blue polyline
+- The planned route as a grey-blue line under the recorded track, with the next stretch drawn over it
 - Their current position as a moving dot
 - Distance remaining to the end of the route
 
@@ -232,13 +234,13 @@ On Stop: run transferred to phone via Wear Data Layer API. Phone app ingests and
 
 Before a run: user selects a route on the phone. The route is transferred to the watch via Watch Connectivity / Data Layer. The watch shows a route preview: name, distance, elevation gain.
 
-During a run: a simplified map tile shows the route as a line with the user's position as a dot. Distance remaining is shown prominently. When the user deviates more than 50m from the route, the watch produces a distinct haptic pattern (two short pulses).
+During a run: a simplified map tile shows the route as a line with the user's position as a dot. Distance remaining is shown prominently. When the user deviates more than 40m from the route (the phone's limit; it clears within 20m), the watch produces a distinct haptic pattern (two short pulses).
 
 The map on the watch does not pan or zoom — it auto-scales to always show both the user's position and the next ~500m of the route.
 
 **Done when:**
 - Route preview appears on watch within 5 seconds of selection on phone
-- Off-route haptic fires reliably at 50m deviation during a test run
+- Off-route haptic fires reliably at 40m deviation during a test run
 - Map remains legible in bright sunlight (verified on physical device, not simulator)
 
 ---
@@ -688,7 +690,7 @@ These are stubs. Each closes a gap against a specific competitor (see `docs/prod
 
 ### Trail / offline navigation
 **Closes:** AllTrails, Komoot.
-**Stub:** turn-by-turn voice cues along a loaded route; offline map-tile packs saved to device; route-condition reports (mud, closure, overgrowth) with timestamp and upvotes.
+**Shipped**, so not a stub: turn-by-turn voice cues and a next-turn arrow on the phone, offline map packs along a saved route, and route-condition reports (graded and time-stamped; upvotes were not built). See [trail_navigation.md](../features/trail_navigation.md).
 
 ### Social graph
 **Closes:** Strava, Nike Run Club.
