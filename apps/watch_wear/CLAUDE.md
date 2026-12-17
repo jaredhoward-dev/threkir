@@ -109,8 +109,9 @@ apps/watch_wear/
             │   │   ├── TrackWriter.kt           # streaming GPS to disk JSON
             │   │   ├── TrackStorage.kt          # durable track dir + cache migration + orphan sweep
             │   │   ├── ElapsedMath.kt           # pure pause/resume elapsed-time math
-            │   │   ├── RouteMath.kt             # off-route distance + remaining km
-            │   │   ├── OffRouteLatch.kt         # 40 m / 20 m off-route latch the service buzzes from
+            │   │   ├── RouteFollower.kt         # where the runner is on the route: one-way port of the web route model, held to fixtures/route_follow_cases.json
+            │   │   ├── RouteMath.kt             # the route's length + covered fraction (the progress ring)
+            │   │   ├── OffRouteLatch.kt         # the fix that leaves the route (the model's off-route state), which the service buzzes on
             │   │   ├── TtsAnnouncer.kt          # split + pace-alert + workout-step TTS (workout cues outrank splits in the queue)
             │   │   └── MercatorTiles.kt         # Web Mercator + tile coords
             │   ├── system/
@@ -846,11 +847,18 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   refresh when the watch *does* have its own network. See
   `docs/architecture/decisions.md § 64`.
   Selected waypoints flow via `ACTION_START` extras into
-  `RunRecordingService.parseRouteWaypoints`, which calls
-  `RouteMath.routeProgress` per GPS sample, passing the previous route
-  match back in so a loop start is not read as its finish and an
-  out-and-back return leg is not read as its outbound one (a port of web
-  `route_geometry.ts` `progressAlongRoute`).
+  `RunRecordingService.parseRouteWaypoints`, and the service follows them
+  with a `RouteFollower` (`recording/RouteFollower.kt`): a one-way port of
+  the web route model `routes/route_follow.ts`, same names and constants,
+  replaying all 22 cases of `fixtures/route_follow_cases.json` in
+  `RouteFollowFixtureTest` (decisions § 3006, § 3009, § 3014;
+  docs/features/trail_navigation.md § Where the runner is). Each fix under
+  the 30 m track gate goes to `update`; a weaker one, which still counts
+  toward distance, goes to `credit` with the distance it added. Nothing is
+  shown until the route is joined (within 40 m, moving along it unless it is
+  the first fix or near an end): no "to go", no ring, no off-route line on
+  the walk to the start. The route is followed in either direction, a closed
+  one lap after lap, and once it is complete "to go" and off route retire.
   A run that follows a saved route is linked to it (`runs.route_id`,
   issue #1636): `SavedRoute.runRouteId` (a uuid, never a park course row)
   rides `ACTION_START` as `EXTRA_ROUTE_ID`, then `Metrics.routeId`, the
@@ -859,8 +867,9 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   route deleted since, or not a uuid) is dropped and the run is saved
   without it, as the phone's `ApiClient.saveRun` does.
   Off route is the recording service's, not the screen's (issue #1636):
-  `RunRecordingService.onGps` feeds `recording/OffRouteLatch.kt` (on past
-  40 m, off again under 20 m), buzzes twice on the fix that leaves the
+  `RunRecordingService.onGps` feeds the model's answer to
+  `recording/OffRouteLatch.kt` (the model's off-route state: past 40 m once
+  joined, until back within 20 m), buzzes twice on the fix that leaves the
   route and publishes `Metrics.offRoute`, so the buzz fires with the watch
   dimmed or another screen on top. `RunningScreen` only draws it: "Off
   route · 55 m" on the lit face and on the always-on face, in yards for a
