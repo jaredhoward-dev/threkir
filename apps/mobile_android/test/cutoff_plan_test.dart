@@ -44,6 +44,40 @@ void main() {
     expect(_plan(const []).legsFrom(DateTime(2026, 5, 2, 9)), isEmpty);
   });
 
+  test('a route run in reverse keeps its gates in the place they stand', () {
+    const route = Route(
+      id: 'route-1',
+      name: 'Out',
+      waypoints: [Waypoint(lat: 0, lng: 0), Waypoint(lat: 0, lng: 0.06)],
+      distanceMetres: 6672,
+    );
+    final turned = CutoffPlan.forRoute(route.turned, [
+      _cutoffAt('10:00'),
+      _cutoffAt('10:00').copyWith(
+          id: 'm2', positionM: 1000, meta: {'cutoff_elapsed_s': 3600}),
+    ]);
+    // 4,000 m along the saved line is 2,672 m from its far end.
+    final legs = turned.legsFrom(DateTime(2026, 5, 2, 9));
+    final gates = [for (final l in legs) if (l.cutoff != null) l];
+    expect(gates, hasLength(1),
+        reason: 'a limit counted from the start does not mirror');
+    expect(gates.single.cumDistM, closeTo(2672, 5));
+    expect(gates.single.cutoff!.limitElapsedS, 60 * 60);
+  });
+
+  test('limits held for a route are not used for it the other way round', () {
+    const route = Route(
+      id: 'route-1',
+      name: 'Out',
+      waypoints: [Waypoint(lat: 0, lng: 0), Waypoint(lat: 0, lng: 0.06)],
+      distanceMetres: 6672,
+    );
+    final plan = CutoffPlan.forRoute(route, const []);
+    expect(plan.isFor(route), isTrue);
+    expect(plan.isFor(route.turned), isFalse);
+    expect(plan.isFor(null), isFalse);
+  });
+
   test('Start rebinds from the held markers before it asks the server', () {
     // The fetch can fail at a start line with no signal; the rebind must not
     // wait on it, or the limits stay counted from when the route was chosen.

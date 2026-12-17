@@ -1,7 +1,9 @@
-import 'package:core_models/core_models.dart' show RouteMarkerRow, Waypoint;
+import 'package:core_models/core_models.dart'
+    show Route, RouteMarkerRow, Waypoint;
 
 import 'roadbook.dart';
 import 'route_geometry.dart' show polylineLengthMetres;
+import 'route_reverse.dart' show markersForDirection;
 
 /// A followed route's line and course markers, kept once fetched so its
 /// cut-offs can be measured again from another start with no network.
@@ -14,12 +16,29 @@ class CutoffPlan {
   final String routeId;
   final List<Waypoint> waypoints;
   final List<RouteMarkerRow> markers;
+  final bool reversed;
 
   const CutoffPlan({
     required this.routeId,
     required this.waypoints,
     required this.markers,
+    this.reversed = false,
   });
+
+  /// [route] as it is being followed, with the server's [markers] turned to
+  /// match when it is run in reverse.
+  CutoffPlan.forRoute(Route route, List<RouteMarkerRow> markers)
+      : this(
+          routeId: route.id,
+          waypoints: route.waypoints,
+          markers: markersForDirection(route, markers),
+          reversed: route.reversed,
+        );
+
+  /// Whether these limits belong to [route] in the direction it is followed.
+  /// A reversed route keeps its id, so the id alone does not say.
+  bool isFor(Route? route) =>
+      route != null && route.id == routeId && route.reversed == reversed;
 
   /// The roadbook legs with every cut-off measured from [start], or empty
   /// when the route has none.

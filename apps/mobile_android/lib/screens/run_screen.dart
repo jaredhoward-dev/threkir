@@ -548,11 +548,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // Course markers on the followed route that carry a target time
   // (meta.target_elapsed_s), sorted by position — the marker-cue set.
   List<_TargetMarker> _targetMarkers = const [];
-  // The route [_cutoffLegs] and [_targetMarkers] were built from, so a failed
-  // reload keeps them for that route and drops them for any other.
-  String? _cutoffLegsRouteId;
-  // The markers behind them, kept so Start can measure the cut-offs from the
-  // true start whether or not the network answers.
+  // The markers behind both, kept so Start can measure the cut-offs from the
+  // true start whether or not the network answers, and so a failed reload
+  // keeps them for that route and direction and drops them for any other.
   CutoffPlan? _cutoffPlan;
   // Distance-along-route at the previous fix; a marker between this and the
   // current along-value has just been crossed.
@@ -618,14 +616,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
     try {
       final markers = await api.fetchRouteMarkers(routeId);
-      _applyCutoffPlan(CutoffPlan(
-        routeId: routeId,
-        waypoints: route.waypoints,
-        markers: markers,
-      ));
+      final plan = CutoffPlan.forRoute(route, markers);
+      if (plan.isFor(_selectedRoute)) _applyCutoffPlan(plan);
     } catch (e) {
       debugPrint('cutoff-leg load failed: $e');
-      if (_cutoffLegsRouteId != routeId) _dropCutoffLegs();
+      if (!(_cutoffPlan?.isFor(_selectedRoute) ?? false)) _dropCutoffLegs();
     }
   }
 
@@ -635,7 +630,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// off rather than from when they chose the route.
   void _rebindCutoffLegs() {
     final plan = _cutoffPlan;
-    if (plan == null || plan.routeId != _selectedRoute?.id) return;
+    if (plan == null || !plan.isFor(_selectedRoute)) return;
     _applyCutoffPlan(plan);
   }
 
@@ -674,7 +669,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       ];
       _cutoffLegs = legs;
       _targetMarkers = targets;
-      _cutoffLegsRouteId = plan.routeId;
     });
   }
 
@@ -690,7 +684,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _routeMarkerPins = const [];
       _cutoffLegs = const [];
       _targetMarkers = const [];
-      _cutoffLegsRouteId = null;
     });
   }
 
@@ -2704,7 +2697,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// and the cut-offs move together, before a run, in its countdown or while it
   /// records.
   void _setFollowedRoute(cm.Route? route) {
-    final changed = route?.id != _selectedRoute?.id;
+    final changed = route?.id != _selectedRoute?.id ||
+        route?.reversed != _selectedRoute?.reversed;
     setState(() => _selectedRoute = route);
     _resumedRouteId = null;
     _rebuildRouteVoice();
