@@ -45,6 +45,10 @@ class ImportedMarker {
 /// not.
 const int maxImportedMarkers = 200;
 
+/// Placing a point walks every line in the file, so this bounds the points
+/// placed, kept or not.
+const int maxPlacedPoints = 1000;
+
 /// `route_markers.label`'s own CHECK.
 const int _labelMax = 120;
 const int _noteMax = 500;
@@ -148,6 +152,7 @@ ImportedMarker? markerFromWaypoint(GpxWaypoint wpt) {
 /// which of them a point belongs to, so a point goes to the line it is
 /// nearest; how far off the line it may be is not limited, because crew
 /// parking is off the course by nature. A point written twice is one marker.
+/// It stops once every line is full or [maxPlacedPoints] have been placed.
 List<List<ImportedMarker>> markersForLines(
   List<GpxWaypoint> waypoints,
   List<List<Waypoint>> lines,
@@ -157,11 +162,17 @@ List<List<ImportedMarker>> markersForLines(
     for (final line in lines) [for (final p in line) [p.lng, p.lat]],
   ];
   final seen = <(String, String, double, double)>{};
+  var placed = 0;
   for (final wpt in waypoints) {
+    if (placed >= maxPlacedPoints ||
+        out.every((m) => m.length >= maxImportedMarkers)) {
+      break;
+    }
     final marker = markerFromWaypoint(wpt);
     if (marker == null) continue;
     final key = (marker.kind, marker.label, marker.lat, marker.lng);
-    if (seen.contains(key)) continue;
+    if (!seen.add(key)) continue;
+    placed++;
     var nearest = -1;
     var nearestM = double.infinity;
     for (var i = 0; i < coords.length; i++) {
@@ -175,7 +186,6 @@ List<List<ImportedMarker>> markersForLines(
       }
     }
     if (nearest < 0 || out[nearest].length >= maxImportedMarkers) continue;
-    seen.add(key);
     out[nearest].add(marker);
   }
   return out;

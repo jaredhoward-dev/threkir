@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import {
-	MAX_IMPORTED_MARKERS,
 	markerFromWaypoint,
 	markersForLines,
 	readWaypoint,
@@ -19,6 +18,14 @@ const fixture = JSON.parse(
 	),
 ) as {
 	cases: { key: string; gpx: string; routes: ImportedMarker[][] }[];
+	caps: {
+		lines: [number, number][][];
+		cases: {
+			key: string;
+			runs: { count: number; near?: number; turn?: boolean }[];
+			kept: number[];
+		}[];
+	};
 	round_trip: { line: [number, number][]; markers: ImportedMarker[] };
 };
 
@@ -106,11 +113,20 @@ test('a service this build does not know is left out of the services', () => {
 	assert.deepEqual(marker?.meta, { services: ['water', 'food'] });
 });
 
-test('a line takes no more than the cap', () => {
-	const many = Array.from({ length: MAX_IMPORTED_MARKERS + 5 }, (_, i) => wpt({ name: `P${i}` }));
-	const [markers] = markersForLines(many, [[{ lat: 10, lng: 20 }, { lat: 10.01, lng: 20 }]]);
-	assert.equal(markers.length, MAX_IMPORTED_MARKERS);
-	assert.equal(markers[0].label, 'P0');
+test('a file with too many points stops where the fixture says', () => {
+	const lines = fixture.caps.lines.map((line) => line.map(([lat, lng]) => ({ lat, lng })));
+	for (const c of fixture.caps.cases) {
+		const points = c.runs.flatMap((run, r) =>
+			Array.from({ length: run.count }, (_, i) =>
+				wpt({
+					...(run.near === undefined ? {} : lines[run.near][0]),
+					name: `P${r}-${i}`,
+					type: run.turn ? 'Left' : '',
+				}),
+			),
+		);
+		assert.deepEqual(markersForLines(points, lines).map((m) => m.length), c.kept, c.key);
+	}
 });
 
 test('with no line to belong to, no point is a marker', () => {

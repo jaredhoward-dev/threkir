@@ -118,13 +118,32 @@ void main() {
     });
   });
 
-  test('a line takes no more than the cap', () {
-    final many = [
-      for (var i = 0; i < maxImportedMarkers + 5; i++) _wpt(name: 'P$i'),
+  test('a file with too many points stops where the fixture says', () {
+    final caps = _fixture['caps'] as Map<String, dynamic>;
+    final lines = [
+      for (final line in (caps['lines'] as List).cast<List<dynamic>>())
+        [
+          for (final p in line.cast<List<dynamic>>())
+            Waypoint(
+                lat: (p[0] as num).toDouble(), lng: (p[1] as num).toDouble()),
+        ],
     ];
-    final markers = markersForLines(many, [_route.waypoints]).single;
-    expect(markers, hasLength(maxImportedMarkers));
-    expect(markers.first.label, 'P0');
+    for (final c in (caps['cases'] as List).cast<Map<String, dynamic>>()) {
+      final points = [
+        for (final (r, run)
+            in (c['runs'] as List).cast<Map<String, dynamic>>().indexed)
+          for (var i = 0; i < (run['count'] as int); i++)
+            GpxWaypoint(
+              lat: lines[run['near'] as int? ?? 0].first.lat,
+              lng: lines[run['near'] as int? ?? 0].first.lng,
+              name: 'P$r-$i',
+              type: run['turn'] == true ? 'Left' : '',
+            ),
+      ];
+      expect([for (final m in markersForLines(points, lines)) m.length],
+          c['kept'],
+          reason: c['key'] as String);
+    }
   });
 
   test('with no line to belong to, no point is a marker', () {

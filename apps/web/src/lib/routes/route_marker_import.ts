@@ -43,6 +43,8 @@ export interface ImportedMarker {
 
 /** A file can hold thousands of points (a geocaching export); a course does not. */
 export const MAX_IMPORTED_MARKERS = 200;
+/** Placing a point walks every line in the file, so this bounds the points placed, kept or not. */
+export const MAX_PLACED_POINTS = 1000;
 /** `route_markers.label`'s own CHECK. */
 const LABEL_MAX = 120;
 const NOTE_MAX = 500;
@@ -132,7 +134,8 @@ export function markerFromWaypoint(wpt: GpxWaypoint): ImportedMarker | null {
  * Each line's markers, in file order. A file with several lines does not say
  * which of them a point belongs to, so a point goes to the line it is nearest;
  * how far off the line it may be is not limited, because crew parking is off
- * the course by nature. A point written twice is one marker.
+ * the course by nature. A point written twice is one marker. It stops once
+ * every line is full or {@link MAX_PLACED_POINTS} points have been placed.
  */
 export function markersForLines(
 	waypoints: readonly GpxWaypoint[],
@@ -141,11 +144,15 @@ export function markersForLines(
 	const out: ImportedMarker[][] = lines.map(() => []);
 	const coords = lines.map((line) => line.map((p): [number, number] => [p.lng, p.lat]));
 	const seen = new Set<string>();
+	let placed = 0;
 	for (const wpt of waypoints) {
+		if (placed >= MAX_PLACED_POINTS || out.every((m) => m.length >= MAX_IMPORTED_MARKERS)) break;
 		const marker = markerFromWaypoint(wpt);
 		if (!marker) continue;
 		const key = JSON.stringify([marker.kind, marker.label, marker.lat, marker.lng]);
 		if (seen.has(key)) continue;
+		seen.add(key);
+		placed++;
 		let nearest = -1;
 		let nearestM = Infinity;
 		coords.forEach((line, i) => {
@@ -156,7 +163,6 @@ export function markersForLines(
 			}
 		});
 		if (nearest < 0 || out[nearest].length >= MAX_IMPORTED_MARKERS) continue;
-		seen.add(key);
 		out[nearest].push(marker);
 	}
 	return out;

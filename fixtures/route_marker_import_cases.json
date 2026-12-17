@@ -403,5 +403,100 @@
         "meta": {}
       }
     ]
+  },
+  "caps": {
+    "about": "Runs of made-up points, each `count` named points near line `near`, or turn instructions; `kept` is how many markers each line gets.",
+    "lines": [
+      [
+        [
+          10,
+          20
+        ],
+        [
+          10.01,
+          20
+        ]
+      ],
+      [
+        [
+          10,
+          21
+        ],
+        [
+          10.01,
+          21
+        ]
+      ]
+    ],
+    "cases": [
+      {
+        "key": "each_line_takes_200",
+        "runs": [
+          {
+            "count": 205,
+            "near": 0
+          },
+          {
+            "count": 3,
+            "near": 1
+          }
+        ],
+        "kept": [
+          200,
+          3
+        ]
+      },
+      {
+        "key": "stops_after_1000_placed",
+        "runs": [
+          {
+            "count": 1000,
+            "near": 0
+          },
+          {
+            "count": 1,
+            "near": 1
+          }
+        ],
+        "kept": [
+          200,
+          0
+        ]
+      },
+      {
+        "key": "the_last_one_placed",
+        "runs": [
+          {
+            "count": 999,
+            "near": 0
+          },
+          {
+            "count": 1,
+            "near": 1
+          }
+        ],
+        "kept": [
+          200,
+          1
+        ]
+      },
+      {
+        "key": "turns_are_not_counted",
+        "runs": [
+          {
+            "count": 3000,
+            "turn": true
+          },
+          {
+            "count": 1,
+            "near": 1
+          }
+        ],
+        "kept": [
+          0,
+          1
+        ]
+      }
+    ]
   }
 }
