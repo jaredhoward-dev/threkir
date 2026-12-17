@@ -1779,6 +1779,8 @@ export const messages = {
 	"runDetail.reportRun": "Signaler la course",
 	"runDetail.looksLikeYouRan": "On dirait que vous avez couru",
 	"runDetail.linkThisRunPrompt": "Lier cette course à cet itinéraire ?",
+	"runDetail.whichRouteTitle": "Quel itinéraire était-ce ?",
+	"runDetail.whichRouteSub": "Cette course correspond à plusieurs de vos itinéraires enregistrés. Choisissez celui que vous avez couru.",
 	"runDetail.dismiss": "Ignorer",
 	"runDetail.link": "Lier",
 	"runDetail.runTitlePlaceholder": "Titre de la course",

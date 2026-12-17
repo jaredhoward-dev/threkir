@@ -1795,6 +1795,8 @@ export const en = {
 	"runDetail.reportRun": "Report run",
 	"runDetail.looksLikeYouRan": "Looks like you ran",
 	"runDetail.linkThisRunPrompt": "Link this run to that route?",
+	"runDetail.whichRouteTitle": "Which route was this?",
+	"runDetail.whichRouteSub": "This run fits more than one of your saved routes. Pick the one you ran.",
 	"runDetail.dismiss": "Dismiss",
 	"runDetail.link": "Link",
 	"runDetail.runTitlePlaceholder": "Run title",

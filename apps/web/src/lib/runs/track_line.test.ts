@@ -79,11 +79,10 @@ test('every owner line reader goes through trackLine', async () => {
 	};
 	const data = read('../core/data.ts');
 	assert.match(body(data, 'fetchTrackByPath'), /trackLine\(/);
-	assert.match(body(data, 'fetchRoutesIntersectingTrack'), /trackLine\(/);
+	assert.match(body(data, 'fetchRoutesTheRunFits'), /trackLine\(/);
 	assert.match(read('./run_altitude.ts'), /const track = trackLine\(stored\)/);
 	const page = read('../../routes/runs/[id]/+page.svelte');
 	assert.match(page, /: trackLine\(run\?\.track \?\? \[\]\)/, 'the map line');
 	assert.match(page, /trackLine\(run\.track\)\.map\(/, 'the GPX download');
-	assert.match(page, /track=\{trackLine\(run\.track \?\? \[\]\)\}/, 'the segment efforts');
 	assert.match(page, /gradePhases\(run\?\.track \? trackLine\(run\.track\)/, 'the race phases');
 });

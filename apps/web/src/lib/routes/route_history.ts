@@ -3,10 +3,11 @@
 /// TS↔Dart parity pair with `apps/mobile_android/lib/route_history.dart` —
 /// keep the two in lockstep: algorithm, edge cases, outputs, test counts.
 /// Filter to
-/// runs on the same route + same activity_type with > 100 m of
-/// movement, sort by duration ascending, then summarise the current
-/// run's standing (PB / behind PB / rank). Kept pure so the component
-/// stays a thin presenter and the logic is unit-testable without DOM.
+/// runs on the same route + same activity_type that covered the route
+/// (the route coverage measure, decisions § 3011), sort by duration
+/// ascending, then summarise the current run's standing (PB / behind PB /
+/// rank). Kept pure so the component stays a thin presenter and the logic
+/// is unit-testable without DOM.
 
 import { isPlausibleRunDuration } from '../runs/run_duration';
 
@@ -16,6 +17,9 @@ export interface RouteHistoryRun {
 	distance_m: number;
 	duration_s: number;
 	activity_type?: string | null;
+	/// The route coverage measure's verdict: the run covered enough of the
+	/// route, in order, to be an attempt at it. False while a run is unscored.
+	covers_route: boolean;
 }
 
 export interface RouteHistorySummary {
@@ -33,9 +37,10 @@ export interface RouteHistorySummary {
 /// Match rules:
 ///  - Same `route_id` (a run with no route is excluded — the panel
 ///    doesn't render in that case anyway).
-///  - `distance_m > 100` — guards against accidental starts that
-///    never moved off the start line and would otherwise look like
-///    incredible PBs.
+///  - `covers_route` — the run covered at least three quarters of the
+///    route, in order (`routes/route_coverage.ts`). A run stopped after
+///    the first kilometre is linked to the route and is not an attempt at
+///    it, so it cannot be the best; nor can one the server has not scored.
 ///  - Same `activity_type` column (default `'run'`). A walk on
 ///    the same route shouldn't compete with a run.
 ///  - A real time, `0 < duration_s < 864000`: a run with distance and no
@@ -53,7 +58,7 @@ export function qualifyingAttempts(
 		.filter(
 			(r) =>
 				r.route_id === currentRun.route_id &&
-				r.distance_m > 100 &&
+				r.covers_route &&
 				r.duration_s > 0 &&
 				isPlausibleRunDuration(r.duration_s) &&
 				(r.activity_type ?? 'run') === thisActivity,

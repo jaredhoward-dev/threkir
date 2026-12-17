@@ -1779,6 +1779,8 @@ export const messages = {
 	"runDetail.reportRun": "Denunciar carrera",
 	"runDetail.looksLikeYouRan": "Parece que corriste",
 	"runDetail.linkThisRunPrompt": "¿Vincular esta carrera a esa ruta?",
+	"runDetail.whichRouteTitle": "¿Qué ruta era?",
+	"runDetail.whichRouteSub": "Esta carrera coincide con más de una de tus rutas guardadas. Elige la que corriste.",
 	"runDetail.dismiss": "Descartar",
 	"runDetail.link": "Vincular",
 	"runDetail.runTitlePlaceholder": "Título de la carrera",
