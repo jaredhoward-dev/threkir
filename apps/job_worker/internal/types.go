@@ -164,6 +164,13 @@ func (p StravaEventPayload) IsAthleteDeauthorization() bool {
 	return false
 }
 
+// IsPrivacyChange is an activity update saying its privacy changed on Strava.
+// Mirrors stravahook.StravaEventPayload's method of the same name.
+func (p StravaEventPayload) IsPrivacyChange() bool {
+	_, ok := p.Updates["private"]
+	return ok && p.ObjectType == "activity" && p.AspectType == "update"
+}
+
 // NotificationEmailPayload is the payload the notifications AFTER INSERT
 // trigger writes for `kind='notification_email'` jobs (migration
 // `20261130_001_notification_email_channel.sql`). The handler loads the
@@ -444,6 +451,60 @@ type StravaActivity struct {
 	Manual  *bool `json:"manual,omitempty"`
 	Trainer *bool `json:"trainer,omitempty"`
 	Flagged *bool `json:"flagged,omitempty"`
+	// Who can see it on Strava; see AudienceWithinStrava.
+	Private    *bool  `json:"private,omitempty"`
+	Visibility string `json:"visibility,omitempty"`
+	// The shoe or bike it was recorded with. The activity detail carries its
+	// name, so the worker never asks for it.
+	Gear *StravaGear `json:"gear,omitempty"`
+}
+
+// StravaGear is the shoe ("g…") or bike ("b…") on an activity.
+type StravaGear struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Retired bool   `json:"retired"`
+}
+
+// AudienceWithinStrava is the audience an imported run may have, given who
+// can see the activity on Strava: never more people than there. Mirrors
+// audienceWithinStrava in apps/backend/supabase/functions/_shared/strava.ts,
+// including its fail-closed reading of a missing or unknown visibility.
+func AudienceWithinStrava(isPublic, followersOnly bool, act *StravaActivity) (bool, bool) {
+	followersAtMost := isPublic || followersOnly
+	switch {
+	case act.Private != nil && *act.Private:
+		return false, false
+	case act.Visibility == "everyone":
+		return isPublic, followersOnly && !isPublic
+	case act.Visibility == "followers_only":
+		return false, followersAtMost
+	case act.Visibility == "" && act.Private != nil:
+		return false, followersAtMost
+	}
+	return false, false
+}
+
+// StravaRunRef is a run already here for a Strava activity.
+type StravaRunRef struct {
+	ID            string  `json:"id"`
+	StartedAt     string  `json:"started_at"`
+	ActivityType  string  `json:"activity_type"`
+	TrackURL      *string `json:"track_url"`
+	IsPublic      bool    `json:"is_public"`
+	FollowersOnly bool    `json:"followers_only"`
+	TrackState    *string `json:"strava_track"`
+}
+
+// OwedTrack is whether an earlier attempt left the run waiting for its track.
+func (r *StravaRunRef) OwedTrack() bool {
+	return (r.TrackURL == nil || *r.TrackURL == "") && r.TrackState != nil && *r.TrackState == "owed"
+}
+
+// StravaTrackExpected is whether Strava should have a track for the activity:
+// the rule the Edge Function's ingestActivity uses.
+func StravaTrackExpected(act *StravaActivity) bool {
+	return act.Distance >= 200 && !(act.Manual != nil && *act.Manual)
 }
 
 // StravaImportProvenance folds Strava's flagged / manual / trainer booleans

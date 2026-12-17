@@ -226,7 +226,7 @@ type fakeBackend struct {
 	// strava_event inputs
 	integrationByAthlete map[int64]string
 	findIntegrationErr   error
-	alreadyImported      map[importedKey]bool
+	stravaRuns           map[importedKey]*StravaRunRef
 	isAlreadyImportedErr error
 	// nearIdentities feeds FetchRunIdentitiesNear — the cross-provider
 	// dedupe guard's view of existing runs near a candidate's start.
@@ -237,7 +237,10 @@ type fakeBackend struct {
 	insertWebhookErr   error
 	// strava_event outputs
 	insertedStravaRuns []insertedStravaRun
-	trackURLPatches    []trackURLPatch
+	trackSettles       []trackSettle
+	settleErr          error
+	gearLinks          []string
+	audiences          []string
 	webhookDeletes     []string
 }
 
@@ -271,7 +274,7 @@ func newFakeBackend() *fakeBackend {
 		getTokenErrs:         map[string]error{},
 		setTokenErrs:         map[string]error{},
 		integrationByAthlete: map[int64]string{},
-		alreadyImported:      map[importedKey]bool{},
+		stravaRuns:           map[importedKey]*StravaRunRef{},
 		webhookEvents:        map[string]bool{},
 	}
 }
@@ -1034,15 +1037,15 @@ func (f *fakeBackend) FindIntegrationUserByAthlete(_ context.Context, _ string, 
 	return f.integrationByAthlete[athleteID], nil
 }
 
-func (f *fakeBackend) IsStravaActivityImported(_ context.Context, userID string, activityID int64) (bool, error) {
+func (f *fakeBackend) FindStravaRun(_ context.Context, userID string, activityID int64) (*StravaRunRef, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.isAlreadyImportedErr != nil {
 		err := f.isAlreadyImportedErr
 		f.isAlreadyImportedErr = nil
-		return false, err
+		return nil, err
 	}
-	return f.alreadyImported[importedKey{userID, activityID}], nil
+	return f.stravaRuns[importedKey{userID, activityID}], nil
 }
 
 func (f *fakeBackend) FetchRunIdentitiesNear(_ context.Context, _ string, _ int64, _ int) ([]RunIdentity, error) {
@@ -1069,13 +1072,34 @@ func (f *fakeBackend) InsertStravaRun(_ context.Context, userID string, act *Str
 		UserID: userID, ActivityID: act.ID, RunID: runID,
 		ActivityType: act.Type, SportType: act.SportType,
 	})
+	owed := "owed"
+	f.stravaRuns[importedKey{userID, act.ID}] = &StravaRunRef{
+		ID: runID, StartedAt: act.StartDate, ActivityType: "run", TrackState: &owed,
+	}
 	return &IngestedRunInfo{ID: runID, UserID: userID}, nil
 }
 
-func (f *fakeBackend) UpdateRunTrackURL(_ context.Context, runID, trackURL string) error {
+func (f *fakeBackend) SettleStravaTrack(_ context.Context, runID, trackURL string, bests map[string]*int) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
-	f.trackURLPatches = append(f.trackURLPatches, trackURLPatch{RunID: runID, URL: trackURL})
+	if f.settleErr != nil {
+		return f.settleErr
+	}
+	f.trackSettles = append(f.trackSettles, trackSettle{RunID: runID, URL: trackURL, Bests: bests})
+	return nil
+}
+
+func (f *fakeBackend) LinkStravaGear(_ context.Context, runID string, gear *StravaGear) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.gearLinks = append(f.gearLinks, runID+":"+gear.ID+":"+gear.Name)
+	return nil
+}
+
+func (f *fakeBackend) SetRunAudience(_ context.Context, runID string, isPublic, followersOnly bool) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.audiences = append(f.audiences, fmt.Sprintf("%s:%t:%t", runID, isPublic, followersOnly))
 	return nil
 }
 
@@ -1116,9 +1140,10 @@ type insertedStravaRun struct {
 	SportType    string
 }
 
-type trackURLPatch struct {
+type trackSettle struct {
 	RunID string
 	URL   string
+	Bests map[string]*int
 }
 
 // fakeStrava is the StravaIngestor stub the token-refresh and

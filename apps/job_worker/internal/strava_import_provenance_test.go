@@ -99,3 +99,37 @@ func TestInsertStravaRunWritesNoProvenanceWhenStravaGaveNone(t *testing.T) {
 		t.Errorf("metadata.import_provenance = %v; want no key", got)
 	}
 }
+
+// The row itself: the elevation column the vert challenges sum, the mark that
+// the track is still to come, and an audience no wider than Strava's.
+func TestInsertStravaRunRow(t *testing.T) {
+	var row map[string]any
+	client := newSupabaseTestServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if strings.Contains(r.URL.Path, "/user_settings") {
+			_, _ = w.Write([]byte(`[{"prefs":{"privacy_default":"public"}}]`))
+			return
+		}
+		if err := json.NewDecoder(r.Body).Decode(&row); err != nil {
+			t.Error(err)
+		}
+		_, _ = w.Write([]byte(`[{"id":"run-1","user_id":"user-A"}]`))
+	})
+	private := true
+	act := &StravaActivity{ID: 7, Distance: 6000, MovingTime: 1800, TotalElevationGain: 210.6,
+		StartDate: "2026-05-11T10:00:00Z", SportType: "Hike", Private: &private, Visibility: "only_me"}
+	if _, err := client.InsertStravaRun(context.Background(), "user-A", act); err != nil {
+		t.Fatal(err)
+	}
+	if row["elevation_gain_m"] != float64(211) || row["activity_type"] != "hike" {
+		t.Errorf("elevation_gain_m = %v, activity_type = %v", row["elevation_gain_m"], row["activity_type"])
+	}
+	if row["is_public"] != false || row["followers_only"] != false {
+		t.Errorf("an Only Me activity landed is_public=%v followers_only=%v", row["is_public"], row["followers_only"])
+	}
+	if md := row["metadata"].(map[string]any); md["strava_track"] != "owed" {
+		t.Errorf("strava_track = %v", md["strava_track"])
+	}
+	if _, err := client.InsertStravaRun(context.Background(), "user-A", &StravaActivity{ID: 8, SportType: "Ride"}); err == nil {
+		t.Error("a ride was inserted")
+	}
+}

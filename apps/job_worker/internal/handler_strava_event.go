@@ -22,15 +22,14 @@ import (
 //   - Athlete deauthorization (`athlete` / `update`, `authorized:
 //     "false"`) → drop the Vault tokens and stamp the integration
 //     disconnected (handleStravaDeauthorization).
-//   - Aspect != "create" → finish_job(done). Updates / deletes are
-//     a no-op for now (mobile import handles edits on the next
-//     manual sync); ack and move on.
+//   - An `update` that carries `updates.private` → narrow the run here to
+//     who can see the activity on Strava now, never widen it.
+//   - Any other aspect → finish_job(done).
 //   - Integration row missing (user disconnected since the webhook
 //     fired) → finish_job(done). Strava would retry forever on
 //     non-200; we'd rather drop the event than have it bounce.
-//   - Activity already imported (`metadata.strava_id` dedupe) →
-//     finish_job(done). A webhook firing during a backfill is the
-//     common cause.
+//   - Activity already imported → finish_job(done), unless an earlier
+//     attempt left the run owed its track, which is then fetched.
 //   - Strava 429 / 503 on the activity fetch → defer + retry. The
 //     `webhook_events` dedupe row is rolled back so the next
 //     attempt isn't suppressed.
@@ -54,11 +53,12 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 	if w.Strava == nil {
 		return errors.New("strava_event: Strava client not configured (missing STRAVA_CLIENT_ID/SECRET)")
 	}
-	if p.ObjectType != "activity" || p.AspectType != "create" {
+	privacyChanged := p.IsPrivacyChange()
+	if p.ObjectType != "activity" || (p.AspectType != "create" && !privacyChanged) {
 		// Strava ack'd 200 already at the webhook endpoint for these;
 		// the job exists only because we enqueued before filtering.
 		// Drop cleanly.
-		w.Log.Info("strava_event: skip non-create aspect", "aspect", p.AspectType)
+		w.Log.Info("strava_event: skip aspect", "aspect", p.AspectType)
 		return nil
 	}
 	if p.ObjectID <= 0 || p.OwnerID <= 0 {
@@ -74,11 +74,16 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		return nil
 	}
 
-	already, err := w.Backend.IsStravaActivityImported(ctx, userID, p.ObjectID)
+	existing, err := w.Backend.FindStravaRun(ctx, userID, p.ObjectID)
 	if err != nil {
 		return fmt.Errorf("strava_event: dedupe check: %w", err)
 	}
-	if already {
+	if privacyChanged && existing == nil {
+		// Nothing here to narrow; the create event reads the new setting.
+		return nil
+	}
+	// A run an earlier attempt inserted without its track is finished below.
+	if !privacyChanged && existing != nil && !existing.OwedTrack() {
 		w.Log.Info("strava_event: already imported (backfill won the race)", "activity_id", p.ObjectID)
 		return nil
 	}
@@ -123,6 +128,10 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		}
 	}
 
+	if existing != nil && !privacyChanged {
+		return w.storeStravaTrack(ctx, accessToken, p.ObjectID, existing.ID, userID, existing.ActivityType, existing.StartedAt)
+	}
+
 	result, err := w.Strava.FetchActivity(ctx, accessToken, p.ObjectID)
 	if err != nil {
 		return fmt.Errorf("strava_event: fetch activity: %w", err)
@@ -155,17 +164,22 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		return errors.New("strava_event: fetch ok but activity nil")
 	}
 
-	// Activity-type gate — only ingest run / walk / hike. Mirrors the
-	// EF check at strava-webhook/index.ts line 256-263.
-	sport := strings.ToLower(act.SportType)
-	if sport == "" {
-		sport = strings.ToLower(act.Type)
+	if privacyChanged {
+		isPublic, followersOnly := AudienceWithinStrava(existing.IsPublic, existing.FollowersOnly, act)
+		if isPublic == existing.IsPublic && followersOnly == existing.FollowersOnly {
+			return nil
+		}
+		if err := w.Backend.SetRunAudience(ctx, existing.ID, isPublic, followersOnly); err != nil {
+			return fmt.Errorf("strava_event: narrow audience: %w", err)
+		}
+		w.Log.Info("strava_event: run narrowed to its Strava audience", "run_id", existing.ID)
+		return nil
 	}
-	if !strings.Contains(sport, "run") &&
-		!strings.Contains(sport, "walk") &&
-		!strings.Contains(sport, "hike") {
+
+	activityType, leftOut := classifyStravaActivity(stravaSport(act))
+	if activityType == "" {
 		w.Log.Info("strava_event: dropping non-runnable activity",
-			"activity_id", p.ObjectID, "type", act.Type, "sport_type", act.SportType)
+			"activity_id", p.ObjectID, "kind", leftOut)
 		return nil
 	}
 
@@ -208,43 +222,60 @@ func (w *Worker) handleStravaEvent(ctx context.Context, job *Job) error {
 		return fmt.Errorf("strava_event: insert run: %w", err)
 	}
 
-	// Best-effort track upload — short / indoor activities have no
-	// streams and Strava returns 404, which we treat as success
-	// (the row is valid without a track).
-	if act.Distance >= 200 {
-		streams, streamErr := w.Strava.FetchStreams(ctx, accessToken, p.ObjectID)
-		if streamErr != nil {
-			w.Log.Warn("strava_event: stream fetch failed (row inserted, track skipped)",
-				"err", streamErr, "activity_id", p.ObjectID)
-		} else if streams != nil {
-			// Per-point heart rate is kept only with health-data consent
-			// (decisions § 2514); the database never sees inside the track
-			// blob, so the stream is dropped here. Fail-closed on a lookup
-			// error: the run keeps its track, without bpm.
-			consented, cErr := w.Backend.HealthDataConsented(ctx, userID)
-			if cErr != nil {
-				w.Log.Warn("strava_event: consent lookup failed; heart rate dropped",
-					"err", cErr, "activity_id", p.ObjectID)
-			}
-			if cErr != nil || !consented {
-				delete(streams, "heartrate")
-			}
-			track := BuildTrackFromStreams(streams, act.StartDate)
-			if len(track) >= 2 {
-				path := fmt.Sprintf("%s/%s.json.gz", info.UserID, info.ID)
-				if err := w.Backend.UploadMatchedTrack(ctx, path, track); err != nil {
-					w.Log.Warn("strava_event: track upload failed (row kept, track_url unset)",
-						"err", err, "activity_id", p.ObjectID)
-				} else if err := w.Backend.UpdateRunTrackURL(ctx, info.ID, path); err != nil {
-					w.Log.Warn("strava_event: track_url patch failed",
-						"err", err, "activity_id", p.ObjectID)
-				}
-			}
-		}
-	}
-
 	w.Log.Info("strava_event: ingested",
 		"activity_id", p.ObjectID, "user_id", userID, "run_id", info.ID)
+	if act.Gear != nil && act.Gear.ID != "" {
+		if err := w.Backend.LinkStravaGear(ctx, info.ID, act.Gear); err != nil {
+			w.Log.Warn("strava_event: shoe not linked", "err", err, "run_id", info.ID)
+		}
+	}
+	if !StravaTrackExpected(act) {
+		return nil
+	}
+	return w.storeStravaTrack(ctx, accessToken, p.ObjectID, info.ID, info.UserID, activityType, act.StartDate)
+}
+
+// storeStravaTrack asks Strava for an imported run's track, stores it and
+// settles the run. The run is already inserted and marked as owed its track,
+// so a throttle or an outage returns an error: the job is retried, finds the
+// run and comes back here. A permanent failure is logged and leaves the mark,
+// which the runner's next sync reads (strava_tracks_owed, decisions § 3018).
+func (w *Worker) storeStravaTrack(ctx context.Context, accessToken string, activityID int64, runID, userID, activityType, startedAt string) error {
+	fail := func(step string, err error) error {
+		if isTransient(err) {
+			return fmt.Errorf("strava_event: %s: %w", step, err)
+		}
+		w.Log.Warn("strava_event: track still owed", "step", step, "err", err, "run_id", runID)
+		return nil
+	}
+	streams, err := w.Strava.FetchStreams(ctx, accessToken, activityID)
+	if err != nil {
+		return fail("fetch streams", err)
+	}
+	// Per-point heart rate is kept only with health-data consent (decisions
+	// § 2514); the database never sees inside the track blob, so the stream is
+	// dropped here. Fail-closed on a lookup error.
+	consented, cErr := w.Backend.HealthDataConsented(ctx, userID)
+	if cErr != nil {
+		w.Log.Warn("strava_event: consent lookup failed; heart rate dropped", "err", cErr, "run_id", runID)
+	}
+	if cErr != nil || !consented {
+		delete(streams, "heartrate")
+	}
+	track := BuildTrackFromStreams(streams, startedAt)
+	if len(track) < 2 {
+		if err := w.Backend.SettleStravaTrack(ctx, runID, "", nil); err != nil {
+			return fail("settle", err)
+		}
+		return nil
+	}
+	path := fmt.Sprintf("%s/%s.json.gz", userID, runID)
+	if err := w.Backend.UploadMatchedTrack(ctx, path, track); err != nil {
+		return fail("upload track", err)
+	}
+	if err := w.Backend.SettleStravaTrack(ctx, runID, path, importedEmbeddedBests(track, activityType)); err != nil {
+		return fail("settle", err)
+	}
 	return nil
 }
 

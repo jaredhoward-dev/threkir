@@ -5,7 +5,7 @@ import "math"
 // Cross-provider near-duplicate detection.
 //
 // The per-provider dedupe key (`metadata.strava_id`, checked by
-// IsStravaActivityImported) only catches a re-import of the SAME Strava
+// FindStravaRun) only catches a re-import of the SAME Strava
 // activity. A single physical activity that reaches us under two
 // providers — a Garmin watch that auto-uploads to Strava, then the same
 // run imported from a Garmin bulk-export ZIP or an Apple HealthKit copy —

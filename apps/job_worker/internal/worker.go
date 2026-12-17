@@ -63,14 +63,19 @@ type Backend interface {
 	// Strava webhook ingest path — used by the kind='strava_event'
 	// handler that replaces apps/backend/supabase/functions/strava-webhook.
 	FindIntegrationUserByAthlete(ctx context.Context, provider string, athleteID int64) (string, error)
-	IsStravaActivityImported(ctx context.Context, userID string, stravaActivityID int64) (bool, error)
+	// FindStravaRun is the run already here for a Strava activity, or nil.
+	FindStravaRun(ctx context.Context, userID string, stravaActivityID int64) (*StravaRunRef, error)
 	// FetchRunIdentitiesNear pulls the start + distance of every run within
 	// a time window of the candidate (across ALL sources) so the handler can
 	// skip an activity already present under another provider — the
 	// cross-provider near-duplicate guard the per-source strava_id key misses.
 	FetchRunIdentitiesNear(ctx context.Context, userID string, aroundMs int64, toleranceS int) ([]RunIdentity, error)
 	InsertStravaRun(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error)
-	UpdateRunTrackURL(ctx context.Context, runID, trackURL string) error
+	// SettleStravaTrack points a run at its stored track with the bests inside
+	// it, or, with an empty trackURL, records that Strava has no track.
+	SettleStravaTrack(ctx context.Context, runID, trackURL string, bests map[string]*int) error
+	LinkStravaGear(ctx context.Context, runID string, gear *StravaGear) error
+	SetRunAudience(ctx context.Context, runID string, isPublic, followersOnly bool) error
 	// Webhook dedupe — bound to the `webhook_events` table. Returned
 	// `inserted == false` means the row already existed (Strava-side
 	// retry); the caller treats that as "ack 200, skip ingest".

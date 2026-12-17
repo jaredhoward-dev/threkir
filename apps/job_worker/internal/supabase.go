@@ -1089,34 +1089,36 @@ func (c *SupabaseClient) MarkIntegrationDisconnected(ctx context.Context, userID
 	return nil
 }
 
-// IsStravaActivityImported is the metadata.strava_id dedupe check.
-// Mirrors the EF helper `isAlreadyImported` (apps/backend/supabase/
-// functions/_shared/strava.ts) — both webhook + backfill paths use
-// the same dedupe key so a webhook firing during a backfill is a
-// no-op rather than a duplicate row.
-func (c *SupabaseClient) IsStravaActivityImported(ctx context.Context, userID string, stravaActivityID int64) (bool, error) {
+// FindStravaRun returns the run already here for a Strava activity, or nil. It
+// matches external_id, which every path writes and is all a phone archive
+// import has, or metadata.strava_id, which is all an older web import has.
+// Mirrors `isAlreadyImported` in apps/backend/supabase/functions/_shared/
+// strava.ts, so a webhook firing during a backfill is a no-op.
+func (c *SupabaseClient) FindStravaRun(ctx context.Context, userID string, stravaActivityID int64) (*StravaRunRef, error) {
+	id := strconv.FormatInt(stravaActivityID, 10)
 	q := url.Values{}
 	q.Set("user_id", "eq."+userID)
 	q.Set("source", "eq.strava")
-	q.Set("metadata->>strava_id", "eq."+strconv.FormatInt(stravaActivityID, 10))
-	q.Set("select", "id")
+	q.Set("or", "(external_id.eq.strava:"+id+",metadata->>strava_id.eq."+id+")")
+	q.Set("select", "id,started_at,activity_type,track_url,is_public,followers_only,strava_track:metadata->>"+schema.MetaStravaTrack)
 	q.Set("limit", "1")
 	u := c.BaseURL + "/rest/v1/" + schema.TableRuns + "?" + q.Encode()
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u, nil)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
 	body, err := c.do(ctx, req)
 	if err != nil {
-		return false, err
+		return nil, err
 	}
-	var rows []struct {
-		ID string `json:"id"`
-	}
+	var rows []StravaRunRef
 	if err := json.Unmarshal(body, &rows); err != nil {
-		return false, err
+		return nil, err
 	}
-	return len(rows) > 0, nil
+	if len(rows) == 0 {
+		return nil, nil
+	}
+	return &rows[0], nil
 }
 
 // FetchRunIdentitiesNear returns the start time + distance of every run for
@@ -1206,15 +1208,9 @@ func (c *SupabaseClient) privacyDefaultAudience(ctx context.Context, userID stri
 // Returns the inserted row's id (so the caller can subsequently
 // upload the gzipped track + PATCH track_url).
 func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act *StravaActivity) (*IngestedRunInfo, error) {
-	sport := strings.ToLower(act.SportType)
-	if sport == "" {
-		sport = strings.ToLower(act.Type)
-	}
-	activityType := "run"
-	if strings.Contains(sport, "walk") {
-		activityType = "walk"
-	} else if strings.Contains(sport, "hike") {
-		activityType = "hike"
+	activityType, leftOut := classifyStravaActivity(stravaSport(act))
+	if activityType == "" {
+		return nil, fmt.Errorf("strava run insert: %s is not a run, walk or hike", leftOut)
 	}
 
 	// Stringify the Strava id so metadata.strava_id is the same type
@@ -1240,6 +1236,9 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	if act.TotalElevationGain != 0 {
 		metadata[schema.MetaElevationM] = int(math.Round(act.TotalElevationGain))
 	}
+	if StravaTrackExpected(act) {
+		metadata[schema.MetaStravaTrack] = "owed"
+	}
 
 	duration := act.MovingTime
 	if duration == 0 {
@@ -1247,6 +1246,7 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	}
 
 	isPublic, followersOnly := c.privacyDefaultAudience(ctx, userID)
+	isPublic, followersOnly = AudienceWithinStrava(isPublic, followersOnly, act)
 	row := map[string]any{
 		"user_id": userID,
 		// activity_type is a real column now (F3 / 20261207_001), no
@@ -1262,6 +1262,9 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 		// — same shape mobile ZIP writes. /audit/strava M3.
 		"external_id": "strava:" + stravaIDStr,
 		"metadata":    metadata,
+		// The column the vert challenges sum, beside the metadata key
+		// (20270302_001). 0 is a flat run, not an unknown one.
+		"elevation_gain_m": int(math.Round(act.TotalElevationGain)),
 	}
 	payload, err := json.Marshal(row)
 	if err != nil {
@@ -1288,11 +1291,38 @@ func (c *SupabaseClient) InsertStravaRun(ctx context.Context, userID string, act
 	return &rows[0], nil
 }
 
-// UpdateRunTrackURL PATCHes runs.track_url after a successful Storage
-// upload. Service role bypasses RLS; the upload + PATCH happen in
-// the worker so the runner doesn't need to be present.
-func (c *SupabaseClient) UpdateRunTrackURL(ctx context.Context, runID, trackURL string) error {
-	body, err := json.Marshal(map[string]any{"track_url": trackURL})
+// SettleStravaTrack calls settle_strava_track (migration 20280217140000):
+// track_url, the bests and the metadata mark in one statement. An empty
+// trackURL records that Strava has no track for the run.
+func (c *SupabaseClient) SettleStravaTrack(ctx context.Context, runID, trackURL string, bests map[string]*int) error {
+	params := map[string]any{"p_run_id": runID, "p_track_url": nil}
+	if trackURL != "" {
+		params["p_track_url"] = trackURL
+	}
+	found := map[string]int{}
+	for column, secs := range bests {
+		if secs != nil {
+			found[column] = *secs
+		}
+	}
+	params["p_bests"] = found
+	return c.rpc(ctx, "settle_strava_track", params, nil)
+}
+
+// LinkStravaGear links a run to its Strava shoe, adding the shoe when it is
+// new (link_strava_gear, migration 20280217140000). A bike is ignored there.
+func (c *SupabaseClient) LinkStravaGear(ctx context.Context, runID string, gear *StravaGear) error {
+	return c.rpc(ctx, "link_strava_gear", map[string]any{
+		"p_run_id":         runID,
+		"p_strava_gear_id": gear.ID,
+		"p_name":           gear.Name,
+		"p_retired":        gear.Retired,
+	}, nil)
+}
+
+// SetRunAudience writes a run's visibility columns.
+func (c *SupabaseClient) SetRunAudience(ctx context.Context, runID string, isPublic, followersOnly bool) error {
+	body, err := json.Marshal(map[string]any{"is_public": isPublic, "followers_only": followersOnly})
 	if err != nil {
 		return err
 	}
