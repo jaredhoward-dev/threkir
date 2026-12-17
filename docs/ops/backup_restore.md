@@ -37,7 +37,7 @@ account, or after a deletion.
 A backup is a single `.zip` file with this structure:
 
 ```
-run-app-backup-{ISO_TIMESTAMP}.zip
+threkir-full-backup-{DATE}.zip       # threkir-account-{DATE}.zip from the server
 ├── manifest.json              # format version + export metadata
 ├── runs.json                  # every Run row, minus user_id
 ├── routes.json                # every Route the user owns (optional)

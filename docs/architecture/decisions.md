@@ -36878,3 +36878,21 @@ Date 2026-12-17. Issue #1636 § 7, PR #1637. (1) **Reverse is chosen per look an
 ## 3016. The watches run the route model, and the firmware ports only its turns
 
 Date 2026-12-17. Issue #1636 § 8 and § 12, PR #1637. Wear OS (`recording/RouteFollower.kt`) and the Apple Watch (`RouteFollower.swift`) each carry a one-way port of § 3006's model, with the same names and constants, and replay every fix of `fixtures/route_follow_cases.json`; a fixture with a missing or empty run fails. A run continued on the Apple Watch works out its place again by replaying its stored track, so the checkpoint no longer stores a place (amends § 3010); it carries the route id, which the run keeps even when the line itself cannot be read back. Wear OS saves an interrupted run rather than continuing it, so it has nothing to replay. Neither watch has turn cues, so `turn_guide` is not ported. The off-route limits are compared across all five rails by `scripts/check_watch_wire_vectors.mjs`, which now reads them from the model instead of from the screens. The custom watch's `turn_cues.rs` follows the web again (a recorded course is smoothed and simplified first, opposite corners 8 m apart are two turns). Its `course.rs` is left as its own follower: the registry never declared that port and the firmware is research-tier. The simplification uses a new `route_simplify::kept_within` rather than `simplify_track`, which rescans the whole line for each point it keeps, too slow in software `f64` on a full 256-point course. The firmware's `auto_segment_effort` port is deleted: its web original was removed by § 3011 because it timed segments by distance run, and nothing on the watch called it.
+
+## 3017. An export is whole or says what it lacks, and a backup goes into any account
+
+Date 2026-12-17. Issue #1638. The export audit found that each of the ways to take data out could hand over less than it said, and that a backup could only be restored into the account it came from.
+
+**A file with nowhere to admit a gap is whole or not made.** The phone's CSV read the store's in-memory window, so it held the newest 200 runs; the web's JSON stopped at the server's 1,000-row page. Both read the whole account now and make nothing when they cannot. An archive has a manifest, so it ships short and lists each missing file there, and is not complete. The server's track reader takes each point on its own terms: one heart rate of 150.5 used to lose the run from the GPX export unsaid.
+
+**A restored row keeps its id only in its own account.** Ids belong to the account the archive came from, and the database refuses a second row under one. Into any other account the rows are copies whose ids are derived from the destination and the original, not drawn at random, so restoring twice adds nothing. Routes are written before runs. A copied route leaves its slug, club and featured mark behind. Nobody is asked to choose: the confirmation says the rows will be copies. Rejected: asking, because the other answer always fails.
+
+**The CSV names the run's id `run_id`, not `id`.** Installed apps save an `id` column as the run's own id, which would replace a run with its trackless row.
+
+**The phone's full backup belongs to the app, not to the screen**, and stays on the phone, because it is the only copy that can hold a run the server refused.
+
+**Asking again for an export that is ready hands it over.** The window is the hour the quota counts; a request can say it wants a fresh one. An archive over the storage limit is `too_large`, is not retried, and is announced like any failure. Exports have a claim loop of their own, because one Strava import puts a job per run in front of them; a row still queued is waiting, not stopped, for a day. A dead worker's row is closed by the next request instead of being handed back for ever (migration `20280220100100`).
+
+**The web release asks the live site's policy before it uses the job worker.** The policy reaches the site by an operator's `terraform apply`, so `scripts/export_hub_env.mjs` keeps the older export path, with a warning, until the policy allows the service.
+
+**The manifest still says `run-app-backup`.** It is the format's identifier, and every installed app refuses an archive that says anything else. Only names a person sees changed.
