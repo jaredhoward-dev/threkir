@@ -851,7 +851,7 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   with a `RouteFollower` (`recording/RouteFollower.kt`): a one-way port of
   the web route model `routes/route_follow.ts`, same names and constants,
   replaying all 22 cases of `fixtures/route_follow_cases.json` in
-  `RouteFollowFixtureTest` (decisions § 3006, § 3009, § 3014;
+  `RouteFollowFixtureTest` (decisions § 3006, § 3009, § 3016;
   docs/features/trail_navigation.md § Where the runner is). Each fix under
   the 30 m track gate goes to `update`; a weaker one, which still counts
   toward distance, goes to `credit` with the distance it added. Nothing is
