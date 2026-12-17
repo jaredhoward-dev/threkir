@@ -612,10 +612,8 @@ void main() {
       final modeRow = [
         tester.getRect(find.byKey(const Key('route-builder-draw-toggle'))).top,
         tester
-            .getRect(find.ancestor(
-              of: find.text('Trail'),
-              matching: find.byType(SingleChildScrollView),
-            ))
+            .getRect(find.byWidgetPredicate(
+                (w) => w.runtimeType.toString() == '_ModeToggle'))
             .top,
       ].reduce(math.min);
       expect(screen.width - zoomOut.right, closeTo(MapControlSeat.end, 0.5));
