@@ -1950,6 +1950,7 @@ create table jobs (
   last_error text,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
+  lane smallint not null default 1,
   constraint jobs_status_check
     check (status in ('queued', 'running', 'done', 'failed', 'cancelled')),
   constraint jobs_attempts_nonneg check (attempts >= 0),
@@ -1965,6 +1966,11 @@ create index jobs_queued_v2
   on jobs (scheduled_at, id)
   where status = 'queued';
 
+-- What the claim reads since 20280217100100: the oldest row of one lane.
+create index jobs_queued_lane
+  on jobs (lane, scheduled_at, id)
+  where status = 'queued';
+
 create index jobs_running
   on jobs (locked_at)
   where status = 'running';
@@ -1978,6 +1984,7 @@ create unique index jobs_dedupe_map_match
 
 - **RLS**: deny everything — no policies, anon/authenticated cannot touch the table. Service role bypasses RLS for direct queries; the SECURITY DEFINER functions below are the typed surface for everything else.
 - **Worker API**: `claim_next_job(worker_id, kind_filter)`, `finish_job(job_id, result_status, err)`, `defer_job(job_id, delay_seconds, err)`. `service_role` only. None of the three carries an in-body auth check, and until `20270626000001` each was revoked `from public` alone — which removes nothing on an image that grants `anon` by name at create time (Cloud and CI, see § Who may EXECUTE one at the head of [Database functions (RPCs)](#database-functions-rpcs)), so both `anon` **and** `authenticated` could drain the queue there: claim a job's payload and burn an attempt, mark it succeeded, or defer it. Both are now revoked; `anon_execute_contract_test.sql` pins it. See [decisions.md § 799](../architecture/decisions.md).
+- **Lanes** (migration `20280217100000`, [decisions § 3018](../architecture/decisions.md)): `jobs.lane` is 0 urgent (`safety_email`, `safety_sms`, `security_email`, `web_push`, `native_push`), 1 normal, 2 bulk (`map_match`, `segment_match` and `photo_process` for an imported run that started over 24 hours ago). The `jobs_set_lane` BEFORE INSERT trigger sets it from `private.job_lane`, so an enqueuer names nothing, and a requeue keeps it. `claim_next_job` takes the lowest lane first, except that one claim in ten tries bulk first and one in ten tries normal first, so neither starves. `kind_filter => 'lane:urgent'` claims urgent jobs only; the worker's second loop uses it so a safety message never waits for a running job.
 - **Concurrency**: `claim_next_job` uses `for update skip locked` so multiple workers can drain in parallel without thrashing each other on the same row.
 - **Partial indexes**: the `jobs_queued_v2` and `jobs_running` indexes are partial so queue size scales with the *active* set, not the cumulative job count. The `jobs_dedupe_map_match` index is also partial — once a job finishes, its row is no longer in the unique constraint, so a re-match becomes possible.
 
@@ -3057,7 +3064,7 @@ select * from claim_next_job('worker-1', null);
 
 **Parameters:**
 - `worker_id` — opaque identifier persisted on the row as `locked_by`. Useful for stuck-job debugging.
-- `kind_filter` — restrict the claim to one job type, or `null` for any.
+- `kind_filter` — restrict the claim to one job type, `'lane:urgent'` for urgent jobs of any type, or `null` for any. Lanes set the order ([`jobs`](#jobs)).
 
 **Returns:** zero or one row with `(id, kind, payload, attempts)`. Empty result means the queue is dry; the worker should sleep + retry. The claim uses `for update skip locked` so concurrent workers each get a distinct row instead of contending.
 

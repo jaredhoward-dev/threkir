@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/linesurvey"
@@ -297,9 +298,9 @@ type Config struct {
 }
 
 // Worker drains background jobs forever. Stops when ctx is
-// cancelled. Each iteration claims at most one job, dispatches, and
-// loops back — single-flight per worker keeps the per-job error
-// surface simple. Run multiple processes for horizontal scale; the
+// cancelled. Two loops run: one for everything, one for the urgent lane
+// only (urgentLaneFilter). Each claims at most one job, dispatches, and
+// loops back, so at most two handlers run at once. Run multiple processes for horizontal scale; the
 // SQL `for update skip locked` in claim_next_job makes that safe.
 //
 // Drains any kind the dispatcher knows about. Today: `map_match`
@@ -369,7 +370,7 @@ type Worker struct {
 	DeletionAuditKey string
 	Config           Config
 	Log              *slog.Logger
-	// OnPollTick fires after every claim attempt (whether or not a job
+	// OnPollTick fires after every claim attempt of the main loop (whether or not a job
 	// was returned). Used by the /health server to distinguish "queue
 	// empty" from "loop wedged" — see main.go. Safe to leave nil; the
 	// loop calls only when the hook is set.
@@ -393,23 +394,41 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 	w.Log.Info("worker started", "id", w.Config.WorkerID)
 
-	for {
-		if err := ctx.Err(); err != nil {
-			w.Log.Info("worker shutting down", "reason", err)
-			return nil
-		}
+	// Safety messages and pushes get a loop of their own, so they wait behind
+	// no other job, however long it runs (a data export takes minutes). The
+	// main loop still claims them first when both are free.
+	var urgent sync.WaitGroup
+	urgent.Add(1)
+	go func() {
+		defer urgent.Done()
+		w.drain(ctx, w.Config.WorkerID+"/urgent", urgentLaneFilter, nil)
+	}()
+	// Empty filter → any kind the dispatcher knows about. New kinds plug into
+	// `dispatch` without touching this claim.
+	w.drain(ctx, w.Config.WorkerID, "", w.OnPollTick)
+	urgent.Wait()
+	w.Log.Info("worker shutting down", "reason", ctx.Err())
+	return nil
+}
 
-		// Empty kind filter → drain any kind the dispatcher knows
-		// about. Today: map_match + token_refresh. New kinds plug into
-		// `dispatch` without touching this claim.
-		job, err := w.Backend.ClaimNextJob(ctx, w.Config.WorkerID, "")
+// urgentLaneFilter makes claim_next_job take urgent-lane jobs only (migration
+// 20280217100000, decisions § 3018). A database without that migration reads
+// it as a kind no job has and answers no job, so the second loop idles and the
+// main loop drains everything, as before.
+const urgentLaneFilter = "lane:urgent"
+
+// drain claims and handles jobs matching filter until ctx ends. onTick fires
+// after every claim attempt; only the main loop reports to /health.
+func (w *Worker) drain(ctx context.Context, workerID, filter string, onTick func()) {
+	for ctx.Err() == nil {
+		job, err := w.Backend.ClaimNextJob(ctx, workerID, filter)
 		// Heartbeat fires after the claim returns — including the
 		// error and empty-queue paths. /health reads this; a stuck
 		// claim (DB down, network gone) won't bump it and the
 		// endpoint flips to 503 once the heartbeat ages past 5x
 		// PollInterval.
-		if w.OnPollTick != nil {
-			w.OnPollTick()
+		if onTick != nil {
+			onTick()
 		}
 		if err != nil {
 			// Claim failures are infrastructural — DB is down,

@@ -30,6 +30,7 @@ type fakeBackend struct {
 
 	// Inputs
 	jobs        []*Job // queued in order; ClaimNextJob pops from the front
+	urgentJobs  []*Job // only a claim with urgentLaneFilter sees these
 	trackByPath map[string][]TrackPoint
 	// Storage-retention doubles, keyed by bucket.
 	storageObjects        map[string][]StorageObject
@@ -275,9 +276,17 @@ func newFakeBackend() *fakeBackend {
 	}
 }
 
-func (f *fakeBackend) ClaimNextJob(_ context.Context, _, _ string) (*Job, error) {
+func (f *fakeBackend) ClaimNextJob(_ context.Context, _, filter string) (*Job, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if filter == urgentLaneFilter {
+		if len(f.urgentJobs) == 0 {
+			return nil, nil
+		}
+		job := f.urgentJobs[0]
+		f.urgentJobs = f.urgentJobs[1:]
+		return job, nil
+	}
 	if f.claimErr != nil {
 		err := f.claimErr
 		f.claimErr = nil

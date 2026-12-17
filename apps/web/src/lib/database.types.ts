@@ -3125,6 +3125,7 @@ export type Database = {
           finished_at: string | null
           id: number
           kind: string
+          lane: number
           last_error: string | null
           locked_at: string | null
           locked_by: string | null
@@ -3140,6 +3141,7 @@ export type Database = {
           finished_at?: string | null
           id?: never
           kind: string
+          lane?: number
           last_error?: string | null
           locked_at?: string | null
           locked_by?: string | null
@@ -3155,6 +3157,7 @@ export type Database = {
           finished_at?: string | null
           id?: never
           kind?: string
+          lane?: number
           last_error?: string | null
           locked_at?: string | null
           locked_by?: string | null
