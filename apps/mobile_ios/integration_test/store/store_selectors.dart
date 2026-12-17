@@ -3,7 +3,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_markdown/flutter_markdown.dart' show MarkdownBody;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:ui_kit/ui_kit.dart' show DetailHero, ListCard;
+import 'package:ui_kit/ui_kit.dart' show DetailHero, ListCard, PageBarTitle;
 import 'package:run_recorder/run_recorder.dart' show RunRecorder;
 
 import '../../lib/dashboard_layout.dart';
@@ -12,7 +12,7 @@ import '../../lib/main.dart';
 import '../../lib/screens/club_detail_screen.dart';
 import '../../lib/screens/coach_screen.dart';
 import '../../lib/screens/home_screen.dart';
-import '../../lib/screens/park_courses_screen.dart';
+import '../../lib/screens/park_course_board_screen.dart';
 import '../../lib/screens/plan_detail_screen.dart';
 import '../../lib/screens/progress_screen.dart';
 import '../../lib/screens/routine_detail_screen.dart';
@@ -167,15 +167,23 @@ abstract final class StoreSelectors {
   static Finder get clubNextEvent => find.descendant(
       of: find.byType(ClubDetailScreen),
       matching: find.text(kDemoClubEventTitle));
+  /// The club's name in the app bar, shown once the hero has scrolled under
+  /// it.
+  static Finder get clubNameInBar => find.descendant(
+      of: find.descendant(
+          of: find.byType(ClubDetailScreen), matching: find.byType(PageBarTitle)),
+      matching: find.byWidgetPredicate(
+          (w) => w is AnimatedOpacity && w.opacity == 1));
   /// One card per post on the club's feed.
   static Finder get clubPostCards => find.descendant(
       of: find.byType(ClubDetailScreen), matching: find.byType(ListCard));
 
-  /// The park-course capture: the seeded course's page, as the park's
-  /// course list pushes it.
-  static Widget parkCourse(ApiClient api,
+  /// The park-course capture: the seeded course's leaderboard, as the card on
+  /// its page pushes it.
+  static Widget parkCourseBoard(ApiClient api,
           ({ParkListing park, ParkCourseListing course}) found) =>
-      ParkCourseScreen(api: api, listing: found.park, course: found.course);
+      ParkCourseBoardScreen(
+          api: api, listing: found.park, course: found.course);
   static Finder get parkBoardControls =>
       find.byKey(const Key('park-board-controls'));
   /// One row per runner on the board (a private widget, so by type name).

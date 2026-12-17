@@ -18,7 +18,7 @@ import { en } from './locales/en';
 
 const NOT_A_COUNT = /^(name|date|start|end|club|clubName|plan|plans|race|races|term|event|source|status|label|title|distance|amount|list|query|time|pace)$/;
 const NOT_A_NOUN = new Set([
-	'is', 'has', 'was', 'as', 'across', 'says', 'wants', 'sees', 'asks', 'falls', 'ends', 'becomes', 'needs', 'crowns', 'scores',
+	'is', 'this', 'has', 'was', 'as', 'across', 'says', 'wants', 'sees', 'asks', 'falls', 'ends', 'becomes', 'needs', 'crowns', 'scores',
 ]);
 const LABEL_BEFORE = /\b(Week|Race|Step|Lap|Loop|Stage|Day)\s*$/;
 
@@ -81,6 +81,7 @@ test('the scan reads a count before a plural noun, outside plurals only', () => 
 		'{n, plural, one {# day} other {# days}}',
 		'{n, plural, one {{n} day} other {{n} days}}',
 		'{name} is here',
+		'#{rank} this year',
 		'Week {n} runs again from {start}.',
 		'Race {n} needs a name',
 		'{distance} across {n, plural, one {# run} other {# runs}}',

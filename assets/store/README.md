@@ -37,8 +37,8 @@ Each capture is the pushed screen's own layer (`RenderRepaintBoundary.toImage`, 
 | `coach` | the Coach on the seeded thread | the device's width and ratio | dark | `coach-context`, `coach-last-exchange` |
 | `session-plan` | the seeded yoga session plan (`SessionDetailScreen`), the screen as it opens: the title and the first steps | the device's width and ratio | light | `session-hero`, `session-first-step` |
 | `gym-routine` | the demo strength routine (`RoutineDetailScreen`), the screen as it opens, every exercise card on it | the device's width and ratio | dark | `routine-hero` |
-| `club` | the seeded club's feed (`ClubDetailScreen`): the next-event card and the members' posts | the device's width and ratio | light | `club-next-event` |
-| `park-course` | the seeded park course (`ParkCourseScreen`), scrolled to this season's board | the device's width and ratio | light | `park-board-controls` |
+| `club` | the seeded club's feed (`ClubDetailScreen`) with its hero scrolled under the app bar, which then names the club: the next-event card and the members' posts | the device's width and ratio | light | `club-next-event` |
+| `park-course` | the seeded park course's leaderboard (`ParkCourseBoardScreen`) on this season | the device's width and ratio | light | `park-board-controls` |
 | `live-run` | the Run page 185 s into a recording on the scripted location: the map with its trace and the stats panel | the device's width and ratio | dark | `live-stats` |
 
 The run-detail (320 dp) and Progress (360 dp) captures set the test view's size and pixel ratio, so the app lays itself out at that width and the column fills the panel card pixel for pixel (960 px for Play, 1173 px for the App Store). The plan capture's view is 1600 dp tall so the "Plan progress" card is on screen with the header; the panel crops sections, so the height never shows.

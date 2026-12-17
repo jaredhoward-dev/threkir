@@ -335,7 +335,7 @@ test('park_course_month_closed opens the course on the closed month, and nothing
 				park_course_path: 'us-va/pocahontas/beaver-lake-trail',
 			}),
 		),
-		'/parks/us-va/pocahontas/beaver-lake-trail?period=2026-10',
+		'/parks/us-va/pocahontas/beaver-lake-trail?period=2026-10#leaderboard',
 	);
 	assert.equal(notificationLinkFor(make({ kind: 'park_course_month_closed', park_course_month: '2026-10-01' })), null);
 	assert.equal(

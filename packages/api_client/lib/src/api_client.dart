@@ -6686,6 +6686,43 @@ class ApiClient {
     return credit == null || credit.isEmpty ? null : credit;
   }
 
+  /// The fastest time on a catalogue segment's board and the caller's own
+  /// place on it, for the same filters [fetchGlobalSegmentLeaderboard] takes
+  /// and ranked past its row limit (decisions § 3003). Throws on a failed read.
+  Future<BoardStanding> fetchGlobalSegmentBoardStanding(
+    String segmentId, {
+    String? gender,
+    String? ageBand,
+    int? season,
+    int? month,
+  }) async {
+    final rows = await _client.rpc(
+      'global_segment_board_standing',
+      params: {
+        'p_segment_id': segmentId,
+        'p_gender': ?gender,
+        'p_age_band': ?ageBand,
+        'p_season': ?season,
+        'p_month': ?month,
+      },
+      get: true,
+    );
+    if (rows is! List || rows.isEmpty) return const BoardStanding();
+    final r = (rows.first as Map).cast<String, dynamic>();
+    final rank = r['my_rank'] as num?;
+    final seconds = r['my_seconds'] as num?;
+    return BoardStanding(
+      leaderSeconds: (r['leader_seconds'] as num?)?.toDouble(),
+      mine: rank == null || seconds == null
+          ? null
+          : (
+              rank: rank.toInt(),
+              seconds: seconds.toDouble(),
+              verified: r['my_verified'] == true,
+            ),
+    );
+  }
+
   /// The most-completions board on a catalogue segment
   /// (`global_segment_completions`): one row per athlete, distinct local days
   /// in the park's timezone. [season] null is all time; [month] (1-12)

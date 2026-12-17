@@ -8915,6 +8915,21 @@ export type Database = {
           region_code: string
         }[]
       }
+      global_segment_board_standing: {
+        Args: {
+          p_age_band?: string
+          p_gender?: string
+          p_month?: number
+          p_season?: number
+          p_segment_id: string
+        }
+        Returns: {
+          leader_seconds: number
+          my_rank: number
+          my_seconds: number
+          my_verified: boolean
+        }[]
+      }
       global_segment_completions: {
         Args: {
           p_limit?: number

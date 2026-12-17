@@ -1,4 +1,4 @@
-import type { GlobalSegmentEffort, GlobalSegmentLeaderboardEntry } from '../core/data';
+import type { BoardStanding, GlobalSegmentEffort, GlobalSegmentLeaderboardEntry } from '../core/data';
 import { assignCompetitionRanks } from '../segments/segments';
 
 /** One row of `global_segment_leaderboard`, as PostgREST returns it. */
@@ -36,4 +36,22 @@ export function boardEntriesFromRows(
 		rank,
 		verified: row.verified === true,
 	}));
+}
+
+/** The one row of `global_segment_board_standing`; its columns are null when there is no such time. */
+export interface BoardStandingRow {
+	leader_seconds: number | null;
+	my_rank: number | null;
+	my_seconds: number | null;
+	my_verified: boolean | null;
+}
+
+export function standingFromRow(row: BoardStandingRow | undefined): BoardStanding {
+	return {
+		leaderSeconds: row?.leader_seconds ?? null,
+		mine:
+			row?.my_rank != null && row.my_seconds != null
+				? { rank: row.my_rank, seconds: row.my_seconds, verified: row.my_verified === true }
+				: null,
+	};
 }

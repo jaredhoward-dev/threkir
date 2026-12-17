@@ -29378,6 +29378,55 @@
   "@parksStatDifficulty": {
     "description": "Park courses (#1313): web key parks.statDifficulty."
   },
+  "parksBoardCardMine": "You're #{rank} this year · {time}",
+  "@parksBoardCardMine": {
+    "description": "Park course page, leaderboard card: the runner's own place and time on this year's fastest board. {time} is already formatted.",
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parksBoardMyPlace": "You're #{rank} · {time}",
+  "@parksBoardMyPlace": {
+    "description": "Under a park course leaderboard whose listed rows do not include the runner: their own place and time on the board shown.",
+    "placeholders": {
+      "rank": {
+        "type": "String"
+      },
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parksBoardCardFastest": "Fastest this year: {time}",
+  "@parksBoardCardFastest": {
+    "description": "Park course page, leaderboard card: the fastest time this year.",
+    "placeholders": {
+      "time": {
+        "type": "String"
+      }
+    }
+  },
+  "parksBoardCardNone": "No times yet this year. Run it and yours is the first.",
+  "@parksBoardCardNone": {
+    "description": "Park course page, leaderboard card: nobody has a time this year."
+  },
+  "parksBoardCardOpen": "See who's fastest on this course.",
+  "@parksBoardCardOpen": {
+    "description": "Park course page, leaderboard card: shown while the standing loads or when it could not be read."
+  },
+  "parksBoardKindLabel": "Board",
+  "@parksBoardKindLabel": {
+    "description": "Names the Fastest / Most completions switch for a screen reader."
+  },
+  "parksBoardSeasonLabel": "Season",
+  "@parksBoardSeasonLabel": {
+    "description": "Names the This month / This year / All time chips for a screen reader."
+  },
   "parksBoardFastest": "Fastest",
   "@parksBoardFastest": {
     "description": "Park courses (#1313): web key parks.boardFastest."

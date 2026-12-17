@@ -35803,6 +35803,48 @@ abstract class AppLocalizations {
   /// **'Difficulty'**
   String get parksStatDifficulty;
 
+  /// Park course page, leaderboard card: the runner's own place and time on this year's fastest board. {time} is already formatted.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re #{rank} this year · {time}'**
+  String parksBoardCardMine(String rank, String time);
+
+  /// Under a park course leaderboard whose listed rows do not include the runner: their own place and time on the board shown.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'re #{rank} · {time}'**
+  String parksBoardMyPlace(String rank, String time);
+
+  /// Park course page, leaderboard card: the fastest time this year.
+  ///
+  /// In en, this message translates to:
+  /// **'Fastest this year: {time}'**
+  String parksBoardCardFastest(String time);
+
+  /// Park course page, leaderboard card: nobody has a time this year.
+  ///
+  /// In en, this message translates to:
+  /// **'No times yet this year. Run it and yours is the first.'**
+  String get parksBoardCardNone;
+
+  /// Park course page, leaderboard card: shown while the standing loads or when it could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'See who\'s fastest on this course.'**
+  String get parksBoardCardOpen;
+
+  /// Names the Fastest / Most completions switch for a screen reader.
+  ///
+  /// In en, this message translates to:
+  /// **'Board'**
+  String get parksBoardKindLabel;
+
+  /// Names the This month / This year / All time chips for a screen reader.
+  ///
+  /// In en, this message translates to:
+  /// **'Season'**
+  String get parksBoardSeasonLabel;
+
   /// Park courses (#1313): web key parks.boardFastest.
   ///
   /// In en, this message translates to:

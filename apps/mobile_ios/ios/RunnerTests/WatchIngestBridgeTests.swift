@@ -12,23 +12,6 @@ import XCTest
 /// seams — same convention as the Kotlin bridge tests on the Android twin.
 final class WatchIngestBridgeTests: XCTestCase {
 
-    /// The suite runs inside Runner.app, whose launch boots the Flutter engine
-    /// on the main thread. On a cold CI simulator that holds the main queue
-    /// for several seconds, which outlasted the first test's five-second
-    /// `drainMainQueue` and failed it with the re-buffer still queued. Waiting
-    /// once for the launch to finish keeps every per-test drain a real bound
-    /// on the bridge rather than on the host app's start-up.
-    private static var hostLaunched = false
-
-    override func setUp() {
-        super.setUp()
-        guard !Self.hostLaunched else { return }
-        let launched = expectation(description: "host app finished launching")
-        DispatchQueue.main.async { launched.fulfill() }
-        wait(for: [launched], timeout: 120)
-        Self.hostLaunched = true
-    }
-
     private func routeArgs(
         points: Int,
         id: String = "route-1",
@@ -540,12 +523,17 @@ final class WatchIngestBridgeTests: XCTestCase {
         ["id": id, "track": "[]"]
     }
 
-    /// FIFO on the main queue: every dispatch enqueued before this call has
-    /// run by the time it returns.
-    private func drainMainQueue() {
-        let drained = expectation(description: "main queue drained")
-        DispatchQueue.main.async { drained.fulfill() }
-        wait(for: [drained], timeout: 5)
+    /// Holds the bridge's main-queue work until the test runs it. Runner.app
+    /// hosts this suite and boots Flutter on the main thread while it runs, so
+    /// a wait on the real queue measures the simulator, not the bridge.
+    private final class HeldMainQueue {
+        private var held: [() -> Void] = []
+
+        func add(_ work: @escaping () -> Void) { held.append(work) }
+
+        func drain() {
+            while !held.isEmpty { held.removeFirst()() }
+        }
     }
 
     func testFlushDispatchesInArrivalOrder() {
@@ -612,31 +600,37 @@ final class WatchIngestBridgeTests: XCTestCase {
 
     func testAFlushBeforeTheEngineIsUpReBuffersRatherThanDropping() {
         let bridge = WatchIngestBridge()
+        let main = HeldMainQueue()
+        bridge.runOnMain = main.add
         bridge.pending = [payload("a"), payload("b")]
         bridge.flushPending()
         XCTAssertTrue(bridge.pending.isEmpty)
-        drainMainQueue()
+        main.drain()
         XCTAssertEqual(bridge.pending.compactMap { $0["id"] as? String }, ["a", "b"])
     }
 
     func testAFlushWithAnEngineButNoReadyDartReBuffersRatherThanDropping() {
         // Watch activation can land between `attach` and Dart's `ready`.
         let bridge = WatchIngestBridge()
+        let main = HeldMainQueue()
+        bridge.runOnMain = main.add
         bridge.attach(binaryMessenger: SilentMessenger())
         bridge.pending = [payload("a"), payload("b")]
         bridge.flushPending()
-        drainMainQueue()
+        main.drain()
         XCTAssertEqual(bridge.pending.compactMap { $0["id"] as? String }, ["a", "b"])
     }
 
     func testANewEngineWaitsForItsOwnReady() {
         let bridge = WatchIngestBridge()
+        let main = HeldMainQueue()
+        bridge.runOnMain = main.add
         bridge.attach(binaryMessenger: SilentMessenger())
         bridge.markDartReady()
         bridge.attach(binaryMessenger: SilentMessenger())
         bridge.pending = [payload("a")]
         bridge.flushPending()
-        drainMainQueue()
+        main.drain()
         XCTAssertEqual(bridge.pending.compactMap { $0["id"] as? String }, ["a"],
                        "a re-attached engine runs a fresh isolate with no handler yet")
     }

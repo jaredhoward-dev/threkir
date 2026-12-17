@@ -527,6 +527,13 @@ export function parseBoardPeriod(raw: string | null | undefined, now: ParkNow): 
 }
 
 /**
+ * The id of the boards on a course page, and the hash a link to a board ends
+ * in: on a phone the boards close the page, so a link without it opens on the
+ * map (decisions § 3003). The Go mailer writes the same hash.
+ */
+export const COURSE_BOARD_HASH = 'leaderboard';
+
+/**
  * The `?period=` value for a period. Null for the year, the default, so the
  * page's own URL stays bare; only the park's current year is ever shown.
  */

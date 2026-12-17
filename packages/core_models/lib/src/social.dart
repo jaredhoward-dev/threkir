@@ -590,6 +590,19 @@ class ParkCourseRecord {
   });
 }
 
+/// The fastest time on a catalogue segment's board and the caller's own place
+/// on it (`global_segment_board_standing`, decisions § 3003), counted past the
+/// rows a board page shows. Mirrors the web `BoardStanding`.
+class BoardStanding {
+  /// Null when nobody is on the board.
+  final double? leaderSeconds;
+
+  /// The caller's place, time and verified flag; null when they hold none.
+  final ({int rank, double seconds, bool verified})? mine;
+
+  const BoardStanding({this.leaderSeconds, this.mine});
+}
+
 /// One row of the most-completions board on a catalogue segment
 /// (`global_segment_completions`): distinct local days with a visible effort.
 /// Tied counts share a rank. Mirrors the web `CompletionsEntry`.
