@@ -1194,8 +1194,9 @@ A group run can name the park course it is run on. Backend shipped
   page's job, from the course's own status.
 - **Distance.** `event_distance_m(event)` is the event's own distance when
   one was given, else the course's length. It is derived at read and never
-  written into `events.distance_m`. A client that embeds the course with the
-  event applies the same coalesce to what it read.
+  written into `events.distance_m`. No reader calls it yet: every client
+  still reads `events.distance_m`, so an event that names a course and gives
+  no distance shows none until the card and page slice reads it.
 - **Course times from this run.** `event_course_times(event, occurrence)`
   lists, for each person going to that occurrence, their fastest counted
   time on the course that started between 30 minutes before the occurrence
