@@ -339,9 +339,41 @@ jobs:
           echo "::error::apps/mobile_ios did not build for the simulator after 3 attempts. If every attempt failed on a package download, it is the network; otherwise it is the app, and build-mobile-ios in ci.yml should show the same failure."
           exit 1
 
+      # The projects' own Intel binaries, not Homebrew's: Homebrew stopped
+      # shipping bottles for Intel Macs, so `brew install colima docker`
+      # compiled Go, OpenSSL and Lima and took 45 to 54 of the job's 105
+      # minutes. psql comes from the libpq the image already carries.
       - name: Start Docker (Colima)
+        env:
+          COLIMA_VERSION: 0.10.3
+          COLIMA_SHA256: 3082737fe8a98afda11cba7d9a20b6e56fe80c6153464beda04bec630758770b
+          LIMA_VERSION: 2.3.1
+          LIMA_SHA256: 56a2c9f6a78267d333ebd48da3e254898dc5dce81eb16757e8908404de909baf
+          DOCKER_CLI_VERSION: 29.10.2
+          DOCKER_CLI_SHA256: 9c6e016313cca6e838e902a8506e3da2aed0ebcbe0f1d40ca483e65e5523a14d
         run: |
-          brew install colima docker libpq
+          set -euo pipefail
+          tools="$RUNNER_TEMP/docker-tools"
+          mkdir -p "$tools/bin"
+          fetch() {
+            curl -fsSL --retry 5 --retry-all-errors --connect-timeout 20 -o "$tools/$3" "$1"
+            echo "$2  $tools/$3" | shasum -a 256 -c -
+          }
+          if ! fetch "https://github.com/abiosoft/colima/releases/download/v${COLIMA_VERSION}/colima-Darwin-x86_64" "$COLIMA_SHA256" colima \
+            || ! fetch "https://github.com/lima-vm/lima/releases/download/v${LIMA_VERSION}/lima-${LIMA_VERSION}-Darwin-x86_64.tar.gz" "$LIMA_SHA256" lima.tar.gz \
+            || ! fetch "https://download.docker.com/mac/static/stable/x86_64/docker-${DOCKER_CLI_VERSION}.tgz" "$DOCKER_CLI_SHA256" docker.tgz; then
+            echo "::error::A pinned Docker tool (Colima, Lima or the Docker CLI) did not download or did not match its checksum. Nothing here is about the app."
+            exit 1
+          fi
+          tar -xzf "$tools/lima.tar.gz" -C "$tools"
+          tar -xzf "$tools/docker.tgz" -C "$tools/bin" --strip-components=1 docker/docker
+          install -m 0755 "$tools/colima" "$tools/bin/colima"
+          export PATH="$tools/bin:$PATH"
+          echo "$tools/bin" >> "$GITHUB_PATH"
+          if ! "$(brew --prefix libpq)/bin/psql" --version; then
+            echo "::error::This macOS image no longer carries libpq, so there is no psql to load the store demo account with. Install one here."
+            exit 1
+          fi
           if ! colima start --cpu 2 --memory 5 --disk 60; then
             echo "::error::Colima could not start a Docker VM on this macOS runner (most likely the image no longer allows a nested VM). The iOS capture needs Docker for the local Supabase stack; nothing here is about the app. The compose job still renders the Play set."
             exit 1
