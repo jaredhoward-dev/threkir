@@ -311,7 +311,7 @@ Covers the universal-bag and device-bag overlay logic on `SettingsSyncService` v
 
 **Sign-out account reset (3 tests):** issue #231 — bag-mirrored `Preferences` reset to defaults, the prior user's cached bags dropped when the id is known, idempotent with no cache / no prior id.
 
-### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 82 tests
+### `apps/mobile_android/test/run_screen_recording_flow_test.dart` — 83 tests
 
 Drives the full RunScreen UI flow on top of the existing data-pipeline integration test. Adds a mock-everything setUp that closes every platform-channel surface RunScreen touches when transitioning out of idle:
 
@@ -692,7 +692,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1042 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1047 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1437,7 +1437,7 @@ The Sign in with Apple OAuth client secret lapsed on a calendar reminder: an ES2
 
 The suite round-tripped the contents and counted temp siblings; nothing measured the property the `.tmp`-then-rename dance exists to provide. A reader now races a stream of 1.5 MB writes and every read must decode a whole document — replacing the rename with a bare `writeAsString` makes it fail with an unterminated string at 819201 characters. Four more the sweep never had: it must not eat a store row however the name is spelled (`a.tmp.json`, `b.lock.json`), it must leave an AGED subdirectory alone (the age gate does not protect one, the `is! File` guard does), an undeletable orphan is reported without stopping the sweep, and the temp name a REAL write creates is captured off an inotify watch rather than transcribed — so a writer that renamed its suffix, which would make every crash orphan permanent, fails here. Each confirmed against a mutation of the subject.
 
-### `packages/core_models/test/store_write_chain_test.dart` — 15 tests (4 added)
+### `packages/core_models/test/store_write_chain_test.dart` — 16 tests (4 added)
 
 A closure that throws SYNCHRONOUSLY takes a different path out of `runZoned` than the async one the existing failure case uses; if it escaped, the link would never complete and every write queued behind it would hang. Order across a failure was untested too — asserting only that the next operation resolves passes even if it ran first, which on a store directory is the delete-overtakes-write race the chain exists to close. `storeWritesSettled` is itself a queued no-op, so calling it from inside a serialised body inherits the re-entrancy grant and returns rather than waiting on itself. The per-key interleave is measured by TIMING rather than by order alone: one shared chain would still order each key internally, so only the fast key draining before the slow key's second write distinguishes them. Confirmed against two mutations — a shared chain fails four cases, removing the `try`/`catch` fails three.
 
