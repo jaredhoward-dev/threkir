@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' as cm;
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
@@ -13,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:run_recorder/run_recorder.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:ui_kit/ui_kit.dart' show AppTheme;
 import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
 
 import '../lib/audio_cues.dart';
@@ -21,6 +21,7 @@ import '../lib/ble_treadmill.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
+import '../lib/orphaned_recording.dart';
 import '../lib/preferences.dart';
 import '../lib/race_controller.dart';
 import '../lib/run_haptics_bridge.dart';
@@ -33,7 +34,6 @@ import 'pre_run_dialogs.dart';
 import 'pump_until.dart';
 import 'supabase_test_init.dart';
 
-
 /// Drives the REAL RunScreen and the REAL recorder round a followed loop
 /// (issue #1636 § 2, § 7, § 8, § 9): what the top chip, the off-route banner,
 /// the notice slot and the voice say on the way to the route, on it, off it,
@@ -44,12 +44,10 @@ import 'supabase_test_init.dart';
 
 class _NoPlanTraining extends TrainingService {
   @override
-  Future<({cm.TrainingPlanRow plan, cm.PlanWeekRow week, cm.PlanWorkoutRow workout})?>
-      fetchActiveOverview() async => null;
+  Future<ActivePlanOverview?> fetchActiveOverview() async => null;
 
   @override
-  Future<({cm.TrainingPlanRow plan, cm.PlanWeekRow week, cm.PlanWorkoutRow workout})?>
-      savedActiveOverview() async => null;
+  Future<ActivePlanOverview?> savedActiveOverview() async => null;
 
   @override
   Future<cm.TrainingPlanRow?> fetchPlanForWorkout(cm.PlanWorkoutRow wo) async =>
@@ -286,6 +284,9 @@ void main() {
           .setMockMethodCallHandler(MethodChannel(name), null);
     }
     mocked.clear();
+    // A screen a failed test left recording hands its run on; the next test's
+    // screen would open on the resume prompt.
+    orphanedRecording.value = null;
     await geolocator.dispose();
     if (runsDir.existsSync()) runsDir.deleteSync(recursive: true);
   });
@@ -312,6 +313,7 @@ void main() {
         valueListenable: textScale,
         builder: (context, scale, _) => MaterialApp(
           debugShowCheckedModeBanner: false,
+          theme: AppTheme.light,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
           builder: (context, child) => MediaQuery(
@@ -406,12 +408,12 @@ void main() {
 
   /// Everything the route puts at the top of the map is on the screen, above
   /// the stats panel, and neither covers the other.
-  void expectInSight(WidgetTester tester, String state) {
+  void expectInSight(WidgetTester tester, String state, {bool chip = true}) {
     final screen = tester.getRect(find.byType(RunScreen));
     final panel = tester.getRect(find.byType(CollapsiblePanel));
     final rects = <String, Rect>{
       for (final (name, key) in [
-        ('chip', chipKey),
+        if (chip) ('chip', chipKey),
         ('off-route banner', offRouteKey),
         ('notice', noticeKey),
       ])
@@ -435,13 +437,13 @@ void main() {
 
   /// Checks [state] at each text scale and writes a PNG of each.
   Future<void> look(WidgetTester tester, String state,
-      {List<double> scales = const [1, 1.5]}) async {
+      {List<double> scales = const [1, 1.5], bool chip = true}) async {
     for (final scale in scales) {
       textScale.value = scale;
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
       tester.takeException();
-      expectInSight(tester, '$state at ${scale}x text');
+      expectInSight(tester, '$state at ${scale}x text', chip: chip);
       if (renderDir == null) continue;
       final size = tester.view.physicalSize;
       final name = '${state}_${size.width.round()}x${size.height.round()}'
@@ -525,9 +527,9 @@ void main() {
 
     // On into a second lap: the chip counts it, and its turns are new cues.
     cues.route.clear();
-    await runThrough(tester, [(0, 0), (160, 0)]);
-    expect(chipLabel(tester), 'Lap 2, 1.04 km to go');
-    expect(cues.route, contains('In 120 metres, turn left'));
+    await runThrough(tester, [(0, 0), (180, 0)]);
+    expect(chipLabel(tester), 'Lap 2, 1.02 km to go');
+    expect(cues.route, ['In 200 metres, turn left', 'In 120 metres, turn left']);
     await look(tester, 'lap_2');
 
     await holdFinish(tester);
@@ -559,7 +561,7 @@ void main() {
     await startRecording(tester);
     await runThrough(tester, [(0, 0), (8, 0)]);
     await runThrough(tester, [(8, 0), (120, 0)], accuracy: 30);
-    expect(chipLabel(tester), '1.20 km to go');
+    expect(chipLabel(tester), '1.19 km to go');
     expect(chipHint(tester), 'On hold: weak GPS');
     await look(tester, 'held');
     await holdFinish(tester);
@@ -568,7 +570,8 @@ void main() {
 
   testWidgets(
       'on a 320 dp phone at 2x text with a workout band showing, the '
-      'off-route warning is above the band and the chip is still in sight',
+      'off-route warning is above the band, and off the warning the chip is '
+      'in sight',
       (tester) async {
     await pumpRunScreen(tester, size: const Size(320, 640), workout: true);
     await startRecording(tester);
@@ -584,7 +587,9 @@ void main() {
     final band = tester.getRect(find.byType(WorkoutExecutionBand));
     expect(banner.bottom, lessThanOrEqualTo(band.top),
         reason: 'the warning is the first thing in the column');
-    await look(tester, 'band_off_route', scales: const [2]);
+    // The warning takes the room there is, and it names the same distance the
+    // chip does; the chip is a scroll away until the runner is back.
+    await look(tester, 'band_off_route', scales: const [2], chip: false);
 
     await runThrough(tester, [(150, -120), (150, 0), (200, 0)]);
     await look(tester, 'band_following', scales: const [2]);

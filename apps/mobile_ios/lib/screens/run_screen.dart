@@ -7827,11 +7827,14 @@ class RunTopOverlay extends StatelessWidget {
   });
 
   /// Off the route or the course ([RunRouteWarnings]). First in the column:
-  /// the band scrolls when it is taller than the room above the stats, and
+  /// the column scrolls when it is taller than the room above the stats, and
   /// what the runner must not miss stays at the top of it.
   final Widget? warnings;
 
-  /// The structured-workout band, or null when no workout is armed.
+  /// The structured-workout band, or null when no workout is armed. Under the
+  /// badge row: at 2x text on a 320 dp phone the band alone is taller than the
+  /// room above the stats, and over the row it pushed "to go" and the next
+  /// turn out of sight.
   final WorkoutExecutionBand? workoutBand;
 
   /// The next turn, at the start of the badge row: top left of the map, with
@@ -7914,7 +7917,6 @@ class RunTopOverlay extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ?warnings,
-                        if (workoutBand != null) workoutBand!,
                         if (nextTurn case final turn?)
                           Row(
                             crossAxisAlignment: CrossAxisAlignment.start,
@@ -7927,6 +7929,7 @@ class RunTopOverlay extends StatelessWidget {
                           badges,
                         const SizedBox(height: _badgeGap),
                         ?notice,
+                        ?workoutBand,
                         banners,
                       ],
                     ),

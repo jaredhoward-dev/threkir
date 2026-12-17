@@ -5048,28 +5048,26 @@ void main() {
       // is given the start's minute-of-day (roadbook_test pins that
       // contract). Without startClockMin every cut-off leg came back null, so
       // _cutoffLegs stayed empty and the live CutoffCard + the cut-off
-      // catch-up voice cue never fired for any real course.
+      // catch-up voice cue never fired for any real course. The plan is
+      // handed the start, and its own test covers the clock.
       final source = File('lib/screens/run_screen.dart').readAsStringSync();
-      final start = source.indexOf('Future<void> _loadCutoffLegs() async {');
-      expect(start, isNonNegative);
-      final body = source.substring(start, source.indexOf('.legs;', start));
       expect(
-        body,
-        contains('startClockMin: _startClockMin()'),
-        reason: 'buildRoadbook must be given the start clock or no '
+        source,
+        contains('plan.legsFrom(_runStartedAtWall ?? DateTime.now())'),
+        reason: 'the cut-off plan must be given the start or no '
             'cutoff_clock marker ever produces a cutoff.',
       );
       // The legs are built while staging, before the real start exists, so
       // both entry points into a running state must rebuild them.
       expect(
-        RegExp(r'_runStartedAtWall = DateTime\.now\(\);\s*\n(\s*//[^\n]*\n)*\s*_loadCutoffLegs\(\);')
+        RegExp(r'_runStartedAtWall = DateTime\.now\(\);\s*\n(\s*//[^\n]*\n)*\s*_rebindCutoffLegs\(\);\s*\n(\s*//[^\n]*\n)*\s*_loadCutoffLegs\(\);')
             .hasMatch(source),
         isTrue,
         reason: 'starting a run must re-run _loadCutoffLegs against the real '
             'start clock.',
       );
       expect(
-        RegExp(r'_runStartedAtWall = partial\.startedAt;\s*\n(\s*//[^\n]*\n)*\s*_loadCutoffLegs\(\);')
+        RegExp(r'_runStartedAtWall = partial\.startedAt;\s*\n(\s*//[^\n]*\n)*\s*_rebindCutoffLegs\(\);\s*\n(\s*//[^\n]*\n)*\s*_loadCutoffLegs\(\);')
             .hasMatch(source),
         isTrue,
         reason: 'resuming a partial run must re-anchor the cutoff clocks to '
