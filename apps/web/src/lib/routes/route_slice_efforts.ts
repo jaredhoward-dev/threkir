@@ -53,7 +53,8 @@ function medianStepM(fixes: readonly LinePoint[]): number | null {
 }
 
 /**
- * One result per slice, null where the run did not run the whole slice on the
+ * One result per slice, null where the slice starts before the line does,
+ * where the run did not run the whole slice on the
  * line, carries no timestamps there, or is sampled too coarsely to place the
  * crossings (median step over a fifth of the slice, decisions § 37).
  */
@@ -77,7 +78,7 @@ export function routeSliceEfforts(
 	const pending: number[] = new Array(slices.length).fill(NaN);
 	const best: number[] = new Array(slices.length).fill(Infinity);
 	const bestStart: number[] = new Array(slices.length).fill(NaN);
-	const usable = slices.map((s) => s.endM > s.startM && median <= (s.endM - s.startM) / 5);
+	const usable = slices.map((s) => s.startM >= 0 && s.endM > s.startM && median <= (s.endM - s.startM) / 5);
 	const finish = (k: number, atMs: number) => {
 		const elapsed = (atMs - pending[k]) / 1000;
 		if (elapsed > 0 && elapsed < best[k]) {
