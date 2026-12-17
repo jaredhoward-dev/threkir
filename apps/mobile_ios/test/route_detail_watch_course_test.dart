@@ -189,6 +189,9 @@ class _MarkersApi extends ApiClient {
   }
 }
 
+/// Metres in a degree of longitude at 40 north.
+const _metresPerDegLng = 111320 * 0.766;
+
 cm.RouteMarkerRow _marker(
   String id, {
   required double positionM,
@@ -202,8 +205,9 @@ cm.RouteMarkerRow _marker(
       userId: 'owner-uuid',
       kind: kind,
       label: 'stop $id',
+      // On _longLine, where its position says it is.
       lat: 40,
-      lng: -105,
+      lng: -105 + positionM / _metresPerDegLng,
       positionM: positionM,
       meta: {
         if (cutoffElapsedS != null) 'cutoff_elapsed_s': cutoffElapsedS,
@@ -254,12 +258,11 @@ List<cm.Waypoint> _loop(int n, {bool withElevation = false}) => [
 /// ~450 m circle, short enough that every schedule marker would clamp onto the
 /// finish and collapse.
 List<cm.Waypoint> _longLine(int km) {
-  const metresPerDegLng = 111320 * 0.766;
   return [
     for (var i = 0; i <= km; i++)
       cm.Waypoint(
         lat: 40,
-        lng: -105 + i * 1000 / metresPerDegLng,
+        lng: -105 + i * 1000 / _metresPerDegLng,
         elevationMetres: 1600 + i * 3.0,
       ),
   ];
