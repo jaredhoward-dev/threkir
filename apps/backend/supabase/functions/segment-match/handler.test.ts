@@ -749,6 +749,33 @@ Deno.test('a run that covers its linked route is an attempt, and its segments ar
   assert(efforts[0].started_at.startsWith('2026-09-01T09:00:4'), efforts[0].started_at);
 });
 
+Deno.test('on a line that starts part of the way along its route, segments are read from where it starts', async () => {
+  // The same 667 m of ground, as someone else's route whose first 400 m its
+  // owner hides: the segments are measured along the whole route.
+  const source = routeSource(37.506);
+  const row = (source.data as Record<string, unknown>[])[0];
+  row.line_start_m = 400;
+  row.segments = [
+    { id: SLICE_A, start_distance_m: 300, end_distance_m: 600 },
+    { id: SLICE_B, start_distance_m: 500, end_distance_m: 700 },
+  ];
+  const fake = fakeClient({
+    rpcs: {
+      segment_match_run_source: SOURCE,
+      route_coverage_run_source: source,
+      record_route_coverage: { data: 'recorded', error: null },
+    },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  await scoreRunCoverage(fake.client, RUN);
+  const rec = fake.calls.find((c) => c.name === 'record_route_coverage')!.args;
+  assertEquals(rec.p_segments, [SLICE_A, SLICE_B], 'a time held on the hidden one is still removed');
+  const efforts = rec.p_efforts as { segment_id: string; time_seconds: number; started_at: string }[];
+  assertEquals(efforts.map((e) => e.segment_id), [SLICE_B]);
+  // From 100 m into the line the run follows, as in the first case.
+  assert(efforts[0].started_at.startsWith('2026-09-01T09:00:4'), efforts[0].started_at);
+});
+
 Deno.test('a run that stops a third of the way along is scored and is no attempt', async () => {
   const fake = fakeClient({
     rpcs: {

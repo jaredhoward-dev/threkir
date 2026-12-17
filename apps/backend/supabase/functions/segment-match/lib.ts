@@ -418,6 +418,9 @@ interface RouteSegmentRow {
 /// Score a run's line against the route it is linked to: how much of the
 /// route it covered, in order, and the time over each of the route's segments
 /// read at the run's position on the line (issue #1636, decisions § 3011).
+/// The line is the one the runner can see, so for someone else's route it may
+/// begin `line_start_m` into the route the segments are measured along; a
+/// segment that starts before it or ends past it is not timed.
 /// Throws on a failed read or write.
 export async function scoreRouteCoverage(
   client: DbClient,
@@ -431,6 +434,7 @@ export async function scoreRouteCoverage(
   if (!src) return 'unlinked';
 
   const line = readPoints(src.waypoints);
+  const lineStartM = Number(src.line_start_m ?? 0);
   const segments: RouteSegmentRow[] = Array.isArray(src.segments)
     ? src.segments as unknown as RouteSegmentRow[]
     : [];
@@ -439,7 +443,10 @@ export async function scoreRouteCoverage(
     ? routeSliceEfforts(
       line,
       points,
-      segments.map((s) => ({ startM: Number(s.start_distance_m), endM: Number(s.end_distance_m) })),
+      segments.map((s) => ({
+        startM: Number(s.start_distance_m) - lineStartM,
+        endM: Number(s.end_distance_m) - lineStartM,
+      })),
     )
     : segments.map(() => null);
   const efforts: { segment_id: string; time_seconds: number; started_at: string }[] = [];

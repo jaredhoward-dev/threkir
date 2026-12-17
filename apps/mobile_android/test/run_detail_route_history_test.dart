@@ -1,7 +1,9 @@
 import 'dart:io';
 
+import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart' hide Route;
+import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -10,6 +12,7 @@ import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/run_detail_screen.dart';
+import 'pump_until.dart';
 
 // The Route History card ranks the runs on one route by duration. A run still
 // holding the ten-day repair placeholder (864000 s, decisions § 2464) has no
@@ -30,7 +33,29 @@ final _fast = _onRoute('fast', const Duration(minutes: 22), 10);
 final _slow = _onRoute('slow', const Duration(minutes: 25), 11);
 final _capped = _onRoute('capped', const Duration(seconds: 864000), 12);
 
+/// The server's verdict on each run: all three covered the route, so only the
+/// time keeps the capped one out.
+class _Api extends ApiClient {
+  int attemptReads = 0;
+
+  @override
+  String? get userId => 'user-1';
+
+  @override
+  Future<RunMatchInfo?> fetchRunMatchedTrack(String runId) async => null;
+
+  @override
+  Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async {
+    attemptReads++;
+    return {
+      for (final id in ['fast', 'slow', 'capped'])
+        id: RouteAttempt(runId: id, scored: true, isAttempt: true),
+    };
+  }
+}
+
 Future<void> _pump(WidgetTester tester, Run run) async {
+  final api = _Api();
   tester.view.physicalSize = const Size(360, 4000);
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.reset);
@@ -50,7 +75,7 @@ Future<void> _pump(WidgetTester tester, Run run) async {
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
       home: RunDetailScreen(
-        apiClient: null,
+        apiClient: api,
         run: run,
         runStore: runStore,
         routeStore: LocalRouteStore(),
@@ -59,11 +84,14 @@ Future<void> _pump(WidgetTester tester, Run run) async {
     ),
   );
   // Timed pumps only — pumpAndSettle spins LiveRunMap's pulse animation.
+  await pumpUntil(tester, () => api.attemptReads > 0,
+      describe: 'the attempts read');
   await tester.pump();
-  await tester.pump(Duration.zero);
 }
 
 void main() {
+  setUpAll(() => dotenv.loadFromString(isOptional: true));
+
   testWidgets('a capped run on the route is not counted as an attempt',
       (tester) async {
     await _pump(tester, _slow);

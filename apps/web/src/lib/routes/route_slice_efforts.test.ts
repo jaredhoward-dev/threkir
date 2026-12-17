@@ -115,6 +115,12 @@ test('a recording that starts or ends within reach of a slice end still times it
 	assert.equal(tooLate, null);
 });
 
+test('a slice that starts before the line does is not timed, however near', () => {
+	const run = timed(SQUARE);
+	assert.deepEqual(routeSliceEfforts(square, run, [{ startM: -10, endM: 1000 }]), [null]);
+	assert.notEqual(routeSliceEfforts(square, run, [{ startM: 0, endM: 1000 }])[0], null);
+});
+
 test('no timestamps, a slice with no length, or a track too coarse for it is no effort', () => {
 	const bare = timed(SQUARE).map(({ lat, lng }) => ({ lat, lng }));
 	assert.deepEqual(routeSliceEfforts(square, bare, [{ startM: 0, endM: 1000 }]), [null]);

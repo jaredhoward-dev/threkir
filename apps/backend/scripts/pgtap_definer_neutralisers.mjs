@@ -743,11 +743,12 @@ $neutralised$;`,
     {
       why: 'the route a run is scored against (decisions § 3011): drops `private.is_route_visible_to`, which keeps a link to a route the runner cannot see from being measured; keeps the run id and the link join, which say which run the pass is asking about',
       sql: `create or replace function public.route_coverage_run_source(p_run_id uuid)
- returns table(route_id uuid, waypoints jsonb, line_md5 text, segments jsonb)
+ returns table(route_id uuid, waypoints jsonb, line_start_m double precision, line_md5 text, segments jsonb)
  language sql stable security definer set search_path to 'public', 'private', 'pg_temp'
 as $neutralised$
   select ro.id,
          ro.waypoints,
+         0::double precision,
          md5(ro.waypoints::text),
          coalesce((
            select jsonb_agg(

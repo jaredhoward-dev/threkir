@@ -27,27 +27,43 @@ run covered, in order.
   backwards is covered (the follower counts a reversed run down to the other
   end, § 3006), an out-and-back is not counted twice, and laps add nothing
   past the whole route.
-- A run of over 10 million fix-by-segment projections is read every nth fix.
+- On a loop, a stretch run across the place the line starts and ends counts on
+  both sides of it.
+- A run of over 10 million fix-by-segment projections is read every nth fix;
+  the ground between two fixes read is still measured over every fix between.
 
-**An attempt is a run that covered at least 75% of its route**
-(`ROUTE_ATTEMPT_MIN_COVERAGE`). The figure is one minus the catalogue
-matcher's `GLOBAL_SEGMENT_LENGTH_TOLERANCE` (0.25): a catalogue effort must
-cover at least three quarters of its segment's stored length, and a route asks
-the same. It is deliberately not 100%: a recording that starts a few hundred
-metres in, or leaves the line round a closed path, is still that route.
+**An attempt is a run that reached both ends of its route and covered at least
+75% of it** (`coversRoute`, `ROUTE_ATTEMPT_MIN_COVERAGE`). This is the
+catalogue matcher's rule for a segment without drawn lines: both ends, and the
+ground between them within `GLOBAL_SEGMENT_LENGTH_TOLERANCE` (0.25) of its
+length. An attempt is ranked on the run's whole time, so a run that began part
+of the way along or stopped short would beat every run that ran it all.
 
-| Run on a 5 km loop (3 km for the late starts) | Covered | Attempt |
+- *Reached* is within 40 m of the end.
+- The 25% is for leaving the line round a closed path and rejoining it.
+- A loop has one end, so there the question is whether the run came round: it
+  may join anywhere, and every stretch of over 40 m it missed must be one it
+  went on past. That refuses a run along the loop's last 300 m to the start
+  that then stops 1 km short, though it was at both sides of the start.
+
+| Run on a 5 km loop (*: on a 3 km route from one place to another) | Covered | Attempt |
 |---|---|---|
-| The whole loop, clean or with 4 m of GPS noise | 99.8% | yes |
+| The whole loop, clean or with 4 m of GPS noise | 100% | yes |
 | Stopped after 1.5 km | 30% | no |
-| Watch started 500 m in | 83% | yes |
-| Watch started 1.2 km in | 60% | no |
+| Watch started 500 m in* | 83% | no |
+| Watch started 1.2 km in* | 60% | no |
+| Stopped 300 m short* | 90% | no |
+| Started 30 m in and stopped 30 m short* | 98% | yes |
+| Watch started 500 m in, stopped at the loop's start | 90% | no |
+| Joined 2 km round and ran one whole lap | 100% | yes |
+| The last 300 m to the start, then 4 km of the lap | 86% | no |
+| The last 300 m to the start, then the whole lap | 100% | yes |
 | Left for a parallel street for 500 m | 89% | yes |
 | Cut 1.1 km off across a corner | 78% | yes |
 | Cut straight across the middle | 49% | no |
-| The other way round | 98.6%, reversed | yes |
-| A different loop sharing only one leg | 24% | no |
-| Crossed the route once | 0% | no |
+| The other way round | 100%, reversed | yes |
+| A different loop sharing only one leg | 25% | no |
+| Crossed the route once* | 0% | no |
 
 These are `fixtures/route_coverage_cases.json`; each case states the share the
 runner truly ran as bounds, and both suites hold the measure inside them.
@@ -60,6 +76,13 @@ and writes `run_route_coverage` through `record_route_coverage`
 ([derived_state.md § run_route_coverage](../backend/derived_state.md)). A run is
 scored when its track is uploaded or rewritten, when its link changes, and when
 its route's line or segments change.
+
+**Someone else's route is scored on the line the runner can see**, the one
+`clip_route_for_viewer` gives them: without the ends that lie in the owner's
+privacy zones. Coverage, both ends and segment times all read that line, and a
+segment that begins or ends in the hidden part is not timed. Scored on the
+whole line, anyone could link made-up tracks to a public route and find the
+hidden end from which ones counted. The route's owner is scored on all of it.
 
 - **Attempts and bests.** `route_attempts(route)` returns the caller's linked
   runs with the verdict on each. The route comparison on run detail (web
@@ -96,9 +119,9 @@ its route's line or segments change.
   box to its finish box, through every checkpoint in order, in one direction,
   with the physics check, because its times go on a public board. A saved
   route has no boxes or checkpoints and its bests are the runner's own, so it
-  asks only for coverage. The two agree where they overlap: both read the
-  run's line, both refuse a shortcut, and the 75% floor is the park matcher's
-  own length tolerance. A run can be an attempt at a saved route and get no
+  asks only that both ends were reached and most of the line covered. The two
+  agree where they overlap: both read the run's line, and the 75% floor is the
+  park matcher's own length tolerance. A run can be an attempt at a saved route and get no
   time on a park course drawn over the same ground.
 - **Runs with no track** (a manual entry linked to a route) cannot be judged
   and do not rank.
