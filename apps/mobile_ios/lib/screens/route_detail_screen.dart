@@ -44,6 +44,7 @@ import '../route_description.dart';
 import '../route_geometry.dart' show interpolateAlongRoute;
 import '../park_courses.dart';
 import '../route_gpx.dart';
+import '../route_reverse.dart';
 import '../official_distance.dart';
 import '../share_sheet.dart';
 import '../web_base_url.dart';
@@ -59,6 +60,7 @@ import '../watch_course.dart';
 import '../watch_roadbook.dart';
 import 'course_drive_screen.dart';
 import 'message_thread_screen.dart';
+import 'help_screen.dart' show openGuide;
 import 'roadbook_screen.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/app_bar_actions.dart';
@@ -67,6 +69,7 @@ import '../widgets/missing_map_tiles_hint.dart';
 import '../widgets/offline_pack_status.dart';
 import '../park_course_routes.dart';
 import '../widgets/report_sheet.dart';
+import '../course_gates.dart' show GatePoint, startFinishShareSpot;
 import '../widgets/route_markers_panel.dart';
 import '../widgets/route_review_dialog.dart';
 import '../race_service.dart';
@@ -224,6 +227,34 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   // doesn't own would otherwise leak the unclipped polyline through
   // LiveRunMap's plannedRoute prop.
   List<cm.Waypoint> _displayWaypoints = const [];
+
+  /// Whether the page shows the route run from its finish to its start. Held
+  /// here and nowhere else: the saved route keeps its own direction.
+  bool _reversed = false;
+  ({List<cm.Waypoint> of, List<cm.Waypoint> line})? _turned;
+
+  /// [_displayWaypoints] in the direction being shown. Everything on the page
+  /// that has a direction, and everything that leaves it, reads this.
+  List<cm.Waypoint> get _shownLine {
+    if (!_reversed) return _displayWaypoints;
+    final held = _turned;
+    if (held != null && identical(held.of, _displayWaypoints)) return held.line;
+    final line = reverseLine(_displayWaypoints);
+    _turned = (of: _displayWaypoints, line: line);
+    return line;
+  }
+
+  /// The route as shown, with the line this viewer may see.
+  cm.Route get _shownRoute =>
+      widget.route.copyWith(waypoints: _shownLine, reversed: _reversed);
+
+  /// A park course is timed from its start line to its finish line, so it has
+  /// one direction. Until the check answers, an official route may be one.
+  bool get _canReverse =>
+      _displayWaypoints.length >= 2 &&
+      (!widget.route.official ||
+          _parkCourses.known(widget.route.id) &&
+              !_parkCourses.isParkCourse(widget.route.id));
 
   // With no line to draw, LiveRunMap falls back to its live-recording
   // "Waiting for GPS…" state, which is meaningless on a route page. These
@@ -895,6 +926,59 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     );
   }
 
+  /// Where the route starts and which way it goes, in words for whoever cannot
+  /// read it off the map, and the choice to run it the other way.
+  Widget _directionControl(ThemeData theme, AppLocalizations l10n) {
+    final said = Text(
+      _reversed
+          ? l10n.routeDirectionReversed
+          : startFinishShareSpot(line: [
+              for (final w in _displayWaypoints) GatePoint(w.lat, w.lng),
+            ])
+              ? l10n.routeDirectionLoop
+              : l10n.routeDirectionOneWay,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_canReverse)
+            SwitchListTile(
+              key: const Key('route-reverse'),
+              contentPadding: EdgeInsets.zero,
+              title: Row(
+                children: [
+                  Icon(Icons.swap_vert,
+                      size: 20,
+                      color: _reversed
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(l10n.routeDirectionReverse)),
+                ],
+              ),
+              subtitle: said,
+              value: _reversed,
+              // A pin being placed is measured on the line it was started on.
+              onChanged: _markerPlacing
+                  ? null
+                  : (on) => setState(() => _reversed = on),
+            )
+          else
+            said,
+          TextButton(
+            onPressed: () => openGuide(context, 'follow-a-route'),
+            child: Text(l10n.infoTipReadGuide),
+          ),
+        ],
+      ),
+    );
+  }
+
   /// Fetch the map for the pinned route in the background. L4: a failed or
   /// partial pack never breaks the pin or the online map (decisions §170).
   void _downloadTilePack(String tileUrl) {
@@ -1015,6 +1099,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // Hidden when the polyline is empty (clipped-to-empty privacy
     // outcome) — nothing meaningful to start.
     final canStartRun = _displayWaypoints.length >= 2;
+    final climbM = _reversed
+        ? reverseClimbM(route.elevationGainMetres, _displayWaypoints)
+        : route.elevationGainMetres;
     return DetailPage(
       title: route.name,
       moreTooltip: l10n.commonMore,
@@ -1028,7 +1115,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               // whoever pushed this screen handling the returned route, so
               // Start silently did nothing from any pusher that didn't — the
               // shared-file import landing, a deep push, etc.
-              onPressed: () => pendingStartRunWithRoute.value = route,
+              onPressed: () => pendingStartRunWithRoute.value = _shownRoute,
               icon: const Icon(Icons.play_arrow),
               label: Text(
                 l10n.routeDetailStartRun,
@@ -1212,7 +1299,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                     ? _lineUnavailable(theme, l10n)
                     : LiveRunMap(
                       track: const [],
-                      plannedRoute: _displayWaypoints,
+                      plannedRoute: _shownLine,
+                      showRouteEnds: true,
+                      routeArrows: true,
                       offlinePackRouteId: widget.route.id,
                       followRunner: false,
                       courseMarkers: _markerPins,
@@ -1228,7 +1317,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                       // single drag.
                       previewPosition: _scrubbing
                           ? interpolateAlongRoute(
-                              _displayWaypoints,
+                              _shownLine,
                               _scrubFraction,
                             )
                           : null,
@@ -1261,6 +1350,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 onChanged: (f) => setState(() => _scrubFraction = f),
                 onChangeEnd: () => setState(() => _scrubbing = false),
               ),
+            if (_displayWaypoints.length >= 2)
+              ListenableBuilder(
+                listenable: _parkCourses,
+                builder: (context, _) => _directionControl(theme, l10n),
+              ),
 
             Padding(
               padding: const EdgeInsets.all(24),
@@ -1283,12 +1377,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                           route.distanceMetres, unit),
                       unit: UnitFormat.distanceLabel(unit),
                     ),
-                  StatTile.large(
-                    label: l10n.routeDetailStatElevation,
-                    value: UnitFormat.elevationValue(
-                        route.elevationGainMetres, unit),
-                    unit: UnitFormat.elevationLabel(unit),
-                  ),
+                  if (climbM != null)
+                    StatTile.large(
+                      label: l10n.routeDetailStatElevation,
+                      value: UnitFormat.elevationValue(climbM, unit),
+                      unit: UnitFormat.elevationLabel(unit),
+                    ),
                   if (_avgRating > 0)
                     StatTile.large(
                       label: l10n.routeDetailStatReviews(_reviews.length),
@@ -1463,22 +1557,28 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             // Course markers — aid stations, cutoffs, crew access, etc.
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-              child: RouteMarkersPanel(
-                key: _markersPanelKey,
-                api: widget.apiClient,
-                routeId: route.id,
-                isOwner: _isOwner,
-                viewerId: widget.apiClient?.userId,
-                routeOwnerId: widget.route.userId,
-                routeLine: _displayWaypoints,
-                onPinsChanged: (pins) {
-                  if (mounted) setState(() => _markerPins = pins);
-                },
-                onPlacingChanged: (placing) {
-                  if (!mounted) return;
-                  setState(() => _markerPlacing = placing);
-                  if (placing) _revealMap();
-                },
+              child: ListenableBuilder(
+                listenable: widget.routeStore,
+                builder: (context, _) => RouteMarkersPanel(
+                  key: _markersPanelKey,
+                  api: widget.apiClient,
+                  routeId: route.id,
+                  isOwner: _isOwner,
+                  viewerId: widget.apiClient?.userId,
+                  routeOwnerId: widget.route.userId,
+                  routeLine: _shownLine,
+                  reversed: _reversed,
+                  pending: widget.routeStore.pendingMarkersFor(route.id),
+                  onServer: !_neverPushed,
+                  onPinsChanged: (pins) {
+                    if (mounted) setState(() => _markerPins = pins);
+                  },
+                  onPlacingChanged: (placing) {
+                    if (!mounted) return;
+                    setState(() => _markerPlacing = placing);
+                    if (placing) _revealMap();
+                  },
+                ),
               ),
             ),
             // The roadbook is a goal-time pacing sheet first and a
@@ -1499,8 +1599,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                               MaterialPageRoute<void>(
                                 settings: ScreenName.roadbook.settings,
                                 builder: (_) => RoadbookScreen(
-                                  route: widget.route,
-                                  waypoints: _displayWaypoints,
+                                  route: _shownRoute,
+                                  waypoints: _shownLine,
                                   api: widget.apiClient,
                                   preferences: widget.preferences,
                                 ),
@@ -1847,10 +1947,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// markers, so a drive can show no more than the screen (decisions §33).
   void _openCourseDrive() {
     final line = [
-      for (final w in _displayWaypoints)
+      for (final w in _shownLine)
         DrivePoint(w.lat, w.lng, ele: w.elevationMetres),
     ];
     final api = widget.apiClient;
+    final shown = _shownRoute;
     Navigator.of(context).push(MaterialPageRoute<void>(
       settings: ScreenName.courseDrive.settings,
       builder: (_) => CourseDriveScreen(
@@ -1860,7 +1961,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               ? const <cm.RouteMarkerRow>[]
               : await api.fetchRouteMarkers(widget.route.id);
           return CourseDriveCourse(line: line, markers: [
-            for (final m in rows)
+            for (final m in markersForDirection(shown, rows))
               DriveMarkerInput(
                 kind: m.kind,
                 label: m.label,
@@ -1878,7 +1979,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   Future<void> _sendCourseToWatch() async {
     if (_watchPushBusy) return;
     final l10n = AppLocalizations.of(context);
-    final course = courseFromWaypoints(_displayWaypoints);
+    final course = courseFromWaypoints(_shownLine);
     final points = course.points;
     if (points == null) {
       showTopBanner(context, l10n.routeDetailWatchCourseTooShort);
@@ -1944,7 +2045,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   Future<void> _sendRouteToAppleWatch() async {
     if (_appleWatchPushBusy) return;
     final l10n = AppLocalizations.of(context);
-    final shaped = appleWatchRouteFromWaypoints(_displayWaypoints);
+    final shaped = appleWatchRouteFromWaypoints(_shownLine);
     final points = shaped.points;
     if (points == null) {
       showTopBanner(context, l10n.routeDetailAppleWatchRouteTooShort);
@@ -1995,7 +2096,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (api == null) return none;
     List<cm.RouteMarkerRow> markers;
     try {
-      markers = await api.fetchRouteMarkers(widget.route.id);
+      markers = markersForDirection(
+          _shownRoute, await api.fetchRouteMarkers(widget.route.id));
     } catch (e) {
       debugPrint('sendToWatch: fetchRouteMarkers failed: $e');
       return (schedule: null, markersFailed: true);
@@ -2005,7 +2107,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (plan == null || !mounted) return none;
     final schedule = watchRoadbookFromRoadbook(buildRoadbook(
       [
-        for (final w in _displayWaypoints)
+        for (final w in _shownLine)
           RoadbookWaypoint(lat: w.lat, lng: w.lng, ele: w.elevationMetres),
       ],
       [
@@ -2079,7 +2181,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // Use displayWaypoints (clipped for non-owners) so a non-owner
     // sharing a public route can't leak the unclipped polyline via
     // the GPX/KML exporter.
-    final route = widget.route.copyWith(waypoints: _displayWaypoints);
+    final shown = _shownRoute;
+    final route = shown.reversed
+        ? shown.copyWith(
+            name: AppLocalizations.of(context)
+                .routeDirectionReversedName(shown.name))
+        : shown;
     if (format == 'image') {
       await showRouteShareSheet(
         context,
@@ -2151,7 +2258,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       if (isKml) {
         contents = routeToKml(route, attribution);
       } else if (withMarkers) {
-        contents = routeGpxFromRoute(route, markers, attribution);
+        contents = routeGpxFromRoute(
+            route, markersForDirection(route, markers), attribution);
       } else {
         contents = routeToGpx(route, attribution);
       }

@@ -20,6 +20,13 @@
 > (`_cutoffEta`). Reuses the existing seven `liveCutoff*` ARB keys — no new
 > strings.
 >
+> **Real live runs since 2026-12-16** ([decisions § 3012](../architecture/decisions.md)).
+> Until then `beginLiveBroadcast` created the live run without its `route_id`,
+> so no spectator saw the card outside a test. It now sends the route, and Start
+> moves a link shared early to the true start. Off the route both views say how
+> far, and the card names the checkpoint with no estimate. The card itself
+> still needs a public route with cut-off markers.
+>
 > **Decisions taken vs the open questions below:** pace window = recent flat pace
 > over the last ~5 pings; **flat** pace (grade-adjusted remaining deferred, as on
 > `checkpoint_projection`); flip to `unknown` reuses `live_freshness`'s `stale`

@@ -222,6 +222,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routePickerStarredHeader => 'Markiert';
 
   @override
+  String get routePickerBookmarkedHeader => 'Mit Lesezeichen';
+
+  @override
+  String get routePickerLineFailed =>
+      'Diese Route konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.';
+
+  @override
   String get routePickerAllRoutesHeader => 'Alle Routen';
 
   @override
@@ -4067,6 +4074,17 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String routesImportedWithMarkers(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Streckenmarkern',
+      one: '$count Streckenmarker',
+    );
+    return '„$name“ mit $_temp0 importiert';
+  }
+
+  @override
   String routesImportFailed(String error) {
     return 'Import fehlgeschlagen: $error';
   }
@@ -5183,6 +5201,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeDetailPreview => 'Vorschau';
+
+  @override
+  String get routeDirectionReverse => 'Umgekehrt laufen';
+
+  @override
+  String get routeDirectionOneWay =>
+      'Start am grünen Pfeil, Ziel an der roten Flagge. Die Pfeile auf der Linie zeigen den Weg.';
+
+  @override
+  String get routeDirectionLoop =>
+      'Start und Ziel sind an der grünen Flagge. Die Pfeile auf der Linie zeigen den Weg.';
+
+  @override
+  String get routeDirectionReversed =>
+      'In der anderen Richtung. Die gespeicherte Route ändert sich nicht, und der Lauf zählt weiter für diese Route.';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'Cut-offs und Zielzeiten, die ab dem Start zählen, fehlen hier, weil sie zur eigenen Richtung der Route gehören.';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name (umgekehrt)';
+  }
 
   @override
   String get routeDetailPreviewStart => 'Start';
@@ -15502,6 +15544,14 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get routeMarkerTapToPlace =>
       'Tippe auf die Karte, um diesen Marker zu platzieren.';
+
+  @override
+  String get routeMarkerReversedReadOnly =>
+      'Entfernungen zählen ab dem Start der umgekehrten Richtung. Schalte die Umkehrung aus, um Marker zu ändern.';
+
+  @override
+  String get routeMarkerPendingHint =>
+      'Marker aus der Datei lassen sich ändern, sobald die Route synchronisiert ist.';
 
   @override
   String get routeMarkerSnapToggle => 'Auf die Routenlinie einrasten';

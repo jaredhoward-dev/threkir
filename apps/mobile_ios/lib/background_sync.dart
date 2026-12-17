@@ -20,6 +20,7 @@ import 'sync_service.dart'
         drainUnsyncedRoutes,
         filterRunsForCurrentUser,
         pushPendingRouteEdits,
+        pushPendingRouteMarkers,
         pushPendingRunEdits;
 
 const backgroundSyncTaskName = 'com.threkir.backgroundSync';
@@ -120,6 +121,11 @@ Future<void> runBackgroundSyncCycle(
     await pushPendingRouteEdits(api, routeStore);
   } catch (e) {
     debugPrint('Background sync route edit push failed: $e');
+  }
+  try {
+    await pushPendingRouteMarkers(api, routeStore);
+  } catch (e) {
+    debugPrint('Background sync route marker push failed: $e');
   }
   final allUnsynced = store.pushableRuns;
   final unsyncedForOwner = filterRunsForCurrentUser(allUnsynced, api.userId);

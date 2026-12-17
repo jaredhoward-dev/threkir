@@ -223,6 +223,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get routePickerStarredHeader => 'Com estrela';
 
   @override
+  String get routePickerBookmarkedHeader => 'Marcadas';
+
+  @override
+  String get routePickerLineFailed =>
+      'Não foi possível carregar essa rota. Verifique a ligação e tente novamente.';
+
+  @override
   String get routePickerAllRoutesHeader => 'Todas as rotas';
 
   @override
@@ -4066,6 +4073,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String routesImportedWithMarkers(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count marcadores do percurso',
+      one: '$count marcador do percurso',
+    );
+    return '“$name” importada com $_temp0';
+  }
+
+  @override
   String routesImportFailed(String error) {
     return 'Falha na importação: $error';
   }
@@ -5177,6 +5195,30 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get routeDetailPreview => 'Pré-visualização';
+
+  @override
+  String get routeDirectionReverse => 'Correr no sentido inverso';
+
+  @override
+  String get routeDirectionOneWay =>
+      'Começa na seta verde e termina na bandeira vermelha. As setas na linha mostram o caminho.';
+
+  @override
+  String get routeDirectionLoop =>
+      'Começa e termina na bandeira verde. As setas na linha mostram o caminho.';
+
+  @override
+  String get routeDirectionReversed =>
+      'No outro sentido. A rota guardada não muda e a corrida continua a contar para esta rota.';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'Os cortes e objetivos contados a partir da partida são omitidos, porque pertencem ao sentido próprio da rota.';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name (sentido inverso)';
+  }
 
   @override
   String get routeDetailPreviewStart => 'Início';
@@ -15530,6 +15572,14 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get routeMarkerTapToPlace =>
       'Toque no mapa para posicionar este marcador.';
+
+  @override
+  String get routeMarkerReversedReadOnly =>
+      'As distâncias contam a partir da partida no sentido inverso. Desative o sentido inverso para alterar os marcadores.';
+
+  @override
+  String get routeMarkerPendingHint =>
+      'Os marcadores que vieram no ficheiro podem ser alterados depois de a rota sincronizar.';
 
   @override
   String get routeMarkerSnapToggle => 'Ajustar à linha do percurso';
@@ -26404,6 +26454,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get routePickerStarredHeader => 'Com estrela';
 
   @override
+  String get routePickerBookmarkedHeader => 'Marcadas';
+
+  @override
+  String get routePickerLineFailed =>
+      'Não foi possível carregar essa rota. Verifique sua conexão e tente novamente.';
+
+  @override
   String get routePickerAllRoutesHeader => 'Todas as rotas';
 
   @override
@@ -30245,6 +30302,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String routesImportedWithMarkers(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count marcadores do percurso',
+      one: '$count marcador do percurso',
+    );
+    return '“$name” importada com $_temp0';
+  }
+
+  @override
   String routesImportFailed(String error) {
     return 'Falha na importação: $error';
   }
@@ -31356,6 +31424,30 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get routeDetailPreview => 'Pré-visualização';
+
+  @override
+  String get routeDirectionReverse => 'Correr no sentido inverso';
+
+  @override
+  String get routeDirectionOneWay =>
+      'Começa na seta verde e termina na bandeira vermelha. As setas na linha mostram o caminho.';
+
+  @override
+  String get routeDirectionLoop =>
+      'Começa e termina na bandeira verde. As setas na linha mostram o caminho.';
+
+  @override
+  String get routeDirectionReversed =>
+      'No outro sentido. A rota salva não muda e a corrida continua contando para esta rota.';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'Os cortes e alvos contados a partir da largada ficam de fora, porque pertencem ao sentido próprio da rota.';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name (sentido inverso)';
+  }
 
   @override
   String get routeDetailPreviewStart => 'Início';
@@ -41696,6 +41788,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get routeMarkerTapToPlace =>
       'Toque no mapa para posicionar este marcador.';
+
+  @override
+  String get routeMarkerReversedReadOnly =>
+      'As distâncias contam a partir da largada no sentido inverso. Desative o sentido inverso para alterar os marcadores.';
+
+  @override
+  String get routeMarkerPendingHint =>
+      'Os marcadores que vieram no arquivo podem ser alterados depois que a rota sincronizar.';
 
   @override
   String get routeMarkerSnapToggle => 'Ajustar à linha do percurso';

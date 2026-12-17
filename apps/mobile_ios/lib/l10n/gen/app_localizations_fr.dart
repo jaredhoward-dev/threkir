@@ -222,6 +222,13 @@ class AppLocalizationsFr extends AppLocalizations {
   String get routePickerStarredHeader => 'Favoris';
 
   @override
+  String get routePickerBookmarkedHeader => 'Signets';
+
+  @override
+  String get routePickerLineFailed =>
+      'Impossible de charger cet itinéraire. Vérifiez votre connexion et réessayez.';
+
+  @override
   String get routePickerAllRoutesHeader => 'Tous les parcours';
 
   @override
@@ -4071,6 +4078,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String routesImportedWithMarkers(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count repères de parcours',
+      one: '$count repère de parcours',
+    );
+    return '« $name » importé avec $_temp0';
+  }
+
+  @override
   String routesImportFailed(String error) {
     return 'Échec de l\'import : $error';
   }
@@ -5180,6 +5198,30 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeDetailPreview => 'Aperçu';
+
+  @override
+  String get routeDirectionReverse => 'Courir en sens inverse';
+
+  @override
+  String get routeDirectionOneWay =>
+      'Départ à la flèche verte, arrivée au drapeau rouge. Les flèches sur le tracé indiquent le sens.';
+
+  @override
+  String get routeDirectionLoop =>
+      'Départ et arrivée au drapeau vert. Les flèches sur le tracé indiquent le sens.';
+
+  @override
+  String get routeDirectionReversed =>
+      'Dans l’autre sens. L’itinéraire enregistré ne change pas et la course compte toujours pour cet itinéraire.';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'Les barrières et objectifs comptés depuis le départ sont omis, car ils valent pour le sens d’origine de l’itinéraire.';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name (sens inverse)';
+  }
 
   @override
   String get routeDetailPreviewStart => 'Départ';
@@ -15546,6 +15588,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get routeMarkerTapToPlace => 'Touchez la carte pour placer ce repère.';
+
+  @override
+  String get routeMarkerReversedReadOnly =>
+      'Les distances partent du départ en sens inverse. Désactivez le sens inverse pour modifier les repères.';
+
+  @override
+  String get routeMarkerPendingHint =>
+      'Les repères venus du fichier pourront être modifiés une fois l’itinéraire synchronisé.';
 
   @override
   String get routeMarkerSnapToggle => 'Aligner sur le tracé de l\'itinéraire';

@@ -1948,11 +1948,11 @@ void main() {
       // Both ways in (the picker and a shared file) go through one parse,
       // which must run in compute() so the screen does not lock up.
       final shared = File('lib/shared_file_import.dart').readAsStringSync();
-      final body = _extractMethodBody(
-        shared,
-        r'Future<List<cm\.Route>> parseRouteFile\([^)]*\)\s*async\s*\{',
-      );
-      expect(body, contains('compute('),
+      expect(
+          shared,
+          matches(RegExp(
+              r'Future<List<ImportedRoute>> parseRouteFile\([^)]*\)\s*async =>\s*'
+              r'compute\(')),
           reason: 'parseRouteFile must run the parse inside compute()');
       for (final path in [
         'lib/route_file_import.dart',
@@ -2496,10 +2496,14 @@ void main() {
       );
       expect(
         source,
-        matches(RegExp(r'plannedRoute:\s*_displayWaypoints')),
-        reason: 'route_detail_screen must hand _displayWaypoints to '
-            'LiveRunMap, not route.waypoints — the row column is the '
-            'unclipped polyline for non-owners.',
+        allOf(
+          matches(RegExp(r'plannedRoute:\s*_shownLine')),
+          contains('if (!_reversed) return _displayWaypoints;'),
+          contains('reverseLine(_displayWaypoints)'),
+        ),
+        reason: 'route_detail_screen must hand LiveRunMap the clipped '
+            '_displayWaypoints, either way round, not route.waypoints — the '
+            'row column is the unclipped polyline for non-owners.',
       );
     });
 

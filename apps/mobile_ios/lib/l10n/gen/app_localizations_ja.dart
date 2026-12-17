@@ -202,6 +202,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routePickerStarredHeader => 'スター付き';
 
   @override
+  String get routePickerBookmarkedHeader => 'ブックマーク';
+
+  @override
+  String get routePickerLineFailed => 'このルートを読み込めませんでした。接続を確認してもう一度お試しください。';
+
+  @override
   String get routePickerAllRoutesHeader => 'すべてのルート';
 
   @override
@@ -3842,6 +3848,16 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String routesImportedWithMarkers(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件',
+    );
+    return '「$name」をコースマーカー$_temp0と一緒にインポートしました';
+  }
+
+  @override
   String routesImportFailed(String error) {
     return 'インポートに失敗しました：$error';
   }
@@ -4772,6 +4788,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routeDetailPreview => 'プレビュー';
+
+  @override
+  String get routeDirectionReverse => '逆向きに走る';
+
+  @override
+  String get routeDirectionOneWay => '緑の矢印からスタートし、赤い旗でフィニッシュします。線上の矢印が進む向きです。';
+
+  @override
+  String get routeDirectionLoop => '緑の旗がスタートとフィニッシュです。線上の矢印が進む向きです。';
+
+  @override
+  String get routeDirectionReversed =>
+      '反対の向きです。保存したルートは変わらず、このルートのランとして記録されます。';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'スタートからの経過時間で決めた関門と目標時間は、ルート本来の向きのものなので表示しません。';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name（逆向き）';
+  }
 
   @override
   String get routeDetailPreviewStart => 'スタート';
@@ -14389,6 +14427,13 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routeMarkerTapToPlace => '地図をタップしてマーカーを配置します。';
+
+  @override
+  String get routeMarkerReversedReadOnly =>
+      '距離は逆走時のスタートから測っています。マーカーを変更するには逆走をオフにしてください。';
+
+  @override
+  String get routeMarkerPendingHint => 'ファイルに含まれていたマーカーは、ルートの同期後に変更できます。';
 
   @override
   String get routeMarkerSnapToggle => 'ルートの線に沿わせる';

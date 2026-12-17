@@ -213,6 +213,38 @@ void main() {
     });
   });
 
+  group('RouteParser.waypointsFromGpx', () {
+    const line = '<trk><trkseg><trkpt lat="1" lon="2"/>'
+        '<trkpt lat="1.1" lon="2"/></trkseg></trk>';
+
+    test('reads the points beside a line as written, skipping a bad position',
+        () {
+      final points = RouteParser.waypointsFromGpx(
+          '<gpx><wpt lat="1" lon="2"><name> Aid </name><cmt>c</cmt>'
+          '<desc>d</desc><sym>Water</sym><type>t</type></wpt>'
+          '<wpt lat="91" lon="2"><name>Nowhere</name></wpt>$line</gpx>');
+      final p = points.single;
+      expect((p.lat, p.lng, p.name, p.cmt, p.desc, p.sym, p.type),
+          (1.0, 2.0, 'Aid', 'c', 'd', 'Water', 't'));
+    });
+
+    test('is empty when the points are the line', () {
+      const points = '<gpx><wpt lat="1" lon="2"/><wpt lat="1.1" lon="2"/></gpx>';
+      expect(RouteParser.waypointsFromGpx(points), isEmpty);
+      expect(RouteParser.routesFromGpx(points).single.waypoints, hasLength(2));
+    });
+
+    test('a namespace prefix on every element changes nothing', () {
+      final prefixed = '<gpx>'
+              '<wpt lat="1" lon="2"><name>Aid</name></wpt>$line</gpx>'
+          .replaceAllMapped(RegExp('(</?)(?=[a-z])'), (m) => '${m[1]}g:')
+          .replaceFirst('<g:gpx>', '<g:gpx xmlns:g="http://x">');
+      expect(RouteParser.waypointsFromGpx(prefixed).single.name, 'Aid');
+      expect(
+          RouteParser.routesFromGpx(prefixed).single.waypoints, hasLength(2));
+    });
+  });
+
   group('RouteParser.routesFromGpx — one route per track', () {
     const twoTracks = '''<?xml version="1.0"?>
 <gpx version="1.1">

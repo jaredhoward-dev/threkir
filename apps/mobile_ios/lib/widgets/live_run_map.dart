@@ -21,6 +21,7 @@ import 'park_course_map.dart' show courseGateBoxLayers, courseWalkInLayer;
 import 'map_attribution.dart';
 import 'pace_segments.dart';
 import 'route_ahead_layer.dart';
+import 'route_arrows_layer.dart';
 import 'route_ends_layer.dart';
 import 'track_decorations.dart';
 import 'track_segment.dart';
@@ -739,6 +740,7 @@ class LiveRunMap extends StatefulWidget {
     this.routeAlongM,
     this.routeReversed = false,
     this.showRouteEnds = false,
+    this.routeArrows = false,
   });
 
   /// Where the recorder matched the runner on [plannedRoute], metres from its
@@ -753,6 +755,10 @@ class LiveRunMap extends StatefulWidget {
   /// Marks the start and finish of [plannedRoute] ([RouteEndsLayer]). A
   /// course's own lines or boxes take their place.
   final bool showRouteEnds;
+
+  /// Arrows along the whole of [plannedRoute] ([RouteArrowsLayer]), for a map
+  /// the route is being chosen on.
+  final bool routeArrows;
 
   /// Darkens the basemap and nothing drawn on it: the recording screen's
   /// battery saver. The lines, marker rings and credit take their
@@ -1998,6 +2004,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                       : mapTrackLine(darkBasemap: darkBasemap),
                 ),
               ),
+
+            if (widget.routeArrows && plannedLatLngs.length >= 2)
+              RouteArrowsLayer(line: widget.plannedRoute!),
 
             if (widget.keepInView != null &&
                 currentLatLng != null &&

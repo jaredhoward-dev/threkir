@@ -9,7 +9,11 @@ import 'auth_error.dart';
 import 'l10n/gen/app_localizations.dart';
 import 'local_route_store.dart';
 import 'shared_file_import.dart'
-    show kRouteImportPickerExtensions, parseRouteFile;
+    show
+        importedMarkerCount,
+        kRouteImportPickerExtensions,
+        parseRouteFile,
+        saveImportedRoutes;
 import 'widgets/top_banner.dart';
 
 /// Lets the user pick a GPX / KML / KMZ / GeoJSON file, parses it off the UI
@@ -54,18 +58,20 @@ Future<List<cm.Route>> pickAndImportRouteFile(
       }
       return const [];
     }
-    for (final route in usable) {
-      await routeStore.save(route);
-    }
+    await saveImportedRoutes(routeStore, usable);
+    final markers = importedMarkerCount(usable);
     if (context.mounted) {
       final l10n = AppLocalizations.of(context);
       showTopBanner(
           context,
           usable.length == 1
-              ? l10n.routesImported(usable.first.name)
+              ? (markers > 0
+                  ? l10n.routesImportedWithMarkers(
+                      usable.first.route.name, markers)
+                  : l10n.routesImported(usable.first.route.name))
               : l10n.routesImportedMany(usable.length));
     }
-    return usable;
+    return [for (final i in usable) i.route];
   } catch (e) {
     debugPrint('routes import failed: $e');
     if (context.mounted) {

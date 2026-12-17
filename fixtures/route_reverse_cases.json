@@ -1,0 +1,107 @@
+{
+  "about": "A saved route run the other way (decisions 3015). Read by route_reverse.test.ts and route_reverse_test.dart.",
+  "climb": [
+    { "key": "uphill_one_way", "climb_m": 120, "line": [[10, 20, 100], [10.01, 20, 160], [10.02, 20, 180]], "reversed_m": 40 },
+    { "key": "downhill_one_way", "climb_m": 10, "line": [[10, 20, 300], [10.02, 20, 100]], "reversed_m": 210 },
+    { "key": "loop_with_heights", "climb_m": 85, "line": [[10, 20, 50], [10.01, 20, 90], [10, 20, 50]], "reversed_m": 85 },
+    { "key": "loop_without_heights", "climb_m": 85, "line": [[10, 20, null], [10.01, 20, null], [10.0001, 20, null]], "reversed_m": 85 },
+    { "key": "one_way_without_heights", "climb_m": 85, "line": [[10, 20, null], [10.02, 20, null]], "reversed_m": null },
+    { "key": "one_end_without_height", "climb_m": 85, "line": [[10, 20, 5], [10.02, 20, null]], "reversed_m": null },
+    { "key": "climb_smaller_than_the_rise", "climb_m": 20, "line": [[10, 20, 0], [10.02, 20, 90]], "reversed_m": null },
+    { "key": "no_climb_stored", "climb_m": null, "line": [[10, 20, 0], [10.02, 20, 90]], "reversed_m": null },
+    { "key": "one_point", "climb_m": 5, "line": [[10, 20, 0]], "reversed_m": null }
+  ],
+  "markers": [
+    {
+      "key": "order_and_distance",
+      "line_length_m": 10000,
+      "markers": [
+        { "id": "a", "position_m": 2500, "created_at": "2026-01-01T00:00:00Z", "meta": { "services": ["water"] } },
+        { "id": "b", "position_m": 8000.5, "created_at": "2026-01-02T00:00:00Z", "meta": {} }
+      ],
+      "reversed": [
+        { "id": "b", "position_m": 1999.5, "meta": {} },
+        { "id": "a", "position_m": 7500, "meta": { "services": ["water"] } }
+      ],
+      "drops_times": false
+    },
+    {
+      "key": "ends_swap_and_never_go_below_zero",
+      "line_length_m": 5000,
+      "markers": [
+        { "id": "start", "position_m": 0, "created_at": "2026-01-01T00:00:00Z", "meta": {} },
+        { "id": "finish", "position_m": 5004.2, "created_at": "2026-01-02T00:00:00Z", "meta": {} }
+      ],
+      "reversed": [
+        { "id": "finish", "position_m": 0, "meta": {} },
+        { "id": "start", "position_m": 5000, "meta": {} }
+      ],
+      "drops_times": false
+    },
+    {
+      "key": "no_position_stays_last",
+      "line_length_m": 5000,
+      "markers": [
+        { "id": "a", "position_m": 1000, "created_at": "2026-01-02T00:00:00Z", "meta": {} },
+        { "id": "b", "position_m": null, "created_at": "2026-01-01T00:00:00Z", "meta": {} }
+      ],
+      "reversed": [
+        { "id": "a", "position_m": 4000, "meta": {} },
+        { "id": "b", "position_m": null, "meta": {} }
+      ],
+      "drops_times": false
+    },
+    {
+      "key": "one_spot_keeps_the_order_added",
+      "line_length_m": 5000,
+      "markers": [
+        { "id": "second", "position_m": 1000, "created_at": "2026-01-02T00:00:00Z", "meta": {} },
+        { "id": "first", "position_m": 1000, "created_at": "2026-01-01T00:00:00Z", "meta": {} }
+      ],
+      "reversed": [
+        { "id": "first", "position_m": 4000, "meta": {} },
+        { "id": "second", "position_m": 4000, "meta": {} }
+      ],
+      "drops_times": false
+    },
+    {
+      "key": "a_closing_time_stays_with_its_place",
+      "line_length_m": 5000,
+      "markers": [
+        { "id": "gate", "position_m": 1000, "created_at": "2026-01-01T00:00:00Z", "meta": { "cutoff_clock": "18:00", "note": "gate shuts" } }
+      ],
+      "reversed": [
+        { "id": "gate", "position_m": 4000, "meta": { "cutoff_clock": "18:00", "note": "gate shuts" } }
+      ],
+      "drops_times": false
+    },
+    {
+      "key": "times_from_the_start_are_left_out",
+      "line_length_m": 5000,
+      "markers": [
+        { "id": "a", "position_m": 1000, "created_at": "2026-01-01T00:00:00Z", "meta": { "cutoff_elapsed_s": 3600, "cutoff_clock": "09:00" } },
+        { "id": "b", "position_m": 2000, "created_at": "2026-01-01T00:00:00Z", "meta": { "target_elapsed_s": 900, "services": ["food"] } },
+        { "id": "c", "position_m": 3000, "created_at": "2026-01-01T00:00:00Z", "meta": { "target_clock": "10:15" } }
+      ],
+      "reversed": [
+        { "id": "c", "position_m": 2000, "meta": {} },
+        { "id": "b", "position_m": 3000, "meta": { "services": ["food"] } },
+        { "id": "a", "position_m": 4000, "meta": { "cutoff_clock": "09:00" } }
+      ],
+      "drops_times": true
+    },
+    {
+      "key": "meta_that_is_not_a_bag",
+      "line_length_m": 5000,
+      "markers": [
+        { "id": "a", "position_m": 1000, "created_at": "2026-01-01T00:00:00Z", "meta": null },
+        { "id": "b", "position_m": 2000, "created_at": "2026-01-01T00:00:00Z", "meta": ["x"] }
+      ],
+      "reversed": [
+        { "id": "b", "position_m": 3000, "meta": {} },
+        { "id": "a", "position_m": 4000, "meta": {} }
+      ],
+      "drops_times": false
+    }
+  ]
+}

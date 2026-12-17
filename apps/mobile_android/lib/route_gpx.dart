@@ -179,6 +179,9 @@ String _buildDesc(Map<String, dynamic> meta) {
     if (named.isNotEmpty) segments.add('Services: ${named.join(', ')}');
   }
 
+  final note = meta['note'];
+  if (note is String && note.trim().isNotEmpty) segments.add(note.trim());
+
   return segments.join(' | ');
 }
 

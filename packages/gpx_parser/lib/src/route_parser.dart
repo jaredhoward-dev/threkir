@@ -33,14 +33,14 @@ class RouteParser {
     final docName = _containerName(doc, const ['metadata']);
     final routes = <Route>[];
 
-    for (final trk in doc.findAllElements('trk')) {
+    for (final trk in doc.findAllElements('trk', namespace: '*')) {
       final points = _waypointsFrom(trk, 'trkpt');
       if (points.isNotEmpty) {
         routes.add(_buildRoute(_elementName(trk) ?? docName, points));
       }
     }
     if (routes.isEmpty) {
-      for (final rte in doc.findAllElements('rte')) {
+      for (final rte in doc.findAllElements('rte', namespace: '*')) {
         final points = _waypointsFrom(rte, 'rtept');
         if (points.isNotEmpty) {
           routes.add(_buildRoute(_elementName(rte) ?? docName, points));
@@ -51,7 +51,7 @@ class RouteParser {
     // split on.
     if (routes.isEmpty) {
       final points = <Waypoint>[];
-      for (final pt in doc.findAllElements('wpt')) {
+      for (final pt in doc.findAllElements('wpt', namespace: '*')) {
         final w = _waypointFromGpxNode(pt);
         if (w != null) points.add(w);
       }
@@ -60,16 +60,47 @@ class RouteParser {
     return routes;
   }
 
+  /// The `<wpt>` points of a GPX file that also draws a line, as written: they
+  /// are places along it. Empty for a file with no track and no planned route,
+  /// whose points are its line ([routesFromGpx]). Mirrors `readWaypoint` in
+  /// web's `routes/route_marker_import.ts`.
+  static List<GpxWaypoint> waypointsFromGpx(String xmlString) {
+    final doc = XmlDocument.parse(xmlString);
+    final drawsALine = doc
+            .findAllElements('trk', namespace: '*')
+            .any((e) => _waypointsFrom(e, 'trkpt').isNotEmpty) ||
+        doc
+            .findAllElements('rte', namespace: '*')
+            .any((e) => _waypointsFrom(e, 'rtept').isNotEmpty);
+    if (!drawsALine) return const [];
+    return [
+      for (final el in doc.findAllElements('wpt', namespace: '*'))
+        if (_waypointFromGpxNode(el) case final at?)
+          GpxWaypoint(
+            lat: at.lat,
+            lng: at.lng,
+            name: _childText(el, 'name'),
+            cmt: _childText(el, 'cmt'),
+            desc: _childText(el, 'desc'),
+            sym: _childText(el, 'sym'),
+            type: _childText(el, 'type'),
+          ),
+    ];
+  }
+
+  static String _childText(XmlElement el, String tag) =>
+      el.findElements(tag, namespace: '*').firstOrNull?.innerText.trim() ?? '';
+
   static const _fallbackName = 'Imported route';
 
   static String? _elementName(XmlElement el) {
-    final n = el.findElements('name').firstOrNull?.innerText.trim();
+    final n = el.findElements('name', namespace: '*').firstOrNull?.innerText.trim();
     return (n == null || n.isEmpty) ? null : n;
   }
 
   static List<Waypoint> _waypointsFrom(XmlElement container, String tag) {
     final points = <Waypoint>[];
-    for (final pt in container.findAllElements(tag)) {
+    for (final pt in container.findAllElements(tag, namespace: '*')) {
       final w = _waypointFromGpxNode(pt);
       if (w != null) points.add(w);
     }
@@ -380,9 +411,9 @@ class RouteParser {
   static String _containerName(XmlDocument doc, List<String> containers) {
     for (final tag in containers) {
       final n = doc
-          .findAllElements(tag)
+          .findAllElements(tag, namespace: '*')
           .firstOrNull
-          ?.findElements('name')
+          ?.findElements('name', namespace: '*')
           .firstOrNull
           ?.innerText
           .trim();
@@ -396,11 +427,11 @@ class RouteParser {
     final lng = double.tryParse(node.getAttribute('lon') ?? '');
     if (!_isUsableLat(lat) || !_isUsableLng(lng)) return null;
 
-    final eleNode = node.findElements('ele').firstOrNull;
+    final eleNode = node.findElements('ele', namespace: '*').firstOrNull;
     final ele = _finiteOrNull(
         eleNode != null ? double.tryParse(eleNode.innerText) : null);
 
-    final timeNode = node.findElements('time').firstOrNull;
+    final timeNode = node.findElements('time', namespace: '*').firstOrNull;
     final time = timeNode != null
         ? DateTime.tryParse(timeNode.innerText.trim())
         : null;
@@ -443,6 +474,27 @@ class RouteParser {
             math.sin(dLng / 2);
     return 2 * r * math.asin(math.sqrt(a));
   }
+}
+
+/// What a GPX `<wpt>` says, as written; empty where it says nothing.
+class GpxWaypoint {
+  final double lat;
+  final double lng;
+  final String name;
+  final String cmt;
+  final String desc;
+  final String sym;
+  final String type;
+
+  const GpxWaypoint({
+    required this.lat,
+    required this.lng,
+    this.name = '',
+    this.cmt = '',
+    this.desc = '',
+    this.sym = '',
+    this.type = '',
+  });
 }
 
 /// A file's climb, graded through the same noise band a recorded run is

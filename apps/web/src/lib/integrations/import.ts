@@ -14,6 +14,7 @@ import { openZip } from '../core/zip_archive';
 import type { TrackPoint } from '../types';
 import { haversineMetres } from '../runs/run_stats';
 import { computeElevationGain } from '../routes/route_simplify';
+import { markersForLines, readWaypoint, type ImportedMarker } from '../routes/route_marker_import';
 import { AppError } from '../core/app_error';
 
 export interface ImportedRoute {
@@ -29,6 +30,9 @@ export interface ImportedRoute {
 	/// `distM` through `withDeviceDistances`, which validates it; a saved
 	/// route never carries it.
 	distance_stream: number[] | null;
+	/// Course markers read from the file's `<wpt>` points, for a file that also
+	/// draws a line. Only a GPX carries any.
+	markers: ImportedMarker[];
 }
 
 /**
@@ -194,11 +198,15 @@ function parseGpx(xml: string): ImportedRoute[] {
 		}
 	}
 
-	// Final fallback: loose <wpt> markers. Rarely useful as a route but
-	// keeps older exports working.
+	// With a line in the file, its <wpt>s are places along it: course markers.
+	// With none, they are the line, which keeps older exports working.
 	if (routes.length === 0) {
 		const waypoints = toWaypoints(Array.from(doc.querySelectorAll('wpt')));
 		if (waypoints.length > 0) routes.push(buildRoute(defaultName, waypoints));
+	} else {
+		const wpts = Array.from(doc.querySelectorAll('wpt')).flatMap((el) => readWaypoint(el) ?? []);
+		const byRoute = markersForLines(wpts, routes.map((r) => r.waypoints));
+		routes.forEach((r, i) => (r.markers = byRoute[i]));
 	}
 
 	if (routes.length === 0) {
@@ -494,5 +502,6 @@ function buildRoute(
 		distance_m: Math.round(distance * 100) / 100,
 		elevation_m: Number.isFinite(gain) && gain > 0 ? Math.round(gain) : null,
 		distance_stream: distanceStream,
+		markers: [],
 	};
 }

@@ -222,6 +222,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get routePickerStarredHeader => 'Con estrella';
 
   @override
+  String get routePickerBookmarkedHeader => 'Marcadas';
+
+  @override
+  String get routePickerLineFailed =>
+      'No se pudo cargar esa ruta. Comprueba tu conexión e inténtalo de nuevo.';
+
+  @override
   String get routePickerAllRoutesHeader => 'Todas las rutas';
 
   @override
@@ -4064,6 +4071,17 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String routesImportedWithMarkers(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count marcadores de ruta',
+      one: '$count marcador de ruta',
+    );
+    return '«$name» importada con $_temp0';
+  }
+
+  @override
   String routesImportFailed(String error) {
     return 'Error al importar: $error';
   }
@@ -5170,6 +5188,30 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get routeDetailPreview => 'Vista previa';
+
+  @override
+  String get routeDirectionReverse => 'Correr en sentido inverso';
+
+  @override
+  String get routeDirectionOneWay =>
+      'Empieza en la flecha verde y termina en la bandera roja. Las flechas de la línea indican el camino.';
+
+  @override
+  String get routeDirectionLoop =>
+      'Empieza y termina en la bandera verde. Las flechas de la línea indican el camino.';
+
+  @override
+  String get routeDirectionReversed =>
+      'En el otro sentido. La ruta guardada no cambia y la carrera sigue contando para esta ruta.';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'Los cortes y objetivos contados desde la salida se omiten, porque corresponden al sentido propio de la ruta.';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name (sentido inverso)';
+  }
 
   @override
   String get routeDetailPreviewStart => 'Inicio';
@@ -15503,6 +15545,14 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get routeMarkerTapToPlace =>
       'Toca el mapa para colocar este marcador.';
+
+  @override
+  String get routeMarkerReversedReadOnly =>
+      'Las distancias se miden desde la salida en sentido inverso. Desactiva el sentido inverso para cambiar los marcadores.';
+
+  @override
+  String get routeMarkerPendingHint =>
+      'Los marcadores que venían en el archivo se podrán cambiar cuando la ruta se haya sincronizado.';
 
   @override
   String get routeMarkerSnapToggle => 'Ajustar a la línea de la ruta';

@@ -171,6 +171,8 @@ class _AddRunScreenState extends State<AddRunScreen> {
       routes: routes,
       unit: unit,
       selected: _selectedRoute,
+      store: widget.routeStore,
+      api: widget.apiClient,
     );
     if (picked == null || !mounted) return;
     _onRouteSelected(switch (picked) {
