@@ -1902,6 +1902,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     gnssSignal = cp.gnssSignal,
                     trackComplete = cp.trackComplete,
                     workoutReview = cp.workoutReview,
+                    routeId = cp.routeId,
                 )
             )
             checkpoints.clear()
@@ -2077,6 +2078,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             runId = runId,
             activityType = _state.value.activityType,
             routeWaypointsJson = route?.waypointsAsJson(),
+            routeId = route?.runRouteId,
             targetPaceSecPerKm = _state.value.targetPaceSecPerKm,
             preferredUnit = _state.value.preferredUnit,
             privacyDefault = universalPrivacyDefault,
@@ -2393,6 +2395,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     trackComplete = m.trackComplete,
                     workoutReview = m.workoutReview,
                     raceUndoneFinishAt = undoneFinishAt,
+                    routeId = m.routeId,
                 )
             )
             rememberLastRun(m, runId, durationS)
@@ -2816,6 +2819,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             trackFile = trackFile,
             metadata = metadata,
             isPublic = run.isPublic,
+            routeId = run.routeId,
         )
         if (trackFile != null) attestUploadedRun(run.id, trackFile)
     }

@@ -199,6 +199,10 @@ class RunRecordingService : Service() {
     /// recovery then falls back to the fail-closed DB default (non-public).
     private var privacyDefault: String? = null
 
+    /// The saved route this run follows, for `runs.route_id`. Null on a free
+    /// run and on a park course.
+    private var routeId: String? = null
+
     // Rolling HR aggregation instead of a list of every sample.
     // `bpmSum` / `bpmCount` let us compute avg in O(1) regardless of
     // how many samples have arrived.
@@ -241,6 +245,7 @@ class RunRecordingService : Service() {
                 runId = intent.getStringExtra(EXTRA_RUN_ID) ?: UUID.randomUUID().toString(),
                 activity = intent.getStringExtra(EXTRA_ACTIVITY_TYPE) ?: "run",
                 routeWaypointsJson = intent.getStringExtra(EXTRA_ROUTE_WAYPOINTS_JSON),
+                routeId = intent.getStringExtra(EXTRA_ROUTE_ID),
                 targetPaceSecPerKm = intent
                     .getIntExtra(EXTRA_TARGET_PACE_SEC_PER_KM, 0)
                     .takeIf { it > 0 },
@@ -290,6 +295,7 @@ class RunRecordingService : Service() {
         runId: String,
         activity: String,
         routeWaypointsJson: String?,
+        routeId: String?,
         targetPaceSecPerKm: Int?,
         unit: DistanceUnit,
         privacyDefault: String?,
@@ -340,6 +346,7 @@ class RunRecordingService : Service() {
         lastAnnouncedSplit = 0
         lastPaceAlertAtMs = 0L
         routeWaypoints = parseRouteWaypoints(routeWaypointsJson)
+        this.routeId = routeId?.takeIf { routeWaypoints.isNotEmpty() }
         routeMatchedAlongM = null
         routeMatchedAtDistanceM = 0.0
         offRouteLatch.reset()
@@ -366,6 +373,7 @@ class RunRecordingService : Service() {
                 activityType = activityType,
                 trackFilePath = file.absolutePath,
                 routeWaypoints = routeWaypoints,
+                routeId = this.routeId,
                 preferredUnit = preferredUnit,
                 workoutView = runner?.view(),
                 hrAvailability = if (BuildConfig.ENABLE_HR) {
@@ -1022,6 +1030,7 @@ class RunRecordingService : Service() {
                 laps = laps.map { CheckpointLap(it.number, it.atMs, it.distanceM) },
                 steps = RecordingRepository.metrics.value.steps,
                 privacyDefault = privacyDefault,
+                routeId = routeId,
                 pausedAccumulatedMs = pausedAccumulatedMs + currentPauseMs,
                 distanceEstimator = GpsDistanceEstimator.SPEC_ID,
                 distanceStepFilledM = stepFilledM,
@@ -1280,6 +1289,9 @@ class RunRecordingService : Service() {
         /// JSON array of `{"lat": .., "lng": ..}` objects — the picked
         /// route's waypoints. Optional; absent means "no route overlay".
         const val EXTRA_ROUTE_WAYPOINTS_JSON = "route_waypoints_json"
+
+        /// The saved route's id (`SavedRoute.runRouteId`), with the waypoints.
+        const val EXTRA_ROUTE_ID = "route_id"
         /// Integer seconds-per-km target. `0` (default) means "no target";
         /// the service's pace-alert branch stays silent.
         const val EXTRA_TARGET_PACE_SEC_PER_KM = "target_pace_sec_per_km"
@@ -1358,6 +1370,7 @@ class RunRecordingService : Service() {
             runId: String,
             activityType: String,
             routeWaypointsJson: String? = null,
+            routeId: String? = null,
             targetPaceSecPerKm: Int? = null,
             preferredUnit: DistanceUnit = DistanceUnit.KM,
             privacyDefault: String? = null,
@@ -1381,6 +1394,7 @@ class RunRecordingService : Service() {
                 }
                 if (!routeWaypointsJson.isNullOrEmpty()) {
                     putExtra(EXTRA_ROUTE_WAYPOINTS_JSON, routeWaypointsJson)
+                    if (!routeId.isNullOrEmpty()) putExtra(EXTRA_ROUTE_ID, routeId)
                 }
                 if (targetPaceSecPerKm != null && targetPaceSecPerKm > 0) {
                     putExtra(EXTRA_TARGET_PACE_SEC_PER_KM, targetPaceSecPerKm)

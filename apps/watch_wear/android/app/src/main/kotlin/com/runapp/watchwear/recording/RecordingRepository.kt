@@ -108,6 +108,9 @@ object RecordingRepository {
         /// the off-route / remaining math doesn't depend on what's
         /// stored here (the service holds its own copy).
         val routeWaypoints: List<RouteMath.LatLng> = emptyList(),
+        /// The saved route this run follows, which the finished run is linked
+        /// to (`runs.route_id`). Null on a free run and on a park course.
+        val routeId: String? = null,
         /// Cumulative step count since this run started. Null when the
         /// device has no pedometer (or before the first sensor sample).
         /// Writes to `metadata.steps` on save when non-null.

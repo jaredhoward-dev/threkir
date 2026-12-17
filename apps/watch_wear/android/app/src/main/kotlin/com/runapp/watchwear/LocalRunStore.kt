@@ -74,6 +74,9 @@ data class QueuedRun(
     /// `workout_adherence`. Null on a free run, and on a run queued before
     /// the watch ran workouts.
     val workoutReview: WorkoutReview? = null,
+    /// `runs.route_id`: the saved route the run followed. Null on a free run,
+    /// a park course, or a run queued before the watch linked its runs.
+    val routeId: String? = null,
 )
 
 private val Context.dataStore by preferencesDataStore(name = "watch_wear")

@@ -848,6 +848,13 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   match back in so a loop start is not read as its finish and an
   out-and-back return leg is not read as its outbound one (a port of web
   `route_geometry.ts` `progressAlongRoute`).
+  A run that follows a saved route is linked to it (`runs.route_id`,
+  issue #1636): `SavedRoute.runRouteId` (a uuid, never a park course row)
+  rides `ACTION_START` as `EXTRA_ROUTE_ID`, then `Metrics.routeId`, the
+  checkpoint and `QueuedRun.routeId`, so a recovered run keeps it. The
+  server checks it on arrival: a link it refuses (`isDeadRunRouteLink`, the
+  route deleted since, or not a uuid) is dropped and the run is saved
+  without it, as the phone's `ApiClient.saveRun` does.
   Off route is the recording service's, not the screen's (issue #1636):
   `RunRecordingService.onGps` feeds `recording/OffRouteLatch.kt` (on past
   40 m, off again under 20 m), buzzes twice on the fix that leaves the
