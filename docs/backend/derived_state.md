@@ -562,6 +562,60 @@ matcher over a stored track, which SQL cannot run (decisions § 2392).
   `catalogue_effort_rescore_test.sql`; the closed-course rule in
   `park_course_boards_test.sql`.
 
+## `run_route_coverage` and `segment_efforts` (a run's linked route)
+
+Not trigger-maintained: the same job keeps them, because the recompute is the
+TS route coverage measure over a stored track (issue #1636,
+[decisions § 3011](../architecture/decisions.md),
+[route_attempts.md](../features/route_attempts.md)).
+
+- **What it caches:** for a run and the route it is linked to, the metres of
+  the route's line the run covered in order (`covered_m` of `route_m`), whether
+  it ran it reversed, and whether that makes it an attempt (`is_attempt`); and
+  in `segment_efforts`, the run's time over each of that route's segments.
+- **Authoritative recompute:** the owner's stored track (with the smoothed
+  sidecar the run names for those bytes) and the route owner's full
+  `routes.waypoints`, through `routeCoverage` / `coversRoute`
+  (`routes/route_coverage.ts`) and `routeSliceEfforts`
+  (`routes/route_slice_efforts.ts`) at `ROUTE_COVERAGE_VERSION`. The row must
+  say what the measure says of those bytes against that line; an effort row
+  must exist iff the slice timer times the run over that segment, with that
+  time and start. A run with no link, no track, a route its runner cannot see,
+  or nothing to judge holds no row.
+- **Writers:** the `segment-match` Edge Function, through
+  `record_route_coverage` (service role): at the end of every `{run_id}` pass
+  (a new or rewritten track), and for `{coverage_run_id}` and
+  `{coverage_route_id}` jobs, which score the linked route only and touch no
+  catalogue effort. A result for bytes or a line that are no longer stored is
+  refused and the job retried. It is the only writer of both: no client role
+  holds a grant on `run_route_coverage`, or INSERT / UPDATE on
+  `segment_efforts` (`20280216110400`).
+- **Invalidated at once, re-scored by a job:** `runs_route_link_changed`
+  deletes the run's row when `route_id` changes and queues the run;
+  `routes_line_changed_rescore` deletes every row for a route whose
+  `waypoints` change and queues the route; `segments_changed_rescore` queues
+  the route when a segment is added or moved, and deletes a moved segment's
+  efforts. Readers also join on `route_id`, so a row for a previous link never
+  counts. Between the delete and the job the run reads as unscored, which
+  ranks nowhere.
+- **Not recomputed on:** a track rewritten in place is re-scored by its own
+  `{run_id}` job, and until that lands the row describes the old bytes (the
+  same window the catalogue efforts have). A measure version change ships an
+  ops task calling `private.enqueue_route_coverage_backfill()`, as
+  `20280216110000_rescore_route_coverage` did for the runs recorded before the
+  measure. An effort on a segment of a route the run is not linked to (written
+  by the retired on-view path for an unlinked run) is never re-scored: no link
+  says which line to judge it against.
+- **Manual rebuild:** one run, `insert into jobs (kind, payload) values
+  ('segment_match', jsonb_build_object('coverage_run_id', '<run>'))`; one
+  route, `select enqueue_route_coverage('<route>')`; everything,
+  `select private.enqueue_route_coverage_backfill()`.
+- **Retention:** `run_route_coverage` cascades from `runs` and from `routes`,
+  so a deleted run, route or account takes it. It is location-derived and not
+  exported (the export carries the track and the route it is derived from).
+- **pgtap:** `route_coverage_test.sql`; the route branch of
+  `head_to_head_test.sql`.
+
 ## `global_segments.preview`
 
 - **What it caches:** a catalogue segment's line as the park lists draw and
