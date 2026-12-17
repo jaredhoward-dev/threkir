@@ -110,7 +110,7 @@ Issue #1636 § 2, § 3 and § 8; decisions § 3006 and § 3009. One model places
 | The next turn | `apps/web/src/lib/routes/turn_guide.ts` | `apps/mobile_android/lib/turn_guide.dart` (+ iOS twin) |
 | The turns of a line | `apps/web/src/lib/routes/turn_cues.ts` | `apps/mobile_android/lib/turn_cues.dart` (+ iOS twin) |
 
-`packages/run_recorder` holds a `RouteFollower` and publishes its answer as `RunSnapshot.routeProgress`. Wear OS and watchOS still run the earlier matcher. No screen or voice cue reads the new fields yet.
+`packages/run_recorder` holds a `RouteFollower` and publishes its answer as `RunSnapshot.routeProgress`. Wear OS (`RouteFollower.kt`) and watchOS (`RouteFollower.swift`) are one-way ports. On the phone the voice (`route_voice.dart`), the top chip, the off-route warning and the next-turn pill all read that one answer.
 
 **`RouteFollower`.** `update(fix)` for every fix the recording trusts for position, `credit(metres)` for distance counted from a fix it does not (weak GPS), `replay(track)` after a restart, `reset()`. Each returns a `RouteProgress`:
 
@@ -137,6 +137,14 @@ Issue #1636 § 2, § 3 and § 8; decisions § 3006 and § 3009. One model places
 | `positionM`, `lap` | Together, the identity of the turn: what a cue already given is remembered by, so a second lap's turns are spoken again. |
 
 `distanceTo(turn)` is the distance to a turn taken from an earlier `next`, worked out at the moment it is asked: a cue that waited behind another says a true distance, and a null answer means the turn is passed and the cue is dropped. Nothing is due before the route is joined, while the runner is off it (unless returning to a missed turn), or after the end of an open line.
+
+**On the recording map.** Issue #1636 § 4, § 5 and § 9; decisions § 3014.
+
+- **The next-turn pill** (`widgets/next_turn_pill.dart`, the `nextTurn` slot of `RunTopOverlay`) is at the top left, level with the "to go" chip at the top right. It shows `RouteVoice.guide.next`, the state the cues are spoken from, so the two cannot disagree, and it shows with voice cues off. An arrow and the distance count down, in the tens of yards or metres the voice uses; a smaller second arrow is the turn in `then`. At large text, where the pill and the chip cannot share a row, the pill takes its own.
+- **Off the route** the pill is the way back: the warning colour, an arrow turned by `back.turnDeg`, and the same distance as the chip and the warning. With `returning` set, the missed turn is its second arrow. It stands down while a park course is timed, whose own warning names the checkpoint.
+- **Screen readers** find the cue's own sentence on the pill ("In 120 yards, turn left, then right"). It is not a live region: the voice cue and the off-route announcement already say it.
+- **The way ahead** (`RouteAheadLayer`) and **the start and finish** (`RouteEndsLayer`, the course maps' markers) follow `direction`: run in reverse, the arrows point down the line towards its first point and the two ends swap. A course's own lines or boxes take the ends' place.
+- **Course markers** (aid stations, cut-offs and the rest) are the pins the route page draws, from the markers `CutoffPlan` holds, so they stay on the map out of signal.
 
 **The fixture.** `fixtures/route_follow_cases.json`, written by `pnpm gen:route-follow` from `apps/web/src/lib/routes/route_follow_fixture.ts` and checked current by the web unit suite. `origin` is the lat/lng that `[0, 0]` stands for; every point is `[metres east, metres north]` of it (latitude adds `north / 111194.93`, longitude `east / (111194.93 * cos(10°))`). Each of the 22 `cases` has:
 
