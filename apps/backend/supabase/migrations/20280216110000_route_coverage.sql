@@ -37,7 +37,9 @@
 -- stops ranking.
 --
 -- Locks (docs/backend/migration_locks.md): a new table, its index, and
--- function DDL. No existing table is locked or scanned here. The triggers are
+-- function DDL. The new table's two foreign keys take SHARE ROW EXCLUSIVE on
+-- `runs` and `routes`, catalogue-only: reads go on, writes wait until this
+-- file commits, and nothing in it scans or rewrites a row. The triggers are
 -- attached one table per file (20280216110100..110300), and the existing runs
 -- are scored by an ops task after the function is deployed, one batch per job.
 
