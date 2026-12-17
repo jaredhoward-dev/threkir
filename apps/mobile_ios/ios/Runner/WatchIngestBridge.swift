@@ -86,6 +86,11 @@ import WatchConnectivity
     }
     private var prefsChannel: FlutterMethodChannel?
 
+    /// The hop to the main queue that channel calls need. A test supplies its
+    /// own, because the host app can hold the real main queue for longer than
+    /// any bound worth waiting for.
+    var runOnMain: (@escaping () -> Void) -> Void = { DispatchQueue.main.async(execute: $0) }
+
     /// The channel, but only once Dart can answer on it.
     private var readyChannel: FlutterMethodChannel? {
         state.sync { _dartReady ? _methodChannel : nil }
@@ -270,7 +275,7 @@ import WatchConnectivity
     /// hour late is a lie about where the runner is, and buffering here would
     /// re-introduce exactly the stale dot the watch refused to queue.
     func dispatchRacePing(_ payload: [String: Any]) {
-        DispatchQueue.main.async { [weak self] in
+        runOnMain { [weak self] in
             self?.raceChannel?.invokeMethod("racePing", arguments: payload)
         }
     }
@@ -279,7 +284,7 @@ import WatchConnectivity
     /// feature nobody can re-derive, so it waits for an engine rather than
     /// being dropped, and a Dart `false` puts it back.
     func dispatchRaceResult(_ payload: [String: Any]) {
-        DispatchQueue.main.async { [weak self] in
+        runOnMain { [weak self] in
             guard let self else { return }
             guard let channel = self.raceChannel else {
                 self.bufferRaceResult(payload)
@@ -830,7 +835,7 @@ import WatchConnectivity
     }
 
     func dispatch(_ payload: [String: Any]) {
-        DispatchQueue.main.async { [weak self] in
+        runOnMain { [weak self] in
             guard let self else { return }
             guard let channel = self.readyChannel else {
                 self.buffer(payload)
