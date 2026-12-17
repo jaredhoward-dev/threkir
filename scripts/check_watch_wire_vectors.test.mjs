@@ -433,14 +433,19 @@ test('a reference-fixture drift on one rail fails the row, not only its own suit
   assert.match(res.stderr, /periodM=120/);
 });
 
-test('a Wear-OS-only off-route threshold fails the four-rail row', () => {
-  const res = runGuard(
-    'apps/watch_wear/android/app/src/main/kotlin/com/runapp/watchwear/ui/RunWatchApp.kt',
-    (src) => src.replace('offRouteDistanceM > 40', 'offRouteDistanceM > 50'),
-  );
-  assert.equal(res.status, 1);
-  assert.match(res.stderr, /off-route (alert threshold|re-arm distance)/);
-});
+for (const { from, to, row } of [
+  { from: 'val ON_ROUTE_M = 40.0', to: 'val ON_ROUTE_M = 50.0', row: /off-route alert threshold.*the rails disagree/ },
+  { from: 'val BACK_ON_ROUTE_M = 20.0', to: 'val BACK_ON_ROUTE_M = 25.0', row: /off-route re-arm distance.*the rails disagree/ },
+]) {
+  test(`a Wear-OS-only ${to} fails its row`, () => {
+    const res = runGuard(
+      'apps/watch_wear/android/app/src/main/kotlin/com/runapp/watchwear/recording/RouteFollower.kt',
+      (src) => src.replace(from, to),
+    );
+    assert.equal(res.status, 1);
+    assert.match(res.stderr, row);
+  });
+}
 
 /// Flip the low nibble of the first byte of the first long hex literal in a
 /// source, whichever language and quote style it is written in.

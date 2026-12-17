@@ -169,8 +169,7 @@ pub enum Page {
     /// The loaded course's elevation gain/loss summary ([`crate::route_elevation`]);
     /// empty until synced.
     RouteElev,
-    /// Auto-segment-effort match counts ([`crate::auto_segment_effort`]); empty
-    /// until synced.
+    /// Auto-segment-effort match counts; empty until synced.
     AutoEffort,
     /// The armed countdown timer / stopwatch ([`crate::timers`], §375) — the
     /// aid-station turnaround, the nap budget, the backyard bell. Heads the

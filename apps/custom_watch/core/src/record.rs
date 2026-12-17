@@ -565,7 +565,7 @@ pub struct RouteSimplifyView {
     pub distance_km: u16,
 }
 
-/// Auto-segment-effort match counts ([`crate::auto_segment_effort`]): how many
+/// Auto-segment-effort match counts, worked out off the wrist: how many
 /// of the considered segments matched the run end-to-end.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct AutoEffortView {
