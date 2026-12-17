@@ -128,6 +128,7 @@ class NextRunLifecycleTest {
                 laps = listOf(RecordingRepository.Lap(1, 300_000L, 1_000.0)),
                 steps = 6_000,
                 offRouteDistanceM = 55.0,
+                offRoute = true,
                 routeRemainingM = 2_000.0,
             )
         }
@@ -149,6 +150,7 @@ class NextRunLifecycleTest {
         assertNull(m.distanceStepOverChordM)
         assertNull(m.distanceSegments)
         assertNull(m.offRouteDistanceM)
+        assertTrue("the last run's off-route state would show on the next one", !m.offRoute)
         assertNull(m.routeRemainingM)
     }
 

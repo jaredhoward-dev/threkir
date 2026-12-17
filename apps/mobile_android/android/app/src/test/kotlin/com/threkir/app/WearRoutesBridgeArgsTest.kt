@@ -155,4 +155,14 @@ class WearRoutesBridgeArgsTest {
         // against an accidental rename.
         assertEquals("/saved_routes", WearRoutesBridge.PATH)
     }
+
+    @Test
+    fun `a routes text over the item size is refused before the put`() {
+        // The Data Layer refuses the whole item, which used to be swallowed.
+        assertTrue(!routesJsonTooLarge("[]"))
+        assertTrue(!routesJsonTooLarge("a".repeat(WearRoutesBridge.MAX_ROUTES_JSON_BYTES)))
+        assertTrue(routesJsonTooLarge("a".repeat(WearRoutesBridge.MAX_ROUTES_JSON_BYTES + 1)))
+        // Bytes, not characters: a three-byte character counts as three.
+        assertTrue(routesJsonTooLarge("\u30eb".repeat(WearRoutesBridge.MAX_ROUTES_JSON_BYTES / 3 + 1)))
+    }
 }

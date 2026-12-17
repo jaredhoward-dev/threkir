@@ -212,7 +212,7 @@ class RouteNavigator: ObservableObject {
     /// The last match and the fix it was made from: the next fix is searched
     /// for around it, so progress follows the runner rather than snapping to
     /// whichever pass of the line happens to be nearest.
-    private var matchedAlongMetres: Double?
+    private(set) var matchedAlongMetres: Double?
     private var matchedFrom: CLLocation?
 
     /// Auxiliary effect seam: fired once per off-route transition, after
@@ -222,9 +222,16 @@ class RouteNavigator: ObservableObject {
         WKInterfaceDevice.current().play(.notification)
     }
 
-    init(routePoints: [CLLocation]) {
+    /// [resumeAlongMetres] is where a run being continued had reached on the
+    /// route (`RunCheckpoint.routeAlongMetres`): the first fix is then
+    /// searched for around it, as every later fix is, so an out-and-back
+    /// resumed on its return leg is not matched to the outbound one.
+    init(routePoints: [CLLocation], resumeAlongMetres: Double? = nil) {
         coordinates = routePoints.map(\.coordinate)
         totalLengthMetres = RouteGeometry.totalLengthMetres(coordinates)
+        if let along = resumeAlongMetres, along.isFinite, along >= 0, coordinates.count >= 2 {
+            matchedAlongMetres = min(along, totalLengthMetres)
+        }
     }
 
     func update(currentLocation: CLLocation) {
@@ -283,17 +290,11 @@ enum RouteGuidance {
         return RunFormat.distance(metres: metres, fractionDigits: 2, locale: locale)
     }
 
-    /// How far off the line the runner is, always in metres — a deviation
-    /// rendered in miles (`0.04 mi`) tells a runner nothing they can act on,
-    /// so this one readout stays metric in both unit modes, matching Wear OS.
-    static func deviationText(metres: Double?) -> String? {
+    /// How far off the line the runner is, in the unit they read at that
+    /// size: whole metres, or whole yards for a runner who uses miles
+    /// (`RunFormat.shortDistance`, the phone's and Wear OS's rule).
+    static func deviationText(metres: Double?, locale: Locale = .current) -> String? {
         guard let metres, metres.isFinite, metres >= 0 else { return nil }
-        let formatter = MeasurementFormatter()
-        formatter.locale = Locale.current
-        formatter.unitOptions = .providedUnit
-        formatter.numberFormatter.maximumFractionDigits = 0
-        return formatter.string(
-            from: Measurement(value: metres.rounded(), unit: UnitLength.meters)
-        )
+        return RunFormat.shortDistance(metres: metres, locale: locale)
     }
 }

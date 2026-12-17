@@ -12,6 +12,22 @@ import java.util.Locale
 class UnitFormatTest {
 
     @Test
+    fun `a short distance is whole metres under a kilometre for a km runner`() {
+        assertEquals(ShortDistance("55", ShortDistanceUnit.M), shortDistance(55.4, DistanceUnit.KM, Locale.US))
+        assertEquals(ShortDistance("999", ShortDistanceUnit.M), shortDistance(999.4, DistanceUnit.KM, Locale.US))
+        assertEquals(ShortDistance("1.00", ShortDistanceUnit.KM), shortDistance(1_000.0, DistanceUnit.KM, Locale.US))
+        assertEquals(ShortDistance("1,25", ShortDistanceUnit.KM), shortDistance(1_250.0, DistanceUnit.KM, Locale.GERMANY))
+    }
+
+    @Test
+    fun `a short distance is whole yards under a mile for a mile runner`() {
+        assertEquals(ShortDistance("60", ShortDistanceUnit.YD), shortDistance(55.0, DistanceUnit.MI, Locale.US))
+        assertEquals(ShortDistance("437", ShortDistanceUnit.YD), shortDistance(400.0, DistanceUnit.MI, Locale.US))
+        assertEquals(ShortDistance("1759", ShortDistanceUnit.YD), shortDistance(1_608.0, DistanceUnit.MI, Locale.US))
+        assertEquals(ShortDistance("1.00", ShortDistanceUnit.MI), shortDistance(METRES_PER_MILE, DistanceUnit.MI, Locale.US))
+    }
+
+    @Test
     fun `formatDistance in km uses a period in en-US`() {
         assertEquals("5.12", formatDistance(5_123.0, DistanceUnit.KM, 2, Locale.US))
         assertEquals("0.00", formatDistance(0.0, DistanceUnit.KM, 2, Locale.US))

@@ -1905,6 +1905,42 @@ export const REGISTRY = [
 		],
 	},
 	{
+		name: 'Wear OS saved-route push size',
+		why:
+			'The Wearable Data Layer refuses a DataItem over about 100 KB whole, ' +
+			'so the phone thins the starred routes to this many bytes and the ' +
+			'native bridge refuses a longer text before the put. A native limit ' +
+			'under the Dart one refuses lists the phone believes fit, and the ' +
+			'watch gets no routes at all.',
+		match: 'all',
+		compare: 'ordered',
+		rails: [
+			{
+				label: 'phone Dart (apps/mobile_android/lib/wear_routes_bridge.dart)',
+				sites: (ctx) => [
+					{
+						key: 'bytes',
+						where: 'WearRoutesBridge.kMaxPushBytes',
+						values: parseNamedInt(ctx.read('apps/mobile_android/lib/wear_routes_bridge.dart'), 'kMaxPushBytes'),
+					},
+				],
+			},
+			{
+				label: 'phone native (apps/mobile_android .../WearRoutesBridge.kt)',
+				sites: (ctx) => [
+					{
+						key: 'bytes',
+						where: 'WearRoutesBridge.MAX_ROUTES_JSON_BYTES',
+						values: parseNamedInt(
+							ctx.read('apps/mobile_android/android/app/src/main/kotlin/com/threkir/app/WearRoutesBridge.kt'),
+							'MAX_ROUTES_JSON_BYTES',
+						),
+					},
+				],
+			},
+		],
+	},
+	{
 		name: 'Apple Watch route-push budgets',
 		why:
 			'Three languages bound the same payloads (the armed route, the picker list and the park course), and every rejection ' +

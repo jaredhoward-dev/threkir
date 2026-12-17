@@ -337,6 +337,7 @@ fun RunWatchApp(vm: RunViewModel, activity: Activity, isAmbient: Boolean = false
                     // is indoor / no-GPS rather than mid-run signal loss.
                     noGpsYet = state.distanceM == 0.0,
                     offRouteDistanceM = state.offRouteDistanceM,
+                    offRoute = state.offRoute,
                     routeRemainingM = state.routeRemainingM,
                     routeWaypoints = state.routeWaypoints,
                     ambient = isAmbient,
@@ -1739,6 +1740,8 @@ internal fun RunningScreen(
     locationAvailable: Boolean,
     noGpsYet: Boolean,
     offRouteDistanceM: Double?,
+    /// Off the route by the recording service's latch, which also buzzes.
+    offRoute: Boolean,
     routeRemainingM: Double?,
     routeWaypoints: List<com.runapp.watchwear.recording.RouteMath.LatLng>,
     ambient: Boolean,
@@ -1759,23 +1762,10 @@ internal fun RunningScreen(
 ) {
     val haptics = androidx.compose.ui.platform.LocalHapticFeedback.current
     val raceLive = raceRun != null && (!raceRun.ended || raceRun.finishPending)
-
-    // Off-route hysteresis: alert above 40 m, clear below 20 m. Single
-    // haptic pulse when the state flips to "off" — drivers an alert
-    // without the pulsing-every-tick spam a flat threshold would cause
-    // at the boundary.
-    var wasOffRoute by remember { mutableStateOf(false) }
-    val currentlyOffRoute = offRouteDistanceM != null && offRouteDistanceM > 40
-    val backOnRoute = offRouteDistanceM != null && offRouteDistanceM < 20
-    LaunchedEffect(currentlyOffRoute, backOnRoute) {
-        if (currentlyOffRoute && !wasOffRoute) {
-            wasOffRoute = true
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            delay(180)
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-        } else if (backOnRoute && wasOffRoute) {
-            wasOffRoute = false
-        }
+    val offRouteLine = if (offRoute && offRouteDistanceM != null) {
+        offRouteLabel(offRouteDistanceM, preferredUnit)
+    } else {
+        null
     }
     // Ambient mode: OEM burn-in protection rules apply — pure-black
     // background, thin outlined text, no solid fills, and the content
@@ -1783,40 +1773,51 @@ internal fun RunningScreen(
     // `TimeText` primitive). The recording continues in the service;
     // this branch is purely lower-power rendering.
     if (ambient) {
+        // Fitted to the round face like the lit screen: an extra line or a
+        // long word shrinks the stack instead of passing the bezel.
+        val face = LocalConfiguration.current.screenWidthDp.dp
         Scaffold(timeText = { TimeText() }) {
-            Column(
-                modifier = Modifier.fillMaxSize().padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
+            RoundFitColumn(bottom = face - AMBIENT_EDGE_INSET, minTop = AMBIENT_EDGE_INSET) {
                 Text(
                     formatElapsed(elapsedMs),
                     style = MaterialTheme.typography.display1.copy(
                         fontWeight = androidx.compose.ui.text.font.FontWeight.Light,
                     ),
                     color = Color.White,
+                    maxLines = 1,
                 )
-                Spacer(Modifier.height(2.dp))
                 Text(
                     distanceLabel(distanceM, preferredUnit),
                     style = MaterialTheme.typography.body1,
                     color = Color.White.copy(alpha = 0.72f),
+                    maxLines = 1,
                 )
+                if (offRouteLine != null) {
+                    Text(
+                        offRouteLine,
+                        style = MaterialTheme.typography.caption1,
+                        color = Color.White,
+                        maxLines = 1,
+                        modifier = Modifier.testTag(AMBIENT_OFF_ROUTE_TAG),
+                    )
+                }
                 if (courseCue != null) {
-                    Spacer(Modifier.height(2.dp))
                     // Ambient: white outline-weight text, no fill.
                     Text(
                         courseCueText(courseCue),
-                        style = MaterialTheme.typography.title3,
+                        style = if (courseCue.refused) MaterialTheme.typography.caption1 else MaterialTheme.typography.title3,
                         color = Color.White,
+                        maxLines = if (courseCue.refused) 4 else 1,
+                        textAlign = TextAlign.Center,
+                        modifier = if (courseCue.refused) Modifier.roundFitWrap() else Modifier,
                     )
                 }
                 if (paused) {
-                    Spacer(Modifier.height(2.dp))
                     Text(
                         stringResource(R.string.paused_lower),
                         style = MaterialTheme.typography.caption2,
                         color = Color.White.copy(alpha = 0.4f),
+                        maxLines = 1,
                     )
                 }
             }
@@ -1847,12 +1848,8 @@ internal fun RunningScreen(
                     DuskPalette.warning,
                 )
             }
-            if (wasOffRoute && offRouteDistanceM != null) {
-                StatLine(
-                    stringResource(R.string.off_route_distance, offRouteDistanceM.toInt()),
-                    MaterialTheme.typography.caption3,
-                    DuskPalette.warning,
-                )
+            if (offRouteLine != null) {
+                StatLine(offRouteLine, MaterialTheme.typography.caption3, DuskPalette.warning)
             }
             if (raceRun != null) {
                 RaceCaption(raceRun = raceRun)
@@ -2819,6 +2816,27 @@ private fun distanceRecordedLabel(
         com.runapp.watchwear.recording.DistanceUnit.MI -> R.string.distance_mi_recorded
     }
     return stringResource(res, num)
+}
+
+/// Room the always-on stack leaves at the top, for the clock, and the bottom.
+private val AMBIENT_EDGE_INSET = 26.dp
+
+internal const val AMBIENT_OFF_ROUTE_TAG = "ambient-off-route"
+
+/// "Off route · 55 m", or "Off route · 60 yd" for a mile runner.
+@Composable
+private fun offRouteLabel(
+    distanceM: Double,
+    unit: com.runapp.watchwear.recording.DistanceUnit,
+): String {
+    val short = com.runapp.watchwear.recording.shortDistance(distanceM, unit)
+    val res = when (short.unit) {
+        com.runapp.watchwear.recording.ShortDistanceUnit.M -> R.string.distance_m
+        com.runapp.watchwear.recording.ShortDistanceUnit.YD -> R.string.distance_yd
+        com.runapp.watchwear.recording.ShortDistanceUnit.KM -> R.string.distance_km
+        com.runapp.watchwear.recording.ShortDistanceUnit.MI -> R.string.distance_mi
+    }
+    return stringResource(R.string.off_route_distance, stringResource(res, short.number))
 }
 
 /// Localized "X.XX km/mi to go" route-remaining badge in the runner's [unit].

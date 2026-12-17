@@ -3,6 +3,8 @@
     <string name="tile_active_run_label">Corrida ativa</string>
 
     <string name="distance_km">%1$s km</string>
+    <string name="distance_m">%1$s m</string>
+    <string name="distance_yd">%1$s yd</string>
     <string name="distance_km_recorded">%1$s km registrados</string>
     <string name="distance_km_to_go">faltam %1$s km</string>
     <string name="pace_per_km">%1$s /km</string>
@@ -24,7 +26,7 @@
     </plurals>
     <string name="lap_number">Volta %1$d</string>
     <string name="notif_time_distance">%1$s  ·  %2$s</string>
-    <string name="off_route_distance">Fora da rota · %1$d m</string>
+    <string name="off_route_distance">Fora da rota · %1$s</string>
 
     <string name="tile_run">CORRER</string>
     <string name="tile_tap_to_start">Toque para iniciar</string>

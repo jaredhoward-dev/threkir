@@ -234,6 +234,8 @@ data class UiState(
     /// nearest segment). Null when no route is loaded. Published by the
     /// recording service per GPS sample via `RouteMath.routeProgress`.
     val offRouteDistanceM: Double? = null,
+    /// Off the route by the recording service's 40 m / 20 m latch.
+    val offRoute: Boolean = false,
     /// Live "distance to end of route" in metres. Null when no route.
     val routeRemainingM: Double? = null,
     /// Resolved zone upper-bound cutoffs (5 strictly-ascending BPMs).
@@ -878,6 +880,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                             activityType = m.activityType,
                             lapCount = m.laps.size,
                             offRouteDistanceM = m.offRouteDistanceM,
+                            offRoute = m.offRoute,
                             routeRemainingM = m.routeRemainingM,
                             routeWaypoints = m.routeWaypoints,
                             steps = m.steps,
@@ -1899,6 +1902,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     gnssSignal = cp.gnssSignal,
                     trackComplete = cp.trackComplete,
                     workoutReview = cp.workoutReview,
+                    routeId = cp.routeId,
                 )
             )
             checkpoints.clear()
@@ -2061,6 +2065,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             thisRunId = runId,
             thisRunSynced = false,
             offRouteDistanceM = null,
+            offRoute = false,
             routeRemainingM = null,
             raceRun = null,
             raceToStartM = null,
@@ -2073,6 +2078,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             runId = runId,
             activityType = _state.value.activityType,
             routeWaypointsJson = route?.waypointsAsJson(),
+            routeId = route?.runRouteId,
             targetPaceSecPerKm = _state.value.targetPaceSecPerKm,
             preferredUnit = _state.value.preferredUnit,
             privacyDefault = universalPrivacyDefault,
@@ -2389,6 +2395,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     trackComplete = m.trackComplete,
                     workoutReview = m.workoutReview,
                     raceUndoneFinishAt = undoneFinishAt,
+                    routeId = m.routeId,
                 )
             )
             rememberLastRun(m, runId, durationS)
@@ -2812,6 +2819,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             trackFile = trackFile,
             metadata = metadata,
             isPublic = run.isPublic,
+            routeId = run.routeId,
         )
         if (trackFile != null) attestUploadedRun(run.id, trackFile)
     }

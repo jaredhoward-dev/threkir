@@ -9,6 +9,8 @@
          (NumberFormat / String.format(Locale.getDefault(), …)) so only the
          unit word is translated here. -->
     <string name="distance_km">%1$s km</string>
+    <string name="distance_m">%1$s m</string>
+    <string name="distance_yd">%1$s yd</string>
     <string name="distance_km_recorded">%1$s km recorded</string>
     <string name="distance_km_to_go">%1$s km to go</string>
     <string name="pace_per_km">%1$s /km</string>
@@ -35,7 +37,7 @@
     <!-- "12:34  ·  5.12 km" — elapsed time + distance in the foreground
          notification. Both halves pre-formatted by the caller. -->
     <string name="notif_time_distance">%1$s  ·  %2$s</string>
-    <string name="off_route_distance">Off route · %1$d m</string>
+    <string name="off_route_distance">Off route · %1$s</string>
 
     <!-- ───────────── Tile ───────────── -->
     <string name="tile_run">RUN</string>

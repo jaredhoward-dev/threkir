@@ -45,6 +45,13 @@ struct ArmedRoute: Codable, Equatable {
         }
     }
 
+    /// The `runs.route_id` a run following this route is sent with: the id
+    /// when it is a uuid, which is what the column holds, else nothing. The
+    /// phone still checks it on arrival.
+    var runRouteId: String? {
+        UUID(uuidString: id) == nil ? nil : id
+    }
+
     /// Read a route out of a `WCSession` payload, or nil when the payload
     /// carries no route or one this watch will not follow.
     ///
@@ -90,6 +97,37 @@ enum ArmedRouteStore {
 
     static func save(_ route: ArmedRoute, defaults: UserDefaults = .standard) {
         guard let data = try? JSONEncoder().encode(route) else { return }
+        defaults.set(data, forKey: key)
+    }
+
+    static func clear(defaults: UserDefaults = .standard) {
+        defaults.removeObject(forKey: key)
+    }
+}
+
+/// The route a run in progress follows, kept with that run (issue #1636).
+///
+/// `ArmedRouteStore` holds whatever the phone armed last, which can change or
+/// be cleared while a run is under way. A run continued after the app was
+/// terminated has to follow the line it started on, so the line is stored
+/// once at the start under the run's id and read back only for that run.
+enum FollowedRouteStore {
+    private static let key = "followed_route_v1"
+
+    private struct Entry: Codable {
+        let runId: String
+        let route: ArmedRoute
+    }
+
+    static func load(runId: String, defaults: UserDefaults = .standard) -> ArmedRoute? {
+        guard let data = defaults.data(forKey: key),
+              let entry = try? JSONDecoder().decode(Entry.self, from: data),
+              entry.runId == runId else { return nil }
+        return entry.route
+    }
+
+    static func save(_ route: ArmedRoute, runId: String, defaults: UserDefaults = .standard) {
+        guard let data = try? JSONEncoder().encode(Entry(runId: runId, route: route)) else { return }
         defaults.set(data, forKey: key)
     }
 

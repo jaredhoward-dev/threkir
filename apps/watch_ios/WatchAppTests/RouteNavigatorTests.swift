@@ -314,4 +314,33 @@ final class RouteNavigatorTests: XCTestCase {
         XCTAssertEqual(haptics, 1)
         XCTAssertGreaterThan(navigator.remainingMetres ?? -1, 1750)
     }
+
+    // MARK: - A continued run keeps its place (issue #1636)
+
+    func testNavigatorResumedOnTheReturnLegStaysOnIt() {
+        let outAndBack = [distPoint(0), distPoint(1000), distPoint(0)].map(location)
+        // 500 m from the start is on both legs. With no memory the first fix
+        // is read as the outbound one.
+        let fresh = RouteNavigator(routePoints: outAndBack)
+        fresh.playOffRouteHaptic = {}
+        fresh.update(currentLocation: location(distPoint(500)))
+        XCTAssertEqual(fresh.remainingMetres ?? -1, 1500, accuracy: 3)
+
+        let resumed = RouteNavigator(routePoints: outAndBack, resumeAlongMetres: 1480)
+        resumed.playOffRouteHaptic = {}
+        resumed.update(currentLocation: location(distPoint(500)))
+        XCTAssertEqual(resumed.remainingMetres ?? -1, 500, accuracy: 3)
+        XCTAssertEqual(resumed.matchedAlongMetres ?? -1, 1500, accuracy: 3)
+    }
+
+    func testNavigatorIgnoresAResumePlaceItCannotUse() {
+        let line = [distPoint(0), distPoint(1000)].map(location)
+        for bad in [Double.nan, .infinity, -5] {
+            XCTAssertNil(RouteNavigator(routePoints: line, resumeAlongMetres: bad).matchedAlongMetres)
+        }
+        XCTAssertEqual(
+            RouteNavigator(routePoints: line, resumeAlongMetres: 9_999).matchedAlongMetres ?? -1,
+            1000, accuracy: 2, "a place past the end is the end")
+        XCTAssertNil(RouteNavigator(routePoints: [], resumeAlongMetres: 10).matchedAlongMetres)
+    }
 }
