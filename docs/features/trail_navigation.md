@@ -133,7 +133,7 @@ Issue #1636 § 2, § 3 and § 8; decisions § 3006 and § 3009. One model places
 | `direction` | The side as the runner will meet it: swapped when the line is run in reverse, and worked out from where they are coming when `returning`. |
 | `distanceM` | Distance to it now. Every turn has one, slight turns and U-turns included. |
 | `then`, `thenDistanceM` | The turn after it and the gap between them, when that gap is 30 m or less: one instruction, "left, then right". |
-| `returning` | The runner missed it and is on the way back. |
+| `returning` | The runner missed it and is on the way back. A turn counts as missed only once the route model says `off_route` beside it, so fixes 25 to 40 m out at a corner that is being taken change nothing. |
 | `positionM`, `lap` | Together, the identity of the turn: what a cue already given is remembered by, so a second lap's turns are spoken again. |
 
 `distanceTo(turn)` is the distance to a turn taken from an earlier `next`, worked out at the moment it is asked: a cue that waited behind another says a true distance, and a null answer means the turn is passed and the cue is dropped. Nothing is due before the route is joined, while the runner is off it (unless returning to a missed turn), or after the end of an open line.
@@ -160,7 +160,7 @@ Issue #1636 § 2, § 3 and § 8; decisions § 3006 and § 3009. One model places
 | `next` | `[fix, direction, then, returning, distance, lap]` at each fix where the next turn changes; a null direction is none. |
 | `checks` | What is true of the runner by construction, with the fix index: the web suite holds the model to these. |
 
-Metres are to 0.1 and compared within 0.2; angles within 0.2 degrees, round the compass. The runs: a loop, two laps, a start 70 m from the first leg and 10 m from the last, a walk to the start across the route, joining mid-loop, the loop reversed, an out-and-back, one turned early, a spur reversed, turning back, a missed turn and return, rejoining ahead and behind, three close turns (17 m and 14 m apart), an out-and-back run from its finish, running on past the end, leaving a finished loop, weak GPS on a straight and round a corner, weak GPS from the first steps, a noisy straight line (no turns), a noisy line with one corner, and gaps in the fixes.
+Metres are to 0.1 and compared within 0.2; angles within 0.2 degrees, round the compass. The runs: a loop, two laps, a start 70 m from the first leg and 10 m from the last, a walk to the start across the route, joining mid-loop, the loop reversed, an out-and-back, one turned early, a spur reversed, turning back, a missed turn and return, two corners taken with fixes 27 to 38 m out, rejoining ahead and behind, three close turns (17 m and 14 m apart), an out-and-back run from its finish, running on past the end, leaving a finished loop, weak GPS on a straight and round a corner, weak GPS from the first steps, a noisy straight line (no turns), a noisy line with one corner, and gaps in the fixes.
 
 ## TS↔Dart parity helpers
 Two new pure pairs (kept in lockstep, matching test counts; the

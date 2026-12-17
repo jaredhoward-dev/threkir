@@ -24,6 +24,10 @@ const square = <Xy>[(0, 0), (1250, 0), (1250, 1250), (0, 1250), (0, 0)];
 const spur = <Xy>[
   (0, 0), (1000, 0), (1000, 500), (2000, 500), (1000, 500), (0, 500), (0, 0), //
 ];
+const stagger = <Xy>[(0, 0), (500, 0), (500, 60), (900, 60)];
+const staggerDrift = <Xy>[
+  (0, 0), (400, 0), (440, -27), (527, -27), (527, 33), (560, 60), (900, 60), //
+];
 const tightTurns = <Xy>[
   (0, 0), (900, 0), (900, 17), (886, 17), (886, 1000), (1886, 1000), //
   (886, 1000), (0, 1000), (0, 0),
@@ -305,6 +309,23 @@ void main() {
       );
     },
   );
+
+  test('poor fixes beside a corner that is taken neither hide the turn nor '
+      'call it missed', () {
+    final rows = told(stagger, staggerDrift);
+    expect(rows.every((r) => r.turn?.returning != true), isTrue);
+    List<Told> named(TurnDirection d) =>
+        rows.where((r) => r.turn?.direction == d).toList();
+    final left = named(TurnDirection.left);
+    expect(left.last.turn!.distanceM, lessThanOrEqualTo(5));
+    final right = named(TurnDirection.right);
+    expect(right.first.turn!.distanceM, greaterThanOrEqualTo(50));
+    expect(right.last.turn!.distanceM, lessThanOrEqualTo(30));
+    expect(
+      rows.take(rows.indexOf(right.last)).where((r) => r.turn == null),
+      isEmpty,
+    );
+  });
 
   test('a slight turn and a U-turn carry their distance like any other', () {
     const bent = <Xy>[(0, 0), (500, 0), (900, 280)];
