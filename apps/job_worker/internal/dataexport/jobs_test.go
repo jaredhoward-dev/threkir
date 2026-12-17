@@ -117,6 +117,66 @@ func TestJobs_PostAfterAStalledJobStartsAFreshOne(t *testing.T) {
 	}
 }
 
+func readyJob(format string, age time.Duration) *ExportJobRow {
+	at := time.Now().UTC().Add(-age).Format(time.RFC3339Nano)
+	return &ExportJobRow{ID: "exp-1", Status: "ready", Format: format,
+		ObjectPath: "user-A/exports/x.zip", FinishedAt: at, CreatedAt: at, UpdatedAt: at}
+}
+
+func TestJobs_AskingAgainWhileOneIsReadyHandsItOverAndSpendsNothing(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		row   *ExportJobRow
+		body  string
+		reuse bool
+	}{
+		{"just finished", readyJob("backup", time.Minute), `{"format":"backup"}`, true},
+		{"asked for a fresh one", readyJob("backup", time.Minute), `{"format":"backup","fresh":true}`, false},
+		{"another kind of file", readyJob("gpx", time.Minute), `{"format":"backup"}`, false},
+		{"older than the hour the quota counts", readyJob("backup", 2*time.Hour), `{"format":"backup"}`, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			be := &fakeBackend{latestJob: tc.row, enqueueRef: ExportJobRef{ID: "exp-2", Status: "queued", Format: "backup"}}
+			// A caller who has used the hour up can still collect what is ready.
+			be.denied = tc.reuse
+			srv := &Server{Verifier: supajwt.New(testJWTSecret, "", nil), Backend: be}
+			base, teardown := newTestServer(t, srv)
+			defer teardown()
+			_, body := postJob(t, base, "user-A", tc.body)
+			if tc.reuse {
+				if body["job_id"] != "exp-1" || body["status"] != "ready" || body["url"] == nil || len(be.enqueued) != 0 {
+					t.Fatalf("want the ready export with its link, got %v", body)
+				}
+			} else if body["job_id"] != "exp-2" {
+				t.Fatalf("want a new export, got %v", body)
+			}
+		})
+	}
+}
+
+func TestJobs_WaitingInTheQueueIsNotStopping(t *testing.T) {
+	at := time.Now().UTC().Add(-2 * ExportJobStaleAfter).Format(time.RFC3339Nano)
+	row := &ExportJobRow{Status: "queued", CreatedAt: at, UpdatedAt: at}
+	if row.isStale(time.Now().UTC()) {
+		t.Error("an export behind a long import has not stopped responding")
+	}
+}
+
+func TestDownloadName(t *testing.T) {
+	for format, want := range map[string]string{
+		"backup": "threkir-account-2026-06-01.zip",
+		"gpx":    "threkir-gpx-2026-06-01.zip",
+		"csv":    "threkir-runs-2026-06-01.csv",
+	} {
+		if got := downloadName(format, "2026-06-01T23:59:00+00:00"); got != want {
+			t.Errorf("want %s, got %s", want, got)
+		}
+	}
+	if got := withDownloadName("https://x/y?token=t", "a b.zip"); got != "https://x/y?token=t&download=a+b.zip" {
+		t.Errorf("got %s", got)
+	}
+}
+
 func TestJobs_PostIsRateLimitedAndBadFormatIs400(t *testing.T) {
 	be := &fakeBackend{denied: true, retryAfter: 42}
 	srv := &Server{Verifier: supajwt.New(testJWTSecret, "", nil), Backend: be}

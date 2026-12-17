@@ -49,6 +49,9 @@ type tusServer struct {
 	locationOrigin string
 	// failPatchAt makes the Nth PATCH (1-based) fail with 500.
 	failPatchAt int
+	// failStatus and failBody replace that 500, or a refused create's body.
+	failStatus int
+	failBody   string
 	// offsetLie, when non-zero, is reported as Upload-Offset on every
 	// PATCH acknowledgement regardless of what actually arrived.
 	offsetLie int
@@ -70,7 +73,7 @@ func (s *tusServer) handler() http.HandlerFunc {
 				s.declared, _ = strconv.Atoi(v)
 			}
 			if s.createStatus != 0 && s.createStatus != http.StatusCreated {
-				w.WriteHeader(s.createStatus)
+				http.Error(w, s.failBody, s.createStatus)
 				return
 			}
 			origin := s.locationOrigin
@@ -82,6 +85,10 @@ func (s *tusServer) handler() http.HandlerFunc {
 		case r.Method == http.MethodPatch && strings.HasPrefix(r.URL.Path, "/storage/v1/upload/resumable/"):
 			s.patches = append(s.patches, 0)
 			if s.failPatchAt == len(s.patches) {
+				if s.failStatus != 0 {
+					http.Error(w, s.failBody, s.failStatus)
+					return
+				}
 				http.Error(w, `{"message":"chunk rejected"}`, http.StatusInternalServerError)
 				return
 			}
@@ -434,5 +441,34 @@ func TestResumableUpload_TransportFailureSurfaces(t *testing.T) {
 	var httpErr *HTTPError
 	if errors.As(err, &httpErr) {
 		t.Errorf("err=%v; a transport failure is not an HTTP status", err)
+	}
+}
+
+func TestResumableUpload_ARefusalForSizeIsToldApart(t *testing.T) {
+	const body = `{"statusCode":"413","error":"Payload too large","message":"The object exceeded the maximum allowed size"}`
+	for name, srv := range map[string]*tusServer{
+		"413 on a chunk":            {failPatchAt: 2, failStatus: http.StatusRequestEntityTooLarge},
+		"400 naming the size":       {failPatchAt: 2, failStatus: http.StatusBadRequest, failBody: body},
+		"413 on create":             {createStatus: http.StatusRequestEntityTooLarge},
+		"400 on create naming size": {createStatus: http.StatusBadRequest, failBody: body},
+	} {
+		t.Run(name, func(t *testing.T) {
+			u := newTusUpload(t, srv, 8)
+			_, err := u.Write(bytes.Repeat([]byte("x"), 64))
+			if err == nil {
+				err = u.Finish()
+			}
+			if !errors.Is(err, ErrArtifactTooLarge) {
+				t.Fatalf("want ErrArtifactTooLarge, got %v", err)
+			}
+			if isTransient(err) {
+				t.Error("the same archive is the same size next time; it must not be retried")
+			}
+		})
+	}
+	u := newTusUpload(t, &tusServer{createStatus: http.StatusBadRequest, failBody: `{"message":"bad key"}`}, 8)
+	_, _ = u.Write([]byte("x"))
+	if err := u.Finish(); err == nil || errors.Is(err, ErrArtifactTooLarge) {
+		t.Errorf("another 400 is not a size refusal, got %v", err)
 	}
 }

@@ -13,6 +13,7 @@ const STAGE_KEYS: Record<TransferStage, MessageKey> = {
 	runs: 'settingsAccount.stageRuns',
 	tracks: 'settingsAccount.stageTracks',
 	routes: 'settingsAccount.stageRoutes',
+	logs: 'settingsAccount.stageLogs',
 	writing: 'settingsAccount.stageWriting',
 	done: 'settingsAccount.stageDone',
 };

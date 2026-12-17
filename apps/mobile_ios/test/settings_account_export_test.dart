@@ -11,6 +11,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../lib/backup_server_client.dart';
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_account_screen.dart';
@@ -49,6 +50,7 @@ class _FakeExportService {
 
   final List<String> methods = <String>[];
   final List<Uri> urls = <Uri>[];
+  final List<Map<String, dynamic>?> bodies = <Map<String, dynamic>?>[];
   int downloads = 0;
   int _latestReads = 0;
 
@@ -59,6 +61,7 @@ class _FakeExportService {
         requestFetcher: (url, method, token, body) async {
           methods.add(method);
           urls.add(url);
+          bodies.add(body);
           if (method == 'POST') {
             final err = enqueueError;
             if (err != null) throw err;
@@ -241,7 +244,7 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 50));
 
-    expect(find.textContaining('900 seconds'), findsOneWidget);
+    expect(find.textContaining('15 minutes'), findsOneWidget);
     expect(find.byKey(const Key('account-export-building')), findsNothing);
     expect(find.byKey(const Key('backup-on-device')), findsNothing);
     expect(service.downloads, 0);
@@ -486,20 +489,82 @@ void main() {
         reason: 'a failed job is finished; re-reading it changes nothing');
   });
 
-  testWidgets('a failed job names the reason it failed', (tester) async {
+  testWidgets('a failed job says so in words, and a too-large one says why',
+      (tester) async {
+    final l10n = AppLocalizationsEn();
+    for (final (code, text) in [
+      ('runs_fetch_failed', l10n.settingsAccountExportFailedNotice),
+      ('too_large', l10n.settingsAccountExportTooLargeNotice),
+    ]) {
+      final service = _FakeExportService(latest: [
+        <String, dynamic>{'job_id': code, 'status': 'failed', 'error_code': code},
+      ]);
+      await _pump(tester, service);
+      expect(find.text(text), findsOneWidget);
+      expect(find.textContaining(code), findsNothing);
+      expect(find.byKey(const Key('account-export-download')), findsNothing);
+      await tester.pumpWidget(const SizedBox());
+    }
+  });
+
+  testWidgets('while one is ready, the row hands it over and spends nothing',
+      (tester) async {
+    final ready = <String, dynamic>{
+      'job_id': 'exp-7',
+      'status': 'ready',
+      'format': 'backup',
+      'requested_at': '2026-06-03T12:00:00+00:00',
+      'url': 'https://signed.example/a',
+      'count': 3,
+      'total': 3,
+      'complete': true,
+    };
+    final service = _FakeExportService(latest: [ready]);
+    await _pump(tester, service);
+    expect(find.textContaining('Jun 3, 2026'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('account-export-tile')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(service.downloads, 1);
+    expect(service.methods, isNot(contains('POST')),
+        reason: 'tapping the same row again must not spend an export');
+  });
+
+  testWidgets('asking for another while one is ready says so to the server',
+      (tester) async {
     final service = _FakeExportService(latest: [
       <String, dynamic>{
-        'job_id': 'exp-6',
-        'status': 'failed',
-        'error_code': 'storage_unavailable',
+        'job_id': 'exp-7',
+        'status': 'ready',
+        'format': 'backup',
+        'url': 'https://signed.example/a',
       },
     ]);
     await _pump(tester, service);
+    await tester.tap(find.byKey(const Key('account-export-fresh')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(service.methods, contains('POST'));
+    expect(service.bodies.last, {'format': 'backup', 'fresh': true});
+  });
 
-    expect(find.byKey(const Key('account-export-failed')), findsOneWidget);
-    expect(find.textContaining('storage_unavailable'), findsOneWidget,
-        reason: 'the machine code is what a support conversation starts from');
-    expect(find.byKey(const Key('account-export-download')), findsNothing);
+  testWidgets('an export with every run but a missing file does not count runs',
+      (tester) async {
+    final service = _FakeExportService(latest: [
+      <String, dynamic>{
+        'job_id': 'exp-8',
+        'status': 'ready',
+        'url': 'https://signed.example/a',
+        'count': 8,
+        'total': 8,
+        'complete': false,
+      },
+    ]);
+    await _pump(tester, service);
+    expect(
+        find.text(AppLocalizationsEn().settingsAccountExportMissingFilesNotice),
+        findsOneWidget);
   });
 
   testWidgets('an expired job is not offered as a download', (tester) async {

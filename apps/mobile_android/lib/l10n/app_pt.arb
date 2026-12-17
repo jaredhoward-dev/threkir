@@ -60,6 +60,15 @@
   "importHealthFailed": "Falha na importação de {label}: {error}",
   "importStatusSavingLocally": "A guardar localmente…",
   "importStatusSkippedDuplicates": "{count, plural, one{{count} duplicado ignorado, já importado} other{{count} duplicados ignorados, já importados}} de outra fonte",
+  "importStatusAlreadyHere": "{count, plural, one{{count} corrida já cá estava e foi ignorada.} other{{count} corridas já cá estavam e foram ignoradas.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{done} de {total} guardadas localmente",
   "importStatusSyncingToCloud": "A sincronizar com a nuvem…",
   "importStatusSyncProgress": "{done} de {total} sincronizadas",
@@ -73,6 +82,18 @@
   "importRefusedBackupTooNew": "Esta cópia de segurança foi criada por uma versão mais recente da app. Atualize a app e depois restaure-a.",
   "importStatusRestoringBackup": "A restaurar a cópia de segurança…",
   "importStatusBackupRestored": "Restaurado: {runs, plural, =0{{runs} corridas} one{{runs} corrida} other{{runs} corridas}} · {tracks, plural, =0{{tracks} trajetos} one{{tracks} trajeto} other{{tracks} trajetos}} · {routes, plural, =0{{routes} rotas} one{{routes} rota} other{{routes} rotas}}",
+  "restoreLogsDone": "Restaurado: {gym, plural, one{{gym} treino de ginásio} other{{gym} treinos de ginásio}} e {food, plural, one{{food} registo de alimentação} other{{food} registos de alimentação}}.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "Falha ao restaurar a cópia de segurança: {error}",
   "importStatusReadingExport": "A ler exportação…",
   "importStravaFailed": "Falha na importação: {error}",
@@ -1594,6 +1615,10 @@
   "profileNotifEffortOffBoard": "Um dos seus tempos saiu da classificação. Abra a atividade para ver o motivo.",
   "profileNotifEffortBackOnBoard": "O seu tempo voltou à classificação.",
   "profileNotifDataExportReady": "A sua exportação de dados está pronta para transferir",
+  "profileNotifDataExportFailed": "Não foi possível criar a sua exportação de dados",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "Um reembolso que iniciámos não pôde ser concluído. O dinheiro continua connosco e vamos combinar outra forma de o devolver.",
   "profileNotifGeneric": "{name} interagiu com a sua atividade",
   "socialTabFeed": "Feed",
@@ -2351,8 +2376,35 @@
   "settingsAccountNoRunsToExport": "Nenhuma corrida para exportar.",
   "settingsAccountCsvShareText": "Run app — exportação de corridas",
   "settingsAccountCsvExportFailed": "Falha na exportação CSV: {error}",
+  "settingsAccountCsvReadFailed": "Não foi possível ler todas as corridas da sua conta, por isso não foi criado nenhum ficheiro. Verifique a ligação e tente novamente.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Inicie sessão primeiro para fazer uma cópia de segurança das suas corridas.",
-  "settingsAccountBackupPreparing": "A preparar a cópia de segurança…",
+  "settingsAccountBackupWorking": "A criar a sua cópia de segurança. Pode sair deste ecrã, mas mantenha a aplicação aberta.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "A criar a sua cópia de segurança: {done} de {total} ficheiros GPS. Pode sair deste ecrã, mas mantenha a aplicação aberta.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Guardar ou partilhar a cópia de segurança",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "Falta a esta cópia parte dos seus registos de ginásio ou alimentação. Volte a criá-la com uma ligação mais estável.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
+  },
   "settingsAccountBackupShareText": "Cópia de segurança do Threkir",
   "settingsAccountBackupFailed": "Falha na cópia de segurança: {error}",
   "settingsAccountBackupPartial": "Exportação parcial — {count} de {total, plural, one{{total} corrida} other{{total} corridas}}.",
@@ -2364,6 +2416,10 @@
   "settingsAccountRestoreTitle": "Restaurar de uma cópia de segurança?",
   "settingsAccountRestoreBodyOffline": "Não tem sessão iniciada. As corridas serão restauradas neste dispositivo e sincronizadas com a sua conta na próxima vez que iniciar sessão.",
   "settingsAccountRestoreBodyOnline": "Isto adiciona ou substitui corridas e rotas com IDs correspondentes na cópia de segurança. Não eliminará corridas ou rotas que não estejam na cópia de segurança.",
+  "settingsAccountRestoreBodyCopy": "Esta cópia de segurança é de outra conta: as corridas e rotas são adicionadas aqui como cópias.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "Restaurar",
   "settingsAccountRestoring": "A restaurar…",
   "settingsAccountRestoreDone": "Restaurado: {runs, plural, =0{{runs} corridas} one{{runs} corrida} other{{runs} corridas}} · {tracks, plural, =0{{tracks} trajetos} one{{tracks} trajeto} other{{tracks} trajetos}} · {routes, plural, =0{{routes} rotas} one{{routes} rota} other{{routes} rotas}}{warnings}",
@@ -2405,22 +2461,54 @@
   "settingsAccountExportQueued": "A sua exportação está a ser criada. Pode fechar a app — volte aqui para a transferir.",
   "settingsAccountExportBuildingNotice": "A exportação da sua conta está a ser criada. Pode fechar a app; ela continua sem si.",
   "settingsAccountExportReadyNotice": "A exportação da sua conta está pronta.",
+  "settingsAccountExportReadyDated": "A exportação da sua conta de {date} está pronta.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Transferir e partilhar",
-  "settingsAccountExportFailedNotice": "A sua última exportação da conta falhou ({error}). Nada foi apagado — peça outra.",
+  "settingsAccountExportFresh": "Criar uma nova",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "Não foi possível criar a sua última exportação da conta. Nada foi apagado. Peça outra.",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "A sua última exportação era demasiado grande para ser guardada, por isso não foi criada. A cópia de segurança completa continua a ter cada corrida com o seu trajeto GPS.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "A sua última exportação tem todas as corridas, mas alguns ficheiros não puderam ser lidos. A lista está em manifest.json dentro do zip.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "A sua última exportação da conta deixou de responder. Nada foi apagado — peça outra.",
   "settingsAccountExportExpiredNotice": "A sua última exportação da conta expirou. As exportações são apagadas ao fim de 7 dias — peça outra.",
   "settingsAccountExportStatusUnavailable": "Não é possível contactar o serviço de exportação para verificar o estado. Pode ainda estar a ser criada.",
   "settingsAccountExportUnavailable": "O serviço de exportação da conta não está configurado nesta versão. A cópia de segurança completa abaixo é criada neste dispositivo e não inclui os registos da sua conta.",
   "settingsAccountExportUnsyncedWarning": "{count, plural, one{{count} corrida ainda não foi sincronizada. A exportação da conta é criada no servidor, por isso não a inclui — use a cópia de segurança completa para a guardar.} other{{count} corridas ainda não foram sincronizadas. A exportação da conta é criada no servidor, por isso não as inclui — use a cópia de segurança completa para as guardar.}}",
+  "settingsAccountExportRateLimited": "Já usou as exportações desta hora. Tente novamente dentro de {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAccountBackupOnDeviceNotice": "A sua última cópia de segurança completa foi criada neste dispositivo. Contém as suas corridas, rotas, perfil, preferências e registos de ginásio e alimentação — mas não os registos da sua conta. Use a exportação da conta para a cópia completa.",
-  "settingsAccountExportRateLimited": "Limite de exportações atingido — tente novamente dentro de {seconds, plural, one{{seconds} segundo} other{{seconds} segundos}}.",
   "settingsAccountExportRequestFailed": "Não foi possível pedir a sua exportação: {error}",
   "settingsAccountExportDownloadFailed": "Não foi possível transferir a sua exportação: {error}",
   "settingsAccountExportReadyBanner": "A exportação da sua conta está pronta — {count, plural, =0{{count} corridas} one{{count} corrida} other{{count} corridas}}.",
   "settingsAccountFullBackup": "Cópia de segurança completa",
-  "settingsAccountFullBackupSubtitle": "Cada corrida com o seu trajeto GPS, além de rotas, perfil e preferências. Restaura na web ou no Android.",
+  "settingsAccountFullBackupSubtitle": "Cada corrida com o seu trajeto GPS, além de rotas, registos de ginásio e alimentação, perfil e preferências. Restaura na web, no Android ou no iPhone.",
   "settingsAccountExportCsv": "Exportar corridas como CSV",
-  "settingsAccountExportCsvSubtitle": "Data, distância, duração, ritmo, origem — uma linha por corrida. Mesmo formato da exportação RGPD da web.",
+  "settingsAccountExportCsvSubtitle": "Cada corrida numa linha, para uma folha de cálculo: data, distância, tempo, título, tipo, subida. Sem trajetos GPS.",
   "settingsAccountRestoreTile": "Restaurar de uma cópia de segurança",
   "settingsAccountRestoreTileSubtitle": "Escolha uma cópia de segurança .zip guardada anteriormente.",
   "settingsAccountDeleteAccount": "Eliminar conta",

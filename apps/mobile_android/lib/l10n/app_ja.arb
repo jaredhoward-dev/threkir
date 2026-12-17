@@ -60,6 +60,15 @@
   "importHealthFailed": "{label}のインポートに失敗しました：{error}",
   "importStatusSavingLocally": "ローカルに保存中…",
   "importStatusSkippedDuplicates": "他のソースからすでにインポート済みの重複{count, plural, other{{count}件}}をスキップしました",
+  "importStatusAlreadyHere": "{count}件のランはすでにあるためスキップしました。",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{total}件中{done}件をローカルに保存しました",
   "importStatusSyncingToCloud": "クラウドに同期中…",
   "importStatusSyncProgress": "{total}件中{done}件を同期しました",
@@ -73,6 +82,18 @@
   "importRefusedBackupTooNew": "このバックアップは新しいバージョンのアプリで作成されています。アプリを更新してから復元してください。",
   "importStatusRestoringBackup": "バックアップを復元中…",
   "importStatusBackupRestored": "{runs, plural, other{ラン{runs}件}} · {tracks, plural, other{トラック{tracks}件}} · {routes, plural, other{ルート{routes}件}}を復元しました",
+  "restoreLogsDone": "{gym}件のジムワークアウトと{food}件の食事記録を復元しました。",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "バックアップの復元に失敗しました：{error}",
   "importStatusReadingExport": "エクスポートを読み込み中…",
   "importStravaFailed": "インポートに失敗しました：{error}",
@@ -1594,6 +1615,10 @@
   "profileNotifEffortOffBoard": "あなたのタイムの1つがランキングから外れました。理由はアクティビティで確認できます。",
   "profileNotifEffortBackOnBoard": "あなたのタイムがランキングに戻りました。",
   "profileNotifDataExportReady": "データのエクスポートをダウンロードできます",
+  "profileNotifDataExportFailed": "データのエクスポートを作成できませんでした",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。",
   "profileNotifGeneric": "{name}があなたのアクティビティに反応しました",
   "socialTabFeed": "フィード",
@@ -2351,8 +2376,35 @@
   "settingsAccountNoRunsToExport": "エクスポートするランがありません。",
   "settingsAccountCsvShareText": "Run app — ランのエクスポート",
   "settingsAccountCsvExportFailed": "CSVエクスポートに失敗しました：{error}",
+  "settingsAccountCsvReadFailed": "アカウントのすべてのランを読み込めなかったため、ファイルは作成されませんでした。接続を確認してもう一度お試しください。",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "ランをバックアップするには、まずサインインしてください。",
-  "settingsAccountBackupPreparing": "バックアップを準備しています…",
+  "settingsAccountBackupWorking": "バックアップを作成しています。この画面を離れてもかまいませんが、アプリは開いたままにしてください。",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "バックアップを作成しています：GPSファイル {done}/{total}。この画面を離れてもかまいませんが、アプリは開いたままにしてください。",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "バックアップを保存または共有",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "このバックアップにはジムまたは食事の記録の一部が含まれていません。安定した接続でもう一度作成してください。",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
+  },
   "settingsAccountBackupShareText": "Threkir バックアップ",
   "settingsAccountBackupFailed": "バックアップに失敗しました：{error}",
   "settingsAccountBackupPartial": "エクスポートは一部のみです — {total}件中{count}件のラン。",
@@ -2364,6 +2416,10 @@
   "settingsAccountRestoreTitle": "バックアップから復元しますか？",
   "settingsAccountRestoreBodyOffline": "サインインしていません。ランはこのデバイスに復元され、次回サインインしたときにアカウントと同期されます。",
   "settingsAccountRestoreBodyOnline": "バックアップ内のIDが一致するランとルートを追加または上書きします。バックアップに含まれていないランやルートは削除されません。",
+  "settingsAccountRestoreBodyCopy": "このバックアップは別のアカウントのものです。ランとルートはここにコピーとして追加されます。",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "復元",
   "settingsAccountRestoring": "復元しています…",
   "settingsAccountRestoreDone": "{runs, plural, other{{runs}件のラン}}・{tracks, plural, other{{tracks}件のトラック}}・{routes, plural, other{{routes}件のルート}}を復元しました{warnings}",
@@ -2405,22 +2461,54 @@
   "settingsAccountExportQueued": "エクスポートを作成しています。アプリを閉じても大丈夫です — ダウンロードはこの画面に戻ってください。",
   "settingsAccountExportBuildingNotice": "アカウントのエクスポートを作成中です。アプリを閉じても、作成は続きます。",
   "settingsAccountExportReadyNotice": "アカウントのエクスポートの準備ができました。",
+  "settingsAccountExportReadyDated": "{date}のアカウントエクスポートの準備ができました。",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "ダウンロードして共有",
-  "settingsAccountExportFailedNotice": "前回のアカウントエクスポートは失敗しました ({error})。データは削除されていません — もう一度リクエストしてください。",
+  "settingsAccountExportFresh": "新しく作成",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "前回のアカウントエクスポートを作成できませんでした。データは削除されていません。もう一度リクエストしてください。",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "前回のエクスポートは大きすぎて保存できなかったため、作成されませんでした。完全バックアップにはGPSトラック付きのすべてのランが含まれます。",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "前回のエクスポートにはすべてのランが含まれていますが、一部のファイルを読み込めませんでした。一覧はZIP内の manifest.json にあります。",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "前回のアカウントエクスポートが応答しなくなりました。データは削除されていません — もう一度リクエストしてください。",
   "settingsAccountExportExpiredNotice": "前回のアカウントエクスポートは期限切れです。エクスポートは7日後に削除されます — もう一度リクエストしてください。",
   "settingsAccountExportStatusUnavailable": "エクスポートサービスに接続できず、状態を確認できません。まだ作成中の可能性があります。",
   "settingsAccountExportUnavailable": "このビルドではアカウントエクスポートのサービスが設定されていません。下の完全バックアップはこのデバイスで作成され、アカウント記録は含まれません。",
   "settingsAccountExportUnsyncedWarning": "{count, plural, other{{count}件のランがまだ同期されていません。アカウントのエクスポートはサーバーで作成されるため、未同期のランは含まれません — 残すには完全バックアップを使ってください。}}",
+  "settingsAccountExportRateLimited": "この1時間のエクスポート回数を使い切りました。{minutes}分後にもう一度お試しください。",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAccountBackupOnDeviceNotice": "前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーはアカウントのエクスポートを使ってください。",
-  "settingsAccountExportRateLimited": "エクスポートの上限に達しました — {seconds}秒後にもう一度お試しください。",
   "settingsAccountExportRequestFailed": "エクスポートをリクエストできませんでした：{error}",
   "settingsAccountExportDownloadFailed": "エクスポートをダウンロードできませんでした：{error}",
   "settingsAccountExportReadyBanner": "アカウントのエクスポートの準備ができました — {count}件のラン。",
   "settingsAccountFullBackup": "完全バックアップ",
-  "settingsAccountFullBackupSubtitle": "GPSトラック付きの全ラン、ルート、プロフィール、設定。WebまたはAndroidで復元できます。",
+  "settingsAccountFullBackupSubtitle": "GPSトラック付きの全ラン、ルート、ジムと食事の記録、プロフィール、設定。Web、Android、iPhoneで復元できます。",
   "settingsAccountExportCsv": "ランをCSVでエクスポート",
-  "settingsAccountExportCsvSubtitle": "日付、距離、時間、ペース、ソース — 1ランにつき1行。WebのGDPRエクスポートと同じ形式です。",
+  "settingsAccountExportCsvSubtitle": "表計算用に1ラン1行：日付、距離、時間、タイトル、種類、獲得標高。GPSトラックは含まれません。",
   "settingsAccountRestoreTile": "バックアップから復元",
   "settingsAccountRestoreTileSubtitle": "以前に保存した.zipバックアップを選択してください。",
   "settingsAccountDeleteAccount": "アカウントを削除",

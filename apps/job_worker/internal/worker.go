@@ -198,6 +198,9 @@ type Backend interface {
 	// at-least-once redelivery; reports whether it was the caller that
 	// announced.
 	NotifyDataExportReady(ctx context.Context, exportJobID string) (bool, error)
+	// NotifyDataExportFailed is the same for an export that could not be
+	// made (migration 20280220100000, decisions § 3017).
+	NotifyDataExportFailed(ctx context.Context, exportJobID string) (bool, error)
 	// Distance-recompute path — kind='distance_recompute', enqueued by the
 	// owner-only request_distance_recompute RPC. Replays the stored track
 	// through the spec-v1.2 smoother (internal/gpsdistance) and rewrites
@@ -449,6 +452,31 @@ func (w *Worker) drain(ctx context.Context, workerID, filter string, onTick func
 			continue
 		}
 
+		w.handle(ctx, job)
+	}
+}
+
+// RunExports drains only `data_export` jobs, beside Run.
+//
+// The queue is first come, first served, and one Strava import puts a job per
+// run in front of whatever is asked for next. Somebody waiting on their own
+// archive then watched it sit for as long as the import took, and past
+// ExportJobStaleAfter was told it had stopped responding. Run still claims
+// exports too; SKIP LOCKED keeps the two from taking the same one.
+func (w *Worker) RunExports(ctx context.Context) {
+	poll := w.Config.PollInterval
+	if poll <= 0 {
+		poll = 2 * time.Second
+	}
+	for ctx.Err() == nil {
+		job, err := w.Backend.ClaimNextJob(ctx, w.Config.WorkerID, "data_export")
+		if err != nil && ctx.Err() == nil {
+			w.Log.Error("claim_next_job failed", "err", err, "kind", "data_export")
+		}
+		if err != nil || job == nil {
+			sleep(ctx, poll)
+			continue
+		}
 		w.handle(ctx, job)
 	}
 }

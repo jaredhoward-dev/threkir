@@ -210,6 +210,14 @@ jobs:
           PUBLIC_APP_RELEASE=${PUBLIC_APP_RELEASE}
           EOF
 
+      # The data export runs on the job worker, at the live hub's origin. The
+      # site's policy has to allow it first, and that is an operator's
+      # terraform apply, so the script asks the live site before it decides.
+      - name: Point the data export at the job worker
+        env:
+          PUBLIC_LIVE_HUB_URL: ${{ secrets.PUBLIC_LIVE_HUB_URL }}
+        run: node scripts/export_hub_env.mjs apps/web/.env https://threkir.com
+
       # Production config as code (issue #1350, decisions § 2430): a PUBLIC_*
       # flag declared in apps/backend/ops/prod_config.json's web_env replaces
       # its repo secret in apps/web/.env, so a reviewed PR flips it and no

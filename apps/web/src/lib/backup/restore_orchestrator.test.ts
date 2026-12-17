@@ -80,6 +80,27 @@ function makeFakeBackend(): FakeBackend {
 			const selective = fake.upsertRunSelectiveFailure?.(row);
 			if (selective) throw selective;
 		},
+		async uploadHeartRate(path, bytes) {
+			calls.push({ method: 'uploadHeartRate', arg: { path, byteLength: bytes.length } });
+		},
+		async fetchOwned() {
+			return {
+				runIds: new Set<string>(),
+				runIdByExternalId: new Map<string, string>(),
+				routeIds: new Set<string>(),
+				gymWorkoutIds: new Set<string>(),
+				foodIds: new Set<string>()
+			};
+		},
+		async upsertGymWorkout(row) {
+			calls.push({ method: 'upsertGymWorkout', arg: row });
+		},
+		async upsertGymSets(rows) {
+			calls.push({ method: 'upsertGymSets', arg: rows });
+		},
+		async upsertFood(rows) {
+			calls.push({ method: 'upsertFood', arg: rows });
+		},
 		async upsertRoute(row) {
 			calls.push({ method: 'upsertRoute', arg: row });
 			if (failures.upsertRoute) throw failures.upsertRoute;
@@ -116,8 +137,13 @@ function makeParsedBackup(opts: ParsedBackupOpts = {}): ParsedBackup {
 		routes: opts.routes ?? [],
 		profile: opts.profile ?? null,
 		settingsPrefs: opts.settingsPrefs ?? {},
+		gymWorkouts: [],
+		foodLog: [],
 		async getTrackBytes(runId: string) {
 			return tracks[runId] ?? null;
+		},
+		async getHrBytes() {
+			return null;
 		}
 	};
 }
@@ -442,6 +468,10 @@ function emptyResult(): RestoreResult {
 		runsImported: 0,
 		routesImported: 0,
 		tracksUploaded: 0,
+		gymWorkoutsImported: 0,
+		foodLogImported: 0,
+		runsAlreadyHere: 0,
+		copied: false,
 		profileRestored: false,
 		warnings: [],
 		archiveIncomplete: false,
@@ -557,43 +587,6 @@ test('upsertRun failure becomes a warning, other rows continue', async () => {
 		result.warnings.filter((w) => w.kind === 'run' && w.itemId === 'r-bad').length,
 		1
 	);
-});
-
-test('generateNewIds replaces every run id with a new uuid', async () => {
-	const backend = makeFakeBackend();
-	let nextId = 0;
-	const uuids = ['new-uuid-1', 'new-uuid-2', 'new-uuid-3'];
-	await restoreOrchestrate(
-		makeParsedBackup({
-			runs: [{ id: 'orig-1' }, { id: 'orig-2' }, { id: 'orig-3' }]
-		}),
-		'uid',
-		backend,
-		{ generateNewIds: true, randomUUID: () => uuids[nextId++] }
-	);
-	const upsertedIds = backend.calls
-		.filter((c) => c.method === 'upsertRun')
-		.map((c) => (c.arg as Record<string, unknown>).id);
-	assert.deepEqual(upsertedIds, ['new-uuid-1', 'new-uuid-2', 'new-uuid-3']);
-});
-
-test('generateNewIds: track path uses the NEW id, not the original', async () => {
-	const backend = makeFakeBackend();
-	let counter = 100;
-	await restoreOrchestrate(
-		makeParsedBackup({
-			runs: [{ id: 'orig-1' }],
-			tracks: { 'orig-1': new Uint8Array([42]) }
-		}),
-		'uid',
-		backend,
-		{ generateNewIds: true, randomUUID: () => `gen-${counter++}` }
-	);
-	// Track was looked up by ORIGINAL id (it's keyed in the archive)
-	// but uploaded under the NEW id (matches the upserted run row).
-	const upload = backend.calls.find((c) => c.method === 'uploadTrack')!;
-	const arg = upload.arg as { path: string };
-	assert.equal(arg.path, 'uid/gen-100.json.gz');
 });
 
 test('event_id resolution: unknown ids nulled, known ids preserved', async () => {
@@ -743,21 +736,6 @@ test('a restored route stores only the line\'s points', async () => {
 		{ lat: 1.1, lng: 2.1 }
 	]);
 	assert.equal(rows[1].waypoints, null, 'a line that is not a list is left for the server to refuse');
-});
-
-test('generateNewIds replaces route ids too', async () => {
-	const backend = makeFakeBackend();
-	await restoreOrchestrate(
-		makeParsedBackup({
-			routes: [{ id: 'orig', name: 'X', waypoints: [] }]
-		}),
-		'uid',
-		backend,
-		{ generateNewIds: true, randomUUID: () => 'gen-route' }
-	);
-	const row = backend.calls.find((c) => c.method === 'upsertRoute')!
-		.arg as Record<string, unknown>;
-	assert.equal(row.id, 'gen-route');
 });
 
 test('upsertRoute failure becomes a warning, other routes continue', async () => {
@@ -937,8 +915,8 @@ test('the dropped names are ONE warning per section, not one per row', async () 
 	assert.equal(result.runsImported, 50);
 	assert.deepEqual(result.warnings, [
 		{ kind: 'columnsDropped', section: 'profile', columns: ['favourite_colour'] },
-		{ kind: 'columnsDropped', section: 'runs', columns: ['kind', 'pace_s_per_km'] },
-		{ kind: 'columnsDropped', section: 'routes', columns: ['legacy_polyline'] }
+		{ kind: 'columnsDropped', section: 'routes', columns: ['legacy_polyline'] },
+		{ kind: 'columnsDropped', section: 'runs', columns: ['kind', 'pace_s_per_km'] }
 	]);
 });
 

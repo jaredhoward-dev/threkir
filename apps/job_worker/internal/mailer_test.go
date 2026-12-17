@@ -37,7 +37,7 @@ func pushPrefs(mode string) map[string]interface{} {
 }
 
 func TestShouldEmail_Matrix(t *testing.T) {
-	important := []string{"event_reminder", "event_cancel", "plan_update", "message", "data_export_ready", "refund_failed", "event_waitlist_slot", "mention", "follow_request", "club_join_request", "club_join_approved", "event_updated", "course_alert"}
+	important := []string{"event_reminder", "event_cancel", "plan_update", "message", "data_export_ready", "data_export_failed", "refund_failed", "event_waitlist_slot", "mention", "follow_request", "club_join_request", "club_join_approved", "event_updated", "course_alert"}
 	social := []string{"kudos", "comment", "comment_reply", "follow", "club_post", "run_completed", "event_rsvp", "reaction", "comment_like", "workout_reminder"}
 
 	for _, k := range important {
@@ -262,6 +262,7 @@ func TestRenderNotificationEmail_AllKinds(t *testing.T) {
 		// and the page mints the signed download URL when the subject
 		// arrives (decisions.md § 729).
 		{"data_export_ready", NotificationRow{Kind: "data_export_ready", UserID: "usr-1"}, base + "/settings/account"},
+		{"data_export_failed", NotificationRow{Kind: "data_export_failed", UserID: "usr-1"}, base + "/settings/account"},
 		// Both shapes: an event order carries the FK and lands on the event page,
 		// a donation carries none and lands on the inbox rather than on
 		// eventPath's own /clubs fallback (decisions § 825).

@@ -19,9 +19,15 @@ import {
 	stripServerManagedProfileFields,
 	type ParsedBackup
 } from './backup_reader';
+import { backupOwner } from './backup_reader';
+import { restoredCopyId } from './copy_id';
 import {
+	FOOD_LOG_RESTORE_COLUMNS,
+	GYM_SET_RESTORE_COLUMNS,
+	GYM_WORKOUT_RESTORE_COLUMNS,
 	keepKnownColumns,
 	PROFILE_RESTORE_COLUMNS,
+	ROUTE_COPY_LEFT_BEHIND,
 	ROUTE_RESTORE_COLUMNS,
 	RUN_RESTORE_COLUMNS
 } from './restore_columns';
@@ -32,7 +38,7 @@ import { withoutHealthConsentPrefs } from '../settings/settings_write';
 import { routeLinePoints } from '../routes/route_line_points';
 
 export interface RestoreProgress {
-	stage: 'reading' | 'profile' | 'tracks' | 'runs' | 'routes' | 'done';
+	stage: 'reading' | 'profile' | 'tracks' | 'runs' | 'routes' | 'logs' | 'done';
 	current: number;
 	total: number;
 }
@@ -52,9 +58,14 @@ export type RestoreWarningKind =
 	| 'runUnreadable'
 	| 'routeUnreadable'
 	| 'track'
+	| 'heartRate'
 	| 'run'
 	| 'route'
+	| 'gym'
+	| 'food'
 	| 'columnsDropped';
+
+export type RestoreSection = 'profile' | 'runs' | 'routes' | 'gym' | 'food';
 
 export interface RestoreWarning {
 	kind: RestoreWarningKind;
@@ -63,7 +74,7 @@ export interface RestoreWarning {
 	/** The row's zero-based position in its section of the archive. */
 	index?: number;
 	/** The section a `columnsDropped` warning is about, and the names it dropped. */
-	section?: 'profile' | 'runs' | 'routes';
+	section?: RestoreSection;
 	columns?: string[];
 	/** The caught failure. For the log only, never rendered as text. */
 	error?: unknown;
@@ -73,6 +84,12 @@ export interface RestoreResult {
 	runsImported: number;
 	routesImported: number;
 	tracksUploaded: number;
+	gymWorkoutsImported: number;
+	foodLogImported: number;
+	/** Runs the account already has under another id, left as they are. */
+	runsAlreadyHere: number;
+	/** The archive came from another account, so its rows got new ids. */
+	copied: boolean;
 	profileRestored: boolean;
 	warnings: RestoreWarning[];
 	/** The archive's own `complete: false` verdict, carried to the UI. */
@@ -110,6 +127,41 @@ export function noteIncompleteArchive(
 		: [];
 }
 
+/** The rows an account already has, which decide the id a restored row gets. */
+export interface OwnedRows {
+	runIds: ReadonlySet<string>;
+	/** `external_id` → run id, for the per-account unique index on it. */
+	runIdByExternalId: ReadonlyMap<string, string>;
+	routeIds: ReadonlySet<string>;
+	gymWorkoutIds: ReadonlySet<string>;
+	foodIds: ReadonlySet<string>;
+}
+
+/**
+ * The link column of `runs` a foreign-key refusal names, or null. The row or
+ * the list it pointed at is gone, and that is no reason to lose the run.
+ */
+export function deadRunLink(error: unknown): 'route_id' | 'race_listing_id' | 'event_id' | null {
+	const e = error as { code?: unknown; message?: unknown } | null;
+	if (e?.code !== '23503' || typeof e.message !== 'string') return null;
+	const m = /runs_(route_id|race_listing_id|event_id)_fkey/.exec(e.message);
+	return m ? (m[1] as 'route_id' | 'race_listing_id' | 'event_id') : null;
+}
+
+async function upsertRunWithoutDeadLinks(backend: RestoreBackend, row: JsonObject): Promise<void> {
+	let next = row;
+	for (;;) {
+		try {
+			return await backend.upsertRun(next);
+		} catch (e) {
+			const link = deadRunLink(e);
+			if (link === null || !(link in next)) throw e;
+			next = { ...next };
+			delete next[link];
+		}
+	}
+}
+
 /**
  * Minimal interface the orchestrator needs to talk to Supabase.
  * Production wires a real supabase-js adapter; tests substitute a
@@ -126,6 +178,13 @@ export interface RestoreBackend {
 	/** Whether the destination account has health-data consent on record. */
 	healthDataConsented(): Promise<boolean>;
 	uploadTrack(path: string, bytes: Uint8Array): Promise<void>;
+	/** Called only for an account with health-data consent. */
+	uploadHeartRate(path: string, bytes: Uint8Array): Promise<void>;
+	/** What the destination account holds now, read whole or rejected. */
+	fetchOwned(): Promise<OwnedRows>;
+	upsertGymWorkout(row: JsonObject): Promise<void>;
+	upsertGymSets(rows: JsonObject[]): Promise<void>;
+	upsertFood(rows: JsonObject[]): Promise<void>;
 	upsertRun(row: JsonObject): Promise<void>;
 	upsertRoute(row: JsonObject): Promise<void>;
 	/**
@@ -147,7 +206,7 @@ export interface RestoreBackend {
  * row of a section by construction.
  */
 function noteDroppedColumns(
-	section: 'profile' | 'runs' | 'routes',
+	section: RestoreSection,
 	dropped: readonly string[],
 	result: RestoreResult
 ): void {
@@ -189,10 +248,19 @@ function isRowObject(r: unknown): r is JsonObject {
 }
 
 export interface RestoreOrchestrateOptions {
-	generateNewIds?: boolean;
 	onProgress?: (p: RestoreProgress) => void;
-	/** Test seam: override `crypto.randomUUID()` for deterministic ids. */
-	randomUUID?: () => string;
+}
+
+const NOTHING_OWNED: OwnedRows = {
+	runIds: new Set(),
+	runIdByExternalId: new Map(),
+	routeIds: new Set(),
+	gymWorkoutIds: new Set(),
+	foodIds: new Set()
+};
+
+function hasRows(parsed: ParsedBackup): boolean {
+	return [parsed.runs, parsed.routes, parsed.gymWorkouts, parsed.foodLog].some((l) => l.length > 0);
 }
 
 export async function restoreOrchestrate(
@@ -202,11 +270,14 @@ export async function restoreOrchestrate(
 	opts: RestoreOrchestrateOptions = {}
 ): Promise<RestoreResult> {
 	const onProgress = opts.onProgress;
-	const newUUID = opts.randomUUID ?? (() => crypto.randomUUID());
 	const result: RestoreResult = {
 		runsImported: 0,
 		routesImported: 0,
 		tracksUploaded: 0,
+		gymWorkoutsImported: 0,
+		foodLogImported: 0,
+		runsAlreadyHere: 0,
+		copied: false,
 		profileRestored: false,
 		warnings: [],
 		archiveIncomplete: false,
@@ -217,11 +288,18 @@ export async function restoreOrchestrate(
 	// The consent-gated values are restored only into an account that has
 	// consent (decisions § 2542); consent itself never comes from the archive.
 	// An unreadable consent state is treated as none.
-	const hasProfileOrPrefs =
-		parsed.profile != null || Object.keys(parsed.settingsPrefs).length > 0;
-	const consented = hasProfileOrPrefs
-		? await backend.healthDataConsented().catch(() => false)
-		: false;
+	const consented = await backend.healthDataConsented().catch(() => false);
+
+	// An id in the archive belongs to the account it was taken from. Into that
+	// account it is the same row; into any other the database refuses it, so
+	// the row goes in as a copy under its own new id, and every link between
+	// rows follows. An id this account already holds stays as it is.
+	const owner = backupOwner(parsed.manifest);
+	const foreign = owner !== null && owner !== userId;
+	result.copied = foreign;
+	const owned = hasRows(parsed) ? await backend.fetchOwned() : NOTHING_OWNED;
+	const idFor = async (original: string, held: ReadonlySet<string>): Promise<string> =>
+		foreign && !held.has(original) ? restoredCopyId(userId, original) : original;
 
 	// Profile + settings first — later rows may reference preferences.
 	if (parsed.profile) {
@@ -255,6 +333,44 @@ export async function restoreOrchestrate(
 		}
 	}
 
+	// Routes before runs: a run names the route it followed, and the database
+	// refuses a run whose route is not there yet.
+	const routeIds = new Map<string, string>();
+	if (parsed.routes.length > 0) {
+		const routes = parsed.routes;
+		let i = 0;
+		const droppedRouteColumns = new Set<string>();
+		for (const r of routes) {
+			onProgress?.({ stage: 'routes', current: i, total: routes.length });
+			if (!isRowObject(r)) {
+				warn(result, { kind: 'routeUnreadable', index: i });
+				i++;
+				continue;
+			}
+			const origId = r.id as string;
+			const newId = await idFor(origId, owned.routeIds);
+			const row: JsonObject = { ...r, id: newId, user_id: userId };
+			if (newId !== origId) for (const key of ROUTE_COPY_LEFT_BEHIND) delete row[key];
+			const known = keepKnownColumns(row, ROUTE_RESTORE_COLUMNS);
+			for (const name of known.dropped) droppedRouteColumns.add(name);
+			if (Array.isArray(known.row.waypoints)) known.row.waypoints = routeLinePoints(known.row.waypoints);
+			try {
+				await backend.upsertRoute(known.row);
+				result.routesImported++;
+				routeIds.set(origId, newId);
+			} catch (e) {
+				warn(result, {
+					kind: 'route',
+					itemId: typeof r.id === 'string' ? r.id : undefined,
+					index: i,
+					error: e
+				});
+			}
+			i++;
+		}
+		noteDroppedColumns('routes', [...droppedRouteColumns], result);
+	}
+
 	// Runs + tracks.
 	if (parsed.runs.length > 0) {
 		const runs = parsed.runs;
@@ -274,7 +390,14 @@ export async function restoreOrchestrate(
 				continue;
 			}
 			const origId = r.id as string;
-			const newId = opts.generateNewIds ? newUUID() : origId;
+			const newId = await idFor(origId, owned.runIds);
+			const holder =
+				typeof r.external_id === 'string' ? owned.runIdByExternalId.get(r.external_id) : undefined;
+			if (holder !== undefined && holder !== newId) {
+				result.runsAlreadyHere++;
+				i++;
+				continue;
+			}
 
 			let trackUrl: string | undefined;
 			const trackBytes = await parsed.getTrackBytes(origId);
@@ -286,6 +409,18 @@ export async function restoreOrchestrate(
 					result.tracksUploaded++;
 				} catch (e) {
 					warn(result, { kind: 'track', itemId: origId, error: e });
+				}
+			}
+
+			let hrSeriesUrl: string | undefined;
+			const hrBytes = consented ? await parsed.getHrBytes(origId) : null;
+			if (hrBytes) {
+				const path = `${userId}/${newId}.hr.json.gz`;
+				try {
+					await backend.uploadHeartRate(path, hrBytes);
+					hrSeriesUrl = path;
+				} catch (e) {
+					warn(result, { kind: 'heartRate', itemId: origId, error: e });
 				}
 			}
 
@@ -312,18 +447,20 @@ export async function restoreOrchestrate(
 			// names the previous owner and run id. PostgREST leaves a column
 			// absent from the payload untouched on the update leg, so an
 			// existing row keeps its own path and a fresh insert still lands
-			// null. `hr_series_url` is always in that case: no web archive
-			// carries hr blobs, so its archived value can only be a foreign
-			// path (and would fail `runs_hr_series_url_path_shape`, § 116).
+			// null. The heart-rate file of an indoor run follows the same rule
+			// (`runs_hr_series_url_path_shape`, § 116).
 			if (trackUrl !== undefined) row.track_url = trackUrl;
 			else delete row.track_url;
-			delete row.hr_series_url;
+			if (hrSeriesUrl !== undefined) row.hr_series_url = hrSeriesUrl;
+			else delete row.hr_series_url;
+			const route = typeof r.route_id === 'string' ? routeIds.get(r.route_id) : undefined;
+			if (route !== undefined) row.route_id = route;
 
 			const known = keepKnownColumns(row, RUN_RESTORE_COLUMNS);
 			for (const name of known.dropped) droppedRunColumns.add(name);
 
 			try {
-				await backend.upsertRun(known.row);
+				await upsertRunWithoutDeadLinks(backend, known.row);
 				result.runsImported++;
 			} catch (e) {
 				warn(result, { kind: 'run', itemId: origId, error: e });
@@ -333,38 +470,99 @@ export async function restoreOrchestrate(
 		noteDroppedColumns('runs', [...droppedRunColumns], result);
 	}
 
-	// Routes.
-	if (parsed.routes.length > 0) {
-		const routes = parsed.routes;
-		let i = 0;
-		const droppedRouteColumns = new Set<string>();
-		for (const r of routes) {
-			onProgress?.({ stage: 'routes', current: i, total: routes.length });
-			if (!isRowObject(r)) {
-				warn(result, { kind: 'routeUnreadable', index: i });
-				i++;
-				continue;
-			}
-			const newId = opts.generateNewIds ? newUUID() : (r.id as string);
-			const known = keepKnownColumns({ ...r, id: newId, user_id: userId }, ROUTE_RESTORE_COLUMNS);
-			for (const name of known.dropped) droppedRouteColumns.add(name);
-			if (Array.isArray(known.row.waypoints)) known.row.waypoints = routeLinePoints(known.row.waypoints);
-			try {
-				await backend.upsertRoute(known.row);
-				result.routesImported++;
-			} catch (e) {
-				warn(result, {
-					kind: 'route',
-					itemId: typeof r.id === 'string' ? r.id : undefined,
-					index: i,
-					error: e
-				});
-			}
-			i++;
-		}
-		noteDroppedColumns('routes', [...droppedRouteColumns], result);
-	}
+	await restoreLogs(parsed, userId, backend, { consented, owned, idFor, result, onProgress });
 
 	onProgress?.({ stage: 'done', current: 1, total: 1 });
 	return result;
 }
+
+/**
+ * Gym workouts and the food log. Only what the account does not hold: a
+ * workout edited since the backup stays as it is now. The food log is health
+ * data and is left out without consent, as the database would refuse it.
+ */
+async function restoreLogs(
+	parsed: ParsedBackup,
+	userId: string,
+	backend: RestoreBackend,
+	ctx: {
+		consented: boolean;
+		owned: OwnedRows;
+		idFor: (original: string, held: ReadonlySet<string>) => Promise<string>;
+		result: RestoreResult;
+		onProgress?: (p: RestoreProgress) => void;
+	}
+): Promise<void> {
+	const { consented, owned, idFor, result } = ctx;
+	const dropped = { gym: new Set<string>(), food: new Set<string>() };
+	const known = (row: JsonObject, columns: Readonly<Record<string, true>>, section: 'gym' | 'food') => {
+		const out = keepKnownColumns(row, columns);
+		for (const name of out.dropped) {
+			if (!SERVER_DERIVED_LOG_COLUMNS.has(name)) dropped[section].add(name);
+		}
+		return out.row;
+	};
+
+	const food = consented ? parsed.foodLog : [];
+	const total = parsed.gymWorkouts.length + food.length;
+	if (total > 0) ctx.onProgress?.({ stage: 'logs', current: 0, total });
+	for (const { row, sets } of parsed.gymWorkouts) {
+		const origId = row.id;
+		if (typeof origId !== 'string' || origId === '') {
+			warn(result, { kind: 'gym' });
+			continue;
+		}
+		const id = await idFor(origId, owned.gymWorkoutIds);
+		if (owned.gymWorkoutIds.has(id)) continue;
+		try {
+			await backend.upsertGymWorkout(
+				known({ ...row, id, user_id: userId }, GYM_WORKOUT_RESTORE_COLUMNS, 'gym')
+			);
+			const rows: JsonObject[] = [];
+			for (const [index, set] of sets.entries()) {
+				const setId =
+					typeof set.id === 'string' && set.id !== '' && id === origId
+						? set.id
+						: await restoredCopyId(userId, `${id}/${index}`);
+				rows.push(
+					known({ set_index: index, ...set, id: setId, workout_id: id }, GYM_SET_RESTORE_COLUMNS, 'gym')
+				);
+			}
+			if (rows.length > 0) await backend.upsertGymSets(rows);
+			result.gymWorkoutsImported++;
+		} catch (e) {
+			warn(result, { kind: 'gym', itemId: origId, error: e });
+		}
+	}
+	const foodRows: JsonObject[] = [];
+	for (const row of food) {
+		if (typeof row.id !== 'string' || row.id === '') {
+			warn(result, { kind: 'food' });
+			continue;
+		}
+		const id = await idFor(row.id, owned.foodIds);
+		if (owned.foodIds.has(id)) continue;
+		foodRows.push(known({ ...row, id, user_id: userId }, FOOD_LOG_RESTORE_COLUMNS, 'food'));
+	}
+	for (let i = 0; i < foodRows.length; i += LOG_CHUNK) {
+		const chunk = foodRows.slice(i, i + LOG_CHUNK);
+		try {
+			await backend.upsertFood(chunk);
+			result.foodLogImported += chunk.length;
+		} catch (e) {
+			warn(result, { kind: 'food', error: e });
+		}
+	}
+	noteDroppedColumns('gym', [...dropped.gym], result);
+	noteDroppedColumns('food', [...dropped.food], result);
+}
+
+const LOG_CHUNK = 200;
+
+/// Columns the server works out for itself. Every archive carries them, and
+/// leaving them out is no loss to report.
+const SERVER_DERIVED_LOG_COLUMNS: ReadonlySet<string> = new Set([
+	'set_count',
+	'volume_kg',
+	'exercise_key'
+]);

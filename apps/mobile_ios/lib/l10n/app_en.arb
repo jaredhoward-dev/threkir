@@ -360,6 +360,15 @@
       }
     }
   },
+  "importStatusAlreadyHere": "{count, plural, one{{count} run was already here and was skipped.} other{{count} runs were already here and were skipped.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "Saved {done} of {total} locally",
   "@importStatusSavedProgress": {
     "description": "Per-run progress status while saving imported runs locally",
@@ -448,6 +457,18 @@
         "type": "int"
       },
       "routes": {
+        "type": "int"
+      }
+    }
+  },
+  "restoreLogsDone": "{gym, plural, one{{gym} gym workout} other{{gym} gym workouts}} and {food, plural, one{{food} food entry} other{{food} food entries}} restored.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
         "type": "int"
       }
     }
@@ -7951,6 +7972,10 @@
   "@profileNotifDataExportReady": {
     "description": "Notification text for the user's own Art 20 data export finishing its build"
   },
+  "profileNotifDataExportFailed": "Your data export couldn't be made",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"
@@ -11859,13 +11884,37 @@
       }
     }
   },
+  "settingsAccountCsvReadFailed": "Couldn't read all the runs on your account, so no file was made. Check your connection and try again.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Sign in first to back up your runs.",
   "@settingsAccountBackupSignInFirst": {
     "description": "Banner shown when backup is requested while signed out"
   },
-  "settingsAccountBackupPreparing": "Preparing backup…",
-  "@settingsAccountBackupPreparing": {
-    "description": "Banner shown while the backup archive is being prepared"
+  "settingsAccountBackupWorking": "Making your backup. You can leave this screen, but keep the app open.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "Making your backup: {done} of {total} GPS files. You can leave this screen, but keep the app open.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Save or share your backup",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "This backup is missing some of your gym or food log. Make it again on a steadier connection.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
   },
   "settingsAccountBackupShareText": "Threkir backup",
   "@settingsAccountBackupShareText": {
@@ -11952,6 +12001,10 @@
   "settingsAccountRestoreBodyOnline": "This adds or overwrites runs and routes matching IDs in the backup. It will not delete runs or routes that aren't in the backup.",
   "@settingsAccountRestoreBodyOnline": {
     "description": "Restore dialog body shown when the user is signed in"
+  },
+  "settingsAccountRestoreBodyCopy": "This backup is from another account, so its runs and routes are added here as copies.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
   },
   "settingsAccountRestore": "Restore",
   "@settingsAccountRestore": {
@@ -12146,18 +12199,34 @@
   "@settingsAccountExportReadyNotice": {
     "description": "Persistent notice when the queued export job has finished"
   },
+  "settingsAccountExportReadyDated": "Your account export from {date} is ready.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Download and share",
   "@settingsAccountExportDownload": {
     "description": "Button that downloads a ready account export and opens the share sheet"
   },
-  "settingsAccountExportFailedNotice": "Your last account export failed ({error}). Nothing was deleted — ask for another one.",
+  "settingsAccountExportFresh": "Make a new one",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "Your last account export couldn't be made. Nothing was deleted. Ask for another one.",
   "@settingsAccountExportFailedNotice": {
-    "description": "Persistent notice naming why the last queued export failed",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Your last export was too large for us to store, so it wasn't made. Full backup still holds every run with its GPS trace.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Your last export has every run, but some of its files couldn't be read. The list is in manifest.json inside the zip.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
   },
   "settingsAccountExportStalledNotice": "Your last account export stopped responding. Nothing was deleted — ask for another one.",
   "@settingsAccountExportStalledNotice": {
@@ -12184,18 +12253,18 @@
       }
     }
   },
-  "settingsAccountBackupOnDeviceNotice": "Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.",
-  "@settingsAccountBackupOnDeviceNotice": {
-    "description": "Persistent notice after a locally-built archive naming which archive the runner got"
-  },
-  "settingsAccountExportRateLimited": "Export limit reached — try again in {seconds, plural, one{{seconds} second} other{{seconds} seconds}}.",
+  "settingsAccountExportRateLimited": "You've used this hour's exports. Try again in {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
   "@settingsAccountExportRateLimited": {
-    "description": "Banner when the export quota refused the request",
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
     "placeholders": {
-      "seconds": {
+      "minutes": {
         "type": "int"
       }
     }
+  },
+  "settingsAccountBackupOnDeviceNotice": "Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.",
+  "@settingsAccountBackupOnDeviceNotice": {
+    "description": "Persistent notice after a locally-built archive naming which archive the runner got"
   },
   "settingsAccountExportRequestFailed": "Couldn't request your export: {error}",
   "@settingsAccountExportRequestFailed": {
@@ -12228,7 +12297,7 @@
   "@settingsAccountFullBackup": {
     "description": "Tile title for the full backup export"
   },
-  "settingsAccountFullBackupSubtitle": "Every run with its GPS trace, plus routes, profile, and preferences. Restores on web or Android.",
+  "settingsAccountFullBackupSubtitle": "Every run with its GPS trace, plus routes, gym and food logs, profile, and preferences. Restores on web, Android or iPhone.",
   "@settingsAccountFullBackupSubtitle": {
     "description": "Subtitle of the Full backup tile"
   },
@@ -12236,7 +12305,7 @@
   "@settingsAccountExportCsv": {
     "description": "Tile title for the CSV runs export"
   },
-  "settingsAccountExportCsvSubtitle": "date, distance, duration, pace, source — one row per run. Same shape as the web GDPR export.",
+  "settingsAccountExportCsvSubtitle": "Every run on one line each, for a spreadsheet: date, distance, time, title, type, climb. No GPS traces.",
   "@settingsAccountExportCsvSubtitle": {
     "description": "Subtitle of the Export runs as CSV tile"
   },

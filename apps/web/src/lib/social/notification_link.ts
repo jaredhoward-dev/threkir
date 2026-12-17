@@ -115,6 +115,7 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 			return r.run_id ? `/runs/${r.run_id}?share=pr` : null;
 		case 'challenge_complete':
 			return r.challenge_id ? `/challenges/${r.challenge_id}` : null;
+		case 'data_export_failed':
 		case 'data_export_ready':
 			// The export card lives on Settings → Account, which mints the
 			// signed download URL at the moment the subject asks for it. The

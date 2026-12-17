@@ -16,8 +16,11 @@ import '../health_connect_importer.dart';
 import '../import_failures.dart';
 import '../import_refusal.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../local_food_store.dart';
+import '../local_gym_store.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
+import '../missing_run_pull.dart';
 import '../preferences.dart';
 import '../restore_warning.dart';
 import '../settings_destination.dart';
@@ -58,6 +61,10 @@ class ImportScreen extends StatefulWidget {
   /// LocalRouteStore handy (smoke tests, share-target entry points) can
   /// still drive runs-only restore.
   final LocalRouteStore? routeStore;
+  /// Optional. Where a backup restored before signing in puts its gym and food
+  /// logs.
+  final LocalGymStore? gymStore;
+  final LocalFoodStore? foodStore;
   /// Optional. When supplied, a Health Connect import that finds a body
   /// weight seeds `body_weight_kg` (only when the user hasn't set one).
   final Preferences? preferences;
@@ -97,6 +104,8 @@ class ImportScreen extends StatefulWidget {
     this.apiClient,
     required this.runStore,
     this.routeStore,
+    this.gymStore,
+    this.foodStore,
     this.preferences,
     this.settingsSync,
     this.requestHealthPermissionFn,
@@ -539,12 +548,18 @@ class _ImportScreenState extends State<ImportScreen> {
     try {
       final content = await File(path).readAsString();
       final parsed = CsvRunImporter.parse(content);
+      final fresh = parsed.runsNotIn(await _runsAlreadyHere());
+      final skipped = parsed.runs.length - fresh.length;
       await _saveImportedRuns(
-        parsed.runs,
+        fresh,
         label: 'CSV',
         provider: 'csv',
         failures: parsed.failures,
       );
+      if (skipped > 0 && mounted) {
+        setState(() => _status =
+            '$_status\n${l10n.importStatusAlreadyHere(skipped)}');
+      }
     } catch (e) {
       debugPrint('[ImportScreen] CSV import failed: $e');
       if (!mounted) return;
@@ -554,6 +569,21 @@ class _ImportScreenState extends State<ImportScreen> {
         _status = l10n.importCsvFailed(importErrorText(l10n, e));
       });
     }
+  }
+
+  /// Every run the account already has. The phone can be behind the account, so
+  /// a signed-in runner's missing runs are fetched first; if that fails, what
+  /// the phone holds is still worth checking against.
+  Future<List<Run>> _runsAlreadyHere() async {
+    final api = widget.apiClient;
+    if (api != null && api.userId != null) {
+      try {
+        await pullMissingRuns(api, widget.runStore);
+      } catch (e) {
+        debugPrint('[ImportScreen] reading the account\'s runs failed: $e');
+      }
+    }
+    return widget.runStore.summaryRuns;
   }
 
   Future<void> _importBackupZip() async {
@@ -574,12 +604,17 @@ class _ImportScreenState extends State<ImportScreen> {
         zipFile: File(path),
         runStore: widget.runStore,
         routeStore: widget.routeStore,
+        gymStore: widget.gymStore,
+        foodStore: widget.foodStore,
       );
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _status = l10n.importStatusBackupRestored(
-            res.runsImported, res.tracksUploaded, res.routesImported);
+        _status = [
+          l10n.importStatusBackupRestored(
+              res.runsImported, res.tracksUploaded, res.routesImported),
+          ...restoreResultNotes(l10n, res),
+        ].join('\n');
         _errors = res.warnings;
       });
     } catch (e) {

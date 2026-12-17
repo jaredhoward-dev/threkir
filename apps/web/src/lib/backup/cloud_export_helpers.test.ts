@@ -29,6 +29,10 @@ test('buildCloudExportBody — csv shape', () => {
 	assert.equal(buildCloudExportBody('csv'), '{"format":"csv"}');
 });
 
+test('buildCloudExportBody — another one is asked for only when wanted', () => {
+	assert.equal(buildCloudExportBody('gpx', true), '{"format":"gpx","fresh":true}');
+});
+
 test('buildCloudExportBody — gpx shape', () => {
 	assert.equal(buildCloudExportBody('gpx'), '{"format":"gpx"}');
 });

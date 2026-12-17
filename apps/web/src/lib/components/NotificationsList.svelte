@@ -295,6 +295,8 @@
 				return m('notificationsList.verbEffortBackOnBoard');
 			case 'data_export_ready':
 				return m('notificationsList.verbDataExportReady');
+			case 'data_export_failed':
+				return m('notificationsList.verbDataExportFailed');
 			case 'refund_failed':
 				return m('notificationsList.verbRefundFailed');
 			default:

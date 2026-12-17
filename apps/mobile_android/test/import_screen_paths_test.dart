@@ -3,7 +3,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import 'package:archive/archive.dart';
-import 'package:core_models/core_models.dart' show Run;
+import 'package:core_models/core_models.dart' show Run, RunSource;
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show ListCard;
@@ -344,6 +344,37 @@ void main() {
 
       expect(store.summaryRuns, hasLength(2));
       expect(find.text(l10n.importStatusImported(2, 'CSV')), findsOneWidget);
+    });
+
+    testWidgets('a run already here is skipped, and the screen says so',
+        (tester) async {
+      final store = await _makeStore();
+      final mine = Run(
+        id: 'mine',
+        startedAt: DateTime.utc(2026, 4, 9, 7, 30),
+        duration: const Duration(seconds: 1800),
+        distanceMetres: 5000.4,
+        track: const [],
+        source: RunSource.app,
+        metadata: const {'activity_type': 'cycle'},
+      );
+      await tester.runAsync(() => store.save(mine));
+      await _pump(
+        tester,
+        store,
+        _write(
+            'again.csv',
+            utf8.encode('date,distance_m,duration_s,pace_s_per_km,source\n'
+                '2026-04-09T07:30:00Z,5000,1800,360,app\n'
+                '2026-04-10T07:30:00Z,10000,3600,360,app\n')),
+      );
+
+      await _tapUntil(tester, _csvButton,
+          until: () => tester
+              .any(find.textContaining(l10n.importStatusAlreadyHere(1))),
+          describe: 'the CSV import to report the run it skipped');
+
+      expect(store.summaryRuns, hasLength(2));
     });
 
     testWidgets('a header missing required columns is reported',

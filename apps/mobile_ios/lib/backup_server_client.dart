@@ -140,7 +140,8 @@ class BackupServerClient {
   /// as if it were the complete one.
   bool get isConfigured => baseUrl.isNotEmpty;
 
-  /// Ask the server to build an archive. Returns as soon as the job is
+  /// Ask the server to build an archive. It may answer with one that is
+  /// already ready, unless [fresh] asks for another. Returns as soon as the job is
   /// queued: nothing here waits for the build, which is the entire
   /// point of the rail.
   ///
@@ -150,13 +151,14 @@ class BackupServerClient {
   Future<ExportJob> enqueueExport({
     required String accessToken,
     String format = 'backup',
+    bool fresh = false,
   }) async {
     _requireConfigured(accessToken);
     final res = await requestFetcher(
       Uri.parse(buildExportJobsUrl(baseUrl)),
       'POST',
       accessToken,
-      <String, dynamic>{'format': format},
+      <String, dynamic>{'format': format, if (fresh) 'fresh': true},
     );
     if (res.statusCode < 200 || res.statusCode >= 300) {
       throw _errorFor('export request failed', res);

@@ -290,6 +290,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs were already here and were skipped.',
+      one: '$count run was already here and was skipped.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return 'Saved $done of $total locally';
   }
@@ -357,6 +368,23 @@ class AppLocalizationsEn extends AppLocalizations {
       one: '$routes route',
     );
     return 'Restored $_temp0 · $_temp1 · $_temp2';
+  }
+
+  @override
+  String restoreLogsDone(int gym, int food) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gym,
+      locale: localeName,
+      other: '$gym gym workouts',
+      one: '$gym gym workout',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      food,
+      locale: localeName,
+      other: '$food food entries',
+      one: '$food food entry',
+    );
+    return '$_temp0 and $_temp1 restored.';
   }
 
   @override
@@ -6059,6 +6087,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your data export is ready to download';
 
   @override
+  String get profileNotifDataExportFailed =>
+      'Your data export couldn\'t be made';
+
+  @override
   String get profileNotifRefundFailed =>
       'A refund we started couldn\'t be completed. The money is still with us and we\'ll arrange another way to return it.';
 
@@ -8979,11 +9011,28 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'Couldn\'t read all the runs on your account, so no file was made. Check your connection and try again.';
+
+  @override
   String get settingsAccountBackupSignInFirst =>
       'Sign in first to back up your runs.';
 
   @override
-  String get settingsAccountBackupPreparing => 'Preparing backup…';
+  String get settingsAccountBackupWorking =>
+      'Making your backup. You can leave this screen, but keep the app open.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'Making your backup: $done of $total GPS files. You can leave this screen, but keep the app open.';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'Save or share your backup';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'This backup is missing some of your gym or food log. Make it again on a steadier connection.';
 
   @override
   String get settingsAccountBackupShareText => 'Threkir backup';
@@ -9049,6 +9098,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get settingsAccountRestoreBodyOnline =>
       'This adds or overwrites runs and routes matching IDs in the backup. It will not delete runs or routes that aren\'t in the backup.';
+
+  @override
+  String get settingsAccountRestoreBodyCopy =>
+      'This backup is from another account, so its runs and routes are added here as copies.';
 
   @override
   String get settingsAccountRestore => 'Restore';
@@ -9228,12 +9281,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your account export is ready.';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return 'Your account export from $date is ready.';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'Download and share';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return 'Your last account export failed ($error). Nothing was deleted — ask for another one.';
-  }
+  String get settingsAccountExportFresh => 'Make a new one';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      'Your last account export couldn\'t be made. Nothing was deleted. Ask for another one.';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      'Your last export was too large for us to store, so it wasn\'t made. Full backup still holds every run with its GPS trace.';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      'Your last export has every run, but some of its files couldn\'t be read. The list is in manifest.json inside the zip.';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -9265,19 +9333,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.';
+  String settingsAccountExportRateLimited(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '$minutes minute',
+    );
+    return 'You\'ve used this hour\'s exports. Try again in $_temp0.';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds seconds',
-      one: '$seconds second',
-    );
-    return 'Export limit reached — try again in $_temp0.';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {
@@ -9305,14 +9373,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'Every run with its GPS trace, plus routes, profile, and preferences. Restores on web or Android.';
+      'Every run with its GPS trace, plus routes, gym and food logs, profile, and preferences. Restores on web, Android or iPhone.';
 
   @override
   String get settingsAccountExportCsv => 'Export runs as CSV';
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      'date, distance, duration, pace, source — one row per run. Same shape as the web GDPR export.';
+      'Every run on one line each, for a spreadsheet: date, distance, time, title, type, climb. No GPS traces.';
 
   @override
   String get settingsAccountRestoreTile => 'Restore from backup';

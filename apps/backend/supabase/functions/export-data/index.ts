@@ -243,7 +243,7 @@ Deno.serve(withCors(withSentry('export-data', async (req: Request) => {
 
 	const { data: signed, error: signErr } = await adminSupabase.storage
 		.from(EXPORT_BUCKET)
-		.createSignedUrl(path, SIGNED_URL_TTL_S);
+		.createSignedUrl(path, SIGNED_URL_TTL_S, { download: downloadName(format) });
 	if (signErr || !signed) {
 		// Log message only — the full error object can carry storage
 		// path / internal codes into the shared log aggregator.
@@ -270,6 +270,13 @@ Deno.serve(withCors(withSentry('export-data', async (req: Request) => {
 		format,
 	});
 })));
+
+/// What the browser saves the archive as. Go twin: `downloadName`.
+function downloadName(format: 'csv' | 'gpx' | 'backup'): string {
+	const day = new Date().toISOString().slice(0, 10);
+	const what = { csv: 'runs', gpx: 'gpx', backup: 'account' }[format];
+	return `threkir-${what}-${day}.${format === 'csv' ? 'csv' : 'zip'}`;
+}
 
 async function writeCsv(
 	upload: ResumableUpload,
@@ -325,6 +332,7 @@ async function writeGpxZip(
 				startedAt: r.started_at,
 				title: ((r.metadata ?? {}).title as string | undefined) ?? `Run ${r.id}`,
 				key,
+				activityType: r.activity_type,
 			});
 		},
 		shape: (r) => omitKeys(r as unknown as Record<string, unknown>, GPX_MANIFEST_OMIT),

@@ -5,13 +5,24 @@ created on web restores on Android and vice versa.
 
 ## Why a dedicated format
 
-The existing CSV export (Settings → Data Export → Export All Runs (CSV)) is a
-human-readable summary. It has no GPS traces, no per-run metadata (activity
-type, lap markers, avg HR), and no route library. It's useful for spreadsheet
-analysis but not for re-hydrating an account.
+The runs CSV (web: Settings → Data Export → Export All Runs (CSV); phone:
+Account → Export runs as CSV) is a summary for a spreadsheet. It has no GPS
+traces, laps or notes, and no route library.
+
+One builder pair writes it (`backup/runs_csv.ts` ↔ `runs_csv.dart`): `date,
+distance_m, duration_s, pace_s_per_km, source, activity_type, title,
+elevation_gain_m, avg_bpm, run_id, external_id`. `avg_bpm` is empty unless the
+account has health-data consent. The phone reads the whole account from the
+server and adds the runs only it holds, never `LocalRunStore.runs`, which is a
+window of the newest 200. If the account cannot be read, no file is made: a CSV
+has nowhere to say that it is short. The JSON file follows the same rule.
+
+On the way back in (phone, Import runs → CSV) a run the account already has is
+skipped and counted, matched on `run_id`, on `external_id`, or for an older file
+on start second, length and time.
 
 The same Data Export card also offers **Export All Runs (JSON)** — a single
-`runs-{ts}.json` file with every Run row, `user_id` stripped, in the exact
+`threkir-runs-{date}.json` file with every Run row, `user_id` stripped, in the exact
 shape used by the `runs.json` entry inside a Full backup ZIP (so scripts that
 consume one consume the other). It carries the full per-run metadata bag but
 no GPS traces — for a lossless copy with tracks, use the Full backup ZIP
@@ -26,7 +37,7 @@ account, or after a deletion.
 A backup is a single `.zip` file with this structure:
 
 ```
-run-app-backup-{ISO_TIMESTAMP}.zip
+threkir-full-backup-{DATE}.zip       # threkir-account-{DATE}.zip from the server
 ├── manifest.json              # format version + export metadata
 ├── runs.json                  # every Run row, minus user_id
 ├── routes.json                # every Route the user owns (optional)
@@ -61,6 +72,14 @@ without a re-encode step.
 Version number is checked on import. A version bump means the reader must
 know how to interpret the new layout — older clients reject newer backups
 rather than lose data silently.
+
+### `missing` — which files
+
+The Go worker also writes `missing`, one entry per file it should hold and
+does not: `{file, run_id, started_at, title}`. A track, heart-rate file or photo
+that cannot be fetched is listed there, names its section in `incomplete`, and
+makes `complete` false. The GPX zip has a `manifest.json` of its own with the
+same three fields (`format: "threkir-gpx"`).
 
 ### `complete` / `incomplete` — the honesty pair
 
@@ -130,6 +149,40 @@ and an archive that omits it is a backup of the cloud rather than of the phone
 `tracks/<id>.json.gz` entry and counted in `manifest.counts.tracks`; its row
 carries no `track_url`. The server-built archive (the Go service) can only see
 cloud rows, so mobile skips that path entirely while anything is local-only.
+
+A run the server refused (a trace over the storage limit) is not in
+`unsyncedRuns`, so the phone writer adds `blockedRuns` as well: no other copy
+of it exists.
+
+## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
+
+Plain rows of those three tables, `user_id` stripped, from every writer. The
+phone lays its unsent changes over the server's rows. Phone backups made before
+2026-12-17 wrapped each entry as the phone's own store does (`{row, sets,
+sync_state}`); both readers take either.
+
+## Which id a restored row gets
+
+`exported_by_user_id` names the account every id in the archive belongs to.
+
+- **The same account**: a row keeps its id, so it lands on itself.
+- **Another account**: the database refuses a second row under an id, so the
+  row goes in as a copy. Its id is a version-5 UUID of the destination and the
+  original (`restoredCopyId`, the same on web and phone), so restoring the file
+  again lands on the same copies. A run's `route_id` follows the copied route,
+  and a copied route leaves its slug, club and featured mark behind. The
+  confirmation says so before it starts.
+- An id the destination already holds is never changed. A run whose
+  `external_id` the account already has under another id is skipped and counted.
+
+Routes are written before runs, because the database refuses a run whose route
+is not there. A route, race listing or event that is gone costs the run that
+link, not the run. Gym and food rows already in the account are left alone.
+Heart-rate files and the food log are restored only into an account with
+health-data consent.
+
+Before signing in, the phone restores into its own stores under the archive's
+ids, because there is no account to derive new ones from yet.
 
 ## `routes.json`, `goals.json`, `profile.json`
 
@@ -217,7 +270,10 @@ whole bag (decisions § 2542).
   run that has not drained, so the account-export tile discloses how many are
   outstanding rather than switching rails behind the runner's back. The local
   writer's completeness verdict still surfaces as a banner plus a persistent
-  notice under the Full backup tile.
+  notice under the Full backup tile. The build belongs to `FullBackupJob`, not
+  to the screen: leaving the screen no longer throws it away, the tile counts
+  the GPS files collected, and the finished file is offered there until it is
+  replaced or the account changes. It does not survive the app being closed.
 - **Mobile iOS** shares the code — `lib/` is byte-identical (decisions § 39),
   neither tile carries a `Platform` gate, `BackupService` names no `Platform`,
   and `archive` / `file_picker` / `share_plus` / `path_provider` all declare

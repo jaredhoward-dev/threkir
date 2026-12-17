@@ -257,6 +257,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    return '$count件のランはすでにあるためスキップしました。';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return '$total件中$done件をローカルに保存しました';
   }
@@ -320,6 +325,11 @@ class AppLocalizationsJa extends AppLocalizations {
       other: 'ルート$routes件',
     );
     return '$_temp0 · $_temp1 · $_temp2を復元しました';
+  }
+
+  @override
+  String restoreLogsDone(int gym, int food) {
+    return '$gym件のジムワークアウトと$food件の食事記録を復元しました。';
   }
 
   @override
@@ -5654,6 +5664,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get profileNotifDataExportReady => 'データのエクスポートをダウンロードできます';
 
   @override
+  String get profileNotifDataExportFailed => 'データのエクスポートを作成できませんでした';
+
+  @override
   String get profileNotifRefundFailed =>
       '開始した返金が完了しませんでした。代金はまだ当方にあり、別の方法で返金の手配をします。';
 
@@ -8404,10 +8417,27 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'アカウントのすべてのランを読み込めなかったため、ファイルは作成されませんでした。接続を確認してもう一度お試しください。';
+
+  @override
   String get settingsAccountBackupSignInFirst => 'ランをバックアップするには、まずサインインしてください。';
 
   @override
-  String get settingsAccountBackupPreparing => 'バックアップを準備しています…';
+  String get settingsAccountBackupWorking =>
+      'バックアップを作成しています。この画面を離れてもかまいませんが、アプリは開いたままにしてください。';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'バックアップを作成しています：GPSファイル $done/$total。この画面を離れてもかまいませんが、アプリは開いたままにしてください。';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'バックアップを保存または共有';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'このバックアップにはジムまたは食事の記録の一部が含まれていません。安定した接続でもう一度作成してください。';
 
   @override
   String get settingsAccountBackupShareText => 'Threkir バックアップ';
@@ -8460,6 +8490,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get settingsAccountRestoreBodyOnline =>
       'バックアップ内のIDが一致するランとルートを追加または上書きします。バックアップに含まれていないランやルートは削除されません。';
+
+  @override
+  String get settingsAccountRestoreBodyCopy =>
+      'このバックアップは別のアカウントのものです。ランとルートはここにコピーとして追加されます。';
 
   @override
   String get settingsAccountRestore => '復元';
@@ -8630,12 +8664,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountExportReadyNotice => 'アカウントのエクスポートの準備ができました。';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return '$dateのアカウントエクスポートの準備ができました。';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'ダウンロードして共有';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return '前回のアカウントエクスポートは失敗しました ($error)。データは削除されていません — もう一度リクエストしてください。';
-  }
+  String get settingsAccountExportFresh => '新しく作成';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      '前回のアカウントエクスポートを作成できませんでした。データは削除されていません。もう一度リクエストしてください。';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      '前回のエクスポートは大きすぎて保存できなかったため、作成されませんでした。完全バックアップにはGPSトラック付きのすべてのランが含まれます。';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      '前回のエクスポートにはすべてのランが含まれていますが、一部のファイルを読み込めませんでした。一覧はZIP内の manifest.json にあります。';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -8665,13 +8714,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      '前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーはアカウントのエクスポートを使ってください。';
+  String settingsAccountExportRateLimited(int minutes) {
+    return 'この1時間のエクスポート回数を使い切りました。$minutes分後にもう一度お試しください。';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    return 'エクスポートの上限に達しました — $seconds秒後にもう一度お試しください。';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      '前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーはアカウントのエクスポートを使ってください。';
 
   @override
   String settingsAccountExportRequestFailed(String error) {
@@ -8693,14 +8742,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'GPSトラック付きの全ラン、ルート、プロフィール、設定。WebまたはAndroidで復元できます。';
+      'GPSトラック付きの全ラン、ルート、ジムと食事の記録、プロフィール、設定。Web、Android、iPhoneで復元できます。';
 
   @override
   String get settingsAccountExportCsv => 'ランをCSVでエクスポート';
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      '日付、距離、時間、ペース、ソース — 1ランにつき1行。WebのGDPRエクスポートと同じ形式です。';
+      '表計算用に1ラン1行：日付、距離、時間、タイトル、種類、獲得標高。GPSトラックは含まれません。';
 
   @override
   String get settingsAccountRestoreTile => 'バックアップから復元';

@@ -115,6 +115,7 @@ function throwForStatus(res: Response, body: string): never {
 /// service's own was deleted with § 724.
 export async function startCloudExport(
 	format: CloudExportFormat,
+	fresh = false,
 ): Promise<CloudExportStart> {
 	const hubUrl = (PUBLIC_EXPORT_HUB_URL ?? '').trim();
 	if (!hubUrl) {
@@ -127,7 +128,7 @@ export async function startCloudExport(
 			'content-type': 'application/json',
 			authorization: `Bearer ${token}`,
 		},
-		body: buildCloudExportBody(format),
+		body: buildCloudExportBody(format, fresh),
 	});
 	if (!res.ok) throwForStatus(res, await res.text().catch(() => ''));
 	const body = await res.json().catch(() => null);

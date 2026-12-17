@@ -291,6 +291,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses étaient déjà là et ont été ignorées.',
+      one: '$count course était déjà là et a été ignorée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return '$done sur $total enregistrées localement';
   }
@@ -362,6 +373,23 @@ class AppLocalizationsFr extends AppLocalizations {
       zero: 'aucun itinéraire',
     );
     return 'Restauration : $_temp0 · $_temp1 · $_temp2';
+  }
+
+  @override
+  String restoreLogsDone(int gym, int food) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gym,
+      locale: localeName,
+      other: '$gym séances de salle',
+      one: '$gym séance de salle',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      food,
+      locale: localeName,
+      other: '$food entrées de repas',
+      one: '$food entrée de repas',
+    );
+    return 'Restauration : $_temp0 et $_temp1.';
   }
 
   @override
@@ -6139,6 +6167,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre export de données est prêt à télécharger';
 
   @override
+  String get profileNotifDataExportFailed =>
+      'Votre export de données n\'a pas pu être créé';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un remboursement que nous avions lancé n\'a pas pu aboutir. L\'argent est toujours chez nous et nous trouverons un autre moyen de vous le rendre.';
 
@@ -9100,11 +9132,29 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'Impossible de lire toutes les courses de votre compte, aucun fichier n\'a donc été créé. Vérifiez votre connexion et réessayez.';
+
+  @override
   String get settingsAccountBackupSignInFirst =>
       'Connectez-vous d\'abord pour sauvegarder vos courses.';
 
   @override
-  String get settingsAccountBackupPreparing => 'Préparation de la sauvegarde…';
+  String get settingsAccountBackupWorking =>
+      'Création de votre sauvegarde. Vous pouvez quitter cet écran, mais gardez l\'application ouverte.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'Création de votre sauvegarde : $done fichiers GPS sur $total. Vous pouvez quitter cet écran, mais gardez l\'application ouverte.';
+  }
+
+  @override
+  String get settingsAccountBackupSave =>
+      'Enregistrer ou partager la sauvegarde';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'Il manque à cette sauvegarde une partie de vos journaux de salle ou de repas. Refaites-la avec une connexion plus stable.';
 
   @override
   String get settingsAccountBackupShareText => 'Sauvegarde Threkir';
@@ -9172,6 +9222,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get settingsAccountRestoreBodyOnline =>
       'Cela ajoute ou écrase les courses et itinéraires dont les ID correspondent à ceux de la sauvegarde. Les courses ou itinéraires absents de la sauvegarde ne seront pas supprimés.';
+
+  @override
+  String get settingsAccountRestoreBodyCopy =>
+      'Cette sauvegarde vient d\'un autre compte : ses courses et itinéraires sont ajoutés ici comme copies.';
 
   @override
   String get settingsAccountRestore => 'Restaurer';
@@ -9357,12 +9411,27 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre export de compte est prêt.';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return 'Votre export de compte du $date est prêt.';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'Télécharger et partager';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return 'Votre dernier export de compte a échoué ($error). Rien n\'a été supprimé — demandez-en un autre.';
-  }
+  String get settingsAccountExportFresh => 'En créer un nouveau';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      'Votre dernier export de compte n\'a pas pu être créé. Rien n\'a été supprimé. Demandez-en un autre.';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      'Votre dernier export était trop volumineux pour être stocké, il n\'a donc pas été créé. La sauvegarde complète contient toujours chaque course avec sa trace GPS.';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      'Votre dernier export contient toutes les courses, mais certains fichiers n\'ont pas pu être lus. La liste se trouve dans manifest.json dans le zip.';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -9394,19 +9463,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      'Votre dernière sauvegarde complète a été créée sur cet appareil. Elle contient vos courses, itinéraires, votre profil, vos préférences et vos journaux de salle et de repas — mais pas les données de votre compte. Utilisez l\'export du compte pour la copie complète.';
+  String settingsAccountExportRateLimited(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '$minutes minute',
+    );
+    return 'Vous avez utilisé les exports de cette heure. Réessayez dans $_temp0.';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds secondes',
-      one: '$seconds seconde',
-    );
-    return 'Limite d\'exports atteinte — réessayez dans $_temp0.';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      'Votre dernière sauvegarde complète a été créée sur cet appareil. Elle contient vos courses, itinéraires, votre profil, vos préférences et vos journaux de salle et de repas — mais pas les données de votre compte. Utilisez l\'export du compte pour la copie complète.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {
@@ -9434,14 +9503,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'Chaque course avec sa trace GPS, plus les itinéraires, le profil et les préférences. Restaurable sur le web ou Android.';
+      'Chaque course avec sa trace GPS, plus les itinéraires, les journaux de salle et de repas, le profil et les préférences. Restaurable sur le web, Android ou iPhone.';
 
   @override
   String get settingsAccountExportCsv => 'Exporter les courses en CSV';
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      'Date, distance, durée, allure, source — une ligne par course. Même format que l\'export RGPD du web.';
+      'Chaque course sur une ligne, pour un tableur : date, distance, temps, titre, type, dénivelé. Sans tracés GPS.';
 
   @override
   String get settingsAccountRestoreTile => 'Restaurer depuis une sauvegarde';

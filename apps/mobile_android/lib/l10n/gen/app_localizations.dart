@@ -467,6 +467,12 @@ abstract class AppLocalizations {
   /// **'Skipped {count, plural, one{{count} duplicate} other{{count} duplicates}} already imported from another source'**
   String importStatusSkippedDuplicates(int count);
 
+  /// Second line under a CSV import's result: how many of the file's runs the account already had.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was already here and was skipped.} other{{count} runs were already here and were skipped.}}'**
+  String importStatusAlreadyHere(int count);
+
   /// Per-run progress status while saving imported runs locally
   ///
   /// In en, this message translates to:
@@ -544,6 +550,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Restored {runs, plural, one{{runs} run} other{{runs} runs}} · {tracks, plural, one{{tracks} track} other{{tracks} tracks}} · {routes, plural, one{{routes} route} other{{routes} routes}}'**
   String importStatusBackupRestored(int runs, int tracks, int routes);
+
+  /// Second line under a backup restore's result: gym workouts and food entries brought back.
+  ///
+  /// In en, this message translates to:
+  /// **'{gym, plural, one{{gym} gym workout} other{{gym} gym workouts}} and {food, plural, one{{food} food entry} other{{food} food entries}} restored.'**
+  String restoreLogsDone(int gym, int food);
 
   /// Status when restoring from a backup ZIP fails
   ///
@@ -9445,6 +9457,12 @@ abstract class AppLocalizations {
   /// **'Your data export is ready to download'**
   String get profileNotifDataExportReady;
 
+  /// Inbox line when an account export could not be made.
+  ///
+  /// In en, this message translates to:
+  /// **'Your data export couldn\'t be made'**
+  String get profileNotifDataExportFailed;
+
   /// Notification text for a refund the bank reversed, on an event order or a donation
   ///
   /// In en, this message translates to:
@@ -13999,17 +14017,41 @@ abstract class AppLocalizations {
   /// **'CSV export failed: {error}'**
   String settingsAccountCsvExportFailed(Object error);
 
+  /// Banner when the CSV export could not read the account's runs from the server, so no file is made.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read all the runs on your account, so no file was made. Check your connection and try again.'**
+  String get settingsAccountCsvReadFailed;
+
   /// Banner shown when backup is requested while signed out
   ///
   /// In en, this message translates to:
   /// **'Sign in first to back up your runs.'**
   String get settingsAccountBackupSignInFirst;
 
-  /// Banner shown while the backup archive is being prepared
+  /// Line under Full backup while it is being made on the phone.
   ///
   /// In en, this message translates to:
-  /// **'Preparing backup…'**
-  String get settingsAccountBackupPreparing;
+  /// **'Making your backup. You can leave this screen, but keep the app open.'**
+  String get settingsAccountBackupWorking;
+
+  /// Line under Full backup while its GPS files are being collected.
+  ///
+  /// In en, this message translates to:
+  /// **'Making your backup: {done} of {total} GPS files. You can leave this screen, but keep the app open.'**
+  String settingsAccountBackupProgress(int done, int total);
+
+  /// Row that opens the share sheet for a finished full backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Save or share your backup'**
+  String get settingsAccountBackupSave;
+
+  /// Warning under a finished full backup whose gym or food log could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is missing some of your gym or food log. Make it again on a steadier connection.'**
+  String get settingsAccountBackupSectionsShort;
 
   /// Share-sheet caption for the full backup archive
   ///
@@ -14076,6 +14118,12 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'This adds or overwrites runs and routes matching IDs in the backup. It will not delete runs or routes that aren\'t in the backup.'**
   String get settingsAccountRestoreBodyOnline;
+
+  /// Extra line in the restore confirmation when the picked backup was made by a different account.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is from another account, so its runs and routes are added here as copies.'**
+  String get settingsAccountRestoreBodyCopy;
 
   /// Confirm button on the restore dialog
   ///
@@ -14328,17 +14376,41 @@ abstract class AppLocalizations {
   /// **'Your account export is ready.'**
   String get settingsAccountExportReadyNotice;
 
+  /// Notice over a finished export: the day it was asked for.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account export from {date} is ready.'**
+  String settingsAccountExportReadyDated(String date);
+
   /// Button that downloads a ready account export and opens the share sheet
   ///
   /// In en, this message translates to:
   /// **'Download and share'**
   String get settingsAccountExportDownload;
 
-  /// Persistent notice naming why the last queued export failed
+  /// Row under a finished export that asks for a newer one.
   ///
   /// In en, this message translates to:
-  /// **'Your last account export failed ({error}). Nothing was deleted — ask for another one.'**
-  String settingsAccountExportFailedNotice(String error);
+  /// **'Make a new one'**
+  String get settingsAccountExportFresh;
+
+  /// Notice under the account export when the last one was not made.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last account export couldn\'t be made. Nothing was deleted. Ask for another one.'**
+  String get settingsAccountExportFailedNotice;
+
+  /// Notice when the last export was refused for its size.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last export was too large for us to store, so it wasn\'t made. Full backup still holds every run with its GPS trace.'**
+  String get settingsAccountExportTooLargeNotice;
+
+  /// Notice when an export holds every run but some files could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last export has every run, but some of its files couldn\'t be read. The list is in manifest.json inside the zip.'**
+  String get settingsAccountExportMissingFilesNotice;
 
   /// Persistent notice when the export job went quiet for longer than the worker's retry budget
   ///
@@ -14370,17 +14442,17 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} run hasn\'t synced yet. The account export is built on the server, so it won\'t include it — use Full backup to keep it.} other{{count} runs haven\'t synced yet. The account export is built on the server, so it won\'t include them — use Full backup to keep those.}}'**
   String settingsAccountExportUnsyncedWarning(int count);
 
+  /// Banner when the hourly export limit is reached, with the whole minutes left.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve used this hour\'s exports. Try again in {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.'**
+  String settingsAccountExportRateLimited(int minutes);
+
   /// Persistent notice after a locally-built archive naming which archive the runner got
   ///
   /// In en, this message translates to:
   /// **'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.'**
   String get settingsAccountBackupOnDeviceNotice;
-
-  /// Banner when the export quota refused the request
-  ///
-  /// In en, this message translates to:
-  /// **'Export limit reached — try again in {seconds, plural, one{{seconds} second} other{{seconds} seconds}}.'**
-  String settingsAccountExportRateLimited(int seconds);
 
   /// Banner when the enqueue call failed
   ///
@@ -14409,7 +14481,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Full backup tile
   ///
   /// In en, this message translates to:
-  /// **'Every run with its GPS trace, plus routes, profile, and preferences. Restores on web or Android.'**
+  /// **'Every run with its GPS trace, plus routes, gym and food logs, profile, and preferences. Restores on web, Android or iPhone.'**
   String get settingsAccountFullBackupSubtitle;
 
   /// Tile title for the CSV runs export
@@ -14421,7 +14493,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Export runs as CSV tile
   ///
   /// In en, this message translates to:
-  /// **'date, distance, duration, pace, source — one row per run. Same shape as the web GDPR export.'**
+  /// **'Every run on one line each, for a spreadsheet: date, distance, time, title, type, climb. No GPS traces.'**
   String get settingsAccountExportCsvSubtitle;
 
   /// Tile title for restoring from a backup file

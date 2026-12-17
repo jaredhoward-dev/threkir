@@ -202,6 +202,9 @@ export function buildCloudExportJobStatusUrl(base: string): string {
 /// Build the JSON body the endpoint expects. Constant in shape today
 /// but factored so a future option (e.g. since-date filter) can live
 /// in one place instead of bleeding through every call site.
-export function buildCloudExportBody(format: CloudExportFormat): string {
-	return JSON.stringify({ format });
+///
+/// `fresh` asks for another archive although a recent one is ready. Sent only
+/// when true: the service refuses a field it does not know.
+export function buildCloudExportBody(format: CloudExportFormat, fresh = false): string {
+	return JSON.stringify(fresh ? { format, fresh } : { format });
 }

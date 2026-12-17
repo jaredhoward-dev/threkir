@@ -2478,9 +2478,134 @@ class ApiClient {
   /// Upsert a raw run row. The backup restore path builds these
   /// directly from the archive so `metadata`, `source`, and every other
   /// column survive untouched.
+  ///
+  /// A route, race listing or event that is gone since the backup was made
+  /// costs the run that link, never the run.
   Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {
-    await _client.from(RunRow.table).upsert(row);
+    var next = row;
+    for (;;) {
+      try {
+        await _client.from(RunRow.table).upsert(next);
+        return;
+      } on PostgrestException catch (e) {
+        final link = deadRunLink(e);
+        if (link == null || !next.containsKey(link)) rethrow;
+        next = Map<String, dynamic>.from(next)..remove(link);
+      }
+    }
   }
+
+  /// The link column of `runs` a foreign-key refusal names, or null. Twin of
+  /// web `deadRunLink` in `lib/backup/restore_orchestrator.ts`.
+  static String? deadRunLink(PostgrestException e) => e.code == '23503'
+      ? RegExp(r'runs_(route_id|race_listing_id|event_id)_fkey')
+          .firstMatch(e.message)
+          ?.group(1)
+      : null;
+
+  Future<void> upsertRouteRowRaw(Map<String, dynamic> row) async {
+    await _client.from(RouteRow.table).upsert(row);
+  }
+
+  /// Every gym workout, gym set and food entry the caller owns, verbatim, for
+  /// the backup writer. Walked on the primary key like [fetchRouteRowsRaw].
+  Future<List<Map<String, dynamic>>> fetchGymWorkoutRowsRaw() {
+    final userId = _signedInUserId();
+    return _walk(
+      _routeRowsOrder,
+      () => _client
+          .from(GymWorkoutRow.table)
+          .select()
+          .eq(GymWorkoutRow.colUserId, userId),
+    );
+  }
+
+  Future<List<Map<String, dynamic>>> fetchGymSetRowsRaw() async {
+    final userId = _signedInUserId();
+    final rows = await _walk(
+      _routeRowsOrder,
+      () => _client
+          .from(GymSetRow.table)
+          .select('*, gym_workouts!inner(user_id)')
+          .eq('gym_workouts.user_id', userId),
+    );
+    return [
+      for (final r in rows) Map<String, dynamic>.from(r)..remove('gym_workouts'),
+    ];
+  }
+
+  Future<List<Map<String, dynamic>>> fetchFoodLogRowsRaw() {
+    final userId = _signedInUserId();
+    return _walk(
+      _routeRowsOrder,
+      () => _client
+          .from(FoodLogRow.table)
+          .select()
+          .eq(FoodLogRow.colUserId, userId),
+    );
+  }
+
+  Future<void> upsertGymWorkoutRowRaw(Map<String, dynamic> row) async {
+    await _client.from(GymWorkoutRow.table).upsert(row);
+  }
+
+  Future<void> upsertGymSetRowsRaw(List<Map<String, dynamic>> rows) async {
+    try {
+      await _client.from(GymSetRow.table).upsert(rows);
+    } on PostgrestException catch (e) {
+      // The catalogue no longer has one of the exercises. The set keeps its
+      // own name for it, so only the link goes.
+      if (e.code != '23503') rethrow;
+      await _client.from(GymSetRow.table).upsert([
+        for (final r in rows) {...r, GymSetRow.colExerciseId: null},
+      ]);
+    }
+  }
+
+  Future<void> upsertFoodLogRowsRaw(List<Map<String, dynamic>> rows) async {
+    await _client.from(FoodLogRow.table).upsert(rows);
+  }
+
+  /// Which of [ids] are events the caller can see.
+  Future<Set<String>> fetchExistingEventIds(List<String> ids) async {
+    final rows = await _client.from('events').select('id').inFilter('id', ids);
+    return {for (final r in rows) r['id'] as String};
+  }
+
+  /// The rows the account already has, which decide the id a restored row
+  /// gets. Each list is read whole or the call throws.
+  Future<OwnedRows> fetchOwnedRows() async {
+    final userId = _signedInUserId();
+    final runs = await _walk(
+      _routeRowsOrder,
+      () => _client
+          .from(RunRow.table)
+          .select('${RunRow.colId}, ${RunRow.colExternalId}')
+          .eq(RunRow.colUserId, userId),
+    );
+    Future<Set<String>> idsOf(String table) async {
+      final rows = await _walk(
+        _routeRowsOrder,
+        () => _client.from(table).select('id').eq('user_id', userId),
+      );
+      return {for (final r in rows) r['id'] as String};
+    }
+
+    return OwnedRows(
+      runIds: {for (final r in runs) r[RunRow.colId] as String},
+      runIdByExternalId: {
+        for (final r in runs)
+          if (r[RunRow.colExternalId] is String)
+            r[RunRow.colExternalId] as String: r[RunRow.colId] as String,
+      },
+      routeIds: await idsOf(RouteRow.table),
+      gymWorkoutIds: await idsOf(GymWorkoutRow.table),
+      foodIds: await idsOf(FoodLogRow.table),
+    );
+  }
+
+  String _signedInUserId() =>
+      _client.auth.currentUser?.id ?? (throw Exception('Not authenticated'));
 
   // -- Storage helpers --
 
@@ -12175,6 +12300,25 @@ class PlanAssignOverlapException implements Exception {
 
   @override
   String toString() => 'PlanAssignOverlapException: $message';
+}
+
+/// The rows an account already has ([ApiClient.fetchOwnedRows]).
+class OwnedRows {
+  const OwnedRows({
+    this.runIds = const {},
+    this.runIdByExternalId = const {},
+    this.routeIds = const {},
+    this.gymWorkoutIds = const {},
+    this.foodIds = const {},
+  });
+
+  final Set<String> runIds;
+
+  /// `external_id` to run id, for the per-account unique index on it.
+  final Map<String, String> runIdByExternalId;
+  final Set<String> routeIds;
+  final Set<String> gymWorkoutIds;
+  final Set<String> foodIds;
 }
 
 /// One set in a [ApiClient.createGymWorkout] / `updateGymWorkout` call,

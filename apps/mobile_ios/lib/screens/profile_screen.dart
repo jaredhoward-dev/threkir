@@ -1699,7 +1699,8 @@ class _ProfileScreenState extends State<ProfileScreen>
           builder: (_) => FollowRequestsScreen(api: widget.api),
         ),
       );
-    } else if (kind == 'data_export_ready') {
+    } else if (kind == 'data_export_ready' ||
+        kind == 'data_export_failed') {
       // The archive is collected from the Account page (You tab), which this screen
       // cannot construct (it holds none of that screen's dependencies), so
       // the request is parked for the shell to drain — decisions § 710.
@@ -1928,6 +1929,8 @@ class _ProfileScreenState extends State<ProfileScreen>
         return l10n.profileNotifEffortBackOnBoard;
       case 'data_export_ready':
         return l10n.profileNotifDataExportReady;
+      case 'data_export_failed':
+        return l10n.profileNotifDataExportFailed;
       case 'refund_failed':
         return l10n.profileNotifRefundFailed;
       case 'message':
