@@ -673,6 +673,24 @@ and install from there.
   which remain:
   `select id, user_id, metadata->>'duration_s_original' from runs where metadata ? 'duration_repaired';`
   (read-only).
+- **The job_worker that knows the route coverage payloads ships before the
+  `backend@*` release carrying `20280216110000`–`…110500`** (issue #1636 § 11,
+  [decisions § 3011](../architecture/decisions.md)). The migrations queue
+  `segment_match` jobs shaped `{coverage_run_id}` and `{coverage_route_id}`;
+  an older worker refuses them before it calls the function. Order:
+  1. **`worker@*`**, whose `segmentMatchSelectors` lists `coverage_run_id`.
+     Nothing queues the new shapes yet, so it changes nothing on its own.
+  2. **Then `backend@*`**: migrations, functions, then the ops task
+     `20280216110000_rescore_route_coverage`, which queues every route with a
+     linked run and so also covers a job the previous function refused between
+     the first two steps.
+
+  The other way round loses nothing: `finish_job` recognises the old worker's
+  refusal and queues the job again every 15 minutes until a newer worker takes
+  it. Until then route attempts and times on a route's segments are missing.
+  Rolling the worker back later is safe for the same reason; rolling the
+  `segment-match` function back is not, as its 400 is final, and needs
+  `private.enqueue_route_coverage_backfill()` run again by a new ops task.
 - **Health Connect permission changes block the Android release.** If the
   diff since the last `mobile_android@*` tag adds or removes an
   `android.permission.health.*` entry in `AndroidManifest.xml` /

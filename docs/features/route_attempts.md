@@ -75,7 +75,7 @@ Function runs the web module (bundled by `scripts/gen_edge_segment_matcher.mjs`)
 and writes `run_route_coverage` through `record_route_coverage`
 ([derived_state.md § run_route_coverage](../backend/derived_state.md)). A run is
 scored when its track is uploaded or rewritten, when its link changes, and when
-its route's line or segments change.
+its route's line, segments, audience or owner's privacy zones change.
 
 **Someone else's route is scored on the line the runner can see**, the one
 `clip_route_for_viewer` gives them: without the ends that lie in the owner's
@@ -83,6 +83,9 @@ privacy zones. Coverage, both ends and segment times all read that line, and a
 segment that begins or ends in the hidden part is not timed. Scored on the
 whole line, anyone could link made-up tracks to a public route and find the
 hidden end from which ones counted. The route's owner is scored on all of it.
+When the owner's privacy zones or the route's audience change, the runs others
+have on it are scored again, and a run whose runner can no longer see the route
+loses its score and segment times while it keeps its link.
 
 - **Attempts and bests.** `route_attempts(route)` returns the caller's linked
   runs with the verdict on each. The route comparison on run detail (web

@@ -1,11 +1,11 @@
--- Pins migrations 20280216110000..110400 (issue #1636 § 11, decisions § 3011):
+-- Pins migrations 20280216110000..110500 (issue #1636 § 11, decisions § 3011):
 -- record_route_coverage's write and its refusals, the cache equal to what the
 -- pass said, the queue on a link, line or segment change, route_attempts,
 -- route_link_candidates, and that no client role reaches the cache, the
 -- service RPCs or an effort insert.
 
 begin;
-select plan(45);
+select plan(62);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -101,8 +101,8 @@ select is(
   1112, 'with where that line starts along the whole route');
 select is(
   (select line_md5 from route_coverage_run_source('c3000000-0000-0000-0000-000000000006')),
-  (select md5(waypoints::text) from routes where id = 'c1000000-0000-0000-0000-000000000004'),
-  'and the stored line''s digest, so the write still checks against it');
+  (select md5(route_coverage_run_source.waypoints::text) from route_coverage_run_source('c3000000-0000-0000-0000-000000000006')),
+  'and a digest of that line, not of the stored one');
 select results_eq(
   $$ select waypoints -> 0 ->> 'lat', line_start_m
        from route_coverage_run_source('c3000000-0000-0000-0000-000000000007') $$,
@@ -301,11 +301,96 @@ select is(
   array['c1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-000000000003'],
   'the backfill queues each route that has a linked run with a track');
 
+-- ── a runner's line moves without the stored line moving ─────────────────
+
+insert into segments (id, route_id, name, start_distance_m, end_distance_m, author_id)
+values ('c2000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-000000000004', 'Cov Zoned End', 1200, 1700, 'c0000000-0000-0000-0000-0000000000b2');
+update runs set track_url = 'c0000000-0000-0000-0000-0000000000a1/c3000000-0000-0000-0000-000000000006.json.gz' where id = 'c3000000-0000-0000-0000-000000000006';
+insert into storage.objects (bucket_id, name, version) values ('runs', 'c0000000-0000-0000-0000-0000000000a1/c3000000-0000-0000-0000-000000000006.json.gz', 'v1');
+create temp table cov_zoned as
+  select line_md5 as md5 from route_coverage_run_source('c3000000-0000-0000-0000-000000000006');
+select is(
+  record_route_coverage('c3000000-0000-0000-0000-000000000006', 'v1', 'c1000000-0000-0000-0000-000000000004',
+    (select md5(waypoints::text) from routes where id = 'c1000000-0000-0000-0000-000000000004'), 1, '{}', '[]', 1112, 1112, false, true),
+  'stale', 'a score against the stored line is refused where the runner sees less of it');
+select is(
+  record_route_coverage('c3000000-0000-0000-0000-000000000006', 'v1', 'c1000000-0000-0000-0000-000000000004', (select md5 from cov_zoned), 1,
+    array['c2000000-0000-0000-0000-000000000003']::uuid[],
+    '[{"segment_id":"c2000000-0000-0000-0000-000000000003","time_seconds":170,"started_at":"2026-09-06T09:05:00Z"}]',
+    1112, 1112, false, true),
+  'recorded', 'and one against the line the runner sees is recorded');
+
+delete from jobs where kind = 'segment_match';
+update user_settings set prefs = prefs || '{"theme":"dark"}' where user_id = 'c0000000-0000-0000-0000-0000000000b2';
+select is((select array_agg(payload ->> 'coverage_route_id' order by payload ->> 'coverage_route_id') from jobs
+    where status = 'queued' and payload ? 'coverage_route_id'),
+  null, 'a settings change that leaves the privacy zones alone queues nothing');
+insert into user_settings (user_id, prefs)
+values ('c0000000-0000-0000-0000-0000000000a1', '{"privacy_zones":[{"lat":37.500,"lng":-77.500,"radius_m":200}]}')
+on conflict (user_id) do update set prefs = user_settings.prefs || excluded.prefs;
+select is((select array_agg(payload ->> 'coverage_route_id' order by payload ->> 'coverage_route_id') from jobs
+    where status = 'queued' and payload ? 'coverage_route_id'),
+  null, 'nor do zones over routes only their owner has run');
+update user_settings
+   set prefs = prefs || '{"privacy_zones":[{"lat":37.600,"lng":-77.500,"radius_m":1200}]}'
+ where user_id = 'c0000000-0000-0000-0000-0000000000b2';
+select is((select array_agg(payload ->> 'coverage_route_id' order by payload ->> 'coverage_route_id') from jobs
+    where status = 'queued' and payload ? 'coverage_route_id'),
+  array['c1000000-0000-0000-0000-000000000003', 'c1000000-0000-0000-0000-000000000004'],
+  'changed zones queue the owner''s routes that someone else has run');
+select is(
+  record_route_coverage('c3000000-0000-0000-0000-000000000006', 'v1', 'c1000000-0000-0000-0000-000000000004', (select md5 from cov_zoned), 1, '{}', '[]', 1112, 10, false, false),
+  'stale', 'and a pass that read the line before the change is refused');
+select is(
+  (select covered_m from run_route_coverage where run_id = 'c3000000-0000-0000-0000-000000000006'),
+  1112::double precision, 'the score stands until the walk replaces it');
+
+-- ── a route its runner can no longer see ─────────────────────────────────
+
+select is(clear_unseen_route_coverage('c3000000-0000-0000-0000-000000000006'), false, 'a run whose route is seen is left to be scored');
+select is(
+  (select count(*)::int from run_route_coverage where run_id = 'c3000000-0000-0000-0000-000000000006'), 1, 'and keeps its score');
+delete from jobs where kind = 'segment_match';
+update routes set is_public = false where id = 'c1000000-0000-0000-0000-000000000004';
+select is((select array_agg(payload ->> 'coverage_route_id' order by payload ->> 'coverage_route_id') from jobs
+    where status = 'queued' and payload ? 'coverage_route_id'),
+  array['c1000000-0000-0000-0000-000000000004'], 'a route taken private with someone else''s run on it is queued');
+select is(clear_unseen_route_coverage('c3000000-0000-0000-0000-000000000006'), true, 'its runner has nothing to be scored against');
+select is(
+  (select count(*)::int from run_route_coverage where run_id = 'c3000000-0000-0000-0000-000000000006')
+  + (select count(*)::int from segment_efforts where run_id = 'c3000000-0000-0000-0000-000000000006'),
+  0, 'so the score and the segment time go');
+select is(
+  (select route_id from runs where id = 'c3000000-0000-0000-0000-000000000006'), 'c1000000-0000-0000-0000-000000000004'::uuid, 'while the run keeps its link');
+
+-- ── the run's own job, and a worker that predates it ─────────────────────
+
+delete from jobs where kind = 'segment_match';
+select is(enqueue_run_coverage('c3000000-0000-0000-0000-000000000006'), enqueue_run_coverage('c3000000-0000-0000-0000-000000000006'), 'a run is queued on its own once');
+update jobs set status = 'running', attempts = 1 where payload ? 'coverage_run_id';
+select finish_job(id, 'failed', 'bad payload: need exactly one of run_id or segment_id')
+  from jobs where payload ? 'coverage_run_id';
+select results_eq(
+  $$ select status, attempts::int, scheduled_at > now() from jobs where payload ? 'coverage_run_id' $$,
+  $$ values ('queued', 0, true) $$,
+  'a job a worker older than its payload refuses waits for a newer one');
+update jobs set status = 'running', attempts = 1 where payload ? 'coverage_run_id';
+select finish_job(id, 'failed', 'supabase http 400 (Bad Request)') from jobs where payload ? 'coverage_run_id';
+select is(
+  (select status from jobs where payload ? 'coverage_run_id'), 'failed', 'any other refusal is final, and stays to be seen');
+insert into jobs (kind, payload, status, attempts) values ('segment_match', '{"run_id":"nope"}', 'running', 1);
+select finish_job(id, 'failed', 'bad payload: need exactly one of run_id or segment_id')
+  from jobs where payload ->> 'run_id' = 'nope';
+select is(
+  (select status from jobs where payload ->> 'run_id' = 'nope'), 'failed', 'as is the same refusal of a catalogue job');
+
 select ok(
   not has_table_privilege('authenticated', 'public.run_route_coverage', 'select')
   and not has_table_privilege('anon', 'public.run_route_coverage', 'select')
   and not has_table_privilege('authenticated', 'public.segment_efforts', 'insert')
   and not has_function_privilege('authenticated', 'public.enqueue_route_coverage(uuid, uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.enqueue_run_coverage(uuid)', 'execute')
+  and not has_function_privilege('authenticated', 'public.clear_unseen_route_coverage(uuid)', 'execute')
   and not has_function_privilege('authenticated', 'public.route_coverage_runs(uuid, uuid, integer)', 'execute')
   and not has_function_privilege('anon', 'public.route_attempts(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.route_link_candidates(jsonb, integer)', 'execute')

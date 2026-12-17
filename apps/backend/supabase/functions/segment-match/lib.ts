@@ -116,36 +116,29 @@ export type SegmentMatchPayload =
 
 /// The shapes the queue carries: `{run_id}` or `{segment_id, after_run_id?}`
 /// (migration 20271117002392), and `{coverage_run_id}` or
-/// `{coverage_route_id, after_run_id?}` (migration 20280216110000). Anything
-/// else is null, a permanent refusal.
+/// `{coverage_route_id, after_run_id?}` (migration 20280216110000): exactly one
+/// selector, with `after_run_id` only beside one that walks runs, and any other
+/// key ignored. Anything else is null, a permanent refusal. The job worker
+/// checks the same thing first (handler_segment_match.go); both replay
+/// `fixtures/segment_match_payloads.json`.
 export function parsePayload(body: unknown): SegmentMatchPayload | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const b = body as Record<string, unknown>;
   const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
-  if ('run_id' in b) {
-    if (
-      !isId(b.run_id) || 'segment_id' in b || 'after_run_id' in b || 'coverage_run_id' in b ||
-      'coverage_route_id' in b
-    ) return null;
-    return { kind: 'run', runId: b.run_id };
+  const selectors = (['run_id', 'segment_id', 'coverage_run_id', 'coverage_route_id'] as const).filter((k) => k in b);
+  if (selectors.length !== 1) return null;
+  const selector = selectors[0];
+  const id = b[selector];
+  if (!isId(id)) return null;
+  if (selector === 'run_id' || selector === 'coverage_run_id') {
+    if ('after_run_id' in b) return null;
+    return { kind: selector === 'run_id' ? 'run' : 'coverage_run', runId: id };
   }
-  if ('coverage_run_id' in b) {
-    if (!isId(b.coverage_run_id) || Object.keys(b).length !== 1) return null;
-    return { kind: 'coverage_run', runId: b.coverage_run_id };
-  }
-  if ('coverage_route_id' in b) {
-    if (!isId(b.coverage_route_id) || 'segment_id' in b) return null;
-    const after = b.after_run_id;
-    if (after !== undefined && after !== null && !isId(after)) return null;
-    return { kind: 'coverage_route', routeId: b.coverage_route_id, afterRunId: isId(after) ? after : null };
-  }
-  if ('segment_id' in b) {
-    if (!isId(b.segment_id)) return null;
-    const after = b.after_run_id;
-    if (after !== undefined && after !== null && !isId(after)) return null;
-    return { kind: 'backfill', segmentId: b.segment_id, afterRunId: isId(after) ? after : null };
-  }
-  return null;
+  const after = b.after_run_id ?? null;
+  if (after !== null && !isId(after)) return null;
+  return selector === 'segment_id'
+    ? { kind: 'backfill', segmentId: id, afterRunId: after }
+    : { kind: 'coverage_route', routeId: id, afterRunId: after };
 }
 
 // ─────────────────────────── the track ───────────────────────────
@@ -431,7 +424,13 @@ export async function scoreRouteCoverage(
   const { data: sources, error: srcErr } = await client.rpc('route_coverage_run_source', { p_run_id: runId });
   if (srcErr) throw new Error(`route source read failed (${srcErr.code ?? 'unknown'})`);
   const src = Array.isArray(sources) ? sources[0] : undefined;
-  if (!src) return 'unlinked';
+  if (!src) {
+    // No link, or one to a route the runner can no longer see. What an earlier
+    // pass wrote for such a route would go on ranking, so it goes.
+    const { data: cleared, error: clearErr } = await client.rpc('clear_unseen_route_coverage', { p_run_id: runId });
+    if (clearErr) throw new Error(`route coverage clear failed (${clearErr.code ?? 'unknown'})`);
+    return cleared === false ? 'stale' : 'unlinked';
+  }
 
   const line = readPoints(src.waypoints);
   const lineStartM = Number(src.line_start_m ?? 0);

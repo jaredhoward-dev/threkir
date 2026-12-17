@@ -22,11 +22,14 @@
 --      `segment_efforts`: a time the run earns is inserted or corrected, one
 --      it no longer earns is removed. Client inserts are retired by
 --      20280216110400.
---   3. Two new `segment_match` payloads, which the job worker hands on
---      unchanged: `{coverage_run_id}` (one run, queued when its link changes)
---      and `{coverage_route_id, after_run_id?}` (every run on a route, a
---      batch per job, queued when the line or a segment changes and by the
---      backfill).
+--   3. Two new `segment_match` payloads: `{coverage_run_id}` (one run, queued
+--      when its link changes or when its turn in a route's walk fails) and
+--      `{coverage_route_id, after_run_id?}` (every run on a route, a batch per
+--      job, queued when the line, a segment, who can see the route or its
+--      owner's privacy zones change, and by the backfill). The job worker
+--      checks the payload before it calls the function, so a worker older
+--      than these shapes refuses them; finish_job below puts such a job back
+--      in the queue until a worker that knows them takes it.
 --   4. `route_link_candidates`: the caller's own routes near a track, with
 --      their lines, so the client scores each with the same measure and asks
 --      when two fit. routes_intersecting_track stays for app builds that
@@ -40,7 +43,7 @@
 -- function DDL. The new table's two foreign keys take SHARE ROW EXCLUSIVE on
 -- `runs` and `routes`, catalogue-only: reads go on, writes wait until this
 -- file commits, and nothing in it scans or rewrites a row. The triggers are
--- attached one table per file (20280216110100..110300), and the existing runs
+-- attached one table per file (20280216110100..110300, 110500), and the existing runs
 -- are scored by an ops task after the function is deployed, one batch per job.
 
 -- ─────────────────── 1. the cache ───────────────────
@@ -71,16 +74,34 @@ comment on table public.run_route_coverage is
 
 -- ─────────────────── 2. the processor's read and write ───────────────────
 
+-- The line of a route as one runner can see it: whole for its owner, without
+-- the ends inside the owner's privacy zones for anyone else, as
+-- clip_route_for_viewer gives it. Read when a run is scored and again when the
+-- score is written, so both judge the same line.
+create or replace function private.route_line_for_runner(
+  p_owner_id uuid,
+  p_waypoints jsonb,
+  p_runner_id uuid
+)
+returns jsonb
+language sql
+stable
+set search_path = public, pg_temp
+as $$
+  select case when p_owner_id = p_runner_id then p_waypoints
+              else public.clip_track_for_user(p_owner_id, p_waypoints) end;
+$$;
+
+revoke execute on function private.route_line_for_runner(uuid, jsonb, uuid) from public, anon, authenticated;
+
 -- The route a run is linked to, as the processor scores it: the line, where
 -- that line starts along the whole route (the segments' distances are measured
--- along the whole of it), a digest of the stored line to write against, and
--- the route's segments. No row when the run is gone, has no link, or links a
+-- along the whole of it), a digest of that line to write against, and the
+-- route's segments. No row when the run is gone, has no link, or links a
 -- route its runner cannot see: a link is not a way to measure a line the
 -- runner may not read.
 --
--- The line is the one the runner can see, as clip_route_for_viewer gives it:
--- whole for the route's owner, without the ends inside the owner's privacy
--- zones for anyone else. Scored against the whole line, a stranger could link
+-- The line is the one the runner can see. Scored against the whole line, a stranger could link
 -- made-up tracks to a public route and read off, from the coverage and the
 -- segment times, where its hidden end lies.
 create or replace function public.route_coverage_run_source(p_run_id uuid)
@@ -120,7 +141,7 @@ as $$
              ) w
             where w.ord > 1 and w.ord <= w.first_seen
          ), 0) end,
-         md5(ro.waypoints::text),
+         md5(seen.line::text),
          coalesce((
            select jsonb_agg(
                     jsonb_build_object(
@@ -134,8 +155,7 @@ as $$
     from public.runs r
     join public.routes ro on ro.id = r.route_id
    cross join lateral (
-     select case when ro.user_id = r.user_id then ro.waypoints
-                 else public.clip_track_for_user(ro.user_id, ro.waypoints) end as line
+     select private.route_line_for_runner(ro.user_id, ro.waypoints, r.user_id) as line
    ) seen
    where r.id = p_run_id
      and private.is_route_visible_to(ro.id, r.user_id);
@@ -152,7 +172,7 @@ grant execute on function public.route_coverage_run_source(uuid) to service_role
 --
 -- Returns 'missing' when the run is gone; 'unlinked' when it no longer links
 -- `p_route_id` (final: the new link queued its own job); 'stale' when the
--- track's bytes or the route's line are not the ones scored (the job is
+-- track's bytes or the line its runner can see are not the ones scored (the job is
 -- retried); else 'recorded'. The run and the route are locked FOR SHARE so
 -- neither can change between the comparison and the write.
 create or replace function public.record_route_coverage(
@@ -171,7 +191,7 @@ create or replace function public.record_route_coverage(
 returns text
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = public, private, pg_temp
 as $$
 declare
   v_user_id uuid;
@@ -199,7 +219,7 @@ begin
     return 'stale';
   end if;
 
-  select md5(ro.waypoints::text) into v_line_md5
+  select md5(private.route_line_for_runner(ro.user_id, ro.waypoints, v_user_id)::text) into v_line_md5
     from public.routes ro
    where ro.id = p_route_id
    for share;
@@ -257,6 +277,34 @@ revoke execute on function public.record_route_coverage(uuid, text, uuid, text, 
 grant execute on function public.record_route_coverage(uuid, text, uuid, text, integer, uuid[], jsonb, double precision, double precision, boolean, boolean)
   to service_role;
 
+-- A run whose linked route its runner can no longer see holds no score and no
+-- time on that route's segments. True when the run has nothing to score, which
+-- is also the answer for a run with no link; false when it can be scored after
+-- all (the route was shown again between the read and this call).
+create or replace function public.clear_unseen_route_coverage(p_run_id uuid)
+returns boolean
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+begin
+  if exists (select 1 from public.route_coverage_run_source(p_run_id)) then
+    return false;
+  end if;
+  delete from public.run_route_coverage c where c.run_id = p_run_id;
+  delete from public.segment_efforts e
+   using public.runs r, public.segments s
+   where r.id = p_run_id
+     and s.route_id = r.route_id
+     and e.run_id = r.id
+     and e.segment_id = s.id;
+  return true;
+end;
+$$;
+
+revoke execute on function public.clear_unseen_route_coverage(uuid) from public, anon, authenticated;
+grant execute on function public.clear_unseen_route_coverage(uuid) to service_role;
+
 -- One batch of the runs linked to a route that have a track, keyset by id.
 create or replace function public.route_coverage_runs(
   p_route_id uuid,
@@ -283,6 +331,44 @@ revoke execute on function public.route_coverage_runs(uuid, uuid, integer) from 
 grant execute on function public.route_coverage_runs(uuid, uuid, integer) to service_role;
 
 -- ─────────────────── 3. the queue ───────────────────
+
+-- Queue one run's linked route to be scored. A job still queued for the run is
+-- returned, so a run that fails in several walks is tried once. The job keeps
+-- the queue's own retries, and one that runs out of them stays as a failed
+-- row in the failed-jobs alert; calling this again tries it again.
+create or replace function public.enqueue_run_coverage(p_run_id uuid)
+returns bigint
+language plpgsql
+security definer
+set search_path = public, pg_temp
+as $$
+declare
+  v_job bigint;
+begin
+  select j.id into v_job
+    from jobs j
+   where j.kind = 'segment_match'
+     and j.status = 'queued'
+     and j.payload ->> 'coverage_run_id' = p_run_id::text
+   order by j.id
+   limit 1;
+  if found then
+    return v_job;
+  end if;
+
+  insert into jobs (kind, payload, scheduled_at)
+  select 'segment_match',
+         jsonb_build_object('coverage_run_id', r.id),
+         job_scheduled_at_for_user(r.user_id)
+    from runs r
+   where r.id = p_run_id
+  returning id into v_job;
+  return v_job;
+end;
+$$;
+
+revoke execute on function public.enqueue_run_coverage(uuid) from public, anon, authenticated;
+grant execute on function public.enqueue_run_coverage(uuid) to service_role;
 
 -- Queue a re-score of every run on a route (no `p_after_run_id`), or the next
 -- batch of one under way. A start while another start for the route is still
@@ -377,12 +463,7 @@ begin
      and s.route_id is distinct from new.route_id;
   begin
     if new.route_id is not null and new.track_url is not null and new.track_url <> '' then
-      insert into jobs (kind, payload, scheduled_at)
-      values (
-        'segment_match',
-        jsonb_build_object('coverage_run_id', new.id),
-        job_scheduled_at_for_user(new.user_id)
-      );
+      perform enqueue_run_coverage(new.id);
     end if;
   exception when others then
     raise warning 'runs_route_link_changed: run % not queued: % (%)', new.id, sqlerrm, sqlstate;
@@ -393,21 +474,49 @@ $$;
 
 revoke execute on function public.runs_route_link_changed() from public, anon, authenticated;
 
+-- Whether anyone but a route's owner has a run with a track linked to it. Only
+-- those runs depend on who can see the route and on the owner's privacy zones.
+create or replace function private.route_has_visiting_run(p_route_id uuid, p_owner_id uuid)
+returns boolean
+language sql
+stable
+set search_path = public, pg_temp
+as $$
+  select exists (
+    select 1 from public.runs r
+     where r.route_id = p_route_id
+       and r.user_id <> p_owner_id
+       and r.track_url is not null and r.track_url <> ''
+  );
+$$;
+
+revoke execute on function private.route_has_visiting_run(uuid, uuid) from public, anon, authenticated;
+
 -- A route's line changed: every score against the old line is dropped and the
--- route is queued. The delete is bounded by the runs linked to one route.
+-- route is queued. The delete is bounded by the runs linked to one route. When
+-- only who can see the route changed, the walk drops what a runner who lost it
+-- holds and scores one who got it back.
 create or replace function public.routes_line_changed_rescore()
 returns trigger
 language plpgsql
 security definer
-set search_path = public, pg_temp
+set search_path = public, private, pg_temp
 as $$
+declare
+  v_line_changed boolean := new.waypoints is distinct from old.waypoints;
 begin
-  if new.waypoints is not distinct from old.waypoints then
+  if not v_line_changed
+     and (new.is_public, new.followers_only, new.shadow_hidden, new.club_id)
+         is not distinct from (old.is_public, old.followers_only, old.shadow_hidden, old.club_id) then
     return null;
   end if;
-  delete from run_route_coverage c where c.route_id = new.id;
+  if v_line_changed then
+    delete from run_route_coverage c where c.route_id = new.id;
+  end if;
   begin
-    perform enqueue_route_coverage(new.id);
+    if v_line_changed or private.route_has_visiting_run(new.id, new.user_id) then
+      perform enqueue_route_coverage(new.id);
+    end if;
   exception when others then
     raise warning 'routes_line_changed_rescore: route % not queued: % (%)', new.id, sqlerrm, sqlstate;
   end;
@@ -416,6 +525,30 @@ end;
 $$;
 
 revoke execute on function public.routes_line_changed_rescore() from public, anon, authenticated;
+
+-- The owner's privacy zones changed, so the line anyone else can see of each
+-- of their routes may have: queue the routes with someone else's run on them.
+-- A score stands until its walk replaces it. Fired only when the zones differ
+-- (20280216110500).
+create or replace function public.user_settings_zones_rescore_routes()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, private, pg_temp
+as $$
+begin
+  perform enqueue_route_coverage(ro.id)
+     from routes ro
+    where ro.user_id = new.user_id
+      and private.route_has_visiting_run(ro.id, ro.user_id);
+  return null;
+exception when others then
+  raise warning 'user_settings_zones_rescore_routes: % not queued: % (%)', new.user_id, sqlerrm, sqlstate;
+  return null;
+end;
+$$;
+
+revoke execute on function public.user_settings_zones_rescore_routes() from public, anon, authenticated;
 
 -- A segment was added or moved: the runs on its route are timed over it by
 -- the server, where a client used to time its own run on view.
@@ -445,6 +578,77 @@ end;
 $$;
 
 revoke execute on function public.segments_changed_rescore() from public, anon, authenticated;
+
+-- A job worker older than the coverage payloads refuses them for good before
+-- calling the function, with the message below; a worker that knows them words
+-- its refusal differently. Such a job goes back in the queue for a quarter of
+-- an hour with its tries intact, so the order the worker and the backend are
+-- released in costs time and never a score. Otherwise 20270719000020's body.
+create or replace function finish_job(
+  job_id bigint,
+  result_status text,
+  err text default null
+)
+returns void
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  if result_status not in ('done', 'failed', 'cancelled') then
+    raise exception 'finish_job: bad result_status %', result_status
+      using errcode = '22023';
+  end if;
+
+  if result_status = 'done' then
+    update jobs j
+       set status = 'queued',
+           scheduled_at = now(),
+           locked_at = null,
+           locked_by = null,
+           last_error = 'requeued: the run''s track changed while the job ran'
+     where j.id = job_id
+       and j.kind = 'map_match'
+       and j.status = 'running'
+       and j.attempts < j.max_attempts
+       and exists (
+         select 1 from run_matched_tracks m
+          where m.run_id = (j.payload ->> 'run_id')::uuid
+            and m.status = 'pending'
+       );
+    if found then
+      return;
+    end if;
+  end if;
+
+  if result_status = 'failed'
+     and err = 'bad payload: need exactly one of run_id or segment_id' then
+    update jobs j
+       set status = 'queued',
+           scheduled_at = now() + interval '15 minutes',
+           attempts = 0,
+           locked_at = null,
+           locked_by = null,
+           last_error = 'requeued: the job worker predates route coverage jobs'
+     where j.id = job_id
+       and j.kind = 'segment_match'
+       and j.status = 'running'
+       and j.payload ?| array['coverage_run_id', 'coverage_route_id'];
+    if found then
+      return;
+    end if;
+  end if;
+
+  update jobs
+  set status = result_status,
+      finished_at = now(),
+      last_error = err
+  where id = job_id;
+end;
+$$;
+
+revoke execute on function finish_job(bigint, text, text) from public, anon, authenticated;
+grant execute on function finish_job(bigint, text, text) to service_role;
 
 -- ─────────────────── 4. the readers ───────────────────
 
