@@ -395,6 +395,18 @@ abstract class AppLocalizations {
   /// **'Starred'**
   String get routePickerStarredHeader;
 
+  /// Heading over other people's routes the runner has bookmarked, in the route picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarked'**
+  String get routePickerBookmarkedHeader;
+
+  /// A bookmarked route was chosen in the picker and its line could not be fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load that route. Check your connection and try again.'**
+  String get routePickerLineFailed;
+
   /// Section header above the non-starred routes block in the picker
   ///
   /// In en, this message translates to:
@@ -6549,6 +6561,12 @@ abstract class AppLocalizations {
   /// **'Imported {count} routes'**
   String routesImportedMany(int count);
 
+  /// Shown after importing one route file that carried course markers (aid stations, cut-offs and so on).
+  ///
+  /// In en, this message translates to:
+  /// **'Imported \"{name}\" with {count, plural, one{{count} course marker} other{{count} course markers}}'**
+  String routesImportedWithMarkers(String name, int count);
+
   /// Banner shown when importing a route file fails for any other reason
   ///
   /// In en, this message translates to:
@@ -7980,6 +7998,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview'**
   String get routeDetailPreview;
+
+  /// Switch on a route's page: run the route from its finish to its start.
+  ///
+  /// In en, this message translates to:
+  /// **'Run it in reverse'**
+  String get routeDirectionReverse;
+
+  /// Under the reverse switch while it is off, on a route whose ends are apart. The colours are the map's start and finish markers.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts at the green arrow and finishes at the red flag. The arrows on the line show the way.'**
+  String get routeDirectionOneWay;
+
+  /// Under the reverse switch while it is off, on a route that ends where it starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts and finishes at the green flag. The arrows on the line show the way.'**
+  String get routeDirectionLoop;
+
+  /// Under the reverse switch while it is on.
+  ///
+  /// In en, this message translates to:
+  /// **'The other way round. The saved route does not change, and the run still counts as this route.'**
+  String get routeDirectionReversed;
+
+  /// Shown while a route is reversed, when its course markers carry cut-offs or target times given as time from the start.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut-offs and target times counted from the start are left out, because they belong to the route\'s own direction.'**
+  String get routeDirectionTimesLeftOut;
+
+  /// The name in a file or share of a route shown in reverse.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (reversed)'**
+  String routeDirectionReversedName(String name);
 
   /// Start endpoint label under the route-detail preview scrubber
   ///
@@ -24072,6 +24126,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Tap the map to place this marker.'**
   String get routeMarkerTapToPlace;
+
+  /// Under the course marker list while the route is shown in reverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Distances are measured from the reversed start. Turn off reverse to change markers.'**
+  String get routeMarkerReversedReadOnly;
+
+  /// Under the course marker list while markers read from an imported file are still only on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Markers that came with the file can be changed once the route has synced.'**
+  String get routeMarkerPendingHint;
 
   /// Toggle to snap a placed marker onto the route polyline
   ///

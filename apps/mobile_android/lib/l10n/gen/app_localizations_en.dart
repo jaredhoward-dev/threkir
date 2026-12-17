@@ -221,6 +221,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get routePickerStarredHeader => 'Starred';
 
   @override
+  String get routePickerBookmarkedHeader => 'Bookmarked';
+
+  @override
+  String get routePickerLineFailed =>
+      'Could not load that route. Check your connection and try again.';
+
+  @override
   String get routePickerAllRoutesHeader => 'All routes';
 
   @override
@@ -3986,6 +3993,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String routesImportedWithMarkers(String name, int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count course markers',
+      one: '$count course marker',
+    );
+    return 'Imported \"$name\" with $_temp0';
+  }
+
+  @override
   String routesImportFailed(String error) {
     return 'Import failed: $error';
   }
@@ -5086,6 +5104,30 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeDetailPreview => 'Preview';
+
+  @override
+  String get routeDirectionReverse => 'Run it in reverse';
+
+  @override
+  String get routeDirectionOneWay =>
+      'Starts at the green arrow and finishes at the red flag. The arrows on the line show the way.';
+
+  @override
+  String get routeDirectionLoop =>
+      'Starts and finishes at the green flag. The arrows on the line show the way.';
+
+  @override
+  String get routeDirectionReversed =>
+      'The other way round. The saved route does not change, and the run still counts as this route.';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'Cut-offs and target times counted from the start are left out, because they belong to the route\'s own direction.';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name (reversed)';
+  }
 
   @override
   String get routeDetailPreviewStart => 'Start';
@@ -15330,6 +15372,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get routeMarkerTapToPlace => 'Tap the map to place this marker.';
+
+  @override
+  String get routeMarkerReversedReadOnly =>
+      'Distances are measured from the reversed start. Turn off reverse to change markers.';
+
+  @override
+  String get routeMarkerPendingHint =>
+      'Markers that came with the file can be changed once the route has synced.';
 
   @override
   String get routeMarkerSnapToggle => 'Snap to route line';
