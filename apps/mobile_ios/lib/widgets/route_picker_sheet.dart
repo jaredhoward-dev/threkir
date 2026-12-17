@@ -5,7 +5,12 @@ import 'package:core_models/core_models.dart' as cm;
 import 'package:core_models/core_models.dart' show DistanceUnit;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart'
-    show AppSearchField, AppSemanticColors, SectionHeader, SheetScaffold;
+    show
+        AppSearchField,
+        AppSemanticColors,
+        ProgressBar,
+        SectionHeader,
+        SheetScaffold;
 
 import '../backend_timeout.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -290,11 +295,13 @@ class _RoutePickerSheetState extends State<RoutePickerSheet> {
         slivers: [
           SliverList.list(
             children: [
+              // Its height is held, so the rows do not move under a thumb.
               SizedBox(
-                height: 2,
+                height: ProgressBar.height,
                 child: _refreshing
-                    ? const LinearProgressIndicator(
+                    ? const ProgressBar(
                         key: ValueKey('route-picker-refreshing'),
+                        value: null,
                       )
                     : null,
               ),
