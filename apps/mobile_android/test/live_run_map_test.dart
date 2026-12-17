@@ -882,6 +882,34 @@ void main() {
     });
   });
 
+  group('LiveRunMap.controlStackLifted', () {
+    test('no cards, no lift: the stack rests on its seat', () {
+      expect(LiveRunMap.controlStackLifted(0), 0);
+    });
+
+    test('a negative height is no cards, not a stack pushed down', () {
+      expect(LiveRunMap.controlStackLifted(-1), 0);
+      expect(LiveRunMap.controlStackLifted(-0.001), 0);
+    });
+
+    test('the smallest card already earns the whole seat gap', () {
+      expect(LiveRunMap.controlStackLifted(0.001),
+          closeTo(0.001 + MapControlSeat.gap, 1e-9));
+      expect(LiveRunMap.controlStackLifted(1), 1 + MapControlSeat.gap);
+    });
+
+    test('a column of cards lifts by its height and the seat gap', () {
+      expect(LiveRunMap.controlStackLifted(64), 64 + MapControlSeat.gap);
+      expect(LiveRunMap.controlStackLifted(212.5), 212.5 + MapControlSeat.gap);
+    });
+
+    test('the gap it adds is the one every map page uses', () {
+      expect(
+          LiveRunMap.controlStackLifted(40) - 40, MapControlSeat.gap);
+      expect(MapControlSeat.gap, greaterThan(0));
+    });
+  });
+
   group('latLngAtFractionalIndex', () {
     final line = [
       const LatLng(51.5, -0.1),
