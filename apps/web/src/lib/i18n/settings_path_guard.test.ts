@@ -17,7 +17,6 @@ import { en } from './locales/en';
 const EXEMPT: Record<string, string> = {
 	'settingsIntegrations.stravaBulkInfo': "steps inside Strava, whose own Settings these are",
 	'settingsIntegrations.stravaBulkLink': "steps inside Strava, whose own Settings these are",
-	'importRefusal.stravaZipTooLarge': "steps inside Strava, whose own Settings these are",
 	'importRefusal.stravaZipNotAnExport': "steps inside Strava, whose own Settings these are",
 	'help:import-your-history.ts': "steps inside Strava, whose own Settings these are",
 };

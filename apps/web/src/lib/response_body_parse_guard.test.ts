@@ -47,10 +47,10 @@ const REGISTER: Record<string, [number, string]> = {
 			'failed source from an empty one and offer a retry',
 	],
 	'src/lib/integrations/import.ts': [
-		4,
-		'parseRouteFile throws by contract — on an unsupported extension and on ' +
-			'every parse failure — and ImportRoute.svelte catches and renders the ' +
-			'message; these four are File reads, which reject only on a read error',
+		5,
+		'parseRouteFile and parseActivityFile throw by contract — on an ' +
+			'unsupported extension and on every parse failure — and their callers ' +
+			'catch and report it; these five are File reads, which reject only on a read error',
 	],
 	'src/lib/core/lambda_secrets.ts': [
 		1,

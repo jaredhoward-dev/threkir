@@ -119,6 +119,7 @@ export const METADATA_KEYS = {
 	garmin_id: 'garmin_id',
 	imported_from: 'imported_from',
 	imported_at: 'imported_at',
+	import_pending_photos: 'import_pending_photos',
 	source_file: 'source_file',
 	strava_id: 'strava_id',
 	strava_activity_type: 'strava_activity_type',

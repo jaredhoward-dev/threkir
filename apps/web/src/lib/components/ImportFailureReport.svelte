@@ -11,7 +11,8 @@
 	interface Props {
 		log: ImportFailureLog;
 		provider: string;
-		ondismiss: () => void;
+		/// Omitted where the panel sits inside something with its own dismiss.
+		ondismiss?: () => void;
 	}
 
 	const { log, provider, ondismiss }: Props = $props();
@@ -80,9 +81,11 @@
 		<button type="button" class="btn btn-secondary btn-sm" onclick={download}>
 			{m('importFailures.download')}
 		</button>
-		<button type="button" class="btn btn-sm" onclick={ondismiss}>
-			{m('importFailures.dismiss')}
-		</button>
+		{#if ondismiss}
+			<button type="button" class="btn btn-sm" onclick={ondismiss}>
+				{m('importFailures.dismiss')}
+			</button>
+		{/if}
 	</div>
 </section>
 

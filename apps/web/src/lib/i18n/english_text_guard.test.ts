@@ -72,7 +72,6 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 	'src/lib/parks/park_courses.ts': { count: 6, reason: "place names and the National Park Service's attribution line, quoted as licensed" },
 	'src/lib/components/course_preview/course_layers.ts': { count: 2, reason: 'map font names' },
 	'src/lib/runs/finisher_certificate.ts': { count: 1, reason: 'a CSS font stack' },
-	'src/lib/integrations/strava-zip-header.ts': { count: 1, reason: "a column header in Strava's export, matched as written" },
 	'src/lib/integrations/import_failures.ts': { count: 1, reason: 'the header row of a CSV file other tools parse' },
 	'src/lib/core/mock-data.ts': { count: 3, reason: 'demo data for the signed-out preview build' },
 	'src/lib/parks/course_run_fixture.ts': { count: 1, reason: 'a test fixture' },

@@ -1,0 +1,59 @@
+/// The account side of the Strava archive import (`strava-zip.ts`).
+
+import {
+	addRunPhoto,
+	attachRunTrack,
+	fetchMyGear,
+	saveRun,
+	setImportPendingPhotos,
+	setRunGear,
+} from '../core/data';
+import { walkKeyset } from '../core/keyset_page';
+import { TABLES } from '../core/schema';
+import { supabase } from '../core/supabase';
+import { isDuplicateKeyError } from '../core/supabase_error';
+import { auth } from '../stores/auth.svelte';
+import { RUN_DEDUPE_ORDER } from './garmin_dedupe';
+import { ImportRefusedError } from './import_refusal';
+import { toExistingRun } from './strava-zip-dedupe';
+import type { StravaArchiveStore } from './strava-zip';
+import { stravaPhotoId } from './strava_photo_id';
+
+/// The signed-in account, held for the whole import: a sign-out part-way must
+/// not carry one runner's archive into the next one's account.
+export function stravaArchiveStore(): StravaArchiveStore {
+	const uid = auth.user?.id;
+	return {
+		signedIn: () => uid !== undefined && auth.user?.id === uid,
+		existingRuns: async () => {
+			const walk = await walkKeyset(RUN_DEDUPE_ORDER, (after, limit) => {
+				let q = supabase
+					.from(TABLES.runs)
+					.select('id, source, started_at, distance_m, external_id, track_url, metadata')
+					.eq('user_id', uid!);
+				if (after) q = q.or(after);
+				for (const k of RUN_DEDUPE_ORDER) {
+					q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+				}
+				return q.limit(limit);
+			});
+			if (!walk.complete) {
+				console.warn('strava import: the existing runs were not read to the end', walk.error);
+				throw new ImportRefusedError('existing_runs_unread');
+			}
+			return walk.rows.map(toExistingRun);
+		},
+		shoes: fetchMyGear,
+		saveRun,
+		attachTrack: attachRunTrack,
+		addPhoto: async (runId, archivePath, file) => {
+			try {
+				await addRunPhoto({ run_id: runId, file, photo_id: await stravaPhotoId(runId, archivePath) });
+			} catch (err) {
+				if (!isDuplicateKeyError(err)) throw err;
+			}
+		},
+		setPendingPhotos: setImportPendingPhotos,
+		setShoe: (runId, shoeId) => setRunGear(runId, [shoeId]),
+	};
+}

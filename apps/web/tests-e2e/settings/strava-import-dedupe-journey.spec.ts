@@ -18,29 +18,29 @@ import { readCount, readRows } from '../fixtures/db-read';
  * pins the raw-INSERT 23505 backstop. None of them exercise:
  *
  *   - A ZIP with MORE THAN ONE data row, so the run/walk/hike filter at
- *     strava-zip.ts:109 (a non-foot `Ride` row → `dropped`, never saved —
- *     counted distinctly from a duplicate `skip`) is never taken.
+ *     strava-zip.ts (a non-foot `Ride` row → left out, never saved,
+ *     counted distinctly from a run already here) is never taken.
  *   - A per-activity GPX member inside `activities/`, so the
- *     track-parse path (importOne → classifyStravaMember → parseRouteFile
+ *     track-parse path (importOne → readTrack → parseActivityFile
  *     → saveRun({ track }) → the `runs` Storage upload at data.ts:827)
  *     is never taken — the existing journey imports trackless on purpose.
  *   - A PARTIAL re-import: a second ZIP that re-presents already-imported
  *     activities ALONGSIDE a brand-new one, so the in-ZIP dedupe Set
- *     (buildStravaDedupeSet over the user's existing rows) has to skip
+ *     (by Strava id over the user's existing rows) has to skip
  *     SOME rows and import OTHERS in the same upload — not the all-or-
  *     nothing 1→0+1 the sibling pins.
  *
  * This spec drives all three through the real in-app uploader on
  * /settings/integrations (same hidden-file-input pattern as the sibling
  * + restore-backup.spec.ts), as an EPHEMERAL saga user with a clean
- * zero-run account so every progress count ("2 / 3 imported", etc.) is
+ * zero-run account so every count in the result is
  * deterministic rather than relative to USER_A's ~225 seeded runs.
  *
  *   1. IMPORT a 3-row ZIP: a Run carrying a real `activities/<id>.gpx`
  *      track, a Walk (trackless, also a foot activity → imported), and a
  *      Ride (non-foot → DROPPED by the run/walk/hike filter, counted as
- *      an unsupported type not a dupe). Progress:
- *      "3 / 3 · 2 imported · 0 skipped · 1 dropped". Backend: exactly the two foot
+ *      an unsupported type not a dupe). Result:
+ *      "2 runs added", "1 activity left out". Backend: exactly the two foot
  *      activities land as source='strava' rows with `strava:<id>`
  *      external ids + metadata.strava_id; the Ride's id is absent. The
  *      Run's row carries a `track_url` (the GPX threaded through to the
@@ -50,8 +50,8 @@ import { readCount, readRows } from '../fixtures/db-read';
  *      title (from the CSV Activity Name).
  *   3. PARTIAL RE-IMPORT: a 4-row ZIP = the original three + one NEW Run.
  *      The two foot rows already present (matched on strava_id) skip, the
- *      Ride drops again, the new Run imports. Progress: "4 / 4 ·
- *      1 imported · 2 skipped · 1 dropped". Backend: the user now has exactly THREE
+ *      Ride drops again, the new Run imports. Result: "1 run
+ *      added", "2 runs were already here". Backend: the user now has exactly THREE
  *      strava runs (2 + 1), and each original external_id still has a
  *      count of exactly 1 — the dedupe held per-id across a mixed ZIP.
  *
@@ -72,7 +72,7 @@ const uniqueText = (prefix: string) =>
 /**
  * Render a Date as Strava's documented "Activity Date" cell shape — the
  * no-zone UTC-wall-clock "Mon D, YYYY, h:mm:ss AM" string that
- * parseStravaCsvDateToIso reads back as a UTC instant (strava-zip-date.ts).
+ * the importer reads back as a UTC instant (strava_export_csv.ts).
  * Built from UTC getters so the round-trip is zone-independent. Same
  * helper shape as the sibling journey.
  */
@@ -119,7 +119,7 @@ type ActivityRow = {
  * Build a multi-activity Strava bulk-export ZIP in memory. Root
  * `activities.csv` (the only required member) plus one `activities/<id>.gpx`
  * for each row that names a Filename. Column header matches the
- * case-insensitive lookups in strava-zip-header.ts (Activity ID / Date /
+ * case-insensitive lookups in strava_export_csv.ts (Activity ID / Date /
  * Name / Type / Filename / Distance(km) / Moving Time(s) / Elevation Gain).
  * Each activity is dated relative to `baseDate` (newest row first) so the
  * imported runs land at the top of the desc-by-started_at /runs list on
@@ -219,20 +219,12 @@ test.describe('Strava bulk-import — multi-activity, track-bearing, partial re-
 					buffer: zip
 				});
 
-				// Progress: all 3 rows processed, 2 imported (run+walk),
-				// 0 skipped, 1 dropped (the ride — an unsupported activity
-				// type, dropped not imported, counted distinctly from a dupe).
-				const progress = stravaBulkCard.locator('.zip-status');
-				await expect(progress).toContainText('3 / 3', { timeout: 15_000 });
-				await expect(progress).toContainText('2 imported');
-				await expect(progress).toContainText('0 skipped');
-				await expect(progress).toContainText('1 dropped');
-				// Toast: "Strava zip import: 2 new, 0 already present. 1 not
-				// imported (unsupported activity type)."
-				await expect(page.locator('.toast-success')).toContainText(/2 new/i, {
-					timeout: 10_000
-				});
-				await expect(page.locator('.toast-success')).toContainText(/not imported/i);
+				// 2 imported (run + walk), none already here, the ride left out and
+				// counted apart from a run that was already here.
+				const result = stravaBulkCard.getByTestId('strava-import-result');
+				await expect(result).toContainText('2 runs added', { timeout: 15_000 });
+				await expect(result).not.toContainText('already here');
+				await expect(result.getByTestId('strava-import-left-out')).toContainText('1 activity left out');
 
 				// Backend: exactly the two foot activities landed; the ride did not.
 				const rows = await readRows(
@@ -318,17 +310,12 @@ test.describe('Strava bulk-import — multi-activity, track-bearing, partial re-
 					buffer: zip
 				});
 
-				// 4 rows processed: run + walk already present (2 skip), ride
-				// dropped as an unsupported type (1 dropped), only the new run
-				// imports.
-				const progress = stravaBulkCard.locator('.zip-status');
-				await expect(progress).toContainText('4 / 4', { timeout: 15_000 });
-				await expect(progress).toContainText('1 imported');
-				await expect(progress).toContainText('2 skipped');
-				await expect(progress).toContainText('1 dropped');
-				await expect(page.locator('.toast-success')).toContainText(/1 new/i, {
-					timeout: 10_000
-				});
+				// Run + walk already here, the ride left out again, only the new
+				// run comes in.
+				const result = stravaBulkCard.getByTestId('strava-import-result');
+				await expect(result).toContainText('1 run added', { timeout: 15_000 });
+				await expect(result).toContainText('2 runs were already here');
+				await expect(result.getByTestId('strava-import-left-out')).toContainText('1 activity left out');
 
 				// Backend: the new run landed; the originals were NOT duplicated.
 				const newRows = await readRows(
