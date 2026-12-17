@@ -1,14 +1,18 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_kit/ui_kit.dart';
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../local_route_store.dart' show PendingRouteMarker;
 import '../preferences.dart';
 import '../route_geometry.dart';
+import '../route_marker_rows.dart';
 import '../route_markers.dart';
+import '../route_reverse.dart';
 import '../route_snap.dart';
 import '../typed_decimal.dart';
 import '../undo_queue.dart';
@@ -53,6 +57,20 @@ class RouteMarkersPanel extends StatefulWidget {
   final ValueChanged<List<MapMarkerPin>> onPinsChanged;
   final ValueChanged<bool> onPlacingChanged;
 
+  /// Whether [routeLine] is the route run backwards. The list is then the
+  /// course as it is met that way, and is not for editing: an elapsed cut-off
+  /// it leaves out is still on the marker, and a target typed here would be
+  /// saved against the other direction.
+  final bool reversed;
+
+  /// Markers an import brought that the server does not have yet, shown with
+  /// the rest until it does.
+  final List<PendingRouteMarker> pending;
+
+  /// Whether the server holds the route. Until it does there is nothing to
+  /// read, and asking would report a failure that is not one.
+  final bool onServer;
+
   /// Test seam: when set, seed the list from here instead of fetching.
   @visibleForTesting
   final List<RouteMarkerRow>? initialMarkers;
@@ -67,6 +85,9 @@ class RouteMarkersPanel extends StatefulWidget {
     required this.onPlacingChanged,
     this.viewerId,
     this.routeOwnerId,
+    this.reversed = false,
+    this.pending = const [],
+    this.onServer = true,
     this.initialMarkers,
   });
 
@@ -98,12 +119,58 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
     }
   }
 
+  @override
+  void didUpdateWidget(RouteMarkersPanel old) {
+    super.didUpdateWidget(old);
+    final landed = old.pending.isNotEmpty && widget.pending.isEmpty;
+    if (landed || (!old.onServer && widget.onServer)) {
+      _reload();
+    } else if (old.reversed != widget.reversed ||
+        old.pending != widget.pending ||
+        old.routeLine != widget.routeLine) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _publishPins();
+      });
+    }
+  }
+
+  List<Object?> _placedFrom = const [];
+  List<RouteMarkerRow> _all = const [];
+  List<RouteMarkerRow> _shown = const [];
+
+  /// Brings [_all], every marker with the ones still on this phone, and
+  /// [_shown], the same as the runner meets them on the line the page shows, up
+  /// to date. Worked out again only when a marker or the line changes, because
+  /// placing one walks the whole line.
+  void _place() {
+    final line = widget.routeLine;
+    final from = [_markers, widget.pending, line, widget.reversed];
+    if (listEquals(from, _placedFrom)) return;
+    _placedFrom = from;
+    final held = {for (final m in _markers) m.id};
+    final pending = pendingMarkerRows(
+      [
+        for (final m in widget.pending)
+          if (!held.contains(m.id)) m,
+      ],
+      routeId: widget.routeId,
+      line: widget.reversed ? reverseLine(line) : line,
+    );
+    _all = pending.isEmpty
+        ? _markers
+        : sortMarkerRows([..._markers, ...pending]);
+    _shown = line.length < 2
+        ? _all
+        : markersOnLine(_all, line, reversed: widget.reversed);
+  }
+
   Future<void> _reload() async {
     final api = widget.api;
     List<RouteMarkerRow>? fetched;
     try {
-      fetched =
-          api == null ? const [] : await api.fetchRouteMarkers(widget.routeId);
+      fetched = api == null || !widget.onServer
+          ? const []
+          : await api.fetchRouteMarkers(widget.routeId);
     } catch (e) {
       // L3 overlay: a failed read must never break route detail (name /
       // stats / map are the core), and must not be reported as "no markers"
@@ -134,8 +201,9 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
   }
 
   void _publishPins() {
+    _place();
     widget.onPinsChanged([
-      for (final m in _markers)
+      for (final m in _shown)
         MapMarkerPin(
           id: m.id,
           label: m.label,
@@ -175,11 +243,14 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
   }
 
   /// A signed-in viewer can add their own markers.
-  bool get _canAdd => widget.viewerId != null;
+  bool get _canAdd =>
+      widget.viewerId != null && widget.onServer && !widget.reversed;
 
   /// The viewer may edit / delete only markers they own.
   bool _canEditMarker(RouteMarkerRow m) =>
-      widget.viewerId != null && m.userId == widget.viewerId;
+      widget.viewerId != null &&
+      m.userId == widget.viewerId &&
+      !widget.reversed;
 
   /// A marker is OFFICIAL when it belongs to the route owner. Locally-built
   /// routes carry an empty owner id — treat those as having no official set.
@@ -295,25 +366,6 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
     );
   }
 
-  String _kindLabel(AppLocalizations l10n, String kind) {
-    switch (kind) {
-      case 'aid_station':
-        return l10n.routeMarkerKindAidStation;
-      case 'cutoff':
-        return l10n.routeMarkerKindCutoff;
-      case 'crew_access':
-        return l10n.routeMarkerKindCrewAccess;
-      case 'hazard':
-        return l10n.routeMarkerKindHazard;
-      case 'note':
-        return l10n.routeMarkerKindNote;
-      case 'climb':
-        return l10n.routeMarkerKindClimb;
-      default:
-        return l10n.routeMarkerKindCustom;
-    }
-  }
-
   String _detailLine(AppLocalizations l10n, RouteMarkerRow m) {
     final meta = m.meta;
     final spec = kindSpec(m.kind);
@@ -370,6 +422,8 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
+    _place();
+    final shown = _shown;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -448,13 +502,28 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
               ],
             ),
           )
-        else if (_loaded && _markers.isEmpty && !_placing)
+        else if (_loaded && shown.isEmpty && !_placing)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 8),
             child: Text(l10n.routeMarkerEmpty,
                 style: theme.textTheme.bodySmall),
           ),
-        for (final m in _markers)
+        if (shown.isNotEmpty && (widget.reversed || widget.pending.isNotEmpty))
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Text(
+              widget.reversed
+                  ? [
+                      l10n.routeMarkerReversedReadOnly,
+                      if (reverseDropsTimes(_all))
+                        l10n.routeDirectionTimesLeftOut,
+                    ].join(' ')
+                  : l10n.routeMarkerPendingHint,
+              style: theme.textTheme.bodySmall
+                  ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+            ),
+          ),
+        for (final m in shown)
           Padding(
             padding: const EdgeInsets.symmetric(vertical: 4),
             child: Row(
@@ -502,7 +571,7 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
                       ),
                       Text(
                         [
-                          _kindLabel(l10n, m.kind),
+                          routeMarkerKindLabel(l10n, m.kind),
                           if (_detailLine(l10n, m).isNotEmpty)
                             _detailLine(l10n, m)
                         ].join(' · '),
@@ -575,30 +644,6 @@ Color _hexColor(String hex) {
   if (v == null) return const Color(0xFF6B7280);
   return Color(0xFF000000 | v);
 }
-
-/// Adapts a `RouteMarkerRow` to the twin helper's [MarkerLike] interface.
-/// `route_markers.dart` stays free of a `core_models` dependency, and Dart
-/// has no structural typing, so the row can't satisfy it directly.
-class _SortableMarker implements MarkerLike {
-  final RouteMarkerRow row;
-  const _SortableMarker(this.row);
-
-  @override
-  double? get positionM => row.positionM;
-
-  @override
-  DateTime get createdAt => row.createdAt;
-}
-
-/// Course-schedule order for a fetched page of rows, delegating to the
-/// `route_markers` twin's [sortMarkers] rather than repeating its comparator
-/// — a change to the shared ordering rule has to reach this list too.
-/// Returns a fresh growable list: `fetchRouteMarkers` hands back an
-/// unmodifiable `const []` on its empty / error paths.
-List<RouteMarkerRow> sortMarkerRows(List<RouteMarkerRow> rows) => [
-      for (final s in sortMarkers([for (final r in rows) _SortableMarker(r)]))
-        s.row,
-    ];
 
 double? parseMarkerCoordinate(String text, double max) {
   final v = parseTypedDecimal(text);
@@ -870,25 +915,6 @@ class _MarkerEditorSheetState extends State<_MarkerEditorSheet> {
     super.dispose();
   }
 
-  String _kindLabel(AppLocalizations l10n, String kind) {
-    switch (kind) {
-      case 'aid_station':
-        return l10n.routeMarkerKindAidStation;
-      case 'cutoff':
-        return l10n.routeMarkerKindCutoff;
-      case 'crew_access':
-        return l10n.routeMarkerKindCrewAccess;
-      case 'hazard':
-        return l10n.routeMarkerKindHazard;
-      case 'note':
-        return l10n.routeMarkerKindNote;
-      case 'climb':
-        return l10n.routeMarkerKindClimb;
-      default:
-        return l10n.routeMarkerKindCustom;
-    }
-  }
-
   void _save() {
     final l10n = AppLocalizations.of(context);
     if (_label.text.trim().isEmpty) {
@@ -1039,7 +1065,7 @@ class _MarkerEditorSheetState extends State<_MarkerEditorSheet> {
                   for (final k in routeMarkerKinds)
                     DropdownMenuItem(
                       value: k.kind,
-                      child: Text(_kindLabel(l10n, k.kind)),
+                      child: Text(routeMarkerKindLabel(l10n, k.kind)),
                     ),
                 ],
                 onChanged: (v) => setState(() => _kind = v ?? _kind),

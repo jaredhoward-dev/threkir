@@ -425,7 +425,7 @@ test('every fetchRouteMarkers caller decides what a failed read means', () => {
 		'the editor must say the read failed before it can say there are no markers',
 	);
 
-	assert.match(detail, /try \{\s*routeMarkers = await fetchRouteMarkers\(route\.id\);\s*\} catch/);
+	assert.match(detail, /try \{\s*savedMarkers = await fetchRouteMarkers\(route\.id\);\s*\} catch/);
 	assert.match(
 		live,
 		/try \{\s*const \[route, markers\] = await Promise\.all\(\[\s*fetchRouteById\(run\.route_id\),\s*fetchRouteMarkers\(run\.route_id\),/,

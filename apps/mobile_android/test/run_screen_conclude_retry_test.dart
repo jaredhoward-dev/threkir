@@ -52,6 +52,7 @@ class _LiveApi extends ApiClient {
     required DateTime startedAt,
     String activityType = 'run',
     bool safetyAudience = false,
+    String? routeId,
   }) async {
     calls.add('begin');
   }
@@ -69,10 +70,9 @@ class _LiveApi extends ApiClient {
   }) async {}
 
   @override
-  Future<List<RouteMatchCandidate>> fetchRoutesIntersectingTrack(
+  Future<List<RouteLinkCandidate>> fetchRouteLinkCandidates(
     List<Waypoint> track, {
-    double toleranceMetres = 100,
-    int maxResults = 10,
+    int maxResults = 5,
   }) async =>
       const [];
 

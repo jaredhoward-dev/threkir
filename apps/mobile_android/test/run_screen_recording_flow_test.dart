@@ -29,7 +29,6 @@ import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/step_haptics.dart' show RunHapticPattern;
 import '../lib/training_service.dart';
-import '../lib/turn_cues.dart';
 import '../lib/widgets/collapsible_panel.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
@@ -130,6 +129,16 @@ class _CapturingRunStore extends LocalRunStore {
   final List<dynamic> captured = [];
   final List<dynamic> capturedInProgress = [];
   int clearInProgressCalls = 0;
+
+  /// The followed line stored beside the run in progress.
+  cm.Route? storedRoute;
+
+  @override
+  Future<void> saveInProgressRoute(String runId, cm.Route route) async =>
+      storedRoute = route;
+
+  @override
+  Future<cm.Route?> loadInProgressRoute(String runId) async => storedRoute;
 
   @override
   Future<cm.Run> save(run) async {
@@ -247,8 +256,11 @@ class _SpyAudioCues extends AudioCues {
   }
 
   @override
-  Future<void> announceTurn(TurnDirection direction, {String? distance}) async {
-    turnDistances.add(distance);
+  Future<void> announceRouteCue(
+    String? Function() compose, {
+    Duration keepFor = const Duration(seconds: 20),
+  }) async {
+    turnDistances.add(compose());
   }
 }
 
@@ -1520,6 +1532,80 @@ void main() {
       tester.takeException();
     });
 
+    recordingWidgetTest('following a route, the map is given the recorder\'s '
+        'match and raises the way ahead, and the battery saver dims only the '
+        'tiles once the countdown is over', (tester) async {
+      final s = await makeStores();
+      await tester.runAsync(() async {
+        await s.prefs.setKeepScreenOn(true);
+        await s.prefs.setDimScreenWhileRecording(true);
+      });
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RunScreen(
+            apiClient: null,
+            runStore: s.runStore,
+            routeStore: s.routeStore,
+            preferences: s.prefs,
+            audioCues: s.audioCues,
+            social: s.social,
+            raceController: s.raceController,
+            training: s.training,
+            heartRate: s.heartRate,
+            treadmill: s.treadmill,
+            initialRoute: _cornerRoute(),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.tap(find.text('START'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      LiveRunMap map() => tester.widget<LiveRunMap>(find.byType(LiveRunMap));
+      final veils = find.byWidgetPredicate(
+          (w) => w is ColoredBox && w.color == LiveRunMap.tileDim);
+      expect(map().dimTiles, isFalse, reason: 'the countdown has its own scrim');
+      expect(map().routeAlongM, isNull);
+      for (var i = 0; i < 3; i++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump();
+      for (var i = 0; i < 4; i++) {
+        geolocator.emit(_pos(metresEast: i * 8.0, secondsFromStart: i * 2));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(seconds: 1));
+      tester.takeException();
+
+      expect(map().routeAlongM, closeTo(24, 8));
+      expect(
+          find.descendant(
+              of: find.byKey(const ValueKey('route-ahead')),
+              matching: find.byIcon(Icons.play_arrow)),
+          findsWidgets);
+      expect(find.byKey(const ValueKey('route-end-start')), findsOneWidget);
+      expect(map().showRouteEnds, isTrue);
+      expect(map().routeReversed, isFalse);
+      expect(find.byKey(const ValueKey('next-turn-pill')), findsOneWidget,
+          reason: 'the next turn is on the map');
+      expect(map().dimTiles, isTrue);
+      expect(veils, findsOneWidget);
+      expect(
+          find.ancestor(
+              of: veils,
+              matching: find.byKey(const ValueKey('live-run-map-tile-dim'))),
+          findsOneWidget,
+          reason: 'the dim is the map\'s own, under its lines and buttons');
+
+      await tester.pumpWidget(const SizedBox());
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+    });
+
     recordingWidgetTest('a GPS-unavailable start reports no uncaught async error',
         (tester) async {
       final off = _ServicesOffGeolocatorPlatform();
@@ -2328,8 +2414,9 @@ void main() {
       String? routeId,
       List<cm.Route> seedRoutes = const [],
       cm.Run? partial,
+      cm.Route? storedRoute,
     }) async {
-      final runStore = _CapturingRunStore();
+      final runStore = _CapturingRunStore()..storedRoute = storedRoute;
       await runStore.init(overrideDirectory: runsDir);
       final s = await makeStores();
       if (seedRoutes.isNotEmpty) {
@@ -2429,6 +2516,50 @@ void main() {
       expect(runStore.clearInProgressCalls, greaterThanOrEqualTo(1));
       // Never entered recording — still idle.
       expect(find.text('START'), findsOneWidget);
+    });
+
+    Future<List<cm.Waypoint>?> resumedLine(WidgetTester tester) async {
+      await tester.tap(find.text('Resume'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      return tester.widget<LiveRunMap>(find.byType(LiveRunMap)).plannedRoute;
+    }
+
+    cm.Route line(String name, double lat) => cm.Route(
+          id: 'route-x',
+          userId: 'u1',
+          name: name,
+          distanceMetres: 1000,
+          waypoints: [
+            cm.Waypoint(lat: lat, lng: 8.54),
+            cm.Waypoint(lat: lat + 0.009, lng: 8.54),
+          ],
+        );
+
+    recordingWidgetTest(
+        'Resume follows the line stored with the run, for a route the library '
+        'does not hold or holds in another shape (#1636 § 8)', (tester) async {
+      final runStore = await pumpResume(tester,
+          routeId: 'route-x',
+          seedRoutes: [line('edited since', 47.40)],
+          storedRoute: line('as it was run', 47.37));
+      expect((await resumedLine(tester))?.first.lat, 47.37);
+      await holdFinish(tester);
+      expect(runStore.captured.single.routeId, 'route-x');
+    });
+
+    recordingWidgetTest(
+        'Resume says so when the route cannot be restored, and the run keeps '
+        'its link to it', (tester) async {
+      final runStore = await pumpResume(tester, routeId: 'route-x');
+      expect(await resumedLine(tester), isNull);
+      expect(
+          find.textContaining('could not be restored, so there is no route '
+              'guidance'),
+          findsOneWidget);
+      await holdFinish(tester);
+      expect(runStore.captured.single.routeId, 'route-x');
     });
 
     recordingWidgetTest('Resume does not re-announce the distance already banked',
@@ -2997,10 +3128,19 @@ void main() {
               'must not read the belt in kilometres');
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final (screen, scale) in const [
+      (Size(360, 640), 1.0),
+      (Size(360, 640), 1.5),
+      (Size(360, 640), 2.0),
+      (Size(320, 568), 1.0),
+      (Size(320, 568), 2.0),
+      (Size(640, 360), 1.0),
+      (Size(640, 360), 2.0),
+    ]) {
       recordingWidgetTest(
-          'on a 360 x 640 phone at ${scale}x text the map control stack, '
-          'lifted over the treadmill card, stays under the top band',
+          'on a ${screen.width.toInt()} x ${screen.height.toInt()} phone at '
+          '${scale}x text the map control stack, lifted over the treadmill '
+          'card, stays under the top band and off the map credit',
           (tester) async {
         // Weak fixes put a strip in the top band and a paired belt puts a
         // card in the bottom column, so the stack is squeezed from both
@@ -3031,7 +3171,7 @@ void main() {
         };
         try {
           tester.view.devicePixelRatio = 3;
-          tester.view.physicalSize = const Size(360, 640) * 3;
+          tester.view.physicalSize = screen * 3;
           addTearDown(tester.view.reset);
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -3056,9 +3196,27 @@ void main() {
               reason: 'the stack (top ${stack.top}) crossed the top band '
                   '(bottom ${band.bottom}); stats panel top ${panel.top}');
         }
-        expect(stack.bottom, lessThanOrEqualTo(panel.top));
+        final beside = panel.left > 0;
+        expect(beside, screen.width > screen.height);
+        if (beside) {
+          expect(stack.right, lessThanOrEqualTo(panel.left));
+        }
+        final foot = beside ? screen.height : panel.top;
+        expect(stack.bottom, lessThanOrEqualTo(foot));
+        final credits = find.descendant(
+            of: find.byType(MapAttribution), matching: find.byType(Text));
+        expect(credits, findsWidgets);
+        for (final element in credits.evaluate()) {
+          final credit = tester.getRect(find.byWidget(element.widget));
+          expect(credit.bottom, lessThanOrEqualTo(foot));
+          expect(stack.bottom, lessThanOrEqualTo(credit.top),
+              reason: 'the stack $stack covers the credit $credit');
+          expect(tester.getRect(find.text('Treadmill mode')).bottom,
+              lessThanOrEqualTo(credit.top),
+              reason: 'the treadmill card covers the credit $credit');
+        }
         // Below this the stats panel has left no room for a row at all.
-        final room = panel.top - 12 - RunTopOverlay.topInset;
+        final room = foot - 12 - RunTopOverlay.topInset;
         if (room >= LiveRunMap.controlStackRow) {
           for (final key in ['live-run-map-zoom-in', 'live-run-map-zoom-out']) {
             final size = tester.getSize(find.byKey(ValueKey(key)));
@@ -3472,11 +3630,12 @@ void main() {
       await pumpLined(tester, social, _SpokenCues());
       final zoomOut = find.byKey(const ValueKey('live-run-map-zoom-out'));
       final map = find.byType(LiveRunMap);
-      // Where the stack rests with no card: 12 above the stats panel.
+      // Where the stack rests with no card: over the credit, over the panel.
       double rest() =>
           tester.getBottomLeft(map).dy -
           tester.widget<LiveRunMap>(map).bottomPadding -
-          12;
+          LiveRunMap.controlStackBase(
+              tester.element(map), tester.getSize(map).width);
 
       await runEast(tester, 0, 96);
       await pumpUntil(tester, () => social.submitted.isNotEmpty,

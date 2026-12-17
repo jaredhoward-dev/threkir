@@ -417,6 +417,26 @@ void main() {
       }
     });
 
+    test('the followed line is kept for its own run only, and goes with the '
+        'run in progress', () async {
+      final store = LocalRunStore();
+      await store.init(overrideDirectory: tempDir);
+      const route = Route(
+        id: 'shared',
+        userId: 'someone-else',
+        name: 'Shared loop',
+        distanceMetres: 1000,
+        waypoints: [Waypoint(lat: 1, lng: 2), Waypoint(lat: 1.01, lng: 2)],
+      );
+      await store.saveInProgressRoute('live', route);
+      final read = await store.loadInProgressRoute('live');
+      expect(read?.id, 'shared');
+      expect(read?.waypoints.last.lat, 1.01);
+      expect(await store.loadInProgressRoute('another run'), isNull);
+      await store.clearInProgress();
+      expect(await store.loadInProgressRoute('live'), isNull);
+    });
+
     test('saveInProgress creates the file', () async {
       final store = LocalRunStore();
       await store.init(overrideDirectory: tempDir);

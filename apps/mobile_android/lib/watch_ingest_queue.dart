@@ -8,6 +8,7 @@ import 'package:path_provider/path_provider.dart';
 import 'package:uuid/uuid.dart';
 
 import 'run_upload_signal.dart';
+import 'watch_sent_routes.dart';
 
 /// The durable home of every watch-run payload until the server has it.
 ///
@@ -247,7 +248,10 @@ class WatchIngestQueue {
           );
           continue;
         }
-        run = runFromWatchPayload(payload);
+        run = runFromWatchPayload(
+          payload,
+          sentRouteIds: await WatchSentRoutes.load(),
+        );
         isPublic = isPublicFromWatchPayload(payload);
       } catch (e) {
         _reject(file, e);
@@ -331,7 +335,14 @@ class WatchIngestQueue {
 /// Decode a raw watch-run payload (the JSON shape that lives in the
 /// queue directory) into a [cm.Run]. Pure — exposed for tests so the
 /// payload schema can be exercised without disk IO.
-cm.Run runFromWatchPayload(Map<String, dynamic> raw) {
+///
+/// [sentRouteIds] is `WatchSentRoutes.load()`: the payload's `route_id`
+/// becomes the run's route only when this phone put that route on the watch.
+/// Any other id is dropped and the run lands without a link.
+cm.Run runFromWatchPayload(
+  Map<String, dynamic> raw, {
+  Set<String> sentRouteIds = const {},
+}) {
   final id = raw['id'] as String?;
   if (id == null || id.isEmpty) {
     // A blank id can never be uploaded — Postgres rejects it as a uuid — so it
@@ -511,6 +522,7 @@ cm.Run runFromWatchPayload(Map<String, dynamic> raw) {
     distanceMetres: distanceM,
     track: track,
     source: parseRunSource(source),
+    routeId: WatchSentRoutes.accepted(raw['route_id'], sentRouteIds),
     metadata: metadata.isEmpty ? null : metadata,
   );
 }

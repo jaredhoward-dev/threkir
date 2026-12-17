@@ -7,8 +7,13 @@ import 'package:core_models/core_models.dart' as cm;
 import 'package:flutter/foundation.dart';
 import 'package:gpx_parser/gpx_parser.dart';
 import 'package:receive_sharing_intent/receive_sharing_intent.dart';
+import 'package:uuid/uuid.dart';
 
+import 'l10n/gen/app_localizations.dart';
+import 'l10n/locale_support.dart';
 import 'local_route_store.dart';
+import 'route_marker_import.dart';
+import 'route_marker_rows.dart' show routeMarkerKindLabel;
 
 /// Route-file formats importable from another app, and the file-picker's
 /// allowlist — the two entry points offer exactly the same set.
@@ -40,36 +45,14 @@ final List<String> kRouteImportPickerExtensions = <String>[
   ...kRouteImportExtensionAliases.keys,
 ];
 
-/// Pure format dispatch shared by the file-picker import (routes_screen)
-/// and the OS "Open with" / share import ([SharedFileImportService]) — the
-/// single source of truth for which parser a route file goes through.
-cm.Route routeFromImportedFile({
-  required String format,
-  required String content,
-}) {
-  final all = routesFromImportedFile(format: format, content: content);
-  if (all.isNotEmpty) return all.first;
-  // The single-route parsers reach shapes the multi-route ones do not — a GPX
-  // `<rte>` rather than a `<trk>`, a KML `<Placemark>` with bare coordinates.
-  switch (format) {
-    case 'kml':
-      return RouteParser.fromKml(content);
-    case 'geojson':
-      return RouteParser.fromGeoJson(_geoJsonDocument(content));
-    case 'tcx':
-      return RouteParser.fromTcx(content);
-    default:
-      return RouteParser.fromGpx(content);
-  }
-}
-
-/// Every route a file contains — one per GPX `<trk>` / KML `<LineString>`.
+/// Every route a file contains — one per GPX `<trk>`, KML `<Placemark>` line,
+/// GeoJSON line, or TCX activity / course. The one format dispatch, shared by
+/// the file picker (`route_file_import.dart`) and the OS "Open with" / share
+/// import ([SharedFileImportService]).
 ///
 /// A multi-track file used to import as ONE route whose polyline jumped
 /// between the tracks, so a file holding two city loops produced a route with
-/// a transatlantic leg. Callers that can present more than one route should
-/// use this; [routeFromImportedFile] keeps the first for the single-route
-/// callers.
+/// a transatlantic leg.
 List<cm.Route> routesFromImportedFile({
   required String format,
   required String content,
@@ -80,7 +63,7 @@ List<cm.Route> routesFromImportedFile({
     case 'geojson':
       return RouteParser.routesFromGeoJson(_geoJsonDocument(content));
     case 'tcx':
-      return <cm.Route>[RouteParser.fromTcx(content)];
+      return RouteParser.routesFromTcx(content);
     default:
       return RouteParser.routesFromGpx(content);
   }
@@ -180,14 +163,21 @@ String? detectRouteFormat({String? extension, required String content}) {
 }
 
 /// Outcome of an OS-driven route import, surfaced to `HomeScreen` via
-/// [incomingRouteImport]. Success carries the saved route (so the UI can
-/// open it); every failure mode collapses to [SharedRouteImport.failure]
-/// behind one generic banner.
+/// [incomingRouteImport]. Success carries every route it saved (so the UI can
+/// open one and say how many there were); every failure mode collapses to
+/// [SharedRouteImport.failure] behind one generic banner.
 class SharedRouteImport {
-  final cm.Route? route;
-  const SharedRouteImport.success(cm.Route this.route);
-  const SharedRouteImport.failure() : route = null;
-  bool get ok => route != null;
+  final List<cm.Route> routes;
+
+  /// Course markers the files carried, over every route.
+  final int markerCount;
+  SharedRouteImport.success(this.routes, {this.markerCount = 0})
+      : assert(routes.isNotEmpty);
+  const SharedRouteImport.failure()
+      : routes = const [],
+        markerCount = 0;
+  cm.Route? get route => routes.firstOrNull;
+  bool get ok => routes.isNotEmpty;
 }
 
 /// Cross-boot handoff for a GPX/KML file the OS handed the app via
@@ -245,23 +235,26 @@ class SharedFileImportService {
 
   Future<void> _handleFiles(List<SharedMediaFile> files) async {
     if (files.isEmpty) return;
-    // The route library imports one file at a time and Open-with hands over
-    // a single document; import the first that parses, but still report a
-    // lone bad file's failure so the user isn't left with silent nothing.
-    SharedRouteImport? outcome;
+    final routes = <cm.Route>[];
+    var markerCount = 0;
     for (final f in files) {
-      outcome = await importPath(f.path);
-      if (outcome.ok) break;
+      final outcome = await importPath(f.path);
+      routes.addAll(outcome.routes);
+      markerCount += outcome.markerCount;
     }
-    if (outcome != null) incomingRouteImport.value = outcome;
+    // Only "nothing imported" is a failure, so one bad file among several
+    // does not hide the ones that landed.
+    incomingRouteImport.value = routes.isEmpty
+        ? const SharedRouteImport.failure()
+        : SharedRouteImport.success(routes, markerCount: markerCount);
     // Clear the plugin's cached intent so the same file isn't re-delivered
     // on the next getInitialMedia / resume.
     _reset();
   }
 
-  /// Read, parse, and save a single file path as a route. Plugin-free so a
-  /// unit test can drive it with a temp file. Every failure — unreadable
-  /// file, unknown format, unparseable content — collapses to
+  /// Read, parse, and save every route in the file at [path]. Plugin-free so
+  /// a unit test can drive it with a temp file. Every failure — unreadable
+  /// file, unknown format, no line of two points — collapses to
   /// [SharedRouteImport.failure]; the caller shows one generic banner.
   Future<SharedRouteImport> importPath(String path) async {
     Uint8List bytes;
@@ -276,13 +269,13 @@ class SharedFileImportService {
     final dot = path.lastIndexOf('.');
     final ext = dot >= 0 ? path.substring(dot + 1) : null;
     try {
-      final route = await compute(
-        _parseSharedRouteFile,
-        _SharedParseRequest(ext, bytes),
+      final imported = await parseRouteFile(extension: ext, bytes: bytes);
+      if (imported.isEmpty) return const SharedRouteImport.failure();
+      await saveImportedRoutes(routeStore, imported);
+      return SharedRouteImport.success(
+        [for (final i in imported) i.route],
+        markerCount: importedMarkerCount(imported),
       );
-      if (route == null) return const SharedRouteImport.failure();
-      await routeStore.save(route);
-      return SharedRouteImport.success(route);
     } catch (e) {
       debugPrint('shared-file parse failed: $e');
       return const SharedRouteImport.failure();
@@ -295,18 +288,88 @@ class SharedFileImportService {
   }
 }
 
-class _SharedParseRequest {
+/// A route read from a file, and the course markers the file put on it.
+class ImportedRoute {
+  final cm.Route route;
+  final List<ImportedMarker> markers;
+  const ImportedRoute(this.route, [this.markers = const []]);
+}
+
+int importedMarkerCount(List<ImportedRoute> imported) =>
+    imported.fold(0, (n, i) => n + i.markers.length);
+
+/// Save every route in [imported] with its markers. A marker the file left
+/// unnamed takes its kind's name, in the app's language.
+Future<void> saveImportedRoutes(
+  LocalRouteStore routeStore,
+  List<ImportedRoute> imported,
+) async {
+  final l10n = lookupAppLocalizations(
+      localeFromTag(activeLocaleTag) ?? defaultLocale);
+  for (final i in imported) {
+    await routeStore.saveImported(i.route, [
+      for (final m in i.markers)
+        PendingRouteMarker(
+          id: const Uuid().v4(),
+          kind: m.kind,
+          label: m.label.isEmpty ? routeMarkerKindLabel(l10n, m.kind) : m.label,
+          lat: m.lat,
+          lng: m.lng,
+          meta: m.meta,
+        ),
+    ]);
+  }
+}
+
+/// The routes in a file's [bytes] that have a line to follow, parsed off the
+/// UI thread. A route needs two points to have a distance or a map, and saving
+/// a degenerate one is how a dropped track became "Route imported!".
+Future<List<ImportedRoute>> parseRouteFile({
+  required String? extension,
+  required Uint8List bytes,
+}) async =>
+    compute(_parseRouteFile, _RouteParseRequest(extension, bytes));
+
+class _RouteParseRequest {
   final String? ext;
   final Uint8List bytes;
-  const _SharedParseRequest(this.ext, this.bytes);
+  const _RouteParseRequest(this.ext, this.bytes);
 }
 
 /// The unzip runs in the isolate too — a KMZ of a long route is exactly the
 /// file that would block the UI thread if it did not.
-cm.Route? _parseSharedRouteFile(_SharedParseRequest r) {
-  final decoded =
-      routeTextFromImportedBytes(extension: r.ext, bytes: r.bytes);
-  if (decoded == null) return null;
-  return routeFromImportedFile(
+List<ImportedRoute> _parseRouteFile(_RouteParseRequest r) {
+  final decoded = routeTextFromImportedBytes(extension: r.ext, bytes: r.bytes);
+  if (decoded == null) return const [];
+  return importedRoutesFromText(
       format: decoded.format, content: decoded.content);
+}
+
+/// The usable routes of a file's text, each with the markers nearest its line.
+/// Only a GPX carries any. A file whose markers cannot be read still gives its
+/// routes.
+@visibleForTesting
+List<ImportedRoute> importedRoutesFromText({
+  required String format,
+  required String content,
+}) {
+  final routes = [
+    for (final r in routesFromImportedFile(format: format, content: content))
+      if (r.waypoints.length >= 2) r,
+  ];
+  var markers = const <List<ImportedMarker>>[];
+  if (format == 'gpx') {
+    try {
+      markers = markersForLines(
+        RouteParser.waypointsFromGpx(content),
+        [for (final r in routes) r.waypoints],
+      );
+    } catch (e) {
+      debugPrint('route import: the file\'s points were not read: $e');
+    }
+  }
+  return [
+    for (final (i, r) in routes.indexed)
+      ImportedRoute(r, i < markers.length ? markers[i] : const []),
+  ];
 }

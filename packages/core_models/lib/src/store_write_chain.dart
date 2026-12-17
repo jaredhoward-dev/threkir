@@ -16,6 +16,10 @@ import 'dart:async';
 /// one while a service holds another.
 final Map<String, Future<void>> _chains = <String, Future<void>>{};
 
+class _Turn {
+  bool held = true;
+}
+
 String _reentrancyMarker(String key) => 'storeWriteChain:$key';
 
 /// Test-only observer of every operation the chain queues.
@@ -54,6 +58,8 @@ int _nextStoreWriteId = 0;
 /// runs inline instead of queueing behind itself. Queueing would deadlock, and
 /// a deadlocked write on the recording stack is worse than the race this
 /// closes: the caller's future never completes and the row is never persisted.
+/// The grant ends with the operation that holds it. Work it started and did
+/// not wait for keeps its zone, and queues like anyone else afterwards.
 ///
 /// Per-ISOLATE, because Dart statics are. A second isolate over the same
 /// directory (the WorkManager background sync) is out of reach of this, which
@@ -61,7 +67,8 @@ int _nextStoreWriteId = 0;
 /// `kAtomicOrphanMinAge` exists.
 Future<T> serialiseStoreWrite<T>(String key, Future<T> Function() body) {
   final marker = _reentrancyMarker(key);
-  if (Zone.current[marker] == true) return body();
+  final turn = Zone.current[marker];
+  if (turn is _Turn && turn.held) return body();
 
   final observer = debugStoreWriteObserver;
   final id = observer == null ? -1 : _nextStoreWriteId++;
@@ -72,13 +79,15 @@ Future<T> serialiseStoreWrite<T>(String key, Future<T> Function() body) {
   // The chain must never become an error future, or one failed write would
   // reject every write queued behind it. The failure goes to its own caller.
   final link = prior.then((_) async {
+    final held = _Turn();
     try {
       completer.complete(
-        await runZoned(body, zoneValues: <Object, Object>{marker: true}),
+        await runZoned(body, zoneValues: <Object, Object>{marker: held}),
       );
     } catch (e, st) {
       completer.completeError(e, st);
     } finally {
+      held.held = false;
       observer?.onSettled(id);
     }
   });

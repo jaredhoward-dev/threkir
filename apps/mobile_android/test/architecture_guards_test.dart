@@ -103,19 +103,20 @@ void main() {
       source = File('lib/screens/run_screen.dart').readAsStringSync();
     });
 
-    test('turn-cue announced state is cleared at the start of every recording',
-        () {
-      // TurnCueAnnouncer latches each fired band for its lifetime, and the
-      // announcer is only rebuilt when the SELECTED ROUTE changes — so without
-      // a per-recording reset a second run over the same route announces
-      // nothing at all (the repeated-loop / backyard-ultra case). _begin() is
-      // the one path every recording funnels through.
+    test('what has been said about the route is cleared at the start of '
+        'every recording', () {
+      // RouteVoice remembers each turn it has announced, and is only rebuilt
+      // when the SELECTED ROUTE changes — so without a per-recording reset a
+      // second run over the same route announces nothing at all (the
+      // repeated-loop / backyard-ultra case). _begin() is the one path every
+      // recording funnels through.
       final begin = _extractMethodBody(source, r'Future<void> _begin\(\) async \{');
       expect(
-        begin.contains('_turnAnnouncer?.reset()'),
+        begin.contains('_routeVoice?.reset()'),
         isTrue,
-        reason: 'every recording must start from a cleared announced-turn set',
+        reason: 'every recording must start with nothing said about the route',
       );
+      expect(begin.contains('_offRouteWatch.reset()'), isTrue);
     });
 
     test('a foreground-only location grant is disclosed when it costs the run, '
@@ -524,8 +525,8 @@ void main() {
         'double? pace',
         'List<cm.Waypoint> track',
         'cm.Waypoint? currentPosition',
-        'double? offRouteDistance',
-        'double? routeRemaining',
+        'double? routeAlong',
+        'cm.RouteProgress? routeProgress',
       ]) {
         expect(
           source,
@@ -720,7 +721,7 @@ void main() {
         r'Future<void> _stop\(\)\s*async\s*\{',
       );
       final flipIdx = body.indexOf('_setScreenState(_ScreenState.finished)');
-      final rpcIdx = body.indexOf('fetchRoutesIntersectingTrack');
+      final rpcIdx = body.indexOf('fetchRouteLinkCandidates');
       expect(flipIdx, greaterThan(-1),
           reason: '_stop must flip to the finished screen');
       expect(rpcIdx, greaterThan(-1),
@@ -886,8 +887,11 @@ void main() {
       r'Future<void> markSynced\(String runId\)',
       r'Future<void> markManySynced\(Iterable<Run> pushed\)',
       r'Future<void> clearPendingRemoteDelete\(String runId\)',
-      r'Future<void> adoptPushedEdit\(Run landed, PendingRunEdit sent\)',
+      r'Future<void> adoptPushedEdit\(Run landed, PendingRunEdit sent,\s*\{Set<String> held = const \{\}\}\)',
       r'Future<void> rebasePendingEdit\(Run server\)',
+      r'Future<void> queueRouteLink\(String runId\)',
+      r'Future<void> noteRefused\(Map<String, String> reasons\)',
+      r'Future<void> dropPendingRouteLink\(String runId\)',
     ];
     for (final signature in runEntryPoints) {
       test('LocalRunStore.$signature is serialised', () {
@@ -908,6 +912,14 @@ void main() {
       r'Future<void> pinOffline\(String routeId\)',
       r'Future<void> unpinOffline\(String routeId\)',
       r'Future<void> clearPendingRemoteDelete\(String routeId\)',
+      r'Future<void> markRoutesPushed\(Iterable<Route> pushed, String\? owner\)',
+      r'Future<void> markNeverPushed\(Iterable<String> routeIds\)',
+      r'Future<bool> requeueUnlessOnServer\(String routeId\)',
+      r'Future<void> keepPrivateCopy\(String routeId\)',
+      r'Future<void> adoptServerRow\(Route server\)',
+      r'Future<void> settleEdit\(Route sent, Set<String> fields\)',
+      r'Future<void> dropPendingEdit\(String routeId\)',
+      r'Future<void> keepOffline\(Route route\)',
     ];
     for (final signature in routeEntryPoints) {
       test('LocalRouteStore.$signature is serialised', () {
@@ -1933,19 +1945,22 @@ void main() {
     test('Single-file route import dispatches to compute()', () {
       // Reason: a 5MB GPX file (long ride exported as a route) parses on
       // a single XmlDocument call that takes hundreds of ms on a phone.
-      // The shared route-file import (Routes and Add run) must wrap the
-      // parse in compute() so the user-tap → save flow doesn't lock up.
-      final src = File('lib/route_file_import.dart').readAsStringSync();
-      final body = _extractMethodBody(
-        src,
-        r'Future<List<cm\.Route>> pickAndImportRouteFile\([^)]*\)\s*async\s*\{',
-      );
+      // Both ways in (the picker and a shared file) go through one parse,
+      // which must run in compute() so the screen does not lock up.
+      final shared = File('lib/shared_file_import.dart').readAsStringSync();
       expect(
-        body,
-        contains('compute('),
-        reason: 'pickAndImportRouteFile must run the parse inside compute() '
-            'so a large file does not freeze the screen that opened it.',
-      );
+          shared,
+          matches(RegExp(
+              r'Future<List<ImportedRoute>> parseRouteFile\([^)]*\)\s*async =>\s*'
+              r'compute\(')),
+          reason: 'parseRouteFile must run the parse inside compute()');
+      for (final path in [
+        'lib/route_file_import.dart',
+        'lib/shared_file_import.dart',
+      ]) {
+        expect(File(path).readAsStringSync(), contains('await parseRouteFile('),
+            reason: '$path must import through the shared parse');
+      }
     });
   });
 
@@ -2481,10 +2496,14 @@ void main() {
       );
       expect(
         source,
-        matches(RegExp(r'plannedRoute:\s*_displayWaypoints')),
-        reason: 'route_detail_screen must hand _displayWaypoints to '
-            'LiveRunMap, not route.waypoints — the row column is the '
-            'unclipped polyline for non-owners.',
+        allOf(
+          matches(RegExp(r'plannedRoute:\s*_shownLine')),
+          contains('if (!_reversed) return _displayWaypoints;'),
+          contains('reverseLine(_displayWaypoints)'),
+        ),
+        reason: 'route_detail_screen must hand LiveRunMap the clipped '
+            '_displayWaypoints, either way round, not route.waypoints — the '
+            'row column is the unclipped polyline for non-owners.',
       );
     });
 
@@ -4050,7 +4069,7 @@ void main() {
         // doesn\'t depend on the receiver chain anyway.
         const methodNames = [
           'beginLiveBroadcast',
-          'fetchRoutesIntersectingTrack',
+          'fetchRouteLinkCandidates',
           'saveRun',
           'makeRunPublic',
           'makeRunPrivate',
@@ -5033,28 +5052,37 @@ void main() {
       // is given the start's minute-of-day (roadbook_test pins that
       // contract). Without startClockMin every cut-off leg came back null, so
       // _cutoffLegs stayed empty and the live CutoffCard + the cut-off
-      // catch-up voice cue never fired for any real course.
+      // catch-up voice cue never fired for any real course. The plan is
+      // handed the start, and its own test covers the clock.
       final source = File('lib/screens/run_screen.dart').readAsStringSync();
-      final start = source.indexOf('Future<void> _loadCutoffLegs() async {');
-      expect(start, isNonNegative);
-      final body = source.substring(start, source.indexOf('.legs;', start));
       expect(
-        body,
-        contains('startClockMin: _startClockMin()'),
-        reason: 'buildRoadbook must be given the start clock or no '
+        source,
+        contains('plan.legsFrom(_runStartedAtWall ?? DateTime.now())'),
+        reason: 'the cut-off plan must be given the start or no '
             'cutoff_clock marker ever produces a cutoff.',
       );
+      // The rebuild reads the markers already held: the start line is often
+      // out of signal, and a limit left counting from when the route was
+      // chosen is wrong by however long the runner stood there.
+      final rebind = source.indexOf('void _rebindCutoffLegs() {');
+      expect(rebind, isNonNegative);
+      final rebindBody =
+          source.substring(rebind, source.indexOf('\n  }\n', rebind));
+      expect(rebindBody, contains('final plan = _cutoffPlan;'));
+      expect(rebindBody, contains('_applyCutoffPlan(plan);'));
+      expect(rebindBody, isNot(contains('await')),
+          reason: 'the rebuild must not wait on the network');
       // The legs are built while staging, before the real start exists, so
       // both entry points into a running state must rebuild them.
       expect(
-        RegExp(r'_runStartedAtWall = DateTime\.now\(\);\s*\n(\s*//[^\n]*\n)*\s*_loadCutoffLegs\(\);')
+        RegExp(r'_runStartedAtWall = DateTime\.now\(\);\s*\n(\s*//[^\n]*\n)*\s*_rebindCutoffLegs\(\);\s*\n(\s*//[^\n]*\n)*\s*_loadCutoffLegs\(\);')
             .hasMatch(source),
         isTrue,
         reason: 'starting a run must re-run _loadCutoffLegs against the real '
             'start clock.',
       );
       expect(
-        RegExp(r'_runStartedAtWall = partial\.startedAt;\s*\n(\s*//[^\n]*\n)*\s*_loadCutoffLegs\(\);')
+        RegExp(r'_runStartedAtWall = partial\.startedAt;\s*\n(\s*//[^\n]*\n)*\s*_rebindCutoffLegs\(\);\s*\n(\s*//[^\n]*\n)*\s*_loadCutoffLegs\(\);')
             .hasMatch(source),
         isTrue,
         reason: 'resuming a partial run must re-anchor the cutoff clocks to '

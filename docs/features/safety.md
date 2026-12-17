@@ -532,45 +532,74 @@ The overdue net watches for telemetry *silence*; this is the complementary
 trigger for a runner who is still moving and still pinging but has left — and
 stayed off — their planned route on a live-shared run.
 
-- **Detection (client-side, twinned).** Only the recording run screen knows the
-  runner's off-route distance vs the planned route. `OffRouteAlertDetector`
+- **Detection (client-side, twinned).** Only the recording run screen knows
+  where the runner is against the planned route. `OffRouteEscalation`
   (`apps/web/src/lib/safety/off_route_alert.ts` ↔
-  `apps/mobile_android/lib/off_route_alert.dart`, TS↔Dart parity pair, 10
-  mirror tests each) is a pure debounce: it fires ONCE when the runner has been
-  continuously > 75 m off route for ≥ 90 s (a single GPS spike or brief
-  corner-cut dips under the threshold and resets the clock; larger than the
-  40 m off-route *banner* threshold so it's a genuine departure, not a wobble),
-  and latches for the run's lifetime (the escalation is once-per-run).
-- **Escalation reuses the notify path.** On fire, the run screen calls
-  `escalate_run_off_route(p_run_id)` (migration `20270414_001`) — a
+  `apps/mobile_android/lib/off_route_alert.dart`, TS↔Dart parity pair, 20
+  mirror tests each) is fed one `OffRouteReading` per recorder snapshot and
+  says when an alert is due: the runner has been continuously > 75 m off route
+  for ≥ 90 s (a single GPS spike or brief corner-cut dips under the threshold
+  and resets the clock; larger than the 40 m off-route *banner* threshold so
+  it's a genuine departure, not a wobble). Three rules decide what counts
+  (decisions § 3012):
+  - **Joined first.** `joined` and the distance come from the route model
+    (`RunSnapshot.routeProgress`, [trail_navigation.md](trail_navigation.md)
+    § Where the runner is). Until the runner has reached the line they are on
+    the way to it, and nothing is counted; once the route is complete the
+    reading stops, so the way home is not a departure.
+  - **Fresh, unpaused fixes only.** The clock runs only while the recording's
+    latest position fix is under 15 s old and the recording is not paused. The
+    recorder re-emits its last fix every second, so without this a runner who
+    lost signal 85 m off the line, or stopped for a break there, read as
+    ninety seconds off course. A stale fix, a pause or an unknown distance
+    stops the clock and restarts the window.
+  - **Owed until answered.** Nothing is spent when the alert is decided. The
+    send is retried after 15 s, 30 s, 60 s and then every 2 min until the
+    server answers; any answer, yes or no, ends it for the run. A fresh fix
+    back on the route withdraws an alert that never got through. A pause, a
+    lost signal or an unknown distance does not, since each is also what
+    trouble looks like.
+- **Escalation reuses the notify path.** When an alert is due, the run screen
+  calls `escalate_run_off_route(p_run_id)` (migration `20270414_001`) — a
   SECURITY DEFINER RPC that enqueues the SAME `safety_email` (+ additive
   `safety_sms`) jobs the overdue scan uses, with a distinct `off_route`
   template, and shares the once-per-run `metadata.safety_escalated_at` stamp
-  so a runner gets ONE alert per run whichever trigger fires first. Times +
-  the live link only, never coordinates.
+  so a runner gets ONE alert per run whichever trigger fires first. The stamp
+  and the jobs are one statement's transaction, which is what makes the
+  client's retry safe: a repeat after a lost answer finds the stamp and
+  answers false. Times + the live link only, never coordinates.
 - **Fail-closed, defence in depth.** The client only calls the RPC when the
   `OFF_ROUTE_ESCALATION_ENABLED` deploy flag is on (`off_route_flag.ts` /
   `dotenv`, default off), the runner opted into `safety_off_route_alerts` (U
   pref, default off), a route is selected, AND a live broadcast is active (so
-  the `/live` link the contact receives works). **All four are checked BEFORE
-  the detector is fed**, not after it decides: `OffRouteAlertDetector.update`
-  latches once per run at the moment it returns true, so a deliverability
-  check downstream of the call would spend the runner's single escalation on
-  an episode nobody could be told about — leaving a silently-dead safety net
-  for the rest of the run. Practical consequence: the 90 s sustain clock only
-  accrues while an escalation is deliverable, so a runner who starts sharing
-  mid-departure waits another full window. The RPC re-checks every gate
-  server-side: owner-only, in-progress-stub-only, the opt-in pref, ≥1 confirmed
-  contact, and the atomic once-per-run stamp (a concurrent double-tap no-ops).
-  The SMS leg additionally needs the (default-unset) Twilio provider.
+  the `/live` link the contact receives works). The first three decide
+  whether an escalation exists for the run at all; the fourth gates the
+  clock, not only the send, so a departure is not counted while the contact
+  would be sent a dead link, and a runner who starts sharing mid-departure
+  waits another full window. The RPC re-checks every gate server-side:
+  owner-only, in-progress-stub-only, the opt-in pref, ≥1 confirmed contact,
+  and the atomic once-per-run stamp (a concurrent double-tap no-ops). The SMS
+  leg additionally needs the (default-unset) Twilio provider.
 - **Surfaces.** Mobile: a `safety_off_route_alerts` toggle on Settings → Safety
   contacts (hidden until the flag flips) + a run-screen banner on escalation.
   Web: the same opt-in toggle on `/settings/safety` (web can't record, so no
   trigger there). Copy localized across every web locale + all mobile ARBs.
-- **Pre-prod deploy checklist (not a code gate):** CISO/counsel review of the
-  `off_route` email/SMS copy + this posture, then set
-  `OFF_ROUTE_ESCALATION_ENABLED` on the web build + mobile dotenv. The feature
-  is fail-closed (flag off, pref off) so shipping the code exposes no one.
+- **Pre-prod deploy checklist (not a code gate).** The feature is fail-closed
+  (flag off, pref off), so shipping the code exposes no one. In order:
+  1. Owner + CISO + counsel review the `off_route` email/SMS copy and this
+     posture, including the three rules above (what counts, the retry
+     schedule, what withdraws an owed alert) and the numbers in them (75 m,
+     90 s, 15 s).
+  2. A device check on a real run: join a route, leave it for two minutes,
+     confirm one alert; repeat with the phone in flight mode at the moment it
+     is due, and confirm the alert arrives after signal returns.
+  3. Owner sets the repository secret `PUBLIC_OFF_ROUTE_ESCALATION_ENABLED`
+     to `true`. One secret feeds all three builds: `release-web.yml`,
+     `release-android.yml` and `release-ios.yml` (the phone builds receive it
+     as the `OFF_ROUTE_ESCALATION_ENABLED` define;
+     `ci_workflow_guards.test.ts` fails if either stops passing it).
+  4. Cut a web release and both phone releases. A phone build made before the
+     secret was set stays inert until it is replaced.
 
 ## Safety-contacts-only audience (2026-10-15, decisions §1964)
 

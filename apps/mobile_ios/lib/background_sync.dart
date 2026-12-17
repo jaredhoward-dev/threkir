@@ -6,16 +6,21 @@ import 'package:flutter/widgets.dart';
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:workmanager/workmanager.dart';
 
+import 'backend_timeout.dart';
 import 'foreign_row_cleanup.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'preferences.dart';
+import 'server_route_reconcile.dart';
 import 'sync_service.dart'
     show
+        RouteLinkKeeper,
         drainPendingDeletes,
         drainPendingRouteDeletes,
         drainUnsyncedRoutes,
         filterRunsForCurrentUser,
+        pushPendingRouteEdits,
+        pushPendingRouteMarkers,
         pushPendingRunEdits;
 
 const backgroundSyncTaskName = 'com.threkir.backgroundSync';
@@ -64,9 +69,9 @@ void callbackDispatcher() {
 }
 
 /// Drain the local queues to the cloud from the WorkManager callback:
-/// unsynced runs, pending remote-deletes, unsynced routes, and pending
-/// route remote-deletes — the same four queues the foreground
-/// [SyncService] drains every cycle. Extracted from [callbackDispatcher]
+/// unsynced routes and route edits, unsynced runs and run edits, and the
+/// pending deletes of both — the same queues, in the same order, that the
+/// foreground [SyncService] drains every cycle. Extracted from [callbackDispatcher]
 /// so it can be unit-tested without the WorkManager + dotenv + Supabase
 /// bootstrap.
 ///
@@ -100,7 +105,29 @@ Future<void> runBackgroundSyncCycle(
       debugPrint('Background sync foreign-row reconcile failed: $e');
     }
   }
-  final allUnsynced = store.unsyncedRuns;
+  try {
+    await reconcileServerRoutes(api, routeStore).timeout(kBackendLoadTimeout);
+  } catch (e) {
+    debugPrint('Background sync route reconcile failed: $e');
+  }
+  // Routes before runs: a run's route link is a foreign key.
+  final routeLinks = RouteLinkKeeper(store, routeStore)..listen();
+  try {
+    await drainUnsyncedRoutes(api, routeStore);
+  } catch (e) {
+    debugPrint('Background sync route drain failed: $e');
+  }
+  try {
+    await pushPendingRouteEdits(api, routeStore);
+  } catch (e) {
+    debugPrint('Background sync route edit push failed: $e');
+  }
+  try {
+    await pushPendingRouteMarkers(api, routeStore);
+  } catch (e) {
+    debugPrint('Background sync route marker push failed: $e');
+  }
+  final allUnsynced = store.pushableRuns;
   final unsyncedForOwner = filterRunsForCurrentUser(allUnsynced, api.userId);
   final skippedForeignOwner = allUnsynced.length - unsyncedForOwner.length;
   if (skippedForeignOwner > 0) {
@@ -123,6 +150,7 @@ Future<void> runBackgroundSyncCycle(
       // which is the right default, but a blocked one re-sends bytes the bucket
       // has already refused (decisions § 1070).
       if (outcome.blocked.isNotEmpty) await store.markBlocked(outcome.blocked);
+      await store.noteRefused(outcome.refused);
       final failed = outcome.failedIds;
       await store.markManySynced(
         unsynced.where((r) => !failed.contains(r.id)),
@@ -136,8 +164,9 @@ Future<void> runBackgroundSyncCycle(
       debugPrint('Background sync batch failed: $e');
     }
   }
+  await routeLinks.kept;
   try {
-    await pushPendingRunEdits(api, store);
+    await pushPendingRunEdits(api, store, routeStore: routeStore);
   } catch (e) {
     debugPrint('Background sync edit push failed: $e');
   }
@@ -145,11 +174,6 @@ Future<void> runBackgroundSyncCycle(
     await drainPendingDeletes(api, store);
   } catch (e) {
     debugPrint('Background sync delete drain failed: $e');
-  }
-  try {
-    await drainUnsyncedRoutes(api, routeStore);
-  } catch (e) {
-    debugPrint('Background sync route drain failed: $e');
   }
   try {
     await drainPendingRouteDeletes(api, routeStore);

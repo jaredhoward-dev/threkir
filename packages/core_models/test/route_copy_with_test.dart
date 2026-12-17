@@ -23,6 +23,7 @@ final _full = Route(
   description: 'Along the river',
   official: true,
   officialDistanceMetres: 5000,
+  reversed: true,
 );
 
 Object? _json(Route r) => jsonDecode(jsonEncode(r.toJson()));

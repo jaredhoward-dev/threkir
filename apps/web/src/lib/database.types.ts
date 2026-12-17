@@ -6086,6 +6086,99 @@ export type Database = {
           },
         ]
       }
+      run_route_coverage: {
+        Row: {
+          covered_m: number
+          is_attempt: boolean
+          measure_version: number
+          reversed: boolean
+          route_id: string
+          route_m: number
+          run_id: string
+          scored_at: string
+          track_version: string
+        }
+        Insert: {
+          covered_m: number
+          is_attempt: boolean
+          measure_version: number
+          reversed: boolean
+          route_id: string
+          route_m: number
+          run_id: string
+          scored_at?: string
+          track_version: string
+        }
+        Update: {
+          covered_m?: number
+          is_attempt?: boolean
+          measure_version?: number
+          reversed?: boolean
+          route_id?: string
+          route_m?: number
+          run_id?: string
+          scored_at?: string
+          track_version?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "run_route_coverage_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "public_race_listings"
+            referencedColumns: ["course_route_id"]
+          },
+          {
+            foreignKeyName: "run_route_coverage_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "public_routes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_route_coverage_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "routes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_route_coverage_route_id_fkey"
+            columns: ["route_id"]
+            isOneToOne: false
+            referencedRelation: "shared_routes"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_route_coverage_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "coached_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_route_coverage_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "public_runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_route_coverage_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "runs"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "run_route_coverage_run_id_fkey"
+            columns: ["run_id"]
+            isOneToOne: true
+            referencedRelation: "shared_runs"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       run_shares: {
         Row: {
           created_at: string
@@ -8267,6 +8360,10 @@ export type Database = {
         Returns: undefined
       }
       clear_saved_place: { Args: never; Returns: undefined }
+      clear_unseen_route_coverage: {
+        Args: { p_run_id: string }
+        Returns: boolean
+      }
       clip_route_for_viewer: { Args: { p_route_id: string }; Returns: Json }
       clip_track_for_user: {
         Args: { points: Json; target_user_id: string }
@@ -8608,7 +8705,12 @@ export type Database = {
         Args: { p_now?: string }
         Returns: number
       }
+      enqueue_route_coverage: {
+        Args: { p_after_run_id?: string; p_route_id: string }
+        Returns: number
+      }
       enqueue_route_photo_orphan_sweep: { Args: never; Returns: undefined }
+      enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
       enqueue_run_rematch: { Args: { p_run_id: string }; Returns: Json }
       enqueue_safety_overdue_emails: { Args: never; Returns: undefined }
       enqueue_segment_backfill: {
@@ -9899,6 +10001,22 @@ export type Database = {
           seen: number
         }[]
       }
+      record_route_coverage: {
+        Args: {
+          p_covered_m?: number
+          p_efforts: Json
+          p_is_attempt?: boolean
+          p_line_md5: string
+          p_measure_version: number
+          p_reversed?: boolean
+          p_route_id: string
+          p_route_m?: number
+          p_run_id: string
+          p_segments: string[]
+          p_track_version: string
+        }
+        Returns: string
+      }
       record_run_attestation: {
         Args: {
           p_app_verdict?: string
@@ -10083,6 +10201,19 @@ export type Database = {
         Returns: string
       }
       rotate_plan_calendar_feed: { Args: never; Returns: string }
+      route_attempts: {
+        Args: { p_route_id: string }
+        Returns: {
+          activity_type: string
+          covered_fraction: number
+          distance_m: number
+          duration_s: number
+          is_attempt: boolean
+          run_id: string
+          scored: boolean
+          started_at: string
+        }[]
+      }
       route_conditions_for_viewer: {
         Args: { p_route_id: string }
         Returns: {
@@ -10104,6 +10235,20 @@ export type Database = {
           isSetofReturn: true
         }
       }
+      route_coverage_run_source: {
+        Args: { p_run_id: string }
+        Returns: {
+          line_md5: string
+          line_start_m: number
+          route_id: string
+          segments: Json
+          waypoints: Json
+        }[]
+      }
+      route_coverage_runs: {
+        Args: { p_after_run_id?: string; p_limit?: number; p_route_id: string }
+        Returns: string[]
+      }
       route_delete_impact: {
         Args: { p_route_id: string }
         Returns: {
@@ -10118,6 +10263,15 @@ export type Database = {
           segment_efforts_by_others: number
           segments_by_others: number
           shares: number
+        }[]
+      }
+      route_link_candidates: {
+        Args: { p_max_results?: number; p_track_geojson: Json }
+        Returns: {
+          distance_m: number
+          id: string
+          name: string
+          waypoints: Json
         }[]
       }
       route_markers_for_viewer: {

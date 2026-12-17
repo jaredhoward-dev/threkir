@@ -42,6 +42,21 @@ void main() {
     });
   });
 
+  test('every parsed route gets its own uuid, as routes.id requires', () {
+    final routes = RouteParser.routesFromGpx('<gpx>'
+        '${[for (var i = 0; i < 20; i++) '<trk><trkseg>'
+            '<trkpt lat="10.0" lon="$i"/><trkpt lat="10.1" lon="$i"/>'
+            '</trkseg></trk>'].join()}</gpx>');
+    expect(routes, hasLength(20));
+    expect(routes.map((r) => r.id).toSet(), hasLength(20));
+    for (final r in routes) {
+      expect(
+          r.id,
+          matches(RegExp(
+              r'^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$')));
+    }
+  });
+
   group('RouteParser.fromGpx', () {
     test('parses trkpt nodes with elevation, summing distance', () {
       const gpx = '''<?xml version="1.0"?>
@@ -198,6 +213,38 @@ void main() {
     });
   });
 
+  group('RouteParser.waypointsFromGpx', () {
+    const line = '<trk><trkseg><trkpt lat="1" lon="2"/>'
+        '<trkpt lat="1.1" lon="2"/></trkseg></trk>';
+
+    test('reads the points beside a line as written, skipping a bad position',
+        () {
+      final points = RouteParser.waypointsFromGpx(
+          '<gpx><wpt lat="1" lon="2"><name> Aid </name><cmt>c</cmt>'
+          '<desc>d</desc><sym>Water</sym><type>t</type></wpt>'
+          '<wpt lat="91" lon="2"><name>Nowhere</name></wpt>$line</gpx>');
+      final p = points.single;
+      expect((p.lat, p.lng, p.name, p.cmt, p.desc, p.sym, p.type),
+          (1.0, 2.0, 'Aid', 'c', 'd', 'Water', 't'));
+    });
+
+    test('is empty when the points are the line', () {
+      const points = '<gpx><wpt lat="1" lon="2"/><wpt lat="1.1" lon="2"/></gpx>';
+      expect(RouteParser.waypointsFromGpx(points), isEmpty);
+      expect(RouteParser.routesFromGpx(points).single.waypoints, hasLength(2));
+    });
+
+    test('a namespace prefix on every element changes nothing', () {
+      final prefixed = '<gpx>'
+              '<wpt lat="1" lon="2"><name>Aid</name></wpt>$line</gpx>'
+          .replaceAllMapped(RegExp('(</?)(?=[a-z])'), (m) => '${m[1]}g:')
+          .replaceFirst('<g:gpx>', '<g:gpx xmlns:g="http://x">');
+      expect(RouteParser.waypointsFromGpx(prefixed).single.name, 'Aid');
+      expect(
+          RouteParser.routesFromGpx(prefixed).single.waypoints, hasLength(2));
+    });
+  });
+
   group('RouteParser.routesFromGpx — one route per track', () {
     const twoTracks = '''<?xml version="1.0"?>
 <gpx version="1.1">
@@ -306,6 +353,67 @@ void main() {
 <coordinates>-0.12,51.5,0</coordinates></Point></Placemark></Document></kml>''';
       expect(RouteParser.routesFromKml(kml), isEmpty);
       expect(RouteParser.fromKml(kml).waypoints, isEmpty);
+    });
+  });
+
+  // The same documents the web importer reads this way
+  // (apps/web/src/lib/integrations/import.ts, parseKml / parseTcx).
+  group('multi-route files read as on web', () {
+    test('a KML Placemark of several lines is one route, joined in order', () {
+      final routes = RouteParser.routesFromKml('''<?xml version="1.0"?>
+<kml><Document><name>Map</name>
+  <Placemark><name>Split loop</name><MultiGeometry>
+    <LineString><coordinates>20.0,10.0 20.001,10.0</coordinates></LineString>
+    <LineString><coordinates>20.002,10.0 20.003,10.0</coordinates></LineString>
+  </MultiGeometry></Placemark>
+  <Placemark><LineString><coordinates>21.0,11.0 21.001,11.0</coordinates>
+  </LineString></Placemark>
+  <Placemark><name>Stub</name><LineString><coordinates>22.0,12.0</coordinates>
+  </LineString></Placemark>
+</Document></kml>''');
+      expect(routes.map((r) => r.name), ['Split loop', 'Map']);
+      expect(routes.first.waypoints.map((w) => w.lng),
+          [20.0, 20.001, 20.002, 20.003]);
+    });
+
+    test('a KML with no Placemark reads its bare coordinates as one route', () {
+      final routes = RouteParser.routesFromKml(
+          '<kml><Document><LineString><coordinates>20.0,10.0 20.001,10.0'
+          '</coordinates></LineString></Document></kml>');
+      expect(routes.single.waypoints, hasLength(2));
+    });
+
+    String point(double lng) => '<Trackpoint><Position><LatitudeDegrees>10.0'
+        '</LatitudeDegrees><LongitudeDegrees>$lng</LongitudeDegrees></Position>'
+        '</Trackpoint>';
+
+    test('each TCX course and activity is its own route', () {
+      final tcx = '<TrainingCenterDatabase>'
+          '<Activities><Activity><Id>2026-01-01T00:00:00Z</Id><Lap><Track>'
+          '${point(20.0)}${point(20.001)}</Track></Lap>'
+          '<Creator><Name>Some watch</Name></Creator></Activity></Activities>'
+          '<Courses><Course><Name>North</Name><Track>'
+          '${point(21.0)}${point(21.001)}</Track></Course>'
+          '<Course><Name>Empty</Name><Track></Track></Course>'
+          '<Course><Name>South</Name><Track>'
+          '${point(22.0)}${point(22.001)}${point(22.002)}</Track></Course>'
+          '</Courses></TrainingCenterDatabase>';
+
+      final routes = RouteParser.routesFromTcx(tcx);
+
+      expect(routes.map((r) => r.name),
+          ['Imported route', 'North', 'South'],
+          reason: "an activity's Id is its start time, not a name, and the "
+              "Creator's Name is the watch's");
+      expect(routes.map((r) => r.waypoints.length), [2, 2, 3]);
+      expect(routes.every((r) => r.distanceMetres < 1000), isTrue);
+      expect(RouteParser.fromTcx(tcx).name, 'Imported route');
+    });
+
+    test('a TCX with no course or activity is one route', () {
+      final routes = RouteParser.routesFromTcx(
+          '<Track>${point(20.0)}${point(20.001)}</Track>');
+      expect(routes.single.waypoints, hasLength(2));
     });
   });
 

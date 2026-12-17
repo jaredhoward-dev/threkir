@@ -44,6 +44,7 @@ import '../route_description.dart';
 import '../route_geometry.dart' show interpolateAlongRoute;
 import '../park_courses.dart';
 import '../route_gpx.dart';
+import '../route_reverse.dart';
 import '../official_distance.dart';
 import '../share_sheet.dart';
 import '../web_base_url.dart';
@@ -54,19 +55,21 @@ import '../sim_watch_link.dart' show maybeDevBackendUrl;
 import '../sim_watch_sync.dart'
     show WatchBleTransport, WatchPushRejected, WatchSyncClient;
 import '../social_service.dart' show ClubView, SocialService;
-import '../tile_pack.dart' show TileBbox;
 import '../undo_queue.dart';
 import '../watch_course.dart';
 import '../watch_roadbook.dart';
 import 'course_drive_screen.dart';
 import 'message_thread_screen.dart';
+import 'help_screen.dart' show openGuide;
 import 'roadbook_screen.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/app_bar_actions.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/missing_map_tiles_hint.dart';
+import '../widgets/offline_pack_status.dart';
 import '../park_course_routes.dart';
 import '../widgets/report_sheet.dart';
+import '../course_gates.dart' show GatePoint, startFinishShareSpot;
 import '../widgets/route_markers_panel.dart';
 import '../widgets/route_review_dialog.dart';
 import '../race_service.dart';
@@ -142,6 +145,9 @@ class RouteDetailScreen extends StatefulWidget {
   /// with no radio attached.
   final WatchBleTransport Function()? watchTransportFactory;
 
+  /// Offline map packs. The app's shared store unless a test hands one in.
+  final OfflineTilePackStore? tilePacks;
+
   const RouteDetailScreen({
     super.key,
     required this.route,
@@ -154,6 +160,7 @@ class RouteDetailScreen extends StatefulWidget {
     this.checkPro,
     this.devBackendUrl,
     this.watchTransportFactory,
+    this.tilePacks,
   });
 
   @override
@@ -182,13 +189,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       widget.routeStore.isOfflinePinned(widget.route.id);
   late List<String> _tags = List.from(widget.route.tags);
 
-  // Offline map-tile pack for a route the user pins for offline use. Lazily
-  // built (device-led, owns its own download lifecycle); the download is a
-  // best-effort L4 effect kicked from the pin toggle and never blocks it.
-  OfflineTilePackStore? _tilePackStore;
-  OfflineTilePackStore get _tilePacks => _tilePackStore ??= OfflineTilePackStore(
-        tileUrlTemplate: currentTileUrl(context),
-      );
+  late final OfflineTilePackStore _tilePacks =
+      widget.tilePacks ?? OfflineTilePackStore.shared;
   // Mirrors widget.route.clubId initially so the transfer/detach button
   // can show the current ownership state and `_transferToClub` can
   // refresh it without rebuilding the screen.
@@ -225,6 +227,34 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   // doesn't own would otherwise leak the unclipped polyline through
   // LiveRunMap's plannedRoute prop.
   List<cm.Waypoint> _displayWaypoints = const [];
+
+  /// Whether the page shows the route run from its finish to its start. Held
+  /// here and nowhere else: the saved route keeps its own direction.
+  bool _reversed = false;
+  ({List<cm.Waypoint> of, List<cm.Waypoint> line})? _turned;
+
+  /// [_displayWaypoints] in the direction being shown. Everything on the page
+  /// that has a direction, and everything that leaves it, reads this.
+  List<cm.Waypoint> get _shownLine {
+    if (!_reversed) return _displayWaypoints;
+    final held = _turned;
+    if (held != null && identical(held.of, _displayWaypoints)) return held.line;
+    final line = reverseLine(_displayWaypoints);
+    _turned = (of: _displayWaypoints, line: line);
+    return line;
+  }
+
+  /// The route as shown, with the line this viewer may see.
+  cm.Route get _shownRoute =>
+      widget.route.copyWith(waypoints: _shownLine, reversed: _reversed);
+
+  bool get _canReverse => canReverseRoute(
+        points: _displayWaypoints.length,
+        official: widget.route.official,
+        parkCourse: _parkCourses.known(widget.route.id)
+            ? _parkCourses.isParkCourse(widget.route.id)
+            : null,
+      );
 
   // With no line to draw, LiveRunMap falls back to its live-recording
   // "Waiting for GPS…" state, which is meaningless on a route page. These
@@ -301,7 +331,6 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
   @override
   void dispose() {
-    _tilePackStore?.dispose();
     _parkCourses.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -751,60 +780,57 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     }
   }
 
+  /// Whether the route is still only on this device, so a change to it is
+  /// saved here and goes up with the route itself.
+  bool get _neverPushed => widget.routeStore.unsyncedRoutes
+      .any((r) => r.id == widget.route.id);
+
+  /// Put a change on the stored copy. Once the server has it, failing to write
+  /// it here must not read as the change having failed.
+  Future<void> _storeEdit({
+    bool? isPublic,
+    bool? isStarred,
+    List<String>? tags,
+    required bool pushed,
+  }) async {
+    try {
+      await widget.routeStore.editRoute(widget.route.id,
+          isPublic: isPublic, isStarred: isStarred, tags: tags, pushed: pushed);
+    } catch (e) {
+      if (!pushed) rethrow;
+      debugPrint('route detail: local copy not updated: $e');
+    }
+  }
+
   Future<void> _togglePublic() async {
     // Serialize taps: a rapid on→off→on would otherwise fire overlapping
     // setRoutePublic calls that can land out of order, leaving the server on
     // one value while the UI shows the other.
     if (_publicBusy) return;
     final newValue = !_isPublic;
-    final r = widget.route;
-    cm.Route buildRoute(bool isPublic) =>
-        r.copyWith(isPublic: isPublic, tags: _tags, isStarred: _isStarred);
-    // Same offline-tolerant pattern as `_toggleStar`: write the
-    // local store first so the toggle is durable across the
-    // signed-out / network-down / cloud-not-ready paths. Pre-fix,
-    // _togglePublic bailed entirely when signed-out and rolled
-    // back local state on any cloud error — locally-built routes
-    // (which can't have a cloud row yet) could never be made
-    // public until after the next sync, which wasn't obvious.
     setState(() {
       _publicBusy = true;
       _isPublic = newValue;
     });
     try {
-      await widget.routeStore.save(buildRoute(newValue));
       final api = widget.apiClient;
-      if (api == null || api.userId == null) {
-        // Signed-out / no api → local-only is the right answer; the
-        // route's `isPublic` flag rides through the next
-        // SyncService cycle's `saveRoute` push (the route's still in
-        // `unsyncedRoutes`).
-        if (mounted) {
-          showTopBanner(
-            context,
-            newValue
-                ? AppLocalizations.of(context).routeDetailPublicWillSync
-                : AppLocalizations.of(context).routeDetailPrivateWillSync,
-          );
-        }
-        return;
+      final pushed = api != null && api.userId != null && !_neverPushed;
+      if (pushed) await api.setRoutePublic(widget.route.id, newValue);
+      await _storeEdit(isPublic: newValue, pushed: pushed);
+      if (!pushed && mounted) {
+        showTopBanner(
+          context,
+          newValue
+              ? AppLocalizations.of(context).routeDetailPublicWillSync
+              : AppLocalizations.of(context).routeDetailPrivateWillSync,
+        );
       }
-      try {
-        await api.setRoutePublic(widget.route.id, newValue);
-      } catch (e) {
-        debugPrint('route detail visibility failed: $e');
-        // Roll back local state to match what cloud thinks. Surface
-        // the error so the user knows the toggle didn't persist
-        // cloud-side. The route stays in the unsynced queue if it
-        // was locally-built so the SyncService will retry the
-        // saveRoute push on the next cycle.
-        if (mounted) {
-          setState(() => _isPublic = !newValue);
-          await widget.routeStore.save(buildRoute(!newValue));
-          if (!mounted) return;
-          showTopBanner(context,
-              AppLocalizations.of(context).routeDetailVisibilityFailed(friendlyError(AppLocalizations.of(context), e)));
-        }
+    } catch (e) {
+      debugPrint('route detail visibility failed: $e');
+      if (mounted) {
+        setState(() => _isPublic = !newValue);
+        showTopBanner(context,
+            AppLocalizations.of(context).routeDetailVisibilityFailed(friendlyError(AppLocalizations.of(context), e)));
       }
     } finally {
       if (mounted) setState(() => _publicBusy = false);
@@ -818,24 +844,22 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (_offlinePinBusy) return;
     final id = widget.route.id;
     final next = !_isOfflinePinned;
+    final tileUrl = currentTileUrl(context);
     setState(() {
       _offlinePinBusy = true;
       _isOfflinePinned = next;
     });
     try {
       if (next) {
-        // Make sure the JSON file is actually on disk — for a non-owner
-        // viewer who only ever saw the route via the Explore tab, the
-        // detail row may not yet be persisted locally. Mark synced so
-        // the SyncService doesn't try to push someone else's route up.
-        await widget.routeStore.save(widget.route, markSynced: true);
-        await widget.routeStore.pinOffline(id);
-        _downloadTilePack();
+        // A route from a list of other people's carries no line of its own;
+        // the one on the page is the line this viewer may keep.
+        await widget.routeStore.keepOffline(_displayWaypoints.isEmpty
+            ? widget.route
+            : widget.route.copyWith(waypoints: _displayWaypoints));
+        _downloadTilePack(tileUrl);
       } else {
         await widget.routeStore.unpinOffline(id);
-        // Best-effort — never block the pin toggle on a disk delete (L4).
-        unawaited(_tilePacks.deletePack(id).catchError(
-            (Object e) => debugPrint('tile-pack delete failed: $e')));
+        unawaited(_tilePacks.deletePack(id));
       }
       if (mounted) {
         showTopBanner(
@@ -845,33 +869,123 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               : AppLocalizations.of(context).routeDetailOfflineRemoved,
         );
       }
+    } catch (e) {
+      debugPrint('route detail offline save failed: $e');
+      if (mounted) {
+        setState(() => _isOfflinePinned = !next);
+        showTopBanner(context, friendlyError(AppLocalizations.of(context), e));
+      }
     } finally {
       if (mounted) setState(() => _offlinePinBusy = false);
     }
   }
 
-  /// Kick a best-effort offline tile-pack download for the pinned route. L4:
-  /// the whole effect is fire-and-forget and swallow-on-fail — a failed or
-  /// partial pack never breaks the pin or the online map (decisions §170).
-  void _downloadTilePack() {
-    final wps = widget.route.waypoints;
-    if (wps.length < 2) return;
-    var minLat = wps.first.lat, maxLat = wps.first.lat;
-    var minLng = wps.first.lng, maxLng = wps.first.lng;
-    for (final w in wps) {
-      if (w.lat < minLat) minLat = w.lat;
-      if (w.lat > maxLat) maxLat = w.lat;
-      if (w.lng < minLng) minLng = w.lng;
-      if (w.lng > maxLng) maxLng = w.lng;
-    }
-    final bbox = TileBbox(
-      minLat: minLat,
-      minLng: minLng,
-      maxLat: maxLat,
-      maxLng: maxLng,
+  /// Says "saved" only for what is saved: not while the map is still coming
+  /// down, or when it could not be.
+  Widget _offlineSwitch(
+    ThemeData theme,
+    AppLocalizations l10n,
+    AppSemanticColors semantic,
+  ) {
+    final saved = _isOfflinePinned &&
+        !_offlinePinBusy &&
+        switch (_tilePacks.progressFor(widget.route.id).status) {
+          OfflinePackStatus.ready || OfflinePackStatus.absent => true,
+          _ => false,
+        };
+    return SwitchListTile(
+      contentPadding: EdgeInsets.zero,
+      title: Row(
+        children: [
+          Icon(
+            saved ? Icons.download_done : Icons.download_outlined,
+            size: 20,
+            color: saved ? semantic.success : theme.colorScheme.onSurfaceVariant,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              saved
+                  ? l10n.routeDetailSavedForOffline
+                  : l10n.routeDetailSaveForOfflineTitle,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+        ],
+      ),
+      subtitle: Text(
+        _isOfflinePinned
+            ? l10n.routeDetailOfflinePinnedSubtitle
+            : l10n.routeDetailOfflineUnpinnedSubtitle,
+        style: theme.textTheme.bodySmall?.copyWith(
+          color: theme.colorScheme.onSurfaceVariant,
+        ),
+      ),
+      value: _isOfflinePinned,
+      onChanged: _offlinePinBusy ? null : (_) => _toggleOfflinePin(),
     );
-    unawaited(_tilePacks.downloadPack(widget.route.id, bbox).catchError(
-        (Object e) => debugPrint('tile-pack download failed: $e')));
+  }
+
+  /// Where the route starts and which way it goes, in words for whoever cannot
+  /// read it off the map, and the choice to run it the other way.
+  Widget _directionControl(ThemeData theme, AppLocalizations l10n) {
+    final said = Text(
+      _reversed
+          ? l10n.routeDirectionReversed
+          : startFinishShareSpot(line: [
+              for (final w in _displayWaypoints) GatePoint(w.lat, w.lng),
+            ])
+              ? l10n.routeDirectionLoop
+              : l10n.routeDirectionOneWay,
+      style: theme.textTheme.bodySmall?.copyWith(
+        color: theme.colorScheme.onSurfaceVariant,
+      ),
+    );
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (_canReverse)
+            SwitchListTile(
+              key: const Key('route-reverse'),
+              contentPadding: EdgeInsets.zero,
+              title: Row(
+                children: [
+                  Icon(Icons.swap_vert,
+                      size: 20,
+                      color: _reversed
+                          ? theme.colorScheme.primary
+                          : theme.colorScheme.onSurfaceVariant),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(l10n.routeDirectionReverse)),
+                ],
+              ),
+              subtitle: said,
+              value: _reversed,
+              // A pin being placed is measured on the line it was started on.
+              onChanged: _markerPlacing
+                  ? null
+                  : (on) => setState(() => _reversed = on),
+            )
+          else
+            said,
+          TextButton(
+            onPressed: () => openGuide(context, 'follow-a-route'),
+            child: Text(l10n.infoTipReadGuide),
+          ),
+        ],
+      ),
+    );
+  }
+
+  /// Fetch the map for the pinned route in the background. L4: a failed or
+  /// partial pack never breaks the pin or the online map (decisions §170).
+  void _downloadTilePack(String tileUrl) {
+    final wps = _displayWaypoints;
+    if (wps.length < 2) return;
+    final line = [for (final w in wps) (lat: w.lat, lng: w.lng)];
+    unawaited(_tilePacks.downloadPack(widget.route.id, line, tileUrl));
   }
 
   Future<void> _toggleStar() async {
@@ -879,25 +993,20 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (api == null || api.userId == null) return;
     if (_starBusy) return;
     final newValue = !_isStarred;
-    final r = widget.route;
-    cm.Route buildRoute(bool starred) =>
-        r.copyWith(isPublic: _isPublic, tags: _tags, isStarred: starred);
     setState(() {
       _starBusy = true;
       _isStarred = newValue;
     });
     try {
-      await widget.routeStore.save(buildRoute(newValue));
-      try {
-        await api.setRouteStar(r.id, newValue);
-      } catch (e) {
-        debugPrint('route detail star failed: $e');
-        if (mounted) setState(() => _isStarred = !newValue);
-        await widget.routeStore.save(buildRoute(!newValue));
-        if (mounted) {
-          showTopBanner(
-              context, AppLocalizations.of(context).routeDetailStarFailed(friendlyError(AppLocalizations.of(context), e)));
-        }
+      final pushed = !_neverPushed;
+      if (pushed) await api.setRouteStar(widget.route.id, newValue);
+      await _storeEdit(isStarred: newValue, pushed: pushed);
+    } catch (e) {
+      debugPrint('route detail star failed: $e');
+      if (mounted) {
+        setState(() => _isStarred = !newValue);
+        showTopBanner(
+            context, AppLocalizations.of(context).routeDetailStarFailed(friendlyError(AppLocalizations.of(context), e)));
       }
     } finally {
       if (mounted) setState(() => _starBusy = false);
@@ -990,6 +1099,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // Hidden when the polyline is empty (clipped-to-empty privacy
     // outcome) — nothing meaningful to start.
     final canStartRun = _displayWaypoints.length >= 2;
+    final climbM = _reversed
+        ? reverseClimbM(route.elevationGainMetres, _displayWaypoints,
+            // The row's own line: anyone else's may have a stretch left out.
+            whole: identical(_displayWaypoints, route.waypoints))
+        : route.elevationGainMetres;
     return DetailPage(
       title: route.name,
       moreTooltip: l10n.commonMore,
@@ -1003,7 +1117,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               // whoever pushed this screen handling the returned route, so
               // Start silently did nothing from any pusher that didn't — the
               // shared-file import landing, a deep push, etc.
-              onPressed: () => pendingStartRunWithRoute.value = route,
+              onPressed: () => pendingStartRunWithRoute.value = _shownRoute,
               icon: const Icon(Icons.play_arrow),
               label: Text(
                 l10n.routeDetailStartRun,
@@ -1187,7 +1301,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                     ? _lineUnavailable(theme, l10n)
                     : LiveRunMap(
                       track: const [],
-                      plannedRoute: _displayWaypoints,
+                      plannedRoute: _shownLine,
+                      showRouteEnds: true,
+                      routeArrows: true,
                       offlinePackRouteId: widget.route.id,
                       followRunner: false,
                       courseMarkers: _markerPins,
@@ -1203,7 +1319,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                       // single drag.
                       previewPosition: _scrubbing
                           ? interpolateAlongRoute(
-                              _displayWaypoints,
+                              _shownLine,
                               _scrubFraction,
                             )
                           : null,
@@ -1236,6 +1352,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 onChanged: (f) => setState(() => _scrubFraction = f),
                 onChangeEnd: () => setState(() => _scrubbing = false),
               ),
+            if (_displayWaypoints.length >= 2)
+              ListenableBuilder(
+                listenable: _parkCourses,
+                builder: (context, _) => _directionControl(theme, l10n),
+              ),
 
             Padding(
               padding: const EdgeInsets.all(24),
@@ -1258,12 +1379,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                           route.distanceMetres, unit),
                       unit: UnitFormat.distanceLabel(unit),
                     ),
-                  StatTile.large(
-                    label: l10n.routeDetailStatElevation,
-                    value: UnitFormat.elevationValue(
-                        route.elevationGainMetres, unit),
-                    unit: UnitFormat.elevationLabel(unit),
-                  ),
+                  if (climbM != null)
+                    StatTile.large(
+                      label: l10n.routeDetailStatElevation,
+                      value: UnitFormat.elevationValue(climbM, unit),
+                      unit: UnitFormat.elevationLabel(unit),
+                    ),
                   if (_avgRating > 0)
                     StatTile.large(
                       label: l10n.routeDetailStatReviews(_reviews.length),
@@ -1319,40 +1440,20 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 0, 24, 12),
-              child: SwitchListTile(
-                contentPadding: EdgeInsets.zero,
-                title: Row(
-                  children: [
-                    Icon(
-                      _isOfflinePinned
-                          ? Icons.download_done
-                          : Icons.download_outlined,
-                      size: 20,
-                      color: _isOfflinePinned
-                          ? semantic.success
-                          : Theme.of(context).colorScheme.onSurfaceVariant,
+              child: Column(
+                children: [
+                  ListenableBuilder(
+                    listenable: _tilePacks,
+                    builder: (context, _) =>
+                        _offlineSwitch(theme, l10n, semantic),
+                  ),
+                  if (_isOfflinePinned && !_offlinePinBusy)
+                    OfflinePackStatusRow(
+                      routeId: route.id,
+                      line: _displayWaypoints,
+                      packs: widget.tilePacks,
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        _isOfflinePinned
-                            ? l10n.routeDetailSavedForOffline
-                            : l10n.routeDetailSaveForOfflineTitle,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ),
-                  ],
-                ),
-                subtitle: Text(
-                  _isOfflinePinned
-                      ? l10n.routeDetailOfflinePinnedSubtitle
-                      : l10n.routeDetailOfflineUnpinnedSubtitle,
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: Theme.of(context).colorScheme.onSurfaceVariant,
-                      ),
-                ),
-                value: _isOfflinePinned,
-                onChanged: _offlinePinBusy ? null : (_) => _toggleOfflinePin(),
+                ],
               ),
             ),
 
@@ -1446,6 +1547,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               apiClient: widget.apiClient,
               onChange: (next) {
                 setState(() => _tags = next);
+                unawaited(_storeEdit(tags: next, pushed: !_neverPushed)
+                    .catchError((Object e) =>
+                        debugPrint('route detail tags not stored: $e')));
               },
               initialTags: _tags,
             ),
@@ -1455,22 +1559,28 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
             // Course markers — aid stations, cutoffs, crew access, etc.
             Padding(
               padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-              child: RouteMarkersPanel(
-                key: _markersPanelKey,
-                api: widget.apiClient,
-                routeId: route.id,
-                isOwner: _isOwner,
-                viewerId: widget.apiClient?.userId,
-                routeOwnerId: widget.route.userId,
-                routeLine: _displayWaypoints,
-                onPinsChanged: (pins) {
-                  if (mounted) setState(() => _markerPins = pins);
-                },
-                onPlacingChanged: (placing) {
-                  if (!mounted) return;
-                  setState(() => _markerPlacing = placing);
-                  if (placing) _revealMap();
-                },
+              child: ListenableBuilder(
+                listenable: widget.routeStore,
+                builder: (context, _) => RouteMarkersPanel(
+                  key: _markersPanelKey,
+                  api: widget.apiClient,
+                  routeId: route.id,
+                  isOwner: _isOwner,
+                  viewerId: widget.apiClient?.userId,
+                  routeOwnerId: widget.route.userId,
+                  routeLine: _shownLine,
+                  reversed: _reversed,
+                  pending: widget.routeStore.pendingMarkersFor(route.id),
+                  onServer: !_neverPushed,
+                  onPinsChanged: (pins) {
+                    if (mounted) setState(() => _markerPins = pins);
+                  },
+                  onPlacingChanged: (placing) {
+                    if (!mounted) return;
+                    setState(() => _markerPlacing = placing);
+                    if (placing) _revealMap();
+                  },
+                ),
               ),
             ),
             // The roadbook is a goal-time pacing sheet first and a
@@ -1491,8 +1601,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                               MaterialPageRoute<void>(
                                 settings: ScreenName.roadbook.settings,
                                 builder: (_) => RoadbookScreen(
-                                  route: widget.route,
-                                  waypoints: _displayWaypoints,
+                                  route: _shownRoute,
+                                  waypoints: _shownLine,
                                   api: widget.apiClient,
                                   preferences: widget.preferences,
                                 ),
@@ -1839,10 +1949,11 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   /// markers, so a drive can show no more than the screen (decisions §33).
   void _openCourseDrive() {
     final line = [
-      for (final w in _displayWaypoints)
+      for (final w in _shownLine)
         DrivePoint(w.lat, w.lng, ele: w.elevationMetres),
     ];
     final api = widget.apiClient;
+    final shown = _shownRoute;
     Navigator.of(context).push(MaterialPageRoute<void>(
       settings: ScreenName.courseDrive.settings,
       builder: (_) => CourseDriveScreen(
@@ -1852,7 +1963,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
               ? const <cm.RouteMarkerRow>[]
               : await api.fetchRouteMarkers(widget.route.id);
           return CourseDriveCourse(line: line, markers: [
-            for (final m in rows)
+            for (final m in markersForDirection(shown, rows))
               DriveMarkerInput(
                 kind: m.kind,
                 label: m.label,
@@ -1870,7 +1981,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   Future<void> _sendCourseToWatch() async {
     if (_watchPushBusy) return;
     final l10n = AppLocalizations.of(context);
-    final course = courseFromWaypoints(_displayWaypoints);
+    final course = courseFromWaypoints(_shownLine);
     final points = course.points;
     if (points == null) {
       showTopBanner(context, l10n.routeDetailWatchCourseTooShort);
@@ -1936,7 +2047,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   Future<void> _sendRouteToAppleWatch() async {
     if (_appleWatchPushBusy) return;
     final l10n = AppLocalizations.of(context);
-    final shaped = appleWatchRouteFromWaypoints(_displayWaypoints);
+    final shaped = appleWatchRouteFromWaypoints(_shownLine);
     final points = shaped.points;
     if (points == null) {
       showTopBanner(context, l10n.routeDetailAppleWatchRouteTooShort);
@@ -1987,7 +2098,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (api == null) return none;
     List<cm.RouteMarkerRow> markers;
     try {
-      markers = await api.fetchRouteMarkers(widget.route.id);
+      markers = markersForDirection(
+          _shownRoute, await api.fetchRouteMarkers(widget.route.id));
     } catch (e) {
       debugPrint('sendToWatch: fetchRouteMarkers failed: $e');
       return (schedule: null, markersFailed: true);
@@ -1997,7 +2109,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     if (plan == null || !mounted) return none;
     final schedule = watchRoadbookFromRoadbook(buildRoadbook(
       [
-        for (final w in _displayWaypoints)
+        for (final w in _shownLine)
           RoadbookWaypoint(lat: w.lat, lng: w.lng, ele: w.elevationMetres),
       ],
       [
@@ -2071,7 +2183,12 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // Use displayWaypoints (clipped for non-owners) so a non-owner
     // sharing a public route can't leak the unclipped polyline via
     // the GPX/KML exporter.
-    final route = widget.route.copyWith(waypoints: _displayWaypoints);
+    final shown = _shownRoute;
+    final route = shown.reversed
+        ? shown.copyWith(
+            name: AppLocalizations.of(context)
+                .routeDirectionReversedName(shown.name))
+        : shown;
     if (format == 'image') {
       await showRouteShareSheet(
         context,
@@ -2143,7 +2260,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       if (isKml) {
         contents = routeToKml(route, attribution);
       } else if (withMarkers) {
-        contents = routeGpxFromRoute(route, markers, attribution);
+        contents = routeGpxFromRoute(
+            route, markersForDirection(route, markers), attribution);
       } else {
         contents = routeToGpx(route, attribution);
       }
@@ -2322,6 +2440,7 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
       }
     }
     await widget.routeStore.delete(widget.route.id);
+    unawaited(_tilePacks.deletePack(widget.route.id));
     if (context.mounted) Navigator.pop(context);
   }
 

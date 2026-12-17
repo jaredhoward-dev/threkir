@@ -66,6 +66,14 @@ class Route {
   /// the line. Null means no official distance.
   final double? officialDistanceMetres;
 
+  /// Whether [waypoints] run from the route's finish to its start: the route
+  /// chosen the other way for one run ([turned]). Never a saved state, so a
+  /// store and an upload write [asSaved]. It travels with the route so that
+  /// whoever reads the route's markers turns them with the line
+  /// (`markersForDirection`), a run picked up after a crash included. Every
+  /// other field still describes the route as saved, [elevationGainMetres] too.
+  final bool reversed;
+
   const Route({
     required this.id,
     required this.name,
@@ -84,7 +92,16 @@ class Route {
     this.description,
     this.official = false,
     this.officialDistanceMetres,
+    this.reversed = false,
   });
+
+  /// This route run the other way: the same route, the line end for end.
+  Route get turned => copyWith(
+      waypoints: waypoints.reversed.toList(growable: false),
+      reversed: !reversed);
+
+  /// This route in the direction it is saved in.
+  Route get asSaved => reversed ? turned : this;
 
   /// This route with the named fields replaced and every other field kept.
   /// A toggle rewrites one flag through this rather than rebuilding the
@@ -92,23 +109,26 @@ class Route {
   /// (`clubId`, `official`; issue #1374 FS-12). A nullable field can be
   /// changed, not cleared.
   Route copyWith({
+    String? userId,
     String? name,
     List<Waypoint>? waypoints,
     bool? isPublic,
+    DateTime? createdAt,
     List<String>? tags,
     bool? isStarred,
     String? clubId,
     String? description,
+    bool? reversed,
   }) =>
       Route(
         id: id,
-        userId: userId,
+        userId: userId ?? this.userId,
         name: name ?? this.name,
         waypoints: waypoints ?? this.waypoints,
         distanceMetres: distanceMetres,
         elevationGainMetres: elevationGainMetres,
         isPublic: isPublic ?? this.isPublic,
-        createdAt: createdAt,
+        createdAt: createdAt ?? this.createdAt,
         surface: surface,
         tags: tags ?? this.tags,
         featured: featured,
@@ -118,6 +138,7 @@ class Route {
         description: description ?? this.description,
         official: official,
         officialDistanceMetres: officialDistanceMetres,
+        reversed: reversed ?? this.reversed,
       );
 
   factory Route.fromJson(Map<String, dynamic> json) => _$RouteFromJson(json);

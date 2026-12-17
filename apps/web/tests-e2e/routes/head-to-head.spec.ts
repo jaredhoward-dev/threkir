@@ -3,7 +3,13 @@ import { readFile } from 'node:fs/promises';
 
 import { expect, test } from '../fixtures/test';
 import { browserDayAt } from '../fixtures/dates';
-import { deleteRoute, deleteRun, insertRoute, insertRun } from '../fixtures/simulate';
+import {
+	deleteRoute,
+	deleteRun,
+	insertRoute,
+	insertRouteAttempt,
+	insertRun,
+} from '../fixtures/simulate';
 import { USER_A, USER_B } from '../fixtures/users';
 
 /**
@@ -32,6 +38,13 @@ test.describe('head-to-head card', () => {
 	let routeId: string;
 	const runIds: string[] = [];
 
+	/** A run that covered the route, so it counts as an attempt at it. */
+	async function attempt(run: Parameters<typeof insertRun>[0]): Promise<string> {
+		const id = await insertRun({ ...run, route_id: routeId });
+		await insertRouteAttempt({ run_id: id, route_id: routeId });
+		return id;
+	}
+
 	test.beforeEach(async () => {
 		routeId = await insertRoute({
 			user_id: USER_A.id,
@@ -41,13 +54,12 @@ test.describe('head-to-head card', () => {
 			is_public: true,
 		});
 		runIds.push(
-			await insertRun({
+			await attempt({
 				user_id: USER_A.id,
 				started_at: browserDayAt(-3, 7),
 				distance_m: 5_000,
 				duration_s: 1_900,
 				is_public: true,
-				route_id: routeId,
 				metadata: { title: 'My loop' },
 			}),
 		);
@@ -62,13 +74,12 @@ test.describe('head-to-head card', () => {
 		page,
 	}) => {
 		runIds.push(
-			await insertRun({
+			await attempt({
 				user_id: USER_B.id,
 				started_at: browserDayAt(-2, 7),
 				distance_m: 5_000,
 				duration_s: 1_950,
 				is_public: true,
-				route_id: routeId,
 			}),
 		);
 		await page.goto(`/routes/${routeId}`);
@@ -88,13 +99,12 @@ test.describe('head-to-head card', () => {
 
 	test('a friend whose only run there is private is not offered', async ({ page }) => {
 		runIds.push(
-			await insertRun({
+			await attempt({
 				user_id: USER_B.id,
 				started_at: browserDayAt(-2, 7),
 				distance_m: 5_000,
 				duration_s: 1_950,
 				is_public: false,
-				route_id: routeId,
 			}),
 		);
 		await page.goto(`/routes/${routeId}`);
@@ -106,13 +116,12 @@ test.describe('head-to-head card', () => {
 
 	test('a failed read says so and retries, distinct from having nobody to compare', async ({ page, mockRoute }) => {
 		runIds.push(
-			await insertRun({
+			await attempt({
 				user_id: USER_B.id,
 				started_at: browserDayAt(-2, 7),
 				distance_m: 5_000,
 				duration_s: 1_950,
 				is_public: true,
-				route_id: routeId,
 			}),
 		);
 		await mockRoute(
@@ -133,13 +142,12 @@ test.describe('head-to-head card', () => {
 
 	test('run detail offers the card as the Versus share style when the run is on a route', async ({ page }) => {
 		runIds.push(
-			await insertRun({
+			await attempt({
 				user_id: USER_B.id,
 				started_at: browserDayAt(-2, 7),
 				distance_m: 5_000,
 				duration_s: 1_800,
 				is_public: true,
-				route_id: routeId,
 			}),
 		);
 		await page.goto(`/runs/${runIds[0]}`);

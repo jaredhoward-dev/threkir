@@ -7,10 +7,9 @@ import { acceptCookieConsent } from '../fixtures/helpers';
 /**
  * /runs/[id] — RunSegmentEfforts panel.
  *
- * When a run carries `route_id`, the detail page mounts
- * `RunSegmentEfforts.svelte` which (a) tries to auto-compute new
- * efforts via `computeSegmentEffortsForRun` against the track, then
- * (b) renders the list of efforts that exist for the run.
+ * The detail page mounts `RunSegmentEfforts.svelte`, which renders the
+ * efforts that exist for the run. The server times them (`segment-match`,
+ * decisions § 3011); the page only reads.
  *
  * The seed does not link any run to a route, and none of the seeded
  * routes have segments — both pieces of fixture setup are planted

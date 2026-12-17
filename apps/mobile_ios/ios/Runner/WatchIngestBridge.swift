@@ -806,6 +806,9 @@ import WatchConnectivity
         if let v = metadata["steps"] { payload["steps"] = v }
         if let v = metadata["laps"] { payload["laps"] = v }
         if let v = metadata["is_public"] { payload["is_public"] = v }
+        // The saved route the run followed. Dart links the run to it only when
+        // it is a route this phone put on the watch (`runFromWatchPayload`).
+        if let v = metadata["route_id"] { payload["route_id"] = v }
         if let v = metadata["distance_estimator"] { payload["distance_estimator"] = v }
         if let v = metadata["distance_step_filled_m"] { payload["distance_step_filled_m"] = v }
         if let v = metadata["distance_step_over_chord_m"] { payload["distance_step_over_chord_m"] = v }

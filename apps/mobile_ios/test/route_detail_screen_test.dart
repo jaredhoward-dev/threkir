@@ -14,7 +14,6 @@ import '../lib/main.dart' show pendingStartRunWithRoute;
 import '../lib/preferences.dart';
 import '../lib/screens/route_detail_screen.dart';
 import '../lib/run_stop_dock.dart' show RunStartRequest;
-import '../lib/screens/run_screen.dart' show RunScreen;
 import '../lib/social_service.dart' show ClubView;
 import '../lib/widgets/section_scroll_view.dart';
 import 'pump_until.dart';
@@ -100,10 +99,7 @@ class _FakePinStore extends LocalRouteStore {
   bool isOfflinePinned(String routeId) => _pinned;
 
   @override
-  Future<void> save(cm.Route route, {bool markSynced = false}) async {}
-
-  @override
-  Future<void> pinOffline(String routeId) async {
+  Future<void> keepOffline(cm.Route route) async {
     pinCalls++;
     await pinGate.future;
     _pinned = true;
@@ -113,6 +109,48 @@ class _FakePinStore extends LocalRouteStore {
   Future<void> unpinOffline(String routeId) async {
     unpinCalls++;
     _pinned = false;
+  }
+}
+
+/// Records what the page writes to the stored copy. [neverPushed] is a route
+/// still waiting for its first upload.
+class _EditStore extends LocalRouteStore {
+  _EditStore({this.neverPushed = false});
+  final bool neverPushed;
+  final List<({bool? isPublic, bool? isStarred, bool pushed})> edits = [];
+
+  @override
+  List<cm.Route> get unsyncedRoutes => [if (neverPushed) _route()];
+
+  @override
+  Future<cm.Route?> editRoute(
+    String routeId, {
+    bool? isPublic,
+    bool? isStarred,
+    List<String>? tags,
+    required bool pushed,
+  }) async {
+    edits.add((isPublic: isPublic, isStarred: isStarred, pushed: pushed));
+    return null;
+  }
+}
+
+/// Owner ApiClient that records each star and visibility write.
+class _FlagApi extends ApiClient {
+  bool fail = false;
+  final List<String> writes = [];
+  @override
+  String? get userId => 'test-user';
+  @override
+  Future<void> setRoutePublic(String routeId, bool isPublic) async {
+    if (fail) throw StateError('network down');
+    writes.add('public $isPublic');
+  }
+
+  @override
+  Future<void> setRouteStar(String routeId, bool starred) async {
+    if (fail) throw StateError('network down');
+    writes.add('star $starred');
   }
 }
 
@@ -544,6 +582,81 @@ void main() {
       expect(api.publicCalls, 0);
     });
 
+    group('star and visibility', () {
+      Future<void> open(WidgetTester tester, _EditStore store, _FlagApi api) async {
+        tester.view.physicalSize = const Size(800, 3000);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.reset);
+        SharedPreferences.setMockInitialValues({});
+        final prefs = Preferences();
+        await prefs.init();
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: RouteDetailScreen(
+            route: _route(),
+            routeStore: store,
+            preferences: prefs,
+            apiClient: api,
+            isOwner: true,
+          ),
+        ));
+        await tester.pump();
+        await tester.pump(Duration.zero);
+      }
+
+      Future<void> tapVisibility(WidgetTester tester) async {
+        final toggle = find.widgetWithText(SwitchListTile, 'Private route');
+        await tester.ensureVisible(toggle);
+        await tester.pump();
+        await tester.tap(toggle);
+        await tester.pump();
+        await tester.pump(Duration.zero);
+      }
+
+      testWidgets('a change the server took is stored as pushed',
+          (tester) async {
+        final store = _EditStore();
+        final api = _FlagApi();
+        await open(tester, store, api);
+
+        await tapVisibility(tester);
+
+        expect(api.writes, ['public true']);
+        expect(store.edits,
+            [(isPublic: true, isStarred: null, pushed: true)]);
+      });
+
+      testWidgets('a route not pushed yet keeps the change for its upload',
+          (tester) async {
+        final store = _EditStore(neverPushed: true);
+        final api = _FlagApi();
+        await open(tester, store, api);
+        final l10n = await AppLocalizations.delegate.load(const Locale('en'));
+
+        await tapVisibility(tester);
+
+        expect(api.writes, isEmpty);
+        expect(store.edits,
+            [(isPublic: true, isStarred: null, pushed: false)]);
+        expect(find.text(l10n.routeDetailPublicWillSync), findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+      });
+
+      testWidgets('a change the server refused is not stored', (tester) async {
+        final store = _EditStore();
+        final api = _FlagApi()..fail = true;
+        await open(tester, store, api);
+
+        await tapVisibility(tester);
+
+        expect(store.edits, isEmpty);
+        expect(find.widgetWithText(SwitchListTile, 'Private route'),
+            findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+      });
+    });
+
     testWidgets(
         'offline-pin toggle guards a double-tap race — a second tap while the '
         'pin is in flight is ignored, then the control re-enables',
@@ -568,15 +681,14 @@ void main() {
       await tester.pump();
       await tester.pump(Duration.zero);
 
-      Finder pinSwitch(IconData icon) => find.ancestor(
-          of: find.byIcon(icon), matching: find.byType(SwitchListTile));
-      final off = pinSwitch(Icons.download_outlined);
-      final on = pinSwitch(Icons.download_done);
-      await tester.ensureVisible(off);
+      final control = find.ancestor(
+          of: find.byIcon(Icons.download_outlined),
+          matching: find.byType(SwitchListTile));
+      await tester.ensureVisible(control);
       await tester.pump();
 
       // First tap starts the pin, which blocks on the store gate.
-      await tester.tap(off);
+      await tester.tap(control);
       await tester.pump();
       await tester.pump(Duration.zero);
       expect(store.pinCalls, 1);
@@ -585,10 +697,13 @@ void main() {
       // The control is now disabled (busy) — a second tap must not fire
       // another pin/unpin, which is what would race the tile-pack download
       // against its own delete.
-      expect(tester.widget<SwitchListTile>(on).onChanged, isNull,
+      expect(tester.widget<SwitchListTile>(control).onChanged, isNull,
           reason: 'pin control must be disabled while a pin is in flight');
+      expect(tester.widget<SwitchListTile>(control).value, isTrue);
+      expect(find.text('Saved for offline'), findsNothing,
+          reason: 'nothing is saved yet');
       // Belt-and-suspenders: even a forced tap changes nothing.
-      await tester.tap(on, warnIfMissed: false);
+      await tester.tap(control, warnIfMissed: false);
       await tester.pump();
       expect(store.pinCalls, 1, reason: 'second tap must not fire another pin');
       expect(store.unpinCalls, 0);
@@ -598,7 +713,10 @@ void main() {
       store.pinGate.complete();
       await tester.pump();
       await tester.pump(Duration.zero);
-      expect(tester.widget<SwitchListTile>(on).onChanged, isNotNull,
+      final saved = find.ancestor(
+          of: find.text('Saved for offline'),
+          matching: find.byType(SwitchListTile));
+      expect(tester.widget<SwitchListTile>(saved).onChanged, isNotNull,
           reason: 'control re-enables once the pin completes');
     });
 
@@ -1084,6 +1202,7 @@ void main() {
     testWidgets('Start run above the shell lands on the recorder with the '
         'route selected, asks for the start and leaves nothing over the shell',
         (tester) async {
+      final routes = captureRouteRequests();
       final starts = captureStartRequests();
       final s = await makeShellStores();
       await pumpShell(tester, s);
@@ -1103,10 +1222,7 @@ void main() {
       expect(find.byType(RouteDetailScreen), findsNothing);
       expect(shellNavigator(tester).canPop(), isFalse);
       expect(shellPage(tester), shellRunPage);
-      expect(
-        tester.widget<RunScreen>(find.byType(RunScreen)).initialRoute?.id,
-        'r1',
-      );
+      expect(routes, ['r1']);
       expect(pendingStartRunWithRoute.value, isNull);
       expect(starts, [RunStartRequest.start]);
     });

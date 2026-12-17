@@ -61,3 +61,14 @@ class RouteDeleteRefusedException implements Exception {
   @override
   String toString() => 'RouteDeleteRefusedException(route $routeId)';
 }
+
+/// `saveRoute` found the caller's own row already under this id. The route is
+/// on the server; what it holds was not changed.
+class RouteAlreadySavedException implements Exception {
+  final String routeId;
+
+  const RouteAlreadySavedException(this.routeId);
+
+  @override
+  String toString() => 'RouteAlreadySavedException(route $routeId)';
+}

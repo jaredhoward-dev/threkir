@@ -1,7 +1,10 @@
+import 'dart:io';
+
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart' hide Route;
 import 'package:core_models/core_models.dart' as cm show Route;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_dotenv/flutter_dotenv.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -9,6 +12,8 @@ import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/live_spectator_screen.dart';
+import '../lib/widgets/capture_png.dart';
+import 'pump_until.dart';
 import 'realtime_drain.dart';
 import 'supabase_test_init.dart';
 
@@ -23,21 +28,28 @@ class _FakeApi extends ApiClient {
   final cm.Route? route;
   final List<RouteMarkerRow> markers;
   final bool failMarkers;
+
+  /// What the runner sends after the viewer opened the screen, one batch per
+  /// catch-up read.
+  final List<List<Map<String, dynamic>>> later;
   _FakeApi({
     this.run,
     this.pings = const [],
     this.route,
     this.markers = const [],
     this.failMarkers = false,
-  });
+    List<List<Map<String, dynamic>>>? later,
+  }) : later = later ?? [];
 
   @override
   Future<RunRow?> fetchPublicRunById(String runId) async => run;
 
   @override
   Future<List<Map<String, dynamic>>> fetchLiveRunPings(String runId,
-          {String? since}) async =>
-      pings;
+      {String? since}) async {
+    if (since == null) return pings;
+    return later.isEmpty ? const [] : later.removeAt(0);
+  }
 
   @override
   Future<({cm.Route? route, String? ownerId})> fetchRouteById(
@@ -123,9 +135,11 @@ Map<String, dynamic> _ping({
   required DateTime at,
   required double distanceM,
   required int elapsedS,
+  double lat = 0.0,
+  double lng = 0.018,
 }) => {
-  'lat': 0.0,
-  'lng': 0.018,
+  'lat': lat,
+  'lng': lng,
   'distance_m': distanceM,
   'elapsed_s': elapsedS,
   'at': at.toUtc().toIso8601String(),
@@ -142,18 +156,47 @@ Future<void> _ensureSupabase() async {
   _supabaseReady = true;
 }
 
-Future<void> _pump(WidgetTester tester, ApiClient api) {
+final _shot = GlobalKey();
+
+Future<void> _pump(WidgetTester tester, ApiClient api, {double textScale = 1}) {
   return tester.pumpWidget(
-    MaterialApp(
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: LiveSpectatorScreen(api: api, runId: 'fake-run-id'),
+    RepaintBoundary(
+      key: _shot,
+      child: MaterialApp(
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        builder: (context, child) => MediaQuery(
+          data: MediaQuery.of(context)
+              .copyWith(textScaler: TextScaler.linear(textScale)),
+          child: child!,
+        ),
+        home: LiveSpectatorScreen(api: api, runId: 'fake-run-id'),
+      ),
     ),
   );
 }
 
+/// Writes the mounted screen to `$LIVE_SPECTATOR_RENDER_DIR/<name>.png` when
+/// that is set, for a person to look at; a no-op otherwise.
+Future<void> _render(WidgetTester tester, String name) async {
+  final dir = Platform.environment['LIVE_SPECTATOR_RENDER_DIR'];
+  if (dir == null || dir.isEmpty) return;
+  final bytes = await capturePngBytes(_shot, pixelRatio: 2);
+  File('$dir/$name.png').writeAsBytesSync(bytes);
+}
+
 void main() {
   setUpAll(_ensureSupabase);
+  // The test font draws every glyph a full em wide, nearly twice Manrope's
+  // average, so whether a line fits is measured in the app's own font.
+  setUpAll(() async {
+    for (final family in ['Manrope', 'packages/ui_kit/Manrope']) {
+      await (FontLoader(family)
+            ..addFont(
+                rootBundle.load('packages/ui_kit/fonts/Manrope-Regular.ttf')))
+          .load();
+    }
+  });
 
   group('LiveSpectatorScreen — next-cutoff card', () {
     realtimeWidgetTest(
@@ -351,5 +394,87 @@ void main() {
         await tester.pumpWidget(const SizedBox());
       });
     });
+
+    for (final textScale in [1.0, 1.5]) {
+      realtimeWidgetTest(
+        'a runner who leaves the course: off route is said and the estimate '
+        'withheld, then both return (text x$textScale)',
+        (tester) async {
+          tester.view.physicalSize = const Size(390, 844);
+          tester.view.devicePixelRatio = 1;
+          addTearDown(tester.view.reset);
+          final now = DateTime.now();
+          final api = _FakeApi(
+            run: _liveRun('route-1'),
+            route: _route('route-1'),
+            markers: [_cutoff(limitS: 3 * 3600)],
+            pings: [
+              _ping(
+                at: now.subtract(const Duration(seconds: 12)),
+                distanceM: 1500,
+                elapsedS: 480,
+              ),
+              _ping(
+                at: now.subtract(const Duration(seconds: 6)),
+                distanceM: 2000,
+                elapsedS: 600,
+              ),
+            ],
+          );
+          final state = await tester.runAsync(() async {
+            await _pump(tester, api, textScale: textScale);
+            await tester.pump();
+            await tester.pump();
+            return tester.state(find.byType(LiveSpectatorScreen));
+          });
+          expect(find.text('Aid 1'), findsOneWidget);
+          expect(find.textContaining('to spare'), findsOneWidget);
+          expect(find.byKey(const Key('off-route')), findsNothing);
+
+          // ~220 m north of the line, a little further on.
+          api.later.add([
+            _ping(
+              at: now.subtract(const Duration(seconds: 3)),
+              distanceM: 2300,
+              elapsedS: 690,
+              lat: 0.002,
+              lng: 0.02,
+            ),
+          ]);
+          // ignore: avoid_dynamic_calls
+          await tester.runAsync(() => (state as dynamic).debugPollPings());
+          await pumpUntil(
+            tester,
+            () => find.byKey(const Key('off-route')).evaluate().isNotEmpty,
+            describe: 'the off-route line',
+          );
+          expect(find.textContaining('Off the route, about'), findsOneWidget);
+          expect(find.text('Aid 1'), findsOneWidget,
+              reason: 'the checkpoint is still named');
+          expect(find.text('No estimate while off the route'), findsOneWidget);
+          expect(find.textContaining('to spare'), findsNothing);
+          expect(find.textContaining('to go'), findsNothing);
+          expect(find.textContaining('Projected arrival'), findsNothing);
+          expect(tester.takeException(), isNull,
+              reason: 'nothing overflows at text x$textScale');
+          await tester.runAsync(
+              () => _render(tester, 'off-route-x$textScale'));
+
+          api.later.add([
+            _ping(at: now, distanceM: 2600, elapsedS: 780, lng: 0.022),
+          ]);
+          // ignore: avoid_dynamic_calls
+          await tester.runAsync(() => (state as dynamic).debugPollPings());
+          await pumpUntil(
+            tester,
+            () => find.byKey(const Key('off-route')).evaluate().isEmpty,
+            describe: 'the off-route line to clear',
+          );
+          expect(find.textContaining('to spare'), findsOneWidget);
+          expect(find.textContaining('to go'), findsOneWidget);
+          await tester.runAsync(() => tester.pumpWidget(const SizedBox()));
+        },
+      );
+    }
   });
 }

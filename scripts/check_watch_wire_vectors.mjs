@@ -280,6 +280,10 @@ const swiftLet = (name) => (/** @type {string} */ src, /** @type {string} */ whe
 const tsConst = (name) => (/** @type {string} */ src, /** @type {string} */ where) =>
   num(only(src, new RegExp(`\\bconst\\s+${name}(?:\\s*:\\s*[A-Za-z0-9_]+)?\\s*=\\s*([^;]+);`), where));
 
+/** Kotlin `const val NAME = <expr>` @param {string} name */
+const ktConst = (name) => (/** @type {string} */ src, /** @type {string} */ where) =>
+  num(only(src, new RegExp(`\\bconst\\s+val\\s+${name}\\s*=\\s*([^\\n]+)`), where));
+
 /** Monkey C `const NAME = <expr>;` @param {string} name */
 const mcConst = (name) => (/** @type {string} */ src, /** @type {string} */ where) =>
   num(only(src, new RegExp(`\\bconst\\s+${name}\\s*=\\s*([^;]+);`), where));
@@ -381,13 +385,14 @@ const DL_SCREENS = 'apps/mobile_android/lib/watch_screens.dart';
 const DL_SETTINGS = 'apps/mobile_android/lib/watch_settings.dart';
 const DL_GAP = 'apps/mobile_android/lib/grade_adjusted_pace.dart';
 const DL_RUN_SYNC = 'apps/mobile_android/lib/sim_watch_sync.dart';
-const DL_RUN_SCREEN = 'apps/mobile_android/lib/screens/run_screen.dart';
+const DL_ROUTE_FOLLOW = 'packages/core_models/lib/src/route_follow.dart';
 const DL_APPLE_ROUTE = 'apps/mobile_android/lib/apple_watch_route_bridge.dart';
 const SW_ARMED_ROUTE = 'apps/watch_ios/WatchApp/ArmedRoute.swift';
-const SW_ROUTE_NAV = 'apps/watch_ios/WatchApp/RouteNavigator.swift';
+const SW_ROUTE_FOLLOW = 'apps/watch_ios/WatchApp/RouteFollower.swift';
 const SW_INGEST = 'apps/mobile_ios/ios/Runner/WatchIngestBridge.swift';
-const KT_RUN_APP =
-  'apps/watch_wear/android/app/src/main/kotlin/com/runapp/watchwear/ui/RunWatchApp.kt';
+const KT_ROUTE_FOLLOW =
+  'apps/watch_wear/android/app/src/main/kotlin/com/runapp/watchwear/recording/RouteFollower.kt';
+const TS_ROUTE_FOLLOW = 'apps/web/src/lib/routes/route_follow.ts';
 const TS_GAP = 'apps/web/src/lib/runs/grade_adjusted_pace.ts';
 const TS_GAP_TEST = 'apps/web/src/lib/runs/grade_adjusted_pace.test.ts';
 const DT_GAP_ANDROID = 'apps/mobile_android/test/grade_adjusted_pace_test.dart';
@@ -574,19 +579,18 @@ export const CONSTANT_ROWS = [
   },
   {
     name: 'off-route alert threshold (m)',
-    why: 'one hysteresis on four rails — the custom watch, the phone run screen, the Apple Watch and Wear OS all decide "off route" at the same distance, and a runner told they are off course on one wrist and on course on the other has no way to tell which is right',
+    why: 'one hysteresis on five rails — the custom watch, and the route model the phone, the web, the Apple Watch and Wear OS each carry a copy of, all decide "off route" at the same distance, and a runner told they are off course on one wrist and on course on the other has no way to tell which is right',
     rails: [
       rustRail(RS_COURSE_GEOM, rustConst('OFF_COURSE_THRESHOLD_M')),
-      dartRail(DL_RUN_SCREEN, dartConst('_offRouteThresholdMetres')),
-      otherRail(SW_ROUTE_NAV, swiftLet('thresholdMetres')),
-      otherRail(KT_RUN_APP, (src, where) =>
-        num(only(src, /offRouteDistanceM\s*>\s*([0-9.]+)/, where)),
-      ),
+      dartRail(DL_ROUTE_FOLLOW, dartConst('kOnRouteM')),
+      otherRail(TS_ROUTE_FOLLOW, tsConst('ON_ROUTE_M')),
+      otherRail(SW_ROUTE_FOLLOW, swiftLet('onRouteM')),
+      otherRail(KT_ROUTE_FOLLOW, ktConst('ON_ROUTE_M')),
     ],
   },
   {
     name: 'off-route re-arm distance (m)',
-    why: 'the other half of the same hysteresis. Three rails DERIVE it as half the threshold and Wear OS writes the number out, so this row is what stops the derived and the literal parting company',
+    why: 'the other half of the same hysteresis. The custom watch DERIVES it as half the threshold and the route model writes the number out, so this row is what stops the derived and the literal parting company',
     rails: [
       rustRail(RS_COURSE_GEOM, (src, where) =>
         halfOf(
@@ -595,23 +599,10 @@ export const CONSTANT_ROWS = [
           rustConst('OFF_COURSE_THRESHOLD_M')(src, where),
         ),
       ),
-      dartRail(DL_RUN_SCREEN, (src, where) =>
-        halfOf(
-          only(src, /off\s*<\s*(_offRouteThresholdMetres\s*\/\s*2)\b/, where),
-          '_offRouteThresholdMetres',
-          dartConst('_offRouteThresholdMetres')(src, where),
-        ),
-      ),
-      otherRail(SW_ROUTE_NAV, (src, where) =>
-        halfOf(
-          only(src, /\blet\s+rearmMetres\s*=\s*([^\n]+)/, where),
-          'thresholdMetres',
-          swiftLet('thresholdMetres')(src, where),
-        ),
-      ),
-      otherRail(KT_RUN_APP, (src, where) =>
-        num(only(src, /offRouteDistanceM\s*<\s*([0-9.]+)/, where)),
-      ),
+      dartRail(DL_ROUTE_FOLLOW, dartConst('kBackOnRouteM')),
+      otherRail(TS_ROUTE_FOLLOW, tsConst('BACK_ON_ROUTE_M')),
+      otherRail(SW_ROUTE_FOLLOW, swiftLet('backOnRouteM')),
+      otherRail(KT_ROUTE_FOLLOW, ktConst('BACK_ON_ROUTE_M')),
     ],
   },
   {

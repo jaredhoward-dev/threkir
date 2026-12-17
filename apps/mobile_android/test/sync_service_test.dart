@@ -746,13 +746,25 @@ void main() {
 
       expect(api.saveBatchCallCount, 1, reason: 'startup _trySync should fire');
 
-      // Sanity check: lifecycle events now route through the registered
-      // observer. Save a fresh run, simulate a resume.
+      // A run saved while the service is listening starts its own cycle, and
+      // a resume that lands while that cycle runs is dropped without hiding
+      // it: the wait below is for the cycle that is writing, not the trigger.
       await store.save(makeRun('r-2'));
       svc.didChangeAppLifecycleState(AppLifecycleState.resumed);
+      expect(svc.debugInFlightSync, isNotNull);
       await svc.debugInFlightSync;
       expect(api.saveBatchCallCount, 2);
+      expect(store.unsyncedCount, 0);
       expect(svc.debugInFlightSync, isNull);
+
+      // With nothing running, a resume sent through the binding reaches the
+      // service it registered.
+      WidgetsBinding.instance
+          .handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final resumed = svc.debugInFlightSync;
+      expect(resumed, isNotNull, reason: 'the observer should start a cycle');
+      await resumed;
+      expect(api.saveBatchCallCount, 2, reason: 'nothing was left to push');
 
       svc.stop();
     });

@@ -1901,16 +1901,6 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
                 );
               },
             ),
-          if (prefs.audioCues)
-            ListRow.toggle(
-              title: l10n.prefTurnByTurnCues,
-              anchor: PreferencesRow.turnByTurnCues.name,
-              subtitle: l10n.prefTurnByTurnCuesSubtitle,
-              value: prefs.turnByTurnCues,
-              onChanged: (v) async {
-                await prefs.setTurnByTurnCues(v);
-              },
-            ),
           ListRow.value(
             title: l10n.prefsSplitInterval,
             anchor: PreferencesRow.splitInterval.name,
@@ -1980,6 +1970,15 @@ class _SettingsPreferencesScreenState extends State<SettingsPreferencesScreen> {
               l10n.prefsCueOffRouteSubtitle,
               VoiceCue.offRoute,
               l10n.prefsCueOffRouteInfo,
+            ),
+            ListRow.toggle(
+              title: l10n.prefTurnByTurnCues,
+              anchor: PreferencesRow.turnByTurnCues.name,
+              subtitle: l10n.prefTurnByTurnCuesSubtitle,
+              value: prefs.turnByTurnCues,
+              onChanged: (v) async {
+                await prefs.setTurnByTurnCues(v);
+              },
             ),
             _cueSwitch(
               PreferencesRow.cuePaceAlerts,

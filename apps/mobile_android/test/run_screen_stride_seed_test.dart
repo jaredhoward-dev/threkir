@@ -52,10 +52,9 @@ class _SignedInApi extends ApiClient {
   String? get userId => 'user-1';
 
   @override
-  Future<List<RouteMatchCandidate>> fetchRoutesIntersectingTrack(
+  Future<List<RouteLinkCandidate>> fetchRouteLinkCandidates(
     List<Waypoint> track, {
-    double toleranceMetres = 100,
-    int maxResults = 10,
+    int maxResults = 5,
   }) async => const [];
 
   @override

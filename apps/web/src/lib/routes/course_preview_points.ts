@@ -1,6 +1,6 @@
 import type { TrackPoint } from '../types';
 import { buildFlyoverPath, type PathPoint } from './flyover_path';
-import { progressAlongRoute } from './route_geometry';
+import { RouteLine } from './route_follow';
 import { runAltitude } from '../runs/run_altitude';
 import { lineLat, lineLng } from '../runs/track_line';
 
@@ -83,14 +83,15 @@ export function climbNamesFromMarkers(
 	points: readonly PathPoint[],
 ): { dM: number; name: string }[] {
 	if (points.length < MIN_PREVIEW_POINTS) return [];
-	const line = points.map((p) => ({ lat: p.lat, lng: p.lng }));
+	const line = RouteLine.of(points);
+	if (line === null) return [];
 	const out: { dM: number; name: string }[] = [];
 	for (const mk of markers) {
 		if (mk.kind !== 'climb') continue;
 		const name = mk.label?.trim();
 		if (!name) continue;
-		const at = progressAlongRoute({ lat: mk.lat, lng: mk.lng }, line, null);
-		if (!at || at.offRouteM > CLIMB_MARKER_MAX_OFFSET_M) continue;
+		const at = line.nearest(mk);
+		if (!(at.offM <= CLIMB_MARKER_MAX_OFFSET_M)) continue;
 		out.push({ dM: at.alongM, name });
 	}
 	return out.sort((a, b) => a.dM - b.dM);

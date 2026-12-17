@@ -1,7 +1,14 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { buildRoadbook, type RoadbookMarker, type RoadbookWaypoint } from '../routes/roadbook';
-import { nextCutoffEta, CUTOFF_TIGHT_S, type LiveCutoffInput } from './live_cutoff_eta';
+import { RouteLine } from '../routes/route_follow';
+import {
+	coursePlaceAfter,
+	nextCutoffEta,
+	CUTOFF_TIGHT_S,
+	NO_COURSE_PLACE,
+	type LiveCutoffInput
+} from './live_cutoff_eta';
 
 // A flat ~40 km line east along the equator (no elevation → even pacing). The
 // haversine of one degree of longitude at the equator is ~111.32 km, so a small
@@ -192,4 +199,53 @@ test('a located runner at the start line still names the first cutoff', () => {
 	const eta = nextCutoffEta(input({ distAlongRouteM: 0 }));
 	assert.equal(eta.checkpoint?.label, 'Halfway');
 	assert.equal(eta.distanceToM, 20_000);
+});
+
+test('off the course the checkpoint stays and every projection is withheld', () => {
+	// The held place is 10 km along at a pace that would grade "on"; the
+	// ground from where the runner now is to the checkpoint is not the course.
+	const eta = nextCutoffEta(input({ recentPaceSecPerKm: 180, offRoute: true }));
+	assert.equal(eta.checkpoint?.label, 'Halfway');
+	assert.equal(eta.offRoute, true);
+	assert.equal(eta.status, 'unknown');
+	assert.equal(eta.projectedArrivalElapsedS, null);
+	assert.equal(eta.marginS, null);
+	assert.equal(eta.requiredPaceSecPerKm, null);
+	assert.equal(nextCutoffEta(input({ recentPaceSecPerKm: 180 })).offRoute, false);
+});
+
+// One degree of latitude is ~111.2 km, so 0.001 is ~111 m north of the line.
+const M_PER_DEG = 111_320;
+const course = RouteLine.of(flatRoute(40_000));
+function fix(alongM: number, northDeg = 0, approximate = false) {
+	return { lat: northDeg, lng: alongM / M_PER_DEG, ranM: alongM, approximate };
+}
+
+test('a fix off the line holds the place and says how far off it is', () => {
+	const on = coursePlaceAfter(NO_COURSE_PLACE, course, fix(10_000));
+	assert.ok(Math.abs(on.alongM! - 10_000) < 50);
+	assert.equal(on.offRouteM, null);
+
+	const off = coursePlaceAfter(on, course, fix(10_400, 0.001));
+	assert.equal(off.alongM, on.alongM);
+	assert.ok(Math.abs(off.offRouteM! - 111) < 2, `offRouteM=${off.offRouteM}`);
+
+	const back = coursePlaceAfter(off, course, fix(10_800));
+	assert.ok(Math.abs(back.alongM! - 10_800) < 50);
+	assert.equal(back.offRouteM, null);
+
+	// A viewer who opens the page while the runner is already off the course
+	// has no place to hold, and is still told.
+	const late = coursePlaceAfter(NO_COURSE_PLACE, course, fix(10_400, 0.001));
+	assert.equal(late.alongM, null);
+	assert.ok(late.offRouteM! > 100);
+});
+
+test('a fix too loose to judge leaves the place as it was', () => {
+	const on = coursePlaceAfter(NO_COURSE_PLACE, course, fix(10_000));
+	assert.deepEqual(coursePlaceAfter(on, course, fix(10_400, 0.01, true)), on);
+	const off = coursePlaceAfter(on, course, fix(10_400, 0.001));
+	assert.deepEqual(coursePlaceAfter(off, course, fix(10_800, 0, true)), off);
+	assert.deepEqual(coursePlaceAfter(on, null, fix(10_000)), NO_COURSE_PLACE);
+	assert.deepEqual(coursePlaceAfter(on, course, null), NO_COURSE_PLACE);
 });

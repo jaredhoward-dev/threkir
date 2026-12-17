@@ -6,6 +6,7 @@ import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'legacy_route_id.dart';
 import 'run_upload_signal.dart';
 
 /// Persists runs as JSON files on disk for offline-first sync.
@@ -42,6 +43,15 @@ class LocalRunStore extends ChangeNotifier {
   // about the exact bytes that were refused, and an edited run is different
   // bytes (decisions § 1070).
   final Map<String, RunPushBlockReason> _blocked = {};
+  // Runs the server refused over the row itself, with when to try each again.
+  // Unlike a blocked run the refusal may be lifted by a server change, so the
+  // run stays in `unsyncedRuns` and still reads as not synced; only an
+  // automatic push leaves it out ([pushableRuns]) until then.
+  final Map<String, RunRefusal> _refused = {};
+
+  @visibleForTesting
+  DateTime Function() clock = DateTime.now;
+
   // Run ids whose cloud-side delete failed on the first attempt, mapped
   // to the user_id who queued the delete. The local copy was kept so the
   // UI stays consistent with the cloud; the SyncService drains this queue
@@ -115,6 +125,7 @@ class LocalRunStore extends ChangeNotifier {
   String? Function()? currentUserIdProvider;
 
   static const _inProgressFilename = 'in_progress.json';
+  static const _inProgressRouteFilename = 'in_progress_route.json';
   // Sidecar file listing the ids of runs that have synced to the cloud.
   // The per-run JSON used to carry a `synced` boolean and `markSynced`
   // read-decoded-re-encoded-rewrote the whole run file just to flip that
@@ -136,6 +147,8 @@ class LocalRunStore extends ChangeNotifier {
   static const _indexFilename = 'index.json';
 
   File get _inProgressFile => File('${_dir.path}/$_inProgressFilename');
+  File get _inProgressRouteFile =>
+      File('${_dir.path}/$_inProgressRouteFilename');
   File get _syncedIdsFile => File('${_dir.path}/$_syncedIdsFilename');
   File get _pendingRemoteDeletesFile =>
       File('${_dir.path}/$_pendingRemoteDeletesFilename');
@@ -244,14 +257,49 @@ class LocalRunStore extends ChangeNotifier {
   // architecture guards pin it. Owner-filtered like every read seam — the
   // drain's filterRunsForCurrentUser applies the same rule, so this is
   // defence in depth plus an honest unsyncedCount badge.
-  List<Run> get unsyncedRuns => _runs
-      .where((r) =>
-          !_syncedIds.contains(r.id) &&
-          !_blocked.containsKey(r.id) &&
-          _runVisible(r))
-      .toList();
+  //
+  // Refused runs go last, so that finding them again cannot use up the
+  // requests a push has for the runs that would land.
+  List<Run> get unsyncedRuns {
+    final out = _runs
+        .where((r) =>
+            !_syncedIds.contains(r.id) &&
+            !_blocked.containsKey(r.id) &&
+            _runVisible(r))
+        .toList();
+    if (_refused.isEmpty) return out;
+    return [
+      ...out.where((r) => !_refused.containsKey(r.id)),
+      ...out.where((r) => _refused.containsKey(r.id)),
+    ];
+  }
 
   int get unsyncedCount => unsyncedRuns.length;
+
+  /// [unsyncedRuns] without the ones whose last refusal is too recent to ask
+  /// about again ([noteRefused]). What an automatic push sends.
+  List<Run> get pushableRuns {
+    final now = clock();
+    return [
+      for (final r in unsyncedRuns)
+        if (_refused[r.id]?.holdsAt(now) != true) r,
+    ];
+  }
+
+  /// Record which runs a push had refused over their own row, by reason. The
+  /// same reason again doubles the wait, from an hour up to a day. Any local
+  /// change to a run, or its landing, forgets it: that is a different row.
+  Future<void> noteRefused(Map<String, String> reasons) =>
+      _serialised(() => _noteRefused(reasons));
+
+  Future<void> _noteRefused(Map<String, String> reasons) async {
+    if (reasons.isEmpty) return;
+    reasons.forEach((id, reason) {
+      _refused[id] = RunRefusal.after(_refused[id], reason, clock());
+      _clearedBlocked.remove(id);
+    });
+    await _persistBlockedRuns();
+  }
 
   /// Whether [runId] is confirmed pushed — the sidecar state, owner-blind.
   bool isSynced(String runId) => _syncedIds.contains(runId);
@@ -447,7 +495,7 @@ class LocalRunStore extends ChangeNotifier {
   Future<Run> save(Run run) => _serialised(() => _save(run));
 
   Future<Run> _save(Run run) async {
-    Run stamped = _withLastModified(run, DateTime.now());
+    Run stamped = _withLastModified(_withCanonicalRoute(run), DateTime.now());
     // Owner-tag the run with the userId that was signed in at save
     // time. Prevents the cross-user contamination bug on a shared
     // device — when User A records a run, signs out, and User B
@@ -781,6 +829,27 @@ class LocalRunStore extends ChangeNotifier {
     );
   }
 
+  /// [run] naming the route it followed by the id that route has now. A run
+  /// recorded on a file import saved before `legacy_route_id.dart` names the
+  /// import's clock time, which the server refuses. Every read maps it, so no
+  /// run file is rewritten.
+  static Run _withCanonicalRoute(Run run) {
+    final routeId = run.routeId;
+    if (routeId == null || !isLegacyRouteId(routeId)) return run;
+    return Run(
+      id: run.id,
+      startedAt: run.startedAt,
+      duration: run.duration,
+      distanceMetres: run.distanceMetres,
+      track: run.track,
+      routeId: canonicalRouteId(routeId),
+      source: run.source,
+      externalId: run.externalId,
+      metadata: run.metadata,
+      createdAt: run.createdAt,
+    );
+  }
+
   static DateTime _lastModifiedOf(Run run) {
     // The strict parser: `DateTime.tryParse` reads `2026-06-32` as the 2nd of
     // July, and a stamp in the future would win every index merge after it
@@ -825,19 +894,69 @@ class LocalRunStore extends ChangeNotifier {
   /// server row replaces the local copy. When the runner edited again while it
   /// was in flight, the newer edit stays pending on top of the returned row,
   /// re-based onto its `updated_at`.
-  Future<void> adoptPushedEdit(Run landed, PendingRunEdit sent) =>
-      _serialised(() => _adoptServerRow(landed, landed: sent));
+  ///
+  /// [held] are fields of [sent] the push left out. They stay pending.
+  Future<void> adoptPushedEdit(Run landed, PendingRunEdit sent,
+          {Set<String> held = const {}}) =>
+      _serialised(() => _adoptServerRow(landed, landed: sent, held: held));
+
+  /// Queue [runId]'s route link to be sent on its own, for a run that landed
+  /// without it because its route had not been pushed yet. The row is already
+  /// on the server, so the edit carries no base and reads the row first.
+  Future<void> queueRouteLink(String runId) =>
+      _serialised(() => _queueRouteLink(runId));
+
+  Future<void> _queueRouteLink(String runId) async {
+    final run = await _runByIdRaw(runId);
+    if (run == null || run.routeId == null) return;
+    final pending = _pendingEdits[runId];
+    _pendingEdits[runId] = PendingRunEdit(
+      fields: {...?pending?.fields, RunEditField.routeId},
+      baseUpdatedAt: pending?.baseUpdatedAt,
+    );
+    _clearedPendingEdits.remove(runId);
+    await _persistPendingEdits();
+    notifyListeners();
+  }
+
+  /// Take the route link out of [runId]'s pending edit: the route it names is
+  /// gone for good, and the rest of the edit must not wait on it.
+  Future<void> dropPendingRouteLink(String runId) =>
+      _serialised(() => _dropPendingRouteLink(runId));
+
+  Future<void> _dropPendingRouteLink(String runId) async {
+    final pending = _pendingEdits[runId];
+    if (pending == null) return;
+    final fields = {...pending.fields}..remove(RunEditField.routeId);
+    if (fields.isEmpty) {
+      _pendingEdits.remove(runId);
+    } else {
+      _pendingEdits[runId] =
+          PendingRunEdit(fields: fields, baseUpdatedAt: pending.baseUpdatedAt);
+    }
+    // Marked cleared either way: the write merges fields with the sidecar's,
+    // which still names the link.
+    _clearedPendingEdits.add(runId);
+    await _persistPendingEdits();
+    notifyListeners();
+  }
 
   /// Re-base the pending edit to [server]'s run onto [server], a fresh read
   /// of the row after a compare-and-swap found it moved.
   Future<void> rebasePendingEdit(Run server) =>
       _serialised(() => _adoptServerRow(server));
 
-  Future<void> _adoptServerRow(Run server, {PendingRunEdit? landed}) async {
+  Future<void> _adoptServerRow(Run server,
+      {PendingRunEdit? landed, Set<String> held = const {}}) async {
     final id = server.id;
     final current = _pendingEdits[id];
     if (landed != null && identical(current, landed)) {
-      _pendingEdits.remove(id);
+      if (held.isEmpty) {
+        _pendingEdits.remove(id);
+      } else {
+        _pendingEdits[id] = PendingRunEdit(
+            fields: held, baseUpdatedAt: serverUpdatedAtOf(server));
+      }
       _clearedPendingEdits.add(id);
     }
     final local = await _runByIdRaw(id);
@@ -1055,6 +1174,37 @@ class LocalRunStore extends ChangeNotifier {
     }
   }
 
+  /// Store the line [runId] is following beside the run in progress, so a
+  /// run picked up after the process died still has it. The route library
+  /// holds only the runner's own and saved routes; a shared route or a park
+  /// course is in neither, and without this the resumed run had no route and
+  /// then lost its link to it (issue #1636 § 8). Written once per run, apart
+  /// from the checkpoint that is rewritten every few seconds. Atomic: a
+  /// half-written file must never stand in for a route.
+  Future<void> saveInProgressRoute(String runId, Route route) async {
+    await writeJsonAtomic(
+      _inProgressRouteFile,
+      {'run_id': runId, 'route': route.toJson()},
+    );
+  }
+
+  /// The line [runId] was following when it was last checkpointed, or null
+  /// when none was stored for it or the file cannot be read.
+  Future<Route?> loadInProgressRoute(String runId) async {
+    final file = _inProgressRouteFile;
+    if (!file.existsSync()) return null;
+    try {
+      final data = jsonDecode(await file.readAsString());
+      if (data is! Map<String, dynamic> || data['run_id'] != runId) return null;
+      final route = data['route'];
+      if (route is! Map<String, dynamic>) return null;
+      return Route.fromJson(route);
+    } catch (e) {
+      debugPrint('Failed to load the in-progress route: $e');
+      return null;
+    }
+  }
+
   /// Load an in-progress run left over from a previous session, if any.
   /// Returns null when there's nothing to recover.
   ///
@@ -1086,10 +1236,10 @@ class LocalRunStore extends ChangeNotifier {
       _inProgressRunId = data['id'] as String?;
       final wps = data['waypoints'] as List<dynamic>? ?? const [];
       _inProgressWaypointsWritten = wps.length;
-      return Run.fromJson({
+      return _withCanonicalRoute(Run.fromJson({
         ...?(data['header'] as Map<String, dynamic>?),
         'track': wps,
-      });
+      }));
     } catch (e) {
       debugPrint('Failed to load in-progress run: $e');
       try {
@@ -1131,6 +1281,14 @@ class LocalRunStore extends ChangeNotifier {
         debugPrint('Failed to delete in-progress run: $e');
       }
     }
+    final route = _inProgressRouteFile;
+    if (route.existsSync()) {
+      try {
+        await route.delete();
+      } catch (e) {
+        debugPrint('Failed to delete the in-progress route: $e');
+      }
+    }
   }
 
   /// Mark a run as synced. Writes only the small sidecar file; the run's
@@ -1143,6 +1301,7 @@ class LocalRunStore extends ChangeNotifier {
     _syncedIds.add(runId);
     _markSummariesSynced({runId});
     await _persistSyncedIds();
+    await _forgetRefused({runId});
     notifyListeners();
     landed.fire();
   }
@@ -1181,8 +1340,17 @@ class LocalRunStore extends ChangeNotifier {
     _syncedIds.addAll(ids);
     _markSummariesSynced(ids);
     await _persistSyncedIds();
+    await _forgetRefused(ids);
     notifyListeners();
     landed.fire();
+  }
+
+  Future<void> _forgetRefused(Set<String> ids) async {
+    final held = _refused.keys.where(ids.contains).toSet();
+    if (held.isEmpty) return;
+    held.forEach(_refused.remove);
+    _clearedBlocked.addAll(held);
+    await _persistBlockedRuns();
   }
 
   Future<void> _persistSyncedIds() async {
@@ -1267,12 +1435,13 @@ class LocalRunStore extends ChangeNotifier {
   }
 
   /// The in-memory half, for the mutation paths that persist and notify on
-  /// their own. Returns whether anything was parked.
+  /// their own. Returns whether anything was parked or refused.
   bool _clearBlockedInMemory(Iterable<String> runIds) {
     var changed = false;
     for (final id in runIds) {
-      if (!_blocked.containsKey(id)) continue;
-      _blocked.remove(id);
+      final wasBlocked = _blocked.remove(id) != null;
+      final wasRefused = _refused.remove(id) != null;
+      if (!wasBlocked && !wasRefused) continue;
       _clearedBlocked.add(id);
       changed = true;
     }
@@ -1327,6 +1496,7 @@ class LocalRunStore extends ChangeNotifier {
     // delete() call, so its id would linger in the sidecar forever.
     final liveIds = _summaries.map((s) => s.id).toSet();
     _blocked.removeWhere((id, _) => !liveIds.contains(id));
+    _refused.removeWhere((id, _) => !liveIds.contains(id));
     await _serialised(() async {
       // Merge, never replace — `background_sync.dart` builds its own store over
       // this directory in the WorkManager isolate and is one of the five push
@@ -1338,8 +1508,14 @@ class LocalRunStore extends ChangeNotifier {
           if (!_clearedBlocked.contains(e.key) && File('${_dir.path}/${e.key}.json').existsSync())
             e.key: e.value,
       }..addAll(_blocked);
+      final refused = <String, RunRefusal>{
+        for (final e in (await _readRefusedRuns()).entries)
+          if (!_clearedBlocked.contains(e.key) &&
+              File('${_dir.path}/${e.key}.json').existsSync())
+            e.key: e.value,
+      }..addAll(_refused);
       try {
-        if (merged.isEmpty) {
+        if (merged.isEmpty && refused.isEmpty) {
           if (_blockedRunsFile.existsSync()) await _blockedRunsFile.delete();
           _clearedBlocked.clear();
           return;
@@ -1347,12 +1523,34 @@ class LocalRunStore extends ChangeNotifier {
         await writeJsonAtomic(_blockedRunsFile, {
           kLocalStoreVersionKey: kLocalStoreSchemaVersion,
           'blocked': {for (final e in merged.entries) e.key: e.value.name},
+          if (refused.isNotEmpty)
+            'refused': {
+              for (final e in refused.entries) e.key: e.value.toJson(),
+            },
         });
         _clearedBlocked.clear();
       } catch (e) {
         debugPrint('Failed to persist blocked_runs sidecar: $e');
       }
     });
+  }
+
+  Future<Map<String, RunRefusal>> _readRefusedRuns() async {
+    final file = _blockedRunsFile;
+    if (!file.existsSync()) return const {};
+    try {
+      final data = jsonDecode(await file.readAsString());
+      final raw = data is Map ? data['refused'] : null;
+      if (raw is! Map) return const {};
+      return {
+        for (final e in raw.entries)
+          if (e.key is String)
+            e.key as String: ?RunRefusal.fromJson(e.value),
+      };
+    } catch (e) {
+      debugPrint('Failed to read refused runs: $e');
+      return const {};
+    }
   }
 
   Future<Map<String, RunPushBlockReason>?> _readBlockedRuns() async {
@@ -1493,7 +1691,12 @@ class LocalRunStore extends ChangeNotifier {
       if (list is! List) return null;
       return [
         for (final e in list)
-          if (e is Map<String, dynamic>) RunSummary.fromIndexJson(e),
+          if (e is Map<String, dynamic>)
+            RunSummary.fromIndexJson({
+              ...e,
+              if (e['route_id'] case final String routeId)
+                'route_id': canonicalRouteId(routeId),
+            }),
       ];
     } catch (e) {
       debugPrint('local_run_store: failed to read index: $e');
@@ -1676,6 +1879,9 @@ class LocalRunStore extends ChangeNotifier {
     // the very track the parking exists to stop holding.
     final blocked = await _readBlockedRuns();
     if (blocked != null) _blocked.addAll(blocked);
+    _refused
+      ..clear()
+      ..addAll(await _readRefusedRuns());
 
     sweepStoreScratchFiles(_dir,
         onError: (m) => debugPrint('local_run_store: $m'));
@@ -1911,12 +2117,62 @@ class LocalRunStore extends ChangeNotifier {
         debugPrint(
             'local_run_store: ${file.path} has _v=$version (> $kLocalStoreSchemaVersion); reading known fields only');
       }
-      final run = Run.fromJson(data['run'] as Map<String, dynamic>);
+      final run =
+          _withCanonicalRoute(Run.fromJson(data['run'] as Map<String, dynamic>));
       return _LoadedRun(run, data['synced'] == true);
     } catch (e) {
       debugPrint('Failed to load run file ${file.path}: $e');
       return null;
     }
+  }
+}
+
+/// The server's last refusal of a run's row, and when to ask again.
+@immutable
+class RunRefusal {
+  const RunRefusal({
+    required this.reason,
+    required this.times,
+    required this.until,
+  });
+
+  static const Duration firstWait = Duration(hours: 1);
+  static const Duration longestWait = Duration(days: 1);
+
+  factory RunRefusal.after(RunRefusal? last, String reason, DateTime now) {
+    final times = last?.reason == reason ? last!.times + 1 : 1;
+    final wait = firstWait * (1 << (times - 1).clamp(0, 5));
+    return RunRefusal(
+      reason: reason,
+      times: times,
+      until: now.add(wait > longestWait ? longestWait : wait).toUtc(),
+    );
+  }
+
+  final String reason;
+  final int times;
+  final DateTime until;
+
+  /// A wait further off than the longest one is a clock that was moved back,
+  /// and holds nothing.
+  bool holdsAt(DateTime now) =>
+      now.isBefore(until) && until.difference(now) <= longestWait;
+
+  Map<String, Object> toJson() => {
+        'reason': reason,
+        'times': times,
+        'until': until.toIso8601String(),
+      };
+
+  static RunRefusal? fromJson(Object? json) {
+    if (json is! Map) return null;
+    final reason = json['reason'];
+    final times = json['times'];
+    final until = parseIsoStrictValue(json['until']);
+    if (reason is! String || times is! int || times < 1 || until == null) {
+      return null;
+    }
+    return RunRefusal(reason: reason, times: times, until: until);
   }
 }
 

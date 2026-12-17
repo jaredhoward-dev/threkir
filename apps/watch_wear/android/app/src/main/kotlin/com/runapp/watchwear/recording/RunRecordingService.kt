@@ -132,15 +132,16 @@ class RunRecordingService : Service() {
     private var runId: String = ""
     private var activityType: String = "run"
     /// Planned route waypoints for this run, parsed once from the
-    /// ACTION_START intent. Empty when the runner didn't pick a route;
-    /// `RouteMath` helpers below skip when this is empty.
+    /// ACTION_START intent. Empty when the runner didn't pick a route.
     private var routeWaypoints: List<com.runapp.watchwear.recording.RouteMath.LatLng> =
         emptyList()
-    /// The last route match and the run distance at that moment: the next fix
-    /// is searched for around it, so a loop's start is not read as its finish
-    /// and an out-and-back's return leg is not read as its outbound one.
-    private var routeMatchedAlongM: Double? = null
-    private var routeMatchedAtDistanceM = 0.0
+    /// Where the runner is on that route; null on a free run or a line with
+    /// nothing to follow.
+    private var routeFollower: RouteFollower? = null
+    /// The run distance when the follower last heard of the runner: what a
+    /// weak fix has added since is what it is credited.
+    private var routeHeardAtDistanceM = 0.0
+    private val offRouteLatch = OffRouteLatch()
     /// Seconds-per-km target set via the pre-run pace chip. Null means
     /// no target; the pace-alert branch in `onGps` is a no-op in that
     /// case. Non-null values fire a haptic + TTS alert whenever the
@@ -198,6 +199,10 @@ class RunRecordingService : Service() {
     /// recovery then falls back to the fail-closed DB default (non-public).
     private var privacyDefault: String? = null
 
+    /// The saved route this run follows, for `runs.route_id`. Null on a free
+    /// run and on a park course.
+    private var routeId: String? = null
+
     // Rolling HR aggregation instead of a list of every sample.
     // `bpmSum` / `bpmCount` let us compute avg in O(1) regardless of
     // how many samples have arrived.
@@ -240,6 +245,7 @@ class RunRecordingService : Service() {
                 runId = intent.getStringExtra(EXTRA_RUN_ID) ?: UUID.randomUUID().toString(),
                 activity = intent.getStringExtra(EXTRA_ACTIVITY_TYPE) ?: "run",
                 routeWaypointsJson = intent.getStringExtra(EXTRA_ROUTE_WAYPOINTS_JSON),
+                routeId = intent.getStringExtra(EXTRA_ROUTE_ID),
                 targetPaceSecPerKm = intent
                     .getIntExtra(EXTRA_TARGET_PACE_SEC_PER_KM, 0)
                     .takeIf { it > 0 },
@@ -289,6 +295,7 @@ class RunRecordingService : Service() {
         runId: String,
         activity: String,
         routeWaypointsJson: String?,
+        routeId: String?,
         targetPaceSecPerKm: Int?,
         unit: DistanceUnit,
         privacyDefault: String?,
@@ -339,8 +346,10 @@ class RunRecordingService : Service() {
         lastAnnouncedSplit = 0
         lastPaceAlertAtMs = 0L
         routeWaypoints = parseRouteWaypoints(routeWaypointsJson)
-        routeMatchedAlongM = null
-        routeMatchedAtDistanceM = 0.0
+        this.routeId = routeId?.takeIf { routeWaypoints.isNotEmpty() }
+        routeFollower = RouteLine.of(routeWaypoints)?.let(::RouteFollower)
+        routeHeardAtDistanceM = 0.0
+        offRouteLatch.reset()
         // The view model already refused a push from another day; a payload
         // that does not decode here runs the recording free rather than
         // refusing to record.
@@ -364,6 +373,7 @@ class RunRecordingService : Service() {
                 activityType = activityType,
                 trackFilePath = file.absolutePath,
                 routeWaypoints = routeWaypoints,
+                routeId = this.routeId,
                 preferredUnit = preferredUnit,
                 workoutView = runner?.view(),
                 hrAvailability = if (BuildConfig.ENABLE_HR) {
@@ -887,37 +897,40 @@ class RunRecordingService : Service() {
         }
         trackWriter?.append(p, distM = newDistance, offTrack = !track, segmentStart = segmentStart)
         publishCourseFix(p, offTrack = !track)
+        val follower = routeFollower
         if (!track) {
-            RecordingRepository.update { it.copy(distanceM = newDistance, paceSecPerKm = pace) }
+            val progress = follower?.credit(newDistance - routeHeardAtDistanceM)
+            routeHeardAtDistanceM = newDistance
+            RecordingRepository.update {
+                it.copy(
+                    distanceM = newDistance,
+                    paceSecPerKm = pace,
+                    routeRemainingM = progress?.remainingM,
+                )
+            }
             announceProgress(newDistance, pace)
             return
         }
-        val posLL = RouteMath.LatLng(p.lat, p.lng)
-        val progress = if (routeWaypoints.isNotEmpty()) {
-            RouteMath.routeProgress(
-                posLL,
-                routeWaypoints,
-                previousAlongM = routeMatchedAlongM,
-                travelledM = newDistance - routeMatchedAtDistanceM,
-            )
-        } else {
-            null
-        }
-        if (progress != null) {
-            routeMatchedAlongM = progress.alongM
-            routeMatchedAtDistanceM = newDistance
-        }
-        val offRoute = progress?.offRouteDistanceM
-        val remaining = progress?.remainingM
+        val progress = follower?.update(RouteMath.LatLng(p.lat, p.lng))
+        routeHeardAtDistanceM = newDistance
+        val leftRoute = offRouteLatch.update(progress)
         RecordingRepository.update {
             it.copy(
                 distanceM = newDistance,
                 paceSecPerKm = pace,
                 latestPoint = p,
                 trackPointCount = trackWriter?.pointCount ?: 0,
-                offRouteDistanceM = offRoute,
-                routeRemainingM = remaining,
+                offRouteDistanceM = progress?.offRouteM,
+                offRoute = offRouteLatch.isOff,
+                routeRemainingM = progress?.remainingM,
             )
+        }
+        if (leftRoute) {
+            try {
+                vibrate(VibrationEffect.createWaveform(OffRouteLatch.BUZZ_TIMINGS_MS, -1), "off route")
+            } catch (e: Throwable) {
+                android.util.Log.w(TAG, "off route haptic failed", e)
+            }
         }
         announceProgress(newDistance, pace)
     }
@@ -1010,6 +1023,7 @@ class RunRecordingService : Service() {
                 laps = laps.map { CheckpointLap(it.number, it.atMs, it.distanceM) },
                 steps = RecordingRepository.metrics.value.steps,
                 privacyDefault = privacyDefault,
+                routeId = routeId,
                 pausedAccumulatedMs = pausedAccumulatedMs + currentPauseMs,
                 distanceEstimator = GpsDistanceEstimator.SPEC_ID,
                 distanceStepFilledM = stepFilledM,
@@ -1268,6 +1282,9 @@ class RunRecordingService : Service() {
         /// JSON array of `{"lat": .., "lng": ..}` objects — the picked
         /// route's waypoints. Optional; absent means "no route overlay".
         const val EXTRA_ROUTE_WAYPOINTS_JSON = "route_waypoints_json"
+
+        /// The saved route's id (`SavedRoute.runRouteId`), with the waypoints.
+        const val EXTRA_ROUTE_ID = "route_id"
         /// Integer seconds-per-km target. `0` (default) means "no target";
         /// the service's pace-alert branch stays silent.
         const val EXTRA_TARGET_PACE_SEC_PER_KM = "target_pace_sec_per_km"
@@ -1346,6 +1363,7 @@ class RunRecordingService : Service() {
             runId: String,
             activityType: String,
             routeWaypointsJson: String? = null,
+            routeId: String? = null,
             targetPaceSecPerKm: Int? = null,
             preferredUnit: DistanceUnit = DistanceUnit.KM,
             privacyDefault: String? = null,
@@ -1369,6 +1387,7 @@ class RunRecordingService : Service() {
                 }
                 if (!routeWaypointsJson.isNullOrEmpty()) {
                     putExtra(EXTRA_ROUTE_WAYPOINTS_JSON, routeWaypointsJson)
+                    if (!routeId.isNullOrEmpty()) putExtra(EXTRA_ROUTE_ID, routeId)
                 }
                 if (targetPaceSecPerKm != null && targetPaceSecPerKm > 0) {
                     putExtra(EXTRA_TARGET_PACE_SEC_PER_KM, targetPaceSecPerKm)

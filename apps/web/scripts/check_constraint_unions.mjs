@@ -1238,14 +1238,8 @@ export const PAIRS = [
 				allowMissing: ['custom'],
 			},
 			{
-				file: 'apps/mobile_android/lib/widgets/route_markers_panel.dart',
-				decl: 'RouteMarkersPanelState._kindLabel',
-				shape: 'switch',
-				allowMissing: ['custom'],
-			},
-			{
-				file: 'apps/mobile_android/lib/widgets/route_markers_panel.dart',
-				decl: '_MarkerEditorSheetState._kindLabel',
+				file: 'apps/mobile_android/lib/route_marker_rows.dart',
+				decl: 'routeMarkerKindLabel',
 				shape: 'switch',
 				allowMissing: ['custom'],
 			},

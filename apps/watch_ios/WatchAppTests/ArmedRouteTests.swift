@@ -161,4 +161,40 @@ final class ArmedRouteTests: XCTestCase {
         XCTAssertFalse(navigator.isOffRoute)
         XCTAssertEqual(navigator.remainingMetres ?? -1, 50, accuracy: 1)
     }
+
+    // MARK: - The route a run in progress follows (issue #1636)
+
+    func testFollowedRouteIsReadBackOnlyForItsOwnRun() throws {
+        let route = try XCTUnwrap(ArmedRoute.decode(payload()))
+        FollowedRouteStore.save(route, runId: "run-a", defaults: defaults)
+        XCTAssertEqual(FollowedRouteStore.load(runId: "run-a", defaults: defaults), route)
+        XCTAssertNil(FollowedRouteStore.load(runId: "run-b", defaults: defaults),
+                     "another run must not follow this run's line")
+        FollowedRouteStore.clear(defaults: defaults)
+        XCTAssertNil(FollowedRouteStore.load(runId: "run-a", defaults: defaults))
+    }
+
+    func testFollowedRouteOutlivesAChangeOfTheArmedRoute() throws {
+        let first = try XCTUnwrap(ArmedRoute.decode(payload(id: "route-1")))
+        let second = try XCTUnwrap(ArmedRoute.decode(payload(id: "route-2", name: "Hill reps")))
+        ArmedRouteStore.save(first, defaults: defaults)
+        FollowedRouteStore.save(first, runId: "run-a", defaults: defaults)
+        ArmedRouteStore.save(second, defaults: defaults)
+        XCTAssertEqual(FollowedRouteStore.load(runId: "run-a", defaults: defaults)?.id, "route-1")
+        ArmedRouteStore.clear(defaults: defaults)
+        XCTAssertEqual(FollowedRouteStore.load(runId: "run-a", defaults: defaults)?.id, "route-1")
+    }
+
+    func testFollowedRouteLoadIsNilOnGarbage() {
+        defaults.set(Data("not json".utf8), forKey: "followed_route_v1")
+        XCTAssertNil(FollowedRouteStore.load(runId: "run-a", defaults: defaults))
+    }
+
+    func testOnlyAUuidIsSentAsTheRunsRoute() throws {
+        let id = "3F2B8C1E-5A47-4D0B-9C36-1E7A2B9D4F10"
+        XCTAssertEqual(try XCTUnwrap(ArmedRoute.decode(payload(id: id))).runRouteId, id)
+        for bad in ["route-1", "1765880000000", "park_course:abc"] {
+            XCTAssertNil(try XCTUnwrap(ArmedRoute.decode(payload(id: bad))).runRouteId, bad)
+        }
+    }
 }

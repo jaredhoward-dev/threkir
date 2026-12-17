@@ -395,6 +395,18 @@ abstract class AppLocalizations {
   /// **'Starred'**
   String get routePickerStarredHeader;
 
+  /// Heading over other people's routes the runner has bookmarked, in the route picker.
+  ///
+  /// In en, this message translates to:
+  /// **'Bookmarked'**
+  String get routePickerBookmarkedHeader;
+
+  /// A bookmarked route was chosen in the picker and its line could not be fetched.
+  ///
+  /// In en, this message translates to:
+  /// **'Could not load that route. Check your connection and try again.'**
+  String get routePickerLineFailed;
+
   /// Section header above the non-starred routes block in the picker
   ///
   /// In en, this message translates to:
@@ -3815,6 +3827,48 @@ abstract class AppLocalizations {
   /// **'Remove route'**
   String get runClearRouteTooltip;
 
+  /// The route the run is following, or is about to follow: on the card over the 3-2-1 countdown, in the notice when the route is changed mid-run, and read out when a route page hands its route to the Run tab
+  ///
+  /// In en, this message translates to:
+  /// **'Following {route}'**
+  String runFollowingRoute(String route);
+
+  /// Banner when Start run on a route page reaches a recorder that is already counting down or recording; the route was not taken
+  ///
+  /// In en, this message translates to:
+  /// **'A run is already under way, so {route} was not loaded.'**
+  String runRouteRefused(String route);
+
+  /// Banner on the Run tab's start screen when the route chosen for the next run has been deleted, here or on another device
+  ///
+  /// In en, this message translates to:
+  /// **'{route} was deleted, so the next run will not follow it.'**
+  String runRouteDeleted(String route);
+
+  /// Button on the countdown's route card: carry on with the start but follow no route
+  ///
+  /// In en, this message translates to:
+  /// **'Run without the route'**
+  String get runCountdownDropRoute;
+
+  /// Row in the sheet opened from the route chip while recording: follow no route for the rest of this run; the recording goes on
+  ///
+  /// In en, this message translates to:
+  /// **'Stop following this route'**
+  String get runStopFollowingRoute;
+
+  /// Short notice at the top of the recording map after the runner stops following the route; the recording goes on
+  ///
+  /// In en, this message translates to:
+  /// **'No longer following a route'**
+  String get runRouteStopped;
+
+  /// Screen-reader label and tooltip of the control at the top of the recording map that opens the followed route's options: turn cues, change route, stop following
+  ///
+  /// In en, this message translates to:
+  /// **'Route options'**
+  String get runRouteOptions;
+
   /// Fallback name for a live race when the event has no title
   ///
   /// In en, this message translates to:
@@ -6345,6 +6399,18 @@ abstract class AppLocalizations {
   /// **'Link this run to that route?'**
   String get runDetailSuggestLinkPrompt;
 
+  /// Heading of the run detail card shown when an unlinked run fits more than one of the runner's saved routes
+  ///
+  /// In en, this message translates to:
+  /// **'Which route was this?'**
+  String get runDetailRouteChoiceTitle;
+
+  /// Sentence under the heading asking the runner to pick which saved route the run was; a button per route follows
+  ///
+  /// In en, this message translates to:
+  /// **'This run fits more than one of your saved routes. Pick the one you ran.'**
+  String get runDetailRouteChoiceBody;
+
   /// Map-match status pill: snap job is queued
   ///
   /// In en, this message translates to:
@@ -6525,17 +6591,11 @@ abstract class AppLocalizations {
   /// **'Import failed: pick the file from local storage, not a cloud-only document picker.'**
   String get routesImportFailedLocalOnly;
 
-  /// Banner shown after a route file is successfully imported
+  /// Banner after importing a route file. One route is named, with how many course markers (aid stations, cut-offs and so on) the file carried; several give a count.
   ///
   /// In en, this message translates to:
-  /// **'Imported \"{name}\"'**
-  String routesImported(String name);
-
-  /// Banner after importing a file that held several tracks
-  ///
-  /// In en, this message translates to:
-  /// **'Imported {count} routes'**
-  String routesImportedMany(int count);
+  /// **'{count, plural, =1{{markers, plural, =0{Imported \"{name}\"} one{Imported \"{name}\" with {markers} course marker} other{Imported \"{name}\" with {markers} course markers}}} other{Imported {count} routes}}'**
+  String routesImported(int count, int markers, String name);
 
   /// Banner shown when importing a route file fails for any other reason
   ///
@@ -7792,7 +7852,7 @@ abstract class AppLocalizations {
   /// Banner shown when a route is pinned for offline use
   ///
   /// In en, this message translates to:
-  /// **'Saved for offline use.'**
+  /// **'Route saved on this phone.'**
   String get routeDetailOfflineSaved;
 
   /// Banner shown when a route is unpinned from offline use
@@ -7968,6 +8028,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Preview'**
   String get routeDetailPreview;
+
+  /// Switch on a route's page: run the route from its finish to its start.
+  ///
+  /// In en, this message translates to:
+  /// **'Run it in reverse'**
+  String get routeDirectionReverse;
+
+  /// Under the reverse switch while it is off, on a route whose ends are apart. The colours are the map's start and finish markers.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts at the green arrow and finishes at the red flag. The arrows on the line show the way.'**
+  String get routeDirectionOneWay;
+
+  /// Under the reverse switch while it is off, on a route that ends where it starts.
+  ///
+  /// In en, this message translates to:
+  /// **'Starts and finishes at the green flag. The arrows on the line show the way.'**
+  String get routeDirectionLoop;
+
+  /// Under the reverse switch while it is on.
+  ///
+  /// In en, this message translates to:
+  /// **'The other way round. The saved route does not change, and the run still counts as this route.'**
+  String get routeDirectionReversed;
+
+  /// Shown while a route is reversed, when its course markers carry cut-offs or target times given as time from the start.
+  ///
+  /// In en, this message translates to:
+  /// **'Cut-offs and target times counted from the start are left out, because they belong to the route\'s own direction.'**
+  String get routeDirectionTimesLeftOut;
+
+  /// The name in a file or share of a route shown in reverse.
+  ///
+  /// In en, this message translates to:
+  /// **'{name} (reversed)'**
+  String routeDirectionReversedName(String name);
 
   /// Start endpoint label under the route-detail preview scrubber
   ///
@@ -10950,6 +11046,18 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Signal lost — can\'t project arrival'**
   String get liveCutoffSignalLost;
+
+  /// Next-cutoff card — shown instead of a verdict while the runner is off the route being followed
+  ///
+  /// In en, this message translates to:
+  /// **'No estimate while off the route'**
+  String get liveCutoffOffRoute;
+
+  /// Live spectator screen — the runner being watched has left the route; distance is how far off it they are, already formatted with its unit
+  ///
+  /// In en, this message translates to:
+  /// **'Off the route, about {distance} away'**
+  String liveOffRoute(String distance);
 
   /// Spectator next-cutoff card — the checkpoint's limit is already in the past; no pace can make it
   ///
@@ -19863,6 +19971,12 @@ abstract class AppLocalizations {
   /// **'Back to the runner'**
   String get liveRunMapFollowRunner;
 
+  /// State a screen reader hears on the Re-centre button after the reader has dragged or pinched the map, so it no longer moves with the runner; also on a live run followed by someone else
+  ///
+  /// In en, this message translates to:
+  /// **'The map has stopped following'**
+  String get liveRunMapFollowStopped;
+
   /// Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it
   ///
   /// In en, this message translates to:
@@ -24043,6 +24157,18 @@ abstract class AppLocalizations {
   /// **'Tap the map to place this marker.'**
   String get routeMarkerTapToPlace;
 
+  /// Under the course marker list while the route is shown in reverse.
+  ///
+  /// In en, this message translates to:
+  /// **'Distances are measured from the reversed start. Turn off reverse to change markers.'**
+  String get routeMarkerReversedReadOnly;
+
+  /// Under the course marker list while markers read from an imported file are still only on this phone.
+  ///
+  /// In en, this message translates to:
+  /// **'Markers that came with the file can be changed once the route has synced.'**
+  String get routeMarkerPendingHint;
+
   /// Toggle to snap a placed marker onto the route polyline
   ///
   /// In en, this message translates to:
@@ -26509,11 +26635,11 @@ abstract class AppLocalizations {
   /// **'Make a U-turn'**
   String get ttsUturn;
 
-  /// Progress label while an offline map tile pack downloads
+  /// Status of a saved route's map while its tiles download
   ///
   /// In en, this message translates to:
-  /// **'Caching map: {done} / {total}'**
-  String routeOfflinePackDownloading(int done, int total);
+  /// **'Saving map: {percent}'**
+  String routeOfflinePackDownloading(String percent);
 
   /// Status when an offline map tile pack finished downloading
   ///
@@ -26521,16 +26647,22 @@ abstract class AppLocalizations {
   /// **'Map saved for offline'**
   String get routeOfflinePackReady;
 
-  /// Status when an offline map tile pack only partly downloaded
+  /// Status of a saved route's map when its download stopped part way; a Retry button sits beside it
   ///
   /// In en, this message translates to:
-  /// **'Map partly saved ({done} / {total}) — retry'**
-  String routeOfflinePackPartial(int done, int total);
+  /// **'Map partly saved: {percent}'**
+  String routeOfflinePackPartial(String percent);
 
-  /// Error when a route's offline tile pack would exceed the tile cap
+  /// Status of a saved route's map when none of it could be downloaded; a Retry button sits beside it
   ///
   /// In en, this message translates to:
-  /// **'This route is too large to cache offline'**
+  /// **'Map not saved yet'**
+  String get routeOfflinePackNone;
+
+  /// Status of a saved route's map when the route is too long to save one; the route itself is still saved
+  ///
+  /// In en, this message translates to:
+  /// **'This route is too long to save its map. The route itself is saved.'**
   String get routeOfflinePackTooLarge;
 
   /// Achievements tab / section title
@@ -40390,6 +40522,156 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The club will show its initial until you upload a new logo.'**
   String get clubLogoRemoveConfirm;
+
+  /// Spoken turn cue: slight left ahead at a distance
+  ///
+  /// In en, this message translates to:
+  /// **'In {distance}, bear left'**
+  String ttsSlightLeftIn(String distance);
+
+  /// Spoken turn cue: slight right ahead at a distance
+  ///
+  /// In en, this message translates to:
+  /// **'In {distance}, bear right'**
+  String ttsSlightRightIn(String distance);
+
+  /// Spoken turn cue: U-turn ahead at a distance
+  ///
+  /// In en, this message translates to:
+  /// **'In {distance}, make a U-turn'**
+  String ttsUturnIn(String distance);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn ("In 100 metres, turn left" or "Turn left"), followed by a left turn
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then left'**
+  String ttsTurnThenLeft(String first);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a right turn
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then right'**
+  String ttsTurnThenRight(String first);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a slight left
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then bear left'**
+  String ttsTurnThenSlightLeft(String first);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a slight right
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then bear right'**
+  String ttsTurnThenSlightRight(String first);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a U-turn
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then make a U-turn'**
+  String ttsTurnThenUturn(String first);
+
+  /// Spoken, and read to screen readers, when the runner has left the followed route and it lies ahead of them. {distance} is a spoken distance ("60 yards")
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} ahead.'**
+  String ttsOffRouteAhead(String distance);
+
+  /// Spoken when the runner has left the followed route and it lies to their left. {distance} is a spoken distance
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} to your left.'**
+  String ttsOffRouteLeft(String distance);
+
+  /// Spoken when the runner has left the followed route and it lies to their right. {distance} is a spoken distance
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} to your right.'**
+  String ttsOffRouteRight(String distance);
+
+  /// Spoken when the runner has left the followed route and it lies behind them. {distance} is a spoken distance
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} behind you.'**
+  String ttsOffRouteBehind(String distance);
+
+  /// Spoken when the runner has left the followed route and their direction of travel is not known yet. {distance} is a spoken distance
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} away.'**
+  String ttsOffRouteAway(String distance);
+
+  /// Spoken and shown briefly when a runner who left the followed route is back on it
+  ///
+  /// In en, this message translates to:
+  /// **'Back on route'**
+  String get ttsBackOnRoute;
+
+  /// Spoken and shown briefly when a runner who left a timed park course is back on its line
+  ///
+  /// In en, this message translates to:
+  /// **'Back on the course'**
+  String get ttsBackOnCourse;
+
+  /// Spoken and shown briefly, once, when the runner reaches the end of the followed route
+  ///
+  /// In en, this message translates to:
+  /// **'Route complete'**
+  String get ttsRouteComplete;
+
+  /// Spoken and shown briefly when the runner finishes a second or later lap of a followed loop
+  ///
+  /// In en, this message translates to:
+  /// **'Lap {lap} complete'**
+  String ttsRouteLapComplete(int lap);
+
+  /// The next-turn pill over the recording map while the runner is off the followed route, beside an arrow pointing at it: how far back to the route ("353 yd back"). Keep it very short
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} back'**
+  String runNextTurnBack(String distance);
+
+  /// Top chip while recording, before the runner has reached the followed route or while they are off it: how far the route line is ("437 yd")
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} to the route'**
+  String runRouteToRoute(String distance);
+
+  /// Second line of the top chip while off the route, under "{distance} to the route": what is left of the route from the point they are heading back to
+  ///
+  /// In en, this message translates to:
+  /// **'then {distance} to go'**
+  String runRouteThenRemaining(String distance);
+
+  /// Top chip while following a route under weak GPS: the remaining distance is an estimate
+  ///
+  /// In en, this message translates to:
+  /// **'About {distance} to go'**
+  String runRouteRemainingApprox(String distance);
+
+  /// Top chip on a second or later lap of a followed loop
+  ///
+  /// In en, this message translates to:
+  /// **'Lap {lap}, {distance} to go'**
+  String runRouteLapRemaining(int lap, String distance);
+
+  /// Top chip on a second or later lap of a followed loop under weak GPS: the remaining distance is an estimate
+  ///
+  /// In en, this message translates to:
+  /// **'Lap {lap}, about {distance} to go'**
+  String runRouteLapRemainingApprox(int lap, String distance);
+
+  /// Second line of the top chip when the remaining distance is not moving because GPS is weak
+  ///
+  /// In en, this message translates to:
+  /// **'On hold: weak GPS'**
+  String get runRouteOnHold;
+
+  /// Banner after resuming a run from an earlier session when the route it was following is no longer on the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Resumed your run. The route it was following could not be restored, so there is no route guidance.'**
+  String get runResumedRouteLost;
 }
 
 class _AppLocalizationsDelegate

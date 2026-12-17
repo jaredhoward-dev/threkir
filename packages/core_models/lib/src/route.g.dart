@@ -30,6 +30,7 @@ Route _$RouteFromJson(Map<String, dynamic> json) => Route(
   description: json['description'] as String?,
   official: json['official'] as bool? ?? false,
   officialDistanceMetres: (json['officialDistanceMetres'] as num?)?.toDouble(),
+  reversed: json['reversed'] as bool? ?? false,
 );
 
 Map<String, dynamic> _$RouteToJson(Route instance) => <String, dynamic>{
@@ -50,4 +51,5 @@ Map<String, dynamic> _$RouteToJson(Route instance) => <String, dynamic>{
   'description': instance.description,
   'official': instance.official,
   'officialDistanceMetres': instance.officialDistanceMetres,
+  'reversed': instance.reversed,
 };

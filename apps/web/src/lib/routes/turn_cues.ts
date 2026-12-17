@@ -23,9 +23,16 @@
  * vertex it is measured at, never one that spans it: a segment drawn
  * across a corner carries half that corner's angle and none of its
  * position.
+ *
+ * A route that is itself a recording wobbles a couple of metres from point to
+ * point, and between points that close together a wobble reads as a corner.
+ * Such a line is smoothed and simplified first, and each turn is mapped back to
+ * its distance on the line as given. A clean line is read as it is.
  */
 
-import { haversineMetres } from '../runs/run_stats';
+import { lonDeltaDeg, wrapLonDeg } from './geo';
+import { simplifyTrack } from './route_simplify';
+import { haversineM } from './routing_quality';
 
 export interface TurnCueWaypoint {
 	lat: number;
@@ -63,7 +70,7 @@ export interface TurnCueOptions {
 	mergeWithinM?: number;
 }
 
-const DEFAULT_MIN_TURN_ANGLE_DEG = 30;
+export const DEFAULT_MIN_TURN_ANGLE_DEG = 30;
 const DEFAULT_MERGE_WITHIN_M = 15;
 const SLIGHT_MAX_DEG = 45;
 const UTURN_MIN_DEG = 150;
@@ -76,7 +83,28 @@ const MIN_LEG_M = 0.05;
 /// than any drawn or imported route carries.
 const TURN_EPSILON_DEG = 0.5;
 
+/// Two opposite corners closer than this are one wiggle.
+const STAGGER_MIN_M = 8;
+/// A recording wobbles from point to point; a drawn line bends smoothly or not
+/// at all. Above the floor a line counts as a recording: each point is averaged
+/// with its neighbours, what wobble is left is simplified away, and a turn is
+/// summed over the longer stretch the averaging spreads it across.
+const WOBBLE_FLOOR_M = 0.5;
+const WOBBLE_MAX_LEG_M = 20;
+const SMOOTH_REACH_M = 15;
+const SIMPLIFY_M = 4;
+const WOBBLY_MERGE_WITHIN_M = 30;
+
+interface LinePoint {
+	wp: TurnCueWaypoint;
+	/// Distance along the line the turns are measured over.
+	cumM: number;
+	/// Distance along the line as given.
+	positionM: number;
+}
+
 interface Bend {
+	cumM: number;
 	positionM: number;
 	bearingInDeg: number;
 	bearingOutDeg: number;
@@ -95,28 +123,24 @@ export function generateTurnCues(
 	const mergeWithin = options.mergeWithinM ?? DEFAULT_MERGE_WITHIN_M;
 	if (waypoints.length < 3) return [];
 
-	const pts: { wp: TurnCueWaypoint; cumM: number }[] = [
-		{ wp: waypoints[0], cumM: 0 },
-	];
+	const given: LinePoint[] = [{ wp: waypoints[0], cumM: 0, positionM: 0 }];
 	let cum = 0;
 	for (let i = 1; i < waypoints.length; i++) {
-		cum += haversineMetres(
-			waypoints[i - 1].lat,
-			waypoints[i - 1].lng,
-			waypoints[i].lat,
-			waypoints[i].lng,
-		);
-		if (cum - pts[pts.length - 1].cumM < MIN_LEG_M) continue;
-		pts.push({ wp: waypoints[i], cumM: cum });
+		cum += haversineM(waypoints[i - 1], waypoints[i]);
+		if (cum - given[given.length - 1].cumM < MIN_LEG_M) continue;
+		given.push({ wp: waypoints[i], cumM: cum, positionM: cum });
 	}
+	const pts = withoutWobble(given);
 	if (pts.length < 3) return [];
+	const within = pts === given ? mergeWithin : Math.max(mergeWithin, WOBBLY_MERGE_WITHIN_M);
 
 	const bends: Bend[] = [];
 	for (let i = 1; i < pts.length - 1; i++) {
 		const bearingInDeg = bearingDeg(pts[i - 1].wp, pts[i].wp);
 		const bearingOutDeg = bearingDeg(pts[i].wp, pts[i + 1].wp);
 		bends.push({
-			positionM: pts[i].cumM,
+			cumM: pts[i].cumM,
+			positionM: pts[i].positionM,
 			bearingInDeg,
 			bearingOutDeg,
 			deltaDeg: signedTurn(bearingInDeg, bearingOutDeg),
@@ -135,7 +159,8 @@ export function generateTurnCues(
 		let end = i;
 		while (
 			end < bends.length &&
-			bends[end].positionM - bends[i].positionM <= mergeWithin
+			bends[end].cumM - bends[i].cumM <= within &&
+			!(end > i && turnsBack(bends[end - 1], bends[end], net, minAngle))
 		) {
 			net += bends[end].deltaDeg;
 			swept += Math.abs(bends[end].deltaDeg);
@@ -143,8 +168,10 @@ export function generateTurnCues(
 		}
 		if (Math.abs(net) < minAngle) {
 			// Not a turn over this window. Slide by one rather than consuming the
-			// window, so a corner that starts just inside it still opens its own.
-			i++;
+			// window, so a corner that starts just inside it still opens its own —
+			// but not the second half of a wiggle, which is no more a turn than the
+			// first.
+			i = wiggleEnd(bends, i, end, minAngle);
 			continue;
 		}
 		let run = 0;
@@ -160,7 +187,7 @@ export function generateTurnCues(
 			positionM,
 			bearingInDeg: bends[i].bearingInDeg,
 			bearingOutDeg: bends[end - 1].bearingOutDeg,
-			direction: classify(net),
+			direction: classifyTurn(net),
 			distanceFromStartM: positionM,
 		});
 		i = end;
@@ -168,23 +195,106 @@ export function generateTurnCues(
 	return cues;
 }
 
+/// Whether the line is a recording. A point's distance from the straight way
+/// between its neighbours changes smoothly along a real bend and jumps about
+/// along a recorded one; only points close together can say which.
+function wobbles(pts: LinePoint[]): boolean {
+	const off = pts.map((p, i) => {
+		if (i === 0 || i === pts.length - 1) return NaN;
+		const prev = pts[i - 1];
+		const next = pts[i + 1];
+		const back = p.cumM - prev.cumM;
+		if (back > WOBBLE_MAX_LEG_M || next.cumM - p.cumM > WOBBLE_MAX_LEG_M) return NaN;
+		const deg = signedTurn(bearingDeg(prev.wp, next.wp), bearingDeg(prev.wp, p.wp));
+		return back * Math.sin((deg * Math.PI) / 180);
+	});
+	const jumps: number[] = [];
+	let closeM = 0;
+	for (let i = 1; i < pts.length - 1; i++) {
+		const jump = Math.abs(off[i] - (off[i - 1] + off[i + 1]) / 2);
+		if (Number.isNaN(jump)) continue;
+		jumps.push(jump);
+		closeM += pts[i].cumM - pts[i - 1].cumM;
+	}
+	if (closeM * 2 < pts[pts.length - 1].cumM) return false;
+	jumps.sort((a, b) => a - b);
+	return jumps[jumps.length >> 1] > WOBBLE_FLOOR_M;
+}
+
+function withoutWobble(pts: LinePoint[]): LinePoint[] {
+	if (pts.length < 5 || !wobbles(pts)) return pts;
+	const totalM = pts[pts.length - 1].cumM;
+	const smooth: TurnCueWaypoint[] = [];
+	for (let i = 0; i < pts.length; i++) {
+		// Shorter towards the ends, which stay where they are.
+		const reach = Math.min(SMOOTH_REACH_M, pts[i].cumM, totalM - pts[i].cumM);
+		let lo = i;
+		let hi = i;
+		while (lo > 0 && pts[i].cumM - pts[lo - 1].cumM <= reach) lo--;
+		while (hi < pts.length - 1 && pts[hi + 1].cumM - pts[i].cumM <= reach) hi++;
+		let lat = 0;
+		let lng = 0;
+		for (let k = lo; k <= hi; k++) {
+			lat += pts[k].wp.lat;
+			lng += lonDeltaDeg(pts[i].wp.lng, pts[k].wp.lng);
+		}
+		const n = hi - lo + 1;
+		smooth.push({ lat: lat / n, lng: wrapLonDeg(pts[i].wp.lng + lng / n) });
+	}
+	const out: LinePoint[] = [];
+	let cum = 0;
+	let next = 0;
+	for (const wp of simplifyTrack(smooth, SIMPLIFY_M)) {
+		while (smooth[next] !== wp) next++;
+		if (out.length > 0) cum += haversineM(out[out.length - 1].wp, wp);
+		out.push({ wp, cumM: cum, positionM: pts[next].positionM });
+		next++;
+	}
+	return out;
+}
+
+/// Whether `bend` is a corner the other way from the turn so far, far enough on
+/// to be a second corner: a street crossed at a stagger is a left and then a
+/// right, not nothing. Closer together it is a wiggle in the line.
+function turnsBack(previous: Bend, bend: Bend, net: number, minAngle: number): boolean {
+	return (
+		Math.abs(net) >= minAngle &&
+		Math.abs(bend.deltaDeg) >= minAngle &&
+		Math.abs(bend.deltaDeg) < UTURN_MIN_DEG &&
+		net * bend.deltaDeg < 0 &&
+		bend.cumM - previous.cumM >= STAGGER_MIN_M
+	);
+}
+
+/// The bend after the one that undoes a corner opening at `start`, or the next
+/// bend when none in the window does.
+function wiggleEnd(bends: Bend[], start: number, end: number, minAngle: number): number {
+	let net = bends[start].deltaDeg;
+	if (Math.abs(net) < minAngle) return start + 1;
+	for (let k = start + 1; k < end; k++) {
+		net += bends[k].deltaDeg;
+		if (Math.abs(net) < minAngle) return k + 1;
+	}
+	return start + 1;
+}
+
 /// Signed turn angle in degrees, (-180, 180]. Positive = right turn
 /// (clockwise), negative = left turn — matching compass convention.
-function signedTurn(bearingIn: number, bearingOut: number): number {
+export function signedTurn(bearingIn: number, bearingOut: number): number {
 	let d = bearingOut - bearingIn;
 	while (d > 180) d -= 360;
 	while (d <= -180) d += 360;
 	return d;
 }
 
-function classify(delta: number): TurnDirection {
+export function classifyTurn(delta: number): TurnDirection {
 	const a = Math.abs(delta);
 	if (a >= UTURN_MIN_DEG) return 'uturn';
 	if (delta > 0) return a <= SLIGHT_MAX_DEG ? 'slight_right' : 'right';
 	return a <= SLIGHT_MAX_DEG ? 'slight_left' : 'left';
 }
 
-function bearingDeg(a: TurnCueWaypoint, b: TurnCueWaypoint): number {
+export function bearingDeg(a: TurnCueWaypoint, b: TurnCueWaypoint): number {
 	const deg = Math.PI / 180;
 	const lat1 = a.lat * deg;
 	const lat2 = b.lat * deg;

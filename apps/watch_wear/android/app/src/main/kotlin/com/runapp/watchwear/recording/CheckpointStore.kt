@@ -47,6 +47,9 @@ data class Checkpoint(
     // non-public) — the fail-closed choice when the pref never loaded.
     val steps: Int? = null,
     val privacyDefault: String? = null,
+    // The saved route the run follows, so a recovered run keeps its link.
+    // Null on a free run, a park course or an older checkpoint.
+    val routeId: String? = null,
     // Total paused time (ms) accumulated by `savedAtMs`, folding any
     // in-progress pause at write time. Recovery subtracts it from the
     // wall-clock span to get active duration. Defaults to 0 so a v1

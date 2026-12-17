@@ -20,6 +20,9 @@ import 'course_lines_map.dart' show courseGateLayers;
 import 'park_course_map.dart' show courseGateBoxLayers, courseWalkInLayer;
 import 'map_attribution.dart';
 import 'pace_segments.dart';
+import 'route_ahead_layer.dart';
+import 'route_arrows_layer.dart';
+import 'route_ends_layer.dart';
 import 'track_decorations.dart';
 import 'track_segment.dart';
 
@@ -340,6 +343,9 @@ TileLayer basemapTileLayer({
     }
   },
   tileProvider: TileCache.tileProviderForRoute(offlinePackRouteId),
+  // A tile enlarged from an offline pack is replaced in place when the real
+  // one arrives; fading the second in from nothing would blink.
+  tileDisplay: const TileDisplay.fadeIn(reloadStartOpacity: 1),
 );
 
 /// Separator between an overlay and the basemap: the casing under the
@@ -592,6 +598,11 @@ class LiveRunMap extends StatefulWidget {
   /// of behind it.
   final double bottomPadding;
 
+  /// The same at the map's end edge, for a host that stands its panel beside
+  /// the map (the recording screen in landscape): the dot, the credit and the
+  /// control stack keep to what is left.
+  final double endPadding;
+
   /// Activity type that produced this track. When non-null the track is
   /// drawn as a per-segment pace heatmap (NRC-style) with an age-based
   /// alpha fade; when null it falls back to the legacy single gradient
@@ -690,6 +701,7 @@ class LiveRunMap extends StatefulWidget {
     this.headingUp = false,
     this.onHeadingUpChanged,
     this.bottomPadding = 0,
+    this.endPadding = 0,
     this.activity,
     this.finishedRun = false,
     this.colourByPace = false,
@@ -724,7 +736,38 @@ class LiveRunMap extends StatefulWidget {
     this.cornerControl,
     this.tileHealth,
     this.recentreLabel,
+    this.dimTiles = false,
+    this.routeAlongM,
+    this.routeReversed = false,
+    this.showRouteEnds = false,
+    this.routeArrows = false,
   });
+
+  /// Where the recorder matched the runner on [plannedRoute], metres from its
+  /// start. Given on a following map, the route just past it is drawn over
+  /// the recorded track ([RouteAheadLayer]).
+  final double? routeAlongM;
+
+  /// The runner is covering [plannedRoute] from its last point to its first,
+  /// so the way ahead and the start and finish swap ends.
+  final bool routeReversed;
+
+  /// Marks the start and finish of [plannedRoute] ([RouteEndsLayer]). A
+  /// course's own lines or boxes take their place.
+  final bool showRouteEnds;
+
+  /// Arrows along the whole of [plannedRoute] ([RouteArrowsLayer]), for a map
+  /// the route is being chosen on.
+  final bool routeArrows;
+
+  /// Darkens the basemap and nothing drawn on it: the recording screen's
+  /// battery saver. The lines, marker rings and credit take their
+  /// dark-basemap colours, because light tiles under the dim are a mid grey
+  /// the light-basemap ones disappear into.
+  final bool dimTiles;
+
+  /// The battery saver's veil over the tiles.
+  static const Color tileDim = Color(0x99000000);
 
   /// Names the re-centre button where the dot is somebody else: a spectator's
   /// map goes back to the runner, not to "my location".
@@ -762,10 +805,21 @@ class LiveRunMap extends StatefulWidget {
   static double controlStackSeatTop(double controlStackTop) =>
       controlStackTop > 0 ? controlStackTop + 8 : 12.0;
 
+  /// What the stack's foot stands above a host's bottom overlay on a map
+  /// [mapWidth] wide: the map credit's own height, which wraps and grows with
+  /// the text size, and the gap over it. A host's bottom-anchored cards start
+  /// there too.
+  static double controlStackBase(BuildContext context, double mapWidth) =>
+      MapControlSeat.gap + mapAttributionHeight(context, mapWidth);
+
   /// The height a host's bottom overlay leaves above itself so one row of
-  /// the stack still fits between [controlStackSeatTop] and the seat's base.
-  static double controlStackRoom(double controlStackTop) =>
-      controlStackSeatTop(controlStackTop) + 48 + 12;
+  /// the stack still fits between [controlStackSeatTop] and
+  /// [controlStackBase].
+  static double controlStackRoom(
+          BuildContext context, double mapWidth, double controlStackTop) =>
+      controlStackSeatTop(controlStackTop) +
+      48 +
+      controlStackBase(context, mapWidth);
 
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
@@ -962,7 +1016,10 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
         if (mounted && pos != null && !_userPanned) _moveCamera(pos);
       });
     final first = _latestPosition;
-    if (first != null && widget.followRunner) _feedHeading(first);
+    if (first != null && widget.followRunner) {
+      _feedHeading(first);
+      _rotation = _rotationEnd;
+    }
   }
 
   @override
@@ -1263,10 +1320,12 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   }
 
   /// Offset (in logical pixels) to shift the camera by so the dot sits in the
-  /// centre of the visible area above [LiveRunMap.bottomPadding]. flutter_map's
-  /// positive dy moves the [center] down the screen, so we pass a negative
-  /// value to lift the dot above the overlay.
-  Offset get _cameraOffset => Offset(0, -widget.bottomPadding / 2);
+  /// centre of the visible area above [LiveRunMap.bottomPadding] and beside
+  /// [LiveRunMap.endPadding]. flutter_map's positive dy moves the [center]
+  /// down the screen, so we pass a negative value to lift the dot above the
+  /// overlay.
+  Offset get _cameraOffset =>
+      Offset(-widget.endPadding / 2, -widget.bottomPadding / 2);
 
   /// A tap is considered a segment selection when the nearest track point
   /// is within this distance. Beyond it, the tap clears the current
@@ -1398,26 +1457,53 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     }
     final frame = zoom == null ? _frameWith(target) : null;
     if (frame != null) {
+      _applyRotation();
       _mapController.fitCamera(frame);
       return;
     }
-    _mapController.move(target, zoom ?? _followZoom, offset: _cameraOffset);
-    _applyRotation();
+    final z = zoom ?? _followZoom;
+    // L2: a turn that fails still moves the camera to the runner, and never
+    // reaches the trace, the distance or the clock.
+    try {
+      final rotation = _nextRotation;
+      _mapController.moveAndRotate(
+          _centreFor(target, z, rotation), z, rotation);
+    } catch (e) {
+      debugPrint('live run map: heading-up camera failed: $e');
+      _mapController.move(target, z, offset: _cameraOffset);
+    }
   }
 
-  double get _targetRotation =>
-      widget.followRunner && widget.headingUp ? _rotation : 0;
+  /// The map centre that puts [target] at [_cameraOffset] once the camera
+  /// faces [rotation]. `MapController.move` works its offset out from the
+  /// rotation the camera still has, and `rotate` turns about the middle of
+  /// the screen, so the two in turn swing the dot off its place.
+  LatLng _centreFor(LatLng target, double zoom, double rotation) {
+    final camera = _mapController.camera;
+    final a = rotation * math.pi / 180;
+    final o = _cameraOffset;
+    return camera.unprojectAtZoom(
+      camera.projectAtZoom(target, zoom) -
+          Offset(
+            o.dx * math.cos(a) + o.dy * math.sin(a),
+            o.dy * math.cos(a) - o.dx * math.sin(a),
+          ),
+      zoom,
+    );
+  }
 
-  /// L2 beside the camera move: a failed turn leaves the map north-up and
-  /// never reaches the trace, the distance or the clock.
+  /// The way the camera should face, or the way it faces already when the
+  /// turn is too small to see.
+  double get _nextRotation {
+    final now = _mapController.camera.rotation;
+    final next = widget.followRunner && widget.headingUp ? _rotation : 0.0;
+    return headingDelta(now, next).abs() < 0.01 ? now : next;
+  }
+
   void _applyRotation() {
     if (!_mapReady) return;
     try {
-      final r = _targetRotation;
-      if ((headingDelta(_mapController.camera.rotation, r)).abs() < 0.01) {
-        return;
-      }
-      _mapController.rotate(r);
+      _mapController.rotate(_nextRotation);
     } catch (e) {
       debugPrint('live run map: heading-up rotation failed: $e');
     }
@@ -1545,8 +1631,17 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     // smoothed polyline — replay dot visibly drifted off the line.
     final target = _smoothedDotLatLng() ?? LatLng(pos.lat, pos.lng);
 
-    if (widget.headingUp != oldWidget.headingUp) {
-      _rotation = _rotationEnd;
+    final turned = widget.headingUp != oldWidget.headingUp;
+    if (turned) _rotationStart = _rotation = _rotationEnd;
+    final here = _animatedLatLng;
+    if (here != null &&
+        widget.followRunner &&
+        !_userPanned &&
+        (turned ||
+            widget.bottomPadding != oldWidget.bottomPadding ||
+            widget.endPadding != oldWidget.endPadding)) {
+      _moveCamera(here);
+    } else if (turned) {
       _applyRotation();
     }
     if (widget.followRunner &&
@@ -1607,6 +1702,40 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     }
   }
 
+  /// Back to the runner at the follow's zoom. Re-centre does it, and so does
+  /// either tap on the heading-up toggle: its arrow reads as "take me to
+  /// where I am", and turning a map that no longer follows shows the ground
+  /// beside the runner instead.
+  void _resumeFollow(LatLng runner) {
+    _stopEase();
+    if (_userPanned) setState(() => _userPanned = false);
+    _moveCamera(runner);
+  }
+
+  /// Re-centre, filled and with an empty crosshair while the map has stopped
+  /// following, so a brushed screen does not quietly leave the runner behind.
+  /// The button's own toggle semantics would call that "on", so a screen
+  /// reader gets a plain button whose value says what happened.
+  Widget _recentreButton(AppLocalizations l10n, LatLng runner) {
+    final label = widget.recentreLabel ?? l10n.liveRunMapRecentre;
+    return Semantics(
+      container: true,
+      button: true,
+      label: label,
+      value: _userPanned ? l10n.liveRunMapFollowStopped : null,
+      onTap: () => _resumeFollow(runner),
+      excludeSemantics: true,
+      child: MapRoundButton(
+        key: const ValueKey('live-run-map-recentre'),
+        icon: Icons.my_location,
+        selectedIcon: Icons.location_searching,
+        label: label,
+        selected: _userPanned,
+        onPressed: () => _resumeFollow(runner),
+      ),
+    );
+  }
+
   /// The map's end edge under [LiveRunMap.topEndControl]: the control stack
   /// as a column with [LiveRunMap.cornerControl] under it when [height] holds
   /// that, otherwise one row along the map's foot.
@@ -1630,18 +1759,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             selectedIcon: Icons.navigation,
             label: l10n.liveRunMapHeadingUp,
             selected: widget.headingUp,
-            onPressed: () => widget.onHeadingUpChanged!(!widget.headingUp),
-          ),
-        if (widget.followRunner && currentLatLng != null)
-          MapRoundButton(
-            key: const ValueKey('live-run-map-recentre'),
-            icon: Icons.my_location,
-            label: widget.recentreLabel ?? l10n.liveRunMapRecentre,
             onPressed: () {
-              setState(() => _userPanned = false);
-              _moveCamera(currentLatLng);
+              if (currentLatLng != null) _resumeFollow(currentLatLng);
+              widget.onHeadingUpChanged!(!widget.headingUp);
             },
           ),
+        if (widget.followRunner && currentLatLng != null)
+          _recentreButton(l10n, currentLatLng),
         MapRoundButton(
           key: const ValueKey('live-run-map-zoom-in'),
           icon: Icons.add,
@@ -1715,17 +1839,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     // On a map-first page the stack takes the page's one control seat, clear
     // of the bars the map is drawn under.
     final onMapPage = MapChromeInsets.maybeOf(context);
-    final chrome = onMapPage ?? EdgeInsets.zero;
+    final chrome = (onMapPage ?? EdgeInsets.zero) +
+        EdgeInsets.only(right: widget.endPadding);
     final seatEnd =
-        onMapPage == null ? 12.0 : chrome.right + MapControlSeat.end;
-    // The stack stands above the credit, as it does on every other map page:
-    // beside it the zoom row reached the credit at large text. The recorder's
-    // map keeps its seat over the stats panel.
-    double seatGap(double mapWidth) => onMapPage == null && widget.followRunner
-        ? 12.0
-        : MapControlSeat.gap +
-            mapAttributionHeight(
-                context, mapWidth - chrome.left - chrome.right);
+        chrome.right + (onMapPage == null ? 12.0 : MapControlSeat.end);
+    // The stack stands above the credit on every map: beside it the zoom row
+    // reached the credit at large text.
+    double seatGap(double mapWidth) => LiveRunMap.controlStackBase(
+        context, mapWidth - chrome.left - chrome.right);
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];
@@ -1779,16 +1900,21 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final allPoints = trackLatLngs.isNotEmpty ? trackLatLngs : plannedLatLngs;
     final fitBounds = !widget.followRunner && allPoints.length >= 2;
 
-    final darkBasemap = currentBasemapIsDark(context);
+    final darkTiles = currentBasemapIsDark(context);
+    final darkBasemap = darkTiles || widget.dimTiles;
     final outline = mapOverlayOutline(darkBasemap: darkBasemap);
     final accent = mapAccentColour(darkBasemap: darkBasemap);
+    // A course marker's disc and its one-line label, which grows with the
+    // text size.
+    final markerHeight =
+        math.max(44.0, 24 + MediaQuery.textScalerOf(context).scale(11) * 1.6);
 
     return Stack(
       children: [
         FlutterMap(
           mapController: _mapController,
           options: MapOptions(
-            backgroundColor: basemapVoidColour(darkBasemap: darkBasemap),
+            backgroundColor: basemapVoidColour(darkBasemap: darkTiles),
             initialCenter: fitBounds ? allPoints.first : center,
             initialZoom: fitBounds ? 14 : 19,
             // Cap gesture zoom to what the tile layer can actually cover
@@ -1813,14 +1939,12 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
             onMapReady: () {
               _mapReady = true;
               // Apply the bottom-padding offset once we know the viewport.
-              // A map built on its first fix has no tweened position yet,
-              // and still has to frame [LiveRunMap.keepInView].
-              final pos = _animatedLatLng ??
-                  (widget.keepInView == null ? null : currentLatLng);
-              if (pos != null && widget.followRunner && !_userPanned) {
-                WidgetsBinding.instance.addPostFrameCallback(
-                  (_) => _moveCamera(pos),
-                );
+              // A map built on its first fix has no tweened position yet.
+              final pos = _animatedLatLng ?? currentLatLng;
+              if (pos != null && widget.followRunner) {
+                WidgetsBinding.instance.addPostFrameCallback((_) {
+                  if (mounted && !_userPanned) _moveCamera(pos);
+                });
               }
             },
             // Any gesture moves the centre off the runner, so it stops the
@@ -1857,6 +1981,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
               maxZoom: 22,
               tileBuilder: widget.tileHealth?.observe,
             ),
+            if (widget.dimTiles)
+              const Positioned.fill(
+                key: ValueKey('live-run-map-tile-dim'),
+                child: IgnorePointer(
+                  child: ColoredBox(color: LiveRunMap.tileDim),
+                ),
+              ),
 
             ..._walkInLayers(darkBasemap),
 
@@ -1873,6 +2004,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                       : mapTrackLine(darkBasemap: darkBasemap),
                 ),
               ),
+
+            if (widget.routeArrows && plannedLatLngs.length >= 2)
+              RouteArrowsLayer(line: widget.plannedRoute!),
 
             if (widget.keepInView != null &&
                 currentLatLng != null &&
@@ -1943,6 +2077,29 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                     color: accent,
                   ),
                 ],
+              ),
+
+            if (widget.followRunner &&
+                plannedLatLngs.length >= 2 &&
+                (widget.routeAlongM?.isFinite ?? false))
+              RouteAheadLayer(
+                key: const ValueKey('route-ahead'),
+                route: widget.plannedRoute!,
+                alongM: widget.routeAlongM!,
+                darkBasemap: darkBasemap,
+                reversed: widget.routeReversed,
+              ),
+
+            if (widget.showRouteEnds &&
+                plannedLatLngs.length >= 2 &&
+                widget.courseStartGate == null &&
+                widget.courseFinishGate == null &&
+                widget.courseBoxes == null)
+              RouteEndsLayer(
+                key: const ValueKey('route-ends'),
+                route: widget.plannedRoute!,
+                darkBasemap: darkBasemap,
+                reversed: widget.routeReversed,
               ),
 
             // Direction chevrons + km / mile markers — rendered only on
@@ -2053,16 +2210,16 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                     Marker(
                       point: LatLng(m.lat, m.lng),
                       width: 120,
-                      height: 44,
+                      height: markerHeight,
                       // Centre the coloured dot on the coordinate (the label
                       // hangs below). flutter_map anchors the point at the
                       // given fraction of the marker box; the dot sits ~8 px
-                      // down in the 44 px top-packed box, so the point must
-                      // land at 1 - 2*8/44 ≈ 0.64. The old Alignment.topCenter
+                      // down in the top-packed box, so the point must land
+                      // at 1 - 2*8/height. The old Alignment.topCenter
                       // put the box's BOTTOM on the point, floating the whole
                       // pin ~30 px ABOVE the line — a marker placed exactly on
                       // the route (e.g. by distance-along) then read as off it.
-                      alignment: const Alignment(0, 0.64),
+                      alignment: Alignment(0, 1 - 16 / markerHeight),
                       child: MergeSemantics(
                         child: Semantics(
                           button: widget.onMarkerTap != null,

@@ -2,6 +2,9 @@
 /// score one run's stored track against the catalogue segments near it, or
 /// one batch of a launch backfill, and write the efforts, and why each park
 /// course the run set out on got no time (issue #1446), as the service role.
+/// The same pass, and two payloads of its own, score how much of its linked
+/// route a run covered and time that route's segments by position (issue
+/// #1636, decisions § 3011).
 ///
 /// The timing rule is the canonical web matcher, bundled into
 /// `_shared/segment_matcher.generated.js` (scripts/gen_edge_segment_matcher.mjs),
@@ -26,6 +29,10 @@ import {
   globalSegmentEffortPhysicsRefusal,
   globalSegmentGeometry,
   parseCourseCheckpoints,
+  ROUTE_COVERAGE_VERSION,
+  coversRoute,
+  routeCoverage,
+  routeSliceEfforts,
   trackExtent,
 } from '../_shared/segment_matcher.generated.js';
 import { assessSignalQuality, reviewFlags, SIGNAL_QUALITY_REVIEW_FLAGS, type SignalFlag } from './signal_quality.ts';
@@ -103,25 +110,35 @@ export function serviceGate(
 
 export type SegmentMatchPayload =
   | { kind: 'run'; runId: string }
-  | { kind: 'backfill'; segmentId: string; afterRunId: string | null };
+  | { kind: 'backfill'; segmentId: string; afterRunId: string | null }
+  | { kind: 'coverage_run'; runId: string }
+  | { kind: 'coverage_route'; routeId: string; afterRunId: string | null };
 
-/// The two shapes the queue carries (migration 20271117002392): `{run_id}` or
-/// `{segment_id, after_run_id?}`. Anything else is null, a permanent refusal.
+/// The shapes the queue carries: `{run_id}` or `{segment_id, after_run_id?}`
+/// (migration 20271117002392), and `{coverage_run_id}` or
+/// `{coverage_route_id, after_run_id?}` (migration 20280216110000): exactly one
+/// selector, with `after_run_id` only beside one that walks runs, and any other
+/// key ignored. Anything else is null, a permanent refusal. The job worker
+/// checks the same thing first (handler_segment_match.go); both replay
+/// `fixtures/segment_match_payloads.json`.
 export function parsePayload(body: unknown): SegmentMatchPayload | null {
   if (!body || typeof body !== 'object' || Array.isArray(body)) return null;
   const b = body as Record<string, unknown>;
   const isId = (v: unknown): v is string => typeof v === 'string' && UUID.test(v);
-  if ('run_id' in b) {
-    if (!isId(b.run_id) || 'segment_id' in b || 'after_run_id' in b) return null;
-    return { kind: 'run', runId: b.run_id };
+  const selectors = (['run_id', 'segment_id', 'coverage_run_id', 'coverage_route_id'] as const).filter((k) => k in b);
+  if (selectors.length !== 1) return null;
+  const selector = selectors[0];
+  const id = b[selector];
+  if (!isId(id)) return null;
+  if (selector === 'run_id' || selector === 'coverage_run_id') {
+    if ('after_run_id' in b) return null;
+    return { kind: selector === 'run_id' ? 'run' : 'coverage_run', runId: id };
   }
-  if ('segment_id' in b) {
-    if (!isId(b.segment_id)) return null;
-    const after = b.after_run_id;
-    if (after !== undefined && after !== null && !isId(after)) return null;
-    return { kind: 'backfill', segmentId: b.segment_id, afterRunId: isId(after) ? after : null };
-  }
-  return null;
+  const after = b.after_run_id ?? null;
+  if (after !== null && !isId(after)) return null;
+  return selector === 'segment_id'
+    ? { kind: 'backfill', segmentId: id, afterRunId: after }
+    : { kind: 'coverage_route', routeId: id, afterRunId: after };
 }
 
 // ─────────────────────────── the track ───────────────────────────
@@ -306,24 +323,27 @@ export interface RunResult {
   matched: number;
 }
 
-/// Score one run. Throws on a failed database or Storage read, which the
-/// handler reports as a transient failure (the job is retried); every other
-/// outcome is returned.
-export async function scoreRun(
+interface RunSource {
+  user_id: string;
+  track_url: string;
+  track_version: string;
+  metadata: unknown;
+}
+
+/// A run's stored line as every pass reads it, or the final outcome that
+/// leaves nothing to score. Throws on a failed database or Storage read.
+async function loadRunTrack(
   client: DbClient,
   runId: string,
-  reviewTable: Readonly<Record<number, readonly SignalFlag[]>> = SIGNAL_QUALITY_REVIEW_FLAGS,
-): Promise<RunResult> {
-  const none = (outcome: RunOutcome): RunResult => ({ outcome, matched: 0 });
-
+): Promise<{ src: RunSource; points: StoredPoint[] } | RunOutcome> {
   const { data: sources, error: srcErr } = await client.rpc('segment_match_run_source', {
     p_run_id: runId,
   });
   if (srcErr) throw new Error(`run source read failed (${srcErr.code ?? 'unknown'})`);
   const src = Array.isArray(sources) ? sources[0] : undefined;
-  if (!src) return none('missing');
-  if (!src.track_url) return none('no_track');
-  if (!src.track_version) return none('track_not_uploaded');
+  if (!src) return 'missing';
+  if (!src.track_url) return 'no_track';
+  if (!src.track_version) return 'track_not_uploaded';
 
   const { data: blob, error: dlErr } = await client.storage.from('runs').download(src.track_url);
   if (dlErr || !blob) {
@@ -332,7 +352,7 @@ export async function scoreRun(
     throw new Error('track download failed');
   }
   const gz = new Uint8Array(await blob.arrayBuffer());
-  if (gz.byteLength > MAX_TRACK_GZ_BYTES) return none('unreadable');
+  if (gz.byteLength > MAX_TRACK_GZ_BYTES) return 'unreadable';
 
   let trackBytes: Uint8Array<ArrayBuffer>;
   let parsed: unknown;
@@ -341,10 +361,10 @@ export async function scoreRun(
     parsed = JSON.parse(new TextDecoder().decode(trackBytes));
   } catch {
     // Not gzip, past the inflated-size cap (InflateLimitError), or not JSON.
-    return none('unreadable');
+    return 'unreadable';
   }
   let points = readPoints(parsed);
-  if (!points) return none('unreadable');
+  if (!points) return 'unreadable';
 
   // The owner's run-detail line merges the job worker's smoothed sidecar when
   // the run names it for these exact bytes (data.ts fetchOwnerTrack), so the
@@ -368,6 +388,120 @@ export async function scoreRun(
       // auxiliary: the raw line stands
     }
   }
+  return { src: src as RunSource, points };
+}
+
+// ─────────────────────────── the linked route ───────────────────────────
+
+export type CoverageOutcome =
+  /// The coverage and the route's segment efforts are written for these bytes.
+  | 'recorded'
+  /// The run links no route its runner can see: nothing to score.
+  | 'unlinked'
+  | 'missing'
+  /// The track or the route's line changed under the pass. Transient.
+  | 'stale';
+
+interface RouteSegmentRow {
+  id: string;
+  start_distance_m: number | string;
+  end_distance_m: number | string;
+}
+
+/// Score a run's line against the route it is linked to: how much of the
+/// route it covered, in order, and the time over each of the route's segments
+/// read at the run's position on the line (issue #1636, decisions § 3011).
+/// The line is the one the runner can see, so for someone else's route it may
+/// begin `line_start_m` into the route the segments are measured along; a
+/// segment that starts before it or ends past it is not timed.
+/// Throws on a failed read or write.
+export async function scoreRouteCoverage(
+  client: DbClient,
+  runId: string,
+  points: readonly StoredPoint[],
+  trackVersion: string,
+): Promise<CoverageOutcome> {
+  const { data: sources, error: srcErr } = await client.rpc('route_coverage_run_source', { p_run_id: runId });
+  if (srcErr) throw new Error(`route source read failed (${srcErr.code ?? 'unknown'})`);
+  const src = Array.isArray(sources) ? sources[0] : undefined;
+  if (!src) {
+    // No link, or one to a route the runner can no longer see. What an earlier
+    // pass wrote for such a route would go on ranking, so it goes.
+    const { data: cleared, error: clearErr } = await client.rpc('clear_unseen_route_coverage', { p_run_id: runId });
+    if (clearErr) throw new Error(`route coverage clear failed (${clearErr.code ?? 'unknown'})`);
+    return cleared === false ? 'stale' : 'unlinked';
+  }
+
+  const line = readPoints(src.waypoints);
+  const lineStartM = Number(src.line_start_m ?? 0);
+  const segments: RouteSegmentRow[] = Array.isArray(src.segments)
+    ? src.segments as unknown as RouteSegmentRow[]
+    : [];
+  const coverage = line ? routeCoverage(line, points) : null;
+  const timed = line
+    ? routeSliceEfforts(
+      line,
+      points,
+      segments.map((s) => ({
+        startM: Number(s.start_distance_m) - lineStartM,
+        endM: Number(s.end_distance_m) - lineStartM,
+      })),
+    )
+    : segments.map(() => null);
+  const efforts: { segment_id: string; time_seconds: number; started_at: string }[] = [];
+  for (let i = 0; i < segments.length; i++) {
+    const eff = timed[i];
+    if (eff) efforts.push({ segment_id: segments[i].id, time_seconds: eff.timeSeconds, started_at: eff.startedAt });
+  }
+
+  const { data: status, error: recErr } = await client.rpc('record_route_coverage', {
+    p_run_id: runId,
+    p_track_version: trackVersion,
+    p_route_id: src.route_id,
+    p_line_md5: src.line_md5,
+    p_measure_version: ROUTE_COVERAGE_VERSION,
+    p_segments: segments.map((s) => s.id),
+    p_efforts: efforts,
+    // Left out when there was nothing to judge: the write then clears the score.
+    ...(coverage
+      ? {
+        p_route_m: coverage.routeM,
+        p_covered_m: coverage.coveredM,
+        p_reversed: coverage.reversed,
+        p_is_attempt: coversRoute(coverage),
+      }
+      : {}),
+  });
+  if (recErr) throw new Error(`route coverage write failed (${recErr.code ?? 'unknown'})`);
+  if (status === 'recorded' || status === 'unlinked' || status === 'missing' || status === 'stale') return status;
+  throw new Error('route coverage write answered nothing');
+}
+
+/// Score only a run's linked route, for a run whose link, route line or route
+/// segments changed while its track did not. The catalogue efforts are not
+/// touched: re-scoring those is its own decision (decisions § 2621).
+export async function scoreRunCoverage(
+  client: DbClient,
+  runId: string,
+): Promise<{ outcome: CoverageOutcome | RunOutcome }> {
+  const loaded = await loadRunTrack(client, runId);
+  if (typeof loaded === 'string') return { outcome: loaded };
+  return { outcome: await scoreRouteCoverage(client, runId, loaded.points, loaded.src.track_version) };
+}
+
+/// Score one run. Throws on a failed database or Storage read, which the
+/// handler reports as a transient failure (the job is retried); every other
+/// outcome is returned.
+export async function scoreRun(
+  client: DbClient,
+  runId: string,
+  reviewTable: Readonly<Record<number, readonly SignalFlag[]>> = SIGNAL_QUALITY_REVIEW_FLAGS,
+): Promise<RunResult> {
+  const none = (outcome: RunOutcome): RunResult => ({ outcome, matched: 0 });
+
+  const loaded = await loadRunTrack(client, runId);
+  if (typeof loaded === 'string') return none(loaded);
+  const { src, points } = loaded;
 
   // The web module's extent (segments/track_extent.ts), from the bundle.
   const extent = trackExtent(points);
@@ -534,5 +668,11 @@ export async function scoreRun(
       console.error('segment-match: signal quality not recorded:', e instanceof Error ? e.message : 'unknown');
     }
   }
+
+  // The run's linked route, scored last so nothing above waits on it. The
+  // catalogue efforts are committed by now; a failure here fails the pass so
+  // the job runs again, and every write above is the same on the second run.
+  const coverage = await scoreRouteCoverage(client, runId, points, src.track_version);
+  if (coverage === 'stale') return none('stale');
   return { outcome: 'recorded', matched: efforts.length };
 }

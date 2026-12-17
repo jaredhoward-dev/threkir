@@ -5,62 +5,46 @@ import 'package:run_recorder/run_recorder.dart' show WorkoutStep, WorkoutStepKin
 import '../lib/widgets/ghost_pacer.dart';
 
 // Zürich-area coordinates with a known metre-per-degree scaling so
-// the assertions can use easy round numbers. 1 m east at lat 47.37 is
-// 1 / (111320 × cos(47.37°)) ≈ 1.3261e-5 degrees of longitude.
+// the assertions can use easy round numbers.
 const lat = 47.37;
 const _metrePerDegLng = 111320 * 0.6773;
+const _metrePerDegLat = 111320.0;
 
-Waypoint _wp(double metresEast) => Waypoint(
-      lat: lat,
+Waypoint _wp(double metresEast, [double metresNorth = 0]) => Waypoint(
+      lat: lat + metresNorth / _metrePerDegLat,
       lng: 8.54 + metresEast / _metrePerDegLng,
     );
 
+double _east(Waypoint w) => (w.lng - 8.54) * _metrePerDegLng;
+double _north(Waypoint w) => (w.lat - lat) * _metrePerDegLat;
+
 void main() {
+  // 1 km due east.
+  final straight = RouteLine.of([_wp(0), _wp(1000)])!;
+  // A 400 m square, closed.
+  final square = RouteLine.of([
+    _wp(0),
+    _wp(100),
+    _wp(100, 100),
+    _wp(0, 100),
+    _wp(0),
+  ])!;
+
   group('ghostPacerPosition', () {
-    test('returns null when path has fewer than two waypoints', () {
+    test('no dot before any time has passed, or with no pace', () {
       expect(
         ghostPacerPosition(
-          path: const <Waypoint>[],
-          elapsed: const Duration(seconds: 30),
-          targetPaceSecPerKm: 360,
-        ),
-        isNull,
-      );
-      expect(
-        ghostPacerPosition(
-          path: [_wp(0)],
-          elapsed: const Duration(seconds: 30),
-          targetPaceSecPerKm: 360,
-        ),
-        isNull,
-      );
-    });
-
-    test('returns null when elapsed is zero or negative', () {
-      final path = [_wp(0), _wp(1000)];
-      expect(
-        ghostPacerPosition(
-          path: path,
+          line: straight,
+          fromM: 0,
           elapsed: Duration.zero,
-          targetPaceSecPerKm: 360,
+          targetPaceSecPerKm: 300,
         ),
         isNull,
       );
       expect(
         ghostPacerPosition(
-          path: path,
-          elapsed: const Duration(seconds: -5),
-          targetPaceSecPerKm: 360,
-        ),
-        isNull,
-      );
-    });
-
-    test('returns null when targetPaceSecPerKm is zero or negative', () {
-      final path = [_wp(0), _wp(1000)];
-      expect(
-        ghostPacerPosition(
-          path: path,
+          line: straight,
+          fromM: 0,
           elapsed: const Duration(seconds: 30),
           targetPaceSecPerKm: 0,
         ),
@@ -68,152 +52,209 @@ void main() {
       );
       expect(
         ghostPacerPosition(
-          path: path,
+          line: straight,
+          fromM: double.nan,
           elapsed: const Duration(seconds: 30),
-          targetPaceSecPerKm: -100,
+          targetPaceSecPerKm: 300,
         ),
         isNull,
       );
     });
 
-    test('returns null when the ghost runs off the end of the path', () {
-      // 100 m path; ghost at 6:00/km (~ 2.78 m/s) covers ~83 m in 30 s.
-      // Stretch elapsed to 60 s → 167 m, past the 100 m end.
-      final path = [_wp(0), _wp(100)];
+    test('from the start of the line it moves at the target pace', () {
+      // 5:00/km for 60 s is 200 m.
+      final ghost = ghostPacerPosition(
+        line: straight,
+        fromM: 0,
+        elapsed: const Duration(seconds: 60),
+        targetPaceSecPerKm: 300,
+      )!;
+      expect(_east(ghost), closeTo(200, 1));
+      expect(ghost.elevationMetres, isNull);
+      expect(ghost.bpm, isNull);
+    });
+
+    test('it sets off from where the step began, not from the start of the '
+        'route (issue #1636 § 9)', () {
+      // A rep that starts 600 m along: 60 s at 5:00/km puts the dot at 800 m.
+      // Measured from the route's first point it was drawn at 200 m.
+      final ghost = ghostPacerPosition(
+        line: straight,
+        fromM: 600,
+        elapsed: const Duration(seconds: 60),
+        targetPaceSecPerKm: 300,
+      )!;
+      expect(_east(ghost), closeTo(800, 1));
+    });
+
+    test('a runner going the other way along the line gets a dot going '
+        'their way', () {
+      final ghost = ghostPacerPosition(
+        line: straight,
+        fromM: 600,
+        sense: -1,
+        elapsed: const Duration(seconds: 60),
+        targetPaceSecPerKm: 300,
+      )!;
+      expect(_east(ghost), closeTo(400, 1));
+    });
+
+    test('off the end of an open line there is no dot, in either direction',
+        () {
       expect(
         ghostPacerPosition(
-          path: path,
+          line: straight,
+          fromM: 900,
           elapsed: const Duration(seconds: 60),
-          targetPaceSecPerKm: 360,
+          targetPaceSecPerKm: 300,
         ),
         isNull,
-        reason: 'caller should hide the marker rather than pin it to '
-            'path.last for the rest of the step',
+      );
+      expect(
+        ghostPacerPosition(
+          line: straight,
+          fromM: 100,
+          sense: -1,
+          elapsed: const Duration(seconds: 60),
+          targetPaceSecPerKm: 300,
+        ),
+        isNull,
       );
     });
 
-    test('positions the ghost halfway down a single 1 km segment after '
-        '3 min @ 6:00/km', () {
-      // 6:00/km = 360 s/km → after 180 s the ghost covers 500 m.
-      final path = [_wp(0), _wp(1000)];
+    test('a closed line is run round again', () {
+      // From 350 m, 100 m on is 50 m into the next lap.
       final ghost = ghostPacerPosition(
-        path: path,
-        elapsed: const Duration(seconds: 180),
-        targetPaceSecPerKm: 360,
-      );
-      expect(ghost, isNotNull);
-      // Latitude unchanged (we only moved east).
-      expect(ghost!.lat, closeTo(lat, 1e-12));
-      // 500 m east of path[0].
-      final expectedLng = 8.54 + 500 / _metrePerDegLng;
-      expect(ghost.lng, closeTo(expectedLng, 1e-6));
-    });
-
-    test('walks across a segment boundary when the target sits in the '
-        'second leg', () {
-      // Three-waypoint path of 200 m segments (total 600 m).
-      final path = [_wp(0), _wp(200), _wp(400), _wp(600)];
-      // 5:00/km = 300 s/km → 100 s covers 333.33 m, which is 133.33 m
-      // into the second segment (path[1] → path[2]).
-      final ghost = ghostPacerPosition(
-        path: path,
-        elapsed: const Duration(seconds: 100),
-        targetPaceSecPerKm: 300,
-      );
-      expect(ghost, isNotNull);
-      expect(ghost!.lat, closeTo(lat, 1e-12));
-      // ~333.33 m east of path[0].
-      final expectedLng = 8.54 + 333.333 / _metrePerDegLng;
-      expect(ghost.lng, closeTo(expectedLng, 5e-6));
-    });
-
-    test('lands exactly on the second waypoint when target == segment '
-        'length', () {
-      // 4:00/km × 60 s = 250 m. Three 250-m segments → ghost on path[1].
-      final path = [_wp(0), _wp(250), _wp(500), _wp(750)];
-      final ghost = ghostPacerPosition(
-        path: path,
-        elapsed: const Duration(seconds: 60),
-        targetPaceSecPerKm: 240,
-      );
-      expect(ghost, isNotNull);
-      final expectedLng = 8.54 + 250 / _metrePerDegLng;
-      expect(ghost!.lng, closeTo(expectedLng, 1e-6));
-    });
-
-    test('coincident consecutive waypoints in the middle of the path '
-        'do not break the walk', () {
-      // Defensive — a recorded route with two stacked points (rare but
-      // possible) shouldn't divide by zero.
-      final path = [_wp(0), _wp(100), _wp(100), _wp(500)];
-      final ghost = ghostPacerPosition(
-        path: path,
-        // 300 s/km × 30 s = 100 m → lands exactly at the duplicate.
+        line: square,
+        fromM: 350,
         elapsed: const Duration(seconds: 30),
         targetPaceSecPerKm: 300,
-      );
-      expect(ghost, isNotNull);
-      // Should be at 100 m east — interpolating through coincident
-      // points yields the same lat/lng either way.
-      final expectedLng = 8.54 + 100 / _metrePerDegLng;
-      expect(ghost!.lng, closeTo(expectedLng, 1e-6));
+      )!;
+      expect(_east(ghost), closeTo(50, 1));
+      expect(_north(ghost), closeTo(0, 1));
+      // And backwards past the start, 50 m back from 20 m is 370 m.
+      final back = ghostPacerPosition(
+        line: square,
+        fromM: 20,
+        sense: -1,
+        elapsed: const Duration(seconds: 15),
+        targetPaceSecPerKm: 300,
+      )!;
+      expect(_east(back), closeTo(0, 1));
+      expect(_north(back), closeTo(30, 1));
     });
 
-    test('returns a position with only lat + lng (no ele / ts / bpm)',
-        () {
-      final path = [
-        Waypoint(
-          lat: lat,
-          lng: 8.54,
-          elevationMetres: 400,
-          timestamp: DateTime(2026, 5, 11),
-          bpm: 150,
-        ),
-        Waypoint(
-          lat: lat,
-          lng: 8.55,
-          elevationMetres: 410,
-          timestamp: DateTime(2026, 5, 11, 0, 1),
-          bpm: 160,
-        ),
-      ];
+    test('it follows the line round a corner', () {
+      // From 50 m along the first side, 100 m on is 50 m up the second.
       final ghost = ghostPacerPosition(
-        path: path,
+        line: square,
+        fromM: 50,
         elapsed: const Duration(seconds: 30),
-        targetPaceSecPerKm: 360,
-      );
-      expect(ghost, isNotNull);
-      expect(ghost!.elevationMetres, isNull,
-          reason: 'ghost is a virtual marker, not a sample — ele '
-              'must not be carried over from the source waypoints');
-      expect(ghost.timestamp, isNull);
-      expect(ghost.bpm, isNull);
+        targetPaceSecPerKm: 300,
+      )!;
+      expect(_east(ghost), closeTo(100, 1));
+      expect(_north(ghost), closeTo(50, 1));
+    });
+  });
+
+  group('GhostAnchor', () {
+    test('takes the place the step began and holds it for the step', () {
+      final anchor = GhostAnchor();
+      anchor.note(
+          step: 0, alongM: 120, reverse: false, stepElapsed: Duration.zero);
+      anchor.note(
+          step: 0,
+          alongM: 300,
+          reverse: false,
+          stepElapsed: const Duration(seconds: 60));
+      expect(anchor.fromM, 120);
+      expect(anchor.sense, 1);
+      anchor.note(
+          step: 1, alongM: 480, reverse: true, stepElapsed: Duration.zero);
+      expect(anchor.fromM, 480);
+      expect(anchor.sense, -1);
+    });
+
+    test('a step begun before the route is joined sets off from where the '
+        'runner joins, at the moment they do', () {
+      final anchor = GhostAnchor();
+      anchor.note(
+          step: 0, alongM: null, reverse: false, stepElapsed: Duration.zero);
+      expect(anchor.fromM, isNull);
+      anchor.note(
+          step: 0,
+          alongM: 40,
+          reverse: false,
+          stepElapsed: const Duration(seconds: 90));
+      expect(anchor.fromM, 40);
+      expect(anchor.stepElapsed, const Duration(seconds: 90));
+    });
+
+    test('reset forgets the step', () {
+      final anchor = GhostAnchor()
+        ..note(step: 2, alongM: 10, reverse: true, stepElapsed: Duration.zero)
+        ..reset();
+      expect(anchor.fromM, isNull);
+      expect(anchor.sense, 1);
     });
   });
 
   group('workoutGhostPosition', () {
-    final path = [_wp(0), _wp(1000)];
+    const rep = WorkoutStep(
+      kind: WorkoutStepKind.rep,
+      targetDistanceMetres: 1000,
+      targetPaceSecPerKm: 360,
+      label: 'Rep 1/5',
+    );
 
-    test('a paced step moves the ghost at the step\'s target pace', () {
-      const rep = WorkoutStep(
-        kind: WorkoutStepKind.rep,
-        targetDistanceMetres: 1000,
-        targetPaceSecPerKm: 360,
-        label: 'Rep 1/5',
-      );
+    test('a paced step moves the dot at the step\'s target pace from the '
+        'step\'s anchor', () {
+      final anchor = GhostAnchor()
+        ..note(
+            step: 3, alongM: 200, reverse: false, stepElapsed: Duration.zero);
       final ghost = workoutGhostPosition(
-        path: path,
+        line: straight,
         step: rep,
-        elapsed: const Duration(seconds: 180),
-      );
-      expect(ghost, isNotNull);
-      expect(ghost!.lng, closeTo(8.54 + 500 / _metrePerDegLng, 1e-6));
+        anchor: anchor,
+        stepElapsed: const Duration(seconds: 180),
+      )!;
+      expect(_east(ghost), closeTo(700, 1));
     });
 
-    test('a walk-run step has no pace target, so there is no ghost', () {
+    test('a step joined part way through counts only the time since', () {
+      final anchor = GhostAnchor()
+        ..note(
+            step: 3,
+            alongM: 200,
+            reverse: false,
+            stepElapsed: const Duration(seconds: 120));
+      final ghost = workoutGhostPosition(
+        line: straight,
+        step: rep,
+        anchor: anchor,
+        stepElapsed: const Duration(seconds: 180),
+      )!;
+      expect(_east(ghost), closeTo(200 + 1000 / 6, 1));
+    });
+
+    test('no dot while the runner has not been on the route this step', () {
+      expect(
+        workoutGhostPosition(
+          line: straight,
+          step: rep,
+          anchor: GhostAnchor(),
+          stepElapsed: const Duration(seconds: 180),
+        ),
+        isNull,
+      );
+    });
+
+    test('a walk-run step has no pace target, so there is no dot', () {
       // Every step of a walk-run session is unpaced, and the easy pace it
-      // carries is only the plan's distance estimate: a ghost moving at it
+      // carries is only the plan's distance estimate: a dot moving at it
       // would pace a walk at a run.
+      final anchor = GhostAnchor()
+        ..note(step: 0, alongM: 0, reverse: false, stepElapsed: Duration.zero);
       for (final kind in [
         WorkoutStepKind.walk,
         WorkoutStepKind.rep,
@@ -230,9 +271,10 @@ void main() {
         );
         expect(
           workoutGhostPosition(
-            path: path,
+            line: straight,
             step: step,
-            elapsed: const Duration(seconds: 45),
+            anchor: anchor,
+            stepElapsed: const Duration(seconds: 45),
           ),
           isNull,
           reason: '$kind',

@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart';
+import 'package:uuid/uuid.dart';
 import 'package:xml/xml.dart';
 
 /// Parses GPX, KML, and GeoJSON files into [Route] objects.
@@ -32,14 +33,14 @@ class RouteParser {
     final docName = _containerName(doc, const ['metadata']);
     final routes = <Route>[];
 
-    for (final trk in doc.findAllElements('trk')) {
+    for (final trk in doc.findAllElements('trk', namespace: '*')) {
       final points = _waypointsFrom(trk, 'trkpt');
       if (points.isNotEmpty) {
         routes.add(_buildRoute(_elementName(trk) ?? docName, points));
       }
     }
     if (routes.isEmpty) {
-      for (final rte in doc.findAllElements('rte')) {
+      for (final rte in doc.findAllElements('rte', namespace: '*')) {
         final points = _waypointsFrom(rte, 'rtept');
         if (points.isNotEmpty) {
           routes.add(_buildRoute(_elementName(rte) ?? docName, points));
@@ -50,7 +51,7 @@ class RouteParser {
     // split on.
     if (routes.isEmpty) {
       final points = <Waypoint>[];
-      for (final pt in doc.findAllElements('wpt')) {
+      for (final pt in doc.findAllElements('wpt', namespace: '*')) {
         final w = _waypointFromGpxNode(pt);
         if (w != null) points.add(w);
       }
@@ -59,16 +60,47 @@ class RouteParser {
     return routes;
   }
 
+  /// The `<wpt>` points of a GPX file that also draws a line, as written: they
+  /// are places along it. Empty for a file with no track and no planned route,
+  /// whose points are its line ([routesFromGpx]). Mirrors `readWaypoint` in
+  /// web's `routes/route_marker_import.ts`.
+  static List<GpxWaypoint> waypointsFromGpx(String xmlString) {
+    final doc = XmlDocument.parse(xmlString);
+    final drawsALine = doc
+            .findAllElements('trk', namespace: '*')
+            .any((e) => _waypointsFrom(e, 'trkpt').isNotEmpty) ||
+        doc
+            .findAllElements('rte', namespace: '*')
+            .any((e) => _waypointsFrom(e, 'rtept').isNotEmpty);
+    if (!drawsALine) return const [];
+    return [
+      for (final el in doc.findAllElements('wpt', namespace: '*'))
+        if (_waypointFromGpxNode(el) case final at?)
+          GpxWaypoint(
+            lat: at.lat,
+            lng: at.lng,
+            name: _childText(el, 'name'),
+            cmt: _childText(el, 'cmt'),
+            desc: _childText(el, 'desc'),
+            sym: _childText(el, 'sym'),
+            type: _childText(el, 'type'),
+          ),
+    ];
+  }
+
+  static String _childText(XmlElement el, String tag) =>
+      el.findElements(tag, namespace: '*').firstOrNull?.innerText.trim() ?? '';
+
   static const _fallbackName = 'Imported route';
 
   static String? _elementName(XmlElement el) {
-    final n = el.findElements('name').firstOrNull?.innerText.trim();
+    final n = el.findElements('name', namespace: '*').firstOrNull?.innerText.trim();
     return (n == null || n.isEmpty) ? null : n;
   }
 
   static List<Waypoint> _waypointsFrom(XmlElement container, String tag) {
     final points = <Waypoint>[];
-    for (final pt in container.findAllElements(tag)) {
+    for (final pt in container.findAllElements(tag, namespace: '*')) {
       final w = _waypointFromGpxNode(pt);
       if (w != null) points.add(w);
     }
@@ -86,38 +118,38 @@ class RouteParser {
         (name == null || name.isEmpty) ? _fallbackName : name, const []);
   }
 
-  /// Every route in a KML file: one per `<LineString>`.
+  /// Every route in a KML file: one per `<Placemark>` that draws a line.
   ///
-  /// Scoped to LineStrings on purpose. Taking the first `<coordinates>`
-  /// anywhere in the document meant a `<Point>` placemark — the "start pin" a
-  /// Google My Maps export writes BEFORE the track — won the lookup, so the
-  /// whole route imported as a single point with zero distance and the real
-  /// line was dropped without a word.
+  /// Several lines inside one Placemark (a MultiGeometry) are stretches of the
+  /// same route and are joined in order, as a GPX track's `<trkseg>`s are. A
+  /// `<Point>` is skipped while there is a line: the "start pin" a Google My Maps
+  /// export writes BEFORE the track once won the lookup, so the whole route
+  /// imported as a single point with zero distance. A file with no line in any
+  /// Placemark is read as one route from its bare `<coordinates>`. Mirrors
+  /// `parseKml` in the web importer (`integrations/import.ts`).
   static List<Route> routesFromKml(String xmlString) {
     final doc = XmlDocument.parse(xmlString);
-    final docName = doc
-            .findAllElements('Document')
-            .firstOrNull
-            ?.findElements('name')
-            .firstOrNull
-            ?.innerText
-            .trim() ??
-        _fallbackName;
+    final document = doc.findAllElements('Document').firstOrNull;
+    final docName =
+        (document == null ? null : _elementName(document)) ?? _fallbackName;
 
     final routes = <Route>[];
-    for (final line in doc.findAllElements('LineString')) {
-      final coordsNode = line.findElements('coordinates').firstOrNull;
-      if (coordsNode == null) continue;
-      final points = _kmlCoords(coordsNode.innerText);
-      if (points.isEmpty) continue;
-      // The name lives on the enclosing Placemark, not the LineString.
-      final placemark = line.ancestors
-          .whereType<XmlElement>()
-          .where((e) => e.name.local == 'Placemark')
-          .firstOrNull;
-      final name =
-          (placemark == null ? null : _elementName(placemark)) ?? docName;
-      routes.add(_buildRoute(name, points));
+    for (final placemark in doc.findAllElements('Placemark')) {
+      final points = [
+        for (final line in placemark.descendantElements)
+          if (line.name.local == 'LineString' || line.name.local == 'LinearRing')
+            for (final coords in line.findAllElements('coordinates'))
+              ..._kmlCoords(coords.innerText),
+      ];
+      if (points.length < 2) continue;
+      routes.add(_buildRoute(_elementName(placemark) ?? docName, points));
+    }
+    if (routes.isEmpty) {
+      final points = [
+        for (final coords in doc.findAllElements('coordinates'))
+          ..._kmlCoords(coords.innerText),
+      ];
+      if (points.length >= 2) routes.add(_buildRoute(docName, points));
     }
     return routes;
   }
@@ -137,17 +169,41 @@ class RouteParser {
     return points;
   }
 
-  /// Parse a TCX (Training Center XML) string into a [Route]. Reads
-  /// `<Trackpoint>` elements from the first activity and uses
-  /// `<Position><LatitudeDegrees>` / `<LongitudeDegrees>` / `<AltitudeMeters>`.
+  /// Parse a TCX (Training Center XML) string into a [Route] — the FIRST
+  /// activity or course in it. Use [routesFromTcx] to get every one.
   ///
   /// TCX is the format Garmin Connect, COROS, Suunto, and many fitness
   /// devices export to. It can also include heart rate and cadence streams,
   /// which we ignore here — we only care about the lat/lng/elevation track
   /// for route purposes.
-  static Route fromTcx(String xmlString) => tcxWithDistances(xmlString).route;
+  static Route fromTcx(String xmlString) =>
+      routesFromTcx(xmlString).firstOrNull ?? tcxWithDistances(xmlString).route;
 
-  /// [fromTcx], plus the device's cumulative distance (`<DistanceMeters>` on
+  /// Every route in a TCX file: one per `<Activity>` or `<Course>`, else one
+  /// from the whole file's `<Trackpoint>`s. Joining them drew a leg between
+  /// unrelated courses. Mirrors `parseTcx` in the web importer
+  /// (`integrations/import.ts`), names included.
+  static List<Route> routesFromTcx(String xmlString) {
+    final doc = XmlDocument.parse(xmlString);
+    final courses = [
+      for (final el in doc.descendantElements)
+        if (el.name.local == 'Activity' || el.name.local == 'Course') el,
+    ];
+    final routes = <Route>[];
+    for (final scope in courses.isEmpty ? [doc.rootElement] : courses) {
+      final points = _tcxTrack(scope).points;
+      if (points.isEmpty) continue;
+      // Its own notes or name only: an activity's `<Id>` is its start time,
+      // and the `<Name>` further down is the watch's.
+      final name = const ['Notes', 'Name']
+          .map((tag) => scope.findElements(tag).firstOrNull?.innerText.trim())
+          .firstWhere((n) => n != null && n.isNotEmpty, orElse: () => null);
+      routes.add(_buildRoute(name ?? _fallbackName, points));
+    }
+    return routes;
+  }
+
+  /// A whole TCX file as one track, plus the device's cumulative distance (`<DistanceMeters>` on
   /// each `<Trackpoint>`, metres) at each of the route's waypoints,
   /// index-aligned with `route.waypoints`. An entry is null where that point
   /// carried none or an unreadable one; the whole list is null when none
@@ -169,10 +225,19 @@ class RouteParser {
         doc.findAllElements('Notes').firstOrNull?.innerText.trim() ??
         'Imported route';
 
+    final track = _tcxTrack(doc.rootElement);
+    return (
+      route: _buildRoute(name, track.points),
+      distancesMetres:
+          track.distances.any((d) => d != null) ? track.distances : null,
+    );
+  }
+
+  static ({List<Waypoint> points, List<double?> distances}) _tcxTrack(
+      XmlElement scope) {
     final points = <Waypoint>[];
     final distances = <double?>[];
-    var anyDistance = false;
-    for (final pt in doc.findAllElements('Trackpoint')) {
+    for (final pt in scope.findAllElements('Trackpoint')) {
       final position = pt.findElements('Position').firstOrNull;
       if (position == null) continue;
 
@@ -200,14 +265,9 @@ class RouteParser {
       final distNode = pt.findElements('DistanceMeters').firstOrNull;
       final dist = _finiteOrNull(
           distNode != null ? double.tryParse(distNode.innerText.trim()) : null);
-      if (dist != null) anyDistance = true;
       distances.add(dist);
     }
-
-    return (
-      route: _buildRoute(name, points),
-      distancesMetres: anyDistance ? distances : null,
-    );
+    return (points: points, distances: distances);
   }
 
   /// Parse a GeoJSON document into a [Route] — the FIRST line in it. Use
@@ -351,9 +411,9 @@ class RouteParser {
   static String _containerName(XmlDocument doc, List<String> containers) {
     for (final tag in containers) {
       final n = doc
-          .findAllElements(tag)
+          .findAllElements(tag, namespace: '*')
           .firstOrNull
-          ?.findElements('name')
+          ?.findElements('name', namespace: '*')
           .firstOrNull
           ?.innerText
           .trim();
@@ -367,11 +427,11 @@ class RouteParser {
     final lng = double.tryParse(node.getAttribute('lon') ?? '');
     if (!_isUsableLat(lat) || !_isUsableLng(lng)) return null;
 
-    final eleNode = node.findElements('ele').firstOrNull;
+    final eleNode = node.findElements('ele', namespace: '*').firstOrNull;
     final ele = _finiteOrNull(
         eleNode != null ? double.tryParse(eleNode.innerText) : null);
 
-    final timeNode = node.findElements('time').firstOrNull;
+    final timeNode = node.findElements('time', namespace: '*').firstOrNull;
     final time = timeNode != null
         ? DateTime.tryParse(timeNode.innerText.trim())
         : null;
@@ -395,15 +455,13 @@ class RouteParser {
       );
     }
     return Route(
-      id: _id(),
+      id: const Uuid().v4(),
       name: name,
       waypoints: points,
       distanceMetres: distance,
       elevationGainMetres: importedElevationGain(points),
     );
   }
-
-  static String _id() => DateTime.now().millisecondsSinceEpoch.toString();
 
   static double _haversine(double lat1, double lng1, double lat2, double lng2) {
     const r = 6371000.0;
@@ -416,6 +474,27 @@ class RouteParser {
             math.sin(dLng / 2);
     return 2 * r * math.asin(math.sqrt(a));
   }
+}
+
+/// What a GPX `<wpt>` says, as written; empty where it says nothing.
+class GpxWaypoint {
+  final double lat;
+  final double lng;
+  final String name;
+  final String cmt;
+  final String desc;
+  final String sym;
+  final String type;
+
+  const GpxWaypoint({
+    required this.lat,
+    required this.lng,
+    this.name = '',
+    this.cmt = '',
+    this.desc = '',
+    this.sym = '',
+    this.type = '',
+  });
 }
 
 /// A file's climb, graded through the same noise band a recorded run is

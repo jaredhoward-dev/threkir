@@ -14,8 +14,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _exempt = {
-  'lib/route_file_import.dart routesImported':
-      'one import names the route; several give a count',
   'lib/widgets/upcoming_event_card.dart upcomingEventStartingNow':
       'a minute or less away is "starting now", not a count of minutes',
 };

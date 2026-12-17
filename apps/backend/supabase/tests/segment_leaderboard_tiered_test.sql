@@ -151,28 +151,38 @@ values ('88888888-8888-8888-8888-888888880004',
 -- segment_efforts insert RLS requires auth.uid() = user_id and
 -- run-ownership match. One insert per user with a matching JWT.
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000000cc0002"}';
+-- Efforts are seeded as the table owner: segment-match is their only
+-- writer and no client role may insert one (20280216110400).
+reset role;
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-777777770001',
    '88888888-8888-8888-8888-888888880001',
    '00000000-0000-0000-0000-000000cc0002', 200, now() - interval '4 hours');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000000cc0003"}';
+reset role;
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-777777770001',
    '88888888-8888-8888-8888-888888880002',
    '00000000-0000-0000-0000-000000cc0003', 200, now() - interval '3 hours');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000000cc0004"}';
+reset role;
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-777777770001',
    '88888888-8888-8888-8888-888888880003',
    '00000000-0000-0000-0000-000000cc0004', 300, now() - interval '2 hours');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000000cc0005"}';
+reset role;
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-777777770001',
    '88888888-8888-8888-8888-888888880004',
    '00000000-0000-0000-0000-000000cc0005', 250, now() - interval '1 hour');
+set local role authenticated;
 
 -- ── Per-athlete dedup fixture (issue #393) on segment 770003 ──
 -- Repeat Runner (cc0006) records three runs, one effort each on 770003
@@ -188,6 +198,7 @@ values
    '00000000-0000-0000-0000-000000cc0006', now(), 10000, 1810, 'app', '{"activity_type":"run"}'::jsonb, true),
   ('88888888-8888-8888-8888-888888880026',
    '00000000-0000-0000-0000-000000cc0006', now(), 10000, 1820, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('77777777-7777-7777-7777-777777770003', '88888888-8888-8888-8888-888888880006',
@@ -196,14 +207,17 @@ values
    '00000000-0000-0000-0000-000000cc0006', 65, now() - interval '2 hours'),
   ('77777777-7777-7777-7777-777777770003', '88888888-8888-8888-8888-888888880026',
    '00000000-0000-0000-0000-000000cc0006', 70, now() - interval '1 hour');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000000cc0007"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-888888880007',
    '00000000-0000-0000-0000-000000cc0007', now(), 10000, 1800, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-777777770003', '88888888-8888-8888-8888-888888880007',
    '00000000-0000-0000-0000-000000cc0007', 62, now() - interval '3 hours');
+set local role authenticated;
 
 -- ── Tests run as the male-35yo viewer unless overridden. ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-000000cc0002"}';

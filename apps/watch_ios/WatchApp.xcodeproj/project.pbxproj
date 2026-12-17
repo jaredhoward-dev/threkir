@@ -91,11 +91,13 @@
 		4A6E1C0B5D2F000100C20001 /* LiveRaceTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A6E1C0B5D2F000200C20001 /* LiveRaceTests.swift */; };
 		7D1A0C5E3B2F000100D10001 /* PushedWorkout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1A0C5E3B2F000200D10001 /* PushedWorkout.swift */; };
 		1446A1000000000000000001 /* GateCrossing.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1446A2000000000000000001 /* GateCrossing.swift */; };
+		1636A1000000000000000001 /* RouteFollower.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1636A2000000000000000001 /* RouteFollower.swift */; };
 		1446A1000000000000000002 /* CourseBoxTiming.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1446A2000000000000000002 /* CourseBoxTiming.swift */; };
 		1446A1000000000000000003 /* ParkCourse.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1446A2000000000000000003 /* ParkCourse.swift */; };
 		7D1A0C5E3B2F000100D10002 /* WatchWorkoutRunner.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1A0C5E3B2F000200D10002 /* WatchWorkoutRunner.swift */; };
 		7D1A0C5E3B2F000100D20001 /* PushedWorkoutTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1A0C5E3B2F000200D20001 /* PushedWorkoutTests.swift */; };
 		1446A1000000000000000004 /* GateCrossingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1446A2000000000000000004 /* GateCrossingTests.swift */; };
+		1636A1000000000000000004 /* RouteFollowFixtureTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1636A2000000000000000004 /* RouteFollowFixtureTests.swift */; };
 		1446A1000000000000000005 /* CourseBoxTimerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1446A2000000000000000005 /* CourseBoxTimerTests.swift */; };
 		1446A1000000000000000006 /* ParkCourseTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1446A2000000000000000006 /* ParkCourseTests.swift */; };
 		7D1A0C5E3B2F000100D20002 /* WatchWorkoutRunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D1A0C5E3B2F000200D20002 /* WatchWorkoutRunnerTests.swift */; };
@@ -188,11 +190,13 @@
 		4A6E1C0B5D2F000200C20001 /* LiveRaceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveRaceTests.swift; sourceTree = "<group>"; };
 		7D1A0C5E3B2F000200D10001 /* PushedWorkout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushedWorkout.swift; sourceTree = "<group>"; };
 		1446A2000000000000000001 /* GateCrossing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateCrossing.swift; sourceTree = "<group>"; };
+		1636A2000000000000000001 /* RouteFollower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteFollower.swift; sourceTree = "<group>"; };
 		1446A2000000000000000002 /* CourseBoxTiming.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseBoxTiming.swift; sourceTree = "<group>"; };
 		1446A2000000000000000003 /* ParkCourse.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParkCourse.swift; sourceTree = "<group>"; };
 		7D1A0C5E3B2F000200D10002 /* WatchWorkoutRunner.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkoutRunner.swift; sourceTree = "<group>"; };
 		7D1A0C5E3B2F000200D20001 /* PushedWorkoutTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PushedWorkoutTests.swift; sourceTree = "<group>"; };
 		1446A2000000000000000004 /* GateCrossingTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GateCrossingTests.swift; sourceTree = "<group>"; };
+		1636A2000000000000000004 /* RouteFollowFixtureTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RouteFollowFixtureTests.swift; sourceTree = "<group>"; };
 		1446A2000000000000000005 /* CourseBoxTimerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CourseBoxTimerTests.swift; sourceTree = "<group>"; };
 		1446A2000000000000000006 /* ParkCourseTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ParkCourseTests.swift; sourceTree = "<group>"; };
 		7D1A0C5E3B2F000200D20002 /* WatchWorkoutRunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchWorkoutRunnerTests.swift; sourceTree = "<group>"; };
@@ -293,6 +297,7 @@
 				4A6E1C0B5D2F000200C20001 /* LiveRaceTests.swift */,
 				7D1A0C5E3B2F000200D20001 /* PushedWorkoutTests.swift */,
 				1446A2000000000000000004 /* GateCrossingTests.swift */,
+				1636A2000000000000000004 /* RouteFollowFixtureTests.swift */,
 				1446A2000000000000000005 /* CourseBoxTimerTests.swift */,
 				1446A2000000000000000006 /* ParkCourseTests.swift */,
 				7D1A0C5E3B2F000200D20002 /* WatchWorkoutRunnerTests.swift */,
@@ -324,6 +329,7 @@
 				4A6E1C0B5D2F000200C10001 /* LiveRace.swift */,
 				7D1A0C5E3B2F000200D10001 /* PushedWorkout.swift */,
 				1446A2000000000000000001 /* GateCrossing.swift */,
+				1636A2000000000000000001 /* RouteFollower.swift */,
 				1446A2000000000000000002 /* CourseBoxTiming.swift */,
 				1446A2000000000000000003 /* ParkCourse.swift */,
 				7D1A0C5E3B2F000200D10002 /* WatchWorkoutRunner.swift */,
@@ -585,6 +591,7 @@
 				4A6E1C0B5D2F000100C10001 /* LiveRace.swift in Sources */,
 				7D1A0C5E3B2F000100D10001 /* PushedWorkout.swift in Sources */,
 				1446A1000000000000000001 /* GateCrossing.swift in Sources */,
+				1636A1000000000000000001 /* RouteFollower.swift in Sources */,
 				1446A1000000000000000002 /* CourseBoxTiming.swift in Sources */,
 				1446A1000000000000000003 /* ParkCourse.swift in Sources */,
 				7D1A0C5E3B2F000100D10002 /* WatchWorkoutRunner.swift in Sources */,
@@ -633,6 +640,7 @@
 				4A6E1C0B5D2F000100C20001 /* LiveRaceTests.swift in Sources */,
 				7D1A0C5E3B2F000100D20001 /* PushedWorkoutTests.swift in Sources */,
 				1446A1000000000000000004 /* GateCrossingTests.swift in Sources */,
+				1636A1000000000000000004 /* RouteFollowFixtureTests.swift in Sources */,
 				1446A1000000000000000005 /* CourseBoxTimerTests.swift in Sources */,
 				1446A1000000000000000006 /* ParkCourseTests.swift in Sources */,
 				7D1A0C5E3B2F000100D20002 /* WatchWorkoutRunnerTests.swift in Sources */,

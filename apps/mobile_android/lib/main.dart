@@ -34,6 +34,7 @@ import 'local_gym_store.dart';
 import 'local_route_store.dart';
 import 'local_run_store.dart';
 import 'offline_store_wipe.dart';
+import 'offline_tile_pack.dart' show OfflineTilePackStore;
 import 'parkrun_barcode_cache.dart';
 import 'offline_sync_store.dart';
 import 'preferences.dart';
@@ -43,7 +44,7 @@ import 'race_controller.dart';
 import 'run_attestation.dart';
 import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
-import 'screens/run_screen.dart' show runResumePending;
+import 'screens/run_screen.dart' show runResumePending, runSessionBusy;
 import 'settings_cache.dart';
 import 'settings_sync.dart';
 import 'challenge_invite_link.dart';
@@ -62,6 +63,7 @@ import 'watch_ingest_queue.dart';
 import 'wear_auth_bridge.dart';
 import 'wear_routes_bridge.dart';
 import 'watch_park_courses.dart' show WatchParkCourses;
+import 'widgets/live_run_map.dart' show tileUrlFor;
 import 'widgets/undo_bar.dart';
 
 /// Holds the auth-state subscription registered in [main]. Top-level so
@@ -490,6 +492,7 @@ void main() async {
   // shows the signed-out state and updates when auth finishes.
   WidgetsBinding.instance.addPostFrameCallback((_) {
     registerBackgroundSync();
+    unawaited(_reconcileOfflinePacks(routeStore));
     if (!hasSupabase || api == null) return;
     final apiNonNull = api;
     // Cancel any prior subscription before attaching a fresh one.
@@ -786,6 +789,26 @@ void main() async {
     unawaited(entityLinks.processInitial());
   } catch (e) {
     debugPrint('entity link init failed: $e');
+  }
+}
+
+/// Finish the offline maps an earlier session left part saved, and drop those
+/// of routes no longer saved. L4: nothing waits on it, and a run stops it.
+Future<void> _reconcileOfflinePacks(LocalRouteStore routes) async {
+  try {
+    final brightness = switch (themeModeNotifier.value) {
+      ThemeMode.dark => Brightness.dark,
+      ThemeMode.light => Brightness.light,
+      ThemeMode.system =>
+        WidgetsBinding.instance.platformDispatcher.platformBrightness,
+    };
+    await OfflineTilePackStore.shared.reconcile(
+      routes,
+      tileUrlTemplate: tileUrlFor(activeMapStyle, brightness),
+      stopWhen: () => runSessionBusy.value,
+    );
+  } catch (e) {
+    debugPrint('Offline map packs not reconciled: $e');
   }
 }
 

@@ -71,7 +71,7 @@ Most of what this section used to gate has shipped — OAuth (Google + Apple sig
 - **Push notifications (FCM / APNs)** — `device_tokens` table is shipped; the sender + client-side token registration are blocked on user-supplied Firebase / APNs credentials.
 - **Garmin Connect OAuth** — hard-blocked on the multi-day Garmin Developer Program application.
 - **Live spectator transport upgrade** — the Realtime fallback is live and shipping; the Go WebSocket hub at `apps/job_worker/internal/livehub/` is code-complete and awaits a Fly deploy.
-- **Offline tile packs + turn-by-turn voice nav** — partial. Per-route "Save for offline" pin shipped (decisions.md § 64) — flags individual routes to keep on the phone — and the disk-backed tile cache is shipped for normal browsing. **Still pending:** pre-downloading a region's raster tiles before a no-signal trail run, plus turn-by-turn voice cues against a loaded route. The pin reserves the route data side; tile packs + cues are the remaining work.
+- **Offline tile packs + turn-by-turn voice nav** — shipped on the phone. "Save for offline" keeps a route and the map along its line (decisions.md § 170, § 3007), and a followed route speaks and shows its turns (decisions.md § 169, § 3009). **Not built:** downloading a whole region's map with no route, and turns on a watch.
 - **Phase 4: gym + nutrition modules** — see the [multi-modal section below](#multi-modal-competitive-landscape-phase-4--run--lift--meal) and [roadmap.md § Phase 4](roadmap.md#phase-4--multi-modal-gym--nutrition).
 
 ### Migration paths shipped today
@@ -304,8 +304,8 @@ Same legend as above. The **This app** column notes the platform(s) each feature
 | GPX import | ✓ Free | Paywalled | ✓ | — | ✓ | ✓ | — | ✓ |
 | GPX export | ✓ | Paywalled | ✓ | — | Paywalled | ✓ | — | ✓ |
 | Open-source maps (MapLibre) | ✓ | — | — | — | — | — | — | — |
-| Turn-by-turn navigation | ✓ | — | ✓ | — | Limited | ✓ | — | Breadcrumb only |
-| Offline maps | Partial (disk tile cache shipped; offline packs pending) | ✓ (premium) | ✓ | — | ✓ (premium) | ✓ | — | ✓ (on-watch, higher-end models) |
+| Turn-by-turn navigation | ✓ (phone: voice + next-turn arrow along a saved route) | — | ✓ | — | Limited | ✓ | — | Breadcrumb only |
+| Offline maps | ✓ (phone: packs along a saved route; no region packs) | ✓ (premium) | ✓ | — | ✓ (premium) | ✓ | — | ✓ (on-watch, higher-end models) |
 | Heatmaps / popular-route tiles | ✓ (web + mobile) | ✓ (premium) | — | — | — | ✓ | — | — |
 | Community routes | ✓ (web, Android) | ✓ | — | — | ✓ | ✓ | — | — |
 | Route-condition reports | Backlog | — | — | — | ✓ | ✓ | — | — |

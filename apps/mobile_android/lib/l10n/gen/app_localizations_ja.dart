@@ -202,6 +202,12 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routePickerStarredHeader => 'スター付き';
 
   @override
+  String get routePickerBookmarkedHeader => 'ブックマーク';
+
+  @override
+  String get routePickerLineFailed => 'このルートを読み込めませんでした。接続を確認してもう一度お試しください。';
+
+  @override
   String get routePickerAllRoutesHeader => 'すべてのルート';
 
   @override
@@ -2208,6 +2214,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runClearRouteTooltip => 'ルートを外す';
 
   @override
+  String runFollowingRoute(String route) {
+    return '「$route」をたどります';
+  }
+
+  @override
+  String runRouteRefused(String route) {
+    return 'すでにランの記録中のため、「$route」は読み込まれませんでした。';
+  }
+
+  @override
+  String runRouteDeleted(String route) {
+    return '「$route」は削除されたため、次のランではたどりません。';
+  }
+
+  @override
+  String get runCountdownDropRoute => 'ルートなしで走る';
+
+  @override
+  String get runStopFollowingRoute => 'このルートをたどるのをやめる';
+
+  @override
+  String get runRouteStopped => 'ルートをたどるのをやめました';
+
+  @override
+  String get runRouteOptions => 'ルートのオプション';
+
+  @override
   String get runRaceFallbackTitle => 'レース';
 
   @override
@@ -3703,6 +3736,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailSuggestLinkPrompt => 'このランをそのルートにリンクしますか？';
 
   @override
+  String get runDetailRouteChoiceTitle => 'どのルートでしたか？';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'このランは保存済みの複数のルートに一致します。走ったルートを選んでください。';
+
+  @override
   String get runDetailMatchPending => '道路にスナップ中…';
 
   @override
@@ -3798,13 +3838,20 @@ class AppLocalizationsJa extends AppLocalizations {
       'インポートに失敗しました：クラウド専用のドキュメント選択ではなく、ローカルストレージからファイルを選んでください。';
 
   @override
-  String routesImported(String name) {
-    return '「$name」をインポートしました';
-  }
-
-  @override
-  String routesImportedMany(int count) {
-    return '$count件のルートをインポートしました';
+  String routesImported(int count, int markers, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '「$name」をコースマーカー$markers件と一緒にインポートしました',
+      zero: '「$name」をインポートしました',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count件のルートをインポートしました',
+      one: '$_temp0',
+    );
+    return '$_temp1';
   }
 
   @override
@@ -4561,7 +4608,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get routeDetailOfflineSaved => 'オフライン用に保存しました。';
+  String get routeDetailOfflineSaved => 'ルートをこのスマートフォンに保存しました。';
 
   @override
   String get routeDetailOfflineRemoved => 'オフライン保存から削除しました。';
@@ -4738,6 +4785,28 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get routeDetailPreview => 'プレビュー';
+
+  @override
+  String get routeDirectionReverse => '逆向きに走る';
+
+  @override
+  String get routeDirectionOneWay => '緑の矢印からスタートし、赤い旗でフィニッシュします。線上の矢印が進む向きです。';
+
+  @override
+  String get routeDirectionLoop => '緑の旗がスタートとフィニッシュです。線上の矢印が進む向きです。';
+
+  @override
+  String get routeDirectionReversed =>
+      '反対の向きです。保存したルートは変わらず、このルートのランとして記録されます。';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'スタートからの経過時間で決めた関門と目標時間は、ルート本来の向きのものなので表示しません。';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name（逆向き）';
+  }
 
   @override
   String get routeDetailPreviewStart => 'スタート';
@@ -6489,6 +6558,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get liveCutoffSignalLost => '信号が途絶えました — 到着予測できません';
+
+  @override
+  String get liveCutoffOffRoute => 'コースを外れている間は予測できません';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'コースから約$distance外れています';
+  }
 
   @override
   String get liveCutoffExpired => '関門時刻を過ぎました';
@@ -11883,6 +11960,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveRunMapFollowRunner => 'ランナーの位置に戻る';
 
   @override
+  String get liveRunMapFollowStopped => '地図の追従が停止しています';
+
+  @override
   String get liveRunMapWholeRoute => 'ルート全体を表示';
 
   @override
@@ -14346,6 +14426,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get routeMarkerTapToPlace => '地図をタップしてマーカーを配置します。';
 
   @override
+  String get routeMarkerReversedReadOnly =>
+      '距離は逆走時のスタートから測っています。マーカーを変更するには逆走をオフにしてください。';
+
+  @override
+  String get routeMarkerPendingHint => 'ファイルに含まれていたマーカーは、ルートの同期後に変更できます。';
+
+  @override
   String get routeMarkerSnapToggle => 'ルートの線に沿わせる';
 
   @override
@@ -15778,20 +15865,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get ttsUturn => 'Uターンします';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return '地図をキャッシュ中：$done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return '地図を保存中：$percent';
   }
 
   @override
   String get routeOfflinePackReady => '地図をオフライン保存しました';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return '地図を一部保存 ($done / $total) — 再試行';
+  String routeOfflinePackPartial(String percent) {
+    return '地図を一部保存済み：$percent';
   }
 
   @override
-  String get routeOfflinePackTooLarge => 'このルートはオフライン保存には大きすぎます';
+  String get routeOfflinePackNone => '地図はまだ保存されていません';
+
+  @override
+  String get routeOfflinePackTooLarge =>
+      'このルートは長すぎるため、地図を保存できません。ルート自体は保存されています。';
 
   @override
   String get badgesSectionTitle => '実績';
@@ -24204,4 +24295,120 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get clubLogoRemoveConfirm => '新しいロゴをアップロードするまで、クラブには頭文字が表示されます。';
+
+  @override
+  String ttsSlightLeftIn(String distance) {
+    return '$distance先、やや左へ';
+  }
+
+  @override
+  String ttsSlightRightIn(String distance) {
+    return '$distance先、やや右へ';
+  }
+
+  @override
+  String ttsUturnIn(String distance) {
+    return '$distance先、Uターンします';
+  }
+
+  @override
+  String ttsTurnThenLeft(String first) {
+    return '$first。その先、左折します';
+  }
+
+  @override
+  String ttsTurnThenRight(String first) {
+    return '$first。その先、右折します';
+  }
+
+  @override
+  String ttsTurnThenSlightLeft(String first) {
+    return '$first。その先、やや左へ';
+  }
+
+  @override
+  String ttsTurnThenSlightRight(String first) {
+    return '$first。その先、やや右へ';
+  }
+
+  @override
+  String ttsTurnThenUturn(String first) {
+    return '$first。その先、Uターンします';
+  }
+
+  @override
+  String ttsOffRouteAhead(String distance) {
+    return 'ルートから外れています。ルートは前方$distanceです。';
+  }
+
+  @override
+  String ttsOffRouteLeft(String distance) {
+    return 'ルートから外れています。ルートは左に$distanceです。';
+  }
+
+  @override
+  String ttsOffRouteRight(String distance) {
+    return 'ルートから外れています。ルートは右に$distanceです。';
+  }
+
+  @override
+  String ttsOffRouteBehind(String distance) {
+    return 'ルートから外れています。ルートは後方$distanceです。';
+  }
+
+  @override
+  String ttsOffRouteAway(String distance) {
+    return 'ルートから外れています。ルートまで$distanceです。';
+  }
+
+  @override
+  String get ttsBackOnRoute => 'ルートに戻りました';
+
+  @override
+  String get ttsBackOnCourse => 'コースに戻りました';
+
+  @override
+  String get ttsRouteComplete => 'ルート完了';
+
+  @override
+  String ttsRouteLapComplete(int lap) {
+    return '$lap周目完了';
+  }
+
+  @override
+  String runNextTurnBack(String distance) {
+    return '復帰まで$distance';
+  }
+
+  @override
+  String runRouteToRoute(String distance) {
+    return 'ルートまで $distance';
+  }
+
+  @override
+  String runRouteThenRemaining(String distance) {
+    return 'その後 残り $distance';
+  }
+
+  @override
+  String runRouteRemainingApprox(String distance) {
+    return '残り 約$distance';
+  }
+
+  @override
+  String runRouteLapRemaining(int lap, String distance) {
+    return '$lap周目、残り $distance';
+  }
+
+  @override
+  String runRouteLapRemainingApprox(int lap, String distance) {
+    return '$lap周目、残り 約$distance';
+  }
+
+  @override
+  String get runRouteOnHold => '保留中：GPSが弱い';
+
+  @override
+  String get runResumedRouteLost =>
+      'ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。';
 }

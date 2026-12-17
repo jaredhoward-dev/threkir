@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"path/filepath"
 	"testing"
 )
 
@@ -31,12 +33,38 @@ func segmentMatchJob(payload string) *Job {
 	return &Job{ID: 41, Kind: "segment_match", Payload: json.RawMessage(payload), Attempts: 1}
 }
 
+// segmentMatchPayloads reads the shapes this worker and the Edge Function's
+// parsePayload must agree on (segment-match/lib.test.ts replays the same file).
+func segmentMatchPayloads(t *testing.T) (accept, refuse []string) {
+	t.Helper()
+	raw, err := os.ReadFile(filepath.Join("..", "..", "..", "fixtures", "segment_match_payloads.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var fx struct {
+		Accept []struct {
+			Payload json.RawMessage `json:"payload"`
+		} `json:"accept"`
+		Refuse []json.RawMessage `json:"refuse"`
+	}
+	if err := json.Unmarshal(raw, &fx); err != nil {
+		t.Fatal(err)
+	}
+	for _, a := range fx.Accept {
+		accept = append(accept, string(a.Payload))
+	}
+	for _, r := range fx.Refuse {
+		refuse = append(refuse, string(r))
+	}
+	if len(accept) < 7 || len(refuse) < 10 {
+		t.Fatalf("fixture holds %d accepted and %d refused payloads", len(accept), len(refuse))
+	}
+	return accept, refuse
+}
+
 func TestSegmentMatchHandsThePayloadToTheFunction(t *testing.T) {
-	for _, payload := range []string{
-		`{"run_id":"5b000000-0000-4000-8000-000000000001"}`,
-		`{"segment_id":"5a5a0000-0000-4000-8000-0000000000d1"}`,
-		`{"segment_id":"5a5a0000-0000-4000-8000-0000000000d1","after_run_id":"5b000000-0000-4000-8000-000000000001"}`,
-	} {
+	accept, _ := segmentMatchPayloads(t)
+	for _, payload := range accept {
 		b := &fakeBackend{segmentMatch: &fakeSegmentMatch{}}
 		w := newTestWorker(b, nil)
 		w.handle(context.Background(), segmentMatchJob(payload))
@@ -50,15 +78,8 @@ func TestSegmentMatchHandsThePayloadToTheFunction(t *testing.T) {
 }
 
 func TestSegmentMatchRefusesAMalformedPayloadWithoutCalling(t *testing.T) {
-	for _, payload := range []string{
-		`{}`,
-		`[]`,
-		`{"run_id":"nope"}`,
-		`{"run_id":"5B000000-0000-4000-8000-000000000001"}`,
-		`{"run_id":"5b000000-0000-4000-8000-000000000001","segment_id":"5a5a0000-0000-4000-8000-0000000000d1"}`,
-		`{"run_id":"5b000000-0000-4000-8000-000000000001","after_run_id":"5b000000-0000-4000-8000-000000000002"}`,
-		`{"segment_id":"5a5a0000-0000-4000-8000-0000000000d1","after_run_id":7}`,
-	} {
+	_, refuse := segmentMatchPayloads(t)
+	for _, payload := range refuse {
 		b := &fakeBackend{segmentMatch: &fakeSegmentMatch{}}
 		w := newTestWorker(b, nil)
 		w.handle(context.Background(), segmentMatchJob(payload))
@@ -67,6 +88,12 @@ func TestSegmentMatchRefusesAMalformedPayloadWithoutCalling(t *testing.T) {
 		}
 		if len(b.finished) != 1 || b.finished[0].Status != "failed" {
 			t.Fatalf("payload %s: want finish_job(failed), got %+v", payload, b.finished)
+		}
+		// finish_job queues a job refused in these words again, for a worker
+		// that predates the coverage shapes; this one's refusal is final.
+		err := validateSegmentMatchPayload(json.RawMessage(payload))
+		if err == nil || err.Error() == "bad payload: need exactly one of run_id or segment_id" {
+			t.Fatalf("payload %s: refusal %v", payload, err)
 		}
 	}
 }

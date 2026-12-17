@@ -97,6 +97,11 @@ object RecordingRepository {
         /// route was passed to `ACTION_START`. Null when no route is
         /// loaded for this run.
         val offRouteDistanceM: Double? = null,
+        /// The service's [OffRouteLatch], read from the route model: off
+        /// past 40 m once the route is joined, back within 20 m. What the run
+        /// screen and the always-on display show, so both agree with the buzz.
+        val offRoute: Boolean = false,
+        /// Null until the route is joined, zero once it is complete.
         val routeRemainingM: Double? = null,
         /// The full route polyline parsed from the start-action intent.
         /// Set once on `startRecording`, cleared on stop. Drives the
@@ -104,6 +109,9 @@ object RecordingRepository {
         /// the off-route / remaining math doesn't depend on what's
         /// stored here (the service holds its own copy).
         val routeWaypoints: List<RouteMath.LatLng> = emptyList(),
+        /// The saved route this run follows, which the finished run is linked
+        /// to (`runs.route_id`). Null on a free run and on a park course.
+        val routeId: String? = null,
         /// Cumulative step count since this run started. Null when the
         /// device has no pedometer (or before the first sensor sample).
         /// Writes to `metadata.steps` on save when non-null.

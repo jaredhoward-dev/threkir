@@ -5,6 +5,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import 'package:test/test.dart';
 
@@ -45,6 +46,13 @@ import 'package:test/test.dart';
 ///     fixture asserts the round-trip stays false (the seed user has no
 ///     privacy zones, so the `live_run_pings_drop_in_zone` BEFORE-INSERT
 ///     trigger passes every ping through unchanged).
+///
+///   * the followed route reaches the spectator: the stub opened by a link
+///     shared before Start is moved to the true start and its route by
+///     `updateLiveBroadcastStart`, and `public_runs` hands the `route_id` back
+///     only for a public route. A stub following a private route, and one
+///     naming a route the server does not hold, both land and read back with
+///     no `route_id`.
 ///
 /// **Skipped unless `SUPABASE_TEST_URL` is set** (same gate as the run +
 /// route round-trips). Run locally with:
@@ -113,9 +121,46 @@ void main() {
               .padLeft(12, '0')
               .substring(0, 12);
 
+      String sibling(String prefix) => '$prefix${id.substring(8)}';
+      final publicRouteId = sibling('0badb001');
+      final privateRouteId = sibling('0badb002');
+      final privateRouteRunId = sibling('0badb003');
+      final deadRouteRunId = sibling('0badb004');
+      Route course(String routeId, {required bool isPublic}) => Route(
+            id: routeId,
+            name: 'Cross-client live course',
+            waypoints: const [
+              Waypoint(lat: 47.37, lng: 8.54),
+              Waypoint(lat: 47.39, lng: 8.56),
+            ],
+            distanceMetres: 2700,
+            isPublic: isPublic,
+          );
+      await api.saveRoute(course(publicRouteId, isPublic: true));
+      await api.saveRoute(course(privateRouteId, isPublic: false));
+
+      // The stub as a link shared before Start leaves it: the moment of the
+      // tap, and no route yet. Start then moves both.
+      final sharedAt = DateTime.utc(2026, 6, 20, 14, 21, 3);
       final startedAt = DateTime.utc(2026, 6, 20, 14, 30, 15);
 
-      await api.beginLiveBroadcast(runId: id, startedAt: startedAt);
+      await api.beginLiveBroadcast(runId: id, startedAt: sharedAt);
+      await api.updateLiveBroadcastStart(
+        runId: id,
+        startedAt: startedAt,
+        routeId: publicRouteId,
+      );
+      await api.beginLiveBroadcast(
+        runId: privateRouteRunId,
+        startedAt: startedAt,
+        routeId: privateRouteId,
+      );
+      // A route the server has never held (deleted since, or never synced).
+      await api.beginLiveBroadcast(
+        runId: deadRouteRunId,
+        startedAt: startedAt,
+        routeId: sibling('0badb005'),
+      );
 
       // Three pings outside any privacy zone (the seed user has none), in
       // emission order. The web catch-up query orders by `at asc`, so the
@@ -162,6 +207,11 @@ void main() {
       // expected values — written once here, never duplicated in Node.
       final fixture = {
         'run_id': id,
+        // The route a spectator is handed: the followed route when it is
+        // public, and nothing for a private route or one the server lacks.
+        'route_id': publicRouteId,
+        'private_route_run_id': privateRouteRunId,
+        'dead_route_run_id': deadRouteRunId,
         'started_at_iso': startedAt.toUtc().toIso8601String(),
         'distance_m': 0.0,
         'ping_count': 3,

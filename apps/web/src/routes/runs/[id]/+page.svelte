@@ -77,7 +77,7 @@
 		saveRunAsRoute,
 		fetchWorkout,
 		fetchRunMatchedTrack,
-		fetchRoutesIntersectingTrack,
+		fetchRoutesTheRunFits,
 		linkRunToRoute,
 		enqueueRunRematch,
 		requestDistanceRecompute,
@@ -90,7 +90,7 @@
 		fetchParkCourseAttempts,
 		fetchRunParkCoursesScored,
 		type RunMatchInfo,
-		type RouteMatchCandidate,
+		type RouteLinkOption,
 	} from '#lib/core/data.ts';
 	import AudienceDialog from '#lib/components/AudienceDialog.svelte';
 	import { audienceOf, type AudienceColumns } from '#lib/social/run_visibility.ts';
@@ -169,7 +169,7 @@
 	import { activityTypeIcon, activityUsesSpeed } from '#lib/runs/activity_type.ts';
 	import { activityTypeLabel } from '#lib/runs/activity_type.svelte.ts';
 	import { buildRunShareCanonical } from '#lib/share/share_meta.ts';
-	import type { ActivityType, Run } from '#lib/types.ts';
+	import type { ActivityType, Run, TrackPoint } from '#lib/types.ts';
 
 	let { data: pageData } = $props();
 
@@ -345,7 +345,8 @@
 	/// candidate (lowest combined start+end offset + plausible
 	/// length match); if no candidate clears the bar this stays
 	/// null and no UI renders.
-	let suggestedRoute = $state<RouteMatchCandidate | null>(null);
+	let suggestedRoute = $state<RouteLinkOption | null>(null);
+	let routeChoices = $state<RouteLinkOption[]>([]);
 	/// Reported by RunRaceResult: the linked listing, null when the run has
 	/// none or the listing is not publicly readable (so no race page exists).
 	let publicRaceListingId = $state<string | null>(null);
@@ -479,38 +480,26 @@
 		}
 	});
 
-	/// Decide whether any of the spatial candidates is a close-enough
-	/// match to surface as a one-click suggestion. Two thresholds:
-	/// combined endpoint offset under 2× the RPC tolerance (so start
-	/// + end are both close to the route's start + end) AND distance
-	/// within 20% of the track length (otherwise we're a sub-section
-	/// or a superset, not the same route). Conservative on purpose
-	/// — false positives would teach the runner to ignore the prompt.
-	async function suggestRoute(
-		track: { lat: number; lng: number }[],
-		runDistanceM: number,
-	) {
+	/// The saved routes this unlinked run fits, by the route coverage measure
+	/// (decisions § 3011). One is offered as a one-tap link; with two or more
+	/// the runner is asked which, and nothing is filed under the first.
+	async function suggestRoute(track: TrackPoint[], runDistanceM: number) {
 		try {
-			const candidates = await fetchRoutesIntersectingTrack(track, 100, 5);
-			if (candidates.length === 0) return;
-			const best = candidates[0];
-			const lengthRatio =
-				Math.abs(best.distanceM - runDistanceM) / Math.max(runDistanceM, 1);
-			if (best.startOffsetM + best.endOffsetM < 200 && lengthRatio < 0.2) {
-				suggestedRoute = best;
-			}
+			const fits = await fetchRoutesTheRunFits(track, runDistanceM);
+			if (fits.length === 1) suggestedRoute = fits[0];
+			else if (fits.length > 1) routeChoices = fits;
 		} catch (e) {
 			console.warn('suggestRoute failed', e);
 		}
 	}
 
-	async function acceptSuggestedRoute() {
-		const candidate = suggestedRoute;
-		if (!run || !candidate) return;
+	async function linkRoute(candidate: RouteLinkOption) {
+		if (!run) return;
 		try {
 			await linkRunToRoute(run.id, candidate.id);
 			run = { ...run, route_id: candidate.id };
 			suggestedRoute = null;
+			routeChoices = [];
 			showToast(m('runDetail.linkedToRoute', { name: candidate.name }), 'success');
 		} catch (e) {
 			console.error(e);
@@ -2504,7 +2493,27 @@
 				</div>
 				<div class="route-suggest-actions">
 					<button class="btn-sm btn-outline-sm" onclick={() => (suggestedRoute = null)}>{m('runDetail.dismiss')}</button>
-					<button class="btn-sm btn-primary-sm" onclick={acceptSuggestedRoute}>{m('runDetail.link')}</button>
+					<button class="btn-sm btn-primary-sm" onclick={() => suggestedRoute && linkRoute(suggestedRoute)}>{m('runDetail.link')}</button>
+				</div>
+			</div>
+		{:else if routeChoices.length > 1 && !run.route_id}
+			<div class="route-suggest-banner route-choice" data-testid="run-route-choice">
+				<span class="material-symbols">link</span>
+				<div class="route-suggest-body">
+					<div class="route-suggest-text"><strong>{m('runDetail.whichRouteTitle')}</strong></div>
+					<div class="route-suggest-sub">{m('runDetail.whichRouteSub')}</div>
+					<div class="route-choice-list">
+						{#each routeChoices as choice (choice.id)}
+							<button
+								class="btn-sm btn-outline-sm"
+								data-testid="run-route-choice-option"
+								onclick={() => linkRoute(choice)}
+							>{choice.name} · {formatDistance(choice.distanceM)}</button>
+						{/each}
+					</div>
+				</div>
+				<div class="route-suggest-actions">
+					<button class="btn-sm btn-outline-sm" onclick={() => (routeChoices = [])}>{m('runDetail.dismiss')}</button>
 				</div>
 			</div>
 		{/if}
@@ -2731,12 +2740,7 @@
 		     stays gated on route_id. -->
 		<section class="section">
 			<h2>{m('runDetail.segments')}</h2>
-			<RunSegmentEfforts
-				runId={run.id}
-				runOwnerId={run.user_id}
-				routeId={run.route_id}
-				track={trackLine(run.track ?? [])}
-			/>
+			<RunSegmentEfforts runId={run.id} routeId={run.route_id} />
 		</section>
 		{#if run.route_id}
 			<section class="section">
@@ -2747,6 +2751,7 @@
 					distanceM={run.distance_m}
 					durationS={run.duration_s}
 					activityType={run.activity_type}
+					track={run.track ?? []}
 				/>
 				{#if auth.user?.id === run.user_id}
 					<button
@@ -3673,6 +3678,12 @@
 		color: var(--color-primary);
 	}
 	.route-suggest-body { flex: 1; }
+	.route-choice-list {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 0.5rem;
+		margin-top: 0.5rem;
+	}
 	.route-suggest-text { font-size: 0.9rem; }
 	.route-suggest-sub {
 		font-size: 0.8rem;

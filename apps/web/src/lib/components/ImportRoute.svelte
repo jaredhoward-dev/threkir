@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { parseRouteFile, type ImportedRoute } from '#lib/integrations/import.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
-	import { saveRoute } from '#lib/core/data.ts';
+	import { addRouteMarkers, saveRoute } from '#lib/core/data.ts';
+	import { kindSpec } from '#lib/routes/route_markers.ts';
 	import { formatDistance } from '#lib/core/mock-data.ts';
 	import { goto } from '$app/navigation';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -27,6 +28,11 @@
 	let parsed = $state<ImportedRoute[]>([]);
 	let names = $state<string[]>([]);
 	let selected = $state<boolean[]>([]);
+	// The file's <wpt> points, read as course markers; on unless unticked.
+	let withMarkers = $state(true);
+	const markerCount = $derived(
+		parsed.reduce((n, r, i) => n + (selected[i] ? r.markers.length : 0), 0),
+	);
 
 	function handleDragOver(e: DragEvent) {
 		e.preventDefault();
@@ -59,6 +65,7 @@
 			parsed = routes;
 			names = routes.map((r) => r.name);
 			selected = routes.map(() => true);
+			withMarkers = true;
 		} catch (err) {
 			error = errorCopy(err, m, 'importRoute.failedToParse', 'importRoute.failedToParse');
 		} finally {
@@ -80,6 +87,7 @@
 				return;
 			}
 			const savedIds: string[] = [];
+			let markersLost = false;
 			for (const item of toSave) {
 				const saved = await saveRoute({
 					name: item.name,
@@ -90,7 +98,25 @@
 					is_public: false,
 				});
 				savedIds.push(saved.id);
+				if (withMarkers && item.route.markers.length > 0) {
+					// The route is already saved, so a marker that cannot be is said,
+					// never made to look like the import failed.
+					try {
+						await addRouteMarkers(
+							saved.id,
+							item.route.markers.map((mk) => ({
+								...mk,
+								label:
+									mk.label || m(kindSpec(mk.kind).labelKey as 'routeMarker.kind.aid_station'),
+							})),
+						);
+					} catch (e) {
+						console.error('imported course markers not saved', e);
+						markersLost = true;
+					}
+				}
 			}
+			if (markersLost) showToast(m('importRoute.markersNotSaved'), 'error');
 			// Single import → jump to the new route; multi-import → hand
 			// control back to the parent so it can refetch + close the
 			// modal. `goto('/routes')` is a no-op when the modal is
@@ -120,6 +146,15 @@
 <Modal open={true} title={m('importRoute.title')} {onclose}>
 	{@render importBody()}
 </Modal>
+
+{#snippet markersChoice()}
+	{#if markerCount > 0}
+		<label class="markers-choice">
+			<input type="checkbox" bind:checked={withMarkers} data-testid="import-markers" />
+			{m('importRoute.includeMarkers', { n: markerCount })}
+		</label>
+	{/if}
+{/snippet}
 
 {#snippet importBody()}
 		{#if error}
@@ -182,6 +217,7 @@
 					</div>
 				</div>
 
+				{@render markersChoice()}
 				<div class="actions">
 					<button class="btn btn-ghost" onclick={reset}>{m('importRoute.chooseDifferentFile')}</button>
 					<button class="btn btn-primary" onclick={handleSave} disabled={saving}>
@@ -224,6 +260,7 @@
 						</li>
 					{/each}
 				</ul>
+				{@render markersChoice()}
 				<div class="actions">
 					<button class="btn btn-ghost" onclick={reset}>{m('importRoute.chooseDifferentFile')}</button>
 					<button class="btn btn-primary" onclick={handleSave} disabled={saving}>
@@ -307,6 +344,17 @@
 		display: flex;
 		flex-direction: column;
 		gap: var(--space-lg);
+	}
+
+	.markers-choice {
+		display: flex;
+		align-items: center;
+		gap: var(--space-sm);
+		font-size: 0.9rem;
+	}
+
+	.markers-choice input {
+		width: auto;
 	}
 
 	.label-text {

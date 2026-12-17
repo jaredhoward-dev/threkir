@@ -101,6 +101,21 @@ values
   ('88888888-8888-8888-8888-8888888bb02f', '00000000-0000-0000-0000-00000000bb02', '66666666-6666-6666-6666-6666666bb002',
    now() - interval '2 days', 5000, 1950, 'app', 'run', '{"activity_type":"run"}', true, false, false);
 
+-- Every run above covered its route; the friend's fastest public one, added
+-- here, stopped a quarter of the way round: linked, and no attempt
+-- (decisions § 3011).
+insert into runs (id, user_id, route_id, started_at, distance_m, duration_s, source,
+                  activity_type, metadata, is_public, followers_only, is_dnf)
+values
+  ('88888888-8888-8888-8888-8888888bb029', '00000000-0000-0000-0000-00000000bb02', '66666666-6666-6666-6666-6666666bb001',
+   now() - interval '1 day', 1250, 1200, 'app', 'run', '{"activity_type":"run"}', true, false, false);
+insert into run_route_coverage (run_id, route_id, track_version, measure_version, route_m, covered_m, reversed, is_attempt)
+select r.id, r.route_id, 'v1', 1, 5000,
+       case when r.id = '88888888-8888-8888-8888-8888888bb029' then 1250 else 5000 end, false,
+       r.id <> '88888888-8888-8888-8888-8888888bb029'
+  from runs r
+ where r.route_id in ('66666666-6666-6666-6666-6666666bb001', '66666666-6666-6666-6666-6666666bb002');
+
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('77777777-7777-7777-7777-7777777bb001', '88888888-8888-8888-8888-8888888bb01a', '00000000-0000-0000-0000-00000000bb01', 100, now() - interval '9 days'),
@@ -170,7 +185,7 @@ select is(
 select is(
   (select row(friend_seconds, friend_run_id)::text from head_to_head('route', '66666666-6666-6666-6666-6666666bb001')),
   row(1950, '88888888-8888-8888-8888-8888888bb02b'::uuid)::text,
-  'the friend''s side skips the DNF, the cycle and the private run');
+  'the friend''s side skips the DNF, the cycle, the private run and the run that did not cover the route');
 select is(
   (select row(friend_handle, friend_display_name, target_name)::text
      from head_to_head('route', '66666666-6666-6666-6666-6666666bb001')),

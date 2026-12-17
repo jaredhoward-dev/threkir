@@ -1,7 +1,7 @@
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
-import { insertRoute, insertRun, deleteRoute, deleteRun } from '../fixtures/simulate';
+import { insertRoute, insertRun, deleteRoute, deleteRun, scoreRunOnServer } from '../fixtures/simulate';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readRows } from '../fixtures/db-read';
 import { acceptCookieConsent } from '../fixtures/helpers';
@@ -11,32 +11,28 @@ import { acceptCookieConsent } from '../fixtures/helpers';
  * through the two seams that turn a raw GPS track into a ranked
  * leaderboard. Heavier than routes/segments.spec.ts (which seeds the
  * segment_efforts rows directly and asserts one surface) because it
- * exercises the *auto-effort generation* pipeline end-to-end: a run's
- * track is walked client-side on the owner's run-detail page, an effort
- * is INSERTed, the per-run chip renders it, and the route's
- * SegmentsPanel ranks it against a second user's faster effort.
+ * exercises the *effort generation* pipeline end-to-end: the server reads
+ * where a run's track sits on its linked route and times the segment by
+ * that position (`segment-match`, decisions § 3011), the per-run chip
+ * renders the effort, and the route's SegmentsPanel ranks it against a
+ * second user's faster effort.
  *
  *   1. USER_A creates a PUBLIC route + a segment on it (service-role
  *      setup — neither is the test subject). The segment spans
  *      distance-along-route 200 m → 1000 m.
  *   2. USER_A seeds a run linked to that route whose gzipped track (with
- *      per-point timestamps) covers the segment window, traversing the
+ *      per-point timestamps) follows the route's line, traversing the
  *      800 m at a constant ~2.0 m/s so the interpolated effort time is a
- *      deterministic 400 s. No effort exists yet — the track is the only
- *      input.
- *   3. USER_A opens /runs/[id]. RunSegmentEfforts mounts, walks the
- *      track via computeSegmentEffortsForRun (auth.user must equal the
- *      run owner — it does), INSERTs USER_A's effort, then renders the
- *      effort chip: segment name + #1 .gold rank pill + 6:40 time. This
- *      is the auto-generation seam — the effort is born here, not seeded.
+ *      deterministic 400 s. The server scores it, as the job worker does
+ *      for every uploaded track; the track is the only input.
+ *   3. USER_A opens /runs/[id]. RunSegmentEfforts reads the effort and
+ *      renders the chip: segment name + #1 .gold rank pill + 6:40 time.
  *   4. /routes/[id] SegmentsPanel: open the segment → USER_A sits alone
  *      on the leaderboard as the crown holder (.crown-banner + the rank-1
  *      crown glyph + the .viewer highlight on USER_A's own row).
  *   5. USER_C_PRO (second browser context) seeds a FASTER run over the
- *      same route+segment (800 m at ~2.5 m/s → 320 s) and opens THEIR own
- *      /runs/[id]. Their RunSegmentEfforts generates USER_C's effort the
- *      same way (the owner-match guard means each user generates only
- *      their own effort, on their own detail page).
+ *      same route+segment (800 m at ~2.5 m/s → 320 s), scored the same
+ *      way, and opens THEIR own /runs/[id] to see its chip.
  *   6. Back as USER_A, /routes/[id] re-ranks: USER_C is now rank 1 (crown
  *      + 5:20) and USER_A drops to rank 2 (6:40). USER_A no longer holds
  *      the crown — the .crown-banner is gone, and the .viewer row is the
@@ -58,13 +54,11 @@ const M_PER_DEG_LAT = 111_320;
  * sampled every `stepM` metres, starting at `startedAtMs` and advancing
  * the per-point timestamp so the runner holds a constant `speedMps`.
  *
- * The auto-effort compute (segments.ts#computeEffortFromTrack) walks the
- * track's OWN cumulative haversine distance against the segment's
- * (start_distance_m, end_distance_m) — it does not require the track to
- * geometrically trace the saved route — so a clean straight line whose
- * length comfortably exceeds end_distance_m yields a deterministic
- * effort time of (end - start) / speed. stepM is kept far below
- * segLen / 5 so the sparsity guard passes.
+ * The track runs along the route's own line, which is what the server
+ * times against (routes/route_slice_efforts.ts): a segment's time is the
+ * time between the run passing its start and its end ON the route, so the
+ * effort is (end - start) / speed. stepM is kept far below segLen / 5 so
+ * the sparsity guard passes.
  */
 function buildTrack(opts: {
 	baseLat: number;
@@ -87,7 +81,7 @@ function buildTrack(opts: {
 test.describe('segment leaderboard journey', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('segment + auto-generated efforts → per-run chip → ranked leaderboard re-orders on a faster effort', async ({
+	test('segment + server-timed efforts → per-run chip → ranked leaderboard re-orders on a faster effort', async ({
 		page,
 		browser
 	}) => {
@@ -127,8 +121,8 @@ test.describe('segment leaderboard journey', () => {
 				routeId = await insertRoute({
 					user_id: USER_A.id,
 					name: routeName,
-					// Two waypoints are enough for the route row; the segment's
-					// effort window is resolved off the run track, not these.
+					// The line both runs follow: the segment's window is read at
+					// each run's position along it.
 					waypoints: [
 						{ lat: BASE_LAT, lng: LNG },
 						{ lat: BASE_LAT + TRACK_LEN_M / M_PER_DEG_LAT, lng: LNG }
@@ -171,7 +165,7 @@ test.describe('segment leaderboard journey', () => {
 					})
 				});
 
-				// No effort exists yet — the track is the only input.
+				// No effort exists until the server scores the run.
 				const pre = await readRows(
 					'segment_efforts by segment_id',
 					admin
@@ -180,15 +174,15 @@ test.describe('segment leaderboard journey', () => {
 						.eq('segment_id', segmentId)
 				);
 				expect(pre.length).toBe(0);
+				await scoreRunOnServer(runAId);
 			});
 
-			// ── 3. /runs/[id] auto-generates USER_A's effort + chip ─────
-			await test.step('opening /runs/[id] auto-generates the effort and renders the chip', async () => {
+			// ── 3. /runs/[id] renders USER_A's server-timed effort ──────
+			await test.step('opening /runs/[id] renders the effort the server timed', async () => {
 				await page.goto(`/runs/${runAId}`);
 
-				// RunSegmentEfforts mounts inside the Segments section (gated
-				// on run.route_id) and walks the track on mount. The first
-				// pass INSERTs the effort, then re-fetches and renders it.
+				// RunSegmentEfforts mounts inside the Segments section and
+				// reads the effort the server wrote.
 				await expect(
 					page.locator('section h2', { hasText: /^Segments$/ })
 				).toBeVisible({ timeout: 10_000 });
@@ -243,7 +237,7 @@ test.describe('segment leaderboard journey', () => {
 			});
 
 			// ── 5. USER_C_PRO records a FASTER run + generates its effort ─
-			await test.step('USER_C_PRO seeds a faster run and generates their own effort', async () => {
+			await test.step('USER_C_PRO seeds a faster run and sees their own effort', async () => {
 				runCId = await insertRun({
 					user_id: USER_C_PRO.id,
 					started_at: '2026-04-21T08:00:00Z',
@@ -261,6 +255,8 @@ test.describe('segment leaderboard journey', () => {
 					})
 				});
 
+				await scoreRunOnServer(runCId);
+
 				const ctx = await browser.newContext({
 					storageState: USER_C_PRO.storageStatePath
 				});
@@ -269,9 +265,8 @@ test.describe('segment leaderboard journey', () => {
 					await acceptCookieConsent(guestPage);
 					await guestPage.goto(`/runs/${runCId}`);
 
-					// USER_C's RunSegmentEfforts generates USER_C's effort
-					// (the owner-match guard means C can only write C's effort,
-					// on C's own detail page). Wait for the chip → 5:20.
+					// USER_C's run detail shows the effort the server timed.
+					// Wait for the chip → 5:20.
 					const cRow = guestPage.locator('.efforts li .effort-row').first();
 					await expect(cRow).toBeVisible({ timeout: 15_000 });
 					await expect(cRow.locator('.time')).toHaveText('5:20');

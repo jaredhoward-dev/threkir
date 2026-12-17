@@ -3,6 +3,7 @@ import 'dart:io' show Platform;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
+import 'lock_screen_route.dart';
 import 'lock_screen_step.dart';
 
 /// One frame of what the iOS Live Activity shows.
@@ -24,6 +25,7 @@ class LiveActivityFrame {
     required this.paceLabel,
     required this.paceText,
     this.step,
+    this.route,
   });
 
   /// Lock-screen header. Carries the paused state in words, exactly as the
@@ -50,6 +52,10 @@ class LiveActivityFrame {
   /// The structured-workout step, or null on a free run.
   final LockScreenStep? step;
 
+  /// What is left of the followed route and its next turn, or null when none
+  /// is followed.
+  final LockScreenRoute? route;
+
   /// [elapsed] and [elapsedText] are deliberately absent: the widget renders
   /// the running clock itself, so a tick is not a reason to spend an update,
   /// and a paused clock does not advance. Comparing them would push once a
@@ -64,7 +70,8 @@ class LiveActivityFrame {
       other.distanceText == distanceText &&
       other.paceLabel == paceLabel &&
       other.paceText == paceText &&
-      other.step == step;
+      other.step == step &&
+      other.route == route;
 
   @override
   int get hashCode => Object.hash(
@@ -76,6 +83,7 @@ class LiveActivityFrame {
         paceLabel,
         paceText,
         step,
+        route,
       );
 }
 
@@ -92,7 +100,8 @@ class LiveActivityFrame {
 /// with the button the runner just pressed is the one failure they will
 /// notice. A workout step change goes out immediately too: "Rep 4 of 6" is
 /// the instruction the runner is acting on now, and ten seconds of the
-/// previous rep's target is ten seconds of running to the wrong one.
+/// previous rep's target is ten seconds of running to the wrong one. The same
+/// goes for another turn ahead and for leaving the route.
 class LiveActivityCadence {
   LiveActivityCadence({this.minInterval = const Duration(seconds: 10)});
 
@@ -110,6 +119,7 @@ class LiveActivityCadence {
     if (last == null || lastAt == null) return true;
     if (next.paused != last.paused) return true;
     if (next.step?.index != last.step?.index) return true;
+    if (next.route?.stage != last.route?.stage) return true;
     final since = now.difference(lastAt);
     // A negative interval means the wall clock stepped backwards (NTP, a
     // timezone change). Treating that as "not yet" would wedge the activity
@@ -295,6 +305,7 @@ class LiveActivityBridge {
       'pace_text': frame.paceText,
       // Absent, not null, on a free run: the extension decodes each as
       // optional, and an older extension ignores keys it does not know.
+      if (frame.route case final route?) 'route_text': route.text,
       if (step != null) 'step_title': step.name,
       if (step?.remainingText != null)
         'step_remaining_text': step!.remainingText,

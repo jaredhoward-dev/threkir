@@ -24,6 +24,12 @@ data class SavedRoute(
     /// Null for a saved route.
     val courseId: String? = null,
 ) {
+    /// The `runs.route_id` a run following this row is saved with: the id of
+    /// a saved route, and nothing for a park course row (its id is not a
+    /// `routes` row) or an id that is not a uuid, which the column refuses.
+    val runRouteId: String?
+        get() = id.takeIf { courseId == null && UUID_SHAPE.matches(it) }
+
     /// Lightweight conversion to the `RouteMath` input type. Avoids
     /// leaking the `SavedRoute` shape into pure-math territory — the
     /// helpers only need lat/lng.
@@ -46,3 +52,5 @@ data class SavedRoute(
     @Serializable
     data class Waypoint(val lat: Double, val lng: Double)
 }
+
+private val UUID_SHAPE = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")

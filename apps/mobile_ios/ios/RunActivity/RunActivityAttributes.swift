@@ -52,6 +52,9 @@ struct RunActivityAttributes: ActivityAttributes {
         /// the way it counts the run clock up. Nil on a distance step and
         /// while paused.
         var stepEnd: Date? = nil
+        /// What is left of the followed route and its next turn, or how far
+        /// off it the runner is. Nil with no route.
+        var routeText: String? = nil
     }
 }
 
@@ -90,7 +93,8 @@ extension RunActivityAttributes.ContentState {
             stepTarget: arguments["step_target"] as? String,
             stepEnd: (arguments["step_end_epoch_ms"] as? NSNumber).map {
                 Date(timeIntervalSince1970: $0.doubleValue / 1000)
-            }
+            },
+            routeText: arguments["route_text"] as? String
         )
     }
 }

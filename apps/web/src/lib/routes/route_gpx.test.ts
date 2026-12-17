@@ -68,6 +68,15 @@ test('toRouteGpxWithMarkers — no desc when no cutoff and no services', () => {
 	assert.ok(!xml.includes('<desc>'), 'no <desc> for an empty meta bag');
 });
 
+test('toRouteGpxWithMarkers — a note is the last part of the desc', () => {
+	const xml = toRouteGpxWithMarkers('Loop', COORDS_3, ELEVS_3, [
+		marker({ kind: 'hazard', meta: { cutoff_clock: '14:30', note: ' Loose rock ' } }),
+		marker({ kind: 'note', meta: { note: '  ' } })
+	]);
+	assert.match(xml, /<desc>Cutoff 14:30 \| Loose rock<\/desc>/);
+	assert.equal((xml.match(/<desc>/g) ?? []).length, 1);
+});
+
 test('toRouteGpxWithMarkers — maps kind to a Garmin sym, omits for custom/unknown', () => {
 	const cases: Array<[string, string | null]> = [
 		['aid_station', 'Water Source'],

@@ -31,6 +31,15 @@ const _gpx = '''<?xml version="1.0"?>
   </trkseg></trk>
 </gpx>''';
 
+const _twoTracks = '''<gpx>
+  <trk><name>One</name><trkseg>
+    <trkpt lat="10.0" lon="20.0"/><trkpt lat="10.0" lon="20.001"/>
+  </trkseg></trk>
+  <trk><name>Two</name><trkseg>
+    <trkpt lat="11.0" lon="21.0"/><trkpt lat="11.0" lon="21.001"/>
+  </trkseg></trk>
+</gpx>''';
+
 const _kml = '''<?xml version="1.0"?>
 <kml xmlns="http://www.opengis.net/kml/2.2">
   <Document><name>Shared KML</name>
@@ -101,7 +110,7 @@ void main() {
     test('a .geojson extension resolves and parses', () {
       expect(detectRouteFormat(extension: 'geojson', content: _geojson),
           'geojson');
-      final r = routeFromImportedFile(format: 'geojson', content: _geojson);
+      final r = routesFromImportedFile(format: 'geojson', content: _geojson).single;
       expect(r.name, 'Shared GeoJSON');
       expect(r.waypoints, hasLength(3));
     });
@@ -113,7 +122,7 @@ void main() {
 
     test('a .tcx extension resolves and parses', () {
       expect(detectRouteFormat(extension: 'tcx', content: _tcx), 'tcx');
-      final r = routeFromImportedFile(format: 'tcx', content: _tcx);
+      final r = routesFromImportedFile(format: 'tcx', content: _tcx).single;
       expect(r.name, 'Shared TCX');
       expect(r.waypoints, hasLength(3));
     });
@@ -161,8 +170,8 @@ void main() {
           extension: 'kmz', bytes: _kmz({'doc.kml': _kml}));
       expect(decoded, isNotNull);
       expect(decoded!.format, 'kml');
-      final r = routeFromImportedFile(
-          format: decoded.format, content: decoded.content);
+      final r = routesFromImportedFile(
+          format: decoded.format, content: decoded.content).single;
       expect(r.name, 'Shared KML');
       expect(r.waypoints, hasLength(3));
     });
@@ -184,7 +193,7 @@ void main() {
         extension: 'kmz',
         bytes: _kmz({'route.kml': _kmlNamed('Wrong'), 'doc.kml': _kml}),
       );
-      expect(routeFromImportedFile(format: 'kml', content: both!.content).name,
+      expect(routesFromImportedFile(format: 'kml', content: both!.content).single.name,
           'Shared KML');
 
       final onlyOther = routeTextFromImportedBytes(
@@ -192,7 +201,7 @@ void main() {
         bytes: _kmz({'My Route.kml': _kmlNamed('Only One')}),
       );
       expect(
-          routeFromImportedFile(format: 'kml', content: onlyOther!.content).name,
+          routesFromImportedFile(format: 'kml', content: onlyOther!.content).single.name,
           'Only One');
     });
 
@@ -233,14 +242,14 @@ void main() {
     });
   });
 
-  group('routeFromImportedFile', () {
+  group('routesFromImportedFile', () {
     test('parses a GPX body', () {
-      final r = routeFromImportedFile(format: 'gpx', content: _gpx);
+      final r = routesFromImportedFile(format: 'gpx', content: _gpx).single;
       expect(r.name, 'Shared Route');
       expect(r.waypoints, hasLength(3));
     });
     test('parses a KML body', () {
-      final r = routeFromImportedFile(format: 'kml', content: _kml);
+      final r = routesFromImportedFile(format: 'kml', content: _kml).single;
       expect(r.name, 'Shared KML');
       expect(r.waypoints, hasLength(3));
     });
@@ -304,6 +313,56 @@ void main() {
         final outcome = await _service(store).importPath(f.path);
         expect(outcome.ok, isTrue);
         expect(outcome.route!.waypoints, hasLength(3));
+      });
+    });
+
+    testWidgets('imports every route in the file, each under its own id',
+        (tester) async {
+      await tester.runAsync(() async {
+        await store.init(overrideDirectory: tmp);
+        final f = File('${tmp.path}/two.gpx')..writeAsStringSync(_twoTracks);
+        final outcome = await _service(store).importPath(f.path);
+        expect(outcome.routes.map((r) => r.name), ['One', 'Two']);
+        expect(store.routes.map((r) => r.name).toSet(), {'One', 'Two'});
+        expect(store.unsyncedCount, 2);
+      });
+    });
+
+    testWidgets('a file whose only route is a single point imports nothing',
+        (tester) async {
+      await tester.runAsync(() async {
+        await store.init(overrideDirectory: tmp);
+        final f = File('${tmp.path}/dot.gpx')
+          ..writeAsStringSync('<gpx><trk><trkseg>'
+              '<trkpt lat="10.0" lon="20.0"/></trkseg></trk></gpx>');
+        final outcome = await _service(store).importPath(f.path);
+        expect(outcome.ok, isFalse);
+        expect(store.routes, isEmpty);
+      });
+    });
+
+    testWidgets('several shared files all land, past one that cannot be read',
+        (tester) async {
+      await tester.runAsync(() async {
+        await store.init(overrideDirectory: tmp);
+        incomingRouteImport.value = null;
+        final files = [
+          File('${tmp.path}/a.gpx')..writeAsStringSync(_gpx),
+          File('${tmp.path}/b.txt')..writeAsStringSync('not a route'),
+          File('${tmp.path}/c.gpx')..writeAsStringSync(_twoTracks),
+        ];
+        await SharedFileImportService(
+          routeStore: store,
+          mediaStream: const Stream.empty(),
+          initialMedia: () async => [
+            for (final f in files)
+              SharedMediaFile(path: f.path, type: SharedMediaType.file),
+          ],
+          reset: () {},
+        ).processInitial();
+        expect(incomingRouteImport.value!.routes, hasLength(3));
+        expect(store.routes, hasLength(3));
+        incomingRouteImport.value = null;
       });
     });
 

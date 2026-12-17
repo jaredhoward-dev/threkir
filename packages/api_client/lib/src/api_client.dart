@@ -187,6 +187,20 @@ class ApiClient {
     }
   }
 
+  /// Called when a run landed without its `route_id` because the server holds
+  /// no such route. The mobile sync listens, so a run that followed a route
+  /// still waiting to be pushed gets its link back once the route lands
+  /// (`RouteLinkKeeper` in `sync_service.dart`).
+  static void Function(String runId, String routeId)? onRunRouteLinkDropped;
+
+  static void _notifyRunRouteLinkDropped(String runId, String routeId) {
+    try {
+      onRunRouteLinkDropped?.call(runId, routeId);
+    } catch (e) {
+      debugPrint('ApiClient.onRunRouteLinkDropped listener failed: $e');
+    }
+  }
+
   /// Default constructor — uses the global `Supabase.instance.client`.
   /// Every production callsite uses this form.
   ///
@@ -1183,12 +1197,13 @@ class ApiClient {
       followersOnly: followersOnly,
     );
     final json = _runUpsertBody(row.toJson());
-    await _upsertRunRows(
-      [json],
-      onConflict: run.externalId != null && run.externalId!.isNotEmpty
+    await _upsertRunRow(
+      json,
+      run.externalId != null && run.externalId!.isNotEmpty
           ? '${RunRow.colUserId},${RunRow.colExternalId}'
           : null,
     );
+    _storedTracks.remove(_trackPath(userId, run.id));
     if (run.track.isNotEmpty) _notifyTracksSaved([run]);
   }
 
@@ -1258,6 +1273,12 @@ class ApiClient {
   /// background-sync / runs-screen "Sync all" / import screen) should
   /// mark only the runs NOT in this set as synced so the failed ones
   /// retry on the next cycle. Empty set on full success.
+  ///
+  /// A row the server refuses on its own (a check, a key, RLS) never holds
+  /// back the rows sent with it. It is reported as retryable, and by reason in
+  /// [RunPushOutcome.refused]. Finding the refused rows costs at most
+  /// [kMaxRefusalProbes] extra requests a call; rows not reached by then are
+  /// retryable too, and go up once the refused ones are held back.
   Future<RunPushOutcome> saveRunsBatch(
     List<Run> runs, {
     int uploadConcurrency = 8,
@@ -1350,6 +1371,7 @@ class ApiClient {
       ).toJson());
     }).toList();
 
+    final probe = _RefusalProbe();
     int saved = 0;
     for (var i = 0; i < rows.length; i += rowChunkSize) {
       final chunk = rows.skip(i).take(rowChunkSize).toList();
@@ -1373,70 +1395,105 @@ class ApiClient {
           })
           .toList();
       if (withExtId.isNotEmpty) {
-        await _upsertRunRows(withExtId,
+        await _upsertRunRows(withExtId, probe,
             onConflict: '${RunRow.colUserId},${RunRow.colExternalId}');
       }
       if (withoutExtId.isNotEmpty) {
-        await _upsertRunRows(withoutExtId);
+        await _upsertRunRows(withoutExtId, probe);
       }
       saved += chunk.length;
       onProgress?.call(saved);
     }
-    _notifyTracksSaved([
+    final landed = [
       for (final r in eligibleRuns)
+        if (!probe.refused.containsKey(r.id) && !probe.unsent.contains(r.id)) r,
+    ];
+    for (final r in landed) {
+      _storedTracks.remove(_trackPath(userId, r.id));
+    }
+    _notifyTracksSaved([
+      for (final r in landed)
         if (trackUrls.containsKey(r.id)) r,
     ]);
-    return _outcome(trackFailures, blocked);
+    return RunPushOutcome(
+      retryable: {
+        ...trackFailures.keys.where((id) => !blocked.containsKey(id)),
+        ...probe.refused.keys,
+        ...probe.unsent,
+      },
+      blocked: Map.unmodifiable(blocked),
+      refused: Map.unmodifiable(probe.refused),
+    );
   }
 
-  /// Upsert `runs` rows, landing a run without its `event_id` when that link
-  /// is the only thing Postgres refused.
-  ///
-  /// `event_id` is an L4 link on an L1 write: a watch stamps it at Arm, and an
-  /// event deleted before the run syncs makes `runs_event_id_fkey` refuse the
-  /// whole row with 23503 — which every caller retries forever, so the run
-  /// never lands. Only a violation of that one foreign key drops the stamp,
-  /// and only from rows that carry one; any other failure propagates
-  /// unchanged. A multi-row statement is atomic and its error does not say
-  /// which row's event is gone, so the unstamped rows are sent together and
-  /// each stamped row is tried on its own before its stamp is given up.
+  /// Upsert `runs` rows, so that one the server refuses never holds back the
+  /// rest. A multi-row statement is atomic and its error does not say which
+  /// row it refused, so a refused statement is halved until each refusal is
+  /// down to its own row ([_upsertRunRow]), which is recorded in [probe] by
+  /// run id. Anything that is not about a row (a lost connection, an expired
+  /// token, a missing column) propagates unchanged.
   Future<void> _upsertRunRows(
-    List<Map<String, dynamic>> rows, {
+    List<Map<String, dynamic>> rows,
+    _RefusalProbe probe, {
     String? onConflict,
   }) async {
     try {
-      await _sendRunUpsert(rows, onConflict);
+      if (rows.length == 1) {
+        await _upsertRunRow(rows.single, onConflict);
+      } else {
+        await _sendRunUpsert(rows, onConflict);
+      }
     } on PostgrestException catch (e) {
-      final stamped =
-          rows.where((r) => r.containsKey(RunRow.colEventId)).toList();
-      if (!_isDeadRunEventStamp(e) || stamped.isEmpty) rethrow;
-      final unstamped =
-          rows.where((r) => !r.containsKey(RunRow.colEventId)).toList();
-      if (unstamped.isNotEmpty) await _sendRunUpsert(unstamped, onConflict);
-      if (stamped.length == 1) {
-        await _sendRunUpsertWithoutEventStamp(stamped.single, onConflict);
+      if (!_isRunRowRefusal(e)) rethrow;
+      if (rows.length == 1) {
+        final id = rows.single[RunRow.colId] as String;
+        debugPrint('run $id refused: ${safeErrorLabel(e)}');
+        probe.refused[id] = _refusalReason(e);
         return;
       }
-      for (final row in stamped) {
-        try {
-          await _sendRunUpsert([row], onConflict);
-        } on PostgrestException catch (e) {
-          if (!_isDeadRunEventStamp(e)) rethrow;
-          await _sendRunUpsertWithoutEventStamp(row, onConflict);
+      final middle = rows.length ~/ 2;
+      for (final half in [rows.sublist(0, middle), rows.sublist(middle)]) {
+        if (probe.left == 0) {
+          probe.unsent.addAll(half.map((r) => r[RunRow.colId] as String));
+          continue;
         }
+        probe.left--;
+        await _upsertRunRows(half, probe, onConflict: onConflict);
       }
     }
   }
 
-  Future<void> _sendRunUpsertWithoutEventStamp(
+  /// Upsert one `runs` row, landing it without `event_id` or `route_id` when
+  /// that link is the only thing Postgres refused.
+  ///
+  /// Both are L4 links on an L1 write: a watch stamps the event at Arm, and
+  /// the phone stamps the route a run followed. An event or route deleted
+  /// before the run syncs (23503), or a route id that is not a uuid (22P02,
+  /// what file imports once minted), makes Postgres refuse the whole row,
+  /// which every caller would retry forever. Only a refusal naming that one
+  /// link drops it, and any other failure propagates unchanged.
+  Future<void> _upsertRunRow(
     Map<String, dynamic> row,
     String? onConflict,
   ) async {
-    debugPrint('run ${row[RunRow.colId]}: its event no longer exists — '
-        'saving the run without the event link');
-    await _sendRunUpsert(
-        [Map<String, dynamic>.from(row)..remove(RunRow.colEventId)],
-        onConflict);
+    try {
+      await _sendRunUpsert([row], onConflict);
+    } on PostgrestException catch (e) {
+      final link = _isDeadRunEventStamp(e) && row.containsKey(RunRow.colEventId)
+          ? RunRow.colEventId
+          : isDeadRunRouteLink(e, row[RunRow.colRouteId] as String?)
+              ? RunRow.colRouteId
+              : null;
+      if (link == null) rethrow;
+      debugPrint('run ${row[RunRow.colId]}: the server has no such $link, '
+          'saving the run without the link');
+      await _upsertRunRow(
+          Map<String, dynamic>.from(row)..remove(link), onConflict);
+      if (link == RunRow.colRouteId) {
+        _notifyRunRouteLinkDropped(
+            row[RunRow.colId] as String, row[link] as String);
+      }
+    }
   }
 
   Future<void> _sendRunUpsert(
@@ -1455,6 +1512,35 @@ class ApiClient {
       e.code == '23503' &&
       (e.message.contains('runs_event_id_fkey') ||
           '${e.details}'.contains('(${RunRow.colEventId})'));
+
+  /// Whether [e] is Postgres refusing a write because [routeId] names no
+  /// route: the foreign key (23503), or an id that is not a uuid (22P02).
+  static bool isDeadRunRouteLink(Object e, String? routeId) {
+    if (routeId == null || e is! PostgrestException) return false;
+    if (e.code == '23503') {
+      return e.message.contains('runs_route_id_fkey') ||
+          '${e.details}'.contains('(${RunRow.colRouteId})');
+    }
+    return e.code == '22P02' &&
+        e.message.contains('uuid') &&
+        e.message.contains('"$routeId"');
+  }
+
+  /// What refused a row, without the values in it: the SQLSTATE and the
+  /// constraint Postgres names. Stored on the phone and compared across tries.
+  static String _refusalReason(PostgrestException e) {
+    final constraint =
+        RegExp(r'constraint "([^"]+)"').firstMatch(e.message)?.group(1);
+    return [e.code, ?constraint].join(' ');
+  }
+
+  /// Whether [e] is about a row's own values (SQLSTATE class 22 or 23) or its
+  /// owner (RLS), rather than about the request or the session.
+  static bool _isRunRowRefusal(PostgrestException e) {
+    final code = e.code ?? '';
+    if (code == '42501') return e.message.contains('row-level security');
+    return code.length == 5 && (code.startsWith('22') || code.startsWith('23'));
+  }
 
   /// `runs_duration_s_max_check` refuses a run past ten days, and Postgres
   /// refuses a multi-row upsert whole, so one such run would fail every run in
@@ -1505,6 +1591,7 @@ class ApiClient {
       '$userId/${run.id}.matched.json.gz',
     ];
     try {
+      _storedTracks.remove(_trackPath(userId, run.id));
       await _client.storage.from(StorageBuckets.runs).remove(runPaths);
     } catch (e) {
       // Best-effort — the row delete is more important than the file cleanup.
@@ -1706,6 +1793,44 @@ class ApiClient {
         .select()
         .single();
     return RouteMarkerRow.fromJson(row);
+  }
+
+  /// Add [markers] to [routeId] as the signed-in account's own, each under the
+  /// id it carries, so sending the same list again after a lost answer adds
+  /// nothing twice.
+  Future<void> addRouteMarkers(
+    String routeId,
+    List<
+            ({
+              String id,
+              String kind,
+              String label,
+              double lat,
+              double lng,
+              Map<String, dynamic> meta
+            })>
+        markers,
+  ) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    if (markers.isEmpty) return;
+    await _client.from(RouteMarkerRow.table).upsert(
+      [
+        for (final m in markers)
+          {
+            RouteMarkerRow.colId: m.id,
+            RouteMarkerRow.colRouteId: routeId,
+            RouteMarkerRow.colUserId: userId,
+            RouteMarkerRow.colKind: m.kind,
+            RouteMarkerRow.colLabel: m.label,
+            RouteMarkerRow.colLat: m.lat,
+            RouteMarkerRow.colLng: m.lng,
+            RouteMarkerRow.colMeta: m.meta,
+          },
+      ],
+      onConflict: RouteMarkerRow.colId,
+      ignoreDuplicates: true,
+    );
   }
 
   Future<void> updateRouteMarker(
@@ -2359,6 +2484,14 @@ class ApiClient {
 
   // -- Storage helpers --
 
+  /// Tracks this client stored whose run has not landed, by path, with what
+  /// identifies their content. A run refused over its row keeps its stored
+  /// track, so trying the row again does not send the same bytes again.
+  final Map<String, (int, int)> _storedTracks = {};
+
+  static String _trackPath(String userId, String runId) =>
+      '$userId/$runId.json.gz';
+
   Future<String> _uploadTrack({
     required String userId,
     required String runId,
@@ -2372,6 +2505,9 @@ class ApiClient {
       );
     }
     final json = _trackBlobJson(usable);
+    final path = _trackPath(userId, runId);
+    final content = (json.length, json.hashCode);
+    if (_storedTracks[path] == content) return path;
     final bytes = Uint8List.fromList(gzip.encode(utf8.encode(json)));
     // Storage refuses a blob past the bucket's own file_size_limit with a 413
     // whose only stable identity is an English message, and the drain retries
@@ -2386,7 +2522,6 @@ class ApiClient {
         waypoints: usable.length,
       );
     }
-    final path = '$userId/$runId.json.gz';
     await _client.storage.from(StorageBuckets.runs).uploadBinary(
           path,
           bytes,
@@ -2400,6 +2535,7 @@ class ApiClient {
             upsert: true,
           ),
         );
+    _storedTracks[path] = content;
     return path;
   }
 
@@ -2513,38 +2649,49 @@ class ApiClient {
         mocked: m['mocked'] == true,
       );
 
-  /// Auto-link helper: ask the DB which of the user's saved routes
-  /// overlap a recorded run's track. Backed by the
-  /// `routes_intersecting_track` RPC (migration 20260610_001), which
-  /// uses the `routes.geom` GIST index to pre-filter candidates.
-  ///
-  /// Caller decides the final ranking. The combination "endpoints
-  /// close" (`startOffsetM + endOffsetM` under ~2× tolerance) AND
-  /// "lengths similar" (`(distanceM - track length)/track length` <
-  /// 0.20) is the strong "definitely the same route" signal; either
-  /// dimension alone is too noisy. See the matching policy comment in
-  /// `apps/web/src/routes/runs/[id]/+page.svelte:suggestRoute`.
-  Future<List<RouteMatchCandidate>> fetchRoutesIntersectingTrack(
+  /// The caller's own saved routes whose line passes a recorded run's
+  /// track, with their lines: the `route_link_candidates` RPC (migration
+  /// `20280216110000`), a pre-filter only. The caller scores each with the
+  /// route coverage measure (`routesTheRunFits`, decisions § 3011) and asks
+  /// the runner when two fit.
+  Future<List<RouteLinkCandidate>> fetchRouteLinkCandidates(
     List<Waypoint> track, {
-    double toleranceMetres = 100,
-    int maxResults = 10,
+    int maxResults = 5,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null || track.length < 2) return const [];
     final rows = await _client.rpc(
-      'routes_intersecting_track',
+      'route_link_candidates',
       params: <String, dynamic>{
-        'caller_user_id': userId,
-        'track_geojson': <String, dynamic>{
+        'p_track_geojson': <String, dynamic>{
           'type': 'LineString',
           'coordinates': track.map((w) => [w.lineLng, w.lineLat]).toList(),
         },
-        'tolerance_m': toleranceMetres,
-        'max_results': maxResults,
+        'p_max_results': maxResults,
       },
     );
     if (rows is! List) return const [];
-    return rows.cast<Map<String, dynamic>>().map(RouteMatchCandidate.fromJson).toList();
+    return rows
+        .cast<Map<String, dynamic>>()
+        .map(RouteLinkCandidate.fromJson)
+        .toList();
+  }
+
+  /// The route coverage measure's verdict on each of the caller's runs
+  /// linked to [routeId], by run id: the `route_attempts` RPC. A run absent
+  /// from the map is not linked to the route on the server yet.
+  Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async {
+    if (_client.auth.currentUser?.id == null) return const {};
+    final rows = await _client.rpc(
+      'route_attempts',
+      params: <String, dynamic>{'p_route_id': routeId},
+      get: true,
+    );
+    if (rows is! List) return const {};
+    return {
+      for (final row in rows.cast<Map<String, dynamic>>())
+        row['run_id'] as String: RouteAttempt.fromJson(row),
+    };
   }
 
   /// Persist `runs.route_id`. Used by the mobile auto-link suggestion
@@ -2571,11 +2718,42 @@ class ApiClient {
   /// server row had a different `serverId` — any later edit / delete
   /// by id would miss the server row. Routes now follow the same
   /// client-id-is-authoritative model that runs use.
+  ///
+  /// Throws [RouteAlreadySavedException] when the caller already owns a row
+  /// with this id, which is what a push whose answer was lost looks like on
+  /// the next try, and what restoring a backup over a saved route looks like.
+  /// The row is left as it is: [updateRouteFields] is the edit.
   Future<void> saveRoute(Route route) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     final body = buildSaveRouteBody(route, userId);
-    await _client.from(RouteRow.table).insert(body);
+    try {
+      await _client.from(RouteRow.table).insert(body);
+    } on PostgrestException catch (e) {
+      if (e.code != '23505') rethrow;
+      final owners = await fetchRouteOwners([route.id]);
+      if (owners[route.id] != userId) rethrow;
+      throw RouteAlreadySavedException(route.id);
+    }
+  }
+
+  /// Update [fields] (`routes` column names) of a route the caller owns to
+  /// [route]'s values, leaving every other column to whoever changed it last.
+  /// Returns false when no row matched: the route is gone, or is not theirs.
+  Future<bool> updateRouteFields(Route route, Set<String> fields) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    final body = buildSaveRouteBody(route, userId);
+    final rows = await _client
+        .from(RouteRow.table)
+        .update({
+          for (final field in fields) field: body[field],
+          RouteRow.colUpdatedAt: DateTime.now().toUtc().toIso8601String(),
+        })
+        .eq(RouteRow.colId, route.id)
+        .eq(RouteRow.colUserId, userId)
+        .select(RouteRow.colId);
+    return rows.isNotEmpty;
   }
 
   /// Pure helper that produces the insert body for [saveRoute]. Lifted
@@ -2594,7 +2772,7 @@ class ApiClient {
       id: route.id,
       userId: userId,
       name: route.name,
-      waypoints: route.waypoints
+      waypoints: route.asSaved.waypoints
           .map((w) => <String, dynamic>{
                 'lat': w.lat,
                 'lng': w.lng,
@@ -5333,10 +5511,9 @@ class ApiClient {
 
   // ──────────────────── Segments (P1.B) ────────────────────
   //
-  // Route-anchored segments + per-run efforts. Auto-effort generation
-  // is client-side on web (decisions §37); the android equivalent
-  // walks the run track in `core_models`/segments and posts efforts
-  // through `recordSegmentEffort` below.
+  // Route-anchored segments + per-run efforts. The efforts are timed and
+  // written by the server (`segment-match`, decisions § 3011); a client
+  // only reads them.
 
   // ─────────────────── Gear tracking (decisions backlog #7) ───────────────────
 
@@ -5954,27 +6131,64 @@ class ApiClient {
     return row != null;
   }
 
-  /// All routes the current viewer has bookmarked, joined to the parent
-  /// `routes` row so callers can render full route cards. Sorted by
-  /// `saved_at` desc.
+  /// Every route the current viewer has bookmarked that they can still see,
+  /// newest bookmark first.
+  ///
+  /// The bodies are read by id rather than embedded off `saved_routes`: the
+  /// base `routes` policy shows a caller only their own and their clubs'
+  /// routes, so an embedded public route of someone else's, the usual
+  /// bookmark, came back null (decisions § 160). Public ones come from the
+  /// `public_routes` view. A route someone else owns carries no waypoints
+  /// here; its line is read through [clipRouteForViewer]. Throws when any of
+  /// the reads fails, so a missing class of bookmark never reads as none.
+  /// Mirrors web `fetchRoutesWithError`.
   Future<List<Route>> fetchBookmarkedRoutes({int limit = 200}) async {
     final viewerId = _client.auth.currentUser?.id;
     if (viewerId == null) return const [];
-    final rows = await _client
+    final saved = await _client
         .from(SavedRouteRow.table)
-        .select('saved_at, route:${RouteRow.table}(*)')
+        .select(SavedRouteRow.colRouteId)
         .eq(SavedRouteRow.colUserId, viewerId)
         .order(SavedRouteRow.colSavedAt, ascending: false)
         .limit(limit);
-    final out = <Route>[];
-    for (final r in rows) {
-      final inner = r['route'];
-      if (inner is Map<String, dynamic>) {
-        out.add(_routeFromRow(inner));
-      }
+    final ids = [for (final r in saved) r[SavedRouteRow.colRouteId] as String];
+    if (ids.isEmpty) return const [];
+    final reads = await Future.wait([
+      readChunked<Map<String, dynamic>>(
+        ids,
+        (chunk) async => _client
+            .from(RouteRow.table)
+            .select('*, is_official')
+            .eq(RouteRow.colUserId, viewerId)
+            .inFilter(RouteRow.colId, chunk),
+      ),
+      readChunked<Map<String, dynamic>>(
+        ids,
+        (chunk) async => _client
+            .from(RouteRow.table)
+            .select('$_bookmarkCols, is_starred, description')
+            .neq(RouteRow.colUserId, viewerId)
+            .inFilter(RouteRow.colId, chunk),
+      ),
+      readChunked<Map<String, dynamic>>(
+        ids,
+        (chunk) async => _client
+            .from('public_routes')
+            .select(_bookmarkCols)
+            .inFilter(RouteRow.colId, chunk),
+      ),
+    ]);
+    final byId = <String, Route>{};
+    for (final row in reads.expand((rows) => rows)) {
+      byId.putIfAbsent(row[RouteRow.colId] as String, () => _routeFromRow(row));
     }
-    return out;
+    return [for (final id in ids) ?byId[id]];
   }
+
+  static const _bookmarkCols =
+      'id, user_id, name, distance_m, elevation_m, surface, is_public, '
+      'created_at, tags, is_featured, run_count, club_id, is_official, '
+      'official_distance_m';
 
   /// Delete a segment. RLS lets the route owner remove segments on
   /// their own route; cascades drop the segment_efforts rows.
@@ -6013,31 +6227,6 @@ class ApiClient {
     return data
         .map<SegmentEffortRow>((r) => SegmentEffortRow.fromJson(r))
         .toList();
-  }
-
-  /// Insert a single segment effort row. Idempotent against the
-  /// `unique(segment_id, run_id)` constraint — the upsert with
-  /// `ignoreDuplicates: true` swallows reimports of the same run.
-  Future<void> recordSegmentEffort({
-    required String segmentId,
-    required String runId,
-    required int timeSeconds,
-    required DateTime startedAt,
-  }) async {
-    final viewerId = _client.auth.currentUser?.id;
-    if (viewerId == null) throw Exception('Not authenticated');
-    await _client.from(SegmentEffortRow.table).upsert(
-      {
-        SegmentEffortRow.colSegmentId: segmentId,
-        SegmentEffortRow.colRunId: runId,
-        SegmentEffortRow.colUserId: viewerId,
-        SegmentEffortRow.colTimeSeconds: timeSeconds,
-        SegmentEffortRow.colStartedAt: startedAt.toIso8601String(),
-      },
-      onConflict:
-          '${SegmentEffortRow.colSegmentId},${SegmentEffortRow.colRunId}',
-      ignoreDuplicates: true,
-    );
   }
 
   // ────── Global / famous-segment catalogue (decisions §233) ──────
@@ -8407,35 +8596,86 @@ class ApiClient {
   /// carries (decisions § 1964). Ask [safetyAudienceEnabled] first — with
   /// the server gate closed the mark is stored false and the stub is simply
   /// private. Because the upsert ignores duplicates, widening an existing
-  /// safety stub to a public share is [makeRunPublic]'s job.
+  /// safety stub to a public share is [makeRunPublic]'s job, and moving its
+  /// start or its route is [updateLiveBroadcastStart]'s.
+  ///
+  /// [routeId] is the route being followed. Both spectator views need it for
+  /// the course line and the next cut-off, and neither read path hands it to
+  /// a viewer unless the route is public (`public_runs`, `safety_live_run`).
+  /// A route the server does not hold is dropped and the stub still lands,
+  /// as [saveRun] does.
   Future<void> beginLiveBroadcast({
     required String runId,
     required DateTime startedAt,
     String activityType = 'run',
     bool safetyAudience = false,
+    String? routeId,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null) throw Exception('Not authenticated');
     // activity_type is a column (migration 20261207_001); default to `run` —
     // the recorder updates the same row on stop with the user's actual
     // activity choice via saveRun's upsert.
-    await _client.from(RunRow.table).upsert(
-      {
-        RunRow.colId: runId,
-        RunRow.colUserId: userId,
-        RunRow.colStartedAt: startedAt.toUtc().toIso8601String(),
-        RunRow.colDurationS: 0,
-        RunRow.colDistanceM: 0,
-        RunRow.colSource: 'app',
-        RunRow.colIsPublic: !safetyAudience,
-        if (safetyAudience) RunRow.colSafetyAudience: true,
-        RunRow.colActivityType: activityType,
-        RunRow.colMetadata: {
-          'in_progress': true,
-        },
-      },
-      ignoreDuplicates: true,
-    );
+    Future<void> send(String? route) => _client.from(RunRow.table).upsert(
+          {
+            RunRow.colId: runId,
+            RunRow.colUserId: userId,
+            RunRow.colStartedAt: startedAt.toUtc().toIso8601String(),
+            RunRow.colDurationS: 0,
+            RunRow.colDistanceM: 0,
+            RunRow.colSource: 'app',
+            RunRow.colIsPublic: !safetyAudience,
+            if (safetyAudience) RunRow.colSafetyAudience: true,
+            RunRow.colActivityType: activityType,
+            if (route != null) RunRow.colRouteId: route,
+            RunRow.colMetadata: {
+              'in_progress': true,
+            },
+          },
+          ignoreDuplicates: true,
+        );
+    try {
+      await send(routeId);
+    } on PostgrestException catch (e) {
+      if (!isDeadRunRouteLink(e, routeId)) rethrow;
+      debugPrint('live run $runId: the server has no route $routeId, '
+          'starting the broadcast without it');
+      await send(null);
+    }
+  }
+
+  /// Move a live stub to the run's true start and the route it follows.
+  ///
+  /// A link shared before Start creates the stub then, with that moment as
+  /// `started_at` and whatever route was chosen at the time. Spectators
+  /// measure the race clock and every clock-time cut-off from `started_at`,
+  /// so the recorder calls this once the run really begins. Only a stub that
+  /// is still running is touched: a concluded or saved run keeps its row.
+  Future<void> updateLiveBroadcastStart({
+    required String runId,
+    required DateTime startedAt,
+    String? routeId,
+  }) async {
+    final userId = _client.auth.currentUser?.id;
+    if (userId == null) throw Exception('Not authenticated');
+    Future<void> send(bool withRoute) => _client
+        .from(RunRow.table)
+        .update(<String, dynamic>{
+          RunRow.colStartedAt: startedAt.toUtc().toIso8601String(),
+          if (withRoute) RunRow.colRouteId: routeId,
+        })
+        .eq(RunRow.colId, runId)
+        .eq(RunRow.colUserId, userId)
+        .eq(RunRow.colDurationS, 0)
+        .isFilter(RunRow.colConcludedAt, null);
+    try {
+      await send(true);
+    } on PostgrestException catch (e) {
+      if (!isDeadRunRouteLink(e, routeId)) rethrow;
+      debugPrint('live run $runId: the server has no route $routeId, '
+          'moving the start without it');
+      await send(false);
+    }
   }
 
   /// Whether a live share may run on the safety-contacts-only audience (the
@@ -12149,4 +12389,15 @@ Map<String, dynamic> _runUpsertBody(Map<String, dynamic> json) {
   }
   body.remove(RunRow.colSafetyAudience);
   return body;
+}
+
+/// The most extra requests one `saveRunsBatch` spends finding out which rows
+/// the server refuses. A handful of bad rows among a hundred costs about
+/// fourteen each; without a bound, a hundred bad rows cost two hundred.
+const int kMaxRefusalProbes = 64;
+
+class _RefusalProbe {
+  final Map<String, String> refused = {};
+  final Set<String> unsent = {};
+  int left = kMaxRefusalProbes;
 }

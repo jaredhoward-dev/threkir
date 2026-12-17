@@ -24,6 +24,7 @@
 		isOfficialMarker
 	} from '#lib/routes/route_markers.ts';
 	import { markerPointAtDistance, polylineLengthMetres } from '#lib/routes/route_geometry.ts';
+	import { markersOnLine, reverseDropsTimes } from '#lib/routes/route_reverse.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 
 	interface Props {
@@ -37,6 +38,11 @@
 		/// ("mile 5") as an alternative to a map tap / typed lat-lng. Empty
 		/// when the route has no geometry — the distance field then hides.
 		routeWaypoints?: { lat: number; lng: number }[];
+		/// Whether `routeWaypoints` is the route run backwards. The list is then
+		/// the course as it is met that way, and is not for editing: an elapsed
+		/// cut-off it leaves out is still on the marker, and a target typed here
+		/// would be saved against the other direction.
+		reversed?: boolean;
 		/// Pins published for RunMap to render (sorted, coloured). Out-bound.
 		pins?: MapMarkerPin[];
 		/// Whether the map should be in click-to-place mode. Out-bound.
@@ -64,6 +70,7 @@
 		isOwner,
 		routeOwnerId,
 		routeWaypoints = [],
+		reversed = false,
 		pins = $bindable([]),
 		placing = $bindable(false),
 		pendingPlacement = $bindable(null),
@@ -103,7 +110,6 @@
 	let formOpen = $state(false);
 	let saving = $state(false);
 
-	let sorted = $derived(sortMarkers(markers));
 
 	const METRES_PER_MILE = 1609.344;
 
@@ -114,12 +120,22 @@
 	);
 	let canPlaceByDistance = $derived(routeLengthM > 0);
 
+	let sorted = $derived(
+		routeWaypoints.length >= 2
+			? markersOnLine(markers, routeWaypoints, reversed)
+			: sortMarkers(markers),
+	);
+	let timesLeftOut = $derived(reversed && reverseDropsTimes(markers));
+
 	// A marker is the current viewer's own iff they authored it — the RLS
 	// edit/delete boundary. An OFFICIAL marker (the route owner's) is
 	// read-only to everyone else; a signed-in viewer's own markers are a
 	// private personal overlay they fully control.
 	function isMine(mk: { user_id: string }): boolean {
 		return auth.user?.id != null && mk.user_id === auth.user.id;
+	}
+	function canEdit(mk: { user_id: string }): boolean {
+		return isMine(mk) && !reversed;
 	}
 	function official(mk: { user_id: string }): boolean {
 		return isOfficialMarker(mk, routeOwnerId);
@@ -275,7 +291,7 @@
 			selectId = null;
 			// Only the author can open a marker for editing — an official
 			// marker is read-only to a non-owner viewer.
-			if (target && isMine(target)) openEdit(target);
+			if (target && canEdit(target)) openEdit(target);
 		}
 	});
 
@@ -536,7 +552,8 @@
 			);
 		} else if (spec.hasCutoff) {
 			const cutoff = parseCutoff(mk.meta);
-			if (cutoff?.clock) parts.push(m('routeMarker.cutoffAt', { time: cutoff.clock }));
+			const time = cutoff?.elapsedS != null ? formatElapsed(cutoff.elapsedS) : cutoff?.clock;
+			if (time) parts.push(m('routeMarker.cutoffAt', { time }));
 		} else if (typeof mk.meta?.note === 'string') {
 			parts.push(mk.meta.note as string);
 		}
@@ -550,7 +567,7 @@
 <section class="markers-panel" aria-labelledby="markers-heading">
 	<div class="markers-head">
 		<h3 id="markers-heading">{m('routeMarker.heading')}</h3>
-		{#if auth.loggedIn && !formOpen}
+		{#if auth.loggedIn && !formOpen && !reversed}
 			<button type="button" class="btn btn-sm btn-outline" onclick={openAdd}>
 				<span class="material-symbols">add_location_alt</span>
 				{m('routeMarker.add')}
@@ -576,7 +593,15 @@
 		<p class="markers-empty">{m('routeMarker.empty')}</p>
 	{/if}
 
-	{#if isOwner && sorted.length > 0 && !formOpen}
+	{#if reversed && sorted.length > 0}
+		<p class="markers-drag-hint" data-testid="markers-reversed-note">
+			<span class="material-symbols" aria-hidden="true">info</span>
+			<span>
+				{m('routeMarker.reversedReadOnly')}
+				{#if timesLeftOut}{m('routeDetail.directionTimesLeftOut')}{/if}
+			</span>
+		</p>
+	{:else if isOwner && sorted.length > 0 && !formOpen}
 		<p class="markers-drag-hint">
 			<span class="material-symbols" aria-hidden="true">drag_pan</span>
 			{m('routeMarker.dragHint')}
@@ -606,7 +631,7 @@
 							{#if detailLine(mk)}<span class="marker-detail">{detailLine(mk)}</span>{/if}
 						</div>
 					</div>
-					{#if isMine(mk) && !formOpen}
+					{#if canEdit(mk) && !formOpen}
 						<div class="marker-actions">
 							<button
 								type="button"

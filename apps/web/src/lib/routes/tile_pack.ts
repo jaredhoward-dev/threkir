@@ -1,20 +1,17 @@
 /**
- * Pure slippy-map tile-enumeration math for offline tile packs. TS twin of
+ * Pure slippy-map tile choice for offline tile packs. TS twin of
  * `apps/mobile_android/lib/tile_pack.dart` — keep the two in lockstep
  * (algorithm, edge cases, test counts).
  *
  * The actual tile fetch + disk write lives mobile-side in
- * `offline_tile_pack.dart`; this pure layer just turns a route bounding box
- * + a zoom range into the `{z,x,y}` tile coordinates that cover it, and caps
- * the count so a huge route × deep zoom can't blow up disk (decisions §170).
- * The web side exists for testability and a future "download size" preview
- * if web ever offers pack management.
+ * `offline_tile_pack.dart`; this pure layer just turns a route's line into the
+ * `{z,x,y}` tiles along it, and caps the count so a huge route can't blow up
+ * disk (decisions §170). The web side exists for testability and a future
+ * "download size" preview if web ever offers pack management.
  */
-export interface TileBbox {
-	minLat: number;
-	minLng: number;
-	maxLat: number;
-	maxLng: number;
+export interface TilePoint {
+	lat: number;
+	lng: number;
 }
 
 export interface TileCoord {
@@ -23,120 +20,119 @@ export interface TileCoord {
 	y: number;
 }
 
-/// Default zoom band for a route pack (decisions §170): z12 (neighbourhood
-/// overview) through z16 (street detail) — the band the live run map uses.
-export const DEFAULT_MIN_ZOOM = 12;
-export const DEFAULT_MAX_ZOOM = 16;
-/// Per-pack hard ceiling. A route bbox spanning z12–z16 stays well under this
-/// for any realistic single route; the cap guards against a pathological bbox
-/// (a route accidentally spanning a continent) silently downloading gigabytes.
+/// Street detail. Deeper maps enlarge these tiles rather than store their own:
+/// each further zoom would double the tiles taken from the provider.
+export const PACK_MAX_ZOOM = 16;
+/// The zoom every pack goes down to. A route too long to fit the screen here
+/// goes lower, to the zoom that shows all of it.
+export const PACK_MIN_ZOOM = 12;
+/// Per-pack hard ceiling. Guards against a pathological line silently
+/// downloading gigabytes.
 export const MAX_TILES_PER_PACK = 5000;
 
 /// Web Mercator latitude limit — tiles are undefined beyond this.
 const MAX_MERCATOR_LAT = 85.05112878;
 
-/// Number of tiles a bbox would need across [minZoom, maxZoom]. Cheap O(zooms)
-/// — used by the cap guard and a size preview without enumerating.
-export function estimateTileCount(
-	bbox: TileBbox,
-	minZoom = DEFAULT_MIN_ZOOM,
-	maxZoom = DEFAULT_MAX_ZOOM,
-): number {
-	const norm = normaliseBbox(bbox);
-	let total = 0;
-	for (let z = minZoom; z <= maxZoom; z++) {
-		const { xMin, xMax, yMin, yMax } = tileRange(norm, z);
-		total += (xMax - xMin + 1) * (yMax - yMin + 1);
-	}
-	return total;
-}
+/// How far each side of the line is covered, in tiles of that zoom. At zoom 16
+/// half a tile is 150 to 300 m, room to leave the route and still see where you
+/// are; the shallower zooms only have to fill in behind it.
+const marginAt = (z: number): number => (z === PACK_MAX_ZOOM ? 0.5 : 0.25);
 
 /**
- * Enumerate every `{z,x,y}` tile covering `bbox` across the inclusive zoom
- * range. Throws when the count would exceed `maxTiles` (default
- * MAX_TILES_PER_PACK) so the caller surfaces a "too large" warning rather
- * than starting an unbounded download. A degenerate (zero-area) bbox still
- * yields the single tile its point falls in.
+ * Every tile within the margin of `line`, shallowest zoom first so a download
+ * that stops early still covers the whole route. Throws once the count passes
+ * `maxTiles`, and for a point that is not finite.
  */
-export function tilesForBbox(
-	bbox: TileBbox,
-	minZoom = DEFAULT_MIN_ZOOM,
-	maxZoom = DEFAULT_MAX_ZOOM,
-	maxTiles = MAX_TILES_PER_PACK,
-): TileCoord[] {
-	if (minZoom > maxZoom) {
-		throw new Error(`minZoom ${minZoom} > maxZoom ${maxZoom}`);
-	}
-	const norm = normaliseBbox(bbox);
-	const count = estimateTileCount(norm, minZoom, maxZoom);
-	if (count > maxTiles) {
-		throw new Error(`tile pack would need ${count} tiles, over the ${maxTiles} cap`);
-	}
+export function tilesForRoute(line: TilePoint[], maxTiles = MAX_TILES_PER_PACK): TileCoord[] {
+	const points = worldPoints(line);
 	const tiles: TileCoord[] = [];
-	for (let z = minZoom; z <= maxZoom; z++) {
-		const { xMin, xMax, yMin, yMax } = tileRange(norm, z);
-		for (let x = xMin; x <= xMax; x++) {
-			for (let y = yMin; y <= yMax; y++) {
-				tiles.push({ z, x, y });
-			}
-		}
+	for (let z = lowestZoom(points); z <= PACK_MAX_ZOOM; z++) {
+		tiles.push(...tilesAlong(points, z, maxTiles - tiles.length));
 	}
 	return tiles;
 }
 
-/// Reject a non-finite corner, then clamp + order: latitudes into the Mercator
-/// range, min/max sorted so
-/// a caller passing them swapped (or an antimeridian-spanning degenerate box)
-/// still yields a sane in-hemisphere range. We deliberately clamp longitude to
-/// [-180, 180] rather than wrap, so a route that genuinely crosses the
-/// antimeridian produces a wide-but-bounded pack instead of an empty one.
-function normaliseBbox(bbox: TileBbox): TileBbox {
-	// A non-finite corner has no tile. It used to survive every clamp on this
-	// side and yield an EMPTY pack, while the Dart twin's `.floor()` threw on
-	// the same NaN and the mobile caller reported the route as "too large" --
-	// two wrong answers to one question. Refusing outright is the honest one:
-	// the caller already has a failure path, and a silently empty offline pack
-	// is worse than a loud refusal for a runner who is about to lose signal.
-	for (const v of [bbox.minLat, bbox.maxLat, bbox.minLng, bbox.maxLng]) {
-		if (!Number.isFinite(v)) throw new Error(`tile bbox corner is not finite: ${v}`);
+interface WorldPoint {
+	x: number;
+	y: number;
+}
+
+/// The line on a world one unit across, unrolled so a step over the
+/// antimeridian is a short step and not a trip round the planet.
+function worldPoints(line: TilePoint[]): WorldPoint[] {
+	const out: WorldPoint[] = [];
+	for (const { lat, lng } of line) {
+		if (!Number.isFinite(lat) || !Number.isFinite(lng)) {
+			throw new Error(`route point is not finite: ${lat}, ${lng}`);
+		}
+		let x = (lng + 180) / 360;
+		const prev = out[out.length - 1];
+		if (prev) x -= Math.floor(x - prev.x + 0.5);
+		const rad = (Math.min(MAX_MERCATOR_LAT, Math.max(-MAX_MERCATOR_LAT, lat)) * Math.PI) / 180;
+		const y = (1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2;
+		out.push({ x, y });
 	}
-	const minLat = clamp(Math.min(bbox.minLat, bbox.maxLat), -MAX_MERCATOR_LAT, MAX_MERCATOR_LAT);
-	const maxLat = clamp(Math.max(bbox.minLat, bbox.maxLat), -MAX_MERCATOR_LAT, MAX_MERCATOR_LAT);
-	const minLng = clamp(Math.min(bbox.minLng, bbox.maxLng), -180, 180);
-	const maxLng = clamp(Math.max(bbox.minLng, bbox.maxLng), -180, 180);
-	return { minLat, minLng, maxLat, maxLng };
+	return out;
 }
 
-function tileRange(
-	bbox: TileBbox,
-	z: number,
-): { xMin: number; xMax: number; yMin: number; yMax: number } {
-	const n = 1 << z;
-	const xMin = clampTile(lngToTileX(bbox.minLng, z), n);
-	const xMax = clampTile(lngToTileX(bbox.maxLng, z), n);
-	// y grows southward, so maxLat → smaller y.
-	const yMin = clampTile(latToTileY(bbox.maxLat, z), n);
-	const yMax = clampTile(latToTileY(bbox.minLat, z), n);
-	return { xMin, xMax, yMin, yMax };
+function lowestZoom(points: WorldPoint[]): number {
+	let minX = Infinity;
+	let maxX = -Infinity;
+	let minY = Infinity;
+	let maxY = -Infinity;
+	for (const p of points) {
+		minX = Math.min(minX, p.x);
+		maxX = Math.max(maxX, p.x);
+		minY = Math.min(minY, p.y);
+		maxY = Math.max(maxY, p.y);
+	}
+	const span = Math.max(maxX - minX, maxY - minY);
+	let z = PACK_MIN_ZOOM;
+	while (z > 0 && span * 2 ** z > 1) z--;
+	return z;
 }
 
-function lngToTileX(lng: number, z: number): number {
-	const n = 1 << z;
-	return Math.floor(((lng + 180) / 360) * n);
-}
-
-function latToTileY(lat: number, z: number): number {
-	const n = 1 << z;
-	const rad = (lat * Math.PI) / 180;
-	return Math.floor(
-		((1 - Math.log(Math.tan(rad) + 1 / Math.cos(rad)) / Math.PI) / 2) * n,
-	);
-}
-
-function clampTile(v: number, n: number): number {
-	return Math.min(n - 1, Math.max(0, v));
-}
-
-function clamp(v: number, lo: number, hi: number): number {
-	return Math.min(hi, Math.max(lo, v));
+function tilesAlong(points: WorldPoint[], z: number, budget: number): TileCoord[] {
+	const n = 2 ** z;
+	const margin = marginAt(z);
+	const seen = new Set<number>();
+	const tiles: TileCoord[] = [];
+	let lastX0 = NaN;
+	let lastX1 = NaN;
+	let lastY0 = NaN;
+	let lastY1 = NaN;
+	for (let i = 0; i < points.length; i++) {
+		const to = points[i];
+		const from = points[Math.max(0, i - 1)];
+		const steps = Math.max(
+			1,
+			Math.ceil(Math.max(Math.abs(to.x - from.x), Math.abs(to.y - from.y)) * n * 4),
+		);
+		for (let s = 1; s <= steps; s++) {
+			const x = (from.x + ((to.x - from.x) * s) / steps) * n;
+			const y = (from.y + ((to.y - from.y) * s) / steps) * n;
+			const x0 = Math.floor(x - margin);
+			const x1 = Math.floor(x + margin);
+			const y0 = Math.max(0, Math.floor(y - margin));
+			const y1 = Math.min(n - 1, Math.floor(y + margin));
+			if (x0 === lastX0 && x1 === lastX1 && y0 === lastY0 && y1 === lastY1) continue;
+			lastX0 = x0;
+			lastX1 = x1;
+			lastY0 = y0;
+			lastY1 = y1;
+			for (let tx = x0; tx <= x1; tx++) {
+				const wrapped = ((tx % n) + n) % n;
+				for (let ty = y0; ty <= y1; ty++) {
+					const key = wrapped * n + ty;
+					if (seen.has(key)) continue;
+					if (seen.size >= budget) {
+						throw new Error(`tile pack would need more than its cap, reached at zoom ${z}`);
+					}
+					seen.add(key);
+					tiles.push({ z, x: wrapped, y: ty });
+				}
+			}
+		}
+	}
+	return tiles;
 }

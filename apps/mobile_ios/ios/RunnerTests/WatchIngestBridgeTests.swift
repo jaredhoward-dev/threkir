@@ -369,6 +369,7 @@ final class WatchIngestBridgeTests: XCTestCase {
             "steps": NSNumber(value: 7_412),
             "laps": "[{\"n\":1}]",
             "is_public": true,
+            "route_id": "3f2b8c1e-5a47-4d0b-9c36-1e7a2b9d4f10",
             "plan_workout_id": "pw-3",
             "workout_adherence": "partial",
             "workout_step_results": [[
@@ -417,6 +418,15 @@ final class WatchIngestBridgeTests: XCTestCase {
     func testIngestPayloadCarriesTheVisibilityTheWristStamped() {
         let payload = WatchIngestBridge.ingestPayload(metadata: fullMetadata, track: "[]")
         XCTAssertEqual(payload["is_public"] as? Bool, true)
+    }
+
+    func testIngestPayloadCarriesTheRouteTheRunFollowed() {
+        let payload = WatchIngestBridge.ingestPayload(metadata: fullMetadata, track: "[]")
+        XCTAssertEqual(payload["route_id"] as? String, "3f2b8c1e-5a47-4d0b-9c36-1e7a2b9d4f10")
+        var free = fullMetadata
+        free.removeValue(forKey: "route_id")
+        XCTAssertNil(WatchIngestBridge.ingestPayload(metadata: free, track: "[]")["route_id"],
+                     "a free run names no route")
     }
 
     // MARK: - Preference push

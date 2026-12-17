@@ -74,7 +74,10 @@ worker's own server key, so it needs no new secret. Deploy the function (the
 `backend@` release deploys every function) before or with the worker build that
 carries the kind. A worker that runs ahead of it gets a 404 for each job, which
 fails the job; `select enqueue_segment_backfill('<segment>')` per catalogue
-segment rescores whatever was missed. A
+segment rescores whatever was missed. The payloads it accepts are
+`fixtures/segment_match_payloads.json`, which its tests and the function's both
+replay; ship a worker that knows a new shape before the migration that queues
+it ([releasing.md](../../docs/ops/releasing.md)). A
 backfill batch can take longer than the shared 30 s client timeout, so the call
 has its own 150 s clock (`SegmentMatchTimeout`), inside the 5-minute job clock.
 

@@ -10,9 +10,10 @@ import 'l10n/gen/app_localizations.dart';
 import 'local_route_store.dart';
 import 'shared_file_import.dart'
     show
+        importedMarkerCount,
         kRouteImportPickerExtensions,
-        routeTextFromImportedBytes,
-        routesFromImportedFile;
+        parseRouteFile,
+        saveImportedRoutes;
 import 'widgets/top_banner.dart';
 
 /// Lets the user pick a GPX / KML / KMZ / GeoJSON file, parses it off the UI
@@ -50,31 +51,22 @@ Future<List<cm.Route>> pickAndImportRouteFile(
     // BYTES, not text: a KMZ is a zip and `readAsString` throws on one
     // before any dispatch is reached (decisions § 1025).
     final bytes = await File(path).readAsBytes();
-    final routes =
-        await compute(_parseRouteFile, _RouteParseRequest(ext, bytes));
-    // A route needs two points to have a line, a distance, or a map. Saving
-    // a degenerate one and reporting success is how a silently-dropped
-    // track became "Route imported!".
-    final usable =
-        routes.where((r) => r.waypoints.length >= 2).toList(growable: false);
+    final usable = await parseRouteFile(extension: ext, bytes: bytes);
     if (usable.isEmpty) {
       if (context.mounted) {
         showTopBanner(context, AppLocalizations.of(context).routesImportNoTrack);
       }
       return const [];
     }
-    for (final route in usable) {
-      await routeStore.save(route);
-    }
+    await saveImportedRoutes(routeStore, usable);
     if (context.mounted) {
       final l10n = AppLocalizations.of(context);
       showTopBanner(
           context,
-          usable.length == 1
-              ? l10n.routesImported(usable.first.name)
-              : l10n.routesImportedMany(usable.length));
+          l10n.routesImported(usable.length, importedMarkerCount(usable),
+              usable.first.route.name));
     }
-    return usable;
+    return [for (final i in usable) i.route];
   } catch (e) {
     debugPrint('routes import failed: $e');
     if (context.mounted) {
@@ -83,22 +75,4 @@ Future<List<cm.Route>> pickAndImportRouteFile(
     }
     return const [];
   }
-}
-
-class _RouteParseRequest {
-  final String? ext;
-  final Uint8List bytes;
-  const _RouteParseRequest(this.ext, this.bytes);
-}
-
-List<cm.Route> _parseRouteFile(_RouteParseRequest req) {
-  // Resolved rather than inferred from the extension alone: this path used to
-  // read `ext == 'kml' ? 'kml' : 'gpx'`, a third dispatch that could name only
-  // two of the four formats and parsed everything else as GPX. The KMZ unwrap
-  // runs here too, in the isolate, for the same reason the parse does.
-  final decoded =
-      routeTextFromImportedBytes(extension: req.ext, bytes: req.bytes);
-  if (decoded == null) return const <cm.Route>[];
-  return routesFromImportedFile(
-      format: decoded.format, content: decoded.content);
 }

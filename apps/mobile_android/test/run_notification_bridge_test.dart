@@ -4,12 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/live_activity_bridge.dart';
+import '../lib/lock_screen_route.dart';
 import '../lib/lock_screen_step.dart';
 import '../lib/run_notification_bridge.dart';
 
 final _en = lookupAppLocalizations(const Locale('en')).commonLabelValue;
 
-LiveActivityFrame _frame({bool paused = false, LockScreenStep? step}) =>
+LiveActivityFrame _frame({
+  bool paused = false,
+  LockScreenStep? step,
+  LockScreenRoute? route,
+}) =>
     LiveActivityFrame(
       title: paused ? 'Run • paused' : 'Run',
       paused: paused,
@@ -21,7 +26,11 @@ LiveActivityFrame _frame({bool paused = false, LockScreenStep? step}) =>
       paceLabel: 'Pace',
       paceText: '5:00 /km',
       step: step,
+      route: route,
     );
+
+const _route = LockScreenRoute(
+    text: '1.20 km to go · In 120 m, turn left', stage: 'a');
 
 const _rep = LockScreenStep(
   index: 4,
@@ -180,6 +189,25 @@ void main() {
       expect(c.title, 'Run • paused');
       expect(c.bigText.split('\n').first,
           'Rep 3 of 6 · 400 m to go · @ 4:00 /km');
+    });
+
+    test('a followed route takes the title; with a step, or paused, it leads '
+        'the expanded text', () {
+      final c = runNotificationContent(_frame(route: _route), labelValue: _en);
+      expect(c.title, _route.text);
+      expect(c.bigText, startsWith('Time: '));
+
+      final both = runNotificationContent(_frame(step: _rep, route: _route),
+          labelValue: _en);
+      expect(both.title, startsWith('Rep 3 of 6'));
+      expect(both.bigText.split('\n').first, _route.text);
+
+      final paused = runNotificationContent(
+          _frame(paused: true, step: _rep, route: _route),
+          labelValue: _en);
+      expect(paused.title, 'Run • paused');
+      expect(paused.bigText.split('\n').take(2),
+          ['Rep 3 of 6 · 400 m to go · @ 4:00 /km', _route.text]);
     });
 
     test('a finished workout says so in the title', () {

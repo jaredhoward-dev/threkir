@@ -14,12 +14,23 @@
 import type { DbClient } from '../_shared/database.ts';
 import { readJsonWithLimit } from '../_shared/body_limit.ts';
 import { checkRateLimit, ipBucketKey } from '../_shared/rate_limit.ts';
-import { BACKFILL_BATCH, parsePayload, type RunResult, scoreRun, serviceGate, serviceKeys } from './lib.ts';
+import {
+  BACKFILL_BATCH,
+  type CoverageOutcome,
+  parsePayload,
+  type RunOutcome,
+  type RunResult,
+  scoreRun,
+  scoreRunCoverage,
+  serviceGate,
+  serviceKeys,
+} from './lib.ts';
 
 export interface SegmentMatchDeps {
   getEnv: (name: string) => string | undefined;
   serviceClient: () => DbClient;
   scoreRun?: (client: DbClient, runId: string) => Promise<RunResult>;
+  scoreRunCoverage?: (client: DbClient, runId: string) => Promise<{ outcome: CoverageOutcome | RunOutcome }>;
 }
 
 /// The two payload shapes are a few hundred bytes; anything near this is not
@@ -28,6 +39,7 @@ const MAX_BODY_BYTES = 4096;
 
 export function makeSegmentMatchHandler(deps: SegmentMatchDeps): (req: Request) => Promise<Response> {
   const score = deps.scoreRun ?? scoreRun;
+  const coverage = deps.scoreRunCoverage ?? scoreRunCoverage;
   return async (req: Request) => {
     if (req.method !== 'POST') {
       return Response.json({ error: 'method_not_allowed' }, { status: 405 });
@@ -71,6 +83,63 @@ export function makeSegmentMatchHandler(deps: SegmentMatchDeps): (req: Request) 
           return Response.json({ outcome: result.outcome }, { status: 503 });
         }
         return Response.json(result);
+      }
+
+      if (payload.kind === 'coverage_run') {
+        const result = await coverage(client, payload.runId);
+        if (result.outcome === 'stale') {
+          return Response.json({ outcome: result.outcome }, { status: 503 });
+        }
+        return Response.json(result);
+      }
+
+      if (payload.kind === 'coverage_route') {
+        const { data: ids, error: idsErr } = await client.rpc('route_coverage_runs', {
+          p_route_id: payload.routeId,
+          p_after_run_id: payload.afterRunId ?? undefined,
+          p_limit: BACKFILL_BATCH,
+        });
+        if (idsErr) {
+          console.error('segment-match: route coverage batch read failed (code):', idsErr.code ?? 'unknown');
+          return Response.json({ error: 'batch_read_failed' }, { status: 500 });
+        }
+        const runIds: string[] = Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
+        let recorded = 0;
+        let requeued = 0;
+        // A run whose track or line changed mid-pass is queued again by that
+        // change; the walk moves on. A run that throws is queued on its own, so
+        // one that always fails ends as its own failed job and never holds up
+        // the runs after it. Only when it cannot be queued does the batch
+        // fail, to rerun from the same cursor.
+        for (const runId of runIds) {
+          try {
+            if ((await coverage(client, runId)).outcome === 'recorded') recorded++;
+          } catch (e) {
+            console.error(
+              `segment-match: run ${runId} not scored on its route:`,
+              e instanceof Error ? e.message : 'unknown',
+            );
+            const { error: runErr } = await client.rpc('enqueue_run_coverage', { p_run_id: runId });
+            if (runErr) {
+              console.error('segment-match: failed run not queued (code):', runErr.code ?? 'unknown');
+              return Response.json({ error: 'run_requeue_failed' }, { status: 500 });
+            }
+            requeued++;
+          }
+        }
+        let next: number | null = null;
+        if (runIds.length === BACKFILL_BATCH) {
+          const { data: jobId, error: nextErr } = await client.rpc('enqueue_route_coverage', {
+            p_route_id: payload.routeId,
+            p_after_run_id: runIds[runIds.length - 1],
+          });
+          if (nextErr) {
+            console.error('segment-match: next coverage batch not queued (code):', nextErr.code ?? 'unknown');
+            return Response.json({ error: 'continuation_failed' }, { status: 500 });
+          }
+          next = typeof jobId === 'number' ? jobId : null;
+        }
+        return Response.json({ scored: runIds.length - requeued, recorded, requeued, next_job: next });
       }
 
       const { data: batch, error: batchErr } = await client.rpc('segment_backfill_runs', {

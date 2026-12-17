@@ -28,7 +28,7 @@ routes already ship (decisions §64). This plan adds the three remaining capabil
 - **Mobile route-detail surface:** `apps/mobile_android/lib/screens/route_detail_screen.dart` + `public_route_screen.dart` (read-only mirror). Reviews/segments/photos panels already mount here (`widgets/segments_panel.dart`, `widgets/route_photos.dart`) — a `widgets/route_conditions.dart` follows the same shape.
 - **Offline pin store (decisions §64):** `apps/mobile_android/lib/local_route_store.dart` — `pinOffline` / `unpinOffline` / `isOfflinePinned`, sidecar `offline_pinned_route_ids.json`, `offlinePinnedRoutes` getter (lines 27–61). The tile-pack download hooks onto the existing pin toggle.
 - **Tile cache (disk):** `apps/mobile_android/lib/tile_cache.dart` — `FileCacheStore` over `${cacheRoot}/map_tiles` (lines 47–51), shared by every `flutter_map` via `flutter_map_cache` + `dio_cache_interceptor`. The offline pack writes into a *sibling* directory so it isn't LRU-evicted with the general cache.
-- **Tile format:** PMTiles via tileserver-gl (`docs/ops/protomaps_local_setup.md`); prod tiles are MapTiler raster. A tile pack is a set of `{z}/{x}/{y}` raster tiles for the route bbox at the zoom range the live map uses.
+- **Tile format:** PMTiles via tileserver-gl (`docs/ops/protomaps_local_setup.md`); prod tiles are MapTiler raster. A tile pack is the set of `{z}/{x}/{y}` raster tiles along the route's line, at zoom 16 and every zoom above it up to the one that shows the whole route.
 - **Turn-cue geometry foundation (parity pair already exists):** `apps/web/src/lib/routes/route_geometry.ts` ↔ `apps/mobile_android/lib/route_geometry.dart` — `interpolateAlongRoute`, `progressAlongRoute` (projects a live GPS fix onto the polyline → cumulative distance, searching around the previous match so a loop or out-and-back is followed rather than snapped to whichever pass is nearest), `polylineLengthMetres`. The turn-cue generator consumes these; on the run screen the live "distance to next turn" reads the recorder's own match, `RunSnapshot.routeAlongMetres` (the same matcher, ported into `packages/run_recorder`).
 - **TTS stack to layer onto:** `apps/mobile_android/lib/audio_cues.dart` — locale-aware (`tts*` ARB keys, `setLanguage(ttsLanguageTag(...))`), already wired into `run_screen.dart` for split/pace/off-route cues with `_ttsCue('name', () => ...)` best-effort wrappers. Off-route detection already runs in `packages/run_recorder` while following a route.
 - **Course-marker pin vocabulary to reuse on the conditions UI:** `apps/web/src/lib/routes/route_markers.ts` ↔ `apps/mobile_android/lib/route_markers.dart` (`ROUTE_MARKER_KINDS`, pin colour + i18n label key per kind). The conditions feature gets its own narrow-union kind set in the same style.
@@ -91,14 +91,76 @@ hangs off route-detail and the run screen).
 - `apps/mobile_android/lib/widgets/route_conditions.dart`: panel + report composer, sibling of `widgets/route_photos.dart` / `widgets/segments_panel.dart`. Owner + route-visibility gate the report affordance; report sheet uses `showFullScreenForm` / the modal idiom. Self-fetches on mount; failures fall back to an empty state (L4). Mounted on `route_detail_screen.dart` (full controls) + `public_route_screen.dart` (read-only).
 
 ### B. Offline tile packs
-- `apps/mobile_android/lib/offline_tile_pack.dart`: a `ChangeNotifier`-style store + downloader. On "Save for offline" (the existing `LocalRouteStore.pinOffline` toggle on `route_detail_screen`), enumerate the `{z}/{x}/{y}` tiles covering the route's bbox across the live map's zoom range (cap zoom span + a per-pack tile-count ceiling — guard against a huge route × deep zoom blowing up disk), fetch each tile via the existing tile HTTP path, and write to `${cacheRoot}/offline_packs/<routeId>/{z}/{x}/{y}.png` (a **sibling** of `map_tiles` so the general LRU cache can't evict a pinned pack). Removing the pin deletes the pack dir. Expose progress (`downloaded/total`) for a progress indicator, and a per-pack byte size.
+- `apps/mobile_android/lib/offline_tile_pack.dart`: a `ChangeNotifier`-style store + downloader. On "Save for offline" (the existing `LocalRouteStore.pinOffline` toggle on `route_detail_screen`), choose the `{z}/{x}/{y}` tiles along the route's line (`tilesForRoute`: half a zoom 16 tile each side, 150 to 300 m, with a per-pack tile-count ceiling), fetch each tile via the existing tile HTTP path, and write to `${documents}/offline_packs/<routeId>/{z}/{x}/{y}.png` (beside the route files, so neither the general LRU cache nor the OS clearing the app's cache can remove a pinned pack; packs an older build left in the cache directory move over at launch). iOS keeps the documents directory out of iCloud and device backups, and Android backup is off. Removing the pin or deleting the route deletes the pack dir. `pack.json` in the pack lists every tile it should hold and the map style, so a download cut short is known as partial after a restart. At launch `OfflineTilePackStore.reconcile` finishes those one at a time, stops when a run starts, and deletes the packs of routes no longer pinned. Progress (`downloaded/total`) is on the one shared store.
   - **Layered resilience:** the pack downloader is an L4 auxiliary effect — wrap each tile fetch in its own try/catch, never let a failed tile abort the whole pack or the pin toggle; surface "N of M tiles cached, retry" rather than a hard failure. A failed/partial pack must never break the online map path.
-- Wire the live map (`widgets/live_run_map.dart` / `tile_cache.dart`) to **check the offline pack dir first** for a route being followed, then fall through to the network/LRU cache. The pack is read-through: present → serve from disk; absent → normal path. This is the only `tile_cache.dart` change.
+- Wire the live map (`widgets/live_run_map.dart` / `tile_cache.dart`) to **check the offline pack dir first** for a route being followed, then fall through to the network/LRU cache. The pack is read-through: present → serve from disk; absent → normal path, and with no signal (or 150 ms into a slow request) the nearest stored tile above is enlarged, since the recorder follows at zoom 19 and packs stop at 16. This is the only `tile_cache.dart` change.
 - Pure helper for tile enumeration goes in the parity pair below (testable without I/O).
 
 ### C. Turn-by-turn voice cues
 - Generate cues from the polyline via the new parity helper (below), at run start when following a route.
-- In `run_screen.dart`, while following a route, on each snapshot compute distance-to-next-turn from the recorder's route match (`RunSnapshot.routeAlongMetres`) and fire a best-effort TTS cue through the existing `_ttsCue(...)` wrapper + `audio_cues.dart` (e.g. announce at ~300 m, ~100 m, and at the turn). Reuse the off-route detection already running in `packages/run_recorder`. **L4:** wrap in `_ttsCue` exactly like the existing split/off-route cues — a TTS failure never disturbs the recording. Gate on a new `Preferences.turnByTurnCues` toggle (Settings → Preferences, default on when audio cues are on) so a road runner can silence it.
+- `route_voice.dart` decides the cues from the route model and `TurnGuide`; `run_screen.dart` speaks them through `_ttsCue` and the cue queue, so a speech failure never disturbs the recording ([run_recording.md § Following a route](run_recording.md#following-a-route)). Gated on `Preferences.turnByTurnCues`, with the other voice cues in Settings, beside the chosen route on the Run tab, and in the route's options mid-run.
+
+## Where the runner is
+
+Issue #1636 § 2, § 3 and § 8; decisions § 3006 and § 3009. One model places a runner on the line they follow, and one reads the turns for them. Both are pure logic with a TS and a Dart copy held together by `fixtures/route_follow_cases.json`.
+
+| | Web | Phone |
+|---|---|---|
+| The place on the line | `apps/web/src/lib/routes/route_follow.ts` | `packages/core_models/lib/src/route_follow.dart` |
+| The next turn | `apps/web/src/lib/routes/turn_guide.ts` | `apps/mobile_android/lib/turn_guide.dart` (+ iOS twin) |
+| The turns of a line | `apps/web/src/lib/routes/turn_cues.ts` | `apps/mobile_android/lib/turn_cues.dart` (+ iOS twin) |
+
+`packages/run_recorder` holds a `RouteFollower` and publishes its answer as `RunSnapshot.routeProgress`. Wear OS (`recording/RouteFollower.kt`) and the Apple Watch (`RouteFollower.swift`) run one-way ports that replay the same fixture; neither watch has turn cues. The custom watch ports only the turns of a line and keeps its own follower (decisions § 3016). On the phone the voice (`route_voice.dart`), the top chip, the next-turn pill and the lock screen all read that one answer ([run_recording.md § Following a route](run_recording.md#following-a-route)).
+
+**`RouteFollower`.** `update(fix)` for every fix the recording trusts for position, `credit(metres)` for distance counted from a fix it does not (weak GPS), `replay(track)` after a restart, `reset()`. Each returns a `RouteProgress`:
+
+| Field | Meaning |
+|---|---|
+| `state` | `approaching` (not on the route yet: show only the way to it), `following`, `off_route` (past 40 m, until back within 20 m), `complete` (the end was reached: "to go" and every off-route warning retire). Dart: `RouteState.offRoute`. |
+| `offRouteM` | Distance to the nearest point of the line. The one distance for "X to the route" and "X off route". |
+| `alongM`, `remainingM` | Place on the line from its first point, and line left to the end being headed for. Null until joined; remaining is 0 once complete. |
+| `basis` | How far `remainingM` can be trusted: `matched`, `estimated` (advanced by 20 m or more of credited distance: show as approximate), `held` (off the route, or weak GPS before the direction is known: show as on hold). |
+| `direction` | `forward`, `reverse` or `unknown` along the line as drawn. |
+| `lap`, `lapsDone`, `complete` | The lap being run (while complete, the one just finished), and the count of finishes. "Route complete" belongs to the fix on which `lapsDone` rises. A closed line clears `complete` 100 m into its next lap. |
+| `headingDeg` | Direction of travel over the ground from the runner's last 10 m or more. Null until they have moved. |
+| `back` | While `approaching` or `off_route`: `alongM` (the point to make for), `remainingM` (what is left from there), `bearingDeg` (compass), `turnDeg` (the same from the direction of travel: 0 ahead, 90 right, -90 left, 180 behind; null until moving). |
+| `joined`, `held` | The raw facts `state` and `basis` are read from. |
+
+**`TurnGuide(line, generateTurnCues(points))`.** `update(progress, fix)` after every follower answer; `next` is the turn ahead or null:
+
+| Field | Meaning |
+|---|---|
+| `direction` | The side as the runner will meet it: swapped when the line is run in reverse, and worked out from where they are coming when `returning`. |
+| `distanceM` | Distance to it now. Every turn has one, slight turns and U-turns included. |
+| `then`, `thenDistanceM` | The turn after it and the gap between them, when that gap is 30 m or less: one instruction, "left, then right". |
+| `returning` | The runner missed it and is on the way back. A turn counts as missed only once the route model says `off_route` beside it, so fixes 25 to 40 m out at a corner that is being taken change nothing. |
+| `positionM`, `lap` | Together, the identity of the turn: what a cue already given is remembered by, so a second lap's turns are spoken again. |
+
+`distanceTo(turn)` is the distance to a turn taken from an earlier `next`, worked out at the moment it is asked: a cue that waited behind another says a true distance, and a null answer means the turn is passed and the cue is dropped. Nothing is due before the route is joined, while the runner is off it (unless returning to a missed turn), or after the end of an open line.
+
+**On the recording map.** Issue #1636 § 4, § 5 and § 9; decisions § 3014.
+
+- **The next-turn pill** (`widgets/next_turn_pill.dart`, the `nextTurn` slot of `RunTopOverlay`) is at the top left, level with the "to go" chip at the top right. It shows `RouteVoice.guide.next`, the state the cues are spoken from, so the two cannot disagree, and it shows with voice cues off. An arrow and the distance count down, in the tens of yards or metres the voice uses; a smaller second arrow is the turn in `then`. At large text, where the pill and the chip cannot share a row, the pill takes its own.
+- **Off the route** the pill is the way back: the warning colour, an arrow turned by `back.turnDeg`, and the same distance as the chip. It is the only off-route warning on the map, so it is pinned at the top of the column and always whole. With `returning` set, the missed turn is its second arrow. It stands down while a park course is timed, whose own warning names the checkpoint.
+- **Screen readers** find the cue's own sentence on the pill ("In 120 yards, turn left, then right"). It is not a live region: the voice cue and the off-route announcement already say it.
+- **The way ahead** (`RouteAheadLayer`) and **the start and finish** (`RouteEndsLayer`, the course maps' markers) follow `direction`: run in reverse, the arrows point down the line towards its first point and the two ends swap. A course's own lines or boxes take the ends' place.
+- **Course markers** (aid stations, cut-offs and the rest) are the pins the route page draws, from the markers `CutoffPlan` holds, so they stay on the map out of signal.
+
+**The fixture.** `fixtures/route_follow_cases.json`, written by `pnpm gen:route-follow` from `apps/web/src/lib/routes/route_follow_fixture.ts` and checked current by the web unit suite. `origin` is the lat/lng that `[0, 0]` stands for; every point is `[metres east, metres north]` of it (latitude adds `north / 111194.93`, longitude `east / (111194.93 * cos(10°))`). Each of the 22 `cases` has:
+
+| Key | Content |
+|---|---|
+| `key`, `about` | Name and one line on what the run is. |
+| `line` | The route. |
+| `fixes` | The run, one fix per row, in order. |
+| `credit` | `[from, to)` ranges of fix indexes that are weak: each goes to `credit` with its distance from the fix before it, not to `update`. |
+| `answers` | Per fix: `[joined, along, remaining, off route, direction f/r/?, lap, complete, held]`. |
+| `more` | Per fix: `[state a/f/o/c, basis m/e/h, laps done, heading, way back along, way back remaining, way back bearing, way back turn]`. |
+| `turns` | The line's turns: `[position, direction]`. |
+| `next` | `[fix, direction, then, returning, distance, lap]` at each fix where the next turn changes; a null direction is none. |
+| `checks` | What is true of the runner by construction, with the fix index: the web suite holds the model to these. |
+
+Metres are to 0.1 and compared within 0.2; angles within 0.2 degrees, round the compass. The runs: a loop, two laps, a start 70 m from the first leg and 10 m from the last, a walk to the start across the route, joining mid-loop, the loop reversed, an out-and-back, one turned early, a spur reversed, turning back, a missed turn and return, two corners taken with fixes 27 to 38 m out, rejoining ahead and behind, three close turns (17 m and 14 m apart), an out-and-back run from its finish, running on past the end, leaving a finished loop, weak GPS on a straight and round a corner, weak GPS from the first steps, a noisy straight line (no turns), a noisy line with one corner, and gaps in the fixes.
 
 ## TS↔Dart parity helpers
 Two new pure pairs (kept in lockstep, matching test counts; the
@@ -114,8 +176,8 @@ Two new pure pairs (kept in lockstep, matching test counts; the
    questions — this helper instead *consumes* the engine's returned turn list; the
    geometric generator stays as the offline fallback.)
 2. **`tile_pack`** — `apps/web/src/lib/routes/tile_pack.ts` ↔ `apps/mobile_android/lib/tile_pack.dart`.
-   `tilesForBbox(bbox, minZoom, maxZoom)` → list of `{z,x,y}` (slippy-map math) +
-   `estimateTileCount` / a cap guard. Pure — the actual fetch/write stays in
+   `tilesForRoute(line)` → list of `{z,x,y}` along the line (slippy-map math),
+   refusing a route over the cap. Pure — the actual fetch/write stays in
    `offline_tile_pack.dart`. Web side exists for testability + a future
    "download size" preview if web ever offers pack management.
 
@@ -123,8 +185,8 @@ Two new pure pairs (kept in lockstep, matching test counts; the
 - **Backend (pgtap):** `apps/backend/supabase/tests/rls_route_conditions_test.sql` (mirror the existing `rls_route_markers_test.sql` / `rls_route_reviews_test.sql` naming) — RLS: owner reads own on a private route, non-owner can't INSERT on an enumerated private route id (the insert-gate), public route is reportable by any signed-in user, owner can delete a foreign condition on their route, `position_m` derived, `route_conditions_for_viewer` redacts an anchor inside an owner privacy zone for a non-owner. (Remember: `runs` fixtures need `metadata.activity_type`; `"request.jwt.claims"` double-quoted; valid hex UUIDs.)
 - **Web (Playwright):** `apps/web/tests-e2e/routes/route-conditions.spec.ts` (matching the existing `tests-e2e/clubs|social|messages` layout) — report a condition, see it in the panel, delete own; severity/age rendering; private-route negative (no report affordance when not visible).
 - **Parity unit tests (matching counts both sides):**
-  - `apps/web/src/lib/routes/turn_cues.test.ts` ↔ `apps/mobile_android/test/turn_cues_test.dart` (+ iOS twin): straight line → no cues, a 90° left → one `left` cue at the vertex, sub-threshold wiggle suppressed, U-turn detected, coincident-vertex merge, empty/1-point input, plus the densely-sampled group (a 90° corner sampled every 10 m → exactly one `left` cue at the corner; a 40° bend that used to vanish → its slight cue; a corner rounded over several vertices → one cue at its full angle; the same corner at five samplings → one cue each). 14 each, identical cases.
-  - `apps/web/src/lib/routes/tile_pack.test.ts` ↔ `apps/mobile_android/test/tile_pack_test.dart` (+ twin): bbox → correct tile set at one zoom, multi-zoom union, count cap triggers, antimeridian/degenerate bbox. ~8 each.
+  - `apps/web/src/lib/routes/turn_cues.test.ts` ↔ `apps/mobile_android/test/turn_cues_test.dart` (+ iOS twin): straight line → no cues, a 90° left → one `left` cue at the vertex, sub-threshold wiggle suppressed, U-turn detected, coincident-vertex merge, empty/1-point input, plus the densely-sampled group (a 90° corner sampled every 10 m → exactly one `left` cue at the corner; a 40° bend that used to vanish → its slight cue; a corner rounded over several vertices → one cue at its full angle; the same corner at five samplings → one cue each), then a 14 m stagger → a left and a right, a 5 m jog → nothing, and a recorded line with 2 m of wobble → its one corner and no turn on its straight. 17 each, identical cases.
+  - `apps/web/src/lib/routes/tile_pack.test.ts` ↔ `apps/mobile_android/test/tile_pack_test.dart` (+ twin): every point of the line covered at every zoom, the box around it left out, counts for a 5 km, a marathon and a 100-mile route, count cap triggers, antimeridian. 11 each.
 - **Mobile widget tests:**
   - `apps/mobile_android/test/route_conditions_test.dart` (+ twin): empty state, a seeded condition renders chip + age + note, report composer writes via the api stub, read-only on `public_route_screen`. Bake in the mobile-test gotchas (store I/O `tester.runAsync`, no `pumpAndSettle` on map animations, `showTopBanner` timer).
   - `apps/mobile_android/test/offline_tile_pack_test.dart` (+ twin): downloader with an injected fetcher (mirror `routing.dart`'s `OsrmFetcher` seam) — happy path writes N files, a failing tile is isolated (pack still partially completes), pin-removal deletes the dir, the count cap is enforced.

@@ -132,6 +132,17 @@ final class LiveActivityBridgeTests: XCTestCase {
         XCTAssertNil(state.stepEnd)
     }
 
+    func testTheRouteLineDecodesAndIsOptional() throws {
+        let following = try XCTUnwrap(
+            RunActivityAttributes.ContentState(
+                arguments: args(overriding: ["route_text": "1.20 km to go"])
+            )
+        )
+        XCTAssertEqual(following.routeText, "1.20 km to go")
+        let free = try XCTUnwrap(RunActivityAttributes.ContentState(arguments: args()))
+        XCTAssertNil(free.routeText)
+    }
+
     /// The step line is the optional part of the frame: a wrongly typed step
     /// field loses that field, not the run stats.
     func testAWronglyTypedStepFieldDropsOnlyThatField() throws {
@@ -162,5 +173,6 @@ final class LiveActivityBridgeTests: XCTestCase {
         )
         XCTAssertEqual(state.paceText, "5:30 /km")
         XCTAssertNil(state.stepTitle)
+        XCTAssertNil(state.routeText)
     }
 }

@@ -1,3 +1,4 @@
+import 'package:core_models/core_models.dart' show RouteLine, Waypoint;
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/roadbook.dart';
 import '../lib/live_cutoff_eta.dart';
@@ -36,6 +37,7 @@ LiveCutoffEta call({
   double? recentPaceSecPerKm = 360,
   List<RoadbookLeg>? legs,
   bool stale = false,
+  bool offRoute = false,
 }) =>
     nextCutoffEta(
       distAlongRouteM: distAlongRouteM,
@@ -43,6 +45,20 @@ LiveCutoffEta call({
       recentPaceSecPerKm: recentPaceSecPerKm,
       legs: legs ?? legsWithTwoCutoffs(),
       stale: stale,
+      offRoute: offRoute,
+    );
+
+// One degree of latitude is ~111.2 km, so 0.001 is ~111 m north of the line.
+const double mPerDeg = 111320;
+final RouteLine? course = RouteLine.of([
+  for (final w in flatRoute(40000)) Waypoint(lat: w.lat, lng: w.lng),
+]);
+CourseFix fix(double alongM, [double northDeg = 0, bool approximate = false]) =>
+    CourseFix(
+      lat: northDeg,
+      lng: alongM / mPerDeg,
+      ranM: alongM,
+      approximate: approximate,
     );
 
 void main() {
@@ -191,5 +207,48 @@ void main() {
     final eta = call(distAlongRouteM: 0);
     expect(eta.checkpoint?.label, 'Halfway');
     expect(eta.distanceToM, 20000);
+  });
+
+  test('off the course the checkpoint stays and every projection is withheld',
+      () {
+    // The held place is 10 km along at a pace that would grade "on"; the
+    // ground from where the runner now is to the checkpoint is not the course.
+    final eta = call(recentPaceSecPerKm: 180, offRoute: true);
+    expect(eta.checkpoint?.label, 'Halfway');
+    expect(eta.offRoute, isTrue);
+    expect(eta.status, LiveCutoffStatus.unknown);
+    expect(eta.projectedArrivalElapsedS, isNull);
+    expect(eta.marginS, isNull);
+    expect(eta.requiredPaceSecPerKm, isNull);
+    expect(call(recentPaceSecPerKm: 180).offRoute, isFalse);
+  });
+
+  test('a fix off the line holds the place and says how far off it is', () {
+    final on = coursePlaceAfter(CoursePlace.none, course, fix(10000));
+    expect(on.alongM, closeTo(10000, 50));
+    expect(on.offRouteM, isNull);
+
+    final off = coursePlaceAfter(on, course, fix(10400, 0.001));
+    expect(off.alongM, on.alongM);
+    expect(off.offRouteM, closeTo(111, 2));
+
+    final back = coursePlaceAfter(off, course, fix(10800));
+    expect(back.alongM, closeTo(10800, 50));
+    expect(back.offRouteM, isNull);
+
+    // A viewer who opens the screen while the runner is already off the
+    // course has no place to hold, and is still told.
+    final late = coursePlaceAfter(CoursePlace.none, course, fix(10400, 0.001));
+    expect(late.alongM, isNull);
+    expect(late.offRouteM, greaterThan(100));
+  });
+
+  test('a fix too loose to judge leaves the place as it was', () {
+    final on = coursePlaceAfter(CoursePlace.none, course, fix(10000));
+    expect(coursePlaceAfter(on, course, fix(10400, 0.01, true)), same(on));
+    final off = coursePlaceAfter(on, course, fix(10400, 0.001));
+    expect(coursePlaceAfter(off, course, fix(10800, 0, true)), same(off));
+    expect(coursePlaceAfter(on, null, fix(10000)), same(CoursePlace.none));
+    expect(coursePlaceAfter(on, course, null), same(CoursePlace.none));
   });
 }

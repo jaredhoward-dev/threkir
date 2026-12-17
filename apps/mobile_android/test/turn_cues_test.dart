@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/turn_cues.dart';
 
-/// Mirror of `apps/web/src/lib/routes/turn_cues.test.ts`. Keep these 14
+/// Mirror of `apps/web/src/lib/routes/turn_cues.test.ts`. Keep these 17
 /// cases in lockstep (same inputs, same expected directions). The math is
 /// pure geometry over the polyline (bearing deltas at each interior vertex).
 ///
@@ -222,5 +222,41 @@ void main() {
       expect(cues[0].direction, TurnDirection.left, reason: 'spacing $spacingM');
       expect(cues[0].positionM, closeTo(120, 1), reason: 'spacing $spacingM');
     }
+  });
+
+  // East then north, in metres from the equator.
+  List<TurnCueWaypoint> xy(List<(double, double)> points) => [
+        for (final (east, north) in points)
+          TurnCueWaypoint(north / _mPerDeg, east / _mPerDeg),
+      ];
+
+  test('a left and a right either side of a 14 m stagger are two turns', () {
+    final cues = generateTurnCues(xy([(0, 0), (200, 0), (200, 14), (400, 14)]));
+    expect(
+      [for (final c in cues) (c.direction, c.positionM.round())],
+      [(TurnDirection.left, 200), (TurnDirection.right, 214)],
+    );
+  });
+
+  test('a 5 m jog in a straight line is a wiggle', () {
+    expect(
+      generateTurnCues(xy([(0, 0), (200, 0), (200, 5), (400, 5)])),
+      isEmpty,
+    );
+  });
+
+  test('a recorded line keeps its corner and loses its wobble', () {
+    // 2 m either side of the way, every 4 m: a third of the points are bends
+    // past the threshold.
+    double wobble(int i) =>
+        const [2.0, -1.5, 0.5, -2.0, 1.5, -0.5, 2.0, -2.0][(i * 5 + (i >> 3)) % 8];
+    final points = <(double, double)>[
+      for (var i = 0; i <= 150; i++) (i * 4.0, wobble(i)),
+      for (var i = 1; i <= 100; i++) (600 + wobble(i), i * 4.0),
+    ];
+    final cues = generateTurnCues(xy(points));
+    expect(cues.length, 1);
+    expect(cues[0].direction, TurnDirection.left);
+    expect(generateTurnCues(xy(points.sublist(0, 151))), isEmpty);
   });
 }

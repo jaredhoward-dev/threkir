@@ -121,9 +121,15 @@ class DistanceEstimatorWiringTest {
         val fed = onGps.indexOf("distanceEstimator.addFix(")
         val stored = onGps.indexOf("trackWriter?.append(p, distM = newDistance, offTrack = !track, segmentStart = segmentStart)")
         val offTrackReturn = onGps.indexOf("if (!track) {")
-        val routeMatch = onGps.indexOf("RouteMath.routeProgress(")
+        val routeCredit = onGps.indexOf("follower?.credit(newDistance - routeHeardAtDistanceM)")
+        val offTrackEnd = onGps.indexOf("return", offTrackReturn)
+        val routeMatch = onGps.indexOf("follower?.update(")
         assertTrue("the fix is credited before anything else", fed in 0 until stored)
-        assertTrue("an off-track fix returns before the route match", offTrackReturn in stored until routeMatch)
+        assertTrue(
+            "an off-track fix gives the route its distance, never its position",
+            routeCredit in offTrackReturn until offTrackEnd,
+        )
+        assertTrue("an off-track fix returns before the route match", offTrackEnd in stored until routeMatch)
     }
 
     @Test

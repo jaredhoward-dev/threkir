@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/live_activity_bridge.dart';
+import '../lib/lock_screen_route.dart';
 import '../lib/lock_screen_step.dart';
 
 LiveActivityFrame frame({
@@ -11,6 +12,7 @@ LiveActivityFrame frame({
   String distance = '1.20 km',
   String pace = '5:30 /km',
   LockScreenStep? step,
+  LockScreenRoute? route,
 }) {
   return LiveActivityFrame(
     title: title,
@@ -23,6 +25,7 @@ LiveActivityFrame frame({
     paceLabel: 'Pace',
     paceText: pace,
     step: step,
+    route: route,
   );
 }
 
@@ -135,6 +138,19 @@ void main() {
         isTrue,
         reason: 'the new step is the instruction the runner is acting on now',
       );
+    });
+
+    test('another turn ahead jumps the interval; its distance waits', () {
+      LiveActivityFrame on(String text, String stage) =>
+          frame(route: LockScreenRoute(text: text, stage: stage));
+      final c = LiveActivityCadence()..record(on('In 120 m, left', 'a'), t0);
+      final soon = t0.add(const Duration(seconds: 1));
+      expect(c.shouldPush(on('In 110 m, left', 'a'), soon), isFalse);
+      expect(c.shouldPush(on('Turn left', 'b'), soon), isTrue);
+      expect(
+          c.shouldPush(on('In 80 m, left', 'a'),
+              t0.add(const Duration(seconds: 11))),
+          isTrue);
     });
 
     test('arming, finishing and abandoning a workout each jump the interval',
@@ -281,6 +297,19 @@ void main() {
         reason: 'absent keys decode as no step on iOS, and keep the payload '
             'an older extension understands',
       );
+    });
+
+    test('sends the route line, and no key for it on a run that follows none',
+        () async {
+      final ch = _FakeChannel();
+      final bridge = LiveActivityBridge(invoke: ch.invoke, supported: true);
+      await bridge.start(
+          frame(route: const LockScreenRoute(text: '1 km to go', stage: 'a')));
+      expect(ch.calls.single.$2['route_text'], '1 km to go');
+      final free = _FakeChannel();
+      await LiveActivityBridge(invoke: free.invoke, supported: true)
+          .start(frame());
+      expect(free.calls.single.$2.containsKey('route_text'), isFalse);
     });
 
     test('sends a distance step without a countdown', () async {

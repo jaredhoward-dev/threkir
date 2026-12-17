@@ -93,9 +93,9 @@ any such import. The location stream is opened through
 
 ### 2. Cue timing tuned for running
 
-`TurnCueAnnouncer` fires on fixed 300 / 100 / 0 m bands with a ±25 m window,
+`RouteVoice` fires on fixed 300 / 100 / 0 m bands with a ±25 m window,
 which a car at 14 m/s (50 km/h) can step over between fixes. **Decision: a
-sibling, not a generalisation.** `TurnCueAnnouncer` stays as it is (its bands
+sibling, not a generalisation.** `RouteVoice` stays as it is (its bands
 and tests are tuned for running, and the run screen relies on them);
 `DriveCueAnnouncer` is new and lives in the `course_drive` pair:
 
@@ -250,7 +250,7 @@ These were implemented as the recommended default and are reported for the
 owner to confirm:
 
 - Free for everyone (not paywalled).
-- A sibling announcer rather than a generalised `TurnCueAnnouncer`.
+- A sibling announcer rather than a generalised `RouteVoice`.
 - OSRM `car` as the stand-in for "the Maps app's router" in the undrivable
   check.
 - 10 minutes off course ends a drive; 400 m is the "just passed" limit.

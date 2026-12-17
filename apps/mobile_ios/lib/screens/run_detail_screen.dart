@@ -236,8 +236,21 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   /// a one-tap "Looks like you ran X — link?" banner. Stays null
   /// (and the banner doesn't render) until that confidence test
   /// passes; same conservative thresholds as the web version.
-  RouteMatchCandidate? _suggestedRoute;
+  RouteLinkCandidate? _suggestedRoute;
+
+  /// The saved routes an unlinked run fits when there is more than one: the
+  /// runner is asked which rather than the run being filed under the first.
+  List<RouteLinkCandidate> _routeChoices = const [];
   bool _linkingRoute = false;
+
+  /// The server's verdict on each of the runner's runs linked to this run's
+  /// route, by run id. Null until read, and when the read fails: the route
+  /// comparison is then not drawn, because which runs are attempts is unknown.
+  Map<String, RouteAttempt>? _routeAttempts;
+
+  /// This run judged on the phone by the same measure, for the moments
+  /// before the server has scored it. Null when it was not judged here.
+  bool? _coversRouteHere;
   bool _sharing = false;
 
   /// Linked-cursor index — fed by `ElevationChart.onHoverIdx`,
@@ -314,6 +327,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
   void initState() {
     super.initState();
     _loadLinkedRoute();
+    _loadRouteAttempts();
     _maybeFetchTrack();
     _maybeMergeLocalSidecar();
     _maybeFetchHrSeries();
@@ -519,35 +533,40 @@ class _RunDetailScreenState extends State<RunDetailScreen>
     if (mounted && gender != null) setState(() => _viewerGender = gender);
   }
 
-  /// Auto-link discovery. Skips the round-trip when we already have a
-  /// route_id (nothing to suggest) or no usable track (nothing to
-  /// match against). Conservative scoring: needs both the
-  /// start+end-offset check AND the length-similarity check to pass
-  /// before showing the banner — false positives would teach the
-  /// runner to ignore the prompt.
+  /// Auto-link discovery. Skips the round-trip when the run already has a
+  /// route (nothing to suggest) or no usable track (nothing to match). The
+  /// routes the run fits are decided by the route coverage measure
+  /// (decisions § 3011): one is offered as a one-tap link, and with two or
+  /// more the runner is asked which.
   Future<void> _maybeSuggestRoute() async {
     final api = widget.apiClient;
     if (api == null) return;
     if (run.routeId != null) return;
     if (_line.length < 2) return;
     try {
-      final candidates = await api.fetchRoutesIntersectingTrack(_line);
-      if (candidates.isEmpty) return;
-      final best = candidates.first;
-      final lengthRatio = (best.distanceM - run.distanceMetres).abs() /
-          math.max(run.distanceMetres, 1);
-      if (best.startOffsetM + best.endOffsetM < 200 && lengthRatio < 0.2) {
-        if (mounted) setState(() => _suggestedRoute = best);
-      }
+      final candidates = await api.fetchRouteLinkCandidates(_line);
+      final fits = routesTheRunFits(
+        candidates,
+        _line,
+        run.distanceMetres,
+        waypointsOf: (c) => c.waypoints,
+      );
+      if (!mounted || fits.isEmpty) return;
+      setState(() {
+        if (fits.length == 1) {
+          _suggestedRoute = fits.single;
+        } else {
+          _routeChoices = fits;
+        }
+      });
     } catch (e) {
       debugPrint('route-suggest fetch failed for ${run.id}: $e');
     }
   }
 
-  Future<void> _acceptSuggestedRoute() async {
-    final candidate = _suggestedRoute;
+  Future<void> _linkRoute(RouteLinkCandidate candidate) async {
     final api = widget.apiClient;
-    if (candidate == null || api == null) return;
+    if (api == null) return;
     setState(() => _linkingRoute = true);
     try {
       await api.linkRunToRoute(run.id, candidate.id);
@@ -566,8 +585,10 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           createdAt: run.createdAt,
         );
         _suggestedRoute = null;
+        _routeChoices = const [];
       });
       _loadLinkedRoute();
+      _loadRouteAttempts();
       showTopBanner(
           context, AppLocalizations.of(context).runDetailRouteLinked(candidate.name));
     } catch (e) {
@@ -578,6 +599,35 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       }
     } finally {
       if (mounted) setState(() => _linkingRoute = false);
+    }
+  }
+
+  /// Which of the runner's runs on this run's route are attempts at it, as
+  /// the server scored them. A run just saved waits a moment for its pass,
+  /// so until then this run is judged here by the same measure, against the
+  /// runner's own copy of the route: only its owner holds the whole line.
+  Future<void> _loadRouteAttempts() async {
+    final api = widget.apiClient;
+    final routeId = run.routeId;
+    if (api == null || routeId == null) return;
+    try {
+      final attempts =
+          await api.fetchRouteAttempts(routeId).timeout(kBackendLoadTimeout);
+      bool? here;
+      final route = _linkedRoute;
+      if (attempts[run.id]?.scored != true &&
+          route != null &&
+          (route.userId.isEmpty || route.userId == api.userId) &&
+          _line.length >= 2) {
+        here = coversRoute(routeCoverage(route.waypoints, _line));
+      }
+      if (!mounted) return;
+      setState(() {
+        _routeAttempts = attempts;
+        _coversRouteHere = here;
+      });
+    } catch (e) {
+      debugPrint('route attempts unavailable for ${run.id}: $e');
     }
   }
 
@@ -792,7 +842,11 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         metadata: run.metadata,
         createdAt: run.createdAt,
       );
-      if (mounted) setState(() => run = updated);
+      if (!mounted) return;
+      setState(() => run = updated);
+      // Both read the run's line, which has only now arrived.
+      _maybeSuggestRoute();
+      _loadRouteAttempts();
     } catch (e) {
       debugPrint('Failed to fetch track for ${run.id}: $e');
       if (mounted) {
@@ -1635,8 +1689,18 @@ class _RunDetailScreenState extends State<RunDetailScreen>
           padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
           child: _RouteSuggestBanner(
             routeName: _suggestedRoute!.name,
-            onLink: _linkingRoute ? null : _acceptSuggestedRoute,
+            onLink: _linkingRoute ? null : () => _linkRoute(_suggestedRoute!),
             onDismiss: () => setState(() => _suggestedRoute = null),
+          ),
+        )
+      else if (_routeChoices.length > 1 && run.routeId == null)
+        Padding(
+          padding: const EdgeInsets.fromLTRB(AppInsets.gutter, 16, AppInsets.gutter, 0),
+          child: _RouteChoiceBanner(
+            routes: _routeChoices,
+            unit: unit,
+            onPick: _linkingRoute ? null : _linkRoute,
+            onDismiss: () => setState(() => _routeChoices = const []),
           ),
         ),
 
@@ -1830,9 +1894,7 @@ class _RunDetailScreenState extends State<RunDetailScreen>
         RunSegmentEfforts(
           api: widget.apiClient!,
           runId: run.id,
-          runOwnerId: widget.apiClient!.userId,
           routeId: run.routeId,
-          track: _line,
         ),
       ],
 
@@ -2378,13 +2440,20 @@ class _RunDetailScreenState extends State<RunDetailScreen>
       ThemeData theme, AppLocalizations l10n, DistanceUnit unit) {
     if (run.routeId == null) return const [];
 
-    final me = RouteHistoryRun.fromRun(run);
+    final scored = _routeAttempts;
+    if (scored == null) return const [];
+    bool covers(Run r) => r.id == run.id && scored[r.id]?.scored != true
+        ? _coversRouteHere ?? false
+        : scored[r.id]?.isAttempt ?? false;
+    final me = RouteHistoryRun.fromRun(run, coversRoute: covers(run));
     final thisActivity = me.activityType ?? 'run';
     // Reads the full-history index so the route PB isn't lost once the run
     // store windows — only routeId / distance / activityType / duration / id
     // are used, all carried by the summary (no track, no detail nav here).
     final attempts = qualifyingAttempts(
-        me, widget.runStore.summaryRuns.map(RouteHistoryRun.fromRun));
+        me,
+        widget.runStore.summaryRuns
+            .map((r) => RouteHistoryRun.fromRun(r, coversRoute: covers(r))));
     final summary = summariseHistory(run.id, attempts);
     if (summary == null) return const [];
 
@@ -3771,6 +3840,83 @@ class _MapPaceLegend extends StatelessWidget {
 /// `.route-suggest-banner` on `/runs/[id]`. Inline (not a snackbar)
 /// because the user may want to compare the suggestion with the map
 /// before acting; a transient toast forces a hasty decision.
+/// Asks which saved route an unlinked run was, when it fits more than one.
+class _RouteChoiceBanner extends StatelessWidget {
+  final List<RouteLinkCandidate> routes;
+  final DistanceUnit unit;
+  final ValueChanged<RouteLinkCandidate>? onPick;
+  final VoidCallback onDismiss;
+
+  const _RouteChoiceBanner({
+    required this.routes,
+    required this.unit,
+    required this.onPick,
+    required this.onDismiss,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final l10n = AppLocalizations.of(context);
+    return ListCard(
+      key: const ValueKey('run-route-choice'),
+      margin: EdgeInsets.zero,
+      dense: true,
+      color: theme.colorScheme.surfaceContainerHighest,
+      actions: [
+        TextButton(
+            onPressed: onDismiss, child: Text(l10n.runDetailSuggestDismiss)),
+      ],
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Icon(Icons.link, color: theme.colorScheme.primary),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      l10n.runDetailRouteChoiceTitle,
+                      style: theme.textTheme.bodyMedium
+                          ?.copyWith(fontWeight: FontWeight.w600),
+                    ),
+                    Text(
+                      l10n.runDetailRouteChoiceBody,
+                      style: theme.textTheme.bodySmall?.copyWith(
+                        color: theme.colorScheme.onSurfaceVariant,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          for (final route in routes)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: OutlinedButton(
+                key: ValueKey('run-route-choice-${route.id}'),
+                onPressed: onPick == null ? null : () => onPick!(route),
+                style: OutlinedButton.styleFrom(
+                  minimumSize: const Size.fromHeight(48),
+                  alignment: Alignment.centerLeft,
+                ),
+                child: Text(
+                  '${route.name}\n${UnitFormat.distance(route.distanceM, unit)}',
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
 class _RouteSuggestBanner extends StatelessWidget {
   final String routeName;
   final VoidCallback? onLink;

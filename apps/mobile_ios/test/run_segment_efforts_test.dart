@@ -32,7 +32,6 @@ Future<void> _pump(WidgetTester tester) {
           api: ApiClient(),
           runId: 'fake-run-id',
           routeId: null,
-          track: const [],
         ),
       ),
     ),
@@ -48,9 +47,7 @@ Future<void> _pumpWith(WidgetTester tester, ApiClient api) async {
         body: RunSegmentEfforts(
           api: api,
           runId: 'run-1',
-          runOwnerId: 'viewer-1',
           routeId: null,
-          track: const [],
         ),
       ),
     ),

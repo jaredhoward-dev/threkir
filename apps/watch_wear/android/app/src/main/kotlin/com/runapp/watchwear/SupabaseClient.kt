@@ -70,6 +70,7 @@ internal fun buildSaveRunRowMap(
     trackPath: String?,
     metadata: JsonObject?,
     isPublic: Boolean?,
+    routeId: String? = null,
 ): Map<String, Any?> = buildMap {
     put(RunRow.COL_ID, runId)
     put(RunRow.COL_USER_ID, uid)
@@ -81,6 +82,18 @@ internal fun buildSaveRunRowMap(
     put(RunRow.COL_METADATA, metadata)
     put(RunRow.COL_EXTERNAL_ID, runId)
     if (isPublic != null) put(RunRow.COL_IS_PUBLIC, isPublic)
+    if (routeId != null) put(RunRow.COL_ROUTE_ID, routeId)
+}
+
+/// Whether a refused run insert was refused over its route link: the route
+/// was deleted before the run synced (the `runs_route_id_fkey` foreign key),
+/// or [routeId] is not a uuid. The phone's `ApiClient.isDeadRunRouteLink`.
+/// Such a run is saved again without the link, never left in the queue.
+internal fun isDeadRunRouteLink(e: Throwable, routeId: String?): Boolean {
+    if (routeId == null || e !is HttpException) return false
+    val message = e.message ?: return false
+    if (message.contains("runs_route_id_fkey")) return true
+    return message.contains("invalid input syntax for type uuid") && message.contains(routeId)
 }
 
 internal fun humanErrorMessage(code: Int, body: String): String {
@@ -623,6 +636,10 @@ class SupabaseClient(
         /// time so a later pref change can't retroactively flip an
         /// already-recorded run's visibility.
         isPublic: Boolean? = null,
+        /// The saved route the run followed. The server checks it on arrival:
+        /// a link it refuses ([isDeadRunRouteLink]) is dropped and the run is
+        /// saved without it.
+        routeId: String? = null,
     ) {
         val token = accessToken ?: throw IllegalStateException("not authenticated")
         val uid = userId ?: throw IllegalStateException("not authenticated")
@@ -635,28 +652,35 @@ class SupabaseClient(
                 uploadTrack(path, gzFile, token)
             }
 
-            val rowMap = buildSaveRunRowMap(
-                runId = runId,
-                uid = uid,
-                startedAtIso = startedAtIso,
-                durationS = durationS,
-                distanceM = distanceM,
-                trackPath = path,
-                metadata = metadata,
-                isPublic = isPublic,
-            )
-            val body = encodeJsonMap(rowMap).toRequestBody(jsonMedia)
+            fun insert(linkedRouteId: String?): Request {
+                val rowMap = buildSaveRunRowMap(
+                    runId = runId,
+                    uid = uid,
+                    startedAtIso = startedAtIso,
+                    durationS = durationS,
+                    distanceM = distanceM,
+                    trackPath = path,
+                    metadata = metadata,
+                    isPublic = isPublic,
+                    routeId = linkedRouteId,
+                )
+                return Request.Builder()
+                    .url("$baseUrl/rest/v1/${RunRow.TABLE}")
+                    .header("apikey", anonKey)
+                    .header("Authorization", "Bearer $token")
+                    .header("Content-Type", "application/json")
+                    .header("Prefer", "resolution=merge-duplicates,return=minimal")
+                    .post(encodeJsonMap(rowMap).toRequestBody(jsonMedia))
+                    .build()
+            }
 
-            val req = Request.Builder()
-                .url("$baseUrl/rest/v1/${RunRow.TABLE}")
-                .header("apikey", anonKey)
-                .header("Authorization", "Bearer $token")
-                .header("Content-Type", "application/json")
-                .header("Prefer", "resolution=merge-duplicates,return=minimal")
-                .post(body)
-                .build()
-
-            execute(req)
+            try {
+                execute(insert(routeId))
+            } catch (e: HttpException) {
+                if (!isDeadRunRouteLink(e, routeId)) throw e
+                android.util.Log.w("SupabaseClient", "run $runId saved without its route link: ${e.message}")
+                execute(insert(null))
+            }
         } finally {
             gzFile?.delete()
         }

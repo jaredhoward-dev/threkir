@@ -201,6 +201,7 @@ class WearStoreScreenshotTest {
             locationAvailable = true,
             noGpsYet = false,
             offRouteDistanceM = 4.0,
+            offRoute = false,
             routeRemainingM = 3_600.0,
             routeWaypoints = DemoRoute.loop,
             ambient = false,

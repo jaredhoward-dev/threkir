@@ -6,7 +6,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 
-import { childName, geoJsonName, parseRouteFile } from './import';
+import { childName, geoJsonName, parseRouteFile, tcxName } from './import';
 import { AppError } from '../core/app_error';
 
 type Node = { localName: string; textContent: string | null; children?: Node[] };
@@ -33,6 +33,16 @@ test('childName — a descendant’s name is not the element’s', () => {
 	// found the waypoint's name; only a direct child counts.
 	const trkpt: Node = { localName: 'trkpt', textContent: 'Water stop', children: [name('Water stop')] };
 	assert.equal(childName(el([trkpt]), 'Imported Route'), 'Imported Route');
+});
+
+test('tcxName — its own notes, then its own name, never an Id or the watch’s name', () => {
+	const tcx = (localName: string, textContent: string, children?: Node[]): Node => ({ localName, textContent, children });
+	const id = tcx('Id', '2026-01-01T00:00:00Z');
+	const watch = tcx('Creator', 'Some watch', [tcx('Name', 'Some watch')]);
+	assert.equal(tcxName(el([id, watch]), 'Imported Route'), 'Imported Route');
+	assert.equal(tcxName(el([tcx('Name', ' North loop ')]), 'Imported Route'), 'North loop');
+	assert.equal(tcxName(el([id, tcx('Notes', 'Tempo'), watch]), 'Imported Route'), 'Tempo');
+	assert.equal(tcxName(el([tcx('Notes', ' '), tcx('Name', 'North')]), 'Imported Route'), 'North');
 });
 
 test('geoJsonName — only a non-blank string names a route', () => {

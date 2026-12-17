@@ -2,316 +2,272 @@ import XCTest
 import CoreLocation
 @testable import WatchApp
 
-/// Mirrors the `progressAlongRoute` cases in the web
-/// `route_geometry.test.ts` (fixtures anchored in ground metres along the
-/// equator, like `route_snap.test.ts` / the custom watch's `course.rs`
-/// tests) plus the shared 40 m / 20 m off-route hysteresis cases.
+/// The run screen's reading of the route model: what `RouteNavigator`
+/// publishes, when it buzzes, and how a continued run finds its place again.
+/// The model itself is held to the shared fixture by `RouteFollowFixtureTests`.
 final class RouteNavigatorTests: XCTestCase {
     private static let metresPerDegree = 6_371_000.0 * Double.pi / 180.0
 
-    private func distPoint(_ metres: Double) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(latitude: 0, longitude: metres / Self.metresPerDegree)
-    }
-
-    private func offsetPoint(east: Double, north: Double) -> CLLocationCoordinate2D {
-        CLLocationCoordinate2D(
+    private func point(east: Double, north: Double = 0) -> CLLocation {
+        CLLocation(
             latitude: north / Self.metresPerDegree,
             longitude: east / Self.metresPerDegree
         )
     }
 
-    private var threeLegLine: [CLLocationCoordinate2D] {
-        [distPoint(0), distPoint(100), distPoint(200), distPoint(300)]
+    /// 300 m due east.
+    private var straight: [CLLocation] {
+        [point(east: 0), point(east: 100), point(east: 200), point(east: 300)]
     }
 
-    private func project(
-        _ position: CLLocationCoordinate2D, onto points: [CLLocationCoordinate2D]
-    ) -> RouteProjection? {
-        RouteGeometry.project(
-            position,
-            onto: points,
-            totalLengthMetres: RouteGeometry.totalLengthMetres(points)
-        )
-    }
-
-    // MARK: - Geometry
-
-    func testProjectNilOnFewerThanTwoPoints() {
-        XCTAssertNil(project(distPoint(0), onto: []))
-        XCTAssertNil(project(distPoint(0), onto: [distPoint(0)]))
-    }
-
-    func testProjectNilOnNonFinitePoint() {
-        let line = threeLegLine
-        XCTAssertNil(project(
-            CLLocationCoordinate2D(latitude: .nan, longitude: 0), onto: line))
-        XCTAssertNil(project(
-            CLLocationCoordinate2D(latitude: 0, longitude: .infinity), onto: line))
-    }
-
-    func testProjectNilOnNonFiniteRouteVertex() {
-        let line = [distPoint(0), CLLocationCoordinate2D(latitude: .nan, longitude: 0.001)]
-        XCTAssertNil(project(distPoint(50), onto: line))
-    }
-
-    func testTotalLengthOfHundredMetreEquatorSegment() {
-        let total = RouteGeometry.totalLengthMetres([distPoint(0), distPoint(100)])
-        XCTAssertEqual(total, 100, accuracy: 1)
-        XCTAssertEqual(RouteGeometry.totalLengthMetres([]), 0)
-        XCTAssertEqual(RouteGeometry.totalLengthMetres([distPoint(0)]), 0)
-    }
-
-    func testPointOnVertexReturnsCumulativeDistance() {
-        let p = project(distPoint(200), onto: threeLegLine)!
-        XCTAssertEqual(p.alongRouteMetres, 200, accuracy: 1)
-        XCTAssertEqual(p.remainingMetres, 100, accuracy: 1)
-        XCTAssertEqual(p.deviationMetres, 0, accuracy: 0.5)
-    }
-
-    func testPointMidSegmentReturnsInterpolatedDistance() {
-        let p = project(distPoint(150), onto: threeLegLine)!
-        XCTAssertEqual(p.alongRouteMetres, 150, accuracy: 1)
-        XCTAssertEqual(p.remainingMetres, 150, accuracy: 1)
-    }
-
-    func testPerpendicularOffsetStillMapsToRightAlongDistance() {
-        let p = project(offsetPoint(east: 150, north: 50), onto: threeLegLine)!
-        XCTAssertEqual(p.deviationMetres, 50, accuracy: 1)
-        XCTAssertEqual(p.alongRouteMetres, 150, accuracy: 1)
-        XCTAssertEqual(p.remainingMetres, 150, accuracy: 1)
-    }
-
-    func testPointBeforeStartClampsToStart() {
-        let p = project(offsetPoint(east: -80, north: 0), onto: threeLegLine)!
-        XCTAssertEqual(p.alongRouteMetres, 0, accuracy: 0.001)
-        XCTAssertEqual(p.remainingMetres, 300, accuracy: 1)
-        XCTAssertEqual(p.deviationMetres, 80, accuracy: 1)
-    }
-
-    func testPointPastEndClampsToEnd() {
-        let p = project(distPoint(10_000), onto: threeLegLine)!
-        XCTAssertEqual(p.alongRouteMetres, 300, accuracy: 1)
-        XCTAssertEqual(p.remainingMetres, 0, accuracy: 0.001)
-        XCTAssertEqual(p.deviationMetres, 9_700, accuracy: 15)
-    }
-
-    func testPicksTheNearestOfTwoSegments() {
-        // The web LINE fixture: a west-east leg at latitude 51.5, then a
-        // leg turning north. A point just east of the corner is nearest
-        // the second (vertical) leg, so along-distance includes the whole
-        // first leg.
-        let line = [
-            CLLocationCoordinate2D(latitude: 51.5, longitude: -0.12),
-            CLLocationCoordinate2D(latitude: 51.5, longitude: -0.1),
-            CLLocationCoordinate2D(latitude: 51.51, longitude: -0.1),
-        ]
-        let firstLeg = RouteGeometry.totalLengthMetres(Array(line.prefix(2)))
-        let p = project(
-            CLLocationCoordinate2D(latitude: 51.505, longitude: -0.099), onto: line)!
-        XCTAssertGreaterThan(p.alongRouteMetres, firstLeg)
-    }
-
-    func testDuplicateConsecutiveVerticesDoNotDivideByZero() {
-        let line = [distPoint(0), distPoint(0), distPoint(200)]
-        let p = project(offsetPoint(east: 100, north: 10), onto: line)!
-        XCTAssertTrue(p.alongRouteMetres.isFinite)
-        XCTAssertTrue(p.deviationMetres.isFinite)
-        XCTAssertEqual(p.alongRouteMetres, 100, accuracy: 1)
-    }
-
-    func testFarOffPositionStaysFiniteAndClamped() {
-        let p = project(
-            CLLocationCoordinate2D(latitude: 10, longitude: 10), onto: threeLegLine)!
-        XCTAssertTrue(p.deviationMetres.isFinite)
-        XCTAssertGreaterThanOrEqual(p.alongRouteMetres, 0)
-        XCTAssertLessThanOrEqual(p.alongRouteMetres, 301)
-        XCTAssertGreaterThan(p.deviationMetres, OffRouteLatch.thresholdMetres)
-    }
-
-    // MARK: - Hysteresis latch
-
-    func testLatchFiresOnceAndStaysLatchedWhileOut() {
-        var latch = OffRouteLatch()
-        XCTAssertFalse(latch.update(deviationMetres: 10))
-        XCTAssertFalse(latch.isOffRoute)
-        // Exactly at the threshold is still on route (strict >).
-        XCTAssertFalse(latch.update(deviationMetres: OffRouteLatch.thresholdMetres))
-        XCTAssertFalse(latch.isOffRoute)
-        XCTAssertTrue(latch.update(deviationMetres: 41))
-        XCTAssertTrue(latch.isOffRoute)
-        XCTAssertFalse(latch.update(deviationMetres: 80))
-        XCTAssertTrue(latch.isOffRoute)
-    }
-
-    func testLatchRearmsOnlyBelowHalfTheThreshold() {
-        var latch = OffRouteLatch()
-        XCTAssertTrue(latch.update(deviationMetres: 50))
-        // Back inside the threshold but above the re-arm band: still
-        // latched, and drifting out again does NOT re-fire.
-        XCTAssertFalse(latch.update(deviationMetres: 30))
-        XCTAssertTrue(latch.isOffRoute)
-        XCTAssertFalse(latch.update(deviationMetres: 50))
-        // Fully back on route re-arms; the next excursion fires again.
-        XCTAssertFalse(latch.update(deviationMetres: 10))
-        XCTAssertFalse(latch.isOffRoute)
-        XCTAssertTrue(latch.update(deviationMetres: 45))
-    }
-
-    func testLatchDoesNotRearmExactlyAtTheRearmBoundary() {
-        var latch = OffRouteLatch()
-        XCTAssertTrue(latch.update(deviationMetres: 50))
-        XCTAssertFalse(latch.update(deviationMetres: OffRouteLatch.rearmMetres))
-        XCTAssertTrue(latch.isOffRoute)
-        XCTAssertFalse(latch.update(deviationMetres: OffRouteLatch.rearmMetres - 0.001))
-        XCTAssertFalse(latch.isOffRoute)
-        XCTAssertTrue(latch.update(deviationMetres: 45))
-    }
-
-    func testLatchDoesNotFlapHoveringAtTheThreshold() {
-        var latch = OffRouteLatch()
-        var fires = 0
-        for deviation in [39.999, 40.001, 39.999, 40.001, 40.0, 40.001] {
-            if latch.update(deviationMetres: deviation) { fires += 1 }
+    /// On the straight and 50 m along it, direction known.
+    private func underWay(haptic: @escaping () -> Void = {}) -> RouteNavigator {
+        let navigator = RouteNavigator(routePoints: straight)
+        navigator.playOffRouteHaptic = haptic
+        for east in stride(from: 0.0, through: 50, by: 10) {
+            navigator.update(currentLocation: point(east: east))
         }
-        XCTAssertEqual(fires, 1)
-        XCTAssertTrue(latch.isOffRoute)
+        return navigator
     }
 
-    // MARK: - RouteNavigator wiring
+    // MARK: - Off route
 
-    private func location(_ coordinate: CLLocationCoordinate2D) -> CLLocation {
-        CLLocation(latitude: coordinate.latitude, longitude: coordinate.longitude)
-    }
-
-    func testNavigatorPublishesProjectionAndFiresHapticOncePerTransition() {
-        let navigator = RouteNavigator(
-            routePoints: threeLegLine.map(location))
+    func testNavigatorPublishesTheModelAndFiresHapticOncePerTransition() {
         var haptics = 0
-        navigator.playOffRouteHaptic = { haptics += 1 }
-
-        navigator.update(currentLocation: location(distPoint(150)))
+        let navigator = underWay { haptics += 1 }
         XCTAssertFalse(navigator.isOffRoute)
         XCTAssertEqual(navigator.deviationMetres ?? -1, 0, accuracy: 0.5)
-        XCTAssertEqual(navigator.remainingMetres ?? -1, 150, accuracy: 1)
+        XCTAssertEqual(navigator.remainingMetres ?? -1, 250, accuracy: 1)
         XCTAssertEqual(haptics, 0)
 
-        navigator.update(
-            currentLocation: location(offsetPoint(east: 150, north: 50)))
+        // Exactly 40 m off is still on the route.
+        navigator.update(currentLocation: point(east: 60, north: 39.9))
+        XCTAssertFalse(navigator.isOffRoute)
+        navigator.update(currentLocation: point(east: 70, north: 50))
+        XCTAssertTrue(navigator.isOffRoute)
+        XCTAssertEqual(navigator.deviationMetres ?? -1, 50, accuracy: 0.5)
+        XCTAssertEqual(haptics, 1)
+
+        // Staying out does not re-fire, and between 20 m and 40 m is still out.
+        navigator.update(currentLocation: point(east: 80, north: 60))
+        navigator.update(currentLocation: point(east: 90, north: 25))
         XCTAssertTrue(navigator.isOffRoute)
         XCTAssertEqual(haptics, 1)
 
-        // Staying out does not re-fire.
-        navigator.update(
-            currentLocation: location(offsetPoint(east: 160, north: 60)))
-        XCTAssertEqual(haptics, 1)
-
-        // Fully back on route clears and re-arms.
-        navigator.update(currentLocation: location(distPoint(170)))
+        // Within 20 m clears and re-arms.
+        navigator.update(currentLocation: point(east: 100, north: 19))
         XCTAssertFalse(navigator.isOffRoute)
+        navigator.update(currentLocation: point(east: 110, north: 30))
+        XCTAssertFalse(navigator.isOffRoute, "30 m after a return is inside the limit")
         XCTAssertEqual(haptics, 1)
 
-        navigator.update(
-            currentLocation: location(offsetPoint(east: 180, north: 50)))
+        navigator.update(currentLocation: point(east: 120, north: 50))
         XCTAssertTrue(navigator.isOffRoute)
         XCTAssertEqual(haptics, 2)
     }
 
     func testNavigatorNeutralOnDegenerateRoute() {
-        let navigator = RouteNavigator(routePoints: [location(distPoint(0))])
+        let navigator = RouteNavigator(routePoints: [point(east: 0)])
         var haptics = 0
         navigator.playOffRouteHaptic = { haptics += 1 }
-        navigator.update(currentLocation: location(distPoint(500)))
+        navigator.update(currentLocation: point(east: 500))
+        navigator.creditWeakFix(runMetres: 80)
         XCTAssertFalse(navigator.isOffRoute)
         XCTAssertNil(navigator.deviationMetres)
         XCTAssertNil(navigator.remainingMetres)
+        XCTAssertNil(navigator.progress)
         XCTAssertEqual(haptics, 0)
     }
 
     func testNavigatorKeepsLatchAcrossANonFiniteFix() {
-        let navigator = RouteNavigator(routePoints: threeLegLine.map(location))
         var haptics = 0
-        navigator.playOffRouteHaptic = { haptics += 1 }
-
-        navigator.update(
-            currentLocation: location(offsetPoint(east: 150, north: 50)))
+        let navigator = underWay { haptics += 1 }
+        navigator.update(currentLocation: point(east: 60, north: 50))
         XCTAssertTrue(navigator.isOffRoute)
         XCTAssertEqual(haptics, 1)
 
         // One bad fix publishes honest nils but neither clears the latch
         // nor re-fires the haptic on the next good off-route fix.
-        navigator.update(
-            currentLocation: location(
-                CLLocationCoordinate2D(latitude: .nan, longitude: 0)))
+        navigator.update(currentLocation: CLLocation(latitude: .nan, longitude: 0))
         XCTAssertNil(navigator.deviationMetres)
         XCTAssertNil(navigator.remainingMetres)
         XCTAssertTrue(navigator.isOffRoute)
 
-        navigator.update(
-            currentLocation: location(offsetPoint(east: 155, north: 55)))
+        navigator.update(currentLocation: point(east: 65, north: 55))
         XCTAssertTrue(navigator.isOffRoute)
         XCTAssertEqual(haptics, 1)
+    }
+
+    // MARK: - Before the route and after it
+
+    func testARunnerOnTheWayToTheRouteIsShownNoProgressAndIsNotOffIt() {
+        let navigator = RouteNavigator(routePoints: straight)
+        var haptics = 0
+        navigator.playOffRouteHaptic = { haptics += 1 }
+        for north in [300.0, 200, 100, 60] {
+            navigator.update(currentLocation: point(east: 150, north: north))
+            XCTAssertEqual(navigator.progress?.state, .approaching)
+            XCTAssertNil(navigator.remainingMetres, "no \"to go\" before the route is joined")
+            XCTAssertFalse(navigator.isOffRoute)
+            XCTAssertEqual(navigator.deviationMetres ?? -1, north, accuracy: 0.5)
+        }
+        XCTAssertEqual(haptics, 0)
+        XCTAssertEqual(
+            RouteGuidance.status(isOffRoute: navigator.isOffRoute, deviationMetres: navigator.deviationMetres),
+            .onRoute, "nothing is drawn: neither off route nor position unknown")
+    }
+
+    func testOnceTheRouteIsCompleteToGoAndOffRouteRetire() {
+        var haptics = 0
+        let navigator = underWay { haptics += 1 }
+        for east in stride(from: 60.0, through: 300, by: 10) {
+            navigator.update(currentLocation: point(east: east))
+        }
+        XCTAssertEqual(navigator.progress?.state, .complete)
+        XCTAssertNil(navigator.remainingMetres)
+        // Running on home, far from the line.
+        navigator.update(currentLocation: point(east: 300, north: 150))
+        XCTAssertEqual(navigator.progress?.state, .complete)
+        XCTAssertFalse(navigator.isOffRoute)
+        XCTAssertNil(navigator.remainingMetres)
+        XCTAssertEqual(haptics, 0)
+    }
+
+    // MARK: - Weak GPS
+
+    func testAWeakFixIsCreditedAsDistanceNotMatchedAsAPosition() {
+        let navigator = underWay()
+        navigator.update(currentLocation: point(east: 60), runMetres: 60)
+        XCTAssertEqual(navigator.remainingMetres ?? -1, 240, accuracy: 1)
+        // Under 20 m credited is the ordinary lag between two fixes.
+        navigator.creditWeakFix(runMetres: 75)
+        XCTAssertEqual(navigator.remainingMetres ?? -1, 240, accuracy: 1)
+        XCTAssertEqual(navigator.progress?.basis, .matched)
+        navigator.creditWeakFix(runMetres: 100)
+        XCTAssertEqual(navigator.remainingMetres ?? -1, 200, accuracy: 1)
+        XCTAssertEqual(navigator.progress?.basis, .estimated)
+        XCTAssertEqual(navigator.deviationMetres ?? -1, 0, accuracy: 0.5,
+                       "the weak fix's own position is never read")
+        navigator.update(currentLocation: point(east: 110), runMetres: 110)
+        XCTAssertEqual(navigator.remainingMetres ?? -1, 190, accuracy: 1)
+        XCTAssertEqual(navigator.progress?.basis, .matched)
     }
 
     // MARK: - Following a route that passes the same place twice
 
     /// 500 m square, start == finish, run anticlockwise: east, north, west,
     /// south. The closing leg runs down x = 0 into the start.
-    private var squareLoop: [CLLocationCoordinate2D] {
+    private var squareLoop: [CLLocation] {
         [
-            offsetPoint(east: 0, north: 0), offsetPoint(east: 500, north: 0),
-            offsetPoint(east: 500, north: 500), offsetPoint(east: 0, north: 500),
-            offsetPoint(east: 0, north: 0),
+            point(east: 0), point(east: 500), point(east: 500, north: 500),
+            point(east: 0, north: 500), point(east: 0),
         ]
     }
 
     func testNavigatorLoopRunnerAtStartHasTheWholeLoopToGo() {
-        let navigator = RouteNavigator(routePoints: squareLoop.map(location))
+        let navigator = RouteNavigator(routePoints: squareLoop)
         navigator.playOffRouteHaptic = {}
         // 1 m east and 3 m north of the start: nearer the CLOSING leg (1 m)
-        // than the opening one (3 m), which a whole-line nearest search snaps
-        // to — reading the lap as finished the instant the run starts.
-        navigator.update(currentLocation: location(offsetPoint(east: 1, north: 3)))
+        // than the opening one (3 m).
+        navigator.update(currentLocation: point(east: 1, north: 3))
         XCTAssertEqual(navigator.remainingMetres ?? -1, 2000, accuracy: 5)
         XCTAssertEqual(navigator.deviationMetres ?? -1, 1, accuracy: 0.5)
         for step in 1...20 {
-            navigator.update(currentLocation: location(
-                offsetPoint(east: 1 + Double(step) * 10, north: 3)))
+            navigator.update(currentLocation: point(east: 1 + Double(step) * 10, north: 3))
         }
         XCTAssertEqual(navigator.remainingMetres ?? -1, 1799, accuracy: 5)
         XCTAssertEqual(navigator.deviationMetres ?? -1, 3, accuracy: 0.5)
         XCTAssertFalse(navigator.isOffRoute)
     }
 
+    private var outAndBack: [CLLocation] {
+        [point(east: 0), point(east: 1000), point(east: 0)]
+    }
+
     func testNavigatorOutAndBackRunnerPastTheTurnaroundIsOnTheReturnLeg() {
-        let outAndBack = [distPoint(0), distPoint(1000), distPoint(0)]
-        let navigator = RouteNavigator(routePoints: outAndBack.map(location))
+        let navigator = RouteNavigator(routePoints: outAndBack)
         navigator.playOffRouteHaptic = {}
         for metres in stride(from: 0.0, through: 1000, by: 10) {
-            navigator.update(currentLocation: location(distPoint(metres)))
+            navigator.update(currentLocation: point(east: metres))
         }
         for metres in stride(from: 990.0, through: 900, by: -10) {
-            navigator.update(currentLocation: location(distPoint(metres)))
+            navigator.update(currentLocation: point(east: metres))
         }
         XCTAssertEqual(navigator.remainingMetres ?? -1, 900, accuracy: 1)
         XCTAssertEqual(navigator.deviationMetres ?? -1, 0, accuracy: 0.5)
     }
 
     func testNavigatorStillFlagsARunnerWhoLeavesTheLoop() {
-        let navigator = RouteNavigator(routePoints: squareLoop.map(location))
+        let navigator = RouteNavigator(routePoints: squareLoop)
         var haptics = 0
         navigator.playOffRouteHaptic = { haptics += 1 }
         for step in 0...10 {
-            navigator.update(currentLocation: location(
-                offsetPoint(east: Double(step) * 10, north: 0)))
+            navigator.update(currentLocation: point(east: Double(step) * 10))
         }
         for step in 1...12 {
-            navigator.update(currentLocation: location(
-                offsetPoint(east: 100, north: Double(step) * 10)))
+            navigator.update(currentLocation: point(east: 100, north: Double(step) * 10))
         }
         // 120 m north of the opening leg is 100 m east of the closing one.
         XCTAssertEqual(navigator.deviationMetres ?? -1, 100, accuracy: 1)
         XCTAssertTrue(navigator.isOffRoute)
         XCTAssertEqual(haptics, 1)
-        XCTAssertGreaterThan(navigator.remainingMetres ?? -1, 1750)
+        XCTAssertEqual(navigator.remainingMetres ?? -1, 1900, accuracy: 15,
+                       "held where the runner left the line")
+        XCTAssertEqual(navigator.progress?.held, true)
+    }
+
+    // MARK: - A continued run finds its place again (issue #1636)
+
+    private func restore(_ navigator: RouteNavigator, track: [CLLocation], runMetres: Double) {
+        navigator.beginRestore(storedPoints: track.count)
+        for fix in track {
+            navigator.restore(latitude: fix.coordinate.latitude, longitude: fix.coordinate.longitude)
+        }
+        navigator.finishRestore(runMetres: runMetres)
+    }
+
+    func testNavigatorRestoredFromItsTrackIsOnTheReturnLeg() {
+        // 500 m from the start is on both legs. With no memory the first fix
+        // is read as the outbound one.
+        let fresh = RouteNavigator(routePoints: outAndBack)
+        fresh.playOffRouteHaptic = {}
+        fresh.update(currentLocation: point(east: 500))
+        XCTAssertEqual(fresh.remainingMetres ?? -1, 1500, accuracy: 3)
+
+        let track = stride(from: 0.0, through: 1000, by: 10).map { point(east: $0) }
+            + stride(from: 990.0, through: 520, by: -10).map { point(east: $0) }
+        let resumed = RouteNavigator(routePoints: outAndBack)
+        var haptics = 0
+        resumed.playOffRouteHaptic = { haptics += 1 }
+        restore(resumed, track: track, runMetres: 1480)
+        XCTAssertEqual(resumed.remainingMetres ?? -1, 520, accuracy: 3,
+                       "the place is published before the next fix arrives")
+        XCTAssertEqual(resumed.progress?.direction, .forward)
+        resumed.update(currentLocation: point(east: 500), runMetres: 1500)
+        XCTAssertEqual(resumed.remainingMetres ?? -1, 500, accuracy: 3)
+        XCTAssertEqual(haptics, 0)
+    }
+
+    func testARestoreNeverBuzzesAndComesBackOffRouteWhenTheRunWas() {
+        let track = stride(from: 0.0, through: 100, by: 10).map { point(east: $0) }
+            + stride(from: 10.0, through: 80, by: 10).map { point(east: 100, north: $0) }
+        let navigator = RouteNavigator(routePoints: straight)
+        var haptics = 0
+        navigator.playOffRouteHaptic = { haptics += 1 }
+        restore(navigator, track: track, runMetres: 180)
+        XCTAssertTrue(navigator.isOffRoute)
+        XCTAssertEqual(navigator.deviationMetres ?? -1, 80, accuracy: 0.5)
+        XCTAssertEqual(haptics, 0, "the runner felt it when it happened")
+        navigator.update(currentLocation: point(east: 100, north: 90))
+        XCTAssertEqual(haptics, 0, "still the same departure")
+    }
+
+    func testARestoreWithNoTrackStartsFresh() {
+        let navigator = RouteNavigator(routePoints: straight)
+        navigator.playOffRouteHaptic = {}
+        restore(navigator, track: [], runMetres: 0)
+        XCTAssertNil(navigator.progress)
+        XCTAssertNil(navigator.remainingMetres)
+        XCTAssertFalse(navigator.isOffRoute)
     }
 }

@@ -123,12 +123,15 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   // cutoff legs + waypoints are resolved once on hydrate when the run links to
   // a public route carrying cutoff markers; the card stays hidden otherwise.
   List<RoadbookLeg> _cutoffLegs = const [];
-  List<Waypoint> _routeWaypoints = const [];
+  RouteLine? _routeLine;
 
   // The runner's latest position + a sliding buffer of the most recent
   // distance/elapsed samples. The pace used for the projection is the average
   // over the buffer (oldest→newest), so a single noisy fix can't swing the ETA.
   ({double lat, double lng})? _latestPos;
+  // Off the line the place is held where the runner left it, so it is kept
+  // from fix to fix rather than read off the newest one alone.
+  CoursePlace _coursePlace = CoursePlace.none;
   List<({double distanceM, int elapsedS})> _recentSamples = const [];
   static const int _paceWindow = 5;
 
@@ -261,6 +264,9 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   static String _statusOnPing(String current) =>
       current == 'connecting' || current == 'waiting-gps' ? 'live' : current;
 
+  @visibleForTesting
+  Future<void> debugPollPings() => _pollPings();
+
   Future<void> _pollPings() async {
     if (_transportsTornDown) return;
     try {
@@ -332,9 +338,10 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
         goalSeconds: polylineLengthMetres(waypoints),
         model: PacingModel.even,
       ).legs;
+      _routeLine = RouteLine.of(waypoints);
+      _placeRunner();
       if (!legs.any((l) => l.cutoff != null)) return;
       _cutoffLegs = legs;
-      _routeWaypoints = waypoints;
     } catch (e) {
       // Fail closed: keep the card hidden on any route/marker fetch error.
       debugPrint('spectator cutoff-leg load failed: $e');
@@ -433,6 +440,23 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
     if (newest.distanceM != null) _distanceM = newest.distanceM!;
     if (newest.elapsedS != null) _elapsedS = newest.elapsedS!;
     _bpm = newest.bpm;
+    _placeRunner();
+  }
+
+  void _placeRunner() {
+    final pos = _latestPos;
+    _coursePlace = coursePlaceAfter(
+      _coursePlace,
+      _routeLine,
+      pos == null
+          ? null
+          : CourseFix(
+              lat: pos.lat,
+              lng: pos.lng,
+              ranM: _distanceM,
+              approximate: _lastPingCoarse || _lastPingWeak,
+            ),
+    );
   }
 
   /// The pace window and the motion window, rebuilt from the ordered trace
@@ -479,16 +503,12 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
     return dElapsed / (dDist / 1000);
   }
 
-  /// Where the runner is along the linked route. The runner's own recorded
-  /// distance stands in for the matcher's "travelled since the start": without
-  /// it a loop runner at the start reads as finished and an out-and-back runner
-  /// on the way home reads as outbound.
-  double? get _alongRouteM {
-    final pos = _latestPos;
-    if (pos == null) return null;
-    return progressAlongRoute(pos, _routeWaypoints, 0, travelledM: _distanceM)
-        ?.alongM;
-  }
+  /// Where the runner is along the linked route. A viewer joins at any point of
+  /// the run and has no track to follow, so the runner's own recorded distance
+  /// says which lap or leg they are on: without it a loop runner at the start
+  /// reads as finished and an out-and-back runner on the way home reads as
+  /// outbound.
+  double? get _alongRouteM => _coursePlace.alongM;
 
   /// The next-cutoff projection for the current position, or null when there's
   /// no route with cutoffs / no position yet / the runner is past the last
@@ -509,6 +529,7 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
       recentPaceSecPerKm: _recentPaceSecPerKm,
       legs: _cutoffLegs,
       stale: stale,
+      offRoute: _coursePlace.offRouteM != null,
     );
     return eta.checkpoint == null ? null : eta;
   }
@@ -528,12 +549,10 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
   /// route with >=2 waypoints / no position yet. Backs the live progress
   /// bar (mirror of the web spectator's `courseProgressPct`).
   double? get _courseProgressPct {
-    if (_routeWaypoints.length < 2 || _latestPos == null) return null;
+    final line = _routeLine;
     final along = _alongRouteM;
-    if (along == null) return null;
-    final total = polylineLengthMetres(_routeWaypoints);
-    if (total <= 0) return null;
-    return (along / total).clamp(0.0, 1.0);
+    if (line == null || along == null) return null;
+    return (along / line.totalM).clamp(0.0, 1.0);
   }
 
   /// While live, re-check the run's concluded_at marker. The recorder now
@@ -605,6 +624,10 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
     // live claim about a runner who has already stopped.
     final cutoff = terminal ? null : _cutoffEta(stale, fresh?.ageMs, raceClock);
     final motion = terminal ? null : _motion(stale);
+    // A stale fix says where the runner was, not that they are off the
+    // course now.
+    final offRouteM =
+        terminal || stale || _status != 'live' ? null : _coursePlace.offRouteM;
     final appBar = AppBar(
       title: MapBarTitle(l10n.liveSpectatorTitle),
       actions: [
@@ -727,6 +750,28 @@ class _LiveSpectatorScreenState extends State<LiveSpectatorScreen> {
                       stale ? FontWeight.w700 : FontWeight.w500,
                   letterSpacing: 0.4,
                 ),
+              ),
+              const SizedBox(height: 12),
+            ],
+            if (offRouteM != null) ...[
+              Row(
+                key: const Key('off-route'),
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.warning_amber_rounded,
+                      size: 18, color: semantic.warning),
+                  const SizedBox(width: 6),
+                  Flexible(
+                    child: Text(
+                      l10n.liveOffRoute(formatDistanceForPref(offRouteM)),
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.bodyMedium?.copyWith(
+                        color: semantic.warning,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                ],
               ),
               const SizedBox(height: 12),
             ],

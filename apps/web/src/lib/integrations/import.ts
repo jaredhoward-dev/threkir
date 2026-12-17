@@ -14,6 +14,8 @@ import { openZip } from '../core/zip_archive';
 import type { TrackPoint } from '../types';
 import { haversineMetres } from '../runs/run_stats';
 import { computeElevationGain } from '../routes/route_simplify';
+import { gpxPosition, isUsableLatLng } from './gpx_position';
+import { markersForLines, readWaypoint, type ImportedMarker } from '../routes/route_marker_import';
 import { AppError } from '../core/app_error';
 
 export interface ImportedRoute {
@@ -29,6 +31,9 @@ export interface ImportedRoute {
 	/// `distM` through `withDeviceDistances`, which validates it; a saved
 	/// route never carries it.
 	distance_stream: number[] | null;
+	/// Course markers read from the file's `<wpt>` points, for a file that also
+	/// draws a line. Only a GPX carries any.
+	markers: ImportedMarker[];
 }
 
 /**
@@ -85,14 +90,10 @@ function parseTcx(xml: string): ImportedRoute[] {
 
 	// If no explicit Activity/Course wrapper, fall back to one route for
 	// the whole file — some exporters emit a bare `<Trackpoint>` list.
-	const scopes = activities.length > 0 ? activities : [doc as unknown as Element];
+	const scopes = activities.length > 0 ? activities : [doc.documentElement];
 
 	for (const scope of scopes) {
-		const name =
-			scope.querySelector('Notes')?.textContent?.trim() ||
-			scope.querySelector('Id')?.textContent?.trim() ||
-			scope.querySelector('Name')?.textContent?.trim() ||
-			DEFAULT_ROUTE_NAME;
+		const name = tcxName(scope, DEFAULT_ROUTE_NAME);
 
 		const tps = Array.from(scope.querySelectorAll('Trackpoint'));
 		const waypoints: TrackPoint[] = [];
@@ -133,6 +134,25 @@ function parseTcx(xml: string): ImportedRoute[] {
 	}
 
 	return routes;
+}
+
+/**
+ * What a TCX activity or course is called: its own `<Notes>`, else its own
+ * `<Name>`, else `fallback`. Never an activity's `<Id>`, which is its start
+ * time, nor a `<Name>` further down, which is the watch's. Mirrors
+ * `RouteParser.routesFromTcx` in packages/gpx_parser.
+ */
+export function tcxName(
+	scope: { children: ArrayLike<{ localName: string; textContent: string | null }> },
+	fallback: string,
+): string {
+	for (const tag of ['Notes', 'Name']) {
+		const text = Array.from(scope.children)
+			.find((c) => c.localName === tag)
+			?.textContent?.trim();
+		if (text) return text;
+	}
+	return fallback;
 }
 
 /**
@@ -179,11 +199,15 @@ function parseGpx(xml: string): ImportedRoute[] {
 		}
 	}
 
-	// Final fallback: loose <wpt> markers. Rarely useful as a route but
-	// keeps older exports working.
+	// With a line in the file, its <wpt>s are places along it: course markers.
+	// With none, they are the line, which keeps older exports working.
 	if (routes.length === 0) {
 		const waypoints = toWaypoints(Array.from(doc.querySelectorAll('wpt')));
 		if (waypoints.length > 0) routes.push(buildRoute(defaultName, waypoints));
+	} else {
+		const wpts = Array.from(doc.querySelectorAll('wpt')).flatMap((el) => readWaypoint(el) ?? []);
+		const byRoute = markersForLines(wpts, routes.map((r) => r.waypoints));
+		routes.forEach((r, i) => (r.markers = byRoute[i]));
 	}
 
 	if (routes.length === 0) {
@@ -193,45 +217,10 @@ function parseGpx(xml: string): ImportedRoute[] {
 	return routes;
 }
 
-/**
- * Validate a GPX `lat`/`lon` attribute pair. Returns `null` for a
- * missing or non-numeric coordinate so the caller can skip the point —
- * matching the TCX / KML paths and the Dart twin. The old code coerced
- * a missing attribute to `0`, inserting a phantom (0,0) "null island"
- * waypoint that added ~8,600 km of bogus distance into and out of the
- * Gulf of Guinea.
- */
-export function validLatLon(
-	latAttr: string | null | undefined,
-	lonAttr: string | null | undefined,
-): { lat: number; lng: number } | null {
-	const lat = parseFloat(latAttr ?? '');
-	const lng = parseFloat(lonAttr ?? '');
-	if (!isUsableLatLng(lat, lng)) return null;
-	return { lat, lng };
-}
-
-/**
- * Whether a parsed pair is a place. Finite is not enough: `lat="1e308"`
- * clears every NaN check and then overflows the haversine to NaN, so the
- * route saves with a NaN distance. GPX's `latitudeType`, the KML spec and
- * RFC 7946 all bound latitude to ±90 and longitude to ±180, so a value
- * outside that is a malformed file, not a coordinate. Same bound as the Dart
- * twin's `_isUsableLat` / `_isUsableLng` in packages/gpx_parser.
- */
-function isUsableLatLng(lat: number, lng: number): boolean {
-	return (
-		Number.isFinite(lat) &&
-		Number.isFinite(lng) &&
-		Math.abs(lat) <= 90 &&
-		Math.abs(lng) <= 180
-	);
-}
-
 function toWaypoints(points: Element[]): TrackPoint[] {
 	const out: TrackPoint[] = [];
 	for (const pt of points) {
-		const coord = validLatLon(pt.getAttribute('lat'), pt.getAttribute('lon'));
+		const coord = gpxPosition(pt);
 		if (!coord) continue;
 		const ts = pt.querySelector('time')?.textContent?.trim() || undefined;
 		// Garmin's `gpxtpx:TrackPointExtension` puts `<hr>` under
@@ -479,5 +468,6 @@ function buildRoute(
 		distance_m: Math.round(distance * 100) / 100,
 		elevation_m: Number.isFinite(gain) && gain > 0 ? Math.round(gain) : null,
 		distance_stream: distanceStream,
+		markers: [],
 	};
 }

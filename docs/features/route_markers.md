@@ -93,6 +93,34 @@ roadbook, GPX export, live cut-off ETA).
   `markerPointAtDistance` (`route_geometry.ts ↔ .dart`); the server still derives
   `position_m`.
 
+## Import
+
+A GPX that draws a line brings its `<wpt>` points in as markers on the route
+(`route_marker_import.ts ↔ .dart`, [decisions § 3015](../architecture/decisions.md)):
+
+- The app's own "GPX + markers" export comes back as it went out: `<type>` is the
+  kind, `<desc>` the cut-offs, services and note. Target times are not exported.
+- Any other file is read by the words in `<sym>` and `<type>` (Garmin's names
+  included); a point they do not place is `custom`. A planner's turn instructions
+  are left out. A point with no name takes its comment, its symbol, or the kind's name.
+- A file with several lines gives each point to the line it is nearest. At most
+  200 a route. With no line in the file the points are the line and none is a marker.
+- **Web** asks in the import dialog (ticked by default) and writes them in one
+  insert after the route; a failure keeps the route and says so.
+- **Phone** saves them with the route in `pending_route_markers.json`; the sync
+  after the route's own push sends them under ids made at import. Until then the
+  route page lists and pins them, read-only.
+
+## Reverse
+
+Every list of markers on a line goes through `markersOnLine`
+(`route_reverse.ts ↔ .dart`): on a line with a private
+stretch left out a marker is placed by its own position, not by `position_m`, which
+is measured on the whole route. In reverse: distances from the new start, in the new order.
+`cutoff_elapsed_s`, `target_elapsed_s` and `target_clock` are left out and the
+list says so; `cutoff_clock` stays. The list is read-only in reverse. On the phone
+every reader that puts a marker on a line goes through `markersForDirection`.
+
 ## Surfaces
 
 - **Web** — `RouteMarkerEditor.svelte` on `/routes/[id]`: an ordered course-

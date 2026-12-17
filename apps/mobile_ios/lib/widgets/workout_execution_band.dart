@@ -176,18 +176,18 @@ class _Band extends StatelessWidget {
           const SizedBox(height: 6),
           ProgressBar(value: state.progress.clamp(0.0, 1.0)),
           const SizedBox(height: 4),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          // Two lines where large text leaves no room for one.
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
             children: [
-              Expanded(
-                child: Text(
-                  l10n.runWorkoutStepCounter(
-                      state.currentIndex + 1, state.totalSteps),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: theme.textTheme.labelSmall?.copyWith(
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
+              Text(
+                l10n.runWorkoutStepCounter(
+                    state.currentIndex + 1, state.totalSteps),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: theme.textTheme.labelSmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
                 ),
               ),
               Text(

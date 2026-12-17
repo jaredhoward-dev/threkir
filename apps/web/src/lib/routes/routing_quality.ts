@@ -17,7 +17,9 @@
 
 import type { TrackPoint } from '../types';
 import { lonDeltaDeg } from './geo';
-import { haversineMetres } from '../runs/run_stats';
+import { haversineM } from '../geo/haversine';
+
+export { haversineM };
 
 /// One OSRM-routed segment between two consecutive waypoints. The
 /// polyline is `[[lng, lat], ...]` (OSRM's GeoJSON convention) and
@@ -50,17 +52,6 @@ export interface QualityReport {
 
 function toRad(d: number): number {
 	return (d * Math.PI) / 180;
-}
-
-/// Great-circle metres between two `{lng, lat}` points. The shared
-/// `haversineMetres` takes four numbers; this is the object-shaped door onto
-/// it that the route builder, the loop generator and this module's own detour
-/// ratio all read through, not a second formula.
-export function haversineM(
-	a: { lng: number; lat: number },
-	b: { lng: number; lat: number },
-): number {
-	return haversineMetres(a.lat, a.lng, b.lat, b.lng);
 }
 
 /// Perpendicular distance from `p` to the closest point on segment

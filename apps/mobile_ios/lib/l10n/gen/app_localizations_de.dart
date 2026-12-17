@@ -222,6 +222,13 @@ class AppLocalizationsDe extends AppLocalizations {
   String get routePickerStarredHeader => 'Markiert';
 
   @override
+  String get routePickerBookmarkedHeader => 'Mit Lesezeichen';
+
+  @override
+  String get routePickerLineFailed =>
+      'Diese Route konnte nicht geladen werden. Prüfe deine Verbindung und versuche es erneut.';
+
+  @override
   String get routePickerAllRoutesHeader => 'Alle Routen';
 
   @override
@@ -2346,6 +2353,33 @@ class AppLocalizationsDe extends AppLocalizations {
   String get runClearRouteTooltip => 'Route entfernen';
 
   @override
+  String runFollowingRoute(String route) {
+    return 'Folgt der Route $route';
+  }
+
+  @override
+  String runRouteRefused(String route) {
+    return 'Es läuft bereits eine Aufzeichnung, daher wurde $route nicht geladen.';
+  }
+
+  @override
+  String runRouteDeleted(String route) {
+    return '$route wurde gelöscht. Der nächste Lauf folgt dieser Route nicht.';
+  }
+
+  @override
+  String get runCountdownDropRoute => 'Ohne die Route laufen';
+
+  @override
+  String get runStopFollowingRoute => 'Dieser Route nicht mehr folgen';
+
+  @override
+  String get runRouteStopped => 'Es wird keiner Route mehr gefolgt';
+
+  @override
+  String get runRouteOptions => 'Routenoptionen';
+
+  @override
   String get runRaceFallbackTitle => 'Rennen';
 
   @override
@@ -3921,6 +3955,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diesen Lauf mit dieser Route verknüpfen?';
 
   @override
+  String get runDetailRouteChoiceTitle => 'Welche Route war das?';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'Dieser Lauf passt zu mehreren deiner gespeicherten Routen. Wähle die, die du gelaufen bist.';
+
+  @override
   String get runDetailMatchPending => 'Wird an Straßen angepasst…';
 
   @override
@@ -4023,13 +4064,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Import fehlgeschlagen: Wähle die Datei aus dem lokalen Speicher, nicht aus einem reinen Cloud-Dokumentenauswähler.';
 
   @override
-  String routesImported(String name) {
-    return '„$name“ importiert';
-  }
-
-  @override
-  String routesImportedMany(int count) {
-    return '$count Routen importiert';
+  String routesImported(int count, int markers, String name) {
+    String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '„$name“ mit $markers Streckenmarkern importiert',
+      one: '„$name“ mit $markers Streckenmarker importiert',
+      zero: '„$name“ importiert',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Routen importiert',
+      one: '$_temp0',
+    );
+    return '$_temp1';
   }
 
   @override
@@ -4947,7 +4996,7 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get routeDetailOfflineSaved => 'Für offline gespeichert.';
+  String get routeDetailOfflineSaved => 'Route auf diesem Telefon gespeichert.';
 
   @override
   String get routeDetailOfflineRemoved =>
@@ -5149,6 +5198,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get routeDetailPreview => 'Vorschau';
+
+  @override
+  String get routeDirectionReverse => 'Umgekehrt laufen';
+
+  @override
+  String get routeDirectionOneWay =>
+      'Start am grünen Pfeil, Ziel an der roten Flagge. Die Pfeile auf der Linie zeigen den Weg.';
+
+  @override
+  String get routeDirectionLoop =>
+      'Start und Ziel sind an der grünen Flagge. Die Pfeile auf der Linie zeigen den Weg.';
+
+  @override
+  String get routeDirectionReversed =>
+      'In der anderen Richtung. Die gespeicherte Route ändert sich nicht, und der Lauf zählt weiter für diese Route.';
+
+  @override
+  String get routeDirectionTimesLeftOut =>
+      'Cut-offs und Zielzeiten, die ab dem Start zählen, fehlen hier, weil sie zur eigenen Richtung der Route gehören.';
+
+  @override
+  String routeDirectionReversedName(String name) {
+    return '$name (umgekehrt)';
+  }
 
   @override
   String get routeDetailPreviewStart => 'Start';
@@ -7023,6 +7096,14 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get liveCutoffSignalLost =>
       'Signal verloren – Ankunft nicht berechenbar';
+
+  @override
+  String get liveCutoffOffRoute => 'Keine Prognose abseits der Strecke';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'Abseits der Strecke, etwa $distance entfernt';
+  }
 
   @override
   String get liveCutoffExpired => 'Cut-off-Zeit ist abgelaufen';
@@ -12737,6 +12818,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get liveRunMapFollowRunner => 'Zurück zur laufenden Person';
 
   @override
+  String get liveRunMapFollowStopped => 'Die Karte folgt nicht mehr';
+
+  @override
   String get liveRunMapWholeRoute => 'Ganze Route zeigen';
 
   @override
@@ -15459,6 +15543,14 @@ class AppLocalizationsDe extends AppLocalizations {
       'Tippe auf die Karte, um diesen Marker zu platzieren.';
 
   @override
+  String get routeMarkerReversedReadOnly =>
+      'Entfernungen zählen ab dem Start der umgekehrten Richtung. Schalte die Umkehrung aus, um Marker zu ändern.';
+
+  @override
+  String get routeMarkerPendingHint =>
+      'Marker aus der Datei lassen sich ändern, sobald die Route synchronisiert ist.';
+
+  @override
   String get routeMarkerSnapToggle => 'Auf die Routenlinie einrasten';
 
   @override
@@ -16968,21 +17060,24 @@ class AppLocalizationsDe extends AppLocalizations {
   String get ttsUturn => 'Wenden';
 
   @override
-  String routeOfflinePackDownloading(int done, int total) {
-    return 'Karte wird zwischengespeichert: $done / $total';
+  String routeOfflinePackDownloading(String percent) {
+    return 'Karte wird gespeichert: $percent';
   }
 
   @override
   String get routeOfflinePackReady => 'Karte offline gespeichert';
 
   @override
-  String routeOfflinePackPartial(int done, int total) {
-    return 'Karte teilweise gespeichert ($done / $total) — erneut versuchen';
+  String routeOfflinePackPartial(String percent) {
+    return 'Karte teilweise gespeichert: $percent';
   }
 
   @override
+  String get routeOfflinePackNone => 'Karte noch nicht gespeichert';
+
+  @override
   String get routeOfflinePackTooLarge =>
-      'Diese Route ist zu groß für den Offline-Cache';
+      'Diese Route ist zu lang, um ihre Karte zu speichern. Die Route selbst ist gespeichert.';
 
   @override
   String get badgesSectionTitle => 'Erfolge';
@@ -26032,4 +26127,120 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get clubLogoRemoveConfirm =>
       'Der Club zeigt seinen Anfangsbuchstaben, bis du ein neues Logo hochlädst.';
+
+  @override
+  String ttsSlightLeftIn(String distance) {
+    return 'In $distance links halten';
+  }
+
+  @override
+  String ttsSlightRightIn(String distance) {
+    return 'In $distance rechts halten';
+  }
+
+  @override
+  String ttsUturnIn(String distance) {
+    return 'In $distance wenden';
+  }
+
+  @override
+  String ttsTurnThenLeft(String first) {
+    return '$first, dann links';
+  }
+
+  @override
+  String ttsTurnThenRight(String first) {
+    return '$first, dann rechts';
+  }
+
+  @override
+  String ttsTurnThenSlightLeft(String first) {
+    return '$first, dann links halten';
+  }
+
+  @override
+  String ttsTurnThenSlightRight(String first) {
+    return '$first, dann rechts halten';
+  }
+
+  @override
+  String ttsTurnThenUturn(String first) {
+    return '$first, dann wenden';
+  }
+
+  @override
+  String ttsOffRouteAhead(String distance) {
+    return 'Abseits der Route. Die Route liegt $distance voraus.';
+  }
+
+  @override
+  String ttsOffRouteLeft(String distance) {
+    return 'Abseits der Route. Die Route liegt $distance links von dir.';
+  }
+
+  @override
+  String ttsOffRouteRight(String distance) {
+    return 'Abseits der Route. Die Route liegt $distance rechts von dir.';
+  }
+
+  @override
+  String ttsOffRouteBehind(String distance) {
+    return 'Abseits der Route. Die Route liegt $distance hinter dir.';
+  }
+
+  @override
+  String ttsOffRouteAway(String distance) {
+    return 'Abseits der Route. Die Route ist $distance entfernt.';
+  }
+
+  @override
+  String get ttsBackOnRoute => 'Zurück auf der Route';
+
+  @override
+  String get ttsBackOnCourse => 'Zurück auf der Strecke';
+
+  @override
+  String get ttsRouteComplete => 'Route geschafft';
+
+  @override
+  String ttsRouteLapComplete(int lap) {
+    return 'Runde $lap geschafft';
+  }
+
+  @override
+  String runNextTurnBack(String distance) {
+    return '$distance zurück';
+  }
+
+  @override
+  String runRouteToRoute(String distance) {
+    return 'noch $distance bis zur Route';
+  }
+
+  @override
+  String runRouteThenRemaining(String distance) {
+    return 'dann noch $distance';
+  }
+
+  @override
+  String runRouteRemainingApprox(String distance) {
+    return 'noch etwa $distance';
+  }
+
+  @override
+  String runRouteLapRemaining(int lap, String distance) {
+    return 'Runde $lap, noch $distance';
+  }
+
+  @override
+  String runRouteLapRemainingApprox(int lap, String distance) {
+    return 'Runde $lap, noch etwa $distance';
+  }
+
+  @override
+  String get runRouteOnHold => 'Angehalten: schwaches GPS';
+
+  @override
+  String get runResumedRouteLost =>
+      'Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung.';
 }

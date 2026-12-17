@@ -35,6 +35,10 @@ class WearRoutesBridge(context: Context, messenger: BinaryMessenger) :
                     result.error("bad_args", "push needs a Map", null)
                     return
                 }
+                if (routesJsonTooLarge(parsed.routesJson)) {
+                    result.error("too_large", "routes_json is over $MAX_ROUTES_JSON_BYTES bytes", null)
+                    return
+                }
                 val req = PutDataMapRequest.create(PATH).apply {
                     dataMap.putString("routes_json", parsed.routesJson)
                     dataMap.putLong("updated_at_ms", parsed.updatedAtMs)
@@ -49,6 +53,10 @@ class WearRoutesBridge(context: Context, messenger: BinaryMessenger) :
 
     companion object {
         const val PATH = "/saved_routes"
+
+        /// `WearRoutesBridge.kMaxPushBytes` in Dart, which thins the routes
+        /// to fit. The Data Layer refuses an item over about 100 KB whole.
+        const val MAX_ROUTES_JSON_BYTES = 80000
     }
 }
 
@@ -85,3 +93,7 @@ internal fun parseWearRoutesPushArgs(
     val updatedAtMs = (args["updated_at_ms"] as? Number)?.toLong() ?: nowMs
     return WearRoutesPushArgs(routesJson, updatedAtMs)
 }
+
+/// Whether [routesJson] is longer than one `/saved_routes` item may carry.
+internal fun routesJsonTooLarge(routesJson: String): Boolean =
+    routesJson.toByteArray(Charsets.UTF_8).size > WearRoutesBridge.MAX_ROUTES_JSON_BYTES

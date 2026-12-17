@@ -783,11 +783,19 @@ void main() {
 
     test('route detail offers the push and shapes the route first', () {
       final screen = read('lib/screens/route_detail_screen.dart')!;
-      expect(screen, contains('appleWatchRouteFromWaypoints(_displayWaypoints)'),
+      expect(screen, contains('appleWatchRouteFromWaypoints(_shownLine)'),
           reason: 'The push must read the privacy-clipped polyline '
               '(decisions §33) and go through the shaping helper, so an '
               'over-cap route is thinned rather than rejected by the '
               'native bridge.');
+      final shown = screen.substring(
+          screen.indexOf('List<cm.Waypoint> get _shownLine {'),
+          screen.indexOf('cm.Route get _shownRoute'));
+      expect(shown, contains('if (!_reversed) return _displayWaypoints;'),
+          reason: 'the shown line is the clipped one, or that one reversed');
+      expect(shown, contains('reverseLine(_displayWaypoints)'));
+      expect(shown, isNot(contains('waypoints;')),
+          reason: "never the route's own unclipped waypoints");
       expect(screen, contains('AppleWatchRouteBridge.push('),
           reason: 'route_detail_screen must reach the bridge.');
       expect(screen, contains('label: l10n.routeDetailSendToAppleWatch'),

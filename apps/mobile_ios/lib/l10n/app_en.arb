@@ -265,6 +265,14 @@
   "@routePickerStarredHeader": {
     "description": "Section header above the starred routes block in the picker"
   },
+  "routePickerBookmarkedHeader": "Bookmarked",
+  "@routePickerBookmarkedHeader": {
+    "description": "Heading over other people's routes the runner has bookmarked, in the route picker."
+  },
+  "routePickerLineFailed": "Could not load that route. Check your connection and try again.",
+  "@routePickerLineFailed": {
+    "description": "A bookmarked route was chosen in the picker and its line could not be fetched."
+  },
   "routePickerAllRoutesHeader": "All routes",
   "@routePickerAllRoutesHeader": {
     "description": "Section header above the non-starred routes block in the picker"
@@ -2951,6 +2959,52 @@
   "@runClearRouteTooltip": {
     "description": "Tooltip and screen-reader label for the x on the idle screen's route card; stops following the route"
   },
+  "runFollowingRoute": "Following {route}",
+  "@runFollowingRoute": {
+    "description": "The route the run is following, or is about to follow: on the card over the 3-2-1 countdown, in the notice when the route is changed mid-run, and read out when a route page hands its route to the Run tab",
+    "placeholders": {
+      "route": {
+        "type": "String",
+        "example": "River loop"
+      }
+    }
+  },
+  "runRouteRefused": "A run is already under way, so {route} was not loaded.",
+  "@runRouteRefused": {
+    "description": "Banner when Start run on a route page reaches a recorder that is already counting down or recording; the route was not taken",
+    "placeholders": {
+      "route": {
+        "type": "String",
+        "example": "River loop"
+      }
+    }
+  },
+  "runRouteDeleted": "{route} was deleted, so the next run will not follow it.",
+  "@runRouteDeleted": {
+    "description": "Banner on the Run tab's start screen when the route chosen for the next run has been deleted, here or on another device",
+    "placeholders": {
+      "route": {
+        "type": "String",
+        "example": "River loop"
+      }
+    }
+  },
+  "runCountdownDropRoute": "Run without the route",
+  "@runCountdownDropRoute": {
+    "description": "Button on the countdown's route card: carry on with the start but follow no route"
+  },
+  "runStopFollowingRoute": "Stop following this route",
+  "@runStopFollowingRoute": {
+    "description": "Row in the sheet opened from the route chip while recording: follow no route for the rest of this run; the recording goes on"
+  },
+  "runRouteStopped": "No longer following a route",
+  "@runRouteStopped": {
+    "description": "Short notice at the top of the recording map after the runner stops following the route; the recording goes on"
+  },
+  "runRouteOptions": "Route options",
+  "@runRouteOptions": {
+    "description": "Screen-reader label and tooltip of the control at the top of the recording map that opens the followed route's options: turn cues, change route, stop following"
+  },
   "runRaceFallbackTitle": "Race",
   "@runRaceFallbackTitle": {
     "description": "Fallback name for a live race when the event has no title"
@@ -5093,6 +5147,14 @@
   "@runDetailSuggestLinkPrompt": {
     "description": "Sub-line of the auto-link route-suggestion banner"
   },
+  "runDetailRouteChoiceTitle": "Which route was this?",
+  "@runDetailRouteChoiceTitle": {
+    "description": "Heading of the run detail card shown when an unlinked run fits more than one of the runner's saved routes"
+  },
+  "runDetailRouteChoiceBody": "This run fits more than one of your saved routes. Pick the one you ran.",
+  "@runDetailRouteChoiceBody": {
+    "description": "Sentence under the heading asking the runner to pick which saved route the run was; a button per route follows"
+  },
   "runDetailMatchPending": "Snapping to roads…",
   "@runDetailMatchPending": {
     "description": "Map-match status pill: snap job is queued"
@@ -5229,19 +5291,16 @@
   "@routesImportFailedLocalOnly": {
     "description": "Banner shown when an imported route file resolves to an unreadable cloud-only content URI"
   },
-  "routesImported": "Imported \"{name}\"",
-  "routesImportedMany": "Imported {count} routes",
-  "@routesImportedMany": {
-    "description": "Banner after importing a file that held several tracks",
+  "routesImported": "{count, plural, =1{{markers, plural, =0{Imported \"{name}\"} one{Imported \"{name}\" with {markers} course marker} other{Imported \"{name}\" with {markers} course markers}}} other{Imported {count} routes}}",
+  "@routesImported": {
+    "description": "Banner after importing a route file. One route is named, with how many course markers (aid stations, cut-offs and so on) the file carried; several give a count.",
     "placeholders": {
       "count": {
         "type": "int"
-      }
-    }
-  },
-  "@routesImported": {
-    "description": "Banner shown after a route file is successfully imported",
-    "placeholders": {
+      },
+      "markers": {
+        "type": "int"
+      },
       "name": {
         "type": "String"
       }
@@ -6397,7 +6456,7 @@
       }
     }
   },
-  "routeDetailOfflineSaved": "Saved for offline use.",
+  "routeDetailOfflineSaved": "Route saved on this phone.",
   "@routeDetailOfflineSaved": {
     "description": "Banner shown when a route is pinned for offline use"
   },
@@ -6599,6 +6658,35 @@
   "routeDetailPreview": "Preview",
   "@routeDetailPreview": {
     "description": "Label on the route-detail preview scrubber"
+  },
+  "routeDirectionReverse": "Run it in reverse",
+  "@routeDirectionReverse": {
+    "description": "Switch on a route's page: run the route from its finish to its start."
+  },
+  "routeDirectionOneWay": "Starts at the green arrow and finishes at the red flag. The arrows on the line show the way.",
+  "@routeDirectionOneWay": {
+    "description": "Under the reverse switch while it is off, on a route whose ends are apart. The colours are the map's start and finish markers."
+  },
+  "routeDirectionLoop": "Starts and finishes at the green flag. The arrows on the line show the way.",
+  "@routeDirectionLoop": {
+    "description": "Under the reverse switch while it is off, on a route that ends where it starts."
+  },
+  "routeDirectionReversed": "The other way round. The saved route does not change, and the run still counts as this route.",
+  "@routeDirectionReversed": {
+    "description": "Under the reverse switch while it is on."
+  },
+  "routeDirectionTimesLeftOut": "Cut-offs and target times counted from the start are left out, because they belong to the route's own direction.",
+  "@routeDirectionTimesLeftOut": {
+    "description": "Shown while a route is reversed, when its course markers carry cut-offs or target times given as time from the start."
+  },
+  "routeDirectionReversedName": "{name} (reversed)",
+  "@routeDirectionReversedName": {
+    "description": "The name in a file or share of a route shown in reverse.",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      }
+    }
   },
   "routeDetailPreviewStart": "Start",
   "@routeDetailPreviewStart": {
@@ -9162,6 +9250,19 @@
   "liveCutoffSignalLost": "Signal lost — can't project arrival",
   "@liveCutoffSignalLost": {
     "description": "Spectator next-cutoff card — shown instead of a verdict when the last fix is stale (runner went dark)"
+  },
+  "liveCutoffOffRoute": "No estimate while off the route",
+  "@liveCutoffOffRoute": {
+    "description": "Next-cutoff card — shown instead of a verdict while the runner is off the route being followed"
+  },
+  "liveOffRoute": "Off the route, about {distance} away",
+  "@liveOffRoute": {
+    "description": "Live spectator screen — the runner being watched has left the route; distance is how far off it they are, already formatted with its unit",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
   },
   "liveCutoffExpired": "Cut-off time has passed",
   "@liveCutoffExpired": {
@@ -16659,6 +16760,10 @@
   "@liveRunMapFollowRunner": {
     "description": "Name of the round button on a live run followed by someone else, which moves the map back to the runner"
   },
+  "liveRunMapFollowStopped": "The map has stopped following",
+  "@liveRunMapFollowStopped": {
+    "description": "State a screen reader hears on the Re-centre button after the reader has dragged or pinched the map, so it no longer moves with the runner; also on a live run followed by someone else"
+  },
   "liveRunMapWholeRoute": "Show the whole route",
   "@liveRunMapWholeRoute": {
     "description": "Tooltip on the button that zooms a finished run's or a route's map back out to the whole line after the reader has moved it"
@@ -19718,6 +19823,14 @@
   "@routeMarkerTapToPlace": {
     "description": "Hint to place a marker by tapping the map"
   },
+  "routeMarkerReversedReadOnly": "Distances are measured from the reversed start. Turn off reverse to change markers.",
+  "@routeMarkerReversedReadOnly": {
+    "description": "Under the course marker list while the route is shown in reverse."
+  },
+  "routeMarkerPendingHint": "Markers that came with the file can be changed once the route has synced.",
+  "@routeMarkerPendingHint": {
+    "description": "Under the course marker list while markers read from an imported file are still only on this phone."
+  },
   "routeMarkerSnapToggle": "Snap to route line",
   "@routeMarkerSnapToggle": {
     "description": "Toggle to snap a placed marker onto the route polyline"
@@ -21763,15 +21876,13 @@
   "@ttsUturn": {
     "description": "Spoken turn cue: u-turn"
   },
-  "routeOfflinePackDownloading": "Caching map: {done} / {total}",
+  "routeOfflinePackDownloading": "Saving map: {percent}",
   "@routeOfflinePackDownloading": {
-    "description": "Progress label while an offline map tile pack downloads",
+    "description": "Status of a saved route's map while its tiles download",
     "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
+      "percent": {
+        "type": "String",
+        "example": "43%"
       }
     }
   },
@@ -21779,21 +21890,23 @@
   "@routeOfflinePackReady": {
     "description": "Status when an offline map tile pack finished downloading"
   },
-  "routeOfflinePackPartial": "Map partly saved ({done} / {total}) — retry",
+  "routeOfflinePackPartial": "Map partly saved: {percent}",
   "@routeOfflinePackPartial": {
-    "description": "Status when an offline map tile pack only partly downloaded",
+    "description": "Status of a saved route's map when its download stopped part way; a Retry button sits beside it",
     "placeholders": {
-      "done": {
-        "type": "int"
-      },
-      "total": {
-        "type": "int"
+      "percent": {
+        "type": "String",
+        "example": "43%"
       }
     }
   },
-  "routeOfflinePackTooLarge": "This route is too large to cache offline",
+  "routeOfflinePackNone": "Map not saved yet",
+  "@routeOfflinePackNone": {
+    "description": "Status of a saved route's map when none of it could be downloaded; a Retry button sits beside it"
+  },
+  "routeOfflinePackTooLarge": "This route is too long to save its map. The route itself is saved.",
   "@routeOfflinePackTooLarge": {
-    "description": "Error when a route's offline tile pack would exceed the tile cap"
+    "description": "Status of a saved route's map when the route is too long to save one; the route itself is still saved"
   },
   "badgesSectionTitle": "Achievements",
   "@badgesSectionTitle": {
@@ -33431,5 +33544,211 @@
   "clubLogoRemoveConfirm": "The club will show its initial until you upload a new logo.",
   "@clubLogoRemoveConfirm": {
     "description": "Body of the confirmation before deleting a club logo"
+  },
+  "ttsSlightLeftIn": "In {distance}, bear left",
+  "@ttsSlightLeftIn": {
+    "description": "Spoken turn cue: slight left ahead at a distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsSlightRightIn": "In {distance}, bear right",
+  "@ttsSlightRightIn": {
+    "description": "Spoken turn cue: slight right ahead at a distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsUturnIn": "In {distance}, make a U-turn",
+  "@ttsUturnIn": {
+    "description": "Spoken turn cue: U-turn ahead at a distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenLeft": "{first}, then left",
+  "@ttsTurnThenLeft": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn (\"In 100 metres, turn left\" or \"Turn left\"), followed by a left turn",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenRight": "{first}, then right",
+  "@ttsTurnThenRight": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a right turn",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenSlightLeft": "{first}, then bear left",
+  "@ttsTurnThenSlightLeft": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a slight left",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenSlightRight": "{first}, then bear right",
+  "@ttsTurnThenSlightRight": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a slight right",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenUturn": "{first}, then make a U-turn",
+  "@ttsTurnThenUturn": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a U-turn",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteAhead": "Off route. The route is {distance} ahead.",
+  "@ttsOffRouteAhead": {
+    "description": "Spoken, and read to screen readers, when the runner has left the followed route and it lies ahead of them. {distance} is a spoken distance (\"60 yards\")",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteLeft": "Off route. The route is {distance} to your left.",
+  "@ttsOffRouteLeft": {
+    "description": "Spoken when the runner has left the followed route and it lies to their left. {distance} is a spoken distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteRight": "Off route. The route is {distance} to your right.",
+  "@ttsOffRouteRight": {
+    "description": "Spoken when the runner has left the followed route and it lies to their right. {distance} is a spoken distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteBehind": "Off route. The route is {distance} behind you.",
+  "@ttsOffRouteBehind": {
+    "description": "Spoken when the runner has left the followed route and it lies behind them. {distance} is a spoken distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteAway": "Off route. The route is {distance} away.",
+  "@ttsOffRouteAway": {
+    "description": "Spoken when the runner has left the followed route and their direction of travel is not known yet. {distance} is a spoken distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsBackOnRoute": "Back on route",
+  "@ttsBackOnRoute": {
+    "description": "Spoken and shown briefly when a runner who left the followed route is back on it"
+  },
+  "ttsBackOnCourse": "Back on the course",
+  "@ttsBackOnCourse": {
+    "description": "Spoken and shown briefly when a runner who left a timed park course is back on its line"
+  },
+  "ttsRouteComplete": "Route complete",
+  "@ttsRouteComplete": {
+    "description": "Spoken and shown briefly, once, when the runner reaches the end of the followed route"
+  },
+  "ttsRouteLapComplete": "Lap {lap} complete",
+  "@ttsRouteLapComplete": {
+    "description": "Spoken and shown briefly when the runner finishes a second or later lap of a followed loop",
+    "placeholders": {
+      "lap": {
+        "type": "int"
+      }
+    }
+  },
+  "runNextTurnBack": "{distance} back",
+  "@runNextTurnBack": {
+    "description": "The next-turn pill over the recording map while the runner is off the followed route, beside an arrow pointing at it: how far back to the route (\"353 yd back\"). Keep it very short",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteToRoute": "{distance} to the route",
+  "@runRouteToRoute": {
+    "description": "Top chip while recording, before the runner has reached the followed route or while they are off it: how far the route line is (\"437 yd\")",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteThenRemaining": "then {distance} to go",
+  "@runRouteThenRemaining": {
+    "description": "Second line of the top chip while off the route, under \"{distance} to the route\": what is left of the route from the point they are heading back to",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteRemainingApprox": "About {distance} to go",
+  "@runRouteRemainingApprox": {
+    "description": "Top chip while following a route under weak GPS: the remaining distance is an estimate",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteLapRemaining": "Lap {lap}, {distance} to go",
+  "@runRouteLapRemaining": {
+    "description": "Top chip on a second or later lap of a followed loop",
+    "placeholders": {
+      "lap": {
+        "type": "int"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteLapRemainingApprox": "Lap {lap}, about {distance} to go",
+  "@runRouteLapRemainingApprox": {
+    "description": "Top chip on a second or later lap of a followed loop under weak GPS: the remaining distance is an estimate",
+    "placeholders": {
+      "lap": {
+        "type": "int"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteOnHold": "On hold: weak GPS",
+  "@runRouteOnHold": {
+    "description": "Second line of the top chip when the remaining distance is not moving because GPS is weak"
+  },
+  "runResumedRouteLost": "Resumed your run. The route it was following could not be restored, so there is no route guidance.",
+  "@runResumedRouteLost": {
+    "description": "Banner after resuming a run from an earlier session when the route it was following is no longer on the phone"
   }
 }

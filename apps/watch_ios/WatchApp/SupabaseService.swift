@@ -135,6 +135,7 @@ actor SupabaseService {
             // A column, like `event_id`. Nil is omitted by the synthesized
             // encoder, so the row keeps its private default.
             is_public: run.isPublic,
+            route_id: run.routeId,
             metadata: RunMetadata(
                 activity_type: run.activityType.rawValue,
                 last_modified_at: formatter.string(from: Date()),
@@ -213,6 +214,7 @@ actor SupabaseService {
         let source: String
         let event_id: String?
         let is_public: Bool?
+        let route_id: String?
         let metadata: RunMetadata
     }
 

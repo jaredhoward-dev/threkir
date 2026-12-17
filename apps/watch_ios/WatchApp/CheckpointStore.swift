@@ -90,6 +90,11 @@ struct RunCheckpoint: Codable {
     // recovered or continued run keeps its link to the plan workout. Nil on a
     // free run and from an older build.
     let workoutReview: WorkoutReview?
+    // The saved route the run follows (`runs.route_id`), so a recovered run
+    // keeps its link. Nil on a free run and from an older build. The place on
+    // the line is not stored: a continued run replays its track through the
+    // route model.
+    let routeId: String?
 
     init(
         id: String,
@@ -113,6 +118,7 @@ struct RunCheckpoint: Codable {
         hrCoveredSeconds: Double? = nil,
         trackComplete: Bool? = nil,
         workoutReview: WorkoutReview? = nil,
+        routeId: String? = nil,
         version: Int = RunCheckpoint.currentVersion
     ) {
         self.version = version
@@ -137,6 +143,7 @@ struct RunCheckpoint: Codable {
         self.hrCoveredSeconds = hrCoveredSeconds
         self.trackComplete = trackComplete
         self.workoutReview = workoutReview
+        self.routeId = routeId
     }
 
     /// Every field is decoded with a fallback default rather than the
@@ -173,6 +180,7 @@ struct RunCheckpoint: Codable {
         hrCoveredSeconds = try c.decodeIfPresent(Double.self, forKey: .hrCoveredSeconds)
         trackComplete = try c.decodeIfPresent(Bool.self, forKey: .trackComplete)
         workoutReview = try? c.decodeIfPresent(WorkoutReview.self, forKey: .workoutReview)
+        routeId = try c.decodeIfPresent(String.self, forKey: .routeId)
     }
 }
 
