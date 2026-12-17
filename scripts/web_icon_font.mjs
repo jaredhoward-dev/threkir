@@ -144,6 +144,13 @@ export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
 /** @param {Buffer} buf @returns {string} */
 export const sha256Bytes = (buf) => createHash('sha256').update(buf).digest('hex');
 
+/// Word lists that hold other services' names for things and draw nothing.
+/// `rowing` in them is a Strava sport, not a glyph to ship to every reader.
+export const NOT_ICON_SOURCES = new Set([
+	'apps/web/src/lib/integrations/strava_activity_kind.ts',
+	'apps/web/src/lib/integrations/strava_export_csv.ts',
+]);
+
 /// Every scannable source under `root`, path repo-relative and posix-spelled.
 /**
  * @param {string} root
@@ -164,10 +171,9 @@ export function collectSources(root) {
 			}
 			if (!SOURCE_EXTENSIONS.has(extname(entry.name))) continue;
 			if (TEST_SOURCE.test(entry.name)) continue;
-			out.push({
-				path: abs.slice(REPO_ROOT.length + 1).split(sep).join('/'),
-				text: readFileSync(abs, 'utf8'),
-			});
+			const path = abs.slice(REPO_ROOT.length + 1).split(sep).join('/');
+			if (NOT_ICON_SOURCES.has(path)) continue;
+			out.push({ path, text: readFileSync(abs, 'utf8') });
 		}
 	};
 	walk(root);

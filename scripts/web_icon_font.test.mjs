@@ -31,6 +31,7 @@ import {
 	UPSTREAM_PACKAGE,
 	VOCABULARY_FILE,
 	WEB_SRC,
+	NOT_ICON_SOURCES,
 	collectSources,
 	TEST_SOURCE,
 	parseVocabulary,
@@ -130,6 +131,13 @@ test('the vocabulary is the font\'s, not the package\'s type declaration', () =>
 		assert.ok(vocabulary.has(alias), `${alias} must be in the committed vocabulary`);
 	}
 	assert.equal(vocabulary.size, manifest.upstream.ligatures);
+});
+
+test('a file left out of the icon scan exists and draws no icon', () => {
+	for (const path of NOT_ICON_SOURCES) {
+		const text = readFileSync(join(REPO_ROOT, path), 'utf8');
+		assert.doesNotMatch(text, /material-symbols|icon/i, `${path} may name an icon now; scan it`);
+	}
 });
 
 test('every icon apps/web names is in the shipped subset', () => {
