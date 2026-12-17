@@ -1165,8 +1165,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         eventId: String,
         instanceStart: String,
         status: String,
-    ): RaceSessionClient.RaceCourse? =
-        try {
+    ): RaceSessionClient.RaceCourse? {
+        return try {
             readRaceCourse(token, uid, eventId, instanceStart, status)
         } catch (e: Throwable) {
             Log.w(TAG, "race course not loaded; trying the watch's cached copy", e)
@@ -1177,6 +1177,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 null
             }
         }
+    }
 
     /// The course off the server, kept on the watch; throws when the read
     /// fails, and only an answered read is marked in [raceCourseReadFor].
