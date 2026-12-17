@@ -65,6 +65,23 @@ const BACKUP_ROUTE_ORDER: readonly KeysetKey[] = [
 	{ column: 'id', ascending: true, nullsFirst: false },
 ];
 
+/// A whole table walked on its primary key.
+function walkById<T extends object>(
+	fetchPage: (
+		after: string | null,
+		limit: number
+	) => PromiseLike<{ data: T[] | null; error: unknown }>
+): Promise<KeysetWalk<T>> {
+	return walkKeyset<T>(BACKUP_ROUTE_ORDER, fetchPage);
+}
+
+async function wholeWalk<T extends object>(walk: Promise<KeysetWalk<T>>): Promise<T[]> {
+	const read = await walk;
+	if (read.error) throw dbError(read.error as Parameters<typeof dbError>[0]);
+	if (!read.complete) throw new Error('a list could not be read in full');
+	return read.rows;
+}
+
 /**
  * Build the account's local backup archive.
  *
@@ -107,6 +124,23 @@ export async function createBackup(
 	});
 	const routes = routesRead.rows;
 
+	onProgress?.({ stage: 'logs', current: 0, total: 1 });
+	const gymRead = await walkById<Record<string, unknown>>((after, limit) => {
+		const q = supabase.from('gym_workouts').select('*').eq('user_id', userId);
+		return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
+	});
+	const setsRead = await walkById<Record<string, unknown>>((after, limit) => {
+		const q = supabase
+			.from('gym_sets')
+			.select('*, gym_workouts!inner(user_id)')
+			.eq('gym_workouts.user_id', userId);
+		return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
+	});
+	const foodRead = await walkById<Record<string, unknown>>((after, limit) => {
+		const q = supabase.from('food_log').select('*').eq('user_id', userId);
+		return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
+	});
+
 	onProgress?.({ stage: 'profile', current: 0, total: 1 });
 	// Use the get_my_profile RPC because subscription_tier / parkrun_number
 	// / subscription_at are column-level revoked from authenticated direct
@@ -142,9 +176,21 @@ export async function createBackup(
 			r.track_url.length > 0
 	);
 
+	const runsWithHeartRate = runRows.filter(
+		(r): r is JsonObject & { id: string; hr_series_url: string } =>
+			typeof r.id === 'string' &&
+			typeof r.hr_series_url === 'string' &&
+			r.hr_series_url.length > 0
+	);
+	const ownRow = ({ user_id: _uid, gym_workouts: _parent, ...rest }: Record<string, unknown>) => rest;
+
 	return buildBackupZip({
 		runsOut,
 		routesOut,
+		gymWorkoutsOut: gymRead.rows.map(ownRow),
+		gymSetsOut: setsRead.rows.map(ownRow),
+		foodLogOut: foodRead.rows.map(ownRow),
+		runsWithHeartRate,
 		profile: profile ?? null,
 		// `user_settings.prefs` is jsonb, so the column can legitimately hold a
 		// scalar or an array. Anything but an object is not a prefs bag, and
@@ -160,6 +206,9 @@ export async function createBackup(
 		incompleteSections: [
 			...(runsRead.complete ? [] : ['runs']),
 			...(routesRead.complete ? [] : ['routes']),
+			...(gymRead.complete ? [] : ['gym_workouts']),
+			...(setsRead.complete ? [] : ['gym_sets']),
+			...(foodRead.complete ? [] : ['food_log']),
 			...(profileErr ? ['profile'] : []),
 			...(settingsErr ? ['settings_prefs'] : [])
 		],
@@ -183,10 +232,7 @@ function walkRunRows(userId: string): Promise<KeysetWalk<Record<string, unknown>
 export async function fetchAllRunRows(): Promise<Record<string, unknown>[]> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
-	const read = await walkRunRows(userId);
-	if (read.error) throw dbError(read.error);
-	if (!read.complete) throw new Error('the run history could not be read in full');
-	return read.rows;
+	return wholeWalk(walkRunRows(userId));
 }
 
 /**
@@ -210,7 +256,7 @@ export type { BuildBackupZipOptions } from './backup_writer';
 
 export async function restoreBackup(
 	file: File | Blob,
-	opts: { generateNewIds?: boolean; onProgress?: (p: RestoreProgress) => void } = {}
+	opts: { onProgress?: (p: RestoreProgress) => void } = {}
 ): Promise<RestoreResult> {
 	const userId = auth.user?.id;
 	if (!userId) throw new Error('Not authenticated');
@@ -219,10 +265,7 @@ export async function restoreBackup(
 	onProgress?.({ stage: 'reading', current: 0, total: 1 });
 	const parsed = await parseBackupArchive(file);
 
-	return restoreOrchestrate(parsed, userId, supabaseRestoreBackend(), {
-		generateNewIds: opts.generateNewIds,
-		onProgress
-	});
+	return restoreOrchestrate(parsed, userId, supabaseRestoreBackend(), { onProgress });
 }
 
 /**
@@ -265,6 +308,73 @@ function supabaseRestoreBackend(): RestoreBackend {
 				upsert: true,
 				cacheControl: '0'
 			});
+			if (error) throw dbError(error);
+		},
+		async uploadHeartRate(path, bytes) {
+			const { error } = await supabase.storage.from(BUCKETS.runs).upload(path, new Blob([bytes as BlobPart]), {
+				contentType: 'application/gzip',
+				upsert: true,
+				cacheControl: '0'
+			});
+			if (error) throw dbError(error);
+		},
+		async fetchOwned() {
+			const userId = auth.user?.id;
+			if (!userId) throw new Error('Not authenticated');
+			const [runs, routes, gym, food] = await Promise.all([
+				wholeWalk(walkById((after, limit) => {
+					const q = supabase.from(TABLES.runs).select('id, external_id').eq('user_id', userId);
+					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
+				})),
+				wholeWalk(walkById((after, limit) => {
+					const q = supabase.from('routes').select('id').eq('user_id', userId);
+					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
+				})),
+				wholeWalk(walkById((after, limit) => {
+					const q = supabase.from('gym_workouts').select('id').eq('user_id', userId);
+					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
+				})),
+				wholeWalk(walkById((after, limit) => {
+					const q = supabase.from('food_log').select('id').eq('user_id', userId);
+					return (after ? q.or(after) : q).order('id', { ascending: true }).limit(limit);
+				}))
+			]);
+			const runIdByExternalId = new Map<string, string>();
+			for (const r of runs) if (r.external_id) runIdByExternalId.set(r.external_id, r.id);
+			return {
+				runIds: new Set(runs.map((r) => r.id)),
+				runIdByExternalId,
+				routeIds: new Set(routes.map((r) => r.id)),
+				gymWorkoutIds: new Set(gym.map((r) => r.id)),
+				foodIds: new Set(food.map((r) => r.id))
+			};
+		},
+		async upsertGymWorkout(row) {
+			const { error } = await supabase
+				.from('gym_workouts')
+				.upsert(row as Insertable<'gym_workouts'>, { onConflict: 'id' });
+			if (error) throw dbError(error);
+		},
+		async upsertGymSets(rows) {
+			const send = async (sets: JsonObject[]) => {
+				const { error } = await supabase
+					.from('gym_sets')
+					.upsert(sets as Insertable<'gym_sets'>[], { onConflict: 'id' });
+				if (error) throw dbError(error);
+			};
+			try {
+				await send(rows);
+			} catch (e) {
+				// The catalogue no longer has one of the exercises. The set keeps
+				// its own name for it, so only the link goes.
+				if ((e as { code?: unknown }).code !== '23503') throw e;
+				await send(rows.map((set) => ({ ...set, exercise_id: null })));
+			}
+		},
+		async upsertFood(rows) {
+			const { error } = await supabase
+				.from('food_log')
+				.upsert(rows as Insertable<'food_log'>[], { onConflict: 'id' });
 			if (error) throw dbError(error);
 		},
 		async upsertRun(row) {

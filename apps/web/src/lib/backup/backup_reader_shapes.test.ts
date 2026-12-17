@@ -69,6 +69,19 @@ function recordingBackend() {
 			return true;
 		},
 		async uploadTrack() {},
+		async uploadHeartRate() {},
+		async fetchOwned() {
+			return {
+				runIds: new Set<string>(),
+				runIdByExternalId: new Map<string, string>(),
+				routeIds: new Set<string>(),
+				gymWorkoutIds: new Set<string>(),
+				foodIds: new Set<string>(),
+			};
+		},
+		async upsertGymWorkout() {},
+		async upsertGymSets() {},
+		async upsertFood() {},
 		async upsertRun(row) {
 			runs.push(row);
 		},
@@ -89,7 +102,12 @@ function parsedWith(runs: unknown[], routes: unknown[] = []): ParsedBackup {
 		routes: routes as JsonObject[],
 		profile: null,
 		settingsPrefs: {},
+		gymWorkouts: [],
+		foodLog: [],
 		async getTrackBytes() {
+			return null;
+		},
+		async getHrBytes() {
 			return null;
 		},
 	};

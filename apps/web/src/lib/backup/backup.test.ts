@@ -312,9 +312,12 @@ test('createBackup: a walk that came up short names its section in the manifest'
 
 test('the CSV and JSON files are read whole or not written', () => {
 	const source = readFileSync(resolve('src/lib/backup/backup.ts'), 'utf-8');
-	const body = source.slice(source.indexOf('export async function fetchAllRunRows'));
-	assert.match(body, /if \(read\.error\) throw/);
-	assert.match(body, /if \(!read\.complete\) throw/);
+	assert.match(source, /if \(read\.error\) throw/);
+	assert.match(source, /if \(!read\.complete\) throw/);
+	assert.match(
+		source.slice(source.indexOf('export async function fetchAllRunRows')),
+		/^[^}]*return wholeWalk\(walkRunRows\(userId\)\)/,
+	);
 	const page = readFileSync(resolve('src/routes/settings/account/+page.svelte'), 'utf-8');
 	for (const handler of ['handleExportCsv', 'handleExportJson']) {
 		const at = page.indexOf(`async function ${handler}`);

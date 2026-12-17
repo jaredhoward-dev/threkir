@@ -117,7 +117,7 @@ test.describe('/settings/account — data export', () => {
 			.getByRole('button', { name: /Download full backup/ })
 			.click();
 		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toMatch(/^run-app-backup-.*\.zip$/);
+		expect(download.suggestedFilename()).toMatch(/^threkir-full-backup-\d{4}-\d{2}-\d{2}\.zip$/);
 
 		const stream = await download.createReadStream();
 		const chunks: Buffer[] = [];

@@ -49,6 +49,7 @@
 		type RestoreProgress,
 		type RestoreResult,
 	} from '#lib/backup/backup.ts';
+	import { isBackupFromAnotherAccount } from '#lib/backup/backup_reader.ts';
 	import { exportFileName } from '#lib/backup/export_file_name.ts';
 	import { buildRunsCsv, CSV_BYTE_ORDER_MARK } from '#lib/backup/runs_csv.ts';
 	import { transferStageKey } from '#lib/backup/stage_labels.ts';
@@ -990,18 +991,22 @@
 			backupShortfall = gradeBackupShortfall(archive);
 			const url = URL.createObjectURL(archive.blob);
 			const a = document.createElement('a');
-			const ts = new Date().toISOString().replace(/[:.]/g, '-');
-			a.href = url; a.download = `run-app-backup-${ts}.zip`;
+			a.href = url; a.download = exportFileName('full-backup', 'zip');
 			document.body.appendChild(a); a.click(); a.remove();
 			URL.revokeObjectURL(url);
 		} catch (e) { showToast(m('settingsAccount.backupFailed', { error: errorCopy(e, m, 'settingsAccount.backupFailed') }), 'error'); }
 		finally { backingUp = false; backupProgress = null; }
 	}
 
-	function handleRestoreFile(e: Event) {
+	let restoreIsCopy = $state(false);
+
+	async function handleRestoreFile(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0]; if (!file) return;
 		pendingRestoreFile = file;
+		// Read for the question only. A file that cannot be read is refused,
+		// with its reason, by the restore itself.
+		restoreIsCopy = await isBackupFromAnotherAccount(file, auth.user?.id ?? '').catch(() => false);
 		showRestoreConfirm = true;
 	}
 
@@ -1681,6 +1686,8 @@
 		{#if restoreResult}
 			<p class="ok-text">
 				{m('settingsAccount.restoreResult', { runs: restoreResult.runsImported, tracks: restoreResult.tracksUploaded, routes: restoreResult.routesImported })}
+				{#if restoreResult.gymWorkoutsImported + restoreResult.foodLogImported > 0}<br />{m('settingsAccount.restoreLogsResult', { gym: restoreResult.gymWorkoutsImported, food: restoreResult.foodLogImported })}{/if}
+				{#if restoreResult.runsAlreadyHere > 0}<br />{m('settingsAccount.restoreAlreadyHere', { n: restoreResult.runsAlreadyHere })}{/if}
 				{#if restoreResult.warnings.length > 0}<br /><small>{m('settingsAccount.restoreWarnings', { n: restoreResult.warnings.length })}</small>{/if}
 			</p>
 		{/if}
@@ -1846,7 +1853,10 @@
 	<ConfirmDialog
 		open={showRestoreConfirm}
 		title={m('settingsAccount.restoreConfirmTitle')}
-		message={m('settingsAccount.restoreConfirmMessage', { file: pendingRestoreFile?.name ?? '' })}
+		message={[
+			m('settingsAccount.restoreConfirmMessage', { file: pendingRestoreFile?.name ?? '' }),
+			...(restoreIsCopy ? [m('settingsAccount.restoreConfirmCopy')] : []),
+		].join(' ')}
 		confirmLabel={m('settingsAccount.restoreConfirmLabel')}
 		onconfirm={confirmRestore}
 		oncancel={cancelRestore}
