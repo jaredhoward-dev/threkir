@@ -9407,12 +9407,27 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre export de compte est prêt.';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return 'Votre export de compte du $date est prêt.';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'Télécharger et partager';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return 'Votre dernier export de compte a échoué ($error). Rien n\'a été supprimé — demandez-en un autre.';
-  }
+  String get settingsAccountExportFresh => 'En créer un nouveau';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      'Votre dernier export de compte n\'a pas pu être créé. Rien n\'a été supprimé. Demandez-en un autre.';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      'Votre dernier export était trop volumineux pour être stocké, il n\'a donc pas été créé. La sauvegarde complète contient toujours chaque course avec sa trace GPS.';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      'Votre dernier export contient toutes les courses, mais certains fichiers n\'ont pas pu être lus. La liste se trouve dans manifest.json dans le zip.';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -9444,19 +9459,19 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      'Votre dernière sauvegarde complète a été créée sur cet appareil. Elle contient vos courses, itinéraires, votre profil, vos préférences et vos journaux de salle et de repas — mais pas les données de votre compte. Utilisez l\'export du compte pour la copie complète.';
+  String settingsAccountExportRateLimited(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '$minutes minute',
+    );
+    return 'Vous avez utilisé les exports de cette heure. Réessayez dans $_temp0.';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds secondes',
-      one: '$seconds seconde',
-    );
-    return 'Limite d\'exports atteinte — réessayez dans $_temp0.';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      'Votre dernière sauvegarde complète a été créée sur cet appareil. Elle contient vos courses, itinéraires, votre profil, vos préférences et vos journaux de salle et de repas — mais pas les données de votre compte. Utilisez l\'export du compte pour la copie complète.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

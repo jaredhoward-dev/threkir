@@ -9277,12 +9277,27 @@ class AppLocalizationsEn extends AppLocalizations {
       'Your account export is ready.';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return 'Your account export from $date is ready.';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'Download and share';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return 'Your last account export failed ($error). Nothing was deleted — ask for another one.';
-  }
+  String get settingsAccountExportFresh => 'Make a new one';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      'Your last account export couldn\'t be made. Nothing was deleted. Ask for another one.';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      'Your last export was too large for us to store, so it wasn\'t made. Full backup still holds every run with its GPS trace.';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      'Your last export has every run, but some of its files couldn\'t be read. The list is in manifest.json inside the zip.';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -9314,19 +9329,19 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.';
+  String settingsAccountExportRateLimited(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutes',
+      one: '$minutes minute',
+    );
+    return 'You\'ve used this hour\'s exports. Try again in $_temp0.';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds seconds',
-      one: '$seconds second',
-    );
-    return 'Export limit reached — try again in $_temp0.';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

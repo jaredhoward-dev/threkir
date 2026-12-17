@@ -2457,15 +2457,47 @@
   "settingsAccountExportQueued": "Sua exportação está sendo criada. Você pode fechar o app — volte aqui para baixá-la.",
   "settingsAccountExportBuildingNotice": "A exportação da sua conta está sendo criada. Você pode fechar o app; ela continua sem você.",
   "settingsAccountExportReadyNotice": "A exportação da sua conta está pronta.",
+  "settingsAccountExportReadyDated": "A exportação da sua conta de {date} está pronta.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Baixar e compartilhar",
-  "settingsAccountExportFailedNotice": "Sua última exportação da conta falhou ({error}). Nada foi excluído — peça outra.",
+  "settingsAccountExportFresh": "Criar uma nova",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "Não foi possível criar sua última exportação da conta. Nada foi excluído. Peça outra.",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Sua última exportação era grande demais para ser armazenada, então não foi criada. O backup completo continua tendo cada corrida com seu trajeto GPS.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Sua última exportação tem todas as corridas, mas alguns arquivos não puderam ser lidos. A lista está em manifest.json dentro do zip.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "Sua última exportação da conta parou de responder. Nada foi excluído — peça outra.",
   "settingsAccountExportExpiredNotice": "Sua última exportação da conta expirou. As exportações são excluídas depois de 7 dias — peça outra.",
   "settingsAccountExportStatusUnavailable": "Não foi possível falar com o serviço de exportação para verificar o status. Ela pode ainda estar sendo criada.",
   "settingsAccountExportUnavailable": "O serviço de exportação da conta não está configurado nesta versão. O backup completo abaixo é criado neste dispositivo e não inclui os registros da sua conta.",
   "settingsAccountExportUnsyncedWarning": "{count, plural, one{{count} corrida ainda não foi sincronizada. A exportação da conta é criada no servidor, então não vai incluí-la — use Backup completo para guardá-la.} other{{count} corridas ainda não foram sincronizadas. A exportação da conta é criada no servidor, então não vai incluí-las — use Backup completo para guardá-las.}}",
+  "settingsAccountExportRateLimited": "Você já usou as exportações desta hora. Tente de novo em {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAccountBackupOnDeviceNotice": "Seu último backup completo foi criado neste dispositivo. Ele contém suas corridas, rotas, perfil, preferências e registros de academia e alimentação — mas não os registros da sua conta. Use a exportação da conta para a cópia completa.",
-  "settingsAccountExportRateLimited": "Limite de exportações atingido — tente de novo em {seconds, plural, one{{seconds} segundo} other{{seconds} segundos}}.",
   "settingsAccountExportRequestFailed": "Não foi possível solicitar sua exportação: {error}",
   "settingsAccountExportDownloadFailed": "Não foi possível baixar sua exportação: {error}",
   "settingsAccountExportReadyBanner": "A exportação da sua conta está pronta — {count, plural, =0{{count} corridas} one{{count} corrida} other{{count} corridas}}.",

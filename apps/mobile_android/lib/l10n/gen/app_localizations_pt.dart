@@ -9384,12 +9384,27 @@ class AppLocalizationsPt extends AppLocalizations {
       'A exportação da sua conta está pronta.';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return 'A exportação da sua conta de $date está pronta.';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'Transferir e partilhar';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return 'A sua última exportação da conta falhou ($error). Nada foi apagado — peça outra.';
-  }
+  String get settingsAccountExportFresh => 'Criar uma nova';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      'Não foi possível criar a sua última exportação da conta. Nada foi apagado. Peça outra.';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      'A sua última exportação era demasiado grande para ser guardada, por isso não foi criada. A cópia de segurança completa continua a ter cada corrida com o seu trajeto GPS.';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      'A sua última exportação tem todas as corridas, mas alguns ficheiros não puderam ser lidos. A lista está em manifest.json dentro do zip.';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -9421,19 +9436,19 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      'A sua última cópia de segurança completa foi criada neste dispositivo. Contém as suas corridas, rotas, perfil, preferências e registos de ginásio e alimentação — mas não os registos da sua conta. Use a exportação da conta para a cópia completa.';
+  String settingsAccountExportRateLimited(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutos',
+      one: '$minutes minuto',
+    );
+    return 'Já usou as exportações desta hora. Tente novamente dentro de $_temp0.';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds segundos',
-      one: '$seconds segundo',
-    );
-    return 'Limite de exportações atingido — tente novamente dentro de $_temp0.';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      'A sua última cópia de segurança completa foi criada neste dispositivo. Contém as suas corridas, rotas, perfil, preferências e registos de ginásio e alimentação — mas não os registos da sua conta. Use a exportação da conta para a cópia completa.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {
@@ -35678,12 +35693,27 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'A exportação da sua conta está pronta.';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return 'A exportação da sua conta de $date está pronta.';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'Baixar e compartilhar';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return 'Sua última exportação da conta falhou ($error). Nada foi excluído — peça outra.';
-  }
+  String get settingsAccountExportFresh => 'Criar uma nova';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      'Não foi possível criar sua última exportação da conta. Nada foi excluído. Peça outra.';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      'Sua última exportação era grande demais para ser armazenada, então não foi criada. O backup completo continua tendo cada corrida com seu trajeto GPS.';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      'Sua última exportação tem todas as corridas, mas alguns arquivos não puderam ser lidos. A lista está em manifest.json dentro do zip.';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -35715,19 +35745,19 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      'Seu último backup completo foi criado neste dispositivo. Ele contém suas corridas, rotas, perfil, preferências e registros de academia e alimentação — mas não os registros da sua conta. Use a exportação da conta para a cópia completa.';
+  String settingsAccountExportRateLimited(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutos',
+      one: '$minutes minuto',
+    );
+    return 'Você já usou as exportações desta hora. Tente de novo em $_temp0.';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds segundos',
-      one: '$seconds segundo',
-    );
-    return 'Limite de exportações atingido — tente de novo em $_temp0.';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      'Seu último backup completo foi criado neste dispositivo. Ele contém suas corridas, rotas, perfil, preferências e registros de academia e alimentação — mas não os registros da sua conta. Use a exportação da conta para a cópia completa.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

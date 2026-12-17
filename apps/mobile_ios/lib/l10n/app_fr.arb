@@ -2457,15 +2457,47 @@
   "settingsAccountExportQueued": "Votre export est en cours de création. Vous pouvez fermer l'appli — revenez ici pour le télécharger.",
   "settingsAccountExportBuildingNotice": "Votre export de compte est en cours de création. Vous pouvez fermer l'appli ; il continue sans vous.",
   "settingsAccountExportReadyNotice": "Votre export de compte est prêt.",
+  "settingsAccountExportReadyDated": "Votre export de compte du {date} est prêt.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Télécharger et partager",
-  "settingsAccountExportFailedNotice": "Votre dernier export de compte a échoué ({error}). Rien n'a été supprimé — demandez-en un autre.",
+  "settingsAccountExportFresh": "En créer un nouveau",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "Votre dernier export de compte n'a pas pu être créé. Rien n'a été supprimé. Demandez-en un autre.",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Votre dernier export était trop volumineux pour être stocké, il n'a donc pas été créé. La sauvegarde complète contient toujours chaque course avec sa trace GPS.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Votre dernier export contient toutes les courses, mais certains fichiers n'ont pas pu être lus. La liste se trouve dans manifest.json dans le zip.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "Votre dernier export de compte ne répond plus. Rien n'a été supprimé — demandez-en un autre.",
   "settingsAccountExportExpiredNotice": "Votre dernier export de compte a expiré. Les exports sont supprimés au bout de 7 jours — demandez-en un autre.",
   "settingsAccountExportStatusUnavailable": "Impossible de joindre le service d'export pour vérifier l'état. Il est peut-être encore en cours.",
   "settingsAccountExportUnavailable": "Le service d'export du compte n'est pas configuré dans cette version. La sauvegarde complète ci-dessous est créée sur cet appareil et n'inclut pas les données de votre compte.",
   "settingsAccountExportUnsyncedWarning": "{count, plural, one{{count} course n'est pas encore synchronisée. L'export du compte est créé sur le serveur, il ne l'inclura donc pas — utilisez la sauvegarde complète pour la conserver.} other{{count} courses ne sont pas encore synchronisées. L'export du compte est créé sur le serveur, il ne les inclura donc pas — utilisez la sauvegarde complète pour les conserver.}}",
+  "settingsAccountExportRateLimited": "Vous avez utilisé les exports de cette heure. Réessayez dans {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAccountBackupOnDeviceNotice": "Votre dernière sauvegarde complète a été créée sur cet appareil. Elle contient vos courses, itinéraires, votre profil, vos préférences et vos journaux de salle et de repas — mais pas les données de votre compte. Utilisez l'export du compte pour la copie complète.",
-  "settingsAccountExportRateLimited": "Limite d'exports atteinte — réessayez dans {seconds, plural, one{{seconds} seconde} other{{seconds} secondes}}.",
   "settingsAccountExportRequestFailed": "Impossible de demander votre export : {error}",
   "settingsAccountExportDownloadFailed": "Impossible de télécharger votre export : {error}",
   "settingsAccountExportReadyBanner": "Votre export de compte est prêt — {count, plural, one{{count} course} other{{count} courses}}.",

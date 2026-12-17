@@ -800,6 +800,13 @@
 		}
 	}
 
+	/// Short of runs, or whole in runs and short of some of their files.
+	function shortfallText(short: CloudExportShortfall): string {
+		return short.count < short.total
+			? m('settingsAccount.exportPartialReady', { count: short.count, total: short.total })
+			: m('settingsAccount.exportMissingFilesNotice');
+	}
+
 	/// Report a finished server-built export. A whole archive gets the
 	/// success toast it always got; a short one says so instead of
 	/// claiming it is ready, and leaves the counts on the page.
@@ -807,13 +814,7 @@
 		const short = cloudExportShortfall(res);
 		exportShortfall = short;
 		if (short) {
-			showToast(
-				m('settingsAccount.exportPartialReady', {
-					count: short.count,
-					total: short.total,
-				}),
-				'info',
-			);
+			showToast(shortfallText(short), 'info');
 			return;
 		}
 		showToast(m('settingsAccount.exportReady', { count: res.count }), 'success');
@@ -865,9 +866,9 @@
 	/// and the subject may close the tab. The legacy Edge Function still
 	/// builds inline, so its finished archive comes straight back and
 	/// opens in a download tab exactly as before.
-	async function requestCloudExport(format: CloudExportFormat) {
+	async function requestCloudExport(format: CloudExportFormat, fresh = false) {
 		try {
-			const started = await startCloudExport(format);
+			const started = await startCloudExport(format, fresh);
 			if (started.kind === 'ready') {
 				// Trigger the download via the signed URL. `target=_blank`
 				// preserves the user's settings tab — the browser swaps to
@@ -879,7 +880,14 @@
 			exportStatusUnreadable = false;
 			exportPollFailures = 0;
 			exportJob = started.job;
-			showToast(m('settingsAccount.exportQueued'), 'info');
+			exportShortfall = started.job.status === 'ready' ? cloudExportShortfall(started.job) : null;
+			// The server answers with the last one when it is recent and the
+			// same. Its link is on the page.
+			if (started.job.status === 'ready') {
+				showToast(m('settingsAccount.exportReadyNotice'), 'success');
+			} else {
+				showToast(m('settingsAccount.exportQueued'), 'info');
+			}
 			scheduleExportPoll(0);
 		} catch (e) {
 			// Both transports answer in one small vocabulary, so the reason is
@@ -961,13 +969,7 @@
 			// the reload case identically.
 			exportShortfall = cloudExportShortfall(job);
 			if (exportShortfall) {
-				showToast(
-					m('settingsAccount.exportPartialReady', {
-						count: exportShortfall.count,
-						total: exportShortfall.total,
-					}),
-					'info',
-				);
+				showToast(shortfallText(exportShortfall), 'info');
 			} else {
 				showToast(m('settingsAccount.exportReady', { count: job.count ?? 0 }), 'success');
 			}
@@ -1758,12 +1760,25 @@
 						<span class="material-symbols">download</span>
 						{m('settingsAccount.exportDownload')}
 					</a>
+					{#if exportJob.format}
+						{@const format = exportJob.format}
+						<button
+							class="btn btn-outline"
+							data-testid="export-job-fresh"
+							onclick={() => requestCloudExport(format, true)}
+						>
+							<span class="material-symbols">refresh</span>
+							{m('settingsAccount.exportFresh')}
+						</button>
+					{/if}
 				{:else if exportJob.status === 'expired'}
 					{m('settingsAccount.exportExpiredNotice')}
 				{:else if exportJob.status === 'stalled'}
 					{m('settingsAccount.exportStalledNotice')}
 				{:else}
-					{m('settingsAccount.exportFailedNotice', { error: exportJob.error_code ?? 'unknown' })}
+					{exportJob.error_code === 'too_large'
+						? m('settingsAccount.exportTooLargeNotice')
+						: m('settingsAccount.exportFailedNotice')}
 				{/if}
 			</p>
 		{/if}
@@ -1774,10 +1789,12 @@
 		{/if}
 		{#if exportShortfall}
 			<p class="warn-text" role="status" data-testid="export-shortfall">
-				{m('settingsAccount.exportPartialNotice', {
-					count: exportShortfall.count,
-					total: exportShortfall.total,
-				})}
+				{exportShortfall.count < exportShortfall.total
+					? m('settingsAccount.exportPartialNotice', {
+							count: exportShortfall.count,
+							total: exportShortfall.total,
+						})
+					: m('settingsAccount.exportMissingFilesNotice')}
 			</p>
 		{/if}
 	</section>

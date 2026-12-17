@@ -2457,15 +2457,47 @@
   "settingsAccountExportQueued": "エクスポートを作成しています。アプリを閉じても大丈夫です — ダウンロードはこの画面に戻ってください。",
   "settingsAccountExportBuildingNotice": "アカウントのエクスポートを作成中です。アプリを閉じても、作成は続きます。",
   "settingsAccountExportReadyNotice": "アカウントのエクスポートの準備ができました。",
+  "settingsAccountExportReadyDated": "{date}のアカウントエクスポートの準備ができました。",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "ダウンロードして共有",
-  "settingsAccountExportFailedNotice": "前回のアカウントエクスポートは失敗しました ({error})。データは削除されていません — もう一度リクエストしてください。",
+  "settingsAccountExportFresh": "新しく作成",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "前回のアカウントエクスポートを作成できませんでした。データは削除されていません。もう一度リクエストしてください。",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "前回のエクスポートは大きすぎて保存できなかったため、作成されませんでした。完全バックアップにはGPSトラック付きのすべてのランが含まれます。",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "前回のエクスポートにはすべてのランが含まれていますが、一部のファイルを読み込めませんでした。一覧はZIP内の manifest.json にあります。",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "前回のアカウントエクスポートが応答しなくなりました。データは削除されていません — もう一度リクエストしてください。",
   "settingsAccountExportExpiredNotice": "前回のアカウントエクスポートは期限切れです。エクスポートは7日後に削除されます — もう一度リクエストしてください。",
   "settingsAccountExportStatusUnavailable": "エクスポートサービスに接続できず、状態を確認できません。まだ作成中の可能性があります。",
   "settingsAccountExportUnavailable": "このビルドではアカウントエクスポートのサービスが設定されていません。下の完全バックアップはこのデバイスで作成され、アカウント記録は含まれません。",
   "settingsAccountExportUnsyncedWarning": "{count, plural, other{{count}件のランがまだ同期されていません。アカウントのエクスポートはサーバーで作成されるため、未同期のランは含まれません — 残すには完全バックアップを使ってください。}}",
+  "settingsAccountExportRateLimited": "この1時間のエクスポート回数を使い切りました。{minutes}分後にもう一度お試しください。",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAccountBackupOnDeviceNotice": "前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーはアカウントのエクスポートを使ってください。",
-  "settingsAccountExportRateLimited": "エクスポートの上限に達しました — {seconds}秒後にもう一度お試しください。",
   "settingsAccountExportRequestFailed": "エクスポートをリクエストできませんでした：{error}",
   "settingsAccountExportDownloadFailed": "エクスポートをダウンロードできませんでした：{error}",
   "settingsAccountExportReadyBanner": "アカウントのエクスポートの準備ができました — {count}件のラン。",

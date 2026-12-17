@@ -29,6 +29,7 @@ import '../export_job.dart';
 import '../full_backup_job.dart';
 import '../health_consent_gate.dart';
 import '../import_refusal.dart';
+import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_food_store.dart';
 import '../local_gym_store.dart';
@@ -255,7 +256,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   /// Ask the server to build the Art 20 archive. Returns as soon as the
   /// job is queued — the build no longer rides this phone's connection,
   /// so the app may be backgrounded or killed from here on.
-  Future<void> _requestAccountExport() async {
+  Future<void> _requestAccountExport({bool fresh = false}) async {
     final l10n = AppLocalizations.of(context);
     final api = widget.apiClient;
     if (api == null || api.userId == null) {
@@ -271,15 +272,21 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     if (_exportBusy) return;
     setState(() => _exportBusy = true);
     try {
-      final job = await client.enqueueExport(accessToken: token);
+      final job = await client.enqueueExport(accessToken: token, fresh: fresh);
       if (!mounted) return;
       setState(() {
         _exportJob = job;
-        _exportShortfall = null;
+        _exportShortfall = exportJobShortfall(job);
         _exportStatusUnreadable = false;
         _exportPollFailures = 0;
       });
-      showTopBanner(context, l10n.settingsAccountExportQueued);
+      // The server answers with the last one when it is recent and the same.
+      showTopBanner(
+        context,
+        job.status == ExportJobStatus.ready
+            ? l10n.settingsAccountExportReadyBanner(job.count ?? 0)
+            : l10n.settingsAccountExportQueued,
+      );
       _scheduleExportPoll(0);
     } on BackupServerError catch (e) {
       debugPrint('[SettingsAccountScreen] export request failed: $e');
@@ -292,7 +299,8 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       showTopBanner(
         context,
         e.isRateLimited && retry != null
-            ? l10n.settingsAccountExportRateLimited(retry)
+            ? l10n.settingsAccountExportRateLimited(
+                (retry / 60).ceil().clamp(1, 60))
             : l10n.settingsAccountExportRequestFailed(friendlyError(l10n, e)),
       );
     } catch (e) {
@@ -389,19 +397,24 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       final url = job.url;
       if (job.status != ExportJobStatus.ready || url == null) return;
       final tmp = await getTemporaryDirectory();
-      final ts =
-          DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
-      final ext = job.format == 'csv' ? 'csv' : 'zip';
-      final file = File('${tmp.path}/run-app-export-$ts.$ext');
+      final (what, ext) = switch (job.format) {
+        'csv' => ('runs', 'csv'),
+        'gpx' => ('gpx', 'zip'),
+        _ => ('account', 'zip'),
+      };
+      final file = File('${tmp.path}/${exportFileName(what, ext)}');
       await client.downloadToFile(url: Uri.parse(url), outputFile: file);
       if (!mounted) return;
       await shareFilesFrom(
         context,
-        files: [XFile(file.path)],
+        files: [
+          XFile(file.path,
+              mimeType: ext == 'csv' ? 'text/csv' : 'application/zip'),
+        ],
         text: l10n.settingsAccountBackupShareText,
       );
       final short = _exportShortfall;
-      if (mounted && short != null) {
+      if (mounted && short != null && short.count < short.total) {
         showTopBanner(
           context,
           l10n.settingsAccountBackupPartial(short.count, short.total),
@@ -1220,7 +1233,11 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
           widgets.add(
             _accountNotice(
               key: const Key('account-export-ready'),
-              text: l10n.settingsAccountExportReadyNotice,
+              text: switch (job.requestedAt) {
+                final at? => l10n.settingsAccountExportReadyDated(
+                    formatIsoInstantDay(at, l10n.localeName)),
+                null => l10n.settingsAccountExportReadyNotice,
+              },
               emphasis: false,
             ),
           );
@@ -1231,6 +1248,15 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
               title: l10n.settingsAccountExportDownload,
               enabled: !_exportBusy,
               onTap: _downloadAccountExport,
+            ),
+          );
+          widgets.add(
+            ListRow.action(
+              key: const Key('account-export-fresh'),
+              icon: Icons.refresh,
+              title: l10n.settingsAccountExportFresh,
+              enabled: !_exportBusy,
+              onTap: () => _requestAccountExport(fresh: true),
             ),
           );
         case ExportJobStatus.expired:
@@ -1251,9 +1277,9 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
           widgets.add(
             _accountNotice(
               key: const Key('account-export-failed'),
-              text: l10n.settingsAccountExportFailedNotice(
-                job.errorCode ?? 'unknown',
-              ),
+              text: job.errorCode == 'too_large'
+                  ? l10n.settingsAccountExportTooLargeNotice
+                  : l10n.settingsAccountExportFailedNotice,
             ),
           );
         case ExportJobStatus.none:
@@ -1273,10 +1299,12 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       widgets.add(
         _accountNotice(
           key: const Key('account-export-shortfall'),
-          text: l10n.settingsAccountBackupPartialNotice(
-            short.count,
-            short.total,
-          ),
+          text: short.count < short.total
+              ? l10n.settingsAccountBackupPartialNotice(
+                  short.count,
+                  short.total,
+                )
+              : l10n.settingsAccountExportMissingFilesNotice,
         ),
       );
     }
@@ -1392,7 +1420,11 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                         !_exportBusy &&
                         !_exportJobBuilding &&
                         _resolveExportClient() != null,
-                    onTap: _requestAccountExport,
+                    // One that is ready is what was asked for. Another is the
+                    // row under it.
+                    onTap: _exportJob?.status == ExportJobStatus.ready
+                        ? _downloadAccountExport
+                        : _requestAccountExport,
                   ),
                   ..._accountExportState(l10n),
                   ListRow.action(

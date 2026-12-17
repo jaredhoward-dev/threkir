@@ -2457,15 +2457,47 @@
   "settingsAccountExportQueued": "Estamos creando tu exportación. Puedes cerrar la app; vuelve aquí para descargarla.",
   "settingsAccountExportBuildingNotice": "Tu exportación de la cuenta se está creando. Puedes cerrar la app; sigue creándose sin ti.",
   "settingsAccountExportReadyNotice": "Tu exportación de la cuenta está lista.",
+  "settingsAccountExportReadyDated": "Tu exportación de la cuenta del {date} está lista.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Descargar y compartir",
-  "settingsAccountExportFailedNotice": "Tu última exportación de la cuenta falló ({error}). No se borró nada: pide otra.",
+  "settingsAccountExportFresh": "Crear una nueva",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "No se pudo crear tu última exportación de la cuenta. No se borró nada. Pide otra.",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Tu última exportación era demasiado grande para guardarla, así que no se creó. La copia de seguridad completa sigue teniendo cada carrera con su traza GPS.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Tu última exportación tiene todas las carreras, pero algunos archivos no se pudieron leer. La lista está en manifest.json dentro del zip.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "Tu última exportación de la cuenta dejó de responder. No se borró nada: pide otra.",
   "settingsAccountExportExpiredNotice": "Tu última exportación de la cuenta ha caducado. Las exportaciones se borran a los 7 días: pide otra.",
   "settingsAccountExportStatusUnavailable": "No se puede contactar con el servicio de exportación para comprobar el estado. Puede que siga creándose.",
   "settingsAccountExportUnavailable": "El servicio de exportación de la cuenta no está configurado en esta versión. La copia de seguridad completa de abajo se crea en este dispositivo y no incluye los registros de tu cuenta.",
   "settingsAccountExportUnsyncedWarning": "{count, plural, one{{count} carrera aún no se ha sincronizado. La exportación de la cuenta se crea en el servidor, así que no la incluirá: usa la copia de seguridad completa para conservarla.} other{{count} carreras aún no se han sincronizado. La exportación de la cuenta se crea en el servidor, así que no las incluirá: usa la copia de seguridad completa para conservarlas.}}",
+  "settingsAccountExportRateLimited": "Ya usaste las exportaciones de esta hora. Inténtalo de nuevo en {minutes, plural, one{{minutes} minuto} other{{minutes} minutos}}.",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAccountBackupOnDeviceNotice": "Tu última copia de seguridad completa se creó en este dispositivo. Contiene tus carreras, rutas, perfil, preferencias y registros de gimnasio y comidas, pero no los registros de tu cuenta. Usa la exportación de la cuenta para la copia completa.",
-  "settingsAccountExportRateLimited": "Límite de exportaciones alcanzado: inténtalo de nuevo en {seconds, plural, one{{seconds} segundo} other{{seconds} segundos}}.",
   "settingsAccountExportRequestFailed": "No se pudo solicitar tu exportación: {error}",
   "settingsAccountExportDownloadFailed": "No se pudo descargar tu exportación: {error}",
   "settingsAccountExportReadyBanner": "Tu exportación de la cuenta está lista: {count, plural, one{{count} carrera} other{{count} carreras}}.",

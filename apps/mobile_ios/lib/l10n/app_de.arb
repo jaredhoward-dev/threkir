@@ -2457,15 +2457,47 @@
   "settingsAccountExportQueued": "Dein Export wird erstellt. Du kannst die App schließen — komm zum Herunterladen hierher zurück.",
   "settingsAccountExportBuildingNotice": "Dein Kontoexport wird erstellt. Du kannst die App schließen; er läuft ohne dich weiter.",
   "settingsAccountExportReadyNotice": "Dein Kontoexport ist fertig.",
+  "settingsAccountExportReadyDated": "Dein Kontoexport vom {date} ist fertig.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Herunterladen und teilen",
-  "settingsAccountExportFailedNotice": "Dein letzter Kontoexport ist fehlgeschlagen ({error}). Es wurde nichts gelöscht — fordere einen neuen an.",
+  "settingsAccountExportFresh": "Neuen erstellen",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "Dein letzter Kontoexport konnte nicht erstellt werden. Es wurde nichts gelöscht. Fordere einen neuen an.",
+  "@settingsAccountExportFailedNotice": {
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Dein letzter Export war zu groß zum Speichern und wurde daher nicht erstellt. Das vollständige Backup enthält weiterhin jeden Lauf mit GPS-Spur.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Dein letzter Export enthält jeden Lauf, aber einige Dateien konnten nicht gelesen werden. Die Liste steht in manifest.json in der ZIP-Datei.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
+  },
   "settingsAccountExportStalledNotice": "Dein letzter Kontoexport antwortet nicht mehr. Es wurde nichts gelöscht — fordere einen neuen an.",
   "settingsAccountExportExpiredNotice": "Dein letzter Kontoexport ist abgelaufen. Exporte werden nach 7 Tagen gelöscht — fordere einen neuen an.",
   "settingsAccountExportStatusUnavailable": "Der Exportdienst ist nicht erreichbar, um den Status zu prüfen. Der Export läuft möglicherweise noch.",
   "settingsAccountExportUnavailable": "Der Kontoexport-Dienst ist in diesem Build nicht eingerichtet. Das vollständige Backup unten wird auf diesem Gerät erstellt und enthält deine Kontodaten nicht.",
   "settingsAccountExportUnsyncedWarning": "{count, plural, one{{count} Lauf ist noch nicht synchronisiert. Der Kontoexport wird auf dem Server erstellt und enthält ihn daher nicht — nutze das vollständige Backup, um ihn zu sichern.} other{{count} Läufe sind noch nicht synchronisiert. Der Kontoexport wird auf dem Server erstellt und enthält sie daher nicht — nutze das vollständige Backup, um sie zu sichern.}}",
+  "settingsAccountExportRateLimited": "Du hast die Exporte dieser Stunde aufgebraucht. Versuche es in {minutes, plural, one{{minutes} Minute} other{{minutes} Minuten}} erneut.",
+  "@settingsAccountExportRateLimited": {
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
+    "placeholders": {
+      "minutes": {
+        "type": "int"
+      }
+    }
+  },
   "settingsAccountBackupOnDeviceNotice": "Dein letztes vollständiges Backup wurde auf diesem Gerät erstellt. Es enthält deine Läufe, Routen, dein Profil, Einstellungen sowie Gym- und Ernährungsprotokolle — aber nicht deine Kontodaten. Nutze den Kontoexport für die vollständige Kopie.",
-  "settingsAccountExportRateLimited": "Exportlimit erreicht — versuche es in {seconds, plural, one{{seconds} Sekunde} other{{seconds} Sekunden}} erneut.",
   "settingsAccountExportRequestFailed": "Export konnte nicht angefordert werden: {error}",
   "settingsAccountExportDownloadFailed": "Export konnte nicht heruntergeladen werden: {error}",
   "settingsAccountExportReadyBanner": "Dein Kontoexport ist fertig — {count, plural, one{{count} Lauf} other{{count} Läufe}}.",

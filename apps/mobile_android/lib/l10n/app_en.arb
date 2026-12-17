@@ -12195,18 +12195,34 @@
   "@settingsAccountExportReadyNotice": {
     "description": "Persistent notice when the queued export job has finished"
   },
+  "settingsAccountExportReadyDated": "Your account export from {date} is ready.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Download and share",
   "@settingsAccountExportDownload": {
     "description": "Button that downloads a ready account export and opens the share sheet"
   },
-  "settingsAccountExportFailedNotice": "Your last account export failed ({error}). Nothing was deleted — ask for another one.",
+  "settingsAccountExportFresh": "Make a new one",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "Your last account export couldn't be made. Nothing was deleted. Ask for another one.",
   "@settingsAccountExportFailedNotice": {
-    "description": "Persistent notice naming why the last queued export failed",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Your last export was too large for us to store, so it wasn't made. Full backup still holds every run with its GPS trace.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Your last export has every run, but some of its files couldn't be read. The list is in manifest.json inside the zip.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
   },
   "settingsAccountExportStalledNotice": "Your last account export stopped responding. Nothing was deleted — ask for another one.",
   "@settingsAccountExportStalledNotice": {
@@ -12233,18 +12249,18 @@
       }
     }
   },
-  "settingsAccountBackupOnDeviceNotice": "Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.",
-  "@settingsAccountBackupOnDeviceNotice": {
-    "description": "Persistent notice after a locally-built archive naming which archive the runner got"
-  },
-  "settingsAccountExportRateLimited": "Export limit reached — try again in {seconds, plural, one{{seconds} second} other{{seconds} seconds}}.",
+  "settingsAccountExportRateLimited": "You've used this hour's exports. Try again in {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
   "@settingsAccountExportRateLimited": {
-    "description": "Banner when the export quota refused the request",
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
     "placeholders": {
-      "seconds": {
+      "minutes": {
         "type": "int"
       }
     }
+  },
+  "settingsAccountBackupOnDeviceNotice": "Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.",
+  "@settingsAccountBackupOnDeviceNotice": {
+    "description": "Persistent notice after a locally-built archive naming which archive the runner got"
   },
   "settingsAccountExportRequestFailed": "Couldn't request your export: {error}",
   "@settingsAccountExportRequestFailed": {

@@ -14370,17 +14370,41 @@ abstract class AppLocalizations {
   /// **'Your account export is ready.'**
   String get settingsAccountExportReadyNotice;
 
+  /// Notice over a finished export: the day it was asked for.
+  ///
+  /// In en, this message translates to:
+  /// **'Your account export from {date} is ready.'**
+  String settingsAccountExportReadyDated(String date);
+
   /// Button that downloads a ready account export and opens the share sheet
   ///
   /// In en, this message translates to:
   /// **'Download and share'**
   String get settingsAccountExportDownload;
 
-  /// Persistent notice naming why the last queued export failed
+  /// Row under a finished export that asks for a newer one.
   ///
   /// In en, this message translates to:
-  /// **'Your last account export failed ({error}). Nothing was deleted — ask for another one.'**
-  String settingsAccountExportFailedNotice(String error);
+  /// **'Make a new one'**
+  String get settingsAccountExportFresh;
+
+  /// Notice under the account export when the last one was not made.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last account export couldn\'t be made. Nothing was deleted. Ask for another one.'**
+  String get settingsAccountExportFailedNotice;
+
+  /// Notice when the last export was refused for its size.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last export was too large for us to store, so it wasn\'t made. Full backup still holds every run with its GPS trace.'**
+  String get settingsAccountExportTooLargeNotice;
+
+  /// Notice when an export holds every run but some files could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'Your last export has every run, but some of its files couldn\'t be read. The list is in manifest.json inside the zip.'**
+  String get settingsAccountExportMissingFilesNotice;
 
   /// Persistent notice when the export job went quiet for longer than the worker's retry budget
   ///
@@ -14412,17 +14436,17 @@ abstract class AppLocalizations {
   /// **'{count, plural, one{{count} run hasn\'t synced yet. The account export is built on the server, so it won\'t include it — use Full backup to keep it.} other{{count} runs haven\'t synced yet. The account export is built on the server, so it won\'t include them — use Full backup to keep those.}}'**
   String settingsAccountExportUnsyncedWarning(int count);
 
+  /// Banner when the hourly export limit is reached, with the whole minutes left.
+  ///
+  /// In en, this message translates to:
+  /// **'You\'ve used this hour\'s exports. Try again in {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.'**
+  String settingsAccountExportRateLimited(int minutes);
+
   /// Persistent notice after a locally-built archive naming which archive the runner got
   ///
   /// In en, this message translates to:
   /// **'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.'**
   String get settingsAccountBackupOnDeviceNotice;
-
-  /// Banner when the export quota refused the request
-  ///
-  /// In en, this message translates to:
-  /// **'Export limit reached — try again in {seconds, plural, one{{seconds} second} other{{seconds} seconds}}.'**
-  String settingsAccountExportRateLimited(int seconds);
 
   /// Banner when the enqueue call failed
   ///

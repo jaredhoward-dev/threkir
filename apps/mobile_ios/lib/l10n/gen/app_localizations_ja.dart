@@ -8661,12 +8661,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountExportReadyNotice => 'アカウントのエクスポートの準備ができました。';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return '$dateのアカウントエクスポートの準備ができました。';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'ダウンロードして共有';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return '前回のアカウントエクスポートは失敗しました ($error)。データは削除されていません — もう一度リクエストしてください。';
-  }
+  String get settingsAccountExportFresh => '新しく作成';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      '前回のアカウントエクスポートを作成できませんでした。データは削除されていません。もう一度リクエストしてください。';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      '前回のエクスポートは大きすぎて保存できなかったため、作成されませんでした。完全バックアップにはGPSトラック付きのすべてのランが含まれます。';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      '前回のエクスポートにはすべてのランが含まれていますが、一部のファイルを読み込めませんでした。一覧はZIP内の manifest.json にあります。';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -8696,13 +8711,13 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      '前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーはアカウントのエクスポートを使ってください。';
+  String settingsAccountExportRateLimited(int minutes) {
+    return 'この1時間のエクスポート回数を使い切りました。$minutes分後にもう一度お試しください。';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    return 'エクスポートの上限に達しました — $seconds秒後にもう一度お試しください。';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      '前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーはアカウントのエクスポートを使ってください。';
 
   @override
   String settingsAccountExportRequestFailed(String error) {
