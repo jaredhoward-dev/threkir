@@ -685,6 +685,7 @@ final class RunResumeTests: XCTestCase {
             wm.restoreRun(from: cp, plan: RunResumePlan.make(
                 checkpoint: cp, now: checkpointedAt(cp), workoutSessionSurvived: true))
             XCTAssertNil(wm.routeNavigator, "a route armed since is not the route this run followed")
+            XCTAssertEqual(wm.followedRouteId, followedRouteId, "the run keeps its link without its line")
         }
     }
 
