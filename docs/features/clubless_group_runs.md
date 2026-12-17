@@ -68,6 +68,7 @@ Event links: a host run's link is `/events/<id>`. Its canonical page renders wit
 
 ## Gotchas
 
+- **A posted run can name a park course, through its event row.** `events.park_course_id` (issue #1627, decisions § 3023) is not one of the columns `events_guard_host_club` freezes, so the host sets or clears it with an ordinary event update, and the live-course trigger applies to them as to any organiser. `post_group_run` takes no course argument yet; adding one is a new parameter that lands in its `insert into events`, where the same trigger checks it.
 - **No club feature takes a host club.** `private.is_host_club(uuid)` is the one test, and a trigger refuses a host club id (`host_club_not_allowed`) in every client-written club column: `challenges.club_id`, `challenge_participants.team_club_id`, `club_photos`, `club_posts`, `gym_routines`, `session_plans`, `training_plans`, `routes` (`club_id`), `race_listings.organiser_club_id` (claims), `club_verification_requests.club_id`, `reports.organiser_club_id` (organiser disputes) and `course_alerts.club_id`. A client picker that lists the caller's clubs must still leave host clubs out, or the runner meets the error. The segment leaderboards' club scope is a read gated on membership, so a host club scope returns only the owner's own efforts; it is not refused.
 
 - **Unverified races stay out of Near you** (`happening_near` filters `is_verified`); host runs are the deliberate exception the issue asks for, and the tag says so.

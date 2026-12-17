@@ -1174,6 +1174,57 @@ month is a filter on the same boards, not a stored period and not an entry.
   being the per-effort visibility check on fewer rows, and the close job 0.41 s
   for 20 courses. A `(global_segment_id, started_at)` index would not change
   either, so none was added (decisions § 2511).
+## Group runs on a course (issue #1627, decisions § 3023)
+
+A group run can name the park course it is run on. Backend shipped
+(migrations `20280221100000` .. `20280221100300`); no screen reads it yet.
+
+- **Linked, not copied.** `events.park_course_id` holds the course's id
+  (`on delete set null`). The event copies nothing: its `route_id` is left
+  alone, so the course's closures, staging and permit notice are read from
+  the course whenever the event is shown, and a redrawn line reaches every
+  event that named it.
+- **Only a live course can be chosen.** A trigger on `events` refuses
+  (`23514` `event_park_course_not_live`) a course whose park is not active,
+  whose catalogue segment is not active, or whose status is `closed`. A
+  `seasonal` course can be chosen: it reopens, and a run can be planned for
+  after it does. The check runs for every writer and only when the link is
+  set or changed, so a course that closes or is staged afterwards keeps its
+  events and their past times. What an event on a closed course shows is the
+  page's job, from the course's own status.
+- **Distance.** `event_distance_m(event)` is the event's own distance when
+  one was given, else the course's length. It is derived at read and never
+  written into `events.distance_m`. A client that embeds the course with the
+  event applies the same coalesce to what it read.
+- **Course times from this run.** `event_course_times(event, occurrence)`
+  lists, for each person going to that occurrence, their fastest counted
+  time on the course that started between 30 minutes before the occurrence
+  and 2 hours after it. The window is on the effort's start (leaving the
+  start box), is named once in the database (`private.event_course_times_before`
+  / `_after`) and is applied only there. It is narrower than the photo
+  window (2 hours before to 24 hours after) on purpose: that one would count
+  a solo lap later the same day.
+- **Per occurrence.** Attendance is keyed by occurrence, so a weekly series
+  never pools its weeks.
+- **Who reads what.** The read runs as the caller. A reader who cannot read
+  the attendee list reads no times; a time is listed only if the reader can
+  see that run; only efforts the boards count are listed (`ok`, on foot,
+  recorded), for the runner too; blocked pairs do not see each other. A
+  signed-out visitor reads a public event's times on public runs, as they
+  read its attendee list.
+- **Times, not placings.** The read lists times from a run and writes
+  nothing. Official placings stay with club races; race mode is unchanged.
+  Copy for this list follows *Wording and safety* like every course surface.
+- **Posted group runs.** The host edits a posted run through its event row,
+  and the host-club freeze does not cover this column, so a host sets it
+  like any organiser. `post_group_run` takes no course yet; when it does, it
+  only has to put the id in its insert, and the same trigger checks it.
+
+Still to build: the course picker in the web and phone event editors and in
+the posting form, the course on event cards and the event page (with the
+times list), the park and course pages' list of upcoming group runs, and
+the phone pre-selecting the course when a runner starts recording from the
+event.
 
 ## Where courses are surfaced
 
@@ -3250,6 +3301,17 @@ These gate going live, not the code:
       `private.segment_matcher_version()`.
 
 ## Tests
+
+- Group runs on a course (decisions § 3023): `supabase/tests/event_park_course_test.sql`
+  (24 assertions): an open or seasonal course can be chosen and a closed or
+  staged one cannot, on insert and on update; a course that closes later
+  keeps its event and a deleted one detaches it; the distance comes from the
+  course only when the event gives none and is not copied; course times list
+  the going runners' visible, counted times that started in the window, and
+  leave out a later solo lap, a private run, an excluded or under-review
+  effort, a non-attendee, a blocked pair, another week of the same series
+  and a members-only event's attendees; a signed-out visitor reads a public
+  event's.
 
 - Map first (decisions § 2612): the `park_map` pair's shared table
   `fixtures/park_map_cases.json` (`parks/park_map.test.ts`, 65 tests;
