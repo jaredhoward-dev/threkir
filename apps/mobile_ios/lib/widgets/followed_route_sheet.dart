@@ -19,6 +19,7 @@ Future<FollowedRouteAction?> showFollowedRouteSheet(
   return showModalBottomSheet<FollowedRouteAction>(
     context: context,
     isScrollControlled: true,
+    useSafeArea: true,
     builder: (ctx) {
       final theme = Theme.of(ctx);
       final l10n = AppLocalizations.of(ctx);
@@ -42,7 +43,7 @@ Future<FollowedRouteAction?> showFollowedRouteSheet(
               StatefulBuilder(
                 builder: (ctx, setState) => SwitchListTile(
                   key: const ValueKey('followed-route-turn-cues'),
-                  secondary: const Icon(Icons.record_voice_over),
+                  secondary: const Icon(Icons.record_voice_over_outlined),
                   title: Text(l10n.prefTurnByTurnCues),
                   value: cues!,
                   onChanged: (on) {

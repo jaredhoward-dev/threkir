@@ -3355,12 +3355,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// with nothing joined. The server sends at most one alert a run whatever
   /// this asks.
   void _armOffRouteEscalation() {
-    _offRouteEscalation = _offRouteEscalationEnabled &&
-            _offRouteAlertsPrefEnabled &&
-            _selectedRoute != null &&
-            widget.apiClient?.userId != null
-        ? OffRouteEscalation()
-        : null;
+    if (_offRouteEscalationEnabled &&
+        _offRouteAlertsPrefEnabled &&
+        _selectedRoute != null &&
+        widget.apiClient?.userId != null) {
+      _offRouteEscalation = OffRouteEscalation();
+    } else {
+      _offRouteEscalation = null;
+    }
   }
 
   /// Whether an off-route escalation could actually reach the contact right
@@ -8290,8 +8292,8 @@ class RunRouteWarnings extends StatelessWidget {
         if (offRouteDistance case final distance?)
           Center(
             child: Semantics(
-              label: offRouteLabel,
-              excludeSemantics: offRouteLabel != null,
+              label: offRouteLabel ?? l10n.runOffRoute(distance),
+              excludeSemantics: true,
               child: ListCard(
                 key: const ValueKey('route-off-route'),
                 color: semantic.danger,
@@ -8304,7 +8306,7 @@ class RunRouteWarnings extends StatelessWidget {
                         key: const ValueKey('route-off-route-arrow'),
                         angle: turn * math.pi / 180,
                         child: Icon(Icons.arrow_upward,
-                            color: semantic.onDanger, size: 22),
+                            color: semantic.onDanger, size: 24),
                       ),
                       const SizedBox(width: 8),
                     ],
