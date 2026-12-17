@@ -568,6 +568,10 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     /// The active race whose course came off the watch's cache at restore,
     /// re-read from the server on the first poll with signal.
     private var raceCourseFromCacheKey: String? = null
+
+    /// The race and status the server last answered a course read for
+    /// ([raceCourseReadMark]); a bound race reads again when it stops matching.
+    private var raceCourseReadFor: String? = null
     /// Timing by the lines from the recording's Start (#1307), bound to a
     /// race or not yet.
     private val raceTimer = RaceLineTimer().apply {
@@ -1130,7 +1134,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     startedAtMs = it.startedAtIso?.let(::parseServerInstantMs),
                     eventTitle = it.eventTitle,
                     course = previous?.course?.takeIf { keepCourse }
-                        ?: loadRaceCourse(token, uid, it.eventId, it.instanceStart),
+                        ?: loadRaceCourse(token, uid, it.eventId, it.instanceStart, it.status),
                     startMode = it.startMode,
                     startInstantMs = it.startInstantIso?.let(::parseServerInstantMs),
                     attemptArmed = sameRace && previous?.attemptArmed == true,
@@ -1160,18 +1164,32 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         uid: String,
         eventId: String,
         instanceStart: String,
+        status: String,
     ): RaceSessionClient.RaceCourse? {
-        val fetched = try {
-            raceClient.fetchCourse(token, uid, eventId, instanceStart)
+        return try {
+            readRaceCourse(token, uid, eventId, instanceStart, status)
         } catch (e: Throwable) {
             Log.w(TAG, "race course not loaded; trying the watch's cached copy", e)
-            return try {
+            try {
                 raceResults.cachedCourse(uid, eventId, instanceStart)
             } catch (e2: Throwable) {
                 Log.w(TAG, "cached race course unreadable; finish falls back to manual", e2)
                 null
             }
         }
+    }
+
+    /// The course off the server, kept on the watch; throws when the read
+    /// fails, and only an answered read is marked in [raceCourseReadFor].
+    private suspend fun readRaceCourse(
+        token: String,
+        uid: String,
+        eventId: String,
+        instanceStart: String,
+        status: String,
+    ): RaceSessionClient.RaceCourse? {
+        val fetched = raceClient.fetchCourse(token, uid, eventId, instanceStart)
+        raceCourseReadFor = raceCourseReadMark(eventId, instanceStart, status)
         if (fetched != null) {
             try {
                 raceResults.cacheCourse(CachedRaceCourse(uid, eventId, instanceStart, fetched))
@@ -1182,11 +1200,13 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         return fetched
     }
 
-    /// While a race run records, the only questions are whether the host has
-    /// ended it and whether the course has arrived late.
+    /// While a race run records, the questions are whether the host has ended
+    /// it, whether the course has arrived late, and whether the course held
+    /// is still the one the server has for the status just polled.
     private suspend fun refreshBoundRace(token: String, uid: String, bound: ActiveRaceState) {
+        var status: String? = null
         try {
-            val status = raceClient.fetchSessionStatus(token, bound.eventId, bound.instanceStart)
+            status = raceClient.fetchSessionStatus(token, bound.eventId, bound.instanceStart)
             val end = raceHostEnd(
                 status,
                 decided = raceStopDecision != null,
@@ -1207,11 +1227,26 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             Log.w(TAG, "race session status poll failed", e)
         }
         if (bound.course == null) {
-            val course = loadRaceCourse(token, uid, bound.eventId, bound.instanceStart) ?: return
+            val course = loadRaceCourse(token, uid, bound.eventId, bound.instanceStart, status ?: bound.status)
+                ?: return
             if (boundRace !== bound) return
             boundRace = bound.copy(course = course)
             evaluateRaceLateStart()
+            return
         }
+        if (!rereadBoundRaceCourse(bound, status, raceCourseReadFor, decided = raceStopDecision != null)) return
+        // L4: a failed read, or a race with no course now, leaves the
+        // recording and the course it is timed by as they were; the next poll
+        // asks again.
+        val course = try {
+            readRaceCourse(token, uid, bound.eventId, bound.instanceStart, status ?: return)
+        } catch (e: Throwable) {
+            Log.w(TAG, "race course not read again; the recording keeps the one it holds", e)
+            null
+        } ?: return
+        if (boundRace !== bound || course == bound.course) return
+        boundRace = bound.copy(course = course)
+        evaluateRaceLateStart()
     }
 
     /// The host ended the race: a restart must not bring it back.
