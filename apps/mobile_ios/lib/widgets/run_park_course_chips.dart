@@ -8,14 +8,14 @@ import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../park_courses.dart' show BoardPeriod, RunParkCourseTime;
 import '../preferences.dart' show formatEffortTime;
-import '../screens/park_courses_screen.dart';
+import '../screens/park_course_board_screen.dart';
 import 'single_flight.dart';
 import 'top_banner.dart';
 import '../screen_names.dart';
 
 /// The owner's park course chips on run detail: one per park course the run
 /// completed, with the time and its places on that month's and that season's
-/// fastest boards, each opening the course on the effort's month. Mirrors web `RunParkCourseChips.svelte`. Nothing
+/// fastest boards, each opening that month's board. Mirrors web `RunParkCourseChips.svelte`. Nothing
 /// while loading or when the run completed no course; a failed read is a quiet
 /// line with Retry, so run detail never depends on it.
 class RunParkCourseChips extends StatefulWidget {
@@ -95,8 +95,8 @@ class _RunParkCourseChipsState extends State<RunParkCourseChips> {
         return;
       }
       await Navigator.of(context).push(MaterialPageRoute<void>(
-        settings: ScreenName.parkCourse.settings,
-        builder: (_) => ParkCourseScreen(
+        settings: ScreenName.parkCourseBoard.settings,
+        builder: (_) => ParkCourseBoardScreen(
           api: widget.api,
           listing: found.park,
           course: found.course,

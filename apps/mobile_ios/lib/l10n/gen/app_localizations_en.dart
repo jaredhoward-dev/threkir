@@ -22848,6 +22848,34 @@ class AppLocalizationsEn extends AppLocalizations {
   String get parksStatDifficulty => 'Difficulty';
 
   @override
+  String parksBoardCardMine(String rank, String time) {
+    return 'You\'re #$rank this year · $time';
+  }
+
+  @override
+  String parksBoardMyPlace(String rank, String time) {
+    return 'You\'re #$rank · $time';
+  }
+
+  @override
+  String parksBoardCardFastest(String time) {
+    return 'Fastest this year: $time';
+  }
+
+  @override
+  String get parksBoardCardNone =>
+      'No times yet this year. Run it and yours is the first.';
+
+  @override
+  String get parksBoardCardOpen => 'See who\'s fastest on this course.';
+
+  @override
+  String get parksBoardKindLabel => 'Board';
+
+  @override
+  String get parksBoardSeasonLabel => 'Season';
+
+  @override
   String get parksBoardFastest => 'Fastest';
 
   @override

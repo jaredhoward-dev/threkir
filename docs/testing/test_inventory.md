@@ -1664,7 +1664,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,897 declared tests across 737 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,901 declared tests across 737 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 
@@ -3340,6 +3340,10 @@ Pins migration `20280128100000` (issue #1586, decisions § 2890): who is in a pa
 ### `apps/backend/supabase/tests/park_ticks_test.sql` — 7 tests
 
 Pins migration `20280214110000` (issue #1629, decisions § 2986): `park_ticks()`, the parks a runner has done, independent of collections. Six parks in a fictional region no collection names. A park in no collection is done once, dated by its earliest counted effort, while a DNF, an excluded effort, one under review, a flagged import and a closed course tick nothing until each counts; a retired park ticks nothing; another runner gets only their own; a signed-out caller is refused, and the function runs as the caller.
+
+### `apps/backend/supabase/tests/global_segment_board_standing_test.sql` — 10 tests
+
+Pins migration `20280215100000` (decisions § 3003): `global_segment_board_standing`, the leader's time and the caller's own place. Sixty runners, so a place past the 50 rows a page lists is given; ties share a place as the board ranks them; a month narrows it; an empty season, an unrun course and a reader with no time read null; a private and a blocked runner count neither as leader nor above the reader; the place agrees with the board's own rows; signed out is refused (42501).
 
 ### `apps/backend/supabase/tests/my_course_bests_test.sql` — 5 tests
 

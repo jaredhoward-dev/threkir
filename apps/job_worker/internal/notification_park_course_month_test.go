@@ -39,7 +39,7 @@ func TestParkCourseMonth_DeepLinksToTheMonthBoard(t *testing.T) {
 		t.Fatal(err)
 	}
 	got := pathForKind(row.Kind, base, row)
-	want := base + "/parks/us-va/pocahontas/beaver-lake-trail?period=2026-10"
+	want := base + "/parks/us-va/pocahontas/beaver-lake-trail?period=2026-10#leaderboard"
 	if got != want {
 		t.Fatalf("pathForKind = %q, want %q", got, want)
 	}

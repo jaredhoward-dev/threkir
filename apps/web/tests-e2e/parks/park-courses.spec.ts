@@ -270,7 +270,7 @@ test.describe('park courses', () => {
 				// The sign-in link names this course as where to come back to.
 				await expect(page.getByTestId('park-course-sign-in').getByRole('link', { name: 'Sign in' })).toHaveAttribute(
 					'href',
-					`/login?return_to=${encodeURIComponent(`/parks/us-va/${planted.parkSlug}/lake-loop`)}`,
+					`/login?return_to=${encodeURIComponent(`/parks/us-va/${planted.parkSlug}/lake-loop#leaderboard`)}`,
 				);
 				await expect(page.getByTestId('park-board')).toHaveCount(0);
 			} finally {

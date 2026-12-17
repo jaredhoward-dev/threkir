@@ -43,7 +43,7 @@ import 'follow_requests_screen.dart';
 import 'group_thread_screen.dart';
 import 'message_thread_screen.dart';
 import 'messages_screen.dart';
-import 'park_courses_screen.dart';
+import 'park_course_board_screen.dart';
 import 'edit_profile_screen.dart';
 import 'plan_detail_screen.dart';
 import 'public_run_screen.dart';
@@ -1787,8 +1787,8 @@ class _ProfileScreenState extends State<ProfileScreen>
     // single-flight: reached only from _onNotifTap, inside _notifFlight.
     await Navigator.of(context).push(
       MaterialPageRoute<void>(
-        settings: ScreenName.parkCourse.settings,
-        builder: (_) => ParkCourseScreen(
+        settings: ScreenName.parkCourseBoard.settings,
+        builder: (_) => ParkCourseBoardScreen(
           api: api,
           listing: found!.park,
           course: found.course,

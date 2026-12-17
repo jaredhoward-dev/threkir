@@ -23103,6 +23103,34 @@ class AppLocalizationsPt extends AppLocalizations {
   String get parksStatDifficulty => 'Dificuldade';
 
   @override
+  String parksBoardCardMine(String rank, String time) {
+    return 'Está em $rank.º lugar este ano · $time';
+  }
+
+  @override
+  String parksBoardMyPlace(String rank, String time) {
+    return 'Está em $rank.º lugar · $time';
+  }
+
+  @override
+  String parksBoardCardFastest(String time) {
+    return 'Melhor tempo este ano: $time';
+  }
+
+  @override
+  String get parksBoardCardNone =>
+      'Ainda não há tempos este ano. Corra o percurso e o seu será o primeiro.';
+
+  @override
+  String get parksBoardCardOpen => 'Veja quem é mais rápido neste percurso.';
+
+  @override
+  String get parksBoardKindLabel => 'Classificação';
+
+  @override
+  String get parksBoardSeasonLabel => 'Época';
+
+  @override
   String get parksBoardFastest => 'Mais rápidos';
 
   @override
@@ -49309,6 +49337,34 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get parksStatDifficulty => 'Dificuldade';
+
+  @override
+  String parksBoardCardMine(String rank, String time) {
+    return 'Você está em $rankº lugar este ano · $time';
+  }
+
+  @override
+  String parksBoardMyPlace(String rank, String time) {
+    return 'Você está em $rankº lugar · $time';
+  }
+
+  @override
+  String parksBoardCardFastest(String time) {
+    return 'Melhor tempo este ano: $time';
+  }
+
+  @override
+  String get parksBoardCardNone =>
+      'Ainda não há tempos este ano. Corra o percurso e o seu será o primeiro.';
+
+  @override
+  String get parksBoardCardOpen => 'Veja quem é mais rápido neste percurso.';
+
+  @override
+  String get parksBoardKindLabel => 'Classificação';
+
+  @override
+  String get parksBoardSeasonLabel => 'Temporada';
 
   @override
   String get parksBoardFastest => 'Mais rápidos';

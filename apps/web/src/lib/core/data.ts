@@ -110,7 +110,7 @@ import {
 import { narrowHappeningNearRows } from '../explore/near_you';
 import { courseReportErrorKey, type CourseReportReason } from '../parks/course_report';
 import { trimFlagNote } from '../parks/flag_time';
-import { boardEntriesFromRows, type GlobalSegmentBoardRow } from '../parks/board_rows';
+import { boardEntriesFromRows, standingFromRow, type GlobalSegmentBoardRow } from '../parks/board_rows';
 import { orderNpsAlertQueue } from '../parks/nps_alert_queue';
 import { parseCoursePreview, type CoursePreview } from '../parks/park_map';
 import {
@@ -11947,6 +11947,36 @@ export async function fetchGlobalSegmentLeaderboard(
 	// with a retry, and an empty board reads as "nobody has run it".
 	if (error) throw dbError(error);
 	return boardEntriesFromRows((data ?? []) as GlobalSegmentBoardRow[], segmentId);
+}
+
+/** The fastest time on a board and the caller's own place on it. */
+export interface BoardStanding {
+	/** Null when nobody is on the board. */
+	leaderSeconds: number | null;
+	/** Null when the caller holds no place. */
+	mine: { rank: number; seconds: number; verified: boolean } | null;
+}
+
+/// The leader's time and the caller's own place on a catalogue segment's
+/// board, ranked past the rows the board read returns (decisions § 3003).
+export async function fetchGlobalSegmentBoardStanding(
+	segmentId: string,
+	filter: {
+		gender?: SegmentGenderFilter | null;
+		ageBand?: SegmentAgeBand | null;
+		season?: number | null;
+		month?: number | null;
+	} = {},
+): Promise<BoardStanding> {
+	const { data, error } = await supabase.rpc('global_segment_board_standing', {
+		p_segment_id: segmentId,
+		p_gender: filter.gender ?? undefined,
+		p_age_band: filter.ageBand ?? undefined,
+		p_season: filter.season ?? undefined,
+		p_month: filter.month ?? undefined,
+	}, { get: true });
+	if (error) throw dbError(error);
+	return standingFromRow(data?.[0]);
 }
 
 /// Whether any effort the viewer can see on a catalogue segment was matched by

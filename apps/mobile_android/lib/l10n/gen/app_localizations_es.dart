@@ -23078,6 +23078,35 @@ class AppLocalizationsEs extends AppLocalizations {
   String get parksStatDifficulty => 'Dificultad';
 
   @override
+  String parksBoardCardMine(String rank, String time) {
+    return 'Vas en el puesto $rank este año · $time';
+  }
+
+  @override
+  String parksBoardMyPlace(String rank, String time) {
+    return 'Vas en el puesto $rank · $time';
+  }
+
+  @override
+  String parksBoardCardFastest(String time) {
+    return 'Mejor tiempo este año: $time';
+  }
+
+  @override
+  String get parksBoardCardNone =>
+      'Todavía no hay tiempos este año. Corre el recorrido y el tuyo será el primero.';
+
+  @override
+  String get parksBoardCardOpen =>
+      'Mira quién es más rápido en este recorrido.';
+
+  @override
+  String get parksBoardKindLabel => 'Clasificación';
+
+  @override
+  String get parksBoardSeasonLabel => 'Temporada';
+
+  @override
   String get parksBoardFastest => 'Más rápidos';
 
   @override

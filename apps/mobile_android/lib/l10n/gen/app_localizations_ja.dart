@@ -21490,6 +21490,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get parksStatDifficulty => '難易度';
 
   @override
+  String parksBoardCardMine(String rank, String time) {
+    return '今年の順位は$rank位 · $time';
+  }
+
+  @override
+  String parksBoardMyPlace(String rank, String time) {
+    return 'あなたの順位は$rank位 · $time';
+  }
+
+  @override
+  String parksBoardCardFastest(String time) {
+    return '今年の最速タイム：$time';
+  }
+
+  @override
+  String get parksBoardCardNone => '今年のタイムはまだありません。コースを走れば最初のタイムを残せます。';
+
+  @override
+  String get parksBoardCardOpen => 'このコースで最速のランナーを見てみましょう。';
+
+  @override
+  String get parksBoardKindLabel => 'ランキングの種類';
+
+  @override
+  String get parksBoardSeasonLabel => 'シーズン';
+
+  @override
   String get parksBoardFastest => '最速';
 
   @override

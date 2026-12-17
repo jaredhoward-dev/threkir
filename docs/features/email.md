@@ -769,7 +769,7 @@ neither, and neither carries a `List-Unsubscribe` header.
   neither `importantKinds` nor `pushImportantKinds`, so it stays in the bell
   unless the runner chose `all`. Its opt-OUT mute `notify_park_course_month`
   is applied before the row exists (like `notify_workout_reminder`) and in
-  `kindMuted`. Deep link `/parks/{region}/{park}/{course}?period=YYYY-MM`,
+  `kindMuted`. Deep link `/parks/{region}/{park}/{course}?period=YYYY-MM#leaderboard`,
   built from the course slugs the three notification projections embed
   (`park_course:park_courses(slug,park:parks(slug,region_code))`). Copy in
   all seven locales. The kind widen is the `NOT VALID` half in
