@@ -121,6 +121,7 @@ export const METADATA_KEYS = {
 	imported_at: 'imported_at',
 	source_file: 'source_file',
 	strava_id: 'strava_id',
+	strava_track: 'strava_track',
 	strava_activity_type: 'strava_activity_type',
 	import_provenance: 'import_provenance',
 	course_timing: 'course_timing',

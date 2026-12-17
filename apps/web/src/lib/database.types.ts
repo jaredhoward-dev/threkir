@@ -2437,6 +2437,7 @@ export type Database = {
           owner_id: string
           purchased_at: string | null
           retired_at: string | null
+          strava_gear_id: string | null
           target_distance_m: number | null
           updated_at: string
         }
@@ -2452,6 +2453,7 @@ export type Database = {
           owner_id: string
           purchased_at?: string | null
           retired_at?: string | null
+          strava_gear_id?: string | null
           target_distance_m?: number | null
           updated_at?: string
         }
@@ -2467,6 +2469,7 @@ export type Database = {
           owner_id?: string
           purchased_at?: string | null
           retired_at?: string | null
+          strava_gear_id?: string | null
           target_distance_m?: number | null
           updated_at?: string
         }
@@ -9439,6 +9442,17 @@ export type Database = {
         Args: { p_listing_id: string; p_route_id: string; p_source?: string }
         Returns: undefined
       }
+      link_strava_gear: {
+        Args: {
+          p_brand?: string
+          p_model?: string
+          p_name?: string
+          p_retired?: boolean
+          p_run_id: string
+          p_strava_gear_id: string
+        }
+        Returns: boolean
+      }
       live_heart_rate_shared: { Args: { p_user_id: string }; Returns: boolean }
       live_overlay_enabled: { Args: never; Returns: boolean }
       live_overlay_feed: {
@@ -10764,6 +10778,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      settle_strava_track: {
+        Args: { p_bests?: Json; p_run_id: string; p_track_url: string }
+        Returns: boolean
+      }
       share_attribution_enabled: { Args: never; Returns: boolean }
       share_coach_message: {
         Args: {
@@ -10822,6 +10840,16 @@ export type Database = {
           allowed: boolean
           retry_after_seconds: number
           spend_id: string
+        }[]
+      }
+      strava_tracks_owed: {
+        Args: { p_limit?: number; p_user_id: string }
+        Returns: {
+          activity_type: string
+          marked: boolean
+          run_id: string
+          started_at: string
+          strava_id: string
         }[]
       }
       submit_club_verification: {
