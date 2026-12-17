@@ -13,6 +13,7 @@ const baseRun = (over: Partial<RouteHistoryRun>): RouteHistoryRun => ({
 	distance_m: 5000,
 	duration_s: 1500,
 	activity_type: null,
+	covers_route: true,
 	...over,
 });
 
@@ -39,15 +40,15 @@ test('qualifyingAttempts filters to same route_id', () => {
 	assert.equal(got[0].id, 'same');
 });
 
-test('qualifyingAttempts excludes runs under 100 m', () => {
+test('qualifyingAttempts excludes a linked run that did not cover the route', () => {
 	const me = baseRun({ id: 'me' });
 	const others = [
-		baseRun({ id: 'long', distance_m: 5000 }),
-		baseRun({ id: 'tiny', distance_m: 50 }),
+		baseRun({ id: 'covered', duration_s: 1500 }),
+		baseRun({ id: 'abandoned', distance_m: 1500, duration_s: 400, covers_route: false }),
+		baseRun({ id: 'short-route', distance_m: 50 }),
 	];
 	const got = qualifyingAttempts(me, others);
-	assert.equal(got.length, 1);
-	assert.equal(got[0].id, 'long');
+	assert.deepEqual(got.map((r) => r.id), ['covered', 'short-route']);
 });
 
 test('qualifyingAttempts filters by activity_type (defaulting to run)', () => {

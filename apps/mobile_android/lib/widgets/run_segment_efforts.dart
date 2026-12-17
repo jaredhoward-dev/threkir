@@ -14,27 +14,24 @@ import '../fitness_surface_requests.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../preferences.dart';
 import '../screens/global_segments_screen.dart';
-import '../segments.dart';
 import '../screen_names.dart';
 
 /// Per-run segment-effort chips on `run_detail_screen`. Mirrors the
 /// web `RunSegmentEfforts.svelte` component (decisions §37), including its
 /// second list: the efforts this run earned on the free-standing famous-segment
 /// catalogue (decisions §233), each row opening that segment's catalogue page.
+/// It only reads: the server times a run over its linked route's segments by
+/// its position on the route and is their one writer (decisions § 3011).
 class RunSegmentEfforts extends StatefulWidget {
   final ApiClient api;
   final String runId;
-  final String? runOwnerId;
   final String? routeId;
-  final List<Waypoint> track;
 
   const RunSegmentEfforts({
     super.key,
     required this.api,
     required this.runId,
     required this.routeId,
-    required this.track,
-    this.runOwnerId,
   });
 
   @override
@@ -56,19 +53,6 @@ class _RunSegmentEffortsState extends State<RunSegmentEfforts> {
     if (!mounted) return;
     setState(() => _loading = true);
     try {
-      final viewerId = widget.api.userId;
-      final isOwner = widget.runOwnerId != null &&
-          viewerId != null &&
-          viewerId == widget.runOwnerId;
-      if (isOwner && widget.routeId != null && widget.track.length > 1) {
-        await autoComputeEffortsForRun(
-          api: widget.api,
-          runId: widget.runId,
-          userId: widget.runOwnerId!,
-          routeId: widget.routeId!,
-          track: widget.track,
-        );
-      }
       final efforts =
           await widget.api.fetchEffortsForRunWithSegments(widget.runId);
       if (!mounted) return;

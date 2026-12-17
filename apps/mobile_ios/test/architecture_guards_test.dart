@@ -103,19 +103,20 @@ void main() {
       source = File('lib/screens/run_screen.dart').readAsStringSync();
     });
 
-    test('turn-cue announced state is cleared at the start of every recording',
-        () {
-      // TurnCueAnnouncer latches each fired band for its lifetime, and the
-      // announcer is only rebuilt when the SELECTED ROUTE changes — so without
-      // a per-recording reset a second run over the same route announces
-      // nothing at all (the repeated-loop / backyard-ultra case). _begin() is
-      // the one path every recording funnels through.
+    test('what has been said about the route is cleared at the start of '
+        'every recording', () {
+      // RouteVoice remembers each turn it has announced, and is only rebuilt
+      // when the SELECTED ROUTE changes — so without a per-recording reset a
+      // second run over the same route announces nothing at all (the
+      // repeated-loop / backyard-ultra case). _begin() is the one path every
+      // recording funnels through.
       final begin = _extractMethodBody(source, r'Future<void> _begin\(\) async \{');
       expect(
-        begin.contains('_turnAnnouncer?.reset()'),
+        begin.contains('_routeVoice?.reset()'),
         isTrue,
-        reason: 'every recording must start from a cleared announced-turn set',
+        reason: 'every recording must start with nothing said about the route',
       );
+      expect(begin.contains('_offRouteWatch.reset()'), isTrue);
     });
 
     test('a foreground-only location grant is disclosed when it costs the run, '
@@ -524,8 +525,8 @@ void main() {
         'double? pace',
         'List<cm.Waypoint> track',
         'cm.Waypoint? currentPosition',
-        'double? offRouteDistance',
-        'double? routeRemaining',
+        'double? routeAlong',
+        'cm.RouteProgress? routeProgress',
       ]) {
         expect(
           source,
@@ -720,7 +721,7 @@ void main() {
         r'Future<void> _stop\(\)\s*async\s*\{',
       );
       final flipIdx = body.indexOf('_setScreenState(_ScreenState.finished)');
-      final rpcIdx = body.indexOf('fetchRoutesIntersectingTrack');
+      final rpcIdx = body.indexOf('fetchRouteLinkCandidates');
       expect(flipIdx, greaterThan(-1),
           reason: '_stop must flip to the finished screen');
       expect(rpcIdx, greaterThan(-1),
@@ -4064,7 +4065,7 @@ void main() {
         // doesn\'t depend on the receiver chain anyway.
         const methodNames = [
           'beginLiveBroadcast',
-          'fetchRoutesIntersectingTrack',
+          'fetchRouteLinkCandidates',
           'saveRun',
           'makeRunPublic',
           'makeRunPrivate',

@@ -1031,6 +1031,8 @@
   "runDetailSuggestDismiss": "Descartar",
   "runDetailSuggestRanRoute": "Parece que corriste ",
   "runDetailSuggestLinkPrompt": "¿Vincular esta carrera a esa ruta?",
+  "runDetailRouteChoiceTitle": "¿Qué ruta era?",
+  "runDetailRouteChoiceBody": "Esta carrera coincide con más de una de tus rutas guardadas. Elige la que corriste.",
   "runDetailMatchPending": "Ajustando a las carreteras…",
   "runDetailMatchSkipped": "Sin ajustar (muy pocos puntos)",
   "runDetailMatchFailed": "Ajuste fallido — mostrando la traza sin procesar",

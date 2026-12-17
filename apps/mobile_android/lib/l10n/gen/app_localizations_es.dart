@@ -3919,6 +3919,13 @@ class AppLocalizationsEs extends AppLocalizations {
   String get runDetailSuggestLinkPrompt => '¿Vincular esta carrera a esa ruta?';
 
   @override
+  String get runDetailRouteChoiceTitle => '¿Qué ruta era?';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'Esta carrera coincide con más de una de tus rutas guardadas. Elige la que corriste.';
+
+  @override
   String get runDetailMatchPending => 'Ajustando a las carreteras…';
 
   @override

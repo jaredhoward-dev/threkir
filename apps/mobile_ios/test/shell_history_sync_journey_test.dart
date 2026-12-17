@@ -136,11 +136,10 @@ class _JourneyApi extends ApiClient {
   }) async => const <cm.Run>[];
 
   @override
-  Future<List<cm.RouteMatchCandidate>> fetchRoutesIntersectingTrack(
+  Future<List<cm.RouteLinkCandidate>> fetchRouteLinkCandidates(
     List<cm.Waypoint> track, {
-    double toleranceMetres = 100,
-    int maxResults = 10,
-  }) async => const <cm.RouteMatchCandidate>[];
+    int maxResults = 5,
+  }) async => const <cm.RouteLinkCandidate>[];
 
   @override
   Future<void> saveRun(cm.Run run, {bool? isPublic, bool followersOnly = false}) async {

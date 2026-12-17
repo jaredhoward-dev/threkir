@@ -5093,6 +5093,14 @@
   "@runDetailSuggestLinkPrompt": {
     "description": "Sub-line of the auto-link route-suggestion banner"
   },
+  "runDetailRouteChoiceTitle": "Which route was this?",
+  "@runDetailRouteChoiceTitle": {
+    "description": "Heading of the run detail card shown when an unlinked run fits more than one of the runner's saved routes"
+  },
+  "runDetailRouteChoiceBody": "This run fits more than one of your saved routes. Pick the one you ran.",
+  "@runDetailRouteChoiceBody": {
+    "description": "Sentence under the heading asking the runner to pick which saved route the run was; a button per route follows"
+  },
   "runDetailMatchPending": "Snapping to roads…",
   "@runDetailMatchPending": {
     "description": "Map-match status pill: snap job is queued"
@@ -33399,5 +33407,202 @@
   "clubLogoRemoveConfirm": "The club will show its initial until you upload a new logo.",
   "@clubLogoRemoveConfirm": {
     "description": "Body of the confirmation before deleting a club logo"
+  },
+  "ttsSlightLeftIn": "In {distance}, bear left",
+  "@ttsSlightLeftIn": {
+    "description": "Spoken turn cue: slight left ahead at a distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsSlightRightIn": "In {distance}, bear right",
+  "@ttsSlightRightIn": {
+    "description": "Spoken turn cue: slight right ahead at a distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsUturnIn": "In {distance}, make a U-turn",
+  "@ttsUturnIn": {
+    "description": "Spoken turn cue: U-turn ahead at a distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenLeft": "{first}, then left",
+  "@ttsTurnThenLeft": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn (\"In 100 metres, turn left\" or \"Turn left\"), followed by a left turn",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenRight": "{first}, then right",
+  "@ttsTurnThenRight": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a right turn",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenSlightLeft": "{first}, then bear left",
+  "@ttsTurnThenSlightLeft": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a slight left",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenSlightRight": "{first}, then bear right",
+  "@ttsTurnThenSlightRight": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a slight right",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsTurnThenUturn": "{first}, then make a U-turn",
+  "@ttsTurnThenUturn": {
+    "description": "Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a U-turn",
+    "placeholders": {
+      "first": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteAhead": "Off route. The route is {distance} ahead.",
+  "@ttsOffRouteAhead": {
+    "description": "Spoken, and read to screen readers, when the runner has left the followed route and it lies ahead of them. {distance} is a spoken distance (\"60 yards\")",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteLeft": "Off route. The route is {distance} to your left.",
+  "@ttsOffRouteLeft": {
+    "description": "Spoken when the runner has left the followed route and it lies to their left. {distance} is a spoken distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteRight": "Off route. The route is {distance} to your right.",
+  "@ttsOffRouteRight": {
+    "description": "Spoken when the runner has left the followed route and it lies to their right. {distance} is a spoken distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteBehind": "Off route. The route is {distance} behind you.",
+  "@ttsOffRouteBehind": {
+    "description": "Spoken when the runner has left the followed route and it lies behind them. {distance} is a spoken distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsOffRouteAway": "Off route. The route is {distance} away.",
+  "@ttsOffRouteAway": {
+    "description": "Spoken when the runner has left the followed route and their direction of travel is not known yet. {distance} is a spoken distance",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "ttsBackOnRoute": "Back on route",
+  "@ttsBackOnRoute": {
+    "description": "Spoken and shown briefly when a runner who left the followed route is back on it"
+  },
+  "ttsBackOnCourse": "Back on the course",
+  "@ttsBackOnCourse": {
+    "description": "Spoken and shown briefly when a runner who left a timed park course is back on its line"
+  },
+  "ttsRouteComplete": "Route complete",
+  "@ttsRouteComplete": {
+    "description": "Spoken and shown briefly, once, when the runner reaches the end of the followed route"
+  },
+  "ttsRouteLapComplete": "Lap {lap} complete",
+  "@ttsRouteLapComplete": {
+    "description": "Spoken and shown briefly when the runner finishes a second or later lap of a followed loop",
+    "placeholders": {
+      "lap": {
+        "type": "int"
+      }
+    }
+  },
+  "runRouteToRoute": "{distance} to the route",
+  "@runRouteToRoute": {
+    "description": "Top chip while recording, before the runner has reached the followed route or while they are off it: how far the route line is (\"437 yd\")",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteThenRemaining": "then {distance} to go",
+  "@runRouteThenRemaining": {
+    "description": "Second line of the top chip while off the route, under \"{distance} to the route\": what is left of the route from the point they are heading back to",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteRemainingApprox": "About {distance} to go",
+  "@runRouteRemainingApprox": {
+    "description": "Top chip while following a route under weak GPS: the remaining distance is an estimate",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteLapRemaining": "Lap {lap}, {distance} to go",
+  "@runRouteLapRemaining": {
+    "description": "Top chip on a second or later lap of a followed loop",
+    "placeholders": {
+      "lap": {
+        "type": "int"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteLapRemainingApprox": "Lap {lap}, about {distance} to go",
+  "@runRouteLapRemainingApprox": {
+    "description": "Top chip on a second or later lap of a followed loop under weak GPS: the remaining distance is an estimate",
+    "placeholders": {
+      "lap": {
+        "type": "int"
+      },
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "runRouteOnHold": "On hold: weak GPS",
+  "@runRouteOnHold": {
+    "description": "Second line of the top chip when the remaining distance is not moving because GPS is weak"
+  },
+  "runResumedRouteLost": "Resumed your run. The route it was following could not be restored, so there is no route guidance.",
+  "@runResumedRouteLost": {
+    "description": "Banner after resuming a run from an earlier session when the route it was following is no longer on the phone"
   }
 }

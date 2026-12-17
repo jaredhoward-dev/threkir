@@ -1,7 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { formatDuration } from '#lib/format/time.ts';
-	import { fetchRunsOnRoute } from '#lib/core/data.ts';
+	import { fetchRouteById, fetchRunsOnRoute } from '#lib/core/data.ts';
+	import { auth } from '#lib/stores/auth.svelte.ts';
+	import { coversRoute, routeCoverage } from '#lib/routes/route_coverage.ts';
+	import type { TrackPoint } from '#lib/types.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	
 	import {
@@ -17,6 +20,8 @@
 		distanceM: number;
 		durationS: number;
 		activityType: string | null;
+		/// The run's stored track, to judge this run before the server has.
+		track?: TrackPoint[];
 		routeName?: string;
 	}
 	let {
@@ -25,6 +30,7 @@
 		distanceM,
 		durationS,
 		activityType,
+		track = [],
 		routeName,
 	}: Props = $props();
 
@@ -34,14 +40,29 @@
 	onMount(async () => {
 		try {
 			const rows = await fetchRunsOnRoute(routeId);
+			const mine = rows.find((r) => r.id === currentRunId);
 			const me: RouteHistoryRun = {
 				id: currentRunId,
 				route_id: routeId,
 				distance_m: distanceM,
 				duration_s: durationS,
 				activity_type: activityType,
+				covers_route: mine?.covers_route ?? false,
 			};
-			attempts = qualifyingAttempts(me, rows);
+			// A run just saved waits a moment for the server's pass. Until then
+			// it is judged here by the same measure, against the route's own
+			// line: only its owner holds that line unclipped, so a run on
+			// someone else's route waits for the server.
+			if (mine && !mine.scored && track.length >= 2) {
+				const route = await fetchRouteById(routeId);
+				if (route && route.user_id === auth.user?.id) {
+					me.covers_route = coversRoute(routeCoverage(route.waypoints, track));
+				}
+			}
+			attempts = qualifyingAttempts(
+				me,
+				rows.map((r) => (r.id === currentRunId ? { ...r, covers_route: me.covers_route } : r)),
+			);
 		} catch (e) {
 			// Enhancement panel: on failure it self-hides (never renders a
 			// wrong "past efforts" summary). Clearing loading in finally

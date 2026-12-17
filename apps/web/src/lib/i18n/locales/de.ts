@@ -1779,6 +1779,8 @@ export const messages = {
 	"runDetail.reportRun": "Lauf melden",
 	"runDetail.looksLikeYouRan": "Sieht aus, als wärst du gelaufen:",
 	"runDetail.linkThisRunPrompt": "Diesen Lauf mit dieser Route verknüpfen?",
+	"runDetail.whichRouteTitle": "Welche Route war das?",
+	"runDetail.whichRouteSub": "Dieser Lauf passt zu mehreren deiner gespeicherten Routen. Wähle die, die du gelaufen bist.",
 	"runDetail.dismiss": "Verwerfen",
 	"runDetail.link": "Verknüpfen",
 	"runDetail.runTitlePlaceholder": "Lauftitel",

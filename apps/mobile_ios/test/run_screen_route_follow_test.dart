@@ -1,0 +1,595 @@
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:api_client/api_client.dart';
+import 'package:core_models/core_models.dart' as cm;
+import 'package:core_models/core_models.dart' show DistanceUnit;
+import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_dotenv/flutter_dotenv.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:geolocator/geolocator.dart';
+import 'package:run_recorder/run_recorder.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:wakelock_plus_platform_interface/wakelock_plus_platform_interface.dart';
+
+import '../lib/audio_cues.dart';
+import '../lib/ble_heart_rate.dart';
+import '../lib/ble_treadmill.dart';
+import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/local_route_store.dart';
+import '../lib/local_run_store.dart';
+import '../lib/preferences.dart';
+import '../lib/race_controller.dart';
+import '../lib/run_haptics_bridge.dart';
+import '../lib/screens/run_screen.dart';
+import '../lib/widgets/collapsible_panel.dart';
+import '../lib/widgets/workout_execution_band.dart';
+import '../lib/social_service.dart';
+import '../lib/training_service.dart';
+import 'pre_run_dialogs.dart';
+import 'pump_until.dart';
+import 'supabase_test_init.dart';
+
+
+/// Drives the REAL RunScreen and the REAL recorder round a followed loop
+/// (issue #1636 § 2, § 7, § 8, § 9): what the top chip, the off-route banner,
+/// the notice slot and the voice say on the way to the route, on it, off it,
+/// back on it, at its end and on a second lap, and that none of it is pushed
+/// out of sight at large text or under a workout band.
+///
+/// Set `RF_RENDER_DIR` to have each state written there as a PNG.
+
+class _NoPlanTraining extends TrainingService {
+  @override
+  Future<({cm.TrainingPlanRow plan, cm.PlanWeekRow week, cm.PlanWorkoutRow workout})?>
+      fetchActiveOverview() async => null;
+
+  @override
+  Future<({cm.TrainingPlanRow plan, cm.PlanWeekRow week, cm.PlanWorkoutRow workout})?>
+      savedActiveOverview() async => null;
+
+  @override
+  Future<cm.TrainingPlanRow?> fetchPlanForWorkout(cm.PlanWorkoutRow wo) async =>
+      null;
+}
+
+class _FakeGeolocatorPlatform extends GeolocatorPlatform {
+  StreamController<Position>? _positions;
+
+  @override
+  Future<bool> isLocationServiceEnabled() async => true;
+
+  @override
+  Future<LocationPermission> checkPermission() async =>
+      LocationPermission.always;
+
+  @override
+  Future<LocationPermission> requestPermission() async =>
+      LocationPermission.always;
+
+  @override
+  Stream<Position> getPositionStream({LocationSettings? locationSettings}) {
+    _positions ??= StreamController<Position>.broadcast();
+    return _positions!.stream;
+  }
+
+  void emit(Position p) {
+    _positions ??= StreamController<Position>.broadcast();
+    _positions!.add(p);
+  }
+
+  Future<void> dispose() async {
+    await _positions?.close();
+    _positions = null;
+  }
+}
+
+class _NoOpWakelock extends WakelockPlusPlatformInterface {
+  bool _on = false;
+
+  @override
+  bool get isMock => true;
+
+  @override
+  Future<void> toggle({required bool enable}) async => _on = enable;
+
+  @override
+  Future<bool> get enabled async => _on;
+}
+
+/// What the cue queue would speak, worded at the moment it is handed over.
+class _SpyAudioCues extends AudioCues {
+  final List<String> route = [];
+
+  @override
+  Future<void> announceRouteCue(
+    String? Function() compose, {
+    Duration keepFor = const Duration(seconds: 20),
+  }) async {
+    final text = compose();
+    if (text != null) route.add(text);
+  }
+
+  @override
+  Future<void> announceGuidedCue(String text) async {}
+
+  @override
+  Future<void> announceStart() async {}
+
+  @override
+  Future<void> announceSplit({
+    required int distanceTicks,
+    required double? paceSecondsPerKm,
+    required DistanceUnit unit,
+    bool useSpeed = false,
+    double tickIntervalMetres = 1000,
+    double? averagePaceSecondsPerKm,
+    String paceMode = SplitPaceMode.split,
+  }) async {}
+
+  @override
+  Future<void> announceWorkoutStepTransition(
+      WorkoutStep step, DistanceUnit unit) async {}
+
+  @override
+  Future<void> announceFinish({
+    required double distanceMetres,
+    required Duration elapsed,
+    required DistanceUnit unit,
+  }) async {}
+}
+
+class _CapturingRunStore extends LocalRunStore {
+  final List<cm.Run> captured = [];
+
+  @override
+  Future<cm.Run> save(run) async {
+    captured.add(run);
+    return run;
+  }
+
+  @override
+  Future<void> saveInProgress(run) async {}
+
+  @override
+  Future<void> saveInProgressRoute(String runId, cm.Route route) async {}
+
+  @override
+  Future<void> clearInProgress() async {}
+}
+
+const _lat = 47.37;
+const _lng = 8.54;
+const _metrePerDegLng = 111320 * 0.6773;
+
+Position _posAt(double east, double north, int second, {double accuracy = 5}) =>
+    Position(
+      longitude: _lng + east / _metrePerDegLng,
+      latitude: _lat + north / 111320,
+      timestamp: DateTime(2026, 4, 10, 10).add(Duration(seconds: second)),
+      accuracy: accuracy,
+      altitude: 400,
+      altitudeAccuracy: 2,
+      heading: 90,
+      headingAccuracy: 5,
+      speed: 4,
+      speedAccuracy: 1,
+    );
+
+cm.Waypoint _wp(double east, double north) => cm.Waypoint(
+    lat: _lat + north / 111320, lng: _lng + east / _metrePerDegLng);
+
+/// A 1.2 km square, closed: east, north, west, and south to the start.
+final _loop = cm.Route(
+  id: 'loop',
+  userId: 'u1',
+  name: 'Park loop',
+  distanceMetres: 1200,
+  isPublic: false,
+  waypoints: [_wp(0, 0), _wp(300, 0), _wp(300, 300), _wp(0, 300), _wp(0, 0)],
+);
+
+final _workout = cm.PlanWorkoutRow(
+  id: 'wo-route',
+  weekId: 'wk-1',
+  scheduledDate: DateTime(2026, 10, 18),
+  kind: 'interval',
+  manuallyCompleted: false,
+  structure: const <String, dynamic>{
+    'warmup': {'distance_m': 1000, 'pace': 'easy'},
+    'repeats': {
+      'count': 2,
+      'rep': {'distance_m': 400, 'pace_sec_per_km': 240},
+      'recovery': {'distance_m': 200, 'pace': 'easy'},
+    },
+    'cooldown': {'distance_m': 1000, 'pace': 'easy'},
+  },
+);
+
+void main() {
+  late _FakeGeolocatorPlatform geolocator;
+  late Directory runsDir;
+  late List<String> haptics;
+  bool supabaseReady = false;
+  final renderDir = Platform.environment['RF_RENDER_DIR'];
+  final boundary = GlobalKey();
+  final textScale = ValueNotifier<double>(1);
+
+  final mocked = <String>[];
+  void mockMethodChannel(
+      String name, Future<Object?> Function(MethodCall) handler) {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(MethodChannel(name), handler);
+    mocked.add(name);
+  }
+
+  setUpAll(() async {
+    TestWidgetsFlutterBinding.ensureInitialized();
+    SharedPreferences.setMockInitialValues({});
+    dotenv.loadFromString(
+      envString: 'TILE_URL_TEMPLATE=offline-no-network://tiles/{z}/{x}/{y}.png',
+      isOptional: true,
+    );
+    if (!supabaseReady) {
+      await initializeTestSupabase();
+      supabaseReady = true;
+    }
+    // The app's own font and icons, so a render reads as the phone would
+    // show it and widths are the real ones.
+    for (final family in ['Manrope', 'packages/ui_kit/Manrope']) {
+      final loader = FontLoader(family);
+      for (final weight in ['Regular', 'Medium', 'SemiBold', 'Bold']) {
+        loader.addFont(
+            rootBundle.load('packages/ui_kit/fonts/Manrope-$weight.ttf'));
+      }
+      await loader.load();
+    }
+    final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+    final icons = File('$flutterRoot/bin/cache/artifacts/material_fonts/'
+        'MaterialIcons-Regular.otf');
+    if (flutterRoot != null && icons.existsSync()) {
+      await (FontLoader('MaterialIcons')
+            ..addFont(Future.value(ByteData.view(icons.readAsBytesSync().buffer))))
+          .load();
+    }
+  });
+
+  setUp(() async {
+    geolocator = _FakeGeolocatorPlatform();
+    GeolocatorPlatform.instance = geolocator;
+    WakelockPlusPlatformInterface.instance = _NoOpWakelock();
+    haptics = [];
+    textScale.value = 1;
+    mockMethodChannel('flutter.baseflow.com/permissions/methods', (call) async {
+      if (call.arguments is List) {
+        return {for (final p in (call.arguments as List)) p: 1};
+      }
+      return 1;
+    });
+    mockMethodChannel('flutter_tts', (call) async => 1);
+    mockMethodChannel('run_app/run_notification', (call) async => null);
+    mockMethodChannel(RunHapticsBridge.channelName, (call) async {
+      haptics.add(call.arguments as String);
+      return null;
+    });
+    mockMethodChannel('step_count', (call) async => null);
+    mockMethodChannel('step_detection', (call) async => null);
+    runsDir = Directory.systemTemp.createTempSync('run_screen_route_follow_');
+  });
+
+  tearDown(() async {
+    for (final name in mocked) {
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(MethodChannel(name), null);
+    }
+    mocked.clear();
+    await geolocator.dispose();
+    if (runsDir.existsSync()) runsDir.deleteSync(recursive: true);
+  });
+
+  Future<_SpyAudioCues> pumpRunScreen(
+    WidgetTester tester, {
+    Size size = const Size(390, 844),
+    bool workout = false,
+  }) async {
+    tester.view.physicalSize = size;
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    SharedPreferences.setMockInitialValues({});
+    final prefs = Preferences();
+    await prefs.init();
+    await markPreRunDialogsSeen(prefs);
+    final runStore = _CapturingRunStore();
+    await runStore.init(overrideDirectory: runsDir);
+    final social = SocialService();
+    final cues = _SpyAudioCues();
+    await tester.pumpWidget(RepaintBoundary(
+      key: boundary,
+      child: ValueListenableBuilder<double>(
+        valueListenable: textScale,
+        builder: (context, scale, _) => MaterialApp(
+          debugShowCheckedModeBanner: false,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(context)
+                .copyWith(textScaler: TextScaler.linear(scale)),
+            child: child!,
+          ),
+          home: RunScreen(
+            apiClient: null,
+            runStore: runStore,
+            routeStore: LocalRouteStore(),
+            preferences: prefs,
+            audioCues: cues,
+            social: social,
+            raceController: RaceController(social),
+            training: _NoPlanTraining(),
+            heartRate: BleHeartRate(),
+            treadmill: BleTreadmill(),
+            initialRoute: _loop,
+            initialWorkout: workout ? _workout : null,
+            liveCourseLookup: (id) async => null,
+            liveCourseNearbyLookup: (lat, lng) async => const [],
+          ),
+        ),
+      ),
+    ));
+    await tester.pump();
+    return cues;
+  }
+
+  Future<void> startRecording(WidgetTester tester) async {
+    await tester.tap(find.byKey(const ValueKey('run-idle-start')));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    for (var i = 0; i < 3; i++) {
+      await tester.pump(const Duration(seconds: 1));
+    }
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    tester.takeException();
+  }
+
+  var clock = 0;
+  setUp(() => clock = 0);
+
+  /// One fix every second, 4 m apart, through each (east, north) point.
+  Future<void> runThrough(WidgetTester tester, List<(double, double)> points,
+      {double accuracy = 5}) async {
+    for (var k = 0; k + 1 < points.length; k++) {
+      final (e0, n0) = points[k];
+      final (e1, n1) = points[k + 1];
+      final d = Offset(e1 - e0, n1 - n0).distance;
+      final steps = (d / 4).ceil().clamp(1, 1000);
+      for (var j = k == 0 ? 0 : 1; j <= steps; j++) {
+        final f = j / steps;
+        geolocator.emit(_posAt(e0 + (e1 - e0) * f, n0 + (n1 - n0) * f, clock++,
+            accuracy: accuracy));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+    }
+    tester.takeException();
+  }
+
+  Future<void> unmount(WidgetTester tester) async {
+    tester.takeException();
+    await tester.pumpWidget(const SizedBox());
+    for (var i = 0; i < 4; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    tester.takeException();
+  }
+
+  const chipKey = ValueKey('run-top-chip');
+  const offRouteKey = ValueKey('route-off-route');
+  const noticeKey = ValueKey('run-notice');
+
+  String? chipLabel(WidgetTester tester) {
+    final f = find.byKey(const ValueKey('run-top-chip-label'));
+    return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+  }
+
+  String? chipHint(WidgetTester tester) {
+    final f = find.byKey(const ValueKey('run-top-chip-hint'));
+    return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+  }
+
+  String? notice(WidgetTester tester) {
+    final f = find.descendant(
+        of: find.byKey(noticeKey), matching: find.byType(Text));
+    return f.evaluate().isEmpty ? null : tester.widget<Text>(f).data;
+  }
+
+  /// Everything the route puts at the top of the map is on the screen, above
+  /// the stats panel, and neither covers the other.
+  void expectInSight(WidgetTester tester, String state) {
+    final screen = tester.getRect(find.byType(RunScreen));
+    final panel = tester.getRect(find.byType(CollapsiblePanel));
+    final rects = <String, Rect>{
+      for (final (name, key) in [
+        ('chip', chipKey),
+        ('off-route banner', offRouteKey),
+        ('notice', noticeKey),
+      ])
+        if (find.byKey(key).evaluate().isNotEmpty)
+          name: tester.getRect(find.byKey(key)),
+    };
+    for (final e in rects.entries) {
+      final where = '$state: the ${e.key} at ${e.value}';
+      expect(e.value.top, greaterThanOrEqualTo(screen.top), reason: where);
+      expect(e.value.left, greaterThanOrEqualTo(screen.left), reason: where);
+      expect(e.value.right, lessThanOrEqualTo(screen.right), reason: where);
+      expect(e.value.bottom, lessThanOrEqualTo(panel.top + 0.5),
+          reason: '$where is under the stats panel at ${panel.top}');
+      for (final other in rects.entries) {
+        if (other.key == e.key) continue;
+        expect(e.value.overlaps(other.value), isFalse,
+            reason: '$where covers the ${other.key}');
+      }
+    }
+  }
+
+  /// Checks [state] at each text scale and writes a PNG of each.
+  Future<void> look(WidgetTester tester, String state,
+      {List<double> scales = const [1, 1.5]}) async {
+    for (final scale in scales) {
+      textScale.value = scale;
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      expectInSight(tester, '$state at ${scale}x text');
+      if (renderDir == null) continue;
+      final size = tester.view.physicalSize;
+      final name = '${state}_${size.width.round()}x${size.height.round()}'
+          '_${scale}x.png';
+      await tester.runAsync(() async {
+        final render = boundary.currentContext!.findRenderObject()!
+            as RenderRepaintBoundary;
+        final image = await render.toImage(pixelRatio: 2);
+        final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+        Directory(renderDir).createSync(recursive: true);
+        File('$renderDir/$name').writeAsBytesSync(bytes!.buffer.asUint8List());
+        image.dispose();
+      });
+    }
+    textScale.value = 1;
+    await tester.pump();
+  }
+
+  testWidgets(
+      'round a followed loop: on the way to it, on it, off it and back, to '
+      'its end and into a second lap, the chip, the banner, the notice and '
+      'the voice say what is true', (tester) async {
+    final cues = await pumpRunScreen(tester);
+    await startRecording(tester);
+
+    // 100 m short of the start, walking to it. Not joined: the chip says how
+    // far the route is, there is no "to go", and nothing warns.
+    await runThrough(tester, [(-60, -80), (-45, -60)]);
+    expect(chipLabel(tester), matches(RegExp(r'^\d+ m to the route$')));
+    expect(chipHint(tester), isNull);
+    expect(find.byKey(offRouteKey), findsNothing);
+    expect(cues.route, isEmpty);
+    expect(haptics, isEmpty);
+    await look(tester, 'approaching');
+
+    // Onto the line at its start and 150 m along the first side.
+    await runThrough(tester, [(-45, -60), (0, 0), (150, 0)]);
+    expect(chipLabel(tester), '1.05 km to go');
+    expect(chipHint(tester), isNull);
+    expect(cues.route, ['In 300 metres, turn left'],
+        reason: 'the first corner, announced on joining 300 m from it');
+    await look(tester, 'following');
+
+    // Off it to the south. The banner points the way back, the chip says how
+    // far the route is and what is left from there, and the voice says which
+    // way it is, with a buzz.
+    cues.route.clear();
+    await runThrough(tester, [(150, 0), (150, -120)]);
+    expect(find.byKey(offRouteKey), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-off-route-arrow')), findsOneWidget);
+    expect(find.text('Off route — 120 m away'), findsOneWidget);
+    expect(chipLabel(tester), '120 m to the route');
+    expect(chipHint(tester), 'then 1.05 km to go');
+    expect(cues.route, ['Off route. The route is 40 metres behind you.']);
+    expect(haptics, ['pace_speed_up']);
+    await look(tester, 'off_route');
+
+    // Back to where it was left: said once, shown in the notice slot.
+    cues.route.clear();
+    await runThrough(tester, [(150, -120), (150, 0)]);
+    expect(find.byKey(offRouteKey), findsNothing);
+    expect(cues.route.first, 'Back on route');
+    expect(notice(tester), 'Back on route');
+    expect(chipLabel(tester), matches(RegExp(r'^1\.0\d km to go$')));
+    await look(tester, 'back_on_route');
+
+    // Round the other three corners to the end of the loop.
+    cues.route.clear();
+    await runThrough(
+        tester, [(150, 0), (300, 0), (300, 300), (0, 300), (0, 0)]);
+    expect(
+        cues.route.where((c) => c == 'Turn left'), hasLength(3),
+        reason: 'each corner is said at the corner: ${cues.route}');
+    expect(cues.route.last, 'Route complete');
+    expect(cues.route.where((c) => c == 'Route complete'), hasLength(1));
+    expect(notice(tester), 'Route complete');
+    expect(find.byKey(chipKey), findsNothing,
+        reason: 'complete: "to go" has retired');
+    expect(find.byKey(offRouteKey), findsNothing);
+    await look(tester, 'complete');
+
+    // On into a second lap: the chip counts it, and its turns are new cues.
+    cues.route.clear();
+    await runThrough(tester, [(0, 0), (160, 0)]);
+    expect(chipLabel(tester), 'Lap 2, 1.04 km to go');
+    expect(cues.route, contains('In 120 metres, turn left'));
+    await look(tester, 'lap_2');
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'under tree cover "to go" keeps coming down and says it is an '
+      'estimate; weak from the first steps, it says it is on hold',
+      (tester) async {
+    await pumpRunScreen(tester);
+    await startRecording(tester);
+    await runThrough(tester, [(0, 0), (100, 0)]);
+    expect(chipLabel(tester), '1.10 km to go');
+
+    // 30 m fixes: counted for distance, not trusted for position.
+    await runThrough(tester, [(100, 0), (200, 0)], accuracy: 30);
+    final estimated =
+        RegExp(r'^About (\d\.\d\d) km to go$').firstMatch(chipLabel(tester)!);
+    expect(estimated, isNotNull, reason: chipLabel(tester));
+    expect(double.parse(estimated!.group(1)!), lessThan(1.08),
+        reason: 'it came down by the distance credited');
+    expect(chipHint(tester), isNull);
+    await look(tester, 'estimated');
+    await holdFinish(tester);
+    await unmount(tester);
+
+    await pumpRunScreen(tester);
+    await startRecording(tester);
+    await runThrough(tester, [(0, 0), (8, 0)]);
+    await runThrough(tester, [(8, 0), (120, 0)], accuracy: 30);
+    expect(chipLabel(tester), '1.20 km to go');
+    expect(chipHint(tester), 'On hold: weak GPS');
+    await look(tester, 'held');
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'on a 320 dp phone at 2x text with a workout band showing, the '
+      'off-route warning is above the band and the chip is still in sight',
+      (tester) async {
+    await pumpRunScreen(tester, size: const Size(320, 640), workout: true);
+    await startRecording(tester);
+    expect(find.byType(WorkoutExecutionBand), findsOneWidget);
+
+    await runThrough(tester, [(-60, -80), (-45, -60)]);
+    await look(tester, 'band_approaching', scales: const [2]);
+
+    await runThrough(tester, [(-45, -60), (0, 0), (150, 0), (150, -120)]);
+    textScale.value = 2;
+    await tester.pump();
+    final banner = tester.getRect(find.byKey(offRouteKey));
+    final band = tester.getRect(find.byType(WorkoutExecutionBand));
+    expect(banner.bottom, lessThanOrEqualTo(band.top),
+        reason: 'the warning is the first thing in the column');
+    await look(tester, 'band_off_route', scales: const [2]);
+
+    await runThrough(tester, [(150, -120), (150, 0), (200, 0)]);
+    await look(tester, 'band_following', scales: const [2]);
+
+    await holdFinish(tester);
+    await unmount(tester);
+  });
+}

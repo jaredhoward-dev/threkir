@@ -1031,6 +1031,8 @@
   "runDetailSuggestDismiss": "Dispensar",
   "runDetailSuggestRanRoute": "Parece que você correu ",
   "runDetailSuggestLinkPrompt": "Vincular esta corrida a essa rota?",
+  "runDetailRouteChoiceTitle": "Qual rota foi esta?",
+  "runDetailRouteChoiceBody": "Esta corrida corresponde a mais de uma das suas rotas salvas. Escolha a que você correu.",
   "runDetailMatchPending": "Ajustando às ruas…",
   "runDetailMatchSkipped": "Não ajustada (poucos pontos)",
   "runDetailMatchFailed": "Falha no ajuste — exibindo o trajeto bruto",

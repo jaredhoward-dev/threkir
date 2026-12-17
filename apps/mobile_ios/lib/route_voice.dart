@@ -84,7 +84,10 @@ class RouteVoice {
   final Map<_TurnKey, Set<double>> _said = {};
   _TurnKey? _pairedAfter;
   double _pairedGapM = 0;
-  int _lapsDone = 0;
+
+  // Null until the first answer: a run picked up again after its process died
+  // has already been told of the laps it finished.
+  int? _lapsDone;
 
   RouteLine get line => _line;
 
@@ -92,14 +95,7 @@ class RouteVoice {
     guide.reset();
     _said.clear();
     _pairedAfter = null;
-    _lapsDone = 0;
-  }
-
-  /// A run picked up again has already heard what it passed: [progress] is
-  /// where the restored track leaves the runner.
-  void resumeAt(RouteProgress? progress) {
-    reset();
-    _lapsDone = progress?.lapsDone ?? 0;
+    _lapsDone = null;
   }
 
   /// The distance to say for [cue] now, or null when the turn is behind the
@@ -113,14 +109,15 @@ class RouteVoice {
   List<RouteCue> update(RouteProgress progress, LinePoint at) {
     final cues = <RouteCue>[];
     final turn = guide.update(progress, at);
-    if (progress.lapsDone > _lapsDone) {
-      _lapsDone = progress.lapsDone;
+    final lapsDone = progress.lapsDone;
+    if (lapsDone > (_lapsDone ?? lapsDone)) {
       cues.add(
-        _lapsDone == 1
+        lapsDone == 1
             ? const RouteCue.routeComplete()
-            : RouteCue.lapComplete(_lapsDone),
+            : RouteCue.lapComplete(lapsDone),
       );
     }
+    _lapsDone = lapsDone;
     if (turn != null) {
       final cue = _turnCue(turn);
       if (cue != null) cues.add(cue);

@@ -3703,6 +3703,13 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runDetailSuggestLinkPrompt => 'このランをそのルートにリンクしますか？';
 
   @override
+  String get runDetailRouteChoiceTitle => 'どのルートでしたか？';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'このランは保存済みの複数のルートに一致します。走ったルートを選んでください。';
+
+  @override
   String get runDetailMatchPending => '道路にスナップ中…';
 
   @override

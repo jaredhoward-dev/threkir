@@ -57,10 +57,14 @@ values ('4a0c0000-0000-0000-0000-0000000000c1', '4a0c0000-0000-0000-0000-0000000
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('4a0c0000-0000-0000-0000-0000000000d1', '4a0c0000-0000-0000-0000-000000000001',
         now(), 10000, 1800, 'app', '{"activity_type":"run"}'::jsonb, true);
+-- Efforts are seeded as the table owner: segment-match is their only
+-- writer and no client role may insert one (20280216110400).
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values ('4a0c0000-0000-0000-0000-0000000000e1', '4a0c0000-0000-0000-0000-0000000000c1',
         '4a0c0000-0000-0000-0000-0000000000d1', '4a0c0000-0000-0000-0000-000000000001',
         250, now());
+set local role authenticated;
 reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('4a0c0000-0000-0000-0000-0000000000f1', '4a0c0000-0000-0000-0000-0000000000a1',
@@ -72,10 +76,12 @@ set local "request.jwt.claims" = '{"sub":"4a0c0000-0000-0000-0000-000000000002"}
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('4a0c0000-0000-0000-0000-0000000000d2', '4a0c0000-0000-0000-0000-000000000002',
         now(), 10000, 1700, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values ('4a0c0000-0000-0000-0000-0000000000e2', '4a0c0000-0000-0000-0000-0000000000c1',
         '4a0c0000-0000-0000-0000-0000000000d2', '4a0c0000-0000-0000-0000-000000000002',
         200, now());
+set local role authenticated;
 reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('4a0c0000-0000-0000-0000-0000000000f2', '4a0c0000-0000-0000-0000-0000000000a1',

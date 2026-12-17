@@ -6345,6 +6345,18 @@ abstract class AppLocalizations {
   /// **'Link this run to that route?'**
   String get runDetailSuggestLinkPrompt;
 
+  /// Heading of the run detail card shown when an unlinked run fits more than one of the runner's saved routes
+  ///
+  /// In en, this message translates to:
+  /// **'Which route was this?'**
+  String get runDetailRouteChoiceTitle;
+
+  /// Sentence under the heading asking the runner to pick which saved route the run was; a button per route follows
+  ///
+  /// In en, this message translates to:
+  /// **'This run fits more than one of your saved routes. Pick the one you ran.'**
+  String get runDetailRouteChoiceBody;
+
   /// Map-match status pill: snap job is queued
   ///
   /// In en, this message translates to:
@@ -40372,6 +40384,150 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'The club will show its initial until you upload a new logo.'**
   String get clubLogoRemoveConfirm;
+
+  /// Spoken turn cue: slight left ahead at a distance
+  ///
+  /// In en, this message translates to:
+  /// **'In {distance}, bear left'**
+  String ttsSlightLeftIn(String distance);
+
+  /// Spoken turn cue: slight right ahead at a distance
+  ///
+  /// In en, this message translates to:
+  /// **'In {distance}, bear right'**
+  String ttsSlightRightIn(String distance);
+
+  /// Spoken turn cue: U-turn ahead at a distance
+  ///
+  /// In en, this message translates to:
+  /// **'In {distance}, make a U-turn'**
+  String ttsUturnIn(String distance);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn ("In 100 metres, turn left" or "Turn left"), followed by a left turn
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then left'**
+  String ttsTurnThenLeft(String first);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a right turn
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then right'**
+  String ttsTurnThenRight(String first);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a slight left
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then bear left'**
+  String ttsTurnThenSlightLeft(String first);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a slight right
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then bear right'**
+  String ttsTurnThenSlightRight(String first);
+
+  /// Spoken turn cue for two turns close together: {first} is the whole cue for the first turn, followed by a U-turn
+  ///
+  /// In en, this message translates to:
+  /// **'{first}, then make a U-turn'**
+  String ttsTurnThenUturn(String first);
+
+  /// Spoken, and read to screen readers, when the runner has left the followed route and it lies ahead of them. {distance} is a spoken distance ("60 yards")
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} ahead.'**
+  String ttsOffRouteAhead(String distance);
+
+  /// Spoken when the runner has left the followed route and it lies to their left. {distance} is a spoken distance
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} to your left.'**
+  String ttsOffRouteLeft(String distance);
+
+  /// Spoken when the runner has left the followed route and it lies to their right. {distance} is a spoken distance
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} to your right.'**
+  String ttsOffRouteRight(String distance);
+
+  /// Spoken when the runner has left the followed route and it lies behind them. {distance} is a spoken distance
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} behind you.'**
+  String ttsOffRouteBehind(String distance);
+
+  /// Spoken when the runner has left the followed route and their direction of travel is not known yet. {distance} is a spoken distance
+  ///
+  /// In en, this message translates to:
+  /// **'Off route. The route is {distance} away.'**
+  String ttsOffRouteAway(String distance);
+
+  /// Spoken and shown briefly when a runner who left the followed route is back on it
+  ///
+  /// In en, this message translates to:
+  /// **'Back on route'**
+  String get ttsBackOnRoute;
+
+  /// Spoken and shown briefly when a runner who left a timed park course is back on its line
+  ///
+  /// In en, this message translates to:
+  /// **'Back on the course'**
+  String get ttsBackOnCourse;
+
+  /// Spoken and shown briefly, once, when the runner reaches the end of the followed route
+  ///
+  /// In en, this message translates to:
+  /// **'Route complete'**
+  String get ttsRouteComplete;
+
+  /// Spoken and shown briefly when the runner finishes a second or later lap of a followed loop
+  ///
+  /// In en, this message translates to:
+  /// **'Lap {lap} complete'**
+  String ttsRouteLapComplete(int lap);
+
+  /// Top chip while recording, before the runner has reached the followed route or while they are off it: how far the route line is ("437 yd")
+  ///
+  /// In en, this message translates to:
+  /// **'{distance} to the route'**
+  String runRouteToRoute(String distance);
+
+  /// Second line of the top chip while off the route, under "{distance} to the route": what is left of the route from the point they are heading back to
+  ///
+  /// In en, this message translates to:
+  /// **'then {distance} to go'**
+  String runRouteThenRemaining(String distance);
+
+  /// Top chip while following a route under weak GPS: the remaining distance is an estimate
+  ///
+  /// In en, this message translates to:
+  /// **'About {distance} to go'**
+  String runRouteRemainingApprox(String distance);
+
+  /// Top chip on a second or later lap of a followed loop
+  ///
+  /// In en, this message translates to:
+  /// **'Lap {lap}, {distance} to go'**
+  String runRouteLapRemaining(int lap, String distance);
+
+  /// Top chip on a second or later lap of a followed loop under weak GPS: the remaining distance is an estimate
+  ///
+  /// In en, this message translates to:
+  /// **'Lap {lap}, about {distance} to go'**
+  String runRouteLapRemainingApprox(int lap, String distance);
+
+  /// Second line of the top chip when the remaining distance is not moving because GPS is weak
+  ///
+  /// In en, this message translates to:
+  /// **'On hold: weak GPS'**
+  String get runRouteOnHold;
+
+  /// Banner after resuming a run from an earlier session when the route it was following is no longer on the phone
+  ///
+  /// In en, this message translates to:
+  /// **'Resumed your run. The route it was following could not be restored, so there is no route guidance.'**
+  String get runResumedRouteLost;
 }
 
 class _AppLocalizationsDelegate

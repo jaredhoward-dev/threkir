@@ -721,7 +721,7 @@ void main() {
         r'Future<void> _stop\(\)\s*async\s*\{',
       );
       final flipIdx = body.indexOf('_setScreenState(_ScreenState.finished)');
-      final rpcIdx = body.indexOf('fetchRoutesIntersectingTrack');
+      final rpcIdx = body.indexOf('fetchRouteLinkCandidates');
       expect(flipIdx, greaterThan(-1),
           reason: '_stop must flip to the finished screen');
       expect(rpcIdx, greaterThan(-1),
@@ -4065,7 +4065,7 @@ void main() {
         // doesn\'t depend on the receiver chain anyway.
         const methodNames = [
           'beginLiveBroadcast',
-          'fetchRoutesIntersectingTrack',
+          'fetchRouteLinkCandidates',
           'saveRun',
           'makeRunPublic',
           'makeRunPrivate',

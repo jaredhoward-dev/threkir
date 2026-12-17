@@ -3870,6 +3870,13 @@ class AppLocalizationsEn extends AppLocalizations {
   String get runDetailSuggestLinkPrompt => 'Link this run to that route?';
 
   @override
+  String get runDetailRouteChoiceTitle => 'Which route was this?';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'This run fits more than one of your saved routes. Pick the one you ran.';
+
+  @override
   String get runDetailMatchPending => 'Snapping to roads…';
 
   @override

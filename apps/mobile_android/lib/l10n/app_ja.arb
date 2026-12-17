@@ -1031,6 +1031,8 @@
   "runDetailSuggestDismiss": "閉じる",
   "runDetailSuggestRanRoute": "走ったのは ",
   "runDetailSuggestLinkPrompt": "このランをそのルートにリンクしますか？",
+  "runDetailRouteChoiceTitle": "どのルートでしたか？",
+  "runDetailRouteChoiceBody": "このランは保存済みの複数のルートに一致します。走ったルートを選んでください。",
   "runDetailMatchPending": "道路にスナップ中…",
   "runDetailMatchSkipped": "スナップなし（ポイントが少なすぎます）",
   "runDetailMatchFailed": "スナップに失敗 — 生のトラックを表示中",

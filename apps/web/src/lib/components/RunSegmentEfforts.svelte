@@ -6,72 +6,30 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import {
 		fetchEffortsForRunWithError,
-		computeSegmentEffortsForRun,
-		fetchRoutesIntersectingTrack,
 		fetchGlobalEffortsForRun,
 		type SegmentEffortWithSegment,
 		type GlobalSegmentEffortWithSegment,
 	} from '#lib/core/data.ts';
-	import { pickAutoEffortRoute } from '#lib/segments/auto_segment_effort.ts';
 	import { rankPillClass, rankPillText } from '#lib/segments/effort_rank.ts';
 	import { effortStanding } from '#lib/segments/effort_state.ts';
 	import { distanceInPreferred } from '#lib/format/units.svelte.ts';
-	import { haversineMetres } from '#lib/runs/run_stats.ts';
-	import type { TrackPoint } from '#lib/types.ts';
-
-	function trackLengthM(pts: TrackPoint[]): number {
-		let total = 0;
-		for (let i = 1; i < pts.length; i++) {
-			total += haversineMetres(pts[i - 1].lat, pts[i - 1].lng, pts[i].lat, pts[i].lng);
-		}
-		return total;
-	}
 
 	interface Props {
 		runId: string;
-		runOwnerId: string;
 		routeId: string | null;
-		track: TrackPoint[];
 	}
-	let { runId, runOwnerId, routeId, track }: Props = $props();
+	let { runId, routeId }: Props = $props();
 
 	let efforts = $state<SegmentEffortWithSegment[]>([]);
 	let globalEfforts = $state<GlobalSegmentEffortWithSegment[]>([]);
 	let loading = $state(true);
 	let loadError = $state<string | null>(null);
 
+	// Reads only: the server times a run over its linked route's segments by
+	// its position on the route and is their one writer (decisions § 3011).
 	async function load() {
 		loading = true;
 		loadError = null;
-		// Auto-effort generation per §37 v1: when the run owner views
-		// the detail page, we walk the track against any segments on
-		// the parent route and INSERT new efforts. The unique
-		// constraint makes this idempotent.
-		if (track.length > 1) {
-			try {
-				// Imported runs land with route_id null (strava persona #21), so
-				// they never got segment efforts. When the track is an
-				// unambiguous end-to-end match for one of the owner's saved
-				// routes, compute against that route's segments — otherwise fall
-				// back to the linked route_id. pickAutoEffortRoute returns null
-				// for partial / ambiguous matches so no wrong efforts are written.
-				let effortRouteId = routeId;
-				if (!effortRouteId) {
-					const candidates = await fetchRoutesIntersectingTrack(track);
-					effortRouteId = pickAutoEffortRoute(candidates, trackLengthM(track));
-				}
-				if (effortRouteId) {
-					await computeSegmentEffortsForRun({
-						run_id: runId,
-						user_id: runOwnerId,
-						route_id: effortRouteId,
-						track,
-					});
-				}
-			} catch (e) {
-				console.warn('segment effort compute failed', e);
-			}
-		}
 		try {
 			const [res, globals] = await Promise.all([
 				fetchEffortsForRunWithError(runId),

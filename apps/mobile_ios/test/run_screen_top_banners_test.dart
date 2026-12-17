@@ -12,6 +12,8 @@ Future<void> _pump(
   WidgetTester tester, {
   String? offCourseMessage,
   String? offRouteDistance,
+  double? offRouteTurnDeg,
+  String? offRouteLabel,
   bool permissionLost = false,
   bool gpsLost = false,
   bool weakGps = false,
@@ -26,17 +28,26 @@ Future<void> _pump(
       home: Scaffold(
         body: Align(
           alignment: Alignment.topCenter,
-          child: RunTopBanners(
-            offCourseMessage: offCourseMessage,
-            offRouteDistance: offRouteDistance,
-            permissionLost: permissionLost,
-            gpsLost: gpsLost,
-            weakGps: weakGps,
-            approximateLocation: approximateLocation,
-            onTurnOnPreciseLocation: onTurnOnPreciseLocation,
-            safetyNudgeVisible: safetyNudgeVisible,
-            onSafetyNudgeShare: () {},
-            onSafetyNudgeDismiss: () {},
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              RunRouteWarnings(
+                offCourseMessage: offCourseMessage,
+                offRouteDistance: offRouteDistance,
+                offRouteTurnDeg: offRouteTurnDeg,
+                offRouteLabel: offRouteLabel,
+              ),
+              RunTopBanners(
+                permissionLost: permissionLost,
+                gpsLost: gpsLost,
+                weakGps: weakGps,
+                approximateLocation: approximateLocation,
+                onTurnOnPreciseLocation: onTurnOnPreciseLocation,
+                safetyNudgeVisible: safetyNudgeVisible,
+                onSafetyNudgeShare: () {},
+                onSafetyNudgeDismiss: () {},
+              ),
+            ],
           ),
         ),
       ),
@@ -66,16 +77,25 @@ void main() {
           body: Align(
             alignment: Alignment.topCenter,
             child: SingleChildScrollView(
-              child: RunTopBanners(
-                offRouteDistance: '120 m',
-                permissionLost: permissionLost,
-                gpsLost: gpsLost,
-                weakGps: weakGps,
-                approximateLocation: approximate,
-                onTurnOnPreciseLocation: () {},
-                safetyNudgeVisible: true,
-                onSafetyNudgeShare: () {},
-                onSafetyNudgeDismiss: () {},
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  const RunRouteWarnings(
+                    offRouteDistance: '120 m',
+                    offRouteTurnDeg: -90,
+                  ),
+                  RunTopBanners(
+                    permissionLost: permissionLost,
+                    gpsLost: gpsLost,
+                    weakGps: weakGps,
+                    approximateLocation: approximate,
+                    onTurnOnPreciseLocation: () {},
+                    safetyNudgeVisible: true,
+                    onSafetyNudgeShare: () {},
+                    onSafetyNudgeDismiss: () {},
+                  ),
+                ],
               ),
             ),
           ),
@@ -147,15 +167,22 @@ void main() {
         body: Align(
           alignment: Alignment.topCenter,
           child: SingleChildScrollView(
-            child: RunTopBanners(
-              offCourseMessage: l10n.runCourseOffCourseCheckpoint(12),
-              offRouteDistance: null,
-              permissionLost: false,
-              gpsLost: true,
-              weakGps: false,
-              safetyNudgeVisible: false,
-              onSafetyNudgeShare: () {},
-              onSafetyNudgeDismiss: () {},
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                RunRouteWarnings(
+                  offCourseMessage: l10n.runCourseOffCourseCheckpoint(12),
+                ),
+                RunTopBanners(
+                  permissionLost: false,
+                  gpsLost: true,
+                  weakGps: false,
+                  safetyNudgeVisible: false,
+                  onSafetyNudgeShare: () {},
+                  onSafetyNudgeDismiss: () {},
+                ),
+              ],
             ),
           ),
         ),
@@ -178,9 +205,9 @@ void main() {
           children: [
             RunTopOverlay(
               bottomClearance: clearance,
+              warnings: const RunRouteWarnings(offRouteDistance: '120 m'),
               badges: const SizedBox(key: _badgeKey, height: 40),
               banners: RunTopBanners(
-                offRouteDistance: '120 m',
                 permissionLost: false,
                 gpsLost: true,
                 weakGps: false,
@@ -297,8 +324,9 @@ void main() {
   });
 
   group('RunTopOverlay — the armed-workout case (issue #666 A3)', () {
-    testWidgets('the workout band stacks above the badges and the banners, '
-        'never over them', (tester) async {
+    testWidgets('the off-route warning sits above the workout band, which '
+        'stacks above the badges and the status banners (issue #1636 § 9)',
+        (tester) async {
       await _pumpOverlay(tester, armed: true, offRouteDistance: '120 m',
           gpsLost: true);
 
@@ -307,22 +335,67 @@ void main() {
       final offRoute = _cardOf(tester, _offRoute);
       final gps = _cardOf(tester, _gpsLost);
 
-      // Pre-fix the band was its own Positioned anchored on the status-bar
-      // inset, so it painted straight over the top: 56 badge row.
+      // Under the band, a tall band at large text pushed the warning out of
+      // sight on a small phone. It is the first thing in the column now.
+      expect(offRoute.top, RunTopOverlay.topInset);
+      expect(offRoute.bottom, lessThanOrEqualTo(band.top));
       expect(band.overlaps(badge), isFalse);
-      expect(band.overlaps(offRoute), isFalse);
       expect(band.overlaps(gps), isFalse);
       expect(band.bottom, lessThanOrEqualTo(badge.top));
-      expect(badge.bottom, lessThanOrEqualTo(offRoute.top));
-      expect(offRoute.bottom, lessThanOrEqualTo(gps.top));
+      expect(badge.bottom, lessThanOrEqualTo(gps.top));
     });
 
-    testWidgets('no workout armed leaves the badges at the column top',
-        (tester) async {
-      await _pumpOverlay(tester, armed: false, offRouteDistance: '120 m');
+    testWidgets('no workout armed and no warning leaves the badges at the '
+        'column top', (tester) async {
+      await _pumpOverlay(tester, armed: false);
       expect(find.byType(WorkoutExecutionBand), findsNothing);
       final badge = tester.getRect(find.byKey(_badgeKey));
       expect(badge.top, RunTopOverlay.topInset);
+    });
+
+    testWidgets('the next-turn slot is the start of the badge row and the '
+        'notice slot is a row of its own under it', (tester) async {
+      const turnKey = ValueKey<String>('turn');
+      await _pumpOverlay(
+        tester,
+        armed: true,
+        gpsLost: true,
+        nextTurn: const SizedBox(key: turnKey, width: 96, height: 44),
+        notice: const RunNoticePill(message: '1.00 km · 5:30 /km'),
+      );
+      final band = tester.getRect(find.byType(WorkoutExecutionBand));
+      final turn = tester.getRect(find.byKey(turnKey));
+      final badge = tester.getRect(find.byKey(_badgeKey));
+      final notice = tester.getRect(find.byKey(const ValueKey('run-notice')));
+      final gps = _cardOf(tester, _gpsLost);
+      expect(turn.top, greaterThanOrEqualTo(band.bottom));
+      expect(turn.left, 12);
+      expect(badge.left, turn.right);
+      expect(badge.top, turn.top);
+      expect(notice.top, greaterThanOrEqualTo(turn.bottom));
+      expect(notice.bottom, lessThanOrEqualTo(gps.top));
+    });
+
+    testWidgets('the off-route banner points the way back and says it in '
+        'words to a screen reader', (tester) async {
+      final handle = tester.ensureSemantics();
+      await _pump(tester,
+          offRouteDistance: '60 yd',
+          offRouteTurnDeg: -90,
+          offRouteLabel: 'Off route. The route is 60 yards to your left.');
+      final arrow = tester.widget<Transform>(
+          find.byKey(const ValueKey('route-off-route-arrow')));
+      // A quarter turn anticlockwise: the up arrow points left.
+      expect(arrow.transform.getRotation().entry(0, 1), closeTo(1, 1e-9));
+      expect(
+          find.bySemanticsLabel(
+              'Off route. The route is 60 yards to your left.'),
+          findsOneWidget);
+      handle.dispose();
+
+      await _pump(tester, offRouteDistance: '60 yd');
+      expect(find.byKey(const ValueKey('route-off-route-arrow')), findsNothing,
+          reason: 'no direction of travel yet, no arrow');
     });
 
     testWidgets('the column clears a status-bar inset taller than the default',
@@ -361,6 +434,8 @@ Future<void> _pumpOverlay(
   String? offRouteDistance,
   bool gpsLost = false,
   double topPadding = 0,
+  Widget? nextTurn,
+  Widget? notice,
 }) {
   final notifier = ValueNotifier<WorkoutBandState>(_bandState());
   addTearDown(notifier.dispose);
@@ -383,9 +458,11 @@ Future<void> _pumpOverlay(
                         onAbandon: () {},
                       )
                     : null,
+                warnings: RunRouteWarnings(offRouteDistance: offRouteDistance),
+                nextTurn: nextTurn,
+                notice: notice,
                 badges: const SizedBox(key: _badgeKey, height: 40),
                 banners: RunTopBanners(
-                  offRouteDistance: offRouteDistance,
                   permissionLost: false,
                   gpsLost: gpsLost,
                   weakGps: false,

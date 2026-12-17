@@ -85,7 +85,6 @@ import '../race_phases.dart';
 import '../roadbook.dart';
 import '../route_geometry.dart';
 import '../route_markers.dart' show parseTarget;
-import '../route_match.dart';
 import '../run_altitude.dart';
 import '../run_stop_dock.dart';
 import '../safety_live_audience.dart';
@@ -96,8 +95,9 @@ import '../calories.dart' show estimateRunCalories;
 import '../viewer_gender.dart';
 import '../sim_watch_link.dart' show maybeDevBackendUrl;
 import '../sim_watch_sync.dart' show WatchBleTransport, WatchSyncClient;
-import '../turn_cue_announcer.dart';
-import '../turn_cues.dart';
+import '../route_voice.dart';
+import '../turn_guide.dart' show kAtTurnM;
+import '../route_progress_text.dart';
 import '../typed_decimal.dart';
 import '../watch_settings.dart';
 import '../web_base_url.dart';
@@ -504,28 +504,28 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // Selected route (optional)
   cm.Route? _selectedRoute;
 
-  // Turn-by-turn voice-cue state for the followed route. Rebuilt whenever the
-  // selected route changes; null when no route is followed. Pure decision core
-  // (turn_cue_announcer.dart) — cues fire through the best-effort _ttsCue
-  // wrapper so a TTS failure never disturbs the recording (decisions §169).
-  TurnCueAnnouncer? _turnAnnouncer;
+  // What to say about the followed route: its turns, laps and end, decided by
+  // the pure core in route_voice.dart from the recorder's route model. Rebuilt
+  // whenever the selected route changes; null when no route is followed. The
+  // next-turn slot of the top overlay reads the same `guide`.
+  RouteVoice? _routeVoice;
 
-  void _rebuildTurnAnnouncer() {
+  // The one off-route handler's state, for a followed route and a timed park
+  // course alike.
+  final OffRouteWatch _offRouteWatch = OffRouteWatch();
+
+  void _rebuildRouteVoice() {
+    _offRouteWatch.reset();
     final route = _selectedRoute;
-    if (route == null || route.waypoints.length < 3) {
-      _turnAnnouncer = null;
+    if (route == null) {
+      _routeVoice = null;
       return;
     }
     try {
-      final cues = generateTurnCues(
-        route.waypoints
-            .map((w) => TurnCueWaypoint(w.lat, w.lng))
-            .toList(growable: false),
-      );
-      _turnAnnouncer = cues.isEmpty ? null : TurnCueAnnouncer(cues);
+      _routeVoice = RouteVoice.forRoute(route.waypoints);
     } catch (e) {
-      debugPrint('turn-cue generation failed: $e');
-      _turnAnnouncer = null;
+      debugPrint('route voice could not be built: $e');
+      _routeVoice = null;
     }
   }
 
@@ -669,7 +669,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// [LiveCutoffStatus.unknown]) rather than fabricating an ETA off an old fix.
   LiveCutoffEta? _cutoffEta(_LiveStats stats, bool stale) {
     if (_cutoffLegs.isEmpty) return null;
-    final distAlong = stats.routeAlong;
+    // Off the route is the route model's call, with its 40 m to leave and
+    // 20 m to return, so this card, the banner, the voice and the alert to
+    // contacts cannot disagree. A runner still on the way to the route has
+    // every cut-off ahead of them: the card names the first and withholds
+    // the estimate, as it does off the route.
+    final state = stats.routeProgress?.state;
+    final approaching = state == cm.RouteState.approaching;
+    final distAlong = approaching ? 0.0 : stats.routeAlong;
     if (distAlong == null) return null;
     try {
       final eta = nextCutoffEta(
@@ -678,7 +685,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         recentPaceSecPerKm: stats.pace,
         legs: _cutoffLegs,
         stale: stale,
-        offRoute: (stats.offRouteDistance ?? 0) > _offRouteThresholdMetres,
+        offRoute: approaching || state == cm.RouteState.offRoute,
       );
       return eta.checkpoint == null ? null : eta;
     } catch (e) {
@@ -940,15 +947,23 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   bool get _workoutCuesEnabled =>
       widget.preferences.voiceCueEnabled(VoiceCue.workoutSteps);
 
-  // Off-route
-  double? _offRouteDistance;
-  bool _offRouteWarned = false;
+  // Everything the recorder's route model says about where the runner is on
+  // the followed route. The chip, the off-route banner and handler, the
+  // cut-off card and the voice all read this one answer.
+  cm.RouteProgress? _routeProgress;
 
-  /// The runner has come within [_offRouteThresholdMetres] of the route
-  /// line this recording; until then a waiting course keeps the route's
-  /// off-route warning quiet.
-  bool _joinedRoute = false;
-  static const double _offRouteThresholdMetres = 40;
+  // The last fix the route model placed: the point the turn state measures a
+  // return to a missed turn from. A fix the recording does not trust for
+  // position never moves it.
+  cm.LinePoint? _routeFix;
+
+  /// A short line in the top overlay's notice slot (a split, "Route
+  /// complete", "Back on route"); null hides it.
+  final ValueNotifier<String?> _runNotice = ValueNotifier(null);
+  Timer? _runNoticeTimer;
+
+  // Where on the route the current workout step began, for the pace dot.
+  final GhostAnchor _ghostAnchor = GhostAnchor();
 
   // Off-route → auto-notify safety contact (docs/features/safety.md).
   // Created at Start only when the deploy flag + the runner's opt-in pref are
@@ -960,9 +975,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   // transient toast) so it can't be missed. Set true by _maybeShowSafetyNudge
   // at run start; cleared when the runner acts.
   bool _safetyNudgeVisible = false;
-
-  // Distance remaining on selected route
-  double? _routeRemaining;
 
   // Phone barometer, levelled against GPS altitude inside the recorder.
   StreamSubscription<double>? _baroSub;
@@ -1073,7 +1085,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _selectedRoute = widget.initialRoute;
     unawaited(_lookUpFollowedCourse());
     _loadTreadmillPairing();
-    _rebuildTurnAnnouncer();
+    _rebuildRouteVoice();
     _loadCutoffLegs();
     _maybePreloadWorkoutRunner();
     _showSavedPlanOverview();
@@ -1412,6 +1424,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   final LongCourseRateSwitch _longCourseRate =
       LongCourseRateSwitch(log: (message) => debugPrint(message));
 
+  /// The route a resumed run was following. Kept apart from
+  /// [_selectedRoute] so the run stays linked to it even when its line could
+  /// not be restored.
+  String? _resumedRouteId;
+
+  /// The run whose followed line is already stored beside its checkpoint.
+  String? _routeStoredForRun;
+
   /// The line a crash-recovered resume restored: an earlier process already
   /// timed it and said its cues, so a course read now is fed it silently
   /// before the first live fix.
@@ -1517,7 +1537,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   Future<void> _loadLiveCourse() async {
     final load = ++_liveCourseLoad;
     _liveCourse = null;
-    _joinedRoute = false;
     _liveCourseSettled = false;
     final routeId = _selectedRoute?.id;
     if (routeId == null) {
@@ -1673,30 +1692,139 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         : _l10n.runCourseOffCourseCheckpoint(next);
   }
 
-  /// Off the course line while timing: say how to get back, buzz, and show
-  /// it. Each effect is its own L4 step.
-  void _onOffCourse(LiveCourseTracker course) {
-    final message = _offCourseMessage(course);
-    if (message == null) return;
-    try {
-      _runHaptic(RunHapticPattern.paceSpeedUp);
-    } catch (e) {
-      debugPrint('off-course haptic failed: $e');
+  /// The one off-route handler, for a followed route and a timed park course
+  /// alike: on leaving, a buzz, the way back spoken and read to screen
+  /// readers; the same again as a reminder while the runner stays away; and
+  /// "back on route" on return. While a course is timed its tracker says
+  /// whether the runner is off and the sentence names its next checkpoint;
+  /// otherwise the route model does, with the one distance the banner and
+  /// the chip show.
+  void _watchOffRoute(RunSnapshot snapshot) {
+    final progress = snapshot.routeProgress;
+    final course = _liveCourse;
+    final timed = course != null && course.phase == LiveCoursePhase.timing;
+    final state = progress?.state;
+    if (_stopRequested ||
+        (!timed &&
+            state != cm.RouteState.following &&
+            state != cm.RouteState.offRoute)) {
+      // Not on a route yet, finished it, or following none: there is nothing
+      // to come back to, so a departure in progress ends without a word.
+      _offRouteWatch.reset();
+      return;
+    }
+    final off = timed ? course.offCourse : state == cm.RouteState.offRoute;
+    final event = _offRouteWatch.update(off: off, elapsed: snapshot.elapsed);
+    if (event == null) return;
+    final unit = widget.preferences.unit;
+    final String? Function() sentence;
+    if (event == OffRouteEvent.back) {
+      final message = timed ? _l10n.ttsBackOnCourse : _l10n.ttsBackOnRoute;
+      sentence = () => _offRouteWatch.off ? null : message;
+      try {
+        _showRunNotice(message);
+      } catch (e) {
+        debugPrint('back-on-route notice failed: $e');
+      }
+    } else {
+      sentence = () {
+        if (!_offRouteWatch.off) return null;
+        final timedCourse = _liveCourse;
+        if (timedCourse != null &&
+            timedCourse.phase == LiveCoursePhase.timing) {
+          return _offCourseMessage(timedCourse);
+        }
+        final now = _routeProgress;
+        if (now == null || now.state != cm.RouteState.offRoute) return null;
+        return offRouteUtterance(
+            now.offRouteM, wayBackSide(now.back?.turnDeg), unit);
+      };
+      try {
+        _runHaptic(RunHapticPattern.paceSpeedUp);
+      } catch (e) {
+        debugPrint('off-route haptic failed: $e');
+      }
     }
     try {
       if (widget.preferences.audioCues &&
           widget.preferences.voiceCueEnabled(VoiceCue.offRoute)) {
-        _ttsCue('offCourseCue',
-            () => widget.audioCues.announceGuidedCue(message));
+        _ttsCue('offRouteCue',
+            () => widget.audioCues.announceRouteCue(sentence));
       }
     } catch (e) {
-      debugPrint('off-course cue failed: $e');
+      debugPrint('off-route cue failed: $e');
     }
     try {
-      _announceA11yState(message);
+      final message = sentence();
+      if (message != null) _announceA11yState(message);
     } catch (e) {
-      debugPrint('off-course announce failed: $e');
+      debugPrint('off-route announce failed: $e');
     }
+  }
+
+  /// Speaks what [RouteVoice] decides for this fix: a turn, worded with the
+  /// distance that is true when it is spoken and dropped if the turn has been
+  /// passed by then, and the end of the route or of a lap, said once.
+  void _followRouteCues(RunSnapshot snapshot) {
+    final voice = _routeVoice;
+    final progress = snapshot.routeProgress;
+    final at = _routeFix;
+    if (voice == null || progress == null || at == null) return;
+    final unit = widget.preferences.unit;
+    final speak = widget.preferences.audioCues &&
+        widget.preferences.turnByTurnCues &&
+        !_stopRequested;
+    for (final cue in voice.update(progress, at)) {
+      final turn = cue.turn;
+      if (turn != null) {
+        if (!speak) continue;
+        _ttsCue(
+          'routeTurnCue',
+          () => widget.audioCues.announceRouteCue(() {
+            final d = voice.distanceTo(cue);
+            if (d == null) return null;
+            return turnUtterance(
+              turn.direction,
+              distanceM: cue.atTurn || d <= kAtTurnM ? null : d,
+              then: turn.then,
+              unit: unit,
+            );
+          }),
+        );
+        continue;
+      }
+      final lap = cue.lap;
+      final message = lap == null
+          ? _l10n.ttsRouteComplete
+          : _l10n.ttsRouteLapComplete(lap);
+      try {
+        _showRunNotice(message);
+      } catch (e) {
+        debugPrint('route complete notice failed: $e');
+      }
+      try {
+        if (speak) {
+          _ttsCue('routeCompleteCue',
+              () => widget.audioCues.announceRouteCue(() => message));
+        }
+      } catch (e) {
+        debugPrint('route complete cue failed: $e');
+      }
+      try {
+        _announceA11yState(message);
+      } catch (e) {
+        debugPrint('route complete announce failed: $e');
+      }
+    }
+  }
+
+  /// Shows [message] in the top overlay's notice slot for a few seconds.
+  void _showRunNotice(String message,
+      {Duration duration = const Duration(seconds: 4)}) {
+    if (!mounted) return;
+    _runNoticeTimer?.cancel();
+    _runNotice.value = message;
+    _runNoticeTimer = Timer(duration, () => _runNotice.value = null);
   }
 
   /// The checkpoints to draw on the live map: numbered, and ticked once the
@@ -1722,12 +1850,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// stops the others.
   void _onLiveCourseEvent(LiveCourseEvent event) {
     if (!mounted || _stopRequested) return;
-    if (event.kind == LiveCourseEventKind.offCourse) {
-      final course = _liveCourse;
-      if (course != null) _onOffCourse(course);
+    // Leaving and rejoining the line is the one off-route handler's
+    // ([_watchOffRoute]), which reads the tracker after every fix.
+    if (event.kind == LiveCourseEventKind.offCourse ||
+        event.kind == LiveCourseEventKind.backOnCourse) {
       return;
     }
-    if (event.kind == LiveCourseEventKind.backOnCourse) return;
     if (event.kind == LiveCourseEventKind.checkpoint) {
       _onCourseCheckpoint(event);
       return;
@@ -1852,27 +1980,27 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// On a course the route's figure is wrong: it runs to the end of the
-  /// route line, the walk-in from the car park included.
-  String? _topChipLabel(double? routeRemaining) {
+  /// The top chip's two lines. On a course the route's figure is wrong (it
+  /// runs to the end of the route line, the walk-in from the car park
+  /// included), so the course speaks; otherwise the route model does.
+  RouteChipText? _topChip(cm.RouteProgress? progress) {
     String short(double m) => UnitFormat.shortDistance(m, _unit);
     final course = _liveCourse;
     if (course?.phase == LiveCoursePhase.finished) return null;
+    // Until timing starts the runner reads the hint on reaching the box, not
+    // only at Start.
+    final hint = course?.phase == LiveCoursePhase.waiting
+        ? _l10n.runCourseTimingHint
+        : null;
     return switch (course?.progress) {
-      CourseToStart(:final metres) => _l10n.runCourseToStart(short(metres)),
-      CourseInStartBox() => _l10n.runCourseInStartBox,
-      CourseToFinish(:final metres) => _l10n.runRouteRemaining(short(metres)),
-      null => routeRemaining == null
-          ? null
-          : _l10n.runRouteRemaining(UnitFormat.distance(routeRemaining, _unit)),
+      CourseToStart(:final metres) =>
+        (label: _l10n.runCourseToStart(short(metres)), hint: hint),
+      CourseInStartBox() => (label: _l10n.runCourseInStartBox, hint: hint),
+      CourseToFinish(:final metres) =>
+        (label: _l10n.runRouteRemaining(short(metres)), hint: hint),
+      null => routeChipText(_l10n, progress, _unit),
     };
   }
-
-  /// The top chip's second line until timing starts: the runner reads it
-  /// on reaching the box, not only at Start.
-  String? _topChipHint() => _liveCourse?.phase == LiveCoursePhase.waiting
-      ? _l10n.runCourseTimingHint
-      : null;
 
   /// The course time starts on leaving the start box, not at Start.
   void _onCourseArmed() {
@@ -1893,19 +2021,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// The route's off-route warning stays quiet while a followed course is
-  /// waiting and the runner has not yet joined the route line, since they
-  /// are heading to its start and the chip says how far; and while the
-  /// course is timed, when the course's own warning stands in.
-  bool get _routeOffRouteQuiet => switch (_liveCourse?.phase) {
-        LiveCoursePhase.waiting => !_joinedRoute,
-        LiveCoursePhase.timing => true,
-        _ => false,
-      };
+  /// The route's off-route banner stands down while a followed course is
+  /// timed: the course's own sentence, which names the checkpoint to head
+  /// for, takes its place. Before the route is joined there is nothing to
+  /// stand down, because the route model does not call that off route.
+  bool get _routeOffRouteQuiet =>
+      _liveCourse?.phase == LiveCoursePhase.timing;
 
   void _clearLiveCourse() {
     _liveCourseLoad++;
-    _joinedRoute = false;
     _liveCourse = null;
     _liveCourseName = null;
     _liveCourseSettled = false;
@@ -2093,25 +2217,22 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
-  /// Ghost-pacer position for the current workout step. Returns null
-  /// (and the LiveRunMap hides the marker) whenever the ghost is
-  /// undefined, unpaced (a walk-run step) or off the planned route — see
-  /// [workoutGhostPosition] and [ghostPacerPosition] for the cases. The
-  /// marker is only useful when a planned route is loaded: without one
-  /// there's no "where you should be" path.
+  /// The pace dot for the current workout step: where a runner on the
+  /// step's target pace would be, setting off from the place on the route
+  /// the step began. Null (and the map draws no dot) with no workout, no
+  /// followed route, an unpaced step, or a step the runner has not been on
+  /// the route for.
   cm.Waypoint? _computeGhostPosition() {
     final runner = _workoutRunner;
-    if (runner == null) return null;
+    final line = _routeVoice?.line;
+    if (runner == null || line == null) return null;
     final step = runner.currentStep;
     if (step == null) return null;
-    final route = _selectedRoute;
-    if (route == null) return null;
-    final path = route.waypoints;
-    if (path.length < 2) return null;
     return workoutGhostPosition(
-      path: path,
+      line: line,
       step: step,
-      elapsed: runner.stepElapsed,
+      anchor: _ghostAnchor,
+      stepElapsed: runner.stepElapsed,
     );
   }
 
@@ -2191,7 +2312,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         widget.initialRoute != oldWidget.initialRoute &&
         _state == _ScreenState.idle) {
       setState(() => _selectedRoute = widget.initialRoute);
-      _rebuildTurnAnnouncer();
+      _rebuildRouteVoice();
       _loadCutoffLegs();
       unawaited(_lookUpFollowedCourse());
     }
@@ -2516,8 +2637,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// turn announcer and the cutoff legs move together.
   void _setFollowedRoute(cm.Route? route) {
     setState(() => _selectedRoute = route);
-    _joinedRoute = false;
-    _rebuildTurnAnnouncer();
+    _rebuildRouteVoice();
     _loadCutoffLegs();
     unawaited(_lookUpFollowedCourse());
   }
@@ -3228,7 +3348,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // the SELECTED ROUTE changes, so a second run on the same route reused the
     // fully-latched fired set and spoke no turn cues at all. Every recording
     // funnels through here, so this is the one place that can't be bypassed.
-    _turnAnnouncer?.reset();
+    _routeVoice?.reset();
+    _offRouteWatch.reset();
+    _ghostAnchor.reset();
 
     _recorder!.begin();
 
@@ -3631,13 +3753,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     final restoredSteps =
         (partial.metadata?[cm.MetadataKeys.steps] as num?)?.toInt() ?? 0;
 
-    // Restore the followed route so off-route detection + the remaining-
-    // distance UI survive a crash-recovered resume, mirroring what
-    // _selectRoute() does at a fresh start. Best-effort against the local
-    // library only (the runner is typically offline right after a crash) —
-    // a route no longer in the store just means the run resumes unfollowed,
-    // same as picking no route at all.
+    // Restore the followed route so the route model, the cues and the chip
+    // survive a crash-recovered resume. The library first, then the line
+    // stored beside the run in progress, which is the only copy of a shared
+    // route or a park course. With neither, the run keeps its link to the
+    // route and the runner is told the line is gone, never left to find out
+    // from a chip that is not there.
     final restoredRouteId = partial.routeId;
+    var routeLost = false;
     if (restoredRouteId != null && restoredRouteId.isNotEmpty) {
       cm.Route? match;
       for (final r in widget.routeStore.routes) {
@@ -3646,8 +3769,20 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           break;
         }
       }
+      if (match == null) {
+        try {
+          final stored =
+              await widget.runStore.loadInProgressRoute(partial.id);
+          if (stored != null && stored.id == restoredRouteId) match = stored;
+        } catch (e) {
+          debugPrint('in-progress route read failed: $e');
+        }
+        if (!mounted) return;
+      }
+      routeLost = match == null;
+      _resumedRouteId = restoredRouteId;
       _selectedRoute = match;
-      _rebuildTurnAnnouncer();
+      _rebuildRouteVoice();
       unawaited(_loadCutoffLegs());
       unawaited(_lookUpFollowedCourse());
     }
@@ -3734,8 +3869,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
     setState(() => _setScreenState(_ScreenState.recording));
     _announceA11yState(_l10n.runA11yStarted);
-    _showTopBanner(_l10n.runResumedBanner,
-        duration: const Duration(seconds: 3));
+    if (routeLost) {
+      _announceA11yState(_l10n.runResumedRouteLost);
+      _showTopBanner(_l10n.runResumedRouteLost,
+          duration: const Duration(seconds: 8));
+    } else {
+      _showTopBanner(_l10n.runResumedBanner,
+          duration: const Duration(seconds: 3));
+    }
     _startRequested = false;
   }
 
@@ -3987,12 +4128,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _track = track;
       _storedTrack = snapshot.storedTrack;
       _currentPosition = snapshot.currentPosition;
-      _offRouteDistance = snapshot.offRouteDistanceMetres;
-      if ((_offRouteDistance ?? double.infinity) <= _offRouteThresholdMetres) {
-        _joinedRoute = true;
-      }
-      _routeRemaining = snapshot.routeRemainingMetres;
+      _routeProgress = snapshot.routeProgress;
       _routeAlong = snapshot.routeAlongMetres;
+      final routeFix = snapshot.currentPosition;
+      if (routeFix != null && snapshot.positionTrusted) {
+        _routeFix = (lat: routeFix.lat, lng: routeFix.lng);
+      }
       // Mirror only — the visible banner flips through _checkGpsHealth's
       // setState (2 s cadence) so the GPS-rate snapshot stream never drives
       // a full-screen rebuild.
@@ -4004,8 +4145,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         track: _track,
         currentPosition: _currentPosition,
         routeAlong: _routeAlong,
-        offRouteDistance: _offRouteDistance,
-        routeRemaining: _routeRemaining,
+        routeProgress: _routeProgress,
       );
       // Debug-only sanity check that the mirror fields and the notifier
       // carry the same values. If a future edit updates one without the
@@ -4192,24 +4332,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         debugPrint('liveBroadcaster.pushPing failed: $e');
       }
 
-      // L4 — Off-route warning + audio cue. Route math is pure but the
-      // audio_cues TTS bridge can throw if the engine hasn't initialised.
+      // L4 — Off the route or the timed course: the one handler, with its
+      // reminders and its "back on route".
       try {
-        final off = snapshot.offRouteDistanceMetres;
-        if (off != null && !_routeOffRouteQuiet) {
-          if (off > _offRouteThresholdMetres && !_offRouteWarned) {
-            _offRouteWarned = true;
-            if (widget.preferences.audioCues &&
-                widget.preferences.voiceCueEnabled(VoiceCue.offRoute)) {
-              _ttsCue('announceOffRoute',
-                  () => widget.audioCues.announceOffRoute());
-            }
-          } else if (off < _offRouteThresholdMetres / 2) {
-            _offRouteWarned = false;
-          }
-        }
+        _watchOffRoute(snapshot);
       } catch (e) {
-        debugPrint('off-route cue failed: $e');
+        debugPrint('off-route handler failed: $e');
       }
 
       // L4 — Off-route → auto-notify trusted contact (docs/features/safety.md).
@@ -4236,34 +4364,29 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         debugPrint('off-route escalation check failed: $e');
       }
 
-      // L4 — Turn-by-turn voice cue. The recorder's route match + the
-      // turn-cue announcer decide which cue to fire; the spoken cue
-      // goes through the best-effort _ttsCue wrapper so a TTS failure never
-      // disturbs the recording (decisions §169).
+      // L4 — The followed route's turns, laps and end, from the one route
+      // model and the one turn state.
       try {
-        final announcer = _turnAnnouncer;
-        final along = _routeAlong;
-        if (announcer != null &&
-            along != null &&
-            widget.preferences.audioCues &&
-            widget.preferences.turnByTurnCues) {
-          final a = announcer.announcementFor(along);
-          if (a != null) {
-            // The runner's real distance to the turn, not the band that
-            // triggered the cue — the band is a coarse trigger.
-            final distanceStr =
-                a.isNow ? null : UnitFormat.distance(a.aheadM, unit);
-            _ttsCue(
-              'announceTurn',
-              () => widget.audioCues.announceTurn(
-                a.cue.direction,
-                distance: distanceStr,
-              ),
-            );
-          }
+        _followRouteCues(snapshot);
+      } catch (e) {
+        debugPrint('route cues failed: $e');
+      }
+
+      // L4 — Where the workout's pace dot starts from: the place on the
+      // route the current step began.
+      try {
+        final runner = _workoutRunner;
+        if (runner != null) {
+          final progress = snapshot.routeProgress;
+          _ghostAnchor.note(
+            step: runner.currentStepIndex,
+            alongM: progress?.alongM,
+            reverse: progress?.direction == cm.RouteDirection.reverse,
+            stepElapsed: runner.stepElapsed,
+          );
         }
       } catch (e) {
-        debugPrint('turn-cue announce failed: $e');
+        debugPrint('workout dot anchor failed: $e');
       }
 
       // L4 — Pace alert (skip for cycling — pace target doesn't apply).
@@ -4467,7 +4590,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             UnitFormat.distance(totalDistanceMetres, unit),
             tail,
           );
-          _showTopBanner(splitText);
+          _showRunNotice(splitText, duration: const Duration(seconds: 3));
           // Shade twin of the banner (#303): one fixed native id, so
           // each split replaces the previous row instead of stacking,
           // and the row auto-dismisses instead of demanding a swipe.
@@ -4602,6 +4725,18 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     } catch (e) {
       debugPrint('Incremental save failed: $e');
     }
+    // After the checkpoint, never ahead of it: the followed line is written
+    // once a run and must not hold up the save that makes the run
+    // recoverable.
+    final route = _selectedRoute;
+    if (route != null && _routeStoredForRun != run.id) {
+      try {
+        await widget.runStore.saveInProgressRoute(run.id, route);
+        _routeStoredForRun = run.id;
+      } catch (e) {
+        debugPrint('In-progress route save failed: $e');
+      }
+    }
   }
 
   /// The run so far, in the shape the in-progress file holds, or null when
@@ -4685,7 +4820,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       distanceMetres:
           indoorEstimate ? _displayDistanceMetres : _distanceMetres,
       track: List.unmodifiable(_storedTrack),
-      routeId: _selectedRoute?.id,
+      routeId: _selectedRoute?.id ?? _resumedRouteId,
       source: cm.RunSource.app,
       metadata: metadata,
     );
@@ -5080,7 +5215,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // stop-time uuid so the saved run matches any incremental in-progress
     // file that may have been written while recording.
     final runId = _runId ?? raw.id;
-    final resolvedRouteId = _selectedRoute?.id ?? raw.routeId;
+    final resolvedRouteId =
+        _selectedRoute?.id ?? _resumedRouteId ?? raw.routeId;
     final api = widget.apiClient;
     final distanceMetres =
         indoorEstimate ? _displayDistanceMetres : raw.distanceMetres;
@@ -5196,14 +5332,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         api.userId != null &&
         run.track.length >= 2) {
       try {
+        final line = cm.trackLine(run.track);
         final candidates = await api
-            .fetchRoutesIntersectingTrack(cm.trackLine(run.track),
-                maxResults: 5)
+            .fetchRouteLinkCandidates(line)
             .timeout(kBackendLoadTimeout);
-        final match = bestStrongRouteMatch(
+        // The one saved route the run covers is linked here. When two fit,
+        // nothing is filed: run detail asks which (decisions § 3011).
+        final fits = cm.routesTheRunFits(
           candidates,
-          runDistanceMetres: distanceMetres,
+          line,
+          distanceMetres,
+          waypointsOf: (c) => c.waypoints,
         );
+        final match = fits.length == 1 ? fits.single : null;
         if (match != null) {
           final linked = cm.Run(
             id: run.id,
@@ -5224,7 +5365,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           }
         }
       } catch (e) {
-        debugPrint('Auto-link routes_intersecting_track failed: $e');
+        debugPrint('Auto-link route_link_candidates failed: $e');
       }
     }
 
@@ -5515,12 +5656,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _syncError = null;
       _manualPaused = false;
       _lapCount = 0;
-      _offRouteDistance = null;
-      _offRouteWarned = false;
-      _joinedRoute = false;
+      _routeProgress = null;
+      _routeFix = null;
+      _resumedRouteId = null;
+      _routeStoredForRun = null;
       _offRouteEscalation = null;
       _safetyNudgeVisible = false;
-      _routeRemaining = null;
       _lastPaceAlertAt = null;
     });
   }
@@ -5597,6 +5738,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _courseCueTimer?.cancel();
     _courseCue.dispose();
     _offCourseCue.dispose();
+    _runNoticeTimer?.cancel();
+    _runNotice.dispose();
     super.dispose();
   }
 
@@ -6502,12 +6645,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       child: ValueListenableBuilder<_LiveStats>(
                         valueListenable: _statsNotifier,
                         builder: (context, stats, _) {
-                          final label = _topChipLabel(stats.routeRemaining);
-                          if (label == null) return const SizedBox.shrink();
+                          final chip = _topChip(stats.routeProgress);
+                          if (chip == null) return const SizedBox.shrink();
                           return Align(
                             alignment: Alignment.topRight,
                             child: RunTopChip(
-                                label: label, hint: _topChipHint()),
+                                label: chip.label, hint: chip.hint),
                           );
                         },
                       ),
@@ -6515,30 +6658,46 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-          banners: ValueListenableBuilder<_LiveStats>(
+          // Off the course or the route: above the workout band, where a
+          // tall band at large text cannot push it out of sight.
+          warnings: ValueListenableBuilder<_LiveStats>(
             valueListenable: _statsNotifier,
             builder: (context, stats, _) {
-              final off = stats.offRouteDistance;
+              final progress = stats.routeProgress;
+              final off = progress != null &&
+                  progress.state == cm.RouteState.offRoute &&
+                  !_routeOffRouteQuiet;
+              final side = wayBackSide(progress?.back?.turnDeg);
               return ValueListenableBuilder<String?>(
                 valueListenable: _offCourseCue,
-                builder: (context, offCourse, _) => RunTopBanners(
+                builder: (context, offCourse, _) => RunRouteWarnings(
                   offCourseMessage: offCourse,
-                  offRouteDistance: off != null &&
-                          off > _offRouteThresholdMetres &&
-                          !_routeOffRouteQuiet
-                      ? UnitFormat.shortDistance(off, _unit)
+                  offRouteDistance: off
+                      ? UnitFormat.shortDistance(progress.offRouteM, _unit)
                       : null,
-                  permissionLost: _permissionLost,
-                  gpsLost: _gpsLost,
-                  weakGps: _weakGps,
-                  approximateLocation: _preciseLocationOff,
-                  onTurnOnPreciseLocation: _openPreciseLocationSettings,
-                  safetyNudgeVisible: _safetyNudgeVisible,
-                  onSafetyNudgeShare: _onSafetyNudgeShare,
-                  onSafetyNudgeDismiss: _dismissSafetyNudge,
+                  offRouteTurnDeg: off ? progress.back?.turnDeg : null,
+                  offRouteLabel: off
+                      ? offRouteUtterance(progress.offRouteM, side, _unit)
+                      : null,
                 ),
               );
             },
+          ),
+          notice: ValueListenableBuilder<String?>(
+            valueListenable: _runNotice,
+            builder: (context, notice, _) => notice == null
+                ? const SizedBox.shrink()
+                : RunNoticePill(message: notice),
+          ),
+          banners: RunTopBanners(
+            permissionLost: _permissionLost,
+            gpsLost: _gpsLost,
+            weakGps: _weakGps,
+            approximateLocation: _preciseLocationOff,
+            onTurnOnPreciseLocation: _openPreciseLocationSettings,
+            safetyNudgeVisible: _safetyNudgeVisible,
+            onSafetyNudgeShare: _onSafetyNudgeShare,
+            onSafetyNudgeDismiss: _dismissSafetyNudge,
           ),
         ),
         // Bottom-anchored utility stack above the stats overlay: the
@@ -7656,16 +7815,33 @@ class _TargetMarker {
 class RunTopOverlay extends StatelessWidget {
   const RunTopOverlay({
     super.key,
+    this.warnings,
     this.workoutBand,
+    this.nextTurn,
     required this.badges,
+    this.notice,
     required this.banners,
     required this.bottomClearance,
     this.stackClearance = 0,
     this.onBottom,
   });
 
+  /// Off the route or the course ([RunRouteWarnings]). First in the column:
+  /// the band scrolls when it is taller than the room above the stats, and
+  /// what the runner must not miss stays at the top of it.
+  final Widget? warnings;
+
   /// The structured-workout band, or null when no workout is armed.
   final WorkoutExecutionBand? workoutBand;
+
+  /// The next turn, at the start of the badge row: top left of the map, with
+  /// the "to go" chip at the top right. Null draws nothing there.
+  final Widget? nextTurn;
+
+  /// A short passing line under the badges ([RunNoticePill]: a split, "Route
+  /// complete"), in the column so it moves what is below it down and covers
+  /// nothing.
+  final Widget? notice;
 
   /// The live-share indicator + route-remaining badge row.
   final Widget badges;
@@ -7737,9 +7913,20 @@ class RunTopOverlay extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
+                        ?warnings,
                         if (workoutBand != null) workoutBand!,
-                        badges,
+                        if (nextTurn case final turn?)
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              turn,
+                              Expanded(child: badges),
+                            ],
+                          )
+                        else
+                          badges,
                         const SizedBox(height: _badgeGap),
+                        ?notice,
                         banners,
                       ],
                     ),
@@ -7814,19 +8001,15 @@ class RunTopChip extends StatelessWidget {
   }
 }
 
-class RunTopBanners extends StatelessWidget {
-  const RunTopBanners({
+/// Off the timed course, or off the followed route: the warnings a runner
+/// must not miss, shown above everything else in [RunTopOverlay].
+class RunRouteWarnings extends StatelessWidget {
+  const RunRouteWarnings({
     super.key,
     this.offCourseMessage,
-    required this.offRouteDistance,
-    required this.permissionLost,
-    required this.gpsLost,
-    required this.weakGps,
-    this.approximateLocation = false,
-    this.onTurnOnPreciseLocation,
-    required this.safetyNudgeVisible,
-    required this.onSafetyNudgeShare,
-    required this.onSafetyNudgeDismiss,
+    this.offRouteDistance,
+    this.offRouteTurnDeg,
+    this.offRouteLabel,
   });
 
   /// A timed park course's off-course sentence ("You're off the course.
@@ -7834,23 +8017,18 @@ class RunTopBanners extends StatelessWidget {
   /// banner's place while a course is timed.
   final String? offCourseMessage;
 
-  /// How far off the planned route, in the runner's unit ("437 yd"),
-  /// already gated on the alert threshold by the caller; null hides the
-  /// banner.
+  /// How far off the followed route, in the runner's unit ("437 yd"); null
+  /// hides the banner. The same distance the chip and the voice give.
   final String? offRouteDistance;
-  final bool permissionLost;
-  final bool gpsLost;
-  final bool weakGps;
 
-  /// The run records under an approximate grant. Shown from the first
-  /// second rather than on a rejected fix, because the grant may deliver no
-  /// fix at all; it outranks [weakGps] since the grant, not the sky, is why
-  /// distance is not moving.
-  final bool approximateLocation;
-  final VoidCallback? onTurnOnPreciseLocation;
-  final bool safetyNudgeVisible;
-  final VoidCallback onSafetyNudgeShare;
-  final VoidCallback onSafetyNudgeDismiss;
+  /// Which way the route is from the direction of travel: 0 ahead, 90 to the
+  /// right, -90 to the left, 180 behind. Null until the runner has moved,
+  /// when the banner shows no arrow.
+  final double? offRouteTurnDeg;
+
+  /// The banner in words for a screen reader, the way to the route included
+  /// ("Off route. The route is 60 yards to your left.").
+  final String? offRouteLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -7884,21 +8062,113 @@ class RunTopBanners extends StatelessWidget {
               ),
             ),
           ),
-        // Off-route banner — independent of the status chain below, so
-        // both can show at once and stack.
         if (offRouteDistance case final distance?)
           Center(
-            child: ListCard(
-              key: const ValueKey('route-off-route'),
-              color: semantic.danger,
-              dense: true,
-              child: Text(
-                l10n.runOffRoute(distance),
-                style: TextStyle(
-                    color: semantic.onDanger, fontWeight: FontWeight.w600),
+            child: Semantics(
+              label: offRouteLabel,
+              excludeSemantics: offRouteLabel != null,
+              child: ListCard(
+                key: const ValueKey('route-off-route'),
+                color: semantic.danger,
+                dense: true,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    if (offRouteTurnDeg case final turn?) ...[
+                      Transform.rotate(
+                        key: const ValueKey('route-off-route-arrow'),
+                        angle: turn * math.pi / 180,
+                        child: Icon(Icons.arrow_upward,
+                            color: semantic.onDanger, size: 22),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Flexible(
+                      child: Text(
+                        l10n.runOffRoute(distance),
+                        style: TextStyle(
+                            color: semantic.onDanger,
+                            fontWeight: FontWeight.w600),
+                      ),
+                    ),
+                  ],
+                ),
               ),
             ),
           ),
+      ],
+    );
+  }
+}
+
+/// A passing line in [RunTopOverlay]'s notice slot.
+class RunNoticePill extends StatelessWidget {
+  const RunNoticePill({super.key, required this.message});
+
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 4),
+      child: Center(
+        child: Container(
+          key: const ValueKey('run-notice'),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: theme.colorScheme.inverseSurface,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Text(
+            message,
+            textAlign: TextAlign.center,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: theme.colorScheme.onInverseSurface,
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class RunTopBanners extends StatelessWidget {
+  const RunTopBanners({
+    super.key,
+    required this.permissionLost,
+    required this.gpsLost,
+    required this.weakGps,
+    this.approximateLocation = false,
+    this.onTurnOnPreciseLocation,
+    required this.safetyNudgeVisible,
+    required this.onSafetyNudgeShare,
+    required this.onSafetyNudgeDismiss,
+  });
+
+  final bool permissionLost;
+  final bool gpsLost;
+  final bool weakGps;
+
+  /// The run records under an approximate grant. Shown from the first
+  /// second rather than on a rejected fix, because the grant may deliver no
+  /// fix at all; it outranks [weakGps] since the grant, not the sky, is why
+  /// distance is not moving.
+  final bool approximateLocation;
+  final VoidCallback? onTurnOnPreciseLocation;
+  final bool safetyNudgeVisible;
+  final VoidCallback onSafetyNudgeShare;
+  final VoidCallback onSafetyNudgeDismiss;
+
+  @override
+  Widget build(BuildContext context) {
+    final l10n = AppLocalizations.of(context);
+    final semantic = AppSemanticColors.of(context);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
         if (permissionLost)
           Center(
             child: ListCard(
@@ -8035,8 +8305,9 @@ class _LiveStats {
   /// its start. [currentPosition] can be a rejected teleport; this only moves
   /// on a fix the distance chain accepted.
   final double? routeAlong;
-  final double? offRouteDistance;
-  final double? routeRemaining;
+
+  /// The route model's whole answer; null when no route is followed.
+  final cm.RouteProgress? routeProgress;
 
   const _LiveStats({
     required this.elapsed,
@@ -8045,8 +8316,7 @@ class _LiveStats {
     required this.track,
     required this.currentPosition,
     required this.routeAlong,
-    required this.offRouteDistance,
-    required this.routeRemaining,
+    required this.routeProgress,
   });
 
   static const _LiveStats empty = _LiveStats(
@@ -8056,8 +8326,7 @@ class _LiveStats {
     track: [],
     currentPosition: null,
     routeAlong: null,
-    offRouteDistance: null,
-    routeRemaining: null,
+    routeProgress: null,
   );
 }
 

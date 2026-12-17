@@ -1774,6 +1774,8 @@ export const messages = {
 	"runDetail.reportRun": "ランを報告",
 	"runDetail.looksLikeYouRan": "走ったルートはこちらのようです：",
 	"runDetail.linkThisRunPrompt": "このランをそのルートにリンクしますか？",
+	"runDetail.whichRouteTitle": "どのルートでしたか？",
+	"runDetail.whichRouteSub": "このランは保存済みの複数のルートに一致します。走ったルートを選んでください。",
 	"runDetail.dismiss": "閉じる",
 	"runDetail.link": "リンク",
 	"runDetail.runTitlePlaceholder": "ランのタイトル",

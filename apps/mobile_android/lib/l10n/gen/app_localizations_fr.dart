@@ -3925,6 +3925,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Associer cette course à cet itinéraire ?';
 
   @override
+  String get runDetailRouteChoiceTitle => 'Quel itinéraire était-ce ?';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'Cette course correspond à plusieurs de vos itinéraires enregistrés. Choisissez celui que vous avez couru.';
+
+  @override
   String get runDetailMatchPending => 'Ajustement aux routes…';
 
   @override

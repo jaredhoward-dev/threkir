@@ -3921,6 +3921,13 @@ class AppLocalizationsPt extends AppLocalizations {
   String get runDetailSuggestLinkPrompt => 'Vincular esta corrida a essa rota?';
 
   @override
+  String get runDetailRouteChoiceTitle => 'Que rota foi esta?';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'Esta corrida corresponde a mais de uma das suas rotas guardadas. Escolha a que correu.';
+
+  @override
   String get runDetailMatchPending => 'A ajustar às ruas…';
 
   @override
@@ -30059,6 +30066,13 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get runDetailSuggestLinkPrompt => 'Vincular esta corrida a essa rota?';
+
+  @override
+  String get runDetailRouteChoiceTitle => 'Qual rota foi esta?';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'Esta corrida corresponde a mais de uma das suas rotas salvas. Escolha a que você correu.';
 
   @override
   String get runDetailMatchPending => 'Ajustando às ruas…';

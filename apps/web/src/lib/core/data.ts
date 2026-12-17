@@ -223,6 +223,7 @@ import type { RacePriority } from '../training/plan_races';
 import { parseRosterRecentWorkouts, type RosterRecentWorkout } from '../training/coach_load';
 import { auth } from '../stores/auth.svelte';
 import { lineLngLat, trackLine } from '../runs/track_line';
+import { routesTheRunFits } from '../routes/route_coverage';
 import {
 	mergeSmoothedSidecar,
 	needsSmoothedSidecar,
@@ -1001,24 +1002,34 @@ async function fetchOwnerTrack(path: string, userId: string, runId: string, meta
 	}
 }
 
-/// Fetch every run by the signed-in user against `routeId`, ordered
-/// by duration ascending so the caller can read off PB / rank without
-/// re-sorting. Used by the Route History panel on `/runs/[id]`. The
-/// returned rows are the column subset `route_history.ts` declares —
-/// no track download.
+/// Every run by the signed-in user linked to `routeId`, fastest first, each
+/// with the route coverage measure's verdict (`route_attempts`, decisions
+/// § 3011): `covers_route` is true only for a run the server scored as an
+/// attempt, and `scored` says whether it has been scored at all. Used by the
+/// Route History panel on `/runs/[id]`; no track download.
 export async function fetchRunsOnRoute(
 	routeId: string,
-): Promise<{ id: string; route_id: string | null; distance_m: number; duration_s: number; activity_type: string | null }[]> {
-	const userId = auth.user?.id;
-	if (!userId) return [];
-	const { data, error } = await supabase
-		.from(TABLES.runs)
-		.select('id, route_id, distance_m, duration_s, activity_type')
-		.eq('user_id', userId)
-		.eq('route_id', routeId)
-		.order('duration_s', { ascending: true });
-	if (error || !data) return [];
-	return data;
+): Promise<{
+	id: string;
+	route_id: string | null;
+	distance_m: number;
+	duration_s: number;
+	activity_type: string | null;
+	covers_route: boolean;
+	scored: boolean;
+}[]> {
+	if (!auth.user?.id) return [];
+	const { data, error } = await supabase.rpc('route_attempts', { p_route_id: routeId }, { get: true });
+	if (error) throw dbError(error);
+	return (data ?? []).map((r) => ({
+		id: r.run_id,
+		route_id: routeId,
+		distance_m: Number(r.distance_m),
+		duration_s: r.duration_s,
+		activity_type: r.activity_type,
+		covers_route: r.is_attempt,
+		scored: r.scored,
+	}));
 }
 
 /**
@@ -1127,57 +1138,43 @@ function lineUnavailable(e: unknown): null {
 	return null;
 }
 
-export type RouteMatchCandidate = {
+export type RouteLinkOption = {
 	id: string;
 	name: string;
 	distanceM: number;
-	startOffsetM: number;
-	endOffsetM: number;
 };
 
-/// Auto-link helper: given a recorded run's track, ask the DB which
-/// of the user's saved routes it overlaps. Backed by the
-/// routes_intersecting_track RPC (migration 20260610_001) which
-/// uses the routes.geom GIST index to pre-filter candidates.
-///
-/// Caller decides the final ranking. The combination
-/// (start_offset + end_offset < 2 * tolerance) AND
-/// (|distance_m - track_length| / track_length < 0.20) is a strong
-/// "definitely the same route" signal. A single low-offset candidate
-/// with that distance match is auto-link-worthy; multiple candidates
-/// or a length mismatch should defer to user confirmation.
-export async function fetchRoutesIntersectingTrack(
+/// The saved routes an unlinked run can be filed under, best first: none is
+/// no suggestion, one is the suggestion, and with two or more the runner is
+/// asked which (decisions § 3011). `route_link_candidates` pre-filters the
+/// caller's own routes to those whose line passes the track, and each is then
+/// scored with the route coverage measure against the run's line.
+export async function fetchRoutesTheRunFits(
 	track: import('#lib/types.ts').TrackPoint[],
-	toleranceM = 100,
-	maxResults = 10,
-): Promise<RouteMatchCandidate[]> {
-	const userId = auth.user?.id;
+	runDistanceM: number,
+): Promise<RouteLinkOption[]> {
 	// Matched on the line: an off-track fix is distance input, not path.
 	const line = trackLine(track);
-	if (!userId || line.length < 2) return [];
+	if (!auth.user?.id || line.length < 2) return [];
 	const geojson = {
 		type: 'LineString' as const,
 		coordinates: line.map(lineLngLat),
 	};
-	const { data, error } = await supabase.rpc('routes_intersecting_track', {
-		caller_user_id: userId,
-		track_geojson: geojson,
-		tolerance_m: toleranceM,
-		max_results: maxResults,
+	const { data, error } = await supabase.rpc('route_link_candidates', {
+		p_track_geojson: geojson,
+		p_max_results: 5,
 	});
-	if (error || !data) return [];
-	return (data as Array<{
-		id: string;
-		name: string;
-		distance_m: number;
-		start_offset_m: number;
-		end_offset_m: number;
-	}>).map((r) => ({
+	if (error) throw dbError(error);
+	const candidates = (data ?? []).map((r) => ({
 		id: r.id,
 		name: r.name,
 		distanceM: Number(r.distance_m),
-		startOffsetM: Number(r.start_offset_m),
-		endOffsetM: Number(r.end_offset_m),
+		waypoints: Array.isArray(r.waypoints) ? (r.waypoints as unknown as { lat: number; lng: number }[]) : [],
+	}));
+	return routesTheRunFits(candidates, line, runDistanceM).map(({ id, name, distanceM }) => ({
+		id,
+		name,
+		distanceM,
 	}));
 }
 
@@ -11725,52 +11722,6 @@ export async function fetchEffortsForRunWithError(
 		});
 	}
 	return { efforts: out, error: null };
-}
-
-/**
- * Client-side auto-effort generation for a run (decisions §37).
- *
- * Called from the run detail page on mount. Walks each route segment
- * over the run's track and inserts any new efforts. Existing efforts
- * are protected by the unique(segment_id, run_id) index — a duplicate
- * insert returns 23505 and we treat it as a no-op.
- *
- * Returns the count of new efforts written.
- */
-export async function computeSegmentEffortsForRun(input: {
-	run_id: string;
-	user_id: string;
-	route_id: string;
-	track: { lat: number; lng: number; ts?: string }[];
-}): Promise<number> {
-	if (!input.track || input.track.length < 2) return 0;
-	const userId = auth.user?.id;
-	if (!userId || userId !== input.user_id) return 0;
-
-	const segments = await fetchSegmentsForRoute(input.route_id);
-	if (segments.length === 0) return 0;
-
-	const { buildSegmentEffortRows } = await import('../segments/auto_segment_effort');
-	const rows = buildSegmentEffortRows(segments, input.track as import('#lib/types.ts').TrackPoint[], {
-		run_id: input.run_id,
-		user_id: userId,
-	});
-	if (rows.length === 0) return 0;
-
-	// One batched upsert instead of an insert-per-segment loop — a run over a
-	// 30-segment route used to fire 30 serial round-trips on the run-detail
-	// view. `ignoreDuplicates` (ON CONFLICT DO NOTHING on unique(segment_id,
-	// run_id)) keeps the prior per-row 23505 idempotency: re-viewing a run
-	// re-inserts nothing and the RETURNING set counts only newly-written rows.
-	const { data: inserted, error } = await supabase
-		.from(TABLES.segment_efforts)
-		.upsert(rows, { onConflict: 'segment_id,run_id', ignoreDuplicates: true })
-		.select('id');
-	if (error) {
-		console.warn('segment effort batch upsert failed', input.run_id, error);
-		return 0;
-	}
-	return inserted?.length ?? 0;
 }
 
 // --- Global / famous-segment catalogue (decisions §232) ---

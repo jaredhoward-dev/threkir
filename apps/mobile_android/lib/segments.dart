@@ -1,6 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 
 import 'course_gates.dart'
@@ -1321,55 +1320,6 @@ EffortResult? _scoreAgainstTrack(
     index,
     SegmentSlice(startDistanceM: dStart, endDistanceM: dEnd),
   );
-}
-
-/// Auto-effort generation for a run on its parent route. Mirrors
-/// `computeSegmentEffortsForRun` in web `data.ts`. Idempotent against
-/// the unique(segment_id, run_id) constraint via upsert with
-/// ignoreDuplicates inside `recordSegmentEffort`.
-Future<int> autoComputeEffortsForRun({
-  required ApiClient api,
-  required String runId,
-  required String userId,
-  required String routeId,
-  required List<Waypoint> track,
-}) async {
-  if (track.length < 2) return 0;
-  final viewerId = api.userId;
-  if (viewerId == null || viewerId != userId) return 0;
-
-  final segments = await api.fetchSegmentsForRoute(routeId);
-  if (segments.isEmpty) return 0;
-
-  var written = 0;
-  final efforts = computeEffortsFromTrack(
-    track,
-    [
-      for (final seg in segments)
-        SegmentSlice(
-          startDistanceM: seg.startDistanceM,
-          endDistanceM: seg.endDistanceM,
-        ),
-    ],
-  );
-  for (var i = 0; i < segments.length; i++) {
-    final seg = segments[i];
-    final eff = efforts[i];
-    if (eff == null) continue;
-    try {
-      await api.recordSegmentEffort(
-        segmentId: seg.id,
-        runId: runId,
-        timeSeconds: eff.timeSeconds.round(),
-        startedAt: eff.startedAt,
-      );
-      written++;
-    } catch (_) {
-      // Ignore individual insert failures; RLS or duplicate keys
-      // simply skip the row rather than abort the whole walk.
-    }
-  }
-  return written;
 }
 
 double? _msAtDistance(
