@@ -51,19 +51,25 @@ values
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-8888880bb001',
    '00000000-0000-0000-0000-0000000bb0a1', now(), 10000, 1800, 'app', '{"activity_type":"run"}'::jsonb, true);
+-- Efforts are seeded as the table owner: segment-match is their only
+-- writer and no client role may insert one (20280216110400).
+reset role;
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-7777770bb001',
    '88888888-8888-8888-8888-8888880bb001',
    '00000000-0000-0000-0000-0000000bb0a1', 200, now() - interval '2 hours');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000bb0b2"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-8888880bb002',
    '00000000-0000-0000-0000-0000000bb0b2', now(), 10000, 1900, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (segment_id, run_id, user_id, time_seconds, started_at)
 values ('77777777-7777-7777-7777-7777770bb001',
    '88888888-8888-8888-8888-8888880bb002',
    '00000000-0000-0000-0000-0000000bb0b2', 250, now() - interval '1 hour');
+set local role authenticated;
 
 -- 1. Baseline: viewer A sees both efforts (no block yet).
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000bb0a1"}';

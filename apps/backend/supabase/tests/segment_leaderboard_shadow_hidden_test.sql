@@ -82,12 +82,16 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000fb001"}
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888fb01', '00000000-0000-0000-0000-0000000fb001',
         now(), 10000, 1800, 'app', '{"activity_type":"run"}'::jsonb, true);
+-- Efforts are seeded as the table owner: segment-match is their only
+-- writer and no client role may insert one (20280216110400).
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999fb01', '77777777-7777-7777-7777-77777777fb01',
    '88888888-8888-8888-8888-88888888fb01', '00000000-0000-0000-0000-0000000fb001', 100, now()),
   ('99999999-9999-9999-9999-99999999fb02', '77777777-7777-7777-7777-77777777fb02',
    '88888888-8888-8888-8888-88888888fb01', '00000000-0000-0000-0000-0000000fb001', 100, now());
+set local role authenticated;
 
 -- The hidden athlete holds the fastest time on the open climb, and an effort
 -- on the catalogue segment.
@@ -95,9 +99,11 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000fb002"}
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888fb02', '00000000-0000-0000-0000-0000000fb002',
         now(), 10000, 1700, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values ('99999999-9999-9999-9999-99999999fb03', '77777777-7777-7777-7777-77777777fb01',
         '88888888-8888-8888-8888-88888888fb02', '00000000-0000-0000-0000-0000000fb002', 90, now());
+set local role authenticated;
 reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('c5c5c5c5-0000-0000-0000-0000000000b1', 'a5a5a5a5-0000-0000-0000-0000000000b1',
@@ -108,9 +114,11 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000fb003"}
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888fb03', '00000000-0000-0000-0000-0000000fb003',
         now(), 10000, 1900, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values ('99999999-9999-9999-9999-99999999fb04', '77777777-7777-7777-7777-77777777fb01',
         '88888888-8888-8888-8888-88888888fb03', '00000000-0000-0000-0000-0000000fb003', 110, now());
+set local role authenticated;
 reset role;
 insert into global_segment_efforts (id, global_segment_id, run_id, user_id, time_seconds, started_at)
 values ('c5c5c5c5-0000-0000-0000-0000000000b2', 'a5a5a5a5-0000-0000-0000-0000000000b1',
@@ -121,9 +129,11 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000fb004"}
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888fb04', '00000000-0000-0000-0000-0000000fb004',
         now(), 10000, 1800, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values ('99999999-9999-9999-9999-99999999fb05', '77777777-7777-7777-7777-77777777fb03',
         '88888888-8888-8888-8888-88888888fb04', '00000000-0000-0000-0000-0000000fb004', 100, now());
+set local role authenticated;
 
 -- ── Read as the stranger ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000fb003"}';

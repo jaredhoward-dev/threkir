@@ -77,6 +77,9 @@ insert into runs (id, user_id, started_at, distance_m, duration_s, source, metad
 values ('88888888-8888-8888-8888-88888888ce01',
    '00000000-0000-0000-0000-0000000ce001', now(), 10000, 1800, 'app',
    '{"activity_type":"run"}'::jsonb, true);
+-- Efforts are seeded as the table owner: segment-match is their only
+-- writer and no client role may insert one (20280216110400).
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999ce11',
@@ -85,12 +88,14 @@ values
   ('99999999-9999-9999-9999-99999999ce12',
    '77777777-7777-7777-7777-77777777ce02', '88888888-8888-8888-8888-88888888ce01',
    '00000000-0000-0000-0000-0000000ce001', 100, now());
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ce002"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888ce02',
    '00000000-0000-0000-0000-0000000ce002', now(), 10000, 1800, 'app',
    '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999ce21',
@@ -99,23 +104,27 @@ values
   ('99999999-9999-9999-9999-99999999ce22',
    '77777777-7777-7777-7777-77777777ce02', '88888888-8888-8888-8888-88888888ce02',
    '00000000-0000-0000-0000-0000000ce002', 120, now());
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ce003"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888ce03',
    '00000000-0000-0000-0000-0000000ce003', now(), 10000, 1800, 'app',
    '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999ce31',
    '77777777-7777-7777-7777-77777777ce01', '88888888-8888-8888-8888-88888888ce03',
    '00000000-0000-0000-0000-0000000ce003', 200, now());
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ce004"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888ce04',
    '00000000-0000-0000-0000-0000000ce004', now(), 10000, 1800, 'app',
    '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999ce41',
@@ -124,6 +133,7 @@ values
   ('99999999-9999-9999-9999-99999999ce42',
    '77777777-7777-7777-7777-77777777ce02', '88888888-8888-8888-8888-88888888ce04',
    '00000000-0000-0000-0000-0000000ce004', 90, now());
+set local role authenticated;
 
 -- ── Assertions (read as the owner; the route is public so all efforts
 --    are visible to every caller, and nobody here blocks anybody — ranks are

@@ -73,6 +73,9 @@ values
    now() - interval '2 hours', 10000, 1800, 'app', '{"activity_type":"run"}'::jsonb, true),
   ('88888888-8888-8888-8888-88888888ea03', '00000000-0000-0000-0000-0000000ea001',
    now() - interval '1 hour', 10000, 1800, 'app', '{"activity_type":"run"}'::jsonb, true);
+-- Efforts are seeded as the table owner: segment-match is their only
+-- writer and no client role may insert one (20280216110400).
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999ea11', '77777777-7777-7777-7777-77777777ea01',
@@ -87,11 +90,13 @@ values
   ('99999999-9999-9999-9999-99999999ea31', '77777777-7777-7777-7777-77777777ea03',
    '88888888-8888-8888-8888-88888888ea03', '00000000-0000-0000-0000-0000000ea001',
    60, now() - interval '1 hour');
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ea002"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888ea04', '00000000-0000-0000-0000-0000000ea002',
    now(), 10000, 1900, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999ea13', '77777777-7777-7777-7777-77777777ea01',
@@ -100,11 +105,13 @@ values
   ('99999999-9999-9999-9999-99999999ea22', '77777777-7777-7777-7777-77777777ea02',
    '88888888-8888-8888-8888-88888888ea04', '00000000-0000-0000-0000-0000000ea002',
    200, now());
+set local role authenticated;
 
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ea003"}';
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888ea05', '00000000-0000-0000-0000-0000000ea003',
    now(), 10000, 1700, 'app', '{"activity_type":"run"}'::jsonb, true);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999ea23', '77777777-7777-7777-7777-77777777ea02',
@@ -113,6 +120,7 @@ values
   ('99999999-9999-9999-9999-99999999ea32', '77777777-7777-7777-7777-77777777ea03',
    '88888888-8888-8888-8888-88888888ea05', '00000000-0000-0000-0000-0000000ea003',
    50, now());
+set local role authenticated;
 
 -- D's 55 s on S3 sits on a PRIVATE run — faster than A's 60 s, invisible to
 -- everyone but D.
@@ -120,11 +128,13 @@ set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ea004"}
 insert into runs (id, user_id, started_at, distance_m, duration_s, source, metadata, is_public)
 values ('88888888-8888-8888-8888-88888888ea06', '00000000-0000-0000-0000-0000000ea004',
    now(), 10000, 1600, 'app', '{"activity_type":"run"}'::jsonb, false);
+reset role;
 insert into segment_efforts (id, segment_id, run_id, user_id, time_seconds, started_at)
 values
   ('99999999-9999-9999-9999-99999999ea33', '77777777-7777-7777-7777-77777777ea03',
    '88888888-8888-8888-8888-88888888ea06', '00000000-0000-0000-0000-0000000ea004',
    55, now());
+set local role authenticated;
 
 -- ── 1-2. The triage shape, read as B ──
 set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000000ea002"}';

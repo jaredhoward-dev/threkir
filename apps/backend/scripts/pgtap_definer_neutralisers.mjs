@@ -738,6 +738,48 @@ $neutralised$;`,
       },
     },
   ],
+  [
+    'route_coverage_run_source',
+    {
+      why: 'the route a run is scored against (decisions § 3011): drops `private.is_route_visible_to`, which keeps a link to a route the runner cannot see from being measured; keeps the run id and the link join, which say which run the pass is asking about',
+      sql: `create or replace function public.route_coverage_run_source(p_run_id uuid)
+ returns table(route_id uuid, waypoints jsonb, line_md5 text, segments jsonb)
+ language sql stable security definer set search_path to 'public', 'private', 'pg_temp'
+as $neutralised$
+  select ro.id,
+         ro.waypoints,
+         md5(ro.waypoints::text),
+         coalesce((
+           select jsonb_agg(
+                    jsonb_build_object(
+                      'id', s.id,
+                      'start_distance_m', s.start_distance_m,
+                      'end_distance_m', s.end_distance_m)
+                    order by s.start_distance_m, s.id)
+             from public.segments s
+            where s.route_id = ro.id
+         ), '[]'::jsonb)
+    from public.runs r
+    join public.routes ro on ro.id = r.route_id
+   where r.id = p_run_id
+     and ${mine('r')};
+$neutralised$;`,
+      subject: 'runs r',
+      witness: {
+        setup: `insert into routes (id, user_id, name, waypoints, distance_m, is_public)
+                 values ('00000000-0000-0000-0000-0000000f0011',
+                         (select id from auth.users
+                           where id <> (select user_id from runs order by id limit 1)
+                           order by id desc limit 1),
+                         'guard witness',
+                         '[{"lat":-61.0,"lng":-141.0},{"lat":-61.002,"lng":-141.0}]', 222, false);
+                update runs set route_id = '00000000-0000-0000-0000-0000000f0011'
+                 where id = (select id from runs order by id limit 1);`,
+        probe: `select count(*) from route_coverage_run_source(
+                  (select id from runs order by id limit 1));`,
+      },
+    },
+  ],
   // ── Relations Postgres calls SECURITY INVOKER that still filter for
   // themselves ──
   //
