@@ -11,6 +11,7 @@
 	import { fetchClippedRouteForViewer, fetchRouteById, fetchParkCourseCredit, fetchRouteCourseAttribution, fetchRouteMarkers, getRouteReviews, upsertRouteReview, deleteRouteReview, updateRouteTags, updateRouteDetails, setRoutePublic, setRouteStar, audienceSharingEnabled, fetchShares, deleteRoute, fetchRouteDeleteImpact } from '#lib/core/data.ts';
 	import { routeDeleteImpactLines } from '#lib/routes/route_delete_impact.ts';
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
 	import AudienceDialog from '#lib/components/AudienceDialog.svelte';
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import { ParkCourseRouteLookup } from '#lib/parks/park_course_routes.svelte.ts';
@@ -37,7 +38,9 @@
 	import CoursePreviewButton from '#lib/components/CoursePreviewButton.svelte';
 	import DriveCourseButton from '#lib/components/DriveCourseButton.svelte';
 	import { climbNamesFromMarkers, routePathPoints } from '#lib/routes/course_preview_points.ts';
-	import { interpolateAlongRoute } from '#lib/routes/route_geometry.ts';
+	import { interpolateAlongRoute, polylineLengthMetres } from '#lib/routes/route_geometry.ts';
+	import { reverseClimbM, reverseLine, reverseMarkers } from '#lib/routes/route_reverse.ts';
+	import { startFinishShareSpot } from '#lib/races/course_gates.ts';
 	import { distinctTags } from '#lib/routes/route_tags.ts';
 	import { routeElevation } from '#lib/routes/route_elevation.ts';
 	import { buildRouteShareCanonical } from '#lib/share/share_meta.ts';
@@ -85,11 +88,20 @@
 	// server-clipped waypoints for non-owners (via the public_routes
 	// view + clip_route_for_viewer). The wire-leak is closed there;
 	// the renderer just consumes what it gets.
-	let displayWaypoints = $state<{ lat: number; lng: number; ele?: number }[]>([]);
+	let savedLine = $state<{ lat: number; lng: number; ele?: number }[]>([]);
+	// The direction being shown lives in the URL, so a reload, the back button
+	// and the roadbook link keep it. It is never saved: everything on this page
+	// that has a direction, and every file exported from it, reads the line and
+	// the markers below.
+	const reversed = $derived(page.url.searchParams.get('dir') === 'reverse' && canReverse());
+	const displayWaypoints = $derived(reversed ? reverseLine(savedLine) : savedLine);
 	// Course markers for the GPX-with-waypoints export. Loaded best-effort:
 	// a failure must not break the page or the line-only GPX/KML export, so
 	// it falls back to an empty list.
-	let routeMarkers = $state<RouteMarker[]>([]);
+	let savedMarkers = $state<RouteMarker[]>([]);
+	const routeMarkers = $derived(
+		reversed ? reverseMarkers(savedMarkers, polylineLengthMetres(savedLine)) : savedMarkers,
+	);
 	// Course-marker wiring between RouteMarkerEditor (owns the data) and
 	// RunMap (renders the pins + reports placement / pin clicks).
 	let markerPins = $state<MapMarkerPin[]>([]);
@@ -119,6 +131,31 @@
 	$effect(() => {
 		if (route?.is_official) void parkCourseRoutes.check([route.id]);
 	});
+
+	/// A park course is timed from its start line to its finish line, so it has
+	/// one direction. Until the check answers, an official route may be one.
+	function canReverse(): boolean {
+		if (!route || savedLine.length < 2) return false;
+		return (
+			!route.is_official ||
+			(parkCourseRoutes.known(route.id) && !parkCourseRoutes.isParkCourse(route.id))
+		);
+	}
+
+	function setReversed(on: boolean) {
+		const url = new URL(page.url.href);
+		if (on) url.searchParams.set('dir', 'reverse');
+		else url.searchParams.delete('dir');
+		void goto(`${url.pathname}${url.search}`, { replace: true, reset: false });
+	}
+
+	const oneSpot = $derived(startFinishShareSpot({ line: savedLine }));
+	const shownClimbM = $derived(
+		reversed ? reverseClimbM(route?.elevation_m, savedLine) : (route?.elevation_m ?? null),
+	);
+	const shownName = $derived(
+		route ? (reversed ? m('routeDetail.reversedName', { name: route.name }) : route.name) : '',
+	);
 
 	// A park course's official route carries its source credit in the course
 	// row, not in the description (decisions § 2438). Only an official route
@@ -150,12 +187,12 @@
 			loading = false;
 		}
 		if (route) {
-			displayWaypoints = (route.waypoints ?? []) as typeof displayWaypoints;
+			savedLine = (route.waypoints ?? []) as typeof savedLine;
 			try {
-				routeMarkers = await fetchRouteMarkers(route.id);
+				savedMarkers = await fetchRouteMarkers(route.id);
 			} catch (e) {
 				console.debug('fetchRouteMarkers failed; markers export disabled', e);
-				routeMarkers = [];
+				savedMarkers = [];
 			}
 			try {
 				reviews = await getRouteReviews(route.id);
@@ -175,7 +212,7 @@
 		try {
 			const points = await fetchClippedRouteForViewer(route.id);
 			route = { ...route, waypoints: points, line_unavailable: false };
-			displayWaypoints = points;
+			savedLine = points;
 		} catch (e) {
 			console.warn('route line retry failed', e);
 		} finally {
@@ -581,8 +618,8 @@
 		// download doesn't leak what the renderer hides.
 		const coords: [number, number][] = displayWaypoints.map((w) => [w.lng, w.lat]);
 		const eles = displayWaypoints.map((w) => w.ele ?? 0);
-		const gpx = toGpx(route.name, coords, eles, attribution);
-		const filename = route.name.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '.gpx';
+		const gpx = toGpx(shownName, coords, eles, attribution);
+		const filename = shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '.gpx';
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 
@@ -592,8 +629,8 @@
 		if (attribution === undefined) return;
 		const coords: [number, number][] = displayWaypoints.map((w) => [w.lng, w.lat]);
 		const eles = displayWaypoints.map((w) => w.ele ?? 0);
-		const kml = toKml(route.name, coords, eles, attribution);
-		const filename = route.name.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '.kml';
+		const kml = toKml(shownName, coords, eles, attribution);
+		const filename = shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '.kml';
 		downloadFile(kml, filename, 'application/vnd.google-earth.kml+xml');
 	}
 
@@ -612,9 +649,9 @@
 			kind: mk.kind,
 			meta: mk.meta
 		}));
-		const gpx = toRouteGpxWithMarkers(route.name, coords, eles, gpxMarkers, attribution);
+		const gpx = toRouteGpxWithMarkers(shownName, coords, eles, gpxMarkers, attribution);
 		const filename =
-			route.name.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '_with_markers.gpx';
+			shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '_with_markers.gpx';
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 
@@ -753,7 +790,7 @@
 	// The profile derives from displayWaypoints (not route.waypoints) so
 	// the chart's idx-space lines up with what the map is drawing: a
 	// non-owner's chart idx → map marker must hit the clipped trace.
-	let elevation = $derived(routeElevation(route?.elevation_m ?? 0, displayWaypoints));
+	let elevation = $derived(routeElevation(shownClimbM ?? 0, displayWaypoints));
 	const previewPoints = $derived(routePathPoints(displayWaypoints));
 	const previewClimbNames = $derived(climbNamesFromMarkers(routeMarkers, previewPoints));
 
@@ -895,9 +932,9 @@
 								<span class="key-stat-label">{m('routeDetail.statDistance')}</span>
 							{/if}
 						</div>
-						{#if route.elevation_m != null && route.elevation_m > 0}
+						{#if shownClimbM != null && shownClimbM > 0}
 							<div class="key-stat">
-								<span class="key-stat-value" data-testid="route-key-gain">{formatElevation(route.elevation_m)}</span>
+								<span class="key-stat-value" data-testid="route-key-gain">{formatElevation(shownClimbM)}</span>
 								<span class="key-stat-label">{m('routeDetail.statElevationGain')}</span>
 							</div>
 						{/if}
@@ -1052,14 +1089,14 @@
 					<!-- clip_route_for_viewer hands the owner the unclipped line, so only a non-owner gets the video export. -->
 					<CoursePreviewButton
 						points={previewPoints}
-						title={route.name}
+						title={shownName}
 						climbNames={previewClimbNames}
 						officialDistanceM={route.official_distance_m}
 						videoSource={isOwner ? undefined : async () => ({ points: previewPoints })}
 					/>
 					<!-- A private course offers no drive mode, its owner included (course_drive.md gotcha 6). -->
 					{#if route.is_public === true && !route.line_unavailable}
-						<DriveCourseButton points={displayWaypoints} markers={routeMarkers} title={route.name} />
+						<DriveCourseButton points={displayWaypoints} markers={routeMarkers} title={shownName} />
 					{/if}
 					<button class="btn btn-outline btn-sm" onclick={handleExportGpx}>GPX</button>
 					<button class="btn btn-outline btn-sm" onclick={handleExportKml}>KML</button>
@@ -1184,6 +1221,32 @@
 				 in the info panel (not below the map) so it's always
 				 above the page fold. -->
 			{#if displayWaypoints.length > 1}
+				<section class="section" data-testid="route-direction">
+					<SectionHeader label={m('routeDetail.directionHeading')} class="route-section-head">
+						{#snippet trailing()}
+							{#if canReverse()}
+								<!-- Not while a marker is being placed: it is measured on the line it was started on. -->
+								<button
+									type="button"
+									class="btn btn-outline btn-sm"
+									data-testid="route-reverse"
+									disabled={markerEditing}
+									onclick={() => setReversed(!reversed)}
+								>
+									{reversed ? m('routeDetail.reverseOff') : m('routeDetail.reverse')}
+								</button>
+							{/if}
+						{/snippet}
+					</SectionHeader>
+					<p class="direction-note" role="status">
+						{reversed
+							? m('routeDetail.directionReversed')
+							: oneSpot
+								? m('routeDetail.directionLoop')
+								: m('routeDetail.directionOneWay')}
+					</p>
+				</section>
+
 				<section class="section preview-section">
 					<SectionHeader label={m('routeDetail.previewHeading')} class="route-section-head" />
 					<RoutePreviewScrubber
@@ -1195,7 +1258,7 @@
 				</section>
 			{/if}
 
-			{#if route.elevation_m != null && route.elevation_m > 0}
+			{#if shownClimbM != null && shownClimbM > 0}
 				<section class="section">
 					<SectionHeader label={m('routeDetail.elevationHeading')} class="route-section-head" />
 					<div class="elev-grid">
@@ -1204,7 +1267,7 @@
 								<span class="material-symbols">trending_up</span>
 								{m('routeDetail.elevGain')}
 							</span>
-							<span class="elev-value" data-testid="route-elev-gain">{formatElevation(route.elevation_m)}</span>
+							<span class="elev-value" data-testid="route-elev-gain">{formatElevation(shownClimbM)}</span>
 						</div>
 						{#if elevation.loss != null}
 							<div class="elev-tile">
@@ -1251,6 +1314,7 @@
 					{isOwner}
 					routeOwnerId={route.user_id}
 					routeWaypoints={displayWaypoints}
+					{reversed}
 					bind:pins={markerPins}
 					bind:placing={markerEditing}
 					bind:pendingPlacement={markerPendingPlacement}
@@ -1267,7 +1331,7 @@
 				     Show it always; disable it only when the route carries
 				     no line for `buildRoadbook` to walk, and say why. -->
 				{#if displayWaypoints.length >= 2}
-					<a class="btn btn-outline btn-sm roadbook-link" href={`/routes/${route.id}/roadbook`}>
+					<a class="btn btn-outline btn-sm roadbook-link" href={`/routes/${route.id}/roadbook${reversed ? '?dir=reverse' : ''}`}>
 						<span class="material-symbols" aria-hidden="true">table_chart</span>
 						{m('roadbook.crewSheet')}
 					</a>
@@ -1408,7 +1472,7 @@
 						{previewLngLat}
 						markers={markerPins}
 						markerEditable={markerEditing}
-						draggablePins={isOwner}
+						draggablePins={isOwner && !reversed}
 						draftMarker={markerDraftPin}
 						snapToRoute={markerSnap}
 						onMarkerPlace={(ll) => (markerPendingPlacement = ll)}
@@ -1773,6 +1837,12 @@
 
 	.section {
 		margin-top: var(--space-xl);
+	}
+
+	.direction-note {
+		margin: 0;
+		font-size: 0.85rem;
+		color: var(--color-text-secondary);
 	}
 
 	.roadbook-reason {

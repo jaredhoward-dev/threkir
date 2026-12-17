@@ -21,6 +21,8 @@
 		type TargetStatus
 	} from '#lib/routes/roadbook.ts';
 	import { kindSpec } from '#lib/routes/route_markers.ts';
+	import { polylineLengthMetres } from '#lib/routes/route_geometry.ts';
+	import { reverseDropsTimes, reverseLine, reverseMarkers } from '#lib/routes/route_reverse.ts';
 	import { pacingModelParam, parsePacingModel } from '#lib/routes/roadbook_params.ts';
 	import { toRouteGpxWithMarkers, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { downloadFile } from '#lib/routes/gpx.ts';
@@ -49,7 +51,7 @@
 	let { data }: { data: { id: string } } = $props();
 
 	let route = $state<Route | null>(null);
-	let markers = $state<RouteMarker[]>([]);
+	let savedMarkers = $state<RouteMarker[]>([]);
 	let loading = $state(true);
 	let loadFailed = $state(false);
 	// The signed-in user's fueling-rate defaults (Settings → Preferences). The
@@ -82,12 +84,12 @@
 		loadFailed = false;
 		try {
 			route = await fetchRouteById(data.id);
-			markers = route ? await fetchRouteMarkers(data.id) : [];
+			savedMarkers = route ? await fetchRouteMarkers(data.id) : [];
 			await loadFuelPrefs();
 		} catch (e) {
 			console.error('roadbook route load failed', e);
 			route = null;
-			markers = [];
+			savedMarkers = [];
 			loadFailed = true;
 		} finally {
 			loading = false;
@@ -166,14 +168,25 @@
 	}
 
 	// ---- roadbook computation ----
+	// `?dir=reverse` is the route page's Reverse: the schedule as it is met from
+	// the saved finish.
+	const reversed = $derived(params.get('dir') === 'reverse');
+
 	const waypoints = $derived.by<RoadbookWaypoint[]>(() => {
-		const wps = route?.waypoints ?? [];
-		return wps.map((w, i) => ({
+		const line = (route?.waypoints ?? []).map((w, i) => ({
 			lat: w.lat,
 			lng: w.lng,
 			ele: w.ele ?? fetchedEle?.[i] ?? null
 		}));
+		return reversed ? reverseLine(line) : line;
 	});
+
+	const markers = $derived(
+		reversed ? reverseMarkers(savedMarkers, polylineLengthMetres(waypoints)) : savedMarkers
+	);
+	const shownName = $derived(
+		route ? (reversed ? m('routeDetail.reversedName', { name: route.name }) : route.name) : ''
+	);
 
 	const roadbook = $derived(
 		buildRoadbook(
@@ -224,7 +237,7 @@
 				});
 				saved++;
 			}
-			markers = await fetchRouteMarkers(data.id);
+			savedMarkers = await fetchRouteMarkers(data.id);
 			showToast(m('roadbook.saveTargetsDone', { count: saved }), 'success');
 		} catch (e) {
 			showToast(m('roadbook.saveTargetsFailed', { error: errorCopy(e, m, 'roadbook.saveTargetsFailed') }), 'error');
@@ -334,7 +347,7 @@
 	}
 
 	async function copyAsText() {
-		const lines = [`${route?.name ?? m('roadbook.heading')} — ${m('roadbook.heading')}`, ''];
+		const lines = [`${shownName || m('roadbook.heading')} — ${m('roadbook.heading')}`, ''];
 		lines.push(
 			`${m('roadbook.colCheckpoint')} | ${m('roadbook.colDistance')} | ${m('roadbook.colLegPace')} | ${m('roadbook.colArrival')}${hasTargets ? ` | ${m('roadbook.colTarget')}` : ''} | ${m('roadbook.colCutoff')}`
 		);
@@ -367,8 +380,7 @@
 
 	async function handleExportGpxWithMarkers() {
 		if (!route) return;
-		const wps = route.waypoints ?? [];
-		if (!wps.length) return;
+		if (!waypoints.length) return;
 		// A park course's route exports with its geometry credit; a failed
 		// check refuses the export rather than writing it uncredited, unless
 		// the route is known not to be official (park course routes are).
@@ -382,8 +394,8 @@
 				return;
 			}
 		}
-		const coords: [number, number][] = wps.map((w) => [w.lng, w.lat]);
-		const eles = wps.map((w, i) => w.ele ?? fetchedEle?.[i] ?? 0);
+		const coords: [number, number][] = waypoints.map((w) => [w.lng, w.lat]);
+		const eles = waypoints.map((w) => w.ele ?? 0);
 		const gpxMarkers: RouteGpxMarker[] = markers.map((mk) => ({
 			label: mk.label,
 			lat: mk.lat,
@@ -391,15 +403,15 @@
 			kind: mk.kind,
 			meta: mk.meta
 		}));
-		const gpx = toRouteGpxWithMarkers(route.name, coords, eles, gpxMarkers, attribution);
+		const gpx = toRouteGpxWithMarkers(shownName, coords, eles, gpxMarkers, attribution);
 		const filename =
-			route.name.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '_with_markers.gpx';
+			shownName.replace(/[^a-zA-Z0-9-_ ]/g, '').replace(/\s+/g, '_') + '_with_markers.gpx';
 		downloadFile(gpx, filename, 'application/gpx+xml');
 	}
 </script>
 
 <svelte:head>
-	<title>{route ? `${route.name} — ${m('roadbook.heading')}` : m('roadbook.heading')}</title>
+	<title>{route ? `${shownName} — ${m('roadbook.heading')}` : m('roadbook.heading')}</title>
 </svelte:head>
 
 <div class="roadbook-page">
@@ -417,7 +429,7 @@
 	{:else}
 		<header class="rb-header">
 			<div>
-				<a class="back" href={`/routes/${route.id}`}>← {route.name}</a>
+				<a class="back" href={`/routes/${route.id}${reversed ? '?dir=reverse' : ''}`}>← {shownName}</a>
 				<h1>{m('roadbook.heading')}</h1>
 			</div>
 			<div class="rb-actions no-print">
@@ -437,6 +449,10 @@
 				</button>
 			</div>
 		</header>
+
+		{#if reversed && reverseDropsTimes(savedMarkers)}
+			<p class="muted" data-testid="roadbook-times-left-out">{m('routeDetail.directionTimesLeftOut')}</p>
+		{/if}
 
 		<section class="rb-controls no-print">
 			<label>
@@ -473,7 +489,8 @@
 					{m('roadbook.modelEven')}
 				</button>
 			</div>
-			{#if isOwner && markers.some((mk) => mk.position_m != null)}
+			<!-- A target is saved against the route's own direction, so not from this one. -->
+			{#if isOwner && !reversed && markers.some((mk) => mk.position_m != null)}
 				<button
 					type="button"
 					class="btn btn-sm btn-outline"

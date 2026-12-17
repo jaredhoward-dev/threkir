@@ -26,6 +26,7 @@ import '../preferences.dart';
 import '../roadbook.dart';
 import '../share_sheet.dart';
 import '../route_markers.dart' show kindSpec;
+import '../route_reverse.dart' show markersForDirection, reverseDropsTimes;
 import '../weight_fluid_flag.dart';
 import '../widgets/metric_label.dart';
 import '../widgets/top_banner.dart';
@@ -257,6 +258,7 @@ class _RoadbookScreenState extends State<RoadbookScreen> {
 
   List<cm.RouteMarkerRow> _markers = const [];
   bool _markersFailed = false;
+  bool _timesLeftOut = false;
   List<double>? _fetchedEle;
   bool _fetchingEle = false;
   late int _goalSeconds;
@@ -354,10 +356,16 @@ class _RoadbookScreenState extends State<RoadbookScreen> {
     }
     if (!mounted) return;
     setState(() {
-      _markers = markers;
+      _markers = markersForDirection(
+          widget.route.copyWith(waypoints: widget.waypoints), markers);
+      _timesLeftOut = widget.route.reversed && reverseDropsTimes(markers);
       _markersFailed = false;
     });
   }
+
+  String _routeName(AppLocalizations l10n) => widget.route.reversed
+      ? l10n.routeDirectionReversedName(widget.route.name)
+      : widget.route.name;
 
   List<RoadbookWaypoint> get _rbWaypoints {
     return [
@@ -449,7 +457,10 @@ class _RoadbookScreenState extends State<RoadbookScreen> {
     final l10n = AppLocalizations.of(context);
     final unit = activeDistanceUnit;
     final rb = _roadbook;
-    final lines = <String>['${widget.route.name} — ${l10n.roadbookTitle}', ''];
+    final lines = <String>[
+      '${_routeName(l10n)} — ${l10n.roadbookTitle}',
+      '',
+    ];
     for (var i = 0; i < rb.legs.length; i++) {
       final leg = rb.legs[i];
       final name = _checkpointLabel(l10n, leg);
@@ -612,6 +623,12 @@ class _RoadbookScreenState extends State<RoadbookScreen> {
             ),
           ],
           const SizedBox(height: 12),
+          if (_timesLeftOut)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 12),
+              child: Text(l10n.routeDirectionTimesLeftOut,
+                  style: theme.textTheme.bodySmall),
+            ),
           if (_markersFailed)
             Row(
               key: const Key('roadbook-load-error'),

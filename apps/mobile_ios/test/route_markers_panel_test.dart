@@ -8,6 +8,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/route_geometry.dart' show markerPointAtDistance;
+import '../lib/route_marker_rows.dart' show sortMarkerRows;
 import '../lib/widgets/route_markers_panel.dart';
 import '../lib/widgets/undo_bar.dart';
 import 'worst_case_layout.dart';

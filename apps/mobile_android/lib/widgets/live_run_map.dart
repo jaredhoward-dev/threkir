@@ -21,6 +21,7 @@ import 'park_course_map.dart' show courseGateBoxLayers, courseWalkInLayer;
 import 'map_attribution.dart';
 import 'pace_segments.dart';
 import 'route_ahead_layer.dart';
+import 'route_direction_layer.dart';
 import 'track_decorations.dart';
 import 'track_segment.dart';
 
@@ -578,6 +579,10 @@ class LiveRunMap extends StatefulWidget {
   /// Optional planned route to show underneath the live track.
   final List<Waypoint>? plannedRoute;
 
+  /// Show which way [plannedRoute] goes, for a map where the route is being
+  /// chosen: arrows along it and its start and finish ([RouteDirectionLayer]).
+  final bool routeDirection;
+
   /// Whether to auto-follow the runner's position.
   final bool followRunner;
 
@@ -690,6 +695,7 @@ class LiveRunMap extends StatefulWidget {
     this.currentPosition,
     this.currentPositionIndex,
     this.plannedRoute,
+    this.routeDirection = false,
     this.followRunner = true,
     this.headingUp = false,
     this.onHeadingUpChanged,
@@ -1964,6 +1970,13 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                       ? mapCourseGuideLine(darkBasemap: darkBasemap)
                       : mapTrackLine(darkBasemap: darkBasemap),
                 ),
+              ),
+
+            if (widget.routeDirection && plannedLatLngs.length >= 2)
+              RouteDirectionLayer(
+                key: const ValueKey('route-direction'),
+                line: widget.plannedRoute!,
+                darkBasemap: darkBasemap,
               ),
 
             if (widget.keepInView != null &&

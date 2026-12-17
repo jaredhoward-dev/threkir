@@ -450,6 +450,7 @@ class _RunGlanceMapScreenState extends State<RunGlanceMapScreen> {
               track: const [],
               currentPosition: Waypoint(lat: v.lat, lng: v.lng),
               plannedRoute: widget.plannedRoute,
+              routeDirection: widget.courseBoxes == null,
               offlinePackRouteId: widget.offlinePackRouteId,
               courseBoxes: widget.courseBoxes,
               courseWalkIn: widget.courseWalkIn,
