@@ -590,7 +590,12 @@ TS route coverage measure over a stored track (issue #1636,
   catalogue effort. A result for bytes or a line that are no longer stored is
   refused and the job retried. It is the only writer of both: no client role
   holds a grant on `run_route_coverage`, or INSERT / UPDATE on
-  `segment_efforts` (`20280216110400`).
+  `segment_efforts` (`20280216110400`). A pass that finds the runner can no
+  longer see the linked route calls `clear_unseen_route_coverage`, which
+  removes the row and the run's efforts on that route's segments.
+- **A run that fails** in a route's walk is queued on its own
+  (`enqueue_run_coverage`) and the walk goes on. That job has the queue's own
+  retries; out of them it stays a `failed` row named by `find_failed_jobs`.
 - **Invalidated at once, re-scored by a job:** `runs_route_link_changed`
   deletes the run's row, and its efforts on the segments of any other route,
   when `route_id` changes and queues the run;
@@ -600,9 +605,16 @@ TS route coverage measure over a stored track (issue #1636,
   efforts. Readers also join on `route_id`, so a row for a previous link never
   counts. Between the delete and the job the run reads as unscored, which
   ranks nowhere.
-- **Not recomputed on:** a change to the route owner's privacy zones: a score
-  stays the one for the line its runner could see when it was made. A track
-  rewritten in place is re-scored by its own
+  `routes_line_changed_rescore` also queues the route when `is_public`,
+  `followers_only`, `shadow_hidden` or `club_id` changes, and
+  `user_settings_zones_rescore_routes` (`20280216110500`) queues an owner's
+  routes when their privacy zones change, both only for a route someone else
+  has run; these delete nothing, and the old row stands until the walk reaches
+  it. A pass that read the line before the change is refused, because the
+  digest is of the line the runner sees.
+- **Not recomputed on:** a runner losing sight of a route without the route
+  changing (leaving its club, unfollowed, a share withdrawn): the row stands
+  until the run or route is next scored. A track rewritten in place is re-scored by its own
   `{run_id}` job, and until that lands the row describes the old bytes (the
   same window the catalogue efforts have). A measure version change ships an
   ops task calling `private.enqueue_route_coverage_backfill()`, as

@@ -53,6 +53,7 @@ function fakeClient(opts: {
       if (!res && name === 'global_segments_held_by_run') return Promise.resolve({ data: [], error: null });
       // Nor does it link a route (decisions § 3011).
       if (!res && name === 'route_coverage_run_source') return Promise.resolve({ data: [], error: null });
+      if (!res && name === 'clear_unseen_route_coverage') return Promise.resolve({ data: true, error: null });
       return Promise.resolve(res ?? { data: null, error: { code: 'unscripted' } });
     },
     storage: {
@@ -845,6 +846,23 @@ Deno.test('a run with no link, no track or no row leaves nothing to score', asyn
   });
   assertEquals(await scoreRunCoverage(unlinked.client, RUN), { outcome: 'unlinked' });
   assert(!unlinked.calls.some((c) => c.name === 'record_route_coverage'));
+  assertEquals(
+    unlinked.calls.find((c) => c.name === 'clear_unseen_route_coverage')?.args,
+    { p_run_id: RUN },
+    'what was written for a route the runner can no longer see is removed',
+  );
+
+  const seenAgain = fakeClient({
+    rpcs: { segment_match_run_source: SOURCE, clear_unseen_route_coverage: { data: false, error: null } },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  assertEquals(await scoreRunCoverage(seenAgain.client, RUN), { outcome: 'stale' });
+
+  const unclear = fakeClient({
+    rpcs: { segment_match_run_source: SOURCE, clear_unseen_route_coverage: { data: null, error: { code: '57014' } } },
+    objects: { [TRACK_URL]: await gzip(track()) },
+  });
+  assertEquals((await handlerWith(unclear.client)(request({ coverage_run_id: RUN }))).status, 500);
 
   const missing = fakeClient({ rpcs: { segment_match_run_source: { data: [], error: null } } });
   assertEquals(await scoreRunCoverage(missing.client, RUN), { outcome: 'missing' });
@@ -883,6 +901,7 @@ Deno.test('a route re-score walks its runs a batch at a time and queues the next
   assertEquals([res.status, await res.json()], [200, {
     scored: BACKFILL_BATCH,
     recorded: BACKFILL_BATCH - 1,
+    requeued: 0,
     next_job: 91,
   }]);
   assertEquals(scored, ids);
@@ -895,10 +914,41 @@ Deno.test('a route re-score walks its runs a batch at a time and queues the next
   const last = await handlerWith(short.client, undefined, () => Promise.resolve({ outcome: 'recorded' }))(
     request({ coverage_route_id: ROUTE, after_run_id: RUN }),
   );
-  assertEquals([last.status, await last.json()], [200, { scored: 1, recorded: 1, next_job: null }]);
+  assertEquals([last.status, await last.json()], [200, { scored: 1, recorded: 1, requeued: 0, next_job: null }]);
   assert(!short.calls.some((c) => c.name === 'enqueue_route_coverage'));
   assertEquals(short.calls[0].args.p_after_run_id, RUN);
 
   const unread = fakeClient({ rpcs: { route_coverage_runs: { data: null, error: { code: '57014' } } } });
   assertEquals((await handlerWith(unread.client)(request({ coverage_route_id: ROUTE }))).status, 500);
+});
+
+Deno.test('a run that always fails is queued on its own and holds up no other run on the route', async () => {
+  const ids = Array.from({ length: BACKFILL_BATCH }, (_, i) => `5b000000-0000-4000-8000-${String(i).padStart(12, '0')}`);
+  const rpcs = {
+    route_coverage_runs: { data: ids, error: null },
+    enqueue_route_coverage: { data: 91, error: null },
+  };
+  const walk = async (requeue: Res) => {
+    const fake = fakeClient({ rpcs: { ...rpcs, enqueue_run_coverage: requeue } });
+    const tried: string[] = [];
+    const res = await handlerWith(fake.client, undefined, (_c, id) => {
+      tried.push(id);
+      return id === ids[3] ? Promise.reject(new Error('track read failed')) : Promise.resolve({ outcome: 'recorded' });
+    })(request({ coverage_route_id: ROUTE }));
+    return { fake, tried, status: res.status, body: await res.json() };
+  };
+
+  const ok = await walk({ data: 92, error: null });
+  assertEquals(ok.tried, ids, 'every run after it is still scored');
+  assertEquals([ok.status, ok.body], [200, {
+    scored: BACKFILL_BATCH - 1,
+    recorded: BACKFILL_BATCH - 1,
+    requeued: 1,
+    next_job: 91,
+  }]);
+  assertEquals(ok.fake.calls.filter((c) => c.name === 'enqueue_run_coverage').map((c) => c.args), [{ p_run_id: ids[3] }]);
+
+  const lost = await walk({ data: null, error: { code: '57014' } });
+  assertEquals([lost.status, lost.body], [500, { error: 'run_requeue_failed' }]);
+  assert(!lost.fake.calls.some((c) => c.name === 'enqueue_route_coverage'), 'the batch reruns from the same cursor');
 });

@@ -9,7 +9,9 @@
 -- private.enqueue_route_coverage_backfill(), which migration 20280216110000
 -- creates, so on a database that migration has not reached the task fails,
 -- rolls back and stays pending; the release that applies the migration
--- deploys the functions before its sync runs this.
+-- deploys the functions before its sync runs this. A job worker that predates
+-- the payload refuses the jobs, and finish_job queues them again until a newer
+-- one takes them; docs/ops/releasing.md has the order (worker first).
 --
 -- No run loses its link. Until a run is scored it ranks on no route; once
 -- scored, a run that did not cover its route stays linked and stops ranking,

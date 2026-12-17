@@ -30,6 +30,20 @@ Deno.test('serviceGate admits any accepted key on apikey or bearer, and nothing 
   assertEquals(serviceGate(keys, null, 'legacy.jwt.key'), 'no_key');
 });
 
+const PAYLOADS = JSON.parse(
+  await Deno.readTextFile(new URL('../../../../../fixtures/segment_match_payloads.json', import.meta.url)),
+) as { accept: { kind: string; payload: unknown }[]; refuse: unknown[] };
+
+Deno.test('parsePayload takes and refuses the payloads the job worker does', () => {
+  assertEquals([...new Set(PAYLOADS.accept.map((a) => a.kind))], ['run', 'backfill', 'coverage_run', 'coverage_route']);
+  for (const { kind, payload } of PAYLOADS.accept) {
+    assertEquals(parsePayload(payload)?.kind, kind, JSON.stringify(payload));
+  }
+  for (const payload of PAYLOADS.refuse) {
+    assertEquals(parsePayload(payload), null, JSON.stringify(payload));
+  }
+});
+
 Deno.test('parsePayload accepts the two route coverage shapes and refuses a mix', () => {
   const ROUTE = '5c000000-0000-4000-8000-0000000000e1';
   assertEquals(parsePayload({ coverage_run_id: RUN }), { kind: 'coverage_run', runId: RUN });

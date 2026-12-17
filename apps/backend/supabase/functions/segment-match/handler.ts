@@ -105,11 +105,27 @@ export function makeSegmentMatchHandler(deps: SegmentMatchDeps): (req: Request) 
         }
         const runIds: string[] = Array.isArray(ids) ? ids.filter((id): id is string => typeof id === 'string') : [];
         let recorded = 0;
+        let requeued = 0;
         // A run whose track or line changed mid-pass is queued again by that
-        // change; the walk moves on. A throw fails the batch, which reruns
-        // from the same cursor.
+        // change; the walk moves on. A run that throws is queued on its own, so
+        // one that always fails ends as its own failed job and never holds up
+        // the runs after it. Only when it cannot be queued does the batch
+        // fail, to rerun from the same cursor.
         for (const runId of runIds) {
-          if ((await coverage(client, runId)).outcome === 'recorded') recorded++;
+          try {
+            if ((await coverage(client, runId)).outcome === 'recorded') recorded++;
+          } catch (e) {
+            console.error(
+              `segment-match: run ${runId} not scored on its route:`,
+              e instanceof Error ? e.message : 'unknown',
+            );
+            const { error: runErr } = await client.rpc('enqueue_run_coverage', { p_run_id: runId });
+            if (runErr) {
+              console.error('segment-match: failed run not queued (code):', runErr.code ?? 'unknown');
+              return Response.json({ error: 'run_requeue_failed' }, { status: 500 });
+            }
+            requeued++;
+          }
         }
         let next: number | null = null;
         if (runIds.length === BACKFILL_BATCH) {
@@ -123,7 +139,7 @@ export function makeSegmentMatchHandler(deps: SegmentMatchDeps): (req: Request) 
           }
           next = typeof jobId === 'number' ? jobId : null;
         }
-        return Response.json({ scored: runIds.length, recorded, next_job: next });
+        return Response.json({ scored: runIds.length - requeued, recorded, requeued, next_job: next });
       }
 
       const { data: batch, error: batchErr } = await client.rpc('segment_backfill_runs', {

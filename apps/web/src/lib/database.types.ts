@@ -8360,6 +8360,10 @@ export type Database = {
         Returns: undefined
       }
       clear_saved_place: { Args: never; Returns: undefined }
+      clear_unseen_route_coverage: {
+        Args: { p_run_id: string }
+        Returns: boolean
+      }
       clip_route_for_viewer: { Args: { p_route_id: string }; Returns: Json }
       clip_track_for_user: {
         Args: { points: Json; target_user_id: string }
@@ -8706,6 +8710,7 @@ export type Database = {
         Returns: number
       }
       enqueue_route_photo_orphan_sweep: { Args: never; Returns: undefined }
+      enqueue_run_coverage: { Args: { p_run_id: string }; Returns: number }
       enqueue_run_rematch: { Args: { p_run_id: string }; Returns: Json }
       enqueue_safety_overdue_emails: { Args: never; Returns: undefined }
       enqueue_segment_backfill: {
