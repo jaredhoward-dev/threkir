@@ -75,6 +75,7 @@
 	import Avatar from '#lib/components/Avatar.svelte';
 	import OldMatchNote from '#lib/components/OldMatchNote.svelte';
 	import ParkPartOf from '#lib/components/parks/ParkPartOf.svelte';
+	import ParkCourseGroupRuns from '#lib/components/parks/ParkCourseGroupRuns.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
 	import RunMap from '#lib/components/RunMap.svelte';
 	import type { MapMarkerPin } from '#lib/components/RunMap.svelte';
@@ -999,6 +1000,12 @@
 					</div>
 				{/if}
 
+				<ParkCourseGroupRuns
+					scope="course"
+					class="group-runs-slot"
+					courses={[{ id: course.id, name: course.segment.name }]}
+				/>
+
 				<div class="notices-slot">
 					<ParkCourseNotices
 						distanceM={Number(course.segment.distance_m)}
@@ -1195,6 +1202,9 @@
 	}
 	.course-actions {
 		order: 5;
+	}
+	.col-side :global(.group-runs-slot) {
+		order: 6;
 	}
 	.notices-slot {
 		order: 6;
