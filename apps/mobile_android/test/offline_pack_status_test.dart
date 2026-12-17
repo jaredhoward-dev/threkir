@@ -24,9 +24,10 @@ List<cm.Waypoint> _line({double degrees = 0.02}) => [
       cm.Waypoint(lat: 51.5, lng: -0.1 + degrees),
     ];
 
+/// Built on this phone and not yet pushed, so it has no owner id: the page
+/// draws the line of such a route without an account to ask.
 cm.Route _route({double degrees = 0.02}) => cm.Route(
       id: _id,
-      userId: 'u1',
       name: 'Test loop',
       waypoints: _line(degrees: degrees),
       distanceMetres: 1400,
