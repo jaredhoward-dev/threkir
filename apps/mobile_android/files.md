@@ -141,6 +141,7 @@ here.
 - `server_route_reconcile.dart` — learns which of the account's routes the server no longer has, and queues the ones an older build wrongly called synced (decisions § 3005).
 - `widgets/route_ahead_layer.dart` — the next 300 m of the followed route drawn over the recorded track, with direction arrows; `reversed` when the route is run from its last point.
 - `widgets/route_ends_layer.dart` — the followed route's start and finish on the recording map, as the runner meets them.
+- `widgets/pinned_action_bar.dart` — `PinnedActionBar`: a detail page's one primary action as its `bottomBar`, pinned under the scroll view and above the system bar (Start run on route detail and the public route page, decisions § 3022).
 - `widgets/next_turn_pill.dart` — the next turn, or the way back off the route, at the top left of the recording map (decisions § 3014).
 - `widgets/run_side_panel.dart` — `runSidePanelWidth`: when the recording screen's stats stand beside the map rather than under it.
 - `widgets/offline_pack_status.dart` — whether a saved route's map is saving, saved, partly saved (Retry) or too large.
