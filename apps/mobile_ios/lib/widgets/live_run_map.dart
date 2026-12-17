@@ -21,6 +21,7 @@ import 'park_course_map.dart' show courseGateBoxLayers, courseWalkInLayer;
 import 'map_attribution.dart';
 import 'pace_segments.dart';
 import 'route_ahead_layer.dart';
+import 'route_ends_layer.dart';
 import 'track_decorations.dart';
 import 'track_segment.dart';
 
@@ -736,12 +737,22 @@ class LiveRunMap extends StatefulWidget {
     this.recentreLabel,
     this.dimTiles = false,
     this.routeAlongM,
+    this.routeReversed = false,
+    this.showRouteEnds = false,
   });
 
   /// Where the recorder matched the runner on [plannedRoute], metres from its
   /// start. Given on a following map, the route just past it is drawn over
   /// the recorded track ([RouteAheadLayer]).
   final double? routeAlongM;
+
+  /// The runner is covering [plannedRoute] from its last point to its first,
+  /// so the way ahead and the start and finish swap ends.
+  final bool routeReversed;
+
+  /// Marks the start and finish of [plannedRoute] ([RouteEndsLayer]). A
+  /// course's own lines or boxes take their place.
+  final bool showRouteEnds;
 
   /// Darkens the basemap and nothing drawn on it: the recording screen's
   /// battery saver. The lines, marker rings and credit take their
@@ -1887,6 +1898,10 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     final darkBasemap = darkTiles || widget.dimTiles;
     final outline = mapOverlayOutline(darkBasemap: darkBasemap);
     final accent = mapAccentColour(darkBasemap: darkBasemap);
+    // A course marker's disc and its one-line label, which grows with the
+    // text size.
+    final markerHeight =
+        math.max(44.0, 24 + MediaQuery.textScalerOf(context).scale(11) * 1.6);
 
     return Stack(
       children: [
@@ -2063,6 +2078,19 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                 route: widget.plannedRoute!,
                 alongM: widget.routeAlongM!,
                 darkBasemap: darkBasemap,
+                reversed: widget.routeReversed,
+              ),
+
+            if (widget.showRouteEnds &&
+                plannedLatLngs.length >= 2 &&
+                widget.courseStartGate == null &&
+                widget.courseFinishGate == null &&
+                widget.courseBoxes == null)
+              RouteEndsLayer(
+                key: const ValueKey('route-ends'),
+                route: widget.plannedRoute!,
+                darkBasemap: darkBasemap,
+                reversed: widget.routeReversed,
               ),
 
             // Direction chevrons + km / mile markers — rendered only on
@@ -2173,16 +2201,16 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
                     Marker(
                       point: LatLng(m.lat, m.lng),
                       width: 120,
-                      height: 44,
+                      height: markerHeight,
                       // Centre the coloured dot on the coordinate (the label
                       // hangs below). flutter_map anchors the point at the
                       // given fraction of the marker box; the dot sits ~8 px
-                      // down in the 44 px top-packed box, so the point must
-                      // land at 1 - 2*8/44 ≈ 0.64. The old Alignment.topCenter
+                      // down in the top-packed box, so the point must land
+                      // at 1 - 2*8/height. The old Alignment.topCenter
                       // put the box's BOTTOM on the point, floating the whole
                       // pin ~30 px ABOVE the line — a marker placed exactly on
                       // the route (e.g. by distance-along) then read as off it.
-                      alignment: const Alignment(0, 0.64),
+                      alignment: Alignment(0, 1 - 16 / markerHeight),
                       child: MergeSemantics(
                         child: Semantics(
                           button: widget.onMarkerTap != null,

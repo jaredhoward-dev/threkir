@@ -410,6 +410,101 @@ void main() {
       expect(tester.getCenter(dot.first).dx, closeTo(240, 1));
     });
 
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('at ${scale}x text a course marker keeps its disc on its '
+          'place and its label whole', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final here = _w(51.5, -0.1);
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LiveRunMap(
+              track: const [],
+              currentPosition: here,
+              courseMarkers: [
+                MapMarkerPin(
+                    id: 'a',
+                    label: 'Aid',
+                    color: '#2563eb',
+                    lat: here.lat,
+                    lng: here.lng),
+              ],
+            ),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final marker = find.byKey(const ValueKey('course-markers'));
+        final disc = find.descendant(
+            of: marker,
+            matching: find.byWidgetPredicate((w) =>
+                w is Container &&
+                (w.decoration as BoxDecoration?)?.shape == BoxShape.circle));
+        final map = tester.getCenter(find.byType(FlutterMap));
+        expect((tester.getCenter(disc) - map).distance, lessThan(1));
+      });
+    }
+
+    testWidgets("a followed route's start and finish are marked as the runner "
+        'meets them', (tester) async {
+      final line = [_w(51.5, -0.1), _w(51.5, -0.099), _w(51.501, -0.099)];
+      Future<List<Marker>?> ends(
+        List<Waypoint> route, {
+        bool reversed = false,
+        bool show = true,
+      }) async {
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LiveRunMap(
+              track: const [],
+              currentPosition: _w(51.5, -0.1),
+              plannedRoute: route,
+              showRouteEnds: show,
+              routeReversed: reversed,
+            ),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump();
+        final layer = find.byKey(const ValueKey('route-ends'));
+        if (!tester.any(layer)) return null;
+        return tester
+            .widget<MarkerLayer>(
+                find.descendant(of: layer, matching: find.byType(MarkerLayer)))
+            .markers;
+      }
+
+      LatLng at(List<Marker> markers, String end) => markers
+          .singleWhere((m) => m.child.key == ValueKey('route-end-$end'))
+          .point;
+      String? label(List<Marker> markers, String end) => (markers
+              .singleWhere((m) => m.child.key == ValueKey('route-end-$end'))
+              .child as Semantics)
+          .properties
+          .label;
+
+      final out = (await ends(line))!;
+      expect(at(out, 'start'), const LatLng(51.5, -0.1));
+      expect(at(out, 'finish'), const LatLng(51.501, -0.099));
+      expect(label(out, 'start'), 'Start');
+      expect(label(out, 'finish'), 'Finish');
+
+      final back = (await ends(line, reversed: true))!;
+      expect(at(back, 'start'), const LatLng(51.501, -0.099));
+      expect(at(back, 'finish'), const LatLng(51.5, -0.1));
+
+      final loop = (await ends([...line, line.first]))!;
+      expect(loop, hasLength(1));
+      expect(label(loop, 'both'), 'Start and finish');
+
+      expect(await ends(line, show: false), isNull);
+    });
+
     testWidgets('without the control stack the map rotates and shows no '
         'zoom pair (the recording map)', (tester) async {
       await _pump(tester, track: const [], currentPosition: _w(51.5, -0.1));

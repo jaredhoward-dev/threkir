@@ -84,7 +84,7 @@ import '../review_prompt.dart';
 import '../race_phases.dart';
 import '../roadbook.dart';
 import '../route_geometry.dart';
-import '../route_markers.dart' show parseTarget;
+import '../route_markers.dart' show kindSpec, parseTarget;
 import '../run_altitude.dart';
 import '../run_stop_dock.dart';
 import '../safety_live_audience.dart';
@@ -631,6 +631,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _applyCutoffPlan(plan);
   }
 
+  /// The followed route's aid stations, cut-offs and other markers, as the
+  /// route page draws them. Held with the plan, so the map keeps them out of
+  /// signal.
+  List<MapMarkerPin> _routeMarkerPins = const [];
+
   void _applyCutoffPlan(CutoffPlan plan) {
     final targets = <_TargetMarker>[
       for (final m in plan.markers)
@@ -648,6 +653,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _cutoffPlan = plan;
     if (!mounted) return;
     setState(() {
+      _routeMarkerPins = [
+        for (final m in plan.markers)
+          if (m.lat.isFinite && m.lng.isFinite)
+            MapMarkerPin(
+              id: m.id,
+              label: m.label,
+              color: kindSpec(m.kind).color,
+              lat: m.lat,
+              lng: m.lng,
+            ),
+      ];
       _cutoffLegs = legs;
       _targetMarkers = targets;
       _cutoffLegsRouteId = plan.routeId;
@@ -656,8 +672,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   void _dropCutoffLegs() {
     _cutoffPlan = null;
-    if ((_cutoffLegs.isEmpty && _targetMarkers.isEmpty) || !mounted) return;
+    if ((_cutoffLegs.isEmpty &&
+            _targetMarkers.isEmpty &&
+            _routeMarkerPins.isEmpty) ||
+        !mounted) {
+      return;
+    }
     setState(() {
+      _routeMarkerPins = const [];
       _cutoffLegs = const [];
       _targetMarkers = const [];
       _cutoffLegsRouteId = null;
@@ -6503,6 +6525,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               plannedRoute:
                   _selectedRoute?.waypoints ?? _liveCourse?.segment.points,
               routeAlongM: isCountdown ? null : stats.routeAlong,
+              routeReversed: stats.routeProgress?.direction ==
+                  cm.RouteDirection.reverse,
+              showRouteEnds: true,
+              courseMarkers: _routeMarkerPins,
               liveCheckpoints:
                   isCountdown ? const [] : _liveCheckpointMarks(),
               offlinePackRouteId: _selectedRoute?.id,

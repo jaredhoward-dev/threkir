@@ -129,9 +129,14 @@ class RouteAheadLayer extends StatefulWidget {
     required this.route,
     required this.alongM,
     required this.darkBasemap,
+    this.reversed = false,
   });
 
   final List<Waypoint> route;
+
+  /// The runner is covering the line from its last point to its first: the
+  /// way ahead is the stretch before [alongM], and the arrows point down it.
+  final bool reversed;
 
   /// Where the recorder matched the runner, metres from the route's start.
   final double alongM;
@@ -155,6 +160,7 @@ class _RouteAheadLayerState extends State<RouteAheadLayer> {
 
   int? _stretchStep;
   bool? _stretchDark;
+  bool? _stretchReversed;
   List<LatLng> _stretch = const [];
   List<Polyline> _lines = const [];
 
@@ -175,9 +181,16 @@ class _RouteAheadLayerState extends State<RouteAheadLayer> {
       _stretchStep = null;
     }
     final step = (widget.alongM / RouteAheadLayer.stepM).round();
-    if (_stretchStep != step || _stretchDark != widget.darkBasemap) {
+    if (_stretchStep != step ||
+        _stretchDark != widget.darkBasemap ||
+        _stretchReversed != widget.reversed) {
       final from = step * RouteAheadLayer.stepM;
-      _stretch = routeStretch(route, _cumulative, from, from + kRouteAheadM);
+      _stretch = widget.reversed
+          ? routeStretch(route, _cumulative, from - kRouteAheadM, from)
+              .reversed
+              .toList()
+          : routeStretch(route, _cumulative, from, from + kRouteAheadM);
+      _stretchReversed = widget.reversed;
       _lines = _stretch.length < 2
           ? const []
           : solidMapLine(
