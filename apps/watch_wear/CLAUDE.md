@@ -839,7 +839,10 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   `LocalRouteStore` changes. `RunViewModel.observeRoutesBridge()`
   overwrites the watch's DataStore cache + live picker on every
   push — run-start works without watch connectivity as long as the
-  phone has wifi/LTE. Supabase `fetchRoutes` stays the canonical
+  phone has wifi/LTE. The phone fits the push to 80,000 bytes
+  (`fitRoutesForWatch`): a line is thinned to at most 512 points, fewer
+  when the list is long, both ends kept, so the lines here may be coarser
+  than the route's own. Supabase `fetchRoutes` stays the canonical
   refresh when the watch *does* have its own network. See
   `docs/architecture/decisions.md § 64`.
   Selected waypoints flow via `ACTION_START` extras into

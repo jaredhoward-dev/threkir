@@ -3,6 +3,7 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -17,6 +18,7 @@ class _MockChannel {
   final List<Map<String, dynamic>> pushCalls = [];
   bool throwPlatform = false;
   bool throwMissingPlugin = false;
+  String platformCode = 'put_failed';
 
   void install() {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
@@ -40,7 +42,7 @@ class _MockChannel {
         throw MissingPluginException('test: no plugin');
       }
       if (throwPlatform) {
-        throw PlatformException(code: 'put_failed', message: 'test failure');
+        throw PlatformException(code: platformCode, message: 'test failure');
       }
       pushCalls.add(Map<String, dynamic>.from(call.arguments as Map));
     }
@@ -1435,6 +1437,153 @@ void main() {
       expect(channel.pushCalls, hasLength(1),
           reason: '150ms > 100ms window — push fired');
       bridge.detach();
+    });
+  });
+
+  group('size budget (issue #1636)', () {
+    // A wandering line no thinning can make straight: a point every ~11 m.
+    List<Waypoint> dense(int n, {double lat0 = 47.0}) => [
+          for (var i = 0; i < n; i++)
+            Waypoint(
+              lat: lat0 + i * 0.0001 + (i.isEven ? 0.000031 : -0.000027),
+              lng: 8.0 + (i % 7) * 0.000113 + i * 0.00001,
+            ),
+        ];
+
+    int bytesOf(String json) => utf8.encode(json).length;
+
+    test('one detailed route no longer costs the watch every route', () async {
+      // 20,000 points is ~1 MB as sent before, ten times what one item holds.
+      await store.save(_makeRoute(
+          id: 'r-dense', isStarred: true, waypoints: dense(20000)));
+      await store.save(_makeRoute(id: 'r-small', isStarred: true));
+
+      WearRoutesBridge().attach(store);
+      await Future<void>.delayed(Duration.zero);
+
+      final json = channel.pushCalls.single['routes_json'] as String;
+      expect(bytesOf(json), lessThanOrEqualTo(WearRoutesBridge.kMaxPushBytes));
+      final payload = (jsonDecode(json) as List).cast<Map>();
+      expect(payload.map((r) => r['id']), containsAll(['r-dense', 'r-small']));
+      final denseLine =
+          (payload.firstWhere((r) => r['id'] == 'r-dense')['waypoints'] as List)
+              .cast<Map>();
+      expect(denseLine.length, WearRoutesBridge.kMaxPointsPerRoute);
+      final source = dense(20000);
+      expect(denseLine.first['lat'], source.first.lat);
+      expect(denseLine.last['lat'], source.last.lat,
+          reason: 'a thinned line keeps its finish, never a cut-off tail');
+      expect(WearRoutesBridge().fault.value, isNull);
+    });
+
+    test('a full list of detailed routes shares the budget', () {
+      final routes = [
+        for (var i = 0; i < WearRoutesBridge.kMaxRoutesPerPush; i++)
+          _makeRoute(
+            id: 'r-$i',
+            isStarred: true,
+            waypoints: dense(3000, lat0: 40.0 + i),
+          ),
+      ];
+      final fitted = WearRoutesBridge.fitRoutesForWatch(routes);
+      expect(fitted.fits, isTrue);
+      expect(bytesOf(fitted.json),
+          lessThanOrEqualTo(WearRoutesBridge.kMaxPushBytes));
+      expect(fitted.routes, hasLength(WearRoutesBridge.kMaxRoutesPerPush));
+      expect(fitted.pointsPerRoute, lessThan(WearRoutesBridge.kMaxPointsPerRoute));
+      expect(fitted.pointsPerRoute, greaterThanOrEqualTo(40),
+          reason: 'thirty routes still get a usable line each');
+      for (final r in fitted.routes) {
+        expect((r['waypoints'] as List).length, fitted.pointsPerRoute);
+      }
+    });
+
+    test('a short route keeps every point beside a thinned one', () {
+      final short = _makeRoute(id: 'short', isStarred: true, waypoints: dense(30));
+      final routes = [
+        short,
+        for (var i = 0; i < 10; i++)
+          _makeRoute(id: 'long-$i', isStarred: true, waypoints: dense(5000)),
+      ];
+      final fitted = WearRoutesBridge.fitRoutesForWatch(routes);
+      expect(fitted.fits, isTrue);
+      expect(fitted.pointsPerRoute, greaterThan(30));
+      expect((fitted.routes.first['waypoints'] as List).length, 30);
+    });
+
+    test('routes that already fit are sent as they are', () {
+      final routes = [
+        _makeRoute(id: 'a', isStarred: true, waypoints: dense(400)),
+        _makeRoute(id: 'b', isStarred: true),
+      ];
+      final fitted = WearRoutesBridge.fitRoutesForWatch(routes);
+      expect(fitted.pointsPerRoute, WearRoutesBridge.kMaxPointsPerRoute);
+      expect(fitted.json,
+          jsonEncode(WearRoutesBridge.encodeRoutesForWatch(routes)));
+      expect((fitted.routes.first['waypoints'] as List).length, 400);
+    });
+
+    test('a list that cannot fit is reported and not sent', () async {
+      final fitted = WearRoutesBridge.fitRoutesForWatch(
+        [_makeRoute(id: 'a', isStarred: true, waypoints: dense(50))],
+        maxBytes: 20,
+      );
+      expect(fitted.fits, isFalse);
+      expect(fitted.pointsPerRoute, 2);
+    });
+
+    test('a route with a coordinate that is not a number is left out, '
+        'and the rest still go', () {
+      final fitted = WearRoutesBridge.fitRoutesForWatch([
+        _makeRoute(id: 'r-bad', isStarred: true, waypoints: const [
+          Waypoint(lat: 47.37, lng: 8.54),
+          Waypoint(lat: double.nan, lng: 8.541),
+        ]),
+        _makeRoute(id: 'r-good', isStarred: true),
+      ]);
+      expect(fitted.routes.map((r) => r['id']), ['r-good']);
+    });
+
+    test('a refused push is recorded as a fault, and cleared by the next '
+        'one that lands', () async {
+      channel.throwPlatform = true;
+      await store.save(_makeRoute(id: 'r-1', isStarred: true));
+      final bridge = WearRoutesBridge()..attach(store);
+      await Future<void>.delayed(Duration.zero);
+      expect(bridge.fault.value, WearRoutesPushFault.refused);
+
+      channel.throwPlatform = false;
+      await store.save(_makeRoute(id: 'r-2', isStarred: true));
+      await Future<void>.delayed(Duration.zero);
+      expect(channel.pushCalls, hasLength(1));
+      expect(bridge.fault.value, isNull);
+    });
+
+    test('a native refusal over size is reported as an error', () async {
+      final reported = <FlutterErrorDetails>[];
+      final previous = FlutterError.onError;
+      FlutterError.onError = reported.add;
+      addTearDown(() => FlutterError.onError = previous);
+
+      channel
+        ..throwPlatform = true
+        ..platformCode = 'too_large';
+      await store.save(_makeRoute(id: 'r-1', isStarred: true));
+      final bridge = WearRoutesBridge()..attach(store);
+      await Future<void>.delayed(Duration.zero);
+
+      expect(bridge.fault.value, WearRoutesPushFault.tooLarge);
+      expect(reported, hasLength(1));
+      expect(reported.single.library, 'wear routes bridge');
+    });
+
+    test('the Dart budget is the native bridge\'s', () {
+      final kotlin = File('../mobile_android/android/app/src/main/kotlin/com/threkir/app/'
+              'WearRoutesBridge.kt')
+          .readAsStringSync();
+      final m = RegExp(r'MAX_ROUTES_JSON_BYTES\s*=\s*(\d+)').firstMatch(kotlin);
+      expect(m, isNotNull);
+      expect(int.parse(m!.group(1)!), WearRoutesBridge.kMaxPushBytes);
     });
   });
 }

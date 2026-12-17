@@ -6,7 +6,39 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
 import 'local_route_store.dart';
+import 'route_simplify.dart' show simplifyToBudget;
 import 'watch_route_visibility.dart';
+
+/// Why the watch does not have the phone's current starred routes.
+enum WearRoutesPushFault {
+  /// The list is over [WearRoutesBridge.kMaxPushBytes] even with every line
+  /// thinned to two points. Nothing was sent.
+  tooLarge,
+
+  /// The Wearable Data Layer refused the item.
+  refused,
+}
+
+/// A `/saved_routes` payload fitted to the size one push may carry.
+class WearRoutesPayload {
+  const WearRoutesPayload({
+    required this.routes,
+    required this.json,
+    required this.pointsPerRoute,
+    required this.fits,
+  });
+
+  final List<Map<String, Object>> routes;
+
+  /// [routes] as the text the channel sends.
+  final String json;
+
+  /// The most points any one route carries in [routes].
+  final int pointsPerRoute;
+
+  /// False when [json] is over the budget even at two points a route.
+  final bool fits;
+}
 
 /// Pushes the user's starred routes to the paired Wear OS watch whenever
 /// the local route store changes. Mirrors `WearAuthBridge` — same pattern,
@@ -48,11 +80,27 @@ class WearRoutesBridge {
   /// it; `scripts/check_shared_constants.mjs` reads both now, so lifting
   /// the cap is one deliberate change on two rails (decisions.md § 787).
   ///
-  /// Well under the Wearable Data Layer's ~100 KB per-DataItem ceiling at
-  /// ~2 KB a route. Routes beyond the cap are dropped from the push
-  /// silently; `LocalRouteStore` still holds the full set on the phone.
+  /// Routes beyond the cap are left out of the push; `LocalRouteStore`
+  /// still holds the full set on the phone.
   @visibleForTesting
   static const kMaxRoutesPerPush = 30;
+
+  /// Bytes of `routes_json` one push may carry. The Wearable Data Layer
+  /// refuses a DataItem over about 100 KB, and it refuses the whole item, so
+  /// one imported route with thousands of points used to keep every starred
+  /// route off the watch. Must match `WearRoutesBridge.MAX_ROUTES_JSON_BYTES`
+  /// on the native side, which refuses a longer text before the put.
+  @visibleForTesting
+  static const kMaxPushBytes = 80000;
+
+  /// Points a route carries when the list has room for it: the Apple Watch
+  /// armed route's cap. A denser line is thinned to it whatever the size.
+  @visibleForTesting
+  static const kMaxPointsPerRoute = 512;
+
+  /// Why the last push did not reach the Data Layer, null once one has.
+  /// A screen that lists the routes on the watch reads this.
+  final ValueNotifier<WearRoutesPushFault?> fault = ValueNotifier(null);
 
   /// How long the bridge waits after a [LocalRouteStore] notification
   /// before actually firing the push. Coalesces rapid bursts — when
@@ -128,6 +176,7 @@ class WearRoutesBridge {
     // whether the watch's view is still in sync after the detach
     // (e.g., a process restart could've happened on either side).
     _lastPushedRoutesJson = null;
+    fault.value = null;
   }
 
   /// Cancel any pending debounced push and schedule a fresh one
@@ -153,8 +202,18 @@ class WearRoutesBridge {
       routesVisibleToWatch(store.routes, store.currentUserIdProvider),
       maxRoutes: kMaxRoutesPerPush,
     );
-    final payload = encodeRoutesForWatch(selected);
-    final routesJson = jsonEncode(payload);
+    final fitted = fitRoutesForWatch(selected);
+    if (!fitted.fits) {
+      _report(
+        WearRoutesPushFault.tooLarge,
+        StateError(
+          'starred routes are ${utf8.encode(fitted.json).length} bytes at '
+          'two points a route, over $kMaxPushBytes',
+        ),
+      );
+      return;
+    }
+    final routesJson = fitted.json;
 
     // Diff gate: skip when the payload is byte-equivalent to the
     // last one we shipped. `LocalRouteStore.save` notifies on
@@ -181,9 +240,17 @@ class WearRoutesBridge {
       // channel never delivered the payload; the next save attempt
       // should fire again so the watch has a chance to catch up.
       _lastPushedRoutesJson = routesJson;
-    } on PlatformException {
-      // Wearable Data Layer unavailable (no Google Play services on the
-      // device). Silently ignore — phone-only behaviour is unaffected.
+      fault.value = null;
+    } on PlatformException catch (e) {
+      // The phone is unaffected; the watch keeps the list it had. A phone
+      // without Google Play services lands here on every push, so only a
+      // refusal over size, which is this code's to prevent, is reported.
+      if (e.code == 'too_large') {
+        _report(WearRoutesPushFault.tooLarge, e);
+      } else {
+        fault.value = WearRoutesPushFault.refused;
+        debugPrint('Wear routes push refused: ${e.code} ${e.message}');
+      }
     } on MissingPluginException {
       // Not running on Android, or the native plugin hasn't registered
       // yet. iOS doesn't yet have a paired Wear OS watch surface.
@@ -213,24 +280,76 @@ class WearRoutesBridge {
     return starred.sublist(0, maxRoutes);
   }
 
+  void _report(WearRoutesPushFault why, Object error) {
+    fault.value = why;
+    FlutterError.reportError(FlutterErrorDetails(
+      exception: error,
+      library: 'wear routes bridge',
+      context: ErrorDescription('sending starred routes to the watch'),
+      silent: true,
+    ));
+  }
+
+  /// [routes] as a payload of at most [maxBytes]: every line is thinned to
+  /// [kMaxPointsPerRoute] and, while the text is still too long, all of them
+  /// to a smaller shared count, so a detailed route gives up detail instead
+  /// of costing the watch the whole list. Routes under the count keep every
+  /// point. Thinning keeps both ends and the sharpest corners
+  /// ([simplifyToBudget]).
+  @visibleForTesting
+  static WearRoutesPayload fitRoutesForWatch(
+    List<Route> routes, {
+    int maxBytes = kMaxPushBytes,
+  }) {
+    var cap = kMaxPointsPerRoute;
+    while (true) {
+      final encoded = encodeRoutesForWatch(routes, maxPointsPerRoute: cap);
+      final json = jsonEncode(encoded);
+      final bytes = utf8.encode(json).length;
+      if (bytes <= maxBytes || cap <= 2) {
+        return WearRoutesPayload(
+          routes: encoded,
+          json: json,
+          pointsPerRoute: cap,
+          fits: bytes <= maxBytes,
+        );
+      }
+      final scaled = (cap * maxBytes / bytes).floor();
+      cap = scaled.clamp(2, cap - 1);
+    }
+  }
+
   /// Convert a list of [Route]s into the JSON payload shape the
   /// watch parser (`parseRoutesJson` in `RoutesBridge.kt`) reads.
   /// Schema: `[{id, name, distance_m, waypoints:[{lat, lng}]}]`.
   /// Kept narrow — the watch picker only needs enough to render a
   /// row and feed `RouteMath` during recording; everything else
   /// (elevation, surface, tags) stays on the phone.
+  ///
+  /// A line over [maxPointsPerRoute] is thinned to it. A route with a
+  /// coordinate that is not a number is left out: `jsonEncode` refuses it,
+  /// which would cost the watch every other route too.
   @visibleForTesting
-  static List<Map<String, Object>> encodeRoutesForWatch(List<Route> routes) {
+  static List<Map<String, Object>> encodeRoutesForWatch(
+    List<Route> routes, {
+    int maxPointsPerRoute = kMaxPointsPerRoute,
+  }) {
     return [
       for (final r in routes)
-        {
-          'id': r.id,
-          'name': r.name,
-          'distance_m': r.distanceMetres,
-          'waypoints': [
-            for (final w in r.waypoints) {'lat': w.lat, 'lng': w.lng},
-          ],
-        },
+        if (r.distanceMetres.isFinite &&
+            r.waypoints.every((w) => w.lat.isFinite && w.lng.isFinite))
+          {
+            'id': r.id,
+            'name': r.name,
+            'distance_m': r.distanceMetres,
+            'waypoints': [
+              for (final w in simplifyToBudget(
+                r.waypoints,
+                maxPoints: maxPointsPerRoute,
+              ))
+                {'lat': w.lat, 'lng': w.lng},
+            ],
+          },
     ];
   }
 }
