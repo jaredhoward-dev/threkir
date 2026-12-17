@@ -323,15 +323,21 @@ void main() {
           reason: 'a request that never returns would hold the retry forever');
     });
 
-    test('the reading is the joined flag, a fix time and the pause state', () {
+    test('the reading is the route model\'s, with a fix time and the pause',
+        () {
       final reading = RegExp(
-        r'OffRouteReading _offRouteReading\(RunSnapshot snapshot\) => OffRouteReading\(([\s\S]*?)\);',
+        r'OffRouteReading\? _offRouteReading\(RunSnapshot snapshot\) \{([\s\S]*?)\n  \}',
       ).firstMatch(source);
       expect(reading, isNotNull);
-      final args = reading!.group(1)!;
-      expect(args, contains('joined: _joinedRoute'));
-      expect(args, contains('snapshot.positionFixedAt'));
-      expect(args, contains('_manualPaused'));
+      final body = reading!.group(1)!;
+      expect(body, contains('snapshot.routeProgress'),
+          reason: 'one model says whether the runner is on the route');
+      expect(body, contains('joined: progress.joined'));
+      expect(body, contains('offRouteM: progress.offRouteM'));
+      expect(body, contains('RouteState.complete'),
+          reason: 'the way home after finishing the route is not a departure');
+      expect(body, contains('snapshot.positionFixedAt'));
+      expect(body, contains('_manualPaused'));
     });
   });
 }

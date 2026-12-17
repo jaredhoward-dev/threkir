@@ -3075,16 +3075,23 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _runId != null &&
       (_liveBroadcaster?.isActive ?? false);
 
-  /// What the escalation reads at [snapshot]: whether the route has been
-  /// joined and how far off it the runner is, with the age of the fix behind
-  /// that and whether the recording is paused. The one place the route's
-  /// answer is handed to the escalation.
-  OffRouteReading _offRouteReading(RunSnapshot snapshot) => OffRouteReading(
-        joined: _joinedRoute,
-        offRouteM: snapshot.offRouteDistanceMetres,
-        fixAtMs: snapshot.positionFixedAt?.millisecondsSinceEpoch,
-        paused: _manualPaused || _state != _ScreenState.recording,
-      );
+  /// What the escalation reads at [snapshot]: the route model's answer to
+  /// whether the route has been joined and how far off it the runner is, with
+  /// the age of the fix behind that and whether the recording is paused. Null
+  /// with no route, and once the route is complete, after which the way home
+  /// is not a departure.
+  OffRouteReading? _offRouteReading(RunSnapshot snapshot) {
+    final progress = snapshot.routeProgress;
+    if (progress == null || progress.state == cm.RouteState.complete) {
+      return null;
+    }
+    return OffRouteReading(
+      joined: progress.joined,
+      offRouteM: progress.offRouteM,
+      fixAtMs: snapshot.positionFixedAt?.millisecondsSinceEpoch,
+      paused: _manualPaused || _state != _ScreenState.recording,
+    );
+  }
 
   /// Send the off-route trusted-contact escalation (docs/features/safety.md).
   /// The RPC re-checks every server-side gate (owner, opt-in, confirmed
