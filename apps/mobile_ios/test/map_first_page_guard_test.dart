@@ -38,8 +38,6 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 
 const _handPlaced = <String, int>{
-  'lib/screens/public_route_screen.dart': 1,
-  'lib/screens/route_detail_screen.dart': 1,
   'lib/screens/run_screen.dart': 6,
 };
 
