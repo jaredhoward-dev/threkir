@@ -47,6 +47,7 @@ import '../sign_out.dart';
 import '../web_base_url.dart';
 import '../widgets/ai_disclosure_notice.dart';
 import '../widgets/password_field.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/undo_bar.dart';
 import 'edit_profile_screen.dart';
@@ -116,6 +117,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   // restore, CSV export, sign-out) so a double-tap can't fire two backup
   // builds / two share sheets / two restore loops.
   bool _accountBusy = false;
+  final _restoreFlight = SingleFlight();
 
   /// Last server-built archive that came back short of the account's run
   /// history. Held on the screen rather than only bannered: a truncated
@@ -1448,7 +1450,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                     title: l10n.settingsAccountRestoreTile,
                     subtitle: l10n.settingsAccountRestoreTileSubtitle,
                     enabled: !_accountBusy,
-                    onTap: _restoreBackup,
+                    onTap: () => _restoreFlight.openOnce(_restoreBackup),
                   ),
                   if (_lastIncompleteRestore != null)
                     Padding(
