@@ -29,7 +29,6 @@ import '../lib/screens/run_screen.dart';
 import '../lib/social_service.dart';
 import '../lib/step_haptics.dart' show RunHapticPattern;
 import '../lib/training_service.dart';
-import '../lib/turn_cues.dart';
 import '../lib/widgets/collapsible_panel.dart';
 import '../lib/widgets/live_run_map.dart';
 import '../lib/widgets/map_attribution.dart';
@@ -247,8 +246,11 @@ class _SpyAudioCues extends AudioCues {
   }
 
   @override
-  Future<void> announceTurn(TurnDirection direction, {String? distance}) async {
-    turnDistances.add(distance);
+  Future<void> announceRouteCue(
+    String? Function() compose, {
+    Duration keepFor = const Duration(seconds: 20),
+  }) async {
+    turnDistances.add(compose());
   }
 }
 

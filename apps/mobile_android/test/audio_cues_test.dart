@@ -629,9 +629,9 @@ void main() {
       final body = src.substring(
           start, src.indexOf('Future<void> speakGuidedCue(', start));
       expect(body.contains('_tts.stop()'), isFalse,
-          reason: 'the recording path must ride the engine queue mode, not '
-              'flush what is already speaking.');
-      expect(body.contains('_tts.speak(text)'), isTrue);
+          reason: 'the recording path must wait its turn in the cue queue, '
+              'not flush what is already speaking.');
+      expect(body.contains('_say(text)'), isTrue);
     });
 
     test('speakGuidedCue interrupts rather than queues', () {
@@ -641,7 +641,8 @@ void main() {
       final body =
           src.substring(start, src.indexOf('Future<void> stop()', start));
       expect(
-        body.indexOf('_tts.stop()') < body.indexOf('_tts.speak(text)'),
+        body.indexOf('_tts.stop()') <
+            body.indexOf('_tts.speak(text, focus: true)'),
         isTrue,
         reason: 'the preview button must replace the cue in flight — with the '
             'engine queueing, tapping down the library list would otherwise '

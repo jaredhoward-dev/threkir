@@ -10,6 +10,9 @@ import 'package:run_recorder/run_recorder.dart' show
 
 import 'l10n/gen/app_localizations.dart';
 import 'l10n/locale_support.dart';
+import 'l10n/number_format.dart';
+import 'route_voice.dart' show WayBackSide;
+import 'speech_queue.dart';
 import 'race_phases.dart' show RacePhaseIntent;
 import 'turn_cues.dart' show TurnDirection;
 import 'workout_step_name.dart';
@@ -61,6 +64,12 @@ String ttsLanguageTag(String localeTag) {
   }
 }
 
+/// A number with one decimal as [localeTag] writes it, which is how its voice
+/// reads it: "5,2" in German, French, Spanish and Portuguese. Given "5.2" those
+/// voices say a date, a time or "five point two" in English.
+String _spokenDecimal(double value, String localeTag) =>
+    formatFixed(value, 1, localeTag.replaceAll('-', '_'));
+
 /// Format a speed string for TTS.
 ///
 /// Returns the empty string when [secondsPerKm] is null or non-positive
@@ -69,13 +78,14 @@ String ttsLanguageTag(String localeTag) {
 String formatSpeedUtterance(double? secondsPerKm, DistanceUnit unit,
     [String? localeTag]) {
   if (secondsPerKm == null || secondsPerKm <= 0) return '';
-  final l10n = ttsL10n(localeTag ?? activeLocaleTag);
+  final tag = localeTag ?? activeLocaleTag;
+  final l10n = ttsL10n(tag);
   final kmh = 3600 / secondsPerKm;
   if (unit == DistanceUnit.mi) {
     final mph = kmh / 1.609344;
-    return l10n.ttsSpeedMi(mph.toStringAsFixed(1));
+    return l10n.ttsSpeedMi(_spokenDecimal(mph, tag));
   }
-  return l10n.ttsSpeedKm(kmh.toStringAsFixed(1));
+  return l10n.ttsSpeedKm(_spokenDecimal(kmh, tag));
 }
 
 /// Format a pace string for TTS. Mirror of [formatSpeedUtterance] —
@@ -104,7 +114,8 @@ String formatPaceUtterance(double? secondsPerKm, DistanceUnit unit,
 /// word-form a TTS engine can pronounce naturally.
 String formatSpokenDistance(double metres, DistanceUnit unit,
     [String? localeTag]) {
-  final l10n = ttsL10n(localeTag ?? activeLocaleTag);
+  final tag = localeTag ?? activeLocaleTag;
+  final l10n = ttsL10n(tag);
   if (unit == DistanceUnit.mi) {
     const metresPerMile = 1609.344;
     final miles = metres / metresPerMile;
@@ -112,7 +123,7 @@ String formatSpokenDistance(double metres, DistanceUnit unit,
       if (miles == miles.roundToDouble()) {
         return l10n.ttsDistanceWholeMiles(miles.round());
       }
-      return l10n.ttsDistanceMiles(miles.toStringAsFixed(1));
+      return l10n.ttsDistanceMiles(_spokenDecimal(miles, tag));
     }
     // Sub-mile → yards. 1 metre = 1.09361 yards.
     final yards = (metres * 1.09361).round();
@@ -121,7 +132,7 @@ String formatSpokenDistance(double metres, DistanceUnit unit,
   if (metres >= 1000) {
     final km = metres / 1000;
     if (km == km.roundToDouble()) return l10n.ttsDistanceWholeKm(km.round());
-    return l10n.ttsDistanceKm(km.toStringAsFixed(1));
+    return l10n.ttsDistanceKm(_spokenDecimal(km, tag));
   }
   return l10n.ttsDistanceMetres(metres.round());
 }
@@ -241,8 +252,9 @@ String workoutPaceDriftUtterance(PaceDriftEvent e, DistanceUnit unit,
 ({String count, bool singular}) splitCueDistance(
   int distanceTicks,
   double tickIntervalMetres,
-  DistanceUnit unit,
-) {
+  DistanceUnit unit, [
+  String? localeTag,
+]) {
   const metresPerMile = 1609.344;
   final metres = distanceTicks * tickIntervalMetres;
   final units =
@@ -250,7 +262,9 @@ String workoutPaceDriftUtterance(PaceDriftEvent e, DistanceUnit unit,
   final rounded = (units * 10).round() / 10;
   final whole = rounded == rounded.roundToDouble();
   return (
-    count: whole ? '${rounded.round()}' : rounded.toStringAsFixed(1),
+    count: whole
+        ? '${rounded.round()}'
+        : _spokenDecimal(rounded, localeTag ?? activeLocaleTag),
     singular: rounded == 1,
   );
 }
@@ -279,10 +293,86 @@ String splitCueUtterance(
   return l10n.ttsSplit(count, unitWord, splitTail);
 }
 
-/// Which audio-focus ducking strategy a platform gets for TTS cues.
-/// Android requests navigation-guidance focus (transient-may-duck);
-/// iOS uses the playback category with duckOthers; every other platform
-/// gets none (no native ducking path). Persona android + samsung #12.
+/// A distance for a cue the runner acts on in the next few hundred metres:
+/// whole tens of yards or metres ("140 yards"), since "137" is no easier to
+/// run to and longer to hear. A mile or a kilometre and over reads as
+/// [formatSpokenDistance] does.
+String formatSpokenCueDistance(double metres, DistanceUnit unit,
+    [String? localeTag]) {
+  final tag = localeTag ?? activeLocaleTag;
+  final l10n = ttsL10n(tag);
+  int tens(double v) => v < 10 ? 10 : (v / 10).round() * 10;
+  if (unit == DistanceUnit.mi) {
+    final yards = tens(metres * 1.09361);
+    if (yards >= 1760) return formatSpokenDistance(metres, unit, tag);
+    return l10n.ttsDistanceYards(yards);
+  }
+  final m = tens(metres);
+  if (m >= 1000) return formatSpokenDistance(metres, unit, tag);
+  return l10n.ttsDistanceMetres(m);
+}
+
+/// The spoken cue for a turn: "In 140 yards, turn left", or "Turn left" with
+/// no [distanceM] at the turn itself, and ", then right" when [then] follows
+/// close behind. Every direction takes a distance, the slight turns and the
+/// U-turn included. Null for a direction that is no turn.
+String? turnUtterance(
+  TurnDirection direction, {
+  double? distanceM,
+  TurnDirection? then,
+  required DistanceUnit unit,
+  String? localeTag,
+}) {
+  final tag = localeTag ?? activeLocaleTag;
+  final l10n = ttsL10n(tag);
+  final d = distanceM == null
+      ? null
+      : formatSpokenCueDistance(distanceM, unit, tag);
+  final first = switch (direction) {
+    TurnDirection.left =>
+      d == null ? l10n.ttsTurnLeftNow : l10n.ttsTurnLeftIn(d),
+    TurnDirection.right =>
+      d == null ? l10n.ttsTurnRightNow : l10n.ttsTurnRightIn(d),
+    TurnDirection.slightLeft =>
+      d == null ? l10n.ttsSlightLeft : l10n.ttsSlightLeftIn(d),
+    TurnDirection.slightRight =>
+      d == null ? l10n.ttsSlightRight : l10n.ttsSlightRightIn(d),
+    TurnDirection.uturn => d == null ? l10n.ttsUturn : l10n.ttsUturnIn(d),
+    TurnDirection.straight => null,
+  };
+  if (first == null) return null;
+  return switch (then) {
+    TurnDirection.left => l10n.ttsTurnThenLeft(first),
+    TurnDirection.right => l10n.ttsTurnThenRight(first),
+    TurnDirection.slightLeft => l10n.ttsTurnThenSlightLeft(first),
+    TurnDirection.slightRight => l10n.ttsTurnThenSlightRight(first),
+    TurnDirection.uturn => l10n.ttsTurnThenUturn(first),
+    TurnDirection.straight || null => first,
+  };
+}
+
+/// "Off route. The route is 60 yards to your left.": how far, and which way
+/// from the direction the runner is going.
+String offRouteUtterance(double offRouteM, WayBackSide side, DistanceUnit unit,
+    [String? localeTag]) {
+  final tag = localeTag ?? activeLocaleTag;
+  final l10n = ttsL10n(tag);
+  final d = formatSpokenCueDistance(offRouteM, unit, tag);
+  return switch (side) {
+    WayBackSide.ahead => l10n.ttsOffRouteAhead(d),
+    WayBackSide.left => l10n.ttsOffRouteLeft(d),
+    WayBackSide.right => l10n.ttsOffRouteRight(d),
+    WayBackSide.behind => l10n.ttsOffRouteBehind(d),
+    WayBackSide.unknown => l10n.ttsOffRouteAway(d),
+  };
+}
+
+/// How a platform is set up so a cue lowers the runner's music. Android
+/// marks the voice as navigation guidance, which only says what kind of sound
+/// it is: the music is lowered by the audio focus each utterance asks for
+/// (`speak(text, focus: true)`, see [AudioCues._speakNow]). iOS uses the
+/// playback category with duckOthers, which lowers it for as long as an
+/// utterance plays. Every other platform has neither.
 enum TtsDuckingStrategy { androidNavigation, iosDuck, none }
 
 TtsDuckingStrategy ttsDuckingStrategyFor({
@@ -314,6 +404,20 @@ class AudioCues {
   bool _initialized = false;
   String? _appliedLanguageTag;
 
+  late final SpeechQueue _queue = SpeechQueue(speak: _speakNow);
+
+  /// One utterance to the engine, asking for audio focus so music is lowered
+  /// under it. The plugin gives focus back when the utterance ends (Android)
+  /// or closes the audio session (iOS); [SpeechQueue] sends the next cue at
+  /// once, so music stays down until the last cue waiting has been spoken,
+  /// bar the moment between two.
+  Future<void> _speakNow(String text) async {
+    await _applyLanguage();
+    await _tts.speak(text, focus: true);
+  }
+
+  Future<void> _say(String text) async => _queue.add(() => text);
+
   Future<void> _init() async {
     if (_initialized) return;
     // Latch _initialized BEFORE the platform calls so a partial
@@ -324,23 +428,24 @@ class AudioCues {
     // voice / rate / volume, which is preferable to silent retries.
     _initialized = true;
     try {
+      _tts.setCompletionHandler(_queue.done);
+      _tts.setCancelHandler(_queue.done);
+      _tts.setErrorHandler((_) => _queue.done());
       await _applyLanguage();
       await _tts.setSpeechRate(0.5);
       await _tts.setVolume(1.0);
       final queueMode = ttsQueueModeFor(isAndroid: Platform.isAndroid);
       if (queueMode != null) await _tts.setQueueMode(queueMode);
-      // Request transient ducking so a cue lowers the runner's music /
-      // podcast instead of talking over it (Android) or hard-pausing it
-      // (iOS). Persona-hunt android + samsung #12. Each platform call is
-      // best-effort: a failure here must not stop the cue from speaking,
-      // so it stays inside the same L4 try/catch as the voice settings.
+      // Each platform call is best-effort: a failure here must not stop the
+      // cue from speaking, so it stays inside the same L4 try/catch as the
+      // voice settings.
       switch (ttsDuckingStrategyFor(
         isAndroid: Platform.isAndroid,
         isIOS: Platform.isIOS,
       )) {
         case TtsDuckingStrategy.androidNavigation:
-          // USAGE_ASSISTANCE_NAVIGATION_GUIDANCE → AUDIOFOCUS_GAIN_
-          // TRANSIENT_MAY_DUCK, the nav-app ducking behaviour.
+          // USAGE_ASSISTANCE_NAVIGATION_GUIDANCE: the stream the voice
+          // plays on. It asks for no audio focus.
           await _tts.setAudioAttributesForNavigation();
         case TtsDuckingStrategy.iosDuck:
           await _tts.setIosAudioCategory(
@@ -401,7 +506,8 @@ class AudioCues {
     await _applyLanguage();
     final tag = activeLocaleTag;
     final l10n = ttsL10n(tag);
-    final covered = splitCueDistance(distanceTicks, tickIntervalMetres, unit);
+    final covered =
+        splitCueDistance(distanceTicks, tickIntervalMetres, unit, tag);
     final unitWord = unit == DistanceUnit.mi
         ? (covered.singular ? l10n.ttsSplitUnitMile : l10n.ttsSplitUnitMiles)
         : (covered.singular
@@ -410,7 +516,7 @@ class AudioCues {
     String tailOf(double? p) => useSpeed
         ? formatSpeedUtterance(p, unit, tag)
         : formatPaceUtterance(p, unit, tag);
-    await _tts.speak(splitCueUtterance(
+    await _say(splitCueUtterance(
       l10n,
       count: covered.count,
       unitWord: unitWord,
@@ -424,7 +530,7 @@ class AudioCues {
   Future<void> announceStart() async {
     await _init();
     await _applyLanguage();
-    await _tts.speak(ttsL10n(activeLocaleTag).ttsRunStarted);
+    await _say(ttsL10n(activeLocaleTag).ttsRunStarted);
   }
 
   /// Announce that the run finished, with summary.
@@ -442,53 +548,21 @@ class AudioCues {
     // the right word at all. Every other cue already goes through here.
     final distance = formatSpokenDistance(distanceMetres, unit, tag);
     final mins = elapsed.inMinutes;
-    await _tts.speak(l10n.ttsRunComplete(distance, mins));
+    await _say(l10n.ttsRunComplete(distance, mins));
   }
 
-  /// Warn that the runner has drifted off the selected route.
-  Future<void> announceOffRoute() async {
-    await _init();
-    await _applyLanguage();
-    await _tts.speak(ttsL10n(activeLocaleTag).ttsOffRoute);
-  }
-
-  /// Speak a turn-by-turn cue for an upcoming bend on the followed route.
-  /// [direction] is the geometric turn classification from `turn_cues.dart`;
-  /// [distance] is a pre-formatted, unit-aware distance string (null = the
-  /// turn is here now). Best-effort like every other cue — a TTS failure
-  /// never disturbs the recording (L4, wrapped by the caller's `_ttsCue`).
-  Future<void> announceTurn(
-    TurnDirection direction, {
-    String? distance,
+  /// Warn that the runner has left the route or course, tell them they are
+  /// back, or give a turn: the cues that are only worth hearing now. They go
+  /// ahead of everything waiting, are worded by [compose] at the moment they
+  /// are spoken (so a turn's distance is the true one then), and are dropped
+  /// when [compose] answers null or after [keepFor]. Best-effort like every
+  /// cue: the caller's `_ttsCue` wraps it.
+  Future<void> announceRouteCue(
+    String? Function() compose, {
+    Duration keepFor = const Duration(seconds: 20),
   }) async {
     await _init();
-    await _applyLanguage();
-    final l10n = ttsL10n(activeLocaleTag);
-    final String phrase;
-    switch (direction) {
-      case TurnDirection.left:
-        phrase = distance != null
-            ? l10n.ttsTurnLeftIn(distance)
-            : l10n.ttsTurnLeftNow;
-        break;
-      case TurnDirection.right:
-        phrase = distance != null
-            ? l10n.ttsTurnRightIn(distance)
-            : l10n.ttsTurnRightNow;
-        break;
-      case TurnDirection.slightLeft:
-        phrase = l10n.ttsSlightLeft;
-        break;
-      case TurnDirection.slightRight:
-        phrase = l10n.ttsSlightRight;
-        break;
-      case TurnDirection.uturn:
-        phrase = l10n.ttsUturn;
-        break;
-      case TurnDirection.straight:
-        return;
-    }
-    await _tts.speak(phrase);
+    _queue.add(compose, first: true, keepFor: keepFor);
   }
 
   /// Tell the runner they're outside the target pace window. With
@@ -515,7 +589,7 @@ class AudioCues {
           ? l10n.ttsPaceAlertSlowDownByMi(deltaSecPerUnit)
           : l10n.ttsPaceAlertSlowDownByKm(deltaSecPerUnit);
     }
-    await _tts.speak(phrase);
+    await _say(phrase);
   }
 
   /// Catch-up cue when the next cutoff is at risk: distance to the cutoff
@@ -529,7 +603,7 @@ class AudioCues {
     await _applyLanguage();
     final tag = activeLocaleTag;
     final l10n = ttsL10n(tag);
-    await _tts.speak(l10n.ttsCutoffCatchUp(
+    await _say(l10n.ttsCutoffCatchUp(
       formatSpokenDistance(distanceToM, unit, tag),
       formatPaceTailUtterance(requiredPaceSecPerKm, unit, tag),
     ));
@@ -540,7 +614,7 @@ class AudioCues {
   Future<void> announceCutoffUnreachable() async {
     await _init();
     await _applyLanguage();
-    await _tts.speak(ttsL10n(activeLocaleTag).ttsCutoffUnreachable);
+    await _say(ttsL10n(activeLocaleTag).ttsCutoffUnreachable);
   }
 
   static const int markerOnPlanBandS = 15;
@@ -558,12 +632,11 @@ class AudioCues {
     await _applyLanguage();
     final l10n = ttsL10n(activeLocaleTag);
     if (deltaS.abs() <= markerOnPlanBandS) {
-      await _tts.speak(l10n.ttsMarkerOnPlan(label));
+      await _say(l10n.ttsMarkerOnPlan(label));
     } else if (deltaS > 0) {
-      await _tts
-          .speak(l10n.ttsMarkerAheadOfPlan(label, _spokenDuration(deltaS, l10n)));
+      await _say(l10n.ttsMarkerAheadOfPlan(label, _spokenDuration(deltaS, l10n)));
     } else {
-      await _tts.speak(
+      await _say(
           l10n.ttsMarkerBehindPlan(label, _spokenDuration(-deltaS, l10n)));
     }
   }
@@ -593,7 +666,7 @@ class AudioCues {
       text =
           '$text ${l10n.ttsPhaseTargetPace(formatPaceTailUtterance(targetPaceSecPerKm, unit, tag))}';
     }
-    await _tts.speak(text);
+    await _say(text);
   }
 
   /// Announce a structured-workout step transition. Reuses the same
@@ -608,7 +681,7 @@ class AudioCues {
   ) async {
     await _init();
     await _applyLanguage();
-    await _tts.speak(formatWorkoutStepUtterance(step, unit, activeLocaleTag));
+    await _say(formatWorkoutStepUtterance(step, unit, activeLocaleTag));
   }
 
   /// In-step progress cue — see [workoutStepProgressUtterance].
@@ -616,7 +689,7 @@ class AudioCues {
       StepProgressKind kind, DistanceUnit unit) async {
     await _init();
     await _applyLanguage();
-    await _tts.speak(workoutStepProgressUtterance(kind, unit, activeLocaleTag));
+    await _say(workoutStepProgressUtterance(kind, unit, activeLocaleTag));
   }
 
   /// Pace-drift nudge — see [workoutPaceDriftUtterance].
@@ -624,14 +697,14 @@ class AudioCues {
       PaceDriftEvent e, DistanceUnit unit) async {
     await _init();
     await _applyLanguage();
-    await _tts.speak(workoutPaceDriftUtterance(e, unit, activeLocaleTag));
+    await _say(workoutPaceDriftUtterance(e, unit, activeLocaleTag));
   }
 
   /// Final cue when the last step's auto-advance fires.
   Future<void> announceWorkoutComplete() async {
     await _init();
     await _applyLanguage();
-    await _tts.speak(ttsL10n(activeLocaleTag).ttsWorkoutComplete);
+    await _say(ttsL10n(activeLocaleTag).ttsWorkoutComplete);
   }
 
   /// Speak a guided-run cue fired by the recorder — QUEUED, unlike the
@@ -645,7 +718,7 @@ class AudioCues {
   Future<void> announceGuidedCue(String text) async {
     await _init();
     await _applyLanguage();
-    await _tts.speak(text);
+    await _say(text);
   }
 
   /// Speak an arbitrary guided-run cue, replacing anything in flight.
@@ -660,11 +733,12 @@ class AudioCues {
     await _init();
     await _applyLanguage();
     try {
+      _queue.clear();
       await _tts.stop();
     } catch (e) {
       debugPrint('audio_cues.speakGuidedCue stop failed: $e');
     }
-    await _tts.speak(text);
+    await _tts.speak(text, focus: true);
   }
 
   /// Speak a Drive this course note or status line
@@ -675,10 +749,11 @@ class AudioCues {
   Future<void> announceDriveText(String text) async {
     await _init();
     await _applyLanguage();
-    await _tts.speak(text);
+    await _say(text);
   }
 
   Future<void> stop() async {
+    _queue.clear();
     await _tts.stop();
   }
 }
