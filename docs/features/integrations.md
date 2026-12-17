@@ -662,6 +662,12 @@ On mobile, the offline-first path splits dedupe across two layers, so the server
 
 Every mobile importer therefore derives the local `id` **deterministically from the stable `external_id`** — `stableRunIdFromExternalId(externalId)` (a v5 UUID over a fixed namespace, in `apps/mobile_android/lib/imported_run_id.dart`). Health Connect (`healthconnect:{uuid}`), Strava ZIP (`strava:{id}`), and CSV (the `csv:…` synthetic external_id, or a preserved server `external_id`) all route through it. A re-import then maps to the *same* local id: the local store replaces the prior copy instead of duplicating, and the upsert's `SET id = <same>` leaves the primary key untouched. The 17-column CSV / backup form that carries an explicit server `id` still preserves it (run-detail deep links survive a round-trip).
 
+**Across the web and the phone the ids differ**, because a web import's row has a random one. The database therefore keeps the stored run when a write would change its id: `runs_a_keep_stored_id` (migration `20280217120000`, [decisions § 3018](../architecture/decisions.md)) returns the old row whole, so the phone's upsert succeeds, writes nothing, and no longer rewrites the primary key or retries a foreign key refusal for ever. It cannot merge a track uploaded under the phone's own id.
+
+### What an import does not set off
+
+`private.run_is_import(source, metadata)` (migration `20280217100000`) is true for a run whose source is another service or whose metadata has `imported_from`. Such a run takes no default shoe (nor does any run older than seven days), sends no "finished" message to safety contacts, and, once it started over 24 hours ago, its matching, scoring and photo jobs go in the bulk lane behind everyone's ordinary work ([api_database.md § jobs](../backend/api_database.md#jobs)).
+
 ### Cross-provider near-duplicate guard
 
 `external_id` (and the Strava `metadata.strava_id` / Garmin `garmin_id` keys) only dedupe **within one provider** — each source mints its own id namespace. They do **not** catch the same physical activity arriving under two providers: a Garmin watch that auto-uploads to Strava lands a `source='strava'` row (`strava:{id}`), and a later Garmin bulk-export ZIP import of the same run mints `garmin:{file_id}` — a different key, so the per-source dedupe never sees the Strava row and the run duplicates.
