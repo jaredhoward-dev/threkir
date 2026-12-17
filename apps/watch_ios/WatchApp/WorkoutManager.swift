@@ -538,20 +538,20 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         } else {
             FollowedRouteStore.clear()
         }
-        follow(armedRoute, resumeAlongMetres: nil)
+        follow(armedRoute)
     }
 
-    /// The line this run started on, with its place on it. Not the armed
-    /// route: the phone may have armed another, or cleared it, since.
-    func followStoredRoute(runId: String, resumeAlongMetres: Double?) {
-        follow(FollowedRouteStore.load(runId: runId), resumeAlongMetres: resumeAlongMetres)
+    /// The line this run started on. Not the armed route: the phone may have
+    /// armed another, or cleared it, since. Its place on the line is not
+    /// remembered but worked out again, by `restoreRun` replaying the stored
+    /// track through the route model.
+    func followStoredRoute(runId: String) {
+        follow(FollowedRouteStore.load(runId: runId))
     }
 
-    private func follow(_ route: ArmedRoute?, resumeAlongMetres: Double?) {
+    private func follow(_ route: ArmedRoute?) {
         followedRouteId = route?.runRouteId
-        routeNavigator = route.map {
-            RouteNavigator(routePoints: $0.locations, resumeAlongMetres: resumeAlongMetres)
-        }
+        routeNavigator = route.map { RouteNavigator(routePoints: $0.locations) }
         mapRoute = route?.coordinates.map {
             MiniMapPoint(latitude: $0.latitude, longitude: $0.longitude)
         } ?? []
@@ -765,6 +765,9 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         var last: TrackPointRecord?
         armCourseTiming()
         var courseEvents: [CourseTimingEvent] = []
+        followStoredRoute(runId: cp.id)
+        let navigator = routeNavigator
+        navigator?.beginRestore(storedPoints: store.countTrackPoints())
         store.forEachTrackPoint { record in
             if record.opensSegment(pointsBefore: count) { segments += 1 }
             count += 1
@@ -773,8 +776,10 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             // distance replay is not on it.
             guard !record.isOffTrack else { return }
             trail.append(MiniMapPoint(latitude: record.lat, longitude: record.lng))
+            navigator?.restore(latitude: record.lat, longitude: record.lng)
             last = record
         }
+        navigator?.finishRestore(runMetres: distanceMetres)
         trackPointCount = count
         storedSegmentCount = segments
         // The fresh estimator above is a new segment of the same track.
@@ -785,7 +790,6 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // without a buzz: the runner felt those when they happened.
         publishCourseTiming(courseEvents, buzz: false)
 
-        followStoredRoute(runId: cp.id, resumeAlongMetres: cp.routeAlongMetres)
         announcer.reset()
         announcer.primeSplits(distanceMetres: distanceMetres)
 
@@ -1243,6 +1247,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         if !locations.isEmpty { lastGpsDeliveryUptime = ProcessInfo.processInfo.systemUptime }
         var newPoints: [TrackPointRecord] = []
         var lastAcceptedFix: CLLocation?
+        var routeSteps: [(fix: CLLocation, onLine: Bool, runMetres: Double)] = []
         var fedEstimator = false
         let nowUptime = ProcessInfo.processInfo.systemUptime
         let now = Date()
@@ -1267,6 +1272,9 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             // off the line: the mini-map and route guidance never see it.
             let onLine = location.horizontalAccuracy < Self.trackAccuracyGateM
             if onLine { lastAcceptedFix = location }
+            if routeNavigator != nil {
+                routeSteps.append((location, onLine, distanceMetres))
+            }
 
             let point = TrackPointRecord(
                 lat: location.coordinate.latitude,
@@ -1301,9 +1309,17 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         // Route guidance runs last, after the distance, the on-disk track and
         // the pace have all been committed — an auxiliary L4 effect that a
         // core L1 recording step never waits on and never shares state with,
-        // so a route with no usable geometry costs the run nothing.
-        if let navigator = routeNavigator, let fix = lastAcceptedFix {
-            navigator.update(currentLocation: fix)
+        // so a route with no usable geometry costs the run nothing. Every
+        // fix of the delivery reaches the route model in order: one on the
+        // line as a position, a weaker one as the distance it added.
+        if let navigator = routeNavigator {
+            for step in routeSteps {
+                if step.onLine {
+                    navigator.update(currentLocation: step.fix, runMetres: step.runMetres)
+                } else {
+                    navigator.creditWeakFix(runMetres: step.runMetres)
+                }
+            }
         }
 
         // The mini-map is the last auxiliary read, and a read only: pure value
@@ -1387,8 +1403,7 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
             hrCoveredSeconds: measured.coveredSeconds,
             trackComplete: storedTrackComplete,
             workoutReview: workoutRunner?.review() ?? carriedWorkoutReview,
-            routeId: followedRouteId,
-            routeAlongMetres: routeNavigator?.matchedAlongMetres
+            routeId: followedRouteId
         )
         store.write(checkpoint: cp)
         // Match the track's crash-durability window to the checkpoint's.

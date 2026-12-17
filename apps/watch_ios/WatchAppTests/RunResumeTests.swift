@@ -592,12 +592,12 @@ final class RunResumeTests: XCTestCase {
         )
     }
 
-    private func routeCheckpoint(id: String, trackFileURL: URL, along: Double?) -> RunCheckpoint {
+    private func routeCheckpoint(id: String, trackFileURL: URL) -> RunCheckpoint {
         RunCheckpoint(
             id: id, startedAt: start, distanceMetres: 1500, activeDurationSeconds: 600,
             pausedIntervalSeconds: 0, trackPointCount: 0, cacheFileURL: trackFileURL,
             averageBPM: nil, hrCoverage: nil, steps: nil, laps: nil,
-            routeId: followedRouteId, routeAlongMetres: along
+            routeId: followedRouteId
         )
     }
 
@@ -610,18 +610,22 @@ final class RunResumeTests: XCTestCase {
         try body()
     }
 
-    func testCheckpointCarriesTheRouteAndThePlaceAndAnOlderOneHasNeither() throws {
-        let cp = routeCheckpoint(id: "r", trackFileURL: URL(fileURLWithPath: "/tmp/x"), along: 1480)
+    func testCheckpointCarriesTheRouteButNotAPlaceOnIt() throws {
+        let cp = routeCheckpoint(id: "r", trackFileURL: URL(fileURLWithPath: "/tmp/x"))
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
         let decoder = JSONDecoder()
         decoder.dateDecodingStrategy = .iso8601
-        let back = try decoder.decode(RunCheckpoint.self, from: encoder.encode(cp))
+        let encoded = try encoder.encode(cp)
+        let back = try decoder.decode(RunCheckpoint.self, from: encoded)
         XCTAssertEqual(back.routeId, followedRouteId)
-        XCTAssertEqual(back.routeAlongMetres ?? -1, 1480, accuracy: 0.001)
+        XCTAssertFalse(String(decoding: encoded, as: UTF8.self).contains("routeAlongMetres"),
+                       "the place is replayed from the track, not remembered")
         let older = try decoder.decode(RunCheckpoint.self, from: Data(#"{"id":"r"}"#.utf8))
         XCTAssertNil(older.routeId)
-        XCTAssertNil(older.routeAlongMetres)
+        let earlier = try decoder.decode(
+            RunCheckpoint.self, from: Data(#"{"id":"r","routeAlongMetres":1480}"#.utf8))
+        XCTAssertEqual(earlier.id, "r", "a checkpoint that still carries a place decodes")
     }
 
     func testAContinuedRunFollowsTheLineItStartedOnFromWhereItWas() {
@@ -629,7 +633,19 @@ final class RunResumeTests: XCTestCase {
             let id = "resume-route-\(UUID().uuidString.lowercased())"
             let store = CheckpointStore(runId: id)
             defer { store.clear() }
-            let cp = routeCheckpoint(id: id, trackFileURL: store.trackFileURL, along: 1480)
+            // Out to the turnaround and nearly half way back, 11 m a fix, with
+            // one canopy fix far off the line that the replay must not read.
+            let out = (0...90).map { 46.0 + Double($0) * 0.0001 }
+            let back = (1...44).map { 46.009 - Double($0) * 0.0001 }
+            var stored = (out + back).map {
+                TrackPointRecord(lat: $0, lng: 7.0, ele: 1200, ts: "2026-04-15T07:30:01Z")
+            }
+            stored.insert(
+                TrackPointRecord(lat: 46.02, lng: 7.01, ele: 1200, ts: "2026-04-15T07:30:01Z", offTrack: true),
+                at: 60)
+            store.appendTrackPoints(stored)
+            store.closeAppendHandle()
+            let cp = routeCheckpoint(id: id, trackFileURL: store.trackFileURL)
             FollowedRouteStore.save(outAndBack, runId: id)
             // The phone has armed something else since the run began.
             ArmedRouteStore.save(ArmedRoute(
@@ -643,6 +659,10 @@ final class RunResumeTests: XCTestCase {
             wm.routeNavigator?.playOffRouteHaptic = {}
             XCTAssertEqual(wm.mapRoute.count, 3, "the map draws the line the run started on")
             XCTAssertEqual(wm.followedRouteId, followedRouteId)
+            XCTAssertEqual(wm.routeNavigator?.remainingMetres ?? -1, 511, accuracy: 15,
+                           "the stored track is replayed: the place is known before the next fix")
+            XCTAssertEqual(wm.routeNavigator?.progress?.direction, .forward)
+            XCTAssertEqual(wm.routeNavigator?.isOffRoute, false)
 
             // Half way back: 500 m from the start, which is on both legs.
             wm.locationManager(CLLocationManager(), didUpdateLocations: [fix(lat: 46.0045, accuracy: 5, at: Date())])
@@ -657,7 +677,7 @@ final class RunResumeTests: XCTestCase {
             let id = "resume-route-\(UUID().uuidString.lowercased())"
             let store = CheckpointStore(runId: id)
             defer { store.clear() }
-            let cp = routeCheckpoint(id: id, trackFileURL: store.trackFileURL, along: 1480)
+            let cp = routeCheckpoint(id: id, trackFileURL: store.trackFileURL)
             FollowedRouteStore.save(outAndBack, runId: "another-run")
             ArmedRouteStore.save(outAndBack)
             let wm = WorkoutManager()
@@ -679,7 +699,7 @@ final class RunResumeTests: XCTestCase {
             wm.followArmedRoute(runId: id)
             XCTAssertEqual(FollowedRouteStore.load(runId: id), outAndBack)
 
-            let cp = routeCheckpoint(id: id, trackFileURL: store.trackFileURL, along: nil)
+            let cp = routeCheckpoint(id: id, trackFileURL: store.trackFileURL)
             wm.restoreRun(from: cp, plan: RunResumePlan.make(
                 checkpoint: cp, now: checkpointedAt(cp), workoutSessionSurvived: true))
             wm.stop()
@@ -697,7 +717,7 @@ final class RunResumeTests: XCTestCase {
             let id = "resume-route-\(UUID().uuidString.lowercased())"
             let store = CheckpointStore(runId: id)
             defer { store.clear() }
-            store.write(checkpoint: routeCheckpoint(id: id, trackFileURL: store.trackFileURL, along: 900))
+            store.write(checkpoint: routeCheckpoint(id: id, trackFileURL: store.trackFileURL))
             let wm = WorkoutManager()
             XCTAssertEqual(wm.recoverRun()?.routeId, followedRouteId)
         }
