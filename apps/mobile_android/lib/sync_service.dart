@@ -145,7 +145,13 @@ class SyncService with WidgetsBindingObserver {
   Future<void>? get debugInFlightSync => _inFlight;
 
   void _fireSync(String reason) {
-    final cycle = _trySync(reason);
+    final running = _inFlight;
+    final fired = _trySync(reason);
+    // A trigger that lands mid-cycle is dropped by [_trySync] and returns at
+    // once, so on its own it would replace the cycle still running with a
+    // future that says nothing is.
+    final Future<void> cycle =
+        running == null ? fired : Future.wait<void>([running, fired]);
     _inFlight = cycle;
     cycle.whenComplete(() {
       if (identical(_inFlight, cycle)) _inFlight = null;
