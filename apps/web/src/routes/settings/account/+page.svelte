@@ -38,17 +38,19 @@
 	import { PASSWORD_MIN_LENGTH } from '#lib/core/auth_rules.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
-	import { TABLES } from '#lib/core/schema.ts';
 	import { PUBLIC_SUPABASE_URL } from '$app/env/public';
 	import { downloadFile } from '#lib/routes/gpx.ts';
-	import { fetchRunsWithError, uploadAvatar, removeAvatar, forgetHealthDataConsent } from '#lib/core/data.ts';
+	import { fetchHealthDataConsented, uploadAvatar, removeAvatar, forgetHealthDataConsent } from '#lib/core/data.ts';
 	import {
 		createBackup,
+		fetchAllRunRows,
 		restoreBackup,
 		type BackupProgress,
 		type RestoreProgress,
 		type RestoreResult,
 	} from '#lib/backup/backup.ts';
+	import { exportFileName } from '#lib/backup/export_file_name.ts';
+	import { buildRunsCsv, CSV_BYTE_ORDER_MARK } from '#lib/backup/runs_csv.ts';
 	import { transferStageKey } from '#lib/backup/stage_labels.ts';
 	import { backupShortfall as gradeBackupShortfall, type BackupShortfall } from '#lib/backup/shortfall.ts';
 	import {
@@ -766,22 +768,14 @@
 		else passwordStatus = m('settingsAccount.resetLinkSent');
 	}
 
-	/// Reads through `fetchRunsWithError`, not the plain `fetchRuns`: the
-	/// latter returns `[]` on a read failure, which handed the user a
-	/// header-only `runs_export.csv` and no hint that anything went
-	/// wrong — a failed export is indistinguishable from an empty
-	/// history. The sibling exports all surface the failure; so does this.
+	/// One row per run, read whole: `fetchAllRunRows` throws on a read that
+	/// failed or stopped short, so a part never downloads as the whole.
 	async function handleExportCsv() {
 		exporting = true;
 		try {
-			const { runs, error } = await fetchRunsWithError();
-			if (error) throw dbError(error);
-			const header = 'date,distance_m,duration_s,pace_s_per_km,source\n';
-			const rows = runs.map((r) => {
-				const pace = r.distance_m > 0 ? Math.round(r.duration_s / (r.distance_m / 1000)) : 0;
-				return `${r.started_at},${r.distance_m},${r.duration_s},${pace},${r.source}`;
-			}).join('\n');
-			downloadFile(header + rows, 'runs_export.csv', 'text/csv');
+			const rows = await fetchAllRunRows();
+			const csv = buildRunsCsv(rows, { includeHeartRate: await fetchHealthDataConsented() });
+			downloadFile(CSV_BYTE_ORDER_MARK + csv, exportFileName('runs', 'csv'), 'text/csv');
 		} catch (e) {
 			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
 		} finally { exporting = false; }
@@ -793,22 +787,11 @@
 	/// `user_id` is stripped so the file is re-homeable; tracks aren't
 	/// included — use the Full backup for a lossless copy with GPS.
 	async function handleExportJson() {
-		const userId = auth.user?.id;
-		if (!userId) return;
+		if (!auth.user?.id) return;
 		exportingJson = true;
 		try {
-			const { data, error } = await supabase
-				.from(TABLES.runs)
-				.select('*')
-				.eq('user_id', userId)
-				.order('started_at', { ascending: false });
-			if (error) throw dbError(error);
-			const runs = (data ?? []).map((r) => {
-				const { user_id: _uid, ...rest } = r as Record<string, unknown>;
-				return rest;
-			});
-			const ts = new Date().toISOString().replace(/[:.]/g, '-');
-			downloadFile(JSON.stringify(runs, null, 2), `runs-${ts}.json`, 'application/json');
+			const runs = (await fetchAllRunRows()).map(({ user_id: _uid, ...rest }) => rest);
+			downloadFile(JSON.stringify(runs, null, 2), exportFileName('runs', 'json'), 'application/json');
 		} catch (e) {
 			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
 		} finally {

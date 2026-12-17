@@ -467,6 +467,12 @@ abstract class AppLocalizations {
   /// **'Skipped {count, plural, one{{count} duplicate} other{{count} duplicates}} already imported from another source'**
   String importStatusSkippedDuplicates(int count);
 
+  /// Second line under a CSV import's result: how many of the file's runs the account already had.
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} run was already here and was skipped.} other{{count} runs were already here and were skipped.}}'**
+  String importStatusAlreadyHere(int count);
+
   /// Per-run progress status while saving imported runs locally
   ///
   /// In en, this message translates to:
@@ -13999,6 +14005,12 @@ abstract class AppLocalizations {
   /// **'CSV export failed: {error}'**
   String settingsAccountCsvExportFailed(Object error);
 
+  /// Banner when the CSV export could not read the account's runs from the server, so no file is made.
+  ///
+  /// In en, this message translates to:
+  /// **'Couldn\'t read all the runs on your account, so no file was made. Check your connection and try again.'**
+  String get settingsAccountCsvReadFailed;
+
   /// Banner shown when backup is requested while signed out
   ///
   /// In en, this message translates to:
@@ -14421,7 +14433,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Export runs as CSV tile
   ///
   /// In en, this message translates to:
-  /// **'date, distance, duration, pace, source — one row per run. Same shape as the web GDPR export.'**
+  /// **'Every run on one line each, for a spreadsheet: date, distance, time, title, type, climb. No GPS traces.'**
   String get settingsAccountExportCsvSubtitle;
 
   /// Tile title for restoring from a backup file

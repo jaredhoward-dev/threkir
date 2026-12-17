@@ -24,13 +24,18 @@ import '../auth_error.dart';
 import '../auth_validation.dart';
 import '../backup.dart';
 import '../backup_server_client.dart';
+import '../export_file_name.dart';
 import '../export_job.dart';
+import '../health_consent_gate.dart';
 import '../import_refusal.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
+import '../loggable_message.dart';
 import '../password_change.dart';
 import '../preferences.dart';
+import '../runs_csv.dart';
+import '../runs_csv_export.dart';
 import '../settings_sync.dart';
 import '../share_sheet.dart';
 import '../sign_out.dart';
@@ -878,40 +883,34 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   Future<void> _exportRunsCsv() async {
     final l10n = AppLocalizations.of(context);
     final store = widget.runStore;
-    final runs = store?.runs ?? const [];
-    if (runs.isEmpty) {
-      showTopBanner(context, l10n.settingsAccountNoRunsToExport);
-      return;
-    }
-    if (_accountBusy) return;
+    if (store == null || _accountBusy) return;
     setState(() => _accountBusy = true);
     try {
-      final buf = StringBuffer(
-        'date,distance_m,duration_s,pace_s_per_km,source\n',
-      );
-      for (final r in runs) {
-        final pace = r.distanceMetres > 0
-            ? (r.duration.inSeconds / (r.distanceMetres / 1000)).round()
-            : 0;
-        buf.writeln(
-          '${r.startedAt.toUtc().toIso8601String()},'
-          '${r.distanceMetres.round()},'
-          '${r.duration.inSeconds},'
-          '$pace,'
-          '${r.source.name}',
-        );
+      final api = widget.apiClient;
+      final rows = await runRowsForCsv(api: api, store: store);
+      if (!mounted) return;
+      if (rows.isEmpty) {
+        showTopBanner(context, l10n.settingsAccountNoRunsToExport);
+        return;
       }
+      final csv = buildRunsCsv(
+        rows,
+        includeHeartRate:
+            api?.userId == null || await healthDataConsented(api) == true,
+      );
       final tmp = await getTemporaryDirectory();
-      final ts =
-          DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
-      final file = File('${tmp.path}/runs-$ts.csv');
-      await file.writeAsString(buf.toString());
+      final file = File('${tmp.path}/${exportFileName('runs', 'csv')}');
+      // The byte-order mark is what makes Excel read a title's accents.
+      await file.writeAsString('\uFEFF$csv');
       if (!mounted) return;
       await shareFilesFrom(
         context,
         files: [XFile(file.path, mimeType: 'text/csv')],
         text: l10n.settingsAccountCsvShareText,
       );
+    } on AccountRunsUnread catch (e) {
+      debugPrint('[SettingsAccountScreen] CSV export: ${loggableMessage('$e')}');
+      if (mounted) showTopBanner(context, l10n.settingsAccountCsvReadFailed);
     } catch (e) {
       debugPrint('[SettingsAccountScreen] CSV export failed: $e');
       if (mounted) {

@@ -60,6 +60,15 @@
   "importHealthFailed": "{label}のインポートに失敗しました：{error}",
   "importStatusSavingLocally": "ローカルに保存中…",
   "importStatusSkippedDuplicates": "他のソースからすでにインポート済みの重複{count, plural, other{{count}件}}をスキップしました",
+  "importStatusAlreadyHere": "{count}件のランはすでにあるためスキップしました。",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{total}件中{done}件をローカルに保存しました",
   "importStatusSyncingToCloud": "クラウドに同期中…",
   "importStatusSyncProgress": "{total}件中{done}件を同期しました",
@@ -2351,6 +2360,10 @@
   "settingsAccountNoRunsToExport": "エクスポートするランがありません。",
   "settingsAccountCsvShareText": "Run app — ランのエクスポート",
   "settingsAccountCsvExportFailed": "CSVエクスポートに失敗しました：{error}",
+  "settingsAccountCsvReadFailed": "アカウントのすべてのランを読み込めなかったため、ファイルは作成されませんでした。接続を確認してもう一度お試しください。",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "ランをバックアップするには、まずサインインしてください。",
   "settingsAccountBackupPreparing": "バックアップを準備しています…",
   "settingsAccountBackupShareText": "Threkir バックアップ",
@@ -2420,7 +2433,7 @@
   "settingsAccountFullBackup": "完全バックアップ",
   "settingsAccountFullBackupSubtitle": "GPSトラック付きの全ラン、ルート、プロフィール、設定。WebまたはAndroidで復元できます。",
   "settingsAccountExportCsv": "ランをCSVでエクスポート",
-  "settingsAccountExportCsvSubtitle": "日付、距離、時間、ペース、ソース — 1ランにつき1行。WebのGDPRエクスポートと同じ形式です。",
+  "settingsAccountExportCsvSubtitle": "表計算用に1ラン1行：日付、距離、時間、タイトル、種類、獲得標高。GPSトラックは含まれません。",
   "settingsAccountRestoreTile": "バックアップから復元",
   "settingsAccountRestoreTileSubtitle": "以前に保存した.zipバックアップを選択してください。",
   "settingsAccountDeleteAccount": "アカウントを削除",

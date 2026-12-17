@@ -360,6 +360,15 @@
       }
     }
   },
+  "importStatusAlreadyHere": "{count, plural, one{{count} run was already here and was skipped.} other{{count} runs were already here and were skipped.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "Saved {done} of {total} locally",
   "@importStatusSavedProgress": {
     "description": "Per-run progress status while saving imported runs locally",
@@ -11859,6 +11868,10 @@
       }
     }
   },
+  "settingsAccountCsvReadFailed": "Couldn't read all the runs on your account, so no file was made. Check your connection and try again.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Sign in first to back up your runs.",
   "@settingsAccountBackupSignInFirst": {
     "description": "Banner shown when backup is requested while signed out"
@@ -12236,7 +12249,7 @@
   "@settingsAccountExportCsv": {
     "description": "Tile title for the CSV runs export"
   },
-  "settingsAccountExportCsvSubtitle": "date, distance, duration, pace, source — one row per run. Same shape as the web GDPR export.",
+  "settingsAccountExportCsvSubtitle": "Every run on one line each, for a spreadsheet: date, distance, time, title, type, climb. No GPS traces.",
   "@settingsAccountExportCsvSubtitle": {
     "description": "Subtitle of the Export runs as CSV tile"
   },

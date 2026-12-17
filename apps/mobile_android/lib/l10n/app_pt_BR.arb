@@ -60,6 +60,15 @@
   "importHealthFailed": "Falha na importação de {label}: {error}",
   "importStatusSavingLocally": "Salvando localmente…",
   "importStatusSkippedDuplicates": "{count, plural, one{{count} duplicata ignorada, já importada} other{{count} duplicatas ignoradas, já importadas}} de outra fonte",
+  "importStatusAlreadyHere": "{count, plural, one{{count} corrida já estava aqui e foi ignorada.} other{{count} corridas já estavam aqui e foram ignoradas.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{done} de {total} salvas localmente",
   "importStatusSyncingToCloud": "Sincronizando com a nuvem…",
   "importStatusSyncProgress": "{done} de {total} sincronizadas",
@@ -2351,6 +2360,10 @@
   "settingsAccountNoRunsToExport": "Nenhuma corrida para exportar.",
   "settingsAccountCsvShareText": "Run app — exportação de corridas",
   "settingsAccountCsvExportFailed": "Falha na exportação CSV: {error}",
+  "settingsAccountCsvReadFailed": "Não foi possível ler todas as corridas da sua conta, então nenhum arquivo foi criado. Verifique sua conexão e tente de novo.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Entre primeiro para fazer backup das suas corridas.",
   "settingsAccountBackupPreparing": "Preparando backup…",
   "settingsAccountBackupShareText": "Backup do Threkir",
@@ -2420,7 +2433,7 @@
   "settingsAccountFullBackup": "Backup completo",
   "settingsAccountFullBackupSubtitle": "Cada corrida com seu trajeto GPS, além de rotas, perfil e preferências. Restaura na web ou no Android.",
   "settingsAccountExportCsv": "Exportar corridas como CSV",
-  "settingsAccountExportCsvSubtitle": "Data, distância, duração, ritmo, origem — uma linha por corrida. Mesmo formato da exportação LGPD/GDPR da web.",
+  "settingsAccountExportCsvSubtitle": "Cada corrida em uma linha, para uma planilha: data, distância, tempo, título, tipo, subida. Sem trajetos GPS.",
   "settingsAccountRestoreTile": "Restaurar do backup",
   "settingsAccountRestoreTileSubtitle": "Escolha um backup .zip salvo anteriormente.",
   "settingsAccountDeleteAccount": "Excluir conta",

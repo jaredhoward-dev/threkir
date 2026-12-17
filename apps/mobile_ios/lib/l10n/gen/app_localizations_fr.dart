@@ -291,6 +291,17 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses étaient déjà là et ont été ignorées.',
+      one: '$count course était déjà là et a été ignorée.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return '$done sur $total enregistrées localement';
   }
@@ -9100,6 +9111,10 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'Impossible de lire toutes les courses de votre compte, aucun fichier n\'a donc été créé. Vérifiez votre connexion et réessayez.';
+
+  @override
   String get settingsAccountBackupSignInFirst =>
       'Connectez-vous d\'abord pour sauvegarder vos courses.';
 
@@ -9441,7 +9456,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      'Date, distance, durée, allure, source — une ligne par course. Même format que l\'export RGPD du web.';
+      'Chaque course sur une ligne, pour un tableur : date, distance, temps, titre, type, dénivelé. Sans tracés GPS.';
 
   @override
   String get settingsAccountRestoreTile => 'Restaurer depuis une sauvegarde';

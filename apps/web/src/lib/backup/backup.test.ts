@@ -310,6 +310,21 @@ test('createBackup: a walk that came up short names its section in the manifest'
 	);
 });
 
+test('the CSV and JSON files are read whole or not written', () => {
+	const source = readFileSync(resolve('src/lib/backup/backup.ts'), 'utf-8');
+	const body = source.slice(source.indexOf('export async function fetchAllRunRows'));
+	assert.match(body, /if \(read\.error\) throw/);
+	assert.match(body, /if \(!read\.complete\) throw/);
+	const page = readFileSync(resolve('src/routes/settings/account/+page.svelte'), 'utf-8');
+	for (const handler of ['handleExportCsv', 'handleExportJson']) {
+		const at = page.indexOf(`async function ${handler}`);
+		assert.ok(at > 0, `${handler} moved`);
+		const fn = page.slice(at, page.indexOf('\n\t}\n', at));
+		assert.match(fn, /fetchAllRunRows\(\)/, `${handler} must read every page of runs`);
+		assert.doesNotMatch(fn, /supabase/, `${handler} must not read runs on its own`);
+	}
+});
+
 test("buildBackupZip: a caller-reported short read joins the writer's own in the manifest", async () => {
 	const runs = [{ id: 'r-1', track_url: 'uid/r-1.json.gz' }];
 	const archive = await buildBackupZip({

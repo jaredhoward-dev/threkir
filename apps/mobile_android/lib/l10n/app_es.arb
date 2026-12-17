@@ -60,6 +60,15 @@
   "importHealthFailed": "Error al importar desde {label}: {error}",
   "importStatusSavingLocally": "Guardando localmente…",
   "importStatusSkippedDuplicates": "{count, plural, one{Se omitió {count} duplicado ya importado} other{Se omitieron {count} duplicados ya importados}} desde otra fuente",
+  "importStatusAlreadyHere": "{count, plural, one{{count} carrera ya estaba aquí y se omitió.} other{{count} carreras ya estaban aquí y se omitieron.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{done} de {total} guardadas localmente",
   "importStatusSyncingToCloud": "Sincronizando con la nube…",
   "importStatusSyncProgress": "{done} de {total} sincronizadas",
@@ -2351,6 +2360,10 @@
   "settingsAccountNoRunsToExport": "No hay carreras para exportar.",
   "settingsAccountCsvShareText": "Run app — exportación de carreras",
   "settingsAccountCsvExportFailed": "Error en la exportación CSV: {error}",
+  "settingsAccountCsvReadFailed": "No se pudieron leer todas las carreras de tu cuenta, así que no se creó ningún archivo. Revisa tu conexión e inténtalo de nuevo.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Inicia sesión primero para hacer una copia de tus carreras.",
   "settingsAccountBackupPreparing": "Preparando la copia de seguridad…",
   "settingsAccountBackupShareText": "Copia de seguridad de Threkir",
@@ -2420,7 +2433,7 @@
   "settingsAccountFullBackup": "Copia de seguridad completa",
   "settingsAccountFullBackupSubtitle": "Cada carrera con su traza GPS, además de rutas, perfil y preferencias. Se restaura en web o Android.",
   "settingsAccountExportCsv": "Exportar carreras como CSV",
-  "settingsAccountExportCsvSubtitle": "Fecha, distancia, duración, ritmo, fuente: una fila por carrera. Mismo formato que la exportación RGPD de la web.",
+  "settingsAccountExportCsvSubtitle": "Cada carrera en una línea, para una hoja de cálculo: fecha, distancia, tiempo, título, tipo, desnivel. Sin trazas GPS.",
   "settingsAccountRestoreTile": "Restaurar desde copia de seguridad",
   "settingsAccountRestoreTileSubtitle": "Elige una copia .zip guardada previamente.",
   "settingsAccountDeleteAccount": "Eliminar cuenta",

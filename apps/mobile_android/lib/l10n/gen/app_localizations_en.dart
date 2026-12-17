@@ -290,6 +290,17 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs were already here and were skipped.',
+      one: '$count run was already here and was skipped.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return 'Saved $done of $total locally';
   }
@@ -8979,6 +8990,10 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'Couldn\'t read all the runs on your account, so no file was made. Check your connection and try again.';
+
+  @override
   String get settingsAccountBackupSignInFirst =>
       'Sign in first to back up your runs.';
 
@@ -9312,7 +9327,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      'date, distance, duration, pace, source — one row per run. Same shape as the web GDPR export.';
+      'Every run on one line each, for a spreadsheet: date, distance, time, title, type, climb. No GPS traces.';
 
   @override
   String get settingsAccountRestoreTile => 'Restore from backup';

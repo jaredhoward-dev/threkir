@@ -294,6 +294,17 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas já cá estavam e foram ignoradas.',
+      one: '$count corrida já cá estava e foi ignorada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return '$done de $total guardadas localmente';
   }
@@ -9077,6 +9088,10 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'Não foi possível ler todas as corridas da sua conta, por isso não foi criado nenhum ficheiro. Verifique a ligação e tente novamente.';
+
+  @override
   String get settingsAccountBackupSignInFirst =>
       'Inicie sessão primeiro para fazer uma cópia de segurança das suas corridas.';
 
@@ -9420,7 +9435,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      'Data, distância, duração, ritmo, origem — uma linha por corrida. Mesmo formato da exportação RGPD da web.';
+      'Cada corrida numa linha, para uma folha de cálculo: data, distância, tempo, título, tipo, subida. Sem trajetos GPS.';
 
   @override
   String get settingsAccountRestoreTile =>
@@ -26550,6 +26565,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas já estavam aqui e foram ignoradas.',
+      one: '$count corrida já estava aqui e foi ignorada.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return '$done de $total salvas localmente';
   }
@@ -35325,6 +35351,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'Não foi possível ler todas as corridas da sua conta, então nenhum arquivo foi criado. Verifique sua conexão e tente de novo.';
+
+  @override
   String get settingsAccountBackupSignInFirst =>
       'Entre primeiro para fazer backup das suas corridas.';
 
@@ -35665,7 +35695,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      'Data, distância, duração, ritmo, origem — uma linha por corrida. Mesmo formato da exportação LGPD/GDPR da web.';
+      'Cada corrida em uma linha, para uma planilha: data, distância, tempo, título, tipo, subida. Sem trajetos GPS.';
 
   @override
   String get settingsAccountRestoreTile => 'Restaurar do backup';

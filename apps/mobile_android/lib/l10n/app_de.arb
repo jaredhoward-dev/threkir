@@ -60,6 +60,15 @@
   "importHealthFailed": "{label}-Import fehlgeschlagen: {error}",
   "importStatusSavingLocally": "Wird lokal gespeichert…",
   "importStatusSkippedDuplicates": "{count, plural, one{{count} Duplikat} other{{count} Duplikate}} übersprungen, bereits aus einer anderen Quelle importiert",
+  "importStatusAlreadyHere": "{count, plural, one{{count} Lauf war schon da und wurde übersprungen.} other{{count} Läufe waren schon da und wurden übersprungen.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{done} von {total} lokal gespeichert",
   "importStatusSyncingToCloud": "Wird in die Cloud synchronisiert…",
   "importStatusSyncProgress": "{done} von {total} synchronisiert",
@@ -2351,6 +2360,10 @@
   "settingsAccountNoRunsToExport": "Keine Läufe zum Exportieren.",
   "settingsAccountCsvShareText": "Run-App — Läufe-Export",
   "settingsAccountCsvExportFailed": "CSV-Export fehlgeschlagen: {error}",
+  "settingsAccountCsvReadFailed": "Nicht alle Läufe deines Kontos konnten gelesen werden, daher wurde keine Datei erstellt. Prüfe deine Verbindung und versuche es erneut.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Melde dich zuerst an, um deine Läufe zu sichern.",
   "settingsAccountBackupPreparing": "Backup wird vorbereitet…",
   "settingsAccountBackupShareText": "Threkir-Backup",
@@ -2420,7 +2433,7 @@
   "settingsAccountFullBackup": "Vollständiges Backup",
   "settingsAccountFullBackupSubtitle": "Jeder Lauf mit GPS-Track sowie Routen, Profil und Einstellungen. Wiederherstellbar im Web oder auf Android.",
   "settingsAccountExportCsv": "Läufe als CSV exportieren",
-  "settingsAccountExportCsvSubtitle": "Datum, Distanz, Dauer, Tempo, Quelle — eine Zeile pro Lauf. Gleiche Form wie der DSGVO-Export im Web.",
+  "settingsAccountExportCsvSubtitle": "Jeder Lauf in einer Zeile, für eine Tabelle: Datum, Distanz, Zeit, Titel, Art, Anstieg. Ohne GPS-Spuren.",
   "settingsAccountRestoreTile": "Aus Backup wiederherstellen",
   "settingsAccountRestoreTileSubtitle": "Wähle ein zuvor gespeichertes .zip-Backup.",
   "settingsAccountDeleteAccount": "Konto löschen",

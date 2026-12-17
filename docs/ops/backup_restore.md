@@ -5,13 +5,24 @@ created on web restores on Android and vice versa.
 
 ## Why a dedicated format
 
-The existing CSV export (Settings → Data Export → Export All Runs (CSV)) is a
-human-readable summary. It has no GPS traces, no per-run metadata (activity
-type, lap markers, avg HR), and no route library. It's useful for spreadsheet
-analysis but not for re-hydrating an account.
+The runs CSV (web: Settings → Data Export → Export All Runs (CSV); phone:
+Account → Export runs as CSV) is a summary for a spreadsheet. It has no GPS
+traces, laps or notes, and no route library.
+
+One builder pair writes it (`backup/runs_csv.ts` ↔ `runs_csv.dart`): `date,
+distance_m, duration_s, pace_s_per_km, source, activity_type, title,
+elevation_gain_m, avg_bpm, run_id, external_id`. `avg_bpm` is empty unless the
+account has health-data consent. The phone reads the whole account from the
+server and adds the runs only it holds, never `LocalRunStore.runs`, which is a
+window of the newest 200. If the account cannot be read, no file is made: a CSV
+has nowhere to say that it is short. The JSON file follows the same rule.
+
+On the way back in (phone, Import runs → CSV) a run the account already has is
+skipped and counted, matched on `run_id`, on `external_id`, or for an older file
+on start second, length and time.
 
 The same Data Export card also offers **Export All Runs (JSON)** — a single
-`runs-{ts}.json` file with every Run row, `user_id` stripped, in the exact
+`threkir-runs-{date}.json` file with every Run row, `user_id` stripped, in the exact
 shape used by the `runs.json` entry inside a Full backup ZIP (so scripts that
 consume one consume the other). It carries the full per-run metadata bag but
 no GPS traces — for a lossless copy with tracks, use the Full backup ZIP

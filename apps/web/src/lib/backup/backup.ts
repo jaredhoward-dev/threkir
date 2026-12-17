@@ -17,7 +17,7 @@ import { markListsStale } from '../core/list_freshness';
 import { auth } from '../stores/auth.svelte';
 import { fetchHealthDataConsented } from '../core/data';
 import { trackBytesWithoutBpm } from '../core/heart_rate_consent';
-import { walkKeyset, type KeysetKey } from '../core/keyset_page';
+import { walkKeyset, type KeysetKey, type KeysetWalk } from '../core/keyset_page';
 import {
 	buildBackupZip,
 	BACKUP_FORMAT,
@@ -89,14 +89,7 @@ export async function createBackup(
 	// archives one run twice or not at all under a manifest saying `complete`
 	// (§ 1936).
 	onProgress?.({ stage: 'runs', current: 0, total: 1 });
-	const runsRead = await walkKeyset<Record<string, unknown>>(BACKUP_RUN_ORDER, (after, limit) => {
-		let q = supabase.from(TABLES.runs).select('*').eq('user_id', userId);
-		if (after) q = q.or(after);
-		for (const k of BACKUP_RUN_ORDER) {
-			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
-		}
-		return q.limit(limit);
-	});
+	const runsRead = await walkRunRows(userId);
 	// Nothing at all is a failed backup, not a short one — the runner gets
 	// the error rather than a file with no runs in it. A read that died
 	// PART-way still holds runs worth keeping, so it ships flagged.
@@ -172,6 +165,28 @@ export async function createBackup(
 		],
 		onProgress,
 	});
+}
+
+function walkRunRows(userId: string): Promise<KeysetWalk<Record<string, unknown>>> {
+	return walkKeyset<Record<string, unknown>>(BACKUP_RUN_ORDER, (after, limit) => {
+		let q = supabase.from(TABLES.runs).select('*').eq('user_id', userId);
+		if (after) q = q.or(after);
+		for (const k of BACKUP_RUN_ORDER) {
+			q = q.order(k.column, { ascending: k.ascending, nullsFirst: k.nullsFirst });
+		}
+		return q.limit(limit);
+	});
+}
+
+/// Every run on the account, for the CSV and JSON files. Throws rather than
+/// hand back a part: neither file has anywhere to say it is short.
+export async function fetchAllRunRows(): Promise<Record<string, unknown>[]> {
+	const userId = auth.user?.id;
+	if (!userId) throw new Error('Not authenticated');
+	const read = await walkRunRows(userId);
+	if (read.error) throw dbError(read.error);
+	if (!read.complete) throw new Error('the run history could not be read in full');
+	return read.rows;
 }
 
 /**

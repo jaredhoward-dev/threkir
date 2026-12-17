@@ -257,6 +257,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    return '$count件のランはすでにあるためスキップしました。';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return '$total件中$done件をローカルに保存しました';
   }
@@ -8404,6 +8409,10 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'アカウントのすべてのランを読み込めなかったため、ファイルは作成されませんでした。接続を確認してもう一度お試しください。';
+
+  @override
   String get settingsAccountBackupSignInFirst => 'ランをバックアップするには、まずサインインしてください。';
 
   @override
@@ -8700,7 +8709,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      '日付、距離、時間、ペース、ソース — 1ランにつき1行。WebのGDPRエクスポートと同じ形式です。';
+      '表計算用に1ラン1行：日付、距離、時間、タイトル、種類、獲得標高。GPSトラックは含まれません。';
 
   @override
   String get settingsAccountRestoreTile => 'バックアップから復元';

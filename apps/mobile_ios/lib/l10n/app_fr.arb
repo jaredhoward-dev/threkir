@@ -60,6 +60,15 @@
   "importHealthFailed": "Échec de l'import {label} : {error}",
   "importStatusSavingLocally": "Enregistrement local…",
   "importStatusSkippedDuplicates": "{count, plural, one{{count} doublon ignoré, déjà importé} other{{count} doublons ignorés, déjà importés}} depuis une autre source",
+  "importStatusAlreadyHere": "{count, plural, one{{count} course était déjà là et a été ignorée.} other{{count} courses étaient déjà là et ont été ignorées.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "{done} sur {total} enregistrées localement",
   "importStatusSyncingToCloud": "Synchronisation vers le cloud…",
   "importStatusSyncProgress": "{done} sur {total} synchronisées",
@@ -2351,6 +2360,10 @@
   "settingsAccountNoRunsToExport": "Aucune course à exporter.",
   "settingsAccountCsvShareText": "Run app — export des courses",
   "settingsAccountCsvExportFailed": "Échec de l'export CSV : {error}",
+  "settingsAccountCsvReadFailed": "Impossible de lire toutes les courses de votre compte, aucun fichier n'a donc été créé. Vérifiez votre connexion et réessayez.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Connectez-vous d'abord pour sauvegarder vos courses.",
   "settingsAccountBackupPreparing": "Préparation de la sauvegarde…",
   "settingsAccountBackupShareText": "Sauvegarde Threkir",
@@ -2420,7 +2433,7 @@
   "settingsAccountFullBackup": "Sauvegarde complète",
   "settingsAccountFullBackupSubtitle": "Chaque course avec sa trace GPS, plus les itinéraires, le profil et les préférences. Restaurable sur le web ou Android.",
   "settingsAccountExportCsv": "Exporter les courses en CSV",
-  "settingsAccountExportCsvSubtitle": "Date, distance, durée, allure, source — une ligne par course. Même format que l'export RGPD du web.",
+  "settingsAccountExportCsvSubtitle": "Chaque course sur une ligne, pour un tableur : date, distance, temps, titre, type, dénivelé. Sans tracés GPS.",
   "settingsAccountRestoreTile": "Restaurer depuis une sauvegarde",
   "settingsAccountRestoreTileSubtitle": "Choisissez une sauvegarde .zip enregistrée précédemment.",
   "settingsAccountDeleteAccount": "Supprimer le compte",
