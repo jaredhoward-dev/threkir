@@ -329,7 +329,7 @@ func TestJobs_AReuseAnswersWithTheRunningExportNotTheRequestedFormat(t *testing.
 // ─────────────────── staleness ───────────────────
 
 func TestJobs_StalenessCoversBothInFlightStatusesAndNoTerminalOne(t *testing.T) {
-	ancient := time.Now().UTC().Add(-10 * ExportJobStaleAfter).Format(time.RFC3339Nano)
+	ancient := time.Now().UTC().Add(-2 * ExportQueuedStaleAfter).Format(time.RFC3339Nano)
 	for _, tc := range []struct {
 		status string
 		stale  bool
@@ -363,7 +363,7 @@ func TestJobs_StalenessMeasuresCreatedAtWhenNothingHasUpdatedTheRow(t *testing.T
 	// matters. An empty value must not read as the zero time and declare
 	// every new export dead on arrival.
 	fresh := time.Now().UTC().Format(time.RFC3339Nano)
-	ancient := time.Now().UTC().Add(-10 * ExportJobStaleAfter).Format(time.RFC3339Nano)
+	ancient := time.Now().UTC().Add(-2 * ExportQueuedStaleAfter).Format(time.RFC3339Nano)
 	for _, tc := range []struct {
 		name      string
 		createdAt string

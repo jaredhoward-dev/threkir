@@ -348,3 +348,38 @@ func TestDataExport_ADeletedAccountIsAnnouncedNothing(t *testing.T) {
 		t.Fatal("there is nobody left to tell")
 	}
 }
+
+// laneBackend records which kinds were asked for and hands out one export.
+type laneBackend struct {
+	*fakeBackend
+	kinds  []string
+	cancel context.CancelFunc
+}
+
+func (b *laneBackend) ClaimNextJob(_ context.Context, _, kind string) (*Job, error) {
+	b.kinds = append(b.kinds, kind)
+	if len(b.kinds) == 1 {
+		return exportJob("exp-1", 1), nil
+	}
+	b.cancel()
+	return nil, nil
+}
+
+func TestRunExports_TakesExportsPastAnyOtherBacklog(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	be := &laneBackend{fakeBackend: queuedExportBackend("exp-1"), cancel: cancel}
+	b := &fakeExportBuilder{art: ExportArtifact{ObjectPath: "user-A/exports/x.zip", Complete: true}}
+	w := exportWorker(be.fakeBackend, b)
+	w.Backend = be
+	w.Config.PollInterval = time.Millisecond
+	w.RunExports(ctx)
+	if b.calls != 1 {
+		t.Fatalf("want the export built, got %d builds", b.calls)
+	}
+	for _, k := range be.kinds {
+		if k != "data_export" {
+			t.Fatalf("the export lane claimed %q; it would put imports back in front", k)
+		}
+	}
+}

@@ -209,7 +209,9 @@ func (b *dataexportBuilder) BuildExportArtifact(ctx context.Context, userID, for
 	built, err := dataexport.BuildArtifact(ctx, b.backend, b.log, userID, format)
 	if err != nil {
 		code := "build_failed"
-		if section := dataexport.SectionOf(err); section != "" {
+		if errors.Is(err, internal.ErrArtifactTooLarge) {
+			code = "too_large"
+		} else if section := dataexport.SectionOf(err); section != "" {
 			code = section + "_fetch_failed"
 		} else if errors.Is(err, dataexport.ErrUpload) {
 			code = "upload_failed"
@@ -823,6 +825,10 @@ func main() {
 		defer cancel()
 		_ = healthSrv.Shutdown(shutdownCtx)
 	}()
+
+	if worker.DataExport != nil {
+		go worker.RunExports(ctx)
+	}
 
 	if err := worker.Run(ctx); err != nil {
 		logger.Error("worker exited", "err", err)

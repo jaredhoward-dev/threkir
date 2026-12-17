@@ -123,7 +123,7 @@ func BuildArtifact(ctx context.Context, b Backend, log *slog.Logger, userID, for
 	// no object exists. A failure here is the upload's, not the build's.
 	if err := sink.Finish(); err != nil {
 		sink.Abort()
-		return ArtifactBuild{}, fmt.Errorf("%w: %v", ErrUpload, err)
+		return ArtifactBuild{}, fmt.Errorf("%w: %w", ErrUpload, err)
 	}
 
 	if !built.Completeness.IsComplete() {

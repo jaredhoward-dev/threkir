@@ -429,6 +429,31 @@ func (w *Worker) Run(ctx context.Context) error {
 	}
 }
 
+// RunExports drains only `data_export` jobs, beside Run.
+//
+// The queue is first come, first served, and one Strava import puts a job per
+// run in front of whatever is asked for next. Somebody waiting on their own
+// archive then watched it sit for as long as the import took, and past
+// ExportJobStaleAfter was told it had stopped responding. Run still claims
+// exports too; SKIP LOCKED keeps the two from taking the same one.
+func (w *Worker) RunExports(ctx context.Context) {
+	poll := w.Config.PollInterval
+	if poll <= 0 {
+		poll = 2 * time.Second
+	}
+	for ctx.Err() == nil {
+		job, err := w.Backend.ClaimNextJob(ctx, w.Config.WorkerID, "data_export")
+		if err != nil && ctx.Err() == nil {
+			w.Log.Error("claim_next_job failed", "err", err, "kind", "data_export")
+		}
+		if err != nil || job == nil {
+			sleep(ctx, poll)
+			continue
+		}
+		w.handle(ctx, job)
+	}
+}
+
 // handle wraps the per-job work with a timeout + result reporting.
 // Always reports back to the queue: a permanent error is
 // finish_job(failed, …); a transient one is defer_job(delay, …); a panicking

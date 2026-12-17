@@ -1,11 +1,14 @@
 package dataexport
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net/http"
+	"net/url"
+	"strings"
 	"time"
 )
 
@@ -45,6 +48,17 @@ const (
 	// forever is worse than telling them it failed.
 	// internal's handler test pins the relation between the two numbers.
 	ExportJobStaleAfter = 45 * time.Minute
+
+	// ExportQueuedStaleAfter is the same for a row nobody has started. Being
+	// queued is no sign of a dead worker, only of a busy or absent one, and
+	// the job is still going to be built, so the answer stays "waiting" until
+	// a day has gone by.
+	ExportQueuedStaleAfter = 24 * time.Hour
+
+	// ReadyReuseWindow is how long a finished export answers a new request of
+	// the same kind. It is the quota's own window: inside it, building the
+	// same archive again spends one of the hour's exports for nothing.
+	ReadyReuseWindow = time.Hour
 
 	// StatusNone is what the reader says when the subject has never asked
 	// for an export. A distinct value rather than a 404 so a page that
@@ -102,11 +116,53 @@ func (r *ExportJobRow) isStale(now time.Time) bool {
 		// recoverable; declaring a healthy export dead is not.
 		return false
 	}
+	if r.Status == "queued" {
+		return now.Sub(t) > ExportQueuedStaleAfter
+	}
 	return now.Sub(t) > ExportJobStaleAfter
+}
+
+// answers reports whether a finished export is recent enough to be the answer
+// to a new request for format.
+func (r *ExportJobRow) answers(format string, now time.Time) bool {
+	if r.Status != "ready" || r.Format != format || r.ObjectPath == "" {
+		return false
+	}
+	t, err := time.Parse(time.RFC3339Nano, r.FinishedAt)
+	return err == nil && now.Sub(t) < ReadyReuseWindow
 }
 
 type exportJobRequest struct {
 	Format string `json:"format"`
+	// Fresh asks for a new archive although a recent one is ready.
+	Fresh bool `json:"fresh"`
+}
+
+// downloadName is what the browser saves the archive as. Storage would use the
+// object's own name, which is a bare timestamp.
+func downloadName(format, finishedAt string) string {
+	day := time.Now().UTC()
+	if t, err := time.Parse(time.RFC3339Nano, finishedAt); err == nil {
+		day = t.UTC()
+	}
+	what, ext := "account", "zip"
+	switch format {
+	case "csv":
+		what, ext = "runs", "csv"
+	case "gpx":
+		what = "gpx"
+	}
+	return fmt.Sprintf("threkir-%s-%s.%s", what, day.Format("2006-01-02"), ext)
+}
+
+// withDownloadName adds Storage's `download` parameter, which is outside what
+// the URL's token signs.
+func withDownloadName(signed, name string) string {
+	sep := "?"
+	if strings.Contains(signed, "?") {
+		sep = "&"
+	}
+	return signed + sep + "download=" + url.QueryEscape(name)
 }
 
 // handleJobsCreate serves POST /v1/export/jobs.
@@ -165,6 +221,15 @@ func (s *Server) handleJobsCreate(w http.ResponseWriter, r *http.Request) {
 				"reused": true,
 			})
 			return
+		}
+		// A finished one is the answer too, with its link, unless the caller
+		// says it wants another.
+		if !req.Fresh && existing.answers(format, time.Now().UTC()) {
+			if body, err := s.statusBody(r.Context(), existing, userID); err == nil && body["url"] != nil {
+				body["reused"] = true
+				writeJSON(w, http.StatusOK, body)
+				return
+			}
 		}
 	}
 
@@ -237,6 +302,17 @@ func (s *Server) handleJobsLatest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	body, err := s.statusBody(r.Context(), row, userID)
+	if err != nil {
+		http.Error(w, `{"error":"signed_url_failed"}`, http.StatusInternalServerError)
+		return
+	}
+	writeJSON(w, http.StatusOK, body)
+}
+
+// statusBody is what the client is told about one export. An error means the
+// download link could not be made, which is an outage and not an answer.
+func (s *Server) statusBody(ctx context.Context, row *ExportJobRow, userID string) (map[string]any, error) {
 	body := map[string]any{
 		"job_id":       row.ID,
 		"status":       row.Status,
@@ -266,7 +342,7 @@ func (s *Server) handleJobsLatest(w http.ResponseWriter, r *http.Request) {
 		// A subject who closed the tab and came back an hour later gets
 		// a fresh window rather than a URL that expired while the page
 		// was shut.
-		signed, err := s.Backend.CreateSignedURL(r.Context(), row.ObjectPath, SignedURLTTLSec)
+		signed, err := s.Backend.CreateSignedURL(ctx, row.ObjectPath, SignedURLTTLSec)
 		if err != nil {
 			if errors.Is(err, ErrArtifactGone) {
 				// The retention sweep collected it. The row's own
@@ -276,10 +352,9 @@ func (s *Server) handleJobsLatest(w http.ResponseWriter, r *http.Request) {
 				break
 			}
 			s.log().Error("dataexport: signed URL failed", "err", err, "user_id", userID)
-			http.Error(w, `{"error":"signed_url_failed"}`, http.StatusInternalServerError)
-			return
+			return nil, err
 		}
-		body["url"] = signed
+		body["url"] = withDownloadName(signed, downloadName(row.Format, row.FinishedAt))
 		body["expires_in"] = SignedURLTTLSec
 		if row.RunCount != nil {
 			body["count"] = *row.RunCount
@@ -291,5 +366,5 @@ func (s *Server) handleJobsLatest(w http.ResponseWriter, r *http.Request) {
 			body["complete"] = *row.Complete
 		}
 	}
-	writeJSON(w, http.StatusOK, body)
+	return body, nil
 }
