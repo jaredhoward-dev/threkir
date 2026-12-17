@@ -1200,9 +1200,50 @@ $neutralised$;`,
     },
   ],
   [
+    'route_attempts',
+    {
+      why: 'drops `r.user_id = auth.uid()`, the only thing that keeps one runner out of another runner\'s times on a route. Keeps the route named by the argument and the join to the verdict on that same route',
+      sql: `create or replace function public.route_attempts(p_route_id uuid)
+ returns table(run_id uuid, started_at timestamptz, distance_m numeric, duration_s integer,
+               activity_type text, scored boolean, is_attempt boolean, covered_fraction double precision)
+ language sql stable security definer set search_path to 'public', 'pg_temp'
+as $neutralised$
+  select r.id, r.started_at, r.distance_m, r.duration_s, r.activity_type,
+         c.run_id is not null, coalesce(c.is_attempt, false), c.covered_m / c.route_m
+    from public.runs r
+    left join public.run_route_coverage c on c.run_id = r.id and c.route_id = r.route_id
+   where r.route_id = p_route_id
+     and ${mine('r')}
+   order by r.duration_s, r.id
+   limit 2000;
+$neutralised$;`,
+      subject: 'runs r — the linked runs listed',
+      witness: {
+        // A run on a public route, read by a second user who may see the route
+        // and still must not see whose runs are on it.
+        setup: `insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+                  values ('00000000-0000-0000-0000-00000000c3a1', 'authenticated', 'authenticated',
+                          'pgtap-guard-attempts-1@local', '', now(), now()),
+                         ('00000000-0000-0000-0000-00000000c3a2', 'authenticated', 'authenticated',
+                          'pgtap-guard-attempts-2@local', '', now(), now());
+                insert into routes (id, user_id, name, waypoints, distance_m, is_public)
+                  values ('00000000-0000-0000-0000-00000000c3b1', '00000000-0000-0000-0000-00000000c3a1',
+                          'Guard witness', '[{"lat":47.37,"lng":8.54},{"lat":47.38,"lng":8.55}]', 5000, true);
+                insert into runs (id, user_id, route_id, started_at, distance_m, duration_s, source,
+                                  activity_type, is_public)
+                  values ('00000000-0000-0000-0000-00000000c3c1', '00000000-0000-0000-0000-00000000c3a1',
+                          '00000000-0000-0000-0000-00000000c3b1', now() - interval '1 day', 5000, 1500,
+                          'app', 'run', true);
+                select set_config('request.jwt.claims',
+                  '{"sub":"00000000-0000-0000-0000-00000000c3a2","role":"authenticated"}', true);`,
+        probe: `select count(*) from route_attempts('00000000-0000-0000-0000-00000000c3b1');`,
+      },
+    },
+  ],
+  [
     'head_to_head',
     {
-      why: "drops every predicate that decides whether the caller may compare against someone: both user_follows edges, the user_blocks check either way, the friend's `profile_private` and `shadow_hidden`, `private.is_route_visible_to` on the target, and the `is_public` / `followers_only` filters on each side's runs. Keeps the subject selectors: the kind and target (and an unknown target's empty return), the catalogue segment's `is_active`, the named friend, the caller never being their own friend, and the DNF / 100 m / activity-type / positive-time filters, which say which attempts count rather than who may see them",
+      why: "drops every predicate that decides whether the caller may compare against someone: both user_follows edges, the user_blocks check either way, the friend's `profile_private` and `shadow_hidden`, `private.is_route_visible_to` on the target, and the `is_public` / `followers_only` filters on each side's runs. Keeps the subject selectors: the kind and target (and an unknown target's empty return), the catalogue segment's `is_active`, the named friend, the caller never being their own friend, and the DNF / route-coverage / activity-type / positive-time filters, which say which attempts count rather than who may see them",
       sql: `create or replace function public.head_to_head(
   p_kind text, p_target_id uuid, p_friend_id uuid default null, p_activity_type text default 'run')
  returns table(friend_id uuid, friend_display_name text, friend_handle text, friend_avatar_url text,
@@ -1239,7 +1280,11 @@ begin
     select r.user_id, r.id as run_id, r.duration_s::integer as seconds, r.started_at
       from public.runs r
      where p_kind = 'route' and r.route_id = p_target_id
-       and r.is_dnf = false and r.distance_m > 100 and r.activity_type = p_activity_type
+       and r.is_dnf = false and r.activity_type = p_activity_type
+       and exists (
+         select 1 from public.run_route_coverage c
+          where c.run_id = r.id and c.route_id = r.route_id and c.is_attempt
+       )
        and ${mine('r')}
     union all
     select se.user_id, se.run_id, se.time_seconds::integer, se.started_at
@@ -1306,6 +1351,12 @@ $neutralised$;`,
                          ('00000000-0000-0000-0000-00000000c2c2', '00000000-0000-0000-0000-00000000c2a2',
                           '00000000-0000-0000-0000-00000000c2b1', now() - interval '1 day', 5000, 1600,
                           'app', 'run', true);
+                insert into run_route_coverage (run_id, route_id, track_version, measure_version,
+                                                route_m, covered_m, reversed, is_attempt)
+                  values ('00000000-0000-0000-0000-00000000c2c1', '00000000-0000-0000-0000-00000000c2b1',
+                          'guard', 1, 5000, 5000, false, true),
+                         ('00000000-0000-0000-0000-00000000c2c2', '00000000-0000-0000-0000-00000000c2b1',
+                          'guard', 1, 5000, 5000, false, true);
                 select set_config('request.jwt.claims',
                   '{"sub":"00000000-0000-0000-0000-00000000c2a1","role":"authenticated"}', true);`,
         probe: `select count(*) from head_to_head('route', '00000000-0000-0000-0000-00000000c2b1');`,
@@ -2898,6 +2949,12 @@ export const UNREGISTERED_DEFINER_RELATIONS = [
     assertion: 'a safety stub is not in public_runs',
     reason:
       "the claim is that a safety-audience stub is a PRIVATE run (20270821000001 stores it `is_public = false`; a safety audience is reached through the per-contact spectator link, never a public flip), and the view's `is_public = true` is the subject selector that says which runs it is about - the same role `is_public = false` plays in the shared_runs replacement above. A replacement may only drop the access-control half (the private-profile / self / follower / in-progress disjunction), so the stub stays absent and the assertion would survive: an EXPECTED_SURVIVORS entry bought with a copy of the view's whole column list. Who reads the stub's pings is what the file's measured assertions are about, and those read `live_run_pings` through RLS, which operator 1 does mutate",
+  },
+  {
+    relation: 'route_coverage_runs',
+    assertion: 'and continues after the last one it scored',
+    reason:
+      "the function carries no access-control filter to drop. It is a definer so the service-role scoring function can page a route's runs, and who may call it is enforced by the EXECUTE grant (service_role only). Its zero-count assertion is about the cursor: after the last run on the route there is no next one, so the walk ends. Emptiness is not what it turns on either: the assertion just before it, in the same transaction, names the run the function DOES return without the cursor",
   },
   {
     relation: 'explore_nearest',
