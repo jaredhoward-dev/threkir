@@ -2827,7 +2827,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
     if (!_followedThisRun) return const SizedBox.shrink();
     return Material(
-      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
+      color: Theme.of(context).colorScheme.surface,
       shape: const CircleBorder(),
       elevation: 2,
       child: IconButton(
