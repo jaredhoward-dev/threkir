@@ -4063,24 +4063,21 @@ class AppLocalizationsPt extends AppLocalizations {
       'Falha na importação: escolha o ficheiro do armazenamento local, não de um seletor de documentos apenas na nuvem.';
 
   @override
-  String routesImported(String name) {
-    return '“$name” importada';
-  }
-
-  @override
-  String routesImportedMany(int count) {
-    return 'Importadas $count rotas';
-  }
-
-  @override
-  String routesImportedWithMarkers(String name, int count) {
+  String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '“$name” importada com $markers marcadores do percurso',
+      one: '“$name” importada com $markers marcador do percurso',
+      zero: '“$name” importada',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count marcadores do percurso',
-      one: '$count marcador do percurso',
+      other: 'Importadas $count rotas',
+      one: '$_temp0',
     );
-    return '“$name” importada com $_temp0';
+    return '$_temp1';
   }
 
   @override
@@ -30292,24 +30289,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Falha na importação: escolha o arquivo do armazenamento local, não de um seletor de documentos apenas na nuvem.';
 
   @override
-  String routesImported(String name) {
-    return '“$name” importada';
-  }
-
-  @override
-  String routesImportedMany(int count) {
-    return 'Importadas $count rotas';
-  }
-
-  @override
-  String routesImportedWithMarkers(String name, int count) {
+  String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '“$name” importada com $markers marcadores do percurso',
+      one: '“$name” importada com $markers marcador do percurso',
+      zero: '“$name” importada',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count marcadores do percurso',
-      one: '$count marcador do percurso',
+      other: 'Importadas $count rotas',
+      one: '$_temp0',
     );
-    return '“$name” importada com $_temp0';
+    return '$_temp1';
   }
 
   @override

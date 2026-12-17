@@ -4061,24 +4061,21 @@ class AppLocalizationsEs extends AppLocalizations {
       'Error al importar: elige el archivo del almacenamiento local, no de un selector de documentos solo en la nube.';
 
   @override
-  String routesImported(String name) {
-    return '«$name» importada';
-  }
-
-  @override
-  String routesImportedMany(int count) {
-    return 'Se importaron $count rutas';
-  }
-
-  @override
-  String routesImportedWithMarkers(String name, int count) {
+  String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '«$name» importada con $markers marcadores de ruta',
+      one: '«$name» importada con $markers marcador de ruta',
+      zero: '«$name» importada',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count marcadores de ruta',
-      one: '$count marcador de ruta',
+      other: 'Se importaron $count rutas',
+      one: '$_temp0',
     );
-    return '«$name» importada con $_temp0';
+    return '$_temp1';
   }
 
   @override

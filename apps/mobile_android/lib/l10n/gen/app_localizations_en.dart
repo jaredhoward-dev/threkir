@@ -4010,24 +4010,21 @@ class AppLocalizationsEn extends AppLocalizations {
       'Import failed: pick the file from local storage, not a cloud-only document picker.';
 
   @override
-  String routesImported(String name) {
-    return 'Imported \"$name\"';
-  }
-
-  @override
-  String routesImportedMany(int count) {
-    return 'Imported $count routes';
-  }
-
-  @override
-  String routesImportedWithMarkers(String name, int count) {
+  String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: 'Imported \"$name\" with $markers course markers',
+      one: 'Imported \"$name\" with $markers course marker',
+      zero: 'Imported \"$name\"',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count course markers',
-      one: '$count course marker',
+      other: 'Imported $count routes',
+      one: '$_temp0',
     );
-    return 'Imported \"$name\" with $_temp0';
+    return '$_temp1';
   }
 
   @override

@@ -1047,16 +1047,12 @@ class _HomeScreenState extends State<HomeScreen>
       return;
     }
     final route = result.route!;
-    if (result.routes.length > 1) {
-      // No one of them is the route that was shared, so none is opened.
-      showTopBanner(context, l10n.routesImportedMany(result.routes.length));
-      return;
-    }
     showTopBanner(
         context,
-        result.markerCount > 0
-            ? l10n.routesImportedWithMarkers(route.name, result.markerCount)
-            : l10n.routesImported(route.name));
+        l10n.routesImported(
+            result.routes.length, result.markerCount, route.name));
+    // Of several, no one is the route that was shared, so none is opened.
+    if (result.routes.length > 1) return;
     Navigator.of(context).push(
       MaterialPageRoute<void>(
         settings: ScreenName.routeDetail.settings,

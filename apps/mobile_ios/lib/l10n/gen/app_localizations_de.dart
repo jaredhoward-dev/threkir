@@ -4064,24 +4064,21 @@ class AppLocalizationsDe extends AppLocalizations {
       'Import fehlgeschlagen: Wähle die Datei aus dem lokalen Speicher, nicht aus einem reinen Cloud-Dokumentenauswähler.';
 
   @override
-  String routesImported(String name) {
-    return '„$name“ importiert';
-  }
-
-  @override
-  String routesImportedMany(int count) {
-    return '$count Routen importiert';
-  }
-
-  @override
-  String routesImportedWithMarkers(String name, int count) {
+  String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '„$name“ mit $markers Streckenmarkern importiert',
+      one: '„$name“ mit $markers Streckenmarker importiert',
+      zero: '„$name“ importiert',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count Streckenmarkern',
-      one: '$count Streckenmarker',
+      other: '$count Routen importiert',
+      one: '$_temp0',
     );
-    return '„$name“ mit $_temp0 importiert';
+    return '$_temp1';
   }
 
   @override

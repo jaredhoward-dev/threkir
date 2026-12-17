@@ -34,7 +34,6 @@ const _neverOne = <String, String>{
   'runDetailBlockedDurationTooLong hours': 'kMaxRunDurationS ~/ 3600, 240',
   'watchScreensCount max': 'kMaxWatchScreens, 4',
   'watchScreensFull max': 'kMaxWatchScreens, 4',
-  'routesImportedMany count': 'shown only for two or more; one import is routesImported, which names the route',
 };
 
 /// The span and argument of every plural / select block in [s]. Inside one,

@@ -59,17 +59,12 @@ Future<List<cm.Route>> pickAndImportRouteFile(
       return const [];
     }
     await saveImportedRoutes(routeStore, usable);
-    final markers = importedMarkerCount(usable);
     if (context.mounted) {
       final l10n = AppLocalizations.of(context);
       showTopBanner(
           context,
-          usable.length == 1
-              ? (markers > 0
-                  ? l10n.routesImportedWithMarkers(
-                      usable.first.route.name, markers)
-                  : l10n.routesImported(usable.first.route.name))
-              : l10n.routesImportedMany(usable.length));
+          l10n.routesImported(usable.length, importedMarkerCount(usable),
+              usable.first.route.name));
     }
     return [for (final i in usable) i.route];
   } catch (e) {

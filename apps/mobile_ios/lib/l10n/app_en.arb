@@ -5291,31 +5291,16 @@
   "@routesImportFailedLocalOnly": {
     "description": "Banner shown when an imported route file resolves to an unreadable cloud-only content URI"
   },
-  "routesImported": "Imported \"{name}\"",
-  "routesImportedMany": "Imported {count} routes",
-  "@routesImportedMany": {
-    "description": "Banner after importing a file that held several tracks",
-    "placeholders": {
-      "count": {
-        "type": "int"
-      }
-    }
-  },
-  "routesImportedWithMarkers": "Imported \"{name}\" with {count, plural, one{{count} course marker} other{{count} course markers}}",
-  "@routesImportedWithMarkers": {
-    "description": "Shown after importing one route file that carried course markers (aid stations, cut-offs and so on).",
-    "placeholders": {
-      "name": {
-        "type": "String"
-      },
-      "count": {
-        "type": "int"
-      }
-    }
-  },
+  "routesImported": "{count, plural, =1{{markers, plural, =0{Imported \"{name}\"} one{Imported \"{name}\" with {markers} course marker} other{Imported \"{name}\" with {markers} course markers}}} other{Imported {count} routes}}",
   "@routesImported": {
-    "description": "Banner shown after a route file is successfully imported",
+    "description": "Banner after importing a route file. One route is named, with how many course markers (aid stations, cut-offs and so on) the file carried; several give a count.",
     "placeholders": {
+      "count": {
+        "type": "int"
+      },
+      "markers": {
+        "type": "int"
+      },
       "name": {
         "type": "String"
       }

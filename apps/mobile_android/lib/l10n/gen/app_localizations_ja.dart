@@ -3838,23 +3838,20 @@ class AppLocalizationsJa extends AppLocalizations {
       'インポートに失敗しました：クラウド専用のドキュメント選択ではなく、ローカルストレージからファイルを選んでください。';
 
   @override
-  String routesImported(String name) {
-    return '「$name」をインポートしました';
-  }
-
-  @override
-  String routesImportedMany(int count) {
-    return '$count件のルートをインポートしました';
-  }
-
-  @override
-  String routesImportedWithMarkers(String name, int count) {
+  String routesImported(int count, int markers, String name) {
     String _temp0 = intl.Intl.pluralLogic(
+      markers,
+      locale: localeName,
+      other: '「$name」をコースマーカー$markers件と一緒にインポートしました',
+      zero: '「$name」をインポートしました',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
       count,
       locale: localeName,
-      other: '$count件',
+      other: '$count件のルートをインポートしました',
+      one: '$_temp0',
     );
-    return '「$name」をコースマーカー$_temp0と一緒にインポートしました';
+    return '$_temp1';
   }
 
   @override

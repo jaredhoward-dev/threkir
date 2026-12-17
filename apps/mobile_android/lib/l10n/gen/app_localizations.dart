@@ -6591,23 +6591,11 @@ abstract class AppLocalizations {
   /// **'Import failed: pick the file from local storage, not a cloud-only document picker.'**
   String get routesImportFailedLocalOnly;
 
-  /// Banner shown after a route file is successfully imported
+  /// Banner after importing a route file. One route is named, with how many course markers (aid stations, cut-offs and so on) the file carried; several give a count.
   ///
   /// In en, this message translates to:
-  /// **'Imported \"{name}\"'**
-  String routesImported(String name);
-
-  /// Banner after importing a file that held several tracks
-  ///
-  /// In en, this message translates to:
-  /// **'Imported {count} routes'**
-  String routesImportedMany(int count);
-
-  /// Shown after importing one route file that carried course markers (aid stations, cut-offs and so on).
-  ///
-  /// In en, this message translates to:
-  /// **'Imported \"{name}\" with {count, plural, one{{count} course marker} other{{count} course markers}}'**
-  String routesImportedWithMarkers(String name, int count);
+  /// **'{count, plural, =1{{markers, plural, =0{Imported \"{name}\"} one{Imported \"{name}\" with {markers} course marker} other{Imported \"{name}\" with {markers} course markers}}} other{Imported {count} routes}}'**
+  String routesImported(int count, int markers, String name);
 
   /// Banner shown when importing a route file fails for any other reason
   ///
