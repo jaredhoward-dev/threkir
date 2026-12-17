@@ -5,13 +5,13 @@
 -- The last hex digit of a user id is what the assertions print.
 --
 --   user  going  effort start  secs  why it is (not) listed for outsider a
---   1     yes    12:31         1800  listed: inside the 30 minutes before
+--   1     yes    12:30         1800  listed: the window opens 30 minutes before, inclusive
 --   2     yes    13:03         1500  listed
 --   2     yes    16:30         1000  not: started after the window
 --   3     yes    13:03         1450  not: private run (its owner reads it)
 --   4     yes    13:03         1300  not: excluded effort (nor to its owner)
---   5     no     13:03         1200  not: not going
---   6     yes    15:30         1250  not: started after the window
+--   5     maybe  13:03         1200  not: not going
+--   6     yes    15:00         1250  not: the window closes two hours after, exclusive
 --   7     yes    13:03         1350  not: blocked pair (a signed-out reader reads it)
 --   8     yes    13:03         1320  not: effort under review
 
@@ -143,6 +143,7 @@ select 'ec300000-0000-0000-0000-0000000000e1', ('00000000-0000-0000-0000-0000302
   from unnest(array['1', '2', '3', '4', '6', '7', '8']) x;
 
 insert into event_attendees (event_id, user_id, instance_start, status) values
+  ('ec300000-0000-0000-0000-0000000000e1', '00000000-0000-0000-0000-000030230005', '2027-05-01T13:00:00Z', 'maybe'),
   ('ec300000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-000030230002', '2027-05-03T13:00:00Z', 'going'),
   ('ec300000-0000-0000-0000-0000000000e2', '00000000-0000-0000-0000-000030230002', '2027-05-10T13:00:00Z', 'going'),
   ('ec300000-0000-0000-0000-0000000000e3', '00000000-0000-0000-0000-000030230002', '2027-05-08T13:00:00Z', 'going');
@@ -151,13 +152,13 @@ create temp table ecourse_efforts (
   n int, u text, started timestamptz, secs int, is_public boolean, state text
 );
 insert into ecourse_efforts values
-  (1,  '1', '2027-05-01T12:31:00Z', 1800, true,  'ok'),
+  (1,  '1', '2027-05-01T12:30:00Z', 1800, true,  'ok'),
   (2,  '2', '2027-05-01T13:03:00Z', 1500, true,  'ok'),
   (3,  '2', '2027-05-01T16:30:00Z', 1000, true,  'ok'),
   (4,  '3', '2027-05-01T13:03:00Z', 1450, false, 'ok'),
   (5,  '4', '2027-05-01T13:03:00Z', 1300, true,  'excluded'),
   (6,  '5', '2027-05-01T13:03:00Z', 1200, true,  'ok'),
-  (7,  '6', '2027-05-01T15:30:00Z', 1250, true,  'ok'),
+  (7,  '6', '2027-05-01T15:00:00Z', 1250, true,  'ok'),
   (8,  '7', '2027-05-01T13:03:00Z', 1350, true,  'ok'),
   (9,  '8', '2027-05-01T13:03:00Z', 1320, true,  'under_review'),
   (10, '2', '2027-05-03T13:05:00Z', 1600, true,  'ok'),
