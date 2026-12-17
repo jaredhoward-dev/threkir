@@ -7920,6 +7920,9 @@ class RunTopOverlay extends StatelessWidget {
 
   static const _badgeGap = 4.0;
 
+  /// The width the next turn and the "to go" chip need on one row, at 1x.
+  static const _turnBesideBadges = 280.0;
+
   /// Clearance from the top of the screen. The column carries the whole top
   /// band now, so it takes the larger of this and the device's status-bar
   /// inset — the band used to anchor on the inset itself and must not end up
@@ -7968,13 +7971,26 @@ class RunTopOverlay extends StatelessWidget {
                       children: [
                         ?warnings,
                         if (nextTurn case final turn?)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              turn,
-                              Expanded(child: badges),
-                            ],
-                          )
+                          // Side by side only where both can be read: at
+                          // large text on a phone the turn has its own row.
+                          if (MediaQuery.textScalerOf(context).scale(16) /
+                                  16 *
+                                  _turnBesideBadges <=
+                              screen.maxWidth - 24)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                turn,
+                                Expanded(child: badges),
+                              ],
+                            )
+                          else ...[
+                            Align(
+                              alignment: AlignmentDirectional.topStart,
+                              child: turn,
+                            ),
+                            badges,
+                          ]
                         else
                           badges,
                         const SizedBox(height: _badgeGap),

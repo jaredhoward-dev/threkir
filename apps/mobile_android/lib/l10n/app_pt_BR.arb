@@ -6911,6 +6911,7 @@
   "ttsBackOnCourse": "De volta ao percurso",
   "ttsRouteComplete": "Rota concluída",
   "ttsRouteLapComplete": "Volta {lap} concluída",
+  "runNextTurnBack": "{distance} para voltar",
   "runRouteToRoute": "{distance} até a rota",
   "runRouteThenRemaining": "depois faltam {distance}",
   "runRouteRemainingApprox": "faltam cerca de {distance}",

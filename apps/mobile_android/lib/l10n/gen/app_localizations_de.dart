@@ -26105,6 +26105,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String runNextTurnBack(String distance) {
+    return '$distance zurück';
+  }
+
+  @override
   String runRouteToRoute(String distance) {
     return 'noch $distance bis zur Route';
   }

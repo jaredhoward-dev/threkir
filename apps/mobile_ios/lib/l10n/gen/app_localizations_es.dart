@@ -26098,6 +26098,11 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String runNextTurnBack(String distance) {
+    return '$distance para volver';
+  }
+
+  @override
   String runRouteToRoute(String distance) {
     return '$distance hasta la ruta';
   }
