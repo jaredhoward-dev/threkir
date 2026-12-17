@@ -3338,7 +3338,7 @@ export const messages = {
 	"importRoute.metaElev": "{m} m Höhe",
 	"importRoute.metaPts": "{n, plural, one {# Pkt.} other {# Pkt.}}",
 	"importRoute.importCount": "{n, plural, one {# Route importieren} other {# Routen importieren}}",
-	"importRoute.includeMarkers": "{n, plural, one {Den Streckenmarker aus dieser Datei hinzufügen} other {Die # Streckenmarker aus dieser Datei hinzufügen}}",
+	"importRoute.includeMarkers": "{n, plural, =1 {Den Streckenmarker aus dieser Datei hinzufügen} other {Die # Streckenmarker aus dieser Datei hinzufügen}}",
 	"importRoute.markersNotSaved": "Die Route wurde gespeichert, ihre Streckenmarker aber nicht.",
 	"landing.pageTitle": "Threkir — überall aufzeichnen, überall auswerten",
 	"landing.pageDescription": "Plane Routen, zeichne Läufe auf und werte alles aus – im Web, auf dem Handy und auf der Uhr. Kostenlos, transparent mit deinen Daten, keine Paywall für die Analyse.",

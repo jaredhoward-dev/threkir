@@ -3354,7 +3354,7 @@ export const en = {
 	"importRoute.metaElev": "{m} m elev",
 	"importRoute.metaPts": "{n, plural, one {# pt} other {# pts}}",
 	"importRoute.importCount": "{n, plural, one {Import # route} other {Import # routes}}",
-	"importRoute.includeMarkers": "{n, plural, one {Add the course marker in this file} other {Add the # course markers in this file}}",
+	"importRoute.includeMarkers": "{n, plural, =1 {Add the course marker in this file} other {Add the # course markers in this file}}",
 	"importRoute.markersNotSaved": "The route was saved, but its course markers were not.",
 	"landing.pageTitle": "Threkir — track anywhere, review everywhere",
 	"landing.pageDescription": "Plan routes, track runs, and analyse everything across web, mobile, and watch. Free, open about its data, no paywall on the analysis.",

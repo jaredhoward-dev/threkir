@@ -3338,7 +3338,7 @@ export const messages = {
 	"importRoute.metaElev": "{m} m dén.",
 	"importRoute.metaPts": "{n, plural, one {# pt} other {# pts}}",
 	"importRoute.importCount": "{n, plural, one {Importer # itinéraire} other {Importer # itinéraires}}",
-	"importRoute.includeMarkers": "{n, plural, one {Ajouter le repère de parcours de ce fichier} other {Ajouter les # repères de parcours de ce fichier}}",
+	"importRoute.includeMarkers": "{n, plural, =1 {Ajouter le repère de parcours de ce fichier} other {Ajouter les # repères de parcours de ce fichier}}",
 	"importRoute.markersNotSaved": "L’itinéraire a été enregistré, mais pas ses repères de parcours.",
 	"landing.pageTitle": "Threkir — enregistrez partout, analysez partout",
 	"landing.pageDescription": "Planifiez vos itinéraires, suivez vos courses et analysez tout sur le web, le mobile et la montre. Gratuit, transparent sur vos données, aucune analyse payante.",

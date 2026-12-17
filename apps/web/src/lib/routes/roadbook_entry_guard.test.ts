@@ -27,7 +27,7 @@ const ROUTE_DETAIL = 'src/routes/routes/[id]/+page.svelte';
 
 test('route detail links the roadbook without a course-marker precondition', () => {
 	const src = read(ROUTE_DETAIL);
-	const link = src.indexOf('/roadbook`}');
+	const link = src.indexOf('/roadbook${');
 	assert.ok(link > 0, 'route detail must link /routes/[id]/roadbook');
 
 	// The enclosing `{#if ...}` is the last one opened before the link.
@@ -46,7 +46,7 @@ test('route detail links the roadbook without a course-marker precondition', () 
 
 test('the no-line branch disables the roadbook affordance and states the reason', () => {
 	const src = read(ROUTE_DETAIL);
-	const link = src.indexOf('/roadbook`}');
+	const link = src.indexOf('/roadbook${');
 	const elseAt = src.indexOf('{:else}', link);
 	const endAt = src.indexOf('{/if}', elseAt);
 	assert.ok(elseAt > 0 && endAt > elseAt, 'the roadbook link needs an else branch');

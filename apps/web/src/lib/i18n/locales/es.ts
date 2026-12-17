@@ -3338,7 +3338,7 @@ export const messages = {
 	"importRoute.metaElev": "{m} m desn.",
 	"importRoute.metaPts": "{n, plural, one {# pto.} other {# ptos.}}",
 	"importRoute.importCount": "{n, plural, one {Importar # ruta} other {Importar # rutas}}",
-	"importRoute.includeMarkers": "{n, plural, one {Añadir el marcador de ruta de este archivo} other {Añadir los # marcadores de ruta de este archivo}}",
+	"importRoute.includeMarkers": "{n, plural, =1 {Añadir el marcador de ruta de este archivo} other {Añadir los # marcadores de ruta de este archivo}}",
 	"importRoute.markersNotSaved": "La ruta se guardó, pero sus marcadores no.",
 	"landing.pageTitle": "Threkir — registra donde sea, analiza donde sea",
 	"landing.pageDescription": "Planifica rutas, registra carreras y analiza todo en web, móvil y reloj. Gratis, transparente con tus datos y sin muros de pago en el análisis.",
