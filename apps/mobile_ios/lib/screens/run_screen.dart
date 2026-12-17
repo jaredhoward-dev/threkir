@@ -951,12 +951,10 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   static const double _offRouteThresholdMetres = 40;
 
   // Off-route → auto-notify safety contact (docs/features/safety.md).
-  // Armed in _attachRecordingSideEffects only when the deploy flag + the
-  // runner's opt-in pref are on and a route is selected; null = inert.
-  // _offRouteAlertFiring guards a second RPC while the first is in flight
-  // (the detector also latches once-per-run).
-  OffRouteAlertDetector? _offRouteAlertDetector;
-  bool _offRouteAlertFiring = false;
+  // Created at Start only when the deploy flag + the runner's opt-in pref are
+  // on and a route is selected; null = inert. It owns the once-per-run latch,
+  // which closes only when the server has answered.
+  OffRouteEscalation? _offRouteEscalation;
 
   // Solo-safety nudge — a persistent, dismissible in-tree banner (not a
   // transient toast) so it can't be missed. Set true by _maybeShowSafetyNudge
@@ -3077,16 +3075,36 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _runId != null &&
       (_liveBroadcaster?.isActive ?? false);
 
-  /// Fire the off-route trusted-contact escalation once (docs/features/safety.md).
+  /// What the escalation reads at [snapshot]: whether the route has been
+  /// joined and how far off it the runner is, with the age of the fix behind
+  /// that and whether the recording is paused. The one place the route's
+  /// answer is handed to the escalation.
+  OffRouteReading _offRouteReading(RunSnapshot snapshot) => OffRouteReading(
+        joined: _joinedRoute,
+        offRouteM: snapshot.offRouteDistanceMetres,
+        fixAtMs: snapshot.positionFixedAt?.millisecondsSinceEpoch,
+        paused: _manualPaused || _state != _ScreenState.recording,
+      );
+
+  /// Send the off-route trusted-contact escalation (docs/features/safety.md).
   /// The RPC re-checks every server-side gate (owner, opt-in, confirmed
-  /// contact, once-per-run). L4 — best-effort, its own catch path; a failure
+  /// contact, once-per-run) and stamps the run in the same statement that
+  /// queues the messages, so a repeat after a lost answer cannot send twice.
+  /// Any answer ends it for the run; no answer leaves the alert owed and
+  /// [escalation] asks again. L4 — best-effort, its own catch path; a failure
   /// must never touch the recording.
-  void _escalateOffRoute() {
+  void _escalateOffRoute(OffRouteEscalation escalation) {
     final api = widget.apiClient;
     final runId = _runId;
-    if (api == null || runId == null) return;
-    _offRouteAlertFiring = true;
-    unawaited(api.escalateRunOffRoute(runId).then((escalated) {
+    if (api == null || runId == null) {
+      escalation.sendFailed(DateTime.now().millisecondsSinceEpoch);
+      return;
+    }
+    unawaited(api
+        .escalateRunOffRoute(runId)
+        .timeout(kBackendLoadTimeout)
+        .then((escalated) {
+      escalation.sendAnswered();
       if (escalated && mounted) {
         _showTopBanner(
           _l10n.runOffRouteAlertSent,
@@ -3095,6 +3113,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }
     }).catchError((Object e) {
       debugPrint('escalateRunOffRoute failed: $e');
+      escalation.sendFailed(DateTime.now().millisecondsSinceEpoch);
     }));
   }
 
@@ -3337,15 +3356,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // deploy flag + the runner's opt-in pref are on, a route is selected (so
     // an off-route distance is computed), and we can reach the backend. The
     // escalation itself also requires an active live broadcast at fire time
-    // (checked in _escalateOffRoute). Fail-closed: any gate off → null (inert).
-    _offRouteAlertFiring = false;
+    // (checked where it is fed, in _onSnapshot). Fail-closed: any gate off →
+    // null (inert).
     if (_offRouteEscalationEnabled &&
         _offRouteAlertsPrefEnabled &&
         _selectedRoute != null &&
         widget.apiClient?.userId != null) {
-      _offRouteAlertDetector = OffRouteAlertDetector();
+      _offRouteEscalation = OffRouteEscalation();
     } else {
-      _offRouteAlertDetector = null;
+      _offRouteEscalation = null;
     }
 
     // Subscribe to the BLE chest strap's BPM stream if a strap has been
@@ -4187,25 +4206,24 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }
 
       // L4 — Off-route → auto-notify trusted contact (docs/features/safety.md).
-      // Feed the debounced detector; a sustained departure fires ONCE and
-      // escalates to confirmed safety contacts via escalate_run_off_route.
+      // A departure sustained on fresh fixes after the route was joined makes
+      // an alert due; it is sent, and sent again until the server answers.
       // Pure decision + best-effort RPC; a failure here can't disturb the
       // core stats above.
       try {
-        final detector = _offRouteAlertDetector;
-        // Deliverability is part of the gate, not a post-hoc check: the
-        // detector fires ONCE per run, so letting the sustain clock run
-        // while the escalation cannot be delivered (no live broadcast → the
-        // contact gets a dead link) spends the latch and leaves the runner
-        // with a silently-dead safety net for the rest of the run.
-        if (detector != null &&
-            !_offRouteAlertFiring &&
-            _offRouteEscalationDeliverable) {
-          final fired = detector.update(
-            snapshot.offRouteDistanceMetres,
+        final escalation = _offRouteEscalation;
+        if (escalation != null) {
+          // Deliverability gates the clock, not only the send: while no live
+          // share is running the contact would be sent a dead link, so the
+          // departure is not counted until one is.
+          if (!_offRouteEscalationDeliverable) {
+            escalation.interrupt();
+          } else if (escalation.update(
+            _offRouteReading(snapshot),
             DateTime.now().millisecondsSinceEpoch,
-          );
-          if (fired) _escalateOffRoute();
+          )) {
+            _escalateOffRoute(escalation);
+          }
         }
       } catch (e) {
         debugPrint('off-route escalation check failed: $e');
@@ -5493,8 +5511,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _offRouteDistance = null;
       _offRouteWarned = false;
       _joinedRoute = false;
-      _offRouteAlertDetector = null;
-      _offRouteAlertFiring = false;
+      _offRouteEscalation = null;
       _safetyNudgeVisible = false;
       _routeRemaining = null;
       _lastPaceAlertAt = null;

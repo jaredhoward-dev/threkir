@@ -58,7 +58,7 @@ void main() {
 
   test('the run screen arms the detector only behind the gate and the opt-in', () {
     final screen = _read('lib/screens/run_screen.dart');
-    final at = screen.indexOf('_offRouteAlertDetector = OffRouteAlertDetector();');
+    final at = screen.indexOf('_offRouteEscalation = OffRouteEscalation();');
     expect(at >= 0, true,
         reason: 'the run screen no longer constructs the detector — guard is stale');
     // The construction sits inside the one conditional; everything before the
@@ -81,7 +81,7 @@ void main() {
     final tail = screen.substring(at).replaceAll(RegExp(r'\s+'), ' ');
     expect(
         tail.startsWith(
-            '_offRouteAlertDetector = OffRouteAlertDetector(); } else { _offRouteAlertDetector = null;'),
+            '_offRouteEscalation = OffRouteEscalation(); } else { _offRouteEscalation = null;'),
         true,
         reason: 'a gate that is off must null the detector, not leave the last one armed');
   });
