@@ -5,7 +5,7 @@
 -- service RPCs or an effort insert.
 
 begin;
-select plan(38);
+select plan(40);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -85,10 +85,10 @@ grant select on cov_line to public;
 select is(
   record_route_coverage(
     'c3000000-0000-0000-0000-000000000001', 'v1', 'c1000000-0000-0000-0000-000000000001',
-    (select md5 from cov_line), 1, 2224, 2200, false, true,
+    (select md5 from cov_line), 1,
     array['c2000000-0000-0000-0000-000000000001', 'c2000000-0000-0000-0000-000000000002']::uuid[],
     '[{"segment_id":"c2000000-0000-0000-0000-000000000001","time_seconds":150,"started_at":"2026-09-01T09:00:00Z"},
-      {"segment_id":"c2000000-0000-0000-0000-000000000002","time_seconds":160,"started_at":"2026-09-01T09:05:00Z"}]'),
+      {"segment_id":"c2000000-0000-0000-0000-000000000002","time_seconds":160,"started_at":"2026-09-01T09:05:00Z"}]', 2224, 2200, false, true),
   'recorded', 'a pass over the stored bytes and the current line is recorded');
 select results_eq(
   $$ select route_id, measure_version, route_m, covered_m, reversed, is_attempt
@@ -108,9 +108,9 @@ select is(
 select is(
   record_route_coverage(
     'c3000000-0000-0000-0000-000000000001', 'v1', 'c1000000-0000-0000-0000-000000000001',
-    (select md5 from cov_line), 1, 2224, 1300, false, false,
+    (select md5 from cov_line), 1,
     array['c2000000-0000-0000-0000-000000000001', 'c2000000-0000-0000-0000-000000000002']::uuid[],
-    '[{"segment_id":"c2000000-0000-0000-0000-000000000002","time_seconds":155,"started_at":"2026-09-01T09:05:00Z"}]'),
+    '[{"segment_id":"c2000000-0000-0000-0000-000000000002","time_seconds":155,"started_at":"2026-09-01T09:05:00Z"}]', 2224, 1300, false, false),
   'recorded', 'a second pass is recorded');
 select is(
   (select array_agg(time_seconds order by time_seconds) from segment_efforts
@@ -126,9 +126,9 @@ select is(
 select is(
   record_route_coverage(
     'c3000000-0000-0000-0000-000000000001', 'v1', 'c1000000-0000-0000-0000-000000000001',
-    (select md5 from cov_line), 1, 2224, 2200, false, true,
+    (select md5 from cov_line), 1,
     array['c2000000-0000-0000-0000-000000000001']::uuid[],
-    '[{"segment_id":"c2000000-0000-0000-0000-000000000001","time_seconds":150,"started_at":"2026-09-01T09:00:00Z"}]'),
+    '[{"segment_id":"c2000000-0000-0000-0000-000000000001","time_seconds":150,"started_at":"2026-09-01T09:00:00Z"}]', 2224, 2200, false, true),
   'recorded', 'a pass that timed one segment');
 select is(
   (select array_agg(time_seconds order by time_seconds) from segment_efforts
@@ -137,19 +137,19 @@ select is(
 
 select is(
   record_route_coverage('c3000000-0000-0000-0000-000000000001', 'v0', 'c1000000-0000-0000-0000-000000000001',
-    (select md5 from cov_line), 1, 2224, 10, false, false, '{}', '[]'),
+    (select md5 from cov_line), 1, '{}', '[]', 2224, 10, false, false),
   'stale', 'bytes that are no longer stored are refused');
 select is(
   record_route_coverage('c3000000-0000-0000-0000-000000000001', 'v1', 'c1000000-0000-0000-0000-000000000001',
-    'not-the-line', 1, 2224, 10, false, false, '{}', '[]'),
+    'not-the-line', 1, '{}', '[]', 2224, 10, false, false),
   'stale', 'a line that has changed is refused');
 select is(
   record_route_coverage('c3000000-0000-0000-0000-000000000001', 'v1', 'c1000000-0000-0000-0000-000000000002',
-    (select md5 from cov_line), 1, 2224, 10, false, false, '{}', '[]'),
+    (select md5 from cov_line), 1, '{}', '[]', 2224, 10, false, false),
   'unlinked', 'a route the run no longer links is refused');
 select is(
   record_route_coverage('c3000000-0000-0000-0000-0000000000ff', 'v1', 'c1000000-0000-0000-0000-000000000001',
-    (select md5 from cov_line), 1, 2224, 10, false, false, '{}', '[]'),
+    (select md5 from cov_line), 1, '{}', '[]', 2224, 10, false, false),
   'missing', 'a deleted run is missing');
 select is(
   (select covered_m from run_route_coverage where run_id = 'c3000000-0000-0000-0000-000000000001'),
@@ -157,7 +157,7 @@ select is(
 
 select is(
   record_route_coverage('c3000000-0000-0000-0000-000000000002', 'v1', 'c1000000-0000-0000-0000-000000000001',
-    (select md5 from cov_line), 1, 2224, 600, false, false, '{}', '[]'),
+    (select md5 from cov_line), 1, '{}', '[]', 2224, 600, false, false),
   'recorded', 'the abandoned run is scored');
 
 -- ── the owner's read ─────────────────────────────────────────────────────
@@ -188,7 +188,7 @@ select throws_ok(
   $$ select * from run_route_coverage $$, '42501', null, 'a client cannot read the cache');
 select throws_ok(
   $$ select record_route_coverage('c3000000-0000-0000-0000-000000000001', 'v1',
-       'c1000000-0000-0000-0000-000000000001', 'x', 1, 1, 1, false, true, '{}', '[]') $$,
+       'c1000000-0000-0000-0000-000000000001', 'x', 1, '{}', '[]', 1, 1, false, true) $$,
   '42501', null, 'nor write it');
 select throws_ok(
   $$ select * from route_coverage_run_source('c3000000-0000-0000-0000-000000000001') $$,
@@ -206,6 +206,14 @@ select is(
 
 reset role;
 set local "request.jwt.claims" = '{"sub":"c0000000-0000-0000-0000-0000000000a1","role":"authenticated"}';
+
+select is(
+  record_route_coverage('c3000000-0000-0000-0000-000000000002', 'v1', 'c1000000-0000-0000-0000-000000000001',
+    (select md5 from cov_line), 1, '{}', '[]'),
+  'recorded', 'a pass with nothing to judge is recorded');
+select is(
+  (select count(*)::int from run_route_coverage where run_id = 'c3000000-0000-0000-0000-000000000002'),
+  0, 'and leaves the run with no score rather than an old one');
 
 -- ── the queue ────────────────────────────────────────────────────────────
 
@@ -252,7 +260,7 @@ select is(
 delete from jobs where kind = 'segment_match';
 select private.enqueue_route_coverage_backfill();
 select is(
-  (select array_agg(payload ->> 'coverage_route_id' order by 1) from jobs
+  (select array_agg(payload ->> 'coverage_route_id' order by payload ->> 'coverage_route_id') from jobs
     where status = 'queued' and payload ->> 'coverage_route_id' like 'c1000000-%'),
   array['c1000000-0000-0000-0000-000000000001', 'c1000000-0000-0000-0000-000000000002', 'c1000000-0000-0000-0000-000000000003'],
   'the backfill queues each route that has a linked run with a track');
@@ -265,7 +273,7 @@ select ok(
   and not has_function_privilege('authenticated', 'public.route_coverage_runs(uuid, uuid, integer)', 'execute')
   and not has_function_privilege('anon', 'public.route_attempts(uuid)', 'execute')
   and not has_function_privilege('anon', 'public.route_link_candidates(jsonb, integer)', 'execute')
-  and has_function_privilege('service_role', 'public.record_route_coverage(uuid, text, uuid, text, integer, double precision, double precision, boolean, boolean, uuid[], jsonb)', 'execute'),
+  and has_function_privilege('service_role', 'public.record_route_coverage(uuid, text, uuid, text, integer, uuid[], jsonb, double precision, double precision, boolean, boolean)', 'execute'),
   'grants: clients hold none of the cache, the queue or the effort insert');
 
 select * from finish();

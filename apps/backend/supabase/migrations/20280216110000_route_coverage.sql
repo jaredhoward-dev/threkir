@@ -105,8 +105,8 @@ grant execute on function public.route_coverage_run_source(uuid) to service_role
 
 -- Record one scoring pass. `p_segments` is every segment of the route the
 -- pass timed against; `p_efforts` is `[{segment_id, time_seconds,
--- started_at}]`, a subset of them. A null `p_route_m` says there was nothing
--- to judge (a route with no line, a track with under two positions): the run
+-- started_at}]`, a subset of them. A `p_route_m` left out says there was
+-- nothing to judge (a route with no line, a track with under two positions): the run
 -- then holds no coverage row and no effort on those segments.
 --
 -- Returns 'missing' when the run is gone; 'unlinked' when it no longer links
@@ -120,12 +120,12 @@ create or replace function public.record_route_coverage(
   p_route_id uuid,
   p_line_md5 text,
   p_measure_version integer,
-  p_route_m double precision,
-  p_covered_m double precision,
-  p_reversed boolean,
-  p_is_attempt boolean,
   p_segments uuid[],
-  p_efforts jsonb
+  p_efforts jsonb,
+  p_route_m double precision default null,
+  p_covered_m double precision default null,
+  p_reversed boolean default false,
+  p_is_attempt boolean default false
 )
 returns text
 language plpgsql
@@ -211,9 +211,9 @@ begin
 end;
 $$;
 
-revoke execute on function public.record_route_coverage(uuid, text, uuid, text, integer, double precision, double precision, boolean, boolean, uuid[], jsonb)
+revoke execute on function public.record_route_coverage(uuid, text, uuid, text, integer, uuid[], jsonb, double precision, double precision, boolean, boolean)
   from public, anon, authenticated;
-grant execute on function public.record_route_coverage(uuid, text, uuid, text, integer, double precision, double precision, boolean, boolean, uuid[], jsonb)
+grant execute on function public.record_route_coverage(uuid, text, uuid, text, integer, uuid[], jsonb, double precision, double precision, boolean, boolean)
   to service_role;
 
 -- One batch of the runs linked to a route that have a track, keyset by id.

@@ -9983,14 +9983,14 @@ export type Database = {
       }
       record_route_coverage: {
         Args: {
-          p_covered_m: number
+          p_covered_m?: number
           p_efforts: Json
-          p_is_attempt: boolean
+          p_is_attempt?: boolean
           p_line_md5: string
           p_measure_version: number
-          p_reversed: boolean
+          p_reversed?: boolean
           p_route_id: string
-          p_route_m: number
+          p_route_m?: number
           p_run_id: string
           p_segments: string[]
           p_track_version: string
