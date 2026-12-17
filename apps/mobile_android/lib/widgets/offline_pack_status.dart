@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:core_models/core_models.dart' show Waypoint;
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:ui_kit/ui_kit.dart' show AppSemanticColors;
+import 'package:ui_kit/ui_kit.dart' show AppSemanticColors, ProgressBar;
 
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart' show activeLocaleTag;
@@ -123,7 +123,7 @@ class _OfflinePackStatusRowState extends State<OfflinePackStatusRow> {
           Padding(
             padding: const EdgeInsets.only(top: 8),
             child: ExcludeSemantics(
-              child: LinearProgressIndicator(value: pack.done / pack.total),
+              child: ProgressBar(value: pack.done / pack.total),
             ),
           ),
       ],
