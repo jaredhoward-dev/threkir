@@ -82,6 +82,25 @@ if (runErr || !runRow) {
 // quietly compare that against the fixture.
 if (!runRow.started_at) fail(`public_runs row ${fixture.run_id} carries no started_at`);
 
+// What a signed-out spectator is handed for the route each stub follows.
+const anon = /** @type {SupabaseClient<Database>} */ (createClient(url, anonKey));
+/**
+ * @param {string} runId
+ * @returns {Promise<string | null | undefined>} undefined when the row is not visible
+ */
+async function anonRouteOf(runId) {
+	const { data, error } = await anon
+		.from('public_runs')
+		.select('id, route_id')
+		.eq('id', runId)
+		.maybeSingle();
+	if (error) fail(`anon public_runs read failed for ${runId}: ${error.message}`);
+	return data ? data.route_id : undefined;
+}
+const anonRoute = await anonRouteOf(fixture.run_id);
+const anonPrivateRoute = await anonRouteOf(fixture.private_route_run_id);
+const anonDeadRoute = await anonRouteOf(fixture.dead_route_run_id);
+
 // 2) Catch-up read — mirror the live-page ping hydration query exactly:
 //    the same columns, ordered by `at asc`.
 const { data: pings, error: pingErr } = await supabase
@@ -117,6 +136,10 @@ const EPS = 1e-6;
 const checks = [
 	['run visible in public_runs', runRow.id, fixture.run_id, 'string'],
 	['started_at (instant)', new Date(runRow.started_at).toISOString(), fixture.started_at_iso, 'string'],
+	['route_id (public route, owner)', runRow.route_id, fixture.route_id, 'string'],
+	['route_id (public route, signed out)', anonRoute, fixture.route_id, 'string'],
+	['route_id (private route, signed out)', anonPrivateRoute, null, 'string'],
+	['route_id (route the server lacks)', anonDeadRoute, null, 'string'],
 	['stub distance_m', Number(runRow.distance_m ?? -1), fixture.distance_m, 'number'],
 	['ping count', pings.length, fixture.ping_count, 'number'],
 	['first ping lat', first?.lat, fixture.first_lat, 'number'],

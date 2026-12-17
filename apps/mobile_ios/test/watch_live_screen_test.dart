@@ -56,6 +56,7 @@ class _FakeApi extends ApiClient {
     required DateTime startedAt,
     String activityType = 'run',
     bool safetyAudience = false,
+    String? routeId,
   }) async {
     if (beginThrows) throw StateError('backend down');
     begun.add(runId);

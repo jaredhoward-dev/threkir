@@ -2981,6 +2981,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
             startedAt: _runStartedAtWall ?? DateTime.now(),
             activityType: _activityType.name,
             safetyAudience: !wantPublic,
+            routeId: _selectedRoute?.id,
           )
           .timeout(kBackendLoadTimeout);
       // The begin ignores duplicates, so a manual share over a stub the
@@ -3316,6 +3317,21 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }).catchError((Object e) {
         debugPrint('auto live share failed: $e');
       }));
+    } else if (_liveBroadcaster?.isActive ?? false) {
+      final api = widget.apiClient;
+      final started = _runStartedAtWall;
+      if (api != null && started != null) {
+        unawaited(api
+            .updateLiveBroadcastStart(
+              runId: _runId!,
+              startedAt: started,
+              routeId: _selectedRoute?.id,
+            )
+            .timeout(kBackendLoadTimeout)
+            .catchError((Object e) {
+          debugPrint('updateLiveBroadcastStart failed: $e');
+        }));
+      }
     }
 
     // Solo-run safety nudge (docs/features/safety.md): the complement of

@@ -22,6 +22,7 @@ class _FakeApi extends ApiClient {
     required DateTime startedAt,
     String activityType = 'run',
     bool safetyAudience = false,
+    String? routeId,
   }) async {
     begins++;
     if (beginError != null) throw beginError!;
