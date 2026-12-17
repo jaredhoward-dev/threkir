@@ -12,7 +12,7 @@ final class RouteFollowFixtureTests: XCTestCase {
         let key: String
         let line: [LinePoint]
         let fixes: [LinePoint]
-        let weak: [Range<Int>]
+        let weakSpans: [Range<Int>]
         let answers: [[Any]]
         let more: [[Any]]
     }
@@ -42,7 +42,7 @@ final class RouteFollowFixtureTests: XCTestCase {
                 key: try XCTUnwrap(c["key"] as? String),
                 line: try points(c["line"]),
                 fixes: try points(c["fixes"]),
-                weak: try XCTUnwrap(c["credit"] as? [[Int]]).map { $0[0]..<$0[1] },
+                weakSpans: try XCTUnwrap(c["credit"] as? [[Int]]).map { $0[0]..<$0[1] },
                 answers: try XCTUnwrap(c["answers"] as? [[Any]]),
                 more: try XCTUnwrap(c["more"] as? [[Any]])
             )
@@ -52,7 +52,7 @@ final class RouteFollowFixtureTests: XCTestCase {
     private func follow(_ c: Case) throws -> [RouteProgress] {
         let follower = RouteFollower(try XCTUnwrap(RouteLine.of(c.line)))
         return try c.fixes.indices.map { i in
-            if c.weak.contains(where: { $0.contains(i) }) {
+            if c.weakSpans.contains(where: { $0.contains(i) }) {
                 return try XCTUnwrap(
                     follower.credit(RouteFollow.metresBetween(c.fixes[i - 1], c.fixes[i])))
             }
@@ -75,10 +75,13 @@ final class RouteFollowFixtureTests: XCTestCase {
         XCTAssertLessThanOrEqual(abs(RouteFollow.turnBetween(actual, expected)), 0.2, at)
     }
 
-    func testTheFixtureHoldsThe22RunsTheModelIsHeldTo() throws {
+    func testTheFixtureHoldsTheRunsTheModelIsHeldTo() throws {
         let cases = try loadCases()
-        XCTAssertEqual(cases.count, 22)
-        XCTAssertEqual(cases.filter { !$0.weak.isEmpty }.count, 2)
+        XCTAssertGreaterThanOrEqual(cases.count, 22)
+        XCTAssertGreaterThanOrEqual(cases.filter { !$0.weakSpans.isEmpty }.count, 2)
+        for c in cases {
+            XCTAssertGreaterThan(c.fixes.count, 100, "\(c.key) has no run in it")
+        }
     }
 
     func testEveryCaseGivesTheModelsAnswerAtEveryFix() throws {
@@ -131,7 +134,7 @@ final class RouteFollowFixtureTests: XCTestCase {
     }
 
     func testAReplayedRunEndsWhereTheRunItReplaysEnded() throws {
-        for c in try loadCases() where c.weak.isEmpty {
+        for c in try loadCases() where c.weakSpans.isEmpty {
             let line = try XCTUnwrap(RouteLine.of(c.line))
             let live = RouteFollower(line)
             c.fixes.forEach { live.update($0) }

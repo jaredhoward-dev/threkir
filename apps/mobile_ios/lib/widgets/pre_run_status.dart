@@ -520,8 +520,8 @@ class _PreRunStatusSliverState extends State<PreRunStatusSliver>
               currentPosition:
                   Waypoint(lat: position.latitude, lng: position.longitude),
               plannedRoute: widget.plannedRoute,
-              // A park course's boxes already mark its ends.
-              routeDirection: widget.courseBoxes == null,
+              showRouteEnds: true,
+              routeArrows: true,
               offlinePackRouteId: widget.offlinePackRouteId,
               courseBoxes: widget.courseBoxes,
               courseWalkIn: widget.courseWalkIn,

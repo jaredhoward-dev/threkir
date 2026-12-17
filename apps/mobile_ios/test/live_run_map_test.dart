@@ -1,4 +1,3 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:core_models/core_models.dart';
@@ -10,6 +9,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:latlong2/latlong.dart';
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/widgets/live_run_map.dart';
+import '../lib/widgets/map_attribution.dart' show MapAttribution;
 
 Waypoint _w(double lat, double lng) => Waypoint(lat: lat, lng: lng);
 
@@ -295,7 +295,7 @@ void main() {
                 controlStack: true,
                 headingUp: false,
                 onHeadingUpChanged: (_) {},
-                bottomPadding: 420,
+                bottomPadding: 400,
                 controlStackLift: lift,
                 controlStackTop: top,
               ),
@@ -308,22 +308,201 @@ void main() {
             .getRect(find.byKey(const ValueKey('live-run-map-control-stack')));
       }
 
-      // 640 - (104 + 8) - (420 + 12) leaves 96: the 48 dp row and 48 of the
-      // 108 the lift asks for.
+      // 640 - 112 - (400 + 36) leaves 92: the 48 dp row and 44 of the 108 the
+      // lift asks for. The 36 is the one-line credit (4 + 24) and its gap.
       final squeezed = await stackRect(top: 104, lift: 100);
       expect(squeezed.top, 112);
       expect(squeezed.height, 48);
-      expect(squeezed.bottom, 640 - 432 - 48);
+      expect(squeezed.bottom, 640 - 436 - 44);
 
       // With no overlay the seat starts 12 dp down and the lift is whole.
       final free = await stackRect(top: 0, lift: 100);
-      expect(free.bottom, 640 - 432 - 108);
+      expect(free.bottom, 640 - 436 - 108);
       expect(free.top, greaterThanOrEqualTo(12));
 
-      // No room for the lift at all: the row keeps its seat over the panel.
-      final none = await stackRect(top: 152, lift: 100);
-      expect(none.top, 160);
-      expect(none.bottom, 640 - 432);
+      // No room for the lift at all: the row keeps its seat over the credit.
+      final none = await stackRect(top: 148, lift: 100);
+      expect(none.top, 156);
+      expect(none.bottom, 640 - 436);
+    });
+
+    for (final (screen, scale, foot, end) in const [
+      (Size(320, 640), 1.0, 0.0, 0.0),
+      (Size(320, 640), 1.0, 360.0, 0.0),
+      (Size(320, 640), 2.0, 200.0, 0.0),
+      (Size(320, 640), 2.0, 360.0, 0.0),
+      (Size(592, 280), 1.0, 28.0, 320.0),
+      (Size(592, 280), 1.5, 28.0, 320.0),
+    ]) {
+      testWidgets('on ${screen.width.toInt()} x ${screen.height.toInt()} at '
+          '${scale}x text the control stack clears every credit, $foot covered '
+          'at the foot and $end at the end', (tester) async {
+        // Both credits a production map carries.
+        dotenv.loadFromString(envString: 'MAPTILER_KEY=test');
+        addTearDown(() => dotenv.loadFromString(isOptional: true));
+        tester.view.devicePixelRatio = 2;
+        tester.view.physicalSize = screen * 2;
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LiveRunMap(
+              track: const [],
+              currentPosition: _w(51.5, -0.1),
+              controlStack: true,
+              onHeadingUpChanged: (_) {},
+              bottomPadding: foot,
+              endPadding: end,
+              controlStackTop: 60,
+            ),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+        final stack = tester.getRect(
+            find.byKey(const ValueKey('live-run-map-control-stack')));
+        final credits = find.descendant(
+            of: find.byType(MapAttribution), matching: find.byType(Text));
+        expect(credits, findsNWidgets(2));
+        for (final credit in credits.evaluate()) {
+          final rect = tester.getRect(find.byWidget(credit.widget));
+          expect(rect.bottom, lessThanOrEqualTo(screen.height - foot));
+          expect(rect.right, lessThanOrEqualTo(screen.width - end));
+          expect(stack.bottom, lessThanOrEqualTo(rect.top),
+              reason: 'stack $stack over credit $rect');
+        }
+        expect(stack.right, screen.width - end - 12);
+        expect(stack.left, greaterThanOrEqualTo(0));
+        expect(stack.top, greaterThanOrEqualTo(68),
+            reason: 'and stays under the top overlay');
+      });
+    }
+
+    testWidgets('beside an end panel the runner is in the middle of what is '
+        'left of the map', (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(800, 280);
+      addTearDown(tester.view.reset);
+      Widget map(double end) => MaterialApp(
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: LiveRunMap(
+                track: const [],
+                currentPosition: _w(51.5, -0.1),
+                endPadding: end,
+              ),
+            ),
+          );
+      final dot = find.descendant(
+          of: find.byKey(const ValueKey('current-position-marker')),
+          matching: find.byType(AnimatedBuilder));
+      await tester.pumpWidget(map(0));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getCenter(dot.first).dx, closeTo(400, 1));
+      await tester.pumpWidget(map(320));
+      await tester.pump();
+      await tester.pump();
+      expect(tester.getCenter(dot.first).dx, closeTo(240, 1));
+    });
+
+    for (final scale in [1.0, 2.0]) {
+      testWidgets('at ${scale}x text a course marker keeps its disc on its '
+          'place and its label whole', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final here = _w(51.5, -0.1);
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LiveRunMap(
+              track: const [],
+              currentPosition: here,
+              courseMarkers: [
+                MapMarkerPin(
+                    id: 'a',
+                    label: 'Aid',
+                    color: '#2563eb',
+                    lat: here.lat,
+                    lng: here.lng),
+              ],
+            ),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        final marker = find.byKey(const ValueKey('course-markers'));
+        final disc = find.descendant(
+            of: marker,
+            matching: find.byWidgetPredicate((w) =>
+                w is Container &&
+                (w.decoration as BoxDecoration?)?.shape == BoxShape.circle));
+        final map = tester.getCenter(find.byType(FlutterMap));
+        expect((tester.getCenter(disc) - map).distance, lessThan(1));
+      });
+    }
+
+    testWidgets("a followed route's start and finish are marked as the runner "
+        'meets them', (tester) async {
+      final line = [_w(51.5, -0.1), _w(51.5, -0.099), _w(51.501, -0.099)];
+      Future<List<Marker>?> ends(
+        List<Waypoint> route, {
+        bool reversed = false,
+        bool show = true,
+      }) async {
+        await tester.pumpWidget(MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LiveRunMap(
+              track: const [],
+              currentPosition: _w(51.5, -0.1),
+              plannedRoute: route,
+              showRouteEnds: show,
+              routeReversed: reversed,
+            ),
+          ),
+        ));
+        await tester.pump();
+        await tester.pump();
+        final layer = find.byKey(const ValueKey('route-ends'));
+        if (!tester.any(layer)) return null;
+        return tester
+            .widget<MarkerLayer>(
+                find.descendant(of: layer, matching: find.byType(MarkerLayer)))
+            .markers;
+      }
+
+      LatLng at(List<Marker> markers, String end) => markers
+          .singleWhere((m) => m.child.key == ValueKey('route-end-$end'))
+          .point;
+      String? label(List<Marker> markers, String end) => (markers
+              .singleWhere((m) => m.child.key == ValueKey('route-end-$end'))
+              .child as Semantics)
+          .properties
+          .label;
+
+      final out = (await ends(line))!;
+      expect(at(out, 'start'), const LatLng(51.5, -0.1));
+      expect(at(out, 'finish'), const LatLng(51.501, -0.099));
+      expect(label(out, 'start'), 'Start');
+      expect(label(out, 'finish'), 'Finish');
+
+      final back = (await ends(line, reversed: true))!;
+      expect(at(back, 'start'), const LatLng(51.501, -0.099));
+      expect(at(back, 'finish'), const LatLng(51.5, -0.1));
+
+      final loop = (await ends([...line, line.first]))!;
+      expect(loop, hasLength(1));
+      expect(label(loop, 'both'), 'Start and finish');
+
+      expect(await ends(line, show: false), isNull);
     });
 
     testWidgets('without the control stack the map rotates and shows no '
@@ -699,23 +878,6 @@ void main() {
           reason: 'A spectator/host tapping a course marker must hear it '
               'announced as a button with its label, not an unlabeled tap '
               'target.');
-
-      // The coloured dot must sit ON the coordinate, not float above it.
-      // flutter_map's Marker is a config object (not a Widget), so its
-      // alignment can't be read off the tree — guard it at the source level
-      // instead. A positive-y Alignment centres the dot on the point (label
-      // below); the old Alignment.topCenter floated the whole pin ~30 px
-      // ABOVE the route line, so a marker placed exactly on the route (e.g.
-      // by distance-along) read as off it — the regression this guards.
-      final src = File('lib/widgets/live_run_map.dart').readAsStringSync();
-      final start = src.indexOf('if (widget.courseMarkers.isNotEmpty)');
-      final end = src.indexOf('_CourseMarkerPin(', start);
-      expect(start, isNonNegative);
-      expect(end, greaterThan(start));
-      final block = src.substring(start, end);
-      expect(block.contains('alignment: Alignment.topCenter'), isFalse,
-          reason: 'course-marker dot must anchor ON the point, not above it');
-      expect(block.contains('alignment: const Alignment(0, 0.64)'), isTrue);
     });
   });
 

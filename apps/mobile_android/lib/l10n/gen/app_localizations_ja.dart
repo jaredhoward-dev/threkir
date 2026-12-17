@@ -24325,6 +24325,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String runNextTurnBack(String distance) {
+    return '復帰まで$distance';
+  }
+
+  @override
   String runRouteToRoute(String distance) {
     return 'ルートまで $distance';
   }

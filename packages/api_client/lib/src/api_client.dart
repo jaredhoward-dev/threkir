@@ -2682,8 +2682,11 @@ class ApiClient {
   /// from the map is not linked to the route on the server yet.
   Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async {
     if (_client.auth.currentUser?.id == null) return const {};
-    final rows = await _client
-        .rpc('route_attempts', params: <String, dynamic>{'p_route_id': routeId});
+    final rows = await _client.rpc(
+      'route_attempts',
+      params: <String, dynamic>{'p_route_id': routeId},
+      get: true,
+    );
     if (rows is! List) return const {};
     return {
       for (final row in rows.cast<Map<String, dynamic>>())

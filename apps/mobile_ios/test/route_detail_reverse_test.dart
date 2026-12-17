@@ -11,7 +11,7 @@ import '../lib/main.dart' show pendingStartRunWithRoute;
 import '../lib/preferences.dart';
 import '../lib/screens/route_detail_screen.dart';
 import '../lib/widgets/live_run_map.dart';
-import '../lib/widgets/route_direction_layer.dart';
+import '../lib/widgets/route_arrows_layer.dart';
 import '../lib/widgets/section_scroll_view.dart';
 import 'worst_case_layout.dart';
 
@@ -134,9 +134,9 @@ void main() {
       'words before Start', (tester) async {
     _tallPhone(tester);
     await _pump(tester);
-    expect(find.byType(RouteDirectionLayer), findsOneWidget);
-    expect(find.byKey(const ValueKey('route-start')), findsOneWidget);
-    expect(find.byKey(const ValueKey('route-finish')), findsOneWidget);
+    expect(find.byType(RouteArrowsLayer), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-end-start')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-end-finish')), findsOneWidget);
     expect(find.textContaining('green arrow', skipOffstage: false),
         findsOneWidget);
   });
@@ -151,7 +151,7 @@ void main() {
           cm.Waypoint(lat: 10.005, lng: 20.005),
           cm.Waypoint(lat: 10, lng: 20),
         ]));
-    expect(find.byKey(const ValueKey('route-finish')), findsNothing);
+    expect(find.byKey(const ValueKey('route-end-finish')), findsNothing);
     expect(find.textContaining('green flag', skipOffstage: false),
         findsOneWidget);
   });
@@ -204,7 +204,7 @@ void main() {
         api: _Api(parkCourse: true, uid: 'viewer'),
         isOwner: false);
     expect(_switch, findsNothing);
-    expect(find.byKey(const ValueKey('route-start')), findsOneWidget);
+    expect(find.byKey(const ValueKey('route-end-start')), findsOneWidget);
   });
 
   testWidgets('a bookmarked route starts on the line the page shows',

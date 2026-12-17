@@ -26171,6 +26171,11 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String runNextTurnBack(String distance) {
+    return '$distance para voltar';
+  }
+
+  @override
   String runRouteToRoute(String distance) {
     return '$distance até à rota';
   }
@@ -52343,6 +52348,11 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String ttsRouteLapComplete(int lap) {
     return 'Volta $lap concluída';
+  }
+
+  @override
+  String runNextTurnBack(String distance) {
+    return '$distance para voltar';
   }
 
   @override

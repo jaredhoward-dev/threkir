@@ -1004,6 +1004,11 @@ function trackExtent(points) {
 
 // apps/web/src/lib/routes/route_follow.ts
 var ON_ROUTE_M = 40;
+var BACK_ON_ROUTE_M = 20;
+var WAY_BACK_BIAS_PER_M = 0.01;
+var WAY_BACK_MAX_BIAS_M = 5;
+var CREDIT_SHOWN_M = 20;
+var HEADING_M = 10;
 var CLOSED_GAP_M = 50;
 var WINDOW_M = 50;
 var AHEAD_BIAS_PER_M = 0.05;
@@ -1034,12 +1039,19 @@ var RAD_PER_DEG = Math.PI / 180;
 var EARTH_M = 6371e3;
 var M_PER_DEG = EARTH_M * RAD_PER_DEG;
 function metresBetween(a, b) {
-  const dLat = (b.lat - a.lat) * RAD_PER_DEG;
-  const dLng = (b.lng - a.lng) * RAD_PER_DEG;
-  const s1 = Math.sin(dLat / 2);
-  const s2 = Math.sin(dLng / 2);
-  const h = s1 * s1 + Math.cos(a.lat * RAD_PER_DEG) * Math.cos(b.lat * RAD_PER_DEG) * s2 * s2;
-  return 2 * EARTH_M * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+  return haversineMetres(a.lat, a.lng, b.lat, b.lng);
+}
+function bearingBetween(a, b) {
+  const lat1 = a.lat * RAD_PER_DEG;
+  const lat2 = b.lat * RAD_PER_DEG;
+  const dLng = lonDeltaDeg(a.lng, b.lng) * RAD_PER_DEG;
+  const y = Math.sin(dLng) * Math.cos(lat2);
+  const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+  return (Math.atan2(y, x) / RAD_PER_DEG + 360) % 360;
+}
+function turnBetween(fromDeg, toDeg) {
+  const d = ((toDeg - fromDeg) % 360 + 360) % 360;
+  return d > 180 ? d - 360 : d;
 }
 var RouteLine = class _RouteLine {
   constructor(points) {
@@ -1122,6 +1134,21 @@ var RouteLine = class _RouteLine {
       }
     }
     return { alongM, offM };
+  }
+  /** The nearest point of the whole line, leaning towards `expectedM` where two stretches are about as near. */
+  nearestTo(p, expectedM) {
+    let found = { alongM: 0, offM: Infinity };
+    let bestCost = Infinity;
+    for (let i = 0; i < this.bx.length; i++) {
+      const offM = this.offset(i, p);
+      const alongM = this.cum[i] + this.t * (this.cum[i + 1] - this.cum[i]);
+      const cost = offM + Math.min(WAY_BACK_MAX_BIAS_M, this.apartM(alongM, expectedM) * WAY_BACK_BIAS_PER_M);
+      if (cost < bestCost) {
+        bestCost = cost;
+        found = { alongM, offM };
+      }
+    }
+    return found;
   }
   /**
    * The best point between `fromM` and `toM`, ranked by distance off the line
@@ -1228,6 +1255,9 @@ var RouteFollower = class {
   toM = 0;
   lap = 1;
   lapDone = false;
+  offRoute = false;
+  // Distance run since the last fix that could be matched.
+  creditedM = 0;
   get progress() {
     return this.latest;
   }
@@ -1243,6 +1273,8 @@ var RouteFollower = class {
     this.wrongForM = 0;
     this.sense = 1;
     this.directionKnown = false;
+    this.offRoute = false;
+    this.creditedM = 0;
   }
   /** Rebuilds the state of a run from its recorded line, after the process that held it died. */
   replay(track) {
@@ -1259,7 +1291,8 @@ var RouteFollower = class {
   update(p) {
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
     const first = this.lastFix === null;
-    const stepM = this.lastFix === null ? 0 : metresBetween(this.lastFix, p);
+    const stepM = this.lastFix === null ? 0 : Math.max(metresBetween(this.lastFix, p), this.creditedM);
+    this.creditedM = 0;
     this.lastFix = { lat: p.lat, lng: p.lng };
     const tail = this.trail[this.trail.length - 1];
     if (!tail || metresBetween(tail, p) >= TRAIL_STEP_M) {
@@ -1269,7 +1302,22 @@ var RouteFollower = class {
     const offRouteM = this.line.nearest(p).offM;
     if (this.joined) this.track(p, stepM, offRouteM);
     else if (offRouteM <= ON_ROUTE_M) this.join(p, first);
+    if (!this.joined || offRouteM <= BACK_ON_ROUTE_M) this.offRoute = false;
+    else if (offRouteM > ON_ROUTE_M) this.offRoute = true;
     this.latest = this.snapshot(offRouteM);
+    return this.latest;
+  }
+  /**
+   * Distance the recording counted from a fix it does not trust for position
+   * (weak GPS). The place on the line is not moved: once 20 m has been
+   * credited "to go" comes down by the distance and is marked `estimated`, or
+   * stays `held` where nothing says which way along the line the distance went. The next `update` looks for the
+   * runner that much further afield. Null before the first fix.
+   */
+  credit(distanceM) {
+    if (this.latest === null || !Number.isFinite(distanceM) || distanceM <= 0) return this.latest;
+    this.creditedM += distanceM;
+    this.latest = this.snapshot(this.latest.offRouteM);
     return this.latest;
   }
   get zoneM() {
@@ -1288,6 +1336,7 @@ var RouteFollower = class {
     return this.lapDone || this.lap > 1 && this.coveredM < this.nextLapM;
   }
   snapshot(offRouteM) {
+    const headingDeg = this.heading();
     if (!this.joined) {
       return {
         joined: false,
@@ -1297,18 +1346,53 @@ var RouteFollower = class {
         direction: "unknown",
         lap: 1,
         complete: false,
-        held: false
+        held: false,
+        state: "approaching",
+        basis: "held",
+        lapsDone: 0,
+        headingDeg,
+        back: this.wayBack(0, headingDeg)
       };
     }
+    const complete = this.complete;
+    const state = complete ? "complete" : this.offRoute ? "off_route" : "following";
+    const creditedM = this.creditedM >= CREDIT_SHOWN_M ? this.creditedM : 0;
+    const estimated = creditedM > 0 && !this.held && !this.offRoute && this.directionKnown && !complete;
+    const at = estimated ? this.at + this.sense * Math.min(creditedM, Math.max(0, this.leftM)) : this.at;
     return {
       joined: true,
       offRouteM,
-      alongM: Math.min(this.line.totalM, Math.max(0, this.at)),
-      remainingM: this.complete ? 0 : Math.max(0, this.leftM),
+      alongM: Math.min(this.line.totalM, Math.max(0, at)),
+      remainingM: complete ? 0 : Math.max(0, this.sense > 0 ? this.line.totalM - at : at),
       direction: !this.directionKnown ? "unknown" : this.sense > 0 ? "forward" : "reverse",
-      lap: this.complete && !this.lapDone ? this.lap - 1 : this.lap,
-      complete: this.complete,
-      held: this.held
+      lap: complete && !this.lapDone ? this.lap - 1 : this.lap,
+      complete,
+      held: this.held,
+      state,
+      basis: estimated ? "estimated" : this.held || creditedM > 0 ? "held" : "matched",
+      lapsDone: this.lapDone ? this.lap : this.lap - 1,
+      headingDeg,
+      back: state === "off_route" ? this.wayBack(this.at, headingDeg) : null
+    };
+  }
+  heading() {
+    const p = this.lastFix;
+    if (p === null) return null;
+    for (let i = this.trail.length - 1; i >= 0; i--) {
+      if (metresBetween(this.trail[i], p) >= HEADING_M) return bearingBetween(this.trail[i], p);
+    }
+    return null;
+  }
+  wayBack(expectedM, headingDeg) {
+    const p = this.lastFix;
+    if (p === null) return null;
+    const { alongM } = this.line.nearestTo(p, expectedM);
+    const bearingDeg = bearingBetween(p, this.line.pointAt(alongM));
+    return {
+      alongM,
+      remainingM: this.sense > 0 ? this.line.totalM - alongM : alongM,
+      bearingDeg,
+      turnDeg: headingDeg === null ? null : turnBetween(headingDeg, bearingDeg)
     };
   }
   /**
@@ -1511,42 +1595,58 @@ function routeSteps(line, fixes) {
   const stride = Math.max(1, Math.ceil(fixes.length * line.segments / COVERAGE_BUDGET));
   let prevIdx = -1;
   let prevM = 0;
-  let prevFix = null;
+  let groundM = 0;
+  let read = 0;
   const visit = (i) => {
-    const fix = fixes[i];
-    const progress = follower.update(fix);
+    for (; read < i; read++) groundM += metresBetween(fixes[read], fixes[read + 1]);
+    const progress = follower.update(fixes[i]);
     if (progress === null) return;
-    const on = progress.joined && !progress.held && progress.alongM !== null;
-    if (!on) {
+    if (!progress.joined || progress.held || progress.alongM === null) {
       prevIdx = -1;
-      prevFix = fix;
+      groundM = 0;
       return;
     }
     const alongM = progress.alongM;
-    if (prevIdx >= 0 && prevFix !== null) {
-      const groundM = metresBetween(prevFix, fix);
-      if (Math.abs(alongM - prevM) <= groundM + STEP_SLACK_M) {
-        steps.push({ fromIdx: prevIdx, toIdx: i, fromM: prevM, toM: alongM });
+    if (prevIdx >= 0) {
+      let moved = alongM - prevM;
+      if (line.closed) {
+        if (moved < -line.totalM / 2) moved += line.totalM;
+        else if (moved > line.totalM / 2) moved -= line.totalM;
+      }
+      if (Math.abs(moved) <= groundM + STEP_SLACK_M) {
+        steps.push({ fromIdx: prevIdx, toIdx: i, fromM: prevM, toM: prevM + moved });
       }
     }
     prevIdx = i;
     prevM = alongM;
-    prevFix = fix;
+    groundM = 0;
   };
   for (let i = 0; i < fixes.length; i += stride) visit(i);
   if (fixes.length > 0 && (fixes.length - 1) % stride !== 0) visit(fixes.length - 1);
   return steps;
 }
-function unionM(spans) {
+function merged(spans) {
   spans.sort((a, b) => a[0] - b[0]);
-  let total = 0;
-  let end = -Infinity;
+  const out = [];
   for (const [lo, hi] of spans) {
-    if (hi <= end) continue;
-    total += hi - Math.max(lo, end);
-    end = hi;
+    const last = out[out.length - 1];
+    if (last && lo <= last[1]) last[1] = Math.max(last[1], hi);
+    else out.push([lo, hi]);
   }
-  return total;
+  return out;
+}
+function cameRound(steps, covered, totalM, reversed) {
+  const near = (a, b) => {
+    const d = Math.abs(a - b) % totalM;
+    return Math.min(d, totalM - d) <= ON_ROUTE_M;
+  };
+  return covered.every(([, from], i) => {
+    const to = i + 1 < covered.length ? covered[i + 1][0] : covered[0][0] + totalM;
+    if (to - from <= ON_ROUTE_M) return true;
+    const [before, beyond] = reversed ? [to, from] : [from, to];
+    const reachedAt = steps.findIndex((s) => near(s.toM, before));
+    return reachedAt >= 0 && steps.slice(reachedAt + 1).some((s) => near(s.fromM, beyond));
+  });
 }
 function coverageFixes(track) {
   return trackLine(track).filter(
@@ -1560,18 +1660,33 @@ function routeCoverage(routePoints, track) {
   if (fixes.length < 2) return null;
   const forward = [];
   const backward = [];
-  for (const s of routeSteps(line, fixes)) {
-    if (s.toM > s.fromM) forward.push([s.fromM, s.toM]);
-    else if (s.toM < s.fromM) backward.push([s.toM, s.fromM]);
+  const totalM = line.totalM;
+  const steps = routeSteps(line, fixes);
+  for (const s of steps) {
+    if (s.toM === s.fromM) continue;
+    const spans = s.toM > s.fromM ? forward : backward;
+    const lo = Math.min(s.fromM, s.toM);
+    const hi = Math.max(s.fromM, s.toM);
+    if (hi > totalM) spans.push([lo, totalM], [0, hi - totalM]);
+    else if (lo < 0) spans.push([lo + totalM, totalM], [0, hi]);
+    else spans.push([lo, hi]);
   }
-  const forwardM = unionM(forward);
-  const backwardM = unionM(backward);
-  const reversed = backwardM > forwardM;
-  const coveredM = Math.min(line.totalM, reversed ? backwardM : forwardM);
-  return { routeM: line.totalM, coveredM, fraction: coveredM / line.totalM, reversed };
+  const length = (spans) => spans.reduce((sum, [lo, hi]) => sum + (hi - lo), 0);
+  const ahead = merged(forward);
+  const back = merged(backward);
+  const reversed = length(back) > length(ahead);
+  const covered = reversed ? back : ahead;
+  const coveredM = Math.min(totalM, length(covered));
+  const endsReached = covered.length > 0 && (line.closed ? cameRound(
+    steps.filter((s) => reversed ? s.toM < s.fromM : s.toM > s.fromM),
+    covered,
+    totalM,
+    reversed
+  ) : covered[0][0] <= ON_ROUTE_M && covered[covered.length - 1][1] >= totalM - ON_ROUTE_M);
+  return { routeM: totalM, coveredM, fraction: coveredM / totalM, reversed, endsReached };
 }
 function coversRoute(coverage) {
-  return coverage !== null && coverage.fraction >= ROUTE_ATTEMPT_MIN_COVERAGE;
+  return coverage !== null && coverage.endsReached && coverage.fraction >= ROUTE_ATTEMPT_MIN_COVERAGE;
 }
 
 // apps/web/src/lib/routes/route_slice_efforts.ts
@@ -1601,7 +1716,7 @@ function routeSliceEfforts(routePoints, track, slices) {
   const pending = new Array(slices.length).fill(NaN);
   const best = new Array(slices.length).fill(Infinity);
   const bestStart = new Array(slices.length).fill(NaN);
-  const usable = slices.map((s) => s.endM > s.startM && median <= (s.endM - s.startM) / 5);
+  const usable = slices.map((s) => s.startM >= 0 && s.endM > s.startM && median <= (s.endM - s.startM) / 5);
   const finish = (k, atMs) => {
     const elapsed = (atMs - pending[k]) / 1e3;
     if (elapsed > 0 && elapsed < best[k]) {
@@ -1629,34 +1744,38 @@ function routeSliceEfforts(routePoints, track, slices) {
       if (usable[k] && atAnEnd && past > 0 && past <= ROUTE_SLICE_END_REACH_M) pending[k] = at;
     }
   };
+  const onLine = (m) => m > line.totalM ? m - line.totalM : m < 0 ? m + line.totalM : m;
   let prev = null;
   for (const step of steps) {
     const t0 = ms[step.fromIdx];
     const t1 = ms[step.toIdx];
     const timedStep = !Number.isNaN(t0) && !Number.isNaN(t1);
     if (prev === null || step.fromIdx !== prev.toIdx) {
-      if (prev !== null) closeChain(prev.toIdx, prev.toM);
+      if (prev !== null) closeChain(prev.toIdx, onLine(prev.toM));
       openChain(step.fromIdx, step.fromM);
     }
     prev = step;
     const span = step.toM - step.fromM;
+    const at = (m) => timedStep ? t0 + (t1 - t0) * (m - step.fromM) / span : NaN;
+    const laps = span > 0 && step.toM > line.totalM ? [0, line.totalM] : [0];
     for (let k = 0; k < slices.length; k++) {
       if (!usable[k]) continue;
-      const { startM, endM } = slices[k];
-      if (span > 0) {
-        if (step.fromM <= startM && startM < step.toM) {
-          pending[k] = timedStep ? t0 + (t1 - t0) * (startM - step.fromM) / span : NaN;
-        }
+      if (span <= 0) {
+        if (step.toM < slices[k].startM) pending[k] = NaN;
+        continue;
+      }
+      for (const lap of laps) {
+        const startM = slices[k].startM + lap;
+        const endM = slices[k].endM + lap;
         if (!Number.isNaN(pending[k]) && step.fromM < endM && endM <= step.toM) {
-          if (timedStep) finish(k, t0 + (t1 - t0) * (endM - step.fromM) / span);
+          if (timedStep) finish(k, at(endM));
           else pending[k] = NaN;
         }
-      } else if (step.toM < startM) {
-        pending[k] = NaN;
+        if (step.fromM <= startM && startM < step.toM) pending[k] = at(startM);
       }
     }
   }
-  if (prev !== null) closeChain(prev.toIdx, prev.toM);
+  if (prev !== null) closeChain(prev.toIdx, onLine(prev.toM));
   for (let k = 0; k < slices.length; k++) {
     if (best[k] === Infinity) continue;
     out[k] = { timeSeconds: best[k], startedAt: new Date(bestStart[k]).toISOString() };

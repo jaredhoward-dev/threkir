@@ -324,8 +324,8 @@ void main() {
   });
 
   group('RunTopOverlay — the armed-workout case (issue #666 A3)', () {
-    testWidgets('the off-route warning sits above the workout band, which '
-        'stacks above the badges and the status banners (issue #1636 § 9)',
+    testWidgets('the off-route warning is first, then the badges, then the '
+        'workout band and the status banners (issue #1636 § 9)',
         (tester) async {
       await _pumpOverlay(tester, armed: true, offRouteDistance: '120 m',
           gpsLost: true);
@@ -335,14 +335,12 @@ void main() {
       final offRoute = _cardOf(tester, _offRoute);
       final gps = _cardOf(tester, _gpsLost);
 
-      // Under the band, a tall band at large text pushed the warning out of
-      // sight on a small phone. It is the first thing in the column now.
+      // Under the band, a tall band at large text pushed the warning and
+      // "to go" out of sight on a small phone.
       expect(offRoute.top, RunTopOverlay.topInset);
-      expect(offRoute.bottom, lessThanOrEqualTo(band.top));
-      expect(band.overlaps(badge), isFalse);
-      expect(band.overlaps(gps), isFalse);
-      expect(band.bottom, lessThanOrEqualTo(badge.top));
-      expect(badge.bottom, lessThanOrEqualTo(gps.top));
+      expect(offRoute.bottom, lessThanOrEqualTo(badge.top));
+      expect(badge.bottom, lessThanOrEqualTo(band.top));
+      expect(band.bottom, lessThanOrEqualTo(gps.top));
     });
 
     testWidgets('no workout armed and no warning leaves the badges at the '
@@ -368,12 +366,13 @@ void main() {
       final badge = tester.getRect(find.byKey(_badgeKey));
       final notice = tester.getRect(find.byKey(const ValueKey('run-notice')));
       final gps = _cardOf(tester, _gpsLost);
-      expect(turn.top, greaterThanOrEqualTo(band.bottom));
+      expect(turn.top, RunTopOverlay.topInset);
       expect(turn.left, 12);
       expect(badge.left, turn.right);
       expect(badge.top, turn.top);
       expect(notice.top, greaterThanOrEqualTo(turn.bottom));
-      expect(notice.bottom, lessThanOrEqualTo(gps.top));
+      expect(notice.bottom, lessThanOrEqualTo(band.top));
+      expect(band.bottom, lessThanOrEqualTo(gps.top));
     });
 
     testWidgets('the off-route banner points the way back and says it in '
@@ -402,7 +401,7 @@ void main() {
         (tester) async {
       const tall = RunTopOverlay.topInset + 20;
       await _pumpOverlay(tester, armed: true, topPadding: tall);
-      expect(tester.getRect(find.byType(WorkoutExecutionBand)).top, tall);
+      expect(tester.getRect(find.byKey(_badgeKey)).top, tall);
     });
   });
 }

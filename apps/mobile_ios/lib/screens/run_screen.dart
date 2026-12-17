@@ -84,7 +84,7 @@ import '../review_prompt.dart';
 import '../race_phases.dart';
 import '../roadbook.dart';
 import '../route_geometry.dart';
-import '../route_markers.dart' show parseTarget;
+import '../route_markers.dart' show kindSpec, parseTarget;
 import '../run_altitude.dart';
 import '../run_stop_dock.dart';
 import '../safety_live_audience.dart';
@@ -129,6 +129,8 @@ import '../fab_clearance.dart';
 import '../widgets/collapsible_panel.dart';
 import '../widgets/ghost_pacer.dart';
 import '../widgets/live_run_map.dart';
+import '../widgets/next_turn_pill.dart';
+import '../widgets/run_side_panel.dart';
 import '../widgets/expected_return_dialog.dart';
 import '../widgets/live_share_indicator.dart';
 import '../widgets/streamer_overlay_sheet.dart';
@@ -630,6 +632,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _applyCutoffPlan(plan);
   }
 
+  /// The followed route's aid stations, cut-offs and other markers, as the
+  /// route page draws them. Held with the plan, so the map keeps them out of
+  /// signal.
+  List<MapMarkerPin> _routeMarkerPins = const [];
+
   void _applyCutoffPlan(CutoffPlan plan) {
     final targets = <_TargetMarker>[
       for (final m in plan.markers)
@@ -647,6 +654,17 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _cutoffPlan = plan;
     if (!mounted) return;
     setState(() {
+      _routeMarkerPins = [
+        for (final m in plan.markers)
+          if (m.lat.isFinite && m.lng.isFinite)
+            MapMarkerPin(
+              id: m.id,
+              label: m.label,
+              color: kindSpec(m.kind).color,
+              lat: m.lat,
+              lng: m.lng,
+            ),
+      ];
       _cutoffLegs = legs;
       _targetMarkers = targets;
       _cutoffLegsRouteId = plan.routeId;
@@ -655,8 +673,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   void _dropCutoffLegs() {
     _cutoffPlan = null;
-    if ((_cutoffLegs.isEmpty && _targetMarkers.isEmpty) || !mounted) return;
+    if ((_cutoffLegs.isEmpty &&
+            _targetMarkers.isEmpty &&
+            _routeMarkerPins.isEmpty) ||
+        !mounted) {
+      return;
+    }
     setState(() {
+      _routeMarkerPins = const [];
       _cutoffLegs = const [];
       _targetMarkers = const [];
       _cutoffLegsRouteId = null;
@@ -6476,6 +6500,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // when the band draws nothing.
     final mapTop = math.max(
         _topOverlayBottom, MediaQuery.paddingOf(context).top);
+    return LayoutBuilder(builder: (context, screen) {
+    // On a phone on its side the stats stand beside the map, not under it.
+    final side = isCountdown ? 0.0 : runSidePanelWidth(screen);
+    final foot =
+        side > 0 ? DockedFabInset.of(context) : _statsOverlayHeight;
+    // The stats panel, the top band and the bottom cards all leave the map's
+    // credit and one row of its controls on the map.
+    final mapWidth = screen.maxWidth - side;
+    final stackBase = LiveRunMap.controlStackBase(context, mapWidth);
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
@@ -6493,10 +6526,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               plannedRoute:
                   _selectedRoute?.waypoints ?? _liveCourse?.segment.points,
               routeAlongM: isCountdown ? null : stats.routeAlong,
+              routeReversed: stats.routeProgress?.direction ==
+                  cm.RouteDirection.reverse,
+              showRouteEnds: true,
+              courseMarkers: _routeMarkerPins,
               liveCheckpoints:
                   isCountdown ? const [] : _liveCheckpointMarks(),
               offlinePackRouteId: _selectedRoute?.id,
-              bottomPadding: isCountdown ? 0 : _statsOverlayHeight,
+              bottomPadding: isCountdown ? 0 : foot,
+              endPadding: side,
               activity: isCountdown ? null : _activityType,
               ghostPosition: _computeGhostPosition(),
               approximateLocation: !isCountdown && _preciseLocationOff,
@@ -6604,7 +6642,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
         // Every top-anchored overlay in ONE column — see [RunTopOverlay].
         RunTopOverlay(
-          bottomClearance: _statsOverlayHeight + 12,
+          bottomClearance: foot + stackBase,
+          endInset: side,
           stackClearance: LiveRunMap.controlStackRow +
               (stackLift > 0 ? stackLift + 8 : 0),
           onBottom: _onTopOverlayBottom,
@@ -6621,6 +6660,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                   onAbandon: _onAbandonWorkout,
                   effortTarget: _workoutEffortTarget(),
                 ),
+          nextTurn: ValueListenableBuilder<_LiveStats>(
+            valueListenable: _statsNotifier,
+            builder: (context, stats, _) => NextTurnPill(
+              turn: _routeVoice?.guide.next,
+              progress: stats.routeProgress,
+              unit: _unit,
+              quietOffRoute: _routeOffRouteQuiet,
+            ),
+          ),
           // Persistent live-share indicator on the left while a
           // broadcast is active (issue #613) — standing confirmation
           // the feed is on, and the only mid-run tap target to
@@ -6708,8 +6756,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         if (hasUtilityColumn)
           Positioned(
             left: 12,
-            right: 12,
-            bottom: _statsOverlayHeight + 12,
+            right: 12 + side,
+            bottom: foot + stackBase,
             child: _LaidOutSizeReporter(
               onSize: _onUtilityColumnSized,
               child: Column(
@@ -6817,6 +6865,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // A followed park course's "Timing started" / "Finished!" (#1446).
         if (!isCountdown)
           Positioned.fill(
+            right: side,
             child: IgnorePointer(
               child: ValueListenableBuilder<String?>(
                 valueListenable: _courseCue,
@@ -6838,11 +6887,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // Bounded so a short page (a phone in landscape) keeps one row of
         // the map's controls above the panel; the stats scroll instead.
         Positioned(
-          left: 0,
+          left: side > 0 ? mapWidth : 0,
           right: 0,
           bottom: 0,
-          top: LiveRunMap.controlStackRoom(
-              MediaQuery.paddingOf(context).top),
+          top: side > 0
+              ? MediaQuery.paddingOf(context).top
+              : LiveRunMap.controlStackRoom(context, mapWidth,
+                  MediaQuery.paddingOf(context).top),
           child: Align(
             alignment: Alignment.bottomCenter,
             child: _LaidOutSizeReporter(
@@ -6914,6 +6965,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         ],
       ],
     );
+    });
   }
 
   /// Adopts the stats panel's laid-out height. Fires from inside layout, so
@@ -7823,15 +7875,24 @@ class RunTopOverlay extends StatelessWidget {
     required this.banners,
     required this.bottomClearance,
     this.stackClearance = 0,
+    this.endInset = 0,
     this.onBottom,
   });
 
+  /// What a panel at the end edge of the screen covers: the band keeps to the
+  /// map beside it, and starts under the status bar, because a phone on its
+  /// side has no height to leave above it.
+  final double endInset;
+
   /// Off the route or the course ([RunRouteWarnings]). First in the column:
-  /// the band scrolls when it is taller than the room above the stats, and
+  /// the column scrolls when it is taller than the room above the stats, and
   /// what the runner must not miss stays at the top of it.
   final Widget? warnings;
 
-  /// The structured-workout band, or null when no workout is armed.
+  /// The structured-workout band, or null when no workout is armed. Under the
+  /// badge row: at 2x text on a 320 dp phone the band alone is taller than the
+  /// room above the stats, and over the row it pushed "to go" and the next
+  /// turn out of sight.
   final WorkoutExecutionBand? workoutBand;
 
   /// The next turn, at the start of the badge row: top left of the map, with
@@ -7869,6 +7930,9 @@ class RunTopOverlay extends StatelessWidget {
 
   static const _badgeGap = 4.0;
 
+  /// The width the next turn and the "to go" chip need on one row, at 1x.
+  static const _turnBesideBadges = 280.0;
+
   /// Clearance from the top of the screen. The column carries the whole top
   /// band now, so it takes the larger of this and the device's status-bar
   /// inset — the band used to anchor on the inset itself and must not end up
@@ -7879,8 +7943,10 @@ class RunTopOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     // A top band, bounded below: it takes only its content's height, and
     // the space under it stays the map's, for taps as well as paint.
-    final top = math.max(topInset, MediaQuery.of(context).padding.top);
+    final statusBar = MediaQuery.of(context).padding.top;
+    final top = endInset > 0 ? statusBar + 8 : math.max(topInset, statusBar);
     return Positioned.fill(
+      right: endInset,
       child: LayoutBuilder(
         builder: (context, screen) {
           final room =
@@ -7914,19 +7980,32 @@ class RunTopOverlay extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         ?warnings,
-                        if (workoutBand != null) workoutBand!,
                         if (nextTurn case final turn?)
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              turn,
-                              Expanded(child: badges),
-                            ],
-                          )
+                          // Side by side only where both can be read: at
+                          // large text on a phone the turn has its own row.
+                          if (MediaQuery.textScalerOf(context).scale(16) /
+                                  16 *
+                                  _turnBesideBadges <=
+                              screen.maxWidth - 24)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                turn,
+                                Expanded(child: badges),
+                              ],
+                            )
+                          else ...[
+                            Align(
+                              alignment: AlignmentDirectional.topStart,
+                              child: turn,
+                            ),
+                            badges,
+                          ]
                         else
                           badges,
                         const SizedBox(height: _badgeGap),
                         ?notice,
+                        ?workoutBand,
                         banners,
                       ],
                     ),

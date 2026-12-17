@@ -68,7 +68,7 @@ import '../widgets/missing_map_tiles_hint.dart';
 import '../widgets/offline_pack_status.dart';
 import '../park_course_routes.dart';
 import '../widgets/report_sheet.dart';
-import '../widgets/route_direction_layer.dart' show routeEndsShareSpot;
+import '../course_gates.dart' show GatePoint, startFinishShareSpot;
 import '../widgets/route_markers_panel.dart';
 import '../widgets/route_review_dialog.dart';
 import '../race_service.dart';
@@ -931,7 +931,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     final said = Text(
       _reversed
           ? l10n.routeDirectionReversed
-          : routeEndsShareSpot(_displayWaypoints)
+          : startFinishShareSpot(line: [
+              for (final w in _displayWaypoints) GatePoint(w.lat, w.lng),
+            ])
               ? l10n.routeDirectionLoop
               : l10n.routeDirectionOneWay,
       style: theme.textTheme.bodySmall?.copyWith(
@@ -1287,7 +1289,8 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                     : LiveRunMap(
                       track: const [],
                       plannedRoute: _shownLine,
-                      routeDirection: true,
+                      showRouteEnds: true,
+                      routeArrows: true,
                       offlinePackRouteId: widget.route.id,
                       followRunner: false,
                       courseMarkers: _markerPins,

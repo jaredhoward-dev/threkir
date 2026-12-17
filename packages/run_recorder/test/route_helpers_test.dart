@@ -776,5 +776,47 @@ void main() {
       expect(first.alongM, closeTo(1600, 2));
       expect(first.lapsDone, 0);
     });
+
+    test(
+        'a route changed mid-run is a new approach, and one dropped answers '
+        'nothing, with the distance recorded untouched', () async {
+      final r = RunRecorder()
+        ..debugPrepareWithoutStream(
+            route: route([
+          for (var m = 0; m <= 3000; m += 100) [0.0, m / metrePerDegLng],
+        ]));
+      final seen = <RunSnapshot>[];
+      final sub = r.snapshots.listen(seen.add);
+      addTearDown(() async {
+        await sub.cancel();
+        r.dispose();
+      });
+      r.begin();
+      for (var i = 0; i <= 50; i++) {
+        r.debugInjectPosition(fix(i * 10.0, i * 4));
+      }
+      await Future<void>.delayed(Duration.zero);
+      final before = seen.last;
+      expect(before.routeProgress!.state, RouteState.following);
+
+      // A second line 100 m north of the first.
+      r.followRoute(route([
+        for (var m = 0; m <= 3000; m += 100)
+          [100 / 111320, m / metrePerDegLng],
+      ]));
+      await Future<void>.delayed(Duration.zero);
+      final changed = seen.last;
+      expect(changed.distanceMetres, before.distanceMetres);
+      expect(changed.track.length, before.track.length);
+      expect(changed.routeProgress!.state, RouteState.approaching);
+      expect(changed.routeProgress!.offRouteM, closeTo(100, 2));
+      expect(changed.routeRemainingMetres, isNull);
+
+      r.followRoute(null);
+      r.debugInjectPosition(fix(510, 204));
+      await Future<void>.delayed(Duration.zero);
+      expect(seen.last.routeProgress, isNull);
+      expect(seen.last.distanceMetres, greaterThan(before.distanceMetres));
+    });
   });
 }

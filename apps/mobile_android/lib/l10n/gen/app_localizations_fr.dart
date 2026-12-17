@@ -26223,6 +26223,11 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String runNextTurnBack(String distance) {
+    return '$distance pour revenir';
+  }
+
+  @override
   String runRouteToRoute(String distance) {
     return '$distance jusqu\'au parcours';
   }

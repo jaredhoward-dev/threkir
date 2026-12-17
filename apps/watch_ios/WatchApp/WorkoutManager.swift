@@ -766,6 +766,8 @@ class WorkoutManager: NSObject, ObservableObject, CLLocationManagerDelegate {
         armCourseTiming()
         var courseEvents: [CourseTimingEvent] = []
         followStoredRoute(runId: cp.id)
+        // A line that cannot be read back still leaves the run its link.
+        followedRouteId = followedRouteId ?? cp.routeId
         let navigator = routeNavigator
         navigator?.beginRestore(storedPoints: store.countTrackPoints())
         store.forEachTrackPoint { record in

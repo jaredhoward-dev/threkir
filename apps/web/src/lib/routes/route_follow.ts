@@ -15,6 +15,7 @@
  * (docs/features/trail_navigation.md § Where the runner is).
  */
 
+import { haversineMetres } from '../geo/haversine';
 import { lonDeltaDeg, wrapLonDeg } from './geo';
 
 export interface LinePoint {
@@ -139,12 +140,7 @@ const EARTH_M = 6_371_000;
 const M_PER_DEG = EARTH_M * RAD_PER_DEG;
 
 export function metresBetween(a: LinePoint, b: LinePoint): number {
-	const dLat = (b.lat - a.lat) * RAD_PER_DEG;
-	const dLng = (b.lng - a.lng) * RAD_PER_DEG;
-	const s1 = Math.sin(dLat / 2);
-	const s2 = Math.sin(dLng / 2);
-	const h = s1 * s1 + Math.cos(a.lat * RAD_PER_DEG) * Math.cos(b.lat * RAD_PER_DEG) * s2 * s2;
-	return 2 * EARTH_M * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+	return haversineMetres(a.lat, a.lng, b.lat, b.lng);
 }
 
 /** Compass bearing from `a` to `b`, degrees clockwise from north, in [0, 360). */

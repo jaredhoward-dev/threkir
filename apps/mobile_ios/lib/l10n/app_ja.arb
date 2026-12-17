@@ -6922,6 +6922,7 @@
   "ttsBackOnCourse": "コースに戻りました",
   "ttsRouteComplete": "ルート完了",
   "ttsRouteLapComplete": "{lap}周目完了",
+  "runNextTurnBack": "復帰まで{distance}",
   "runRouteToRoute": "ルートまで {distance}",
   "runRouteThenRemaining": "その後 残り {distance}",
   "runRouteRemainingApprox": "残り 約{distance}",
