@@ -2152,6 +2152,17 @@ class RunRecorder {
     ));
   }
 
+  /// Follow [route] from here on, or none with null, without touching the
+  /// recording. The model starts afresh: the runner is on their way to the new
+  /// line until they reach it, and ground covered before the change counts for
+  /// neither route's progress.
+  void followRoute(Route? route) {
+    _follower = _followerFor(route);
+    _lastRouteCalcFor = null;
+    _distanceAtLastRouteFix = _distanceMetres;
+    if (_recording && !_paused) _emitSnapshot();
+  }
+
   /// Feeds [pos] to the route model and returns its answer. Null with no route
   /// to follow, or for a fix that is not a position.
   RouteProgress? _routeProgress(Waypoint pos) =>
