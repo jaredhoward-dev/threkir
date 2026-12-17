@@ -2208,6 +2208,33 @@ class AppLocalizationsJa extends AppLocalizations {
   String get runClearRouteTooltip => 'ルートを外す';
 
   @override
+  String runFollowingRoute(String route) {
+    return '「$route」をたどります';
+  }
+
+  @override
+  String runRouteRefused(String route) {
+    return 'すでにランの記録中のため、「$route」は読み込まれませんでした。';
+  }
+
+  @override
+  String runRouteDeleted(String route) {
+    return '「$route」は削除されたため、次のランではたどりません。';
+  }
+
+  @override
+  String get runCountdownDropRoute => 'ルートなしで走る';
+
+  @override
+  String get runStopFollowingRoute => 'このルートをたどるのをやめる';
+
+  @override
+  String get runRouteStopped => 'ルートをたどるのをやめました';
+
+  @override
+  String get runRouteOptions => 'ルートのオプション';
+
+  @override
   String get runRaceFallbackTitle => 'レース';
 
   @override

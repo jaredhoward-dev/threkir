@@ -86,6 +86,7 @@ import '../roadbook.dart';
 import '../route_geometry.dart';
 import '../route_markers.dart' show parseTarget;
 import '../run_altitude.dart';
+import '../run_route_request.dart';
 import '../run_stop_dock.dart';
 import '../safety_live_audience.dart';
 import '../streamer_overlay.dart';
@@ -127,6 +128,7 @@ import '../plan_workout_steps.dart';
 import '../training_service.dart';
 import '../fab_clearance.dart';
 import '../widgets/collapsible_panel.dart';
+import '../widgets/countdown_route_card.dart';
 import '../widgets/ghost_pacer.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/expected_return_dialog.dart';
@@ -333,6 +335,9 @@ class RunScreen extends StatefulWidget {
   final TrainingService training;
   final BleHeartRate heartRate;
   final BleTreadmill treadmill;
+
+  /// The route followed from the first frame. The shell hands a route over
+  /// with [runRouteRequests] instead, because this page outlives many runs.
   final cm.Route? initialRoute;
   /// Source of the user's privacy zones for the live-broadcast path.
   /// Wired by the host (HomeScreen → SettingsSyncService.effective) so
@@ -1076,6 +1081,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     pendingStartWorkout.addListener(_onPendingStartWorkout);
     pendingArmGuidedRun.addListener(_onPendingArmGuidedRun);
     runStopRequests.addListener(_onDockedStopRequest);
+    runRouteRequests.addListener(_onRouteRequest);
+    widget.routeStore.addListener(_dropDeletedRoute);
     runStartRequests.addListener(_onDockedStartRequest);
     runSummaryDismissRequests.addListener(_onSummaryDismissRequest);
     widget.raceController?.addListener(_onRaceChange);
@@ -1099,6 +1106,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _onPendingStartWorkout();
       _onPendingArmGuidedRun();
+      // Before the start: Start run on a route page sends both, and the
+      // countdown must be for that route.
+      _onRouteRequest();
       _onDockedStartRequest();
     });
     // A process-killed run was recovered as resumable at cold start. Prompt
@@ -1236,6 +1246,42 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// recording, or Home's quick Start ([RunStartRequests]). Start goes
   /// through [_beginCountdown], so the permission checks and the cancellable
   /// 3-2-1 are the panel's own; cancel is the countdown's tap-to-cancel.
+  /// A route page or a park course asking the next run to follow its route.
+  /// Taken on the start screen, or over a finished run's summary, which a new
+  /// run closes as Done does. During a run or its countdown it is refused, and
+  /// the runner is told: a request dropped in silence left them following a
+  /// route they believed they had just replaced.
+  void _onRouteRequest() {
+    if (!mounted) return;
+    final route = runRouteRequests.take();
+    if (route == null) return;
+    if (_state == _ScreenState.finished) _discard();
+    if (_state != _ScreenState.idle || _startRequested) {
+      final message = _l10n.runRouteRefused(route.name);
+      _showTopBanner(message, duration: const Duration(seconds: 6));
+      _announceA11yState(message);
+      return;
+    }
+    _setFollowedRoute(route);
+    _announceA11yState(_l10n.runFollowingRoute(route.name));
+  }
+
+  /// The chosen route was deleted, here or on another device. Not mid-run: the
+  /// runner is following its line, and the end of the run lets it go anyway.
+  void _dropDeletedRoute() {
+    final route = _selectedRoute;
+    if (!mounted ||
+        route == null ||
+        _state != _ScreenState.idle ||
+        _startRequested ||
+        !widget.routeStore.wasDeleted(route.id)) {
+      return;
+    }
+    _setFollowedRoute(null);
+    _showTopBanner(_l10n.runRouteDeleted(route.name));
+    _announceA11yState(_l10n.runRouteDeleted(route.name));
+  }
+
   void _onDockedStartRequest() {
     if (!mounted) return;
     final request = runStartRequests.take();
@@ -2308,14 +2354,6 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       oldWidget.shown?.removeListener(_onShownChange);
       widget.shown?.addListener(_onShownChange);
     }
-    if (widget.initialRoute != null &&
-        widget.initialRoute != oldWidget.initialRoute &&
-        _state == _ScreenState.idle) {
-      setState(() => _selectedRoute = widget.initialRoute);
-      _rebuildRouteVoice();
-      _loadCutoffLegs();
-      unawaited(_lookUpFollowedCourse());
-    }
   }
 
   /// Fires on both `Preferences` changes and `LocalRunStore` updates (e.g.
@@ -2633,13 +2671,20 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     });
   }
 
-  /// Follow [route] for the next run, or none with null: the selection, the
-  /// turn announcer and the cutoff legs move together.
+  /// Follow [route], or none with null: the selection, the voice, the recorder
+  /// and the cut-offs move together, before a run or in its countdown.
   void _setFollowedRoute(cm.Route? route) {
+    final changed = route?.id != _selectedRoute?.id;
     setState(() => _selectedRoute = route);
+    _resumedRouteId = null;
     _rebuildRouteVoice();
+    _ghostAnchor.reset();
+    // The old route's limits must not stand beside the new line while the new
+    // markers load.
+    if (changed) _dropCutoffLegs();
     _loadCutoffLegs();
     unawaited(_lookUpFollowedCourse());
+    if (_state != _ScreenState.idle) _recorder?.followRoute(route);
   }
 
   Future<void> _beginCountdown() async {
@@ -2694,7 +2739,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     });
     // The big digits are drawn, not read: say once that the run is about to
     // start and how to stop it (#1374 A11Y-11).
-    _announceA11yState(_l10n.runA11yStartingIn(_countdownValue));
+    final following = _selectedRoute;
+    _announceA11yState([
+      _l10n.runA11yStartingIn(_countdownValue),
+      if (following != null) _l10n.runFollowingRoute(following.name),
+    ].join(' '));
 
     // Warm up everything that would otherwise delay the start of the run —
     // GPS stream, pedometer sensor, wakelock — while the countdown ticks.
@@ -3754,31 +3803,27 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         (partial.metadata?[cm.MetadataKeys.steps] as num?)?.toInt() ?? 0;
 
     // Restore the followed route so the route model, the cues and the chip
-    // survive a crash-recovered resume. The library first, then the line
-    // stored beside the run in progress, which is the only copy of a shared
-    // route or a park course. With neither, the run keeps its link to the
+    // survive a crash-recovered resume. The line stored beside the run in
+    // progress first: it is the one being run, where the library's copy may
+    // have been edited since or run the other way round, and it is the only
+    // copy of a shared route or a park course. Then the library. With
+    // neither, the run keeps its link to the
     // route and the runner is told the line is gone, never left to find out
     // from a chip that is not there.
     final restoredRouteId = partial.routeId;
     var routeLost = false;
     if (restoredRouteId != null && restoredRouteId.isNotEmpty) {
       cm.Route? match;
-      for (final r in widget.routeStore.routes) {
-        if (r.id == restoredRouteId) {
-          match = r;
-          break;
-        }
+      try {
+        final stored = await widget.runStore.loadInProgressRoute(partial.id);
+        if (stored != null && stored.id == restoredRouteId) match = stored;
+      } catch (e) {
+        debugPrint('in-progress route read failed: $e');
       }
-      if (match == null) {
-        try {
-          final stored =
-              await widget.runStore.loadInProgressRoute(partial.id);
-          if (stored != null && stored.id == restoredRouteId) match = stored;
-        } catch (e) {
-          debugPrint('in-progress route read failed: $e');
-        }
-        if (!mounted) return;
-      }
+      if (!mounted) return;
+      match ??= widget.routeStore.routes
+          .where((r) => r.id == restoredRouteId)
+          .firstOrNull;
       routeLost = match == null;
       _resumedRouteId = restoredRouteId;
       _selectedRoute = match;
@@ -5559,6 +5604,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // runner made and only rewinds it, as the guided run below does.
     if (_state == _ScreenState.finished) {
       _unloadWorkout();
+      // The same goes for its route: left selected, the next run, anywhere
+      // else, was told it was off it and was saved as an attempt on it.
+      if (_selectedRoute != null) _setFollowedRoute(null);
     } else {
       _rewindLoadedWorkout();
     }
@@ -5664,6 +5712,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _safetyNudgeVisible = false;
       _lastPaceAlertAt = null;
     });
+    // Deleted during the run or the countdown just discarded.
+    _dropDeletedRoute();
   }
 
   @override
@@ -5698,6 +5748,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     pendingStartWorkout.removeListener(_onPendingStartWorkout);
     pendingArmGuidedRun.removeListener(_onPendingArmGuidedRun);
     runStopRequests.removeListener(_onDockedStopRequest);
+    runRouteRequests.removeListener(_onRouteRequest);
+    widget.routeStore.removeListener(_dropDeletedRoute);
     runStartRequests.removeListener(_onDockedStartRequest);
     runSummaryDismissRequests.removeListener(_onSummaryDismissRequest);
     widget.raceController?.removeListener(_onRaceChange);
@@ -6569,6 +6621,18 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       ),
                     ),
                   ),
+                  if (_selectedRoute case final route?)
+                    Positioned(
+                      top: MediaQuery.paddingOf(context).top + 24,
+                      left: 16,
+                      right: 16,
+                      child: Center(
+                        child: CountdownRouteCard(
+                          name: route.name,
+                          onDrop: () => _setFollowedRoute(null),
+                        ),
+                      ),
+                    ),
                   // "Tap to cancel" hint — visible for every countdown
                   // tick (the outer `if (isCountdown)` already gates
                   // the whole overlay). Persona-hunt Round 2 finding
@@ -8967,6 +9031,7 @@ class _RoutePreviewCard extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   route.name,
+                  key: const ValueKey('run-followed-route-name'),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleMedium?.copyWith(

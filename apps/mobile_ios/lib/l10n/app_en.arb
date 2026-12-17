@@ -2951,6 +2951,52 @@
   "@runClearRouteTooltip": {
     "description": "Tooltip and screen-reader label for the x on the idle screen's route card; stops following the route"
   },
+  "runFollowingRoute": "Following {route}",
+  "@runFollowingRoute": {
+    "description": "The route the run is following, or is about to follow: on the card over the 3-2-1 countdown, in the notice when the route is changed mid-run, and read out when a route page hands its route to the Run tab",
+    "placeholders": {
+      "route": {
+        "type": "String",
+        "example": "River loop"
+      }
+    }
+  },
+  "runRouteRefused": "A run is already under way, so {route} was not loaded.",
+  "@runRouteRefused": {
+    "description": "Banner when Start run on a route page reaches a recorder that is already counting down or recording; the route was not taken",
+    "placeholders": {
+      "route": {
+        "type": "String",
+        "example": "River loop"
+      }
+    }
+  },
+  "runRouteDeleted": "{route} was deleted, so the next run will not follow it.",
+  "@runRouteDeleted": {
+    "description": "Banner on the Run tab's start screen when the route chosen for the next run has been deleted, here or on another device",
+    "placeholders": {
+      "route": {
+        "type": "String",
+        "example": "River loop"
+      }
+    }
+  },
+  "runCountdownDropRoute": "Run without the route",
+  "@runCountdownDropRoute": {
+    "description": "Button on the countdown's route card: carry on with the start but follow no route"
+  },
+  "runStopFollowingRoute": "Stop following this route",
+  "@runStopFollowingRoute": {
+    "description": "Row in the sheet opened from the route chip while recording: follow no route for the rest of this run; the recording goes on"
+  },
+  "runRouteStopped": "No longer following a route",
+  "@runRouteStopped": {
+    "description": "Short notice at the top of the recording map after the runner stops following the route; the recording goes on"
+  },
+  "runRouteOptions": "Route options",
+  "@runRouteOptions": {
+    "description": "Screen-reader label and tooltip of the control at the top of the recording map that opens the followed route's options: turn cues, change route, stop following"
+  },
   "runRaceFallbackTitle": "Race",
   "@runRaceFallbackTitle": {
     "description": "Fallback name for a live race when the event has no title"

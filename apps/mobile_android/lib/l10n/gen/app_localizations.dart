@@ -3815,6 +3815,48 @@ abstract class AppLocalizations {
   /// **'Remove route'**
   String get runClearRouteTooltip;
 
+  /// The route the run is following, or is about to follow: on the card over the 3-2-1 countdown, in the notice when the route is changed mid-run, and read out when a route page hands its route to the Run tab
+  ///
+  /// In en, this message translates to:
+  /// **'Following {route}'**
+  String runFollowingRoute(String route);
+
+  /// Banner when Start run on a route page reaches a recorder that is already counting down or recording; the route was not taken
+  ///
+  /// In en, this message translates to:
+  /// **'A run is already under way, so {route} was not loaded.'**
+  String runRouteRefused(String route);
+
+  /// Banner on the Run tab's start screen when the route chosen for the next run has been deleted, here or on another device
+  ///
+  /// In en, this message translates to:
+  /// **'{route} was deleted, so the next run will not follow it.'**
+  String runRouteDeleted(String route);
+
+  /// Button on the countdown's route card: carry on with the start but follow no route
+  ///
+  /// In en, this message translates to:
+  /// **'Run without the route'**
+  String get runCountdownDropRoute;
+
+  /// Row in the sheet opened from the route chip while recording: follow no route for the rest of this run; the recording goes on
+  ///
+  /// In en, this message translates to:
+  /// **'Stop following this route'**
+  String get runStopFollowingRoute;
+
+  /// Short notice at the top of the recording map after the runner stops following the route; the recording goes on
+  ///
+  /// In en, this message translates to:
+  /// **'No longer following a route'**
+  String get runRouteStopped;
+
+  /// Screen-reader label and tooltip of the control at the top of the recording map that opens the followed route's options: turn cues, change route, stop following
+  ///
+  /// In en, this message translates to:
+  /// **'Route options'**
+  String get runRouteOptions;
+
   /// Fallback name for a live race when the event has no title
   ///
   /// In en, this message translates to:

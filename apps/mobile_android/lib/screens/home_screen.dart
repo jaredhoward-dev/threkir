@@ -39,6 +39,7 @@ import 'plan_target_screen.dart';
 import '../race_controller.dart';
 import '../race_service.dart';
 import '../return_to_shell.dart';
+import '../run_route_request.dart';
 import '../run_stop_dock.dart';
 import '../settings_destination.dart';
 import '../settings_sync.dart';
@@ -295,8 +296,6 @@ class _HomeScreenState extends State<HomeScreen>
 
   late final PageController _pageController =
       ShellPageController(currentPage: () => _currentIndex.value);
-
-  cm.Route? _preselectedRoute;
 
   /// Built once and cached, so each page change during a swipe reuses the
   /// same widget instances instead of recreating them and relying on
@@ -1114,14 +1113,6 @@ class _HomeScreenState extends State<HomeScreen>
         ),
       ),
       _LazyKeepAliveTab(
-        // rebuildKey ties the cached child to the preselected
-        // route's id — when `_startRunWithRoute` updates
-        // `_preselectedRoute`, the id flips, the cache invalidates,
-        // and the next build calls the RunScreen builder with the
-        // freshly-set `initialRoute`. Without this, a user who
-        // tapped "Start Run" from a route detail jumped to the
-        // Run page but the route stayed unselected.
-        rebuildKey: _preselectedRoute?.id,
         builder: () => RunScreen(
           key: const PageStorageKey('run'),
           apiClient: widget.apiClient,
@@ -1135,7 +1126,6 @@ class _HomeScreenState extends State<HomeScreen>
           training: widget.training,
           heartRate: widget.heartRate,
           treadmill: widget.treadmill,
-          initialRoute: _preselectedRoute,
           initialResumablePartial: widget.resumablePartial,
           shown: _runPageShown,
         ),
@@ -1217,7 +1207,9 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
-  /// Resolves whether the recorder was reached with [route] selected.
+  /// Resolves whether the recorder was reached and asked to follow [route].
+  /// It answers the request itself, out loud: accepted on its start screen,
+  /// refused during a run (`runRouteRequests`).
   Future<bool> _startRunWithRoute(cm.Route route) async {
     // Dismiss any screens pushed on top of the shell (RoutesScreen /
     // RouteDetailScreen — "Start run" is reached by pushing those), or the
@@ -1225,13 +1217,9 @@ class _HomeScreenState extends State<HomeScreen>
     // the route page. A form kept through its discard prompt cancels it.
     if (!mounted) return false;
     if (!await returnToShell(Navigator.of(context)) || !mounted) return false;
-    // The Run page takes a preselected route via constructor; changing it
-    // means rebuilding that page. Cheap — only reached by draining the
-    // pendingStartRunWithRoute handoff, not during a swipe.
-    _preselectedRoute = route;
-    setState(_rebuildPages);
     _currentIndex.value = _pageRun;
     _pageController.jumpToPage(_pageRun);
+    runRouteRequests.request(route);
     return true;
   }
 
@@ -2161,18 +2149,7 @@ class _CentreSlot extends StatelessWidget {
 class _LazyKeepAliveTab extends StatefulWidget {
   final Widget Function() builder;
 
-  /// Bump this whenever an upstream input the builder closes over
-  /// has meaningfully changed and the tab must re-mount its child.
-  /// Without this, the cache below kept the very first build of
-  /// the child alive across the lifetime of the tab — which meant
-  /// `_startRunWithRoute` could set `_preselectedRoute` + rebuild
-  /// the pages list, but RunScreen never saw the new `initialRoute`
-  /// (the cached instance from the FIRST build was returned again).
-  /// User-visible symptom: tapping "Start run" on a route's detail
-  /// FAB jumped to the Run tab but the route wasn't selected.
-  final Object? rebuildKey;
-
-  const _LazyKeepAliveTab({required this.builder, this.rebuildKey});
+  const _LazyKeepAliveTab({required this.builder});
 
   @override
   State<_LazyKeepAliveTab> createState() => _LazyKeepAliveTabState();
@@ -2184,20 +2161,6 @@ class _LazyKeepAliveTabState extends State<_LazyKeepAliveTab>
 
   @override
   bool get wantKeepAlive => true;
-
-  @override
-  void didUpdateWidget(covariant _LazyKeepAliveTab old) {
-    super.didUpdateWidget(old);
-    // Invalidate the cached child when the upstream rebuildKey
-    // changes. The next `build` call below re-invokes the builder
-    // (with the latest closed-over state). Tabs without a
-    // rebuildKey keep the original "build once, keep alive
-    // forever" semantics — only the tabs that need to react to
-    // external state changes pay the rebuild cost.
-    if (old.rebuildKey != widget.rebuildKey) {
-      _child = null;
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
