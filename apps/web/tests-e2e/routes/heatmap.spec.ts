@@ -125,7 +125,7 @@ test.describe('the routes heatmap opens Explore', () => {
 		await expect(current).toHaveCount(1, { timeout: 10_000 });
 		await expect(current).toHaveText('Mine');
 		await nav.getByRole('link', { name: 'Explore', exact: true }).click();
-		await expect(page).toHaveURL(/\/explore\?show=routes$/);
+		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes$/);
 		await page.goBack();
 		await expect(page).toHaveURL(/\/routes$/);
 		await expect(current).toHaveCount(1);

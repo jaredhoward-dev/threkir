@@ -257,7 +257,7 @@ test.describe('anonymous walls', () => {
 		page
 	}) => {
 		await page.goto('/segments');
-		await expect(page.getByTestId('routes-explore-segments')).toHaveAttribute('aria-current', 'page', {
+		await expect(page.getByTestId('routes-explore-segments')).toHaveAttribute('aria-current', 'true', {
 			timeout: 10_000
 		});
 		await expect(page).toHaveTitle(/Famous segments/);

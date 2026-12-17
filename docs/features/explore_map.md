@@ -36,6 +36,17 @@ sheet) with `apps/mobile_android/lib/map_browse.dart` as its pure half;
 | Credit | The locate button and the basemap credit sit above the sheet on a phone. |
 | Announce | One aria-live line: the count in view and the layers. |
 
+### Under the Routes tab on a wide screen (issue #1642)
+
+Opened from the Routes tab (`?under=routes`, decisions § 3026) at 64rem or
+wider, the template is `headed`: the run surface's header, its tab strip and
+`RoutesViewNav` (Mine · Explore, Routes · Segments) stand above it, the search
+bar is a toolbar row across the list and the map instead of floating on the
+map, the map's name is an h2, and the list's rows are cards. Segments in the
+switch is this same page with the Segments layer on, with a link to the
+`/segments` catalogue. Below 64rem, and for Explore opened any other way, the
+contract above is unchanged.
+
 ## Map page layout rules (issue #1631)
 
 Part of the template contract (owner decision 2026-12-14, [decisions § 2989](../architecture/decisions.md)), written out in full in

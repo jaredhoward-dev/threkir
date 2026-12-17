@@ -21,6 +21,7 @@
 		type CatalogueSort,
 	} from '#lib/segments/catalogue_browse.ts';
 	import { ANY_FACETS, browseHref } from '#lib/explore/map_browse.ts';
+	import { UNDER_ROUTES } from '#lib/explore/legacy_redirects.ts';
 
 	// Routes → Explore → Segments: the segment catalogue as a list, searched,
 	// filtered and sorted on the page. Its map is Explore's Segments layer
@@ -58,7 +59,7 @@
 	const filterCount = $derived((region != null ? 1 : 0) + (surface != null ? 1 : 0));
 
 	const mapHref = $derived(
-		browseHref('/explore', new URLSearchParams(), {
+		browseHref('/explore', new URLSearchParams(UNDER_ROUTES), {
 			layers: ['segments'],
 			facets: { ...ANY_FACETS, surface },
 			query,
