@@ -73,6 +73,14 @@ Version number is checked on import. A version bump means the reader must
 know how to interpret the new layout — older clients reject newer backups
 rather than lose data silently.
 
+### `missing` — which files
+
+The Go worker also writes `missing`, one entry per file it should hold and
+does not: `{file, run_id, started_at, title}`. A track, heart-rate file or photo
+that cannot be fetched is listed there, names its section in `incomplete`, and
+makes `complete` false. The GPX zip has a `manifest.json` of its own with the
+same three fields (`format: "threkir-gpx"`).
+
 ### `complete` / `incomplete` — the honesty pair
 
 `complete` is a boolean; `incomplete` is the sorted list of section names
@@ -262,7 +270,10 @@ whole bag (decisions § 2542).
   run that has not drained, so the account-export tile discloses how many are
   outstanding rather than switching rails behind the runner's back. The local
   writer's completeness verdict still surfaces as a banner plus a persistent
-  notice under the Full backup tile.
+  notice under the Full backup tile. The build belongs to `FullBackupJob`, not
+  to the screen: leaving the screen no longer throws it away, the tile counts
+  the GPS files collected, and the finished file is offered there until it is
+  replaced or the account changes. It does not survive the app being closed.
 - **Mobile iOS** shares the code — `lib/` is byte-identical (decisions § 39),
   neither tile carries a `Platform` gate, `BackupService` names no `Platform`,
   and `archive` / `file_picker` / `share_plus` / `path_provider` all declare

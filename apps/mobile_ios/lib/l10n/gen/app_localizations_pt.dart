@@ -9113,8 +9113,21 @@ class AppLocalizationsPt extends AppLocalizations {
       'Inicie sessão primeiro para fazer uma cópia de segurança das suas corridas.';
 
   @override
-  String get settingsAccountBackupPreparing =>
-      'A preparar a cópia de segurança…';
+  String get settingsAccountBackupWorking =>
+      'A criar a sua cópia de segurança. Pode sair deste ecrã, mas mantenha a aplicação aberta.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'A criar a sua cópia de segurança: $done de $total ficheiros GPS. Pode sair deste ecrã, mas mantenha a aplicação aberta.';
+  }
+
+  @override
+  String get settingsAccountBackupSave =>
+      'Guardar ou partilhar a cópia de segurança';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'Falta a esta cópia parte dos seus registos de ginásio ou alimentação. Volte a criá-la com uma ligação mais estável.';
 
   @override
   String get settingsAccountBackupShareText => 'Cópia de segurança do Threkir';
@@ -35397,7 +35410,20 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Entre primeiro para fazer backup das suas corridas.';
 
   @override
-  String get settingsAccountBackupPreparing => 'Preparando backup…';
+  String get settingsAccountBackupWorking =>
+      'Criando seu backup. Você pode sair desta tela, mas mantenha o app aberto.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'Criando seu backup: $done de $total arquivos GPS. Você pode sair desta tela, mas mantenha o app aberto.';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'Salvar ou compartilhar o backup';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'Falta neste backup parte dos seus registros de academia ou alimentação. Crie-o de novo com uma conexão mais estável.';
 
   @override
   String get settingsAccountBackupShareText => 'Backup do Threkir';

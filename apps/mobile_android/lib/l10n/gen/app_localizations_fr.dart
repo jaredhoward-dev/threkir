@@ -9136,7 +9136,21 @@ class AppLocalizationsFr extends AppLocalizations {
       'Connectez-vous d\'abord pour sauvegarder vos courses.';
 
   @override
-  String get settingsAccountBackupPreparing => 'Préparation de la sauvegarde…';
+  String get settingsAccountBackupWorking =>
+      'Création de votre sauvegarde. Vous pouvez quitter cet écran, mais gardez l\'application ouverte.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'Création de votre sauvegarde : $done fichiers GPS sur $total. Vous pouvez quitter cet écran, mais gardez l\'application ouverte.';
+  }
+
+  @override
+  String get settingsAccountBackupSave =>
+      'Enregistrer ou partager la sauvegarde';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'Il manque à cette sauvegarde une partie de vos journaux de salle ou de repas. Refaites-la avec une connexion plus stable.';
 
   @override
   String get settingsAccountBackupShareText => 'Sauvegarde Threkir';

@@ -14023,11 +14023,29 @@ abstract class AppLocalizations {
   /// **'Sign in first to back up your runs.'**
   String get settingsAccountBackupSignInFirst;
 
-  /// Banner shown while the backup archive is being prepared
+  /// Line under Full backup while it is being made on the phone.
   ///
   /// In en, this message translates to:
-  /// **'Preparing backup…'**
-  String get settingsAccountBackupPreparing;
+  /// **'Making your backup. You can leave this screen, but keep the app open.'**
+  String get settingsAccountBackupWorking;
+
+  /// Line under Full backup while its GPS files are being collected.
+  ///
+  /// In en, this message translates to:
+  /// **'Making your backup: {done} of {total} GPS files. You can leave this screen, but keep the app open.'**
+  String settingsAccountBackupProgress(int done, int total);
+
+  /// Row that opens the share sheet for a finished full backup.
+  ///
+  /// In en, this message translates to:
+  /// **'Save or share your backup'**
+  String get settingsAccountBackupSave;
+
+  /// Warning under a finished full backup whose gym or food log could not be read.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is missing some of your gym or food log. Make it again on a steadier connection.'**
+  String get settingsAccountBackupSectionsShort;
 
   /// Share-sheet caption for the full backup archive
   ///

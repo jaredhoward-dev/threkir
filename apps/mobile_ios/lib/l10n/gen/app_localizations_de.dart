@@ -9122,7 +9122,20 @@ class AppLocalizationsDe extends AppLocalizations {
       'Melde dich zuerst an, um deine Läufe zu sichern.';
 
   @override
-  String get settingsAccountBackupPreparing => 'Backup wird vorbereitet…';
+  String get settingsAccountBackupWorking =>
+      'Dein Backup wird erstellt. Du kannst diesen Bildschirm verlassen, aber lass die App geöffnet.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'Dein Backup wird erstellt: $done von $total GPS-Dateien. Du kannst diesen Bildschirm verlassen, aber lass die App geöffnet.';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'Backup speichern oder teilen';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'In diesem Backup fehlt ein Teil deiner Gym- oder Ernährungsprotokolle. Erstelle es mit einer stabileren Verbindung erneut.';
 
   @override
   String get settingsAccountBackupShareText => 'Threkir-Backup';

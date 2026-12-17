@@ -2377,7 +2377,30 @@
     "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
   },
   "settingsAccountBackupSignInFirst": "ランをバックアップするには、まずサインインしてください。",
-  "settingsAccountBackupPreparing": "バックアップを準備しています…",
+  "settingsAccountBackupWorking": "バックアップを作成しています。この画面を離れてもかまいませんが、アプリは開いたままにしてください。",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "バックアップを作成しています：GPSファイル {done}/{total}。この画面を離れてもかまいませんが、アプリは開いたままにしてください。",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "バックアップを保存または共有",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "このバックアップにはジムまたは食事の記録の一部が含まれていません。安定した接続でもう一度作成してください。",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
+  },
   "settingsAccountBackupShareText": "Threkir バックアップ",
   "settingsAccountBackupFailed": "バックアップに失敗しました：{error}",
   "settingsAccountBackupPartial": "エクスポートは一部のみです — {total}件中{count}件のラン。",

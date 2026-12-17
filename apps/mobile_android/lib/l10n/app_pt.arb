@@ -2377,7 +2377,30 @@
     "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
   },
   "settingsAccountBackupSignInFirst": "Inicie sessão primeiro para fazer uma cópia de segurança das suas corridas.",
-  "settingsAccountBackupPreparing": "A preparar a cópia de segurança…",
+  "settingsAccountBackupWorking": "A criar a sua cópia de segurança. Pode sair deste ecrã, mas mantenha a aplicação aberta.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "A criar a sua cópia de segurança: {done} de {total} ficheiros GPS. Pode sair deste ecrã, mas mantenha a aplicação aberta.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Guardar ou partilhar a cópia de segurança",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "Falta a esta cópia parte dos seus registos de ginásio ou alimentação. Volte a criá-la com uma ligação mais estável.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
+  },
   "settingsAccountBackupShareText": "Cópia de segurança do Threkir",
   "settingsAccountBackupFailed": "Falha na cópia de segurança: {error}",
   "settingsAccountBackupPartial": "Exportação parcial — {count} de {total, plural, one{{total} corrida} other{{total} corridas}}.",

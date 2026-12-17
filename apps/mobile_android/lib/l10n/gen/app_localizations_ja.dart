@@ -8421,7 +8421,20 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountBackupSignInFirst => 'ランをバックアップするには、まずサインインしてください。';
 
   @override
-  String get settingsAccountBackupPreparing => 'バックアップを準備しています…';
+  String get settingsAccountBackupWorking =>
+      'バックアップを作成しています。この画面を離れてもかまいませんが、アプリは開いたままにしてください。';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'バックアップを作成しています：GPSファイル $done/$total。この画面を離れてもかまいませんが、アプリは開いたままにしてください。';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'バックアップを保存または共有';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'このバックアップにはジムまたは食事の記録の一部が含まれていません。安定した接続でもう一度作成してください。';
 
   @override
   String get settingsAccountBackupShareText => 'Threkir バックアップ';

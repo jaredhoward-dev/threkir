@@ -2377,7 +2377,30 @@
     "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
   },
   "settingsAccountBackupSignInFirst": "Melde dich zuerst an, um deine Läufe zu sichern.",
-  "settingsAccountBackupPreparing": "Backup wird vorbereitet…",
+  "settingsAccountBackupWorking": "Dein Backup wird erstellt. Du kannst diesen Bildschirm verlassen, aber lass die App geöffnet.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "Dein Backup wird erstellt: {done} von {total} GPS-Dateien. Du kannst diesen Bildschirm verlassen, aber lass die App geöffnet.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Backup speichern oder teilen",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "In diesem Backup fehlt ein Teil deiner Gym- oder Ernährungsprotokolle. Erstelle es mit einer stabileren Verbindung erneut.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
+  },
   "settingsAccountBackupShareText": "Threkir-Backup",
   "settingsAccountBackupFailed": "Backup fehlgeschlagen: {error}",
   "settingsAccountBackupPartial": "Export unvollständig — {count} von {total, plural, one{{total} Lauf} other{{total} Läufen}}.",

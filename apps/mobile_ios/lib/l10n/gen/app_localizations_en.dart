@@ -9015,7 +9015,20 @@ class AppLocalizationsEn extends AppLocalizations {
       'Sign in first to back up your runs.';
 
   @override
-  String get settingsAccountBackupPreparing => 'Preparing backup…';
+  String get settingsAccountBackupWorking =>
+      'Making your backup. You can leave this screen, but keep the app open.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'Making your backup: $done of $total GPS files. You can leave this screen, but keep the app open.';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'Save or share your backup';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'This backup is missing some of your gym or food log. Make it again on a steadier connection.';
 
   @override
   String get settingsAccountBackupShareText => 'Threkir backup';

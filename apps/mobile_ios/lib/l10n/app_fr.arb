@@ -2377,7 +2377,30 @@
     "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
   },
   "settingsAccountBackupSignInFirst": "Connectez-vous d'abord pour sauvegarder vos courses.",
-  "settingsAccountBackupPreparing": "Préparation de la sauvegarde…",
+  "settingsAccountBackupWorking": "Création de votre sauvegarde. Vous pouvez quitter cet écran, mais gardez l'application ouverte.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "Création de votre sauvegarde : {done} fichiers GPS sur {total}. Vous pouvez quitter cet écran, mais gardez l'application ouverte.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Enregistrer ou partager la sauvegarde",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "Il manque à cette sauvegarde une partie de vos journaux de salle ou de repas. Refaites-la avec une connexion plus stable.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
+  },
   "settingsAccountBackupShareText": "Sauvegarde Threkir",
   "settingsAccountBackupFailed": "Échec de la sauvegarde : {error}",
   "settingsAccountBackupPartial": "Export partiel — {count, plural, one{{count} course} other{{count} courses}} sur {total}.",

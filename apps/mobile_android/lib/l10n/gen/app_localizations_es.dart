@@ -9102,8 +9102,20 @@ class AppLocalizationsEs extends AppLocalizations {
       'Inicia sesión primero para hacer una copia de tus carreras.';
 
   @override
-  String get settingsAccountBackupPreparing =>
-      'Preparando la copia de seguridad…';
+  String get settingsAccountBackupWorking =>
+      'Creando tu copia de seguridad. Puedes salir de esta pantalla, pero deja la app abierta.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'Creando tu copia de seguridad: $done de $total archivos GPS. Puedes salir de esta pantalla, pero deja la app abierta.';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'Guardar o compartir la copia';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'A esta copia le falta parte de tus registros de gimnasio o comidas. Créala de nuevo con una conexión más estable.';
 
   @override
   String get settingsAccountBackupShareText => 'Copia de seguridad de Threkir';

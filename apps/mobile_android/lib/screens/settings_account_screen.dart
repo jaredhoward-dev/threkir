@@ -26,6 +26,7 @@ import '../backup.dart';
 import '../backup_server_client.dart';
 import '../export_file_name.dart';
 import '../export_job.dart';
+import '../full_backup_job.dart';
 import '../health_consent_gate.dart';
 import '../import_refusal.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -66,6 +67,12 @@ class SettingsAccountScreen extends StatefulWidget {
   /// enqueue → poll → resume path can be driven without sockets.
   final BackupServerClient? exportClient;
 
+  /// Test seam: the backup in progress, and the build behind it. Production
+  /// leaves both null and uses the app-wide job and [BackupService].
+  final FullBackupJob? backupJob;
+  final Future<BackupOutcome> Function(void Function(BackupProgress))?
+      createBackup;
+
   const SettingsAccountScreen({
     super.key,
     required this.apiClient,
@@ -76,6 +83,8 @@ class SettingsAccountScreen extends StatefulWidget {
     this.gymStore,
     this.foodStore,
     this.exportClient,
+    this.backupJob,
+    this.createBackup,
   });
 
   @override
@@ -112,7 +121,6 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   /// Art. 20 export is a claim the runner has to be able to re-read after
   /// the banner has gone, and the archive itself only says so inside
   /// manifest.json.
-  LocalArchiveSummary? _backupLocalShortfall;
   RestoreResult? _lastIncompleteRestore;
 
   /// The subject's most recent queued Art 20 export, or null when they
@@ -129,11 +137,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   BackupServerClient? _resolvedExportClient;
   bool _exportClientResolved = false;
 
-  /// The last archive this screen handed over came from the on-device
-  /// writer, which is narrower than the server export. Held so the
-  /// runner can re-read WHICH archive they got after the share sheet
-  /// and the banner have gone.
-  bool _lastBackupWasOnDevice = false;
+  FullBackupJob get _backupJob => widget.backupJob ?? FullBackupJob.instance;
 
   // Change-email flow: GoTrue's secure email change confirms from BOTH
   // the old and the new address, so the account email doesn't flip until
@@ -147,6 +151,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   void initState() {
     super.initState();
     widget.preferences.addListener(_onChange);
+    _backupJob.addListener(_onChange);
     _loadAiDisclosure();
     unawaited(_resumeExportJob());
   }
@@ -154,6 +159,7 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
   @override
   void dispose() {
     widget.preferences.removeListener(_onChange);
+    _backupJob.removeListener(_onChange);
     _exportPollTimer?.cancel();
     _exportPollTimer = null;
     super.dispose();
@@ -179,8 +185,8 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       _exportShortfall = null;
       _exportStatusUnreadable = false;
       _exportPollFailures = 0;
-      _lastBackupWasOnDevice = false;
     });
+    _backupJob.clear();
     _loadAiDisclosure();
     unawaited(_resumeExportJob());
   }
@@ -938,49 +944,51 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       showTopBanner(context, l10n.settingsAccountBackupSignInFirst);
       return;
     }
-    if (_accountBusy) return;
-    setState(() => _accountBusy = true);
-    showTopBanner(context, l10n.settingsAccountBackupPreparing);
-    try {
+    final outcome = await _backupJob.start((onProgress) async {
       final tmp = await getTemporaryDirectory();
-      final ts =
-          DateTime.now().toIso8601String().replaceAll(RegExp(r'[:.]'), '-');
-      final file = File('${tmp.path}/run-app-backup-$ts.zip');
-      final outcome = await BackupService(
-        api: api,
-      ).createBackup(outputFile: file, runStore: widget.runStore);
-      final localShort = outcome.localShortfall;
-      if (!mounted) return;
-      setState(() {
-        _backupLocalShortfall = localShort;
-        _lastBackupWasOnDevice = true;
-      });
+      return widget.createBackup?.call(onProgress) ??
+          BackupService(api: api).createBackup(
+            outputFile:
+                File('${tmp.path}/${exportFileName('full-backup', 'zip')}'),
+            runStore: widget.runStore,
+            gymStore: widget.gymStore,
+            foodStore: widget.foodStore,
+            onProgress: onProgress,
+          );
+    });
+    // Left the screen: the file waits in the job, and the row offers it on the
+    // way back.
+    if (outcome != null && mounted) await _shareBackup(outcome);
+  }
+
+  Future<void> _shareBackup(BackupOutcome outcome) async {
+    final l10n = AppLocalizations.of(context);
+    try {
       await shareFilesFrom(
         context,
-        files: [XFile(file.path)],
+        files: [XFile(outcome.file.path, mimeType: 'application/zip')],
         text: l10n.settingsAccountBackupShareText,
       );
       // After the share sheet closes, not before — a banner raised
       // underneath it is a disclosure nobody reads.
-      if (mounted && localShort != null) {
+      final short = outcome.localShortfall;
+      if (mounted && short != null && short.blobsMissing > 0) {
         showTopBanner(
           context,
           l10n.settingsAccountBackupTracksPartial(
-            localShort.blobsMissing,
-            localShort.blobsWanted,
+            short.blobsMissing,
+            short.blobsWanted,
           ),
         );
       }
     } catch (e) {
-      debugPrint('[SettingsAccountScreen] backup failed: $e');
+      debugPrint('[SettingsAccountScreen] backup share failed: $e');
       if (mounted) {
         showTopBanner(
           context,
           l10n.settingsAccountBackupFailed(friendlyError(l10n, e)),
         );
       }
-    } finally {
-      if (mounted) setState(() => _accountBusy = false);
     }
   }
 
@@ -1103,6 +1111,62 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
         ],
       ),
     );
+  }
+
+  /// How far the full backup is, or where its finished file is.
+  List<Widget> _fullBackupState(AppLocalizations l10n) {
+    final job = _backupJob;
+    if (job.running) {
+      final p = job.progress;
+      return [
+        _accountNotice(
+          key: const Key('backup-progress'),
+          text: p != null && p.stage == 'tracks' && p.total > 0
+              ? l10n.settingsAccountBackupProgress(p.current, p.total)
+              : l10n.settingsAccountBackupWorking,
+          emphasis: false,
+        ),
+      ];
+    }
+    final error = job.error;
+    if (error != null) {
+      return [
+        _accountNotice(
+          key: const Key('backup-failed'),
+          text: l10n.settingsAccountBackupFailed(friendlyError(l10n, error)),
+        ),
+      ];
+    }
+    final ready = job.ready;
+    if (ready == null) return const [];
+    final short = ready.localShortfall;
+    return [
+      ListRow.action(
+        key: const Key('backup-share'),
+        icon: Icons.ios_share,
+        title: l10n.settingsAccountBackupSave,
+        onTap: () => _shareBackup(ready),
+      ),
+      _accountNotice(
+        key: const Key('backup-on-device'),
+        text: l10n.settingsAccountBackupOnDeviceNotice,
+        emphasis: false,
+      ),
+      if (short != null && short.blobsMissing > 0)
+        _accountNotice(
+          key: const Key('backup-tracks-shortfall'),
+          text: l10n.settingsAccountBackupTracksPartialNotice(
+            short.blobsMissing,
+            short.blobsWanted,
+          ),
+        ),
+      // A list that could not be read has no count to give, so it is named.
+      if (short != null && short.blobsMissing <= 0)
+        _accountNotice(
+          key: const Key('backup-sections-short'),
+          text: l10n.settingsAccountBackupSectionsShort,
+        ),
+    ];
   }
 
   /// What the screen may say about the subject's most recent export.
@@ -1332,46 +1396,14 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                   ),
                   ..._accountExportState(l10n),
                   ListRow.action(
+                    key: const Key('account-full-backup'),
                     icon: Icons.archive_outlined,
                     title: l10n.settingsAccountFullBackup,
                     subtitle: l10n.settingsAccountFullBackupSubtitle,
-                    enabled: !_accountBusy,
+                    enabled: !_accountBusy && !_backupJob.running,
                     onTap: _exportBackup,
                   ),
-                  if (_lastBackupWasOnDevice)
-                    _accountNotice(
-                      key: const Key('backup-on-device'),
-                      text: l10n.settingsAccountBackupOnDeviceNotice,
-                      emphasis: false,
-                    ),
-                  if (_backupLocalShortfall != null)
-                    Padding(
-                      key: const Key('backup-tracks-shortfall'),
-                      padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Icon(
-                            Icons.warning_amber_rounded,
-                            size: 18,
-                            color: Theme.of(context).colorScheme.error,
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              l10n.settingsAccountBackupTracksPartialNotice(
-                                _backupLocalShortfall!.blobsMissing,
-                                _backupLocalShortfall!.blobsWanted,
-                              ),
-                              style: Theme.of(context).textTheme.bodySmall
-                                  ?.copyWith(
-                                    color: Theme.of(context).colorScheme.error,
-                                  ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
+                  ..._fullBackupState(l10n),
                   ListRow.action(
                     icon: Icons.table_chart_outlined,
                     title: l10n.settingsAccountExportCsv,

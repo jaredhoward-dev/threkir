@@ -11888,9 +11888,29 @@
   "@settingsAccountBackupSignInFirst": {
     "description": "Banner shown when backup is requested while signed out"
   },
-  "settingsAccountBackupPreparing": "Preparing backup…",
-  "@settingsAccountBackupPreparing": {
-    "description": "Banner shown while the backup archive is being prepared"
+  "settingsAccountBackupWorking": "Making your backup. You can leave this screen, but keep the app open.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "Making your backup: {done} of {total} GPS files. You can leave this screen, but keep the app open.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Save or share your backup",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "This backup is missing some of your gym or food log. Make it again on a steadier connection.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
   },
   "settingsAccountBackupShareText": "Threkir backup",
   "@settingsAccountBackupShareText": {
