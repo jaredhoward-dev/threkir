@@ -8,7 +8,7 @@
  * the measure to them. `answer` is the measure's own output.
  */
 
-import { routeCoverage, routesTheRunFits } from './route_coverage';
+import { coversRoute, routeCoverage, routesTheRunFits } from './route_coverage';
 import { SQUARE, reversed, toPoint, walk, type Xy } from './route_follow_fixture';
 
 const POINT_TO_POINT: Xy[] = [[0, 0], [1000, 0], [1000, 1000], [2000, 1000]];
@@ -28,8 +28,10 @@ export interface CoverageCase {
 	max: number;
 	attempt: boolean;
 	reversed: boolean;
-	/** [route metres, covered metres, fraction, reversed]. */
-	answer: [number, number, number, 0 | 1];
+	/** [route metres, covered metres, fraction, reversed, both ends reached]. */
+	answer: [number, number, number, 0 | 1, 0 | 1];
+	/** What `coversRoute` says, which `attempt` must equal. */
+	covers: boolean;
 }
 
 export interface LinkCase {
@@ -42,7 +44,7 @@ export interface LinkCase {
 	fits: number[];
 }
 
-type Spec = Omit<CoverageCase, 'answer'>;
+type Spec = Omit<CoverageCase, 'answer' | 'covers'>;
 
 function specs(): Spec[] {
 	const run = (path: Xy[], opts?: Parameters<typeof walk>[1]) => walk(path, opts).fixes;
@@ -79,11 +81,41 @@ function specs(): Spec[] {
 		},
 		{
 			key: 'late_start',
-			about: 'started the watch 500 m into a 3 km route',
+			about: 'started the watch 500 m into a 3 km route: most of it, and not from its start',
 			line: POINT_TO_POINT,
 			fixes: run([[500, 0], [1000, 0], [1000, 1000], [2000, 1000]]),
 			min: 0.82,
 			max: 0.84,
+			attempt: false,
+			reversed: false,
+		},
+		{
+			key: 'stopped_short',
+			about: 'stopped 300 m short of the end of a 3 km route',
+			line: POINT_TO_POINT,
+			fixes: run([[0, 0], [1000, 0], [1000, 1000], [1700, 1000]]),
+			min: 0.89,
+			max: 0.91,
+			attempt: false,
+			reversed: false,
+		},
+		{
+			key: 'ends_within_reach',
+			about: 'started the watch 30 m in and stopped it 30 m short',
+			line: POINT_TO_POINT,
+			fixes: run([[30, 0], [1000, 0], [1000, 1000], [1970, 1000]]),
+			min: 0.97,
+			max: 0.99,
+			attempt: true,
+			reversed: false,
+		},
+		{
+			key: 'loop_from_part_way',
+			about: 'joined the loop 2 km round and ran one whole lap of it',
+			line: SQUARE,
+			fixes: run([[1250, 750], [1250, 1250], [0, 1250], [0, 0], [1250, 0], [1250, 750]]),
+			min: 0.98,
+			max: 1,
 			attempt: true,
 			reversed: false,
 		},
@@ -207,7 +239,17 @@ export function buildCases(): CoverageCase[] {
 	return specs().map((spec) => {
 		const c = routeCoverage(spec.line.map(toPoint), spec.fixes.map(toPoint));
 		if (c === null) throw new Error(`${spec.key}: nothing to judge`);
-		return { ...spec, answer: [round1(c.routeM), round1(c.coveredM), round4(c.fraction), c.reversed ? 1 : 0] };
+		return {
+			...spec,
+			covers: coversRoute(c),
+			answer: [
+				round1(c.routeM),
+				round1(c.coveredM),
+				round4(c.fraction),
+				c.reversed ? 1 : 0,
+				c.endsReached ? 1 : 0,
+			],
+		};
 	});
 }
 

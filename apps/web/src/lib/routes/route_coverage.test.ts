@@ -25,10 +25,11 @@ test('the committed fixture is what the measure answers (pnpm gen:route-coverage
 
 for (const c of buildCases()) {
 	test(`${c.key}: ${c.about}`, () => {
-		const [, , fraction, reversed] = c.answer;
+		const [, , fraction, reversed, endsReached] = c.answer;
 		assert.ok(fraction >= c.min && fraction <= c.max, `${c.key}: ${fraction} outside ${c.min}..${c.max}`);
 		assert.equal(reversed === 1, c.reversed, `${c.key}: reversed`);
-		assert.equal(fraction >= ROUTE_ATTEMPT_MIN_COVERAGE, c.attempt, `${c.key}: attempt`);
+		assert.equal(c.covers, c.attempt, `${c.key}: attempt`);
+		assert.equal(c.covers, endsReached === 1 && fraction >= ROUTE_ATTEMPT_MIN_COVERAGE, `${c.key}: the rule`);
 	});
 }
 
@@ -75,6 +76,13 @@ test('a run is read on its line: the smoothed position, without off-track fixes'
 	assert.ok(coversRoute(routeCoverage(square, withStrays)));
 	const unreadable = [null, ...fixes, { lat: NaN, lng: 0 }] as unknown as typeof fixes;
 	assert.ok(coversRoute(routeCoverage(square, unreadable)));
+});
+
+test('a lap that crosses the place a loop starts and ends is covered across it', () => {
+	const lapFromHalfWay = walk([[1250, 1250], [0, 1250], [0, 0], [1250, 0], [1250, 1250]]).fixes.map(toPoint);
+	const c = routeCoverage(square, lapFromHalfWay)!;
+	assert.ok(c.endsReached);
+	assert.ok(c.coveredM > 4990, `${c.coveredM}`);
 });
 
 test('a run with no length fits no route', () => {

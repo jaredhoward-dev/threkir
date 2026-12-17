@@ -314,7 +314,8 @@ $$;
 revoke execute on function private.enqueue_route_coverage_backfill() from public, anon, authenticated;
 
 -- A run's link changed. The score for the old link is dropped at once, so the
--- run cannot rank on a route it was never judged against, and the new link is
+-- run cannot rank on a route it was never judged against, with its times on
+-- the segments of any route it is no longer linked to, and the new link is
 -- queued. The enqueue is auxiliary to the owner's write: a failure is logged
 -- and never fails it. A new run needs no job from here: its track's own job scores the link.
 create or replace function public.runs_route_link_changed()
@@ -328,6 +329,11 @@ begin
     return null;
   end if;
   delete from run_route_coverage c where c.run_id = new.id;
+  delete from segment_efforts e
+   using segments s
+   where e.run_id = new.id
+     and s.id = e.segment_id
+     and s.route_id is distinct from new.route_id;
   begin
     if new.route_id is not null and new.track_url is not null and new.track_url <> '' then
       insert into jobs (kind, payload, scheduled_at)

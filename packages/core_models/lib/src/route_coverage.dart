@@ -11,7 +11,9 @@
 /// ground between them accounts for the move along it. Stretches run with the
 /// line and against it are kept apart, and the larger share is the coverage:
 /// a route run backwards is covered, an out-and-back over the same ground is
-/// not counted twice.
+/// not counted twice. A run is an attempt at the route when it covered enough
+/// of it and reached both of its ends, because an attempt is ranked on the
+/// run's whole time against runs that ran it all.
 library;
 
 import 'dart:math';
@@ -23,10 +25,10 @@ import 'waypoint.dart';
 /// it re-scores the stored runs (`run_route_coverage.measure_version`).
 const int kRouteCoverageVersion = 1;
 
-/// The share of the route a run must cover to be an attempt at it. One minus
-/// the catalogue matcher's length tolerance (0.25): a catalogue effort must
-/// cover at least three quarters of its segment's length, and a route asks
-/// the same.
+/// The share of the route a run must cover, between reaching its two ends, to
+/// be an attempt at it. The catalogue matcher's rule for a segment without
+/// lines: both ends reached, and the ground between them within its length
+/// tolerance (0.25) of the segment's length.
 const double kRouteAttemptMinCoverage = 0.75;
 
 /// How far the run's length may differ from the route's, as a share of the
@@ -39,7 +41,8 @@ const double kRouteLinkMaxLengthRatio = 0.2;
 const double _stepSlackM = 2 * kOnRouteM;
 
 /// Segment projections one replay may spend; a longer run is read every nth
-/// fix.
+/// fix. A fifth of the follower's own replay budget, because the phone scores
+/// up to five candidate routes on its main thread when a recording is saved.
 const int _coverageBudget = 10000000;
 
 class RouteCoverage {
@@ -52,27 +55,36 @@ class RouteCoverage {
   /// The run covered the line from its end towards its start.
   final bool reversed;
 
+  /// The covered stretches come within [kOnRouteM] of both ends of the line.
+  final bool endsReached;
+
   const RouteCoverage({
     required this.routeM,
     required this.coveredM,
     required this.reversed,
+    required this.endsReached,
   });
 
   /// `coveredM / routeM`, 0..1.
   double get fraction => coveredM / routeM;
 }
 
-double _unionM(List<(double, double)> spans) {
+/// The spans merged, in order along the line.
+List<(double, double)> _merged(List<(double, double)> spans) {
   spans.sort((a, b) => a.$1.compareTo(b.$1));
-  var total = 0.0;
-  var end = double.negativeInfinity;
+  final out = <(double, double)>[];
   for (final (lo, hi) in spans) {
-    if (hi <= end) continue;
-    total += hi - max(lo, end);
-    end = hi;
+    if (out.isNotEmpty && lo <= out.last.$2) {
+      out[out.length - 1] = (out.last.$1, max(out.last.$2, hi));
+    } else {
+      out.add((lo, hi));
+    }
   }
-  return total;
+  return out;
 }
+
+double _length(List<(double, double)> spans) =>
+    spans.fold(0.0, (sum, s) => sum + (s.$2 - s.$1));
 
 /// How much of the route the run covered. Null when there is nothing to
 /// judge: a route with no line to follow, or a run with under two positions.
@@ -86,6 +98,7 @@ RouteCoverage? routeCoverage(List<Waypoint> routePoints, List<Waypoint> track) {
   ];
   if (fixes.length < 2) return null;
 
+  final totalM = line.totalM;
   final forward = <(double, double)>[];
   final backward = <(double, double)>[];
   final follower = RouteFollower(line);
@@ -93,29 +106,53 @@ RouteCoverage? routeCoverage(List<Waypoint> routePoints, List<Waypoint> track) {
       max(1, (fixes.length * line.segments / _coverageBudget).ceil());
   var hasPrev = false;
   var prevM = 0.0;
-  var prevFix = fixes.first;
+  // Ground run since the last fix read, over every fix between: the fixes a
+  // long run skips still say how far the runner went.
+  var groundM = 0.0;
+  var read = 0;
   void visit(int i) {
-    final fix = fixes[i];
-    final progress = follower.update(fix);
+    for (; read < i; read++) {
+      groundM += metresBetween(fixes[read], fixes[read + 1]);
+    }
+    final progress = follower.update(fixes[i]);
     if (progress == null) return;
     final alongM = progress.alongM;
     if (!progress.joined || progress.held || alongM == null) {
       hasPrev = false;
+      groundM = 0;
       return;
     }
     if (hasPrev) {
-      final groundM = metresBetween(prevFix, fix);
-      if ((alongM - prevM).abs() <= groundM + _stepSlackM) {
-        if (alongM > prevM) {
-          forward.add((prevM, alongM));
-        } else if (alongM < prevM) {
-          backward.add((alongM, prevM));
+      var moved = alongM - prevM;
+      if (line.closed) {
+        if (moved < -totalM / 2) {
+          moved += totalM;
+        } else if (moved > totalM / 2) {
+          moved -= totalM;
+        }
+      }
+      if (moved != 0 && moved.abs() <= groundM + _stepSlackM) {
+        final spans = moved > 0 ? forward : backward;
+        final lo = min(prevM, prevM + moved);
+        final hi = max(prevM, prevM + moved);
+        // A step past the place a closed line starts and ends lies on both
+        // sides of it.
+        if (hi > totalM) {
+          spans
+            ..add((lo, totalM))
+            ..add((0, hi - totalM));
+        } else if (lo < 0) {
+          spans
+            ..add((lo + totalM, totalM))
+            ..add((0, hi));
+        } else {
+          spans.add((lo, hi));
         }
       }
     }
     hasPrev = true;
     prevM = alongM;
-    prevFix = fix;
+    groundM = 0;
   }
 
   for (var i = 0; i < fixes.length; i += stride) {
@@ -123,19 +160,27 @@ RouteCoverage? routeCoverage(List<Waypoint> routePoints, List<Waypoint> track) {
   }
   if ((fixes.length - 1) % stride != 0) visit(fixes.length - 1);
 
-  final forwardM = _unionM(forward);
-  final backwardM = _unionM(backward);
-  final reversed = backwardM > forwardM;
+  final ahead = _merged(forward);
+  final back = _merged(backward);
+  final reversed = _length(back) > _length(ahead);
+  final covered = reversed ? back : ahead;
   return RouteCoverage(
-    routeM: line.totalM,
-    coveredM: min(line.totalM, reversed ? backwardM : forwardM),
+    routeM: totalM,
+    coveredM: min(totalM, _length(covered)),
     reversed: reversed,
+    endsReached: covered.isNotEmpty &&
+        covered.first.$1 <= kOnRouteM &&
+        covered.last.$2 >= totalM - kOnRouteM,
   );
 }
 
-/// Whether a run with this coverage is an attempt at the route.
+/// Whether a run with this coverage is an attempt at the route: it reached
+/// both ends and covered enough of the line between them. A recording begun
+/// part of the way along, or stopped short, is not, however much it covered.
 bool coversRoute(RouteCoverage? coverage) =>
-    coverage != null && coverage.fraction >= kRouteAttemptMinCoverage;
+    coverage != null &&
+    coverage.endsReached &&
+    coverage.fraction >= kRouteAttemptMinCoverage;
 
 /// The candidates an unlinked run can be filed under: each one the run covers
 /// as an attempt and is about as long as, most covered first, then nearest in

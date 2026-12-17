@@ -5,7 +5,7 @@
 -- service RPCs or an effort insert.
 
 begin;
-select plan(40);
+select plan(41);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -224,6 +224,9 @@ update runs set route_id = 'c1000000-0000-0000-0000-000000000002'
 select is(
   (select count(*)::int from run_route_coverage where run_id = 'c3000000-0000-0000-0000-000000000001'),
   0, 'a run linked to another route drops its old score');
+select is(
+  (select count(*)::int from segment_efforts where run_id = 'c3000000-0000-0000-0000-000000000001'),
+  0, 'with its times on the old route''s segments');
 select is(
   (select count(*)::int from jobs where status = 'queued'
       and payload = '{"coverage_run_id":"c3000000-0000-0000-0000-000000000001"}'::jsonb),

@@ -85,6 +85,22 @@ test('the fastest lap is the effort', () => {
 	near(effort?.timeSeconds, 250, 5);
 });
 
+test('a slice at the start or the end of a loop is timed across the lap line, not from the next fix', () => {
+	const lap1 = timed(SQUARE, { mps: 2, stepM: 9 });
+	const lap2 = timed(SQUARE, { mps: 4, stepM: 9 }).map((f) => ({
+		...f,
+		ts: new Date(Date.parse(f.ts!) + 2500_000).toISOString(),
+	}));
+	const [first, last, whole] = routeSliceEfforts(square, [...lap1, ...lap2], [
+		{ startM: 0, endM: 1000 },
+		{ startM: 4000, endM: 5000 },
+		{ startM: 0, endM: 5000 },
+	]);
+	near(first?.timeSeconds, 250, 1.5);
+	near(last?.timeSeconds, 250, 1.5);
+	near(whole?.timeSeconds, 1250, 1.5);
+});
+
 test('a route run backwards times no slice', () => {
 	const [effort] = routeSliceEfforts(square, timed([...SQUARE].reverse()), [{ startM: 1000, endM: 2000 }]);
 	assert.equal(effort, null);

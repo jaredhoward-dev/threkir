@@ -56,8 +56,10 @@ void main() {
       expect(coverage.coveredM, closeTo((answer[1] as num).toDouble(), 0.11));
       expect(coverage.fraction, closeTo((answer[2] as num).toDouble(), 0.0002));
       expect(coverage.reversed, answer[3] == 1);
+      expect(coverage.endsReached, answer[4] == 1);
       expect(coverage.fraction, inInclusiveRange(c['min'] as num, c['max'] as num));
       expect(coverage.reversed, c['reversed']);
+      expect(coversRoute(coverage), c['covers']);
       expect(coversRoute(coverage), c['attempt']);
     });
   }
@@ -115,6 +117,14 @@ void main() {
     expect(coversRoute(routeCoverage(square, withStrays)), isTrue);
     final unreadable = [...fixes, Waypoint(lat: double.nan, lng: 0)];
     expect(coversRoute(routeCoverage(square, unreadable)), isTrue);
+  });
+
+  test('a lap that crosses the place a loop starts and ends is covered across it', () {
+    final c = routeCoverage(
+        square,
+        walk(const [(1250, 1250), (0, 1250), (0, 0), (1250, 0), (1250, 1250)]))!;
+    expect(c.endsReached, isTrue);
+    expect(c.coveredM, greaterThan(4990));
   });
 
   test('a run with no length fits no route', () {

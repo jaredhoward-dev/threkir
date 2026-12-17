@@ -12,7 +12,9 @@
  * ground between them accounts for the move along it. Stretches run with the
  * line and against it are kept apart, and the larger share is the coverage:
  * a route run backwards is covered, an out-and-back over the same ground is
- * not counted twice.
+ * not counted twice. A run is an attempt at the route when it covered enough
+ * of it and reached both of its ends, because an attempt is ranked on the
+ * run's whole time against runs that ran it all.
  */
 
 import { lineLat, lineLng, trackLine, type LinePointSource } from '../runs/track_line';
@@ -25,10 +27,10 @@ import { ON_ROUTE_M, RouteFollower, RouteLine, metresBetween, type LinePoint } f
 export const ROUTE_COVERAGE_VERSION = 1;
 
 /**
- * The share of the route a run must cover to be an attempt at it. One minus
- * the catalogue matcher's `GLOBAL_SEGMENT_LENGTH_TOLERANCE` (0.25): a
- * catalogue effort must cover at least three quarters of its segment's
- * length, and a route asks the same.
+ * The share of the route a run must cover, between reaching its two ends, to
+ * be an attempt at it. The catalogue matcher's rule for a segment without
+ * lines: both ends reached, and the ground between them within
+ * `GLOBAL_SEGMENT_LENGTH_TOLERANCE` (0.25) of the segment's length.
  */
 export const ROUTE_ATTEMPT_MIN_COVERAGE = 0.75;
 
@@ -45,7 +47,11 @@ export const ROUTE_LINK_MAX_LENGTH_RATIO = 0.2;
  */
 const STEP_SLACK_M = 2 * ON_ROUTE_M;
 
-/** Segment projections one replay may spend; a longer run is read every nth fix. */
+/**
+ * Segment projections one replay may spend; a longer run is read every nth
+ * fix. A fifth of the follower's own replay budget, because the phone scores
+ * up to five candidate routes on its main thread when a recording is saved.
+ */
 const COVERAGE_BUDGET = 10_000_000;
 
 export interface RouteCoverage {
@@ -57,9 +63,15 @@ export interface RouteCoverage {
 	fraction: number;
 	/** The run covered the line from its end towards its start. */
 	reversed: boolean;
+	/** The covered stretches come within `ON_ROUTE_M` of both ends of the line. */
+	endsReached: boolean;
 }
 
-/** Two fixes in a row on the line, and where each sits on it. */
+/**
+ * Two fixes in a row on the line, and where each sits on it. `fromM` is on
+ * the line; on a closed line a step across the place it starts and ends
+ * carries on past it, so `toM` may be above the line's length or below zero.
+ */
 export interface RouteStep {
 	fromIdx: number;
 	toIdx: number;
@@ -77,43 +89,49 @@ export function routeSteps(line: RouteLine, fixes: readonly LinePoint[]): RouteS
 	const stride = Math.max(1, Math.ceil((fixes.length * line.segments) / COVERAGE_BUDGET));
 	let prevIdx = -1;
 	let prevM = 0;
-	let prevFix: LinePoint | null = null;
+	// Ground run since the last fix read, over every fix between: the fixes a
+	// long run skips still say how far the runner went.
+	let groundM = 0;
+	let read = 0;
 	const visit = (i: number) => {
-		const fix = fixes[i];
-		const progress = follower.update(fix);
+		for (; read < i; read++) groundM += metresBetween(fixes[read], fixes[read + 1]);
+		const progress = follower.update(fixes[i]);
 		if (progress === null) return;
-		const on = progress.joined && !progress.held && progress.alongM !== null;
-		if (!on) {
+		if (!progress.joined || progress.held || progress.alongM === null) {
 			prevIdx = -1;
-			prevFix = fix;
+			groundM = 0;
 			return;
 		}
-		const alongM = progress.alongM as number;
-		if (prevIdx >= 0 && prevFix !== null) {
-			const groundM = metresBetween(prevFix, fix);
-			if (Math.abs(alongM - prevM) <= groundM + STEP_SLACK_M) {
-				steps.push({ fromIdx: prevIdx, toIdx: i, fromM: prevM, toM: alongM });
+		const alongM = progress.alongM;
+		if (prevIdx >= 0) {
+			let moved = alongM - prevM;
+			if (line.closed) {
+				if (moved < -line.totalM / 2) moved += line.totalM;
+				else if (moved > line.totalM / 2) moved -= line.totalM;
+			}
+			if (Math.abs(moved) <= groundM + STEP_SLACK_M) {
+				steps.push({ fromIdx: prevIdx, toIdx: i, fromM: prevM, toM: prevM + moved });
 			}
 		}
 		prevIdx = i;
 		prevM = alongM;
-		prevFix = fix;
+		groundM = 0;
 	};
 	for (let i = 0; i < fixes.length; i += stride) visit(i);
 	if (fixes.length > 0 && (fixes.length - 1) % stride !== 0) visit(fixes.length - 1);
 	return steps;
 }
 
-function unionM(spans: [number, number][]): number {
+/** The spans merged, in order along the line. */
+function merged(spans: [number, number][]): [number, number][] {
 	spans.sort((a, b) => a[0] - b[0]);
-	let total = 0;
-	let end = -Infinity;
+	const out: [number, number][] = [];
 	for (const [lo, hi] of spans) {
-		if (hi <= end) continue;
-		total += hi - Math.max(lo, end);
-		end = hi;
+		const last = out[out.length - 1];
+		if (last && lo <= last[1]) last[1] = Math.max(last[1], hi);
+		else out.push([lo, hi]);
 	}
-	return total;
+	return out;
 }
 
 /** The run's line positions that are positions at all. */
@@ -141,20 +159,39 @@ export function routeCoverage(
 	if (fixes.length < 2) return null;
 	const forward: [number, number][] = [];
 	const backward: [number, number][] = [];
+	const totalM = line.totalM;
 	for (const s of routeSteps(line, fixes)) {
-		if (s.toM > s.fromM) forward.push([s.fromM, s.toM]);
-		else if (s.toM < s.fromM) backward.push([s.toM, s.fromM]);
+		if (s.toM === s.fromM) continue;
+		const spans = s.toM > s.fromM ? forward : backward;
+		const lo = Math.min(s.fromM, s.toM);
+		const hi = Math.max(s.fromM, s.toM);
+		// A step past the place a closed line starts and ends lies on both sides of it.
+		if (hi > totalM) spans.push([lo, totalM], [0, hi - totalM]);
+		else if (lo < 0) spans.push([lo + totalM, totalM], [0, hi]);
+		else spans.push([lo, hi]);
 	}
-	const forwardM = unionM(forward);
-	const backwardM = unionM(backward);
-	const reversed = backwardM > forwardM;
-	const coveredM = Math.min(line.totalM, reversed ? backwardM : forwardM);
-	return { routeM: line.totalM, coveredM, fraction: coveredM / line.totalM, reversed };
+	const length = (spans: [number, number][]) => spans.reduce((sum, [lo, hi]) => sum + (hi - lo), 0);
+	const ahead = merged(forward);
+	const back = merged(backward);
+	const reversed = length(back) > length(ahead);
+	const covered = reversed ? back : ahead;
+	const coveredM = Math.min(totalM, length(covered));
+	const endsReached =
+		covered.length > 0 &&
+		covered[0][0] <= ON_ROUTE_M &&
+		covered[covered.length - 1][1] >= totalM - ON_ROUTE_M;
+	return { routeM: totalM, coveredM, fraction: coveredM / totalM, reversed, endsReached };
 }
 
-/** Whether a run with this coverage is an attempt at the route. */
+/**
+ * Whether a run with this coverage is an attempt at the route: it reached
+ * both ends and covered enough of the line between them. A recording begun
+ * part of the way along, or stopped short, is not, however much it covered.
+ */
 export function coversRoute(coverage: RouteCoverage | null): boolean {
-	return coverage !== null && coverage.fraction >= ROUTE_ATTEMPT_MIN_COVERAGE;
+	return (
+		coverage !== null && coverage.endsReached && coverage.fraction >= ROUTE_ATTEMPT_MIN_COVERAGE
+	);
 }
 
 export interface RouteLinkCandidate {

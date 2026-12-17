@@ -109,34 +109,40 @@ export function routeSliceEfforts(
 		}
 	};
 
+	const onLine = (m: number) => (m > line.totalM ? m - line.totalM : m < 0 ? m + line.totalM : m);
 	let prev: (typeof steps)[number] | null = null;
 	for (const step of steps) {
 		const t0 = ms[step.fromIdx];
 		const t1 = ms[step.toIdx];
 		const timedStep = !Number.isNaN(t0) && !Number.isNaN(t1);
 		if (prev === null || step.fromIdx !== prev.toIdx) {
-			if (prev !== null) closeChain(prev.toIdx, prev.toM);
+			if (prev !== null) closeChain(prev.toIdx, onLine(prev.toM));
 			openChain(step.fromIdx, step.fromM);
 		}
 		prev = step;
 		const span = step.toM - step.fromM;
+		const at = (m: number) => (timedStep ? t0 + ((t1 - t0) * (m - step.fromM)) / span : NaN);
+		// A step across the place a closed line starts and ends passes the
+		// slice ends of the next lap too, a line's length further on.
+		const laps = span > 0 && step.toM > line.totalM ? [0, line.totalM] : [0];
 		for (let k = 0; k < slices.length; k++) {
 			if (!usable[k]) continue;
-			const { startM, endM } = slices[k];
-			if (span > 0) {
-				if (step.fromM <= startM && startM < step.toM) {
-					pending[k] = timedStep ? t0 + ((t1 - t0) * (startM - step.fromM)) / span : NaN;
-				}
+			if (span <= 0) {
+				if (step.toM < slices[k].startM) pending[k] = NaN;
+				continue;
+			}
+			for (const lap of laps) {
+				const startM = slices[k].startM + lap;
+				const endM = slices[k].endM + lap;
 				if (!Number.isNaN(pending[k]) && step.fromM < endM && endM <= step.toM) {
-					if (timedStep) finish(k, t0 + ((t1 - t0) * (endM - step.fromM)) / span);
+					if (timedStep) finish(k, at(endM));
 					else pending[k] = NaN;
 				}
-			} else if (step.toM < startM) {
-				pending[k] = NaN;
+				if (step.fromM <= startM && startM < step.toM) pending[k] = at(startM);
 			}
 		}
 	}
-	if (prev !== null) closeChain(prev.toIdx, prev.toM);
+	if (prev !== null) closeChain(prev.toIdx, onLine(prev.toM));
 
 	for (let k = 0; k < slices.length; k++) {
 		if (best[k] === Infinity) continue;
