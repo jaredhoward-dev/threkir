@@ -314,22 +314,18 @@ String formatSpokenCueDistance(double metres, DistanceUnit unit,
   return l10n.ttsDistanceMetres(m);
 }
 
-/// The spoken cue for a turn: "In 140 yards, turn left", or "Turn left" with
-/// no [distanceM] at the turn itself, and ", then right" when [then] follows
-/// close behind. Every direction takes a distance, the slight turns and the
-/// U-turn included. Null for a direction that is no turn.
-String? turnUtterance(
+/// A turn in words: "In 140 yards, turn left", or "Turn left" with no
+/// [distance] at the turn itself, and ", then right" when [then] follows close
+/// behind. Every direction takes a distance, the slight turns and the U-turn
+/// included. Null for a direction that is no turn. The voice gives [distance]
+/// in words, the lock screen as it is read ("120 yd").
+String? turnSentence(
+  AppLocalizations l10n,
   TurnDirection direction, {
-  double? distanceM,
+  String? distance,
   TurnDirection? then,
-  required DistanceUnit unit,
-  String? localeTag,
 }) {
-  final tag = localeTag ?? activeLocaleTag;
-  final l10n = ttsL10n(tag);
-  final d = distanceM == null
-      ? null
-      : formatSpokenCueDistance(distanceM, unit, tag);
+  final d = distance;
   final first = switch (direction) {
     TurnDirection.left =>
       d == null ? l10n.ttsTurnLeftNow : l10n.ttsTurnLeftIn(d),
@@ -351,6 +347,25 @@ String? turnUtterance(
     TurnDirection.uturn => l10n.ttsTurnThenUturn(first),
     TurnDirection.straight || null => first,
   };
+}
+
+/// [turnSentence] as it is spoken, with [distanceM] in the runner's unit.
+String? turnUtterance(
+  TurnDirection direction, {
+  double? distanceM,
+  TurnDirection? then,
+  required DistanceUnit unit,
+  String? localeTag,
+}) {
+  final tag = localeTag ?? activeLocaleTag;
+  return turnSentence(
+    ttsL10n(tag),
+    direction,
+    distance: distanceM == null
+        ? null
+        : formatSpokenCueDistance(distanceM, unit, tag),
+    then: then,
+  );
 }
 
 /// "Off route. The route is 60 yards to your left.": how far, and which way
