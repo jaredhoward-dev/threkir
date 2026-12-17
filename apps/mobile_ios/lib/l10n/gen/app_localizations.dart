@@ -554,13 +554,13 @@ abstract class AppLocalizations {
   /// Progress while a Strava archive is read: activities gone through, and runs added so far
   ///
   /// In en, this message translates to:
-  /// **'Read {done} of {total} activities. {added} added so far.'**
+  /// **'Read {done} of {total, plural, one{{total} activity} other{{total} activities}}. {added} added so far.'**
   String importStravaReading(int done, int total, int added);
 
   /// Progress while the imported runs are uploaded: how many are up, out of how many added
   ///
   /// In en, this message translates to:
-  /// **'Uploaded {done} of {total} runs.'**
+  /// **'Uploaded {done} of {total, plural, one{{total} run} other{{total} runs}}.'**
   String importStravaUploading(int done, int total);
 
   /// Shown under a running Strava import

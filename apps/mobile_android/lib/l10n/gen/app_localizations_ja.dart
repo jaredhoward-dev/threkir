@@ -327,12 +327,22 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String importStravaReading(int done, int total, int added) {
-    return '$total件中$done件のアクティビティを読み込みました。これまでに$added件追加。';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total件',
+    );
+    return '$_temp0中$done件のアクティビティを読み込みました。これまでに$added件追加。';
   }
 
   @override
   String importStravaUploading(int done, int total) {
-    return '$total件中$done件のランをアップロードしました。';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total件',
+    );
+    return '$_temp0中$done件のランをアップロードしました。';
   }
 
   @override

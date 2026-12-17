@@ -453,7 +453,7 @@
   "@importStatusReadingExport": {
     "description": "Status while reading the Strava export ZIP"
   },
-  "importStravaReading": "Read {done} of {total} activities. {added} added so far.",
+  "importStravaReading": "Read {done} of {total, plural, one{{total} activity} other{{total} activities}}. {added} added so far.",
   "@importStravaReading": {
     "description": "Progress while a Strava archive is read: activities gone through, and runs added so far",
     "placeholders": {
@@ -468,7 +468,7 @@
       }
     }
   },
-  "importStravaUploading": "Uploaded {done} of {total} runs.",
+  "importStravaUploading": "Uploaded {done} of {total, plural, one{{total} run} other{{total} runs}}.",
   "@importStravaUploading": {
     "description": "Progress while the imported runs are uploaded: how many are up, out of how many added",
     "placeholders": {

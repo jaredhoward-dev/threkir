@@ -186,7 +186,9 @@ void main() {
           describe: 'the Strava import to report one activity imported');
 
       expect(store.summaryRuns, hasLength(1));
-      final saved = await store.runById(store.summaryRuns.single.id);
+      // An imported run is not held in memory, so this reads its file.
+      final saved = await tester
+          .runAsync(() => store.runById(store.summaryRuns.single.id));
       expect(saved!.externalId, 'strava:778899');
       expect(saved.track, hasLength(3));
       expect(saved.metadata?['title'], 'Morning Run');
@@ -283,7 +285,9 @@ void main() {
           describe: 'the track-less manual activity to import');
 
       expect(store.summaryRuns, hasLength(1));
-      final saved = await store.runById(store.summaryRuns.single.id);
+      // An imported run is not held in memory, so this reads its file.
+      final saved = await tester
+          .runAsync(() => store.runById(store.summaryRuns.single.id));
       expect(saved!.externalId, 'strava:4242');
       expect(saved.track, isEmpty);
       expect(saved.distanceMetres, 8000);

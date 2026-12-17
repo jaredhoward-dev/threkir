@@ -373,12 +373,24 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String importStravaReading(int done, int total, int added) {
-    return '$done de $total atividades lidas. $added adicionadas até agora.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total atividades lidas',
+      one: '$total atividade lida',
+    );
+    return '$done de $_temp0. $added adicionadas até agora.';
   }
 
   @override
   String importStravaUploading(int done, int total) {
-    return '$done de $total corridas carregadas.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total corridas carregadas',
+      one: '$total corrida carregada',
+    );
+    return '$done de $_temp0.';
   }
 
   @override
@@ -26785,12 +26797,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String importStravaReading(int done, int total, int added) {
-    return '$done de $total atividades lidas. $added adicionadas até agora.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total atividades lidas',
+      one: '$total atividade lida',
+    );
+    return '$done de $_temp0. $added adicionadas até agora.';
   }
 
   @override
   String importStravaUploading(int done, int total) {
-    return '$done de $total corridas enviadas.';
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total corridas enviadas',
+      one: '$total corrida enviada',
+    );
+    return '$done de $_temp0.';
   }
 
   @override
