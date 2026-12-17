@@ -110,6 +110,7 @@ apps/watch_wear/
             │   │   ├── TrackStorage.kt          # durable track dir + cache migration + orphan sweep
             │   │   ├── ElapsedMath.kt           # pure pause/resume elapsed-time math
             │   │   ├── RouteMath.kt             # off-route distance + remaining km
+            │   │   ├── OffRouteLatch.kt         # 40 m / 20 m off-route latch the service buzzes from
             │   │   ├── TtsAnnouncer.kt          # split + pace-alert + workout-step TTS (workout cues outrank splits in the queue)
             │   │   └── MercatorTiles.kt         # Web Mercator + tile coords
             │   ├── system/
@@ -504,11 +505,6 @@ is not a denial — `POST_NOTIFICATIONS` is only requested from API 33
 
 ## What's still deferred
 
-- **Ambient-mode rendering.** The recording continues in the foreground
-  service when the watch dims — it will not be killed — but the Compose
-  UI doesn't yet have a low-color "ambient" branch. Wire
-  `AmbientLifecycleObserver` + a dimmed Compose render path. (Glanceable
-  watch face complication is a separate, larger item.)
 - **Pre-fetching tiles for a route on selection.** Tile rendering is opportunistic — tiles fetch on-demand as they enter the viewport. A network drop mid-run leaves new viewport areas un-tiled (polyline + midnight background still render). Pre-downloading the bounding-box tiles on route selection (or run start) would make the map robust against cellular drops, at the cost of an upfront fetch + a couple of MB of disk per route.
 - **Google Sign-In on the watch** (today only email/password direct
   sign-in works; for Google use the phone app + Data Layer handoff, or
@@ -852,9 +848,17 @@ line or control needs `RUN_STAT_TAG` / `RUN_CONTROL_TAG` to be measured.
   match back in so a loop start is not read as its finish and an
   out-and-back return leg is not read as its outbound one (a port of web
   `route_geometry.ts` `progressAlongRoute`).
-  `RunningScreen` renders the "Off route · N m" banner (with hysteresis
-  at 40 m / 20 m and a double-haptic on entry) and a "X.XX km to go"
-  badge beside the pace. The running screen draws no map (#1578,
+  Off route is the recording service's, not the screen's (issue #1636):
+  `RunRecordingService.onGps` feeds `recording/OffRouteLatch.kt` (on past
+  40 m, off again under 20 m), buzzes twice on the fix that leaves the
+  route and publishes `Metrics.offRoute`, so the buzz fires with the watch
+  dimmed or another screen on top. `RunningScreen` only draws it: "Off
+  route · 55 m" on the lit face and on the always-on face, in yards for a
+  mile runner ("Off route · 60 yd", `shortDistance` in `UnitFormat.kt`, the
+  phone's `UnitFormat.shortDistance`), beside a "X.XX km to go" badge by
+  the pace. The always-on stack is laid out by `RoundFitColumn` like the
+  lit one. **Not checked on a watch**: whether the buzz is felt in ambient
+  and under battery saver. The running screen draws no map (#1578,
   decisions § 2884): the route shows as a thin ring round the bezel
   that fills in coral as it is covered (`RouteMath.coveredFraction`
   over `RouteMath.lengthM`), and only while a route is loaded.

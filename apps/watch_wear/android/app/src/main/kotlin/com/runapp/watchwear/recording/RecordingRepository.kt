@@ -97,6 +97,10 @@ object RecordingRepository {
         /// route was passed to `ACTION_START`. Null when no route is
         /// loaded for this run.
         val offRouteDistanceM: Double? = null,
+        /// The service's [OffRouteLatch]: off past 40 m, back under 20 m.
+        /// What the run screen and the always-on display show, so both agree
+        /// with the buzz.
+        val offRoute: Boolean = false,
         val routeRemainingM: Double? = null,
         /// The full route polyline parsed from the start-action intent.
         /// Set once on `startRecording`, cleared on stop. Drives the

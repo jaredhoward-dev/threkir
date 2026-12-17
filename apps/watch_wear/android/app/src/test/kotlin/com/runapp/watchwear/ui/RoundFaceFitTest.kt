@@ -120,6 +120,84 @@ class RoundFaceFitTest {
     }
 
     @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.WearOSLargeRound)
+    fun `off route shows only while the recorder holds the runner off it`() {
+        show(Face("off-route-latched", 1f) {
+            Running(routeRemainingM = 3_600.0, route = loop, offRouteDistanceM = 55.0, offRoute = true)
+        })
+        compose.onNodeWithText("Off route · 55 m").assertExists()
+        // 30 m on the way back is still off route; 120 m is not until the recorder says so.
+        show(Face("off-route-returning", 1f) {
+            Running(routeRemainingM = 3_600.0, route = loop, offRouteDistanceM = 30.0, offRoute = true)
+        })
+        compose.onNodeWithText("Off route · 30 m").assertExists()
+        show(Face("off-route-not-latched", 1f) {
+            Running(routeRemainingM = 3_600.0, route = loop, offRouteDistanceM = 120.0, offRoute = false)
+        })
+        assertEquals(0, compose.onAllNodesWithText("Off route", substring = true).fetchSemanticsNodes().size)
+    }
+
+    @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.WearOSLargeRound)
+    fun `off route is in yards for a mile runner`() {
+        show(Face("off-route-yards", 1f) {
+            Running(
+                routeRemainingM = 3_600.0,
+                route = loop,
+                unit = DistanceUnit.MI,
+                offRouteDistanceM = 55.0,
+                offRoute = true,
+            )
+        })
+        compose.onNodeWithText("Off route · 60 yd").assertExists()
+    }
+
+    @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.WearOSSmallRound)
+    fun `the always-on face says off route on a small round watch`() = ambientOffRoute("ambient-192")
+
+    @Test
+    @Config(qualifiers = RobolectricDeviceQualifiers.WearOSLargeRound)
+    fun `the always-on face says off route on a large round watch`() = ambientOffRoute("ambient-227")
+
+    private fun ambientOffRoute(prefix: String) {
+        show(Face("$prefix-on-route", 1f) {
+            Running(routeRemainingM = 3_600.0, route = loop, ambient = true, offRouteDistanceM = 120.0, offRoute = false)
+        })
+        assertEquals(0, compose.onAllNodesWithText("Off route", substring = true).fetchSemanticsNodes().size)
+        for (tag in listOf("en") + LOCALES) {
+            for (fontScale in FONT_SCALES) {
+                for (unit in DistanceUnit.values()) {
+                    val what = "$prefix-off-route-$tag-$unit-$fontScale"
+                    val locale = Locale.forLanguageTag(tag)
+                    show(Face(what, fontScale, locale) {
+                        Running(
+                            routeRemainingM = 3_600.0,
+                            route = loop,
+                            unit = unit,
+                            ambient = true,
+                            elapsedMs = (10 * 3600 + 32 * 60 + 14) * 1000L,
+                            distanceM = 101_420.0,
+                            offRouteDistanceM = 987.0,
+                            offRoute = true,
+                        )
+                    })
+                    val number = if (unit == DistanceUnit.MI) "1079" else "987"
+                    val lines = compose.onAllNodesWithTag(AMBIENT_OFF_ROUTE_TAG).fetchSemanticsNodes()
+                    assertEquals("$what: the off-route line is not on the always-on face", 1, lines.size)
+                    compose.onNodeWithText(number, substring = true).assertExists()
+                    val line = lines.single().boundsInRoot
+                    assertInsideBezel("$what: the off-route line", line, inset = ROUND_SAFE_INSET.value * density)
+                    assertTrue(
+                        "$what: the off-route line is ${line.height / density} dp tall, too small to read at a glance",
+                        line.height >= AMBIENT_LINE_MIN_DP * density,
+                    )
+                }
+            }
+        }
+    }
+
+    @Test
     @Config(qualifiers = RobolectricDeviceQualifiers.WearOSSmallRound)
     fun `every language's button words fit their buttons on a small round watch`() = controlWords("words-192")
 
@@ -176,11 +254,21 @@ class RoundFaceFitTest {
                 distanceM = 101_420.0,
                 locationAvailable = false,
                 offRouteDistanceM = 120.0,
+                offRoute = true,
                 bpm = null,
                 hrAvailability = HeartRateAvailability.Unavailable,
             )
         },
         "miles" to { Running(routeRemainingM = 3_600.0, route = loop, unit = DistanceUnit.MI) },
+        "off-route-miles" to {
+            Running(
+                routeRemainingM = 3_600.0,
+                route = loop,
+                unit = DistanceUnit.MI,
+                offRouteDistanceM = 300.0,
+                offRoute = true,
+            )
+        },
         // The states that stack the most lines over the time.
         "race-late" to {
             Running(
@@ -363,6 +451,8 @@ class RoundFaceFitTest {
         distanceM: Double = 16_420.0,
         locationAvailable: Boolean = true,
         offRouteDistanceM: Double? = 4.0,
+        offRoute: Boolean = false,
+        ambient: Boolean = false,
         bpm: Int? = 152,
         hrAvailability: HeartRateAvailability = HeartRateAvailability.Available,
         unit: DistanceUnit = DistanceUnit.KM,
@@ -383,9 +473,10 @@ class RoundFaceFitTest {
             locationAvailable = locationAvailable,
             noGpsYet = false,
             offRouteDistanceM = offRouteDistanceM,
+            offRoute = offRoute,
             routeRemainingM = routeRemainingM,
             routeWaypoints = route,
-            ambient = false,
+            ambient = ambient,
             raceRun = raceRun,
             raceToStartM = raceToStartM,
             workoutView = workoutView,
@@ -500,6 +591,8 @@ class RoundFaceFitTest {
     private companion object {
         /// Wear's font-size setting runs from 0.94 to 1.24.
         const val LARGEST_FONT_SCALE = 1.24f
+        /// A caption line on this theme is about 16 dp tall at the default font.
+        const val AMBIENT_LINE_MIN_DP = 11f
         val FONT_SCALES = listOf(1f, LARGEST_FONT_SCALE)
 
         /// The six shipped translations; English is every other case here.

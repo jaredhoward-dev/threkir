@@ -141,6 +141,7 @@ class RunRecordingService : Service() {
     /// and an out-and-back's return leg is not read as its outbound one.
     private var routeMatchedAlongM: Double? = null
     private var routeMatchedAtDistanceM = 0.0
+    private val offRouteLatch = OffRouteLatch()
     /// Seconds-per-km target set via the pre-run pace chip. Null means
     /// no target; the pace-alert branch in `onGps` is a no-op in that
     /// case. Non-null values fire a haptic + TTS alert whenever the
@@ -341,6 +342,7 @@ class RunRecordingService : Service() {
         routeWaypoints = parseRouteWaypoints(routeWaypointsJson)
         routeMatchedAlongM = null
         routeMatchedAtDistanceM = 0.0
+        offRouteLatch.reset()
         // The view model already refused a push from another day; a payload
         // that does not decode here runs the recording free rather than
         // refusing to record.
@@ -909,6 +911,8 @@ class RunRecordingService : Service() {
         }
         val offRoute = progress?.offRouteDistanceM
         val remaining = progress?.remainingM
+        val leftRoute = offRouteLatch.update(offRoute)
+        val isOffRoute = offRouteLatch.isOff
         RecordingRepository.update {
             it.copy(
                 distanceM = newDistance,
@@ -916,8 +920,16 @@ class RunRecordingService : Service() {
                 latestPoint = p,
                 trackPointCount = trackWriter?.pointCount ?: 0,
                 offRouteDistanceM = offRoute,
+                offRoute = isOffRoute,
                 routeRemainingM = remaining,
             )
+        }
+        if (leftRoute) {
+            try {
+                vibrate(VibrationEffect.createWaveform(OffRouteLatch.BUZZ_TIMINGS_MS, -1), "off route")
+            } catch (e: Throwable) {
+                android.util.Log.w(TAG, "off route haptic failed", e)
+            }
         }
         announceProgress(newDistance, pace)
     }

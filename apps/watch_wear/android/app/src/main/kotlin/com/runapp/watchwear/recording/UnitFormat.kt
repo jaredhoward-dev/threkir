@@ -91,3 +91,39 @@ fun splitIntervalMetres(unit: DistanceUnit): Double = when (unit) {
 fun completedSplits(distanceM: Double, unit: DistanceUnit): Int =
     (distanceM / splitIntervalMetres(unit)).toInt()
 
+
+/// Yards in one metre, for the short imperial readouts and spoken cues.
+const val YARDS_PER_METRE: Double = 1.09361
+
+/// The unit a short distance is read in.
+enum class ShortDistanceUnit { M, KM, YD, MI }
+
+/// A distance in the unit a runner reads at that size: the number, already
+/// formatted for [locale], and which unit word goes with it.
+data class ShortDistance(val number: String, val unit: ShortDistanceUnit)
+
+/// The phone's `UnitFormat.shortDistance`: whole yards under a mile and
+/// miles from there for a mile runner, whole metres under a kilometre and
+/// kilometres from there otherwise. For a value that is usually small, such
+/// as how far the runner is from the route.
+fun shortDistance(
+    metres: Double,
+    unit: DistanceUnit,
+    locale: Locale = Locale.getDefault(),
+): ShortDistance {
+    val whole = NumberFormat.getIntegerInstance(locale).apply { isGroupingUsed = false }
+    return when (unit) {
+        DistanceUnit.MI ->
+            if (metres >= METRES_PER_MILE) {
+                ShortDistance(formatDistance(metres, unit, locale), ShortDistanceUnit.MI)
+            } else {
+                ShortDistance(whole.format(Math.round(metres * YARDS_PER_METRE)), ShortDistanceUnit.YD)
+            }
+        DistanceUnit.KM ->
+            if (metres >= 1000.0) {
+                ShortDistance(formatDistance(metres, unit, locale), ShortDistanceUnit.KM)
+            } else {
+                ShortDistance(whole.format(Math.round(metres)), ShortDistanceUnit.M)
+            }
+    }
+}

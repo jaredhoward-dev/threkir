@@ -3,6 +3,7 @@ package com.runapp.watchwear.workout
 import com.runapp.watchwear.R
 import com.runapp.watchwear.recording.DistanceUnit
 import com.runapp.watchwear.recording.METRES_PER_MILE
+import com.runapp.watchwear.recording.YARDS_PER_METRE
 import java.util.Locale
 import kotlin.math.roundToInt
 
@@ -202,7 +203,5 @@ fun driftUtterance(ahead: Boolean, deltaSPerKm: Int, unit: DistanceUnit, s: Spee
         delta,
     )
 }
-
-private const val YARDS_PER_METRE = 1.09361
 
 private fun oneDecimal(value: Double): String = "%.1f".format(Locale.US, value)
