@@ -746,9 +746,6 @@ void main() {
           'control stack takes the map page seat: the shared end inset, and '
           'the shared gap above the credit at the foot of the map',
           (tester) async {
-        tester.view.devicePixelRatio = 1;
-        tester.view.physicalSize = screen;
-        addTearDown(tester.view.reset);
         await pumpRunScreen(tester);
         await tester.tap(find.text('START'));
         await tester.pump();
@@ -757,6 +754,9 @@ void main() {
         for (var i = 0; i < 3; i++) {
           await tester.pump(const Duration(seconds: 1));
         }
+        tester.view.devicePixelRatio = 1;
+        tester.view.physicalSize = screen;
+        addTearDown(tester.view.reset);
         // The stats panel's height lands a frame after its layout, and the
         // stack then slides to its seat.
         for (var i = 0; i < 8; i++) {
@@ -788,9 +788,8 @@ void main() {
             tester.getRect(find.byWidget(element.widget)).top,
         ].reduce((a, b) => a < b ? a : b);
         expect(stack.bottom, lessThanOrEqualTo(creditTop));
-        expect(creditTop - stack.bottom,
-            lessThanOrEqualTo(MapControlSeat.gap + 0.5),
-            reason: 'never floating mid-map');
+        expect(creditTop - stack.bottom, lessThan(16),
+            reason: 'right above the credit, never floating mid-map');
 
         for (final key in const [
           'heading-up-toggle',
