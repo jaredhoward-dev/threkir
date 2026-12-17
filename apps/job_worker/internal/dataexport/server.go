@@ -45,8 +45,6 @@ package dataexport
 
 import (
 	"archive/zip"
-	"bytes"
-	"compress/gzip"
 	"context"
 	"encoding/csv"
 	"encoding/json"
@@ -161,11 +159,9 @@ type Backend interface {
 	StreamExportRuns(ctx context.Context, userID string, emit func([]ExportRun) error) (ExportCompleteness, error)
 
 	// DownloadTrackBytes pulls the gzipped track from Storage and
-	// returns the decompressed JSON bytes. Used by the GPX zip
-	// builder when assembling per-run track files. Returns
-	// (nil, nil) when the track doesn't exist or fails to
-	// decompress — the row still ships in the manifest without a
-	// per-run GPX file.
+	// returns its points. Used by the GPX zip builder when assembling
+	// per-run track files. Returns an error when the track cannot be
+	// fetched or read, so the builder can name the run it left out.
 	DownloadTrackBytes(ctx context.Context, path string) ([]TrackPoint, error)
 
 	// OpenExportArtifact opens a chunked upload session for the artifact
@@ -442,6 +438,8 @@ type gpxManifestRun struct {
 	HrSeriesURL omitted `json:"hr_series_url,omitempty"`
 	CreatedAt   omitted `json:"created_at,omitempty"`
 	UpdatedAt   omitted `json:"updated_at,omitempty"`
+	// GpxFile is this run's file in the zip, empty when it has no track.
+	GpxFile string `json:"gpx_file,omitempty"`
 }
 
 // TrackPoint is the wire shape inside each gzipped Storage track.
@@ -754,44 +752,62 @@ type TrackFetcher func(ctx context.Context, path string) ([]TrackPoint, error)
 // the runs that actually have a track. The rows themselves are dropped
 // — retaining them is what the deleted 5000-run cap existed to bound.
 type gpxRef struct {
-	userID    string
-	id        string
-	startedAt string
-	title     string
+	userID       string
+	id           string
+	startedAt    string
+	title        string
+	activityType string
+	file         string
 }
 
-// WriteGpxZip streams `runs.json` (manifest) + per-run `runs/<id>.gpx`
-// into `w`. Mirrors the EF's `writeGpxZip`. Track download failures are
-// silently swallowed — the row stays in the manifest, the per-run GPX is
-// omitted, the zip ships.
+// MissingFile names a file an archive should hold and does not, with enough
+// for a person to find the run it belongs to.
+type MissingFile struct {
+	File      string `json:"file"`
+	RunID     string `json:"run_id,omitempty"`
+	StartedAt string `json:"started_at,omitempty"`
+	Title     string `json:"title,omitempty"`
+}
+
+// WriteGpxZip streams `runs.json` + one GPX per run with a track into `w`, and
+// closes with a `manifest.json` that says whether every track made it.
 //
-// `trackFetcher` is the per-run track download. Runs with no track_url
-// never enter the ref list, so no round trip is spent on them.
+// A track that cannot be fetched or read costs its own file, never the zip:
+// the run stays in runs.json, the manifest names it under `missing`, and the
+// export is not complete. It used to be dropped in silence.
+//
+// Runs with no track_url never enter the ref list, so no round trip is spent
+// on them, and they are not missing: there was never a line to draw.
 func WriteGpxZip(ctx context.Context, w io.Writer, runs RunSource, trackFetcher TrackFetcher) (BuildResult, error) {
 	zw := zip.NewWriter(w)
 
-	// Manifest first so a partial / corrupt zip still has it.
 	fw, err := zw.Create("runs.json")
 	if err != nil {
 		return BuildResult{}, err
 	}
 	manifest := &jsonArray{w: fw}
 	var refs []gpxRef
+	names := gpxNames{}
 	written := 0
 	var emitErr error
 	comp, err := runs(ctx, func(page []ExportRun) error {
 		for _, r := range page {
-			if err := manifest.row(gpxManifestRun{ExportRun: r}); err != nil {
+			row := gpxManifestRun{ExportRun: r}
+			if hasCanonicalTrack(r) {
+				title := stringy(r.Metadata[schema.MetaTitle])
+				row.GpxFile = names.next(r.StartedAt, title, r.ActivityType)
+				refs = append(refs, gpxRef{
+					userID:       r.UserID,
+					id:           r.ID,
+					startedAt:    r.StartedAt,
+					title:        title,
+					activityType: r.ActivityType,
+					file:         row.GpxFile,
+				})
+			}
+			if err := manifest.row(row); err != nil {
 				emitErr = err
 				return err
-			}
-			if hasCanonicalTrack(r) {
-				refs = append(refs, gpxRef{
-					userID:    r.UserID,
-					id:        r.ID,
-					startedAt: r.StartedAt,
-					title:     stringy(r.Metadata[schema.MetaTitle]),
-				})
 			}
 		}
 		written += len(page)
@@ -807,20 +823,43 @@ func WriteGpxZip(ctx context.Context, w io.Writer, runs RunSource, trackFetcher 
 		return BuildResult{}, err
 	}
 
+	var missing []MissingFile
+	added := 0
 	for _, ref := range refs {
 		track, err := trackFetcher(ctx, trackPath(ref.userID, ref.id))
+		if ctx.Err() != nil {
+			return BuildResult{}, ctx.Err()
+		}
 		if err != nil || len(track) < 2 {
+			missing = append(missing, MissingFile{File: ref.file, RunID: ref.id, StartedAt: ref.startedAt, Title: ref.title})
 			continue
 		}
-		fw, err := zw.Create(fmt.Sprintf("runs/%s.gpx", ref.id))
+		fw, err := zw.Create(ref.file)
 		if err != nil {
 			return BuildResult{}, err
 		}
-		if _, err := io.WriteString(fw, buildGpxDoc(ref.id, ref.startedAt, ref.title, track)); err != nil {
+		if _, err := io.WriteString(fw, buildGpxDoc(ref, track)); err != nil {
 			return BuildResult{}, err
 		}
+		added++
+	}
+	if len(missing) > 0 {
+		comp.Incomplete = append(comp.Incomplete, "tracks")
 	}
 
+	incomplete := append([]string{}, comp.Incomplete...)
+	sort.Strings(incomplete)
+	if err := writeJSONEntry(zw, "manifest.json", map[string]interface{}{
+		"format":      "threkir-gpx",
+		"version":     1,
+		"exported_at": time.Now().UTC().Format(time.RFC3339),
+		"counts":      map[string]int{"runs": written, "gpx": added},
+		"complete":    len(incomplete) == 0,
+		"incomplete":  incomplete,
+		"missing":     missing,
+	}); err != nil {
+		return BuildResult{}, err
+	}
 	if err := zw.Close(); err != nil {
 		return BuildResult{}, err
 	}
@@ -1058,9 +1097,8 @@ func isSafeStoragePath(sp string) bool {
 // WriteBackupZip streams `manifest.json` + `runs.json` + `routes.json` +
 // `profile.json` + per-run `tracks/<id>.json.gz` (raw gzipped bytes)
 // into `w`. Output is byte-compatible with `BackupService.restore` on
-// mobile and `restoreBackup` on web. Track download failures are
-// silently swallowed — the row stays in the manifest, the `tracks/...`
-// entry is omitted, the zip ships.
+// mobile and `restoreBackup` on web. A file that cannot be fetched is left
+// out, named under the manifest's `missing`, and the archive is not complete.
 //
 // Every section is written as it is read, so the peak allocation is one
 // page of rows plus whichever blob is in flight, and the archive itself
@@ -1152,17 +1190,31 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 	// A nil fetcher skips its section, per BackupFetchers.
 	tracksAdded := 0
 	hrAdded := 0
+	var missing []MissingFile
+	// miss records a file the archive should hold. The zip still ships, and
+	// says which file it lacks.
+	miss := func(section, file, runID string) {
+		missing = append(missing, MissingFile{File: file, RunID: runID})
+		for _, s := range completeness.Incomplete {
+			if s == section {
+				return
+			}
+		}
+		completeness.Incomplete = append(completeness.Incomplete, section)
+	}
 	if f.RawTrack != nil {
 		for _, ref := range refs {
 			if !ref.hasTrack {
 				continue
 			}
 			key := trackPath(ref.userID, ref.id)
+			entry := fmt.Sprintf("tracks/%s.json.gz", ref.id)
 			body, err := f.RawTrack(ctx, key)
 			if err != nil || len(body) == 0 {
+				miss("tracks", entry, ref.id)
 				continue
 			}
-			if err := storeEntry(zw, fmt.Sprintf("tracks/%s.json.gz", ref.id), body); err != nil {
+			if err := storeEntry(zw, entry, body); err != nil {
 				return BuildResult{}, err
 			}
 			archivedRunObjects[key] = true
@@ -1177,11 +1229,13 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 				continue
 			}
 			key := hrPath(ref.userID, ref.id)
+			entry := fmt.Sprintf("hr/%s.hr.json.gz", ref.id)
 			body, err := f.RawTrack(ctx, key)
 			if err != nil || len(body) == 0 {
+				miss("hr_series", entry, ref.id)
 				continue
 			}
-			if err := storeEntry(zw, fmt.Sprintf("hr/%s.hr.json.gz", ref.id), body); err != nil {
+			if err := storeEntry(zw, entry, body); err != nil {
 				return BuildResult{}, err
 			}
 			archivedRunObjects[key] = true
@@ -1229,6 +1283,7 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 		for _, sp := range extras.photoPaths {
 			body, _, err := f.Photo(ctx, sp)
 			if err != nil || len(body) == 0 {
+				miss("photos", "photos/"+path.Base(sp), "")
 				continue
 			}
 			if err := storeEntry(zw, "photos/"+path.Base(sp), body); err != nil {
@@ -1376,6 +1431,7 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 		"counts":              counts,
 		"complete":            len(incomplete) == 0,
 		"incomplete":          incomplete,
+		"missing":             missing,
 	}
 	if err := writeJSONEntry(zw, "manifest.json", manifest); err != nil {
 		return BuildResult{}, err
@@ -1505,22 +1561,32 @@ func gpxFloat(v float64) string {
 }
 
 func BuildGpx(run ExportRun, track []TrackPoint) string {
-	return buildGpxDoc(run.ID, run.StartedAt, stringy(run.Metadata[schema.MetaTitle]), track)
+	return buildGpxDoc(gpxRef{
+		id:           run.ID,
+		startedAt:    run.StartedAt,
+		title:        stringy(run.Metadata[schema.MetaTitle]),
+		activityType: run.ActivityType,
+	}, track)
 }
 
-// buildGpxDoc is BuildGpx over the three fields it actually reads, so
-// the streaming builder can hold a gpxRef per run instead of a row.
-func buildGpxDoc(runID, startedAt, title string, track []TrackPoint) string {
+// buildGpxDoc is BuildGpx over the fields it actually reads, so the
+// streaming builder can hold a gpxRef per run instead of a row.
+func buildGpxDoc(ref gpxRef, track []TrackPoint) string {
+	title := ref.title
 	if title == "" {
-		title = "Run " + runID
+		title = gpxDefaultTitle(ref.activityType)
 	}
+	offset := zoneOffset(track, ref.startedAt)
 	var b strings.Builder
 	b.WriteString(`<?xml version="1.0" encoding="UTF-8"?>` + "\n")
-	b.WriteString(`<gpx version="1.1" creator="Runonward" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">` + "\n")
+	b.WriteString(`<gpx version="1.1" creator="Threkir" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gpxtpx="http://www.garmin.com/xmlschemas/TrackPointExtension/v1">` + "\n")
 	fmt.Fprintf(&b, "  <metadata><name>%s</name><time>%s</time></metadata>\n",
-		xmlEscape(title), xmlEscape(startedAt))
+		xmlEscape(title), xmlEscape(ref.startedAt))
 	b.WriteString("  <trk>\n")
 	fmt.Fprintf(&b, "    <name>%s</name>\n", xmlEscape(title))
+	if kind := gpxActivity(ref.activityType); kind != "" {
+		fmt.Fprintf(&b, "    <type>%s</type>\n", kind)
+	}
 	b.WriteString("    <trkseg>\n")
 	for _, p := range track {
 		fmt.Fprintf(&b, `      <trkpt lat="%s" lon="%s">`, gpxFloat(p.Lat), gpxFloat(p.Lng))
@@ -1528,7 +1594,9 @@ func buildGpxDoc(runID, startedAt, title string, track []TrackPoint) string {
 			fmt.Fprintf(&b, "<ele>%s</ele>", gpxFloat(*p.Ele))
 		}
 		if p.Ts != nil {
-			fmt.Fprintf(&b, "<time>%s</time>", xmlEscape(*p.Ts))
+			if ts := gpxTime(*p.Ts, offset); ts != "" {
+				fmt.Fprintf(&b, "<time>%s</time>", ts)
+			}
 		}
 		if p.Bpm != nil {
 			fmt.Fprintf(&b, `<extensions><gpxtpx:TrackPointExtension><gpxtpx:hr>%d</gpxtpx:hr></gpxtpx:TrackPointExtension></extensions>`, *p.Bpm)
@@ -1568,28 +1636,4 @@ func isXMLChar(c rune) bool {
 		(c >= 0x20 && c <= 0xD7FF) ||
 		(c >= 0xE000 && c <= 0xFFFD) ||
 		(c >= 0x10000 && c <= 0x10FFFF)
-}
-
-// DecodeTrackBytes is a helper exposed so the SupabaseClient
-// adapter can reuse the gzip+JSON unwrap logic without importing
-// `internal` (which would create an import cycle). Same byte-level
-// shape as the EF's decodeTrack.
-func DecodeTrackBytes(body []byte) ([]TrackPoint, error) {
-	if len(body) >= 2 && body[0] == 0x1f && body[1] == 0x8b {
-		zr, err := gzip.NewReader(bytes.NewReader(body))
-		if err != nil {
-			return nil, err
-		}
-		defer zr.Close()
-		var pts []TrackPoint
-		if err := json.NewDecoder(zr).Decode(&pts); err != nil {
-			return nil, err
-		}
-		return pts, nil
-	}
-	var pts []TrackPoint
-	if err := json.Unmarshal(body, &pts); err != nil {
-		return nil, err
-	}
-	return pts, nil
 }

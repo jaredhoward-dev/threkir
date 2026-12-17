@@ -94,27 +94,11 @@ func exportRunFromRow(r internal.ExportRunRow) dataexport.ExportRun {
 }
 
 func (b *dataexportBackend) DownloadTrackBytes(ctx context.Context, path string) ([]dataexport.TrackPoint, error) {
-	pts, err := b.client.DownloadTrack(ctx, path)
+	body, err := b.client.DownloadRawTrackBytes(ctx, path)
 	if err != nil {
-		return nil, nil // swallow; caller drops the per-run GPX file
+		return nil, err
 	}
-	out := make([]dataexport.TrackPoint, len(pts))
-	for i, p := range pts {
-		out[i] = dataexport.TrackPoint{Lat: p.Lat, Lng: p.Lng}
-		if p.Elevation != nil {
-			ele := *p.Elevation
-			out[i].Ele = &ele
-		}
-		if p.Timestamp != nil {
-			ts := p.Timestamp.Format(time.RFC3339)
-			out[i].Ts = &ts
-		}
-		if p.Bpm != nil {
-			b := *p.Bpm
-			out[i].Bpm = &b
-		}
-	}
-	return out, nil
+	return dataexport.DecodeTrackBytes(body)
 }
 
 func (b *dataexportBackend) StreamExportRoutes(ctx context.Context, userID string, emit func([]dataexport.ExportRoute) error) (dataexport.ExportCompleteness, error) {
