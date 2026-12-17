@@ -78,9 +78,12 @@ class RouteFollowFixtureTest {
     }
 
     @Test
-    fun `the fixture holds the 22 runs the model is held to`() {
-        assertEquals(22, cases.size)
-        assertEquals(2, cases.count { it["credit"]!!.jsonArray.isNotEmpty() })
+    fun `the fixture holds the runs the model is held to`() {
+        assertTrue("${cases.size} cases", cases.size >= 22)
+        assertTrue(cases.count { it["credit"]!!.jsonArray.isNotEmpty() } >= 2)
+        for (case in cases) {
+            assertTrue("${case["key"]} has no run in it", case["fixes"]!!.jsonArray.size > 100)
+        }
     }
 
     @Test

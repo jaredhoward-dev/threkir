@@ -110,7 +110,7 @@ Issue #1636 § 2, § 3 and § 8; decisions § 3006 and § 3009. One model places
 | The next turn | `apps/web/src/lib/routes/turn_guide.ts` | `apps/mobile_android/lib/turn_guide.dart` (+ iOS twin) |
 | The turns of a line | `apps/web/src/lib/routes/turn_cues.ts` | `apps/mobile_android/lib/turn_cues.dart` (+ iOS twin) |
 
-`packages/run_recorder` holds a `RouteFollower` and publishes its answer as `RunSnapshot.routeProgress`. Wear OS (`RouteFollower.kt`) and watchOS (`RouteFollower.swift`) are one-way ports. On the phone the voice (`route_voice.dart`), the top chip, the off-route warning and the next-turn pill all read that one answer.
+`packages/run_recorder` holds a `RouteFollower` and publishes its answer as `RunSnapshot.routeProgress`. Wear OS (`recording/RouteFollower.kt`) and the Apple Watch (`RouteFollower.swift`) run one-way ports that replay the same fixture; neither watch has turn cues. The custom watch ports only the turns of a line and keeps its own follower (decisions § 3016). On the phone the voice (`route_voice.dart`), the top chip, the off-route warning and the next-turn pill all read that one answer.
 
 **`RouteFollower`.** `update(fix)` for every fix the recording trusts for position, `credit(metres)` for distance counted from a fix it does not (weak GPS), `replay(track)` after a restart, `reset()`. Each returns a `RouteProgress`:
 

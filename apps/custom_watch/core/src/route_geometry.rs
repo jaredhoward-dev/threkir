@@ -3,8 +3,8 @@
 //! `route_geometry.dart`). Keep the algorithm and edge cases in lockstep so the
 //! route-detail scrubber and the predictive-live-tracking projection agree
 //! across every platform. Web additionally carries `markerPointAtDistance`, the
-//! marker-authoring inverse; it has no wrist surface and is not ported, which is
-//! why the suites are 36 here against web's 43 rather than equal.
+//! marker-authoring inverse, which has no wrist surface and is not ported; and
+//! it has dropped `distanceAlongRoute`, which this module keeps.
 //!
 //! Three helpers:
 //! - [`interpolate_along_route`] — a normalised `fraction` in `0..=1` to the

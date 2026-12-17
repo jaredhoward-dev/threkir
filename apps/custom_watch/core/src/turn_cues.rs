@@ -15,16 +15,23 @@
 //! never one that spans it: a segment drawn across a corner carries half that
 //! corner's angle and none of its position.
 //!
+//! A course that is itself a recording wobbles a couple of metres from point to
+//! point, and between points that close together a wobble reads as a corner.
+//! Such a line is smoothed and simplified first, and each turn is mapped back
+//! to its distance on the line as given. A clean line is read as it is.
+//!
 //! Parity port of web `routes/turn_cues.ts` `generateTurnCues` (twin of
 //! `apps/mobile_android/lib/turn_cues.dart`) — keep the algorithm, edge cases,
-//! and the fourteen twin tests in lockstep. The turn direction is carried as
+//! and the seventeen twin tests in lockstep. The turn direction is carried as
 //! the [`TurnDirection`] enum, not an English display string.
 //!
 //! Pure logic, no peripherals, no allocator — like the rest of `core`.
 
 use heapless::Vec;
 
+use crate::geo::{lon_delta_deg, wrap_lon_deg};
 use crate::grade_adjusted_pace::haversine_metres;
+use crate::route_simplify::kept_within;
 
 const DEFAULT_MIN_TURN_ANGLE_DEG: f64 = 30.0;
 const DEFAULT_MERGE_WITHIN_M: f64 = 15.0;
@@ -38,6 +45,18 @@ const MIN_LEG_M: f64 = 0.05;
 /// from bends this small would need more vertices inside one window than any
 /// drawn or imported route carries.
 const TURN_EPSILON_DEG: f64 = 0.5;
+
+/// Two opposite corners closer than this are one wiggle.
+const STAGGER_MIN_M: f64 = 8.0;
+/// A recording wobbles from point to point; a drawn line bends smoothly or not
+/// at all. Above the floor a line counts as a recording: each point is averaged
+/// with its neighbours, what wobble is left is simplified away, and a turn is
+/// summed over the longer stretch the averaging spreads it across.
+const WOBBLE_FLOOR_M: f64 = 0.5;
+const WOBBLE_MAX_LEG_M: f64 = 20.0;
+const SMOOTH_REACH_M: f64 = 15.0;
+const SIMPLIFY_M: f64 = 4.0;
+const WOBBLY_MERGE_WITHIN_M: f64 = 30.0;
 
 /// Interior-vertex bound; a route with more waypoints is truncated at this many
 /// surviving vertices.
@@ -92,12 +111,17 @@ pub struct TurnCueOptions {
 #[derive(Clone, Copy)]
 struct Vertex {
     wp: TurnCueWaypoint,
+    /// Distance along the line the turns are measured over.
     cum_m: f64,
+    /// Distance along the line as given.
+    position_m: f64,
 }
 
+/// The bend at interior vertex `i + 1`, for bend `i`. Where it is stays in the
+/// vertex list rather than in a second copy: both lists live on the nav task's
+/// stack at once.
 #[derive(Clone, Copy)]
 struct Bend {
-    position_m: f64,
     bearing_in_deg: f64,
     bearing_out_deg: f64,
     delta_deg: f64,
@@ -123,6 +147,7 @@ pub fn generate_turn_cues(
     let _ = pts.push(Vertex {
         wp: waypoints[0],
         cum_m: 0.0,
+        position_m: 0.0,
     });
     let mut cum = 0.0_f64;
     for i in 1..waypoints.len() {
@@ -141,12 +166,18 @@ pub fn generate_turn_cues(
             .push(Vertex {
                 wp: waypoints[i],
                 cum_m: cum,
+                position_m: cum,
             })
             .is_err()
         {
             break;
         }
     }
+    let within = if without_wobble(&mut pts) {
+        merge_within.max(WOBBLY_MERGE_WITHIN_M)
+    } else {
+        merge_within
+    };
     if pts.len() < 3 {
         return cues;
     }
@@ -157,7 +188,6 @@ pub fn generate_turn_cues(
         let bearing_out_deg = bearing_deg(&pts[i].wp, &pts[i + 1].wp);
         if bends
             .push(Bend {
-                position_m: pts[i].cum_m,
                 bearing_in_deg,
                 bearing_out_deg,
                 delta_deg: signed_turn(bearing_in_deg, bearing_out_deg),
@@ -177,7 +207,16 @@ pub fn generate_turn_cues(
         let mut net = 0.0_f64;
         let mut swept = 0.0_f64;
         let mut end = i;
-        while end < bends.len() && bends[end].position_m - bends[i].position_m <= merge_within {
+        while end < bends.len()
+            && pts[end + 1].cum_m - pts[i + 1].cum_m <= within
+            && !(end > i
+                && turns_back(
+                    net,
+                    bends[end].delta_deg,
+                    pts[end + 1].cum_m - pts[end].cum_m,
+                    min_angle,
+                ))
+        {
             net += bends[end].delta_deg;
             swept += libm::fabs(bends[end].delta_deg);
             end += 1;
@@ -185,16 +224,17 @@ pub fn generate_turn_cues(
         if libm::fabs(net) < min_angle {
             // Not a turn over this window. Slide by one rather than consuming
             // the window, so a corner that starts just inside it still opens
-            // its own.
-            i += 1;
+            // its own — but not the second half of a wiggle, which is no more a
+            // turn than the first.
+            i = wiggle_end(&bends, i, end, min_angle);
             continue;
         }
         let mut run = 0.0_f64;
-        let mut position_m = bends[i].position_m;
+        let mut position_m = pts[i + 1].position_m;
         for k in i..end {
             run += libm::fabs(bends[k].delta_deg);
             if run * 2.0 >= swept {
-                position_m = bends[k].position_m;
+                position_m = pts[k + 1].position_m;
                 break;
             }
         }
@@ -213,6 +253,137 @@ pub fn generate_turn_cues(
         i = end;
     }
     cues
+}
+
+/// How far point `i` sits to the side of the straight way between its
+/// neighbours, metres. `None` at an end of the line or beside a long leg.
+fn off_chord_m(pts: &[Vertex], i: usize) -> Option<f64> {
+    if i == 0 || i + 1 >= pts.len() {
+        return None;
+    }
+    let (prev, here, next) = (&pts[i - 1], &pts[i], &pts[i + 1]);
+    let back = here.cum_m - prev.cum_m;
+    if back > WOBBLE_MAX_LEG_M || next.cum_m - here.cum_m > WOBBLE_MAX_LEG_M {
+        return None;
+    }
+    let deg = signed_turn(
+        bearing_deg(&prev.wp, &next.wp),
+        bearing_deg(&prev.wp, &here.wp),
+    );
+    Some(back * libm::sin(deg * core::f64::consts::PI / 180.0))
+}
+
+/// Whether the line is a recording. A point's distance from the straight way
+/// between its neighbours changes smoothly along a real bend and jumps about
+/// along a recorded one; only points close together can say which.
+#[inline(never)]
+fn wobbles(pts: &[Vertex]) -> bool {
+    let mut jumps: Vec<f64, MAX_TURN_CUE_WAYPOINTS> = Vec::new();
+    let mut close_m = 0.0_f64;
+    let mut before = None;
+    let mut here = off_chord_m(pts, 1);
+    for i in 1..pts.len() - 1 {
+        let after = off_chord_m(pts, i + 1);
+        if let (Some(a), Some(b), Some(c)) = (before, here, after) {
+            let _ = jumps.push(libm::fabs(b - (a + c) / 2.0));
+            close_m += pts[i].cum_m - pts[i - 1].cum_m;
+        }
+        before = here;
+        here = after;
+    }
+    if jumps.is_empty() || close_m * 2.0 < pts[pts.len() - 1].cum_m {
+        return false;
+    }
+    jumps.sort_unstable_by(f64::total_cmp);
+    jumps[jumps.len() / 2] > WOBBLE_FLOOR_M
+}
+
+/// Smooths and simplifies `pts` in place when the line is a recording, and says
+/// whether it was one. Each vertex kept still carries its distance on the line
+/// as given. Out of line, like [`wobbles`], so its buffers leave the stack
+/// before the bends are measured.
+#[inline(never)]
+fn without_wobble(pts: &mut Vec<Vertex, MAX_TURN_CUE_WAYPOINTS>) -> bool {
+    if pts.len() < 5 || !wobbles(pts) {
+        return false;
+    }
+    let total_m = pts[pts.len() - 1].cum_m;
+    let mut smooth: Vec<TurnCueWaypoint, MAX_TURN_CUE_WAYPOINTS> = Vec::new();
+    for i in 0..pts.len() {
+        let at = pts[i].cum_m;
+        // Shorter towards the ends, which stay where they are.
+        let reach = SMOOTH_REACH_M.min(at).min(total_m - at);
+        let mut lo = i;
+        let mut hi = i;
+        while lo > 0 && at - pts[lo - 1].cum_m <= reach {
+            lo -= 1;
+        }
+        while hi + 1 < pts.len() && pts[hi + 1].cum_m - at <= reach {
+            hi += 1;
+        }
+        let mut lat = 0.0_f64;
+        let mut lng = 0.0_f64;
+        for p in &pts[lo..=hi] {
+            lat += p.wp.lat;
+            lng += lon_delta_deg(pts[i].wp.lng, p.wp.lng);
+        }
+        let n = (hi - lo + 1) as f64;
+        let _ = smooth.push(TurnCueWaypoint {
+            lat: lat / n,
+            lng: wrap_lon_deg(pts[i].wp.lng + lng / n),
+        });
+    }
+    let keep = kept_within::<MAX_TURN_CUE_WAYPOINTS>(smooth.len(), SIMPLIFY_M, |i| {
+        (smooth[i].lat, smooth[i].lng)
+    });
+    let mut kept = 0;
+    let mut cum = 0.0_f64;
+    for (i, wp) in smooth.iter().enumerate() {
+        if !keep[i] {
+            continue;
+        }
+        if kept > 0 {
+            let last = pts[kept - 1].wp;
+            cum += haversine_metres(last.lat, last.lng, wp.lat, wp.lng);
+        }
+        // `kept <= i`, so no distance is overwritten before it is read.
+        pts[kept] = Vertex {
+            wp: *wp,
+            cum_m: cum,
+            position_m: pts[i].position_m,
+        };
+        kept += 1;
+    }
+    pts.truncate(kept);
+    true
+}
+
+/// Whether a bend of `delta_deg`, `gap_m` past the one before it, is a corner
+/// the other way from the turn so far (`net`), far enough on to be a second
+/// corner: a street crossed at a stagger is a left and then a right, not
+/// nothing. Closer together it is a wiggle in the line.
+fn turns_back(net: f64, delta_deg: f64, gap_m: f64, min_angle: f64) -> bool {
+    libm::fabs(net) >= min_angle
+        && libm::fabs(delta_deg) >= min_angle
+        && libm::fabs(delta_deg) < UTURN_MIN_DEG
+        && net * delta_deg < 0.0
+        && gap_m >= STAGGER_MIN_M
+}
+
+/// The bend after the one that undoes a corner opening at `start`, or the next
+/// bend when none in the window does.
+fn wiggle_end(bends: &[Bend], start: usize, end: usize, min_angle: f64) -> usize {
+    let mut net = bends[start].delta_deg;
+    if libm::fabs(net) < min_angle {
+        return start + 1;
+    }
+    for (k, bend) in bends.iter().enumerate().take(end).skip(start + 1) {
+        net += bend.delta_deg;
+        if libm::fabs(net) < min_angle {
+            return k + 1;
+        }
+    }
+    start + 1
 }
 
 /// Signed turn angle in degrees, `(-180, 180]`. Positive = right turn
@@ -285,7 +456,7 @@ pub fn direction_code(d: TurnDirection) -> u8 {
 mod tests {
     use super::*;
 
-    /// Mirror of `apps/web/src/lib/routes/turn_cues.test.ts` — same fourteen
+    /// Mirror of `apps/web/src/lib/routes/turn_cues.test.ts` — same seventeen
     /// inputs, same expected directions, so the ports can't drift. Coordinates are built
     /// at a low latitude (~0) where 0.01° lng ≈ 0.01° lat in metres, so an
     /// axis-aligned right-angle reads as a clean 90° turn.
@@ -482,6 +653,84 @@ mod tests {
                 cues[0].position_m
             );
         }
+    }
+
+    /// East then north, in metres from the equator.
+    fn xy(points: &[(f64, f64)]) -> Vec<TurnCueWaypoint, MAX_TURN_CUE_WAYPOINTS> {
+        points
+            .iter()
+            .map(|&(east, north)| wp(north / M_PER_DEG, east / M_PER_DEG))
+            .collect()
+    }
+
+    #[test]
+    fn a_left_and_a_right_either_side_of_a_14_m_stagger_are_two_turns() {
+        let cues = gen(&xy(&[
+            (0.0, 0.0),
+            (200.0, 0.0),
+            (200.0, 14.0),
+            (400.0, 14.0),
+        ]));
+        assert_eq!(cues.len(), 2);
+        assert_eq!(cues[0].direction, TurnDirection::Left);
+        assert_eq!(libm::round(cues[0].position_m), 200.0);
+        assert_eq!(cues[1].direction, TurnDirection::Right);
+        assert_eq!(libm::round(cues[1].position_m), 214.0);
+    }
+
+    #[test]
+    fn a_5_m_jog_in_a_straight_line_is_a_wiggle() {
+        let cues = gen(&xy(&[(0.0, 0.0), (200.0, 0.0), (200.0, 5.0), (400.0, 5.0)]));
+        assert!(cues.is_empty());
+    }
+
+    #[test]
+    fn a_recorded_line_keeps_its_corner_and_loses_its_wobble() {
+        // 2 m either side of the way, every 4 m: a third of the points are bends
+        // past the threshold. 251 points, so it fills the course cap too.
+        let wobble =
+            |i: usize| [2.0, -1.5, 0.5, -2.0, 1.5, -0.5, 2.0, -2.0][(i * 5 + (i >> 3)) % 8];
+        let mut points: Vec<(f64, f64), MAX_TURN_CUE_WAYPOINTS> = Vec::new();
+        for i in 0..=150 {
+            points.push((i as f64 * 4.0, wobble(i))).unwrap();
+        }
+        for i in 1..=100 {
+            points.push((600.0 + wobble(i), i as f64 * 4.0)).unwrap();
+        }
+        let cues = gen(&xy(&points));
+        assert_eq!(cues.len(), 1);
+        assert_eq!(cues[0].direction, TurnDirection::Left);
+        assert!(gen(&xy(&points[..151])).is_empty());
+    }
+
+    /// Watch-local: the place a smoothed corner reports is its distance on the
+    /// course as pushed, which is what the runner's along-distance is read in.
+    #[test]
+    fn a_recorded_corner_is_placed_on_the_line_as_given() {
+        let wobble = |i: usize| [2.0, -1.5, 0.5, -2.0, 1.5, -0.5, 2.0, -2.0][(i * 5) % 8];
+        let mut points: Vec<(f64, f64), MAX_TURN_CUE_WAYPOINTS> = Vec::new();
+        for i in 0..=100 {
+            points.push((i as f64 * 4.0, wobble(i))).unwrap();
+        }
+        for i in 1..=100 {
+            points.push((400.0 + wobble(i), i as f64 * 4.0)).unwrap();
+        }
+        let course = xy(&points);
+        let to_corner: f64 = course[..=100]
+            .windows(2)
+            .map(|w| haversine_metres(w[0].lat, w[0].lng, w[1].lat, w[1].lng))
+            .sum();
+        let cues = gen(&course);
+        assert_eq!(cues.len(), 1);
+        assert!(
+            libm::fabs(cues[0].position_m - to_corner) < 15.0,
+            "{} against {to_corner}",
+            cues[0].position_m
+        );
+        assert!(
+            to_corner > 420.0,
+            "the wobble adds real length: {to_corner}"
+        );
     }
 
     fn cue_at(position_m: f64, direction: TurnDirection) -> TurnCue {

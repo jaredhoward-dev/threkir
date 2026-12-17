@@ -574,8 +574,9 @@ TS route coverage measure over a stored track (issue #1636,
   it ran it reversed, and whether that makes it an attempt (`is_attempt`); and
   in `segment_efforts`, the run's time over each of that route's segments.
 - **Authoritative recompute:** the owner's stored track (with the smoothed
-  sidecar the run names for those bytes) and the route owner's full
-  `routes.waypoints`, through `routeCoverage` / `coversRoute`
+  sidecar the run names for those bytes) and the route's line as the runner
+  can see it (`route_coverage_run_source`: `routes.waypoints` for its owner,
+  without the ends in the owner's privacy zones for anyone else), through `routeCoverage` / `coversRoute`
   (`routes/route_coverage.ts`) and `routeSliceEfforts`
   (`routes/route_slice_efforts.ts`) at `ROUTE_COVERAGE_VERSION`. The row must
   say what the measure says of those bytes against that line; an effort row
@@ -591,14 +592,17 @@ TS route coverage measure over a stored track (issue #1636,
   holds a grant on `run_route_coverage`, or INSERT / UPDATE on
   `segment_efforts` (`20280216110400`).
 - **Invalidated at once, re-scored by a job:** `runs_route_link_changed`
-  deletes the run's row when `route_id` changes and queues the run;
+  deletes the run's row, and its efforts on the segments of any other route,
+  when `route_id` changes and queues the run;
   `routes_line_changed_rescore` deletes every row for a route whose
   `waypoints` change and queues the route; `segments_changed_rescore` queues
   the route when a segment is added or moved, and deletes a moved segment's
   efforts. Readers also join on `route_id`, so a row for a previous link never
   counts. Between the delete and the job the run reads as unscored, which
   ranks nowhere.
-- **Not recomputed on:** a track rewritten in place is re-scored by its own
+- **Not recomputed on:** a change to the route owner's privacy zones: a score
+  stays the one for the line its runner could see when it was made. A track
+  rewritten in place is re-scored by its own
   `{run_id}` job, and until that lands the row describes the old bytes (the
   same window the catalogue efforts have). A measure version change ships an
   ops task calling `private.enqueue_route_coverage_backfill()`, as
