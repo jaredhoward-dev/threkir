@@ -214,6 +214,9 @@ function haversineMetres(lat1, lng1, lat2, lng2) {
   const clamped = a > 1 ? 1 : a < 0 ? 0 : a;
   return r * 2 * Math.asin(Math.sqrt(clamped));
 }
+function haversineM(a, b) {
+  return haversineMetres(a.lat, a.lng, b.lat, b.lng);
+}
 
 // apps/web/src/lib/routes/geo.ts
 function lonDeltaDeg(fromDeg, toDeg) {
@@ -1038,9 +1041,6 @@ var REPLAY_BUDGET = 5e7;
 var RAD_PER_DEG = Math.PI / 180;
 var EARTH_M = 6371e3;
 var M_PER_DEG = EARTH_M * RAD_PER_DEG;
-function metresBetween(a, b) {
-  return haversineMetres(a.lat, a.lng, b.lat, b.lng);
-}
 function bearingBetween(a, b) {
   const lat1 = a.lat * RAD_PER_DEG;
   const lat2 = b.lat * RAD_PER_DEG;
@@ -1064,14 +1064,14 @@ var RouteLine = class _RouteLine {
     for (let i = 0; i < n; i++) {
       const a = points[i];
       const b = points[i + 1];
-      this.cum.push(this.cum[i] + metresBetween(a, b));
+      this.cum.push(this.cum[i] + haversineM(a, b));
       const mPerLng = Math.cos(a.lat * RAD_PER_DEG) * M_PER_DEG;
       this.mPerLng.push(mPerLng);
       this.bx.push(lonDeltaDeg(a.lng, b.lng) * mPerLng);
       this.by.push((b.lat - a.lat) * M_PER_DEG);
     }
     this.totalM = this.cum[n];
-    const gap = metresBetween(points[0], points[n]);
+    const gap = haversineM(points[0], points[n]);
     this.closed = gap <= CLOSED_GAP_M && this.totalM > 4 * CLOSED_GAP_M;
   }
   points;
@@ -1291,11 +1291,11 @@ var RouteFollower = class {
   update(p) {
     if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
     const first = this.lastFix === null;
-    const stepM = this.lastFix === null ? 0 : Math.max(metresBetween(this.lastFix, p), this.creditedM);
+    const stepM = this.lastFix === null ? 0 : Math.max(haversineM(this.lastFix, p), this.creditedM);
     this.creditedM = 0;
     this.lastFix = { lat: p.lat, lng: p.lng };
     const tail = this.trail[this.trail.length - 1];
-    if (!tail || metresBetween(tail, p) >= TRAIL_STEP_M) {
+    if (!tail || haversineM(tail, p) >= TRAIL_STEP_M) {
       this.trail.push(this.lastFix);
       if (this.trail.length > TRAIL_POINTS) this.trail.shift();
     }
@@ -1379,7 +1379,7 @@ var RouteFollower = class {
     const p = this.lastFix;
     if (p === null) return null;
     for (let i = this.trail.length - 1; i >= 0; i--) {
-      if (metresBetween(this.trail[i], p) >= HEADING_M) return bearingBetween(this.trail[i], p);
+      if (haversineM(this.trail[i], p) >= HEADING_M) return bearingBetween(this.trail[i], p);
     }
     return null;
   }
@@ -1552,8 +1552,8 @@ var RouteFollower = class {
     let chordM = 0;
     let ranM = 0;
     for (let i = this.trail.length - 1; i >= 0 && q === null; i--) {
-      ranM += metresBetween(this.trail[i], this.trail[i + 1] ?? p);
-      chordM = metresBetween(this.trail[i], p);
+      ranM += haversineM(this.trail[i], this.trail[i + 1] ?? p);
+      chordM = haversineM(this.trail[i], p);
       if (chordM >= FIT_CHORD_M && this.trail.length - i > FIT_STEPS) q = this.trail[i];
     }
     if (q === null || ranM > chordM * FIT_MAX_WANDER) return null;
@@ -1598,7 +1598,7 @@ function routeSteps(line, fixes) {
   let groundM = 0;
   let read = 0;
   const visit = (i) => {
-    for (; read < i; read++) groundM += metresBetween(fixes[read], fixes[read + 1]);
+    for (; read < i; read++) groundM += haversineM(fixes[read], fixes[read + 1]);
     const progress = follower.update(fixes[i]);
     if (progress === null) return;
     if (!progress.joined || progress.held || progress.alongM === null) {
@@ -1694,7 +1694,7 @@ var ROUTE_SLICE_END_REACH_M = 15;
 function medianStepM(fixes) {
   const steps = [];
   for (let i = 1; i < fixes.length; i++) {
-    const d = metresBetween(fixes[i - 1], fixes[i]);
+    const d = haversineM(fixes[i - 1], fixes[i]);
     if (d > 0) steps.push(d);
   }
   if (steps.length === 0) return null;

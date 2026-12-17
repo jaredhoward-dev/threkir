@@ -39,3 +39,14 @@ export function haversineMetres(
 	const clamped = a > 1 ? 1 : a < 0 ? 0 : a;
 	return r * 2 * Math.asin(Math.sqrt(clamped));
 }
+
+/// Great-circle metres between two `{lng, lat}` points. The shared
+/// `haversineMetres` takes four numbers; this is the object-shaped door onto
+/// it that the route builder, the loop generator and this module's own detour
+/// ratio all read through, not a second formula.
+export function haversineM(
+	a: { lng: number; lat: number },
+	b: { lng: number; lat: number },
+): number {
+	return haversineMetres(a.lat, a.lng, b.lat, b.lng);
+}

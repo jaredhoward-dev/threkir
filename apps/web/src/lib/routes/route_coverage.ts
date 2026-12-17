@@ -19,7 +19,8 @@
  */
 
 import { lineLat, lineLng, trackLine, type LinePointSource } from '../runs/track_line';
-import { ON_ROUTE_M, RouteFollower, RouteLine, metresBetween, type LinePoint } from './route_follow';
+import { haversineM } from '../geo/haversine';
+import { ON_ROUTE_M, RouteFollower, RouteLine, type LinePoint } from './route_follow';
 
 /**
  * Bump when a change would score a run differently; the release that ships it
@@ -98,7 +99,7 @@ export function routeSteps(line: RouteLine, fixes: readonly LinePoint[]): RouteS
 	let groundM = 0;
 	let read = 0;
 	const visit = (i: number) => {
-		for (; read < i; read++) groundM += metresBetween(fixes[read], fixes[read + 1]);
+		for (; read < i; read++) groundM += haversineM(fixes[read], fixes[read + 1]);
 		const progress = follower.update(fixes[i]);
 		if (progress === null) return;
 		if (!progress.joined || progress.held || progress.alongM === null) {

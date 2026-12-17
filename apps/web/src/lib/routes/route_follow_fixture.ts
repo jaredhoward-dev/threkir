@@ -9,10 +9,10 @@
  * `answers` are the model's own output and only say that the copies agree.
  */
 
+import { haversineM } from '../geo/haversine';
 import {
 	RouteFollower,
 	RouteLine,
-	metresBetween,
 	type LinePoint,
 	type RouteProgress,
 } from './route_follow';
@@ -508,7 +508,7 @@ export function buildCases(): FollowCase[] {
 		run.fixes.forEach((f, i) => {
 			const at = toPoint(f);
 			const progress = isWeak[i]
-				? follower.credit(metresBetween(toPoint(run.fixes[i - 1]), at))!
+				? follower.credit(haversineM(toPoint(run.fixes[i - 1]), at))!
 				: follower.update(at)!;
 			answers.push(answerOf(progress));
 			more.push(moreOf(progress));

@@ -9,7 +9,8 @@
  * cue and anything drawn on screen both read it, so they cannot disagree.
  */
 
-import { metresBetween, type LinePoint, type RouteLine, type RouteProgress } from './route_follow';
+import { haversineM } from '../geo/haversine';
+import type { LinePoint, RouteLine, RouteProgress } from './route_follow';
 import {
 	DEFAULT_MIN_TURN_ANGLE_DEG,
 	bearingDeg,
@@ -178,7 +179,7 @@ export class TurnGuide {
 		const now = this.missed!;
 		const cue = this.cues[now.index];
 		const corner = this.line.pointAt(cue.positionM);
-		const awayM = metresBetween(at, corner);
+		const awayM = haversineM(at, corner);
 		now.farthestM = Math.max(now.farthestM, awayM);
 		now.returning = now.farthestM - awayM >= RETURNING_M;
 		if (awayM >= HEADING_MIN_M) {
@@ -202,7 +203,7 @@ export class TurnGuide {
 		return {
 			positionM,
 			direction: missed.direction,
-			distanceM: metresBetween(at, this.line.pointAt(positionM)),
+			distanceM: haversineM(at, this.line.pointAt(positionM)),
 			then: then?.direction ?? null,
 			thenDistanceM: then?.gapM ?? null,
 			returning: true,

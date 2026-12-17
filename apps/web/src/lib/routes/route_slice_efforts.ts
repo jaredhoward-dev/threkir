@@ -10,9 +10,10 @@
  * `segment_efforts`. No client times a slice, so there is no Dart twin.
  */
 
+import { haversineM } from '../geo/haversine';
 import { lineLat, lineLng } from '../runs/track_line';
 import { coverageFixes, routeSteps } from './route_coverage';
-import { RouteLine, metresBetween, type LinePoint } from './route_follow';
+import { RouteLine, type LinePoint } from './route_follow';
 
 /**
  * How far past a slice's start the recording's first fix, or short of its end
@@ -44,7 +45,7 @@ export interface TimedFix {
 function medianStepM(fixes: readonly LinePoint[]): number | null {
 	const steps: number[] = [];
 	for (let i = 1; i < fixes.length; i++) {
-		const d = metresBetween(fixes[i - 1], fixes[i]);
+		const d = haversineM(fixes[i - 1], fixes[i]);
 		if (d > 0) steps.push(d);
 	}
 	if (steps.length === 0) return null;

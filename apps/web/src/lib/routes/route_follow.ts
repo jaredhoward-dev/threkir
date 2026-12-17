@@ -15,7 +15,7 @@
  * (docs/features/trail_navigation.md § Where the runner is).
  */
 
-import { haversineMetres } from '../geo/haversine';
+import { haversineM } from '../geo/haversine';
 import { lonDeltaDeg, wrapLonDeg } from './geo';
 
 export interface LinePoint {
@@ -139,10 +139,6 @@ const RAD_PER_DEG = Math.PI / 180;
 const EARTH_M = 6_371_000;
 const M_PER_DEG = EARTH_M * RAD_PER_DEG;
 
-export function metresBetween(a: LinePoint, b: LinePoint): number {
-	return haversineMetres(a.lat, a.lng, b.lat, b.lng);
-}
-
 /** Compass bearing from `a` to `b`, degrees clockwise from north, in [0, 360). */
 export function bearingBetween(a: LinePoint, b: LinePoint): number {
 	const lat1 = a.lat * RAD_PER_DEG;
@@ -178,14 +174,14 @@ export class RouteLine {
 		for (let i = 0; i < n; i++) {
 			const a = points[i];
 			const b = points[i + 1];
-			this.cum.push(this.cum[i] + metresBetween(a, b));
+			this.cum.push(this.cum[i] + haversineM(a, b));
 			const mPerLng = Math.cos(a.lat * RAD_PER_DEG) * M_PER_DEG;
 			this.mPerLng.push(mPerLng);
 			this.bx.push(lonDeltaDeg(a.lng, b.lng) * mPerLng);
 			this.by.push((b.lat - a.lat) * M_PER_DEG);
 		}
 		this.totalM = this.cum[n];
-		const gap = metresBetween(points[0], points[n]);
+		const gap = haversineM(points[0], points[n]);
 		this.closed = gap <= CLOSED_GAP_M && this.totalM > 4 * CLOSED_GAP_M;
 	}
 
@@ -426,11 +422,11 @@ export class RouteFollower {
 		if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
 		const first = this.lastFix === null;
 		const stepM =
-			this.lastFix === null ? 0 : Math.max(metresBetween(this.lastFix, p), this.creditedM);
+			this.lastFix === null ? 0 : Math.max(haversineM(this.lastFix, p), this.creditedM);
 		this.creditedM = 0;
 		this.lastFix = { lat: p.lat, lng: p.lng };
 		const tail = this.trail[this.trail.length - 1];
-		if (!tail || metresBetween(tail, p) >= TRAIL_STEP_M) {
+		if (!tail || haversineM(tail, p) >= TRAIL_STEP_M) {
 			this.trail.push(this.lastFix);
 			if (this.trail.length > TRAIL_POINTS) this.trail.shift();
 		}
@@ -525,7 +521,7 @@ export class RouteFollower {
 		const p = this.lastFix;
 		if (p === null) return null;
 		for (let i = this.trail.length - 1; i >= 0; i--) {
-			if (metresBetween(this.trail[i], p) >= HEADING_M) return bearingBetween(this.trail[i], p);
+			if (haversineM(this.trail[i], p) >= HEADING_M) return bearingBetween(this.trail[i], p);
 		}
 		return null;
 	}
@@ -713,8 +709,8 @@ export class RouteFollower {
 		let chordM = 0;
 		let ranM = 0;
 		for (let i = this.trail.length - 1; i >= 0 && q === null; i--) {
-			ranM += metresBetween(this.trail[i], this.trail[i + 1] ?? p);
-			chordM = metresBetween(this.trail[i], p);
+			ranM += haversineM(this.trail[i], this.trail[i + 1] ?? p);
+			chordM = haversineM(this.trail[i], p);
 			if (chordM >= FIT_CHORD_M && this.trail.length - i > FIT_STEPS) q = this.trail[i];
 		}
 		// Wandering about on the spot is not a direction.
