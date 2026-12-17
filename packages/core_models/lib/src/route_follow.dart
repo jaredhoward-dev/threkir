@@ -25,6 +25,40 @@ typedef LineMatch = ({double alongM, double offM});
 
 enum RouteDirection { forward, reverse, unknown }
 
+/// What to show: [approaching] is not on the route yet (only the way to it
+/// means anything), [offRoute] has left it, and [complete] has finished it,
+/// after which "to go" and every off-route warning are retired.
+enum RouteState { approaching, following, offRoute, complete }
+
+/// How far [RouteProgress.remainingM] can be trusted: [matched] from this fix,
+/// [estimated] from the last match plus the distance credited since (weak GPS:
+/// show it as approximate), or [held] where it last was (off the route, or weak
+/// GPS before the direction of travel is known: show it as on hold).
+enum ProgressBasis { matched, estimated, held }
+
+/// The way back for a runner who is not on the line.
+class WayBack {
+  const WayBack({
+    required this.alongM,
+    required this.remainingM,
+    required this.bearingDeg,
+    this.turnDeg,
+  });
+
+  /// The point of the line to make for, from its first point.
+  final double alongM;
+
+  /// Line left from that point to the end the runner is heading for.
+  final double remainingM;
+
+  /// Compass bearing to it, degrees clockwise from north.
+  final double bearingDeg;
+
+  /// The same, from the direction of travel: 0 ahead, 90 to the right, -90 to
+  /// the left, 180 behind. Null until the runner has moved.
+  final double? turnDeg;
+}
+
 class RouteProgress {
   const RouteProgress({
     required this.joined,
@@ -35,6 +69,11 @@ class RouteProgress {
     this.lap = 1,
     this.complete = false,
     this.held = false,
+    this.state = RouteState.approaching,
+    this.basis = ProgressBasis.held,
+    this.lapsDone = 0,
+    this.headingDeg,
+    this.back,
   });
 
   /// The runner has reached the line. Nothing below but [offRouteM] means
@@ -67,10 +106,36 @@ class RouteProgress {
 
   /// Off the line: [alongM] and [remainingM] are where the runner left it.
   final bool held;
+
+  final RouteState state;
+  final ProgressBasis basis;
+
+  /// Times the end of the line has been reached. "Route complete" is said when
+  /// it rises.
+  final int lapsDone;
+
+  /// Direction of travel over the ground, degrees clockwise from north. Null
+  /// until the runner has moved.
+  final double? headingDeg;
+
+  /// While [RouteState.approaching] or [RouteState.offRoute]: where the line
+  /// is, [offRouteM] away. Null otherwise.
+  final WayBack? back;
 }
 
 /// On the line: the off-route alert threshold.
 const double kOnRouteM = 40;
+
+/// A runner who has been off the route is back on it this close to the line.
+const double kBackOnRouteM = 20;
+
+/// The way back prefers the stretch the runner left, when it is no more than
+/// this much further off.
+const double _wayBackBiasPerM = 0.01;
+const double _wayBackMaxBiasM = 5;
+
+/// Ground covered before the runner's last steps are a heading.
+const double _headingM = 10;
 
 /// A line whose ends are this close can be run round again.
 const double _closedGapM = 50;
@@ -135,15 +200,32 @@ const double _mPerDeg = _earthM * _radPerDeg;
 double metresBetween(LinePoint a, LinePoint b) {
   final s1 = sin((b.lat - a.lat) * _radPerDeg / 2);
   final s2 = sin((b.lng - a.lng) * _radPerDeg / 2);
-  final h = s1 * s1 +
-      cos(a.lat * _radPerDeg) * cos(b.lat * _radPerDeg) * s2 * s2;
+  final h =
+      s1 * s1 + cos(a.lat * _radPerDeg) * cos(b.lat * _radPerDeg) * s2 * s2;
   return 2 * _earthM * atan2(sqrt(h), sqrt(1 - h));
 }
 
 /// East-west separation across the antimeridian, as `geo.dart#lonDeltaDeg`.
 double _lonDeltaDeg(double from, double to) => _wrapLonDeg(to - from);
 
-double _wrapLonDeg(double deg) => deg - 360 * ((deg + 180) / 360).floorToDouble();
+double _wrapLonDeg(double deg) =>
+    deg - 360 * ((deg + 180) / 360).floorToDouble();
+
+/// Compass bearing from [a] to [b], degrees clockwise from north, in [0, 360).
+double bearingBetween(LinePoint a, LinePoint b) {
+  final lat1 = a.lat * _radPerDeg;
+  final lat2 = b.lat * _radPerDeg;
+  final dLng = _lonDeltaDeg(a.lng, b.lng) * _radPerDeg;
+  final y = sin(dLng) * cos(lat2);
+  final x = cos(lat1) * sin(lat2) - sin(lat1) * cos(lat2) * cos(dLng);
+  return (atan2(y, x) / _radPerDeg + 360) % 360;
+}
+
+/// [toDeg] as seen from [fromDeg], in (-180, 180]: positive is to the right.
+double turnBetween(double fromDeg, double toDeg) {
+  final d = ((toDeg - fromDeg) % 360 + 360) % 360;
+  return d > 180 ? d - 360 : d;
+}
 
 /// A planned line, measured once so a fix costs arithmetic rather than
 /// trigonometry.
@@ -184,7 +266,7 @@ class RouteLine {
   late final double totalM = _cum.last;
   late final bool closed =
       metresBetween(_points.first, _points.last) <= _closedGapM &&
-          totalM > 4 * _closedGapM;
+      totalM > 4 * _closedGapM;
 
   int get segments => _points.length - 1;
 
@@ -237,6 +319,25 @@ class RouteLine {
     return (alongM: alongM, offM: offM);
   }
 
+  /// The nearest point of the whole line, leaning towards [expectedM] where two
+  /// stretches are about as near.
+  LineMatch nearestTo(LinePoint p, double expectedM) {
+    LineMatch found = (alongM: 0, offM: double.infinity);
+    var bestCost = double.infinity;
+    for (var i = 0; i < segments; i++) {
+      final offM = _offset(i, p);
+      final alongM = _cum[i] + _t * (_cum[i + 1] - _cum[i]);
+      final cost =
+          offM +
+          min(_wayBackMaxBiasM, apartM(alongM, expectedM) * _wayBackBiasPerM);
+      if (cost < bestCost) {
+        bestCost = cost;
+        found = (alongM: alongM, offM: offM);
+      }
+    }
+    return found;
+  }
+
   /// The best point between [fromM] and [toM], ranked by distance off the line
   /// plus [aheadPerM] for every metre past [expectedM] in the direction of
   /// [sense] and [behindPerM] for every metre short of it, capped. On a closed
@@ -266,7 +367,8 @@ class RouteLine {
         final offM = _offset(i, p, min(1.0, tLo), max(0.0, tHi));
         final alongM = shift + start + _t * len;
         final gap = (alongM - expectedM) * sense;
-        final cost = offM +
+        final cost =
+            offM +
             min(_maxBiasM, gap >= 0 ? gap * aheadPerM : -gap * behindPerM);
         if (cost < bestCost) {
           bestCost = cost;
@@ -365,6 +467,9 @@ class RouteFollower {
   double _toM = 0;
   int _lap = 1;
   bool _lapDone = false;
+  bool _offRoute = false;
+  // Distance run since the last fix that could be matched.
+  double _creditedM = 0;
 
   RouteProgress? get progress => _latest;
 
@@ -380,13 +485,17 @@ class RouteFollower {
     _wrongForM = 0;
     _sense = 1;
     _directionKnown = false;
+    _offRoute = false;
+    _creditedM = 0;
   }
 
   /// Rebuilds the state of a run from its recorded line, after the process that
   /// held it died.
   void replay(List<Waypoint> track) {
-    final stride =
-        max(1, (track.length * line.segments / _replayBudget).ceil());
+    final stride = max(
+      1,
+      (track.length * line.segments / _replayBudget).ceil(),
+    );
     LinePoint at(int i) => (lat: track[i].lat, lng: track[i].lng);
     for (var i = 0; i < track.length; i += stride) {
       update(at(i));
@@ -400,7 +509,10 @@ class RouteFollower {
   RouteProgress? update(LinePoint p) {
     if (!p.lat.isFinite || !p.lng.isFinite) return null;
     final lastFix = _lastFix;
-    final stepM = lastFix == null ? 0.0 : metresBetween(lastFix, p);
+    final stepM = lastFix == null
+        ? 0.0
+        : max(metresBetween(lastFix, p), _creditedM);
+    _creditedM = 0;
     _lastFix = p;
     if (_trail.isEmpty || metresBetween(_trail.last, p) >= _trailStepM) {
       _trail.add(p);
@@ -412,7 +524,25 @@ class RouteFollower {
     } else if (offRouteM <= kOnRouteM) {
       _join(p, first: lastFix == null);
     }
+    if (!_joined || offRouteM <= kBackOnRouteM) {
+      _offRoute = false;
+    } else if (offRouteM > kOnRouteM) {
+      _offRoute = true;
+    }
     return _latest = _snapshot(offRouteM);
+  }
+
+  /// Distance the recording counted from a fix it does not trust for position
+  /// (weak GPS). The place on the line is not moved: "to go" comes down by the
+  /// distance and is marked [ProgressBasis.estimated], or stays
+  /// [ProgressBasis.held] where nothing says which way along the line the
+  /// distance went. The next [update] looks for the runner that much further
+  /// afield. Null before the first fix.
+  RouteProgress? credit(double distanceM) {
+    final latest = _latest;
+    if (latest == null || !distanceM.isFinite || distanceM <= 0) return latest;
+    _creditedM += distanceM;
+    return _latest = _snapshot(latest.offRouteM);
   }
 
   double get _zoneM => min(_startZoneM, line.totalM * _startZoneFraction);
@@ -427,20 +557,72 @@ class RouteFollower {
           _coveredM < min(_nextLapM, line.totalM * _startZoneFraction));
 
   RouteProgress _snapshot(double offRouteM) {
-    if (!_joined) return RouteProgress(joined: false, offRouteM: offRouteM);
+    final headingDeg = _heading();
+    if (!_joined) {
+      return RouteProgress(
+        joined: false,
+        offRouteM: offRouteM,
+        headingDeg: headingDeg,
+        back: _wayBack(0, headingDeg),
+      );
+    }
+    final complete = _complete;
+    final state = complete
+        ? RouteState.complete
+        : _offRoute
+        ? RouteState.offRoute
+        : RouteState.following;
+    final estimated =
+        _creditedM > 0 && !_held && !_offRoute && _directionKnown && !complete;
+    final at = estimated
+        ? _at + _sense * min(_creditedM, max(0.0, _leftM))
+        : _at;
     return RouteProgress(
       joined: true,
       offRouteM: offRouteM,
-      alongM: _at.clamp(0.0, line.totalM),
-      remainingM: _complete ? 0 : max(0, _leftM),
+      alongM: at.clamp(0.0, line.totalM),
+      remainingM: complete ? 0 : max(0, _sense > 0 ? line.totalM - at : at),
       direction: !_directionKnown
           ? RouteDirection.unknown
           : _sense > 0
-              ? RouteDirection.forward
-              : RouteDirection.reverse,
-      lap: _complete && !_lapDone ? _lap - 1 : _lap,
-      complete: _complete,
+          ? RouteDirection.forward
+          : RouteDirection.reverse,
+      lap: complete && !_lapDone ? _lap - 1 : _lap,
+      complete: complete,
       held: _held,
+      state: state,
+      basis: estimated
+          ? ProgressBasis.estimated
+          : _held || _creditedM > 0
+          ? ProgressBasis.held
+          : ProgressBasis.matched,
+      lapsDone: _lapDone ? _lap : _lap - 1,
+      headingDeg: headingDeg,
+      back: state == RouteState.offRoute ? _wayBack(_at, headingDeg) : null,
+    );
+  }
+
+  double? _heading() {
+    final p = _lastFix;
+    if (p == null) return null;
+    for (var i = _trail.length - 1; i >= 0; i--) {
+      if (metresBetween(_trail[i], p) >= _headingM) {
+        return bearingBetween(_trail[i], p);
+      }
+    }
+    return null;
+  }
+
+  WayBack? _wayBack(double expectedM, double? headingDeg) {
+    final p = _lastFix;
+    if (p == null) return null;
+    final alongM = line.nearestTo(p, expectedM).alongM;
+    final bearingDeg = bearingBetween(p, line.pointAt(alongM));
+    return WayBack(
+      alongM: alongM,
+      remainingM: _sense > 0 ? line.totalM - alongM : alongM,
+      bearingDeg: bearingDeg,
+      turnDeg: headingDeg == null ? null : turnBetween(headingDeg, bearingDeg),
     );
   }
 
@@ -454,8 +636,8 @@ class RouteFollower {
     var bestCost = double.infinity;
     for (final pass in line.passes(p)) {
       if (!first && toAnEnd(pass.alongM) > _zoneM) continue;
-      final cost = pass.offM +
-          min(_fitMaxBiasM, toAnEnd(pass.alongM) * _aheadBiasPerM);
+      final cost =
+          pass.offM + min(_fitMaxBiasM, toAnEnd(pass.alongM) * _aheadBiasPerM);
       if (cost < bestCost) {
         bestCost = cost;
         best = pass;
@@ -508,8 +690,9 @@ class RouteFollower {
       behindPerM: _directionKnown ? _behindBiasPerM : _aheadBiasPerM,
     );
     if (near != null && near.offM <= kOnRouteM) {
-      _wrongForM =
-          near.offM > offRouteM + _wrongStretchM ? _wrongForM + stepM : 0;
+      _wrongForM = near.offM > offRouteM + _wrongStretchM
+          ? _wrongForM + stepM
+          : 0;
       if (_wrongForM >= _wrongStretchForM && _refit(p)) return;
       _held = false;
       _heldForM = 0;
@@ -572,7 +755,8 @@ class RouteFollower {
       final fromStartM = fit.sense > 0 ? fit.alongM : totalM - fit.alongM;
       if (!line.closed || fromStartM > _zoneM) return false;
     }
-    final pastTheEnd = line.closed &&
+    final pastTheEnd =
+        line.closed &&
         !turned &&
         (fit.alongM - _at) * _sense < -totalM / 2 &&
         _coveredMost;
@@ -614,7 +798,9 @@ class RouteFollower {
     var ranM = 0.0;
     for (var i = _trail.length - 1; i >= 0 && q == null; i--) {
       ranM += metresBetween(
-          _trail[i], i + 1 < _trail.length ? _trail[i + 1] : p);
+        _trail[i],
+        i + 1 < _trail.length ? _trail[i + 1] : p,
+      );
       chordM = metresBetween(_trail[i], p);
       if (chordM >= _fitChordM && _trail.length - i > _fitSteps) q = _trail[i];
     }
@@ -637,7 +823,8 @@ class RouteFollower {
       final alongM = pass.alongM - before.alongM;
       if (alongM.abs() < chordM * _fitAlongRatio) continue;
       final sense = alongM > 0 ? 1 : -1;
-      final cost = pass.offM +
+      final cost =
+          pass.offM +
           before.offM +
           min(_fitMaxBiasM, awayM(pass.alongM) * _aheadBiasPerM) +
           (sense == _sense ? 0 : _reversalCostM);
@@ -659,7 +846,8 @@ double? positionAtDistance(RouteLine line, LinePoint p, double ranM) {
   var bestCost = double.infinity;
   for (final pass in line.passes(p)) {
     final away = line.apartM(pass.alongM, expected);
-    final cost = pass.offM +
+    final cost =
+        pass.offM +
         min(_maxBiasM, away * _aheadBiasPerM) +
         away * _sameGroundPerM;
     if (cost < bestCost) {

@@ -26,14 +26,20 @@ export interface UpcomingTurn {
 	distanceM: number;
 	/** The turn after it, when the two come as one instruction. */
 	then: TurnDirection | null;
+	/** How far past this turn that one is. Null with `then`. */
+	thenDistanceM: number | null;
 	/** Missed, and the runner is coming back to it. */
 	returning: boolean;
+	/** The lap of the route the turn belongs to: with `positionM`, what a cue already given is remembered by. */
+	lap: number;
 }
 
 /** Turns this close are one instruction: "turn left, then right". */
 export const TURN_PAIR_M = 30;
 /** At the turn. Also the only turn worth naming just past a finish. */
 export const AT_TURN_M = 25;
+/** A turn is behind the runner once they are this far beyond it, so a fix that lands on the corner reads the same in every copy. */
+const PASSED_M = 0.5;
 /** Off the line by this much beside a turn: the runner did not take it. */
 const MISSED_OFF_M = 25;
 const MISSED_BESIDE_M = 40;
@@ -68,6 +74,21 @@ export class TurnGuide {
 		this.latest = null;
 	}
 
+	/**
+	 * How far `turn` is now. A cue that waits its turn to be spoken asks this
+	 * when it is, so the distance it says is the one that is true then. Null once
+	 * it is no longer the turn ahead: passed, taken, or left behind off the route.
+	 */
+	distanceTo(turn: UpcomingTurn): number | null {
+		const now = this.latest;
+		const same =
+			now !== null &&
+			now.positionM === turn.positionM &&
+			now.lap === turn.lap &&
+			now.returning === turn.returning;
+		return same ? now.distanceM : null;
+	}
+
 	/** Feed every progress the follower gives, with the fix it was made from. */
 	update(progress: RouteProgress, at: LinePoint): UpcomingTurn | null {
 		this.latest = this.read(progress, at);
@@ -82,37 +103,48 @@ export class TurnGuide {
 		}
 		const sense = progress.direction === 'reverse' ? -1 : 1;
 		this.noteMissed(progress, alongM, sense, at);
-		if (this.missed !== null) return this.returningTo(this.missed, sense, at);
+		if (this.missed !== null) return this.returningTo(this.missed, sense, at, progress);
 		if (progress.held) return null;
 		const index = this.firstAhead(alongM, sense);
 		if (index === null) return null;
-		const distanceM = (this.cues[index].positionM - alongM) * sense;
+		const distanceM = Math.max(0, (this.cues[index].positionM - alongM) * sense);
 		if (progress.complete && distanceM > AT_TURN_M) return null;
+		const then = this.after(index, sense);
 		return {
 			positionM: this.cues[index].positionM,
 			direction: asMet(this.cues[index].direction, sense),
 			distanceM,
-			then: this.after(index, sense),
+			then: then?.direction ?? null,
+			thenDistanceM: then?.gapM ?? null,
 			returning: false,
+			lap: this.lapOf(index, sense, progress),
 		};
+	}
+
+	/** Past the finish of a closed line the turns of its first half are the next lap's. */
+	private lapOf(index: number, sense: number, progress: RouteProgress): number {
+		if (!progress.complete) return progress.lap;
+		const { positionM } = this.cues[index];
+		const fromStartM = sense > 0 ? positionM : this.line.totalM - positionM;
+		return fromStartM < this.line.totalM / 2 ? progress.lap + 1 : progress.lap;
 	}
 
 	private firstAhead(alongM: number, sense: number): number | null {
 		if (sense > 0) {
-			const i = this.cues.findIndex((c) => c.positionM > alongM);
+			const i = this.cues.findIndex((c) => c.positionM > alongM - PASSED_M);
 			return i < 0 ? null : i;
 		}
 		for (let i = this.cues.length - 1; i >= 0; i--) {
-			if (this.cues[i].positionM < alongM) return i;
+			if (this.cues[i].positionM < alongM + PASSED_M) return i;
 		}
 		return null;
 	}
 
-	private after(index: number, sense: number): TurnDirection | null {
+	private after(index: number, sense: number): { direction: TurnDirection; gapM: number } | null {
 		const cue = this.cues[index + sense];
 		if (!cue) return null;
 		const gapM = (cue.positionM - this.cues[index].positionM) * sense;
-		return gapM <= TURN_PAIR_M ? asMet(cue.direction, sense) : null;
+		return gapM <= TURN_PAIR_M ? { direction: asMet(cue.direction, sense), gapM } : null;
 	}
 
 	private noteMissed(
@@ -158,15 +190,23 @@ export class TurnGuide {
 	}
 
 	/** The side is worked out from where they are coming: it is seldom the one they missed. */
-	private returningTo(missed: Missed, sense: number, at: LinePoint): UpcomingTurn | null {
+	private returningTo(
+		missed: Missed,
+		sense: number,
+		at: LinePoint,
+		progress: RouteProgress,
+	): UpcomingTurn | null {
 		if (!missed.returning || missed.direction === 'straight') return null;
 		const { positionM } = this.cues[missed.index];
+		const then = this.after(missed.index, sense);
 		return {
 			positionM,
 			direction: missed.direction,
 			distanceM: metresBetween(at, this.line.pointAt(positionM)),
-			then: this.after(missed.index, sense),
+			then: then?.direction ?? null,
+			thenDistanceM: then?.gapM ?? null,
 			returning: true,
+			lap: progress.lap,
 		};
 	}
 }

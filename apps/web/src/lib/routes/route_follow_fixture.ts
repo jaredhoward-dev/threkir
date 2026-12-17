@@ -9,7 +9,13 @@
  * `answers` are the model's own output and only say that the copies agree.
  */
 
-import { RouteFollower, RouteLine, type LinePoint, type RouteProgress } from './route_follow';
+import {
+	RouteFollower,
+	RouteLine,
+	metresBetween,
+	type LinePoint,
+	type RouteProgress,
+} from './route_follow';
 import { generateTurnCues, type TurnDirection } from './turn_cues';
 import { TurnGuide } from './turn_guide';
 
@@ -36,6 +42,14 @@ export interface Check {
 	lap?: number;
 	complete?: boolean;
 	held?: boolean;
+	state?: RouteProgress['state'];
+	basis?: RouteProgress['basis'];
+	lapsDone?: number;
+	offRouteM?: number;
+	/** The way back: the point of the line to make for, what is left from it, and where it lies from the direction of travel (within 10 degrees). */
+	backAlongM?: number;
+	backRemainingM?: number;
+	backTurnDeg?: number;
 	tolM?: number;
 }
 
@@ -44,18 +58,45 @@ export interface FollowCase {
 	about: string;
 	line: Xy[];
 	fixes: Xy[];
+	/**
+	 * Fixes [from, to) the recording counts toward distance but does not trust
+	 * for position: each goes to `credit` with its distance from the fix before
+	 * it, not to `update`.
+	 */
+	credit: [number, number][];
 	checks: (Check & { fix: number })[];
 	/** Per fix: [joined, along, remaining, off route, direction, lap, complete, held]. */
 	answers: Answer[];
+	/** Per fix: [state, basis, laps done, heading, way back along, way back remaining, way back bearing, way back turn]. */
+	more: More[];
 	/** The turns of the line, [position, direction], in the order it was drawn. */
 	turns: [number, TurnDirection][];
-	/** [fix, direction, then, returning, distance] wherever the next turn changes; a null direction is none. */
+	/** [fix, direction, then, returning, distance, lap] wherever the next turn changes; a null direction is none. */
 	next: NextTurn[];
 }
 
-export type NextTurn = [number, TurnDirection | null, TurnDirection | null, 0 | 1, number | null];
+export type NextTurn = [
+	number,
+	TurnDirection | null,
+	TurnDirection | null,
+	0 | 1,
+	number | null,
+	number | null,
+];
 
 export type Answer = [0 | 1, number | null, number | null, number, 'f' | 'r' | '?', number, 0 | 1, 0 | 1];
+
+/** State is a(pproaching), f(ollowing), o(ff route) or c(omplete); basis m(atched), e(stimated) or h(eld). */
+export type More = [
+	'a' | 'f' | 'o' | 'c',
+	'm' | 'e' | 'h',
+	number,
+	number | null,
+	number | null,
+	number | null,
+	number | null,
+	number | null,
+];
 
 /** A repeatable spread of noise, so the file does not change between runs. */
 function noise(seed: number): () => number {
@@ -116,7 +157,11 @@ export function recorded(line: Xy[], stepM: number, jitterM: number, seed: numbe
 export const SQUARE: Xy[] = [[0, 0], [1250, 0], [1250, 1250], [0, 1250], [0, 0]];
 /** 2.5 km out and the same way back. */
 const OUT_AND_BACK: Xy[] = [[0, 0], [2500, 0], [0, 0]];
-const POINT_TO_POINT: Xy[] = [[0, 0], [1000, 0], [1000, 1000], [2000, 1000]];
+/** 2.5 km out and back past the start to finish 200 m beyond it. */
+export const OUT_AND_BEYOND: Xy[] = [[0, 0], [2500, 0], [-200, 0]];
+export const POINT_TO_POINT: Xy[] = [[0, 0], [1000, 0], [1000, 1000], [2000, 1000]];
+/** Where `start_away` sets off: 70 m from the loop's first leg and 10 m from its last. */
+export const START_AWAY: Xy = [10, 70];
 /** A 3 km loop with a 1 km spur run out and back from its far side. */
 export const SPUR: Xy[] = [[0, 0], [1000, 0], [1000, 500], [2000, 500], [1000, 500], [0, 500], [0, 0]];
 /** Left, left, right, 17 m and 14 m apart, then a doubled-back kilometre each way and home. */
@@ -129,6 +174,8 @@ interface Spec {
 	about: string;
 	line: Xy[];
 	run: Walk;
+	/** Stretches of the run, by distance run, where the fixes are too weak to place the runner. */
+	weak?: [number, number][];
 	checks: Check[];
 }
 
@@ -165,12 +212,12 @@ function specs(): Spec[] {
 			key: 'start_away',
 			about: 'starts 70 m from the first leg and 10 m from the last',
 			line: SQUARE,
-			run: walk([[-10, 70], [-10, 0], [1250, 0], [1250, 1250], [0, 1250], [0, 0]]),
+			run: walk([START_AWAY, [10, 0], [1250, 0], [1250, 1250], [0, 1250], [0, 0]]),
 			checks: [
 				{ ranM: 0, joined: true, alongM: 0, remainingM: 5070 },
-				{ ranM: 280, alongM: 200, remainingM: 4800, direction: 'forward', lap: 1 },
-				{ ranM: 1280, alongM: 1200, remainingM: 3800 },
-				{ ranM: 5080, complete: true },
+				{ ranM: 270, alongM: 210, remainingM: 4790, direction: 'forward', lap: 1 },
+				{ ranM: 1270, alongM: 1210, remainingM: 3790 },
+				{ ranM: 5060, complete: true },
 			],
 		},
 		{
@@ -179,9 +226,10 @@ function specs(): Spec[] {
 			line: [[0, 0], [1000, 0], [1000, 600], [-100, 600], [-100, 200], [-900, 200]],
 			run: walk([[500, 900], [500, 100], [0, 0], [1000, 0], [1000, 300]]),
 			checks: [
-				{ ranM: 0, joined: false },
+				{ ranM: 0, joined: false, state: 'approaching', offRouteM: 300 },
+				{ ranM: 100, joined: false, offRouteM: 200, backAlongM: 2100, backTurnDeg: 0 },
 				{ ranM: 300, joined: false },
-				{ ranM: 600, joined: false },
+				{ ranM: 600, joined: false, state: 'approaching' },
 				{ ranM: 1400, joined: true, alongM: 90, remainingM: 3810, direction: 'forward', tolM: 15 },
 			],
 		},
@@ -265,10 +313,11 @@ function specs(): Spec[] {
 			run: walk([[0, 0], [1200, 0], [1000, 0], [1000, 1000], [2000, 1000]]),
 			checks: [
 				{ ranM: 900, alongM: 900, remainingM: 2100 },
-				{ ranM: 1150, alongM: 1000, remainingM: 2000, held: true },
-				{ ranM: 1300, alongM: 1000, remainingM: 2000, held: true },
-				{ ranM: 1500, alongM: 1100, remainingM: 1900, held: false, direction: 'forward' },
-				{ ranM: 3400, complete: true },
+				{ ranM: 1150, alongM: 1000, remainingM: 2000, held: true, state: 'off_route', basis: 'held', offRouteM: 150, backAlongM: 1000, backRemainingM: 2000, backTurnDeg: 180 },
+				{ ranM: 1300, alongM: 1000, remainingM: 2000, held: true, state: 'off_route', offRouteM: 100, backAlongM: 1000, backRemainingM: 2000, backTurnDeg: 0 },
+				{ ranM: 1390, state: 'following', offRouteM: 10 },
+				{ ranM: 1500, alongM: 1100, remainingM: 1900, held: false, direction: 'forward', state: 'following', basis: 'matched' },
+				{ ranM: 3400, complete: true, state: 'complete', lapsDone: 1 },
 			],
 		},
 		{
@@ -278,7 +327,9 @@ function specs(): Spec[] {
 			run: walk([[0, 0], [800, 0], [800, 600], [1250, 600], [1250, 1250], [0, 1250]]),
 			checks: [
 				{ ranM: 1200, alongM: 800, remainingM: 4200, held: true, tolM: 40 },
-				{ ranM: 1920, alongM: 1920, remainingM: 3080, held: false, direction: 'forward' },
+				{ ranM: 1200, state: 'off_route', offRouteM: 400, backAlongM: 800, backRemainingM: 4200, backTurnDeg: 180 },
+				{ ranM: 1500, state: 'off_route', offRouteM: 350, backAlongM: 1850, backRemainingM: 3150, backTurnDeg: 0 },
+				{ ranM: 1920, alongM: 1920, remainingM: 3080, held: false, direction: 'forward', state: 'following' },
 			],
 		},
 		{
@@ -288,6 +339,7 @@ function specs(): Spec[] {
 			run: walk([[0, 0], [1100, 0], [1100, -300], [500, -300], [500, 0], [1250, 0], [1250, 500]]),
 			checks: [
 				{ ranM: 1800, alongM: 1100, held: true, tolM: 40 },
+				{ ranM: 1800, state: 'off_route', offRouteM: 300, backAlongM: 700, backRemainingM: 4300, backTurnDeg: 90 },
 				{ ranM: 2400, alongM: 600, remainingM: 4400, held: false, direction: 'forward' },
 				{ ranM: 3300, alongM: 1500, remainingM: 3500 },
 			],
@@ -302,6 +354,82 @@ function specs(): Spec[] {
 				{ ranM: 950, alongM: 950, remainingM: 4850, direction: 'forward' },
 				{ ranM: 2800, alongM: 2800, remainingM: 3000, direction: 'forward' },
 				{ ranM: 5000, alongM: 5000, remainingM: 800 },
+			],
+		},
+		{
+			key: 'out_and_back_reversed',
+			about: 'an out-and-back that finishes 200 m past its start, run from the finish',
+			line: OUT_AND_BEYOND,
+			run: walk(reversed(OUT_AND_BEYOND)),
+			checks: [
+				{ ranM: 0, joined: true, alongM: 5200, remainingM: 5200 },
+				{ ranM: 100, alongM: 5100, remainingM: 5100, direction: 'reverse' },
+				{ ranM: 2600, alongM: 2600, remainingM: 2600, direction: 'reverse' },
+				{ ranM: 3000, alongM: 2200, remainingM: 2200, direction: 'reverse' },
+				{ ranM: 5100, alongM: 100, remainingM: 100, complete: false },
+				{ ranM: 5200, complete: true, lapsDone: 1 },
+			],
+		},
+		{
+			key: 'past_the_end',
+			about: 'finishes the route and runs 400 m on',
+			line: POINT_TO_POINT,
+			run: walk([...POINT_TO_POINT, [2400, 1000]]),
+			checks: [
+				{ ranM: 2900, state: 'following', remainingM: 100, lapsDone: 0 },
+				{ ranM: 3000, state: 'complete', remainingM: 0, lapsDone: 1 },
+				{ ranM: 3100, state: 'complete', remainingM: 0, lapsDone: 1, lap: 1, offRouteM: 100 },
+				{ ranM: 3400, state: 'complete', remainingM: 0, lapsDone: 1, lap: 1, offRouteM: 400 },
+			],
+		},
+		{
+			key: 'home_after_the_loop',
+			about: 'finishes the loop and leaves it for home',
+			line: SQUARE,
+			run: walk([...SQUARE, [-300, 0], [-300, 300]]),
+			checks: [
+				{ ranM: 5000, state: 'complete', lapsDone: 1 },
+				{ ranM: 5200, state: 'complete', lapsDone: 1, lap: 1, remainingM: 0, offRouteM: 200 },
+				{ ranM: 5600, state: 'complete', lapsDone: 1, lap: 1, remainingM: 0 },
+			],
+		},
+		{
+			key: 'weak_gps',
+			about: 'weak fixes for 400 m of a straight and for 300 m round a corner',
+			line: SQUARE,
+			run: walk(SQUARE),
+			weak: [[600, 1000], [1100, 1400]],
+			checks: [
+				{ ranM: 590, alongM: 590, remainingM: 4410, basis: 'matched' },
+				{ ranM: 800, alongM: 800, remainingM: 4200, basis: 'estimated', state: 'following' },
+				{ ranM: 990, alongM: 990, remainingM: 4010, basis: 'estimated' },
+				{ ranM: 1000, alongM: 1000, remainingM: 4000, basis: 'matched' },
+				{ ranM: 1390, alongM: 1390, remainingM: 3610, basis: 'estimated' },
+				{ ranM: 1400, alongM: 1400, remainingM: 3600, basis: 'matched', direction: 'forward' },
+				{ ranM: 5000, complete: true },
+			],
+		},
+		{
+			key: 'weak_gps_at_the_start',
+			about: 'weak fixes from the first steps, before the direction of travel is known',
+			line: SQUARE,
+			run: walk(SQUARE),
+			weak: [[5, 300]],
+			checks: [
+				{ ranM: 0, joined: true, remainingM: 5000, basis: 'matched' },
+				{ ranM: 200, alongM: 0, remainingM: 5000, basis: 'held', state: 'following' },
+				{ ranM: 300, alongM: 300, remainingM: 4700, basis: 'matched' },
+				{ ranM: 400, alongM: 400, remainingM: 4600, direction: 'forward' },
+			],
+		},
+		{
+			key: 'noisy_straight',
+			about: 'a straight recording, 4 m apart with 2 m of noise, run with 4 m of noise: no turns',
+			line: recorded([[0, 0], [1500, 0]], 4, 2, 23),
+			run: walk([[0, 0], [1500, 0]], { jitterM: 4, seed: 3 }),
+			checks: [
+				{ ranM: 100, joined: true, direction: 'forward', state: 'following' },
+				{ ranM: 1500, complete: true },
 			],
 		},
 		{
@@ -329,8 +457,22 @@ function specs(): Spec[] {
 	];
 }
 
+const metres = (v: number | null) => (v === null ? null : round1(v));
+
+function moreOf(p: RouteProgress): More {
+	return [
+		({ approaching: 'a', following: 'f', off_route: 'o', complete: 'c' } as const)[p.state],
+		({ matched: 'm', estimated: 'e', held: 'h' } as const)[p.basis],
+		p.lapsDone,
+		metres(p.headingDeg),
+		metres(p.back?.alongM ?? null),
+		metres(p.back?.remainingM ?? null),
+		metres(p.back?.bearingDeg ?? null),
+		metres(p.back?.turnDeg ?? null),
+	];
+}
+
 function answerOf(p: RouteProgress): Answer {
-	const metres = (v: number | null) => (v === null ? null : round1(v));
 	const bit = (v: boolean) => (v ? 1 : 0);
 	return [
 		bit(p.joined),
@@ -345,27 +487,42 @@ function answerOf(p: RouteProgress): Answer {
 }
 
 export function buildCases(): FollowCase[] {
-	return specs().map(({ key, about, line, run, checks }) => {
+	return specs().map(({ key, about, line, run, weak = [], checks }) => {
 		const points = line.map(toPoint);
 		const route = RouteLine.of(points)!;
 		const follower = new RouteFollower(route);
 		const turns = generateTurnCues(points);
 		const guide = new TurnGuide(route, turns);
 		const answers: Answer[] = [];
+		const more: More[] = [];
 		const next: NextTurn[] = [];
+		const isWeak = run.ran.map((r) => weak.some(([from, to]) => r >= from && r < to));
+		const credit: [number, number][] = [];
+		isWeak.forEach((w, i) => {
+			if (!w) return;
+			if (isWeak[i - 1]) credit[credit.length - 1][1] = i + 1;
+			else credit.push([i, i + 1]);
+		});
 		let last = '';
+		let lastTrusted = 0;
 		run.fixes.forEach((f, i) => {
 			const at = toPoint(f);
-			const progress = follower.update(at)!;
+			const progress = isWeak[i]
+				? follower.credit(metresBetween(toPoint(run.fixes[i - 1]), at))!
+				: follower.update(at)!;
 			answers.push(answerOf(progress));
-			const turn = guide.update(progress, at);
-			const now = JSON.stringify(turn && [turn.positionM, turn.direction, turn.then, turn.returning]);
+			more.push(moreOf(progress));
+			const turn = guide.update(progress, isWeak[i] ? toPoint(run.fixes[lastTrusted]) : at);
+			if (!isWeak[i]) lastTrusted = i;
+			const now = JSON.stringify(
+				turn && [turn.positionM, turn.direction, turn.then, turn.returning, turn.lap],
+			);
 			if (now === last) return;
 			last = now;
 			next.push(
 				turn === null
-					? [i, null, null, 0, null]
-					: [i, turn.direction, turn.then, turn.returning ? 1 : 0, round1(turn.distanceM)],
+					? [i, null, null, 0, null, null]
+					: [i, turn.direction, turn.then, turn.returning ? 1 : 0, round1(turn.distanceM), turn.lap],
 			);
 		});
 		return {
@@ -373,12 +530,14 @@ export function buildCases(): FollowCase[] {
 			about,
 			line,
 			fixes: run.fixes,
+			credit,
 			checks: checks.map((c) => {
 				const fix = run.ran.findIndex((r) => r >= c.ranM - 1e-6);
 				if (fix < 0) throw new Error(`${key}: no fix at ${c.ranM} m`);
 				return { fix, ...c };
 			}),
 			answers,
+			more,
 			turns: turns.map((t) => [round1(t.positionM), t.direction]),
 			next,
 		};
@@ -398,7 +557,9 @@ export function fixtureText(): string {
 		(c) =>
 			`\t{\n\t\t"key": ${JSON.stringify(c.key)},\n\t\t"about": ${JSON.stringify(c.about)},\n` +
 			`\t\t"line": ${dense(c.line)},\n\t\t"fixes": ${dense(c.fixes)},\n` +
+			`\t\t"credit": ${JSON.stringify(c.credit)},\n` +
 			`\t\t"checks": ${rows(c.checks)},\n\t\t"answers": ${dense(c.answers)},\n` +
+			`\t\t"more": ${dense(c.more)},\n` +
 			`\t\t"turns": ${dense(c.turns)},\n\t\t"next": ${dense(c.next)}\n\t}`,
 	);
 	return `{\n"origin": ${JSON.stringify(ORIGIN)},\n"cases": [\n${cases.join(',\n')}\n]\n}\n`;

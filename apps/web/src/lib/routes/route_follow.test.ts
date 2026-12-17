@@ -8,12 +8,16 @@ import { readFileSync } from 'node:fs';
 import {
 	RouteFollower,
 	RouteLine,
+	bearingBetween,
 	positionAtDistance,
+	turnBetween,
 	type LinePoint,
 	type RouteProgress,
 } from './route_follow';
 import {
+	POINT_TO_POINT,
 	SQUARE,
+	START_AWAY,
 	TIGHT_TURNS,
 	buildCases,
 	fixtureText,
@@ -55,9 +59,87 @@ for (const c of buildCases()) {
 			if (check.lap !== undefined) assert.equal(lap, check.lap, `${at}: lap`);
 			if (check.complete !== undefined) assert.equal(complete === 1, check.complete, `${at}: complete`);
 			if (check.held !== undefined) assert.equal(held === 1, check.held, `${at}: held`);
+			const [state, basis, lapsDone, , backAlongM, backRemainingM, , backTurnDeg] = c.more[check.fix];
+			if (check.state) assert.equal(state, check.state[0], `${at}: state`);
+			if (check.basis) assert.equal(basis, check.basis[0], `${at}: basis`);
+			if (check.lapsDone !== undefined) assert.equal(lapsDone, check.lapsDone, `${at}: laps done`);
+			if (check.offRouteM !== undefined) near(c.answers[check.fix][3], check.offRouteM, tol, `${at}: off route`);
+			if (check.backAlongM !== undefined) near(backAlongM, check.backAlongM, tol, `${at}: way back along`);
+			if (check.backRemainingM !== undefined) near(backRemainingM, check.backRemainingM, tol, `${at}: way back to go`);
+			if (check.backTurnDeg !== undefined) {
+				assert.ok(backTurnDeg !== null, `${at}: no way back`);
+				const apart = Math.abs(turnBetween(check.backTurnDeg, backTurnDeg));
+				assert.ok(apart <= 10, `${at}: way back at ${backTurnDeg} degrees, not ${check.backTurnDeg}`);
+			}
 		}
 	});
 }
+
+test('the replays are the ones the issue describes, by their own measure', () => {
+	const cases = buildCases();
+	const turns = cases.find((c) => c.key === 'close_turns')!.turns;
+	assert.deepEqual(turns.slice(0, 3).map(([, side]) => side), ['left', 'left', 'right']);
+	near(turns[1][0] - turns[0][0], 17, 0.5, 'first gap');
+	near(turns[2][0] - turns[1][0], 14, 0.5, 'second gap');
+	const leg = (from: number) => lineOf(SQUARE.slice(from, from + 2));
+	near(lineOf(SQUARE).totalM, 5000, 1, 'the loop');
+	near(leg(0).nearest(toPoint(START_AWAY)).offM, 70, 0.5, 'from the first leg');
+	near(leg(3).nearest(toPoint(START_AWAY)).offM, 10, 0.5, 'from the last leg');
+	const straight = cases.find((c) => c.key === 'noisy_straight')!;
+	assert.deepEqual(straight.turns, []);
+	assert.deepEqual(straight.next, [[0, null, null, 0, null, null]]);
+	let wobbleM = 0;
+	for (const [, north] of straight.line) wobbleM += north * north;
+	near(Math.sqrt(wobbleM / straight.line.length), 2, 0.3, 'noise on the recorded line');
+});
+
+test('distance credited under weak GPS neither finishes the route nor moves the match', () => {
+	const follower = new RouteFollower(lineOf([[0, 0], [1000, 0]]));
+	assert.equal(follower.credit(50), null);
+	for (const f of walk([[0, 0], [900, 0]]).fixes) follower.update(toPoint(f));
+	const before = follower.progress;
+	assert.equal(follower.credit(NaN), before);
+	assert.equal(follower.credit(0), before);
+	const far = follower.credit(500)!;
+	assert.equal(far.basis, 'estimated');
+	near(far.alongM, 1000, 0.1, 'along');
+	near(far.remainingM, 0, 0.1, 'to go');
+	assert.deepEqual([far.complete, far.state, far.lapsDone], [false, 'following', 0]);
+	const found = follower.update(toPoint([950, 0]))!;
+	assert.equal(found.basis, 'matched');
+	near(found.alongM, 950, 1, 'along once found');
+});
+
+test('off the route past 40 m, and back on it within 20 m', () => {
+	const answers = follow(
+		[[0, 0], [2000, 0]],
+		[...walk([[0, 0], [500, 0]]).fixes, [510, 30], [520, 45], [530, 35], [540, 25], [550, 18], [560, 30]],
+	).slice(-6);
+	assert.deepEqual(
+		answers.map((p) => p.state),
+		['following', 'off_route', 'off_route', 'off_route', 'following', 'following'],
+	);
+	assert.deepEqual(answers.map((p) => p.back !== null), [false, true, true, true, false, false]);
+	assert.deepEqual(answers.map((p) => p.basis), ['matched', 'held', 'matched', 'matched', 'matched', 'matched']);
+	near(answers[1].back!.turnDeg, 146, 1, 'back to the right and behind');
+});
+
+test('the end of the route is counted once each time it is reached', () => {
+	const rises = (answers: RouteProgress[]) =>
+		answers.map((p) => p.lapsDone).filter((n, i, all) => n !== all[i - 1]);
+	assert.deepEqual(rises(follow(SQUARE, walk([...SQUARE, ...SQUARE.slice(1)]).fixes)), [0, 1, 2]);
+	assert.deepEqual(rises(follow(POINT_TO_POINT, walk([...POINT_TO_POINT, [2400, 1000]]).fixes)), [0, 1]);
+});
+
+test('bearings are compass angles and turns are measured from the direction of travel', () => {
+	near(bearingBetween(toPoint([0, 0]), toPoint([0, 100])), 0, 0.01, 'north');
+	near(bearingBetween(toPoint([0, 0]), toPoint([100, 0])), 90, 0.01, 'east');
+	near(bearingBetween(toPoint([0, 0]), toPoint([-100, -100])), 225, 0.01, 'south-west');
+	assert.equal(turnBetween(350, 10), 20);
+	assert.equal(turnBetween(10, 350), -20);
+	assert.equal(turnBetween(0, 180), 180);
+	assert.equal(turnBetween(90, 0), -90);
+});
 
 test('a line with nothing to follow is refused', () => {
 	assert.equal(RouteLine.of([]), null);
@@ -103,7 +185,7 @@ test('a first fix beside the middle of the route joins it there', () => {
 
 test('a first fix too far off says only how far the route is', () => {
 	const [p] = follow([[0, 0], [2000, 0]], [[900, 100]]);
-	assert.deepEqual({ ...p, offRouteM: Math.round(p.offRouteM) }, {
+	assert.deepEqual({ ...p, offRouteM: Math.round(p.offRouteM), back: null }, {
 		joined: false,
 		offRouteM: 100,
 		alongM: null,
@@ -112,7 +194,15 @@ test('a first fix too far off says only how far the route is', () => {
 		lap: 1,
 		complete: false,
 		held: false,
+		state: 'approaching',
+		basis: 'held',
+		lapsDone: 0,
+		headingDeg: null,
+		back: null,
 	});
+	near(p.back!.alongM, 900, 1, 'the way to the route');
+	near(p.back!.bearingDeg, 180, 0.5, 'due south');
+	assert.equal(p.back!.turnDeg, null);
 });
 
 test('a point to point run from its far end counts down to its start', () => {

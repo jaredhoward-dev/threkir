@@ -30,6 +30,33 @@ export interface LineMatch {
 
 export type RouteDirection = 'forward' | 'reverse' | 'unknown';
 
+/**
+ * What to show: `approaching` is not on the route yet (only the way to it
+ * means anything), `off_route` has left it, and `complete` has finished it, after
+ * which "to go" and every off-route warning are retired.
+ */
+export type RouteState = 'approaching' | 'following' | 'off_route' | 'complete';
+
+/**
+ * How far `remainingM` can be trusted: `matched` from this fix, `estimated`
+ * from the last match plus the distance credited since (weak GPS: show it as
+ * approximate), or `held` where it last was (off the route, or weak GPS before
+ * the direction of travel is known: show it as on hold).
+ */
+export type ProgressBasis = 'matched' | 'estimated' | 'held';
+
+/** The way back for a runner who is not on the line. */
+export interface WayBack {
+	/** The point of the line to make for, from its first point. */
+	alongM: number;
+	/** Line left from that point to the end the runner is heading for. */
+	remainingM: number;
+	/** Compass bearing to it, degrees clockwise from north. */
+	bearingDeg: number;
+	/** The same, from the direction of travel: 0 ahead, 90 to the right, -90 to the left, 180 behind. Null until the runner has moved. */
+	turnDeg: number | null;
+}
+
 export interface RouteProgress {
 	/** The runner has reached the line. Nothing below but `offRouteM` means anything until then. */
 	joined: boolean;
@@ -47,10 +74,25 @@ export interface RouteProgress {
 	complete: boolean;
 	/** Off the line: `alongM` and `remainingM` are where the runner left it. */
 	held: boolean;
+	state: RouteState;
+	basis: ProgressBasis;
+	/** Times the end of the line has been reached. "Route complete" is said when it rises. */
+	lapsDone: number;
+	/** Direction of travel over the ground, degrees clockwise from north. Null until the runner has moved. */
+	headingDeg: number | null;
+	/** While `approaching` or `off_route`: where the line is, `offRouteM` away. Null otherwise. */
+	back: WayBack | null;
 }
 
 /** On the line: the off-route alert threshold. */
 export const ON_ROUTE_M = 40;
+/** A runner who has been off the route is back on it this close to the line. */
+export const BACK_ON_ROUTE_M = 20;
+/** The way back prefers the stretch the runner left, when it is no more than this much further off. */
+const WAY_BACK_BIAS_PER_M = 0.01;
+const WAY_BACK_MAX_BIAS_M = 5;
+/** Ground covered before the runner's last steps are a heading. */
+const HEADING_M = 10;
 /** A line whose ends are this close can be run round again. */
 const CLOSED_GAP_M = 50;
 /** How far either side of the last match, beyond the ground just covered, the next is looked for. */
@@ -101,6 +143,22 @@ export function metresBetween(a: LinePoint, b: LinePoint): number {
 	const s2 = Math.sin(dLng / 2);
 	const h = s1 * s1 + Math.cos(a.lat * RAD_PER_DEG) * Math.cos(b.lat * RAD_PER_DEG) * s2 * s2;
 	return 2 * EARTH_M * Math.atan2(Math.sqrt(h), Math.sqrt(1 - h));
+}
+
+/** Compass bearing from `a` to `b`, degrees clockwise from north, in [0, 360). */
+export function bearingBetween(a: LinePoint, b: LinePoint): number {
+	const lat1 = a.lat * RAD_PER_DEG;
+	const lat2 = b.lat * RAD_PER_DEG;
+	const dLng = lonDeltaDeg(a.lng, b.lng) * RAD_PER_DEG;
+	const y = Math.sin(dLng) * Math.cos(lat2);
+	const x = Math.cos(lat1) * Math.sin(lat2) - Math.sin(lat1) * Math.cos(lat2) * Math.cos(dLng);
+	return (Math.atan2(y, x) / RAD_PER_DEG + 360) % 360;
+}
+
+/** `toDeg` as seen from `fromDeg`, in (-180, 180]: positive is to the right. */
+export function turnBetween(fromDeg: number, toDeg: number): number {
+	const d = (((toDeg - fromDeg) % 360) + 360) % 360;
+	return d > 180 ? d - 360 : d;
 }
 
 /** A planned line, measured once so a fix costs arithmetic rather than trigonometry. */
@@ -189,6 +247,23 @@ export class RouteLine {
 			}
 		}
 		return { alongM, offM };
+	}
+
+	/** The nearest point of the whole line, leaning towards `expectedM` where two stretches are about as near. */
+	nearestTo(p: LinePoint, expectedM: number): LineMatch {
+		let found: LineMatch = { alongM: 0, offM: Infinity };
+		let bestCost = Infinity;
+		for (let i = 0; i < this.bx.length; i++) {
+			const offM = this.offset(i, p);
+			const alongM = this.cum[i] + this.t * (this.cum[i + 1] - this.cum[i]);
+			const cost =
+				offM + Math.min(WAY_BACK_MAX_BIAS_M, this.apartM(alongM, expectedM) * WAY_BACK_BIAS_PER_M);
+			if (cost < bestCost) {
+				bestCost = cost;
+				found = { alongM, offM };
+			}
+		}
+		return found;
 	}
 
 	/**
@@ -310,6 +385,9 @@ export class RouteFollower {
 	private toM = 0;
 	private lap = 1;
 	private lapDone = false;
+	private offRoute = false;
+	// Distance run since the last fix that could be matched.
+	private creditedM = 0;
 
 	constructor(readonly line: RouteLine) {}
 
@@ -329,6 +407,8 @@ export class RouteFollower {
 		this.wrongForM = 0;
 		this.sense = 1;
 		this.directionKnown = false;
+		this.offRoute = false;
+		this.creditedM = 0;
 	}
 
 	/** Rebuilds the state of a run from its recorded line, after the process that held it died. */
@@ -347,7 +427,9 @@ export class RouteFollower {
 	update(p: LinePoint): RouteProgress | null {
 		if (!Number.isFinite(p.lat) || !Number.isFinite(p.lng)) return null;
 		const first = this.lastFix === null;
-		const stepM = this.lastFix === null ? 0 : metresBetween(this.lastFix, p);
+		const stepM =
+			this.lastFix === null ? 0 : Math.max(metresBetween(this.lastFix, p), this.creditedM);
+		this.creditedM = 0;
 		this.lastFix = { lat: p.lat, lng: p.lng };
 		const tail = this.trail[this.trail.length - 1];
 		if (!tail || metresBetween(tail, p) >= TRAIL_STEP_M) {
@@ -357,7 +439,23 @@ export class RouteFollower {
 		const offRouteM = this.line.nearest(p).offM;
 		if (this.joined) this.track(p, stepM, offRouteM);
 		else if (offRouteM <= ON_ROUTE_M) this.join(p, first);
+		if (!this.joined || offRouteM <= BACK_ON_ROUTE_M) this.offRoute = false;
+		else if (offRouteM > ON_ROUTE_M) this.offRoute = true;
 		this.latest = this.snapshot(offRouteM);
+		return this.latest;
+	}
+
+	/**
+	 * Distance the recording counted from a fix it does not trust for position
+	 * (weak GPS). The place on the line is not moved: "to go" comes down by the
+	 * distance and is marked `estimated`, or stays `held` where nothing says
+	 * which way along the line the distance went. The next `update` looks for the
+	 * runner that much further afield. Null before the first fix.
+	 */
+	credit(distanceM: number): RouteProgress | null {
+		if (this.latest === null || !Number.isFinite(distanceM) || distanceM <= 0) return this.latest;
+		this.creditedM += distanceM;
+		this.latest = this.snapshot(this.latest.offRouteM);
 		return this.latest;
 	}
 
@@ -382,6 +480,7 @@ export class RouteFollower {
 	}
 
 	private snapshot(offRouteM: number): RouteProgress {
+		const headingDeg = this.heading();
 		if (!this.joined) {
 			return {
 				joined: false,
@@ -392,17 +491,56 @@ export class RouteFollower {
 				lap: 1,
 				complete: false,
 				held: false,
+				state: 'approaching',
+				basis: 'held',
+				lapsDone: 0,
+				headingDeg,
+				back: this.wayBack(0, headingDeg),
 			};
 		}
+		const complete = this.complete;
+		const state = complete ? 'complete' : this.offRoute ? 'off_route' : 'following';
+		const estimated =
+			this.creditedM > 0 && !this.held && !this.offRoute && this.directionKnown && !complete;
+		const at = estimated
+			? this.at + this.sense * Math.min(this.creditedM, Math.max(0, this.leftM))
+			: this.at;
 		return {
 			joined: true,
 			offRouteM,
-			alongM: Math.min(this.line.totalM, Math.max(0, this.at)),
-			remainingM: this.complete ? 0 : Math.max(0, this.leftM),
+			alongM: Math.min(this.line.totalM, Math.max(0, at)),
+			remainingM: complete ? 0 : Math.max(0, this.sense > 0 ? this.line.totalM - at : at),
 			direction: !this.directionKnown ? 'unknown' : this.sense > 0 ? 'forward' : 'reverse',
-			lap: this.complete && !this.lapDone ? this.lap - 1 : this.lap,
-			complete: this.complete,
+			lap: complete && !this.lapDone ? this.lap - 1 : this.lap,
+			complete,
 			held: this.held,
+			state,
+			basis: estimated ? 'estimated' : this.held || this.creditedM > 0 ? 'held' : 'matched',
+			lapsDone: this.lapDone ? this.lap : this.lap - 1,
+			headingDeg,
+			back: state === 'off_route' ? this.wayBack(this.at, headingDeg) : null,
+		};
+	}
+
+	private heading(): number | null {
+		const p = this.lastFix;
+		if (p === null) return null;
+		for (let i = this.trail.length - 1; i >= 0; i--) {
+			if (metresBetween(this.trail[i], p) >= HEADING_M) return bearingBetween(this.trail[i], p);
+		}
+		return null;
+	}
+
+	private wayBack(expectedM: number, headingDeg: number | null): WayBack | null {
+		const p = this.lastFix;
+		if (p === null) return null;
+		const { alongM } = this.line.nearestTo(p, expectedM);
+		const bearingDeg = bearingBetween(p, this.line.pointAt(alongM));
+		return {
+			alongM,
+			remainingM: this.sense > 0 ? this.line.totalM - alongM : alongM,
+			bearingDeg,
+			turnDeg: headingDeg === null ? null : turnBetween(headingDeg, bearingDeg),
 		};
 	}
 
