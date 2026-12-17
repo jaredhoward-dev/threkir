@@ -3457,6 +3457,8 @@ export const en = {
 	"live.cutoffBehind": "{n} behind",
 	"live.cutoffWaitingSignal": "Waiting for a fresh signal",
 	"live.cutoffSignalLost": "Signal lost — can't project arrival",
+	"live.cutoffOffRoute": "No estimate while off the route",
+	"live.offRoute": "Off the route, about {d} away",
 	"live.cutoffExpired": "Cut-off time has passed",
 	"live.cutoffRequiredPace": "Needs {p} from here",
 	"live.cutoffRequiredPaceStale": "Needs {p} from the last fix",

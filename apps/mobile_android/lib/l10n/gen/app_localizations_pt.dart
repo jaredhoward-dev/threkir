@@ -7019,6 +7019,14 @@ class AppLocalizationsPt extends AppLocalizations {
       'Sinal perdido — não é possível prever a chegada';
 
   @override
+  String get liveCutoffOffRoute => 'Sem previsão fora do percurso';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'Fora do percurso, a cerca de $distance';
+  }
+
+  @override
   String get liveCutoffExpired => 'O tempo de corte já passou';
 
   @override
@@ -33035,6 +33043,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get liveCutoffSignalLost =>
       'Sinal perdido — não é possível estimar a chegada';
+
+  @override
+  String get liveCutoffOffRoute => 'Sem estimativa fora do percurso';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'Fora do percurso, a cerca de $distance';
+  }
 
   @override
   String get liveCutoffExpired => 'O tempo de corte já passou';

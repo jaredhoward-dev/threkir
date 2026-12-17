@@ -16,7 +16,10 @@ import '../preferences.dart';
 /// splits by cause (mirroring web): a **stale** fix reads the amber "Signal
 /// lost" line (a runner who went dark mid-race must not be mislabelled as
 /// still starting up), while a fresh fix with no pace yet keeps the neutral
-/// "waiting for a fresh signal" line.
+/// "waiting for a fresh signal" line. A runner off the course gets a third:
+/// the checkpoint's name and "no estimate while off the route", with the
+/// distance to go and the required pace withheld, because neither is known
+/// from ground that is not the course.
 ///
 /// Suppressing the *verdict* must not suppress what the card still knows.
 /// [LiveCutoffEta.requiredPaceSecPerKm] does not depend on recent pace, so the
@@ -79,13 +82,15 @@ class CutoffCard extends StatelessWidget {
               fontWeight: FontWeight.w700,
             ),
           ),
-          const SizedBox(height: 2),
-          Text(
-            l10n.liveCutoffToGo(formatDistanceForPref(eta.distanceToM)),
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
+          if (!eta.offRoute) ...[
+            const SizedBox(height: 2),
+            Text(
+              l10n.liveCutoffToGo(formatDistanceForPref(eta.distanceToM)),
+              style: theme.textTheme.bodyMedium?.copyWith(
+                color: theme.colorScheme.onSurfaceVariant,
+              ),
             ),
-          ),
+          ],
           const SizedBox(height: 10),
           if (eta.limitPassed)
             StatusPill(
@@ -108,7 +113,11 @@ class CutoffCard extends StatelessWidget {
           if (eta.limitPassed || showRequiredPace) const SizedBox(height: 8),
           if (unknown)
             Text(
-              stale ? l10n.liveCutoffSignalLost : l10n.liveCutoffWaitingSignal,
+              stale
+                  ? l10n.liveCutoffSignalLost
+                  : eta.offRoute
+                      ? l10n.liveCutoffOffRoute
+                      : l10n.liveCutoffWaitingSignal,
               style: theme.textTheme.bodySmall?.copyWith(
                 color: stale
                     ? semantic.warning

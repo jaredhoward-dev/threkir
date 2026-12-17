@@ -6491,6 +6491,14 @@ class AppLocalizationsJa extends AppLocalizations {
   String get liveCutoffSignalLost => '信号が途絶えました — 到着予測できません';
 
   @override
+  String get liveCutoffOffRoute => 'コースを外れている間は予測できません';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'コースから約$distance外れています';
+  }
+
+  @override
   String get liveCutoffExpired => '関門時刻を過ぎました';
 
   @override

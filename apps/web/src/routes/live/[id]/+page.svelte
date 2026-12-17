@@ -24,9 +24,9 @@
 	import { parseSafetyLinkToken, SAFETY_LINK_POLL_MS } from '#lib/safety/safety_live_link.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { buildRoadbook, type RoadbookLeg } from '#lib/routes/roadbook.ts';
-	import { RouteLine, positionAtDistance } from '#lib/routes/route_follow.ts';
+	import { RouteLine } from '#lib/routes/route_follow.ts';
 	import type { RouteWaypoint } from '#lib/routes/route_geometry.ts';
-	import { nextCutoffEta } from '#lib/runs/live_cutoff_eta.ts';
+	import { NO_COURSE_PLACE, coursePlaceAfter, nextCutoffEta } from '#lib/runs/live_cutoff_eta.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { dbError } from '#lib/core/supabase_error.ts';
 	import { TABLES } from '#lib/core/schema.ts';
@@ -182,10 +182,21 @@
 	// it a loop runner at the start reads as finished and an out-and-back runner
 	// on the way home reads as outbound.
 	const routeLine = $derived(RouteLine.of(routeWaypoints));
-	const distAlongRouteM = $derived.by((): number | null => {
-		if (!latestPosition || !routeLine) return null;
-		return positionAtDistance(routeLine, latestPosition, distance);
-	});
+	// Off the line the place is held where the runner left it, so it is kept
+	// from fix to fix rather than read off the newest one alone.
+	let coursePlace = $state(NO_COURSE_PLACE);
+	function placeRunner() {
+		coursePlace = coursePlaceAfter(
+			coursePlace,
+			routeLine,
+			latestPosition && {
+				...latestPosition,
+				ranM: distance,
+				approximate: lastPingCoarse || lastPingWeak,
+			},
+		);
+	}
+	const distAlongRouteM = $derived(coursePlace.alongM);
 
 	// Course progress (0..100) — how far along a linked route the runner is.
 	// Only meaningful when the run follows a public route we could load
@@ -238,9 +249,12 @@
 					recentPaceSecPerKm,
 					legs: cutoffLegs,
 					stale: isStale,
+					offRoute: coursePlace.offRouteM != null,
 				})
 			: null,
 	);
+	// A stale fix says where the runner was, not that they are off the course now.
+	const offRouteM = $derived(status === 'live' && !isStale ? coursePlace.offRouteM : null);
 	let realtimeChannel: ReturnType<typeof supabase.channel> | null = null;
 	// Go live-hub teardown handle. Held alongside `realtimeChannel`
 	// because exactly one of the two transports is active per session
@@ -405,6 +419,7 @@
 			if (distance > 0 && elapsed > 0) currentPace = formatPace(elapsed, distance);
 			currentBpm = newest.bpm;
 			latestPosition = { lat: newest.lat, lng: newest.lng };
+			placeRunner();
 		}
 
 		if (!map) return;
@@ -829,6 +844,7 @@
 			);
 			routeWaypoints = waypoints;
 			cutoffLegs = roadbook.legs;
+			placeRunner();
 		} catch (err) {
 			console.warn('next cut-off card: route load failed', err);
 		}
@@ -1335,6 +1351,12 @@
 					>
 				</div>
 			{/if}
+			{#if offRouteM != null}
+				<p class="motion-chip off-route" data-testid="off-route" role="status">
+					<span class="material-symbols" aria-hidden="true">warning</span>
+					{m('live.offRoute', { d: formatDistance(offRouteM) })}
+				</p>
+			{/if}
 		</div>
 
 			{#if status === 'finished'}
@@ -1366,9 +1388,11 @@
 					</div>
 					<div class="cutoff-body">
 						<div class="cutoff-metrics">
-							<span class="cutoff-togo"
-								>{m('live.cutoffToGo', { d: formatDistance(eta.distanceToM) })}</span
-							>
+							{#if !eta.offRoute}
+								<span class="cutoff-togo"
+									>{m('live.cutoffToGo', { d: formatDistance(eta.distanceToM) })}</span
+								>
+							{/if}
 							{#if eta.status !== 'unknown' && eta.projectedArrivalElapsedS != null}
 								<span class="cutoff-eta"
 									>{m('live.cutoffEta', {
@@ -1393,10 +1417,12 @@
 							</span>
 						{/if}
 						{#if eta.status === 'unknown'}
-							<span class="cutoff-waiting"
+							<span class="cutoff-waiting" data-testid="cutoff-waiting"
 								>{isStale
 									? m('live.cutoffSignalLost')
-									: m('live.cutoffWaitingSignal')}</span
+									: eta.offRoute
+										? m('live.cutoffOffRoute')
+										: m('live.cutoffWaitingSignal')}</span
 							>
 						{:else if eta.marginS != null}
 							<span class="cutoff-chip">
@@ -1765,6 +1791,9 @@
 	}
 	.motion-chip .material-symbols {
 		font-size: 1.125rem;
+	}
+	.motion-chip.off-route {
+		color: var(--color-warning-text);
 	}
 
 	.course-progress {

@@ -690,6 +690,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         recentPaceSecPerKm: stats.pace,
         legs: _cutoffLegs,
         stale: stale,
+        offRoute: (stats.offRouteDistance ?? 0) > _offRouteThresholdMetres,
       );
       return eta.checkpoint == null ? null : eta;
     } catch (e) {

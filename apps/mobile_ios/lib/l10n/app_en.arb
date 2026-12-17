@@ -9163,6 +9163,19 @@
   "@liveCutoffSignalLost": {
     "description": "Spectator next-cutoff card — shown instead of a verdict when the last fix is stale (runner went dark)"
   },
+  "liveCutoffOffRoute": "No estimate while off the route",
+  "@liveCutoffOffRoute": {
+    "description": "Next-cutoff card — shown instead of a verdict while the runner is off the route being followed"
+  },
+  "liveOffRoute": "Off the route, about {distance} away",
+  "@liveOffRoute": {
+    "description": "Live spectator screen — the runner being watched has left the route; distance is how far off it they are, already formatted with its unit",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
   "liveCutoffExpired": "Cut-off time has passed",
   "@liveCutoffExpired": {
     "description": "Spectator next-cutoff card — the checkpoint's limit is already in the past; no pace can make it"

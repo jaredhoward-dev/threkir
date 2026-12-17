@@ -28,6 +28,7 @@ LiveCutoffEta _eta({
   double? marginS,
   double? requiredPaceSecPerKm,
   bool limitPassed = false,
+  bool offRoute = false,
   String label = 'Aid 1',
 }) =>
     LiveCutoffEta(
@@ -37,6 +38,7 @@ LiveCutoffEta _eta({
       marginS: marginS,
       requiredPaceSecPerKm: requiredPaceSecPerKm,
       limitPassed: limitPassed,
+      offRoute: offRoute,
       status: status,
     );
 
@@ -169,6 +171,20 @@ void main() {
       );
       expect(find.textContaining('Needs'), findsNothing);
       expect(find.textContaining('to spare'), findsOneWidget);
+    });
+
+    testWidgets('off the route it names the checkpoint and estimates nothing',
+        (tester) async {
+      await _pump(
+        tester,
+        _eta(status: LiveCutoffStatus.unknown, offRoute: true),
+        false,
+      );
+      expect(find.text('Aid 1'), findsOneWidget);
+      expect(find.text('No estimate while off the route'), findsOneWidget);
+      expect(find.textContaining('to go'), findsNothing,
+          reason: 'the distance left is not known from off the course');
+      expect(find.textContaining('Waiting for a fresh signal'), findsNothing);
     });
   });
 }

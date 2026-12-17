@@ -32,10 +32,17 @@
  * the no-checkpoint shape. A caller that substituted 0 would instead name the
  * FIRST cutoff and state a distance-to-go measured from the start line — a
  * spectator whose runner is at km 80 would read "Aid 1, 12 km to go".
+ *
+ * A runner who has left the course is the third thing the projection cannot
+ * speak for. `coursePlaceAfter` holds the place they left the line at and says
+ * how far off they are; `offRoute` then keeps the checkpoint's name and
+ * withholds the arrival, the margin and the required pace, because the ground
+ * between the runner and the checkpoint is no longer the course's.
  * Twin of `apps/mobile_android/lib/live_cutoff_eta.dart` — keep logic, edge
  * cases, and test count in lockstep.
  */
 import { CUTOFF_TIGHT_S, type RoadbookLeg } from '../routes/roadbook';
+import { ON_ROUTE_M, positionAtDistance, type RouteLine } from '../routes/route_follow';
 
 export { CUTOFF_TIGHT_S };
 
@@ -55,6 +62,48 @@ export interface LiveCutoffInput {
 	legs: RoadbookLeg[];
 	/** From live_freshness: the last position fix is stale. */
 	stale: boolean;
+	/** The runner is off the course: `distAlongRouteM` is where they left it. */
+	offRoute?: boolean;
+}
+
+/** Where a spectator's runner is on the course they follow. */
+export interface CoursePlace {
+	/** Distance along the line, held where the runner left it while off route. Null until located. */
+	alongM: number | null;
+	/** How far off the line the runner is, or null while on it. */
+	offRouteM: number | null;
+}
+
+export const NO_COURSE_PLACE: CoursePlace = { alongM: null, offRouteM: null };
+
+export interface CourseFix {
+	lat: number;
+	lng: number;
+	/** The runner's own recorded distance, which says which lap or leg they are on. */
+	ranM: number;
+	/** A coarsened or weak-GPS fix: too loose to say on or off the line. */
+	approximate: boolean;
+}
+
+/**
+ * The runner's place on the course after one more fix. A viewer sees no track,
+ * so the place is read from the position and the distance run; a fix off the
+ * line keeps the last place on it and reports the distance off, and a fix too
+ * loose to judge changes nothing.
+ */
+export function coursePlaceAfter(
+	prev: CoursePlace,
+	line: RouteLine | null,
+	fix: CourseFix | null,
+): CoursePlace {
+	if (!line || !fix) return NO_COURSE_PLACE;
+	if (fix.approximate) return prev;
+	const alongM = positionAtDistance(line, fix, fix.ranM);
+	if (alongM != null) return { alongM, offRouteM: null };
+	if (!Number.isFinite(fix.lat) || !Number.isFinite(fix.lng)) return prev;
+	const offM = line.nearest(fix).offM;
+	if (!Number.isFinite(offM) || offM <= ON_ROUTE_M) return { alongM: prev.alongM, offRouteM: null };
+	return { alongM: prev.alongM, offRouteM: offM };
 }
 
 export interface LiveCutoffEta {
@@ -79,6 +128,8 @@ export interface LiveCutoffEta {
 	 * "you cannot make it" surface must never fire from the second.
 	 */
 	limitPassed: boolean;
+	/** The runner is off the course, so nothing is projected. */
+	offRoute: boolean;
 	status: LiveCutoffStatus;
 }
 
@@ -100,6 +151,7 @@ export function nextCutoffEta(input: LiveCutoffInput): LiveCutoffEta {
 			marginS: null,
 			requiredPaceSecPerKm: null,
 			limitPassed: false,
+			offRoute: false,
 			status: 'unknown'
 		};
 	}
@@ -111,6 +163,18 @@ export function nextCutoffEta(input: LiveCutoffInput): LiveCutoffEta {
 	const distanceToM = leg.cumDistM - along!;
 	const remainingS = leg.cutoff!.limitElapsedS - input.elapsedS;
 	const limitPassed = remainingS <= 0;
+	if (input.offRoute === true) {
+		return {
+			checkpoint,
+			distanceToM,
+			projectedArrivalElapsedS: null,
+			marginS: null,
+			requiredPaceSecPerKm: null,
+			limitPassed,
+			offRoute: true,
+			status: 'unknown'
+		};
+	}
 	const requiredPaceSecPerKm =
 		distanceToM >= 50 && remainingS > 0 ? remainingS / (distanceToM / 1000) : null;
 
@@ -127,6 +191,7 @@ export function nextCutoffEta(input: LiveCutoffInput): LiveCutoffEta {
 			marginS: null,
 			requiredPaceSecPerKm,
 			limitPassed,
+			offRoute: false,
 			status: 'unknown'
 		};
 	}
@@ -144,6 +209,7 @@ export function nextCutoffEta(input: LiveCutoffInput): LiveCutoffEta {
 		marginS,
 		requiredPaceSecPerKm,
 		limitPassed,
+		offRoute: false,
 		status
 	};
 }

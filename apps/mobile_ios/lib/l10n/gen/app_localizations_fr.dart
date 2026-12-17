@@ -7033,6 +7033,14 @@ class AppLocalizationsFr extends AppLocalizations {
       'Signal perdu — arrivée impossible à estimer';
 
   @override
+  String get liveCutoffOffRoute => 'Pas d\'estimation hors du parcours';
+
+  @override
+  String liveOffRoute(String distance) {
+    return 'Hors du parcours, à environ $distance';
+  }
+
+  @override
   String get liveCutoffExpired => 'L\'heure de la barrière est dépassée';
 
   @override

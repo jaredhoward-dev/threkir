@@ -1845,6 +1845,8 @@
   "liveCutoffBehind": "{margin}の遅れ",
   "liveCutoffWaitingSignal": "到着予想のため最新の信号を待っています",
   "liveCutoffSignalLost": "信号が途絶えました — 到着予測できません",
+  "liveCutoffOffRoute": "コースを外れている間は予測できません",
+  "liveOffRoute": "コースから約{distance}外れています",
   "liveCutoffExpired": "関門時刻を過ぎました",
   "liveCutoffRequiredPace": "ここから {pace} が必要です",
   "liveCutoffRequiredPaceStale": "最後の測位地点から {pace} が必要です",

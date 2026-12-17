@@ -32,8 +32,17 @@
 /// the no-checkpoint shape. A caller that substituted 0 would instead name the
 /// FIRST cutoff and state a distance-to-go measured from the start line — a
 /// spectator whose runner is at km 80 would read "Aid 1, 12 km to go".
+///
+/// A runner who has left the course is the third thing the projection cannot
+/// speak for. [coursePlaceAfter] holds the place they left the line at and says
+/// how far off they are; `offRoute` then keeps the checkpoint's name and
+/// withholds the arrival, the margin and the required pace, because the ground
+/// between the runner and the checkpoint is no longer the course's.
 /// Twin of `apps/web/src/lib/runs/live_cutoff_eta.ts` — keep logic, edge cases,
 /// and test count in lockstep.
+import 'package:core_models/core_models.dart'
+    show LinePoint, RouteLine, kOnRouteM, positionAtDistance;
+
 import 'roadbook.dart' show RoadbookLeg, cutoffTightS;
 
 export 'roadbook.dart' show cutoffTightS;
@@ -69,6 +78,9 @@ class LiveCutoffEta {
   /// reasons (limit passed / too close to project a meaningful pace) and a
   /// "you cannot make it" surface must never fire from the second.
   final bool limitPassed;
+
+  /// The runner is off the course, so nothing is projected.
+  final bool offRoute;
   final LiveCutoffStatus status;
 
   const LiveCutoffEta({
@@ -78,8 +90,64 @@ class LiveCutoffEta {
     required this.marginS,
     required this.requiredPaceSecPerKm,
     this.limitPassed = false,
+    this.offRoute = false,
     required this.status,
   });
+}
+
+/// Where a spectator's runner is on the course they follow.
+class CoursePlace {
+  /// Distance along the line, held where the runner left it while off route.
+  /// Null until located.
+  final double? alongM;
+
+  /// How far off the line the runner is, or null while on it.
+  final double? offRouteM;
+
+  const CoursePlace({this.alongM, this.offRouteM});
+
+  static const none = CoursePlace();
+}
+
+class CourseFix {
+  final double lat;
+  final double lng;
+
+  /// The runner's own recorded distance, which says which lap or leg they
+  /// are on.
+  final double ranM;
+
+  /// A coarsened or weak-GPS fix: too loose to say on or off the line.
+  final bool approximate;
+
+  const CourseFix({
+    required this.lat,
+    required this.lng,
+    required this.ranM,
+    required this.approximate,
+  });
+}
+
+/// The runner's place on the course after one more fix. A viewer sees no
+/// track, so the place is read from the position and the distance run; a fix
+/// off the line keeps the last place on it and reports the distance off, and
+/// a fix too loose to judge changes nothing.
+CoursePlace coursePlaceAfter(
+  CoursePlace prev,
+  RouteLine? line,
+  CourseFix? fix,
+) {
+  if (line == null || fix == null) return CoursePlace.none;
+  if (fix.approximate) return prev;
+  final LinePoint p = (lat: fix.lat, lng: fix.lng);
+  final alongM = positionAtDistance(line, p, fix.ranM);
+  if (alongM != null) return CoursePlace(alongM: alongM);
+  if (!fix.lat.isFinite || !fix.lng.isFinite) return prev;
+  final offM = line.nearest(p).offM;
+  if (!offM.isFinite || offM <= kOnRouteM) {
+    return CoursePlace(alongM: prev.alongM);
+  }
+  return CoursePlace(alongM: prev.alongM, offRouteM: offM);
 }
 
 LiveCutoffEta nextCutoffEta({
@@ -90,6 +158,9 @@ LiveCutoffEta nextCutoffEta({
   required double? recentPaceSecPerKm,
   required List<RoadbookLeg> legs,
   required bool stale,
+
+  /// The runner is off the course: [distAlongRouteM] is where they left it.
+  bool offRoute = false,
 }) {
   final along = distAlongRouteM;
   final ahead = along == null || !along.isFinite
@@ -115,6 +186,18 @@ LiveCutoffEta nextCutoffEta({
   final distanceToM = leg.cumDistM - along!;
   final remainingS = leg.cutoff!.limitElapsedS - elapsedS;
   final limitPassed = remainingS <= 0;
+  if (offRoute) {
+    return LiveCutoffEta(
+      checkpoint: checkpoint,
+      distanceToM: distanceToM,
+      projectedArrivalElapsedS: null,
+      marginS: null,
+      requiredPaceSecPerKm: null,
+      limitPassed: limitPassed,
+      offRoute: true,
+      status: LiveCutoffStatus.unknown,
+    );
+  }
   final requiredPaceSecPerKm = distanceToM >= 50 && remainingS > 0
       ? remainingS / (distanceToM / 1000)
       : null;
