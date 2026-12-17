@@ -130,6 +130,16 @@ class _CapturingRunStore extends LocalRunStore {
   final List<dynamic> capturedInProgress = [];
   int clearInProgressCalls = 0;
 
+  /// The followed line stored beside the run in progress.
+  cm.Route? storedRoute;
+
+  @override
+  Future<void> saveInProgressRoute(String runId, cm.Route route) async =>
+      storedRoute = route;
+
+  @override
+  Future<cm.Route?> loadInProgressRoute(String runId) async => storedRoute;
+
   @override
   Future<cm.Run> save(run) async {
     captured.add(run);
@@ -2399,8 +2409,9 @@ void main() {
       String? routeId,
       List<cm.Route> seedRoutes = const [],
       cm.Run? partial,
+      cm.Route? storedRoute,
     }) async {
-      final runStore = _CapturingRunStore();
+      final runStore = _CapturingRunStore()..storedRoute = storedRoute;
       await runStore.init(overrideDirectory: runsDir);
       final s = await makeStores();
       if (seedRoutes.isNotEmpty) {
@@ -2500,6 +2511,50 @@ void main() {
       expect(runStore.clearInProgressCalls, greaterThanOrEqualTo(1));
       // Never entered recording — still idle.
       expect(find.text('START'), findsOneWidget);
+    });
+
+    Future<List<cm.Waypoint>?> resumedLine(WidgetTester tester) async {
+      await tester.tap(find.text('Resume'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      tester.takeException();
+      return tester.widget<LiveRunMap>(find.byType(LiveRunMap)).plannedRoute;
+    }
+
+    cm.Route line(String name, double lat) => cm.Route(
+          id: 'route-x',
+          userId: 'u1',
+          name: name,
+          distanceMetres: 1000,
+          waypoints: [
+            cm.Waypoint(lat: lat, lng: 8.54),
+            cm.Waypoint(lat: lat + 0.009, lng: 8.54),
+          ],
+        );
+
+    recordingWidgetTest(
+        'Resume follows the line stored with the run, for a route the library '
+        'does not hold or holds in another shape (#1636 § 8)', (tester) async {
+      final runStore = await pumpResume(tester,
+          routeId: 'route-x',
+          seedRoutes: [line('edited since', 47.40)],
+          storedRoute: line('as it was run', 47.37));
+      expect((await resumedLine(tester))?.first.lat, 47.37);
+      await holdFinish(tester);
+      expect(runStore.captured.single.routeId, 'route-x');
+    });
+
+    recordingWidgetTest(
+        'Resume says so when the route cannot be restored, and the run keeps '
+        'its link to it', (tester) async {
+      final runStore = await pumpResume(tester, routeId: 'route-x');
+      expect(await resumedLine(tester), isNull);
+      expect(
+          find.textContaining('could not be restored, so there is no route '
+              'guidance'),
+          findsOneWidget);
+      await holdFinish(tester);
+      expect(runStore.captured.single.routeId, 'route-x');
     });
 
     recordingWidgetTest('Resume does not re-announce the distance already banked',

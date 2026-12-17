@@ -117,6 +117,7 @@ import '../widgets/route_picker_sheet.dart';
 import '../background_location_nudge.dart';
 import '../battery_optimisation_hint.dart';
 import '../live_activity_bridge.dart';
+import '../lock_screen_route.dart';
 import '../lock_screen_step.dart';
 import '../run_notification_bridge.dart';
 import '../run_haptics_bridge.dart';
@@ -129,6 +130,7 @@ import '../training_service.dart';
 import '../fab_clearance.dart';
 import '../widgets/collapsible_panel.dart';
 import '../widgets/countdown_route_card.dart';
+import '../widgets/followed_route_sheet.dart';
 import '../widgets/ghost_pacer.dart';
 import '../widgets/live_run_map.dart';
 import '../widgets/expected_return_dialog.dart';
@@ -1475,6 +1477,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// not be restored.
   String? _resumedRouteId;
 
+  /// A route has been followed at some point in this run.
+  bool _followedThisRun = false;
+
   /// The run whose followed line is already stored beside its checkpoint.
   String? _routeStoredForRun;
 
@@ -2672,7 +2677,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   }
 
   /// Follow [route], or none with null: the selection, the voice, the recorder
-  /// and the cut-offs move together, before a run or in its countdown.
+  /// and the cut-offs move together, before a run, in its countdown or while it
+  /// records.
   void _setFollowedRoute(cm.Route? route) {
     final changed = route?.id != _selectedRoute?.id;
     setState(() => _selectedRoute = route);
@@ -2685,6 +2691,93 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     _loadCutoffLegs();
     unawaited(_lookUpFollowedCourse());
     if (_state != _ScreenState.idle) _recorder?.followRoute(route);
+    if (_state == _ScreenState.recording) _onRouteChangedMidRun(route);
+  }
+
+  /// The run carries on, measured as before; everything that reads the route
+  /// starts on the new one. Each effect is its own step, so none can keep the
+  /// others from the change.
+  void _onRouteChangedMidRun(cm.Route? route) {
+    _followedThisRun = true;
+    _routeProgress = null;
+    _routeAlong = null;
+    final stats = _statsNotifier.value;
+    _statsNotifier.value = _LiveStats(
+      elapsed: stats.elapsed,
+      distanceMetres: stats.distanceMetres,
+      pace: stats.pace,
+      track: stats.track,
+      currentPosition: stats.currentPosition,
+      routeAlong: null,
+      routeProgress: null,
+    );
+    _lastAlongM = null;
+    _announcedTargetMarkers.clear();
+    _lastCutoffCueAt = null;
+    _lastCutoffCueStatus = null;
+    _clearLiveCourse();
+    // Ground already run is fed to the new course in silence, as a resumed
+    // run's is: its checkpoints are not news.
+    _resumedLine = List.of(_track);
+    unawaited(_loadLiveCourse());
+    _armOffRouteEscalation();
+    // The checkpoint names the route, and the line is stored beside it.
+    _routeStoredForRun = null;
+    unawaited(_saveInProgress());
+    _tellLiveShareOfRoute();
+    final message =
+        route == null ? _l10n.runRouteStopped : _l10n.runFollowingRoute(route.name);
+    _showRunNotice(message);
+    _announceA11yState(message);
+  }
+
+  /// The options of the followed route while recording, or the picker when
+  /// none is followed any more.
+  Future<void> _openRouteOptions() async {
+    final route = _selectedRoute;
+    if (route == null) return _selectRoute();
+    final prefs = widget.preferences;
+    final action = await showFollowedRouteSheet(
+      context,
+      routeName: route.name,
+      turnCues: prefs.audioCues ? prefs.turnByTurnCues : null,
+      onTurnCues: (on) => unawaited(prefs.setTurnByTurnCues(on)),
+    );
+    if (!mounted || _state != _ScreenState.recording) return;
+    switch (action) {
+      case FollowedRouteAction.change:
+        await _selectRoute();
+      case FollowedRouteAction.stop:
+        _setFollowedRoute(null);
+      case null:
+        break;
+    }
+  }
+
+  /// The "to go" chip, which opens the route's options, or a small button in
+  /// its place once this run's route is finished or dropped, so another can
+  /// still be followed. A run that never followed a route shows neither.
+  Widget _routeChip(cm.RouteProgress? progress) {
+    final chip = _topChip(progress);
+    if (chip != null) {
+      return RunTopChip(
+        label: chip.label,
+        hint: chip.hint,
+        onTap: _selectedRoute == null ? null : _openRouteOptions,
+      );
+    }
+    if (!_followedThisRun) return const SizedBox.shrink();
+    return Material(
+      color: Theme.of(context).colorScheme.surface.withValues(alpha: 0.9),
+      shape: const CircleBorder(),
+      elevation: 2,
+      child: IconButton(
+        key: const ValueKey('run-route-options'),
+        icon: const Icon(Icons.route),
+        tooltip: _l10n.runRouteOptions,
+        onPressed: _openRouteOptions,
+      ),
+    );
   }
 
   Future<void> _beginCountdown() async {
@@ -3158,6 +3251,30 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     }
   }
 
+  /// Give a live share already running the run's true start and the route it
+  /// follows now, which its viewers measure cut-offs from.
+  void _tellLiveShareOfRoute() {
+    final api = widget.apiClient;
+    final started = _runStartedAtWall;
+    final runId = _runId;
+    if (!(_liveBroadcaster?.isActive ?? false) ||
+        api == null ||
+        started == null ||
+        runId == null) {
+      return;
+    }
+    unawaited(api
+        .updateLiveBroadcastStart(
+          runId: runId,
+          startedAt: started,
+          routeId: _selectedRoute?.id,
+        )
+        .timeout(kBackendLoadTimeout)
+        .catchError((Object e) {
+      debugPrint('updateLiveBroadcastStart failed: $e');
+    }));
+  }
+
   /// The effective auto_live_share (docs/features/safety.md, decisions
   /// § 1964): the device pref when the runner set it, else ON only for the
   /// safety-contacts audience with an armed escalation
@@ -3232,6 +3349,18 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       debugPrint('safety_off_route_alerts read failed: $e');
       return false;
     }
+  }
+
+  /// A detector for the route as it now stands: one for another route starts
+  /// with nothing joined. The server sends at most one alert a run whatever
+  /// this asks.
+  void _armOffRouteEscalation() {
+    _offRouteEscalation = _offRouteEscalationEnabled &&
+            _offRouteAlertsPrefEnabled &&
+            _selectedRoute != null &&
+            widget.apiClient?.userId != null
+        ? OffRouteEscalation()
+        : null;
   }
 
   /// Whether an off-route escalation could actually reach the contact right
@@ -3456,6 +3585,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
   /// in each caller (a fresh run zeroes it; a resume continues from the
   /// persisted total).
   void _attachRecordingSideEffects() {
+    _followedThisRun = _selectedRoute != null;
     // A previous run's split row survives in the shade across sessions
     // (it outlives the foreground service); drop it so this run starts
     // with a clean shade (#303). Bridge swallows its own failures (L4).
@@ -3505,21 +3635,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       }).catchError((Object e) {
         debugPrint('auto live share failed: $e');
       }));
-    } else if (_liveBroadcaster?.isActive ?? false) {
-      final api = widget.apiClient;
-      final started = _runStartedAtWall;
-      if (api != null && started != null) {
-        unawaited(api
-            .updateLiveBroadcastStart(
-              runId: _runId!,
-              startedAt: started,
-              routeId: _selectedRoute?.id,
-            )
-            .timeout(kBackendLoadTimeout)
-            .catchError((Object e) {
-          debugPrint('updateLiveBroadcastStart failed: $e');
-        }));
-      }
+    } else {
+      _tellLiveShareOfRoute();
     }
 
     // Solo-run safety nudge (docs/features/safety.md): the complement of
@@ -3536,14 +3653,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // escalation itself also requires an active live broadcast at fire time
     // (checked where it is fed, in _onSnapshot). Fail-closed: any gate off →
     // null (inert).
-    if (_offRouteEscalationEnabled &&
-        _offRouteAlertsPrefEnabled &&
-        _selectedRoute != null &&
-        widget.apiClient?.userId != null) {
-      _offRouteEscalation = OffRouteEscalation();
-    } else {
-      _offRouteEscalation = null;
-    }
+    _armOffRouteEscalation();
 
     // Subscribe to the BLE chest strap's BPM stream if a strap has been
     // paired. `connectCached` runs at app start in main.dart; the stream
@@ -4716,7 +4826,24 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           ? '${UnitFormat.speed(_pace, unit)} ${UnitFormat.speedLabel(unit)}'
           : '${UnitFormat.pace(_pace, unit)} ${UnitFormat.paceLabel(unit)}',
       step: _lockScreenWorkoutStep(unit),
+      route: _lockScreenRoute(unit),
     );
+  }
+
+  /// Its own catch for the same reason as [_lockScreenWorkoutStep].
+  LockScreenRoute? _lockScreenRoute(DistanceUnit unit) {
+    try {
+      return lockScreenRoute(
+        l10n: _l10n,
+        unit: unit,
+        progress: _routeProgress,
+        chip: _topChip(_routeProgress)?.label,
+        turn: _routeVoice?.guide.next,
+      );
+    } catch (e) {
+      debugPrint('lock-screen route failed: $e');
+      return null;
+    }
   }
 
   /// Its own catch so a workout-runner fault costs the step line, not the
@@ -5707,6 +5834,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
       _routeProgress = null;
       _routeFix = null;
       _resumedRouteId = null;
+      _followedThisRun = false;
       _routeStoredForRun = null;
       _offRouteEscalation = null;
       _safetyNudgeVisible = false;
@@ -6341,6 +6469,11 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                                     widget.courseDirectionsLaunch,
                                 onTap: _selectRoute,
                                 onClear: () => _setFollowedRoute(null),
+                                turnCues: widget.preferences.audioCues
+                                    ? widget.preferences.turnByTurnCues
+                                    : null,
+                                onTurnCues: (on) => unawaited(
+                                    widget.preferences.setTurnByTurnCues(on)),
                               ),
                             ),
                           if (_workoutRunner != null && _activeWorkoutRow != null)
@@ -6709,12 +6842,9 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                       child: ValueListenableBuilder<_LiveStats>(
                         valueListenable: _statsNotifier,
                         builder: (context, stats, _) {
-                          final chip = _topChip(stats.routeProgress);
-                          if (chip == null) return const SizedBox.shrink();
                           return Align(
                             alignment: Alignment.topRight,
-                            child: RunTopChip(
-                                label: chip.label, hint: chip.hint),
+                            child: _routeChip(stats.routeProgress),
                           );
                         },
                       ),
@@ -8011,16 +8141,19 @@ class RunTopOverlay extends StatelessWidget {
 /// The chip at the top right while recording: how far to the route's end
 /// or the course's start or finish, and under it a quieter [hint].
 class RunTopChip extends StatelessWidget {
-  const RunTopChip({super.key, required this.label, this.hint});
+  const RunTopChip({super.key, required this.label, this.hint, this.onTap});
 
   final String label;
   final String? hint;
+
+  /// Opens the followed route's options; null draws the chip alone.
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final hint = this.hint;
-    return Container(
+    final chip = Container(
       key: const ValueKey('run-top-chip'),
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
       decoration: BoxDecoration(
@@ -8062,7 +8195,32 @@ class RunTopChip extends StatelessWidget {
               ],
             ),
           ),
+          if (onTap != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 2, top: 1),
+              child: Icon(Icons.expand_more,
+                  size: 18, color: theme.colorScheme.onSurfaceVariant),
+            ),
         ],
+      ),
+    );
+    if (onTap == null) return chip;
+    return Semantics(
+      button: true,
+      onTapHint: AppLocalizations.of(context).runRouteOptions,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: ConstrainedBox(
+          constraints:
+              const BoxConstraints(minHeight: kMinInteractiveDimension),
+          child: Align(
+            alignment: Alignment.topRight,
+            widthFactor: 1,
+            heightFactor: 1,
+            child: chip,
+          ),
+        ),
       ),
     );
   }
@@ -8932,12 +9090,19 @@ class _RoutePreviewCard extends StatelessWidget {
   final Future<bool> Function(Uri uri)? launchDirections;
   final VoidCallback onTap;
   final VoidCallback onClear;
+
+  /// Whether the route's turns will be spoken; null while spoken cues are off
+  /// altogether, when the switch would promise a voice that stays silent.
+  final bool? turnCues;
+  final ValueChanged<bool> onTurnCues;
   const _RoutePreviewCard({
     required this.route,
     this.course,
     this.launchDirections,
     required this.onTap,
     required this.onClear,
+    required this.turnCues,
+    required this.onTurnCues,
   });
 
   @override
@@ -8985,6 +9150,15 @@ class _RoutePreviewCard extends StatelessWidget {
                 course: course!,
                 launch: launchDirections,
               ),
+            ),
+          if (turnCues case final on?)
+            SwitchListTile(
+              key: const ValueKey('run-route-turn-cues'),
+              contentPadding: const EdgeInsets.fromLTRB(16, 0, 8, 0),
+              title: Text(l10n.prefTurnByTurnCues,
+                  style: theme.textTheme.bodyMedium),
+              value: on,
+              onChanged: onTurnCues,
             ),
         ],
       ),

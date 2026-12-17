@@ -291,6 +291,7 @@ void main() {
   });
 
   late LocalRouteStore routeStore;
+  late Preferences preferences;
 
   Future<_CapturingRunStore> pumpRunScreen(
     WidgetTester tester, {
@@ -301,7 +302,7 @@ void main() {
     ApiClient? api,
   }) async {
     SharedPreferences.setMockInitialValues({});
-    final prefs = Preferences();
+    final prefs = preferences = Preferences();
     await prefs.init();
     await markPreRunDialogsSeen(prefs);
     final runStore = _CapturingRunStore();
@@ -483,6 +484,22 @@ void main() {
       expect(find.text('FOLLOWING'), findsNothing);
       expect(find.text('River loop'), findsNothing);
       expect(find.text('Choose route'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('its card switches the turn cues, and has no switch while '
+        'spoken cues are off', (tester) async {
+      await pumpRunScreen(tester, routes: [_loop], initialRoute: _loop);
+      final toggle = find.byKey(const ValueKey('run-route-turn-cues'));
+      expect(tester.widget<SwitchListTile>(toggle).value, isTrue);
+      await tester.tap(toggle);
+      await tester.pump();
+      expect(tester.widget<SwitchListTile>(toggle).value, isFalse);
+      expect(preferences.turnByTurnCues, isFalse);
+
+      await preferences.setAudioCues(false);
+      await tester.pump();
+      expect(toggle, findsNothing);
       await unmount(tester);
     });
 

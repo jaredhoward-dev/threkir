@@ -190,6 +190,16 @@ final _loop = cm.Route(
   waypoints: [_wp(0, 0), _wp(300, 0), _wp(300, 300), _wp(0, 300), _wp(0, 0)],
 );
 
+/// A straight 1 km eastward, 200 m south of the loop's first side.
+final _lane = cm.Route(
+  id: 'lane',
+  userId: 'u1',
+  name: 'South lane',
+  distanceMetres: 1000,
+  isPublic: false,
+  waypoints: [_wp(0, -200), _wp(500, -200), _wp(1000, -200)],
+);
+
 final _workout = cm.PlanWorkoutRow(
   id: 'wo-route',
   weekId: 'wk-1',
@@ -291,6 +301,9 @@ void main() {
     if (runsDir.existsSync()) runsDir.deleteSync(recursive: true);
   });
 
+  late _CapturingRunStore runStore;
+  late Preferences preferences;
+
   Future<_SpyAudioCues> pumpRunScreen(
     WidgetTester tester, {
     Size size = const Size(390, 844),
@@ -300,10 +313,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     SharedPreferences.setMockInitialValues({});
-    final prefs = Preferences();
+    final prefs = preferences = Preferences();
     await prefs.init();
     await markPreRunDialogsSeen(prefs);
-    final runStore = _CapturingRunStore();
+    runStore = _CapturingRunStore();
     await runStore.init(overrideDirectory: runsDir);
     final social = SocialService();
     final cues = _SpyAudioCues();
@@ -324,7 +337,8 @@ void main() {
           home: RunScreen(
             apiClient: null,
             runStore: runStore,
-            routeStore: LocalRouteStore(),
+            routeStore: LocalRouteStore()
+              ..debugSeed([_loop, _lane], dir: runsDir),
             preferences: prefs,
             audioCues: cues,
             social: social,
@@ -565,6 +579,71 @@ void main() {
     expect(chipHint(tester), 'On hold: weak GPS');
     await look(tester, 'held');
     await holdFinish(tester);
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'the chip opens the route\'s options: turn cues off, another route, '
+      'none at all, with the recording untouched', (tester) async {
+    final cues = await pumpRunScreen(tester);
+    await startRecording(tester);
+    await runThrough(tester, [(0, 0), (100, 0)]);
+
+    Future<void> openOptions() async {
+      final at = find.byKey(chipKey).evaluate().isEmpty
+          ? find.byKey(const ValueKey('run-route-options'))
+          : find.byKey(chipKey);
+      await tester.tap(at);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    Future<void> closeSheet() async {
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+
+    // Turn cues off: the corner at 300 m is passed without a word.
+    await openOptions();
+    expect(find.text('Park loop'), findsOneWidget);
+    expect(preferences.turnByTurnCues, isTrue);
+    await tester.tap(find.byKey(const ValueKey('followed-route-turn-cues')));
+    await tester.pump();
+    expect(preferences.turnByTurnCues, isFalse);
+    await tester.binding.handlePopRoute();
+    await closeSheet();
+    cues.route.clear();
+    await runThrough(tester, [(100, 0), (300, 0), (300, 60)]);
+    expect(cues.route, isEmpty);
+
+    // None: the chip goes, the runner is told, and wandering off the old
+    // line warns of nothing.
+    await openOptions();
+    await tester.tap(find.byKey(const ValueKey('followed-route-stop')));
+    await closeSheet();
+    expect(notice(tester), 'No longer following a route');
+    expect(find.byKey(chipKey), findsNothing);
+    await runThrough(tester, [(300, 60), (400, 60)]);
+    expect(find.byKey(offRouteKey), findsNothing);
+    expect(cues.route, isEmpty);
+
+    // Another one, from the button left in the chip's place. It is joined
+    // afresh: no "to go" and no warning until the runner reaches it.
+    await openOptions();
+    await tester.tap(find.text('South lane'));
+    await closeSheet();
+    await runThrough(tester, [(400, 60), (400, 40)]);
+    expect(notice(tester), 'Following South lane');
+    expect(chipLabel(tester), '240 m to the route');
+    expect(find.byKey(offRouteKey), findsNothing);
+    await runThrough(tester, [(400, 40), (400, -200), (500, -200)]);
+    expect(chipLabel(tester), '0.50 km to go');
+
+    await holdFinish(tester);
+    final run = runStore.captured.single;
+    expect(run.routeId, 'lane');
+    expect(run.distanceMetres, greaterThan(700),
+        reason: 'one run throughout');
     await unmount(tester);
   });
 
