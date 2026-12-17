@@ -166,6 +166,12 @@ class _CapturingOnlineApi extends ApiClient {
   }
 
   @override
+  Future<OwnedRows> fetchOwnedRows() async => const OwnedRows();
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => true;
+
+  @override
   Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {
     upsertedRuns.add(Map<String, dynamic>.from(row));
   }
@@ -260,9 +266,15 @@ void main() {
       expect(api.upsertedRuns.single.containsKey('hr_series_url'), isFalse);
     });
 
-    test('generateNewIds re-stamps hr_series_url to the new id', () async {
+    test('a copy from another account re-stamps hr_series_url to its new id',
+        () async {
       final api = _CapturingOnlineApi(uid);
       final bytes = buildBackupZip(
+        manifestOverride: const {
+          'format': 'run-app-backup',
+          'version': 1,
+          'exported_by_user_id': 'someone-else',
+        },
         runs: [runRow(id: 'orig-1')],
         hrByRunId: {
           'orig-1': const [
@@ -271,7 +283,7 @@ void main() {
         },
       );
       await zipFile.writeAsBytes(bytes);
-      await BackupService(api: api).restore(zipFile: zipFile, generateNewIds: true);
+      await BackupService(api: api).restore(zipFile: zipFile);
 
       // One upsert; its id is fresh (not orig-1) and hr_series_url matches it.
       final row = api.upsertedRuns.single;

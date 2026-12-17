@@ -461,6 +461,18 @@
       }
     }
   },
+  "restoreLogsDone": "{gym, plural, one{{gym} gym workout} other{{gym} gym workouts}} and {food, plural, one{{food} food entry} other{{food} food entries}} restored.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "Backup restore failed: {error}",
   "@importBackupFailed": {
     "description": "Status when restoring from a backup ZIP fails",
@@ -11966,6 +11978,10 @@
   "@settingsAccountRestoreBodyOnline": {
     "description": "Restore dialog body shown when the user is signed in"
   },
+  "settingsAccountRestoreBodyCopy": "This backup is from another account, so its runs and routes are added here as copies.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "Restore",
   "@settingsAccountRestore": {
     "description": "Confirm button on the restore dialog"
@@ -12241,7 +12257,7 @@
   "@settingsAccountFullBackup": {
     "description": "Tile title for the full backup export"
   },
-  "settingsAccountFullBackupSubtitle": "Every run with its GPS trace, plus routes, profile, and preferences. Restores on web or Android.",
+  "settingsAccountFullBackupSubtitle": "Every run with its GPS trace, plus routes, gym and food logs, profile, and preferences. Restores on web, Android or iPhone.",
   "@settingsAccountFullBackupSubtitle": {
     "description": "Subtitle of the Full backup tile"
   },

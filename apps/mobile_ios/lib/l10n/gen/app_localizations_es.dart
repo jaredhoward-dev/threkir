@@ -374,6 +374,23 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String restoreLogsDone(int gym, int food) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gym,
+      locale: localeName,
+      other: '$gym entrenamientos de gimnasio',
+      one: '$gym entrenamiento de gimnasio',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      food,
+      locale: localeName,
+      other: '$food registros de comida',
+      one: '$food registro de comida',
+    );
+    return 'Restaurado: $_temp0 y $_temp1.';
+  }
+
+  @override
   String importBackupFailed(Object error) {
     return 'Error al restaurar la copia de seguridad: $error';
   }
@@ -9156,6 +9173,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esto añade o sobrescribe las carreras y rutas con los ID que coincidan en la copia. No eliminará carreras ni rutas que no estén en la copia.';
 
   @override
+  String get settingsAccountRestoreBodyCopy =>
+      'Esta copia de seguridad es de otra cuenta: sus carreras y rutas se añaden aquí como copias.';
+
+  @override
   String get settingsAccountRestore => 'Restaurar';
 
   @override
@@ -9411,7 +9432,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'Cada carrera con su traza GPS, además de rutas, perfil y preferencias. Se restaura en web o Android.';
+      'Cada carrera con su traza GPS, además de rutas, registros de gimnasio y comidas, perfil y preferencias. Se restaura en web, Android o iPhone.';
 
   @override
   String get settingsAccountExportCsv => 'Exportar carreras como CSV';

@@ -29,11 +29,14 @@ import '../export_job.dart';
 import '../health_consent_gate.dart';
 import '../import_refusal.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../local_food_store.dart';
+import '../local_gym_store.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../loggable_message.dart';
 import '../password_change.dart';
 import '../preferences.dart';
+import '../restore_warning.dart' show restoreResultNotes;
 import '../runs_csv.dart';
 import '../runs_csv_export.dart';
 import '../settings_sync.dart';
@@ -54,6 +57,8 @@ class SettingsAccountScreen extends StatefulWidget {
   final Preferences preferences;
   final LocalRunStore? runStore;
   final LocalRouteStore? routeStore;
+  final LocalGymStore? gymStore;
+  final LocalFoodStore? foodStore;
   final SettingsSyncService? settingsSync;
 
   /// Transport for the queued Art 20 export rail. Production resolves
@@ -68,6 +73,8 @@ class SettingsAccountScreen extends StatefulWidget {
     required this.settingsSync,
     this.runStore,
     this.routeStore,
+    this.gymStore,
+    this.foodStore,
     this.exportClient,
   });
 
@@ -993,14 +1000,20 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
     final path = picked.files.first.path;
     if (path == null || !mounted) return;
     final offline = api == null || api.userId == null;
+    final copies = !offline &&
+        await BackupService.fileIsFromAnotherAccount(File(path), api.userId!);
+    if (!mounted) return;
     final ok = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(l10n.settingsAccountRestoreTitle),
         content: Text(
-          offline
-              ? l10n.settingsAccountRestoreBodyOffline
-              : l10n.settingsAccountRestoreBodyOnline,
+          [
+            offline
+                ? l10n.settingsAccountRestoreBodyOffline
+                : l10n.settingsAccountRestoreBodyOnline,
+            if (copies) l10n.settingsAccountRestoreBodyCopy,
+          ].join('\n\n'),
         ),
         actions: [
           TextButton(
@@ -1023,6 +1036,8 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
         zipFile: File(path),
         runStore: store,
         routeStore: widget.routeStore,
+        gymStore: widget.gymStore,
+        foodStore: widget.foodStore,
       );
       if (!mounted) return;
       setState(
@@ -1030,14 +1045,17 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       );
       showTopBanner(
         context,
-        l10n.settingsAccountRestoreDone(
-          res.runsImported,
-          res.tracksUploaded,
-          res.routesImported,
-          res.warnings.isNotEmpty
-              ? l10n.settingsAccountRestoreWarningsSuffix(res.warnings.length)
-              : '',
-        ),
+        [
+          l10n.settingsAccountRestoreDone(
+            res.runsImported,
+            res.tracksUploaded,
+            res.routesImported,
+            res.warnings.isNotEmpty
+                ? l10n.settingsAccountRestoreWarningsSuffix(res.warnings.length)
+                : '',
+          ),
+          ...restoreResultNotes(l10n, res),
+        ].join('\n'),
       );
     } catch (e) {
       debugPrint('[SettingsAccountScreen] restore failed: $e');
@@ -1291,6 +1309,8 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
                             apiClient: widget.apiClient,
                             runStore: widget.runStore!,
                             routeStore: widget.routeStore,
+                            gymStore: widget.gymStore,
+                            foodStore: widget.foodStore,
                             preferences: widget.preferences,
                             settingsSync: widget.settingsSync,
                             onMakeBackup: () => Navigator.pop(importContext),

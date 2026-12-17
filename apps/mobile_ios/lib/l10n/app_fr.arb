@@ -82,6 +82,18 @@
   "importRefusedBackupTooNew": "Cette sauvegarde a été créée par une version plus récente de l'application. Mettez l'application à jour, puis restaurez-la.",
   "importStatusRestoringBackup": "Restauration de la sauvegarde…",
   "importStatusBackupRestored": "Restauration : {runs, plural, =0{aucune course} one{{runs} course} other{{runs} courses}} · {tracks, plural, =0{aucune trace} one{{tracks} trace} other{{tracks} traces}} · {routes, plural, =0{aucun itinéraire} one{{routes} itinéraire} other{{routes} itinéraires}}",
+  "restoreLogsDone": "Restauration : {gym, plural, one{{gym} séance de salle} other{{gym} séances de salle}} et {food, plural, one{{food} entrée de repas} other{{food} entrées de repas}}.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "Échec de la restauration de la sauvegarde : {error}",
   "importStatusReadingExport": "Lecture de l'export…",
   "importStravaFailed": "Échec de l'import : {error}",
@@ -2377,6 +2389,10 @@
   "settingsAccountRestoreTitle": "Restaurer depuis la sauvegarde ?",
   "settingsAccountRestoreBodyOffline": "Vous n'êtes pas connecté. Les courses seront restaurées sur cet appareil et synchronisées avec votre compte lors de votre prochaine connexion.",
   "settingsAccountRestoreBodyOnline": "Cela ajoute ou écrase les courses et itinéraires dont les ID correspondent à ceux de la sauvegarde. Les courses ou itinéraires absents de la sauvegarde ne seront pas supprimés.",
+  "settingsAccountRestoreBodyCopy": "Cette sauvegarde vient d'un autre compte : ses courses et itinéraires sont ajoutés ici comme copies.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "Restaurer",
   "settingsAccountRestoring": "Restauration…",
   "settingsAccountRestoreDone": "Restauration : {runs, plural, =0{aucune course} one{{runs} course} other{{runs} courses}} · {tracks, plural, =0{aucune trace} one{{tracks} trace} other{{tracks} traces}} · {routes, plural, =0{aucun itinéraire} one{{routes} itinéraire} other{{routes} itinéraires}}{warnings}",
@@ -2431,7 +2447,7 @@
   "settingsAccountExportDownloadFailed": "Impossible de télécharger votre export : {error}",
   "settingsAccountExportReadyBanner": "Votre export de compte est prêt — {count, plural, one{{count} course} other{{count} courses}}.",
   "settingsAccountFullBackup": "Sauvegarde complète",
-  "settingsAccountFullBackupSubtitle": "Chaque course avec sa trace GPS, plus les itinéraires, le profil et les préférences. Restaurable sur le web ou Android.",
+  "settingsAccountFullBackupSubtitle": "Chaque course avec sa trace GPS, plus les itinéraires, les journaux de salle et de repas, le profil et les préférences. Restaurable sur le web, Android ou iPhone.",
   "settingsAccountExportCsv": "Exporter les courses en CSV",
   "settingsAccountExportCsvSubtitle": "Chaque course sur une ligne, pour un tableur : date, distance, temps, titre, type, dénivelé. Sans tracés GPS.",
   "settingsAccountRestoreTile": "Restaurer depuis une sauvegarde",

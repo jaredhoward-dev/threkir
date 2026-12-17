@@ -82,6 +82,18 @@
   "importRefusedBackupTooNew": "このバックアップは新しいバージョンのアプリで作成されています。アプリを更新してから復元してください。",
   "importStatusRestoringBackup": "バックアップを復元中…",
   "importStatusBackupRestored": "{runs, plural, other{ラン{runs}件}} · {tracks, plural, other{トラック{tracks}件}} · {routes, plural, other{ルート{routes}件}}を復元しました",
+  "restoreLogsDone": "{gym}件のジムワークアウトと{food}件の食事記録を復元しました。",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "バックアップの復元に失敗しました：{error}",
   "importStatusReadingExport": "エクスポートを読み込み中…",
   "importStravaFailed": "インポートに失敗しました：{error}",
@@ -2377,6 +2389,10 @@
   "settingsAccountRestoreTitle": "バックアップから復元しますか？",
   "settingsAccountRestoreBodyOffline": "サインインしていません。ランはこのデバイスに復元され、次回サインインしたときにアカウントと同期されます。",
   "settingsAccountRestoreBodyOnline": "バックアップ内のIDが一致するランとルートを追加または上書きします。バックアップに含まれていないランやルートは削除されません。",
+  "settingsAccountRestoreBodyCopy": "このバックアップは別のアカウントのものです。ランとルートはここにコピーとして追加されます。",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "復元",
   "settingsAccountRestoring": "復元しています…",
   "settingsAccountRestoreDone": "{runs, plural, other{{runs}件のラン}}・{tracks, plural, other{{tracks}件のトラック}}・{routes, plural, other{{routes}件のルート}}を復元しました{warnings}",
@@ -2431,7 +2447,7 @@
   "settingsAccountExportDownloadFailed": "エクスポートをダウンロードできませんでした：{error}",
   "settingsAccountExportReadyBanner": "アカウントのエクスポートの準備ができました — {count}件のラン。",
   "settingsAccountFullBackup": "完全バックアップ",
-  "settingsAccountFullBackupSubtitle": "GPSトラック付きの全ラン、ルート、プロフィール、設定。WebまたはAndroidで復元できます。",
+  "settingsAccountFullBackupSubtitle": "GPSトラック付きの全ラン、ルート、ジムと食事の記録、プロフィール、設定。Web、Android、iPhoneで復元できます。",
   "settingsAccountExportCsv": "ランをCSVでエクスポート",
   "settingsAccountExportCsvSubtitle": "表計算用に1ラン1行：日付、距離、時間、タイトル、種類、獲得標高。GPSトラックは含まれません。",
   "settingsAccountRestoreTile": "バックアップから復元",

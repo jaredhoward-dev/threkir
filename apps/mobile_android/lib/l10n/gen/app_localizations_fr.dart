@@ -376,6 +376,23 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String restoreLogsDone(int gym, int food) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gym,
+      locale: localeName,
+      other: '$gym séances de salle',
+      one: '$gym séance de salle',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      food,
+      locale: localeName,
+      other: '$food entrées de repas',
+      one: '$food entrée de repas',
+    );
+    return 'Restauration : $_temp0 et $_temp1.';
+  }
+
+  @override
   String importBackupFailed(Object error) {
     return 'Échec de la restauration de la sauvegarde : $error';
   }
@@ -9189,6 +9206,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cela ajoute ou écrase les courses et itinéraires dont les ID correspondent à ceux de la sauvegarde. Les courses ou itinéraires absents de la sauvegarde ne seront pas supprimés.';
 
   @override
+  String get settingsAccountRestoreBodyCopy =>
+      'Cette sauvegarde vient d\'un autre compte : ses courses et itinéraires sont ajoutés ici comme copies.';
+
+  @override
   String get settingsAccountRestore => 'Restaurer';
 
   @override
@@ -9449,7 +9470,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'Chaque course avec sa trace GPS, plus les itinéraires, le profil et les préférences. Restaurable sur le web ou Android.';
+      'Chaque course avec sa trace GPS, plus les itinéraires, les journaux de salle et de repas, le profil et les préférences. Restaurable sur le web, Android ou iPhone.';
 
   @override
   String get settingsAccountExportCsv => 'Exporter les courses en CSV';

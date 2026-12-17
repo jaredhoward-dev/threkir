@@ -16,6 +16,8 @@ import '../health_connect_importer.dart';
 import '../import_failures.dart';
 import '../import_refusal.dart';
 import '../l10n/gen/app_localizations.dart';
+import '../local_food_store.dart';
+import '../local_gym_store.dart';
 import '../local_route_store.dart';
 import '../local_run_store.dart';
 import '../missing_run_pull.dart';
@@ -59,6 +61,10 @@ class ImportScreen extends StatefulWidget {
   /// LocalRouteStore handy (smoke tests, share-target entry points) can
   /// still drive runs-only restore.
   final LocalRouteStore? routeStore;
+  /// Optional. Where a backup restored before signing in puts its gym and food
+  /// logs.
+  final LocalGymStore? gymStore;
+  final LocalFoodStore? foodStore;
   /// Optional. When supplied, a Health Connect import that finds a body
   /// weight seeds `body_weight_kg` (only when the user hasn't set one).
   final Preferences? preferences;
@@ -98,6 +104,8 @@ class ImportScreen extends StatefulWidget {
     this.apiClient,
     required this.runStore,
     this.routeStore,
+    this.gymStore,
+    this.foodStore,
     this.preferences,
     this.settingsSync,
     this.requestHealthPermissionFn,
@@ -596,12 +604,17 @@ class _ImportScreenState extends State<ImportScreen> {
         zipFile: File(path),
         runStore: widget.runStore,
         routeStore: widget.routeStore,
+        gymStore: widget.gymStore,
+        foodStore: widget.foodStore,
       );
       if (!mounted) return;
       setState(() {
         _busy = false;
-        _status = l10n.importStatusBackupRestored(
-            res.runsImported, res.tracksUploaded, res.routesImported);
+        _status = [
+          l10n.importStatusBackupRestored(
+              res.runsImported, res.tracksUploaded, res.routesImported),
+          ...restoreResultNotes(l10n, res),
+        ].join('\n');
         _errors = res.warnings;
       });
     } catch (e) {

@@ -380,6 +380,23 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String restoreLogsDone(int gym, int food) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gym,
+      locale: localeName,
+      other: '$gym treinos de ginásio',
+      one: '$gym treino de ginásio',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      food,
+      locale: localeName,
+      other: '$food registos de alimentação',
+      one: '$food registo de alimentação',
+    );
+    return 'Restaurado: $_temp0 e $_temp1.';
+  }
+
+  @override
   String importBackupFailed(Object error) {
     return 'Falha ao restaurar a cópia de segurança: $error';
   }
@@ -9168,6 +9185,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Isto adiciona ou substitui corridas e rotas com IDs correspondentes na cópia de segurança. Não eliminará corridas ou rotas que não estejam na cópia de segurança.';
 
   @override
+  String get settingsAccountRestoreBodyCopy =>
+      'Esta cópia de segurança é de outra conta: as corridas e rotas são adicionadas aqui como cópias.';
+
+  @override
   String get settingsAccountRestore => 'Restaurar';
 
   @override
@@ -9428,7 +9449,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'Cada corrida com o seu trajeto GPS, além de rotas, perfil e preferências. Restaura na web ou no Android.';
+      'Cada corrida com o seu trajeto GPS, além de rotas, registos de ginásio e alimentação, perfil e preferências. Restaura na web, no Android ou no iPhone.';
 
   @override
   String get settingsAccountExportCsv => 'Exportar corridas como CSV';
@@ -26651,6 +26672,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   }
 
   @override
+  String restoreLogsDone(int gym, int food) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gym,
+      locale: localeName,
+      other: '$gym treinos de academia',
+      one: '$gym treino de academia',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      food,
+      locale: localeName,
+      other: '$food registros de alimentação',
+      one: '$food registro de alimentação',
+    );
+    return 'Restaurado: $_temp0 e $_temp1.';
+  }
+
+  @override
   String importBackupFailed(Object error) {
     return 'Falha ao restaurar o backup: $error';
   }
@@ -35429,6 +35467,10 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       'Isso adiciona ou substitui corridas e rotas com IDs correspondentes no backup. Não excluirá corridas ou rotas que não estejam no backup.';
 
   @override
+  String get settingsAccountRestoreBodyCopy =>
+      'Este backup é de outra conta: as corridas e rotas são adicionadas aqui como cópias.';
+
+  @override
   String get settingsAccountRestore => 'Restaurar';
 
   @override
@@ -35688,7 +35730,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'Cada corrida com seu trajeto GPS, além de rotas, perfil e preferências. Restaura na web ou no Android.';
+      'Cada corrida com seu trajeto GPS, além de rotas, registros de academia e alimentação, perfil e preferências. Restaura na web, no Android ou no iPhone.';
 
   @override
   String get settingsAccountExportCsv => 'Exportar corridas como CSV';

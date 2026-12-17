@@ -142,6 +142,40 @@ and an archive that omits it is a backup of the cloud rather than of the phone
 carries no `track_url`. The server-built archive (the Go service) can only see
 cloud rows, so mobile skips that path entirely while anything is local-only.
 
+A run the server refused (a trace over the storage limit) is not in
+`unsyncedRuns`, so the phone writer adds `blockedRuns` as well: no other copy
+of it exists.
+
+## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
+
+Plain rows of those three tables, `user_id` stripped, from every writer. The
+phone lays its unsent changes over the server's rows. Phone backups made before
+2026-12-17 wrapped each entry as the phone's own store does (`{row, sets,
+sync_state}`); both readers take either.
+
+## Which id a restored row gets
+
+`exported_by_user_id` names the account every id in the archive belongs to.
+
+- **The same account**: a row keeps its id, so it lands on itself.
+- **Another account**: the database refuses a second row under an id, so the
+  row goes in as a copy. Its id is a version-5 UUID of the destination and the
+  original (`restoredCopyId`, the same on web and phone), so restoring the file
+  again lands on the same copies. A run's `route_id` follows the copied route,
+  and a copied route leaves its slug, club and featured mark behind. The
+  confirmation says so before it starts.
+- An id the destination already holds is never changed. A run whose
+  `external_id` the account already has under another id is skipped and counted.
+
+Routes are written before runs, because the database refuses a run whose route
+is not there. A route, race listing or event that is gone costs the run that
+link, not the run. Gym and food rows already in the account are left alone.
+Heart-rate files and the food log are restored only into an account with
+health-data consent.
+
+Before signing in, the phone restores into its own stores under the archive's
+ids, because there is no account to derive new ones from yet.
+
 ## `routes.json`, `goals.json`, `profile.json`
 
 Optional. Readers must tolerate them being absent. Same shape / semantics

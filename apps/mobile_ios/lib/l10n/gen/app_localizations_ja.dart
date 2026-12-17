@@ -328,6 +328,11 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String restoreLogsDone(int gym, int food) {
+    return '$gym件のジムワークアウトと$food件の食事記録を復元しました。';
+  }
+
+  @override
   String importBackupFailed(Object error) {
     return 'バックアップの復元に失敗しました：$error';
   }
@@ -8471,6 +8476,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'バックアップ内のIDが一致するランとルートを追加または上書きします。バックアップに含まれていないランやルートは削除されません。';
 
   @override
+  String get settingsAccountRestoreBodyCopy =>
+      'このバックアップは別のアカウントのものです。ランとルートはここにコピーとして追加されます。';
+
+  @override
   String get settingsAccountRestore => '復元';
 
   @override
@@ -8702,7 +8711,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'GPSトラック付きの全ラン、ルート、プロフィール、設定。WebまたはAndroidで復元できます。';
+      'GPSトラック付きの全ラン、ルート、ジムと食事の記録、プロフィール、設定。Web、Android、iPhoneで復元できます。';
 
   @override
   String get settingsAccountExportCsv => 'ランをCSVでエクスポート';

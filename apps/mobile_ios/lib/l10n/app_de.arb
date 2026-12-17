@@ -82,6 +82,18 @@
   "importRefusedBackupTooNew": "Dieses Backup wurde mit einer neueren Version der App erstellt. Aktualisiere die App und stelle es dann wieder her.",
   "importStatusRestoringBackup": "Backup wird wiederhergestellt…",
   "importStatusBackupRestored": "{runs, plural, one{{runs} Lauf} other{{runs} Läufe}} · {tracks, plural, one{{tracks} Track} other{{tracks} Tracks}} · {routes, plural, one{{routes} Route} other{{routes} Routen}} wiederhergestellt",
+  "restoreLogsDone": "{gym, plural, one{{gym} Gym-Workout} other{{gym} Gym-Workouts}} und {food, plural, one{{food} Ernährungseintrag} other{{food} Ernährungseinträge}} wiederhergestellt.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "Backup-Wiederherstellung fehlgeschlagen: {error}",
   "importStatusReadingExport": "Export wird gelesen…",
   "importStravaFailed": "Import fehlgeschlagen: {error}",
@@ -2377,6 +2389,10 @@
   "settingsAccountRestoreTitle": "Aus Backup wiederherstellen?",
   "settingsAccountRestoreBodyOffline": "Du bist nicht angemeldet. Läufe werden auf diesem Gerät wiederhergestellt und beim nächsten Anmelden mit deinem Konto synchronisiert.",
   "settingsAccountRestoreBodyOnline": "Dies fügt Läufe und Routen hinzu oder überschreibt sie anhand übereinstimmender IDs im Backup. Läufe oder Routen, die nicht im Backup enthalten sind, werden nicht gelöscht.",
+  "settingsAccountRestoreBodyCopy": "Dieses Backup stammt aus einem anderen Konto. Seine Läufe und Routen werden hier als Kopien hinzugefügt.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "Wiederherstellen",
   "settingsAccountRestoring": "Wird wiederhergestellt…",
   "settingsAccountRestoreDone": "{runs, plural, one{{runs} Lauf} other{{runs} Läufe}} · {tracks, plural, one{{tracks} Track} other{{tracks} Tracks}} · {routes, plural, one{{routes} Route} other{{routes} Routen}} wiederhergestellt{warnings}",
@@ -2431,7 +2447,7 @@
   "settingsAccountExportDownloadFailed": "Export konnte nicht heruntergeladen werden: {error}",
   "settingsAccountExportReadyBanner": "Dein Kontoexport ist fertig — {count, plural, one{{count} Lauf} other{{count} Läufe}}.",
   "settingsAccountFullBackup": "Vollständiges Backup",
-  "settingsAccountFullBackupSubtitle": "Jeder Lauf mit GPS-Track sowie Routen, Profil und Einstellungen. Wiederherstellbar im Web oder auf Android.",
+  "settingsAccountFullBackupSubtitle": "Jeder Lauf mit GPS-Track sowie Routen, Gym- und Ernährungsprotokolle, Profil und Einstellungen. Wiederherstellbar im Web, auf Android und iPhone.",
   "settingsAccountExportCsv": "Läufe als CSV exportieren",
   "settingsAccountExportCsvSubtitle": "Jeder Lauf in einer Zeile, für eine Tabelle: Datum, Distanz, Zeit, Titel, Art, Anstieg. Ohne GPS-Spuren.",
   "settingsAccountRestoreTile": "Aus Backup wiederherstellen",

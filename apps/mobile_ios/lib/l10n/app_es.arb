@@ -82,6 +82,18 @@
   "importRefusedBackupTooNew": "Esta copia de seguridad se hizo con una versión más reciente de la app. Actualiza la app y luego restáurala.",
   "importStatusRestoringBackup": "Restaurando copia de seguridad…",
   "importStatusBackupRestored": "Restaurado: {runs, plural, one{{runs} carrera} other{{runs} carreras}} · {tracks, plural, one{{tracks} traza} other{{tracks} trazas}} · {routes, plural, one{{routes} ruta} other{{routes} rutas}}",
+  "restoreLogsDone": "Restaurado: {gym, plural, one{{gym} entrenamiento de gimnasio} other{{gym} entrenamientos de gimnasio}} y {food, plural, one{{food} registro de comida} other{{food} registros de comida}}.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "Error al restaurar la copia de seguridad: {error}",
   "importStatusReadingExport": "Leyendo exportación…",
   "importStravaFailed": "Error al importar: {error}",
@@ -2377,6 +2389,10 @@
   "settingsAccountRestoreTitle": "¿Restaurar desde la copia de seguridad?",
   "settingsAccountRestoreBodyOffline": "No has iniciado sesión. Las carreras se restaurarán en este dispositivo y se sincronizarán con tu cuenta la próxima vez que inicies sesión.",
   "settingsAccountRestoreBodyOnline": "Esto añade o sobrescribe las carreras y rutas con los ID que coincidan en la copia. No eliminará carreras ni rutas que no estén en la copia.",
+  "settingsAccountRestoreBodyCopy": "Esta copia de seguridad es de otra cuenta: sus carreras y rutas se añaden aquí como copias.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
+  },
   "settingsAccountRestore": "Restaurar",
   "settingsAccountRestoring": "Restaurando…",
   "settingsAccountRestoreDone": "Restaurado: {runs, plural, one{{runs} carrera} other{{runs} carreras}} · {tracks, plural, one{{tracks} traza} other{{tracks} trazas}} · {routes, plural, one{{routes} ruta} other{{routes} rutas}}{warnings}",
@@ -2431,7 +2447,7 @@
   "settingsAccountExportDownloadFailed": "No se pudo descargar tu exportación: {error}",
   "settingsAccountExportReadyBanner": "Tu exportación de la cuenta está lista: {count, plural, one{{count} carrera} other{{count} carreras}}.",
   "settingsAccountFullBackup": "Copia de seguridad completa",
-  "settingsAccountFullBackupSubtitle": "Cada carrera con su traza GPS, además de rutas, perfil y preferencias. Se restaura en web o Android.",
+  "settingsAccountFullBackupSubtitle": "Cada carrera con su traza GPS, además de rutas, registros de gimnasio y comidas, perfil y preferencias. Se restaura en web, Android o iPhone.",
   "settingsAccountExportCsv": "Exportar carreras como CSV",
   "settingsAccountExportCsvSubtitle": "Cada carrera en una línea, para una hoja de cálculo: fecha, distancia, tiempo, título, tipo, desnivel. Sin trazas GPS.",
   "settingsAccountRestoreTile": "Restaurar desde copia de seguridad",

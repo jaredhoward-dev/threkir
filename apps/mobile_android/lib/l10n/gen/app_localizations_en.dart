@@ -371,6 +371,23 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String restoreLogsDone(int gym, int food) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gym,
+      locale: localeName,
+      other: '$gym gym workouts',
+      one: '$gym gym workout',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      food,
+      locale: localeName,
+      other: '$food food entries',
+      one: '$food food entry',
+    );
+    return '$_temp0 and $_temp1 restored.';
+  }
+
+  @override
   String importBackupFailed(Object error) {
     return 'Backup restore failed: $error';
   }
@@ -9066,6 +9083,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'This adds or overwrites runs and routes matching IDs in the backup. It will not delete runs or routes that aren\'t in the backup.';
 
   @override
+  String get settingsAccountRestoreBodyCopy =>
+      'This backup is from another account, so its runs and routes are added here as copies.';
+
+  @override
   String get settingsAccountRestore => 'Restore';
 
   @override
@@ -9320,7 +9341,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'Every run with its GPS trace, plus routes, profile, and preferences. Restores on web or Android.';
+      'Every run with its GPS trace, plus routes, gym and food logs, profile, and preferences. Restores on web, Android or iPhone.';
 
   @override
   String get settingsAccountExportCsv => 'Export runs as CSV';

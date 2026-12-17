@@ -90,6 +90,13 @@ void main() {
     test('user_profiles', () {
       expect(kProfileRestoreColumns, _generatedColumns('UserProfileRow'));
     });
+    test('gym workouts, gym sets and the food log', () {
+      Set<String> clientOwned(String row) =>
+          _generatedColumns(row).difference(kServerDerivedLogColumns);
+      expect(kGymWorkoutRestoreColumns, clientOwned('GymWorkoutRow'));
+      expect(kGymSetRestoreColumns, clientOwned('GymSetRow'));
+      expect(kFoodLogRestoreColumns, clientOwned('FoodLogRow'));
+    });
   });
 
   group('noteDroppedColumns', () {
@@ -119,13 +126,13 @@ void main() {
     // the whole row — after that run's track blob has reached Storage.
     final src = _repoFile(_backup).readAsStringSync();
     final start = src.indexOf('    // Profile first.');
-    final end = src.indexOf('    // Gym + food hydrate');
+    final end = src.indexOf('    await _restoreLogsOnline(');
     expect(start, greaterThanOrEqualTo(0),
         reason: 'online-restore region markers moved — the guard reads nothing');
     expect(end, greaterThan(start));
     final region = src.substring(start, end);
 
-    final calls = RegExp(r'(?:upsertRunRowRaw|upsert)\(\s*([A-Za-z_][\w.]*)\s*\)')
+    final calls = RegExp(r'(?:upsertRunRowRaw|upsertRouteRowRaw|upsert)\(\s*([A-Za-z_][\w.]*)\s*\)')
         .allMatches(region)
         .map((m) => m.group(1)!)
         .toList();

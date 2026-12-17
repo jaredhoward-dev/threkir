@@ -551,6 +551,12 @@ abstract class AppLocalizations {
   /// **'Restored {runs, plural, one{{runs} run} other{{runs} runs}} · {tracks, plural, one{{tracks} track} other{{tracks} tracks}} · {routes, plural, one{{routes} route} other{{routes} routes}}'**
   String importStatusBackupRestored(int runs, int tracks, int routes);
 
+  /// Second line under a backup restore's result: gym workouts and food entries brought back.
+  ///
+  /// In en, this message translates to:
+  /// **'{gym, plural, one{{gym} gym workout} other{{gym} gym workouts}} and {food, plural, one{{food} food entry} other{{food} food entries}} restored.'**
+  String restoreLogsDone(int gym, int food);
+
   /// Status when restoring from a backup ZIP fails
   ///
   /// In en, this message translates to:
@@ -14089,6 +14095,12 @@ abstract class AppLocalizations {
   /// **'This adds or overwrites runs and routes matching IDs in the backup. It will not delete runs or routes that aren\'t in the backup.'**
   String get settingsAccountRestoreBodyOnline;
 
+  /// Extra line in the restore confirmation when the picked backup was made by a different account.
+  ///
+  /// In en, this message translates to:
+  /// **'This backup is from another account, so its runs and routes are added here as copies.'**
+  String get settingsAccountRestoreBodyCopy;
+
   /// Confirm button on the restore dialog
   ///
   /// In en, this message translates to:
@@ -14421,7 +14433,7 @@ abstract class AppLocalizations {
   /// Subtitle of the Full backup tile
   ///
   /// In en, this message translates to:
-  /// **'Every run with its GPS trace, plus routes, profile, and preferences. Restores on web or Android.'**
+  /// **'Every run with its GPS trace, plus routes, gym and food logs, profile, and preferences. Restores on web, Android or iPhone.'**
   String get settingsAccountFullBackupSubtitle;
 
   /// Tile title for the CSV runs export

@@ -81,6 +81,73 @@ const Set<String> kRouteRestoreColumns = <String>{
   'waypoints',
 };
 
+// `set_count`, `volume_kg` and `exercise_key` are the server's own work over
+// the sets, so they are left out and worked out again as the sets land.
+const Set<String> kServerDerivedLogColumns = <String>{
+  'exercise_key',
+  'set_count',
+  'volume_kg',
+};
+
+const Set<String> kGymWorkoutRestoreColumns = <String>{
+  'created_at',
+  'duration_s',
+  'external_id',
+  'id',
+  'is_public',
+  'last_modified_at',
+  'metadata',
+  'notes',
+  'started_at',
+  'title',
+  'user_id',
+};
+
+const Set<String> kGymSetRestoreColumns = <String>{
+  'duration_s',
+  'exercise_id',
+  'exercise_name',
+  'id',
+  'reps',
+  'rpe',
+  'set_index',
+  'set_type',
+  'weight_kg',
+  'workout_id',
+};
+
+const Set<String> kFoodLogRestoreColumns = <String>{
+  'calories',
+  'carbs_g',
+  'cholesterol_mg',
+  'created_at',
+  'external_id',
+  'fat_g',
+  'fiber_g',
+  'id',
+  'is_public',
+  'item_name',
+  'last_modified_at',
+  'meal_slot',
+  'protein_g',
+  'saturated_fat_g',
+  'sodium_mg',
+  'started_at',
+  'sugar_g',
+  'user_id',
+};
+
+/// What a route copied into another account leaves behind: its public address
+/// and its club belong to the original, and the rest is the server's own.
+const Set<String> kRouteCopyLeftBehind = <String>{
+  'club_id',
+  'featured_at',
+  'is_featured',
+  'run_count',
+  'shadow_hidden',
+  'slug',
+};
+
 const Set<String> kProfileRestoreColumns = <String>{
   'age_confirmed_at',
   'ai_disclosure_version',
