@@ -1031,6 +1031,8 @@
   "runDetailSuggestDismiss": "Verwerfen",
   "runDetailSuggestRanRoute": "Sieht aus, als wärst du ",
   "runDetailSuggestLinkPrompt": "Diesen Lauf mit dieser Route verknüpfen?",
+  "runDetailRouteChoiceTitle": "Welche Route war das?",
+  "runDetailRouteChoiceBody": "Dieser Lauf passt zu mehreren deiner gespeicherten Routen. Wähle die, die du gelaufen bist.",
   "runDetailMatchPending": "Wird an Straßen angepasst…",
   "runDetailMatchSkipped": "Nicht angepasst (zu wenige Punkte)",
   "runDetailMatchFailed": "Anpassung fehlgeschlagen – Rohaufzeichnung wird angezeigt",

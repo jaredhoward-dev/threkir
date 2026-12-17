@@ -14,21 +14,27 @@ class RouteHistoryRun {
   final int durationS;
   final String? activityType;
 
+  /// The route coverage measure's verdict: the run covered enough of the
+  /// route, in order, to be an attempt at it. False while a run is unscored.
+  final bool coversRoute;
+
   const RouteHistoryRun({
     required this.id,
     required this.routeId,
     required this.distanceM,
     required this.durationS,
+    required this.coversRoute,
     this.activityType,
   });
 
-  factory RouteHistoryRun.fromRun(Run run) {
+  factory RouteHistoryRun.fromRun(Run run, {required bool coversRoute}) {
     final activity = run.metadata?[MetadataKeys.activityType];
     return RouteHistoryRun(
       id: run.id,
       routeId: run.routeId,
       distanceM: run.distanceMetres,
       durationS: run.duration.inSeconds,
+      coversRoute: coversRoute,
       activityType: activity is String ? activity : null,
     );
   }
@@ -51,8 +57,10 @@ class RouteHistorySummary {
 }
 
 /// Attempts on the same route and activity type (null reads as `'run'`) that
-/// moved more than 100 m and hold a real time, `0 < durationS < 864000` — a
-/// run with distance and no time would be a permanent PB, and one still
+/// covered the route (the route coverage measure, decisions § 3011: a run
+/// stopped after the first kilometre is linked and is no attempt, nor is one
+/// the server has not scored) and hold a real time, `0 < durationS < 864000`
+/// — a run with distance and no time would be a permanent PB, and one still
 /// carrying the ten-day repair placeholder has no time to rank — fastest
 /// first. An empty route id is no route. Tied times are decided in
 /// [summariseHistory], not by where the sort leaves them.
@@ -66,7 +74,7 @@ List<RouteHistoryRun> qualifyingAttempts(
   return allRuns
       .where((r) =>
           r.routeId == routeId &&
-          r.distanceM > 100 &&
+          r.coversRoute &&
           r.durationS > 0 &&
           isPlausibleRunDuration(r.durationS) &&
           (r.activityType ?? 'run') == thisActivity)

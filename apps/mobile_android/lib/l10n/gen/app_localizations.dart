@@ -6345,6 +6345,18 @@ abstract class AppLocalizations {
   /// **'Link this run to that route?'**
   String get runDetailSuggestLinkPrompt;
 
+  /// Heading of the run detail card shown when an unlinked run fits more than one of the runner's saved routes
+  ///
+  /// In en, this message translates to:
+  /// **'Which route was this?'**
+  String get runDetailRouteChoiceTitle;
+
+  /// Sentence under the heading asking the runner to pick which saved route the run was; a button per route follows
+  ///
+  /// In en, this message translates to:
+  /// **'This run fits more than one of your saved routes. Pick the one you ran.'**
+  String get runDetailRouteChoiceBody;
+
   /// Map-match status pill: snap job is queued
   ///
   /// In en, this message translates to:

@@ -1031,6 +1031,8 @@
   "runDetailSuggestDismiss": "Ignorer",
   "runDetailSuggestRanRoute": "On dirait que vous avez parcouru ",
   "runDetailSuggestLinkPrompt": "Associer cette course à cet itinéraire ?",
+  "runDetailRouteChoiceTitle": "Quel itinéraire était-ce ?",
+  "runDetailRouteChoiceBody": "Cette course correspond à plusieurs de vos itinéraires enregistrés. Choisissez celui que vous avez couru.",
   "runDetailMatchPending": "Ajustement aux routes…",
   "runDetailMatchSkipped": "Non ajustée (trop peu de points)",
   "runDetailMatchFailed": "Échec de l'ajustement — trace brute affichée",

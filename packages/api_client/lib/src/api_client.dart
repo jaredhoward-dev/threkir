@@ -2611,38 +2611,46 @@ class ApiClient {
         mocked: m['mocked'] == true,
       );
 
-  /// Auto-link helper: ask the DB which of the user's saved routes
-  /// overlap a recorded run's track. Backed by the
-  /// `routes_intersecting_track` RPC (migration 20260610_001), which
-  /// uses the `routes.geom` GIST index to pre-filter candidates.
-  ///
-  /// Caller decides the final ranking. The combination "endpoints
-  /// close" (`startOffsetM + endOffsetM` under ~2× tolerance) AND
-  /// "lengths similar" (`(distanceM - track length)/track length` <
-  /// 0.20) is the strong "definitely the same route" signal; either
-  /// dimension alone is too noisy. See the matching policy comment in
-  /// `apps/web/src/routes/runs/[id]/+page.svelte:suggestRoute`.
-  Future<List<RouteMatchCandidate>> fetchRoutesIntersectingTrack(
+  /// The caller's own saved routes whose line passes a recorded run's
+  /// track, with their lines: the `route_link_candidates` RPC (migration
+  /// `20280216110000`), a pre-filter only. The caller scores each with the
+  /// route coverage measure (`routesTheRunFits`, decisions § 3011) and asks
+  /// the runner when two fit.
+  Future<List<RouteLinkCandidate>> fetchRouteLinkCandidates(
     List<Waypoint> track, {
-    double toleranceMetres = 100,
-    int maxResults = 10,
+    int maxResults = 5,
   }) async {
     final userId = _client.auth.currentUser?.id;
     if (userId == null || track.length < 2) return const [];
     final rows = await _client.rpc(
-      'routes_intersecting_track',
+      'route_link_candidates',
       params: <String, dynamic>{
-        'caller_user_id': userId,
-        'track_geojson': <String, dynamic>{
+        'p_track_geojson': <String, dynamic>{
           'type': 'LineString',
           'coordinates': track.map((w) => [w.lineLng, w.lineLat]).toList(),
         },
-        'tolerance_m': toleranceMetres,
-        'max_results': maxResults,
+        'p_max_results': maxResults,
       },
     );
     if (rows is! List) return const [];
-    return rows.cast<Map<String, dynamic>>().map(RouteMatchCandidate.fromJson).toList();
+    return rows
+        .cast<Map<String, dynamic>>()
+        .map(RouteLinkCandidate.fromJson)
+        .toList();
+  }
+
+  /// The route coverage measure's verdict on each of the caller's runs
+  /// linked to [routeId], by run id: the `route_attempts` RPC. A run absent
+  /// from the map is not linked to the route on the server yet.
+  Future<Map<String, RouteAttempt>> fetchRouteAttempts(String routeId) async {
+    if (_client.auth.currentUser?.id == null) return const {};
+    final rows = await _client
+        .rpc('route_attempts', params: <String, dynamic>{'p_route_id': routeId});
+    if (rows is! List) return const {};
+    return {
+      for (final row in rows.cast<Map<String, dynamic>>())
+        row['run_id'] as String: RouteAttempt.fromJson(row),
+    };
   }
 
   /// Persist `runs.route_id`. Used by the mobile auto-link suggestion
@@ -5462,10 +5470,9 @@ class ApiClient {
 
   // ──────────────────── Segments (P1.B) ────────────────────
   //
-  // Route-anchored segments + per-run efforts. Auto-effort generation
-  // is client-side on web (decisions §37); the android equivalent
-  // walks the run track in `core_models`/segments and posts efforts
-  // through `recordSegmentEffort` below.
+  // Route-anchored segments + per-run efforts. The efforts are timed and
+  // written by the server (`segment-match`, decisions § 3011); a client
+  // only reads them.
 
   // ─────────────────── Gear tracking (decisions backlog #7) ───────────────────
 
@@ -6179,31 +6186,6 @@ class ApiClient {
     return data
         .map<SegmentEffortRow>((r) => SegmentEffortRow.fromJson(r))
         .toList();
-  }
-
-  /// Insert a single segment effort row. Idempotent against the
-  /// `unique(segment_id, run_id)` constraint — the upsert with
-  /// `ignoreDuplicates: true` swallows reimports of the same run.
-  Future<void> recordSegmentEffort({
-    required String segmentId,
-    required String runId,
-    required int timeSeconds,
-    required DateTime startedAt,
-  }) async {
-    final viewerId = _client.auth.currentUser?.id;
-    if (viewerId == null) throw Exception('Not authenticated');
-    await _client.from(SegmentEffortRow.table).upsert(
-      {
-        SegmentEffortRow.colSegmentId: segmentId,
-        SegmentEffortRow.colRunId: runId,
-        SegmentEffortRow.colUserId: viewerId,
-        SegmentEffortRow.colTimeSeconds: timeSeconds,
-        SegmentEffortRow.colStartedAt: startedAt.toIso8601String(),
-      },
-      onConflict:
-          '${SegmentEffortRow.colSegmentId},${SegmentEffortRow.colRunId}',
-      ignoreDuplicates: true,
-    );
   }
 
   // ────── Global / famous-segment catalogue (decisions §233) ──────

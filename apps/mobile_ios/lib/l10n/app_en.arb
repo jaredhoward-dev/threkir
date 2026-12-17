@@ -5093,6 +5093,14 @@
   "@runDetailSuggestLinkPrompt": {
     "description": "Sub-line of the auto-link route-suggestion banner"
   },
+  "runDetailRouteChoiceTitle": "Which route was this?",
+  "@runDetailRouteChoiceTitle": {
+    "description": "Heading of the run detail card shown when an unlinked run fits more than one of the runner's saved routes"
+  },
+  "runDetailRouteChoiceBody": "This run fits more than one of your saved routes. Pick the one you ran.",
+  "@runDetailRouteChoiceBody": {
+    "description": "Sentence under the heading asking the runner to pick which saved route the run was; a button per route follows"
+  },
   "runDetailMatchPending": "Snapping to roads…",
   "@runDetailMatchPending": {
     "description": "Map-match status pill: snap job is queued"

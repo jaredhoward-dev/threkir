@@ -84,7 +84,6 @@ import '../race_phases.dart';
 import '../roadbook.dart';
 import '../route_geometry.dart';
 import '../route_markers.dart' show parseTarget;
-import '../route_match.dart';
 import '../run_altitude.dart';
 import '../run_stop_dock.dart';
 import '../safety_live_audience.dart';
@@ -5163,14 +5162,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         api.userId != null &&
         run.track.length >= 2) {
       try {
+        final line = cm.trackLine(run.track);
         final candidates = await api
-            .fetchRoutesIntersectingTrack(cm.trackLine(run.track),
-                maxResults: 5)
+            .fetchRouteLinkCandidates(line)
             .timeout(kBackendLoadTimeout);
-        final match = bestStrongRouteMatch(
+        // The one saved route the run covers is linked here. When two fit,
+        // nothing is filed: run detail asks which (decisions § 3011).
+        final fits = cm.routesTheRunFits(
           candidates,
-          runDistanceMetres: distanceMetres,
+          line,
+          distanceMetres,
+          waypointsOf: (c) => c.waypoints,
         );
+        final match = fits.length == 1 ? fits.single : null;
         if (match != null) {
           final linked = cm.Run(
             id: run.id,
@@ -5191,7 +5195,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           }
         }
       } catch (e) {
-        debugPrint('Auto-link routes_intersecting_track failed: $e');
+        debugPrint('Auto-link route_link_candidates failed: $e');
       }
     }
 

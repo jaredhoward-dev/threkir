@@ -3921,6 +3921,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diesen Lauf mit dieser Route verknüpfen?';
 
   @override
+  String get runDetailRouteChoiceTitle => 'Welche Route war das?';
+
+  @override
+  String get runDetailRouteChoiceBody =>
+      'Dieser Lauf passt zu mehreren deiner gespeicherten Routen. Wähle die, die du gelaufen bist.';
+
+  @override
   String get runDetailMatchPending => 'Wird an Straßen angepasst…';
 
   @override

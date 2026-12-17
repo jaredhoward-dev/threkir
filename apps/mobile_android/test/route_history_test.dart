@@ -11,12 +11,14 @@ RouteHistoryRun baseRun({
   double distanceM = 5000,
   int durationS = 1500,
   String? activityType,
+  bool coversRoute = true,
 }) =>
     RouteHistoryRun(
       id: id ?? 'run-${_seq++}',
       routeId: identical(routeId, _unset) ? 'route-1' : routeId as String?,
       distanceM: distanceM,
       durationS: durationS,
+      coversRoute: coversRoute,
       activityType: activityType,
     );
 
@@ -44,15 +46,15 @@ void main() {
     expect(got[0].id, 'same');
   });
 
-  test('qualifyingAttempts excludes runs under 100 m', () {
+  test('qualifyingAttempts excludes a linked run that did not cover the route', () {
     final me = baseRun(id: 'me');
     final others = [
-      baseRun(id: 'long', distanceM: 5000),
-      baseRun(id: 'tiny', distanceM: 50),
+      baseRun(id: 'covered', durationS: 1500),
+      baseRun(id: 'abandoned', distanceM: 1500, durationS: 400, coversRoute: false),
+      baseRun(id: 'short-route', distanceM: 50),
     ];
     final got = qualifyingAttempts(me, others);
-    expect(got.length, 1);
-    expect(got[0].id, 'long');
+    expect(got.map((r) => r.id), ['covered', 'short-route']);
   });
 
   test('qualifyingAttempts filters by activity_type (defaulting to run)', () {

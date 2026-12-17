@@ -261,9 +261,7 @@ class _PublicRunScreenState extends State<PublicRunScreen> {
         RunSegmentEfforts(
           api: widget.api,
           runId: row.id,
-          runOwnerId: row.userId,
           routeId: row.routeId,
-          track: _track,
         ),
         Padding(
           padding: const EdgeInsets.symmetric(horizontal: AppInsets.gutter),
