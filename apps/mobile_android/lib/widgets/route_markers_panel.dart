@@ -1,5 +1,6 @@
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:ui_kit/ui_kit.dart';
@@ -133,11 +134,20 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
     }
   }
 
-  /// Every marker in the route's own direction, the ones still on this phone
-  /// included.
-  List<RouteMarkerRow> get _all {
-    final held = {for (final m in _markers) m.id};
+  List<Object?> _placedFrom = const [];
+  List<RouteMarkerRow> _all = const [];
+  List<RouteMarkerRow> _shown = const [];
+
+  /// Brings [_all], every marker with the ones still on this phone, and
+  /// [_shown], the same as the runner meets them on the line the page shows, up
+  /// to date. Worked out again only when a marker or the line changes, because
+  /// placing one walks the whole line.
+  void _place() {
     final line = widget.routeLine;
+    final from = [_markers, widget.pending, line, widget.reversed];
+    if (listEquals(from, _placedFrom)) return;
+    _placedFrom = from;
+    final held = {for (final m in _markers) m.id};
     final pending = pendingMarkerRows(
       [
         for (final m in widget.pending)
@@ -146,15 +156,13 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
       routeId: widget.routeId,
       line: widget.reversed ? reverseLine(line) : line,
     );
-    return pending.isEmpty
+    _all = pending.isEmpty
         ? _markers
         : sortMarkerRows([..._markers, ...pending]);
+    _shown = line.length < 2
+        ? _all
+        : markersOnLine(_all, line, reversed: widget.reversed);
   }
-
-  /// [_all] as the runner meets them on the line the page shows.
-  List<RouteMarkerRow> _asShown(List<RouteMarkerRow> all) => widget.reversed
-      ? reverseMarkers(all, polylineLengthMetres(widget.routeLine))
-      : all;
 
   Future<void> _reload() async {
     final api = widget.api;
@@ -193,8 +201,9 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
   }
 
   void _publishPins() {
+    _place();
     widget.onPinsChanged([
-      for (final m in _asShown(_all))
+      for (final m in _shown)
         MapMarkerPin(
           id: m.id,
           label: m.label,
@@ -413,8 +422,8 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    final all = _all;
-    final shown = _asShown(all);
+    _place();
+    final shown = _shown;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -506,7 +515,7 @@ class RouteMarkersPanelState extends State<RouteMarkersPanel> {
               widget.reversed
                   ? [
                       l10n.routeMarkerReversedReadOnly,
-                      if (reverseDropsTimes(all))
+                      if (reverseDropsTimes(_all))
                         l10n.routeDirectionTimesLeftOut,
                     ].join(' ')
                   : l10n.routeMarkerPendingHint,

@@ -21,8 +21,8 @@
 		type TargetStatus
 	} from '#lib/routes/roadbook.ts';
 	import { kindSpec } from '#lib/routes/route_markers.ts';
-	import { polylineLengthMetres } from '#lib/routes/route_geometry.ts';
-	import { reverseDropsTimes, reverseLine, reverseMarkers } from '#lib/routes/route_reverse.ts';
+	import { ParkCourseRouteLookup } from '#lib/parks/park_course_routes.svelte.ts';
+	import { canReverseRoute, markersOnLine, reverseDropsTimes, reverseLine } from '#lib/routes/route_reverse.ts';
 	import { pacingModelParam, parsePacingModel } from '#lib/routes/roadbook_params.ts';
 	import { toRouteGpxWithMarkers, type RouteGpxMarker } from '#lib/routes/route_gpx.ts';
 	import { downloadFile } from '#lib/routes/gpx.ts';
@@ -170,7 +170,19 @@
 	// ---- roadbook computation ----
 	// `?dir=reverse` is the route page's Reverse: the schedule as it is met from
 	// the saved finish.
-	const reversed = $derived(params.get('dir') === 'reverse');
+	const parkCourseRoutes = new ParkCourseRouteLookup();
+	$effect(() => {
+		if (route?.is_official) void parkCourseRoutes.check([route.id]);
+	});
+	const reversed = $derived(
+		params.get('dir') === 'reverse' &&
+			route !== null &&
+			canReverseRoute({
+				points: route.waypoints?.length ?? 0,
+				official: route.is_official === true,
+				parkCourse: parkCourseRoutes.known(route.id) ? parkCourseRoutes.isParkCourse(route.id) : null,
+			}),
+	);
 
 	const waypoints = $derived.by<RoadbookWaypoint[]>(() => {
 		const line = (route?.waypoints ?? []).map((w, i) => ({
@@ -181,9 +193,7 @@
 		return reversed ? reverseLine(line) : line;
 	});
 
-	const markers = $derived(
-		reversed ? reverseMarkers(savedMarkers, polylineLengthMetres(waypoints)) : savedMarkers
-	);
+	const markers = $derived(markersOnLine(savedMarkers, waypoints, reversed));
 	const shownName = $derived(
 		route ? (reversed ? m('routeDetail.reversedName', { name: route.name }) : route.name) : ''
 	);

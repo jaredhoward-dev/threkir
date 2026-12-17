@@ -24,7 +24,7 @@
 		isOfficialMarker
 	} from '#lib/routes/route_markers.ts';
 	import { markerPointAtDistance, polylineLengthMetres } from '#lib/routes/route_geometry.ts';
-	import { reverseDropsTimes, reverseMarkers } from '#lib/routes/route_reverse.ts';
+	import { markersOnLine, reverseDropsTimes } from '#lib/routes/route_reverse.ts';
 	import { formatDistance, getUnit } from '#lib/format/units.svelte.ts';
 
 	interface Props {
@@ -121,7 +121,9 @@
 	let canPlaceByDistance = $derived(routeLengthM > 0);
 
 	let sorted = $derived(
-		reversed ? reverseMarkers(markers, routeLengthM) : sortMarkers(markers),
+		routeWaypoints.length >= 2
+			? markersOnLine(markers, routeWaypoints, reversed)
+			: sortMarkers(markers),
 	);
 	let timesLeftOut = $derived(reversed && reverseDropsTimes(markers));
 

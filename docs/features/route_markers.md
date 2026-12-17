@@ -113,8 +113,10 @@ A GPX that draws a line brings its `<wpt>` points in as markers on the route
 
 ## Reverse
 
-A route shown in reverse passes its markers through `reverseMarkers`
-(`route_reverse.ts ↔ .dart`): distances from the new start, in the new order.
+Every list of markers on a line goes through `markersOnLine`
+(`route_reverse.ts ↔ .dart`): on a line with a private
+stretch left out a marker is placed by its own position, not by `position_m`, which
+is measured on the whole route. In reverse: distances from the new start, in the new order.
 `cutoff_elapsed_s`, `target_elapsed_s` and `target_clock` are left out and the
 list says so; `cutoff_clock` stays. The list is read-only in reverse. On the phone
 every reader that puts a marker on a line goes through `markersForDirection`.

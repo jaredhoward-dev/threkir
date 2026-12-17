@@ -39,8 +39,8 @@
 	import CoursePreviewButton from '#lib/components/CoursePreviewButton.svelte';
 	import DriveCourseButton from '#lib/components/DriveCourseButton.svelte';
 	import { climbNamesFromMarkers, routePathPoints } from '#lib/routes/course_preview_points.ts';
-	import { interpolateAlongRoute, polylineLengthMetres } from '#lib/routes/route_geometry.ts';
-	import { reverseClimbM, reverseLine, reverseMarkers } from '#lib/routes/route_reverse.ts';
+	import { interpolateAlongRoute } from '#lib/routes/route_geometry.ts';
+	import { canReverseRoute, markersOnLine, reverseClimbM, reverseLine } from '#lib/routes/route_reverse.ts';
 	import { startFinishShareSpot } from '#lib/races/course_gates.ts';
 	import { distinctTags } from '#lib/routes/route_tags.ts';
 	import { routeElevation } from '#lib/routes/route_elevation.ts';
@@ -100,9 +100,7 @@
 	// a failure must not break the page or the line-only GPX/KML export, so
 	// it falls back to an empty list.
 	let savedMarkers = $state<RouteMarker[]>([]);
-	const routeMarkers = $derived(
-		reversed ? reverseMarkers(savedMarkers, polylineLengthMetres(savedLine)) : savedMarkers,
-	);
+	const routeMarkers = $derived(markersOnLine(savedMarkers, displayWaypoints, reversed));
 	// Course-marker wiring between RouteMarkerEditor (owns the data) and
 	// RunMap (renders the pins + reports placement / pin clicks).
 	let markerPins = $state<MapMarkerPin[]>([]);
@@ -133,14 +131,13 @@
 		if (route?.is_official) void parkCourseRoutes.check([route.id]);
 	});
 
-	/// A park course is timed from its start line to its finish line, so it has
-	/// one direction. Until the check answers, an official route may be one.
 	function canReverse(): boolean {
-		if (!route || savedLine.length < 2) return false;
-		return (
-			!route.is_official ||
-			(parkCourseRoutes.known(route.id) && !parkCourseRoutes.isParkCourse(route.id))
-		);
+		if (!route) return false;
+		return canReverseRoute({
+			points: savedLine.length,
+			official: route.is_official === true,
+			parkCourse: parkCourseRoutes.known(route.id) ? parkCourseRoutes.isParkCourse(route.id) : null,
+		});
 	}
 
 	function setReversed(on: boolean) {
@@ -152,7 +149,7 @@
 
 	const oneSpot = $derived(startFinishShareSpot({ line: savedLine }));
 	const shownClimbM = $derived(
-		reversed ? reverseClimbM(route?.elevation_m, savedLine) : (route?.elevation_m ?? null),
+		reversed ? reverseClimbM(route?.elevation_m, savedLine, isOwner) : (route?.elevation_m ?? null),
 	);
 	const shownName = $derived(
 		route ? (reversed ? m('routeDetail.reversedName', { name: route.name }) : route.name) : '',

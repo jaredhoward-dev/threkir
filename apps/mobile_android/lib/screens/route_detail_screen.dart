@@ -248,13 +248,13 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
   cm.Route get _shownRoute =>
       widget.route.copyWith(waypoints: _shownLine, reversed: _reversed);
 
-  /// A park course is timed from its start line to its finish line, so it has
-  /// one direction. Until the check answers, an official route may be one.
-  bool get _canReverse =>
-      _displayWaypoints.length >= 2 &&
-      (!widget.route.official ||
-          _parkCourses.known(widget.route.id) &&
-              !_parkCourses.isParkCourse(widget.route.id));
+  bool get _canReverse => canReverseRoute(
+        points: _displayWaypoints.length,
+        official: widget.route.official,
+        parkCourse: _parkCourses.known(widget.route.id)
+            ? _parkCourses.isParkCourse(widget.route.id)
+            : null,
+      );
 
   // With no line to draw, LiveRunMap falls back to its live-recording
   // "Waiting for GPS…" state, which is meaningless on a route page. These
@@ -1100,7 +1100,9 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
     // outcome) — nothing meaningful to start.
     final canStartRun = _displayWaypoints.length >= 2;
     final climbM = _reversed
-        ? reverseClimbM(route.elevationGainMetres, _displayWaypoints)
+        ? reverseClimbM(route.elevationGainMetres, _displayWaypoints,
+            // The row's own line: anyone else's may have a stretch left out.
+            whole: identical(_displayWaypoints, route.waypoints))
         : route.elevationGainMetres;
     return DetailPage(
       title: route.name,

@@ -1,10 +1,12 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:api_client/api_client.dart' show ApiClient;
 import 'package:core_models/core_models.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import '../lib/cutoff_plan.dart';
 import '../lib/local_route_store.dart';
 import '../lib/local_run_store.dart';
 import '../lib/route_reverse.dart';
@@ -16,14 +18,24 @@ final Map<String, dynamic> _cases = jsonDecode(
 List<Map<String, dynamic>> _list(Object? raw) =>
     (raw as List).cast<Map<String, dynamic>>();
 
+const double _mPerDeg = 6371000 * math.pi / 180;
+
+Waypoint _toPoint(Object? metres) {
+  final [east, north] = (metres as List).cast<num>();
+  return Waypoint(
+    lat: 10 + north / _mPerDeg,
+    lng: 20 + east / (_mPerDeg * math.cos(10 * math.pi / 180)),
+  );
+}
+
 RouteMarkerRow _marker(Map<String, dynamic> m) => RouteMarkerRow(
       id: m['id'] as String,
       routeId: 'r1',
       userId: 'u1',
       kind: 'custom',
       label: 'x',
-      lat: 10,
-      lng: 20,
+      lat: _toPoint(m['at']).lat,
+      lng: _toPoint(m['at']).lng,
       positionM: (m['position_m'] as num?)?.toDouble(),
       meta: m['meta'],
       createdAt: DateTime.parse(m['created_at'] as String),
@@ -67,30 +79,46 @@ void main() {
             elevationMetres: (p[2] as num?)?.toDouble(),
           ),
       ];
-      expect(reverseClimbM((c['climb_m'] as num?)?.toDouble(), line),
+      expect(
+          reverseClimbM((c['climb_m'] as num?)?.toDouble(), line,
+              whole: c['whole'] as bool),
           (c['reversed_m'] as num?)?.toDouble(),
           reason: c['key'] as String);
     }
   });
 
-  test('reverseMarkers answers every fixture case', () {
+  test('markersOnLine answers every fixture case', () {
     for (final c in _list(_cases['markers'])) {
-      final got = reverseMarkers(
+      final key = c['key'] as String;
+      final own = [for (final p in c['line'] as List) _toPoint(p)];
+      final reversed = c['reversed'] as bool;
+      final got = markersOnLine(
         [for (final m in _list(c['markers'])) _marker(m)],
-        (c['line_length_m'] as num).toDouble(),
+        reversed ? reverseLine(own) : own,
+        reversed: reversed,
       );
+      final want = _list(c['placed']);
+      expect([for (final m in got) (m.id, jsonEncode(m.meta))],
+          [for (final m in want) (m['id'], jsonEncode(m['meta']))],
+          reason: key);
+      for (final (i, m) in want.indexed) {
+        final at = (m['position_m'] as num?)?.toDouble();
+        expect(got[i].positionM, at == null ? isNull : closeTo(at, 0.1),
+            reason: key);
+      }
+    }
+  });
+
+  test('canReverseRoute answers every fixture case', () {
+    for (final c in _list(_cases['reversible'])) {
       expect(
-        [for (final m in got) (m.id, m.positionM, jsonEncode(m.meta))],
-        [
-          for (final m in _list(c['reversed']))
-            (
-              m['id'],
-              (m['position_m'] as num?)?.toDouble(),
-              jsonEncode(m['meta'])
-            ),
-        ],
-        reason: c['key'] as String,
-      );
+          canReverseRoute(
+            points: c['points'] as int,
+            official: c['official'] as bool,
+            parkCourse: c['park_course'] as bool?,
+          ),
+          c['reversible'],
+          reason: '$c');
     }
   });
 
@@ -103,19 +131,28 @@ void main() {
     }
   });
 
-  test('markersForDirection turns a reversed route\'s markers and no other\'s',
-      () {
-    final markers = [
-      _marker({
-        'id': 'a',
-        'position_m': 100,
-        'created_at': '2026-01-01T00:00:00Z',
-        'meta': <String, dynamic>{},
-      }),
-    ];
-    expect(markersForDirection(_route, markers), same(markers));
-    final turned = markersForDirection(_route.turned, markers).single;
-    expect(turned.positionM, closeTo(2208 - 100, 5));
+  test('a cut-off plan measures from the line the runner was shown', () {
+    const full = Route(
+      id: 'r1',
+      name: 'Ridge',
+      waypoints: [],
+      distanceMetres: 10000,
+    );
+    final gate = _marker({
+      'id': 'a',
+      'at': [0, 5000],
+      'position_m': 5000,
+      'created_at': '2026-01-01T00:00:00Z',
+      'meta': {'cutoff_clock': '18:00'},
+    });
+    final shown = full.copyWith(waypoints: [
+      _toPoint([0, 2000]),
+      _toPoint([0, 9500]),
+    ]);
+    expect(CutoffPlan.forRoute(shown, [gate]).markers.single.positionM,
+        closeTo(3000, 0.1));
+    expect(CutoffPlan.forRoute(shown.turned, [gate]).markers.single.positionM,
+        closeTo(4500, 0.1));
   });
 
   test('a runner setting off down the reversed line is following it forwards',
