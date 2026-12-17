@@ -484,6 +484,10 @@ The live track is drawn as four stacked `PolylineLayer`s for a Nike-Run-Club-sty
 
 Rounded caps and joins are flutter_map's default.
 
+#### The way ahead
+
+A followed route is drawn under the track, so on an out-and-back the way home disappears under the line already laid. `RouteAheadLayer` (`widgets/route_ahead_layer.dart`, L3) raises the next 300 m of it over the track, from the point the recorder matched (`RunSnapshot.routeAlongMetres`, passed as `LiveRunMap.routeAlongM`). It wears the planned route's slate, never the track's or the pace ramp's colours, is wide enough to cover the track's 8 px casing, and carries direction arrows 140 px apart. Where that stretch doubles back over itself, at the turn, the far side carries none, so no two arrows face each other on one line. The position glide rebuilds the map at about 45 Hz, so the stretch is cached by 5 m of distance along and the arrows by half zoom level. With no match (no route, or no fix yet) nothing is drawn, and a failure costs the layer alone.
+
 #### Pace heatmap
 
 Each segment (consecutive waypoint pair) is assigned two coordinates:
