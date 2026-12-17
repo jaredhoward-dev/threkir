@@ -7,13 +7,13 @@ import 'package:ui_kit/ui_kit.dart'
         DetailHero,
         DetailPage,
         EmptyState,
+        MapChromeInsets,
         StatGrid,
         StatTile;
 
 import '../auth_error.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../detail_map_height.dart';
-import '../fab_clearance.dart';
 import '../main.dart' show pendingStartRunWithRoute;
 import '../official_distance.dart';
 import '../preferences.dart';
@@ -26,6 +26,7 @@ import '../widgets/segments_panel.dart';
 import '../widgets/shared_with_you_chip.dart';
 import '../widgets/top_banner.dart';
 import '../widgets/loading_skeletons.dart';
+import '../widgets/pinned_action_bar.dart';
 
 /// Build the route a public / shared route starts a run against — carrying
 /// the CLIPPED display waypoints the viewer is allowed to see, never the
@@ -227,15 +228,13 @@ class _PublicRouteScreenState extends State<PublicRouteScreen> {
             onPressed: _bookmarkBusy ? null : _toggleBookmark,
           ),
       ],
-      floatingActionButtonLocation: pageFabLocation(context),
-      floatingActionButton: canStartRun
-          ? FloatingActionButton.extended(
-              heroTag: 'public_route_start_run',
-              onPressed: () => _startRun(route),
-              icon: const Icon(Icons.play_arrow),
-              label: Text(
-                l10n.routeDetailStartRun,
-                style: const TextStyle(fontWeight: FontWeight.w600),
+      bottomBar: canStartRun
+          ? PinnedActionBar(
+              child: FilledButton.icon(
+                key: const Key('public-route-start-run'),
+                onPressed: () => _startRun(route),
+                icon: const Icon(Icons.play_arrow),
+                label: Text(l10n.routeDetailStartRun),
               ),
             )
           : null,
@@ -266,10 +265,13 @@ class _PublicRouteScreenState extends State<PublicRouteScreen> {
       children: [
         SizedBox(
           height: detailMapHeight(viewportHeight),
-          child: LiveRunMap(
-            track: const [],
-            plannedRoute: _waypoints,
-            followRunner: false,
+          child: MapChromeInsets(
+            insets: EdgeInsets.zero,
+            child: LiveRunMap(
+              track: const [],
+              plannedRoute: _waypoints,
+              followRunner: false,
+            ),
           ),
         ),
         DetailHero(
@@ -346,7 +348,7 @@ class _PublicRouteScreenState extends State<PublicRouteScreen> {
             routeOwnerId: route.userId,
           ),
         ),
-        SizedBox(height: fabScrollClearance(context)),
+        const SizedBox(height: 24),
       ],
     );
   }
