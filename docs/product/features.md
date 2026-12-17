@@ -69,7 +69,7 @@ During recording, the screen shows a dark full-screen map with:
 - A pulsing blue dot for the current position, **tweened between GPS fixes at 60 fps** so it glides rather than hops
 - The planned route underneath if one is selected, with a "X to go" badge and off-route alerts at 40 m of drift
 - A collapsible glass-blur stats panel at the bottom containing elapsed time, distance, primary metric (pace for run/walk/hike, speed for cycle), average pace/speed, calories, elevation, steps, cadence, and a button row (discard / pause / hold-to-stop / lap)
-- Status banners at the top for auto-pause, off-route, GPS lost, and location permission revoked
+- Status banners at the top for auto-pause, GPS lost, and location permission revoked
 
 **Collapsible stats panel**: tap or flick down the drag handle to collapse the panel to a minimal bar showing the time and a stop button. The map's follow-cam automatically offsets the blue dot by half the panel height so the dot sits in the centre of the *visible* map area above the panel, and re-centres itself when the panel is collapsed.
 
@@ -112,7 +112,7 @@ When a user starts a run with a route selected, the map shows:
 - Their current position as a moving dot
 - Distance remaining to the end of the route
 
-Off-route detection: if the user strays more than 40m from the nearest point on the route, a voice cue fires and a red banner appears ("Off route — 60 m away", the distance in the runner's unit: "66 yd" to a miles runner). Heading to the start of a followed park course, and while that course is timed, the route's banner and cue stay quiet (the course has its own warning once timing). The banner dismisses when the user returns to within 20m of the route (half the threshold, avoids flapping).
+Off-route detection: if the user strays more than 40m from the nearest point on the route, a voice cue fires and the next-turn pill turns red with an arrow to the route and "60 m back" (the distance in the runner's unit: "66 yd" to a miles runner). Heading to the start of a followed park course, and while that course is timed, the route's pill and cue stay quiet (the course has its own warning once timing). The warning clears when the user returns to within 20m of the route (half the threshold, avoids flapping).
 
 The map auto-centres on the user's position during the run (follow mode). Users can pan away to look ahead; a re-centre FAB appears in the bottom-right corner to snap back to the runner. There is no auto-re-centre-on-timer.
 

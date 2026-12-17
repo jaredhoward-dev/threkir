@@ -217,7 +217,6 @@ void main() {
       RunTopOverlay(
         bottomClearance: side > 0 ? 64 : 300,
         endInset: side,
-        warnings: const RunRouteWarnings(offRouteDistance: '353 yd'),
         workoutBand: WorkoutExecutionBand(
           state: ValueNotifier(WorkoutBandState(
             step: WorkoutStep(
@@ -293,9 +292,12 @@ void main() {
         expect(math.max(pill.bottom, chip.bottom),
             lessThanOrEqualTo(notice.top));
         expect(notice.bottom, lessThanOrEqualTo(workout.top));
-        // The band scrolls, so a pill under a tall warning is still reached.
-        await tester.ensureVisible(find.byKey(key));
-        await tester.pump();
+        // Whole, with nothing scrolled: off the route it is the only warning
+        // on the map.
+        final column =
+            tester.getRect(find.byKey(const ValueKey('run-top-overlay')));
+        expect(pill.top, greaterThanOrEqualTo(column.top));
+        expect(pill.bottom, lessThanOrEqualTo(column.bottom + 0.5));
         expect(find.byKey(key).hitTestable(), findsOneWidget);
       });
     }

@@ -6882,6 +6882,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
           endInset: side,
           stackClearance: LiveRunMap.controlStackRow +
               (stackLift > 0 ? stackLift + 8 : 0),
+          pinnedHeight:
+              _selectedRoute == null ? 0 : NextTurnPill.heightOf(context),
           onBottom: _onTopOverlayBottom,
           // Structured-workout band — only mounts when the run was
           // started from a planned workout. Reads through its own
@@ -6939,30 +6941,12 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
                   ],
                 ),
               ),
-          // Off the course or the route: above the workout band, where a
-          // tall band at large text cannot push it out of sight.
-          warnings: ValueListenableBuilder<_LiveStats>(
-            valueListenable: _statsNotifier,
-            builder: (context, stats, _) {
-              final progress = stats.routeProgress;
-              final off = progress != null &&
-                  progress.state == cm.RouteState.offRoute &&
-                  !_routeOffRouteQuiet;
-              final side = wayBackSide(progress?.back?.turnDeg);
-              return ValueListenableBuilder<String?>(
-                valueListenable: _offCourseCue,
-                builder: (context, offCourse, _) => RunRouteWarnings(
-                  offCourseMessage: offCourse,
-                  offRouteDistance: off
-                      ? UnitFormat.shortDistance(progress.offRouteM, _unit)
-                      : null,
-                  offRouteTurnDeg: off ? progress.back?.turnDeg : null,
-                  offRouteLabel: off
-                      ? offRouteUtterance(progress.offRouteM, side, _unit)
-                      : null,
-                ),
-              );
-            },
+          // Off a timed course: above the workout band, where a tall band at
+          // large text cannot push it out of sight.
+          warnings: ValueListenableBuilder<String?>(
+            valueListenable: _offCourseCue,
+            builder: (context, offCourse, _) =>
+                RunRouteWarnings(offCourseMessage: offCourse),
           ),
           notice: ValueListenableBuilder<String?>(
             valueListenable: _runNotice,
@@ -8108,6 +8092,7 @@ class RunTopOverlay extends StatelessWidget {
     required this.banners,
     required this.bottomClearance,
     this.stackClearance = 0,
+    this.pinnedHeight = 0,
     this.endInset = 0,
     this.onBottom,
   });
@@ -8117,7 +8102,7 @@ class RunTopOverlay extends StatelessWidget {
   /// side has no height to leave above it.
   final double endInset;
 
-  /// Off the route or the course ([RunRouteWarnings]). First in the column:
+  /// Off a timed course ([RunRouteWarnings]). First in the column:
   /// the column scrolls when it is taller than the room above the stats, and
   /// what the runner must not miss stays at the top of it.
   final Widget? warnings;
@@ -8129,7 +8114,9 @@ class RunTopOverlay extends StatelessWidget {
   final WorkoutExecutionBand? workoutBand;
 
   /// The next turn, at the start of the badge row: top left of the map, with
-  /// the "to go" chip at the top right. Null draws nothing there.
+  /// the "to go" chip at the top right. Off the route it is the way back, and
+  /// the only warning on the map, so it stays put while the rest of the column
+  /// scrolls. Null draws nothing there.
   final Widget? nextTurn;
 
   /// A short passing line under the badges ([RunNoticePill]: a split, "Route
@@ -8156,6 +8143,11 @@ class RunTopOverlay extends StatelessWidget {
   /// room up: the row first, then the lift for as long as the band keeps one
   /// tap target of its own height.
   final double stackClearance;
+
+  /// The height [nextTurn] needs to be read whole. The column is never cut
+  /// shorter than it, over either clearance: off the route it is the runner's
+  /// only warning on the map.
+  final double pinnedHeight;
 
   /// Called after layout with the band's bottom edge, measured from the top
   /// of the screen, or 0 when the band draws nothing.
@@ -8185,9 +8177,9 @@ class RunTopOverlay extends StatelessWidget {
           final room =
               math.max(0.0, screen.maxHeight - top - bottomClearance);
           final height = stackClearance <= 0
-              ? room
+              ? math.max(room, pinnedHeight)
               : math.max(
-                  0.0,
+                  pinnedHeight,
                   math.max(
                     room - stackClearance,
                     math.min(
@@ -8196,6 +8188,12 @@ class RunTopOverlay extends StatelessWidget {
                     ),
                   ),
                 );
+          // Side by side only where both can be read: at large text on a
+          // phone the turn has its own row.
+          final beside = MediaQuery.textScalerOf(context).scale(16) /
+                  16 *
+                  _turnBesideBadges <=
+              screen.maxWidth - 24;
           return Padding(
             padding: EdgeInsets.fromLTRB(12, top, 12, 0),
             child: Align(
@@ -8206,42 +8204,44 @@ class RunTopOverlay extends StatelessWidget {
                   // The gap alone is a band with nothing in it.
                   onSize: (size) => onBottom
                       ?.call(size.height <= _badgeGap ? 0 : top + size.height),
-                  child: SingleChildScrollView(
+                  // The next turn is pinned: off the route it is the only
+                  // warning on the map, so the rest scrolls under it.
+                  child: CustomScrollView(
                     key: const ValueKey('run-top-overlay'),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        ?warnings,
-                        if (nextTurn case final turn?)
-                          // Side by side only where both can be read: at
-                          // large text on a phone the turn has its own row.
-                          if (MediaQuery.textScalerOf(context).scale(16) /
-                                  16 *
-                                  _turnBesideBadges <=
-                              screen.maxWidth - 24)
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                turn,
-                                Expanded(child: badges),
-                              ],
-                            )
-                          else ...[
-                            Align(
-                              alignment: AlignmentDirectional.topStart,
-                              child: turn,
-                            ),
-                            badges,
-                          ]
-                        else
-                          badges,
-                        const SizedBox(height: _badgeGap),
-                        ?notice,
-                        ?workoutBand,
-                        banners,
-                      ],
-                    ),
+                    shrinkWrap: true,
+                    slivers: [
+                      if (warnings case final warnings?)
+                        SliverToBoxAdapter(child: warnings),
+                      if (nextTurn case final turn?)
+                        PinnedHeaderSliver(
+                          child: beside
+                              ? Row(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    turn,
+                                    Expanded(child: badges),
+                                  ],
+                                )
+                              : Align(
+                                  alignment: AlignmentDirectional.topStart,
+                                  heightFactor: 1,
+                                  child: turn,
+                                ),
+                        ),
+                      SliverToBoxAdapter(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (nextTurn == null || !beside) badges,
+                            const SizedBox(height: _badgeGap),
+                            ?notice,
+                            ?workoutBand,
+                            banners,
+                          ],
+                        ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -8341,38 +8341,18 @@ class RunTopChip extends StatelessWidget {
   }
 }
 
-/// Off the timed course, or off the followed route: the warnings a runner
-/// must not miss, shown above everything else in [RunTopOverlay].
+/// Off the timed course: the warning a runner must not miss, shown above
+/// everything else in [RunTopOverlay]. Off a followed route is the next-turn
+/// pill's to say.
 class RunRouteWarnings extends StatelessWidget {
-  const RunRouteWarnings({
-    super.key,
-    this.offCourseMessage,
-    this.offRouteDistance,
-    this.offRouteTurnDeg,
-    this.offRouteLabel,
-  });
+  const RunRouteWarnings({super.key, this.offCourseMessage});
 
   /// A timed park course's off-course sentence ("You're off the course.
-  /// Head back to checkpoint 3."); null hides it. Takes the off-route
-  /// banner's place while a course is timed.
+  /// Head back to checkpoint 3."); null hides it.
   final String? offCourseMessage;
-
-  /// How far off the followed route, in the runner's unit ("437 yd"); null
-  /// hides the banner. The same distance the chip and the voice give.
-  final String? offRouteDistance;
-
-  /// Which way the route is from the direction of travel: 0 ahead, 90 to the
-  /// right, -90 to the left, 180 behind. Null until the runner has moved,
-  /// when the banner shows no arrow.
-  final double? offRouteTurnDeg;
-
-  /// The banner in words for a screen reader, the way to the route included
-  /// ("Off route. The route is 60 yards to your left.").
-  final String? offRouteLabel;
 
   @override
   Widget build(BuildContext context) {
-    final l10n = AppLocalizations.of(context);
     final semantic = AppSemanticColors.of(context);
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -8399,40 +8379,6 @@ class RunRouteWarnings extends StatelessWidget {
                     ),
                   ),
                 ],
-              ),
-            ),
-          ),
-        if (offRouteDistance case final distance?)
-          Center(
-            child: Semantics(
-              label: offRouteLabel ?? l10n.runOffRoute(distance),
-              excludeSemantics: true,
-              child: ListCard(
-                key: const ValueKey('route-off-route'),
-                color: semantic.danger,
-                dense: true,
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    if (offRouteTurnDeg case final turn?) ...[
-                      Transform.rotate(
-                        key: const ValueKey('route-off-route-arrow'),
-                        angle: turn * math.pi / 180,
-                        child: Icon(Icons.arrow_upward,
-                            color: semantic.onDanger, size: 24),
-                      ),
-                      const SizedBox(width: 8),
-                    ],
-                    Flexible(
-                      child: Text(
-                        l10n.runOffRoute(distance),
-                        style: TextStyle(
-                            color: semantic.onDanger,
-                            fontWeight: FontWeight.w600),
-                      ),
-                    ),
-                  ],
-                ),
               ),
             ),
           ),

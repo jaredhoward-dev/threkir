@@ -39,7 +39,7 @@ void main() {
 
   group('each banner draws its pair from AppSemanticColors', () {
     const banners = {
-      'off-route': ('l10n.runOffRoute(', 'danger'),
+      'off-course': ("ValueKey('course-off-course')", 'danger'),
       'permission-revoked': ('l10n.runPermissionRevoked', 'danger'),
       'gps-lost': ('l10n.runGpsLost', 'danger'),
       'weak-gps': ('l10n.runWeakGps', 'warning'),

@@ -1,9 +1,12 @@
+import 'package:core_models/core_models.dart'
+    show DistanceUnit, RouteProgress, RouteState, WayBack;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:run_recorder/run_recorder.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/screens/run_screen.dart';
+import '../lib/widgets/next_turn_pill.dart';
 import '../lib/widgets/safety_nudge_banner.dart';
 import '../lib/widgets/workout_execution_band.dart';
 import 'worst_case_layout.dart';
@@ -11,9 +14,7 @@ import 'worst_case_layout.dart';
 Future<void> _pump(
   WidgetTester tester, {
   String? offCourseMessage,
-  String? offRouteDistance,
-  double? offRouteTurnDeg,
-  String? offRouteLabel,
+  Widget? offRoute,
   bool permissionLost = false,
   bool gpsLost = false,
   bool weakGps = false,
@@ -31,12 +32,8 @@ Future<void> _pump(
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              RunRouteWarnings(
-                offCourseMessage: offCourseMessage,
-                offRouteDistance: offRouteDistance,
-                offRouteTurnDeg: offRouteTurnDeg,
-                offRouteLabel: offRouteLabel,
-              ),
+              RunRouteWarnings(offCourseMessage: offCourseMessage),
+              ?offRoute,
               RunTopBanners(
                 permissionLost: permissionLost,
                 gpsLost: gpsLost,
@@ -58,7 +55,25 @@ Future<void> _pump(
 Rect _cardOf(WidgetTester tester, String text) => tester.getRect(
     find.ancestor(of: find.text(text), matching: find.byType(Card)).first);
 
-const _offRoute = 'Off route — 120 m away';
+const _offRouteKey = ValueKey('next-turn-pill-off-route');
+
+/// Off a followed route: the way back, the only warning of it on the map.
+Widget _wayBack({double offRouteM = 120, double? turnDeg = 180}) =>
+    NextTurnPill(
+      turn: null,
+      progress: RouteProgress(
+        joined: true,
+        offRouteM: offRouteM,
+        state: RouteState.offRoute,
+        back: WayBack(
+          alongM: 300,
+          remainingM: 1200,
+          bearingDeg: 0,
+          turnDeg: turnDeg,
+        ),
+      ),
+      unit: DistanceUnit.km,
+    );
 const _gpsLost = 'GPS signal lost — move to open sky';
 
 void main() {
@@ -81,9 +96,9 @@ void main() {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  const RunRouteWarnings(
-                    offRouteDistance: '120 m',
-                    offRouteTurnDeg: -90,
+                  Align(
+                    alignment: AlignmentDirectional.topStart,
+                    child: _wayBack(turnDeg: -90),
                   ),
                   RunTopBanners(
                     permissionLost: permissionLost,
@@ -151,7 +166,7 @@ void main() {
             of: find.byKey(const ValueKey('course-off-course')),
             matching: find.byIcon(Icons.wrong_location)),
         findsOneWidget);
-    expect(find.text(_offRoute), findsNothing);
+    expect(find.byKey(_offRouteKey), findsNothing);
   });
 
   testWidgets('no off-course sentence, no warning', (tester) async {
@@ -205,7 +220,7 @@ void main() {
           children: [
             RunTopOverlay(
               bottomClearance: clearance,
-              warnings: const RunRouteWarnings(offRouteDistance: '120 m'),
+              nextTurn: _wayBack(),
               badges: const SizedBox(key: _badgeKey, height: 40),
               banners: RunTopBanners(
                 permissionLost: false,
@@ -224,7 +239,7 @@ void main() {
     final stack = tester.getRect(find.byType(Stack).first);
     final band = tester.getRect(find.descendant(
         of: find.byType(RunTopOverlay),
-        matching: find.byType(SingleChildScrollView)));
+        matching: find.byKey(const ValueKey('run-top-overlay'))));
     expect(band.bottom, lessThanOrEqualTo(stack.bottom - clearance + 0.5));
     final share = find.text(l10nFor(locale).runSafetyNudgeShareAction);
     await tester.ensureVisible(share);
@@ -236,10 +251,10 @@ void main() {
 
   testWidgets('off-route + GPS-lost render together without overlapping '
       '(issue #666 V10)', (tester) async {
-    await _pump(tester, offRouteDistance: '120 m', gpsLost: true);
-    expect(find.text(_offRoute), findsOneWidget);
+    await _pump(tester, offRoute: _wayBack(), gpsLost: true);
+    expect(find.byKey(_offRouteKey), findsOneWidget);
     expect(find.text(_gpsLost), findsOneWidget);
-    final offRoute = _cardOf(tester, _offRoute);
+    final offRoute = tester.getRect(find.byKey(_offRouteKey));
     final gps = _cardOf(tester, _gpsLost);
     expect(offRoute.overlaps(gps), isFalse);
     expect(offRoute.bottom, lessThanOrEqualTo(gps.top));
@@ -248,8 +263,8 @@ void main() {
   testWidgets('all three layers stack vertically: off-route, status, nudge',
       (tester) async {
     await _pump(tester,
-        offRouteDistance: '120 m', gpsLost: true, safetyNudgeVisible: true);
-    final offRoute = _cardOf(tester, _offRoute);
+        offRoute: _wayBack(), gpsLost: true, safetyNudgeVisible: true);
+    final offRoute = tester.getRect(find.byKey(_offRouteKey));
     final gps = _cardOf(tester, _gpsLost);
     final nudge = tester.getRect(find.byType(SafetyNudgeBanner));
     expect(offRoute.overlaps(gps), isFalse);
@@ -324,21 +339,23 @@ void main() {
   });
 
   group('RunTopOverlay — the armed-workout case (issue #666 A3)', () {
-    testWidgets('the off-route warning is first, then the badges, then the '
-        'workout band and the status banners (issue #1636 § 9)',
+    testWidgets('the way back is first, beside the badges, then the workout '
+        'band and the status banners (issue #1636 § 9)',
         (tester) async {
-      await _pumpOverlay(tester, armed: true, offRouteDistance: '120 m',
-          gpsLost: true);
+      await _pumpOverlay(tester,
+          armed: true, nextTurn: _wayBack(), gpsLost: true);
 
       final band = tester.getRect(find.byType(WorkoutExecutionBand));
       final badge = tester.getRect(find.byKey(_badgeKey));
-      final offRoute = _cardOf(tester, _offRoute);
+      final offRoute = tester.getRect(find.byKey(_offRouteKey));
       final gps = _cardOf(tester, _gpsLost);
 
       // Under the band, a tall band at large text pushed the warning and
       // "to go" out of sight on a small phone.
       expect(offRoute.top, RunTopOverlay.topInset);
-      expect(offRoute.bottom, lessThanOrEqualTo(badge.top));
+      expect(badge.top, offRoute.top);
+      expect(badge.left, greaterThanOrEqualTo(offRoute.right));
+      expect(offRoute.bottom, lessThanOrEqualTo(band.top));
       expect(badge.bottom, lessThanOrEqualTo(band.top));
       expect(band.bottom, lessThanOrEqualTo(gps.top));
     });
@@ -375,26 +392,26 @@ void main() {
       expect(band.bottom, lessThanOrEqualTo(gps.top));
     });
 
-    testWidgets('the off-route banner points the way back and says it in '
-        'words to a screen reader', (tester) async {
-      final handle = tester.ensureSemantics();
-      await _pump(tester,
-          offRouteDistance: '60 yd',
-          offRouteTurnDeg: -90,
-          offRouteLabel: 'Off route. The route is 60 yards to your left.');
-      final arrow = tester.widget<Transform>(
-          find.byKey(const ValueKey('route-off-route-arrow')));
-      // A quarter turn anticlockwise: the up arrow points left.
-      expect(arrow.transform.getRotation().entry(0, 1), closeTo(1, 1e-9));
-      expect(
-          find.bySemanticsLabel(
-              'Off route. The route is 60 yards to your left.'),
-          findsOneWidget);
-      handle.dispose();
-
-      await _pump(tester, offRouteDistance: '60 yd');
-      expect(find.byKey(const ValueKey('route-off-route-arrow')), findsNothing,
-          reason: 'no direction of travel yet, no arrow');
+    testWidgets('the way back stays where it is while the rest of the column '
+        'scrolls under it', (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await _pumpOverlay(tester,
+          armed: true,
+          nextTurn: _wayBack(),
+          gpsLost: true,
+          bottomClearance: 400);
+      final pill = find.byKey(_offRouteKey);
+      final before = tester.getRect(pill);
+      final gps = tester.getRect(find.text(_gpsLost)).top;
+      await tester.drag(find.byKey(const ValueKey('run-top-overlay')),
+          const Offset(0, -300));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(find.text(_gpsLost)).top, lessThan(gps),
+          reason: 'the column did scroll');
+      expect(tester.getRect(pill), before);
+      expect(pill.hitTestable(), findsOneWidget);
     });
 
     testWidgets('the column clears a status-bar inset taller than the default',
@@ -430,9 +447,9 @@ WorkoutBandState _bandState() => WorkoutBandState(
 Future<void> _pumpOverlay(
   WidgetTester tester, {
   required bool armed,
-  String? offRouteDistance,
   bool gpsLost = false,
   double topPadding = 0,
+  double bottomClearance = 0,
   Widget? nextTurn,
   Widget? notice,
 }) {
@@ -448,7 +465,7 @@ Future<void> _pumpOverlay(
           body: Stack(
             children: [
               RunTopOverlay(
-                bottomClearance: 0,
+                bottomClearance: bottomClearance,
                 workoutBand: armed
                     ? WorkoutExecutionBand(
                         state: notifier,
@@ -457,7 +474,7 @@ Future<void> _pumpOverlay(
                         onAbandon: () {},
                       )
                     : null,
-                warnings: RunRouteWarnings(offRouteDistance: offRouteDistance),
+                warnings: const RunRouteWarnings(),
                 nextTurn: nextTurn,
                 notice: notice,
                 badges: const SizedBox(key: _badgeKey, height: 40),

@@ -804,7 +804,7 @@ void main() {
     await runEast(tester, -100, -60);
     expect(walkLayer, findsOneWidget);
     expect(chipText(tester), '60 m to the start');
-    expect(find.byKey(const ValueKey('route-off-route')), findsNothing);
+    expect(find.byKey(const ValueKey('next-turn-pill-off-route')), findsNothing);
     expect(find.byKey(const ValueKey('course-off-course')), findsNothing);
     expect(s.cues.offRouteCues, 0);
 
@@ -866,7 +866,7 @@ void main() {
           steps.add([
             chip.evaluate().isEmpty ? 'no chip' : chipText(tester),
             if (find
-                .byKey(const ValueKey('route-off-route'))
+                .byKey(const ValueKey('next-turn-pill-off-route'))
                 .evaluate()
                 .isNotEmpty)
               'off route',
@@ -970,7 +970,7 @@ void main() {
 
     expect(chipText(tester), endsWith('to the start'));
     expect(find.textContaining('Off route'), findsNothing);
-    expect(find.byKey(const ValueKey('route-off-route')), findsNothing);
+    expect(find.byKey(const ValueKey('next-turn-pill-off-route')), findsNothing);
     expect(s.cues.offRouteCues, 0);
 
     await holdFinish(tester);
@@ -985,14 +985,14 @@ void main() {
     await tester.pump();
     await startRecording(tester);
     await runThrough(tester, [(-200, 300), (-200, 60)]);
-    expect(find.byKey(const ValueKey('route-off-route')), findsNothing);
+    expect(find.byKey(const ValueKey('next-turn-pill-off-route')), findsNothing);
     expect(s.cues.offRouteCues, 0);
 
     // Crossing the line is not joining it: 60 m along it is.
     await runThrough(tester, [(-200, 60), (-200, 0), (-140, 0), (-140, 200)]);
     expect(chipText(tester), endsWith('to the start'),
         reason: 'still waiting: the start box is never reached');
-    expect(find.byKey(const ValueKey('route-off-route')), findsOneWidget);
+    expect(find.byKey(const ValueKey('next-turn-pill-off-route')), findsOneWidget);
     expect(s.cues.offRouteCues, 1);
     expect(s.cues.routeCues.single,
         matches(RegExp(r'^Off route\. The route is \d+ metres behind you\.$')));
@@ -1011,10 +1011,10 @@ void main() {
 
     final banner = tester
         .widget<Text>(find.descendant(
-            of: find.byKey(const ValueKey('route-off-route')),
+            of: find.byKey(const ValueKey('next-turn-pill-off-route')),
             matching: find.byType(Text)))
         .data!;
-    expect(banner, matches(RegExp(r'^Off route — [\d,]+ yd away$')),
+    expect(banner, matches(RegExp(r'^[\d,]+ yd back$')),
         reason: 'about 200 m is yards to a miles runner, not metres');
     expect(s.cues.offRouteCues, 1);
     expect(s.cues.routeCues.single,
@@ -1023,8 +1023,8 @@ void main() {
             'which way the route is');
     expect(
         find.descendant(
-            of: find.byKey(const ValueKey('route-off-route')),
-            matching: find.byKey(const ValueKey('route-off-route-arrow'))),
+            of: find.byKey(const ValueKey('next-turn-pill-off-route')),
+            matching: find.byKey(const ValueKey('next-turn-way-back'))),
         findsOneWidget);
 
     await holdFinish(tester);
@@ -1040,7 +1040,7 @@ void main() {
     await startRecording(tester);
     await runThrough(tester, [(-20, 300), (-20, 200)]);
     expect(chipText(tester), matches(RegExp(r'^\d+ m to the route$')));
-    expect(find.byKey(const ValueKey('route-off-route')), findsNothing);
+    expect(find.byKey(const ValueKey('next-turn-pill-off-route')), findsNothing);
     expect(s.cues.offRouteCues, 0);
 
     await holdFinish(tester);
@@ -1053,7 +1053,10 @@ void main() {
     await tester.pump();
     await startRecording(tester);
     await runThrough(tester, [(0, 0), (80, 0), (80, 200)]);
-    expect(find.textContaining(RegExp(r'^Off route — \d+ m away$')),
+    expect(
+        find.descendant(
+            of: find.byKey(const ValueKey('next-turn-pill-off-route')),
+            matching: find.textContaining(RegExp(r'^\d+ m back$'))),
         findsOneWidget);
 
     await holdFinish(tester);

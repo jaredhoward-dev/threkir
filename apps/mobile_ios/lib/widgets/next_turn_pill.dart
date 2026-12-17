@@ -29,6 +29,23 @@ class NextTurnPill extends StatelessWidget {
     this.quietOffRoute = false,
   });
 
+  /// The room the pill takes at the reader's text size, its margin included.
+  static double heightOf(BuildContext context) {
+    final theme = Theme.of(context).textTheme;
+    // As the text is drawn: over the body style a Material surface gives it.
+    final line = TextPainter(
+      text: TextSpan(
+          text: '0',
+          style: (theme.bodyMedium ?? const TextStyle())
+              .merge(theme.titleMedium)),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final text = line.height;
+    line.dispose();
+    return _pillPadding * 2 + math.max(_arrowSize, text) + _pillGap;
+  }
+
   final UpcomingTurn? turn;
   final RouteProgress? progress;
   final DistanceUnit unit;
@@ -128,6 +145,10 @@ IconData? _icon(TurnDirection? direction) => switch (direction) {
       TurnDirection.straight || null => null,
     };
 
+const double _pillPadding = 8;
+const double _pillGap = 4;
+const double _arrowSize = 28;
+
 class _Pill extends StatelessWidget {
   const _Pill({
     super.key,
@@ -154,15 +175,16 @@ class _Pill extends StatelessWidget {
       label: semanticsLabel,
       excludeSemantics: true,
       child: Container(
-        margin: const EdgeInsetsDirectional.only(end: 4, bottom: 4),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+        margin: const EdgeInsetsDirectional.only(end: 4, bottom: _pillGap),
+        padding: const EdgeInsets.symmetric(
+            horizontal: 14, vertical: _pillPadding),
         decoration: ShapeDecoration(
           color: fill,
           shape: const StadiumBorder(),
           shadows: const [BoxShadow(color: Colors.black26, blurRadius: 8)],
         ),
         child: IconTheme.merge(
-          data: IconThemeData(color: ink, size: 28),
+          data: IconThemeData(color: ink, size: _arrowSize),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [

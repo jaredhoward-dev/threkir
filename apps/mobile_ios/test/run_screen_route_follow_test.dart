@@ -27,6 +27,7 @@ import '../lib/race_controller.dart';
 import '../lib/run_haptics_bridge.dart';
 import '../lib/screens/run_screen.dart';
 import '../lib/widgets/collapsible_panel.dart';
+import '../lib/widgets/next_turn_pill.dart';
 import '../lib/widgets/route_picker_sheet.dart';
 import '../lib/widgets/workout_execution_band.dart';
 import '../lib/social_service.dart';
@@ -417,7 +418,7 @@ void main() {
   }
 
   const chipKey = ValueKey('run-top-chip');
-  const offRouteKey = ValueKey('route-off-route');
+  const offRouteKey = ValueKey('next-turn-pill-off-route');
   const noticeKey = ValueKey('run-notice');
 
   String? chipLabel(WidgetTester tester) {
@@ -444,7 +445,7 @@ void main() {
     final rects = <String, Rect>{
       for (final (name, key) in [
         if (chip) ('chip', chipKey),
-        ('off-route banner', offRouteKey),
+        ('way back', offRouteKey),
         ('notice', noticeKey),
       ])
         if (find.byKey(key).evaluate().isNotEmpty)
@@ -455,8 +456,14 @@ void main() {
       expect(e.value.top, greaterThanOrEqualTo(screen.top), reason: where);
       expect(e.value.left, greaterThanOrEqualTo(screen.left), reason: where);
       expect(e.value.right, lessThanOrEqualTo(screen.right), reason: where);
-      expect(e.value.bottom, lessThanOrEqualTo(panel.top + 0.5),
-          reason: '$where is under the stats panel at ${panel.top}');
+      // On a phone on its side the panel stands beside the map.
+      if (panel.left > 0) {
+        expect(e.value.right, lessThanOrEqualTo(panel.left + 0.5),
+            reason: '$where is under the stats panel at $panel');
+      } else {
+        expect(e.value.bottom, lessThanOrEqualTo(panel.top + 0.5),
+            reason: '$where is under the stats panel at $panel');
+      }
       for (final other in rects.entries) {
         if (other.key == e.key) continue;
         expect(e.value.overlaps(other.value), isFalse,
@@ -523,8 +530,8 @@ void main() {
     cues.route.clear();
     await runThrough(tester, [(150, 0), (150, -120)]);
     expect(find.byKey(offRouteKey), findsOneWidget);
-    expect(find.byKey(const ValueKey('route-off-route-arrow')), findsOneWidget);
-    expect(find.text('Off route — 120 m away'), findsOneWidget);
+    expect(find.byKey(const ValueKey('next-turn-way-back')), findsOneWidget);
+    expect(find.text('120 m back'), findsOneWidget);
     expect(chipLabel(tester), '120 m to the route');
     expect(chipHint(tester), 'then 1.05 km to go');
     expect(cues.route, ['Off route. The route is 40 metres behind you.']);
@@ -741,6 +748,60 @@ void main() {
     await holdFinish(tester);
     await unmount(tester);
   });
+
+  for (final (shape, size) in const [
+    ('portrait', Size(320, 640)),
+    ('landscape', Size(640, 320)),
+  ]) {
+    testWidgets(
+        'off the route at 2x text with a workout band, the way back is whole '
+        'on a small phone in $shape and cannot be scrolled away',
+        (tester) async {
+      await pumpRunScreen(tester, size: size, workout: true);
+      await startRecording(tester);
+      expect(find.byType(WorkoutExecutionBand), findsOneWidget);
+      await runThrough(tester, [(0, 0), (150, 0), (150, -120)]);
+      textScale.value = 2;
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      tester.takeException();
+
+      final pill = find.byKey(offRouteKey);
+      final column = find.byKey(const ValueKey('run-top-overlay'));
+      void whole() {
+        final p = tester.getRect(pill);
+        final c = tester.getRect(column);
+        expect(p.top, greaterThanOrEqualTo(c.top), reason: '$p in $c');
+        expect(p.bottom, lessThanOrEqualTo(c.bottom + 0.5),
+            reason: '$p in $c');
+        expect(p.left, greaterThanOrEqualTo(0));
+        expect(p.right, lessThanOrEqualTo(size.width));
+        expect(pill.hitTestable(), findsOneWidget);
+        expect(find.byKey(const ValueKey('next-turn-way-back')),
+            findsOneWidget);
+        expect(p.height, lessThanOrEqualTo(
+            NextTurnPill.heightOf(tester.element(pill)) + 0.5));
+      }
+
+      whole();
+      final before = tester.getRect(pill);
+      final band = tester.getRect(find.byType(WorkoutExecutionBand)).top;
+      await tester.drag(column, const Offset(0, -400));
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(tester.getRect(find.byType(WorkoutExecutionBand)).top,
+          lessThan(band),
+          reason: 'the rest of the column scrolled');
+      expect(tester.getRect(pill), before);
+      whole();
+      await look(tester, 'way_back_$shape', scales: const [2], chip: false);
+
+      await holdFinish(tester);
+      await unmount(tester);
+    });
+  }
 
   testWidgets(
       'on a 320 dp phone at 2x text with a workout band showing, the '
