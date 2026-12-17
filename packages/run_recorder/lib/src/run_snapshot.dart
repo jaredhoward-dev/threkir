@@ -40,19 +40,29 @@ class RunSnapshot {
   /// course-marker cue it skipped over.
   final bool positionTrusted;
 
+  /// Distance to the nearest point of the selected route
+  /// ([RouteProgress.offRouteM]). Null when no route is selected.
   final double? offRouteDistanceMetres;
 
-  /// Distance remaining to the end of the selected route, in metres.
-  /// Null when no route is selected.
+  /// Route left to the end the runner is heading for
+  /// ([RouteProgress.remainingM]). Null when no route is selected, and until
+  /// the runner has joined it.
   final double? routeRemainingMetres;
 
-  /// How far along the selected route the runner has been matched, in metres
-  /// from its start. The recorder's matcher remembers the previous match, so
-  /// on a loop, an out-and-back or a figure-eight this is the lap or leg the
-  /// runner is actually on — consumers placing the runner on the route (turn
-  /// cues, course markers, cut-off ETAs) read it rather than re-projecting
-  /// [currentPosition] onto the whole line. Null when no route is selected.
+  /// Where on the selected route the runner is, in metres from its first
+  /// point ([RouteProgress.alongM]): the lap and leg they are actually on, so
+  /// consumers placing the runner on the route (turn cues, course markers,
+  /// cut-off ETAs) read it rather than re-projecting [currentPosition] onto
+  /// the whole line. Null when no route is selected, and until the runner has
+  /// joined it.
   final double? routeAlongMetres;
+
+  /// Everything the route model says about where the runner is on the
+  /// selected route: what to show (approaching, following, off route,
+  /// complete), the direction of travel, the lap, how far "to go" can be
+  /// trusted and the way back. The three fields above are read from it. Null
+  /// when no route is selected.
+  final RouteProgress? routeProgress;
 
   /// The run's line so far (unmodifiable): the fixes that passed the
   /// recorder's accuracy and movement gates. Everything live reads this — the
@@ -86,6 +96,7 @@ class RunSnapshot {
     this.offRouteDistanceMetres,
     this.routeRemainingMetres,
     this.routeAlongMetres,
+    this.routeProgress,
     this.track = const [],
     this.storedTrack = const [],
     this.weakGps = false,

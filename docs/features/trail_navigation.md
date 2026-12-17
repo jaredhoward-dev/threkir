@@ -100,6 +100,60 @@ hangs off route-detail and the run screen).
 - Generate cues from the polyline via the new parity helper (below), at run start when following a route.
 - In `run_screen.dart`, while following a route, on each snapshot compute distance-to-next-turn from the recorder's route match (`RunSnapshot.routeAlongMetres`) and fire a best-effort TTS cue through the existing `_ttsCue(...)` wrapper + `audio_cues.dart` (e.g. announce at ~300 m, ~100 m, and at the turn). Reuse the off-route detection already running in `packages/run_recorder`. **L4:** wrap in `_ttsCue` exactly like the existing split/off-route cues — a TTS failure never disturbs the recording. Gate on a new `Preferences.turnByTurnCues` toggle (Settings → Preferences, default on when audio cues are on) so a road runner can silence it.
 
+## Where the runner is
+
+Issue #1636 § 2, § 3 and § 8; decisions § 3006 and § 3009. One model places a runner on the line they follow, and one reads the turns for them. Both are pure logic with a TS and a Dart copy held together by `fixtures/route_follow_cases.json`.
+
+| | Web | Phone |
+|---|---|---|
+| The place on the line | `apps/web/src/lib/routes/route_follow.ts` | `packages/core_models/lib/src/route_follow.dart` |
+| The next turn | `apps/web/src/lib/routes/turn_guide.ts` | `apps/mobile_android/lib/turn_guide.dart` (+ iOS twin) |
+| The turns of a line | `apps/web/src/lib/routes/turn_cues.ts` | `apps/mobile_android/lib/turn_cues.dart` (+ iOS twin) |
+
+`packages/run_recorder` holds a `RouteFollower` and publishes its answer as `RunSnapshot.routeProgress`. Wear OS and watchOS still run the earlier matcher. No screen or voice cue reads the new fields yet.
+
+**`RouteFollower`.** `update(fix)` for every fix the recording trusts for position, `credit(metres)` for distance counted from a fix it does not (weak GPS), `replay(track)` after a restart, `reset()`. Each returns a `RouteProgress`:
+
+| Field | Meaning |
+|---|---|
+| `state` | `approaching` (not on the route yet: show only the way to it), `following`, `off_route` (past 40 m, until back within 20 m), `complete` (the end was reached: "to go" and every off-route warning retire). Dart: `RouteState.offRoute`. |
+| `offRouteM` | Distance to the nearest point of the line. The one distance for "X to the route" and "X off route". |
+| `alongM`, `remainingM` | Place on the line from its first point, and line left to the end being headed for. Null until joined; remaining is 0 once complete. |
+| `basis` | How far `remainingM` can be trusted: `matched`, `estimated` (advanced by 20 m or more of credited distance: show as approximate), `held` (off the route, or weak GPS before the direction is known: show as on hold). |
+| `direction` | `forward`, `reverse` or `unknown` along the line as drawn. |
+| `lap`, `lapsDone`, `complete` | The lap being run (while complete, the one just finished), and the count of finishes. "Route complete" belongs to the fix on which `lapsDone` rises. A closed line clears `complete` 100 m into its next lap. |
+| `headingDeg` | Direction of travel over the ground from the runner's last 10 m or more. Null until they have moved. |
+| `back` | While `approaching` or `off_route`: `alongM` (the point to make for), `remainingM` (what is left from there), `bearingDeg` (compass), `turnDeg` (the same from the direction of travel: 0 ahead, 90 right, -90 left, 180 behind; null until moving). |
+| `joined`, `held` | The raw facts `state` and `basis` are read from. |
+
+**`TurnGuide(line, generateTurnCues(points))`.** `update(progress, fix)` after every follower answer; `next` is the turn ahead or null:
+
+| Field | Meaning |
+|---|---|
+| `direction` | The side as the runner will meet it: swapped when the line is run in reverse, and worked out from where they are coming when `returning`. |
+| `distanceM` | Distance to it now. Every turn has one, slight turns and U-turns included. |
+| `then`, `thenDistanceM` | The turn after it and the gap between them, when that gap is 30 m or less: one instruction, "left, then right". |
+| `returning` | The runner missed it and is on the way back. |
+| `positionM`, `lap` | Together, the identity of the turn: what a cue already given is remembered by, so a second lap's turns are spoken again. |
+
+`distanceTo(turn)` is the distance to a turn taken from an earlier `next`, worked out at the moment it is asked: a cue that waited behind another says a true distance, and a null answer means the turn is passed and the cue is dropped. Nothing is due before the route is joined, while the runner is off it (unless returning to a missed turn), or after the end of an open line.
+
+**The fixture.** `fixtures/route_follow_cases.json`, written by `pnpm gen:route-follow` from `apps/web/src/lib/routes/route_follow_fixture.ts` and checked current by the web unit suite. `origin` is the lat/lng that `[0, 0]` stands for; every point is `[metres east, metres north]` of it (latitude adds `north / 111194.93`, longitude `east / (111194.93 * cos(10°))`). Each of the 22 `cases` has:
+
+| Key | Content |
+|---|---|
+| `key`, `about` | Name and one line on what the run is. |
+| `line` | The route. |
+| `fixes` | The run, one fix per row, in order. |
+| `credit` | `[from, to)` ranges of fix indexes that are weak: each goes to `credit` with its distance from the fix before it, not to `update`. |
+| `answers` | Per fix: `[joined, along, remaining, off route, direction f/r/?, lap, complete, held]`. |
+| `more` | Per fix: `[state a/f/o/c, basis m/e/h, laps done, heading, way back along, way back remaining, way back bearing, way back turn]`. |
+| `turns` | The line's turns: `[position, direction]`. |
+| `next` | `[fix, direction, then, returning, distance, lap]` at each fix where the next turn changes; a null direction is none. |
+| `checks` | What is true of the runner by construction, with the fix index: the web suite holds the model to these. |
+
+Metres are to 0.1 and compared within 0.2; angles within 0.2 degrees, round the compass. The runs: a loop, two laps, a start 70 m from the first leg and 10 m from the last, a walk to the start across the route, joining mid-loop, the loop reversed, an out-and-back, one turned early, a spur reversed, turning back, a missed turn and return, rejoining ahead and behind, three close turns (17 m and 14 m apart), an out-and-back run from its finish, running on past the end, leaving a finished loop, weak GPS on a straight and round a corner, weak GPS from the first steps, a noisy straight line (no turns), a noisy line with one corner, and gaps in the fixes.
+
 ## TS↔Dart parity helpers
 Two new pure pairs (kept in lockstep, matching test counts; the
 `shared-library-syncer` agent flags divergence):

@@ -551,7 +551,7 @@ export function fixtureText(): string {
 		Array.from({ length: Math.ceil(v.length / n) }, (_, i) => v.slice(i * n, (i + 1) * n));
 	const dense = (v: unknown[]) =>
 		`[\n${chunk(v, 12)
-			.map((c) => `\t\t\t${c.map((r) => JSON.stringify(r)).join(', ')}`)
+			.map((c) => `\t\t\t${JSON.stringify(c).slice(1, -1)}`)
 			.join(',\n')}\n\t\t]`;
 	const cases = buildCases().map(
 		(c) =>
@@ -562,5 +562,6 @@ export function fixtureText(): string {
 			`\t\t"more": ${dense(c.more)},\n` +
 			`\t\t"turns": ${dense(c.turns)},\n\t\t"next": ${dense(c.next)}\n\t}`,
 	);
-	return `{\n"origin": ${JSON.stringify(ORIGIN)},\n"cases": [\n${cases.join(',\n')}\n]\n}\n`;
+	const [originKey, casesKey] = Object.keys({ origin: ORIGIN, cases });
+	return `{\n"${originKey}": ${JSON.stringify(ORIGIN)},\n"${casesKey}": [\n${cases.join(',\n')}\n]\n}\n`;
 }

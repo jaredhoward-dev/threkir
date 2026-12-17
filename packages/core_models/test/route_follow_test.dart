@@ -219,6 +219,9 @@ void main() {
     final before = follower.progress;
     expect(follower.credit(double.nan), same(before));
     expect(follower.credit(0), same(before));
+    final lag = follower.credit(15)!;
+    expect(lag.basis, ProgressBasis.matched);
+    expect(lag.alongM, closeTo(900, 0.1), reason: 'under 20 m credited');
     final far = follower.credit(500)!;
     expect(far.basis, ProgressBasis.estimated);
     expect(far.alongM, closeTo(1000, 0.1));

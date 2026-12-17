@@ -308,31 +308,24 @@ class RunRecorder {
   /// track append + distance accumulation on real movement.
   Position? _lastTrackedPosition;
 
-  /// Cache for route-relative calculations in [_emitSnapshot]. When the
-  /// 1-second elapsed-time timer fires without a new GPS fix, the
-  /// `_currentWaypoint` reference is identical to the last one the route
-  /// math ran against — reuse the previous off-route / remaining values
-  /// instead of re-walking every segment of the loaded route.
+  /// The fix the route model last took. When the 1-second elapsed-time timer
+  /// fires without a new GPS fix, `_currentWaypoint` is that same object and
+  /// the model's last answer still stands.
   Waypoint? _lastRouteCalcFor;
-  double? _cachedOffRoute;
-  double? _cachedRouteRemaining;
-  double? _cachedRouteAlong;
-  // Where on the route the runner was last matched, metres from its start, and
-  // the GPS distance recorded at that moment. [_routeProgress] only searches
-  // the stretch of route reachable from here (see [_routeMatchLookaheadM]): on
-  // a loop the finish is as near as the start, an out-and-back's return leg
-  // lies on its outbound one, and a figure-eight crosses itself, so a search
-  // over the whole line latched the wrong lap or leg — a loop read "0.00 km to
-  // go" at the start and, never searching backwards again, measured off-route
-  // against the closing leg alone for the rest of the run.
-  double? _matchedAlongM;
-  double _distanceAtLastMatch = 0;
+  // Where the runner is on the followed route: the one model the web, the
+  // phone and the watches share (`core_models` `RouteFollower`, replaying
+  // `fixtures/route_follow_cases.json`). Null with no route to follow.
+  RouteFollower? _follower;
+  // The distance recorded when the route model last heard of it, so distance
+  // counted from fixes it cannot place (under canopy, or held back by the
+  // movement gate) is credited to it and not lost.
+  double _distanceAtLastRouteFix = 0;
   // Whether [_currentWaypoint] is a fix the L1 distance chain accepted into
   // the track. A fix rejected as an implausible teleport still refreshes the
-  // blue dot, but must never drive route progress: the matcher anchors its
-  // next search on [_matchedAlongM], so one corrupt fix would drag the search
-  // window kilometres ahead, inflating off-route distance (up to a false
-  // safety escalation) and understating distance remaining.
+  // blue dot, but must never drive route progress: the route model looks for
+  // the next fix around the last, so one corrupt fix would drag the search
+  // kilometres ahead, inflating off-route distance (up to a false safety
+  // escalation) and understating distance remaining.
   bool _currentWaypointTrusted = true;
   DateTime? _lastTrackedPositionAt;
   /// [_stopwatch] reading when [_lastTrackedPosition] was last set. Always
@@ -342,13 +335,6 @@ class RunRecorder {
   Duration? _lastTrackedElapsed;
   bool _recording = false;
   bool _paused = false;
-  Route? _route;
-  // Cumulative route length at each waypoint, precomputed once when the route
-  // is set: `_routeCumulativeM[k]` is the distance from the start to waypoint
-  // k. The matcher reads segment spans from it instead of re-summing haversine
-  // lengths on every GPS fix — O(R²) over a multi-hour run on a 2000-waypoint
-  // route.
-  List<double>? _routeCumulativeM;
   double _trackThresholdMetres = 3;
   double _maxSpeedMps = 10;
   double _accuracyGateMetres = kDefaultAccuracyGateMetres;
@@ -359,22 +345,6 @@ class RunRecorder {
   // distance. ~10 s matches the "GPS lost" mental model and is long enough
   // that a 1 Hz corrupt outlier (dt≈1 s) still fails closed. See #330.
   static const double _gpsReanchorAfterSeconds = 10;
-  // Point-onto-segment projections [_reseedRouteFloor] may spend replaying a
-  // resumed track. A few milliseconds' worth — the resume path runs on the UI
-  // isolate, ahead of the first post-resume fix.
-  static const int _resumeFloorProjectionBudget = 200000;
-
-  // Route matcher tuning — the values web `route_geometry.ts` uses.
-  static const double _metresPerDegree = 111320.0;
-  static const double _routeMatchLookaheadM = 200;
-  static const double _routeMatchBacktrackM = 50;
-  // The off-route alert threshold: a windowed match further off the line than
-  // this sends the matcher looking further along the route.
-  static const double _routeMatchReacquireM = 40;
-  static const double _alongFwdBiasPerM = 0.05;
-  static const double _alongBackBiasPerM = 0.5;
-  static const double _maxAlongBiasM = 20;
-  static const double _alongContinuityPerM = 1e-6;
   // Rate-limits the "fix dropped for accuracy" log. An always-bad stream
   // would otherwise spam at ~1 Hz for the entire run.
   DateTime? _lastAccuracyDropLogAt;
@@ -645,17 +615,12 @@ class RunRecorder {
     _lastTrackedPositionAt = null;
     _lastTrackedElapsed = null;
     _lastRouteCalcFor = null;
-    _cachedOffRoute = null;
-    _cachedRouteRemaining = null;
-    _cachedRouteAlong = null;
-    _matchedAlongM = null;
-    _distanceAtLastMatch = 0;
+    _distanceAtLastRouteFix = 0;
     _currentWaypointTrusted = true;
     _sealPaceWindow();
     _recording = false;
     _paused = false;
-    _route = route;
-    _routeCumulativeM = _computeRouteCumulative(route);
+    _follower = _followerFor(route);
     _trackThresholdMetres =
         max(distanceFilterMetres.toDouble(), minMovementMetres);
     _maxSpeedMps = maxSpeedMps;
@@ -1019,6 +984,10 @@ class RunRecorder {
     _lastTrackedPosition = null;
     _lastTrackedPositionAt = null;
     _lastTrackedElapsed = null;
+    // The fixes of the countdown were the walk to the start, not the run.
+    _follower?.reset();
+    _lastRouteCalcFor = null;
+    _distanceAtLastRouteFix = 0;
     _sealPaceWindow();
     _weakGps = false;
     _resetTreadmillAccumulators();
@@ -1153,39 +1122,17 @@ class RunRecorder {
     _reseedRouteFloor();
   }
 
-  /// Rebuild the route match from the seeded track.
+  /// Rebuild the route model's state from the seeded track.
   ///
-  /// [prepare] clears [_matchedAlongM], which hands a resumed run a route
-  /// matcher with no memory of the ground already covered: on a loop or an
-  /// out-and-back the runner is then matched to the start of the route, so
-  /// distance-remaining jumps back up. The seeded track holds exactly the fixes
-  /// the live run matched, so replaying it through the same matcher — each
-  /// probe told how far the track ran since the previous one — restores the
-  /// match the killed process had.
+  /// [prepare] hands a resumed run a model with no memory of the ground
+  /// already covered: its direction, its lap, and which leg of an out-and-back
+  /// it is on. The seeded track holds exactly the fixes the live run fed it,
+  /// so replaying them restores what the killed process had.
   void _reseedRouteFloor() {
-    final route = _route;
-    if (route == null || route.waypoints.length < 2 || _track.isEmpty) return;
-    // Every probe projects onto the route, so replaying a multi-day track
-    // against a dense route in one burst is the whole run's route maths at
-    // once. Probe an evenly spaced subset within a fixed budget; the distance
-    // between probes is summed from every fix, so a sparse replay still knows
-    // how far along the route to look.
-    final probes =
-        max(1, _resumeFloorProjectionBudget ~/ (route.waypoints.length - 1));
-    final step = max(1, (_track.length / probes).ceil());
-    var travelled = 0.0;
-    for (var i = 0; i < _track.length; i++) {
-      if (i > 0) {
-        final a = _track[i - 1];
-        final b = _track[i];
-        travelled += _haversine(a.lat, a.lng, b.lat, b.lng);
-      }
-      if (i % step == 0 || i == _track.length - 1) {
-        _routeProgress(_track[i], travelledM: travelled);
-        travelled = 0;
-      }
-    }
-    _distanceAtLastMatch = _distanceMetres;
+    final follower = _follower;
+    if (follower == null || _track.isEmpty) return;
+    follower.replay(_track);
+    _distanceAtLastRouteFix = _distanceMetres;
   }
 
   /// [begin]-equivalent for [resumeSession]: starts the clock + 1 s snapshot
@@ -1282,17 +1229,12 @@ class RunRecorder {
     _lastTrackedPositionAt = null;
     _lastTrackedElapsed = null;
     _lastRouteCalcFor = null;
-    _cachedOffRoute = null;
-    _cachedRouteRemaining = null;
-    _cachedRouteAlong = null;
-    _matchedAlongM = null;
-    _distanceAtLastMatch = 0;
+    _distanceAtLastRouteFix = 0;
     _currentWaypointTrusted = true;
     _sealPaceWindow();
     _recording = false;
     _paused = false;
-    _route = route;
-    _routeCumulativeM = _computeRouteCumulative(route);
+    _follower = _followerFor(route);
     _trackThresholdMetres =
         max(distanceFilterMetres.toDouble(), minMovementMetres);
     _maxSpeedMps = maxSpeedMps;
@@ -1377,20 +1319,18 @@ class RunRecorder {
   /// along the remaining route segments. Null when no route is loaded.
   /// Advances the route match, exactly as a trusted fix does.
   @visibleForTesting
-  double? debugRouteRemaining(Waypoint pos) => _routeProgress(pos)?.remaining;
+  double? debugRouteRemaining(Waypoint pos) => _routeProgress(pos)?.remainingM;
 
   /// Test-only: minimum distance from [pos] to any segment of the loaded
   /// route. Null when no route is loaded. Advances the route match, exactly
   /// as a trusted fix does.
   @visibleForTesting
-  double? debugOffRouteDistance(Waypoint pos) => _routeProgress(pos)?.offRoute;
+  double? debugOffRouteDistance(Waypoint pos) => _routeProgress(pos)?.offRouteM;
 
   /// Test-only: the route match the snapshot path uses. Advances the match,
   /// exactly as a trusted fix does.
   @visibleForTesting
-  ({double along, double offRoute, double remaining})? debugRouteProgress(
-          Waypoint pos) =>
-      _routeProgress(pos);
+  RouteProgress? debugRouteProgress(Waypoint pos) => _routeProgress(pos);
 
   /// Pause the timer and stop accumulating distance until [resume] is called.
   void pause() {
@@ -2163,35 +2103,24 @@ class RunRecorder {
     final elapsed = _stopwatch.elapsed + _elapsedOffset;
     final pace = _calculatePace();
 
-    // Route-relative fields are only meaningful once we have a fix AND a
-    // route is loaded. When the 1-second timer fires without a new GPS
-    // fix (indoor mode, warmup, stationary runner) the position hasn't
-    // moved — the last cached off-route / remaining values are still
-    // correct. Skipping the O(R) segment projection over the full route
-    // on every tick is a real win on long routes (e.g. a 40 km
-    // imported ride with 2000 waypoints).
-    double? offRoute;
-    double? remaining;
-    double? along;
-    if (current != null) {
-      // Reuse the cached values both when the position hasn't changed and when
-      // the current fix is one the distance filter rejected — an untrusted fix
-      // must not move the route match (see [_currentWaypointTrusted]). The
-      // last trusted fix's values are still the best available answer.
+    // The route model moves only on a new fix the distance filter accepted.
+    // The 1-second timer re-emits the same fix (indoor mode, warmup, a runner
+    // standing still), and a fix the filter rejected must not move the match
+    // (see [_currentWaypointTrusted]); either way the model keeps its last
+    // answer, less whatever distance has been counted since from fixes it
+    // could not place.
+    final follower = _follower;
+    RouteProgress? progress;
+    if (follower != null && current != null) {
       if (identical(current, _lastRouteCalcFor) || !_currentWaypointTrusted) {
-        offRoute = _cachedOffRoute;
-        remaining = _cachedRouteRemaining;
-        along = _cachedRouteAlong;
+        progress = _recording
+            ? follower.credit(_distanceMetres - _distanceAtLastRouteFix)
+            : follower.progress;
       } else {
-        final progress = _routeProgress(current);
-        offRoute = progress?.offRoute;
-        remaining = progress?.remaining;
-        along = progress?.along;
+        progress = _routeProgress(current);
         _lastRouteCalcFor = current;
-        _cachedOffRoute = offRoute;
-        _cachedRouteRemaining = remaining;
-        _cachedRouteAlong = along;
       }
+      _distanceAtLastRouteFix = _distanceMetres;
     }
 
     // Debug-only guard that the shared track view is still the one
@@ -2215,152 +2144,25 @@ class RunRecorder {
       positionTrusted: _currentWaypointTrusted,
       track: _trackView,
       storedTrack: _storedView,
-      offRouteDistanceMetres: offRoute,
-      routeRemainingMetres: remaining,
-      routeAlongMetres: along,
+      offRouteDistanceMetres: progress?.offRouteM,
+      routeRemainingMetres: progress?.remainingM,
+      routeAlongMetres: progress?.alongM,
+      routeProgress: progress,
       weakGps: _weakGps,
     ));
   }
 
-  /// Off-route distance, distance remaining and distance along the route for
-  /// [pos], advancing the route match.
-  ///
-  /// Port of web `route_geometry.ts#progressAlongRoute` (the matcher, not its
-  /// projection: the recorder keeps its own equirectangular frame). Only the
-  /// stretch of route the runner can plausibly be on is searched — from
-  /// [_routeMatchBacktrackM] behind the previous match to
-  /// [_routeMatchLookaheadM] past it plus the GPS distance recorded since —
-  /// and within it a tie between overlapping legs goes to forward progress,
-  /// with a bias capped at [_maxAlongBiasM] so it never outweighs real
-  /// distance off the line. When nothing in that window is within
-  /// [_routeMatchReacquireM], or the runner projects past its far end, the rest
-  /// of the route ahead is searched, so a
-  /// runner who skips ahead or returns after a signal gap is re-acquired; a
-  /// runner still off the line keeps the windowed match, unless there is no
-  /// previous match to keep.
-  ///
-  /// `offRoute` is the distance to the nearest point on the WHOLE route: a
-  /// runner standing on the line is not off it, whichever lap or leg the
-  /// matcher has them on.
-  ///
-  /// [travelledM] overrides the distance-since-last-match the live path reads
-  /// from the GPS accumulator (the resume replay supplies its own). Null when
-  /// no route is selected, or when no segment yields a usable projection.
-  ({double along, double offRoute, double remaining})? _routeProgress(
-    Waypoint pos, {
-    double? travelledM,
-  }) {
-    final route = _route;
-    final cum = _routeCumulativeM;
-    if (route == null || cum == null || route.waypoints.length < 2) return null;
-    final wps = route.waypoints;
-    final n = wps.length - 1;
-    final total = cum[n];
+  /// Feeds [pos] to the route model and returns its answer. Null with no route
+  /// to follow, or for a fix that is not a position.
+  RouteProgress? _routeProgress(Waypoint pos) =>
+      _follower?.update((lat: pos.lat, lng: pos.lng));
 
-    // Equirectangular frame per segment, anchored at its start: p is the
-    // runner, b the segment end, both in metres east/north of the start.
-    double frame(int i, double t, List<double> out) {
-      final a = wps[i];
-      final b = wps[i + 1];
-      final mLng = _metresPerDegree * cos(_toRad(a.lat));
-      final px = (pos.lng - a.lng) * mLng;
-      final py = (pos.lat - a.lat) * _metresPerDegree;
-      final bx = (b.lng - a.lng) * mLng;
-      final by = (b.lat - a.lat) * _metresPerDegree;
-      final lenSq = bx * bx + by * by;
-      final tFree = lenSq == 0 ? 0.0 : ((px * bx + py * by) / lenSq).clamp(0.0, 1.0);
-      final tt = t.isNaN ? tFree : t;
-      final dx = px - bx * tt;
-      final dy = py - by * tt;
-      out[0] = tFree;
-      return sqrt(dx * dx + dy * dy);
-    }
-
-    final scratch = [0.0];
-    final tFree = List<double>.filled(n, 0);
-    var minDist = double.infinity;
-    for (var i = 0; i < n; i++) {
-      final d = frame(i, double.nan, scratch);
-      tFree[i] = scratch[0];
-      if (d < minDist) minDist = d;
-    }
-    // The running minimum is seeded at +Infinity, and a NaN never compares
-    // less than it, so a route every one of whose segments projects to NaN
-    // leaves the seed untouched and reports the runner as infinitely far off
-    // course. "No usable projection" is the same answer as "no route": null,
-    // which every consumer already handles. Reporting a non-finite figure
-    // instead put it on the live stats readout and, before the detector was
-    // taught to refuse one, spent the run's single off-route escalation.
-    if (!minDist.isFinite || !total.isFinite) return null;
-
-    final prevMatch = _matchedAlongM;
-    final hasPrev = prevMatch != null;
-    final prev = hasPrev ? prevMatch.clamp(0.0, total).toDouble() : 0.0;
-    final rawTravelled = travelledM ?? (_distanceMetres - _distanceAtLastMatch);
-    final travelled =
-        rawTravelled.isFinite && rawTravelled > 0 ? rawTravelled : 0.0;
-    final anchor = min(total, prev + travelled);
-    final lo = hasPrev ? max(0.0, prev - _routeMatchBacktrackM) : 0.0;
-
-    // `pastEnd` marks a match pinned to `toM` while the runner projects
-    // beyond it.
-    ({double along, double offset, bool pastEnd})? best(
-        double fromM, double toM) {
-      ({double along, double offset, bool pastEnd})? found;
-      var bestCost = double.infinity;
-      for (var i = 0; i < n; i++) {
-        final s0 = cum[i];
-        final len = cum[i + 1] - s0;
-        if (s0 > toM || s0 + len < fromM) continue;
-        final tLo = len > 0 ? max(0.0, (fromM - s0) / len) : 0.0;
-        final tHi = len > 0 ? min(1.0, (toM - s0) / len) : 0.0;
-        final t = min(tHi, max(tLo, tFree[i]));
-        final offset = frame(i, t, scratch);
-        final along = s0 + t * len;
-        final gap = along - anchor;
-        final bias = min(
-          _maxAlongBiasM,
-          gap >= 0 ? gap * _alongFwdBiasPerM : -gap * _alongBackBiasPerM,
-        );
-        final cost = offset + bias + gap.abs() * _alongContinuityPerM;
-        if (cost < bestCost) {
-          bestCost = cost;
-          found = (along: along, offset: offset, pastEnd: tFree[i] > t);
-        }
-      }
-      return found;
-    }
-
-    var match = best(lo, anchor + _routeMatchLookaheadM);
-    if (match == null ||
-        match.offset > _routeMatchReacquireM ||
-        match.pastEnd) {
-      final ahead = best(lo, total);
-      if (ahead != null &&
-          (match == null ||
-              (ahead.offset < match.offset &&
-                  (!hasPrev || ahead.offset <= _routeMatchReacquireM)))) {
-        match = ahead;
-      }
-    }
-    if (match == null) return null;
-    final along = match.along.clamp(0.0, total).toDouble();
-    _matchedAlongM = along;
-    _distanceAtLastMatch = _distanceMetres;
-    return (along: along, offRoute: minDist, remaining: max(0.0, total - along));
-  }
-
-  /// Cumulative route length at each waypoint (see [_routeCumulativeM]). Null
-  /// for a route too short to have a segment.
-  static List<double>? _computeRouteCumulative(Route? route) {
-    if (route == null || route.waypoints.length < 2) return null;
-    final wps = route.waypoints;
-    final cum = List<double>.filled(wps.length, 0);
-    for (var k = 1; k < wps.length; k++) {
-      cum[k] = cum[k - 1] +
-          _haversine(wps[k - 1].lat, wps[k - 1].lng, wps[k].lat, wps[k].lng);
-    }
-    return cum;
+  /// Null for no route, or one with nothing to follow: under two points, no
+  /// length, or a point that is not a position.
+  static RouteFollower? _followerFor(Route? route) {
+    if (route == null) return null;
+    final line = RouteLine.of(route.waypoints);
+    return line == null ? null : RouteFollower(line);
   }
 
   /// Live pace, seconds per km: the estimator's distance gained over the
@@ -2387,17 +2189,6 @@ class RunRecorder {
     if (!paceIsReady(gained, seconds)) return null;
     return seconds / gained * 1000;
   }
-
-  static double _haversine(double lat1, double lng1, double lat2, double lng2) {
-    const r = 6371000.0; // Earth radius in metres
-    final dLat = _toRad(lat2 - lat1);
-    final dLng = _toRad(lng2 - lng1);
-    final a = sin(dLat / 2) * sin(dLat / 2) +
-        cos(_toRad(lat1)) * cos(_toRad(lat2)) * sin(dLng / 2) * sin(dLng / 2);
-    return r * 2 * atan2(sqrt(a), sqrt(1 - a));
-  }
-
-  static double _toRad(double deg) => deg * pi / 180;
 
   /// Mark a lap split at the current position. Returns the lap number.
   int lap() {

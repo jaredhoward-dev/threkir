@@ -91,6 +91,8 @@ export const BACK_ON_ROUTE_M = 20;
 /** The way back prefers the stretch the runner left, when it is no more than this much further off. */
 const WAY_BACK_BIAS_PER_M = 0.01;
 const WAY_BACK_MAX_BIAS_M = 5;
+/** Credited distance changes what is shown from here: less is the ordinary lag between two fixes. */
+const CREDIT_SHOWN_M = 20;
 /** Ground covered before the runner's last steps are a heading. */
 const HEADING_M = 10;
 /** A line whose ends are this close can be run round again. */
@@ -447,9 +449,9 @@ export class RouteFollower {
 
 	/**
 	 * Distance the recording counted from a fix it does not trust for position
-	 * (weak GPS). The place on the line is not moved: "to go" comes down by the
-	 * distance and is marked `estimated`, or stays `held` where nothing says
-	 * which way along the line the distance went. The next `update` looks for the
+	 * (weak GPS). The place on the line is not moved: once 20 m has been
+	 * credited "to go" comes down by the distance and is marked `estimated`, or
+	 * stays `held` where nothing says which way along the line the distance went. The next `update` looks for the
 	 * runner that much further afield. Null before the first fix.
 	 */
 	credit(distanceM: number): RouteProgress | null {
@@ -500,10 +502,11 @@ export class RouteFollower {
 		}
 		const complete = this.complete;
 		const state = complete ? 'complete' : this.offRoute ? 'off_route' : 'following';
+		const creditedM = this.creditedM >= CREDIT_SHOWN_M ? this.creditedM : 0;
 		const estimated =
-			this.creditedM > 0 && !this.held && !this.offRoute && this.directionKnown && !complete;
+			creditedM > 0 && !this.held && !this.offRoute && this.directionKnown && !complete;
 		const at = estimated
-			? this.at + this.sense * Math.min(this.creditedM, Math.max(0, this.leftM))
+			? this.at + this.sense * Math.min(creditedM, Math.max(0, this.leftM))
 			: this.at;
 		return {
 			joined: true,
@@ -515,7 +518,7 @@ export class RouteFollower {
 			complete,
 			held: this.held,
 			state,
-			basis: estimated ? 'estimated' : this.held || this.creditedM > 0 ? 'held' : 'matched',
+			basis: estimated ? 'estimated' : this.held || creditedM > 0 ? 'held' : 'matched',
 			lapsDone: this.lapDone ? this.lap : this.lap - 1,
 			headingDeg,
 			back: state === 'off_route' ? this.wayBack(this.at, headingDeg) : null,

@@ -100,6 +100,9 @@ test('distance credited under weak GPS neither finishes the route nor moves the 
 	const before = follower.progress;
 	assert.equal(follower.credit(NaN), before);
 	assert.equal(follower.credit(0), before);
+	const lag = follower.credit(15)!;
+	assert.equal(lag.basis, 'matched');
+	near(lag.alongM, 900, 0.1, 'under 20 m credited');
 	const far = follower.credit(500)!;
 	assert.equal(far.basis, 'estimated');
 	near(far.alongM, 1000, 0.1, 'along');

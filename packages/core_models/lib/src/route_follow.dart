@@ -134,6 +134,10 @@ const double kBackOnRouteM = 20;
 const double _wayBackBiasPerM = 0.01;
 const double _wayBackMaxBiasM = 5;
 
+/// Credited distance changes what is shown from here: less is the ordinary lag
+/// between two fixes.
+const double _creditShownM = 20;
+
 /// Ground covered before the runner's last steps are a heading.
 const double _headingM = 10;
 
@@ -533,8 +537,9 @@ class RouteFollower {
   }
 
   /// Distance the recording counted from a fix it does not trust for position
-  /// (weak GPS). The place on the line is not moved: "to go" comes down by the
-  /// distance and is marked [ProgressBasis.estimated], or stays
+  /// (weak GPS). The place on the line is not moved: once 20 m has been credited
+  /// "to go" comes down by the distance and is marked
+  /// [ProgressBasis.estimated], or stays
   /// [ProgressBasis.held] where nothing says which way along the line the
   /// distance went. The next [update] looks for the runner that much further
   /// afield. Null before the first fix.
@@ -572,10 +577,11 @@ class RouteFollower {
         : _offRoute
         ? RouteState.offRoute
         : RouteState.following;
+    final creditedM = _creditedM >= _creditShownM ? _creditedM : 0.0;
     final estimated =
-        _creditedM > 0 && !_held && !_offRoute && _directionKnown && !complete;
+        creditedM > 0 && !_held && !_offRoute && _directionKnown && !complete;
     final at = estimated
-        ? _at + _sense * min(_creditedM, max(0.0, _leftM))
+        ? _at + _sense * min(creditedM, max(0.0, _leftM))
         : _at;
     return RouteProgress(
       joined: true,
@@ -593,7 +599,7 @@ class RouteFollower {
       state: state,
       basis: estimated
           ? ProgressBasis.estimated
-          : _held || _creditedM > 0
+          : _held || creditedM > 0
           ? ProgressBasis.held
           : ProgressBasis.matched,
       lapsDone: _lapDone ? _lap : _lap - 1,
