@@ -178,6 +178,25 @@ export async function insertRun(opts: {
 }
 
 /**
+ * Score a run as an attempt at its route, as `segment-match` would once the
+ * job worker ran. Only attempts rank on a route (decisions § 3011), and
+ * nothing drains the queue here.
+ */
+export async function insertRouteAttempt(opts: { run_id: string; route_id: string }): Promise<void> {
+	const { error } = await getAdminClient().from('run_route_coverage').insert({
+		run_id: opts.run_id,
+		route_id: opts.route_id,
+		track_version: 'e2e',
+		measure_version: 1,
+		route_m: 5_000,
+		covered_m: 5_000,
+		reversed: false,
+		is_attempt: true,
+	});
+	if (error) throw new Error(`simulate.insertRouteAttempt failed: ${error.message}`);
+}
+
+/**
  * Plant the map-matched line for a run: the gzipped object the job worker
  * would have written, plus the `run_matched_tracks` row that points at it.
  *

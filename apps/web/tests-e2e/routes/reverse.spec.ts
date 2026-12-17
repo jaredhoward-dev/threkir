@@ -26,7 +26,7 @@ const LINE = [
  */
 const CLIMB_SAVED = /^(110 m|361 ft)$/;
 const CLIMB_REVERSED = /^(30 m|98 ft)$/;
-const GATE_REVERSED = /0\.89 km|0\.55 mi/;
+const GATE_REVERSED = /^(89[01] m|97[345] yd)$/;
 
 test.describe('/routes/[id] — Reverse', () => {
 	test.use({ storageState: USER_A.storageStatePath });
