@@ -125,6 +125,21 @@ class _LiveApi extends ApiClient {
   }
 }
 
+/// Signed in with no route of their own on the phone, and one bookmark.
+class _BookmarkApi extends _LiveApi {
+  @override
+  Future<cm.KeysetPage<cm.Route>> getRoutes({
+    int limit = 200,
+    List<Object?>? after,
+    bool starredOnly = false,
+  }) async =>
+      throw const SocketException('offline');
+
+  @override
+  Future<List<cm.Route>> fetchBookmarkedRoutes({int limit = 200}) async =>
+      [_loop];
+}
+
 /// No plan behind a loaded workout, so no backend round-trip. With [today]
 /// the active plan has that workout scheduled for today.
 class _IdleTraining extends TrainingService {
@@ -500,6 +515,30 @@ void main() {
       await preferences.setAudioCues(false);
       await tester.pump();
       expect(toggle, findsNothing);
+      await unmount(tester);
+    });
+
+    testWidgets('can be a bookmark, with no saved route on the phone',
+        (tester) async {
+      await pumpRunScreen(tester, api: _BookmarkApi());
+      await tester.tap(find.text('Choose route'));
+      await tester.pumpAndSettle();
+      expect(find.byType(RoutePickerSheet), findsOneWidget);
+      await tester.tap(find.text('River loop'));
+      await tester.pumpAndSettle();
+      expect(find.text('FOLLOWING'), findsOneWidget);
+      await unmount(tester);
+    });
+
+    testWidgets('signed out with no saved route, says where to get one',
+        (tester) async {
+      await pumpRunScreen(tester);
+      await tester.tap(find.text('Choose route'));
+      await tester.pump();
+      expect(find.byType(RoutePickerSheet), findsNothing);
+      expect(find.text('No routes saved. Import one from the Routes tab.'),
+          findsOneWidget);
+      await tester.pump(kTopBannerMaxDuration);
       await unmount(tester);
     });
 

@@ -2679,13 +2679,19 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
   Future<void> _selectRoute() async {
     final routes = widget.routeStore.routes;
-    if (routes.isEmpty) {
+    // Signed in, the picker can still offer bookmarks and routes added on the
+    // web since the last sync.
+    if (routes.isEmpty && widget.apiClient?.userId == null) {
       showTopBanner(context, _l10n.runNoRoutesSaved);
       return;
     }
     final unit = widget.preferences.unit;
     final picked = await pickRoute(context,
-        routes: routes, unit: unit, selected: _selectedRoute);
+        routes: routes,
+        unit: unit,
+        selected: _selectedRoute,
+        store: widget.routeStore,
+        api: widget.apiClient);
     if (picked == null || !mounted) return;
     _setFollowedRoute(switch (picked) {
       RoutePicked(:final route) => route,
