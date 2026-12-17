@@ -596,6 +596,11 @@ class LiveRunMap extends StatefulWidget {
   /// of behind it.
   final double bottomPadding;
 
+  /// The same at the map's end edge, for a host that stands its panel beside
+  /// the map (the recording screen in landscape): the dot, the credit and the
+  /// control stack keep to what is left.
+  final double endPadding;
+
   /// Activity type that produced this track. When non-null the track is
   /// drawn as a per-segment pace heatmap (NRC-style) with an age-based
   /// alpha fade; when null it falls back to the legacy single gradient
@@ -694,6 +699,7 @@ class LiveRunMap extends StatefulWidget {
     this.headingUp = false,
     this.onHeadingUpChanged,
     this.bottomPadding = 0,
+    this.endPadding = 0,
     this.activity,
     this.finishedRun = false,
     this.colourByPace = false,
@@ -782,10 +788,21 @@ class LiveRunMap extends StatefulWidget {
   static double controlStackSeatTop(double controlStackTop) =>
       controlStackTop > 0 ? controlStackTop + 8 : 12.0;
 
+  /// What the stack's foot stands above a host's bottom overlay on a map
+  /// [mapWidth] wide: the map credit's own height, which wraps and grows with
+  /// the text size, and the gap over it. A host's bottom-anchored cards start
+  /// there too.
+  static double controlStackBase(BuildContext context, double mapWidth) =>
+      MapControlSeat.gap + mapAttributionHeight(context, mapWidth);
+
   /// The height a host's bottom overlay leaves above itself so one row of
-  /// the stack still fits between [controlStackSeatTop] and the seat's base.
-  static double controlStackRoom(double controlStackTop) =>
-      controlStackSeatTop(controlStackTop) + 48 + 12;
+  /// the stack still fits between [controlStackSeatTop] and
+  /// [controlStackBase].
+  static double controlStackRoom(
+          BuildContext context, double mapWidth, double controlStackTop) =>
+      controlStackSeatTop(controlStackTop) +
+      48 +
+      controlStackBase(context, mapWidth);
 
   /// Draws the shared map control stack (issue #1558, explore_map.md): the
   /// round Re-centre in the locate seat above the zoom pair, ui_kit's
@@ -1286,10 +1303,12 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
   }
 
   /// Offset (in logical pixels) to shift the camera by so the dot sits in the
-  /// centre of the visible area above [LiveRunMap.bottomPadding]. flutter_map's
-  /// positive dy moves the [center] down the screen, so we pass a negative
-  /// value to lift the dot above the overlay.
-  Offset get _cameraOffset => Offset(0, -widget.bottomPadding / 2);
+  /// centre of the visible area above [LiveRunMap.bottomPadding] and beside
+  /// [LiveRunMap.endPadding]. flutter_map's positive dy moves the [center]
+  /// down the screen, so we pass a negative value to lift the dot above the
+  /// overlay.
+  Offset get _cameraOffset =>
+      Offset(-widget.endPadding / 2, -widget.bottomPadding / 2);
 
   /// A tap is considered a segment selection when the nearest track point
   /// is within this distance. Beyond it, the tap clears the current
@@ -1601,7 +1620,9 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     if (here != null &&
         widget.followRunner &&
         !_userPanned &&
-        (turned || widget.bottomPadding != oldWidget.bottomPadding)) {
+        (turned ||
+            widget.bottomPadding != oldWidget.bottomPadding ||
+            widget.endPadding != oldWidget.endPadding)) {
       _moveCamera(here);
     } else if (turned) {
       _applyRotation();
@@ -1801,17 +1822,14 @@ class _LiveRunMapState extends State<LiveRunMap> with TickerProviderStateMixin {
     // On a map-first page the stack takes the page's one control seat, clear
     // of the bars the map is drawn under.
     final onMapPage = MapChromeInsets.maybeOf(context);
-    final chrome = onMapPage ?? EdgeInsets.zero;
+    final chrome = (onMapPage ?? EdgeInsets.zero) +
+        EdgeInsets.only(right: widget.endPadding);
     final seatEnd =
-        onMapPage == null ? 12.0 : chrome.right + MapControlSeat.end;
-    // The stack stands above the credit, as it does on every other map page:
-    // beside it the zoom row reached the credit at large text. The recorder's
-    // map keeps its seat over the stats panel.
-    double seatGap(double mapWidth) => onMapPage == null && widget.followRunner
-        ? 12.0
-        : MapControlSeat.gap +
-            mapAttributionHeight(
-                context, mapWidth - chrome.left - chrome.right);
+        chrome.right + (onMapPage == null ? 12.0 : MapControlSeat.end);
+    // The stack stands above the credit on every map: beside it the zoom row
+    // reached the credit at large text.
+    double seatGap(double mapWidth) => LiveRunMap.controlStackBase(
+        context, mapWidth - chrome.left - chrome.right);
     final trackLatLngs = _smoothedTrackFor(widget.track);
     final plannedLatLngs =
         widget.plannedRoute?.map((w) => LatLng(w.lat, w.lng)).toList() ?? [];

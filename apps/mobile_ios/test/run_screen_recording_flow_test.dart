@@ -3068,10 +3068,19 @@ void main() {
               'must not read the belt in kilometres');
     });
 
-    for (final scale in [1.0, 1.5, 2.0]) {
+    for (final (screen, scale) in const [
+      (Size(360, 640), 1.0),
+      (Size(360, 640), 1.5),
+      (Size(360, 640), 2.0),
+      (Size(320, 568), 1.0),
+      (Size(320, 568), 2.0),
+      (Size(640, 360), 1.0),
+      (Size(640, 360), 2.0),
+    ]) {
       recordingWidgetTest(
-          'on a 360 x 640 phone at ${scale}x text the map control stack, '
-          'lifted over the treadmill card, stays under the top band',
+          'on a ${screen.width.toInt()} x ${screen.height.toInt()} phone at '
+          '${scale}x text the map control stack, lifted over the treadmill '
+          'card, stays under the top band and off the map credit',
           (tester) async {
         // Weak fixes put a strip in the top band and a paired belt puts a
         // card in the bottom column, so the stack is squeezed from both
@@ -3102,7 +3111,7 @@ void main() {
         };
         try {
           tester.view.devicePixelRatio = 3;
-          tester.view.physicalSize = const Size(360, 640) * 3;
+          tester.view.physicalSize = screen * 3;
           addTearDown(tester.view.reset);
           tester.platformDispatcher.textScaleFactorTestValue = scale;
           addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
@@ -3127,9 +3136,27 @@ void main() {
               reason: 'the stack (top ${stack.top}) crossed the top band '
                   '(bottom ${band.bottom}); stats panel top ${panel.top}');
         }
-        expect(stack.bottom, lessThanOrEqualTo(panel.top));
+        final beside = panel.left > 0;
+        expect(beside, screen.width > screen.height);
+        if (beside) {
+          expect(stack.right, lessThanOrEqualTo(panel.left));
+        }
+        final foot = beside ? screen.height : panel.top;
+        expect(stack.bottom, lessThanOrEqualTo(foot));
+        final credits = find.descendant(
+            of: find.byType(MapAttribution), matching: find.byType(Text));
+        expect(credits, findsWidgets);
+        for (final element in credits.evaluate()) {
+          final credit = tester.getRect(find.byWidget(element.widget));
+          expect(credit.bottom, lessThanOrEqualTo(foot));
+          expect(stack.bottom, lessThanOrEqualTo(credit.top),
+              reason: 'the stack $stack covers the credit $credit');
+          expect(tester.getRect(find.text('Treadmill mode')).bottom,
+              lessThanOrEqualTo(credit.top),
+              reason: 'the treadmill card covers the credit $credit');
+        }
         // Below this the stats panel has left no room for a row at all.
-        final room = panel.top - 12 - RunTopOverlay.topInset;
+        final room = foot - 12 - RunTopOverlay.topInset;
         if (room >= LiveRunMap.controlStackRow) {
           for (final key in ['live-run-map-zoom-in', 'live-run-map-zoom-out']) {
             final size = tester.getSize(find.byKey(ValueKey(key)));
@@ -3543,11 +3570,12 @@ void main() {
       await pumpLined(tester, social, _SpokenCues());
       final zoomOut = find.byKey(const ValueKey('live-run-map-zoom-out'));
       final map = find.byType(LiveRunMap);
-      // Where the stack rests with no card: 12 above the stats panel.
+      // Where the stack rests with no card: over the credit, over the panel.
       double rest() =>
           tester.getBottomLeft(map).dy -
           tester.widget<LiveRunMap>(map).bottomPadding -
-          12;
+          LiveRunMap.controlStackBase(
+              tester.element(map), tester.getSize(map).width);
 
       await runEast(tester, 0, 96);
       await pumpUntil(tester, () => social.submitted.isNotEmpty,

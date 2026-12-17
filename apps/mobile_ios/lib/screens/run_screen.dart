@@ -129,6 +129,7 @@ import '../fab_clearance.dart';
 import '../widgets/collapsible_panel.dart';
 import '../widgets/ghost_pacer.dart';
 import '../widgets/live_run_map.dart';
+import '../widgets/run_side_panel.dart';
 import '../widgets/expected_return_dialog.dart';
 import '../widgets/live_share_indicator.dart';
 import '../widgets/streamer_overlay_sheet.dart';
@@ -6476,6 +6477,15 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     // when the band draws nothing.
     final mapTop = math.max(
         _topOverlayBottom, MediaQuery.paddingOf(context).top);
+    return LayoutBuilder(builder: (context, screen) {
+    // On a phone on its side the stats stand beside the map, not under it.
+    final side = isCountdown ? 0.0 : runSidePanelWidth(screen);
+    final foot =
+        side > 0 ? DockedFabInset.of(context) : _statsOverlayHeight;
+    // The stats panel, the top band and the bottom cards all leave the map's
+    // credit and one row of its controls on the map.
+    final mapWidth = screen.maxWidth - side;
+    final stackBase = LiveRunMap.controlStackBase(context, mapWidth);
     return Stack(
       children: [
         // Always-mounted map. During countdown stats.currentPosition may
@@ -6496,7 +6506,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
               liveCheckpoints:
                   isCountdown ? const [] : _liveCheckpointMarks(),
               offlinePackRouteId: _selectedRoute?.id,
-              bottomPadding: isCountdown ? 0 : _statsOverlayHeight,
+              bottomPadding: isCountdown ? 0 : foot,
+              endPadding: side,
               activity: isCountdown ? null : _activityType,
               ghostPosition: _computeGhostPosition(),
               approximateLocation: !isCountdown && _preciseLocationOff,
@@ -6604,7 +6615,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
 
         // Every top-anchored overlay in ONE column — see [RunTopOverlay].
         RunTopOverlay(
-          bottomClearance: _statsOverlayHeight + 12,
+          bottomClearance: foot + stackBase,
+          endInset: side,
           stackClearance: LiveRunMap.controlStackRow +
               (stackLift > 0 ? stackLift + 8 : 0),
           onBottom: _onTopOverlayBottom,
@@ -6708,8 +6720,8 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         if (hasUtilityColumn)
           Positioned(
             left: 12,
-            right: 12,
-            bottom: _statsOverlayHeight + 12,
+            right: 12 + side,
+            bottom: foot + stackBase,
             child: _LaidOutSizeReporter(
               onSize: _onUtilityColumnSized,
               child: Column(
@@ -6817,6 +6829,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // A followed park course's "Timing started" / "Finished!" (#1446).
         if (!isCountdown)
           Positioned.fill(
+            right: side,
             child: IgnorePointer(
               child: ValueListenableBuilder<String?>(
                 valueListenable: _courseCue,
@@ -6838,11 +6851,13 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         // Bounded so a short page (a phone in landscape) keeps one row of
         // the map's controls above the panel; the stats scroll instead.
         Positioned(
-          left: 0,
+          left: side > 0 ? mapWidth : 0,
           right: 0,
           bottom: 0,
-          top: LiveRunMap.controlStackRoom(
-              MediaQuery.paddingOf(context).top),
+          top: side > 0
+              ? MediaQuery.paddingOf(context).top
+              : LiveRunMap.controlStackRoom(context, mapWidth,
+                  MediaQuery.paddingOf(context).top),
           child: Align(
             alignment: Alignment.bottomCenter,
             child: _LaidOutSizeReporter(
@@ -6914,6 +6929,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         ],
       ],
     );
+    });
   }
 
   /// Adopts the stats panel's laid-out height. Fires from inside layout, so
@@ -7823,8 +7839,14 @@ class RunTopOverlay extends StatelessWidget {
     required this.banners,
     required this.bottomClearance,
     this.stackClearance = 0,
+    this.endInset = 0,
     this.onBottom,
   });
+
+  /// What a panel at the end edge of the screen covers: the band keeps to the
+  /// map beside it, and starts under the status bar, because a phone on its
+  /// side has no height to leave above it.
+  final double endInset;
 
   /// Off the route or the course ([RunRouteWarnings]). First in the column:
   /// the column scrolls when it is taller than the room above the stats, and
@@ -7882,8 +7904,10 @@ class RunTopOverlay extends StatelessWidget {
   Widget build(BuildContext context) {
     // A top band, bounded below: it takes only its content's height, and
     // the space under it stays the map's, for taps as well as paint.
-    final top = math.max(topInset, MediaQuery.of(context).padding.top);
+    final statusBar = MediaQuery.of(context).padding.top;
+    final top = endInset > 0 ? statusBar + 8 : math.max(topInset, statusBar);
     return Positioned.fill(
+      right: endInset,
       child: LayoutBuilder(
         builder: (context, screen) {
           final room =
