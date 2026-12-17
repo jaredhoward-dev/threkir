@@ -1228,6 +1228,11 @@ jobs:
             echo "Fix scripts/next_decision_number.mjs (or its tests); reproduce with: node --test scripts/next_decision_number.test.mjs (stdlib only, no network)."
             exit 1
           fi
+          if ! node --test scripts/export_hub_env.test.mjs; then
+            echo "::error::The web release's data-export setting and the site's content security policy no longer agree, or the script that decides between them is broken. Exports on the live site would be blocked by the browser."
+            echo "Fix connect-src in infra/modules/web-stack/main.tf, release-web.yml or scripts/export_hub_env.mjs; reproduce with: node --test scripts/export_hub_env.test.mjs (stdlib only, no network)."
+            exit 1
+          fi
       # These two checks parse source files only (no DB), so they run BEFORE
       # the Supabase stack starts. Keeping them after it meant a broken stack
       # — e.g. the run-26820381977 migration-version collision — silently
