@@ -1,6 +1,6 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
 	import FilterBar from './FilterBar.svelte';
 	import AppSearchField from './AppSearchField.svelte';
 	import MapLayersSection, { type MapLayerOption } from './MapLayersSection.svelte';
@@ -25,6 +25,12 @@
 	//   and the empty, error and every-layer-off notes. Nothing else sits over
 	//   the map. From 64rem the sheet stands beside the map with the list open;
 	// - an aria-live line the page words.
+	//
+	// `headed` (issue #1642): the page stands under a visible header of its own
+	// (Explore under the run surface's tabs, wide screens only). The header
+	// holds the page's h1, so the map's name becomes an h2, and the search bar
+	// leaves the map for a toolbar row above the list and the map, with the
+	// layer line under the row so the field and Filters are one height.
 	//
 	// The pure rules (layer URL, summary, badge, opening camera, sheet state)
 	// live in lib/explore/map_browse.ts.
@@ -59,6 +65,7 @@
 		noteAction = null,
 		ondismissnote,
 		announce,
+		headed = false,
 	}: {
 		/// Names every part for tests: `<prefix>-search`, `-layer-<id>`, `-sheet`, ...
 		idPrefix: string;
@@ -103,6 +110,8 @@
 		noteAction?: { label: string; run: () => void } | null;
 		ondismissnote?: () => void;
 		announce: string;
+		/// A visible header stands above the page: see the note at the top.
+		headed?: boolean;
 	} = $props();
 
 	const summary = $derived(
@@ -119,41 +128,71 @@
 	// basemap credit stand above it rather than under it.
 	let sheetHeight = $state(0);
 
+	function measure() {
+		if (!root) return;
+		const top = root.getBoundingClientRect().top + window.scrollY;
+		height = Math.max(420, window.innerHeight - top - 16);
+	}
+
 	onMount(() => {
-		const measure = () => {
-			if (!root) return;
-			const top = root.getBoundingClientRect().top + window.scrollY;
-			height = Math.max(420, window.innerHeight - top - 16);
-		};
 		measure();
 		window.addEventListener('resize', measure);
 		return () => window.removeEventListener('resize', measure);
 	});
+
+	// A header arriving or leaving above the page moves its top edge.
+	$effect(() => {
+		void headed;
+		void tick().then(measure);
+	});
 </script>
 
-<div class="map-browse" bind:this={root} style:--browse-h="{height}px" style:--sheet-cover="{sheetHeight}px" data-testid={idPrefix}>
-	<h1 class="visually-hidden">{heading}</h1>
+{#snippet layerLine()}
+	<p class="summary" class:none={on.length === 0} data-testid="{idPrefix}-summary">{summary}</p>
+{/snippet}
+
+{#snippet bar()}
+	<FilterBar
+		{idPrefix}
+		bind:filtersOpen
+		activeFilterCount={badgeCount}
+		filtersTitle={m('filterBar.filters')}
+	>
+		{#snippet search()}
+			<div class="search">
+				<AppSearchField bind:value={query} label={searchLabel} testid="{idPrefix}-search" />
+				{#if !headed}{@render layerLine()}{/if}
+			</div>
+		{/snippet}
+		{#snippet filters()}
+			<MapLayersSection {layers} {on} onchange={onlayers} {idPrefix} />
+			{#if facets}<div class="editor-form facets">{@render facets()}</div>{/if}
+		{/snippet}
+	</FilterBar>
+{/snippet}
+
+<div
+	class="map-browse"
+	class:headed
+	bind:this={root}
+	style:--browse-h="{height}px"
+	style:--sheet-cover="{sheetHeight}px"
+	data-testid={idPrefix}
+>
+	{#if headed}
+		<h2 class="visually-hidden">{heading}</h2>
+		<div class="toolbar" data-testid="{idPrefix}-toolbar">
+			{@render bar()}
+			{@render layerLine()}
+		</div>
+	{:else}
+		<h1 class="visually-hidden">{heading}</h1>
+	{/if}
 	<div class="map-pane">
 		{@render map()}
-		<MapSearchBar>
-			<FilterBar
-				{idPrefix}
-				bind:filtersOpen
-				activeFilterCount={badgeCount}
-				filtersTitle={m('filterBar.filters')}
-			>
-				{#snippet search()}
-					<div class="search">
-						<AppSearchField bind:value={query} label={searchLabel} testid="{idPrefix}-search" />
-						<p class="summary" class:none={on.length === 0} data-testid="{idPrefix}-summary">{summary}</p>
-					</div>
-				{/snippet}
-				{#snippet filters()}
-					<MapLayersSection {layers} {on} onchange={onlayers} {idPrefix} />
-					{#if facets}<div class="editor-form facets">{@render facets()}</div>{/if}
-				{/snippet}
-			</FilterBar>
-		</MapSearchBar>
+		{#if !headed}
+			<MapSearchBar>{@render bar()}</MapSearchBar>
+		{/if}
 		<MapControlStack {idPrefix} {onzoom} {onlocate} {locating} />
 	</div>
 
@@ -371,6 +410,18 @@
 		}
 		.hint {
 			display: none;
+		}
+		/* Under a header: the search and Filters are a row across both
+		   columns, and the list and the map take the row below it. */
+		.map-browse.headed {
+			grid-template-rows: auto minmax(0, 1fr);
+		}
+		.map-browse.headed .toolbar {
+			grid-column: 1 / -1;
+			grid-row: 1;
+		}
+		.map-browse.headed .map-pane {
+			grid-row: 2;
 		}
 	}
 </style>

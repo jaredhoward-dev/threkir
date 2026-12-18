@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
-	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
+	import { ROUTES_TAB_EXPLORE_ROUTES, ROUTES_TAB_EXPLORE_SEGMENTS } from '#lib/explore/legacy_redirects.ts';
 	import RoutesViewMenu from './RoutesViewMenu.svelte';
 
 	// Routes' views, under the run-surface strip: Mine · Explore, and in Explore
@@ -11,16 +11,24 @@
 	// segment catalogue is the list at `/segments`. The Routes · Segments row
 	// shows under Mine as well: Explore's map carries no copy of this nav, so
 	// it is the wide screen's only door to the catalogue from the run surface
-	// (decisions § 677), as the phone menu's Segments entry is. Each view is its own URL,
+	// (decisions § 677), as the phone menu's Segments entry is.
+	//
+	// Since issue #1642 Explore carries this nav too, on a wide screen, when it
+	// is opened from here (`under=routes`): Routes and Segments are then the
+	// same list-and-map page, and the catalogue is a link from the Segments
+	// view. `view` is `routes` or `explore-segments` there; `segments` is the
+	// catalogue page. Each view is its own URL,
 	// so these are links, like RunSurfaceTabs, not an ARIA tablist. At phone
 	// width the two rows give way to one menu (RoutesViewMenu, decisions
 	// § 2611).
-	let { view }: { view: 'mine' | 'segments' } = $props();
+	let { view }: { view: 'mine' | 'routes' | 'segments' | 'explore-segments' } = $props();
+
+	const segments = $derived(view === 'segments' || view === 'explore-segments');
 
 	const explore = $derived(view !== 'mine');
 </script>
 
-<div class="narrow-menu"><RoutesViewMenu {view} /></div>
+<div class="narrow-menu"><RoutesViewMenu view={segments ? 'segments' : view === 'routes' ? 'routes' : 'mine'} /></div>
 
 <div class="wide">
 <nav class="view-tabs" aria-label={m('routesPage.sectionLabel')} data-testid="routes-view-nav">
@@ -35,7 +43,7 @@
 	<a
 		class="view-tab"
 		class:active={explore}
-		href={EXPLORE_ROUTES}
+		href={ROUTES_TAB_EXPLORE_ROUTES}
 		aria-current={explore ? 'true' : undefined}
 	>
 		{m('routesPage.tabExplore')}
@@ -44,19 +52,31 @@
 
 <div class="explore-row">
 	<nav class="seg-group" aria-label={m('routesPage.tabExplore')} data-testid="routes-explore-kind">
-		<a class="seg-btn" href={EXPLORE_ROUTES}>
+		<a
+			class="seg-btn"
+			class:active={view === 'routes'}
+			href={ROUTES_TAB_EXPLORE_ROUTES}
+			aria-current={view === 'routes' ? 'page' : undefined}
+			data-testid="routes-explore-routes"
+		>
 			{m('runSurface.tabRoutes')}
 		</a>
 		<a
 			class="seg-btn"
-			class:active={view === 'segments'}
-			href="/segments"
-			aria-current={view === 'segments' ? 'page' : undefined}
+			class:active={segments}
+			href={ROUTES_TAB_EXPLORE_SEGMENTS}
+			aria-current={view === 'explore-segments' ? 'page' : view === 'segments' ? 'true' : undefined}
 			data-testid="routes-explore-segments"
 		>
 			{m('runSurface.tabSegments')}
 		</a>
 	</nav>
+	{#if view === 'explore-segments'}
+		<a class="btn btn-outline btn-sm" href="/segments" data-testid="routes-segment-catalogue">
+			<span class="material-symbols" aria-hidden="true">list</span>
+			{m('segments.browseTitle')}
+		</a>
+	{/if}
 </div>
 </div>
 
