@@ -25,6 +25,7 @@ void main() {
       expect(MetadataKeys.distanceSegments, 'distance_segments');
       expect(MetadataKeys.locationProvider, 'location_provider');
       expect(MetadataKeys.gnssSignal, 'gnss_signal');
+      expect(MetadataKeys.battery, 'battery');
       expect(MetadataKeys.isDnf, 'is_dnf');
       expect(MetadataKeys.recoveredFromCrash, 'recovered_from_crash');
       expect(MetadataKeys.workoutStepResults, 'workout_step_results');
@@ -44,6 +45,7 @@ void main() {
         MetadataKeys.activityType,
         MetadataKeys.ageGrade,
         MetadataKeys.avgBpm,
+        MetadataKeys.battery,
         MetadataKeys.bib,
         MetadataKeys.cadenceSpm,
         MetadataKeys.chipTime,
