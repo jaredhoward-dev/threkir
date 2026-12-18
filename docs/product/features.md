@@ -548,6 +548,45 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 
 ---
 
+## Claude connector
+
+**Phase:** 3 (built, off) | **Platform:** Web (consent screen, Connected apps) + backend (`mcp` Edge Function) | **Parity:** [see matrix](parity.md) | **Issue:** #1650, #1657
+
+**Why:** a runner who already talks to Claude about training wants it to read their real data instead of pasting numbers in, without handing over a password or their GPS tracks.
+
+**Spec:**
+
+- **The endpoint.** A remote MCP server, `apps/backend/supabase/functions/mcp/`, that Claude adds as a custom connector. Read-only tools: `list_recent_runs`, `get_weekly_totals`, `get_training_plan`, `list_upcoming_races`, `list_personal_records`, and for follow-along sessions (#1657) `list_workout_sessions`, `get_workout_session`, `list_session_plans`, `get_session_plan`. Each reads as the runner under RLS and filters on their own id, returns summaries only, and leaves out GPS tracks, heart rate, notes and runs from HealthKit, Health Connect, Strava or Garmin (decisions § 3031, § 3034, § 3035).
+- **Sign-in.** Supabase Auth's OAuth 2.1 server is the authorization server: Claude registers itself, sends the runner to sign in, and Auth hands the request to the web **consent screen** at `/oauth/consent`. The screen names the assistant, says in plain words what it can see and what it cannot, and offers Allow or Deny; a signed-out runner signs in first and comes back to the same request (decisions § 3032).
+- **Connected apps.** A card in Settings → Integrations lists every assistant the runner has approved, with the date, and revokes it. The function checks every token with Auth, so a revoked connection stops on its next call rather than when its token expires.
+- **Off by default.** Every path of the function is a 404 until `MCP_CONNECTOR_ENABLED` is `true`; turning it on needs the owner + CISO + counsel sign-off ([deployment.md § Claude connector](../ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)). The privacy policy names what a connected assistant can read.
+
+**Done when:**
+- From a real Claude client, adding the connector reaches the consent screen, Deny returns to Claude with nothing granted, and Allow lists the tools.
+- The connection shows on Connected apps, and revoking it there makes the next tool call fail.
+- No tool returns another user's data, a GPS track or a health-platform run.
+
+---
+
+## Session plan block rounds and rests
+
+**Phase:** 4 (shipped) | **Platform:** Web (editor, runner), Android + iOS twin (read, runner) | **Parity:** [see matrix](parity.md) | **Issue:** #1654
+
+**Why:** a circuit (eight moves, 45 s on, 15 s rest, two rounds) used to be typed out by hand, with fake "Rest" holds and the block copied per round, so one changed move meant two edits and adherence scored the rests as exercises.
+
+**Spec:**
+
+- A block has **rounds** (1-10), a rest between moves and a rest between rounds (which falls back to the rest between moves; 0 means none). `rest` is also an item kind of its own, with a duration and no name.
+- The engine (`session_steps`, web ↔ mobile) unrolls the rounds and inserts the rests; the runner shows "Round 2 of 3" and counts a rest down with the next move named. Every step line reads through `session_step_label`, so the plan page, the event page, the share page and the runner agree.
+- Adherence counts no rest step or rest result, so skipping every rest still completes a session, and the gym log gets no set for a rest.
+- Adopting a club template keeps its rounds and rests.
+
+**Done when:**
+- A two-round circuit with rests is written once and plays as two rounds with the rests in place on web and mobile.
+- Skipping only rests still marks the session completed.
+
+---
+
 ## AI Coach
 
 **Phase:** 3 (shipped) | **Platform:** Web | **Parity:** [see matrix](parity.md#ai-coach)
