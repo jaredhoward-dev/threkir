@@ -1,3 +1,24 @@
+<script lang="ts" module>
+	import type { PacingOutcome, PacingPhase } from '#lib/social/session_pacing.ts';
+
+	/** Where a resumed session picks up (session_resume.ts resolveResume). */
+	export interface RunnerResume {
+		index: number;
+		outcomes: (PacingOutcome | null)[];
+		activeMs: number;
+		startedAtMs: number;
+	}
+
+	/** What the host persists after every transition and every few seconds. */
+	export interface RunnerProgress {
+		index: number;
+		phase: PacingPhase;
+		outcomes: (PacingOutcome | null)[];
+		activeMs: number;
+		startedAtMs: number;
+	}
+</script>
+
 <script lang="ts">
 	import { onDestroy, untrack } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -21,16 +42,33 @@
 		type PacingStep,
 		type PacingTap
 	} from '#lib/social/session_pacing.ts';
+	import {
+		SESSION_RESUME_SAVE_EVERY_MS,
+		accrueActiveMs,
+		measuredDurationS,
+		resumePacing
+	} from '#lib/social/session_resume.ts';
 	import type { SessionPlanWithItems } from '#lib/types.ts';
 
 	interface Props {
 		plan: SessionPlanWithItems;
 		steps: SessionStep[];
-		onfinish: (results: SessionStepResult[], adherence: SessionAdherence) => void;
+		resumeFrom?: RunnerResume | null;
+		onprogress?: (progress: RunnerProgress) => void;
+		onfinish: (
+			results: SessionStepResult[],
+			adherence: SessionAdherence,
+			durationS: number | null
+		) => void;
 		oncancel: () => void;
 	}
 
-	let { plan, steps, onfinish, oncancel }: Props = $props();
+	let { plan, steps, resumeFrom = null, onprogress, onfinish, oncancel }: Props = $props();
+
+	// Pacing runs on the monotonic clock, so a wall-clock jump (NTP, a manual
+	// change, a DST-confused device) can't stretch or skip a step; only the
+	// persisted anchors are wall clock (session_resume.ts).
+	const clock = () => performance.now();
 
 	const config: PacingConfig = $derived({
 		...DEFAULT_PACING,
@@ -40,13 +78,19 @@
 
 	let pacing = $state<PacingState>(
 		untrack(() =>
-			startPacing(steps, Date.now(), {
-				...DEFAULT_PACING,
-				waitBetweenSteps: plan.wait_between_steps
-			})
+			resumeFrom
+				? resumePacing(steps, resumeFrom.index, resumeFrom.outcomes, clock())
+				: startPacing(steps, clock(), {
+						...DEFAULT_PACING,
+						waitBetweenSteps: plan.wait_between_steps
+					})
 		)
 	);
-	let nowMs = $state(Date.now());
+	let nowMs = $state(clock());
+	const startedAtMs = untrack(() => resumeFrom?.startedAtMs ?? Date.now());
+	let activeMs = untrack(() => resumeFrom?.activeMs ?? 0);
+	let sampleMs = untrack(() => nowMs);
+	let savedMs = untrack(() => nowMs);
 	let confirmAbandon = $state(false);
 	let finished = false;
 
@@ -80,8 +124,16 @@
 	// can't stretch or shorten a step.
 	const ticker = setInterval(() => {
 		try {
-			nowMs = Date.now();
+			const before = pacing;
+			advance(clock());
 			pacing = tickPacing(pacing, pacingSteps, nowMs, config);
+			if (
+				pacing.index !== before.index ||
+				pacing.phase !== before.phase ||
+				nowMs - savedMs >= SESSION_RESUME_SAVE_EVERY_MS
+			) {
+				report();
+			}
 		} catch (e) {
 			// L4 auxiliary: a tick failure must never wedge the runner; the
 			// buttons still drive the state machine.
@@ -89,9 +141,33 @@
 		}
 	}, 250);
 
+	function advance(now: number) {
+		activeMs = accrueActiveMs(activeMs, pacing.phase, sampleMs, now);
+		sampleMs = now;
+		nowMs = now;
+	}
+
+	function report() {
+		savedMs = nowMs;
+		if (!onprogress) return;
+		try {
+			onprogress({
+				index: pacing.index,
+				phase: pacing.phase,
+				outcomes: pacing.outcomes,
+				activeMs: Math.round(activeMs),
+				startedAtMs
+			});
+		} catch (e) {
+			// L4 auxiliary: a failed save must never stop the workout.
+			console.error('session runner progress save failed', e);
+		}
+	}
+
 	function tap(kind: PacingTap) {
-		nowMs = Date.now();
+		advance(clock());
 		pacing = tapPacing(pacing, pacingSteps, kind, nowMs, config);
+		report();
 	}
 
 	$effect(() => {
@@ -118,7 +194,7 @@
 				status: outcome.status
 			});
 		});
-		onfinish(results, computeSessionAdherence(steps, results));
+		onfinish(results, computeSessionAdherence(steps, results), measuredDurationS(activeMs));
 	}
 
 	function abandon() {
