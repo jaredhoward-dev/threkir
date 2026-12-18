@@ -167,7 +167,7 @@ as $$
 $$;
 
 revoke execute on function public.has_health_data_consent() from public, anon;
-grant execute on function public.has_health_data_consent() to authenticated, mcp_connector;
+grant execute on function public.has_health_data_consent() to authenticated, mcp_connector, service_role;
 
 -- ─────────────────────────── Training preferences ───────────────────────────
 

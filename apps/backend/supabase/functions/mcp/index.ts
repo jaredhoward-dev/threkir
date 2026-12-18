@@ -191,16 +191,13 @@ const handler = makeMcpHandler({
   // itself: the food log is health data with its own sign-off.
   nutrition: {
     enabled: Deno.env.get('MCP_NUTRITION_ENABLED') === 'true',
-    // user_profiles.health_data_consent_at is not column-granted to
-    // `authenticated`; get_my_profile() is the self-read, and only the stamp
-    // is selected from it.
-    readHealthConsent: async (token, userId) => {
-      const { data, error } = await userClient(token)
-        .rpc('get_my_profile')
-        .select('id, health_data_consent_at')
-        .maybeSingle();
-      if (error) throw new Error(error.code ?? 'profile_read_failed');
-      return data !== null && data.id === userId && data.health_data_consent_at !== null;
+    // A narrow boolean for the token's own user (migration
+    // 20280219100000): the connector role is never granted get_my_profile(),
+    // which would hand it the whole profile row.
+    readHealthConsent: async (token) => {
+      const { data, error } = await userClient(token).rpc('has_health_data_consent');
+      if (error) throw new Error(error.code ?? 'health_consent_read_failed');
+      return data === true;
     },
     listFoodLog: async (token, userId, { fromIso, toExclusiveIso, limit }) => {
       const { data, error } = await userClient(token)
