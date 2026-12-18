@@ -402,7 +402,10 @@ Deno.test('get_training_plan returns the current plan and the next days of worko
   const body = result.structuredContent;
   assertEquals(body.plan.name, 'Spring half');
   assertEquals(body.plan.goal_distance_km, 21.1);
+  assertEquals(body.plan.plan_id, 'plan-1');
   assertEquals(body.workouts, [{
+    plan_id: 'plan-1',
+    plan_name: 'Spring half',
     date: '2026-12-19',
     kind: 'long',
     week: 7,
@@ -415,6 +418,21 @@ Deno.test('get_training_plan returns the current plan and the next days of worko
     status: 'upcoming',
   }]);
   assert(!/notes|hr_|structure/.test(JSON.stringify(body)));
+});
+
+Deno.test('get_training_plan names the plan each workout belongs to when several plans are active', async () => {
+  const other: PlanRow = { ...PLAN, id: 'plan-2', name: 'Winter 10K', start_date: '2026-12-01', end_date: '2027-02-28' };
+  const { handler } = setup({}, [ROW], {
+    plans: [PLAN, other],
+    workouts: [WORKOUT, { ...WORKOUT, id: 'w-2', plan_id: 'plan-2', scheduled_date: '2026-12-18', kind: 'easy' }],
+  });
+  const body = (await call(handler, 'get_training_plan', { days: 3 })).structuredContent;
+  assertEquals(body.workouts.map((w: { plan_id: string; plan_name: string }) => [w.plan_id, w.plan_name]), [
+    ['plan-2', 'Winter 10K'],
+    ['plan-1', 'Spring half'],
+  ]);
+  const listed = [body.plan, body.next_plan].filter(Boolean).map((p: { plan_id: string }) => p.plan_id);
+  assert(listed.includes(body.plan.plan_id));
 });
 
 Deno.test('get_training_plan with no active plan says so and reads no workouts', async () => {

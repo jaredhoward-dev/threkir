@@ -182,6 +182,7 @@ export interface PlanWorkoutRow {
 }
 
 export interface PlanSummary {
+  plan_id: string;
   name: string;
   goal_event: string;
   goal_distance_km: number;
@@ -194,6 +195,9 @@ export interface PlanSummary {
 }
 
 export interface WorkoutSummary {
+  /// Several plans can be active at once; this names the one the workout is in.
+  plan_id: string;
+  plan_name: string | null;
   date: string;
   kind: string;
   week: number;
@@ -208,6 +212,7 @@ export interface WorkoutSummary {
 
 export function summarizePlan(p: PlanRow, todayIso: string): PlanSummary {
   return {
+    plan_id: p.id,
     name: p.name,
     goal_event: p.goal_event,
     goal_distance_km: km(p.goal_distance_m),
@@ -219,9 +224,12 @@ export function summarizePlan(p: PlanRow, todayIso: string): PlanSummary {
   };
 }
 
-/// Summary only: no notes, HR targets or step structure.
-export function summarizeWorkout(w: PlanWorkoutRow): WorkoutSummary {
+/// Summary only: no notes, HR targets or step structure. `plans` is the
+/// runner's active plans, for the name of the one the workout is in.
+export function summarizeWorkout(w: PlanWorkoutRow, plans: readonly PlanRow[]): WorkoutSummary {
   return {
+    plan_id: w.plan_id,
+    plan_name: plans.find((p) => p.id === w.plan_id)?.name ?? null,
     date: w.scheduled_date,
     kind: w.kind,
     week: w.week_index + 1,

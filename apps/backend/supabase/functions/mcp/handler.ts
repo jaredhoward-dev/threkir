@@ -386,7 +386,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Training plan and next workouts',
       description:
-        'Your current training plan (goal, dates, days per week) and its planned workouts for the next few days starting today, with each workout\'s kind, target distance, duration and pace, and whether it is done or skipped.',
+        'Your current training plan (goal, dates, days per week) and the planned workouts of all your active plans for the next few days starting today, with each workout\'s plan (plan_id and name), kind, target distance, duration and pace, and whether it is done or skipped.',
       inputSchema: fromJsonSchema<{ days?: number }>({
         type: 'object',
         properties: {
@@ -420,7 +420,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
         today: day.todayIso,
         plan: summarizePlan(plan, day.todayIso),
         next_plan: next ? summarizePlan(next, day.todayIso) : null,
-        workouts: sortWorkouts(rows).map(summarizeWorkout),
+        workouts: sortWorkouts(rows).map((w) => summarizeWorkout(w, plans)),
       };
       return textResult(null, body);
     },

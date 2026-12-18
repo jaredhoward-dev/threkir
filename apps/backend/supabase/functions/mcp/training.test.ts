@@ -132,10 +132,11 @@ Deno.test('summarizeWorkout reports done, skipped and rest days', () => {
     completed_at: null,
     skipped_at: null,
   };
-  assertEquals(summarizeWorkout({ ...base, completed_at: '2026-12-18T07:00:00Z', skipped_at: 'x' }).status, 'done');
-  assertEquals(summarizeWorkout({ ...base, skipped_at: '2026-12-18T07:00:00Z' }).status, 'skipped');
-  assertEquals(summarizeWorkout({ ...base, kind: 'rest' }).status, 'rest');
-  assertEquals(summarizeWorkout(base).week, 1);
+  assertEquals(summarizeWorkout({ ...base, completed_at: '2026-12-18T07:00:00Z', skipped_at: 'x' }, []).status, 'done');
+  assertEquals(summarizeWorkout({ ...base, skipped_at: '2026-12-18T07:00:00Z' }, []).status, 'skipped');
+  assertEquals(summarizeWorkout({ ...base, kind: 'rest' }, []).status, 'rest');
+  assertEquals(summarizeWorkout(base, []).week, 1);
+  assertEquals([summarizeWorkout(base, []).plan_id, summarizeWorkout(base, []).plan_name], ['p', null]);
 });
 
 Deno.test('personal records list shortest bracket first; an unknown bracket lists last without a pace', () => {
