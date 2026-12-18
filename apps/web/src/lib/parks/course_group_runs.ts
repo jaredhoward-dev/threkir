@@ -12,13 +12,16 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 import type { AppDatabase } from '../core/database';
 import type { Event } from '../types';
 import { nextLiveInstance } from '../social/event_occurrence';
+import { FEED_FOLLOWEE_CHUNK } from '../social/feed_merge';
 import { eventPath } from '../social/group_run';
+import { TABLES } from '../core/schema';
 
 /** A page lists this many; a busy course stays one short block. */
 export const COURSE_GROUP_RUNS_SHOWN = 5;
 
 /** Candidate rows read before the next occurrences are worked out. */
-const CANDIDATE_LIMIT = 200;
+// One in-filter's ceiling: the candidates' ids feed two more reads.
+const CANDIDATE_LIMIT = FEED_FOLLOWEE_CHUNK;
 
 const GROUP_RUN_COLS =
 	'id, title, starts_at, timezone, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, park_course_id, clubs(name, slug, kind, owner_id)' as const;
@@ -146,7 +149,7 @@ export async function fetchCourseGroupRuns(
 	const { data, error } = await client
 		.from('events')
 		.select(GROUP_RUN_COLS)
-		.in('park_course_id', [...courseIds])
+		.in('park_course_id', courseIds.slice(0, FEED_FOLLOWEE_CHUNK))
 		.or(
 			`starts_at.gte.${nowIso},` +
 				`and(recurrence_freq.not.is.null,recurrence_until.is.null),` +
@@ -210,7 +213,7 @@ async function readBlockedHosts(
 	hostOwnerIds: string[],
 ): Promise<Set<string> | null> {
 	const { data, error } = await client
-		.from('user_blocks')
+		.from(TABLES.user_blocks)
 		.select('blocked_id')
 		.eq('blocker_id', userId)
 		.in('blocked_id', hostOwnerIds);

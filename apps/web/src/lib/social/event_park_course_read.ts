@@ -3,6 +3,7 @@
 /// already names. A staged park's courses and a pulled segment's course are
 /// hidden by RLS, so the inner joins drop them here.
 
+import { literalSubstringPattern } from '../core/keyset_page';
 import { TABLES } from '../core/schema';
 import { supabase } from '../core/supabase';
 import { dbError } from '../core/supabase_error';
@@ -10,7 +11,7 @@ import {
 	PARK_COURSE_SEARCH_FETCH,
 	mergeParkCourseOptions,
 	parkCourseOptionFromRow,
-	parkCourseSearchPattern,
+	parkCourseSearchTerm,
 	type ParkCourseOption,
 } from './event_park_course_picker';
 
@@ -20,20 +21,21 @@ const OPTION_COLS = 'id, status, parks!inner(name), global_segments!inner(name, 
 /// left out. An empty list for a query too short to search on. Throws on a
 /// failed read.
 export async function searchParkCoursesForEvent(query: string): Promise<ParkCourseOption[]> {
-	const pattern = parkCourseSearchPattern(query);
-	if (!pattern) return [];
+	const term = parkCourseSearchTerm(query);
+	if (!term) return [];
+	const pattern = literalSubstringPattern(term);
 	const [byCourse, byPark] = await Promise.all([
 		supabase
 			.from(TABLES.park_courses)
 			.select(OPTION_COLS)
 			.neq('status', 'closed')
-			.ilike('global_segments.name', pattern)
+			.regexIMatch('global_segments.name', pattern)
 			.limit(PARK_COURSE_SEARCH_FETCH),
 		supabase
 			.from(TABLES.park_courses)
 			.select(OPTION_COLS)
 			.neq('status', 'closed')
-			.ilike('parks.name', pattern)
+			.regexIMatch('parks.name', pattern)
 			.limit(PARK_COURSE_SEARCH_FETCH),
 	]);
 	if (byCourse.error) throw dbError(byCourse.error);

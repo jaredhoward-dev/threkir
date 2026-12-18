@@ -28,12 +28,10 @@ export const PARK_COURSE_SEARCH_LIMIT = 20;
 /// course whose name starts with the query.
 export const PARK_COURSE_SEARCH_FETCH = 200;
 
-/// The `ilike` pattern for what the host typed, or null when it is too short
-/// to search on. `%`, `_` and the escape character match themselves.
-export function parkCourseSearchPattern(query: string): string | null {
+/// What the host typed, trimmed, or null when it is too short to search on.
+export function parkCourseSearchTerm(query: string): string | null {
 	const q = query.trim();
-	if (q.length < PARK_COURSE_SEARCH_MIN_CHARS) return null;
-	return `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
+	return q.length < PARK_COURSE_SEARCH_MIN_CHARS ? null : q;
 }
 
 /// Null for a course whose park or segment the reader cannot see: RLS hides a

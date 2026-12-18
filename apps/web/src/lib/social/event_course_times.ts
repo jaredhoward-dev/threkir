@@ -21,7 +21,7 @@ export async function fetchEventCourseDistanceM(
 	ownDistanceM: number | null | undefined,
 ): Promise<number | null> {
 	if (ownDistanceM != null) return null;
-	const { data, error } = await supabase.rpc('event_distance_m', { p_event_id: eventId });
+	const { data, error } = await supabase.rpc('event_distance_m', { p_event_id: eventId }, { get: true });
 	if (error) throw dbError(error);
 	return eventCourseDistanceM(ownDistanceM, data);
 }
@@ -35,10 +35,11 @@ export async function fetchEventCourseTimes(
 	eventId: string,
 	instanceStart: string,
 ): Promise<EventCourseTimeEntry[]> {
-	const { data, error } = await supabase.rpc('event_course_times', {
-		p_event_id: eventId,
-		p_instance: instanceStart,
-	});
+	const { data, error } = await supabase.rpc(
+		'event_course_times',
+		{ p_event_id: eventId, p_instance: instanceStart },
+		{ get: true },
+	);
 	if (error) throw dbError(error);
 	const times = eventCourseTimesFromRows(data);
 	if (times.length === 0) return [];

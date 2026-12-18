@@ -84,7 +84,6 @@
 								</span>
 							</span>
 						</span>
-						<span class="material-symbols" aria-hidden="true">chevron_right</span>
 					</a>
 				</li>
 			{/each}
@@ -142,9 +141,5 @@
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
 		overflow-wrap: anywhere;
-	}
-	.run > .material-symbols {
-		flex-shrink: 0;
-		color: var(--color-text-secondary);
 	}
 </style>

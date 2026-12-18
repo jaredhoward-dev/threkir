@@ -4,11 +4,12 @@
 	// onto the event, so a distance left empty is read from the course by the
 	// server. Picking one shows the host the course's group-permit line.
 	import { onMount } from 'svelte';
+	import AppSearchField from '#lib/components/AppSearchField.svelte';
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
 		parkCourseIsPickable,
-		parkCourseSearchPattern,
+		parkCourseSearchTerm,
 		type ParkCourseOption
 	} from '#lib/social/event_park_course_picker.ts';
 	import {
@@ -57,7 +58,7 @@
 	function onQueryInput() {
 		if (timer) clearTimeout(timer);
 		const seq = ++searchSeq;
-		if (!parkCourseSearchPattern(query)) {
+		if (!parkCourseSearchTerm(query)) {
 			results = [];
 			phase = 'idle';
 			return;
@@ -135,20 +136,17 @@
 			</span>
 		{/if}
 	{:else}
-		<label>
-			<span>
-				{m('eventCourse.picker.label')} <span class="optional">{m('eventEditor.optional')}</span>
-			</span>
-			<input
-				type="search"
-				bind:value={query}
-				oninput={onQueryInput}
-				placeholder={m('eventCourse.picker.searchPlaceholder')}
-				autocomplete="off"
-				aria-describedby="event-park-course-hint"
-				data-testid="event-park-course-search"
-			/>
-		</label>
+		<span class="label">
+			{m('eventCourse.picker.label')} <span class="optional">{m('eventEditor.optional')}</span>
+		</span>
+		<AppSearchField
+			bind:value={query}
+			oninput={onQueryInput}
+			label={m('eventCourse.picker.label')}
+			placeholder={m('eventCourse.picker.searchPlaceholder')}
+			describedby="event-park-course-hint"
+			testid="event-park-course-search"
+		/>
 		<span class="hint" id="event-park-course-hint">
 			{m('eventCourse.picker.hint')}
 		</span>

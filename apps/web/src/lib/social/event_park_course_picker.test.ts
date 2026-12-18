@@ -8,7 +8,7 @@ import {
 	parkCourseIdForSave,
 	parkCourseIsPickable,
 	parkCourseOptionFromRow,
-	parkCourseSearchPattern,
+	parkCourseSearchTerm,
 	type ParkCourseOption,
 } from './event_park_course_picker';
 
@@ -16,16 +16,16 @@ function option(id: string, name: string, parkName = 'Pony Pasture', status = 'o
 	return { id, name, parkName, distanceM: 5000, status };
 }
 
-describe('parkCourseSearchPattern', () => {
+describe('parkCourseSearchTerm', () => {
 	it('is null until two characters are typed', () => {
-		assert.equal(parkCourseSearchPattern(''), null);
-		assert.equal(parkCourseSearchPattern(' a '), null);
-		assert.equal(parkCourseSearchPattern('ab'), '%ab%');
+		assert.equal(parkCourseSearchTerm(''), null);
+		assert.equal(parkCourseSearchTerm(' a '), null);
+		assert.equal(parkCourseSearchTerm('ab'), 'ab');
 	});
 
-	it('trims and makes the wildcard characters literal', () => {
-		assert.equal(parkCourseSearchPattern('  river loop '), '%river loop%');
-		assert.equal(parkCourseSearchPattern('100%_a\\b'), '%100\\%\\_a\\\\b%');
+	it('trims and leaves the text as typed for the literal match', () => {
+		assert.equal(parkCourseSearchTerm('  river loop '), 'river loop');
+		assert.equal(parkCourseSearchTerm('100%_a*'), '100%_a*');
 	});
 });
 
