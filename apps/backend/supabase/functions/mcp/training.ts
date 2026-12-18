@@ -98,7 +98,10 @@ export function addDays(iso: string, days: number): string {
 }
 
 /// The first day of the week holding `iso`: web `weekStartLocal`
-/// (training/goals.ts) on calendar days rather than a browser clock.
+/// (training/goals.ts) on calendar days rather than a browser clock. That
+/// helper reads the process's local clock and lives beside browser storage,
+/// so it cannot be byte-copied like plan_current.ts; training.test.ts pins
+/// its week offset rule instead.
 export function weekStartDate(iso: string, weekStartDay: WeekStartDay): string {
   const [y, m, d] = iso.split('-').map(Number);
   const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();

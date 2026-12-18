@@ -1,4 +1,4 @@
-import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
   addDays,
   choosePlan,
@@ -23,6 +23,22 @@ for (const file of ['plan_current.ts', 'plan_races.ts']) {
     assertEquals(here, web, `copy apps/web/src/lib/training/${file} over supabase/functions/mcp/${file}`);
   });
 }
+
+// weekStartLocal (web training/goals.ts) cannot be copied: it reads the
+// process's local clock and its module pulls in browser storage. Its week
+// offset rule is pinned here instead, so a change to it fails this test.
+Deno.test('weekStartDate uses the same week offset rule as web weekStartLocal', async () => {
+  const offsetRule = (src: string, fn: string, dayExpr: string) => {
+    const start = src.indexOf(`export function ${fn}(`);
+    assert(start >= 0, `${fn} not found`);
+    const line = src.slice(start, src.indexOf('\n}', start)).split('\n').find((l) => l.includes('const offset ='));
+    assert(line, `${fn} has no offset line`);
+    return line.trim().replaceAll(dayExpr, 'DAY');
+  };
+  const web = await Deno.readTextFile(new URL('../../../../web/src/lib/training/goals.ts', import.meta.url));
+  const here = await Deno.readTextFile(new URL('training.ts', import.meta.url));
+  assertEquals(offsetRule(here, 'weekStartDate', 'dow'), offsetRule(web, 'weekStartLocal', 'd.getDay()'));
+});
 
 Deno.test('week start: Monday unless the setting is exactly sunday', () => {
   assertEquals(resolveWeekStart('sunday'), 'sunday');
