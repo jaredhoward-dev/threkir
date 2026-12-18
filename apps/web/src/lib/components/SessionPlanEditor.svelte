@@ -17,6 +17,7 @@
 		type SessionPlanInput as ExpandInput
 	} from '#lib/social/session_steps.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
+	import { savableSessionItems } from '#lib/social/session_plan_items.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 
 	interface Props {
@@ -191,7 +192,7 @@
 			showToast(t('session.titleRequired'), 'error');
 			return;
 		}
-		const validItems = items.filter((it) => it.movement_name.trim() !== '');
+		const validItems = savableSessionItems(items);
 		if (validItems.length === 0) {
 			showToast(t('session.itemRequired'), 'error');
 			return;

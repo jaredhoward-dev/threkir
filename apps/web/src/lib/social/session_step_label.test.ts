@@ -12,6 +12,7 @@ const t: Translate = (key, params) =>
 
 function step(over: Partial<SessionStep> = {}): SessionStep {
 	return {
+		key: 'i:1',
 		itemId: 'i',
 		movementName: 'Plank',
 		kind: 'hold',

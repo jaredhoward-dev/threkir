@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import {
 	CONSENT_PATH,
 	ONBOARDING_PATH,
+	gateReturnTarget,
+	gateUrl,
 	holdAppShell,
 	pendingGate,
 	postAuthDestination,
@@ -57,4 +59,32 @@ test('holdAppShell keeps holding while a gate is owed', () => {
 test('holdAppShell releases for an onboarded account and on a failed load', () => {
 	assert.equal(holdAppShell({ loggedIn: true, gatedPath: true, profile: onboarded, profileFailed: false }), false);
 	assert.equal(holdAppShell({ loggedIn: true, gatedPath: true, profile: null, profileFailed: true }), false);
+});
+
+test('a gate redirect carries the requested page as return_to', () => {
+	const consent = '/oauth/consent?authorization_id=abc-123';
+	assert.equal(
+		gateUrl(CONSENT_PATH, consent),
+		`${CONSENT_PATH}?return_to=${encodeURIComponent(consent)}`,
+	);
+	assert.equal(
+		gateUrl(ONBOARDING_PATH, '/clubs/join/xyz'),
+		`${ONBOARDING_PATH}?return_to=%2Fclubs%2Fjoin%2Fxyz`,
+	);
+});
+
+test('a gate redirect carries nothing for the default landing, a gate page or an off-origin target', () => {
+	assert.equal(gateUrl(CONSENT_PATH, '/dashboard'), CONSENT_PATH);
+	assert.equal(gateUrl(CONSENT_PATH, `${ONBOARDING_PATH}?return_to=%2Fruns`), CONSENT_PATH);
+	assert.equal(gateUrl(ONBOARDING_PATH, '//evil.example/x'), ONBOARDING_PATH);
+	assert.equal(gateUrl(ONBOARDING_PATH, 'https://evil.example/x'), ONBOARDING_PATH);
+});
+
+test('a gate page returns to its validated return_to, else the default landing', () => {
+	const consent = '/oauth/consent?authorization_id=abc-123';
+	const from = (target: string) => gateUrl(CONSENT_PATH, target).split('?')[1] ?? '';
+	assert.equal(gateReturnTarget(new URLSearchParams(from(consent))), consent);
+	assert.equal(gateReturnTarget(new URLSearchParams('')), '/dashboard');
+	assert.equal(gateReturnTarget(new URLSearchParams('return_to=%2F%2Fevil.example')), '/dashboard');
+	assert.equal(gateReturnTarget(new URLSearchParams('return_to=%2Fauth%2Fconfirm-age')), '/dashboard');
 });

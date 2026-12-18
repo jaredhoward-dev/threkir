@@ -5,9 +5,11 @@
 /// bounce to /onboarding once the profile hydrated (decisions § 2149). Both
 /// halves live here, pure, so the sign-in hops and the layout cannot drift.
 
+import { DEFAULT_RETURN_TO, safeReturnTo } from './safe_redirect';
+
 export const ONBOARDING_PATH = '/onboarding';
 export const CONSENT_PATH = '/auth/confirm-age';
-const DEFAULT_LANDING = '/dashboard';
+const DEFAULT_LANDING = DEFAULT_RETURN_TO;
 
 export interface PostAuthProfile {
 	consent_recorded: boolean;
@@ -48,4 +50,27 @@ export function holdAppShell(input: {
 	if (!input.loggedIn || !input.gatedPath) return false;
 	if (input.profile == null) return !input.profileFailed;
 	return pendingGate(input.profile) != null;
+}
+
+function isGatePath(target: string): boolean {
+	const path = target.split(/[?#]/, 1)[0];
+	return path === CONSENT_PATH || path === ONBOARDING_PATH;
+}
+
+/// The URL a gate redirect goes to, carrying the page the account asked for
+/// as `return_to` so the gate can hand it back (an `/oauth/consent` request
+/// from Claude, a club invite). The default landing, a gate page, and any
+/// target `safeReturnTo` refuses carry nothing.
+export function gateUrl(gate: string, target: string): string {
+	const to = safeReturnTo(target);
+	if (to === DEFAULT_LANDING || isGatePath(to)) return gate;
+	return `${gate}?return_to=${encodeURIComponent(to)}`;
+}
+
+/// Where a gate page sends the account once it is passed: its validated
+/// `return_to`, or the default landing. The layout's next gate, if one is
+/// still owed, carries the same target on through `gateUrl`.
+export function gateReturnTarget(params: Pick<URLSearchParams, 'get'>): string {
+	const to = safeReturnTo(params.get('return_to'));
+	return isGatePath(to) ? DEFAULT_LANDING : to;
 }

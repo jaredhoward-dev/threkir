@@ -200,6 +200,35 @@ test('rests: between items and between rounds, none trailing the block', () => {
 	assert.equal(out.totalS, 240);
 });
 
+test('keys: a 2-round block with rests and a per-side item gives every step a unique key', () => {
+	const out = expandSessionSteps({
+		blocks: [{ id: 'b', position: 0, name: null, rounds: 2, rest_between_s: 15 }],
+		items: [
+			item({ id: 'a', block_id: 'b', position: 0, duration_s: 30, per_side: true }),
+			item({ id: 'c', block_id: 'b', position: 1, duration_s: 30 }),
+			item({ id: 'd', block_id: 'b', position: 2, duration_s: 30 })
+		]
+	});
+	const keys = out.steps.map((s) => s.key);
+	assert.equal(new Set(keys).size, keys.length);
+	assert.deepEqual(keys, [
+		'a:1:left',
+		'a:1:right',
+		'b:rest:1:0',
+		'c:1',
+		'b:rest:1:1',
+		'd:1',
+		'b:rest:1:2',
+		'a:2:left',
+		'a:2:right',
+		'b:rest:2:0',
+		'c:2',
+		'b:rest:2:1',
+		'd:2'
+	]);
+	assert.ok(new Set(out.steps.map((s) => s.itemId)).size < keys.length);
+});
+
 test('rests: rest between rounds falls back to rest between items; 0 means none', () => {
 	const fallback = expandSessionSteps({
 		blocks: [{ id: 'b', position: 0, name: null, rounds: 2, rest_between_s: 10 }],
@@ -271,6 +300,7 @@ test('rest items: never split, never doubled by an inserted rest; rounds clamp t
 
 function step(over: Partial<SessionStep> = {}): SessionStep {
 	return {
+		key: 'i:1',
 		itemId: 'i',
 		movementName: 'Pose',
 		kind: 'hold',

@@ -28,6 +28,10 @@
 ///    round but the final one. No rest trails the block, and none is inserted
 ///    next to an explicit `rest` item. An inserted rest's itemId is
 ///    `<blockId>:rest` and its movementName is '' (the runner localizes it).
+///  - itemId repeats across rounds and inserted rests, so every step also
+///    carries a `key` unique within the expansion: `<itemId>:<round>[:<side>]`
+///    for an item, `<blockId>:rest:<round>:<index of the item it follows>`
+///    for an inserted rest. Lists key on it, never on itemId.
 ///  - a `rest` item is never split into sides.
 ///  - adherence counts neither rest steps nor rest results.
 ///
@@ -94,6 +98,7 @@ enum SessionSide { left, right }
 
 class SessionStep {
   const SessionStep({
+    required this.key,
     required this.itemId,
     required this.movementName,
     required this.kind,
@@ -107,6 +112,8 @@ class SessionStep {
     this.roundCount = 1,
   });
 
+  /// unique within the expansion: a list key (itemId repeats across rounds).
+  final String key;
   final String itemId;
   final String movementName;
   final SessionItemKind kind;
@@ -172,6 +179,7 @@ ExpandedSession expandSessionSteps(SessionPlanInput plan) {
     cumulative += _stepDurationS(item.durationS);
     steps.add(
       SessionStep(
+        key: '${item.id}:$round${side == null ? '' : ':${side.name}'}',
         itemId: item.id,
         movementName: item.movementName,
         kind: item.kind,
@@ -196,10 +204,17 @@ ExpandedSession expandSessionSteps(SessionPlanInput plan) {
     }
   }
 
-  void pushRest(String blockId, int durationS, int round, int roundCount) {
+  void pushRest(
+    String blockId,
+    int afterIndex,
+    int durationS,
+    int round,
+    int roundCount,
+  ) {
     cumulative += durationS;
     steps.add(
       SessionStep(
+        key: '$blockId:rest:$round:$afterIndex',
         itemId: '$blockId:rest',
         movementName: '',
         kind: SessionItemKind.rest,
@@ -239,7 +254,7 @@ ExpandedSession expandSessionSteps(SessionPlanInput plan) {
         if (gap > 0 &&
             item.kind != SessionItemKind.rest &&
             next.kind != SessionItemKind.rest) {
-          pushRest(block.id, gap, round, roundCount);
+          pushRest(block.id, index, gap, round, roundCount);
         }
       }
     }

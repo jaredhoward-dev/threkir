@@ -7,7 +7,7 @@
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { defaultUnitForLocale } from '#lib/format/locale_defaults.ts';
 	import { emailOtpLink, verifyConsentStamped } from '#lib/core/auth_confirmation.ts';
-	import { postAuthDestination } from '#lib/core/post_auth_route.ts';
+	import { CONSENT_PATH, gateUrl, postAuthDestination } from '#lib/core/post_auth_route.ts';
 	import { browserReturnStore, takePendingReturn } from '#lib/core/pending_return.ts';
 	import { signupShareFor } from '#lib/share/share_attribution.ts';
 	import { signupSourceFor } from '#lib/core/signup_source_attribution.ts';
@@ -145,12 +145,11 @@
 		const consent = await verifyConsentStamped(() =>
 			supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
 		);
+		const target = linking ? null : takePendingReturn(browserReturnStore());
 		if (consent === 'needs-consent') {
-			goto('/auth/confirm-age');
+			goto(gateUrl(CONSENT_PATH, target ?? '/dashboard'));
 			return;
 		}
-
-		const target = linking ? null : takePendingReturn(browserReturnStore());
 
 		// An OAuth sign-up carries no sign-up metadata, so the share link it
 		// started from (decisions § 2268) and the tab's first touch (§ 2350)
