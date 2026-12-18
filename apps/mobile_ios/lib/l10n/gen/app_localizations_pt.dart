@@ -15173,6 +15173,21 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunSwitchSides => 'Troque de lado';
 
   @override
+  String get sessionRunStartStep => 'Começar';
+
+  @override
+  String get sessionRunGetReady => 'Prepare-se';
+
+  @override
+  String get sessionRunBack => 'Voltar';
+
+  @override
+  String get sessionRunRestart => 'Reiniciar passo';
+
+  @override
+  String get sessionRunGo => 'Já';
+
+  @override
   String get sessionRest => 'Descanso';
 
   @override
@@ -41430,6 +41445,21 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sessionRunSwitchSides => 'Troque de lado';
+
+  @override
+  String get sessionRunStartStep => 'Começar';
+
+  @override
+  String get sessionRunGetReady => 'Prepare-se';
+
+  @override
+  String get sessionRunBack => 'Voltar';
+
+  @override
+  String get sessionRunRestart => 'Reiniciar etapa';
+
+  @override
+  String get sessionRunGo => 'Vai';
 
   @override
   String get sessionRest => 'Descanso';

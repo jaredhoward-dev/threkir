@@ -512,6 +512,7 @@ class _RoutineApi extends ApiClient {
         authorId: 'host',
         title: flow ? 'Morning Flow' : 'Core Pilates',
         isPublic: false,
+        waitBetweenSteps: false,
         createdAt: _at,
         updatedAt: _at,
       ),

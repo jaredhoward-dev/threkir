@@ -19249,6 +19249,26 @@
   "@sessionRunSwitchSides": {
     "description": "Spoken cue when a per-side movement switches from left to right in the session player"
   },
+  "sessionRunStartStep": "Start",
+  "@sessionRunStartStep": {
+    "description": "Large button that starts the next timed step when the plan waits between steps"
+  },
+  "sessionRunGetReady": "Get ready",
+  "@sessionRunGetReady": {
+    "description": "Label over the 3-2-1 lead-in countdown before a timed step starts"
+  },
+  "sessionRunBack": "Back",
+  "@sessionRunBack": {
+    "description": "Button that goes back to the start of the current step, or to the previous step"
+  },
+  "sessionRunRestart": "Restart step",
+  "@sessionRunRestart": {
+    "description": "Button that restarts the current step from its lead-in"
+  },
+  "sessionRunGo": "Go",
+  "@sessionRunGo": {
+    "description": "Spoken cue when the lead-in countdown reaches zero and the step starts"
+  },
   "sessionRest": "Rest",
   "@sessionRest": {
     "description": "Name of a rest step in a session plan (between moves or rounds of a circuit), shown and spoken in the follow-along player"

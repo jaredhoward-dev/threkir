@@ -15145,6 +15145,21 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sessionRunSwitchSides => 'Cambia de lado';
 
   @override
+  String get sessionRunStartStep => 'Empezar';
+
+  @override
+  String get sessionRunGetReady => 'Prepárate';
+
+  @override
+  String get sessionRunBack => 'Atrás';
+
+  @override
+  String get sessionRunRestart => 'Reiniciar paso';
+
+  @override
+  String get sessionRunGo => 'Ya';
+
+  @override
   String get sessionRest => 'Descanso';
 
   @override
