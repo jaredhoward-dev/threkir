@@ -24,6 +24,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
 import { parseAuthHeader } from '../limits';
+import { CONNECTOR_TOKEN_REFUSAL, isConnectorToken } from '../../core/connector_token';
 import { TABLES } from '../../core/schema';
 import type { SupabaseClientFactory } from '../types';
 import {
@@ -165,6 +166,7 @@ export async function handleCoachAssist(
 
 	const accessToken = parseAuthHeader(authHeader);
 	if (!accessToken) return json(401, { error: 'not authenticated' });
+	if (isConnectorToken(accessToken)) return json(403, CONNECTOR_TOKEN_REFUSAL);
 
 	const makeClient = config.createClient ?? createClient;
 	const supabase = makeClient(config.publicSupabaseUrl, config.publicSupabaseAnonKey, {

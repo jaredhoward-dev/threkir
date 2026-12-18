@@ -38,6 +38,7 @@ import {
 	validateCoachMessages,
 	validateRunsLimit,
 } from './limits';
+import { CONNECTOR_TOKEN_REFUSAL, isConnectorToken } from '../core/connector_token';
 import { streamAnthropic, streamOpenAI } from './providers';
 import { COACH_SYSTEM_PROMPT, fuelHandoffAddendum, planEditHandoffAddendum, planHandoffAddendum } from './system_prompt';
 import {
@@ -80,6 +81,9 @@ export async function handleCoach(
 
 	const accessToken = parseAuthHeader(authHeader);
 	if (!accessToken) return jsonError(401, 'not authenticated');
+	if (isConnectorToken(accessToken)) {
+		return jsonError(403, CONNECTOR_TOKEN_REFUSAL.error, { message: CONNECTOR_TOKEN_REFUSAL.message });
+	}
 
 	let body: CoachRequestBody;
 	if (rawBody && typeof rawBody === 'object') {

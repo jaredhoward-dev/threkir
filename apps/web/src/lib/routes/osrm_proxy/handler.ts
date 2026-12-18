@@ -32,6 +32,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 import { parseAuthHeader } from '../../coach/limits';
+import { CONNECTOR_TOKEN_REFUSAL, isConnectorToken } from '../../core/connector_token';
 import { checkRouteRateLimit } from '../rate_limit';
 import { thrownMessage } from '../../core/supabase_error';
 
@@ -90,7 +91,8 @@ export interface OsrmProxyDeps {
 
 export type OsrmProxyResult =
 	| { status: 200; body: unknown }
-	| { status: 400 | 401 | 422 | 429 | 500 | 501 | 502; body: { error: string } };
+	| { status: 400 | 401 | 422 | 429 | 500 | 501 | 502; body: { error: string } }
+	| { status: 403; body: typeof CONNECTOR_TOKEN_REFUSAL };
 
 interface ParsedOsrmPath {
 	service: 'nearest' | 'route';
@@ -220,6 +222,7 @@ export async function handleOsrmProxy(
 
 	const accessToken = parseAuthHeader(authHeader);
 	if (!accessToken) return { status: 401, body: { error: 'not authenticated' } };
+	if (isConnectorToken(accessToken)) return { status: 403, body: CONNECTOR_TOKEN_REFUSAL };
 	const verdict = await (deps.authChecker ?? supabaseAuthChecker(config))(accessToken);
 	if (verdict === 'unauthenticated') return { status: 401, body: { error: 'not authenticated' } };
 	// Per-user throttle tripped (issue #339): deny before proxying to the
