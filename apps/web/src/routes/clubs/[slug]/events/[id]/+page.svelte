@@ -154,6 +154,7 @@
 	import { hasEventPhotoWindowOpened } from '#lib/social/event_photo_window.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
 	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
+	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
 
 	// An attendee with no display name is shown as their runnerHandle rather
 	// than an indistinguishable "Member" (decisions § 2365).
@@ -462,6 +463,7 @@
 		return expandSessionSteps(input);
 	});
 	let sessionSteps = $derived(sessionExpansion?.steps ?? []);
+	let sessionRoundGroups = $derived(groupSessionStepsByRound(sessionSteps));
 
 	// A class may instead carry one of its club's gym routine templates
 	// (decisions § 1869). It is read, never cloned: the seed below fills the
@@ -3273,14 +3275,21 @@
 					<a class="session-plan-name" href={`/sessions/${sessionPlan.id}`}>
 						{sessionPlan.title}
 					</a>
-					<ol class="session-steps">
-						{#each sessionSteps as step (step.key)}
-							<li>
-								<span>{sessionStepLabel(m, step)}</span>
-								{#if step.cue}<span class="muted session-cue">{step.cue}</span>{/if}
-							</li>
-						{/each}
-					</ol>
+					{#each sessionRoundGroups as group (group.key)}
+						{#if group.showHeading}
+							<h4 class="session-round" data-testid="session-round-heading">
+								{m('session.run.round', { round: group.round, total: group.roundCount })}
+							</h4>
+						{/if}
+						<ol class="session-steps">
+							{#each group.steps as step (step.key)}
+								<li>
+									<span>{sessionStepLabel(m, step)}</span>
+									{#if step.cue}<span class="muted session-cue">{step.cue}</span>{/if}
+								</li>
+							{/each}
+						</ol>
+					{/each}
 				{:else}
 					<p class="muted">{m('session.attachNone')}</p>
 				{/if}
@@ -3815,6 +3824,11 @@
 	}
 	.session-cue {
 		font-size: 0.85rem;
+	}
+	.session-round {
+		font-size: 0.9rem;
+		margin: var(--space-sm) 0 var(--space-2xs);
+		color: var(--color-text-secondary);
 	}
 	.attach-body {
 		display: flex;

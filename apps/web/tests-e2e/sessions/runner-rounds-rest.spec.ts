@@ -186,11 +186,18 @@ test.describe('/sessions/[id] — follow-along rounds + rests', () => {
 		const page = await ctx.newPage();
 		await page.goto(`/share/session/${planId}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
-		await expect(page.getByTestId('session-steps').locator('li .step-label')).toHaveText([
+		const steps = page.getByTestId('session-steps');
+		await expect(steps.getByTestId('session-round-heading')).toHaveText([
+			'Round 1 of 2',
+			'Round 2 of 2'
+		]);
+		await expect(steps.locator('ol').nth(0).locator('li .step-label')).toHaveText([
 			'Squat · 10 reps',
 			'Rest · 30s',
 			'Lunge · 10 reps',
-			'Rest · 30s',
+			'Rest · 30s'
+		]);
+		await expect(steps.locator('ol').nth(1).locator('li .step-label')).toHaveText([
 			'Squat · 10 reps',
 			'Rest · 30s',
 			'Lunge · 10 reps'

@@ -99,8 +99,15 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 		await page.reload();
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		const steps = page.getByTestId('session-steps');
-		await expect(steps.getByText('Squat', { exact: false })).toHaveCount(2);
-		await expect(steps.getByText('Rest · 20s', { exact: true })).toHaveCount(2);
+		await expect(steps.getByTestId('session-round-heading')).toHaveText([
+			'Round 1 of 2',
+			'Round 2 of 2'
+		]);
+		for (const round of [0, 1]) {
+			const list = steps.locator('ol').nth(round);
+			await expect(list.getByText('Squat', { exact: false })).toHaveCount(1);
+			await expect(list.getByText('Rest · 20s', { exact: true })).toHaveCount(1);
+		}
 
 		// The header's edit action shares the editor's "Save" label.
 		await page.getByRole('button', { name: 'Save', exact: true }).click();

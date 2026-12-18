@@ -13,6 +13,7 @@ import '../l10n/gen/app_localizations.dart';
 import '../fab_clearance.dart';
 import '../local_gym_store.dart';
 import '../session_step_label.dart';
+import '../session_step_rounds.dart';
 import '../session_steps.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
@@ -243,12 +244,22 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                     ),
                     SectionHeader.title(label: l10n.sessionSteps),
                     const SizedBox(height: 8),
-                    for (final s in _steps)
-                      ListTile(
-                        dense: true,
-                        title: Text(sessionStepLabel(l10n, s)),
-                        subtitle: s.cue == null ? null : Text(s.cue!),
-                      ),
+                    for (final group in groupSessionStepsByRound(_steps)) ...[
+                      if (group.showHeading)
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                          child: Text(
+                            l10n.sessionRunRound(group.round, group.roundCount),
+                            style: Theme.of(context).textTheme.titleSmall,
+                          ),
+                        ),
+                      for (final s in group.steps)
+                        ListTile(
+                          dense: true,
+                          title: Text(sessionStepLabel(l10n, s)),
+                          subtitle: s.cue == null ? null : Text(s.cue!),
+                        ),
+                    ],
                   ],
                 ),
       floatingActionButtonLocation: pageFabLocation(context),
