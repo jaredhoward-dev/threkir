@@ -7,7 +7,7 @@ import { TABLES } from '../core/schema';
 import { supabase } from '../core/supabase';
 import { dbError } from '../core/supabase_error';
 import {
-	PARK_COURSE_SEARCH_LIMIT,
+	PARK_COURSE_SEARCH_FETCH,
 	mergeParkCourseOptions,
 	parkCourseOptionFromRow,
 	parkCourseSearchPattern,
@@ -28,13 +28,13 @@ export async function searchParkCoursesForEvent(query: string): Promise<ParkCour
 			.select(OPTION_COLS)
 			.neq('status', 'closed')
 			.ilike('global_segments.name', pattern)
-			.limit(PARK_COURSE_SEARCH_LIMIT),
+			.limit(PARK_COURSE_SEARCH_FETCH),
 		supabase
 			.from(TABLES.park_courses)
 			.select(OPTION_COLS)
 			.neq('status', 'closed')
 			.ilike('parks.name', pattern)
-			.limit(PARK_COURSE_SEARCH_LIMIT),
+			.limit(PARK_COURSE_SEARCH_FETCH),
 	]);
 	if (byCourse.error) throw dbError(byCourse.error);
 	if (byPark.error) throw dbError(byPark.error);

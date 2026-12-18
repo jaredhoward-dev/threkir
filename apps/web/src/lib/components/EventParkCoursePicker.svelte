@@ -99,7 +99,7 @@
 	}
 </script>
 
-<div class="field" data-testid="event-park-course">
+<div class="field" data-testid="event-park-course-field">
 	{#if courseId}
 		<span class="label">
 			{m('eventCourse.picker.label')} <span class="optional">{m('eventEditor.optional')}</span>

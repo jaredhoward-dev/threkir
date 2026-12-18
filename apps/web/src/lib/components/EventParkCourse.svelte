@@ -38,13 +38,13 @@
 		const id = eventId;
 		const own = ownDistanceM;
 		let stale = false;
-		courseDistanceM = null;
+		courseDistanceM = own == null ? course.distanceM : null;
 		fetchEventCourseDistanceM(id, own)
 			.then((metres) => {
 				if (!stale) courseDistanceM = metres;
 			})
 			.catch(() => {
-				// The line is extra: the link and the times stand without it.
+				// The course's own length, already shown, stands.
 			});
 		return () => {
 			stale = true;

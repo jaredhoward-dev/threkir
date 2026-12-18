@@ -23,6 +23,10 @@ export interface ParkCourseOptionRow {
 
 export const PARK_COURSE_SEARCH_MIN_CHARS = 2;
 export const PARK_COURSE_SEARCH_LIMIT = 20;
+/// Each read takes more than the list shows: the rows come back unordered and
+/// the ranking happens after, so a cut at the shown length could drop the
+/// course whose name starts with the query.
+export const PARK_COURSE_SEARCH_FETCH = 200;
 
 /// The `ilike` pattern for what the host typed, or null when it is too short
 /// to search on. `%`, `_` and the escape character match themselves.
