@@ -237,6 +237,7 @@
   "workspace": {
     "packageJson": {
       "dependencies": [
+        "npm:@modelcontextprotocol/server@2.5.0",
         "npm:@supabase/supabase-js@2.120.0",
         "npm:@types/node@^26.6.11",
         "npm:stripe@23.2.0",
@@ -268,7 +269,7 @@
             "npm:@types/node@^26.6.11",
             "npm:@zip.js/zip.js@^2.25.1",
             "npm:esbuild@0.28.2",
-            "npm:fit-file-parser@^6.2.11",
+            "npm:fit-file-parser@^6.2.12",
             "npm:html-to-image@^1.11.13",
             "npm:isomorphic-dompurify@^4.10.0",
             "npm:jszip@^3.10.2",

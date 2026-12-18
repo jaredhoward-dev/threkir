@@ -42,10 +42,10 @@ enable_signup = true
 # settings, which config.toml does not reach).
 minimum_password_length = 8
 
-# Supabase Auth's OAuth 2.1 server (beta), for the Claude connector spike
-# (issue #1650, docs/architecture/claude_connector_oauth_spike.md). Local
-# stack only: the hosted projects are configured in the dashboard. The
-# consent page path resolves against site_url.
+# Supabase Auth's OAuth 2.1 server (beta): the authorization server for the
+# Claude connector (functions/mcp, issue #1650, decisions § 3031). Local stack
+# only: the hosted projects are configured in the dashboard. The consent page
+# path resolves against site_url.
 [auth.oauth_server]
 enabled = true
 authorization_url_path = "/oauth/consent"
@@ -258,4 +258,12 @@ verify_jwt = false
 # through pg_net) with the CRON_SECRET bearer; the platform gate would 401 it
 # before the bearer check runs (decisions § 2454).
 [functions.park-closures-sweep]
+verify_jwt = false
+
+# mcp is the Claude connector (issue #1650). Claude's first call carries no
+# token and must be answered 401 with `WWW-Authenticate: Bearer
+# resource_metadata=…`, which is what starts its OAuth sign-in; the platform
+# gate would 401 without that header. The handler verifies every token with
+# Auth (signature and live session) and refuses one without `client_id`.
+[functions.mcp]
 verify_jwt = false
