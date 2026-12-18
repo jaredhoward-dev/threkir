@@ -137,6 +137,21 @@ There is no automatic fix for `identity_already_exists`: the identity belongs to
 
 ---
 
+## Threkir as an OAuth server: the consent screen (issue #1650)
+
+Supabase Auth's OAuth 2.1 server (`[auth.oauth_server]` in `config.toml`) lets an outside app such as Claude's connector sign a runner in. Its authorize endpoint sends the browser to `/oauth/consent?authorization_id=…` (`authorization_url_path`), which the web app serves (decisions § 3032):
+
+- **Sign-in first.** The route is not anon-allowed, so the root layout's guard sends a signed-out visitor to `/login?return_to=/oauth/consent?authorization_id=…` and the request survives the sign-in. A session that still owes the consent or onboarding gate goes through it first and loses the request; the runner starts connecting again from the app.
+- **What it shows.** `getAuthorizationDetails` (supabase-js, the runner's own session, never the service key) gives the client's name and registered `redirect_uri`. Dynamic registration is open, so the name is whatever the registrant typed: the page shows the host it will return to beside it, and warns when a name claiming Claude or Anthropic returns anywhere but their domains or a loopback (`nameHostMismatch`, `lib/oauth/consent.ts`). The access is described in plain words (run summaries, weekly totals, plan, races, PRs, follow-along sessions; never GPS tracks, heart rate or Apple Health / Health Connect data; nothing changed) because Auth refuses custom scopes such as `training:read` (supabase/auth#2977). A later write scope adds its own line to `accessLines`.
+- **Answering.** Approve and Deny are one guarded pair (both disabled while either runs) and call `approveAuthorization` / `denyAuthorization` with `skipBrowserRedirect`, so the page follows the returned URL itself, and only to `https:` or loopback `http:`. A request Auth already holds consent for comes back as a redirect and is followed without asking.
+- **Failures.** Auth answers `oauth_authorization_not_found` for an unknown id, an expired request and a request made for another account alike, so they share one message; an already-answered request, an ended session, a network failure and a refused redirect each have their own. Only the network and unclassified failures offer a retry.
+- **Origin.** Auth's consent endpoint refuses a browser `Origin` that is not the Site URL or on the redirect allow-list, so every origin that serves the page (prod, preview) must be there, as for `/auth/callback`.
+- **Revoking.** Settings, Integrations has a Connected apps card (`ConnectedAppsCard.svelte`) listing `listGrants` and removing one with `revokeGrant` behind a confirm dialog: there is no undo, since the client has to run its sign-in again. The MCP function checks every token against `GET /auth/v1/user`, so a removed grant stops at once.
+
+The route is robots-disallowed and classified in `lib/seo/route_registry.ts`. Pinned by `src/lib/oauth/consent.test.ts` and `tests-e2e/settings/oauth-consent.spec.ts`. Web only (decisions § 24): Auth sends the browser here whichever device started the connection, so the phone needs no consent screen; it has no Connected apps list yet.
+
+---
+
 ## Login page
 
 **Location:** `src/routes/login/+page.svelte`
