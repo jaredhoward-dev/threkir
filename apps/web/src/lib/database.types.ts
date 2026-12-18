@@ -9275,6 +9275,7 @@ export type Database = {
           widened: boolean
         }[]
       }
+      has_health_data_consent: { Args: never; Returns: boolean }
       head_to_head: {
         Args: {
           p_activity_type?: string
@@ -9296,7 +9297,6 @@ export type Database = {
           target_name: string
         }[]
       }
-      has_health_data_consent: { Args: never; Returns: boolean }
       health_data_consented: { Args: { p_user_id: string }; Returns: boolean }
       heatmap_points_in_bbox: {
         Args: {
