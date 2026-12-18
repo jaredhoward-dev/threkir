@@ -2735,10 +2735,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 324 migrations write a function-level `from public, anon` revoke
-today (300 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 325 migrations write a function-level `from public, anon` revoke
+today (301 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 922 migrations in version order and fails the PR on
+keeps it — it replays all 924 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
@@ -3183,6 +3183,10 @@ The one client-readable answer to "is the followers level and named-person shari
 ### `private.run_audience_admits(run, owner, followers_only, viewer)` / `private.route_audience_admits(...)`
 
 The audience oracles (migration `20270802000003`). True only for a signed-in non-owner, only while the gate is on, when the entity is followers-only and the viewer follows the owner, or a live grant names the viewer — and never across a block either way. `private.is_run_visible_to`, `private.is_run_photo_visible_to` (still no coach branch, § 98), `private.is_route_visible_to` (not for a shadow-hidden route), `clip_route_for_viewer` and the two `shared_*` views each gained them as one OR'd branch, so kudos, comments, photos, gear, live pings, markers, reviews, segment efforts and DM route attachments follow without a policy of their own. `private.can_share_with(owner, recipient)` is the grant tables' INSERT test.
+
+### `private.battery_drain_summary(p_since timestamptz)`
+
+Battery drain per hour from real phone recordings, by how the satellite receiver was run (migration `20280217113100`, [decisions § 3030](../architecture/decisions.md), issue #1446). Reads `runs.metadata.battery` ([metadata.md](metadata.md)) on runs started at or after `p_since` and returns one row per group: `fix_mode` (`full` = no sparse time, `sparse` = at least half the span sparse, `mixed` = in between), `location_provider` (the run's own key: `gps` / `fused` / `mixed` on Android with a track, `none` for an iPhone or a run with no track; `runs` has no platform column), `runs`, `drain_pct_per_h_p25` / `_p50` / `_p75` (`(start_pct - end_pct) * 3600 / wall_s`, two decimals) and `foreground_share_p50` (`foreground_s / wall_s`, three decimals). A recording counts only when `charged` is false and `wall_s` is at least 1800; a `battery` value that is not an object, or one with a missing or mistyped field, is left out, not an error. STABLE, security invoker, `search_path = ''`. Revoked from `public`, `anon` and `authenticated`, granted to `service_role`; `private` is not exposed through the API, so the operator calls it from SQL. How to read the result: [run_recording.md § Battery drain per recording](../features/run_recording.md#battery-drain-per-recording-1446). pgtap: `battery_drain_summary_test.sql` (7).
 
 ### `segment_effort_ranks(p_run_id uuid)`
 

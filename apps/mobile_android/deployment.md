@@ -295,7 +295,8 @@ Play Console → App content → Data safety. Be precise; mismatches between the
 | Purchase history | Yes (Pro subscription state via RevenueCat / Play Billing) | No | Yes (only if the user subscribes) | Yes |
 | Photos | Yes (if user uploads) | No | Yes | Yes |
 | Other user-generated content | Yes (comments, club posts, route reviews, run notes, AI Coach chat messages) | No | Yes | Yes |
-| App interactions / Diagnostics | Yes (Sentry crash reports) | No | Optional via opt-out | Yes |
+| Crash logs | Yes (Sentry crash reports) | No | Optional via opt-out | Yes |
+| Diagnostics | Yes (battery use per phone recording: start and end percent, duration, fix rate, time in the foreground, stored on the runner's own run; purposes App functionality and Analytics) | No | No (every phone recording saves it) | Yes |
 
 "Shared" is **No** for everything we don't actively send to third-party servers. Strava / Garmin / RevenueCat / Anthropic are **only** invoked when the user signs in to those services or uses Coach, which counts as user-initiated rather than programmatic sharing. Phrasing in the questionnaire matters; if uncertain, default to the more conservative "Yes — Optional → user-initiated".
 

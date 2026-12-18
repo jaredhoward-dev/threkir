@@ -204,7 +204,8 @@ App Store Connect → App Privacy. Same data classes as the Play Data Safety for
 | Purchase history (subscription state via RevenueCat) | No | Yes | App functionality |
 | Photos | No | Yes (when the user uploads) | App functionality |
 | Other user content (comments, posts, reviews, notes, Coach chat) | No | Yes | App functionality |
-| Crash data, performance data | No | No | App functionality (analytics) |
+| Crash data | No | No | App functionality (analytics) |
+| Performance data (battery use per phone recording, stored on the run; Sentry performance traces, which carry no user id) | No | Yes (the battery figures sit on the runner's own run) | App functionality, Analytics |
 
 These rows must stay consistent with `ios/Runner/PrivacyInfo.xcprivacy` (the privacy manifest declares the same collected-data types; `scripts/check_ios_native_declarations.mjs` derives them from the code, and the watch app's own manifest from what the watch uploads directly) and with the Android Data Safety table in [`apps/mobile_android/deployment.md`](../mobile_android/deployment.md).
 

@@ -6,9 +6,10 @@
 /// `RunRecorder.setReceiverFixInterval`, which only Android's receiver stream
 /// honours; the fused stream stays at 1 s.
 ///
-/// The battery saving is unmeasured (issue #1446, "Measure 1 s against
-/// sparser fixes on a real phone"), so the mode is off by default
-/// (`long_course_sparse_fixes`). See docs/features/long_course_recording.md.
+/// The battery saving has no measured result yet, so the mode is off by
+/// default (`long_course_sparse_fixes`). Every recording's `metadata.battery`
+/// carries the seconds it spent sparse, which is what measures it (issue
+/// #1446). See docs/features/long_course_recording.md.
 library;
 
 import 'course_gates.dart' show kCourseGateBoxDepthM;

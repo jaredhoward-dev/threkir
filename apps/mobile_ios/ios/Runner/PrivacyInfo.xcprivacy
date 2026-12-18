@@ -184,10 +184,15 @@
 			</array>
 		</dict>
 		<dict>
+			<!-- Linked: each phone recording stores its battery use
+			     (metadata.battery) on the runner's own run row, which is
+			     energy use tied to the account (decisions § 3030). Sentry's
+			     performance traces carry no user id, but a type is linked
+			     when any of it is. -->
 			<key>NSPrivacyCollectedDataType</key>
 			<string>NSPrivacyCollectedDataTypePerformanceData</string>
 			<key>NSPrivacyCollectedDataTypeLinked</key>
-			<false/>
+			<true/>
 			<key>NSPrivacyCollectedDataTypeTracking</key>
 			<false/>
 			<key>NSPrivacyCollectedDataTypePurposes</key>
