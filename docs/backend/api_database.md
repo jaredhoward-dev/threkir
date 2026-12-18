@@ -2735,10 +2735,10 @@ grant  execute on function public.<fn>(<args>) to authenticated;   -- and/or ser
 
 Add `authenticated` to the revoke list when no client role should hold it at all
 (the `cleanup_*` / `enqueue_*` cron family, and helpers only a SECURITY DEFINER
-trigger calls). 326 migrations write a function-level `from public, anon` revoke
-today (302 as `revoke execute`, 36 as `revoke all`); it is the house form for
+trigger calls). 327 migrations write a function-level `from public, anon` revoke
+today (303 as `revoke execute`, 36 as `revoke all`); it is the house form for
 exactly this reason, and `check_migration_function_revoke_noop.mjs` is what
-keeps it — it replays all 925 migrations in version order and fails the PR on
+keeps it — it replays all 926 migrations in version order and fails the PR on
 any EXECUTE revoke that leaves the other channel at its image-dependent
 default, in either direction. **Those four figures are derived, not typed**: the
 guard prints them and `check_migration_function_revoke_noop.test.mjs` asserts
@@ -3375,6 +3375,19 @@ Supabase Auth handles all user management. No custom auth code needed.
 
 - Apple Sign-In (required for iOS App Store apps that offer social login)
 - Google Sign-In
+
+### OAuth clients: the `mcp_connector` role
+
+A token Supabase Auth's OAuth server issues to a third-party client (the Claude connector, decisions § 3031) carries a `client_id` claim. Auth's custom access token hook, `private.custom_access_token_hook(event jsonb)` (EXECUTE for `supabase_auth_admin` only; `[auth.hook.custom_access_token]` in `config.toml`, the dashboard on hosted projects), rewrites such a token's `role` to `mcp_connector` and leaves every other token untouched; `aud` stays `authenticated` (migration `20280219100000`, decisions § 3036).
+
+`mcp_connector` is a NOLOGIN role `authenticator` may switch to. It inherits nothing from `authenticated` and holds:
+
+- column SELECT on exactly what `functions/mcp/index.ts` reads: `runs`, `training_plans`, `plan_weeks`, `plan_workouts`, `personal_records`, `gym_workouts` (incl. `metadata`), `session_plans`, `session_plan_blocks`, `session_plan_items`, and `food_log` (`id, user_id, started_at, meal_slot, item_name, calories, protein_g, carbs_g, fat_g`). No INSERT, UPDATE or DELETE anywhere, no `storage`, no `user_settings`, no `user_profiles`.
+- on each of those tables a permissive and a restrictive select policy `to mcp_connector`: the row is the token user's own (`plan_weeks`, `plan_workouts` and the session plan children through `private.mcp_owns_training_plan / mcp_owns_plan_week / mcp_owns_session_plan`) and `private.mcp_session_live()` holds, i.e. the token's `session_id` is still an `auth.sessions` row, which Auth deletes on revocation. `food_log` also needs `public.has_health_data_consent()`.
+- EXECUTE on `public.mcp_training_prefs()` (the `week_start_day` and `time_zone` keys of the caller's settings, and nothing while the session is gone) and `public.has_health_data_consent()` (also granted to `authenticated`).
+- whatever the existing `to public` select policies on those tables reference (functions, columns of other tables), granted by the migration's closure walk over `pg_depend`; each other table they reach carries a restrictive `"mcp connector reads none"` policy (`using (false)`) for the role.
+
+A new `to public` select policy on one of those tables that references a function or another table the role cannot reach makes the connector's reads fail (closed, not open); `tests/mcp_connector_role_test.sql` exercises every table, and the grant goes in the migration that adds the policy.
 
 ### Flutter auth flow
 

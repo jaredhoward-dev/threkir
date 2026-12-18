@@ -1,0 +1,250 @@
+-- Pins migration 20280219100000 (decisions § 3036): a Claude connector's
+-- OAuth token runs as `mcp_connector`, which reads only the connector's
+-- columns of its own user's rows while the grant's session lives.
+--
+--   1. The custom access token hook gives a token carrying `client_id` the
+--      role, and returns a first-party token's event untouched.
+--   2. With a live session, the role reads its user's rows in every table the
+--      MCP function reads, and none of another user's, even an athlete it
+--      coaches, a public run, a public session plan or a public gym workout.
+--   3. It writes nothing, reads no column outside the grants, nothing in
+--      Storage and no settings bag; its preferences come through
+--      mcp_training_prefs().
+--   4. food_log needs the runner's health-data consent.
+--   5. Once the session row is gone (the grant revoked) every read is empty.
+--   6. No SECURITY DEFINER function in `public` but the connector's two is
+--      callable by the role, and it holds no write privilege on any table.
+begin;
+select plan(44);
+
+-- A: the connector's user. B: an athlete A coaches.
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values
+  ('3c000000-0000-4000-8000-0000000000a1', 'authenticated', 'authenticated', 'a@mcp.local', '', now(), now()),
+  ('3c000000-0000-4000-8000-0000000000b2', 'authenticated', 'authenticated', 'b@mcp.local', '', now(), now());
+
+select tests.confirm_consent();
+
+update user_profiles set health_data_consent_at = now()
+ where id in ('3c000000-0000-4000-8000-0000000000a1', '3c000000-0000-4000-8000-0000000000b2');
+
+insert into coach_athletes (coach_id, athlete_id, status, invite_token, accepted_at) values
+  ('3c000000-0000-4000-8000-0000000000a1', '3c000000-0000-4000-8000-0000000000b2', 'active', 'mcp-role-coach', now());
+
+insert into auth.sessions (id, user_id, created_at, updated_at)
+values ('3c000000-0000-4000-8000-00000000005a', '3c000000-0000-4000-8000-0000000000a1', now(), now());
+
+insert into user_settings (user_id, prefs) values
+  ('3c000000-0000-4000-8000-0000000000a1',
+   '{"week_start_day":"sunday","time_zone":"Europe/London","body_weight_kg":70}'::jsonb);
+
+-- 5 km runs, so the personal_records trigger caches a 5k for each user.
+insert into runs (id, user_id, started_at, distance_m, duration_s, source, is_public, metadata) values
+  ('3c000000-0000-4000-8000-000000000a01', '3c000000-0000-4000-8000-0000000000a1', now() - interval '1 day', 5000, 1500, 'app', false, '{"activity_type":"run"}'),
+  ('3c000000-0000-4000-8000-000000000b01', '3c000000-0000-4000-8000-0000000000b2', now() - interval '1 day', 5000, 1400, 'app', true, '{"activity_type":"run"}');
+
+insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status, is_template) values
+  ('3c000000-0000-4000-8000-000000000a02', '3c000000-0000-4000-8000-0000000000a1', 'A plan', 'distance_10k', 10000, current_date - 7, current_date + 30, 4, 'active', false),
+  ('3c000000-0000-4000-8000-000000000b02', '3c000000-0000-4000-8000-0000000000b2', 'B plan', 'distance_10k', 10000, current_date - 7, current_date + 30, 4, 'active', false);
+
+insert into plan_weeks (id, plan_id, week_index, phase) values
+  ('3c000000-0000-4000-8000-000000000a03', '3c000000-0000-4000-8000-000000000a02', 0, 'base'),
+  ('3c000000-0000-4000-8000-000000000b03', '3c000000-0000-4000-8000-000000000b02', 0, 'base');
+
+insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m) values
+  ('3c000000-0000-4000-8000-000000000a04', '3c000000-0000-4000-8000-000000000a03', current_date, 'easy', 5000),
+  ('3c000000-0000-4000-8000-000000000b04', '3c000000-0000-4000-8000-000000000b03', current_date, 'easy', 5000);
+
+insert into gym_workouts (id, user_id, started_at, duration_s, is_public) values
+  ('3c000000-0000-4000-8000-000000000a05', '3c000000-0000-4000-8000-0000000000a1', now() - interval '2 days', 1800, false),
+  ('3c000000-0000-4000-8000-000000000b05', '3c000000-0000-4000-8000-0000000000b2', now() - interval '2 days', 1800, true);
+
+insert into session_plans (id, author_id, title, is_public) values
+  ('3c000000-0000-4000-8000-000000000a06', '3c000000-0000-4000-8000-0000000000a1', 'A flow', false),
+  ('3c000000-0000-4000-8000-000000000b06', '3c000000-0000-4000-8000-0000000000b2', 'B flow', true);
+
+insert into session_plan_blocks (id, plan_id, position, name) values
+  ('3c000000-0000-4000-8000-000000000a07', '3c000000-0000-4000-8000-000000000a06', 0, 'Standing'),
+  ('3c000000-0000-4000-8000-000000000b07', '3c000000-0000-4000-8000-000000000b06', 0, 'Standing');
+
+insert into session_plan_items (plan_id, block_id, position, movement_name, kind, duration_s) values
+  ('3c000000-0000-4000-8000-000000000a06', '3c000000-0000-4000-8000-000000000a07', 0, 'Warrior II', 'hold', 45),
+  ('3c000000-0000-4000-8000-000000000b06', '3c000000-0000-4000-8000-000000000b07', 0, 'Warrior II', 'hold', 45);
+
+insert into food_log (user_id, item_name, meal_slot, calories, started_at, is_public) values
+  ('3c000000-0000-4000-8000-0000000000a1', 'Oats', 'breakfast', 350, now(), false),
+  ('3c000000-0000-4000-8000-0000000000b2', 'Oats', 'breakfast', 350, now(), true);
+
+-- ── 1. The hook ──
+select is(
+  private.custom_access_token_hook(
+    '{"user_id":"x","claims":{"sub":"x","role":"authenticated","aud":"authenticated","client_id":"c1"}}'::jsonb
+  ) -> 'claims' ->> 'role',
+  'mcp_connector',
+  'the hook gives a token carrying client_id the mcp_connector role');
+
+select is(
+  private.custom_access_token_hook(
+    '{"user_id":"x","claims":{"sub":"x","role":"authenticated","aud":"authenticated","client_id":"c1"}}'::jsonb
+  ) -> 'claims' ->> 'aud',
+  'authenticated',
+  'the hook leaves aud alone');
+
+select is(
+  private.custom_access_token_hook(
+    '{"user_id":"x","claims":{"sub":"x","role":"authenticated","aud":"authenticated"}}'::jsonb),
+  '{"user_id":"x","claims":{"sub":"x","role":"authenticated","aud":"authenticated"}}'::jsonb,
+  'the hook returns a first-party token''s event untouched');
+
+select is(
+  private.custom_access_token_hook(
+    '{"user_id":"x","claims":{"sub":"x","role":"authenticated","client_id":""}}'::jsonb) -> 'claims' ->> 'role',
+  'authenticated',
+  'an empty client_id is not a connector token');
+
+select ok(
+  has_function_privilege('supabase_auth_admin', 'private.custom_access_token_hook(jsonb)', 'execute')
+  and not has_function_privilege('authenticated', 'private.custom_access_token_hook(jsonb)', 'execute')
+  and not has_function_privilege('anon', 'private.custom_access_token_hook(jsonb)', 'execute'),
+  'only Auth may call the hook');
+
+select ok(pg_has_role('authenticator', 'mcp_connector', 'member'), 'PostgREST may switch to mcp_connector');
+
+select ok(not pg_has_role('mcp_connector', 'authenticated', 'member'), 'mcp_connector inherits nothing of authenticated');
+
+-- ── 2. Own rows, nobody else's ──
+set local role mcp_connector;
+set local "request.jwt.claims" = '{"sub":"3c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3c000000-0000-4000-8000-00000000005a","client_id":"c1"}';
+
+select is((select count(*)::int from runs), 1, 'reads only its own run (not the coached athlete''s, not a public one)');
+select is((select id from runs), '3c000000-0000-4000-8000-000000000a01'::uuid, 'the run it reads is its own');
+select is((select count(*)::int from training_plans), 1, 'reads only its own training plan');
+select is((select count(*)::int from plan_weeks), 1, 'reads only its own plan week');
+select is((select count(*)::int from plan_workouts), 1, 'reads only its own plan workout');
+select is((select count(*)::int from personal_records), 1, 'reads only its own personal record');
+select is((select count(*)::int from personal_records pr join runs r on r.id = pr.run_id), 1,
+  'the personal record joins to its run, as list_personal_records embeds it');
+select is((select count(*)::int from gym_workouts), 1, 'reads only its own gym workout, not a public one');
+select is((select count(*)::int from session_plans), 1, 'reads only its own session plan, not a public one');
+select is((select count(*)::int from session_plan_blocks), 1, 'reads only its own session plan blocks');
+select is((select count(*)::int from session_plan_items), 1, 'reads only its own session plan items');
+select is((select count(*)::int from food_log), 1, 'reads only its own food log, with consent');
+
+select is(
+  (select count(*)::int from plan_workouts w
+     join plan_weeks wk on wk.id = w.week_id
+     join training_plans p on p.id = wk.plan_id
+    where p.user_id = '3c000000-0000-4000-8000-0000000000a1'),
+  1, 'the plan workout read through its week and plan, as list_plan_workouts embeds them');
+
+select is(
+  (select count(*)::int from runs where user_id = '3c000000-0000-4000-8000-0000000000b2')
+  + (select count(*)::int from training_plans where user_id = '3c000000-0000-4000-8000-0000000000b2')
+  + (select count(*)::int from gym_workouts where user_id = '3c000000-0000-4000-8000-0000000000b2')
+  + (select count(*)::int from food_log where user_id = '3c000000-0000-4000-8000-0000000000b2')
+  + (select count(*)::int from personal_records where user_id = '3c000000-0000-4000-8000-0000000000b2')
+  + (select count(*)::int from session_plans where author_id = '3c000000-0000-4000-8000-0000000000b2'),
+  0, 'reads none of the coached athlete''s rows');
+
+select is((select week_start_day from mcp_training_prefs()), 'sunday', 'mcp_training_prefs returns the week start');
+select is((select time_zone from mcp_training_prefs()), 'Europe/London', 'mcp_training_prefs returns the time zone');
+select ok(has_health_data_consent(), 'has_health_data_consent answers for the token''s user');
+
+-- ── 3. No writes, no other columns, no Storage ──
+select throws_ok(
+  $$ insert into runs (user_id, started_at, distance_m, duration_s, source, metadata)
+     values ('3c000000-0000-4000-8000-0000000000a1', now(), 1000, 300, 'app', '{"activity_type":"run"}') $$,
+  '42501', null, 'cannot insert a run');
+select throws_ok(
+  $$ update runs set distance_m = 1 where id = '3c000000-0000-4000-8000-000000000a01' $$,
+  '42501', null, 'cannot update a run');
+select throws_ok(
+  $$ delete from runs where id = '3c000000-0000-4000-8000-000000000a01' $$,
+  '42501', null, 'cannot delete a run');
+select throws_ok(
+  $$ delete from food_log $$,
+  '42501', null, 'cannot delete food log rows');
+select throws_ok($$ select track_url from runs $$, '42501', null, 'cannot read runs.track_url');
+select throws_ok($$ select metadata from runs $$, '42501', null, 'cannot read runs.metadata (heart rate lives there)');
+select throws_ok($$ select notes from plan_workouts $$, '42501', null, 'cannot read plan workout notes');
+select throws_ok($$ select structure from plan_workouts $$, '42501', null, 'cannot read plan workout structure');
+select throws_ok($$ select prefs from user_settings $$, '42501', null, 'cannot read the settings bag');
+select throws_ok($$ select count(*) from storage.objects $$, '42501', null, 'cannot read storage.objects');
+select throws_ok($$ select health_data_consent_at from user_profiles $$, '42501', null, 'cannot read user_profiles.health_data_consent_at');
+
+-- ── 4. food_log needs consent ──
+-- Withdrawing through the profile trigger erases the food log, which would
+-- prove nothing about the policy, so the stamp is cleared with user triggers
+-- off for this one update.
+reset role;
+alter table public.user_profiles disable trigger user;
+update user_profiles set health_data_consent_at = null where id = '3c000000-0000-4000-8000-0000000000a1';
+alter table public.user_profiles enable trigger user;
+select is((select count(*)::int from food_log where user_id = '3c000000-0000-4000-8000-0000000000a1'), 1,
+  'the food row is still stored (superuser read)');
+
+set local role mcp_connector;
+select is((select count(*)::int from food_log), 0, 'no food log without health-data consent');
+select ok(not has_health_data_consent(), 'has_health_data_consent is false after withdrawal');
+
+-- ── 5. A revoked grant reads nothing ──
+reset role;
+delete from auth.sessions where id = '3c000000-0000-4000-8000-00000000005a';
+set local role mcp_connector;
+
+select is(
+  (select count(*)::int from runs) + (select count(*)::int from training_plans)
+  + (select count(*)::int from plan_weeks) + (select count(*)::int from plan_workouts)
+  + (select count(*)::int from personal_records) + (select count(*)::int from gym_workouts)
+  + (select count(*)::int from session_plans) + (select count(*)::int from session_plan_blocks)
+  + (select count(*)::int from session_plan_items) + (select count(*)::int from food_log),
+  0, 'every read is empty once the session row is gone');
+select is((select count(*)::int from mcp_training_prefs()), 0, 'mcp_training_prefs is empty once the session row is gone');
+
+-- A token with no session_id claim is no better.
+set local "request.jwt.claims" = '{"sub":"3c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","client_id":"c1"}';
+select is((select count(*)::int from runs), 0, 'a token without session_id reads nothing');
+
+-- ── 6. Nothing else reachable ──
+reset role;
+select is_empty(
+  $$ select p.oid::regprocedure::text
+       from pg_proc p
+      where p.pronamespace = 'public'::regnamespace
+        and p.prosecdef
+        and p.prorettype <> 'trigger'::regtype
+        and p.proname not in ('mcp_training_prefs', 'has_health_data_consent')
+        and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
+  'no other SECURITY DEFINER function in public is callable by mcp_connector');
+
+select is_empty(
+  $$ select c.oid::regclass::text
+       from pg_class c
+      where c.relnamespace in ('public'::regnamespace, 'storage'::regnamespace, 'private'::regnamespace)
+        and c.relkind in ('r', 'p', 'v', 'm')
+        and (has_table_privilege('mcp_connector', c.oid, 'insert')
+          or has_table_privilege('mcp_connector', c.oid, 'update')
+          or has_table_privilege('mcp_connector', c.oid, 'delete')
+          or has_table_privilege('mcp_connector', c.oid, 'truncate')) $$,
+  'mcp_connector holds no write privilege on any table or view');
+
+select is_empty(
+  $$ select c.oid::regclass::text
+       from pg_class c
+      where c.relnamespace = 'public'::regnamespace
+        and c.relkind in ('r', 'p', 'v', 'm')
+        and has_any_column_privilege('mcp_connector', c.oid, 'select')
+        and c.oid not in (
+          'public.runs'::regclass, 'public.training_plans'::regclass, 'public.plan_weeks'::regclass,
+          'public.plan_workouts'::regclass, 'public.personal_records'::regclass,
+          'public.gym_workouts'::regclass, 'public.session_plans'::regclass,
+          'public.session_plan_blocks'::regclass, 'public.session_plan_items'::regclass,
+          'public.food_log'::regclass)
+        and not exists (
+          select 1 from pg_policy pol
+           where pol.polrelid = c.oid and pol.polname = 'mcp connector reads none'
+             and pol.polpermissive = false) $$,
+  'every other public relation the role can select from is closed to it by a restrictive false policy');
+
+select * from finish();
+rollback;

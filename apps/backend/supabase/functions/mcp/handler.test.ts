@@ -493,11 +493,13 @@ Deno.test('list_personal_records returns each bracket and its time, and says whe
 
 Deno.test('the training reads filter on the token\'s user and keep health-platform records out', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
-  for (const table of ['user_settings', 'training_plans', 'personal_records']) {
+  for (const table of ['training_plans', 'personal_records']) {
     const block = index.slice(index.indexOf(`.from('${table}')`));
     assertStringIncludes(block.slice(0, block.indexOf('if (error)')), ".eq('user_id', userId)", table);
   }
   assertStringIncludes(index, ".eq('plan_weeks.training_plans.user_id', userId)");
+  assertStringIncludes(index, ".rpc('mcp_training_prefs')");
+  assert(!index.includes(".from('user_settings')"), 'the mcp_connector role holds no grant on user_settings');
   assertStringIncludes(index, "runs!inner(source)");
   assertStringIncludes(index, ".not('runs.source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)");
   assert(!/\bnotes\b|target_hr_|structure|\bprefs\b(?!->>)/.test(index), 'index.ts selects a column the connector must not return');
