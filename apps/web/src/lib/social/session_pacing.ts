@@ -26,7 +26,10 @@
  *    enter `running` directly.
  *  - a phase that ends on its own ends at its exact boundary, not at the tick
  *    that noticed it, so a late tick never shortens the next phase.
- *  - a tap within doubleTapMs of the last accepted tap is ignored.
+ *  - a Start, Pause/Resume, Back or Restart within doubleTapMs of the last
+ *    accepted tap is ignored, so a double tap can't start and then pause, or
+ *    land a Done's second tap on the next step's Pause. Done and Skip are not
+ *    guarded: each acts on the step it was pressed on, as before.
  *  - Back restarts the current step when it has run at least
  *    backRestartThresholdMs, else goes to the previous step and clears its
  *    outcome (the first step just restarts).
@@ -84,6 +87,8 @@ export interface PacingState {
 }
 
 export type PacingTap = 'start' | 'pause' | 'done' | 'skip' | 'back' | 'restart';
+
+const GUARDED_TAPS: ReadonlySet<PacingTap> = new Set(['start', 'pause', 'back', 'restart']);
 
 export function isTimedStep(step: PacingStep): boolean {
 	return step.kind !== 'reps' && step.durationS !== null && step.durationS > 0;
@@ -240,7 +245,13 @@ export function tapPacing(
 ): PacingState {
 	const s = tickPacing(state, steps, nowMs, config);
 	if (s.phase === 'done') return s;
-	if (s.lastTapMs !== null && nowMs - s.lastTapMs < config.doubleTapMs) return s;
+	if (
+		GUARDED_TAPS.has(tap) &&
+		s.lastTapMs !== null &&
+		nowMs - s.lastTapMs < config.doubleTapMs
+	) {
+		return s;
+	}
 	const tapped = { ...s, lastTapMs: nowMs };
 	switch (tap) {
 		case 'start':

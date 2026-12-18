@@ -100,6 +100,17 @@ test('a second tap within the guard window is ignored', () => {
 	assert.equal(s.phase, 'paused');
 });
 
+test('Done is never swallowed, but a Pause right after it is', () => {
+	const steps = [step({ kind: 'reps', durationS: null }), step({ itemId: 'b' }), step({ itemId: 'c' })];
+	let s = tapPacing(startPacing(steps, 0, AUTO), steps, 'done', 1000, AUTO);
+	assert.equal(s.index, 1);
+	s = tapPacing(s, steps, 'pause', 1200, AUTO);
+	assert.equal(s.phase, 'lead_in');
+	s = tapPacing(s, steps, 'done', 1300, AUTO);
+	assert.equal(s.index, 2);
+	assert.deepEqual(s.outcomes[1], { status: 'completed', actualS: 0 });
+});
+
 test('pause freezes the clock and resume picks it up', () => {
 	const steps = [step({ durationS: 10 })];
 	let s = startPacing(steps, 0, { ...AUTO, leadInS: 0 });

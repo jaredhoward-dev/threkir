@@ -25,7 +25,10 @@
 ///    enter `running` directly.
 ///  - a phase that ends on its own ends at its exact boundary, not at the tick
 ///    that noticed it, so a late tick never shortens the next phase.
-///  - a tap within doubleTapMs of the last accepted tap is ignored.
+///  - a Start, Pause/Resume, Back or Restart within doubleTapMs of the last
+///    accepted tap is ignored, so a double tap can't start and then pause, or
+///    land a Done's second tap on the next step's Pause. Done and Skip are not
+///    guarded: each acts on the step it was pressed on, as before.
 ///  - Back restarts the current step when it has run at least
 ///    backRestartThresholdMs, else goes to the previous step and clears its
 ///    outcome (the first step just restarts).
@@ -167,6 +170,13 @@ class PacingState {
         outcomes: outcomes ?? this.outcomes,
       );
 }
+
+const Set<PacingTap> _guardedTaps = {
+  PacingTap.start,
+  PacingTap.pause,
+  PacingTap.back,
+  PacingTap.restart,
+};
 
 bool isTimedStep(PacingStep step) =>
     step.kind != SessionItemKind.reps &&
@@ -343,7 +353,9 @@ PacingState tapPacing(
 ) {
   final s = tickPacing(state, steps, nowMs, config);
   if (s.phase == PacingPhase.done) return s;
-  if (s.lastTapMs != null && nowMs - s.lastTapMs! < config.doubleTapMs) {
+  if (_guardedTaps.contains(tap) &&
+      s.lastTapMs != null &&
+      nowMs - s.lastTapMs! < config.doubleTapMs) {
     return s;
   }
   final tapped = s.copyWith(lastTapMs: nowMs);

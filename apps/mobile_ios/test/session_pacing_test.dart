@@ -119,6 +119,22 @@ void main() {
     expect(s.phase, PacingPhase.paused);
   });
 
+  test('Done is never swallowed, but a Pause right after it is', () {
+    final steps = [
+      _step(kind: SessionItemKind.reps, durationS: null),
+      _step(itemId: 'b'),
+      _step(itemId: 'c'),
+    ];
+    var s =
+        tapPacing(startPacing(steps, 0, _auto), steps, PacingTap.done, 1000, _auto);
+    expect(s.index, 1);
+    s = tapPacing(s, steps, PacingTap.pause, 1200, _auto);
+    expect(s.phase, PacingPhase.leadIn);
+    s = tapPacing(s, steps, PacingTap.done, 1300, _auto);
+    expect(s.index, 2);
+    expect(s.outcomes[1], const PacingOutcome(PacingStatus.completed, 0));
+  });
+
   test('pause freezes the clock and resume picks it up', () {
     final steps = [_step(durationS: 10)];
     final cfg = _auto.copyWith(leadInS: 0);
