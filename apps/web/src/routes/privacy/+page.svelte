@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-12-17';
+	const lastUpdated = '2026-12-18';
 
 	let { data } = $props();
 </script>
@@ -137,6 +137,11 @@
 			each one needs, all listed in section 5. Nothing you type there is kept by us beyond the
 			settings, race list, or plan changes you choose to save.
 		</li>
+		<li data-testid="ai-connector-data">
+			<strong>AI assistants you connect</strong> (only if you connect one): a record that you
+			connected Claude, or another assistant, to your account, which assistant it is, and when.
+			The training data it can read is listed in section 5, under "AI assistants you connect".
+		</li>
 		<li>
 			<strong>Meal photos</strong> (Pro, only if you use the plate-photo logger): the photo of a
 			meal you choose, sent to our AI provider once to estimate the food on the plate. We strip
@@ -201,6 +206,7 @@
 			<tr><td>Heart rate, health imports, body metrics, nutrition and food logs, checkpoint medical weigh-ins</td><td>Explicit consent for special-category data — Art 9(2)(a) GDPR</td></tr>
 			<tr><td>AI Coach</td><td>Consent — Art 6(1)(a) GDPR</td></tr>
 			<tr><td>AI route assistant, AI plan assistant (including the season planner), and AI plan edits</td><td>Consent — Art 6(1)(a) GDPR, given by accepting the AI disclosure that names each feature</td></tr>
+			<tr><td>Letting an AI assistant you connect (such as Claude) read your training data</td><td>Consent — Art 6(1)(a) GDPR, given when you approve the connection on Threkir's consent screen</td></tr>
 			<tr><td>Serving a share page to a visitor without an account, and keeping it secure (request logs)</td><td>Legitimate interest — Art 6(1)(f) GDPR</td></tr>
 			<tr><td>Loading map tiles and the 3D course preview on a share page for a visitor without an account</td><td>Consent — Art 6(1)(a) GDPR, given by the "Load map" or "Load preview" tap for that view</td></tr>
 			<tr><td>Paid event registration, fundraising donations, Pro subscription billing</td><td>Contract — Art 6(1)(b) GDPR</td></tr>
@@ -364,6 +370,49 @@
 			you connect them. Receive OAuth tokens; return the activity data they publish to us.
 		</li>
 	</ul>
+	<h3 id="ai-connectors">AI assistants you connect (Claude and other MCP assistants)</h3>
+	<p data-testid="ai-connector">
+		You can connect Threkir to Claude, or to another AI assistant that supports the Model Context
+		Protocol (MCP), and ask it about your training. This is off until you connect it yourself: you
+		start the connection in the assistant, sign in to Threkir, and approve it on Threkir's consent
+		screen, which names the assistant and what it will be able to read. Nothing is sent before you
+		approve. Once connected, the assistant can read, when you ask it something:
+	</p>
+	<ul>
+		<li>
+			<strong>Run summaries</strong>: the date, activity type, distance, duration, pace, elevation
+			gain, and whether you finished or did not finish (DNF).
+		</li>
+		<li><strong>Weekly totals</strong> of your distance and time.</li>
+		<li><strong>Your current training plan</strong> and its upcoming workouts.</li>
+		<li><strong>Races</strong> you are training for.</li>
+		<li><strong>Personal records</strong>.</li>
+		<li>
+			<strong>Follow-along sessions</strong>: your session plans and the sessions you have
+			completed.
+		</li>
+	</ul>
+	<p data-testid="ai-connector-never">
+		It never receives your GPS tracks or any location coordinates, your heart rate, the notes you
+		write, data from Apple Health or Health Connect, or anything about your payments or
+		subscription. It can only read: it cannot change anything in your account. If we later let an
+		assistant make changes, such as saving a session plan for you, that will be a separate
+		permission you approve on its own, and this section will say so first.
+	</p>
+	<p data-testid="ai-connector-provider">
+		The assistant's provider is not one of our sub-processors. You choose to send your data to it,
+		and we pass it only what the assistant asks for on your behalf; we do not send it anything on
+		our own initiative. From there your provider (Anthropic, for Claude) handles it under its own
+		terms and privacy policy, which you agreed to with that provider, including whether it keeps
+		your conversations or uses them to improve its models. Read those terms before you connect.
+	</p>
+	<p data-testid="ai-connector-revoke">
+		To stop it, open <strong>Settings → Connected apps</strong> and disconnect the assistant: its
+		access ends at once, and it can read nothing more until you connect it again. Deleting your
+		account ends every connection. Disconnecting does not delete what the assistant already
+		received; ask its provider to delete that.
+	</p>
+
 	<p>
 		Our server-side error monitoring (Sentry) captures crash and exception reports from our
 		Edge Functions. Because it runs on the server it cannot consult your in-app telemetry
@@ -420,6 +469,7 @@
 		<li><strong>The email address on a park course report</strong>: deleted 30 days after the report is resolved, or at once if you filed it signed in and then delete your account. The report itself follows the rule above. If you filed one without an account and want it removed sooner, email us from that address.</li>
 		<li><strong>Coach chat history</strong>: 18 months from the message timestamp.</li>
 		<li><strong>AI-provider copies of coach prompts and AI-assistant requests</strong>: deleted by the provider within 30 days of processing (Anthropic API default retention); never used for model training.</li>
+		<li><strong>AI assistant connections</strong>: until you disconnect the assistant or delete the account. What the assistant received is kept by its provider under its own terms (section 5).</li>
 		<li><strong>Coach usage counters</strong> (per-day message counts): 7 days.</li>
 		<li><strong>Notifications</strong>: 90 days from creation.</li>
 		<li><strong>Push tokens (FCM / APNs)</strong>: 60 days of inactivity.</li>
@@ -443,8 +493,9 @@
 		<li><strong>Erase</strong> your data (Art 17) — use Settings → Account → Delete account on the web, or Account → Delete account in the app's You tab. Deletion cascades through our database, drains your uploaded files from storage, and disconnects or deletes linked third-party resources (for example Strava authorisation and any connected Stripe account). Step-by-step instructions, including what to do if you can no longer sign in, are on the <a href="/delete-account">Delete your account</a> page.</li>
 		<li><strong>Restrict</strong> or <strong>object to</strong> processing (Arts 18 + 21) — email <a href="mailto:privacy@threkir.com">privacy@threkir.com</a>. There is no self-service toggle yet; we action these manually and confirm within one month.</li>
 		<li><strong>Portability</strong> (Art 20) — the same full account archive is a zip of machine-readable JSON files, one for each kind of data, with each activity's GPS track and heart-rate series as compressed JSON and your run photos as image files. On the web, <strong>Cloud export (GPX zip)</strong> under Data Export also gives you one GPX file per activity, for importing into other apps. The other export and backup buttons give narrower copies (runs only, or what is on your device).</li>
-		<li><strong>Withdraw consent</strong> at any time without affecting the lawfulness of prior processing. Both consents are withdrawable self-service.
+		<li><strong>Withdraw consent</strong> at any time without affecting the lawfulness of prior processing. Each consent is withdrawable self-service.
 			<strong>AI features</strong>: <strong>Withdraw consent</strong> on the Account page (Settings → Account on the web, Account in the app's You tab); the AI Coach and the other AI features stop at once and stay off until you consent again.
+			<strong>AI assistants you connect</strong>: disconnect the assistant under Settings → Connected apps; its access ends at once.
 			<strong>Health data</strong>: clear the health-data consent and save. On the web, untick the consent box under Settings → Body metrics and press Save demographics, or untick the health-data box on the Account page and press Save Profile. In the app, open Body metrics under Profile in the You tab, turn off the switch at the top of the screen (in English it reads "Store health data"; it is the switch whose description lists the health data it covers), and tap Save. Every path then asks you to confirm, because withdrawing permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting and your food log, and stops us using your date of birth as health data. Your activities themselves are kept. Your date of birth itself stays on your account as an age record, because it also keeps under-18 members out of people search. Giving consent again later does not bring the erased data back.</li>
 		<li><strong>Object to direct marketing</strong> at any time (Art 21(2)). Our marketing emails are the weekly digest and the tips and encouragement emails. Both are off unless you turn them on, each email carries a one-click unsubscribe link, and you can turn either off under Optional emails on the Notifications page (Settings → Notifications on the web, Notifications in Preferences on the app's You tab). Transactional mail (receipts, security notices) is not marketing.</li>
 		<li><strong>Lodge a complaint</strong> with your local supervisory authority. UK residents may contact the <a href="https://ico.org.uk/" target="_blank" rel="noopener noreferrer">ICO</a>; EU residents the DPA of their member state; Brazilian residents the ANPD; Canadian residents the OPC (Quebec: the CAI); Australian residents the OAIC.</li>
@@ -534,6 +585,10 @@
 	h2 {
 		margin-top: var(--space-2xl);
 		font-size: 1.25rem;
+	}
+	h3 {
+		margin-top: var(--space-xl);
+		font-size: 1.0625rem;
 	}
 	.lead {
 		font-size: 1.1rem;

@@ -144,3 +144,30 @@ test('no web source invokes a scraping leg', () => {
 		);
 	}
 });
+
+/**
+ * The Claude connector (issue #1650) hands training data to an assistant the
+ * runner chose, which is not our sub-processor, so the Privacy Policy is the
+ * only place the runner learns what crosses and what never does. Each phrase
+ * below is a promise the consent screen and the `mcp` function also make; if
+ * one goes, the published scope has drifted from the code.
+ */
+test('the Privacy Policy discloses the AI assistant connection, its limits and its revocation', () => {
+	const privacy = readFileSync(resolve(repoRoot, 'apps/web/src/routes/privacy/+page.svelte'), 'utf-8')
+		.replace(/\s+/g, ' ');
+	assert.ok(privacy.includes('<h3 id="ai-connectors">'), 'no #ai-connectors section on /privacy');
+	for (const phrase of [
+		'This is off until you connect it yourself',
+		"approve it on Threkir's consent screen",
+		'whether you finished or did not finish (DNF)',
+		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, data from Apple Health or Health Connect, or anything about your payments or subscription',
+		'will be a separate permission',
+		'is not one of our sub-processors',
+		'we do not send it anything on our own initiative',
+		'Settings → Connected apps',
+	]) {
+		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
+	}
+	const notice = readFileSync(resolve(repoRoot, 'apps/web/src/routes/health-data-notice/+page.svelte'), 'utf-8');
+	assert.ok(notice.includes('href="/privacy#ai-connectors"'), '/health-data-notice does not point at the connector section');
+});
