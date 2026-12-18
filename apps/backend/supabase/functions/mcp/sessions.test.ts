@@ -1,5 +1,6 @@
 import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import { makeMcpHandler, type McpDeps } from './handler.ts';
+import { dayContext } from './training.ts';
 import {
   isUuid,
   parseStepResults,
@@ -71,7 +72,7 @@ const ITEM: SessionPlanItemRow = {
 
 /// User A owns PLAN_A and WORKOUT_A; PLAN_B and WORKOUT_B are user B's. The
 /// stubs act like the explicit user filter index.ts applies.
-function setup() {
+function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = null) {
   const calls: Array<{ dep: string; token: string; userId: string; args: unknown }> = [];
   const log = (dep: string, token: string, userId: string, args: unknown) => calls.push({ dep, token, userId, args });
   const deps: McpDeps = {
@@ -80,7 +81,7 @@ function setup() {
     allowedOrigins: [],
     checkSession: () => Promise.resolve('live'),
     listRecentRuns: () => Promise.resolve([]),
-    readTrainingPrefs: () => Promise.resolve(null),
+    readTrainingPrefs: () => Promise.resolve(prefs),
     listActivePlans: () => Promise.resolve([]),
     listPlanWorkouts: () => Promise.resolve([]),
     listPersonalRecords: () => Promise.resolve([]),
@@ -165,7 +166,7 @@ Deno.test('session tools are titled, read-only, idempotent, closed-world and tak
   }
 });
 
-Deno.test('list_workout_sessions reads as the token\'s user over the whole UTC days asked for', async () => {
+Deno.test('list_workout_sessions reads as the token\'s user over the whole days asked for, UTC with no time zone set', async () => {
   const { handler, calls } = setup();
   const result = await call(handler, 'list_workout_sessions', { from: '2026-12-01', to: '2026-12-17', plan_id: PLAN_A, limit: 5 });
   assertEquals(result.isError, undefined);
@@ -192,6 +193,18 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole UTC d
       skipped_steps: [{ movement_name: 'Pigeon', side: 'right', round: 1 }],
     }],
   });
+});
+
+Deno.test('list_workout_sessions reads the days in the runner\'s time zone, today included', async () => {
+  const { handler, calls } = setup({ week_start_day: 'monday', time_zone: 'Pacific/Auckland' });
+  await call(handler, 'list_workout_sessions', { from: '2026-12-01', to: '2026-12-17' });
+  assertEquals((calls[0].args as { fromIso: string; toExclusiveIso: string }).fromIso, '2026-11-30T11:00:00.000Z');
+  assertEquals((calls[0].args as { fromIso: string; toExclusiveIso: string }).toExclusiveIso, '2026-12-17T11:00:00.000Z');
+  // 12:00Z on the 18th is already the 19th in Auckland.
+  const { handler: h2, calls: c2 } = setup({ week_start_day: 'monday', time_zone: 'Pacific/Auckland' });
+  const r = await call(h2, 'list_workout_sessions', {});
+  assertEquals([r.structuredContent.from, r.structuredContent.to], ['2026-11-20', '2026-12-19']);
+  assertEquals((c2[0].args as { toExclusiveIso: string }).toExclusiveIso, '2026-12-19T11:00:00.000Z');
 });
 
 Deno.test('list_workout_sessions defaults to the 30 days ending today and 30 sessions', async () => {
@@ -362,13 +375,21 @@ Deno.test('the session reads filter on the token\'s user, select metadata keys b
   }
 });
 
-Deno.test('sessionWindow: whole UTC days, both ends included, real dates only', () => {
-  assertEquals(sessionWindow({ from: '2026-12-01', to: '2026-12-01' }, NOW), {
+Deno.test('sessionWindow: whole days in the runner\'s zone, both ends included, real dates only', () => {
+  const utc = dayContext(null, NOW);
+  assertEquals(sessionWindow({ from: '2026-12-01', to: '2026-12-01' }, utc), {
     ok: true,
     window: { from: '2026-12-01', to: '2026-12-01', fromIso: '2026-12-01T00:00:00.000Z', toExclusiveIso: '2026-12-02T00:00:00.000Z' },
   });
-  assertEquals(sessionWindow({ to: '2026-02-29' }, NOW).ok, false);
-  assertEquals(sessionWindow({ from: '2028-02-29', to: '2028-03-01' }, NOW).ok, true);
+  assertEquals(sessionWindow({ to: '2026-02-29' }, utc).ok, false);
+  assertEquals(sessionWindow({ from: '2028-02-29', to: '2028-03-01' }, utc).ok, true);
+  const ny = dayContext({ week_start_day: 'monday', time_zone: 'America/New_York' }, NOW);
+  const w = sessionWindow({ from: '2026-03-08', to: '2026-03-08' }, ny);
+  assert(w.ok);
+  // The spring-forward day is 23 hours long.
+  assertEquals([w.window.fromIso, w.window.toExclusiveIso], ['2026-03-08T05:00:00.000Z', '2026-03-09T04:00:00.000Z']);
+  const unknown = dayContext({ week_start_day: 'monday', time_zone: 'Mars/Olympus' }, NOW);
+  assertEquals(sessionWindow({ from: '2026-12-01', to: '2026-12-01' }, unknown), sessionWindow({ from: '2026-12-01', to: '2026-12-01' }, utc));
 });
 
 Deno.test('parseStepResults drops malformed entries instead of passing them through', () => {

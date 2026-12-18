@@ -4,6 +4,7 @@ import {
   choosePlan,
   dayContext,
   localDate,
+  localDayStart,
   type PlanRow,
   resolveTimeZone,
   resolveWeekStart,
@@ -150,6 +151,16 @@ Deno.test('personal records list shortest bracket first; an unknown bracket list
     ['marathon', 42.195, 299],
     ['50k', null, null],
   ]);
+});
+
+Deno.test('localDayStart is the first instant of the day in the zone, across a clock change', () => {
+  assertEquals(new Date(localDayStart('2026-12-18', 'UTC')).toISOString(), '2026-12-18T00:00:00.000Z');
+  assertEquals(new Date(localDayStart('2026-12-18', 'Pacific/Auckland')).toISOString(), '2026-12-17T11:00:00.000Z');
+  assertEquals(new Date(localDayStart('2026-12-18', 'Asia/Kolkata')).toISOString(), '2026-12-17T18:30:00.000Z');
+  assertEquals(new Date(localDayStart('2026-11-01', 'America/New_York')).toISOString(), '2026-11-01T04:00:00.000Z');
+  assertEquals(new Date(localDayStart('2026-11-02', 'America/New_York')).toISOString(), '2026-11-02T05:00:00.000Z');
+  // Santiago skips local midnight on 2026-09-06: the day starts at 01:00.
+  assertEquals(new Date(localDayStart('2026-09-06', 'America/Santiago')).toISOString(), '2026-09-06T04:00:00.000Z');
 });
 
 Deno.test('addDays crosses a year end', () => {

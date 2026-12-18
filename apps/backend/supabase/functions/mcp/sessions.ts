@@ -6,6 +6,8 @@
 /// plan linkage registers. A row is parsed defensively: a malformed step
 /// result is dropped, never passed through, because the bag has no schema.
 
+import { addDays, type DayContext, localDayStart } from './training.ts';
+
 export const SESSIONS_DEFAULT_DAYS = 30;
 export const SESSIONS_MAX_DAYS = 90;
 export const SESSIONS_DEFAULT_LIMIT = 30;
@@ -40,14 +42,15 @@ export interface SessionWindow {
   toExclusiveIso: string;
 }
 
-/// `from` and `to` are whole UTC days, both included. Either may be left out:
-/// `to` defaults to today, `from` to SESSIONS_DEFAULT_DAYS days ending `to`.
+/// `from` and `to` are calendar days in the runner's time zone (`ctx`, from
+/// their `time_zone` setting, UTC when unset), both included. Either may be
+/// left out: `to` defaults to the runner's today, `from` to
+/// SESSIONS_DEFAULT_DAYS days ending `to`.
 export function sessionWindow(
   args: { from?: string; to?: string },
-  nowMs: number,
+  ctx: DayContext,
 ): { ok: true; window: SessionWindow } | { ok: false; error: string } {
-  const today = new Date(nowMs).toISOString().slice(0, 10);
-  const to = args.to ?? today;
+  const to = args.to ?? ctx.todayIso;
   const toMs = parseDay(to);
   if (toMs === null) return { ok: false, error: `"to" is not a real date in YYYY-MM-DD form: ${to}` };
   const fromMs = args.from === undefined ? toMs - (SESSIONS_DEFAULT_DAYS - 1) * DAY_MS : parseDay(args.from);
@@ -57,13 +60,14 @@ export function sessionWindow(
   if (days > SESSIONS_MAX_DAYS) {
     return { ok: false, error: `The range is ${days} days; ask for at most ${SESSIONS_MAX_DAYS} days at a time.` };
   }
+  const from = new Date(fromMs).toISOString().slice(0, 10);
   return {
     ok: true,
     window: {
-      from: new Date(fromMs).toISOString().slice(0, 10),
+      from,
       to,
-      fromIso: new Date(fromMs).toISOString(),
-      toExclusiveIso: new Date(toMs + DAY_MS).toISOString(),
+      fromIso: new Date(localDayStart(from, ctx.timeZone)).toISOString(),
+      toExclusiveIso: new Date(localDayStart(addDays(to, 1), ctx.timeZone)).toISOString(),
     },
   };
 }

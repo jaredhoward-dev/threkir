@@ -206,7 +206,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     {
       title: 'Follow-along sessions',
       description:
-        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence and which steps were skipped, with the round each ran in (rests are not counted). Dates are whole UTC days.',
+        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence and which steps were skipped, with the round each ran in (rests are not counted). Dates are days in your own time zone.',
       inputSchema: fromJsonSchema<{ from?: string; to?: string; plan_id?: string; limit?: number }>({
         type: 'object',
         properties: {
@@ -230,7 +230,8 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     },
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
-      const w = sessionWindow(args, now());
+      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
+      const w = sessionWindow(args, day);
       if (!w.ok) return toolError(w.error);
       if (args.plan_id !== undefined && !isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
       const { window } = w;

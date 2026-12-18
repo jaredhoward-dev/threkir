@@ -64,6 +64,34 @@ export function localDate(ms: number, timeZone: string): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/// The instant `ms` reads in `timeZone` minus `ms`: the zone's UTC offset then.
+function zoneOffsetMs(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(ms));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  return wall - Math.floor(ms / 1000) * 1000;
+}
+
+/// The first instant of calendar day `iso` in `timeZone`. Where a clock change
+/// skips local midnight, the first instant the day has.
+export function localDayStart(iso: string, timeZone: string): number {
+  const [y, m, d] = iso.split('-').map(Number);
+  const wallMidnight = Date.UTC(y, m - 1, d);
+  let ms = wallMidnight - zoneOffsetMs(wallMidnight, timeZone);
+  ms = wallMidnight - zoneOffsetMs(ms, timeZone);
+  while (localDate(ms, timeZone) < iso) ms += 3_600_000;
+  return ms;
+}
+
 export function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
