@@ -6743,6 +6743,7 @@ export type Database = {
       session_plans: {
         Row: {
           author_id: string
+          checkin_label: string | null
           club_id: string | null
           created_at: string
           discipline: string | null
@@ -6756,6 +6757,7 @@ export type Database = {
         }
         Insert: {
           author_id: string
+          checkin_label?: string | null
           club_id?: string | null
           created_at?: string
           discipline?: string | null
@@ -6769,6 +6771,7 @@ export type Database = {
         }
         Update: {
           author_id?: string
+          checkin_label?: string | null
           club_id?: string | null
           created_at?: string
           discipline?: string | null
@@ -9497,6 +9500,7 @@ export type Database = {
         }
         Returns: {
           adherence: Json
+          checkin: Json
           duration_s: number
           id: string
           plan_id: string
