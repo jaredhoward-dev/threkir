@@ -45,7 +45,7 @@ below is what the map does, these are where its parts sit.
 
 | Rule | The phone (`MapFirstPage`, `MapBrowsePage`) | Web (`MapControlStack`, `MapSheet`) |
 |---|---|---|
-| 1. Nothing under the system bars | The sheet's scroll view ends above the nav bar and its surface runs under it; the panel and the floating column stand on the bar. | `MapSheet` and a floating card pad `env(safe-area-inset-bottom)`; the credit stays above the sheet (`--sheet-cover`). |
+| 1. Nothing under the system bars | The sheet's scroll view ends above the nav bar and its surface runs under it; the panel and the floating column stand on the bar. | `MapSheet` and a floating card pad `--safe-area-bottom`, the one read of `env(safe-area-inset-bottom)` (`app.css`); the credit stays above the sheet (`--sheet-cover`). |
 | 2. Title in the app bar | The page's name is the `AppBar` title (`MapBarTitle`), whole in its tooltip, also when Explore is pushed on its own (decisions § 2997); the subtitle opens the sheet. No `header` holding a hero over the map. | One heading row with the back link; the meta line opens the list beside or under the map. |
 | 3. Only the round stack on the map | `controls` are `MapRoundButton`s: Locate me or Re-centre, Whole course (shown once the reader has moved the map), the zoom pair. No labelled button in `controls`, `footer` or `overlays`. | `MapControlStack`: the zoom pair, the round locate, and the round Whole course (`onwhole`) at its top while `wholeShown`. No `wholeViewControl` on a stack map. |
 | 4. Content in the sheet | A picked item is the sheet's card: at most two buttons, its title opens the details. | The same on the picked card. |
@@ -59,15 +59,25 @@ a page still owed that may only shrink; the pages are measured by their own
 widget and e2e tests (the stack's seat above the sheet, the sheet's last line
 above the nav bar).
 
-Web, swept 2026-12-17 (decisions § 3025). `MapSheet` itself pads
-`env(safe-area-inset-bottom)` on a phone, so Explore and the live tracker end
-above the system bar as the park page's floating card does; the guard fails on
-a sheet, or a card fixed to the viewport foot of a map page, that does not.
+Web, swept 2026-12-17 (decisions § 3025, § 3029). `MapSheet` itself pads the
+system bar on a phone, so Explore and the live tracker end above it as the park
+page's floating card does. The inset has one owner: `--safe-area-bottom` in
+`app.css` is the only read of `env(safe-area-inset-bottom)`, and the sheet pads
+the token. The guard fails on a sheet, or a card fixed to the viewport foot of
+a map page, that does not pad it, and on a component that reads `env()` itself
+(the park page's preview card still does, listed in `READS_THE_INSET_ITSELF`,
+which may only shrink).
 Every web stack is measured by `expectStackSeat`
 (`apps/web/tests-e2e/fixtures/map-seat.ts`): 1rem in from its map's end edge,
 over the credit, at least 1rem above the map's foot (in its lower half where no sheet lifts it), and
 on a sheet page above the sheet, whose foot ends inside the screen with its
-inset. It runs on Explore, the live tracker (both at 390 px), the live event
+inset. A browser tab reports no inset, so on a sheet page the helper measures a
+second time with a 34 px system bar written to `--safe-area-bottom`: the
+sheet's bottom padding grows by it, its last line (the sheet scrolled to its
+end) clears it, and the stack keeps its gap above the sheet. A sheet that does
+not pad the token fails there. It runs on Explore, the Routes view of it
+reached from My routes (`explore/map-first.spec.ts`), the live tracker (all at
+390 px), the live event
 hub, the course page, the route builder, the privacy-zone picker, the group-run
 meeting point, the course lines editor and the 3D preview; the park page keeps
 its own measurements in `parks-map-first.spec.ts`. Still owed on web, each
@@ -253,8 +263,13 @@ search names rather than on the kept view (`searchOpening`, decisions § 2971).
   `explore/page.spec.ts`, `live/recenter.spec.ts`, `live/event-zoom.spec.ts`,
   `parks/park-course-where-i-am.spec.ts`, `routes/builder.spec.ts`,
   `settings/privacy-zones-picker.spec.ts`, `social/group-runs.spec.ts`,
-  `clubs/event-course-lines.spec.ts` and `routes/course-preview-3d.spec.ts`;
-  the sheet's safe-area padding in `map_control_stack_guard.test.ts`.
+  `clubs/event-course-lines.spec.ts`, `routes/course-preview-3d.spec.ts` and
+  `explore/map-first.spec.ts` (the Routes view, from My routes' view menu); on
+  a sheet page it measures again under a 34 px system bar set through
+  `--safe-area-bottom` (decisions § 3029). The token's single read of the
+  inset and the sheet's use of it are in `map_control_stack_guard.test.ts`.
+  Social's Discover tab has no map on web (a search and a list), so there is
+  no seat to measure there.
 - Playwright: `apps/web/tests-e2e/explore/page.spec.ts` (layer switches in
   Filters, the summary, the badge, the URL across a reload, a park pin's card
   and back, every layer off, the empty view's closest park, anon access) and

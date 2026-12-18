@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { acceptCookieConsent } from '../fixtures/helpers';
+import { expectStackSeat } from '../fixtures/map-seat';
 import { openExploreAt, settleOnFeature } from '../fixtures/heatmap';
 
 /**
@@ -110,6 +111,9 @@ test.describe('Explore routes — map first at phone width', () => {
 		await page.getByTestId('routes-view-menu-routes').click();
 		await expect(page).toHaveURL(/\/explore\?show=routes$/);
 		await expect(page.getByTestId('explore-summary')).toHaveText('Routes', { timeout: 15_000 });
+		const controls = page.getByTestId('explore-controls');
+		await expect(controls.getByTestId('explore-zoom-in')).toBeVisible({ timeout: 10_000 });
+		await expectStackSeat(controls, { sheet: page.getByTestId('explore-sheet') });
 	});
 
 	test('an empty view says so in the sheet and offers to build a route there', async ({ page, mockRoute }) => {
