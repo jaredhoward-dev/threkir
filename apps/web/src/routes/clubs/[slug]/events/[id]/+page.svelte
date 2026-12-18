@@ -115,6 +115,7 @@
 	import { isAthleticCategory } from '#lib/social/event_category.ts';
 	import type { FinisherStatus } from '#lib/types.ts';
 	import { sameInstant } from '#lib/social/event_instance.ts';
+	import { courseTimesOccurrence } from '#lib/social/event_park_course.ts';
 	import { isSeriesCancelled, upcomingCancelledOccurrences } from '#lib/social/event_occurrence.ts';
 	import {
 		workoutDraftFromTemplate,
@@ -366,6 +367,13 @@
 		activeInstance
 			? exceptions.find((e) => sameInstant(e.instance_start, activeInstance)) ?? null
 			: null
+	);
+	// The picker offers only occurrences still ahead, so until the reader picks
+	// another one a run that started in the last day keeps its course times.
+	let courseTimesInstance = $derived(
+		event && (!activeInstance || sameInstant(activeInstance, event.next_instance_start))
+			? courseTimesOccurrence(event, new Date(nowTick))
+			: activeInstance
 	);
 	// Cancelled occurrences still ahead. The picker hides them, so without this
 	// list an organiser could only ever reinstate the one they happened to be
@@ -3438,7 +3446,7 @@
 				eventId={event.id}
 				course={event.park_course}
 				ownDistanceM={event.distance_m}
-				instanceStart={activeInstance}
+				instanceStart={courseTimesInstance}
 			/>
 		{/if}
 

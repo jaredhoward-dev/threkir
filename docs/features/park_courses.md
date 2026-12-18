@@ -1248,7 +1248,11 @@ yet.
   event page and the posted group run's page, says "Runs <course>" with a
   link to the course page, the park's name, the course's length when the
   event gives no distance, and "Course times from this run" for the
-  occurrence on screen, each time linking to its run. A `closed` course and
+  occurrence on screen, each time linking to its run. Until the reader
+  picks another occurrence that is the one that started in the last 24
+  hours, else the next, else the last (`courseTimesOccurrence`), so a
+  weekly run's times do not give way to next week's empty list the moment
+  it starts. A `closed` course and
   a `seasonal` one each get a line on the event (the seasonal line carries
   the reopening day from `seasonReopensLabel`, the course page's own
   helper); the link stays. The club page's event rows and next-event card
