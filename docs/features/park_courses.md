@@ -1178,8 +1178,10 @@ month is a filter on the same boards, not a stored period and not an entry.
 
 A group run can name the park course it is run on. Backend shipped
 (migrations `20280221100000` .. `20280221100300`). On web the event editor
-links a course (*The picker* below) and the park page and the course page
-list the upcoming runs (below); the phone does not read the link yet.
+links a course (*The picker* below), the event page, the group run page and
+the event cards show it with the course times, and the park page and the
+course page list the upcoming runs (below); the phone does not read the link
+yet.
 
 - **Linked, not copied.** `events.park_course_id` holds the course's id
   (`on delete set null`). The event copies nothing: its `route_id` is left
@@ -1196,9 +1198,12 @@ list the upcoming runs (below); the phone does not read the link yet.
   page's job, from the course's own status.
 - **Distance.** `event_distance_m(event)` is the event's own distance when
   one was given, else the course's length. It is derived at read and never
-  written into `events.distance_m`. No reader calls it yet: every client
-  still reads `events.distance_m`, so an event that names a course and gives
-  no distance shows none until the card and page slice reads it.
+  written into `events.distance_m`. The web event page and group run page
+  call it (`fetchEventCourseDistanceM`) for an event with no distance of its
+  own and show the answer as "Course distance". The web event lists read the
+  same length from the course embed they already fetch
+  (`EVENT_PARK_COURSE_EMBED`), not one call per row. Mobile still reads
+  `events.distance_m` only.
 - **Course times from this run.** `event_course_times(event, occurrence)`
   lists, for each person going to that occurrence, their fastest counted
   time on the course that started between 30 minutes before the occurrence
@@ -1239,6 +1244,19 @@ list the upcoming runs (below); the phone does not read the link yet.
   `tests-e2e/clubs/event-park-course-picker.spec.ts`. Mobile's event form and
   the posted group run form have no picker yet.
   Copy for this list follows *Wording and safety* like every course surface.
+- **On the web event (shipped).** `EventParkCourse.svelte`, on the club
+  event page and the posted group run's page, says "Runs <course>" with a
+  link to the course page, the park's name, the course's length when the
+  event gives no distance, and "Course times from this run" for the
+  occurrence on screen, each time linking to its run. A `closed` course and
+  a `seasonal` one each get a line on the event (the seasonal line carries
+  the reopening day from `seasonReopensLabel`, the course page's own
+  helper); the link stays. The club page's event rows and next-event card
+  and the dashboard's upcoming-event card say "Runs <course>" as text,
+  because the card is itself a link to the event. Every event read embeds
+  the course (`EVENT_PARK_COURSE_EMBED` in `social/event_park_course.ts`),
+  and an event whose course, segment or park the reader cannot see shows no
+  course block.
 - **Posted group runs.** The host edits a posted run through its event row,
   and the host-club freeze does not cover this column, so a host sets it
   like any organiser. `post_group_run` takes no course yet; when it does, it
@@ -1275,9 +1293,10 @@ list the upcoming runs (below); the phone does not read the link yet.
   - Tests: `course_group_runs.test.ts`;
     `tests-e2e/parks/park-course-group-runs.spec.ts`.
 
-Still to build: the course picker in the web and phone event editors and in
-the posting form, the course on event cards and the event page (with the
-times list), the same list on the phone's park and course screens, and
+Still to build: the course picker in the phone event editor and in the
+posting form, the course on the Near you row, the Discover event search and
+the Explore Events layer (each needs its server read to carry the course),
+the event surfaces and the list on the phone's park and course screens, and
 the phone pre-selecting the course when a runner starts recording from the
 event.
 
