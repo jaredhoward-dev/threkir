@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { goto } from '$app/navigation';
+	import { page } from '$app/state';
+	import { gateReturnTarget } from '#lib/core/post_auth_route.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
 	import { dbError } from '#lib/core/supabase_error.ts';
@@ -43,7 +45,7 @@
 			// `auth.user.consent_recorded`, and a stale `false` would bounce
 			// straight back here.
 			await auth.refreshSession();
-			goto('/dashboard');
+			goto(gateReturnTarget(page.url.searchParams));
 		} catch (err) {
 			error = errorCopy(err, m, 'confirmAge.recordConsentError', 'confirmAge.recordConsentError');
 		} finally {

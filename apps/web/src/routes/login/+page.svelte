@@ -32,7 +32,7 @@
 		inAppBrowserName,
 		type InAppBrowser,
 	} from '#lib/core/in_app_browser.ts';
-	import { postAuthDestination } from '#lib/core/post_auth_route.ts';
+	import { CONSENT_PATH, gateUrl, postAuthDestination } from '#lib/core/post_auth_route.ts';
 	import { googleAuthEnabled } from '#lib/core/google_auth_flag.ts';
 	import { appleAuthEnabled } from '#lib/core/apple_auth_flag.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
@@ -303,7 +303,7 @@
 				const consent = await verifyConsentStamped(() =>
 					supabase.rpc('get_my_profile', undefined, { get: true }).maybeSingle(),
 				);
-				goto(consent === 'ok' ? destination() : '/auth/confirm-age');
+				goto(consent === 'ok' ? destination() : gateUrl(CONSENT_PATH, safeReturnTo()));
 			} else {
 				const { error: signInError } = await supabase.auth.signInWithPassword({ email, password });
 				if (signInError) throw dbError(signInError);
