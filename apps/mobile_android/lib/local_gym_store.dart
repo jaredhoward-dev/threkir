@@ -81,6 +81,12 @@ class StoredGymWorkout implements SyncEntry {
 ///   create → update → delete. Failures leave the workout in its pending
 ///   state for the next drain.
 class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
+  /// The app's one live store, registered by main.dart. A screen reached
+  /// from somewhere that does not pass the store (a health-consent
+  /// withdrawal opened from nutrition, say) uses it rather than a second
+  /// instance, whose in-memory index would drift from the live one's.
+  static LocalGymStore? app;
+
   @override
   String get storeSubdir => 'gym';
 

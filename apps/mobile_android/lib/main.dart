@@ -250,6 +250,7 @@ void main() async {
   final routeStore = LocalRouteStore();
   final gearStore = LocalGearStore();
   final gymStore = LocalGymStore();
+  LocalGymStore.app = gymStore;
   final foodStore = LocalFoodStore();
   final prefs = Preferences();
   final watchQueue = WatchIngestQueue();

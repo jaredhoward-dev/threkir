@@ -324,6 +324,10 @@ void main() {
       );
       await tester.pump();
 
+      // The consent copy above it is long enough to push the row below a
+      // test-sized screen; scroll to it as a person would.
+      await tester.ensureVisible(find.text('Activity level'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Activity level'));
       await tester.pumpAndSettle();
       // Pick a different level — the _putBag write throws, so the screen
@@ -482,6 +486,82 @@ void main() {
             settingsSync: null,
             preferences: prefs,
             gymStore: gym,
+            resumeStore: resume,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.enterText(find.widgetWithText(TextField, 'Height'), '');
+      await tester.enterText(find.widgetWithText(TextField, 'Weight'), '');
+      await tester.pump();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pump();
+      await tester.runAsync(
+          () => tester.tap(find.widgetWithText(FilledButton, 'Save')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() =>
+          tester.tap(find.widgetWithText(TextButton, 'Withdraw & erase')));
+      await pumpUntil(
+        tester,
+        () => !(gym.workouts.single.row['metadata'] as Map)
+            .containsKey('session_checkin'),
+        describe: 'the logged score to be stripped',
+      );
+      expect(api.withdrawCalled, isTrue);
+      expect(resume.records['u1']?.checkin, isNull);
+      expect(resume.records['u1']?.workoutId, 'w1',
+          reason: 'the session survives, only its score goes');
+      expect((gym.workouts.single.row['metadata'] as Map)['session_plan_id'],
+          'p1');
+      await tester.runAsync(gym.debugWritesSettled);
+    });
+
+    testWidgets(
+        'withdrawal opened without a gym store strips the app store\'s '
+        'check-ins', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final api = _ConsentedApi();
+      final dir = Directory.systemTemp.createTempSync('body_metrics_checkin');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final gym = LocalGymStore();
+      LocalGymStore.app = gym;
+      addTearDown(() => LocalGymStore.app = null);
+      await tester.runAsync(() async {
+        await gym.init(overrideDirectory: dir);
+        await gym.createLocal(
+          startedAt: DateTime.utc(2025, 1, 1),
+          metadata: {
+            'session_plan_id': 'p1',
+            'session_checkin': {'label': 'Back?', 'score': 6},
+          },
+        );
+      });
+      final resume = _MemoryResumeStore()
+        ..records['u1'] = const SessionResumeRecord(
+          planId: 'p1',
+          planUpdatedAt: '2026-12-18T10:00:00Z',
+          planTitle: 'Hips',
+          stepIndex: 0,
+          stepKey: 'a:1',
+          phase: PacingPhase.waiting,
+          startedAtMs: 1,
+          savedAtMs: 2,
+          activeMs: 0,
+          results: [],
+          checkin: ResumeCheckin(label: 'Back?', score: 6),
+          workoutId: 'w1',
+        );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsBodyMetricsScreen(
+            api: api,
+            settingsSync: null,
+            preferences: prefs,
             resumeStore: resume,
           ),
         ),

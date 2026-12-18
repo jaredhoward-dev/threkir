@@ -355,7 +355,7 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
         // window is never fetched again).
         final uid = api.userId;
         if (uid != null) await widget.resumeStore.dropCheckin(uid);
-        await widget.gymStore?.stripSessionCheckins();
+        await (widget.gymStore ?? LocalGymStore.app)?.stripSessionCheckins();
       }
       _rebaseline();
       _snack(l10n.bodyMetricsSaved);
