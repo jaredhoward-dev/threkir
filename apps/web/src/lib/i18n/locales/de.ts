@@ -8814,7 +8814,7 @@ export const messages = {
 	"oauthConsent.readHeading": "Dein Training lesen, ohne etwas zu ändern",
 	"oauthConsent.canHeading": "Sichtbar für die App",
 	"oauthConsent.cannotHeading": "Nicht sichtbar und nicht erlaubt",
-	"oauthConsent.canRuns": "Deine Laufübersichten: Datum, Distanz, Zeit und Pace",
+	"oauthConsent.canRuns": "Deine Laufübersichten: Datum, Aktivitätsart, Distanz, Zeit, Pace, Höhenmeter und ob du ins Ziel gekommen bist",
 	"oauthConsent.canWeekly": "Deine Wochensummen",
 	"oauthConsent.canPlan": "Dein Trainingsplan und anstehende Einheiten",
 	"oauthConsent.canRaces": "Deine Rennen",

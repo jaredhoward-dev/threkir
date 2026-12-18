@@ -8813,7 +8813,7 @@ export const messages = {
 	"oauthConsent.readHeading": "Ler o seu treino, sem alterar nada",
 	"oauthConsent.canHeading": "Pode ver",
 	"oauthConsent.cannotHeading": "Não pode ver nem fazer",
-	"oauthConsent.canRuns": "Os resumos das suas corridas: data, distância, tempo e ritmo",
+	"oauthConsent.canRuns": "Os resumos das suas corridas: data, tipo de atividade, distância, tempo, ritmo, desnível e se terminou",
 	"oauthConsent.canWeekly": "Os seus totais semanais",
 	"oauthConsent.canPlan": "O seu plano de treino e os próximos treinos",
 	"oauthConsent.canRaces": "As suas provas",

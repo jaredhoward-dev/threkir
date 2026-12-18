@@ -8847,7 +8847,7 @@ export const en = {
 	"oauthConsent.readHeading": "Read your training, without changing anything",
 	"oauthConsent.canHeading": "It can see",
 	"oauthConsent.cannotHeading": "It cannot see or do",
-	"oauthConsent.canRuns": "Your run summaries: date, distance, time and pace",
+	"oauthConsent.canRuns": "Your run summaries: date, activity type, distance, time, pace, climb and whether you finished",
 	"oauthConsent.canWeekly": "Your weekly totals",
 	"oauthConsent.canPlan": "Your training plan and upcoming workouts",
 	"oauthConsent.canRaces": "Your races",
