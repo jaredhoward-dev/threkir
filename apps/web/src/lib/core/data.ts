@@ -17376,7 +17376,12 @@ export async function publishSessionAsTemplate(
 		est_duration_min: source.est_duration_min,
 		blocks: [...source.blocks]
 			.sort((a, b) => a.position - b.position)
-			.map((b) => ({ name: b.name })),
+			.map((b) => ({
+				name: b.name,
+				rounds: b.rounds,
+				rest_between_s: b.rest_between_s,
+				rest_between_rounds_s: b.rest_between_rounds_s,
+			})),
 		items: (() => {
 			const orderedBlocks = [...source.blocks].sort((a, b) => a.position - b.position);
 			const blockIndexById = new Map(orderedBlocks.map((b, i) => [b.id, i]));

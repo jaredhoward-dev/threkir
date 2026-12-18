@@ -34,7 +34,7 @@ function p(over: Partial<SharedSession> = {}): SharedSession {
 		discipline: 'Vinyasa',
 		equipment: 'Mat',
 		est_duration_min: 30,
-		blocks: [{ id: 'b-1', position: 0, name: 'Warm up' }],
+		blocks: [{ id: 'b-1', position: 0, name: 'Warm up', rounds: 1, rest_between_s: null, rest_between_rounds_s: null }],
 		items: [item(), item({ id: 'i-2', position: 1, movement_name: 'Warrior II', per_side: true })],
 		...over,
 	};
