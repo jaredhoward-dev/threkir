@@ -8,15 +8,17 @@
 --      MCP function reads, and none of another user's, even an athlete it
 --      coaches, a public run, a public session plan or a public gym workout.
 --   3. It writes nothing, reads no column outside the grants, nothing in
---      Storage and no settings bag; its preferences come through
---      mcp_training_prefs().
+--      Storage, no settings bag and no gym_workouts.metadata; its preferences
+--      come through mcp_training_prefs() and its follow-along sessions through
+--      mcp_session_workouts(), which returns only its own session-linked
+--      workouts and only the three session keys.
 --   4. food_log needs the `mcp_food_log` flag on, even with consent, and the
 --      runner's health-data consent, even with the flag on.
 --   5. Once the session row is gone (the grant revoked) every read is empty.
 --   6. No SECURITY DEFINER function in `public` but the connector's two is
 --      callable by the role, and it holds no write privilege on any table.
 begin;
-select plan(50);
+select plan(56);
 
 -- A: the connector's user. B: an athlete A coaches.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -60,9 +62,15 @@ insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m)
   ('3c000000-0000-4000-8000-000000000a04', '3c000000-0000-4000-8000-000000000a03', current_date, 'easy', 5000),
   ('3c000000-0000-4000-8000-000000000b04', '3c000000-0000-4000-8000-000000000b03', current_date, 'easy', 5000);
 
-insert into gym_workouts (id, user_id, started_at, duration_s, is_public) values
-  ('3c000000-0000-4000-8000-000000000a05', '3c000000-0000-4000-8000-0000000000a1', now() - interval '2 days', 1800, false),
-  ('3c000000-0000-4000-8000-000000000b05', '3c000000-0000-4000-8000-0000000000b2', now() - interval '2 days', 1800, true);
+-- a05: A's follow-along session (with a gym runner key the connector must not
+-- see); a08: A's plain gym workout; b05: B's public session workout.
+insert into gym_workouts (id, user_id, started_at, duration_s, is_public, metadata) values
+  ('3c000000-0000-4000-8000-000000000a05', '3c000000-0000-4000-8000-0000000000a1', now() - interval '2 days', 1800, false,
+   '{"session_plan_id":"3c000000-0000-4000-8000-000000000a06","session_adherence":{"completed":3},"session_step_results":[],"gym_step_results":[{"secret":1}],"gym_session_draft":{"x":1}}'),
+  ('3c000000-0000-4000-8000-000000000a08', '3c000000-0000-4000-8000-0000000000a1', now() - interval '3 days', 900, false,
+   '{"gym_step_results":[{"secret":1}]}'),
+  ('3c000000-0000-4000-8000-000000000b05', '3c000000-0000-4000-8000-0000000000b2', now() - interval '2 days', 1800, true,
+   '{"session_plan_id":"3c000000-0000-4000-8000-000000000b06"}');
 
 insert into session_plans (id, author_id, title, is_public) values
   ('3c000000-0000-4000-8000-000000000a06', '3c000000-0000-4000-8000-0000000000a1', 'A flow', false),
@@ -133,7 +141,7 @@ select is((select count(*)::int from plan_workouts), 1, 'reads only its own plan
 select is((select count(*)::int from personal_records), 1, 'reads only its own personal record');
 select is((select count(*)::int from personal_records pr join runs r on r.id = pr.run_id), 1,
   'the personal record joins to its run, as list_personal_records embeds it');
-select is((select count(*)::int from gym_workouts), 1, 'reads only its own gym workout, not a public one');
+select is((select count(*)::int from gym_workouts), 2, 'reads only its own gym workouts, not a public one');
 select is((select count(*)::int from session_plans), 1, 'reads only its own session plan, not a public one');
 select is((select count(*)::int from session_plan_blocks), 1, 'reads only its own session plan blocks');
 select is((select count(*)::int from session_plan_items), 1, 'reads only its own session plan items');
@@ -158,6 +166,21 @@ select is(
 select is((select week_start_day from mcp_training_prefs()), 'sunday', 'mcp_training_prefs returns the week start');
 select is((select time_zone from mcp_training_prefs()), 'Europe/London', 'mcp_training_prefs returns the time zone');
 select ok(has_health_data_consent(), 'has_health_data_consent answers for the token''s user');
+select is(
+  (select array_agg(id) from mcp_session_workouts(now() - interval '30 days', now(), null, null, 30)),
+  array['3c000000-0000-4000-8000-000000000a05'::uuid],
+  'mcp_session_workouts returns only its own session-linked workout, not a plain gym workout or a public one');
+select is(
+  (select to_jsonb(w) - 'started_at' from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000a05') w),
+  jsonb_build_object(
+    'id', '3c000000-0000-4000-8000-000000000a05', 'title', null, 'duration_s', 1800,
+    'plan_id', '3c000000-0000-4000-8000-000000000a06',
+    'adherence', '{"completed":3}'::jsonb, 'step_results', '[]'::jsonb),
+  'mcp_session_workouts returns only the session keys of the bag');
+select is((select count(*)::int from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000b05')), 0,
+  'mcp_session_workouts does not return a public session workout of another user by id');
+select is((select count(*)::int from mcp_session_workouts(p_plan_id => 'nope')), 0,
+  'mcp_session_workouts filters on the plan id');
 
 -- ── 3. No writes, no other columns, no Storage ──
 select throws_ok(
@@ -178,6 +201,7 @@ select throws_ok($$ select metadata from runs $$, '42501', null, 'cannot read ru
 select throws_ok($$ select notes from plan_workouts $$, '42501', null, 'cannot read plan workout notes');
 select throws_ok($$ select structure from plan_workouts $$, '42501', null, 'cannot read plan workout structure');
 select throws_ok($$ select prefs from user_settings $$, '42501', null, 'cannot read the settings bag');
+select throws_ok($$ select metadata from gym_workouts $$, '42501', null, 'cannot read gym_workouts.metadata (gym step results and drafts live there)');
 select throws_ok($$ select count(*) from storage.objects $$, '42501', null, 'cannot read storage.objects');
 select throws_ok($$ select health_data_consent_at from user_profiles $$, '42501', null, 'cannot read user_profiles.health_data_consent_at');
 
@@ -227,6 +251,7 @@ select is(
   + (select count(*)::int from session_plan_items) + (select count(*)::int from food_log),
   0, 'every read is empty once the session row is gone');
 select is((select count(*)::int from mcp_training_prefs()), 0, 'mcp_training_prefs is empty once the session row is gone');
+select is((select count(*)::int from mcp_session_workouts()), 0, 'mcp_session_workouts is empty once the session row is gone');
 
 -- A token with no session_id claim is no better.
 set local "request.jwt.claims" = '{"sub":"3c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","client_id":"c1"}';
@@ -240,7 +265,7 @@ select is_empty(
       where p.pronamespace = 'public'::regnamespace
         and p.prosecdef
         and p.prorettype <> 'trigger'::regtype
-        and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_food_log_enabled')
+        and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_food_log_enabled', 'mcp_session_workouts')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
 

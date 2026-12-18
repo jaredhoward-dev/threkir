@@ -29,10 +29,6 @@ const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 /// Claude's own discovery and token calls time out at 10 s; leave room.
 const AUTH_CHECK_TIMEOUT_MS = 5_000;
 
-/// Metadata keys by path, never the whole bag: an in-flight runner draft or a
-/// key added later stays in the database.
-const SESSION_WORKOUT_COLUMNS =
-  'id, started_at, title, duration_s, plan_id:metadata->>session_plan_id, adherence:metadata->session_adherence, step_results:metadata->session_step_results';
 const SESSION_PLAN_COLUMNS = 'id, title, discipline, equipment, est_duration_min, is_public, club_id, updated_at';
 
 /// No extended nutrients, `is_public` or `external_id`: the tool reports the
@@ -130,29 +126,26 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'personal_records_read_failed');
     return (data ?? []).map(({ distance, best_time_s, achieved_at }) => ({ distance, best_time_s, achieved_at })) as PersonalRecordRow[];
   },
-  listWorkoutSessions: async (token, userId, { fromIso, toExclusiveIso, planId, limit }) => {
-    let q = userClient(token)
-      .from('gym_workouts')
-      .select(SESSION_WORKOUT_COLUMNS)
-      .eq('user_id', userId)
-      .not('metadata->>session_plan_id', 'is', null)
-      .gte('started_at', fromIso)
-      .lt('started_at', toExclusiveIso);
-    if (planId !== null) q = q.eq('metadata->>session_plan_id', planId);
-    const { data, error } = await q.order('started_at', { ascending: false }).limit(limit);
+  // An RPC, not a `gym_workouts` read: the connector's role holds no grant on
+  // `metadata`, which also carries the gym runner's step results and drafts.
+  // mcp_session_workouts() returns only the token's own session-linked
+  // workouts and only the three session keys (decisions § 3036).
+  listWorkoutSessions: async (token, _userId, { fromIso, toExclusiveIso, planId, limit }) => {
+    const { data, error } = await userClient(token).rpc('mcp_session_workouts', {
+      p_from: fromIso,
+      p_to: toExclusiveIso,
+      ...(planId === null ? {} : { p_plan_id: planId }),
+      p_limit: limit,
+    });
     if (error) throw new Error(error.code ?? 'gym_workouts_read_failed');
-    return (data ?? []) as unknown as SessionWorkoutRow[];
+    return (data ?? []) as SessionWorkoutRow[];
   },
-  getWorkoutSession: async (token, userId, workoutId) => {
+  getWorkoutSession: async (token, _userId, workoutId) => {
     const { data, error } = await userClient(token)
-      .from('gym_workouts')
-      .select(SESSION_WORKOUT_COLUMNS)
-      .eq('user_id', userId)
-      .eq('id', workoutId)
-      .not('metadata->>session_plan_id', 'is', null)
+      .rpc('mcp_session_workouts', { p_workout_id: workoutId })
       .maybeSingle();
     if (error) throw new Error(error.code ?? 'gym_workouts_read_failed');
-    return data as unknown as SessionWorkoutRow | null;
+    return data as SessionWorkoutRow | null;
   },
   ownSessionPlanTitles: async (token, userId, planIds) => {
     const { data, error } = await userClient(token)

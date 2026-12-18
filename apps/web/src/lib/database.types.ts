@@ -9487,6 +9487,24 @@ export type Database = {
         Returns: number
       }
       mcp_food_log_enabled: { Args: never; Returns: boolean }
+      mcp_session_workouts: {
+        Args: {
+          p_from?: string
+          p_limit?: number
+          p_plan_id?: string
+          p_to?: string
+          p_workout_id?: string
+        }
+        Returns: {
+          adherence: Json
+          duration_s: number
+          id: string
+          plan_id: string
+          started_at: string
+          step_results: Json
+          title: string
+        }[]
+      }
       mcp_training_prefs: {
         Args: never
         Returns: {

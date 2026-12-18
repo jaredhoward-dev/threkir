@@ -28,7 +28,10 @@
 --     through public.mcp_food_log_enabled(): one gate for both.
 --   * The training preferences come through public.mcp_training_prefs(), two
 --     keys of the settings bag, because a grant on `user_settings.prefs` would
---     hand over the whole bag, health values included.
+--     hand over the whole bag, health values included. The follow-along
+--     sessions come through public.mcp_session_workouts() for the same reason:
+--     `gym_workouts.metadata` also holds the gym runner's step results and
+--     drafts, so the role holds no grant on it.
 --   * The existing `to public` policies on those tables still run for this
 --     role, so the closure block at the end grants the role EXECUTE on the
 --     functions and SELECT on the columns those policies reference, and gives
@@ -224,6 +227,56 @@ $$;
 revoke execute on function public.mcp_training_prefs() from public, anon, authenticated;
 grant execute on function public.mcp_training_prefs() to mcp_connector, service_role;
 
+-- ─────────────────────────── Follow-along sessions ───────────────────────────
+
+-- The session tools' gym workouts, through a function rather than a grant on
+-- `gym_workouts.metadata`: that bag also holds the gym runner's step results
+-- and in-flight drafts (`gym_step_results`, `gym_session_draft`), and a column
+-- grant cannot narrow it. Only the token's own session-linked workouts, and of
+-- the bag only the three session keys. `p_workout_id` serves
+-- get_workout_session; the window, plan and limit serve list_workout_sessions.
+create or replace function public.mcp_session_workouts(
+  p_from timestamptz default null,
+  p_to timestamptz default null,
+  p_plan_id text default null,
+  p_workout_id uuid default null,
+  p_limit integer default 30
+)
+returns table (
+  id uuid,
+  started_at timestamptz,
+  title text,
+  duration_s integer,
+  plan_id text,
+  adherence jsonb,
+  step_results jsonb
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select g.id, g.started_at, g.title, g.duration_s,
+         g.metadata ->> 'session_plan_id',
+         g.metadata -> 'session_adherence',
+         g.metadata -> 'session_step_results'
+    from public.gym_workouts g
+   where g.user_id = auth.uid()
+     and private.mcp_session_live()
+     and g.metadata ->> 'session_plan_id' is not null
+     and (p_workout_id is null or g.id = p_workout_id)
+     and (p_from is null or g.started_at >= p_from)
+     and (p_to is null or g.started_at < p_to)
+     and (p_plan_id is null or g.metadata ->> 'session_plan_id' = p_plan_id)
+   order by g.started_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100);
+$$;
+
+revoke execute on function public.mcp_session_workouts(timestamptz, timestamptz, text, uuid, integer)
+  from public, anon, authenticated;
+grant execute on function public.mcp_session_workouts(timestamptz, timestamptz, text, uuid, integer)
+  to mcp_connector, service_role;
+
 -- ─────────────────────────── Column grants ───────────────────────────
 
 grant select (id, user_id, started_at, activity_type, distance_m, duration_s, elevation_gain_m, is_dnf, source)
@@ -243,7 +296,8 @@ grant select (id, week_id, scheduled_date, kind, target_distance_m, target_durat
 grant select (user_id, distance, best_time_s, achieved_at, run_id)
   on public.personal_records to mcp_connector;
 
-grant select (id, user_id, started_at, title, duration_s, metadata)
+-- No `metadata`: the session keys come through mcp_session_workouts().
+grant select (id, user_id, started_at, title, duration_s)
   on public.gym_workouts to mcp_connector;
 
 grant select (id, author_id, title, discipline, equipment, est_duration_min, is_public, club_id, updated_at)
