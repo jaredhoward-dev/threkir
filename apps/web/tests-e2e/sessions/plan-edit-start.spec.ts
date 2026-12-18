@@ -34,7 +34,7 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 		const title = `e2e-edit-plan ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline: 'Pilates' })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'Pilates' })
 			.select('id')
 			.single();
 		if (error) throw error;

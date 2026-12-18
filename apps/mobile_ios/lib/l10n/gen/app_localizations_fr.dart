@@ -15188,6 +15188,21 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRunSwitchSides => 'Changez de côté';
 
   @override
+  String get sessionRunStartStep => 'Démarrer';
+
+  @override
+  String get sessionRunGetReady => 'Préparez-vous';
+
+  @override
+  String get sessionRunBack => 'Retour';
+
+  @override
+  String get sessionRunRestart => 'Recommencer l\'étape';
+
+  @override
+  String get sessionRunGo => 'Partez';
+
+  @override
   String get sessionRest => 'Repos';
 
   @override

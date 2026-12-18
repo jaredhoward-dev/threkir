@@ -6752,6 +6752,7 @@ export type Database = {
           is_public: boolean
           title: string
           updated_at: string
+          wait_between_steps: boolean
         }
         Insert: {
           author_id: string
@@ -6764,6 +6765,7 @@ export type Database = {
           is_public?: boolean
           title: string
           updated_at?: string
+          wait_between_steps?: boolean
         }
         Update: {
           author_id?: string
@@ -6776,6 +6778,7 @@ export type Database = {
           is_public?: boolean
           title?: string
           updated_at?: string
+          wait_between_steps?: boolean
         }
         Relationships: [
           {

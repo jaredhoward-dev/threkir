@@ -46,7 +46,7 @@ test.describe('/sessions/[id] — save-retry double submit', () => {
 		const title = `e2e-retry ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline: 'yoga' })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'yoga' })
 			.select('id')
 			.single();
 		if (error) throw error;

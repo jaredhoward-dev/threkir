@@ -51,7 +51,7 @@ test.describe('/sessions/[id] — follow-along rounds + rests', () => {
 		const title = `e2e-rounds ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: planRow, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline: 'Circuit' })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'Circuit' })
 			.select('id')
 			.single();
 		if (error) throw error;
@@ -156,7 +156,7 @@ test.describe('/sessions/[id] — follow-along rounds + rests', () => {
 		const title = `e2e-rounds-share ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: planRow, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline: 'Circuit', is_public: true })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'Circuit', is_public: true })
 			.select('id')
 			.single();
 		if (error) throw error;

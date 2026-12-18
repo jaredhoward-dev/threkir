@@ -14,6 +14,7 @@ import '../fab_clearance.dart';
 import '../local_gym_store.dart';
 import '../session_step_label.dart';
 import '../session_step_rounds.dart';
+import '../session_pacing.dart';
 import '../session_steps.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
@@ -63,6 +64,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   String? _discipline;
   List<SessionStep> _steps = const [];
   bool _isPublic = false;
+  bool _waitBetweenSteps = false;
   bool _isOwner = false;
   bool _visibilityBusy = false;
 
@@ -119,6 +121,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         _discipline = data.plan.discipline;
         _steps = expandSessionSteps(input).steps;
         _isPublic = data.plan.isPublic;
+        _waitBetweenSteps = data.plan.waitBetweenSteps;
         _isOwner = widget.api.userId == data.plan.authorId;
         _loading = false;
       });
@@ -155,7 +158,11 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     final result = await Navigator.of(context).push<_SessionRunOutcome>(
       MaterialPageRoute(
         settings: ScreenName.sessionRunner.settings,
-        builder: (_) => _SessionRunnerPage(steps: _steps, title: _title),
+        builder: (_) => _SessionRunnerPage(
+          steps: _steps,
+          title: _title,
+          waitBetweenSteps: _waitBetweenSteps,
+        ),
       ),
     );
     if (result == null || !mounted) return;
@@ -309,6 +316,10 @@ class SessionBandState {
     required this.total,
     required this.remainingS,
     this.next,
+    this.phase = PacingPhase.running,
+    this.shownPhase = PacingPhase.running,
+    this.countdownS,
+    this.canPause = false,
   });
 
   final SessionStep? step;
@@ -318,20 +329,58 @@ class SessionBandState {
   final int index;
   final int total;
 
-  /// Seconds remaining on a timed step, else null (a reps step waits on Done).
+  /// Seconds remaining on a running timed step, else null (a reps step waits
+  /// on Done; a step not yet running shows no clock).
   final int? remainingS;
+  final PacingPhase phase;
+
+  /// [phase], or the phase a pause froze.
+  final PacingPhase shownPhase;
+
+  /// Seconds left on the lead-in or the switch-sides pause, else null.
+  final int? countdownS;
+  final bool canPause;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SessionBandState &&
+      other.step == step &&
+      other.next == next &&
+      other.index == index &&
+      other.total == total &&
+      other.remainingS == remainingS &&
+      other.phase == phase &&
+      other.shownPhase == shownPhase &&
+      other.countdownS == countdownS &&
+      other.canPause == canPause;
+
+  @override
+  int get hashCode => Object.hash(step, next, index, total, remainingS, phase,
+      shownPhase, countdownS, canPause);
 }
 
-/// The keep-alive follow-along player page. Drives a [SessionBandState] through
-/// a [ValueNotifier]; timed (hold/flow) steps auto-advance via a wall-clock
-/// anchored [Timer] so a backgrounded timer can't drift, reps steps wait on the
-/// Done tap. Pops a [_SessionRunOutcome] on finish (the per-step results); pops
-/// null on a discarded abandon.
+/// The clock the runner reads; a test swaps it for a fake so the pacing flow
+/// runs without real seconds passing.
+@visibleForTesting
+int Function() sessionRunnerClock =
+    () => DateTime.now().millisecondsSinceEpoch;
+
+/// The keep-alive follow-along player page. Every timing decision is
+/// session_pacing's (wait for Start, lead-in, switch sides, Back / Restart /
+/// Skip, the double-tap guard), driven by explicit timestamps; this page only
+/// ticks the clock while a phase is counting, speaks the cues, and renders a
+/// [SessionBandState]. Pops a [_SessionRunOutcome] on finish (the per-step
+/// results); pops null on a discarded abandon.
 class _SessionRunnerPage extends StatefulWidget {
-  const _SessionRunnerPage({required this.steps, required this.title});
+  const _SessionRunnerPage({
+    required this.steps,
+    required this.title,
+    required this.waitBetweenSteps,
+  });
 
   final List<SessionStep> steps;
   final String? title;
+  final bool waitBetweenSteps;
 
   @override
   State<_SessionRunnerPage> createState() => _SessionRunnerPageState();
@@ -346,14 +395,19 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     remainingS: null,
   ));
   final AudioCues _cues = AudioCues();
-  final List<SessionStepResult> _results = [];
 
-  int _index = 0;
+  late final PacingConfig _config =
+      defaultPacing.copyWith(waitBetweenSteps: widget.waitBetweenSteps);
+  late final List<PacingStep> _pacingSteps = [
+    for (final s in widget.steps) PacingStep.of(s),
+  ];
+  late PacingState _pacing;
   Timer? _timer;
-  bool _paused = false;
-  DateTime? _segmentStartWall;
-  int _prePauseElapsedMs = 0;
-  bool _lastFiftyAnnounced = false;
+  bool _finished = false;
+  int _announcedIndex = -1;
+  PacingPhase? _lastPhase;
+  int? _lastCountdownSpoken;
+  bool _lastThreeAnnounced = false;
 
   @override
   void initState() {
@@ -374,7 +428,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _enterStep();
+    _pacing = startPacing(_pacingSteps, sessionRunnerClock(), _config);
+    _sync();
   }
 
   @override
@@ -394,123 +449,127 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     super.dispose();
   }
 
-  SessionStep? get _current =>
-      _index < widget.steps.length ? widget.steps[_index] : null;
+  bool _counting(PacingState s) =>
+      s.phase == PacingPhase.leadIn ||
+      s.phase == PacingPhase.switching ||
+      (s.phase == PacingPhase.running && isTimedStep(_pacingSteps[s.index]));
 
-  bool _isTimed(SessionStep s) =>
-      s.kind != SessionItemKind.reps && (s.durationS ?? 0) > 0;
+  void _tick() {
+    try {
+      _pacing = tickPacing(_pacing, _pacingSteps, sessionRunnerClock(), _config);
+      _sync();
+    } catch (e) {
+      // L4 auxiliary: a tick failure must never wedge the runner; the buttons
+      // still drive the state machine.
+      debugPrint('session runner tick failed: $e');
+    }
+  }
 
-  void _enterStep() {
-    _timer?.cancel();
-    _lastFiftyAnnounced = false;
-    _prePauseElapsedMs = 0;
-    final step = _current;
-    if (step == null) {
+  void _tap(PacingTap tap) {
+    _pacing =
+        tapPacing(_pacing, _pacingSteps, tap, sessionRunnerClock(), _config);
+    _sync();
+  }
+
+  void _sync() {
+    final s = _pacing;
+    if (s.phase == PacingPhase.done) {
       _finish();
       return;
     }
-    _announceEnter(step);
-    final timed = _isTimed(step);
-    if (timed && !_paused) {
-      _segmentStartWall = DateTime.now();
-      _startTicker(step);
+    if (_counting(s)) {
+      if (_timer == null) {
+        try {
+          _timer = Timer.periodic(
+              const Duration(milliseconds: 250), (_) => _tick());
+        } catch (e) {
+          debugPrint('session runner timer start failed: $e');
+        }
+      }
     } else {
-      _segmentStartWall = null;
+      _timer?.cancel();
+      _timer = null;
     }
-    _publish(step, timed ? (step.durationS ?? 0) : null);
-  }
 
-  void _startTicker(SessionStep step) {
-    final target = step.durationS ?? 0;
-    _timer?.cancel();
-    try {
-      _timer = Timer.periodic(const Duration(milliseconds: 250), (_) {
-        // Wall-clock anchored: derive remaining from real elapsed, not a
-        // per-tick counter, so a backgrounded / throttled timer can't drift.
-        final start = _segmentStartWall;
-        if (start == null) return;
-        final elapsed = (_prePauseElapsedMs +
-                DateTime.now().difference(start).inMilliseconds) /
-            1000.0;
-        final remaining = (target - elapsed).ceil();
-        if (remaining <= 0) {
-          _advance(SessionStepStatus.completed);
-          return;
-        }
-        if (remaining <= 3 && !_lastFiftyAnnounced) {
-          _lastFiftyAnnounced = true;
-          _announceCountdown(remaining);
-        }
-        _publish(step, remaining < 0 ? 0 : remaining);
-      });
-    } catch (e) {
-      // L4 auxiliary: a timer-start failure must never wedge the runner — the
-      // user can still tap Done. Surface it and leave the timer off.
-      debugPrint('session runner timer start failed: $e');
-    }
-  }
+    final step = widget.steps[s.index];
+    final remaining =
+        pacingRemainingS(s, _pacingSteps, sessionRunnerClock(), _config);
+    final shown = s.phase == PacingPhase.paused ? s.pausedFrom! : s.phase;
+    _speak(s, step, shown, remaining);
 
-  void _publish(SessionStep? step, int? remainingS) {
     _band.value = SessionBandState(
       step: step,
-      index: _index,
+      index: s.index,
       total: widget.steps.length,
-      remainingS: remainingS,
-      next: _index + 1 < widget.steps.length ? widget.steps[_index + 1] : null,
+      remainingS: shown == PacingPhase.running ? remaining : null,
+      next: s.index + 1 < widget.steps.length ? widget.steps[s.index + 1] : null,
+      phase: s.phase,
+      shownPhase: shown,
+      countdownS:
+          shown == PacingPhase.leadIn || shown == PacingPhase.switching
+              ? remaining
+              : null,
+      canPause: s.phase == PacingPhase.paused || _counting(s),
     );
   }
 
-  void _recordCurrent(SessionStepStatus status) {
-    final step = _current;
-    if (step == null) return;
-    int? actual;
-    if (_isTimed(step)) {
-      final start = _segmentStartWall;
-      actual = start == null
-          ? null
-          : ((_prePauseElapsedMs +
-                      DateTime.now().difference(start).inMilliseconds) /
-                  1000)
-              .round();
+  void _speak(
+      PacingState s, SessionStep step, PacingPhase shown, int? remaining) {
+    if (s.index != _announcedIndex) {
+      _announcedIndex = s.index;
+      _lastCountdownSpoken = null;
+      _lastThreeAnnounced = false;
+      _announceEnter(step);
     }
-    _results.add(SessionStepResult(
-      itemId: step.itemId,
-      movementName: step.movementName,
-      kind: step.kind,
-      side: step.side,
-      round: step.round,
-      targetDurationS: step.durationS,
-      actualDurationS: actual,
-      status: status,
-    ));
-  }
-
-  void _advance(SessionStepStatus status) {
-    _recordCurrent(status);
-    _index += 1;
-    _enterStep();
+    if (s.phase == PacingPhase.leadIn &&
+        remaining != null &&
+        remaining > 0 &&
+        remaining != _lastCountdownSpoken) {
+      _lastCountdownSpoken = remaining;
+      _announceCountdown(remaining);
+    }
+    if (_lastPhase == PacingPhase.leadIn && s.phase == PacingPhase.running) {
+      _announceGo();
+    }
+    if (_lastPhase != PacingPhase.running && s.phase == PacingPhase.running) {
+      _lastThreeAnnounced = false;
+    }
+    if (s.phase == PacingPhase.running &&
+        isTimedStep(_pacingSteps[s.index]) &&
+        remaining != null &&
+        remaining <= 3 &&
+        remaining > 0 &&
+        !_lastThreeAnnounced) {
+      _lastThreeAnnounced = true;
+      _announceCountdown(remaining);
+    }
+    _lastPhase = s.phase;
   }
 
   void _finish() {
     _timer?.cancel();
-    if (!mounted) return;
-    Navigator.of(context).pop(_SessionRunOutcome(List.of(_results)));
-  }
-
-  void _togglePause() {
-    setState(() => _paused = !_paused);
-    final step = _current;
-    if (step == null || !_isTimed(step)) return;
-    if (_paused) {
-      final start = _segmentStartWall;
-      if (start != null) {
-        _prePauseElapsedMs += DateTime.now().difference(start).inMilliseconds;
-      }
-      _timer?.cancel();
-    } else {
-      _segmentStartWall = DateTime.now();
-      _startTicker(step);
+    _timer = null;
+    if (_finished || !mounted) return;
+    _finished = true;
+    final results = <SessionStepResult>[];
+    for (var i = 0; i < widget.steps.length; i++) {
+      final outcome = _pacing.outcomes[i];
+      if (outcome == null) continue;
+      final step = widget.steps[i];
+      results.add(SessionStepResult(
+        itemId: step.itemId,
+        movementName: step.movementName,
+        kind: step.kind,
+        side: step.side,
+        round: step.round,
+        targetDurationS: step.durationS,
+        actualDurationS: outcome.actualS,
+        status: outcome.status == PacingStatus.completed
+            ? SessionStepStatus.completed
+            : SessionStepStatus.skipped,
+      ));
     }
+    Navigator.of(context).pop(_SessionRunOutcome(results));
   }
 
   Future<void> _confirmAbandon() async {
@@ -568,6 +627,14 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     }
   }
 
+  void _announceGo() {
+    try {
+      _cues.speakGuidedCue(AppLocalizations.of(context).sessionRunGo);
+    } catch (e) {
+      debugPrint('session runner go cue failed: $e');
+    }
+  }
+
   void _announceCountdown(int seconds) {
     try {
       _cues.speakGuidedCue('$seconds');
@@ -599,10 +666,12 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
           builder: (_, state, child) => _SessionExecutionBand(
             title: title,
             state: state,
-            paused: _paused,
-            onDone: () => _advance(SessionStepStatus.completed),
-            onSkip: () => _advance(SessionStepStatus.skipped),
-            onPause: _togglePause,
+            onDone: () => _tap(PacingTap.done),
+            onSkip: () => _tap(PacingTap.skip),
+            onPause: () => _tap(PacingTap.pause),
+            onStart: () => _tap(PacingTap.start),
+            onBack: () => _tap(PacingTap.back),
+            onRestart: () => _tap(PacingTap.restart),
             onAbandon: _confirmAbandon,
           ),
         ),
@@ -615,19 +684,23 @@ class _SessionExecutionBand extends StatelessWidget {
   const _SessionExecutionBand({
     required this.title,
     required this.state,
-    required this.paused,
     required this.onDone,
     required this.onSkip,
     required this.onPause,
+    required this.onStart,
+    required this.onBack,
+    required this.onRestart,
     required this.onAbandon,
   });
 
   final String title;
   final SessionBandState state;
-  final bool paused;
   final VoidCallback onDone;
   final VoidCallback onSkip;
   final VoidCallback onPause;
+  final VoidCallback onStart;
+  final VoidCallback onBack;
+  final VoidCallback onRestart;
   final VoidCallback onAbandon;
 
   String _movementName(AppLocalizations l10n, SessionStep s) {
@@ -708,6 +781,38 @@ class _SessionExecutionBand extends StatelessWidget {
                 const SizedBox(height: 12),
                 ProgressBar(value: progress),
               ],
+              if (state.shownPhase == PacingPhase.waiting) ...[
+                const SizedBox(height: 24),
+                FilledButton(
+                  key: const Key('session-start-step'),
+                  onPressed: onStart,
+                  style: FilledButton.styleFrom(
+                    minimumSize: const Size.fromHeight(64),
+                    textStyle: theme.textTheme.titleLarge,
+                  ),
+                  child: Text(l10n.sessionRunStartStep),
+                ),
+              ],
+              if (state.countdownS != null) ...[
+                const SizedBox(height: 24),
+                Text(
+                  state.shownPhase == PacingPhase.switching
+                      ? l10n.sessionRunSwitchSides
+                      : l10n.sessionRunGetReady,
+                  key: const Key('session-lead-in-label'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleMedium
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+                Text(
+                  '${state.countdownS}',
+                  key: const Key('session-lead-in-count'),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.displayMedium?.copyWith(
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
               if (step.kind == SessionItemKind.rest &&
                   state.next != null) ...[
                 const SizedBox(height: 16),
@@ -736,13 +841,33 @@ class _SessionExecutionBand extends StatelessWidget {
                 onPressed: onSkip,
                 child: Text(l10n.sessionRunSkip),
               ),
-              if (isTimed) ...[
+              if (state.canPause) ...[
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: onPause,
-                  child: Text(paused ? l10n.sessionRunResume : l10n.sessionRunPause),
+                  child: Text(state.phase == PacingPhase.paused
+                      ? l10n.sessionRunResume
+                      : l10n.sessionRunPause),
                 ),
               ],
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: onBack,
+                      child: Text(l10n.sessionRunBack),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: OutlinedButton(
+                      onPressed: onRestart,
+                      child: Text(l10n.sessionRunRestart),
+                    ),
+                  ),
+                ],
+              ),
               const SizedBox(height: 8),
               TextButton(
                 onPressed: onAbandon,

@@ -23511,6 +23511,36 @@ abstract class AppLocalizations {
   /// **'Switch sides'**
   String get sessionRunSwitchSides;
 
+  /// Large button that starts the next timed step when the plan waits between steps
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get sessionRunStartStep;
+
+  /// Label over the 3-2-1 lead-in countdown before a timed step starts
+  ///
+  /// In en, this message translates to:
+  /// **'Get ready'**
+  String get sessionRunGetReady;
+
+  /// Button that goes back to the start of the current step, or to the previous step
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get sessionRunBack;
+
+  /// Button that restarts the current step from its lead-in
+  ///
+  /// In en, this message translates to:
+  /// **'Restart step'**
+  String get sessionRunRestart;
+
+  /// Spoken cue when the lead-in countdown reaches zero and the step starts
+  ///
+  /// In en, this message translates to:
+  /// **'Go'**
+  String get sessionRunGo;
+
   /// Name of a rest step in a session plan (between moves or rounds of a circuit), shown and spoken in the follow-along player
   ///
   /// In en, this message translates to:

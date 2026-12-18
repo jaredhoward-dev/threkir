@@ -136,7 +136,7 @@ test.describe('follow-along participant — the session lands in their history',
 		const discipline = `Reformer ${Date.now()}`;
 		const { data: planRow } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title: `e2e-payoff ${Date.now()}`, discipline })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title: `e2e-payoff ${Date.now()}`, discipline })
 			.select('id, title')
 			.single();
 		const planId = planRow!.id as string;

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onDestroy } from 'svelte';
+	import { onDestroy, untrack } from 'svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import SessionExecutionBand from '#lib/components/SessionExecutionBand.svelte';
@@ -9,6 +9,18 @@
 		type SessionStepResult,
 		type SessionAdherence
 	} from '#lib/social/session_steps.ts';
+	import {
+		DEFAULT_PACING,
+		isTimedStep,
+		pacingRemainingS,
+		startPacing,
+		tapPacing,
+		tickPacing,
+		type PacingConfig,
+		type PacingState,
+		type PacingStep,
+		type PacingTap
+	} from '#lib/social/session_pacing.ts';
 	import type { SessionPlanWithItems } from '#lib/types.ts';
 
 	interface Props {
@@ -20,128 +32,93 @@
 
 	let { plan, steps, onfinish, oncancel }: Props = $props();
 
-	let currentIndex = $state(0);
-	let results = $state<SessionStepResult[]>([]);
-	let paused = $state(false);
+	const config: PacingConfig = $derived({
+		...DEFAULT_PACING,
+		waitBetweenSteps: plan.wait_between_steps
+	});
+	const pacingSteps: PacingStep[] = $derived(steps);
+
+	let pacing = $state<PacingState>(
+		untrack(() =>
+			startPacing(steps, Date.now(), {
+				...DEFAULT_PACING,
+				waitBetweenSteps: plan.wait_between_steps
+			})
+		)
+	);
+	let nowMs = $state(Date.now());
 	let confirmAbandon = $state(false);
+	let finished = false;
 
 	let runnerEl = $state<HTMLDivElement | null>(null);
 	let prevFocus: HTMLElement | null = null;
 
-	// The countdown is driven off the cumulative axis: each timed step's
-	// deadline is its `cumulativeS` boundary measured from a monotonic start
-	// epoch, so per-step rounding can't accumulate drift over a long session.
-	let elapsedS = $state(0);
-	let ticker: ReturnType<typeof setInterval> | null = null;
-	let segmentStartElapsedS = 0;
-	let segmentStartWallMs = 0;
-
+	const currentIndex = $derived(pacing.index);
 	const current = $derived(currentIndex < steps.length ? steps[currentIndex] : null);
-	const isTimed = $derived(!!current && current.kind !== 'reps' && (current.durationS ?? 0) > 0);
+	const phase = $derived(pacing.phase);
+	const shownPhase = $derived(phase === 'paused' ? pacing.pausedFrom : phase);
+	const remainingS = $derived(pacingRemainingS(pacing, pacingSteps, nowMs, config));
+	const stepRemainingS = $derived(shownPhase === 'running' ? remainingS : null);
+	const canPause = $derived(
+		phase === 'paused' ||
+			phase === 'lead_in' ||
+			phase === 'switching' ||
+			(phase === 'running' && !!current && isTimedStep(current))
+	);
 
-	const segmentElapsedS = $derived(Math.max(0, elapsedS - segmentStartElapsedS));
-	const remainingS = $derived.by(() => {
-		if (!current || !isTimed) return null;
-		const target = current.durationS ?? 0;
-		return Math.max(0, Math.ceil(target - segmentElapsedS));
+	// The ticker only reads the clock; every transition is session_pacing's,
+	// which places each phase boundary exactly, so a throttled background tab
+	// can't stretch or shorten a step.
+	const ticker = setInterval(() => {
+		try {
+			nowMs = Date.now();
+			pacing = tickPacing(pacing, pacingSteps, nowMs, config);
+		} catch (e) {
+			// L4 auxiliary: a tick failure must never wedge the runner; the
+			// buttons still drive the state machine.
+			console.error('session runner tick failed', e);
+		}
+	}, 250);
+
+	function tap(kind: PacingTap) {
+		nowMs = Date.now();
+		pacing = tapPacing(pacing, pacingSteps, kind, nowMs, config);
+	}
+
+	$effect(() => {
+		if (pacing.phase === 'done' && !finished) {
+			finished = true;
+			clearInterval(ticker);
+			finish();
+		}
 	});
 
-	function clearTicker() {
-		if (ticker !== null) {
-			clearInterval(ticker);
-			ticker = null;
-		}
-	}
-
-	function startTicker() {
-		clearTicker();
-		segmentStartWallMs = Date.now();
-		const baseElapsed = elapsedS;
-		try {
-			ticker = setInterval(() => {
-				try {
-					elapsedS = baseElapsed + (Date.now() - segmentStartWallMs) / 1000;
-					if (isTimed && remainingS !== null && remainingS <= 0) {
-						advance('completed');
-					}
-				} catch (e) {
-					// L4 auxiliary: a tick failure must never wedge the runner —
-					// surface it and stop the timer so the user can still tap Done.
-					console.error('session runner tick failed', e);
-					clearTicker();
-				}
-			}, 250);
-		} catch (e) {
-			console.error('session runner timer start failed', e);
-		}
-	}
-
-	function beginSegment() {
-		segmentStartElapsedS = elapsedS;
-		if (isTimed && !paused) startTicker();
-		else clearTicker();
-	}
-
-	function recordCurrent(status: 'completed' | 'skipped') {
-		if (!current) return;
-		const target = current.durationS ?? null;
-		results = [
-			...results,
-			{
-				itemId: current.itemId,
-				movementName: current.movementName,
-				kind: current.kind,
-				side: current.side,
-				round: current.round,
-				targetDurationS: target,
-				actualDurationS: isTimed ? Math.round(segmentElapsedS) : null,
-				status
-			}
-		];
-	}
-
-	function advance(status: 'completed' | 'skipped') {
-		recordCurrent(status);
-		currentIndex += 1;
-		if (currentIndex >= steps.length) {
-			clearTicker();
-			finish();
-			return;
-		}
-		beginSegment();
-	}
-
 	function finish() {
-		const adherence = computeSessionAdherence(steps, results);
-		onfinish(results, adherence);
-	}
-
-	function togglePause() {
-		paused = !paused;
-		if (paused) {
-			clearTicker();
-		} else if (isTimed) {
-			startTicker();
-		}
+		const results: SessionStepResult[] = [];
+		pacing.outcomes.forEach((outcome, i) => {
+			if (!outcome) return;
+			const step = steps[i];
+			results.push({
+				itemId: step.itemId,
+				movementName: step.movementName,
+				kind: step.kind,
+				side: step.side,
+				round: step.round,
+				targetDurationS: step.durationS ?? null,
+				actualDurationS: outcome.actualS,
+				status: outcome.status
+			});
+		});
+		onfinish(results, computeSessionAdherence(steps, results));
 	}
 
 	function abandon() {
-		clearTicker();
+		clearInterval(ticker);
 		confirmAbandon = false;
 		oncancel();
 	}
 
-	// Re-arm the per-step timing whenever the step changes (initial mount
-	// included). $effect keeps the segment boundary in sync with currentIndex.
-	let armedIndex = $state(-1);
-	$effect(() => {
-		if (currentIndex !== armedIndex && currentIndex < steps.length) {
-			armedIndex = currentIndex;
-			beginSegment();
-		}
-	});
-
-	onDestroy(clearTicker);
+	onDestroy(() => clearInterval(ticker));
 
 	// The runner is a full-screen role="dialog" aria-modal overlay, but the host
 	// page's controls stay mounted behind it, so manage focus like Modal.svelte:
@@ -215,19 +192,43 @@
 				next={currentIndex + 1 < steps.length ? steps[currentIndex + 1] : null}
 				index={currentIndex}
 				total={steps.length}
-				{remainingS}
-				onDone={() => advance('completed')}
-				onSkip={() => advance('skipped')}
+				remainingS={stepRemainingS}
+				onDone={() => tap('done')}
+				onSkip={() => tap('skip')}
 				onAbandon={() => (confirmAbandon = true)}
 			/>
 
-			{#if isTimed}
-				<div class="transport">
-					<button type="button" class="btn btn-secondary" onclick={togglePause} data-testid="session-pause">
-						{paused ? m('session.run.resume') : m('session.run.pause')}
-					</button>
+			{#if shownPhase === 'waiting'}
+				<button
+					type="button"
+					class="btn btn-primary start-step"
+					onclick={() => tap('start')}
+					data-testid="session-start-step"
+				>
+					{m('session.run.startStep')}
+				</button>
+			{:else if shownPhase === 'lead_in' || shownPhase === 'switching'}
+				<div class="lead-in" role="timer" aria-live="polite" data-testid="session-lead-in" data-phase={shownPhase}>
+					<p class="lead-in-label">
+						{shownPhase === 'switching' ? m('session.run.switchSides') : m('session.run.getReady')}
+					</p>
+					<p class="lead-in-count" data-testid="session-lead-in-count">{remainingS}</p>
 				</div>
 			{/if}
+
+			<div class="transport">
+				<button type="button" class="btn btn-secondary" onclick={() => tap('back')} data-testid="session-back">
+					{m('session.run.back')}
+				</button>
+				<button type="button" class="btn btn-secondary" onclick={() => tap('restart')} data-testid="session-restart">
+					{m('session.run.restart')}
+				</button>
+				{#if canPause}
+					<button type="button" class="btn btn-secondary" onclick={() => tap('pause')} data-testid="session-pause">
+						{phase === 'paused' ? m('session.run.resume') : m('session.run.pause')}
+					</button>
+				{/if}
+			</div>
 		{/if}
 	</div>
 </div>
@@ -264,6 +265,26 @@
 	}
 	.transport {
 		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
 		justify-content: center;
+	}
+	.start-step {
+		min-width: 12rem;
+		min-height: 3.5rem;
+		font-size: 1.25rem;
+	}
+	.lead-in {
+		text-align: center;
+	}
+	.lead-in-label {
+		margin: 0;
+		color: var(--color-text-secondary);
+	}
+	.lead-in-count {
+		margin: 0;
+		font-size: 3rem;
+		font-weight: 700;
+		font-variant-numeric: tabular-nums;
 	}
 </style>

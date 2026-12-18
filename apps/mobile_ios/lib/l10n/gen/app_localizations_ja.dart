@@ -14043,6 +14043,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunSwitchSides => '反対側に切り替え';
 
   @override
+  String get sessionRunStartStep => 'スタート';
+
+  @override
+  String get sessionRunGetReady => '準備して';
+
+  @override
+  String get sessionRunBack => '戻る';
+
+  @override
+  String get sessionRunRestart => 'ステップをやり直す';
+
+  @override
+  String get sessionRunGo => 'はじめ';
+
+  @override
   String get sessionRest => '休憩';
 
   @override

@@ -15144,6 +15144,21 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionRunSwitchSides => 'Seite wechseln';
 
   @override
+  String get sessionRunStartStep => 'Start';
+
+  @override
+  String get sessionRunGetReady => 'Mach dich bereit';
+
+  @override
+  String get sessionRunBack => 'Zurück';
+
+  @override
+  String get sessionRunRestart => 'Schritt neu starten';
+
+  @override
+  String get sessionRunGo => 'Los';
+
+  @override
   String get sessionRest => 'Pause';
 
   @override

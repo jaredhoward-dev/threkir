@@ -15004,6 +15004,21 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRunSwitchSides => 'Switch sides';
 
   @override
+  String get sessionRunStartStep => 'Start';
+
+  @override
+  String get sessionRunGetReady => 'Get ready';
+
+  @override
+  String get sessionRunBack => 'Back';
+
+  @override
+  String get sessionRunRestart => 'Restart step';
+
+  @override
+  String get sessionRunGo => 'Go';
+
+  @override
   String get sessionRest => 'Rest';
 
   @override
