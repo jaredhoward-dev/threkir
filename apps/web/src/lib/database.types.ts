@@ -6651,18 +6651,27 @@ export type Database = {
           name: string | null
           plan_id: string
           position: number
+          rest_between_rounds_s: number | null
+          rest_between_s: number | null
+          rounds: number
         }
         Insert: {
           id?: string
           name?: string | null
           plan_id: string
           position: number
+          rest_between_rounds_s?: number | null
+          rest_between_s?: number | null
+          rounds?: number
         }
         Update: {
           id?: string
           name?: string | null
           plan_id?: string
           position?: number
+          rest_between_rounds_s?: number | null
+          rest_between_s?: number | null
+          rounds?: number
         }
         Relationships: [
           {
