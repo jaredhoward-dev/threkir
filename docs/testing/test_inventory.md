@@ -139,6 +139,38 @@ The reader the apps hand `RunRecorder(batteryReader:)`, over a mocked `battery_p
 
 `private.battery_drain_summary` (migration `20280217113100`): withheld from `anon` and `authenticated` and granted to `service_role`, a signed-in runner refused with 42501; six recordings grouped into full / mixed / sparse by `location_provider` with the three percentiles and the median foreground share (exactly half sparse counts as sparse, exactly 30 minutes counts); a charged recording, a 1799 s span, one before the window, a non-object value, a string span, a missing `charged` and a run with no key all left out; nothing returned for a later date.
 
+### `apps/web/src/lib/social/session_pacing.test.ts` — 19 tests · `apps/mobile_android/test/session_pacing_test.dart` — 19 tests
+
+The `session_pacing` parity pair, the follow-along runner's clock-free state machine (issue #1653, [decisions § 3037](../architecture/decisions.md)); both files carry the same 19 cases. The first timed step waits for Start when the plan sets `wait_between_steps`, and leads in when it does not; Start runs the 3 s lead-in, then the step clock; a phase ends at its exact boundary, not at the late tick that noticed it; a timed step that runs out waits on the next one; the right side of a per-side item gets the "Switch sides" pause instead of a wait (none at 0 s); rest and reps steps run at once and a reps step has no deadline; a second tap inside the guard window is ignored, but Done never is; pause freezes the clock and resume picks it up, and a waiting or reps step cannot be paused; Skip records skipped and Done records completed with the seconds actually run; Back restarts the step past the threshold, goes to the previous one (clearing its outcome) before it, and restarts the first; Restart returns to the lead-in; an empty plan is done at once.
+
+### `apps/web/src/lib/social/session_step_rounds.test.ts` — 6 tests · `apps/mobile_android/test/session_step_rounds_test.dart` — 6 tests
+
+The round headings the runner and the plan view draw over an expanded plan ([decisions § 3033](../architecture/decisions.md)): an empty plan has no groups, a plan without rounds is one unheaded group, a repeating block gives one headed group per round with each rest in the round it follows, single-round blocks around a repeating one stay unheaded, two repeating blocks in a row split at the block boundary, and each group keys on its first step.
+
+### `apps/backend/supabase/tests/session_plan_rounds_rest_test.sql` — 11 tests
+
+`session_plan_blocks.rounds` and the rest columns, and the `rest` item kind ([decisions § 3033](../architecture/decisions.md)): a block defaults to one round, a two-round block with rests is accepted, zero and eleven rounds are refused, as are a rest between items over ten minutes and a negative rest between rounds; a timed rest item is accepted, and a rest with no duration or per side is refused; cloning a plan carries its rounds and rests.
+
+### `apps/backend/supabase/tests/session_plan_wait_between_steps_test.sql` — 4 tests
+
+`session_plans.wait_between_steps` ([decisions § 3037](../architecture/decisions.md)): a new plan waits for Start between steps, the column is not null, and cloning a plan keeps its author's auto-advance choice.
+
+### `apps/web/src/lib/core/connector_token.test.ts` — 4 tests
+
+The web half of refusing a Claude connector's token ([decisions § 3039](../architecture/decisions.md)): a `client_id` or the `mcp_connector` role marks one, a first-party session, a key or no bearer does not; the refusal body matches the Edge Functions' word for word; and a source guard fails when a server handler that calls `parseAuthHeader` or `auth.getUser(<token>)` does not refuse.
+
+### `apps/backend/supabase/functions/_shared/connector_token.test.ts` — 5 tests
+
+The Edge Function half ([decisions § 3039](../architecture/decisions.md)): the same claim test (a cron secret is not a connector token either); `refuseConnectorTokens` answers 403 `connector_token_not_allowed` before the handler runs and passes everything else through; every function that takes a user JWT (`verify_jwt` on, or an `auth.getUser` / `/auth/v1/user` call) wraps `Deno.serve` in it; and the one exemption, `mcp`, is not stale.
+
+### `apps/backend/supabase/functions/mcp/nutrition.test.ts` — 12 tests
+
+The connector's `list_food_log` tool (issue #1659, [decisions § 3038](../architecture/decisions.md)): its `sumMacros` body is the web's and a slotless entry is a snack as the web files it; nulls count as 0 and each total is rounded once; the tool is titled read-only, idempotent and closed-world and takes no user id; with `MCP_NUTRITION_ENABLED` off (or no nutrition deps) it is not registered and a call reads nothing; without health-data consent it says how to turn it on and reads no food; it reads as the token's user over whole days in the runner's zone and totals each day; a range over the 31-day cap, a reversed range and a non-date are refused, and the cap itself and the default week ending today are accepted; a full page is reported incomplete and an empty window says so; an unreadable timestamp is skipped rather than guessed.
+
+### `apps/backend/supabase/tests/mcp_connector_role_test.sql` — 44 tests
+
+The read-only `mcp_connector` role ([decisions § 3036](../architecture/decisions.md)): the custom access token hook gives a token carrying `client_id` the role and leaves `aud`, every other event and an empty `client_id` alone, and only Auth may call it; PostgREST may switch to the role and it inherits nothing of `authenticated`. As the role, each table the connector's tools read returns only the user's own rows (never another runner's public ones), embeds as the tools embed them, and `mcp_training_prefs` returns the week start and zone; it cannot insert, update or delete, read `runs.track_url`, `runs.metadata`, plan workout notes or structure, the settings bag, `storage.objects` or the consent stamp; the food log needs health-data consent; every read is empty once the grant's session row is gone or the token has no `session_id`; and no SECURITY DEFINER function in `public` but the connector's two is executable by the role.
+
 ### `apps/mobile_android/test/local_run_store_test.dart` — 100 tests
 
 Persistence round-trips against a real temporary filesystem directory. Tests inject a tempDir via `LocalRunStore.init(overrideDirectory: ...)` so they never touch `path_provider` or the platform channel.
@@ -1769,6 +1801,8 @@ tests-e2e/
   sessions/                    — yoga/pilates session-planner + follow-along player (not yet exhaustively catalogued; session_runner / session-plan / club-template / movement-autocomplete specs also live here)
     runner-skip-pause.spec.ts  — follow-along player control gaps (instructor_business.md M5): SKIP a step mid-session → the logged gym_workout carries session_adherence = 'partial' with the skipped step recorded 'skipped' and the rest 'completed'; PAUSE a timed hold → the countdown freezes + the control flips to Resume, and resuming carries the session to a clean save
     plan-edit-start.spec.ts    — session-plan lifecycle gaps: EDIT a saved plan (SessionPlanEditor `existing` path) to append a movement → the new step round-trips on the detail view + persists; a `class` event's attached-sequence link routes through to /sessions/[id] where the follow-along runner starts
+    runner-pacing.spec.ts      — follow-along pacing ([decisions § 3037](../architecture/decisions.md)): a plan that waits between steps holds on Start, leads in for 3 s, pauses to switch sides on a per-side hold, and logs a skipped step as skipped
+    session-plan-editor-rounds.spec.ts — the editor's rounds and rests ([decisions § 3033](../architecture/decisions.md)): a block's rounds, its rests and an unnamed rest item survive save and reload
   coaching/                    — coach↔athlete roster + review surface (not yet exhaustively catalogued; invite / assign-plan / load-error specs also live here)
     link-lifecycle.spec.ts     — link-lifecycle boundaries the happy-path specs miss: coach revokes an athlete → /coaching/athletes/[id] becomes RLS-inaccessible ("Not on your roster") + the link row is 'ended'; an athlete leaves their coach from their own /coaching (the whole athlete side, untested before); an anon visitor to a valid invite URL gets the sign-in CTA (not an error/redirect); an already-redeemed token shows the "Invite problem" card; an assigned plan with mixed done/missed workouts renders the right compliance counts + status pills
     assign-plan-overlap.spec.ts — assigning a plan over an athlete's active plans: an overlapping window is refused with a message naming the plan in the way (SQLSTATE 23P01), the athlete's current and queued plans keep their dates, and a window after them both lands without moving the queued plan
