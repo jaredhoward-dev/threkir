@@ -206,7 +206,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     {
       title: 'Follow-along sessions',
       description:
-        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence and which steps were skipped. Dates are whole UTC days.',
+        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence, rounds done and which steps were skipped (rests are not counted). Dates are whole UTC days.',
       inputSchema: fromJsonSchema<{ from?: string; to?: string; plan_id?: string; limit?: number }>({
         type: 'object',
         properties: {
@@ -314,7 +314,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     {
       title: 'Session plan',
       description:
-        `One of your session plans with its blocks and items in order: movement, kind (hold, reps or flow), duration or reps, per-side, tempo and cue. Takes a plan_id from list_session_plans. At most ${PLAN_MAX_ITEMS} items.`,
+        `One of your session plans with its blocks in order (each with how many rounds it repeats and its rest seconds between moves and between rounds) and their items in order: movement, kind (hold, reps, flow or rest), duration or reps, per-side, tempo and cue. Takes a plan_id from list_session_plans. At most ${PLAN_MAX_ITEMS} items.`,
       inputSchema: fromJsonSchema<{ plan_id: string }>({
         type: 'object',
         properties: { plan_id: { type: 'string', pattern: UUID_PATTERN, description: 'The plan\'s plan_id.' } },

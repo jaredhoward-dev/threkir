@@ -91,6 +91,8 @@ export interface StepResult {
   target_duration_s: number | null;
   actual_duration_s: number | null;
   status: StepStatus;
+  /// The block round the step ran in; rows logged before rounds existed read as 1.
+  round: number;
 }
 
 function intOrNull(v: unknown): number | null {
@@ -108,16 +110,20 @@ export function parseStepResults(raw: unknown): StepResult[] {
     if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
     const e = entry as Record<string, unknown>;
     const status = e.status;
-    const movement = stringOrNull(e.movement_name);
+    const kind = stringOrNull(e.kind) ?? 'hold';
+    // A rest the engine inserts between moves is logged with no name.
+    const movement = stringOrNull(e.movement_name) ?? (kind === 'rest' ? 'Rest' : null);
     if ((status !== 'completed' && status !== 'skipped') || movement === null) continue;
+    const round = intOrNull(e.round);
     out.push({
       item_id: stringOrNull(e.item_id),
       movement_name: movement,
-      kind: stringOrNull(e.kind) ?? 'hold',
+      kind,
       side: e.side === 'left' || e.side === 'right' ? e.side : null,
       target_duration_s: intOrNull(e.target_duration_s),
       actual_duration_s: intOrNull(e.actual_duration_s),
       status,
+      round: round !== null && round >= 1 ? round : 1,
     });
   }
   return out;
@@ -139,7 +145,9 @@ export interface WorkoutSessionSummary {
   steps_total: number;
   steps_completed: number;
   steps_skipped: number;
-  skipped_steps: Array<{ movement_name: string; side: 'left' | 'right' | null }>;
+  skipped_steps: Array<{ movement_name: string; side: 'left' | 'right' | null; round: number }>;
+  /// Highest round with a completed move; 0 when none was completed.
+  rounds_done: number;
 }
 
 /// `planTitles` holds the current titles of the user's OWN plans. A session
@@ -150,8 +158,10 @@ export function summarizeWorkoutSession(
   row: SessionWorkoutRow,
   planTitles: ReadonlyMap<string, string>,
 ): WorkoutSessionSummary {
-  const steps = parseStepResults(row.step_results);
+  // Rests are never counted, matching computeSessionAdherence (decisions § 3033).
+  const steps = parseStepResults(row.step_results).filter((s) => s.kind !== 'rest');
   const skipped = steps.filter((s) => s.status === 'skipped');
+  const completedRounds = steps.filter((s) => s.status === 'completed').map((s) => s.round);
   return {
     workout_id: row.id,
     started_at: row.started_at,
@@ -162,7 +172,8 @@ export function summarizeWorkoutSession(
     steps_total: steps.length,
     steps_completed: steps.length - skipped.length,
     steps_skipped: skipped.length,
-    skipped_steps: skipped.map((s) => ({ movement_name: s.movement_name, side: s.side })),
+    skipped_steps: skipped.map((s) => ({ movement_name: s.movement_name, side: s.side, round: s.round })),
+    rounds_done: completedRounds.length === 0 ? 0 : Math.max(...completedRounds),
   };
 }
 
@@ -218,6 +229,9 @@ export interface SessionPlanBlockRow {
   id: string;
   position: number;
   name: string | null;
+  rounds: number;
+  rest_between_s: number | null;
+  rest_between_rounds_s: number | null;
 }
 
 export interface SessionPlanItemRow {
@@ -250,7 +264,14 @@ export interface SessionPlanItem {
 }
 
 export interface SessionPlanDetail extends SessionPlanSummary {
-  blocks: Array<{ block_id: string | null; name: string | null; items: SessionPlanItem[] }>;
+  blocks: Array<{
+    block_id: string | null;
+    name: string | null;
+    rounds: number;
+    rest_between_s: number | null;
+    rest_between_rounds_s: number | null;
+    items: SessionPlanItem[];
+  }>;
   items_truncated: boolean;
 }
 
@@ -278,10 +299,20 @@ export function sessionPlanDetail(row: SessionPlanDetailRow): SessionPlanDetail 
   const grouped: SessionPlanDetail['blocks'] = blocks.map((b) => ({
     block_id: b.id,
     name: b.name,
+    rounds: b.rounds ?? 1,
+    rest_between_s: b.rest_between_s ?? null,
+    rest_between_rounds_s: b.rest_between_rounds_s ?? null,
     items: items.filter((i) => i.block_id === b.id).map(item),
   }));
   const loose = items.filter((i) => i.block_id === null || !blockIds.has(i.block_id));
-  if (loose.length > 0) grouped.push({ block_id: null, name: null, items: loose.map(item) });
+  if (loose.length > 0) grouped.push({
+    block_id: null,
+    name: null,
+    rounds: 1,
+    rest_between_s: null,
+    rest_between_rounds_s: null,
+    items: loose.map(item),
+  });
   return {
     ...summarizeSessionPlan(row),
     blocks: grouped,

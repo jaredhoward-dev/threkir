@@ -103,7 +103,7 @@ function setup() {
     getSessionPlan: (token, userId, id, opts) => {
       log('getSessionPlan', token, userId, { id, ...opts });
       return Promise.resolve(
-        userId === 'user-a' && id === PLAN_A ? { ...PLAN, blocks: [{ id: 'b1', position: 0, name: 'Warm-up' }], items: [ITEM] } : null,
+        userId === 'user-a' && id === PLAN_A ? { ...PLAN, blocks: [{ id: 'b1', position: 0, name: 'Warm-up', rounds: 1, rest_between_s: null, rest_between_rounds_s: null }], items: [ITEM] } : null,
       );
     },
     now: () => NOW,
@@ -189,7 +189,8 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole UTC d
       steps_total: 3,
       steps_completed: 2,
       steps_skipped: 1,
-      skipped_steps: [{ movement_name: 'Pigeon', side: 'right' }],
+      skipped_steps: [{ movement_name: 'Pigeon', side: 'right', round: 1 }],
+      rounds_done: 1,
     }],
   });
 });
@@ -279,6 +280,7 @@ Deno.test('get_workout_session returns every step planned against actual, as the
     target_duration_s: 90,
     actual_duration_s: null,
     status: 'skipped',
+    round: 1,
   });
 });
 
@@ -321,6 +323,9 @@ Deno.test('get_session_plan returns blocks and items, and another user\'s plan i
   assertEquals(result.structuredContent.plan.blocks, [{
     block_id: 'b1',
     name: 'Warm-up',
+    rounds: 1,
+    rest_between_s: null,
+    rest_between_rounds_s: null,
     items: [{
       item_id: 'i1',
       movement_name: 'Cat-cow',
@@ -387,6 +392,7 @@ Deno.test('parseStepResults drops malformed entries instead of passing them thro
       target_duration_s: null,
       actual_duration_s: 60,
       status: 'completed',
+      round: 1,
     }],
   );
 });
@@ -407,7 +413,7 @@ Deno.test('a club-owned plan says so without naming the club', () => {
 Deno.test('sessionPlanDetail orders blocks and items by position, loose items last, and flags a cut-short plan', () => {
   const row: SessionPlanDetailRow = {
     ...PLAN,
-    blocks: [{ id: 'b2', position: 1, name: 'Floor' }, { id: 'b1', position: 0, name: 'Standing' }],
+    blocks: [{ id: 'b2', position: 1, name: 'Floor', rounds: 1, rest_between_s: null, rest_between_rounds_s: null }, { id: 'b1', position: 0, name: 'Standing', rounds: 1, rest_between_s: null, rest_between_rounds_s: null }],
     items: [
       { ...ITEM, id: 'loose', block_id: null, position: 0 },
       { ...ITEM, id: 'b2-0', block_id: 'b2', position: 0 },
@@ -427,6 +433,28 @@ Deno.test('sessionPlanDetail orders blocks and items by position, loose items la
   const cut = sessionPlanDetail({ ...PLAN, blocks: [], items: many });
   assertEquals(cut.items_truncated, true);
   assertEquals(cut.blocks[0].items.length, PLAN_MAX_ITEMS);
+});
+
+Deno.test('rests are listed in the detail but never counted, and rounds done is the last round with a completed move', () => {
+  const step = (over: Record<string, unknown>) => ({
+    item_id: 'i1', movement_name: 'Squat', kind: 'hold', target_duration_s: 45, actual_duration_s: 45, status: 'completed', ...over,
+  });
+  const row = {
+    id: 'w1', started_at: '2026-12-10T07:00:00Z', plan_id: null, title: 'Circuit', duration_s: 600, adherence: 'partial',
+    step_results: [
+      step({ round: 1 }),
+      step({ item_id: 'b1:rest', movement_name: '', kind: 'rest', target_duration_s: 15, status: 'skipped', round: 1 }),
+      step({ round: 2 }),
+      step({ movement_name: 'Plank', status: 'skipped', round: 3 }),
+    ],
+  } as unknown as Parameters<typeof summarizeWorkoutSession>[0];
+  const s = summarizeWorkoutSession(row, new Map());
+  assertEquals([s.steps_total, s.steps_completed, s.steps_skipped, s.rounds_done], [3, 2, 1, 2]);
+  assertEquals(s.skipped_steps, [{ movement_name: 'Plank', side: null, round: 3 }]);
+  const steps = parseStepResults(row.step_results);
+  assertEquals(steps[1].movement_name, 'Rest');
+  assertEquals(steps.map((x) => x.round), [1, 1, 2, 3]);
+  assertEquals(parseStepResults([step({})])[0].round, 1);
 });
 
 Deno.test('isUuid accepts a uuid and nothing else', () => {
