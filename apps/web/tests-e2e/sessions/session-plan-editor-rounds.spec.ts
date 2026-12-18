@@ -5,7 +5,11 @@ import { USER_A } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
 
 /**
- * SessionPlanEditor — a circuit block authored through the editor (issue
+ * SessionPlanEditor — the "Wait for me between steps" switch (decisions
+ * § 3037) is on for a new plan, saves off when turned off, and a runner over
+ * that plan leads every timed step in without a Start.
+ *
+ * And a circuit block authored through the editor (issue
  * #1654). Rounds and both rests are set on the block, an unnamed rest is
  * added as a movement, and after a save and a reload the editor reopens with
  * every value and the rows hold them. An unnamed rest used to be dropped on
@@ -122,5 +126,74 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 		await expect(reopened.nth(1).getByLabel('Type')).toHaveValue('rest');
 		await expect(reopened.nth(1).getByLabel('Movement', { exact: true })).toHaveValue('');
 		await expect(reopened.nth(1).getByLabel('Seconds', { exact: true })).toHaveValue('20');
+	});
+
+	test('a new plan waits between steps; turned off it saves off and the runner never waits', async ({
+		page
+	}) => {
+		const title = `e2e-editor-wait ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+		createdTitles.push(title);
+
+		await page.goto('/sessions');
+		await page.getByRole('button', { name: 'New session' }).click();
+		const modal = page.locator('.modal', { hasText: 'New session' });
+		await expect(modal).toBeVisible({ timeout: 5_000 });
+		await modal.getByLabel('Title').fill(title);
+
+		const wait = modal.getByRole('switch', { name: 'Wait for me between steps' });
+		await expect(wait).toBeChecked();
+		await wait.uncheck();
+		await expect(wait).not.toBeChecked();
+
+		const cards = modal.locator('.item-card');
+		await cards.nth(0).getByLabel('Movement', { exact: true }).fill('Reach');
+		await cards.nth(0).getByLabel('Seconds').fill('2');
+		await modal.getByRole('button', { name: 'Add movement' }).click();
+		await cards.nth(1).getByLabel('Movement', { exact: true }).fill('Fold');
+		await cards.nth(1).getByLabel('Seconds').fill('2');
+
+		await modal.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+
+		const plan = await readRow(
+			'session_plans by title',
+			getAdminClient()
+				.from('session_plans')
+				.select('id, wait_between_steps')
+				.eq('title', title)
+				.single()
+		);
+		expect(plan.wait_between_steps).toBe(false);
+
+		await page.reload();
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		const editor = page.locator('.modal');
+		await expect(editor).toBeVisible({ timeout: 5_000 });
+		await expect(
+			editor.getByRole('switch', { name: 'Wait for me between steps' })
+		).not.toBeChecked();
+
+		await page.goto(`/sessions/${plan.id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await page.getByTestId('session-start').click();
+		const runner = page.getByTestId('session-runner');
+		await expect(runner).toBeVisible();
+		const name = runner.getByTestId('session-step-name');
+		const startStep = runner.getByTestId('session-start-step');
+		const leadIn = runner.getByTestId('session-lead-in');
+
+		await expect(name).toHaveText('Reach');
+		await expect(leadIn).toHaveAttribute('data-phase', 'lead_in');
+		await expect(startStep).toHaveCount(0);
+
+		await expect(name).toHaveText('Fold', { timeout: 10_000 });
+		await expect(startStep).toHaveCount(0);
+		await expect(leadIn).toHaveAttribute('data-phase', 'lead_in');
+
+
+		await runner.getByTestId('session-abandon').click();
+		await page.getByTestId('session-abandon-dialog').getByRole('button', { name: 'Discard' }).click();
+		await expect(runner).toBeHidden();
 	});
 });

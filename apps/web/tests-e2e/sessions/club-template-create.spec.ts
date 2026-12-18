@@ -84,7 +84,7 @@ test.describe('/clubs — create session template via the hub', () => {
 		expect(rows[0].author_id).toBe(USER_A.id);
 	});
 
-	test('publishing a circuit to the club keeps its rounds and rests on the template', async ({
+	test('publishing a circuit to the club keeps its rounds, rests and wait choice on the template', async ({
 		page
 	}) => {
 		const title = `e2e-club-session-publish ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
@@ -94,7 +94,7 @@ test.describe('/clubs — create session template via the hub', () => {
 			'personal session plan insert',
 			admin
 				.from('session_plans')
-				.insert({ author_id: USER_A.id, title, discipline: 'Circuit' })
+				.insert({ author_id: USER_A.id, title, discipline: 'Circuit', wait_between_steps: false })
 				.select('id')
 				.single()
 		);
@@ -130,11 +130,13 @@ test.describe('/clubs — create session template via the hub', () => {
 			'club session template by title',
 			admin
 				.from('session_plans')
-				.select('id')
+				.select('id, wait_between_steps')
 				.eq('title', title)
 				.eq('club_id', RICHMOND_CLUB_ID)
 				.single()
 		);
+		// Off is not the column default, so a copy that dropped it would read true.
+		expect(copy.wait_between_steps).toBe(false);
 		const blocks = await readRows(
 			'club template blocks',
 			admin
