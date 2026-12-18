@@ -11,6 +11,7 @@ import '../audio_cues.dart';
 import '../event_gym_template.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../fab_clearance.dart';
+import '../health_consent_gate.dart';
 import '../local_gym_store.dart';
 import '../session_pacing.dart';
 import '../session_step_label.dart';
@@ -18,6 +19,7 @@ import '../session_step_rounds.dart';
 import '../session_steps.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
+import '../widgets/session_checkin_picker.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
 import '../widgets/visibility_icon.dart';
@@ -65,6 +67,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   List<SessionStep> _steps = const [];
   bool _isPublic = false;
   bool _waitBetweenSteps = false;
+  String? _checkinLabel;
+  int? _checkinScore;
   bool _isOwner = false;
   bool _visibilityBusy = false;
 
@@ -122,6 +126,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         _steps = expandSessionSteps(input).steps;
         _isPublic = data.plan.isPublic;
         _waitBetweenSteps = data.plan.waitBetweenSteps;
+        _checkinLabel = data.plan.checkinLabel;
         _isOwner = widget.api.userId == data.plan.authorId;
         _loading = false;
       });
@@ -155,6 +160,28 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   Future<void> _play() async {
     if (widget.gymStore == null) return;
     final l10n = AppLocalizations.of(context);
+    _checkinScore = null;
+    final label = _checkinLabel;
+    // A check-in score is health data: the question is asked only of a
+    // runner whose health-data consent is on record; unknown counts as no.
+    if (label != null && await healthDataConsented(widget.api) == true) {
+      if (!mounted) return;
+      final choice = await Navigator.of(context).push<SessionCheckinChoice>(
+        MaterialPageRoute(
+          settings: ScreenName.sessionRunner.settings,
+          builder: (_) => SessionCheckinPage(
+            label: label,
+            lastScore: lastSessionCheckinScore(
+              widget.gymStore!.workouts,
+              widget.planId,
+            ),
+          ),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      _checkinScore = choice.score;
+    }
+    if (!mounted) return;
     final result = await Navigator.of(context).push<_SessionRunOutcome>(
       MaterialPageRoute(
         settings: ScreenName.sessionRunner.settings,
@@ -170,7 +197,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   }
 
   Future<void> _logSession(
-      _SessionRunOutcome outcome, AppLocalizations l10n) async {
+    _SessionRunOutcome outcome,
+    AppLocalizations l10n,
+  ) async {
     final expanded = ExpandedSession(
       steps: _steps,
       totalS: _steps.isEmpty ? 0 : _steps.last.cumulativeS,
@@ -200,6 +229,11 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
             for (final r in outcome.results) _stepResultJson(r),
           ],
           MetadataKeys.sessionAdherence: _verdictWire(adherence.verdict),
+          if (_checkinLabel != null && _checkinScore != null)
+            MetadataKeys.sessionCheckin: sessionCheckinJson(
+              _checkinLabel!,
+              _checkinScore!,
+            ),
         },
       );
       unawaited(widget.gymStore!.syncWithServer(widget.api));
@@ -219,8 +253,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         if (_isOwner && !_loading)
           AppBarAction(
             icon: Icon(visibilityIcon(isPublic: _isPublic)),
-            label:
-                _isPublic ? l10n.sessionMakePrivate : l10n.sessionMakePublic,
+            label: _isPublic ? l10n.sessionMakePrivate : l10n.sessionMakePublic,
             onPressed: _visibilityBusy ? null : _toggleVisibility,
           ),
       ],
@@ -232,45 +265,48 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
               hasLeading: false,
             )
           : _error
-              ? AppErrorState(message: l10n.sessionDetailLoadError, onRetry: _load)
-              : _steps.isEmpty
-              ? EmptyState(
-                  icon: Icons.self_improvement,
-                  title: l10n.sessionNotFound,
-                )
-              : ListView(
-                  padding: EdgeInsets.fromLTRB(
-                      16, 16, 16, fabScrollClearance(context)),
-                  children: [
-                    DetailHero(
-                      title: _title ?? l10n.gymPeerSessions,
-                      padding: const EdgeInsets.only(bottom: 16),
-                      badges: [
-                        if (_isOfficial) const OfficialBadge(size: 16),
-                      ],
-                    ),
-                    SectionHeader.title(label: l10n.sessionSteps),
-                    const SizedBox(height: 8),
-                    for (final group in groupSessionStepsByRound(_steps)) ...[
-                      if (group.showHeading)
-                        Padding(
-                          padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
-                          child: Text(
-                            l10n.sessionRunRound(group.round, group.roundCount),
-                            style: Theme.of(context).textTheme.titleSmall,
-                          ),
-                        ),
-                      for (final s in group.steps)
-                        ListTile(
-                          dense: true,
-                          title: Text(sessionStepLabel(l10n, s)),
-                          subtitle: s.cue == null ? null : Text(s.cue!),
-                        ),
-                    ],
-                  ],
+          ? AppErrorState(message: l10n.sessionDetailLoadError, onRetry: _load)
+          : _steps.isEmpty
+          ? EmptyState(
+              icon: Icons.self_improvement,
+              title: l10n.sessionNotFound,
+            )
+          : ListView(
+              padding: EdgeInsets.fromLTRB(
+                16,
+                16,
+                16,
+                fabScrollClearance(context),
+              ),
+              children: [
+                DetailHero(
+                  title: _title ?? l10n.gymPeerSessions,
+                  padding: const EdgeInsets.only(bottom: 16),
+                  badges: [if (_isOfficial) const OfficialBadge(size: 16)],
                 ),
+                SectionHeader.title(label: l10n.sessionSteps),
+                const SizedBox(height: 8),
+                for (final group in groupSessionStepsByRound(_steps)) ...[
+                  if (group.showHeading)
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+                      child: Text(
+                        l10n.sessionRunRound(group.round, group.roundCount),
+                        style: Theme.of(context).textTheme.titleSmall,
+                      ),
+                    ),
+                  for (final s in group.steps)
+                    ListTile(
+                      dense: true,
+                      title: Text(sessionStepLabel(l10n, s)),
+                      subtitle: s.cue == null ? null : Text(s.cue!),
+                    ),
+                ],
+              ],
+            ),
       floatingActionButtonLocation: pageFabLocation(context),
-      floatingActionButton: (_loading || _steps.isEmpty || widget.gymStore == null)
+      floatingActionButton:
+          (_loading || _steps.isEmpty || widget.gymStore == null)
           ? null
           : FloatingActionButton.extended(
               onPressed: _play,
@@ -282,27 +318,26 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
 }
 
 Map<String, dynamic> _stepResultJson(SessionStepResult r) => {
-      'item_id': r.itemId,
-      'movement_name': r.movementName,
-      'kind': switch (r.kind) {
-        SessionItemKind.reps => 'reps',
-        SessionItemKind.flow => 'flow',
-        SessionItemKind.hold => 'hold',
-        SessionItemKind.rest => 'rest',
-      },
-      if (r.side != null)
-        'side': r.side == SessionSide.left ? 'left' : 'right',
-      'target_duration_s': r.targetDurationS,
-      'actual_duration_s': r.actualDurationS,
-      'status': r.status == SessionStepStatus.completed ? 'completed' : 'skipped',
-      'round': r.round,
-    };
+  'item_id': r.itemId,
+  'movement_name': r.movementName,
+  'kind': switch (r.kind) {
+    SessionItemKind.reps => 'reps',
+    SessionItemKind.flow => 'flow',
+    SessionItemKind.hold => 'hold',
+    SessionItemKind.rest => 'rest',
+  },
+  if (r.side != null) 'side': r.side == SessionSide.left ? 'left' : 'right',
+  'target_duration_s': r.targetDurationS,
+  'actual_duration_s': r.actualDurationS,
+  'status': r.status == SessionStepStatus.completed ? 'completed' : 'skipped',
+  'round': r.round,
+};
 
 String _verdictWire(SessionVerdict v) => switch (v) {
-      SessionVerdict.completed => 'completed',
-      SessionVerdict.partial => 'partial',
-      SessionVerdict.abandoned => 'abandoned',
-    };
+  SessionVerdict.completed => 'completed',
+  SessionVerdict.partial => 'partial',
+  SessionVerdict.abandoned => 'abandoned',
+};
 
 class _SessionRunOutcome {
   const _SessionRunOutcome(this.results);
@@ -355,15 +390,23 @@ class SessionBandState {
       other.canPause == canPause;
 
   @override
-  int get hashCode => Object.hash(step, next, index, total, remainingS, phase,
-      shownPhase, countdownS, canPause);
+  int get hashCode => Object.hash(
+    step,
+    next,
+    index,
+    total,
+    remainingS,
+    phase,
+    shownPhase,
+    countdownS,
+    canPause,
+  );
 }
 
 /// The clock the runner reads; a test swaps it for a fake so the pacing flow
 /// runs without real seconds passing.
 @visibleForTesting
-int Function() sessionRunnerClock =
-    () => DateTime.now().millisecondsSinceEpoch;
+int Function() sessionRunnerClock = () => DateTime.now().millisecondsSinceEpoch;
 
 /// The keep-alive follow-along player page. Every timing decision is
 /// session_pacing's (wait for Start, lead-in, switch sides, Back / Restart /
@@ -387,17 +430,14 @@ class _SessionRunnerPage extends StatefulWidget {
 }
 
 class _SessionRunnerPageState extends State<_SessionRunnerPage> {
-  final ValueNotifier<SessionBandState> _band =
-      ValueNotifier(const SessionBandState(
-    step: null,
-    index: 0,
-    total: 0,
-    remainingS: null,
-  ));
+  final ValueNotifier<SessionBandState> _band = ValueNotifier(
+    const SessionBandState(step: null, index: 0, total: 0, remainingS: null),
+  );
   final AudioCues _cues = AudioCues();
 
-  late final PacingConfig _config =
-      defaultPacing.copyWith(waitBetweenSteps: widget.waitBetweenSteps);
+  late final PacingConfig _config = defaultPacing.copyWith(
+    waitBetweenSteps: widget.waitBetweenSteps,
+  );
   late final List<PacingStep> _pacingSteps = [
     for (final s in widget.steps) PacingStep.of(s),
   ];
@@ -456,7 +496,12 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
 
   void _tick() {
     try {
-      _pacing = tickPacing(_pacing, _pacingSteps, sessionRunnerClock(), _config);
+      _pacing = tickPacing(
+        _pacing,
+        _pacingSteps,
+        sessionRunnerClock(),
+        _config,
+      );
       _sync();
     } catch (e) {
       // L4 auxiliary: a tick failure must never wedge the runner; the buttons
@@ -466,8 +511,13 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
   }
 
   void _tap(PacingTap tap) {
-    _pacing =
-        tapPacing(_pacing, _pacingSteps, tap, sessionRunnerClock(), _config);
+    _pacing = tapPacing(
+      _pacing,
+      _pacingSteps,
+      tap,
+      sessionRunnerClock(),
+      _config,
+    );
     _sync();
   }
 
@@ -481,7 +531,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
       if (_timer == null) {
         try {
           _timer = Timer.periodic(
-              const Duration(milliseconds: 250), (_) => _tick());
+            const Duration(milliseconds: 250),
+            (_) => _tick(),
+          );
         } catch (e) {
           debugPrint('session runner timer start failed: $e');
         }
@@ -492,8 +544,12 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     }
 
     final step = widget.steps[s.index];
-    final remaining =
-        pacingRemainingS(s, _pacingSteps, sessionRunnerClock(), _config);
+    final remaining = pacingRemainingS(
+      s,
+      _pacingSteps,
+      sessionRunnerClock(),
+      _config,
+    );
     final shown = s.phase == PacingPhase.paused ? s.pausedFrom! : s.phase;
     _speak(s, step, shown, remaining);
 
@@ -502,19 +558,24 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
       index: s.index,
       total: widget.steps.length,
       remainingS: shown == PacingPhase.running ? remaining : null,
-      next: s.index + 1 < widget.steps.length ? widget.steps[s.index + 1] : null,
+      next: s.index + 1 < widget.steps.length
+          ? widget.steps[s.index + 1]
+          : null,
       phase: s.phase,
       shownPhase: shown,
-      countdownS:
-          shown == PacingPhase.leadIn || shown == PacingPhase.switching
-              ? remaining
-              : null,
+      countdownS: shown == PacingPhase.leadIn || shown == PacingPhase.switching
+          ? remaining
+          : null,
       canPause: s.phase == PacingPhase.paused || _counting(s),
     );
   }
 
   void _speak(
-      PacingState s, SessionStep step, PacingPhase shown, int? remaining) {
+    PacingState s,
+    SessionStep step,
+    PacingPhase shown,
+    int? remaining,
+  ) {
     if (s.index != _announcedIndex) {
       _announcedIndex = s.index;
       _lastCountdownSpoken = null;
@@ -556,25 +617,28 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
       final outcome = _pacing.outcomes[i];
       if (outcome == null) continue;
       final step = widget.steps[i];
-      results.add(SessionStepResult(
-        itemId: step.itemId,
-        movementName: step.movementName,
-        kind: step.kind,
-        side: step.side,
-        round: step.round,
-        targetDurationS: step.durationS,
-        actualDurationS: outcome.actualS,
-        status: outcome.status == PacingStatus.completed
-            ? SessionStepStatus.completed
-            : SessionStepStatus.skipped,
-      ));
+      results.add(
+        SessionStepResult(
+          itemId: step.itemId,
+          movementName: step.movementName,
+          kind: step.kind,
+          side: step.side,
+          round: step.round,
+          targetDurationS: step.durationS,
+          actualDurationS: outcome.actualS,
+          status: outcome.status == PacingStatus.completed
+              ? SessionStepStatus.completed
+              : SessionStepStatus.skipped,
+        ),
+      );
     }
     Navigator.of(context).pop(_SessionRunOutcome(results));
   }
 
   Future<void> _confirmAbandon() async {
     final l10n = AppLocalizations.of(context);
-    final ok = await showDialog<bool>(
+    final ok =
+        await showDialog<bool>(
           context: context,
           builder: (_) => AlertDialog(
             title: Text(l10n.sessionRunDiscardTitle),
@@ -587,7 +651,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
               TextButton(
                 onPressed: () => Navigator.pop(context, true),
                 style: TextButton.styleFrom(
-                    foregroundColor: Theme.of(context).colorScheme.error),
+                  foregroundColor: Theme.of(context).colorScheme.error,
+                ),
                 child: Text(l10n.sessionRunDiscardConfirm),
               ),
             ],
@@ -619,9 +684,10 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     try {
       final cue = step.cue;
       _cues.speakGuidedCue(
-          cue == null || cue.isEmpty
-              ? movement
-              : l10n.commonSentencePair(movement, cue));
+        cue == null || cue.isEmpty
+            ? movement
+            : l10n.commonSentencePair(movement, cue),
+      );
     } catch (e) {
       debugPrint('session runner movement cue failed: $e');
     }
@@ -720,12 +786,10 @@ class _SessionExecutionBand extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     final step = state.step;
     if (step == null) {
-      return EmptyState(
-        icon: Icons.task_alt,
-        title: l10n.sessionRunComplete,
-      );
+      return EmptyState(icon: Icons.task_alt, title: l10n.sessionRunComplete);
     }
-    final isTimed = step.kind != SessionItemKind.reps &&
+    final isTimed =
+        step.kind != SessionItemKind.reps &&
         (step.durationS ?? 0) > 0 &&
         state.remainingS != null;
     final target = step.durationS ?? 0;
@@ -751,16 +815,18 @@ class _SessionExecutionBand extends StatelessWidget {
               Text(
                 l10n.sessionRunStepCount(state.index + 1, state.total),
                 textAlign: TextAlign.center,
-                style: theme.textTheme.labelMedium
-                    ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                style: theme.textTheme.labelMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
               if (step.roundCount > 1) ...[
                 const SizedBox(height: 4),
                 Text(
                   l10n.sessionRunRound(step.round, step.roundCount),
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.labelMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.labelMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
               const SizedBox(height: 12),
@@ -801,8 +867,9 @@ class _SessionExecutionBand extends StatelessWidget {
                       : l10n.sessionRunGetReady,
                   key: const Key('session-lead-in-label'),
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.titleMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.titleMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
                 Text(
                   '${state.countdownS}',
@@ -813,8 +880,7 @@ class _SessionExecutionBand extends StatelessWidget {
                   ),
                 ),
               ],
-              if (step.kind == SessionItemKind.rest &&
-                  state.next != null) ...[
+              if (step.kind == SessionItemKind.rest && state.next != null) ...[
                 const SizedBox(height: 16),
                 Text(
                   l10n.sessionRunNext(sessionStepLabel(l10n, state.next!)),
@@ -827,15 +893,13 @@ class _SessionExecutionBand extends StatelessWidget {
                 Text(
                   step.cue!,
                   textAlign: TextAlign.center,
-                  style: theme.textTheme.bodyMedium
-                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                  style: theme.textTheme.bodyMedium?.copyWith(
+                    color: theme.colorScheme.onSurfaceVariant,
+                  ),
                 ),
               ],
               const SizedBox(height: 32),
-              FilledButton(
-                onPressed: onDone,
-                child: Text(l10n.sessionRunDone),
-              ),
+              FilledButton(onPressed: onDone, child: Text(l10n.sessionRunDone)),
               const SizedBox(height: 8),
               OutlinedButton(
                 onPressed: onSkip,
@@ -845,9 +909,11 @@ class _SessionExecutionBand extends StatelessWidget {
                 const SizedBox(height: 8),
                 OutlinedButton(
                   onPressed: onPause,
-                  child: Text(state.phase == PacingPhase.paused
-                      ? l10n.sessionRunResume
-                      : l10n.sessionRunPause),
+                  child: Text(
+                    state.phase == PacingPhase.paused
+                        ? l10n.sessionRunResume
+                        : l10n.sessionRunPause,
+                  ),
                 ),
               ],
               const SizedBox(height: 8),
@@ -872,7 +938,8 @@ class _SessionExecutionBand extends StatelessWidget {
               TextButton(
                 onPressed: onAbandon,
                 style: TextButton.styleFrom(
-                    foregroundColor: theme.colorScheme.error),
+                  foregroundColor: theme.colorScheme.error,
+                ),
                 child: Text(l10n.sessionRunAbandon),
               ),
             ],

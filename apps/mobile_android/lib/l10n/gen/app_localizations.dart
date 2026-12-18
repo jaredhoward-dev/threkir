@@ -40726,6 +40726,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resumed your run. The route it was following could not be restored, so there is no route guidance.'**
   String get runResumedRouteLost;
+
+  /// Title of the optional 0-10 check-in screen shown before a follow-along session starts
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in'**
+  String get sessionCheckinTitle;
+
+  /// Line under the 0-10 check-in picker giving the score the runner chose the last time they followed this session plan
+  ///
+  /// In en, this message translates to:
+  /// **'Last time: {score}'**
+  String sessionCheckinLastTime(int score);
+
+  /// Button on the check-in screen that starts the session with the picked score
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get sessionCheckinStart;
+
+  /// Button on the check-in screen that starts the session without giving a score
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get sessionCheckinSkip;
+
+  /// Screen-reader label for one choice on the 0-10 check-in picker
+  ///
+  /// In en, this message translates to:
+  /// **'{score} out of 10'**
+  String sessionCheckinScoreSemantics(int score);
 }
 
 class _AppLocalizationsDelegate

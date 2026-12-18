@@ -25977,4 +25977,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Resumed your run. The route it was following could not be restored, so there is no route guidance.';
+
+  @override
+  String get sessionCheckinTitle => 'Check-in';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'Last time: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Start';
+
+  @override
+  String get sessionCheckinSkip => 'Skip';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score out of 10';
+  }
 }

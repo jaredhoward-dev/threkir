@@ -26269,4 +26269,23 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Carrera reanudada. No se pudo recuperar la ruta que seguía, así que no hay guía de ruta.';
+
+  @override
+  String get sessionCheckinTitle => 'Registro previo';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'La última vez: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Empezar';
+
+  @override
+  String get sessionCheckinSkip => 'Omitir';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score de 10';
+  }
 }

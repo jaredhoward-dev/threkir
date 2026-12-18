@@ -26276,4 +26276,23 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung.';
+
+  @override
+  String get sessionCheckinTitle => 'Check-in';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'Letztes Mal: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Starten';
+
+  @override
+  String get sessionCheckinSkip => 'Überspringen';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score von 10';
+  }
 }

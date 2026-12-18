@@ -24444,4 +24444,23 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。';
+
+  @override
+  String get sessionCheckinTitle => 'チェックイン';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return '前回: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => '開始';
+
+  @override
+  String get sessionCheckinSkip => 'スキップ';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '10段階中$score';
+  }
 }

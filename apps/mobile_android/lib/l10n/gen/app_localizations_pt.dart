@@ -26291,6 +26291,25 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Corrida retomada. Não foi possível recuperar a rota que seguia, por isso não há orientação de rota.';
+
+  @override
+  String get sessionCheckinTitle => 'Check-in';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'Da última vez: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Começar';
+
+  @override
+  String get sessionCheckinSkip => 'Saltar';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score em 10';
+  }
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -52556,4 +52575,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get runResumedRouteLost =>
       'Corrida retomada. Não foi possível recuperar a rota que ela seguia, então não há orientação de rota.';
+
+  @override
+  String get sessionCheckinTitle => 'Check-in';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'Última vez: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Começar';
+
+  @override
+  String get sessionCheckinSkip => 'Pular';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score de 10';
+  }
 }

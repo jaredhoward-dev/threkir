@@ -33807,5 +33807,35 @@
   "runResumedRouteLost": "Resumed your run. The route it was following could not be restored, so there is no route guidance.",
   "@runResumedRouteLost": {
     "description": "Banner after resuming a run from an earlier session when the route it was following is no longer on the phone"
+  },
+  "sessionCheckinTitle": "Check-in",
+  "@sessionCheckinTitle": {
+    "description": "Title of the optional 0-10 check-in screen shown before a follow-along session starts"
+  },
+  "sessionCheckinLastTime": "Last time: {score}",
+  "@sessionCheckinLastTime": {
+    "description": "Line under the 0-10 check-in picker giving the score the runner chose the last time they followed this session plan",
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionCheckinStart": "Start",
+  "@sessionCheckinStart": {
+    "description": "Button on the check-in screen that starts the session with the picked score"
+  },
+  "sessionCheckinSkip": "Skip",
+  "@sessionCheckinSkip": {
+    "description": "Button on the check-in screen that starts the session without giving a score"
+  },
+  "sessionCheckinScoreSemantics": "{score} out of 10",
+  "@sessionCheckinScoreSemantics": {
+    "description": "Screen-reader label for one choice on the 0-10 check-in picker",
+    "placeholders": {
+      "score": {
+        "type": "int"
+      }
+    }
   }
 }

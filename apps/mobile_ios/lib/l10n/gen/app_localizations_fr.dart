@@ -26344,4 +26344,23 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Course reprise. Le parcours suivi n\'a pas pu être restauré : il n\'y a pas de guidage.';
+
+  @override
+  String get sessionCheckinTitle => 'Bilan';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'La dernière fois : $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Commencer';
+
+  @override
+  String get sessionCheckinSkip => 'Passer';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score sur 10';
+  }
 }

@@ -6950,5 +6950,10 @@
   "runRouteLapRemaining": "Vuelta {lap}, faltan {distance}",
   "runRouteLapRemainingApprox": "Vuelta {lap}, faltan unos {distance}",
   "runRouteOnHold": "En espera: GPS débil",
-  "runResumedRouteLost": "Carrera reanudada. No se pudo recuperar la ruta que seguía, así que no hay guía de ruta."
+  "runResumedRouteLost": "Carrera reanudada. No se pudo recuperar la ruta que seguía, así que no hay guía de ruta.",
+  "sessionCheckinTitle": "Registro previo",
+  "sessionCheckinLastTime": "La última vez: {score}",
+  "sessionCheckinStart": "Empezar",
+  "sessionCheckinSkip": "Omitir",
+  "sessionCheckinScoreSemantics": "{score} de 10"
 }

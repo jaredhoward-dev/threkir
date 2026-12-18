@@ -6950,5 +6950,10 @@
   "runRouteLapRemaining": "Runde {lap}, noch {distance}",
   "runRouteLapRemainingApprox": "Runde {lap}, noch etwa {distance}",
   "runRouteOnHold": "Angehalten: schwaches GPS",
-  "runResumedRouteLost": "Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung."
+  "runResumedRouteLost": "Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung.",
+  "sessionCheckinTitle": "Check-in",
+  "sessionCheckinLastTime": "Letztes Mal: {score}",
+  "sessionCheckinStart": "Starten",
+  "sessionCheckinSkip": "Überspringen",
+  "sessionCheckinScoreSemantics": "{score} von 10"
 }

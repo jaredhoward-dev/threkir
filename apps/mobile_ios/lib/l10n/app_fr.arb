@@ -6950,5 +6950,10 @@
   "runRouteLapRemaining": "Tour {lap}, {distance} restant",
   "runRouteLapRemainingApprox": "Tour {lap}, environ {distance} restant",
   "runRouteOnHold": "En attente : GPS faible",
-  "runResumedRouteLost": "Course reprise. Le parcours suivi n'a pas pu être restauré : il n'y a pas de guidage."
+  "runResumedRouteLost": "Course reprise. Le parcours suivi n'a pas pu être restauré : il n'y a pas de guidage.",
+  "sessionCheckinTitle": "Bilan",
+  "sessionCheckinLastTime": "La dernière fois : {score}",
+  "sessionCheckinStart": "Commencer",
+  "sessionCheckinSkip": "Passer",
+  "sessionCheckinScoreSemantics": "{score} sur 10"
 }

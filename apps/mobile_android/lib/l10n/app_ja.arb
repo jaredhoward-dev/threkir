@@ -6950,5 +6950,10 @@
   "runRouteLapRemaining": "{lap}周目、残り {distance}",
   "runRouteLapRemainingApprox": "{lap}周目、残り 約{distance}",
   "runRouteOnHold": "保留中：GPSが弱い",
-  "runResumedRouteLost": "ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。"
+  "runResumedRouteLost": "ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。",
+  "sessionCheckinTitle": "チェックイン",
+  "sessionCheckinLastTime": "前回: {score}",
+  "sessionCheckinStart": "開始",
+  "sessionCheckinSkip": "スキップ",
+  "sessionCheckinScoreSemantics": "10段階中{score}"
 }

@@ -6950,5 +6950,10 @@
   "runRouteLapRemaining": "Volta {lap}, faltam {distance}",
   "runRouteLapRemainingApprox": "Volta {lap}, faltam cerca de {distance}",
   "runRouteOnHold": "Em espera: GPS fraco",
-  "runResumedRouteLost": "Corrida retomada. Não foi possível recuperar a rota que seguia, por isso não há orientação de rota."
+  "runResumedRouteLost": "Corrida retomada. Não foi possível recuperar a rota que seguia, por isso não há orientação de rota.",
+  "sessionCheckinTitle": "Check-in",
+  "sessionCheckinLastTime": "Da última vez: {score}",
+  "sessionCheckinStart": "Começar",
+  "sessionCheckinSkip": "Saltar",
+  "sessionCheckinScoreSemantics": "{score} em 10"
 }
