@@ -95,10 +95,6 @@ export const TRAINING_READ: AccessLine = {
 	cannot: ['oauthConsent.cannotTracks', 'oauthConsent.cannotHeartRate', 'oauthConsent.cannotHealth', 'oauthConsent.cannotChange'],
 };
 
-export function accessLines(_scope: string): readonly AccessLine[] {
-	return [TRAINING_READ];
-}
-
 export type ConsentRequest =
 	| { kind: 'ask'; authorizationId: string; clientName: string; host: string; scope: string; email: string }
 	| { kind: 'redirect'; url: string };

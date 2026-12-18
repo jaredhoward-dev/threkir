@@ -4,7 +4,6 @@ import { en } from '../i18n/locales/en';
 import {
 	CONSENT_FAILURE_COPY,
 	TRAINING_READ,
-	accessLines,
 	answerConsentRequest,
 	classifyConsentError,
 	consentFailureOf,
@@ -73,10 +72,6 @@ test('a client named for a brand but sent elsewhere is flagged', () => {
 	assert.equal(nameHostMismatch('Claude', 'claude.ai.evil.example'), true);
 	assert.equal(nameHostMismatch('claude', 'notclaude.ai'), true);
 	assert.equal(nameHostMismatch('My running bot', 'bot.example'), false);
-});
-
-test('every grant reads as the one read-only access line until write scopes exist', () => {
-	assert.deepEqual(accessLines('openid offline_access'), [TRAINING_READ]);
 });
 
 function fakeClient(oauth: Partial<OAuthServerClient['auth']['oauth']>): OAuthServerClient {

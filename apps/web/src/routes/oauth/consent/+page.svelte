@@ -9,7 +9,7 @@
 	import { supabase } from '#lib/core/supabase.ts';
 	import {
 		CONSENT_FAILURE_COPY,
-		accessLines,
+		TRAINING_READ,
 		answerConsentRequest,
 		consentFailureOf,
 		isFollowableRedirect,
@@ -116,19 +116,17 @@
 				<p class="muted">{m('oauthConsent.checkHost', { host: req.host })}</p>
 			{/if}
 
-			{#each accessLines(req.scope) as line (line.heading)}
-				<div class="access">
-					<h2>{m(line.heading)}</h2>
-					<h3>{m('oauthConsent.canHeading')}</h3>
-					<ul class="can">
-						{#each line.can as key (key)}<li>{m(key)}</li>{/each}
-					</ul>
-					<h3>{m('oauthConsent.cannotHeading')}</h3>
-					<ul class="cannot">
-						{#each line.cannot as key (key)}<li>{m(key)}</li>{/each}
-					</ul>
-				</div>
-			{/each}
+			<div class="access">
+				<h2>{m(TRAINING_READ.heading)}</h2>
+				<h3>{m('oauthConsent.canHeading')}</h3>
+				<ul class="can">
+					{#each TRAINING_READ.can as key (key)}<li>{m(key)}</li>{/each}
+				</ul>
+				<h3>{m('oauthConsent.cannotHeading')}</h3>
+				<ul class="cannot">
+					{#each TRAINING_READ.cannot as key (key)}<li>{m(key)}</li>{/each}
+				</ul>
+			</div>
 
 			<p class="muted">{m('oauthConsent.revokeNote')}</p>
 			<p class="muted">{m('oauthConsent.signedInAs', { email: req.email })}</p>
