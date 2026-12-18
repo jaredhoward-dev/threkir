@@ -402,9 +402,14 @@
 		It never receives your GPS tracks or any location coordinates, your heart rate, the notes you
 		write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
 		anything about your payments or
-		subscription. It can only read: it cannot change anything in your account. If we later let an
-		assistant make changes, such as saving a session plan for you, that will be a separate
-		permission you approve on its own, and this section will say so first.
+		subscription.
+	</p>
+	<p data-testid="ai-connector-writes">
+		The one thing it can change is your own session plans, and only once we switch that on: when
+		you ask it to, it can create a session plan, edit one of yours, or delete one of yours.
+		Deleting a plan does not delete the follow-along sessions you already did with it. It cannot
+		change club plans, a plan someone shared with you, or anything else in your account. The
+		consent screen lists this before you approve, and disconnecting stops it at once.
 	</p>
 	<p data-testid="ai-connector-provider">
 		The assistant's provider is not one of our sub-processors. You choose to send your data to it,
