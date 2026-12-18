@@ -24,6 +24,7 @@ import '../session_steps.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/session_checkin_picker.dart';
+import '../widgets/single_flight.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
 import '../undo_queue.dart';
@@ -69,6 +70,9 @@ SessionItemKind sessionKindFromString(String raw) {
 }
 
 class _SessionDetailScreenState extends State<SessionDetailScreen> {
+  // Start and Resume read consent, then open the check-in or the runner: one
+  // at a time, so a double tap cannot open two.
+  final _start = SingleFlight();
   bool _loading = true;
   bool _error = false;
   String? _title;
@@ -305,16 +309,18 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     final record = _offerRecord;
     final plan = _offerPlan;
     if (record == null || plan is! ResumeAt) return;
-    _checkin = _recordedCheckin(record);
-    _workoutId = record.workoutId ?? OfflineSyncStore.newUuid();
-    unawaited(_play(
-      resumeFrom: RunnerResume(
-        index: plan.index,
-        outcomes: plan.outcomes,
-        activeMs: record.activeMs,
-        startedAtMs: record.startedAtMs,
-      ),
-    ));
+    unawaited(_start.openOnce(() {
+      _checkin = _recordedCheckin(record);
+      _workoutId = record.workoutId ?? OfflineSyncStore.newUuid();
+      return _play(
+        resumeFrom: RunnerResume(
+          index: plan.index,
+          outcomes: plan.outcomes,
+          activeMs: record.activeMs,
+          startedAtMs: record.startedAtMs,
+        ),
+      );
+    }));
   }
 
   /// Logs the record: Save as partial, or, for a finished run whose save
@@ -583,7 +589,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
       floatingActionButton: (_loading || _steps.isEmpty || widget.gymStore == null)
           ? null
           : FloatingActionButton.extended(
-              onPressed: () => _play(),
+              onPressed: () => _start.openOnce(_play),
               icon: const Icon(Icons.play_arrow),
               label: Text(l10n.sessionRunStart),
             ),

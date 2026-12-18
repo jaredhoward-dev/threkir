@@ -32,9 +32,13 @@ class _NoOpWakelock extends WakelockPlusPlatformInterface {
 
 class _MemoryResumeStore extends SessionResumeStore {
   final Map<String, SessionResumeRecord> records = {};
+  int loads = 0;
 
   @override
-  Future<SessionResumeRecord?> load(String userId) async => records[userId];
+  Future<SessionResumeRecord?> load(String userId) async {
+    loads++;
+    return records[userId];
+  }
 
   @override
   Future<void> save(String userId, SessionResumeRecord record) async =>
@@ -432,11 +436,18 @@ void main() {
     await open(tester);
     await tester.tap(find.text('Start session'));
     await tester.pumpAndSettle();
+    final loadsBefore = resume.loads;
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await tester.tap(find.text('Discard').last);
     await tester.pumpAndSettle();
-    await tester.runAsync(() => Future<void>.delayed(Duration.zero));
+    // The cancel path reads the record before deciding; wait for that read
+    // so the check below is not made before the code under test ran.
+    await pumpUntil(
+      tester,
+      () => resume.loads > loadsBefore,
+      describe: 'the cancel path to read the unfinished record',
+    );
     expect(resume.records['me']?.planId, 'other');
   });
 

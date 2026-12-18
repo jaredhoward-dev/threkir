@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:ui_kit/ui_kit.dart' show PageHeader, PushedPage;
 
 import '../l10n/gen/app_localizations.dart';
 
@@ -31,12 +32,16 @@ class _SessionCheckinPageState extends State<SessionCheckinPage> {
   Widget build(BuildContext context) {
     final l10n = AppLocalizations.of(context);
     final theme = Theme.of(context);
-    return Scaffold(
-      appBar: AppBar(title: Text(l10n.sessionCheckinTitle)),
+    return PushedPage(
+      title: l10n.sessionCheckinTitle,
       body: SafeArea(
         child: ListView(
-          padding: const EdgeInsets.all(24),
+          padding: const EdgeInsets.fromLTRB(24, 0, 24, 24),
           children: [
+            PageHeader(
+              title: l10n.sessionCheckinTitle,
+              padding: const EdgeInsets.only(top: 16, bottom: 16),
+            ),
             Text(
               widget.label,
               key: const Key('session-checkin-label'),
