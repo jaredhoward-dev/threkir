@@ -16,7 +16,7 @@ function jwt(payload: Record<string, unknown>): string {
   return `${enc({ alg: 'ES256', typ: 'JWT' })}.${enc(payload)}.sig`;
 }
 
-const OAUTH = { sub: 'u1', client_id: 'c1', exp: 2_000_000_000, role: 'authenticated' };
+const OAUTH = { sub: 'u1', client_id: 'c1', exp: 2_000_000_000, role: 'mcp_connector' };
 
 Deno.test('health-platform, Strava and Garmin runs are excluded; the app\'s own, parkrun and race runs are not', () => {
   assertEquals([...EXCLUDED_RUN_SOURCES].sort(), ['garmin', 'healthconnect', 'healthkit', 'strava']);
@@ -56,6 +56,8 @@ Deno.test('connectorClaims refuses a first-party app session (no client_id)', ()
 Deno.test('connectorClaims refuses anon / service roles, missing sub or exp, and garbage', () => {
   assertEquals(connectorClaims(jwt({ ...OAUTH, role: 'anon' })), null);
   assertEquals(connectorClaims(jwt({ ...OAUTH, role: 'service_role' })), null);
+  // A client token the hook did not rewrite (hook off): full user power, refused.
+  assertEquals(connectorClaims(jwt({ ...OAUTH, role: 'authenticated' })), null);
   assertEquals(connectorClaims(jwt({ ...OAUTH, sub: undefined })), null);
   assertEquals(connectorClaims(jwt({ ...OAUTH, exp: '2000000000' })), null);
   assertEquals(connectorClaims('not-a-jwt'), null);

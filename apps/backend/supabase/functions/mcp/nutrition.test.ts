@@ -20,7 +20,7 @@ function jwt(payload: Record<string, unknown>): string {
   return `${enc({ alg: 'ES256', typ: 'JWT' })}.${enc(payload)}.sig`;
 }
 
-const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'authenticated' });
+const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' });
 
 function row(over: Partial<FoodLogRow>): FoodLogRow {
   return {

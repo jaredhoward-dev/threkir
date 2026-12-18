@@ -75,7 +75,11 @@ export function connectorClaims(token: string): ConnectorClaims | null {
   if (typeof p.client_id !== 'string' || p.client_id === '') return null;
   if (typeof p.sub !== 'string' || p.sub === '') return null;
   if (typeof p.exp !== 'number') return null;
-  if (p.role !== 'authenticated') return null;
+  // The custom access token hook (migration 20280219100000) gives every
+  // OAuth client's token the read-only `mcp_connector` role. A client token
+  // still carrying `authenticated` means the hook is off on this project, and
+  // that token has the runner's full power everywhere else: refuse it.
+  if (p.role !== 'mcp_connector') return null;
   return { userId: p.sub, clientId: p.client_id, expiresAt: p.exp };
 }
 

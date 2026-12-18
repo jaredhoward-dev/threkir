@@ -28,7 +28,7 @@ function jwt(payload: Record<string, unknown>): string {
   return `${enc({ alg: 'ES256', typ: 'JWT' })}.${enc(payload)}.sig`;
 }
 
-const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'authenticated' });
+const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' });
 
 const STEPS = [
   { item_id: 'i1', movement_name: 'Cat-cow', kind: 'flow', target_duration_s: 60, actual_duration_s: 60, status: 'completed' },

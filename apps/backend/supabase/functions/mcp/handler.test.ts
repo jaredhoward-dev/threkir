@@ -12,7 +12,7 @@ function jwt(payload: Record<string, unknown>): string {
   return `${enc({ alg: 'ES256', typ: 'JWT' })}.${enc(payload)}.sig`;
 }
 
-const CONNECTOR_TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'authenticated' });
+const CONNECTOR_TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' });
 const APP_SESSION_TOKEN = jwt({ sub: 'user-a', exp: 4_000_000_000, role: 'authenticated' });
 
 const ROW: RunRow = {
