@@ -50,6 +50,9 @@ The full Claude web flow passes locally. #2820 does not reproduce on v2.200.0. F
 
 ## What the build has to do because of this
 
+Build status (2026-12-18, decisions § 3031): the first three bullets are done in `functions/mcp/`. The function checks every token with `GET /auth/v1/user`, which answers 403 `session_not_found` once the grant is revoked (verified locally), so revocation needs no table of our own; a token without `client_id` is refused; every query filters on the token's user.
+
+
 - **Revocation check in the function.** On every call, confirm the token's `session_id` still exists (an RPC over `auth.sessions`, or our own `mcp_grants` row the revoke deletes), so a revoked grant stops at once rather than after an hour.
 - **Treat a token without `client_id` as not ours** (401). Together with the grant check this stands in for the missing audience binding.
 - **Filter every query on `user_id = auth.uid()`**: the coach-read policy is live for OAuth tokens.

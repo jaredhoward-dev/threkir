@@ -45,6 +45,7 @@ apps/backend/
         ├── park-course-report/{index,handler,lib}.ts   # signed-in or signed-out park course reports (§ 2449)
         ├── run-attest/{index,handler,lib,app_attest}.ts # Play Integrity + App Attest verdicts for the verified tier, gated (§ 2670, § 2671)
         ├── plan-calendar/{index,handler,lib}.ts   # subscribable plan .ics behind a revocable URL token
+        ├── mcp/{index,handler,lib}.ts             # Claude connector: MCP over HTTP behind Supabase Auth's OAuth server (§ 3031)
         ├── refresh-tokens/index.ts
         ├── revenuecat-webhook/index.ts
         ├── segment-match/{index,handler,lib}.ts   # catalogue scoring for the job worker's segment_match;
