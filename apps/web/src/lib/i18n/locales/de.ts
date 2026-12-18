@@ -3236,6 +3236,7 @@ export const messages = {
 	"eventCourse.picker.distanceHint": "Lass die Distanz leer, dann zeigt der Eintrag die {distance} der Strecke.",
 	"eventCourse.picker.notLive": "Diese Strecke ist derzeit nicht für Läufer geöffnet und kann deshalb nicht verknüpft werden. Wähle eine andere Strecke oder entferne sie.",
 	"eventCourse.picker.notLiveSummary": "Das Event wurde nicht gespeichert: Die gewählte Parkstrecke ist derzeit nicht für Läufer geöffnet.",
+	"eventCourse.picker.closedNow": "Diese Strecke ist derzeit gesperrt. Das Event bleibt mit ihr verknüpft, und solange sie gesperrt ist, werden keine Streckenzeiten erfasst.",
 	"eventEditor.repeats": "Wiederholung",
 	"eventEditor.freqNone": "Einmalig",
 	"eventEditor.freqWeekly": "Wöchentlich",

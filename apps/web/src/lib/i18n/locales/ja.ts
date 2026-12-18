@@ -3231,6 +3231,7 @@ export const messages = {
 	"eventCourse.picker.distanceHint": "距離を空欄にすると、コースの距離（{distance}）が表示されます。",
 	"eventCourse.picker.notLive": "このコースは現在ランナーに開放されていないため、リンクできません。別のコースを選ぶか、コースを外してください。",
 	"eventCourse.picker.notLiveSummary": "イベントは保存されませんでした：選択した公園コースは現在ランナーに開放されていません。",
+	"eventCourse.picker.closedNow": "このコースは現在閉鎖中です。イベントとのリンクは維持されますが、閉鎖中はコースタイムは計測されません。",
 	"eventEditor.repeats": "繰り返し",
 	"eventEditor.freqNone": "単発",
 	"eventEditor.freqWeekly": "毎週",

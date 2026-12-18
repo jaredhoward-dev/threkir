@@ -7,6 +7,7 @@
 	import { formatDistance } from '#lib/format/units.svelte.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import {
+		parkCourseIsPickable,
 		parkCourseSearchPattern,
 		type ParkCourseOption
 	} from '#lib/social/event_park_course_picker.ts';
@@ -121,6 +122,9 @@
 		{#if refusal}
 			<p class="refusal" role="alert" data-testid="event-park-course-refusal">{refusal}</p>
 		{/if}
+		{#if chosen && !parkCourseIsPickable(chosen)}
+			<p class="closed" data-testid="event-park-course-closed">{m('eventCourse.picker.closedNow')}</p>
+		{/if}
 		<p class="permit" data-testid="event-park-course-permit">
 			<span class="material-symbols" aria-hidden="true">health_and_safety</span>
 			<span>{m('parks.groupPermitNotice')}</span>
@@ -226,6 +230,12 @@
 	.refusal,
 	.status.failed {
 		color: var(--color-danger-text);
+	}
+	.closed {
+		margin: 0;
+		font-size: 0.85rem;
+		font-weight: 600;
+		color: var(--color-warning-text);
 	}
 	.refusal,
 	.status {

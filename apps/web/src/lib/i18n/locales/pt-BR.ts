@@ -3235,6 +3235,7 @@ export const messages = {
 	"eventCourse.picker.distanceHint": "Deixe a distância em branco e o anúncio mostra os {distance} do percurso.",
 	"eventCourse.picker.notLive": "Este percurso não está aberto a corredores no momento, então não pode ser vinculado. Escolha outro percurso ou remova-o.",
 	"eventCourse.picker.notLiveSummary": "O evento não foi salvo: o percurso de parque que você escolheu não está aberto a corredores no momento.",
+	"eventCourse.picker.closedNow": "Este percurso está fechado no momento. O evento mantém o vínculo e nenhum tempo do percurso é contado enquanto ele estiver fechado.",
 	"eventEditor.repeats": "Repetição",
 	"eventEditor.freqNone": "Único",
 	"eventEditor.freqWeekly": "Semanal",

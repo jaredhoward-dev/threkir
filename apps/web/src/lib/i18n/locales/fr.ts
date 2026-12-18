@@ -3236,6 +3236,7 @@ export const messages = {
 	"eventCourse.picker.distanceHint": "Laissez la distance vide et l'annonce affichera les {distance} du parcours.",
 	"eventCourse.picker.notLive": "Ce parcours n'est pas ouvert aux coureurs pour le moment et ne peut donc pas être lié. Choisissez-en un autre ou retirez-le.",
 	"eventCourse.picker.notLiveSummary": "L'événement n'a pas été enregistré : le parcours de parc choisi n'est pas ouvert aux coureurs pour le moment.",
+	"eventCourse.picker.closedNow": "Ce parcours est fermé pour le moment. L'événement reste lié à lui, et aucun temps de parcours n'est pris en compte tant qu'il est fermé.",
 	"eventEditor.repeats": "Répétition",
 	"eventEditor.freqNone": "Unique",
 	"eventEditor.freqWeekly": "Hebdomadaire",

@@ -3252,6 +3252,7 @@ export const en = {
 	"eventCourse.picker.distanceHint": "Leave Distance empty and the listing shows the course's {distance}.",
 	"eventCourse.picker.notLive": "This course isn't open to runners right now, so it can't be linked. Pick another course or remove it.",
 	"eventCourse.picker.notLiveSummary": "The event wasn't saved: the park course you picked isn't open to runners right now.",
+	"eventCourse.picker.closedNow": "This course is closed right now. The event keeps the link, and no course times are set while it is closed.",
 	"eventEditor.repeats": "Repeats",
 	"eventEditor.freqNone": "One-off",
 	"eventEditor.freqWeekly": "Weekly",
