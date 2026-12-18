@@ -168,6 +168,11 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 	]) {
 		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
 	}
-	const notice = readFileSync(resolve(repoRoot, 'apps/web/src/routes/health-data-notice/+page.svelte'), 'utf-8');
+	const notice = readFileSync(resolve(repoRoot, 'apps/web/src/routes/health-data-notice/+page.svelte'), 'utf-8')
+		.replace(/\s+/g, ' ');
 	assert.ok(notice.includes('href="/privacy#ai-connectors"'), '/health-data-notice does not point at the connector section');
+	assert.ok(
+		notice.includes('Settings → Integrations → Connected apps'),
+		'/health-data-notice no longer names where the Connected apps card lives',
+	);
 });

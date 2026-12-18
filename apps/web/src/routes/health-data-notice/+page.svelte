@@ -59,7 +59,7 @@
 		and follow-along sessions, and only after you approve it on Threkir's consent screen. It never
 		receives your heart rate, GPS tracks, notes, or data from Apple Health or Health Connect. Its
 		provider handles what it reads under that provider's own terms. Disconnect it at any time
-		under Settings → Connected apps; the
+		under Settings → Integrations → Connected apps; the
 		<a href="/privacy#ai-connectors">Privacy Policy</a> has the full list.
 	</p>
 
