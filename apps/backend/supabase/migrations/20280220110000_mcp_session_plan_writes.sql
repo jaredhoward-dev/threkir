@@ -11,24 +11,45 @@
 --     every environment starts closed; seed.sql opens it for local stacks and
 --     CI, prod_config.json keeps it off until its sign-off;
 --   * the plan is the caller's own personal plan (author_id = auth.uid(), no
---     club_id): a club template, a public plan or a coach's plan is refused;
+--     club_id): a club template or a coach's plan is refused as not found;
+--   * an update or delete also leaves alone a plan the runner shares publicly
+--     (its text would go out under their name) and a plan a club class
+--     (events.session_plan_id) follows (its attendees would follow the
+--     change, or lose the plan); each is refused with its own message;
+--   * a create stays inside two limits: 200 personal plans in all, and 50
+--     creates a UTC day on the shared rate_limits counter
+--     (mcp_session_plan_create_day);
 --   * the payload passes the same rules the web editor enforces, with a
 --     message naming the block and item ("block 1, item 3: hold needs
 --     duration_s") that the tool hands straight back to Claude.
 --
--- Update replaces every block and item, as the web's updateSessionPlan does,
--- and refuses when `updated_at` has moved since Claude read the plan. Delete
+-- Update writes the whole plan, as the web's save does, and refuses when
+-- `updated_at` has moved since Claude read the plan. A block or item that
+-- carries the block_id / item_id get_session_plan returned is updated in
+-- place, so its id survives: the follow-along runner resumes by step key
+-- `<item id>:<round>[:side]` (decisions § 3040), and a replace that minted new
+-- ids would forfeit every resume. An id that is not this plan's is refused;
+-- one without an id is inserted; a row the payload leaves out is deleted. Delete
 -- is a hard delete, as the web's is: follow-along workouts name the plan only
 -- in gym_workouts.metadata, carry their own title and step results, and keep
 -- them after the plan goes (decisions § 3042 records why no archive column).
 --
--- No per-function create rate limit: every tool call the connector makes is
--- already counted by its own budget in the mcp function, and a bucket here
--- would need a sentence in every web locale for a message no web page shows.
+-- Creates have their own ceiling beside the per-call one (20280220120000):
+-- a call budget of 1000 a day would otherwise let a looping or
+-- prompt-injected client fill the account with a thousand plans a day. 50 a
+-- day is far past anyone building routines with Claude (a week's programme is
+-- a handful); 200 in all is several times the largest personal library a
+-- runner keeps, and keeps the plan list every client loads bounded. The
+-- bucket is server-only (scripts/check_shared_constants.mjs
+-- SERVER_ONLY_BUCKETS): its refusal is worded here for Claude, never by an
+-- app client. A refusal raises, so it rolls back its own count and spends
+-- nothing; the counter row's lock also serialises one user's creates, so two
+-- at once cannot both pass the 200 count.
 --
 -- Errors carry their own SQLSTATE so the tool can tell them apart:
 --   MCPV1 invalid payload   MCPC1 stale updated_at   MCPN1 no such own plan
 --   MCPF1 writes off or the grant's session gone
+--   MCPP1 a public plan or one a club class follows   MCPL1 a create limit
 --
 -- Lock: functions and grants only; no table is touched
 -- (docs/backend/migration_locks.md).
@@ -146,13 +167,41 @@ $$;
 revoke execute on function private.mcp_plan_text(jsonb, text, text, integer) from public, anon, authenticated;
 revoke execute on function private.mcp_plan_int(jsonb, text, text, integer, integer) from public, anon, authenticated;
 
+-- Optional id copied from get_session_plan; null when absent.
+create or replace function private.mcp_plan_id(p_value jsonb, p_where text, p_field text)
+returns uuid
+language plpgsql
+immutable
+set search_path = ''
+as $$
+begin
+  if p_value is null or jsonb_typeof(p_value) = 'null' then
+    return null;
+  end if;
+  if jsonb_typeof(p_value) <> 'string'
+     or (p_value #>> '{}') !~* '^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$' then
+    raise exception '%: % must be an id from get_session_plan', p_where, p_field using errcode = 'MCPV1';
+  end if;
+  return (p_value #>> '{}')::uuid;
+end;
+$$;
+
+revoke execute on function private.mcp_plan_id(jsonb, text, text) from public, anon, authenticated;
+
 -- Validates `payload`, writes the head's fields onto plan `p_plan_id` and
--- replaces its blocks and items. The caller has already checked ownership.
+-- makes its blocks and items the payload's: a row named by its id is updated
+-- in place, a row without one inserted, and every row the payload leaves out
+-- deleted. The caller has already checked ownership and locked the plan.
 --
 -- payload: { title, discipline?, equipment?, wait_between_steps?,
---            blocks: [{ name?, rounds?, rest_between_s?, rest_between_rounds_s?,
---                       items: [{ movement_name, kind, duration_s?, reps?,
---                                 per_side?, cue?, tempo? }] }] }
+--            blocks: [{ block_id?, name?, rounds?, rest_between_s?,
+--                       rest_between_rounds_s?,
+--                       items: [{ item_id?, movement_name, kind, duration_s?,
+--                                 reps?, per_side?, cue?, tempo? }] }] }
+--
+-- An item may move to another block of the plan; items get_session_plan
+-- showed in its unnamed last group (block_id null) are written into a new
+-- block of one round, where expandSessionSteps plays them in the same place.
 --
 -- est_duration_min follows expandSessionSteps (web session_steps.ts): every
 -- timed step's seconds, a per-side item twice, and a block's rests between
@@ -186,6 +235,12 @@ declare
   v_per_side boolean;
   v_movement text;
   v_block_id uuid;
+  v_given_id uuid;
+  v_item_id uuid;
+  v_kept_blocks uuid[] := '{}';
+  v_kept_items uuid[] := '{}';
+  v_tempo text;
+  v_cue text;
   v_position integer := 0;
   v_item_count integer := 0;
   v_round_s bigint;
@@ -226,9 +281,6 @@ begin
          updated_at = now()
    where id = p_plan_id;
 
-  delete from public.session_plan_items where plan_id = p_plan_id;
-  delete from public.session_plan_blocks where plan_id = p_plan_id;
-
   for v_bi in 0 .. jsonb_array_length(v_blocks) - 1 loop
     v_block := v_blocks -> v_bi;
     v_block_where := format('block %s', v_bi + 1);
@@ -250,9 +302,27 @@ begin
       raise exception 'plan: at most % items in all', c_max_items using errcode = 'MCPV1';
     end if;
 
-    insert into public.session_plan_blocks (plan_id, position, name, rounds, rest_between_s, rest_between_rounds_s)
-    values (p_plan_id, v_bi, v_name, v_rounds, v_rest, v_rest_rounds)
-    returning id into v_block_id;
+    v_given_id := private.mcp_plan_id(v_block -> 'block_id', v_block_where, 'block_id');
+    v_block_id := null;
+    if v_given_id is not null then
+      if v_given_id = any(v_kept_blocks) then
+        raise exception '%: block_id % appears twice', v_block_where, v_given_id using errcode = 'MCPV1';
+      end if;
+      update public.session_plan_blocks b
+         set position = v_bi, name = v_name, rounds = v_rounds,
+             rest_between_s = v_rest, rest_between_rounds_s = v_rest_rounds
+       where b.id = v_given_id and b.plan_id = p_plan_id
+      returning b.id into v_block_id;
+      if v_block_id is null then
+        raise exception '%: block_id % is not a block of this plan', v_block_where, v_given_id
+          using errcode = 'MCPV1';
+      end if;
+    else
+      insert into public.session_plan_blocks (plan_id, position, name, rounds, rest_between_s, rest_between_rounds_s)
+      values (p_plan_id, v_bi, v_name, v_rounds, v_rest, v_rest_rounds)
+      returning id into v_block_id;
+    end if;
+    v_kept_blocks := v_kept_blocks || v_block_id;
 
     v_round_s := 0;
     v_pairs := 0;
@@ -301,14 +371,35 @@ begin
         raise exception '%: a rest is never per_side', v_where using errcode = 'MCPV1';
       end if;
 
-      insert into public.session_plan_items (
-        plan_id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue
-      )
-      values (
-        p_plan_id, v_block_id, v_position, v_movement, v_kind, v_duration, v_reps, v_per_side,
-        private.mcp_plan_text(v_item -> 'tempo', v_where, 'tempo', 60),
-        private.mcp_plan_text(v_item -> 'cue', v_where, 'cue', 300)
-      );
+      v_tempo := private.mcp_plan_text(v_item -> 'tempo', v_where, 'tempo', 60);
+      v_cue := private.mcp_plan_text(v_item -> 'cue', v_where, 'cue', 300);
+      v_given_id := private.mcp_plan_id(v_item -> 'item_id', v_where, 'item_id');
+      v_item_id := null;
+      if v_given_id is not null then
+        if v_given_id = any(v_kept_items) then
+          raise exception '%: item_id % appears twice', v_where, v_given_id using errcode = 'MCPV1';
+        end if;
+        update public.session_plan_items i
+           set block_id = v_block_id, position = v_position, movement_name = v_movement,
+               kind = v_kind, duration_s = v_duration, reps = v_reps, per_side = v_per_side,
+               tempo = v_tempo, cue = v_cue
+         where i.id = v_given_id and i.plan_id = p_plan_id
+        returning i.id into v_item_id;
+        if v_item_id is null then
+          raise exception '%: item_id % is not an item of this plan', v_where, v_given_id
+            using errcode = 'MCPV1';
+        end if;
+      else
+        insert into public.session_plan_items (
+          plan_id, block_id, position, movement_name, kind, duration_s, reps, per_side, tempo, cue
+        )
+        values (
+          p_plan_id, v_block_id, v_position, v_movement, v_kind, v_duration, v_reps, v_per_side,
+          v_tempo, v_cue
+        )
+        returning id into v_item_id;
+      end if;
+      v_kept_items := v_kept_items || v_item_id;
       v_position := v_position + 1;
 
       v_round_s := v_round_s + coalesce(v_duration, 0) * (case when v_per_side then 2 else 1 end);
@@ -325,6 +416,13 @@ begin
              then (v_rounds - 1) * coalesce(v_rest_rounds, v_rest, 0) else 0 end;
   end loop;
 
+  -- Items first: a kept item may have moved out of a block deleted here, and
+  -- the block's cascade must not take it along.
+  delete from public.session_plan_items i
+   where i.plan_id = p_plan_id and not (i.id = any(v_kept_items));
+  delete from public.session_plan_blocks b
+   where b.plan_id = p_plan_id and not (b.id = any(v_kept_blocks));
+
   update public.session_plans
      set est_duration_min = nullif(round(v_total_s / 60.0)::integer, 0)
    where id = p_plan_id;
@@ -332,6 +430,32 @@ end;
 $$;
 
 revoke execute on function private.mcp_write_session_plan(uuid, jsonb) from public, anon, authenticated;
+
+-- Refuses an update or delete of a plan the runner shares publicly or that a
+-- club class follows. The caller holds the plan's row lock (FOR UPDATE), which
+-- conflicts with the FOR KEY SHARE an events insert or update takes on the
+-- plan it names, so no class can attach the plan between this check and the
+-- write.
+create or replace function private.mcp_plan_write_protected(p_id uuid, p_is_public boolean)
+returns void
+language plpgsql
+stable
+security definer
+set search_path = ''
+as $$
+begin
+  if p_is_public then
+    raise exception 'This plan is shared publicly; make it private in Threkir before Claude can change it.'
+      using errcode = 'MCPP1';
+  end if;
+  if exists (select 1 from public.events e where e.session_plan_id = p_id) then
+    raise exception 'A club class follows this plan, so changing or deleting it would change what the class follows; change it in Threkir, or detach it from the class first.'
+      using errcode = 'MCPP1';
+  end if;
+end;
+$$;
+
+revoke execute on function private.mcp_plan_write_protected(uuid, boolean) from public, anon, authenticated;
 
 -- ─────────────────────────── The three writes ───────────────────────────
 
@@ -342,9 +466,31 @@ security definer
 set search_path = ''
 as $$
 declare
+  c_max_plans constant integer := 200;
+  c_creates_a_day constant integer := 50;
   v_uid uuid := private.mcp_plan_write_gate();
   v_id uuid;
+  v_allowed boolean;
+  v_retry integer;
 begin
+  -- The counter first: its row lock holds a second create by the same user
+  -- until this one commits, so the count below sees it.
+  select c.allowed, c.retry_after_seconds into v_allowed, v_retry
+    from public.check_rate_limit(v_uid, 'mcp_session_plan_create_day', c_creates_a_day, 86400) c;
+  if not v_allowed then
+    v_retry := greatest(coalesce(v_retry, 0), 60);
+    raise exception 'Claude can create at most % session plans a day; try again in %.',
+      c_creates_a_day,
+      case when v_retry >= 3600 then ceil(v_retry / 3600.0)::integer || ' hour(s)'
+           else ceil(v_retry / 60.0)::integer || ' minute(s)' end
+      using errcode = 'MCPL1';
+  end if;
+  if (select count(*) from public.session_plans p
+       where p.author_id = v_uid and p.club_id is null) >= c_max_plans then
+    raise exception 'You already have % personal session plans, the most Claude can create plans beside; delete some in Threkir before Claude creates another.',
+      c_max_plans using errcode = 'MCPL1';
+  end if;
+
   insert into public.session_plans (author_id, club_id, title, is_public)
   values (v_uid, null, 'untitled', false)
   returning session_plans.id into v_id;
@@ -368,14 +514,16 @@ as $$
 declare
   v_uid uuid := private.mcp_plan_write_gate();
   v_updated_at timestamptz;
+  v_is_public boolean;
 begin
-  select p.updated_at into v_updated_at
+  select p.updated_at, p.is_public into v_updated_at, v_is_public
     from public.session_plans p
    where p.id = p_id and p.author_id = v_uid and p.club_id is null
      for update;
   if not found then
     raise exception 'No session plan of yours has that id.' using errcode = 'MCPN1';
   end if;
+  perform private.mcp_plan_write_protected(p_id, v_is_public);
   if p_expected_updated_at is null or v_updated_at <> p_expected_updated_at then
     raise exception 'The plan changed since you read it (now updated at %); read it again before changing it.',
       v_updated_at using errcode = 'MCPC1';
@@ -396,15 +544,17 @@ as $$
 declare
   v_uid uuid := private.mcp_plan_write_gate();
   v_title text;
+  v_is_public boolean;
   v_kept integer;
 begin
-  select p.title into v_title
+  select p.title, p.is_public into v_title, v_is_public
     from public.session_plans p
    where p.id = p_id and p.author_id = v_uid and p.club_id is null
      for update;
   if not found then
     raise exception 'No session plan of yours has that id.' using errcode = 'MCPN1';
   end if;
+  perform private.mcp_plan_write_protected(p_id, v_is_public);
 
   select count(*)::integer into v_kept
     from public.gym_workouts g
