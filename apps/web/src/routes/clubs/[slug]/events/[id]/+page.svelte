@@ -153,6 +153,7 @@
 	import { deferDestructive, undoStore } from '#lib/stores/undo.svelte.ts';
 	import { hasEventPhotoWindowOpened } from '#lib/social/event_photo_window.ts';
 	import { currentLocale, m } from '#lib/i18n/store.svelte.ts';
+	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
 
 	// An attendee with no display name is shown as their runnerHandle rather
 	// than an indistinguishable "Member" (decisions § 2365).
@@ -444,7 +445,7 @@
 	let sessionExpansion = $derived.by(() => {
 		if (!sessionPlan) return null;
 		const input: SessionPlanInput = {
-			blocks: sessionPlan.blocks.map((b) => ({ id: b.id, position: b.position, name: b.name })),
+			blocks: sessionPlan.blocks,
 			items: sessionPlan.items.map((it) => ({
 				id: it.id,
 				block_id: it.block_id,
@@ -595,26 +596,6 @@
 		} catch (e) {
 			showToast(errorCopy(e, m, 'session.saveFailed', 'session.saveFailed'), 'error');
 		}
-	}
-
-	function sessionStepLabel(step: (typeof sessionSteps)[number]): string {
-		// A per-side item expands into two steps (left then right). The read
-		// view localizes the side word so the two are distinguishable —
-		// expandSessionSteps only carries the `side`, it deliberately leaves
-		// the wording to the display layer.
-		const name =
-			step.side === 'left'
-				? m('session.sideLeft', { name: step.movementName })
-				: step.side === 'right'
-					? m('session.sideRight', { name: step.movementName })
-					: step.movementName;
-		if (step.kind === 'reps') {
-			return m('session.stepReps', { name, reps: step.reps ?? 0 });
-		}
-		if (step.kind === 'flow') {
-			return m('session.stepFlow', { name, seconds: step.durationS ?? 0 });
-		}
-		return m('session.stepHold', { name, seconds: step.durationS ?? 0 });
 	}
 
 	let isPast = $derived(
@@ -3295,7 +3276,7 @@
 					<ol class="session-steps">
 						{#each sessionSteps as step (step.itemId + (step.side ?? ''))}
 							<li>
-								<span>{sessionStepLabel(step)}</span>
+								<span>{sessionStepLabel(m, step)}</span>
 								{#if step.cue}<span class="muted session-cue">{step.cue}</span>{/if}
 							</li>
 						{/each}

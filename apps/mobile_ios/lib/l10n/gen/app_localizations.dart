@@ -23511,6 +23511,30 @@ abstract class AppLocalizations {
   /// **'Switch sides'**
   String get sessionRunSwitchSides;
 
+  /// Name of a rest step in a session plan (between moves or rounds of a circuit), shown and spoken in the follow-along player
+  ///
+  /// In en, this message translates to:
+  /// **'Rest'**
+  String get sessionRest;
+
+  /// Step line for a timed rest in a session plan
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {seconds}s'**
+  String sessionStepRest(String name, int seconds);
+
+  /// Which round of a repeated circuit block the follow-along session player is on
+  ///
+  /// In en, this message translates to:
+  /// **'Round {round} of {total}'**
+  String sessionRunRound(int round, int total);
+
+  /// Preview of the step after a rest in the follow-along session player
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {step}'**
+  String sessionRunNext(String step);
+
   /// Title of the coach-athlete roster screen
   ///
   /// In en, this message translates to:

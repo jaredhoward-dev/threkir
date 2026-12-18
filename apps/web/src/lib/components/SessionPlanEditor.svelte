@@ -12,6 +12,7 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import {
 		expandSessionSteps,
+		MAX_SESSION_ROUNDS,
 		type SessionItemKind,
 		type SessionPlanInput as ExpandInput
 	} from '#lib/social/session_steps.ts';
@@ -31,7 +32,12 @@
 	let { existing = null, clubId = null, oncreated, onupdated, oncancel }: Props = $props();
 	const uid = $props.id();
 
-	type EditBlock = { name: string };
+	type EditBlock = {
+		name: string;
+		rounds: number;
+		rest_between_s: string;
+		rest_between_rounds_s: string;
+	};
 	type EditItem = {
 		movement_name: string;
 		kind: SessionItemKind;
@@ -47,7 +53,13 @@
 		if (!src) return [];
 		return [...src.blocks]
 			.sort((a, b) => a.position - b.position)
-			.map((b) => ({ name: b.name ?? '' }));
+			.map((b) => ({
+				name: b.name ?? '',
+				rounds: b.rounds,
+				rest_between_s: b.rest_between_s == null ? '' : String(b.rest_between_s),
+				rest_between_rounds_s:
+					b.rest_between_rounds_s == null ? '' : String(b.rest_between_rounds_s)
+			}));
 	}
 
 	function initItems(src: SessionPlanWithItems | null): EditItem[] {
@@ -110,9 +122,29 @@
 		return Number.isFinite(n) && n > 0 ? n : null;
 	}
 
+	// A rest keeps 0 (between rounds, 0 means "no rest" rather than "fall back
+	// to the rest between moves"), so it cannot share parseIntOrNull.
+	function parseRestOrNull(raw: string | number, max: number): number | null {
+		const n = Number.parseInt(String(raw), 10);
+		return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : null;
+	}
+
+	function clampRounds(raw: number): number {
+		const n = Math.floor(Number(raw));
+		return Number.isFinite(n) ? Math.min(Math.max(n, 1), MAX_SESSION_ROUNDS) : 1;
+	}
+
+	function blockInput(b: EditBlock) {
+		return {
+			rounds: clampRounds(b.rounds),
+			rest_between_s: parseRestOrNull(b.rest_between_s, 600),
+			rest_between_rounds_s: parseRestOrNull(b.rest_between_rounds_s, 1800)
+		};
+	}
+
 	const estMinutes = $derived.by(() => {
 		const expandInput: ExpandInput = {
-			blocks: blocks.map((_, i) => ({ id: `b${i}`, position: i, name: null })),
+			blocks: blocks.map((b, i) => ({ id: `b${i}`, position: i, name: null, ...blockInput(b) })),
 			items: items.map((it, i) => ({
 				id: `i${i}`,
 				block_id: it.block_index === null ? null : `b${it.block_index}`,
@@ -121,7 +153,7 @@
 				kind: it.kind,
 				duration_s: parseIntOrNull(it.duration_s),
 				reps: parseIntOrNull(it.reps),
-				per_side: it.per_side,
+				per_side: it.kind !== 'rest' && it.per_side,
 				tempo: null,
 				cue: null
 			}))
@@ -130,7 +162,7 @@
 	});
 
 	function addBlock() {
-		blocks = [...blocks, { name: '' }];
+		blocks = [...blocks, { name: '', rounds: 1, rest_between_s: '', rest_between_rounds_s: '' }];
 	}
 
 	function removeBlock(index: number) {
@@ -165,12 +197,17 @@
 			return;
 		}
 
+		if (validItems.some((it) => it.kind === 'rest' && parseIntOrNull(it.duration_s) === null)) {
+			showToast(t('session.restDurationRequired'), 'error');
+			return;
+		}
+
 		const itemInputs: SessionPlanItemInput[] = validItems.map((it) => ({
 			movement_name: it.movement_name,
 			kind: it.kind,
 			duration_s: it.kind === 'reps' ? null : parseIntOrNull(it.duration_s),
 			reps: it.kind === 'reps' ? parseIntOrNull(it.reps) : null,
-			per_side: it.per_side,
+			per_side: it.kind !== 'rest' && it.per_side,
 			tempo: it.tempo.trim() || null,
 			cue: it.cue.trim() || null,
 			block_index: it.block_index
@@ -183,7 +220,7 @@
 			is_public: isPublic,
 			club_id: existing?.club_id ?? clubId,
 			est_duration_min: estMinutes > 0 ? estMinutes : null,
-			blocks: blocks.map((b) => ({ name: b.name.trim() || null })),
+			blocks: blocks.map((b) => ({ name: b.name.trim() || null, ...blockInput(b) })),
 			items: itemInputs
 		};
 
@@ -292,7 +329,47 @@
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
 			</div>
+			<div class="block-grid">
+				<label class="field">
+					<span class="section-label">{t('session.rounds')}</span>
+					<input
+						type="number"
+						min="1"
+						max={MAX_SESSION_ROUNDS}
+						step="1"
+						bind:value={block.rounds}
+						aria-describedby="{uid}-rounds-hint"
+						data-testid="session-block-rounds"
+					/>
+				</label>
+				<label class="field">
+					<span class="section-label">{t('session.restBetween')}</span>
+					<input
+						type="number"
+						min="0"
+						max="600"
+						bind:value={block.rest_between_s}
+						aria-describedby="{uid}-rest-hint"
+						data-testid="session-block-rest"
+					/>
+				</label>
+				<label class="field">
+					<span class="section-label">{t('session.restBetweenRounds')}</span>
+					<input
+						type="number"
+						min="0"
+						max="1800"
+						bind:value={block.rest_between_rounds_s}
+						aria-describedby="{uid}-rest-hint"
+						data-testid="session-block-rest-rounds"
+					/>
+				</label>
+			</div>
 		{/each}
+		{#if blocks.length > 0}
+			<span class="field-hint" id="{uid}-rounds-hint">{t('session.roundsHint')}</span>
+			<span class="field-hint" id="{uid}-rest-hint">{t('session.restHint')}</span>
+		{/if}
 	</section>
 
 	<section>
@@ -333,6 +410,7 @@
 							<option value="hold">{t('session.kindHold')}</option>
 							<option value="reps">{t('session.kindReps')}</option>
 							<option value="flow">{t('session.kindFlow')}</option>
+							<option value="rest">{t('session.kindRest')}</option>
 						</select>
 					</label>
 					{#if item.kind === 'reps'}
@@ -373,6 +451,7 @@
 					<label class="checkbox">
 						<input
 							type="checkbox"
+							disabled={item.kind === 'rest'}
 							bind:checked={item.per_side}
 							aria-describedby="{uid}-item-row-hint"
 						/>
@@ -481,6 +560,13 @@
 		margin-bottom: var(--space-sm);
 	}
 
+	.block-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--space-md);
+		margin-bottom: var(--space-md);
+	}
+
 	.item-card {
 		display: flex;
 		flex-direction: column;
@@ -542,7 +628,8 @@
 	}
 
 	@media (max-width: 560px) {
-		.item-grid {
+		.item-grid,
+		.block-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 		.row {

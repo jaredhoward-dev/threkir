@@ -19249,6 +19249,43 @@
   "@sessionRunSwitchSides": {
     "description": "Spoken cue when a per-side movement switches from left to right in the session player"
   },
+  "sessionRest": "Rest",
+  "@sessionRest": {
+    "description": "Name of a rest step in a session plan (between moves or rounds of a circuit), shown and spoken in the follow-along player"
+  },
+  "sessionStepRest": "{name} · {seconds}s",
+  "@sessionStepRest": {
+    "description": "Step line for a timed rest in a session plan",
+    "placeholders": {
+      "name": {
+        "type": "String"
+      },
+      "seconds": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunRound": "Round {round} of {total}",
+  "@sessionRunRound": {
+    "description": "Which round of a repeated circuit block the follow-along session player is on",
+    "placeholders": {
+      "round": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionRunNext": "Next: {step}",
+  "@sessionRunNext": {
+    "description": "Preview of the step after a rest in the follow-along session player",
+    "placeholders": {
+      "step": {
+        "type": "String"
+      }
+    }
+  },
   "coachingTitle": "Athletes & coaches",
   "@coachingTitle": {
     "description": "Title of the coach-athlete roster screen"

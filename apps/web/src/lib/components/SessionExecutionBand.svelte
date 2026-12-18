@@ -1,9 +1,12 @@
 <script lang="ts">
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import type { SessionStep } from '#lib/social/session_steps.ts';
+	import { sessionStepLabel, sessionStepName } from '#lib/social/session_step_label.ts';
 
 	interface Props {
 		step: SessionStep;
+		/** The step after this one, previewed while a rest runs. */
+		next?: SessionStep | null;
 		index: number;
 		total: number;
 		remainingS: number | null;
@@ -12,15 +15,11 @@
 		onAbandon: () => void;
 	}
 
-	let { step, index, total, remainingS, onDone, onSkip, onAbandon }: Props = $props();
+	let { step, next = null, index, total, remainingS, onDone, onSkip, onAbandon }: Props = $props();
 
 	const isTimed = $derived(step.kind !== 'reps' && (step.durationS ?? 0) > 0);
 
-	const movementName = $derived.by(() => {
-		if (step.side === 'left') return m('session.sideLeft', { name: step.movementName });
-		if (step.side === 'right') return m('session.sideRight', { name: step.movementName });
-		return step.movementName;
-	});
+	const movementName = $derived(sessionStepName(m, step));
 
 	const progress = $derived.by(() => {
 		if (!isTimed || remainingS === null) return 0;
@@ -32,6 +31,11 @@
 
 <div class="band" data-testid="session-execution-band">
 	<p class="counter">{m('session.run.stepCount', { index: index + 1, total })}</p>
+	{#if step.roundCount > 1}
+		<p class="counter" data-testid="session-round">
+			{m('session.run.round', { round: step.round, total: step.roundCount })}
+		</p>
+	{/if}
 	<h2 class="movement" data-testid="session-step-name">{movementName}</h2>
 
 	{#if isTimed && remainingS !== null}
@@ -46,6 +50,12 @@
 				<div class="bar-fill" style="width: {progress * 100}%"></div>
 			</div>
 		</div>
+	{/if}
+
+	{#if step.kind === 'rest' && next}
+		<p class="next" data-testid="session-next">
+			{m('session.run.next', { step: sessionStepLabel(m, next) })}
+		</p>
 	{/if}
 
 	{#if step.cue}
@@ -109,6 +119,10 @@
 		height: 100%;
 		background: var(--color-primary);
 		transition: width 0.25s linear;
+	}
+	.next {
+		margin: 0;
+		font-weight: 600;
 	}
 	.cue {
 		color: var(--color-text-secondary);

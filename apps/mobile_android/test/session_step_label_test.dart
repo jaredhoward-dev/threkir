@@ -44,6 +44,17 @@ void main() {
         'Pigeon (Right) · 8 reps');
   });
 
+  test('an inserted rest reads as Rest; a named rest keeps its name', () {
+    expect(
+        sessionStepLabel(
+            en, step(SessionItemKind.rest, name: '', durationS: 15)),
+        'Rest · 15s');
+    expect(
+        sessionStepLabel(
+            en, step(SessionItemKind.rest, name: 'Breathe', durationS: 20)),
+        'Breathe · 20s');
+  });
+
   test('a missing measure reads as zero rather than throwing', () {
     expect(sessionStepLabel(en, step(SessionItemKind.hold)), 'Pigeon · hold 0s');
     expect(sessionStepLabel(en, step(SessionItemKind.reps)), 'Pigeon · 0 reps');

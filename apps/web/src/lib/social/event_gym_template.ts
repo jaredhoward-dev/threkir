@@ -103,7 +103,7 @@ export interface SessionDraftItem {
  * log). The title prefers the class discipline, falling back to the plan title;
  * the duration is the plan's total estimate. Each expanded step becomes one set
  * (a per-side step stays two rows) — the side word is never baked into the
- * exercise name, callers localize it.
+ * exercise name, callers localize it. A `rest` step logs no set.
  */
 export function workoutDraftFromSession(
 	expanded: { steps: SessionStep[]; totalS: number },
@@ -114,11 +114,13 @@ export function workoutDraftFromSession(
 	return {
 		title,
 		duration_s: expanded.totalS > 0 ? expanded.totalS : null,
-		sets: expanded.steps.map((step) => ({
-			exercise_name: step.movementName,
-			duration_s: step.durationS,
-			reps: step.reps
-		}))
+		sets: expanded.steps
+			.filter((step) => step.kind !== 'rest')
+			.map((step) => ({
+				exercise_name: step.movementName,
+				duration_s: step.durationS,
+				reps: step.reps
+			}))
 	};
 }
 

@@ -144,6 +144,162 @@ void main() {
     expect(out.totalS, 300);
   });
 
+  test('rounds: a block repeats its items, each step carrying round and roundCount',
+      () {
+    final out = expandSessionSteps(
+      SessionPlanInput(
+        blocks: const [
+          SessionPlanBlockInput(
+              id: 'b', position: 0, name: 'Circuit', rounds: 2),
+        ],
+        items: [
+          _item(
+              id: 'a',
+              blockId: 'b',
+              position: 0,
+              movementName: 'Squat',
+              durationS: 45),
+          _item(
+              id: 'c',
+              blockId: 'b',
+              position: 1,
+              movementName: 'Plank',
+              durationS: 30),
+        ],
+      ),
+    );
+    expect(out.steps.map((s) => s.movementName).toList(),
+        ['Squat', 'Plank', 'Squat', 'Plank']);
+    expect(out.steps.map((s) => s.round).toList(), [1, 1, 2, 2]);
+    expect(out.steps.map((s) => s.roundCount).toList(), [2, 2, 2, 2]);
+    expect(out.steps.map((s) => s.cumulativeS).toList(), [45, 75, 120, 150]);
+    expect(out.totalS, 150);
+  });
+
+  test('rests: between items and between rounds, none trailing the block', () {
+    final out = expandSessionSteps(
+      SessionPlanInput(
+        blocks: const [
+          SessionPlanBlockInput(
+            id: 'b',
+            position: 0,
+            name: 'Circuit',
+            rounds: 2,
+            restBetweenS: 15,
+            restBetweenRoundsS: 60,
+          ),
+        ],
+        items: [
+          _item(
+              id: 'a',
+              blockId: 'b',
+              position: 0,
+              movementName: 'Squat',
+              durationS: 45),
+          _item(
+              id: 'c',
+              blockId: 'b',
+              position: 1,
+              movementName: 'Plank',
+              durationS: 30),
+        ],
+      ),
+    );
+    expect(out.steps.map((s) => s.kind).toList(), [
+      SessionItemKind.hold,
+      SessionItemKind.rest,
+      SessionItemKind.hold,
+      SessionItemKind.rest,
+      SessionItemKind.hold,
+      SessionItemKind.rest,
+      SessionItemKind.hold,
+    ]);
+    expect(out.steps.map((s) => s.durationS).toList(),
+        [45, 15, 30, 60, 45, 15, 30]);
+    expect(out.steps.map((s) => s.round).toList(), [1, 1, 1, 1, 2, 2, 2]);
+    expect(out.steps[1].itemId, 'b:rest');
+    expect(out.steps[1].movementName, '');
+    expect(out.totalS, 240);
+  });
+
+  test(
+      'rests: rest between rounds falls back to rest between items; 0 means none',
+      () {
+    final fallback = expandSessionSteps(
+      SessionPlanInput(
+        blocks: const [
+          SessionPlanBlockInput(
+              id: 'b', position: 0, rounds: 2, restBetweenS: 10),
+        ],
+        items: [_item(id: 'a', blockId: 'b', durationS: 20)],
+      ),
+    );
+    expect(fallback.steps.map((s) => s.durationS).toList(), [20, 10, 20]);
+    final none = expandSessionSteps(
+      SessionPlanInput(
+        blocks: const [
+          SessionPlanBlockInput(
+            id: 'b',
+            position: 0,
+            rounds: 2,
+            restBetweenS: 10,
+            restBetweenRoundsS: 0,
+          ),
+        ],
+        items: [_item(id: 'a', blockId: 'b', durationS: 20)],
+      ),
+    );
+    expect(none.steps.map((s) => s.durationS).toList(), [20, 20]);
+  });
+
+  test(
+      'rest items: never split, never doubled by an inserted rest; rounds clamp to 1..10',
+      () {
+    final out = expandSessionSteps(
+      SessionPlanInput(
+        blocks: const [
+          SessionPlanBlockInput(
+              id: 'b', position: 0, rounds: 0, restBetweenS: 15),
+        ],
+        items: [
+          _item(
+              id: 'a',
+              blockId: 'b',
+              position: 0,
+              durationS: 40,
+              perSide: true),
+          _item(
+            id: 'r',
+            blockId: 'b',
+            position: 1,
+            movementName: 'Breathe',
+            kind: SessionItemKind.rest,
+            durationS: 30,
+            perSide: true,
+          ),
+          _item(id: 'c', blockId: 'b', position: 2, durationS: 20),
+        ],
+      ),
+    );
+    expect(out.steps.map((s) => [s.itemId, s.side]).toList(), [
+      ['a', SessionSide.left],
+      ['a', SessionSide.right],
+      ['r', null],
+      ['c', null],
+    ]);
+    expect(out.steps[0].roundCount, 1);
+    final capped = expandSessionSteps(
+      SessionPlanInput(
+        blocks: const [
+          SessionPlanBlockInput(id: 'b', position: 0, rounds: 25),
+        ],
+        items: [_item(id: 'a', blockId: 'b', durationS: 5)],
+      ),
+    );
+    expect(capped.steps.length, 10);
+    expect(capped.steps[9].round, 10);
+  });
+
   SessionStep _step({
     String itemId = 'i',
     String movementName = 'Pose',
@@ -154,6 +310,8 @@ void main() {
     String? cue,
     SessionSide? side,
     int cumulativeS = 30,
+    int round = 1,
+    int roundCount = 1,
   }) {
     return SessionStep(
       itemId: itemId,
@@ -165,6 +323,8 @@ void main() {
       cue: cue,
       side: side,
       cumulativeS: cumulativeS,
+      round: round,
+      roundCount: roundCount,
     );
   }
 
@@ -173,6 +333,7 @@ void main() {
     String movementName = 'Pose',
     SessionItemKind kind = SessionItemKind.hold,
     SessionSide? side,
+    int round = 1,
     int? targetDurationS = 30,
     int? actualDurationS = 30,
     SessionStepStatus status = SessionStepStatus.completed,
@@ -182,6 +343,7 @@ void main() {
       movementName: movementName,
       kind: kind,
       side: side,
+      round: round,
       targetDurationS: targetDurationS,
       actualDurationS: actualDurationS,
       status: status,
@@ -301,6 +463,27 @@ void main() {
       _result(itemId: 'a'),
       _result(itemId: 'ghost'),
       _result(itemId: 'phantom'),
+    ];
+    final out = computeSessionAdherence(steps, results);
+    expect(out.totalSteps, 2);
+    expect(out.completedSteps, 1);
+    expect(out.adherencePct, 0.5);
+    expect(out.verdict, SessionVerdict.partial);
+  });
+
+  test('adherence: rest steps and rest results are not counted', () {
+    final steps = [
+      _step(itemId: 'a'),
+      _step(itemId: 'b:rest', kind: SessionItemKind.rest, durationS: 15),
+      _step(itemId: 'c'),
+    ];
+    final results = [
+      _result(itemId: 'a'),
+      _result(itemId: 'b:rest', kind: SessionItemKind.rest),
+      _result(
+          itemId: 'c',
+          status: SessionStepStatus.skipped,
+          actualDurationS: null),
     ];
     final out = computeSessionAdherence(steps, results);
     expect(out.totalSteps, 2);

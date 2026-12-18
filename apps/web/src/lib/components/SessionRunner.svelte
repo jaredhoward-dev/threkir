@@ -92,6 +92,7 @@
 				movementName: current.movementName,
 				kind: current.kind,
 				side: current.side,
+				round: current.round,
 				targetDurationS: target,
 				actualDurationS: isTimed ? Math.round(segmentElapsedS) : null,
 				status
@@ -211,6 +212,7 @@
 		{#if current}
 			<SessionExecutionBand
 				step={current}
+				next={currentIndex + 1 < steps.length ? steps[currentIndex + 1] : null}
 				index={currentIndex}
 				total={steps.length}
 				{remainingS}

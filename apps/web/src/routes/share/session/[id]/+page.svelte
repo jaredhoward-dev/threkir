@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
+	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
 	import { expandSessionSteps, type SessionStep } from '#lib/social/session_steps.ts';
@@ -45,7 +46,7 @@
 	let expanded = $derived.by(() => {
 		if (!data.sharedSession) return { steps: [] as SessionStep[], totalS: 0 };
 		return expandSessionSteps({
-			blocks: data.sharedSession.blocks.map((b) => ({ id: b.id, position: b.position, name: b.name })),
+			blocks: data.sharedSession.blocks,
 			items: data.sharedSession.items.map((it) => ({
 				id: it.id,
 				block_id: it.block_id,
@@ -63,18 +64,7 @@
 
 	let estMinutes = $derived(sessionEstimatedMinutes(data.sharedSession));
 
-	function stepName(step: SessionStep): string {
-		if (step.side === 'left') return m('session.sideLeft', { name: step.movementName });
-		if (step.side === 'right') return m('session.sideRight', { name: step.movementName });
-		return step.movementName;
-	}
-
-	function stepLabel(step: SessionStep): string {
-		const name = stepName(step);
-		if (step.kind === 'reps') return m('session.stepReps', { name, reps: step.reps ?? 0 });
-		if (step.kind === 'flow') return m('session.stepFlow', { name, seconds: step.durationS ?? 0 });
-		return m('session.stepHold', { name, seconds: step.durationS ?? 0 });
-	}
+	const stepLabel = (step: SessionStep) => sessionStepLabel(m, step);
 </script>
 
 <svelte:head>
