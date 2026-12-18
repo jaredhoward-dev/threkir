@@ -59,6 +59,14 @@ a page still owed that may only shrink; the pages are measured by their own
 widget and e2e tests (the stack's seat above the sheet, the sheet's last line
 above the nav bar).
 
+Phone, measured so far: the recording map with its stats panel open and
+collapsed (the full-screen map), upright and on its side
+(`run_screen_recording_flow_test.dart`); the spectator map over a 3-button
+bar, beside one and over a gesture bar (`live_spectator_screen_test.dart`);
+route detail, the public route page and the route builder in their own tests.
+The recording page reads no bottom inset on its side: the shell's body hands
+it a zero one, and no test yet measures it inside the shell.
+
 Web, swept 2026-12-17 (decisions § 3025). `MapSheet` itself pads
 `env(safe-area-inset-bottom)` on a phone, so Explore and the live tracker end
 above the system bar as the park page's floating card does; the guard fails on
