@@ -1,0 +1,151 @@
+// The OAuth consent screen and the connected-apps card (issue #1650,
+// decisions § 3032). Supabase Auth's OAuth 2.1 server sends a client's
+// authorize request to /oauth/consent?authorization_id=…; the page reads the
+// request, the runner approves or denies it, and Auth redirects back to the
+// client. Every call goes through supabase-js with the runner's own session.
+
+import type { AuthOAuthServerApi, OAuthGrant } from '@supabase/supabase-js';
+import type { MessageKey } from '../i18n/messages';
+
+export type OAuthServerClient = { auth: { oauth: AuthOAuthServerApi } };
+
+/// Why a consent request could not be shown or answered. `gone` is Auth's
+/// `oauth_authorization_not_found`, which it answers for an unknown id, an
+/// expired request and a request made for another account alike.
+export type ConsentFailure = 'missing' | 'gone' | 'answered' | 'signedOut' | 'network' | 'unsafeRedirect' | 'unknown';
+
+export function classifyConsentError(e: unknown): Exclude<ConsentFailure, 'missing' | 'unsafeRedirect'> {
+	const err = (e ?? {}) as { name?: unknown; code?: unknown; status?: unknown; message?: unknown };
+	if (err.name === 'AuthRetryableFetchError' || err.name === 'TypeError') return 'network';
+	if (err.name === 'AuthSessionMissingError' || err.code === 'bad_jwt' || err.code === 'session_not_found') {
+		return 'signedOut';
+	}
+	if (err.code === 'oauth_authorization_not_found' || err.status === 404) return 'gone';
+	if (err.code === 'validation_failed' && typeof err.message === 'string' && /pending|cannot be processed/.test(err.message)) {
+		return 'answered';
+	}
+	return 'unknown';
+}
+
+export const CONSENT_FAILURE_COPY: Record<ConsentFailure, MessageKey> = {
+	missing: 'oauthConsent.errorMissing',
+	gone: 'oauthConsent.errorGone',
+	answered: 'oauthConsent.errorAnswered',
+	signedOut: 'oauthConsent.errorSignedOut',
+	network: 'oauthConsent.errorNetwork',
+	unsafeRedirect: 'oauthConsent.errorUnsafeRedirect',
+	unknown: 'oauthConsent.errorUnknown',
+};
+
+/// Whether retrying the same request can succeed.
+export const retryable = (f: ConsentFailure): boolean => f === 'network' || f === 'unknown';
+
+const LOOPBACK = new Set(['localhost', '127.0.0.1', '[::1]']);
+
+/// The host a redirect sends the runner to, as the consent screen shows it:
+/// the one fact about the client its registration cannot fake. Null for a URI
+/// the page will not follow.
+export function redirectHost(uri: string): string | null {
+	let url: URL;
+	try {
+		url = new URL(uri);
+	} catch {
+		return null;
+	}
+	if (url.protocol === 'https:') return url.host || null;
+	if (url.protocol === 'http:' && LOOPBACK.has(url.hostname)) return url.host;
+	return null;
+}
+
+export const isFollowableRedirect = (uri: string): boolean => redirectHost(uri) !== null;
+
+/// Dynamic client registration is open, so a client's name is whatever its
+/// registrant typed. A name claiming a brand we know, sent to a host that brand
+/// does not own, is the phishing shape the screen warns about. A loopback host
+/// is the runner's own machine (Claude Code), so it never warns.
+const BRAND_HOSTS: ReadonlyArray<{ name: RegExp; hosts: readonly string[] }> = [
+	{ name: /claude|anthropic/i, hosts: ['claude.ai', 'claude.com', 'anthropic.com'] },
+];
+
+export function nameHostMismatch(clientName: string, host: string): boolean {
+	const hostname = host.replace(/:\d+$/, '').toLowerCase();
+	if (LOOPBACK.has(hostname)) return false;
+	for (const brand of BRAND_HOSTS) {
+		if (!brand.name.test(clientName)) continue;
+		return !brand.hosts.some((h) => hostname === h || hostname.endsWith(`.${h}`));
+	}
+	return false;
+}
+
+/// What a grant lets a client do, one line each. Auth refuses custom scopes
+/// today (supabase/auth#2977), so every grant is the read-only connector
+/// access; a write scope (`plan:write`) adds its own line when it exists.
+export type AccessLine = { heading: MessageKey; can: readonly MessageKey[]; cannot: readonly MessageKey[] };
+
+export const TRAINING_READ: AccessLine = {
+	heading: 'oauthConsent.readHeading',
+	can: [
+		'oauthConsent.canRuns',
+		'oauthConsent.canWeekly',
+		'oauthConsent.canPlan',
+		'oauthConsent.canRaces',
+		'oauthConsent.canRecords',
+		'oauthConsent.canSessions',
+	],
+	cannot: ['oauthConsent.cannotTracks', 'oauthConsent.cannotHeartRate', 'oauthConsent.cannotHealth', 'oauthConsent.cannotChange'],
+};
+
+export function accessLines(_scope: string): readonly AccessLine[] {
+	return [TRAINING_READ];
+}
+
+export type ConsentRequest =
+	| { kind: 'ask'; authorizationId: string; clientName: string; host: string; scope: string; email: string }
+	| { kind: 'redirect'; url: string };
+
+export async function loadConsentRequest(client: OAuthServerClient, authorizationId: string): Promise<ConsentRequest> {
+	const { data, error } = await client.auth.oauth.getAuthorizationDetails(authorizationId);
+	if (error) throw error;
+	if (!data) throw new Error('empty authorization details');
+	if ('redirect_url' in data) return { kind: 'redirect', url: data.redirect_url };
+	const host = redirectHost(data.redirect_uri);
+	if (!host) throw Object.assign(new Error('unsafe redirect'), { consentFailure: 'unsafeRedirect' as const });
+	return {
+		kind: 'ask',
+		authorizationId: data.authorization_id,
+		clientName: data.client.name?.trim() || host,
+		host,
+		scope: data.scope,
+		email: data.user.email,
+	};
+}
+
+export async function answerConsentRequest(
+	client: OAuthServerClient,
+	authorizationId: string,
+	approve: boolean,
+): Promise<string> {
+	const opts = { skipBrowserRedirect: true };
+	const { data, error } = approve
+		? await client.auth.oauth.approveAuthorization(authorizationId, opts)
+		: await client.auth.oauth.denyAuthorization(authorizationId, opts);
+	if (error) throw error;
+	if (!data?.redirect_url) throw new Error('no redirect from consent');
+	return data.redirect_url;
+}
+
+export function consentFailureOf(e: unknown): ConsentFailure {
+	const tagged = (e as { consentFailure?: ConsentFailure } | null)?.consentFailure;
+	return tagged ?? classifyConsentError(e);
+}
+
+export async function listConnectedApps(client: OAuthServerClient): Promise<OAuthGrant[]> {
+	const { data, error } = await client.auth.oauth.listGrants();
+	if (error) throw error;
+	return [...(data ?? [])].sort((a, b) => b.granted_at.localeCompare(a.granted_at));
+}
+
+export async function revokeConnectedApp(client: OAuthServerClient, clientId: string): Promise<void> {
+	const { error } = await client.auth.oauth.revokeGrant({ clientId });
+	if (error) throw error;
+}
