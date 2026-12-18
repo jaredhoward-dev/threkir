@@ -64,10 +64,11 @@ Deno.test('refuseConnectorTokens answers 403 before the handler runs, and passes
 
 const FUNCTIONS_DIR = new URL('../', import.meta.url);
 
-// The one function that exists to serve connector tokens; it refuses every
-// OTHER token instead (mcp/lib.ts connectorClaims).
-const EXEMPT: Record<string, string> = {
-  mcp: 'the connector itself: requires a connector token',
+// The one function that exists to serve connector tokens. Each entry names
+// the source text that makes the exemption true: mcp refuses every token that
+// is NOT a connector's (mcp/lib.ts connectorClaims).
+const EXEMPT: Record<string, { file: string; requires: string }> = {
+  mcp: { file: 'handler.ts', requires: 'connectorClaims(token)' },
 };
 
 function verifyJwtFalse(toml: string): Set<string> {
@@ -133,9 +134,11 @@ Deno.test('every function that takes a user JWT refuses a connector token at Den
 
 Deno.test('the exemption list is not stale', async () => {
   const fns = await takesUserJwt();
-  for (const name of Object.keys(EXEMPT)) {
+  for (const [name, why] of Object.entries(EXEMPT)) {
     const index = fns.get(name);
     assert(index !== undefined, `${name} no longer takes a user JWT; drop it from EXEMPT`);
     assert(!ENTRY_WRAPPED.test(index), `${name} refuses connector tokens now; drop it from EXEMPT`);
+    const src = await Deno.readTextFile(new URL(`${name}/${why.file}`, FUNCTIONS_DIR));
+    assert(src.includes(why.requires), `${name} no longer calls ${why.requires}; the exemption has lost its reason`);
   }
 });
