@@ -550,13 +550,15 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 
 ## Claude connector
 
-**Phase:** 3 (built, off) | **Platform:** Web (consent screen, Connected apps) + backend (`mcp` Edge Function) | **Parity:** [see matrix](parity.md) | **Issue:** #1650, #1657
+**Phase:** 3 (built, off) | **Platform:** Web (consent screen, Connected apps) + backend (`mcp` Edge Function) | **Parity:** [see matrix](parity.md) | **Issue:** #1650, #1657, #1658
 
-**Why:** a runner who already talks to Claude about training wants it to read their real data instead of pasting numbers in, without handing over a password or their GPS tracks.
+**Why:** a runner who already talks to Claude about training wants it to read their real data instead of pasting numbers in, and to build or tidy a session plan for them, without handing over a password or their GPS tracks.
 
 **Spec:**
 
-- **The endpoint.** A remote MCP server, `apps/backend/supabase/functions/mcp/`, that Claude adds as a custom connector. Read-only tools: `list_recent_runs`, `get_weekly_totals`, `get_training_plan`, `list_upcoming_races`, `list_personal_records`, and for follow-along sessions (#1657) `list_workout_sessions`, `get_workout_session`, `list_session_plans`, `get_session_plan`, and behind its own flag for the food log (#1659) `list_food_log`, only with the runner's health-data consent. Each reads as the runner under RLS and filters on their own id, returns summaries only, and leaves out GPS tracks, heart rate, notes and runs from HealthKit, Health Connect, Strava or Garmin (decisions § 3031, § 3034, § 3035).
+- **The endpoint.** A remote MCP server, `apps/backend/supabase/functions/mcp/`, that Claude adds as a custom connector. Read tools: `list_recent_runs`, `get_weekly_totals`, `get_training_plan`, `list_upcoming_races`, `list_personal_records`, and for follow-along sessions (#1657) `list_workout_sessions`, `get_workout_session`, `list_session_plans`, `get_session_plan`, and behind its own flag for the food log (#1659) `list_food_log`, only with the runner's health-data consent. Each reads as the runner under RLS and filters on their own id, returns summaries only, and leaves out GPS tracks, heart rate, notes and runs from HealthKit, Health Connect, Strava or Garmin (decisions § 3031, § 3034, § 3035). A session's pre-session check-in score (`checkin`, `{label, score}`) comes back from the session tools only while the runner has given health-data consent (decisions § 3041).
+- **Plan writes (#1658, built, off).** `create_session_plan`, `update_session_plan` and `delete_session_plan` write only the runner's own personal plans (authored by them, in no club), never a club template or a coach's plan, through three database functions that check the live grant and the plan's owner and validate every block and item, naming the one that fails. An update carries the `updated_at` Claude last read and is refused when the plan changed since; a delete is a hard delete, as on web, and says how many logged sessions keep their history. Behind the off-by-default `mcp_plan_write` flag: off, the tools are not listed (decisions § 3042).
+- **Call ceiling.** Every tool call spends one call of a per-user budget, 30 a minute and 1000 a UTC day; over it, Claude is told how long to wait, and a limiter that cannot be asked refuses the call (decisions § 3043).
 - **Sign-in.** Supabase Auth's OAuth 2.1 server is the authorization server: Claude registers itself, sends the runner to sign in, and Auth hands the request to the web **consent screen** at `/oauth/consent`. The screen names the assistant, says in plain words what it can see and what it cannot, and offers Allow or Deny; a signed-out runner signs in first and comes back to the same request (decisions § 3032).
 - **Connected apps.** A card in Settings → Integrations lists every assistant the runner has approved, with the date, and revokes it. The function checks every token with Auth, so a revoked connection stops on its next call rather than when its token expires.
 - **Off by default.** Every path of the function is a 404 until `MCP_CONNECTOR_ENABLED` is `true`; turning it on needs the owner + CISO + counsel sign-off ([deployment.md § Claude connector](../ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)). The privacy policy names what a connected assistant can read.
@@ -565,6 +567,7 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 - From a real Claude client, adding the connector reaches the consent screen, Deny returns to Claude with nothing granted, and Allow lists the tools.
 - The connection shows on Connected apps, and revoking it there makes the next tool call fail.
 - No tool returns another user's data, a GPS track or a health-platform run.
+- A write only touches the runner's own personal plans.
 
 ---
 
@@ -584,6 +587,41 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 **Done when:**
 - A two-round circuit with rests is written once and plays as two rounds with the rests in place on web and mobile.
 - Skipping only rests still marks the session completed.
+
+---
+
+## Resume an unfinished session
+
+**Phase:** 4 (built) | **Platform:** Web, Android + iOS twin (runner) | **Parity:** [see matrix](parity.md) | **Issue:** #1655
+
+**Why:** a killed app or a reloaded tab restarted a follow-along session at step 1 and lost the steps already done.
+
+**Spec:**
+
+- The runner keeps one in-progress record per user on the device (web `localStorage`, mobile `SharedPreferences`), written after every step and every 5 s while a step counts. Its shape is one parity pair, `session_resume`, and a damaged record is discarded whole.
+- Opening the plan asks "Resume <plan> at step N?": **Resume** re-enters that step waiting for Start, never mid-countdown; **Save as partial** logs a partial workout from the results so far; **Discard** is held for the undo window.
+- The logged duration is the time actually spent, start to finish minus pauses and the gap before a resume, not the plan's estimate.
+- The record is cleared when the account signs out, since it can hold a check-in score (decisions § 3040).
+
+**Done when:**
+- A session killed at step 5 offers to resume at step 5 on web and mobile, and the logged workout keeps steps 1-4.
+- One person's unfinished session is never offered to another account on the same device.
+
+## Pre-session check-in
+
+**Phase:** 4 (built) | **Platform:** Web (editor, runner), Android + iOS twin (runner) | **Parity:** [see matrix](parity.md) | **Issue:** #1656
+
+**Why:** a rehab or prehab routine wants one number before the session ("How does your back feel?") that trends over time, which free-text notes cannot do.
+
+**Spec:**
+
+- A plan can ask a 0-10 check-in question (the editor's "Ask a check-in before starting" toggle). Start on such a plan shows the question, eleven choices, the last score for the plan, Start and Skip.
+- The score is logged with the workout, question copied, as `gym_workouts.metadata.session_checkin`.
+- It is health data, so it is asked, stored and shared only with health-data consent: without it the prompt is not shown, a trigger strips the score from any write, withdrawing consent erases every stored score, and the Claude connector returns it only with consent (decisions § 3041).
+
+**Done when:**
+- A plan with a check-in asks it before Start on web and mobile and the score shows on the logged session.
+- A runner without health-data consent is never asked and no score is stored.
 
 ---
 
