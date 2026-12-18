@@ -84,8 +84,8 @@ The **template** (session_plan tables) and the **log** (`gym_workouts`, unchange
 New tables (P1 migration `2026XXXX_001_session_plans.sql`; **run both type generators** — `npm run gen:types` + `dart run scripts/gen_dart_models.dart` — and **grow the Dart generator's table list** if needed, the way the paid-events tables were added):
 
 - **`session_plans`** — `id` PK, `author_id` (FK → `auth.users`, the creator), `club_id` (nullable FK → `clubs`; set when a club owns the plan, mirroring `routes.club_id`), `title`, `discipline` (text, free-text label — "Vinyasa Yoga" / "Reformer Pilates" / "Barre"), `equipment` (text, nullable — "mat" / "reformer" / "none"), `est_duration_min` (int, nullable — derived from items, cached), `is_public` (bool, default false), `created_at`, `updated_at`. RLS: author reads/writes own; `is_public` readable by anyone; club-owned readable by club members + writable by club admins (mirror the club-owned-routes policies in [clubs.md § Club-owned routes](clubs.md#club-owned-routes)).
-- **`session_plan_blocks`** — `id` PK, `plan_id` (FK, cascade), `position` (int), `name` (text — "Warm-up" / "Standing" / "Cool-down"; nullable → a flat plan with no blocks). Optional grouping layer. RLS inherits the parent plan's visibility.
-- **`session_plan_items`** — `id` PK, `plan_id` (FK, cascade), `block_id` (nullable FK → blocks), `position` (int, ordering within plan/block), `movement_name` (text, free-text — normalise like gym exercise names), `kind` (text CHECK in (`'hold'`, `'reps'`, `'flow'`) — a **narrow union + CHECK pair**, register in `check_constraint_unions.mjs`), `duration_s` (int, nullable — for `hold`/`flow`), `reps` (int, nullable — for `reps`), `per_side` (bool, default false — splits into L/R at expand time), `tempo` (text, nullable — "slow" / "4-count"), `cue` (text, nullable — breath/alignment). RLS inherits the parent.
+- **`session_plan_blocks`** — `id` PK, `plan_id` (FK, cascade), `position` (int), `name` (text — "Warm-up" / "Standing" / "Cool-down"; nullable → a flat plan with no blocks), `rounds` (int, default 1, CHECK 1-10 — how many times the block repeats), `rest_between_s` (int, nullable, CHECK 0-600 — the rest the runner inserts between moves of a round), `rest_between_rounds_s` (int, nullable, CHECK 0-1800 — the rest between rounds; null falls back to `rest_between_s`, 0 means none). The three circuit columns arrived with issue #1654 (migration `20280218120000_session_plan_rounds_rest`), so a circuit (8 moves x 45 s on / 15 s rest, 2 rounds) is written once instead of with fake "Rest" holds and a duplicated block. Optional grouping layer. RLS inherits the parent plan's visibility.
+- **`session_plan_items`** — `id` PK, `plan_id` (FK, cascade), `block_id` (nullable FK → blocks), `position` (int, ordering within plan/block), `movement_name` (text, free-text — normalise like gym exercise names), `kind` (text CHECK in (`'hold'`, `'reps'`, `'flow'`, `'rest'`) — a **narrow union + CHECK pair**, registered in `check_constraint_unions.mjs`; a `rest` must carry a positive `duration_s` and is never `per_side`, `session_plan_items_rest_shape_check`), `duration_s` (int, nullable — for `hold`/`flow`), `reps` (int, nullable — for `reps`), `per_side` (bool, default false — splits into L/R at expand time), `tempo` (text, nullable — "slow" / "4-count"), `cue` (text, nullable — breath/alignment). RLS inherits the parent.
 
 Additive column on the existing `events` table:
 
@@ -93,7 +93,7 @@ Additive column on the existing `events` table:
 
 New narrow union (TS `types.ts` + CHECK, lockstep — append to `check_constraint_unions.mjs` `PAIRS`):
 
-- `SessionItemKind = 'hold' | 'reps' | 'flow'`
+- `SessionItemKind = 'hold' | 'reps' | 'flow' | 'rest'` (`rest` since issue #1654)
 
 New `gym_workouts.metadata` keys (document in [metadata.md](../backend/metadata.md)): `session_plan_id`, `session_step_results`, `session_adherence`. (Sessions log as `gym_workouts`, never as runs, so these are gym keys — not `runs.metadata`.) **Prerequisite:** `gym_workouts` has **no `metadata` column today** — it's added by the gym_programming.md P-tier migration (see [gym_programming.md § Prerequisite](gym_programming.md#prerequisite-add-gym_workoutsmetadata)). The follow-along log (P2) therefore depends on that column existing; if it hasn't landed, this spec's P2 migration must add it.
 
@@ -104,6 +104,8 @@ New `gym_workouts.metadata` keys (document in [metadata.md](../backend/metadata.
 - splits a `per_side` item into two consecutive steps (`…Left`, `…Right`),
 - carries `kind` / `duration_s` / `reps` / `cue` / `tempo` onto each `SessionStep`,
 - computes cumulative + total time (a `reps` step with no duration contributes 0 to the time estimate; note it in the est-duration caveat),
+- unrolls a block's `rounds` (invalid -> 1, capped at 10) and stamps every step with its 1-based `round` and the block's `roundCount` (blockless items are round 1 of 1),
+- inserts a timed `rest` step (itemId `<block id>:rest`, empty `movementName` the display localizes as "Rest") between the moves of a round (`rest_between_s`) and between rounds (`rest_between_rounds_s`, falling back to `rest_between_s`); no rest trails the block, none is inserted beside an explicit `rest` item, and a `rest` item is never split into sides,
 - is deterministic + side-effect-free so both platforms render identical step lists and the runner is unit-testable without a clock.
 
 Mirror the test shape of `workout_runner_test.dart` / `distance_bands_test.dart` (same cases both sides, same count).
@@ -117,6 +119,7 @@ A `SessionRunner` state machine mirroring `WorkoutRunner` ([workout_execution.md
 - **TTS (device-led):** announce the movement + cue + a 3-2-1 / "switch sides" / "last pose" via the existing locale-aware `audio_cues.dart` pattern (engine language follows `activeLocaleTag`); wrap every announcement in its own try/catch (L4 — a TTS failure never stops the timer). Pair with a haptic pulse like the run pace cues.
 - **Keep-alive (mobile):** the runner is a keep-alive page like the recorder (it owns a foreground timer + TTS); it must survive backgrounding for the class duration. Do **not** demote it to a modal.
 - **Two audiences, one runner:** an **instructor** runs it on the teaching screen (cue-forward, larger type, no "log my workout" prompt by default); an **attendee** runs it to follow along at home and on finish is offered the log step.
+- **Rounds and rests (issue #1654):** a step of a multi-round block shows "Round 2 of 3" under the step counter; a `rest` step counts down like a hold and shows the next step's line ("Next: Lunge · 10 reps"). `computeSessionAdherence` counts neither rest steps nor rest results, so skipping every rest still finishes a session as `completed`, and `workoutDraftFromSession` logs no set for a rest. Each step result carries its `round`. The runner flow itself (Start before timed steps, lead-in, side pauses) is #1653's.
 - **Results:** on finish, emit `session_step_results` (per step: planned vs actual — completed / skipped, actual hold time if cut short) + a `session_adherence` pill (`completed` / `partial` / `abandoned`, e.g. <80% of steps completed = partial), mirroring the gym/workout planned-vs-actual trio.
 
 ## Logging: session → gym_workout
