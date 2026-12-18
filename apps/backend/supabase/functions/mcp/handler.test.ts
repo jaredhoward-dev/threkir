@@ -44,6 +44,11 @@ function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW]) {
       calls.runs.push({ token, userId, ...opts });
       return Promise.resolve(rows);
     },
+    listWorkoutSessions: () => Promise.resolve([]),
+    getWorkoutSession: () => Promise.resolve(null),
+    ownSessionPlanTitles: () => Promise.resolve(new Map()),
+    listSessionPlans: () => Promise.resolve([]),
+    getSessionPlan: () => Promise.resolve(null),
     now: () => NOW,
     ...over,
   });
@@ -143,7 +148,13 @@ Deno.test('tools/list: every tool is titled, read-only and non-destructive', asy
   assertEquals(res.status, 200);
   const { result } = await message(res);
   const names = result.tools.map((t: { name: string }) => t.name);
-  assertEquals(names, ['list_recent_runs']);
+  assertEquals(names, [
+    'list_recent_runs',
+    'list_workout_sessions',
+    'get_workout_session',
+    'list_session_plans',
+    'get_session_plan',
+  ]);
   for (const tool of result.tools) {
     assert(tool.name.length <= 64, tool.name);
     assert(typeof tool.title === 'string' && tool.title.length > 0, `${tool.name} has no title`);
@@ -226,9 +237,12 @@ Deno.test('the connector never holds the secret key: it reads as the user, under
 
 Deno.test('the runs read filters on the token\'s user and drops health-platform runs', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
-  assertStringIncludes(index, ".eq('user_id', userId)");
-  assertStringIncludes(index, ".not('source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)");
-  assert(!/track_url|hr_series_url|external_id|metadata/.test(index), 'index.ts selects a column the connector must not return');
+  const start = index.indexOf('listRecentRuns:');
+  const runsRead = index.slice(start, index.indexOf('\n  },', start));
+  assertStringIncludes(runsRead, ".from('runs')");
+  assertStringIncludes(runsRead, ".eq('user_id', userId)");
+  assertStringIncludes(runsRead, ".not('source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)");
+  assert(!/track_url|hr_series_url|external_id|metadata/.test(runsRead), 'the runs read selects a column the connector must not return');
 });
 
 Deno.test('the root package.json pins the same MCP SDK version handler.ts imports', async () => {
