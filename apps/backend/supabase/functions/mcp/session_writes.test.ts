@@ -147,6 +147,9 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
     ['MCPC1', 'The plan changed since you read it.', 'Call get_session_plan'],
     ['MCPN1', 'No session plan of yours has that id.', 'club plans cannot'],
     ['MCPF1', 'Changing session plans from Claude is not switched on.', 'not switched on'],
+    ['MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.', 'shared publicly'],
+    ['MCPP1', 'A club class follows this plan, so changing or deleting it would change what the class follows; change it in Threkir, or detach it from the class first.', 'A club class follows this plan'],
+    ['MCPL1', 'Claude can create at most 50 session plans a day; try again in 3 hour(s).', 'at most 50 session plans a day'],
   ];
   for (const [code, message, expected] of cases) {
     const { handler } = setup({ fail: new PlanWriteError(code, message) });
@@ -156,7 +159,60 @@ Deno.test('a refusal the function raised comes back as a tool error naming the p
   }
 });
 
-Deno.test('planWriteFailure keeps a database message only for the four refusal codes', () => {
+Deno.test('a public or class plan refusal is not dressed as "not yours"', () => {
+  const text = planWriteErrorText(new PlanWriteError('MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.'));
+  assertEquals(text, 'This plan is shared publicly; make it private in Threkir before Claude can change it.');
+  assert(planWriteFailure({ code: 'MCPL1', message: 'limit' }, 'x') instanceof PlanWriteError);
+});
+
+const BLOCK_ID = '3d000000-0000-4000-8000-0000000000b1';
+const ITEM_ID = '3d000000-0000-4000-8000-0000000000c1';
+
+Deno.test('update sends the block and item ids Claude read back, so the rows keep them', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'update_session_plan', {
+    plan_id: PLAN_ID,
+    updated_at: UPDATED_AT,
+    title: 'T',
+    blocks: [
+      { block_id: BLOCK_ID, items: [{ item_id: ITEM_ID, movement_name: 'A', kind: 'hold', duration_s: 20 }, { movement_name: 'New', kind: 'reps', reps: 5 }] },
+      { block_id: null, items: [{ item_id: null, movement_name: 'Loose', kind: 'flow' }] },
+    ],
+  });
+  assert(!res.result.isError, JSON.stringify(res));
+  const payload = calls[0].args[2] as PlanWritePayload;
+  assertEquals(payload.blocks[0].block_id, BLOCK_ID);
+  assertEquals(payload.blocks[0].items[0].item_id, ITEM_ID);
+  assert(!('item_id' in payload.blocks[0].items[1]));
+  assert(!('block_id' in payload.blocks[1]));
+  assert(!('item_id' in payload.blocks[1].items[0]));
+});
+
+Deno.test('update refuses a malformed id before calling', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'update_session_plan', {
+    plan_id: PLAN_ID,
+    updated_at: UPDATED_AT,
+    title: 'T',
+    blocks: [{ block_id: 'b1', items: [{ movement_name: 'A', kind: 'hold', duration_s: 20 }] }],
+  });
+  assert(res.result?.isError || res.error, JSON.stringify(res));
+  assertEquals(calls.length, 0);
+});
+
+Deno.test('create drops ids Claude copied from another plan', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'create_session_plan', {
+    title: 'Copy',
+    blocks: [{ block_id: BLOCK_ID, items: [{ item_id: ITEM_ID, movement_name: 'A', kind: 'hold', duration_s: 20 }] }],
+  });
+  assert(!res.result?.isError, JSON.stringify(res));
+  const payload = calls[0].args[0] as PlanWritePayload;
+  assert(!('block_id' in payload.blocks[0]));
+  assert(!('item_id' in payload.blocks[0].items[0]));
+});
+
+Deno.test('planWriteFailure keeps a database message only for the refusal codes', () => {
   const refusal = planWriteFailure({ code: 'MCPV1', message: 'block 1, item 1: reps needs reps' }, 'x');
   assert(refusal instanceof PlanWriteError);
   assertEquals(planWriteErrorText(refusal), 'The plan was not saved: block 1, item 1: reps needs reps');
@@ -167,7 +223,7 @@ Deno.test('planWriteFailure keeps a database message only for the four refusal c
   assertEquals(planWriteFailure({ message: 'fetch failed' }, 'session_plan_create_failed').message, 'session_plan_create_failed');
 });
 
-Deno.test('planPayload drops ids copied from get_session_plan and fills defaults', () => {
+Deno.test('planPayload for a create drops ids copied from get_session_plan and fills defaults', () => {
   const copied = {
     title: 'T',
     blocks: [{ block_id: 'b', items: [{ item_id: 'i', movement_name: 'Rest', kind: 'rest', duration_s: 10 }] }],

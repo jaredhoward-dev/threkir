@@ -127,6 +127,15 @@ grant execute on function clone_session_template(uuid) to authenticated;
 --     has no consent stamp. It strips rather than refuses, so a session a
 --     phone logged offline before a withdrawal still syncs, without the score.
 --
+-- Both move the row's last_modified_at strictly past the copy the phone
+-- holds. That clock is client-stamped and the mobile gym store keeps its
+-- synced copy when it is strictly newer than the server's (newer-wins), so a
+-- server-side change that left the clock alone reached the phone only on an
+-- exact tie, and a copy stamped any later (a clock that runs ahead, a
+-- round-trip that lost precision) would keep the erased score on the device
+-- and push it back with its next edit. greatest(now(), clock + 1 µs) is past
+-- both the server's moment and a client clock that runs ahead.
+--
 -- Lock: CREATE TRIGGER takes SHARE ROW EXCLUSIVE on gym_workouts for a
 -- catalogue change only; nothing is scanned. No backfill is owed: every
 -- writer asks only under consent, and the key is new with this migration.
@@ -166,7 +175,8 @@ begin
      and prefs ?| v_keys;
 
   update public.gym_workouts
-     set metadata = metadata - 'session_checkin'
+     set metadata = metadata - 'session_checkin',
+         last_modified_at = greatest(now(), last_modified_at + interval '1 microsecond')
    where user_id = p_user_id
      and metadata ? 'session_checkin';
 end;
@@ -189,6 +199,7 @@ begin
      )
   then
     new.metadata := new.metadata - 'session_checkin';
+    new.last_modified_at := greatest(now(), new.last_modified_at + interval '1 microsecond');
   end if;
   return new;
 end;
