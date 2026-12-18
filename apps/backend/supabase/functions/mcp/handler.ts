@@ -165,7 +165,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     {
       title: 'Recent runs',
       description:
-        'Lists your recent runs and other activities, newest first, as summaries: date, activity type, distance, duration, pace, elevation gain and whether it was a DNF. Apple Health and Health Connect workouts are not included.',
+        'Lists your recent runs and other activities, newest first, as summaries: date, activity type, distance, duration, pace, elevation gain and whether it was a DNF. Apple Health, Health Connect, Strava and Garmin activities are not included.',
       inputSchema: fromJsonSchema<{ days?: number; limit?: number }>({
         type: 'object',
         properties: {
@@ -206,7 +206,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     {
       title: 'Follow-along sessions',
       description:
-        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence, rounds done and which steps were skipped (rests are not counted). Dates are whole UTC days.',
+        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence and which steps were skipped, with the round each ran in (rests are not counted). Dates are days in your own time zone.',
       inputSchema: fromJsonSchema<{ from?: string; to?: string; plan_id?: string; limit?: number }>({
         type: 'object',
         properties: {
@@ -230,7 +230,8 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     },
     async (args, ctx) => {
       const auth = connectorAuth(ctx.http?.authInfo);
-      const w = sessionWindow(args, now());
+      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
+      const w = sessionWindow(args, day);
       if (!w.ok) return toolError(w.error);
       if (args.plan_id !== undefined && !isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
       const { window } = w;
@@ -348,7 +349,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Weekly totals',
       description:
-        'Totals per week (activity count, distance, moving time, elevation gain, and distance by activity type) for your last few weeks, newest first, on your own week start day and time zone. The current week is marked in progress. Apple Health and Health Connect workouts are not included.',
+        'Totals per week (activity count, distance, moving time, elevation gain, and distance by activity type) for your last few weeks, newest first, on your own week start day and time zone. The current week is marked in progress. Apple Health, Health Connect, Strava and Garmin activities are not included.',
       inputSchema: fromJsonSchema<{ weeks?: number }>({
         type: 'object',
         properties: {
@@ -386,7 +387,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Training plan and next workouts',
       description:
-        'Your current training plan (goal, dates, days per week) and its planned workouts for the next few days starting today, with each workout\'s kind, target distance, duration and pace, and whether it is done or skipped.',
+        'Your current training plan (goal, dates, days per week) and the planned workouts of all your active plans for the next few days starting today, with each workout\'s plan (plan_id and name), kind, target distance, duration and pace, and whether it is done or skipped.',
       inputSchema: fromJsonSchema<{ days?: number }>({
         type: 'object',
         properties: {
@@ -420,7 +421,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
         today: day.todayIso,
         plan: summarizePlan(plan, day.todayIso),
         next_plan: next ? summarizePlan(next, day.todayIso) : null,
-        workouts: sortWorkouts(rows).map(summarizeWorkout),
+        workouts: sortWorkouts(rows).map((w) => summarizeWorkout(w, plans)),
       };
       return textResult(null, body);
     },
@@ -470,7 +471,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Personal records',
       description:
-        'Your fastest time at each standard distance (1 mile, 5K, 8K, 10K, 12K, half marathon, marathon), with pace and the date it was set. Records set in Apple Health or Health Connect workouts are not included.',
+        'Your fastest time at each standard distance (1 mile, 5K, 8K, 10K, 12K, half marathon, marathon), with pace and the date it was set. Records set in Apple Health, Health Connect, Strava or Garmin activities are not included.',
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: READ_ONLY,
     },

@@ -3,10 +3,18 @@
 /// check that tells a connector's OAuth token from a first-party app session,
 /// and the run summary shape the tools return.
 
-/// Health-platform runs stay out until counsel clears sending them to a third
-/// party AI (Apple App Review 5.1.2(i) / 5.1.3(i), Google's health permissions
-/// policy; issue #1650 research comment). Their HR goes with them.
-export const EXCLUDED_RUN_SOURCES = ['healthkit', 'healthconnect'] as const;
+/// Runs whose data came through a platform whose terms limit passing it to a
+/// third party or an AI stay out, and their HR and records go with them:
+/// - healthkit, healthconnect: until counsel clears it (Apple App Review
+///   5.1.2(i) / 5.1.3(i), Google's health permissions policy; issue #1650
+///   research comment).
+/// - strava: Strava's API Agreement bars sharing Strava data with third
+///   parties and using it with AI. `runs.source` does not tell an API sync
+///   from the runner's own export, so both stay out.
+/// - garmin: today only the runner's own Garmin export, but a Garmin Connect
+///   API sync would write the same source under terms of the same kind, so it
+///   stays out until rows carry which one they came from.
+export const EXCLUDED_RUN_SOURCES = ['healthkit', 'healthconnect', 'strava', 'garmin'] as const;
 
 export const RECENT_RUNS_DEFAULT_DAYS = 14;
 export const RECENT_RUNS_MAX_DAYS = 90;

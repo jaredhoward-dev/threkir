@@ -758,7 +758,14 @@ void main() {
       final blockId = uuid();
       final itemId = uuid();
       final blocks = <SessionPlanBlockInput>[
-        (id: blockId, position: 0, name: 'Warm-up'),
+        (
+          id: blockId,
+          position: 0,
+          name: 'Warm-up',
+          rounds: 1,
+          restBetweenS: null,
+          restBetweenRoundsS: null,
+        ),
       ];
       final items = <SessionPlanItemInput>[
         (

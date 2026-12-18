@@ -1,9 +1,10 @@
-import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
   addDays,
   choosePlan,
   dayContext,
   localDate,
+  localDayStart,
   type PlanRow,
   resolveTimeZone,
   resolveWeekStart,
@@ -22,6 +23,22 @@ for (const file of ['plan_current.ts', 'plan_races.ts']) {
     assertEquals(here, web, `copy apps/web/src/lib/training/${file} over supabase/functions/mcp/${file}`);
   });
 }
+
+// weekStartLocal (web training/goals.ts) cannot be copied: it reads the
+// process's local clock and its module pulls in browser storage. Its week
+// offset rule is pinned here instead, so a change to it fails this test.
+Deno.test('weekStartDate uses the same week offset rule as web weekStartLocal', async () => {
+  const offsetRule = (src: string, fn: string, dayExpr: string) => {
+    const start = src.indexOf(`export function ${fn}(`);
+    assert(start >= 0, `${fn} not found`);
+    const line = src.slice(start, src.indexOf('\n}', start)).split('\n').find((l) => l.includes('const offset ='));
+    assert(line, `${fn} has no offset line`);
+    return line.trim().replaceAll(dayExpr, 'DAY');
+  };
+  const web = await Deno.readTextFile(new URL('../../../../web/src/lib/training/goals.ts', import.meta.url));
+  const here = await Deno.readTextFile(new URL('training.ts', import.meta.url));
+  assertEquals(offsetRule(here, 'weekStartDate', 'dow'), offsetRule(web, 'weekStartLocal', 'd.getDay()'));
+});
 
 Deno.test('week start: Monday unless the setting is exactly sunday', () => {
   assertEquals(resolveWeekStart('sunday'), 'sunday');
@@ -132,10 +149,11 @@ Deno.test('summarizeWorkout reports done, skipped and rest days', () => {
     completed_at: null,
     skipped_at: null,
   };
-  assertEquals(summarizeWorkout({ ...base, completed_at: '2026-12-18T07:00:00Z', skipped_at: 'x' }).status, 'done');
-  assertEquals(summarizeWorkout({ ...base, skipped_at: '2026-12-18T07:00:00Z' }).status, 'skipped');
-  assertEquals(summarizeWorkout({ ...base, kind: 'rest' }).status, 'rest');
-  assertEquals(summarizeWorkout(base).week, 1);
+  assertEquals(summarizeWorkout({ ...base, completed_at: '2026-12-18T07:00:00Z', skipped_at: 'x' }, []).status, 'done');
+  assertEquals(summarizeWorkout({ ...base, skipped_at: '2026-12-18T07:00:00Z' }, []).status, 'skipped');
+  assertEquals(summarizeWorkout({ ...base, kind: 'rest' }, []).status, 'rest');
+  assertEquals(summarizeWorkout(base, []).week, 1);
+  assertEquals([summarizeWorkout(base, []).plan_id, summarizeWorkout(base, []).plan_name], ['p', null]);
 });
 
 Deno.test('personal records list shortest bracket first; an unknown bracket lists last without a pace', () => {
@@ -149,6 +167,16 @@ Deno.test('personal records list shortest bracket first; an unknown bracket list
     ['marathon', 42.195, 299],
     ['50k', null, null],
   ]);
+});
+
+Deno.test('localDayStart is the first instant of the day in the zone, across a clock change', () => {
+  assertEquals(new Date(localDayStart('2026-12-18', 'UTC')).toISOString(), '2026-12-18T00:00:00.000Z');
+  assertEquals(new Date(localDayStart('2026-12-18', 'Pacific/Auckland')).toISOString(), '2026-12-17T11:00:00.000Z');
+  assertEquals(new Date(localDayStart('2026-12-18', 'Asia/Kolkata')).toISOString(), '2026-12-17T18:30:00.000Z');
+  assertEquals(new Date(localDayStart('2026-11-01', 'America/New_York')).toISOString(), '2026-11-01T04:00:00.000Z');
+  assertEquals(new Date(localDayStart('2026-11-02', 'America/New_York')).toISOString(), '2026-11-02T05:00:00.000Z');
+  // Santiago skips local midnight on 2026-09-06: the day starts at 01:00.
+  assertEquals(new Date(localDayStart('2026-09-06', 'America/Santiago')).toISOString(), '2026-09-06T04:00:00.000Z');
 });
 
 Deno.test('addDays crosses a year end', () => {

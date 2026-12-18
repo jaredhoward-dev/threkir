@@ -6,6 +6,8 @@
 /// plan linkage registers. A row is parsed defensively: a malformed step
 /// result is dropped, never passed through, because the bag has no schema.
 
+import { addDays, type DayContext, localDayStart } from './training.ts';
+
 export const SESSIONS_DEFAULT_DAYS = 30;
 export const SESSIONS_MAX_DAYS = 90;
 export const SESSIONS_DEFAULT_LIMIT = 30;
@@ -40,14 +42,15 @@ export interface SessionWindow {
   toExclusiveIso: string;
 }
 
-/// `from` and `to` are whole UTC days, both included. Either may be left out:
-/// `to` defaults to today, `from` to SESSIONS_DEFAULT_DAYS days ending `to`.
+/// `from` and `to` are calendar days in the runner's time zone (`ctx`, from
+/// their `time_zone` setting, UTC when unset), both included. Either may be
+/// left out: `to` defaults to the runner's today, `from` to
+/// SESSIONS_DEFAULT_DAYS days ending `to`.
 export function sessionWindow(
   args: { from?: string; to?: string },
-  nowMs: number,
+  ctx: DayContext,
 ): { ok: true; window: SessionWindow } | { ok: false; error: string } {
-  const today = new Date(nowMs).toISOString().slice(0, 10);
-  const to = args.to ?? today;
+  const to = args.to ?? ctx.todayIso;
   const toMs = parseDay(to);
   if (toMs === null) return { ok: false, error: `"to" is not a real date in YYYY-MM-DD form: ${to}` };
   const fromMs = args.from === undefined ? toMs - (SESSIONS_DEFAULT_DAYS - 1) * DAY_MS : parseDay(args.from);
@@ -57,13 +60,14 @@ export function sessionWindow(
   if (days > SESSIONS_MAX_DAYS) {
     return { ok: false, error: `The range is ${days} days; ask for at most ${SESSIONS_MAX_DAYS} days at a time.` };
   }
+  const from = new Date(fromMs).toISOString().slice(0, 10);
   return {
     ok: true,
     window: {
-      from: new Date(fromMs).toISOString().slice(0, 10),
+      from,
       to,
-      fromIso: new Date(fromMs).toISOString(),
-      toExclusiveIso: new Date(toMs + DAY_MS).toISOString(),
+      fromIso: new Date(localDayStart(from, ctx.timeZone)).toISOString(),
+      toExclusiveIso: new Date(localDayStart(addDays(to, 1), ctx.timeZone)).toISOString(),
     },
   };
 }
@@ -146,8 +150,6 @@ export interface WorkoutSessionSummary {
   steps_completed: number;
   steps_skipped: number;
   skipped_steps: Array<{ movement_name: string; side: 'left' | 'right' | null; round: number }>;
-  /// Highest round with a completed move; 0 when none was completed.
-  rounds_done: number;
 }
 
 /// `planTitles` holds the current titles of the user's OWN plans. A session
@@ -161,7 +163,6 @@ export function summarizeWorkoutSession(
   // Rests are never counted, matching computeSessionAdherence (decisions § 3033).
   const steps = parseStepResults(row.step_results).filter((s) => s.kind !== 'rest');
   const skipped = steps.filter((s) => s.status === 'skipped');
-  const completedRounds = steps.filter((s) => s.status === 'completed').map((s) => s.round);
   return {
     workout_id: row.id,
     started_at: row.started_at,
@@ -173,7 +174,6 @@ export function summarizeWorkoutSession(
     steps_completed: steps.length - skipped.length,
     steps_skipped: skipped.length,
     skipped_steps: skipped.map((s) => ({ movement_name: s.movement_name, side: s.side, round: s.round })),
-    rounds_done: completedRounds.length === 0 ? 0 : Math.max(...completedRounds),
   };
 }
 
@@ -288,23 +288,32 @@ function item(row: SessionPlanItemRow): SessionPlanItem {
   };
 }
 
-/// Blocks in position order, each with its items in position order; items
-/// with no block (a flat plan, or ones whose block is missing) come last as
-/// one unnamed group, the order expandSessionSteps plays them in.
+/// MAX_SESSION_ROUNDS in web social/session_steps.ts.
+const MAX_SESSION_ROUNDS = 10;
+
+/// blockRounds in web social/session_steps.ts: missing or invalid is 1.
+function blockRounds(rounds: number | null | undefined): number {
+  if (rounds === null || rounds === undefined || !Number.isFinite(rounds) || rounds < 1) return 1;
+  return Math.min(Math.floor(rounds), MAX_SESSION_ROUNDS);
+}
+
+/// The plan as expandSessionSteps (web social/session_steps.ts) plays it:
+/// blocks in position order, each with its items in position order, then the
+/// items with no block (`block_id` null) as one unnamed group of one round.
+/// An item whose block is missing is never played, so it is left out here too.
 export function sessionPlanDetail(row: SessionPlanDetailRow): SessionPlanDetail {
   const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
   const blocks = [...row.blocks].sort(byPosition);
   const items = [...row.items].sort(byPosition).slice(0, PLAN_MAX_ITEMS);
-  const blockIds = new Set(blocks.map((b) => b.id));
   const grouped: SessionPlanDetail['blocks'] = blocks.map((b) => ({
     block_id: b.id,
     name: b.name,
-    rounds: b.rounds ?? 1,
+    rounds: blockRounds(b.rounds),
     rest_between_s: b.rest_between_s ?? null,
     rest_between_rounds_s: b.rest_between_rounds_s ?? null,
     items: items.filter((i) => i.block_id === b.id).map(item),
   }));
-  const loose = items.filter((i) => i.block_id === null || !blockIds.has(i.block_id));
+  const loose = items.filter((i) => i.block_id === null);
   if (loose.length > 0) grouped.push({
     block_id: null,
     name: null,

@@ -64,13 +64,44 @@ export function localDate(ms: number, timeZone: string): string {
   return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
+/// The instant `ms` reads in `timeZone` minus `ms`: the zone's UTC offset then.
+function zoneOffsetMs(ms: number, timeZone: string): number {
+  const parts = new Intl.DateTimeFormat('en-US', {
+    timeZone,
+    hourCycle: 'h23',
+    year: 'numeric',
+    month: '2-digit',
+    day: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+  }).formatToParts(new Date(ms));
+  const get = (t: string) => Number(parts.find((p) => p.type === t)?.value ?? 0);
+  const wall = Date.UTC(get('year'), get('month') - 1, get('day'), get('hour'), get('minute'), get('second'));
+  return wall - Math.floor(ms / 1000) * 1000;
+}
+
+/// The first instant of calendar day `iso` in `timeZone`. Where a clock change
+/// skips local midnight, the first instant the day has.
+export function localDayStart(iso: string, timeZone: string): number {
+  const [y, m, d] = iso.split('-').map(Number);
+  const wallMidnight = Date.UTC(y, m - 1, d);
+  let ms = wallMidnight - zoneOffsetMs(wallMidnight, timeZone);
+  ms = wallMidnight - zoneOffsetMs(ms, timeZone);
+  while (localDate(ms, timeZone) < iso) ms += 3_600_000;
+  return ms;
+}
+
 export function addDays(iso: string, days: number): string {
   const [y, m, d] = iso.split('-').map(Number);
   return new Date(Date.UTC(y, m - 1, d + days)).toISOString().slice(0, 10);
 }
 
 /// The first day of the week holding `iso`: web `weekStartLocal`
-/// (training/goals.ts) on calendar days rather than a browser clock.
+/// (training/goals.ts) on calendar days rather than a browser clock. That
+/// helper reads the process's local clock and lives beside browser storage,
+/// so it cannot be byte-copied like plan_current.ts; training.test.ts pins
+/// its week offset rule instead.
 export function weekStartDate(iso: string, weekStartDay: WeekStartDay): string {
   const [y, m, d] = iso.split('-').map(Number);
   const dow = new Date(Date.UTC(y, m - 1, d)).getUTCDay();
@@ -182,6 +213,7 @@ export interface PlanWorkoutRow {
 }
 
 export interface PlanSummary {
+  plan_id: string;
   name: string;
   goal_event: string;
   goal_distance_km: number;
@@ -194,6 +226,9 @@ export interface PlanSummary {
 }
 
 export interface WorkoutSummary {
+  /// Several plans can be active at once; this names the one the workout is in.
+  plan_id: string;
+  plan_name: string | null;
   date: string;
   kind: string;
   week: number;
@@ -208,6 +243,7 @@ export interface WorkoutSummary {
 
 export function summarizePlan(p: PlanRow, todayIso: string): PlanSummary {
   return {
+    plan_id: p.id,
     name: p.name,
     goal_event: p.goal_event,
     goal_distance_km: km(p.goal_distance_m),
@@ -219,9 +255,12 @@ export function summarizePlan(p: PlanRow, todayIso: string): PlanSummary {
   };
 }
 
-/// Summary only: no notes, HR targets or step structure.
-export function summarizeWorkout(w: PlanWorkoutRow): WorkoutSummary {
+/// Summary only: no notes, HR targets or step structure. `plans` is the
+/// runner's active plans, for the name of the one the workout is in.
+export function summarizeWorkout(w: PlanWorkoutRow, plans: readonly PlanRow[]): WorkoutSummary {
   return {
+    plan_id: w.plan_id,
+    plan_name: plans.find((p) => p.id === w.plan_id)?.name ?? null,
     date: w.scheduled_date,
     kind: w.kind,
     week: w.week_index + 1,
