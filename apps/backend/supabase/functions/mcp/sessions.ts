@@ -1,0 +1,290 @@
+/// Pure input checks and output shapes for the connector's follow-along
+/// session tools (issue #1657): completed sessions (a `gym_workouts` row whose
+/// metadata carries `session_plan_id`) and the user's own session plans.
+///
+/// The metadata keys read here are the ones docs/backend/metadata.md § Session
+/// plan linkage registers. A row is parsed defensively: a malformed step
+/// result is dropped, never passed through, because the bag has no schema.
+
+export const SESSIONS_DEFAULT_DAYS = 30;
+export const SESSIONS_MAX_DAYS = 90;
+export const SESSIONS_DEFAULT_LIMIT = 30;
+export const SESSIONS_MAX_LIMIT = 100;
+export const PLANS_DEFAULT_LIMIT = 50;
+export const PLANS_MAX_LIMIT = 100;
+/// The web editor has no item cap; this bounds one answer. index.ts reads one
+/// more than this so the reply can say the plan was cut short.
+export const PLAN_MAX_ITEMS = 300;
+
+export const DATE_PATTERN = '^\\d{4}-\\d{2}-\\d{2}$';
+export const UUID_PATTERN = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
+
+const DAY_MS = 86_400_000;
+
+export function isUuid(id: string): boolean {
+  return new RegExp(UUID_PATTERN).test(id);
+}
+
+function parseDay(day: string): number | null {
+  if (!new RegExp(DATE_PATTERN).test(day)) return null;
+  const ms = Date.parse(`${day}T00:00:00Z`);
+  if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== day) return null;
+  return ms;
+}
+
+export interface SessionWindow {
+  from: string;
+  to: string;
+  fromIso: string;
+  /// Exclusive: the start of the day after `to`.
+  toExclusiveIso: string;
+}
+
+/// `from` and `to` are whole UTC days, both included. Either may be left out:
+/// `to` defaults to today, `from` to SESSIONS_DEFAULT_DAYS days ending `to`.
+export function sessionWindow(
+  args: { from?: string; to?: string },
+  nowMs: number,
+): { ok: true; window: SessionWindow } | { ok: false; error: string } {
+  const today = new Date(nowMs).toISOString().slice(0, 10);
+  const to = args.to ?? today;
+  const toMs = parseDay(to);
+  if (toMs === null) return { ok: false, error: `"to" is not a real date in YYYY-MM-DD form: ${to}` };
+  const fromMs = args.from === undefined ? toMs - (SESSIONS_DEFAULT_DAYS - 1) * DAY_MS : parseDay(args.from);
+  if (fromMs === null) return { ok: false, error: `"from" is not a real date in YYYY-MM-DD form: ${args.from}` };
+  if (fromMs > toMs) return { ok: false, error: '"from" is after "to".' };
+  const days = (toMs - fromMs) / DAY_MS + 1;
+  if (days > SESSIONS_MAX_DAYS) {
+    return { ok: false, error: `The range is ${days} days; ask for at most ${SESSIONS_MAX_DAYS} days at a time.` };
+  }
+  return {
+    ok: true,
+    window: {
+      from: new Date(fromMs).toISOString().slice(0, 10),
+      to,
+      fromIso: new Date(fromMs).toISOString(),
+      toExclusiveIso: new Date(toMs + DAY_MS).toISOString(),
+    },
+  };
+}
+
+/// The `gym_workouts` columns and metadata keys the tools select. index.ts
+/// selects the keys by path, never the whole bag, so an in-flight draft or a
+/// key added later does not leave the database unasked.
+export interface SessionWorkoutRow {
+  id: string;
+  started_at: string;
+  title: string | null;
+  duration_s: number | null;
+  plan_id: string | null;
+  adherence: unknown;
+  step_results: unknown;
+}
+
+export type StepStatus = 'completed' | 'skipped';
+
+export interface StepResult {
+  item_id: string | null;
+  movement_name: string;
+  kind: string;
+  side: 'left' | 'right' | null;
+  target_duration_s: number | null;
+  actual_duration_s: number | null;
+  status: StepStatus;
+}
+
+function intOrNull(v: unknown): number | null {
+  return typeof v === 'number' && Number.isFinite(v) ? Math.round(v) : null;
+}
+
+function stringOrNull(v: unknown): string | null {
+  return typeof v === 'string' && v !== '' ? v : null;
+}
+
+export function parseStepResults(raw: unknown): StepResult[] {
+  if (!Array.isArray(raw)) return [];
+  const out: StepResult[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) continue;
+    const e = entry as Record<string, unknown>;
+    const status = e.status;
+    const movement = stringOrNull(e.movement_name);
+    if ((status !== 'completed' && status !== 'skipped') || movement === null) continue;
+    out.push({
+      item_id: stringOrNull(e.item_id),
+      movement_name: movement,
+      kind: stringOrNull(e.kind) ?? 'hold',
+      side: e.side === 'left' || e.side === 'right' ? e.side : null,
+      target_duration_s: intOrNull(e.target_duration_s),
+      actual_duration_s: intOrNull(e.actual_duration_s),
+      status,
+    });
+  }
+  return out;
+}
+
+export type Adherence = 'completed' | 'partial' | 'abandoned';
+
+function parseAdherence(raw: unknown): Adherence | null {
+  return raw === 'completed' || raw === 'partial' || raw === 'abandoned' ? raw : null;
+}
+
+export interface WorkoutSessionSummary {
+  workout_id: string;
+  started_at: string;
+  plan_id: string | null;
+  plan_title: string | null;
+  duration_s: number | null;
+  adherence: Adherence | null;
+  steps_total: number;
+  steps_completed: number;
+  steps_skipped: number;
+  skipped_steps: Array<{ movement_name: string; side: 'left' | 'right' | null }>;
+}
+
+/// `planTitles` holds the current titles of the user's OWN plans. A session
+/// followed from someone else's plan (a club's, a public one) falls back to
+/// the workout's title, which the runner set to the plan title when it was
+/// logged.
+export function summarizeWorkoutSession(
+  row: SessionWorkoutRow,
+  planTitles: ReadonlyMap<string, string>,
+): WorkoutSessionSummary {
+  const steps = parseStepResults(row.step_results);
+  const skipped = steps.filter((s) => s.status === 'skipped');
+  return {
+    workout_id: row.id,
+    started_at: row.started_at,
+    plan_id: row.plan_id,
+    plan_title: (row.plan_id ? planTitles.get(row.plan_id) : undefined) ?? row.title,
+    duration_s: row.duration_s,
+    adherence: parseAdherence(row.adherence),
+    steps_total: steps.length,
+    steps_completed: steps.length - skipped.length,
+    steps_skipped: skipped.length,
+    skipped_steps: skipped.map((s) => ({ movement_name: s.movement_name, side: s.side })),
+  };
+}
+
+export interface WorkoutSessionDetail extends WorkoutSessionSummary {
+  steps: StepResult[];
+}
+
+export function workoutSessionDetail(
+  row: SessionWorkoutRow,
+  planTitles: ReadonlyMap<string, string>,
+): WorkoutSessionDetail {
+  return { ...summarizeWorkoutSession(row, planTitles), steps: parseStepResults(row.step_results) };
+}
+
+export interface SessionPlanRow {
+  id: string;
+  title: string;
+  discipline: string | null;
+  equipment: string | null;
+  est_duration_min: number | null;
+  is_public: boolean;
+  club_id: string | null;
+  updated_at: string;
+}
+
+export interface SessionPlanSummary {
+  plan_id: string;
+  title: string;
+  discipline: string | null;
+  equipment: string | null;
+  est_duration_min: number | null;
+  is_public: boolean;
+  club_owned: boolean;
+  updated_at: string;
+}
+
+/// The club id stays out: Claude needs to know a plan is shared with a club,
+/// not which one.
+export function summarizeSessionPlan(row: SessionPlanRow): SessionPlanSummary {
+  return {
+    plan_id: row.id,
+    title: row.title,
+    discipline: row.discipline,
+    equipment: row.equipment,
+    est_duration_min: row.est_duration_min,
+    is_public: row.is_public,
+    club_owned: row.club_id !== null,
+    updated_at: row.updated_at,
+  };
+}
+
+export interface SessionPlanBlockRow {
+  id: string;
+  position: number;
+  name: string | null;
+}
+
+export interface SessionPlanItemRow {
+  id: string;
+  block_id: string | null;
+  position: number;
+  movement_name: string;
+  kind: string;
+  duration_s: number | null;
+  reps: number | null;
+  per_side: boolean;
+  tempo: string | null;
+  cue: string | null;
+}
+
+export interface SessionPlanDetailRow extends SessionPlanRow {
+  blocks: SessionPlanBlockRow[];
+  items: SessionPlanItemRow[];
+}
+
+export interface SessionPlanItem {
+  item_id: string;
+  movement_name: string;
+  kind: string;
+  duration_s: number | null;
+  reps: number | null;
+  per_side: boolean;
+  tempo: string | null;
+  cue: string | null;
+}
+
+export interface SessionPlanDetail extends SessionPlanSummary {
+  blocks: Array<{ block_id: string | null; name: string | null; items: SessionPlanItem[] }>;
+  items_truncated: boolean;
+}
+
+function item(row: SessionPlanItemRow): SessionPlanItem {
+  return {
+    item_id: row.id,
+    movement_name: row.movement_name,
+    kind: row.kind,
+    duration_s: row.duration_s,
+    reps: row.reps,
+    per_side: row.per_side,
+    tempo: row.tempo,
+    cue: row.cue,
+  };
+}
+
+/// Blocks in position order, each with its items in position order; items
+/// with no block (a flat plan, or ones whose block is missing) come last as
+/// one unnamed group, the order expandSessionSteps plays them in.
+export function sessionPlanDetail(row: SessionPlanDetailRow): SessionPlanDetail {
+  const byPosition = <T extends { position: number }>(a: T, b: T) => a.position - b.position;
+  const blocks = [...row.blocks].sort(byPosition);
+  const items = [...row.items].sort(byPosition).slice(0, PLAN_MAX_ITEMS);
+  const blockIds = new Set(blocks.map((b) => b.id));
+  const grouped: SessionPlanDetail['blocks'] = blocks.map((b) => ({
+    block_id: b.id,
+    name: b.name,
+    items: items.filter((i) => i.block_id === b.id).map(item),
+  }));
+  const loose = items.filter((i) => i.block_id === null || !blockIds.has(i.block_id));
+  if (loose.length > 0) grouped.push({ block_id: null, name: null, items: loose.map(item) });
+  return {
+    ...summarizeSessionPlan(row),
+    blocks: grouped,
+    items_truncated: row.items.length > PLAN_MAX_ITEMS,
+  };
+}

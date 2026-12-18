@@ -1,0 +1,436 @@
+import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { makeMcpHandler, type McpDeps } from './handler.ts';
+import {
+  isUuid,
+  parseStepResults,
+  PLAN_MAX_ITEMS,
+  type SessionPlanDetailRow,
+  sessionPlanDetail,
+  type SessionPlanItemRow,
+  type SessionPlanRow,
+  sessionWindow,
+  type SessionWorkoutRow,
+  summarizeSessionPlan,
+  summarizeWorkoutSession,
+} from './sessions.ts';
+
+const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
+const NOW = Date.parse('2026-12-18T12:00:00Z');
+
+const PLAN_A = '11111111-1111-4111-8111-111111111111';
+const PLAN_B = '22222222-2222-4222-8222-222222222222';
+const WORKOUT_A = '33333333-3333-4333-8333-333333333333';
+const WORKOUT_B = '44444444-4444-4444-8444-444444444444';
+
+function jwt(payload: Record<string, unknown>): string {
+  const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${enc({ alg: 'ES256', typ: 'JWT' })}.${enc(payload)}.sig`;
+}
+
+const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'authenticated' });
+
+const STEPS = [
+  { item_id: 'i1', movement_name: 'Cat-cow', kind: 'flow', target_duration_s: 60, actual_duration_s: 60, status: 'completed' },
+  { item_id: 'i2', movement_name: 'Pigeon', kind: 'hold', side: 'left', target_duration_s: 90, actual_duration_s: 40, status: 'completed' },
+  { item_id: 'i2', movement_name: 'Pigeon', kind: 'hold', side: 'right', target_duration_s: 90, actual_duration_s: null, status: 'skipped' },
+];
+
+const WORKOUT: SessionWorkoutRow = {
+  id: WORKOUT_A,
+  started_at: '2026-12-17T07:00:00Z',
+  title: 'Morning mobility',
+  duration_s: 900,
+  plan_id: PLAN_A,
+  adherence: 'partial',
+  step_results: STEPS,
+};
+
+const PLAN: SessionPlanRow = {
+  id: PLAN_A,
+  title: 'Hip opener',
+  discipline: 'Yoga',
+  equipment: 'mat',
+  est_duration_min: 15,
+  is_public: false,
+  club_id: null,
+  updated_at: '2026-12-10T10:00:00Z',
+};
+
+const ITEM: SessionPlanItemRow = {
+  id: 'i1',
+  block_id: 'b1',
+  position: 0,
+  movement_name: 'Cat-cow',
+  kind: 'flow',
+  duration_s: 60,
+  reps: null,
+  per_side: false,
+  tempo: null,
+  cue: 'Breathe with the spine',
+};
+
+/// User A owns PLAN_A and WORKOUT_A; PLAN_B and WORKOUT_B are user B's. The
+/// stubs act like the explicit user filter index.ts applies.
+function setup() {
+  const calls: Array<{ dep: string; token: string; userId: string; args: unknown }> = [];
+  const log = (dep: string, token: string, userId: string, args: unknown) => calls.push({ dep, token, userId, args });
+  const deps: McpDeps = {
+    enabled: true,
+    resource: RESOURCE,
+    allowedOrigins: [],
+    checkSession: () => Promise.resolve('live'),
+    listRecentRuns: () => Promise.resolve([]),
+    readTrainingPrefs: () => Promise.resolve(null),
+    listActivePlans: () => Promise.resolve([]),
+    listPlanWorkouts: () => Promise.resolve([]),
+    listPersonalRecords: () => Promise.resolve([]),
+    listWorkoutSessions: (token, userId, opts) => {
+      log('listWorkoutSessions', token, userId, opts);
+      return Promise.resolve(userId === 'user-a' ? [WORKOUT] : []);
+    },
+    getWorkoutSession: (token, userId, id) => {
+      log('getWorkoutSession', token, userId, id);
+      return Promise.resolve(userId === 'user-a' && id === WORKOUT_A ? WORKOUT : null);
+    },
+    ownSessionPlanTitles: (token, userId, ids) => {
+      log('ownSessionPlanTitles', token, userId, ids);
+      return Promise.resolve(new Map(userId === 'user-a' && ids.includes(PLAN_A) ? [[PLAN_A, 'Hip opener']] : []));
+    },
+    listSessionPlans: (token, userId, opts) => {
+      log('listSessionPlans', token, userId, opts);
+      return Promise.resolve(userId === 'user-a' ? [PLAN] : []);
+    },
+    getSessionPlan: (token, userId, id, opts) => {
+      log('getSessionPlan', token, userId, { id, ...opts });
+      return Promise.resolve(
+        userId === 'user-a' && id === PLAN_A ? { ...PLAN, blocks: [{ id: 'b1', position: 0, name: 'Warm-up' }], items: [ITEM] } : null,
+      );
+    },
+    now: () => NOW,
+  };
+  return { handler: makeMcpHandler(deps), calls };
+}
+
+async function call(handler: (r: Request) => Promise<Response>, name: string, args: Record<string, unknown>) {
+  const res = await handler(
+    new Request(RESOURCE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-06-18',
+        Authorization: `Bearer ${TOKEN}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }),
+    }),
+  );
+  const text = await res.text();
+  const data = text.split('\n').find((l) => l.startsWith('data: '));
+  // deno-lint-ignore no-explicit-any
+  return JSON.parse(data ? data.slice(6) : text).result as Record<string, any>;
+}
+
+async function listTools() {
+  const { handler } = setup();
+  const res = await handler(
+    new Request(RESOURCE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-06-18',
+        Authorization: `Bearer ${TOKEN}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/list' }),
+    }),
+  );
+  const text = await res.text();
+  const data = text.split('\n').find((l) => l.startsWith('data: '))!;
+  // deno-lint-ignore no-explicit-any
+  return JSON.parse(data.slice(6)).result.tools as Array<Record<string, any>>;
+}
+
+const SESSION_TOOLS = ['list_workout_sessions', 'get_workout_session', 'list_session_plans', 'get_session_plan'];
+
+Deno.test('session tools are titled, read-only, idempotent, closed-world and take no user id', async () => {
+  const tools = await listTools();
+  for (const name of SESSION_TOOLS) {
+    const tool = tools.find((t) => t.name === name);
+    assert(tool, `${name} is not registered`);
+    assert(name.length <= 64);
+    assert(typeof tool.title === 'string' && tool.title.length > 0, `${name} has no title`);
+    assertEquals(tool.annotations, { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false });
+    assertEquals(tool.inputSchema.additionalProperties, false, name);
+    assert(!('user_id' in (tool.inputSchema.properties ?? {})), `${name} takes a user id`);
+  }
+});
+
+Deno.test('list_workout_sessions reads as the token\'s user over the whole UTC days asked for', async () => {
+  const { handler, calls } = setup();
+  const result = await call(handler, 'list_workout_sessions', { from: '2026-12-01', to: '2026-12-17', plan_id: PLAN_A, limit: 5 });
+  assertEquals(result.isError, undefined);
+  assertEquals(calls[0], {
+    dep: 'listWorkoutSessions',
+    token: TOKEN,
+    userId: 'user-a',
+    args: { fromIso: '2026-12-01T00:00:00.000Z', toExclusiveIso: '2026-12-18T00:00:00.000Z', planId: PLAN_A, limit: 5 },
+  });
+  assertEquals(calls[1], { dep: 'ownSessionPlanTitles', token: TOKEN, userId: 'user-a', args: [PLAN_A] });
+  assertEquals(result.structuredContent, {
+    from: '2026-12-01',
+    to: '2026-12-17',
+    sessions: [{
+      workout_id: WORKOUT_A,
+      started_at: '2026-12-17T07:00:00Z',
+      plan_id: PLAN_A,
+      plan_title: 'Hip opener',
+      duration_s: 900,
+      adherence: 'partial',
+      steps_total: 3,
+      steps_completed: 2,
+      steps_skipped: 1,
+      skipped_steps: [{ movement_name: 'Pigeon', side: 'right' }],
+    }],
+  });
+});
+
+Deno.test('list_workout_sessions defaults to the 30 days ending today and 30 sessions', async () => {
+  const { handler, calls } = setup();
+  await call(handler, 'list_workout_sessions', {});
+  assertEquals(calls[0].args, {
+    fromIso: '2026-11-19T00:00:00.000Z',
+    toExclusiveIso: '2026-12-19T00:00:00.000Z',
+    planId: null,
+    limit: 30,
+  });
+});
+
+Deno.test('list_workout_sessions refuses a user id, a range over 90 days, a backwards range and bad values', async () => {
+  const { handler, calls } = setup();
+  const cases: Array<Record<string, unknown>> = [
+    { user_id: 'user-b' },
+    { from: '2026-09-01', to: '2026-12-17' },
+    { from: '2026-12-10', to: '2026-12-01' },
+    { from: '2026-02-30' },
+    { to: 'yesterday' },
+    { plan_id: 'not-a-uuid' },
+    { limit: 101 },
+    { limit: 0 },
+  ];
+  for (const args of cases) {
+    const result = await call(handler, 'list_workout_sessions', args);
+    assertEquals(result.isError, true, JSON.stringify(args));
+  }
+  assertEquals(calls.length, 0);
+  const span = await call(handler, 'list_workout_sessions', { from: '2026-09-01', to: '2026-12-17' });
+  assertStringIncludes(span.content[0].text, 'at most 90 days');
+});
+
+Deno.test('list_workout_sessions: exactly 90 days is allowed', async () => {
+  const { handler } = setup();
+  const result = await call(handler, 'list_workout_sessions', { from: '2026-09-19', to: '2026-12-17' });
+  assertEquals(result.isError, undefined);
+});
+
+Deno.test('empty states say so plainly, and no plan titles are asked for no sessions', async () => {
+  let titleReads = 0;
+  const handler = makeMcpHandler({
+    enabled: true,
+    resource: RESOURCE,
+    allowedOrigins: [],
+    checkSession: () => Promise.resolve('live'),
+    listRecentRuns: () => Promise.resolve([]),
+    readTrainingPrefs: () => Promise.resolve(null),
+    listActivePlans: () => Promise.resolve([]),
+    listPlanWorkouts: () => Promise.resolve([]),
+    listPersonalRecords: () => Promise.resolve([]),
+    listWorkoutSessions: () => Promise.resolve([]),
+    getWorkoutSession: () => Promise.resolve(null),
+    ownSessionPlanTitles: () => {
+      titleReads++;
+      return Promise.resolve(new Map());
+    },
+    listSessionPlans: () => Promise.resolve([]),
+    getSessionPlan: () => Promise.resolve(null),
+    now: () => NOW,
+  });
+  const none = await call(handler, 'list_workout_sessions', { from: '2026-12-01', to: '2026-12-02' });
+  assertEquals(none.content[0].text, 'No follow-along sessions from 2026-12-01 to 2026-12-02.');
+  assertEquals(none.structuredContent.sessions, []);
+  assertEquals(titleReads, 0);
+  const plans = await call(handler, 'list_session_plans', {});
+  assertEquals(plans.content[0].text, 'You have no session plans yet.');
+  assertEquals(plans.structuredContent.plans, []);
+});
+
+Deno.test('get_workout_session returns every step planned against actual, as the token\'s user', async () => {
+  const { handler, calls } = setup();
+  const result = await call(handler, 'get_workout_session', { workout_id: WORKOUT_A });
+  assertEquals(result.isError, undefined);
+  assertEquals(calls[0], { dep: 'getWorkoutSession', token: TOKEN, userId: 'user-a', args: WORKOUT_A });
+  const s = result.structuredContent.session;
+  assertEquals(s.plan_title, 'Hip opener');
+  assertEquals(s.steps.length, 3);
+  assertEquals(s.steps[2], {
+    item_id: 'i2',
+    movement_name: 'Pigeon',
+    kind: 'hold',
+    side: 'right',
+    target_duration_s: 90,
+    actual_duration_s: null,
+    status: 'skipped',
+  });
+});
+
+Deno.test('get_workout_session: another user\'s session is a specific not-found, and a bad id never reaches the read', async () => {
+  const { handler, calls } = setup();
+  const other = await call(handler, 'get_workout_session', { workout_id: WORKOUT_B });
+  assertEquals(other.isError, true);
+  assertEquals(other.content[0].text, `No follow-along session of yours has workout_id ${WORKOUT_B}.`);
+  const before = calls.length;
+  for (const args of [{ workout_id: 'run-1' }, {}, { workout_id: WORKOUT_A, user_id: 'user-b' }]) {
+    const r = await call(handler, 'get_workout_session', args);
+    assertEquals(r.isError, true, JSON.stringify(args));
+  }
+  assertEquals(calls.length, before);
+});
+
+Deno.test('list_session_plans reads the token\'s user\'s own plans with the limit asked for', async () => {
+  const { handler, calls } = setup();
+  const result = await call(handler, 'list_session_plans', { limit: 10 });
+  assertEquals(calls, [{ dep: 'listSessionPlans', token: TOKEN, userId: 'user-a', args: { limit: 10 } }]);
+  assertEquals(result.structuredContent.plans, [{
+    plan_id: PLAN_A,
+    title: 'Hip opener',
+    discipline: 'Yoga',
+    equipment: 'mat',
+    est_duration_min: 15,
+    is_public: false,
+    club_owned: false,
+    updated_at: '2026-12-10T10:00:00Z',
+  }]);
+  for (const args of [{ limit: 0 }, { limit: 101 }, { user_id: 'user-b' }]) {
+    assertEquals((await call(handler, 'list_session_plans', args)).isError, true, JSON.stringify(args));
+  }
+});
+
+Deno.test('get_session_plan returns blocks and items, and another user\'s plan is a specific not-found', async () => {
+  const { handler, calls } = setup();
+  const result = await call(handler, 'get_session_plan', { plan_id: PLAN_A });
+  assertEquals(calls[0], { dep: 'getSessionPlan', token: TOKEN, userId: 'user-a', args: { id: PLAN_A, maxItems: PLAN_MAX_ITEMS + 1 } });
+  assertEquals(result.structuredContent.plan.blocks, [{
+    block_id: 'b1',
+    name: 'Warm-up',
+    items: [{
+      item_id: 'i1',
+      movement_name: 'Cat-cow',
+      kind: 'flow',
+      duration_s: 60,
+      reps: null,
+      per_side: false,
+      tempo: null,
+      cue: 'Breathe with the spine',
+    }],
+  }]);
+  const other = await call(handler, 'get_session_plan', { plan_id: PLAN_B });
+  assertEquals(other.isError, true);
+  assertStringIncludes(other.content[0].text, `You have no session plan with plan_id ${PLAN_B}`);
+  const before = calls.length;
+  assertEquals((await call(handler, 'get_session_plan', { plan_id: 'x' })).isError, true);
+  assertEquals(calls.length, before);
+});
+
+Deno.test('the session reads filter on the token\'s user, select metadata keys by path, and use no secret key', async () => {
+  const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
+  const sessionsSrc = await Deno.readTextFile(new URL('sessions.ts', import.meta.url));
+  for (const dep of ['listWorkoutSessions', 'getWorkoutSession', 'ownSessionPlanTitles', 'listSessionPlans', 'getSessionPlan']) {
+    const start = index.indexOf(`  ${dep}: async`);
+    assert(start >= 0, `index.ts does not implement ${dep}`);
+    const body = index.slice(start, index.indexOf('\n  },', start));
+    assertStringIncludes(body, 'userClient(token)', dep);
+    assert(/\.eq\('(user_id|author_id)', userId\)/.test(body), `${dep} does not filter on the token's user`);
+  }
+  assert(!/select\([^)]*\bmetadata\b(?!->)/.test(index), 'index.ts selects the whole metadata bag');
+  for (const src of [index, sessionsSrc]) {
+    for (const banned of ['secretKey', 'SUPABASE_SERVICE_ROLE_KEY', 'SUPABASE_SECRET_KEYS']) {
+      assert(!src.includes(banned), banned);
+    }
+  }
+});
+
+Deno.test('sessionWindow: whole UTC days, both ends included, real dates only', () => {
+  assertEquals(sessionWindow({ from: '2026-12-01', to: '2026-12-01' }, NOW), {
+    ok: true,
+    window: { from: '2026-12-01', to: '2026-12-01', fromIso: '2026-12-01T00:00:00.000Z', toExclusiveIso: '2026-12-02T00:00:00.000Z' },
+  });
+  assertEquals(sessionWindow({ to: '2026-02-29' }, NOW).ok, false);
+  assertEquals(sessionWindow({ from: '2028-02-29', to: '2028-03-01' }, NOW).ok, true);
+});
+
+Deno.test('parseStepResults drops malformed entries instead of passing them through', () => {
+  assertEquals(parseStepResults(null), []);
+  assertEquals(parseStepResults({ not: 'an array' }), []);
+  assertEquals(
+    parseStepResults([
+      null,
+      'x',
+      [],
+      { movement_name: 'Plank', status: 'done' },
+      { status: 'completed' },
+      { movement_name: 'Plank', status: 'completed', side: 'middle', target_duration_s: '60', actual_duration_s: 59.6 },
+    ]),
+    [{
+      item_id: null,
+      movement_name: 'Plank',
+      kind: 'hold',
+      side: null,
+      target_duration_s: null,
+      actual_duration_s: 60,
+      status: 'completed',
+    }],
+  );
+});
+
+Deno.test('a session followed from someone else\'s plan keeps the title it was logged with', () => {
+  const s = summarizeWorkoutSession({ ...WORKOUT, plan_id: PLAN_B, title: 'Club flow', adherence: 'bogus', step_results: [] }, new Map());
+  assertEquals(s.plan_title, 'Club flow');
+  assertEquals(s.adherence, null);
+  assertEquals(s.steps_total, 0);
+});
+
+Deno.test('a club-owned plan says so without naming the club', () => {
+  const s = summarizeSessionPlan({ ...PLAN, club_id: 'club-1' });
+  assertEquals(s.club_owned, true);
+  assert(!JSON.stringify(s).includes('club-1'));
+});
+
+Deno.test('sessionPlanDetail orders blocks and items by position, loose items last, and flags a cut-short plan', () => {
+  const row: SessionPlanDetailRow = {
+    ...PLAN,
+    blocks: [{ id: 'b2', position: 1, name: 'Floor' }, { id: 'b1', position: 0, name: 'Standing' }],
+    items: [
+      { ...ITEM, id: 'loose', block_id: null, position: 0 },
+      { ...ITEM, id: 'b2-0', block_id: 'b2', position: 0 },
+      { ...ITEM, id: 'b1-1', block_id: 'b1', position: 1 },
+      { ...ITEM, id: 'b1-0', block_id: 'b1', position: 0 },
+      { ...ITEM, id: 'orphan', block_id: 'gone', position: 2 },
+    ],
+  };
+  const d = sessionPlanDetail(row);
+  assertEquals(d.blocks.map((b) => [b.name, b.items.map((i) => i.item_id)]), [
+    ['Standing', ['b1-0', 'b1-1']],
+    ['Floor', ['b2-0']],
+    [null, ['loose', 'orphan']],
+  ]);
+  assertEquals(d.items_truncated, false);
+  const many = Array.from({ length: PLAN_MAX_ITEMS + 1 }, (_, i) => ({ ...ITEM, id: `i${i}`, block_id: null, position: i }));
+  const cut = sessionPlanDetail({ ...PLAN, blocks: [], items: many });
+  assertEquals(cut.items_truncated, true);
+  assertEquals(cut.blocks[0].items.length, PLAN_MAX_ITEMS);
+});
+
+Deno.test('isUuid accepts a uuid and nothing else', () => {
+  assert(isUuid(PLAN_A));
+  assert(!isUuid(`${PLAN_A}x`));
+  assert(!isUuid("' or 1=1"));
+});
