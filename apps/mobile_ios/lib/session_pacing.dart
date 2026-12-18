@@ -27,13 +27,18 @@
 ///    that noticed it, so a late tick never shortens the next phase.
 ///  - a Start, Pause/Resume, Back or Restart within doubleTapMs of the last
 ///    accepted tap is ignored, so a double tap can't start and then pause, or
-///    land a Done's second tap on the next step's Pause. Done and Skip are not
-///    guarded: each acts on the step it was pressed on, as before.
+///    land a Done's second tap on the next step's Pause. Skip is not guarded:
+///    it acts on the step it was pressed on.
+///  - a Done within doubleTapMs of the current step becoming current is
+///    ignored, so a double-tapped Done can't record the next step completed.
 ///  - Back restarts the current step when it has run at least
 ///    backRestartThresholdMs, else goes to the previous step and clears its
 ///    outcome (the first step just restarts).
 ///  - Skip records `skipped`, never `completed`; Done records `completed` with
 ///    the seconds actually run; a step that runs out records its full target.
+///    Done on a timed step whose clock never ran (waiting, lead_in, switching,
+///    or a pause of one) records `skipped`: nothing was done. A reps step's
+///    Done always records `completed`.
 ///
 /// Web twin: apps/web/src/lib/social/session_pacing.ts — keep in lockstep
 /// (same algorithm, edge cases, outputs, and test count).
@@ -134,6 +139,7 @@ class PacingState {
     required this.pausedFrom,
     required this.pausedElapsedMs,
     required this.lastTapMs,
+    required this.stepStartMs,
     required this.outcomes,
   });
 
@@ -148,6 +154,9 @@ class PacingState {
   final int pausedElapsedMs;
   final int? lastTapMs;
 
+  /// When the step at `index` became current.
+  final int stepStartMs;
+
   /// One per step: null until the step is done or skipped.
   final List<PacingOutcome?> outcomes;
 
@@ -158,6 +167,7 @@ class PacingState {
     PacingPhase? Function()? pausedFrom,
     int? pausedElapsedMs,
     int? lastTapMs,
+    int? stepStartMs,
     List<PacingOutcome?>? outcomes,
   }) =>
       PacingState(
@@ -167,6 +177,7 @@ class PacingState {
         pausedFrom: pausedFrom != null ? pausedFrom() : this.pausedFrom,
         pausedElapsedMs: pausedElapsedMs ?? this.pausedElapsedMs,
         lastTapMs: lastTapMs ?? this.lastTapMs,
+        stepStartMs: stepStartMs ?? this.stepStartMs,
         outcomes: outcomes ?? this.outcomes,
       );
 }
@@ -236,6 +247,7 @@ PacingState _enter(
       index: index,
       phase: _entryPhase(steps, index, cause, config),
       phaseStartMs: atMs,
+      stepStartMs: index == state.index ? state.stepStartMs : atMs,
       pausedFrom: () => null,
       pausedElapsedMs: 0,
     );
@@ -258,6 +270,7 @@ PacingState startPacing(
     pausedFrom: null,
     pausedElapsedMs: 0,
     lastTapMs: null,
+    stepStartMs: nowMs,
     outcomes: List<PacingOutcome?>.filled(steps.length, null),
   );
   return _enter(empty, steps, 0, _Cause.ended, nowMs, config);
@@ -335,9 +348,13 @@ PacingState _finishStep(
   PacingConfig config,
 ) {
   final step = steps[state.index];
-  final actualS =
-      isTimedStep(step) ? (runElapsedMs(state, nowMs) / 1000).round() : null;
-  final s = _withOutcome(state, state.index, PacingOutcome(status, actualS));
+  final timed = isTimedStep(step);
+  final actualS = timed ? (runElapsedMs(state, nowMs) / 1000).round() : null;
+  final clockRan = state.phase == PacingPhase.running ||
+      (state.phase == PacingPhase.paused &&
+          state.pausedFrom == PacingPhase.running);
+  final recorded = timed && !clockRan ? PacingStatus.skipped : status;
+  final s = _withOutcome(state, state.index, PacingOutcome(recorded, actualS));
   return _enter(s, steps, state.index + 1, _Cause.tap, nowMs, config);
 }
 
@@ -356,6 +373,9 @@ PacingState tapPacing(
   if (_guardedTaps.contains(tap) &&
       s.lastTapMs != null &&
       nowMs - s.lastTapMs! < config.doubleTapMs) {
+    return s;
+  }
+  if (tap == PacingTap.done && nowMs - s.stepStartMs < config.doubleTapMs) {
     return s;
   }
   final tapped = s.copyWith(lastTapMs: nowMs);

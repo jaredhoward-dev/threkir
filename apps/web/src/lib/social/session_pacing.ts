@@ -28,13 +28,18 @@
  *    that noticed it, so a late tick never shortens the next phase.
  *  - a Start, Pause/Resume, Back or Restart within doubleTapMs of the last
  *    accepted tap is ignored, so a double tap can't start and then pause, or
- *    land a Done's second tap on the next step's Pause. Done and Skip are not
- *    guarded: each acts on the step it was pressed on, as before.
+ *    land a Done's second tap on the next step's Pause. Skip is not guarded:
+ *    it acts on the step it was pressed on.
+ *  - a Done within doubleTapMs of the current step becoming current is
+ *    ignored, so a double-tapped Done can't record the next step completed.
  *  - Back restarts the current step when it has run at least
  *    backRestartThresholdMs, else goes to the previous step and clears its
  *    outcome (the first step just restarts).
  *  - Skip records `skipped`, never `completed`; Done records `completed` with
  *    the seconds actually run; a step that runs out records its full target.
+ *    Done on a timed step whose clock never ran (waiting, lead_in, switching,
+ *    or a pause of one) records `skipped`: nothing was done. A reps step's
+ *    Done always records `completed`.
  *
  * Dart twin: apps/mobile_android/lib/session_pacing.dart — keep in lockstep
  * (same algorithm, edge cases, outputs, and test count).
@@ -82,6 +87,8 @@ export interface PacingState {
 	/** ms the frozen phase had run when paused (0 when not paused). */
 	pausedElapsedMs: number;
 	lastTapMs: number | null;
+	/** when the step at `index` became current. */
+	stepStartMs: number;
 	/** one per step: null until the step is done or skipped. */
 	outcomes: (PacingOutcome | null)[];
 }
@@ -142,6 +149,7 @@ function enter(
 		index,
 		phase: entryPhase(steps, index, cause, config),
 		phaseStartMs: atMs,
+		stepStartMs: index === state.index ? state.stepStartMs : atMs,
 		pausedFrom: null,
 		pausedElapsedMs: 0
 	};
@@ -161,6 +169,7 @@ export function startPacing(steps: PacingStep[], nowMs: number, config: PacingCo
 		pausedFrom: null,
 		pausedElapsedMs: 0,
 		lastTapMs: null,
+		stepStartMs: nowMs,
 		outcomes: steps.map(() => null)
 	};
 	return enter(empty, steps, 0, 'ended', nowMs, config);
@@ -226,8 +235,12 @@ function finishStep(
 	config: PacingConfig
 ): PacingState {
 	const step = steps[state.index];
-	const actualS = isTimedStep(step) ? Math.round(runElapsedMs(state, nowMs) / 1000) : null;
-	const s = withOutcome(state, state.index, { status, actualS });
+	const timed = isTimedStep(step);
+	const actualS = timed ? Math.round(runElapsedMs(state, nowMs) / 1000) : null;
+	const clockRan =
+		state.phase === 'running' || (state.phase === 'paused' && state.pausedFrom === 'running');
+	const recorded: PacingStatus = timed && !clockRan ? 'skipped' : status;
+	const s = withOutcome(state, state.index, { status: recorded, actualS });
 	return enter(s, steps, state.index + 1, 'tap', nowMs, config);
 }
 
@@ -252,6 +265,7 @@ export function tapPacing(
 	) {
 		return s;
 	}
+	if (tap === 'done' && nowMs - s.stepStartMs < config.doubleTapMs) return s;
 	const tapped = { ...s, lastTapMs: nowMs };
 	switch (tap) {
 		case 'start':

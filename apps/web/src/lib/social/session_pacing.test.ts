@@ -100,15 +100,44 @@ test('a second tap within the guard window is ignored', () => {
 	assert.equal(s.phase, 'paused');
 });
 
-test('Done is never swallowed, but a Pause right after it is', () => {
+test('a Done right after a step becomes current is ignored, and so is a Pause after a Done', () => {
 	const steps = [step({ kind: 'reps', durationS: null }), step({ itemId: 'b' }), step({ itemId: 'c' })];
 	let s = tapPacing(startPacing(steps, 0, AUTO), steps, 'done', 1000, AUTO);
 	assert.equal(s.index, 1);
 	s = tapPacing(s, steps, 'pause', 1200, AUTO);
 	assert.equal(s.phase, 'lead_in');
 	s = tapPacing(s, steps, 'done', 1300, AUTO);
+	assert.equal(s.index, 1);
+	assert.equal(s.outcomes[1], null);
+	s = tapPacing(s, steps, 'done', 1800, AUTO);
 	assert.equal(s.index, 2);
-	assert.deepEqual(s.outcomes[1], { status: 'completed', actualS: 0 });
+	assert.deepEqual(s.outcomes[1], { status: 'skipped', actualS: 0 });
+});
+
+test('a Done just after a step ends on its own lands on nothing', () => {
+	const cfg = { ...AUTO, leadInS: 0 };
+	const steps = [step({ durationS: 5 }), step({ itemId: 'b' })];
+	let s = tapPacing(startPacing(steps, 0, cfg), steps, 'done', 5300, cfg);
+	assert.equal(s.index, 1);
+	assert.deepEqual(s.outcomes[0], { status: 'completed', actualS: 5 });
+	assert.equal(s.outcomes[1], null);
+	s = tapPacing(s, steps, 'done', 5800, cfg);
+	assert.deepEqual(s.outcomes[1], { status: 'completed', actualS: 1 });
+});
+
+test('Done on a timed step whose clock never ran records skipped', () => {
+	const one = [step()];
+	let s = tapPacing(startPacing(one, 0, WAIT), one, 'done', 1000, WAIT);
+	assert.deepEqual(s.outcomes[0], { status: 'skipped', actualS: 0 });
+	s = tapPacing(startPacing(one, 0, AUTO), one, 'done', 1000, AUTO);
+	assert.deepEqual(s.outcomes[0], { status: 'skipped', actualS: 0 });
+	const sides = [step({ durationS: 5, side: 'left' }), step({ durationS: 5, side: 'right' })];
+	s = tapPacing(startPacing(sides, 0, WAIT), sides, 'start', 0, WAIT);
+	s = tickPacing(s, sides, 8500, WAIT);
+	assert.equal(s.phase, 'switching');
+	s = tapPacing(s, sides, 'done', 9000, WAIT);
+	assert.deepEqual(s.outcomes[0], { status: 'completed', actualS: 5 });
+	assert.deepEqual(s.outcomes[1], { status: 'skipped', actualS: 0 });
 });
 
 test('pause freezes the clock and resume picks it up', () => {

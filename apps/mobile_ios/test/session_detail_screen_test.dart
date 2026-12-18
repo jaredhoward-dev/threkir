@@ -362,6 +362,10 @@ void main() {
 
     testWidgets('a circuit shows its round, and a rest previews the next move',
         (tester) async {
+      var now = 1000000;
+      final realClock = sessionRunnerClock;
+      sessionRunnerClock = () => now;
+      addTearDown(() => sessionRunnerClock = realClock);
       await tester.pumpWidget(_wrap(SessionDetailScreen(
           api: _CircuitFakeApi(), gymStore: gym, planId: 'p1')));
       await tester.pumpAndSettle();
@@ -371,6 +375,7 @@ void main() {
       expect(find.text('Squat'), findsOneWidget);
       expect(find.text('Round 1 of 2'), findsOneWidget);
 
+      now += 800;
       await tester.tap(find.widgetWithText(FilledButton, 'Done'));
       await tester.pump();
       expect(find.text('Rest'), findsOneWidget);
@@ -379,6 +384,7 @@ void main() {
       await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
       await tester.pump();
       expect(find.text('Lunge'), findsOneWidget);
+      now += 800;
       await tester.tap(find.widgetWithText(FilledButton, 'Done'));
       await tester.pump();
       expect(find.textContaining('Next: Squat'), findsOneWidget);
