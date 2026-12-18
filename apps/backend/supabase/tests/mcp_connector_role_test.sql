@@ -15,10 +15,11 @@
 --   4. food_log needs the `mcp_food_log` flag on, even with consent, and the
 --      runner's health-data consent, even with the flag on.
 --   5. Once the session row is gone (the grant revoked) every read is empty.
---   6. No SECURITY DEFINER function in `public` but the connector's two is
---      callable by the role, and it holds no write privilege on any table.
+--   6. No SECURITY DEFINER function in `public` but the connector's own is
+--      callable by the role, none in `public` or `private` is open through
+--      PUBLIC, and it holds no write privilege on any table.
 begin;
-select plan(56);
+select plan(58);
 
 -- A: the connector's user. B: an athlete A coaches.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -268,6 +269,26 @@ select is_empty(
         and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_food_log_enabled', 'mcp_session_workouts')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
+
+select is_empty(
+  $$ select p.oid::regprocedure::text
+       from pg_proc p
+      where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+        and p.prosecdef
+        and p.prokind = 'f'
+        and (p.proacl is null or exists (
+              select 1 from aclexplode(p.proacl) a
+               where a.grantee = 0 and a.privilege_type = 'EXECUTE')) $$,
+  'no SECURITY DEFINER function in public or private is executable through PUBLIC');
+
+select is_empty(
+  $$ select p.oid::regprocedure::text
+       from pg_proc p
+      where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
+        and p.prosecdef
+        and p.prorettype in ('trigger'::regtype, 'event_trigger'::regtype)
+        and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
+  'no SECURITY DEFINER trigger function is executable by mcp_connector');
 
 select is_empty(
   $$ select c.oid::regclass::text

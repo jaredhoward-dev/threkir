@@ -480,25 +480,37 @@ $$;
 -- A function nobody revoked from PUBLIC is executable by every role, this one
 -- included, and a SECURITY DEFINER one then runs past the role's grants with
 -- the connector token's auth.uid(): clip_route_for_viewer would hand the
--- owner's token the route's whole line. Each such function in `public` keeps
--- exactly the callers it had in practice (anon, authenticated, service_role)
--- through explicit grants, and PUBLIC loses it. mcp_connector_role_test.sql
--- fails when a later migration opens a new one through PUBLIC.
+-- owner's token the route's whole line. Each such function in `public` and in
+-- `private` keeps exactly the callers it had in practice (anon, authenticated,
+-- service_role: the roles PostgREST and the policies that call them run as)
+-- through explicit grants, and PUBLIC loses it. A trigger or event trigger
+-- function needs no EXECUTE to fire, so it only loses PUBLIC. Auth calls one
+-- private function, the token hook above, through its own explicit grant.
+-- mcp_connector_role_test.sql fails when a later migration opens a new one
+-- through PUBLIC.
+--
+-- After this block anon holds an EXPLICIT grant on each of these functions, so
+-- a later migration that hardens one must revoke `from public, anon` (and
+-- `authenticated` where meant) by name: `revoke … from public` alone no longer
+-- withholds anything from anon (check_migration_function_revoke_noop.mjs).
 do $$
 declare
   f record;
 begin
   for f in
-    select p.oid::regprocedure as sig
+    select p.oid::regprocedure as sig,
+           p.prorettype in ('trigger'::regtype, 'event_trigger'::regtype) as is_trigger
       from pg_proc p
-     where p.pronamespace = 'public'::regnamespace
+     where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
        and p.prosecdef
        and p.prokind = 'f'
        and (p.proacl is null or exists (
              select 1 from aclexplode(p.proacl) a
               where a.grantee = 0 and a.privilege_type = 'EXECUTE'))
   loop
-    execute format('grant execute on function %s to anon, authenticated, service_role', f.sig);
+    if not f.is_trigger then
+      execute format('grant execute on function %s to anon, authenticated, service_role', f.sig);
+    end if;
     execute format('revoke execute on function %s from public', f.sig);
   end loop;
 end;
