@@ -260,6 +260,27 @@ void main() {
     }
   });
 
+  testWidgets('the read view lists a circuit under one heading per round',
+      (tester) async {
+    await tester.pumpWidget(
+        _wrap(SessionDetailScreen(api: _CircuitFakeApi(), planId: 'p1')));
+    await tester.pumpAndSettle();
+
+    final round1 = find.text('Round 1 of 2');
+    final round2 = find.text('Round 2 of 2');
+    expect(round1, findsOneWidget);
+    expect(round2, findsOneWidget);
+    expect(find.text('Squat · 10 reps'), findsNWidgets(2));
+    expect(find.text('Rest · 15s'), findsNWidgets(3));
+
+    final lunges = find.text('Lunge · 10 reps');
+    expect(lunges, findsNWidgets(2));
+    final y = (Finder f) => tester.getTopLeft(f).dy;
+    expect(y(round1), lessThan(y(lunges.first)));
+    expect(y(lunges.first), lessThan(y(round2)));
+    expect(y(round2), lessThan(y(lunges.last)));
+  });
+
   group('follow-along runner', () {
     late Directory dir;
     late LocalGymStore gym;

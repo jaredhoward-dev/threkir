@@ -33,6 +33,7 @@ import '../preferences.dart';
 import '../runner_handle.dart';
 import '../recurrence.dart';
 import '../session_step_label.dart';
+import '../session_step_rounds.dart';
 import '../session_steps.dart';
 import '../race_start_modes.dart';
 import '../social_service.dart';
@@ -589,29 +590,39 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
               ),
             ),
             const SizedBox(height: 4),
-            for (final (i, step) in expansion.steps.indexed)
-              Padding(
-                padding: const EdgeInsets.only(top: 4, right: 8),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('${i + 1}. ', style: theme.textTheme.bodyMedium),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            sessionStepLabel(l10n, step),
-                            style: theme.textTheme.bodyMedium,
-                          ),
-                          if (step.cue != null && step.cue!.isNotEmpty)
-                            Text(step.cue!, style: muted),
-                        ],
-                      ),
-                    ),
-                  ],
+            for (final group in groupSessionStepsByRound(expansion.steps)) ...[
+              if (group.showHeading)
+                Padding(
+                  padding: const EdgeInsets.only(top: 8),
+                  child: Text(
+                    l10n.sessionRunRound(group.round, group.roundCount),
+                    style: theme.textTheme.titleSmall,
+                  ),
                 ),
-              ),
+              for (final (i, step) in group.steps.indexed)
+                Padding(
+                  padding: const EdgeInsets.only(top: 4, right: 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('${i + 1}. ', style: theme.textTheme.bodyMedium),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              sessionStepLabel(l10n, step),
+                              style: theme.textTheme.bodyMedium,
+                            ),
+                            if (step.cue != null && step.cue!.isNotEmpty)
+                              Text(step.cue!, style: muted),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
           ] else
             Text(l10n.eventFormSessionPlanNone, style: muted),
         ],
