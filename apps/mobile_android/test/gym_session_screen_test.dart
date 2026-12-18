@@ -113,6 +113,7 @@ StoredRoutine _tripleRoutine() => StoredRoutine(
 class _ThrowingGymStore extends LocalGymStore {
   @override
   Future<StoredGymWorkout> createLocal({
+    String? id,
     String? title,
     required DateTime startedAt,
     int? durationS,
