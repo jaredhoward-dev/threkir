@@ -2,7 +2,7 @@
 	import SeoHead from '#lib/components/SeoHead.svelte';
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 
-	const lastUpdated = '2026-11-13';
+	const lastUpdated = '2026-12-18';
 
 	let { data } = $props();
 </script>
@@ -45,12 +45,22 @@
 
 	<h2>3. Who can receive it</h2>
 	<p>
-		Consumer health data is shared only with the processors we use to run the service (our
+		Apart from an AI assistant you connect yourself (below), consumer health data is shared only
+		with the processors we use to run the service (our
 		database and hosting providers, and the AI provider when you use the Coach) — the full list,
 		with what each receives, is in the
 		<a href="/privacy#sub-processors">Privacy Policy's sub-processor section</a>. Other users see your activity data only according to your sharing settings, and
 		your tracks are clipped around your privacy zones before anyone else sees them. We do not
 		share consumer health data with advertisers or data brokers.
+	</p>
+	<p data-testid="ai-connector">
+		If you connect an AI assistant such as Claude to your account, it can read your run summaries
+		(distance, duration, pace, elevation), weekly totals, training plan, races, personal records
+		and follow-along sessions, and only after you approve it on Threkir's consent screen. It never
+		receives your heart rate, GPS tracks, notes, or data from Apple Health or Health Connect. Its
+		provider handles what it reads under that provider's own terms. Disconnect it at any time
+		under Settings → Connected apps; the
+		<a href="/privacy#ai-connectors">Privacy Policy</a> has the full list.
 	</p>
 
 	<h2>4. Your rights</h2>
