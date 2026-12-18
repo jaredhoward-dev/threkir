@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readMaybeRow, readRow } from '../fixtures/db-read';
+import { pressDone } from '../fixtures/session-runner';
 
 /**
  * Session planner — depth coverage for the genuinely-uncovered corners of the
@@ -294,9 +295,9 @@ test.describe('/sessions — planner depth', () => {
 		const band = page.getByTestId('session-runner').getByTestId('session-execution-band');
 
 		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Left)');
-		await band.getByTestId('session-done').click();
+		await pressDone(page.getByTestId('session-runner'));
 		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Right)');
-		await band.getByTestId('session-done').click();
+		await pressDone(page.getByTestId('session-runner'));
 
 		await expect(page.getByTestId('session-runner')).toBeHidden({ timeout: 10_000 });
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
