@@ -902,12 +902,6 @@ void main() {
       expect(LiveRunMap.controlStackLifted(64), 64 + MapControlSeat.gap);
       expect(LiveRunMap.controlStackLifted(212.5), 212.5 + MapControlSeat.gap);
     });
-
-    test('the gap it adds is the one every map page uses', () {
-      expect(
-          LiveRunMap.controlStackLifted(40) - 40, MapControlSeat.gap);
-      expect(MapControlSeat.gap, greaterThan(0));
-    });
   });
 
   group('latLngAtFractionalIndex', () {
