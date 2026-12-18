@@ -250,7 +250,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     ));
   }
 
-  Future<void> _savePartial() async {
+  Future<void> _logPartial() async {
     final record = _offerRecord;
     if (record == null || _savingPartial || widget.gymStore == null) return;
     final l10n = AppLocalizations.of(context);
@@ -383,47 +383,44 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     } else {
       prompt = l10n.sessionResumeChangedPrompt(name);
     }
-    return Card(
+    return ListCard(
       key: const ValueKey('session-resume-offer'),
       margin: const EdgeInsets.only(bottom: 16),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(prompt, style: Theme.of(context).textTheme.titleSmall),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: [
-                if (plan is ResumeAt)
-                  FilledButton(
-                    key: const ValueKey('session-resume'),
-                    onPressed: _resumeRun,
-                    child: Text(l10n.sessionResumeResume),
-                  ),
-                if (plan is ResumeAt)
-                  OutlinedButton(
-                    key: const ValueKey('session-resume-save-partial'),
-                    onPressed: _savingPartial ? null : _savePartial,
-                    child: Text(l10n.sessionResumeSavePartial),
-                  )
-                else
-                  FilledButton(
-                    key: const ValueKey('session-resume-save-partial'),
-                    onPressed: _savingPartial ? null : _savePartial,
-                    child: Text(l10n.sessionResumeSavePartial),
-                  ),
-                TextButton(
-                  key: const ValueKey('session-resume-discard'),
-                  onPressed: _discardRun,
-                  child: Text(l10n.sessionResumeDiscard),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(prompt, style: Theme.of(context).textTheme.titleSmall),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              if (plan is ResumeAt)
+                FilledButton(
+                  key: const ValueKey('session-resume'),
+                  onPressed: _resumeRun,
+                  child: Text(l10n.sessionResumeResume),
                 ),
-              ],
-            ),
-          ],
-        ),
+              if (plan is ResumeAt)
+                OutlinedButton(
+                  key: const ValueKey('session-resume-save-partial'),
+                  onPressed: _savingPartial ? null : _logPartial,
+                  child: Text(l10n.sessionResumeSavePartial),
+                )
+              else
+                FilledButton(
+                  key: const ValueKey('session-resume-save-partial'),
+                  onPressed: _savingPartial ? null : _logPartial,
+                  child: Text(l10n.sessionResumeSavePartial),
+                ),
+              TextButton(
+                key: const ValueKey('session-resume-discard'),
+                onPressed: _discardRun,
+                child: Text(l10n.sessionResumeDiscard),
+              ),
+            ],
+          ),
+        ],
       ),
     );
   }
