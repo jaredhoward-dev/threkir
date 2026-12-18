@@ -93,6 +93,7 @@ import {
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import {
   PLAN_PROPERTIES,
+  PLAN_UPDATE_PROPERTIES,
   type PlanDeleteResult,
   planPayload,
   type PlanWritePayload,
@@ -608,7 +609,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
     {
       title: 'Create a session plan',
       description:
-        'Creates a new personal session plan (a yoga, pilates, mobility or circuit routine) in Threkir: blocks that each repeat "rounds" times, with timed items (hold, flow, rest: duration_s) or counted ones (reps: reps). Returns the new plan id and its updated_at.',
+        'Creates a new personal session plan (a yoga, pilates, mobility or circuit routine) in Threkir: blocks that each repeat "rounds" times, with timed items (hold, flow, rest: duration_s) or counted ones (reps: reps). Returns the new plan id and its updated_at. Claude can create at most 50 plans a day, and none once the runner has 200 personal plans.',
       inputSchema: fromJsonSchema<PlanWritePayload>({
         type: 'object',
         properties: PLAN_PROPERTIES,
@@ -631,13 +632,13 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
     {
       title: 'Change a session plan',
       description:
-        'Replaces one of your own personal session plans with the plan you send: title, options and every block and item (anything left out is removed). Pass the updated_at that get_session_plan returned; if the plan changed since, nothing is saved and you should read it again. Club plans cannot be changed.',
+        'Replaces one of your own personal session plans with the plan you send: title, options and every block and item (anything left out is removed). Send back the block_id and item_id get_session_plan returned for every block and item you keep, so they keep their ids and a session in progress on the plan can still resume; leave them out only for new ones. Pass the updated_at that get_session_plan returned; if the plan changed since, nothing is saved and you should read it again. Club plans, plans shared publicly and plans a club class follows cannot be changed.',
       inputSchema: fromJsonSchema<PlanWritePayload & { plan_id: string; updated_at: string }>({
         type: 'object',
         properties: {
           plan_id: { type: 'string', pattern: UUID_PATTERN, description: 'The plan id from list_session_plans.' },
           updated_at: { type: 'string', minLength: 1, description: 'The plan\'s updated_at, exactly as get_session_plan returned it.' },
-          ...PLAN_PROPERTIES,
+          ...PLAN_UPDATE_PROPERTIES,
         },
         required: ['plan_id', 'updated_at', 'title', 'blocks'],
         additionalProperties: false,
@@ -649,7 +650,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       if (!isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
       if (Number.isNaN(Date.parse(args.updated_at))) return toolError('"updated_at" is not a timestamp.');
       return await planWriteCall(
-        () => writes.updatePlan(auth.token, args.plan_id, args.updated_at, planPayload(args)),
+        () => writes.updatePlan(auth.token, args.plan_id, args.updated_at, planPayload(args, true)),
         (r) => `Saved session plan ${r.plan_id}.`,
       );
     },
@@ -660,7 +661,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
     {
       title: 'Delete a session plan',
       description:
-        'Deletes one of your own personal session plans for good. Follow-along sessions already done with it stay in your history. Club plans cannot be deleted.',
+        'Deletes one of your own personal session plans for good. Follow-along sessions already done with it stay in your history. Club plans, plans shared publicly and plans a club class follows cannot be deleted.',
       inputSchema: fromJsonSchema<{ plan_id: string }>({
         type: 'object',
         properties: {
