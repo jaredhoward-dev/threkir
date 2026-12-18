@@ -9,8 +9,9 @@ import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
 import { publishableKey } from '../_shared/api_keys.ts';
 import { makeRaceResultsImportHandler } from './handler.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
-Deno.serve(withCors(withSentry('race-results-import', makeRaceResultsImportHandler({
+Deno.serve(withCors(refuseConnectorTokens(withSentry('race-results-import', makeRaceResultsImportHandler({
   getEnv: (name) => Deno.env.get(name),
   userClient: (authHeader) =>
     createClient<Database>(
@@ -19,4 +20,4 @@ Deno.serve(withCors(withSentry('race-results-import', makeRaceResultsImportHandl
       { global: { headers: { Authorization: authHeader } } },
     ),
   fetch: (input, init) => fetch(input, init),
-}))));
+})))));

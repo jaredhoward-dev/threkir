@@ -87,6 +87,7 @@ import {
 } from './lib.ts';
 import { refundOrder, stripeRestRefundCreator } from './refund.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 /// Every key of the hand-shaped params must be one Stripe declares. This is
 /// the only money-MOVING call in the tier and was the one call site without
@@ -108,7 +109,7 @@ interface CancelBody {
   reason?: unknown;
 }
 
-Deno.serve(withCors(withSentry('events-cancel', async (req: Request) => {
+Deno.serve(withCors(refuseConnectorTokens(withSentry('events-cancel', async (req: Request) => {
   if (req.method !== 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 });
   }
@@ -269,7 +270,7 @@ Deno.serve(withCors(withSentry('events-cancel', async (req: Request) => {
   // The refund exists at Stripe; charge.refunded will flip the order
   // ->refunded and release the seat. Report refund_initiated so the UI polls.
   return Response.json({ ok: true, action: 'refund_initiated', order_id: order.id });
-})));
+}))));
 
 /// The organiser path: cancel the occurrence, then refund every registrant.
 async function cancelOccurrence(args: {
