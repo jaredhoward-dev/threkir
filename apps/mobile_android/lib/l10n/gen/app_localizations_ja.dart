@@ -14014,6 +14014,36 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunSaved => 'セッションを保存しました';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return '$planをステップ$stepから再開しますか？';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return '$planは12時間以上前に途中で終了しています。ここまでの内容を途中までのワークアウトとして保存しますか？';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$planはその後変更されたため再開できません。ここまでの内容を途中までのワークアウトとして保存しますか？';
+  }
+
+  @override
+  String get sessionResumeResume => '再開';
+
+  @override
+  String get sessionResumeSavePartial => '途中まで保存';
+
+  @override
+  String get sessionResumeDiscard => '破棄';
+
+  @override
+  String get sessionResumeDiscarded => '未完了のセッションを破棄しました';
+
+  @override
+  String get sessionResumePartialSaved => '途中までのワークアウトを保存しました';
+
+  @override
   String get sessionRunSaveFailed => 'セッションを保存できませんでした';
 
   @override

@@ -13,6 +13,8 @@ import '../l10n/gen/app_localizations.dart';
 import '../fab_clearance.dart';
 import '../local_gym_store.dart';
 import '../session_pacing.dart';
+import '../session_resume.dart';
+import '../session_resume_store.dart';
 import '../session_step_label.dart';
 import '../session_step_rounds.dart';
 import '../session_steps.dart';
@@ -20,6 +22,8 @@ import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
+import '../undo_queue.dart';
+import '../widgets/undo_bar.dart';
 import '../widgets/visibility_icon.dart';
 
 /// Read-only mobile view of a session plan's expanded sequence
@@ -32,12 +36,16 @@ class SessionDetailScreen extends StatefulWidget {
     this.gymStore,
     required this.planId,
     this.titleHint,
+    this.resumeStore = const SessionResumeStore(),
   });
 
   final ApiClient api;
   final LocalGymStore? gymStore;
   final String planId;
   final String? titleHint;
+
+  /// The runner's in-progress record (issue #1655); a test swaps it.
+  final SessionResumeStore resumeStore;
 
   @override
   State<SessionDetailScreen> createState() => _SessionDetailScreenState();
@@ -67,6 +75,10 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   bool _waitBetweenSteps = false;
   bool _isOwner = false;
   bool _visibilityBusy = false;
+  String _planVersion = '';
+  SessionResumeRecord? _offerRecord;
+  ResumePlan? _offerPlan;
+  bool _savingPartial = false;
 
   @override
   void initState() {
@@ -123,8 +135,10 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         _isPublic = data.plan.isPublic;
         _waitBetweenSteps = data.plan.waitBetweenSteps;
         _isOwner = widget.api.userId == data.plan.authorId;
+        _planVersion = data.plan.updatedAt.toUtc().toIso8601String();
         _loading = false;
       });
+      unawaited(_offerResume());
     } catch (e, s) {
       debugPrint('SessionDetailScreen._load failed: $e\n$s');
       if (mounted) {
@@ -152,9 +166,55 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
     }
   }
 
-  Future<void> _play() async {
+  // The in-progress record (issue #1655): one per user, rewritten by the
+  // runner after every transition and every few seconds, offered back here
+  // when the plan is opened again.
+  Future<void> _offerResume() async {
+    final uid = widget.api.userId;
+    if (uid == null) return;
+    final record = await widget.resumeStore.load(uid);
+    if (!mounted || record == null || record.planId != widget.planId) return;
+    setState(() {
+      _offerRecord = record;
+      _offerPlan =
+          resolveResume(record, _steps, _planVersion, sessionWallClock());
+    });
+  }
+
+  void _saveProgress(RunnerProgress progress) {
+    final uid = widget.api.userId;
+    if (uid == null) return;
+    unawaited(widget.resumeStore.save(
+      uid,
+      SessionResumeRecord(
+        planId: widget.planId,
+        planUpdatedAt: _planVersion,
+        planTitle: _title ?? '',
+        stepIndex: progress.index,
+        stepKey:
+            progress.index < _steps.length ? _steps[progress.index].key : '',
+        phase: progress.phase,
+        startedAtMs: progress.startedAtMs,
+        savedAtMs: sessionWallClock(),
+        activeMs: progress.activeMs,
+        results: resumeResults(_steps, progress.outcomes),
+        checkin: null,
+      ),
+    ));
+  }
+
+  Future<void> _forgetRun() async {
+    final uid = widget.api.userId;
+    if (uid != null) await widget.resumeStore.clear(uid);
+  }
+
+  Future<void> _play({RunnerResume? resumeFrom}) async {
     if (widget.gymStore == null) return;
     final l10n = AppLocalizations.of(context);
+    setState(() {
+      _offerRecord = null;
+      _offerPlan = null;
+    });
     final result = await Navigator.of(context).push<_SessionRunOutcome>(
       MaterialPageRoute(
         settings: ScreenName.sessionRunner.settings,
@@ -162,28 +222,125 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
           steps: _steps,
           title: _title,
           waitBetweenSteps: _waitBetweenSteps,
+          resumeFrom: resumeFrom,
+          onProgress: _saveProgress,
         ),
       ),
     );
-    if (result == null || !mounted) return;
-    await _logSession(result, l10n);
+    if (result == null) {
+      await _forgetRun();
+      return;
+    }
+    if (!mounted) return;
+    final adherence = computeSessionAdherence(_steps, result.results);
+    await _logSession(result.results, adherence.verdict, result.durationS, l10n);
   }
 
-  Future<void> _logSession(
-      _SessionRunOutcome outcome, AppLocalizations l10n) async {
+  void _resumeRun() {
+    final record = _offerRecord;
+    final plan = _offerPlan;
+    if (record == null || plan is! ResumeAt) return;
+    unawaited(_play(
+      resumeFrom: RunnerResume(
+        index: plan.index,
+        outcomes: plan.outcomes,
+        activeMs: record.activeMs,
+        startedAtMs: record.startedAtMs,
+      ),
+    ));
+  }
+
+  Future<void> _savePartial() async {
+    final record = _offerRecord;
+    if (record == null || _savingPartial || widget.gymStore == null) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _savingPartial = true;
+      _offerRecord = null;
+      _offerPlan = null;
+    });
+    final saved = await _logSession(
+      [for (final r in record.results) r.toStepResult()],
+      SessionVerdict.partial,
+      measuredDurationS(record.activeMs),
+      l10n,
+      partial: true,
+    );
+    if (!mounted) return;
+    setState(() => _savingPartial = false);
+    if (saved) showTopBanner(context, l10n.sessionResumePartialSaved);
+  }
+
+  // Throwing a half-done session away can be undone, so it is held for the
+  // undo window rather than confirmed (conventions.md § Destructive actions).
+  // The commit only clears the record it was asked to: a session started
+  // inside the window has already replaced it.
+  void _discardRun() {
+    final record = _offerRecord;
+    final plan = _offerPlan;
+    final uid = widget.api.userId;
+    if (record == null || uid == null) return;
+    final l10n = AppLocalizations.of(context);
+    setState(() {
+      _offerRecord = null;
+      _offerPlan = null;
+    });
+    deferDestructive(
+      context,
+      DeferredDestruction(
+        message: l10n.sessionResumeDiscarded,
+        commit: () async {
+          final current = await widget.resumeStore.load(uid);
+          if (current?.startedAtMs == record.startedAtMs) {
+            await widget.resumeStore.clear(uid);
+          }
+        },
+        restore: () {
+          if (!mounted) return;
+          setState(() {
+            _offerRecord = record;
+            _offerPlan = plan;
+          });
+        },
+      ),
+    );
+  }
+
+  /// Logs the session. The duration is the time actually spent (start to
+  /// finish minus pauses, session_resume.dart), not the plan's estimate, and a
+  /// set is logged per step reached: every step for a finished run, the steps
+  /// with a result for a partial one.
+  Future<bool> _logSession(
+    List<SessionStepResult> results,
+    SessionVerdict verdict,
+    int? durationS,
+    AppLocalizations l10n, {
+    bool partial = false,
+  }) async {
     final expanded = ExpandedSession(
       steps: _steps,
       totalS: _steps.isEmpty ? 0 : _steps.last.cumulativeS,
     );
     final draft = workoutDraftFromSession(expanded, _title, _discipline);
-    final adherence = computeSessionAdherence(_steps, outcome.results);
+    final repsByItem = {for (final s in _steps) s.itemId: s.reps};
+    final sets = partial
+        ? [
+            for (final r in results)
+              if (r.kind != SessionItemKind.rest)
+                SessionDraftItem(
+                  exerciseName: r.movementName,
+                  durationS: r.targetDurationS,
+                  reps: repsByItem[r.itemId],
+                ),
+          ]
+        : draft.sets;
     try {
       await widget.gymStore!.createLocal(
         title: draft.title,
         startedAt: DateTime.now().toUtc(),
-        durationS: draft.durationS,
+        durationS: durationS,
         sets: [
-          for (final s in draft.sets)
+          for (final s in sets)
             (
               exerciseName: s.exerciseName,
               reps: s.reps,
@@ -197,17 +354,78 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         metadata: {
           MetadataKeys.sessionPlanId: widget.planId,
           MetadataKeys.sessionStepResults: [
-            for (final r in outcome.results) _stepResultJson(r),
+            for (final r in results) _stepResultJson(r),
           ],
-          MetadataKeys.sessionAdherence: _verdictWire(adherence.verdict),
+          MetadataKeys.sessionAdherence: _verdictWire(verdict),
         },
       );
+      await _forgetRun();
       unawaited(widget.gymStore!.syncWithServer(widget.api));
-      if (mounted) showTopBanner(context, l10n.sessionRunSaved);
+      if (mounted && !partial) showTopBanner(context, l10n.sessionRunSaved);
+      return true;
     } catch (e) {
+      // The in-progress record stays, so the next open still offers it.
       debugPrint('session run save failed: $e');
       if (mounted) showTopBanner(context, l10n.sessionRunSaveFailed);
+      return false;
     }
+  }
+
+  Widget _resumeCard(AppLocalizations l10n) {
+    final record = _offerRecord!;
+    final plan = _offerPlan!;
+    final name = record.planTitle.isEmpty ? l10n.sessionUntitled : record.planTitle;
+    final String prompt;
+    if (plan is ResumeAt) {
+      prompt = l10n.sessionResumePrompt(name, plan.index + 1);
+    } else if (isResumeExpired(record, sessionWallClock())) {
+      prompt = l10n.sessionResumeExpiredPrompt(name);
+    } else {
+      prompt = l10n.sessionResumeChangedPrompt(name);
+    }
+    return Card(
+      key: const ValueKey('session-resume-offer'),
+      margin: const EdgeInsets.only(bottom: 16),
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(prompt, style: Theme.of(context).textTheme.titleSmall),
+            const SizedBox(height: 12),
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                if (plan is ResumeAt)
+                  FilledButton(
+                    key: const ValueKey('session-resume'),
+                    onPressed: _resumeRun,
+                    child: Text(l10n.sessionResumeResume),
+                  ),
+                if (plan is ResumeAt)
+                  OutlinedButton(
+                    key: const ValueKey('session-resume-save-partial'),
+                    onPressed: _savingPartial ? null : _savePartial,
+                    child: Text(l10n.sessionResumeSavePartial),
+                  )
+                else
+                  FilledButton(
+                    key: const ValueKey('session-resume-save-partial'),
+                    onPressed: _savingPartial ? null : _savePartial,
+                    child: Text(l10n.sessionResumeSavePartial),
+                  ),
+                TextButton(
+                  key: const ValueKey('session-resume-discard'),
+                  onPressed: _discardRun,
+                  child: Text(l10n.sessionResumeDiscard),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   @override
@@ -242,6 +460,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
                   padding: EdgeInsets.fromLTRB(
                       16, 16, 16, fabScrollClearance(context)),
                   children: [
+                    if (_offerRecord != null && _offerPlan != null)
+                      _resumeCard(l10n),
                     DetailHero(
                       title: _title ?? l10n.gymPeerSessions,
                       padding: const EdgeInsets.only(bottom: 16),
@@ -273,7 +493,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
       floatingActionButton: (_loading || _steps.isEmpty || widget.gymStore == null)
           ? null
           : FloatingActionButton.extended(
-              onPressed: _play,
+              onPressed: () => _play(),
               icon: const Icon(Icons.play_arrow),
               label: Text(l10n.sessionRunStart),
             ),
@@ -305,8 +525,43 @@ String _verdictWire(SessionVerdict v) => switch (v) {
     };
 
 class _SessionRunOutcome {
-  const _SessionRunOutcome(this.results);
+  const _SessionRunOutcome(this.results, this.durationS);
   final List<SessionStepResult> results;
+
+  /// The measured session time (session_resume.dart), null when none ran.
+  final int? durationS;
+}
+
+/// Where a resumed session picks up (session_resume.dart resolveResume).
+class RunnerResume {
+  const RunnerResume({
+    required this.index,
+    required this.outcomes,
+    required this.activeMs,
+    required this.startedAtMs,
+  });
+
+  final int index;
+  final List<PacingOutcome?> outcomes;
+  final int activeMs;
+  final int startedAtMs;
+}
+
+/// What the host persists after every transition and every few seconds.
+class RunnerProgress {
+  const RunnerProgress({
+    required this.index,
+    required this.phase,
+    required this.outcomes,
+    required this.activeMs,
+    required this.startedAtMs,
+  });
+
+  final int index;
+  final PacingPhase phase;
+  final List<PacingOutcome?> outcomes;
+  final int activeMs;
+  final int startedAtMs;
 }
 
 class SessionBandState {
@@ -359,11 +614,18 @@ class SessionBandState {
       shownPhase, countdownS, canPause);
 }
 
-/// The clock the runner reads; a test swaps it for a fake so the pacing flow
-/// runs without real seconds passing.
+final Stopwatch _sessionMonotonic = Stopwatch()..start();
+
+/// The clock the runner reads: monotonic, so a wall-clock jump can't stretch
+/// or skip a step. A test swaps it for a fake so the pacing flow runs without
+/// real seconds passing.
 @visibleForTesting
-int Function() sessionRunnerClock =
-    () => DateTime.now().millisecondsSinceEpoch;
+int Function() sessionRunnerClock = () => _sessionMonotonic.elapsedMilliseconds;
+
+/// The wall clock the in-progress record's anchors use (persisted, so they
+/// must survive a restart); a test swaps it.
+@visibleForTesting
+int Function() sessionWallClock = () => DateTime.now().millisecondsSinceEpoch;
 
 /// The keep-alive follow-along player page. Every timing decision is
 /// session_pacing's (wait for Start, lead-in, switch sides, Back / Restart /
@@ -376,11 +638,15 @@ class _SessionRunnerPage extends StatefulWidget {
     required this.steps,
     required this.title,
     required this.waitBetweenSteps,
+    this.resumeFrom,
+    this.onProgress,
   });
 
   final List<SessionStep> steps;
   final String? title;
   final bool waitBetweenSteps;
+  final RunnerResume? resumeFrom;
+  final void Function(RunnerProgress progress)? onProgress;
 
   @override
   State<_SessionRunnerPage> createState() => _SessionRunnerPageState();
@@ -408,6 +674,11 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
   PacingPhase? _lastPhase;
   int? _lastCountdownSpoken;
   bool _lastThreeAnnounced = false;
+  late final int _startedAtMs =
+      widget.resumeFrom?.startedAtMs ?? sessionWallClock();
+  late int _activeMs = widget.resumeFrom?.activeMs ?? 0;
+  late int _sampleMs;
+  late int _savedMs;
 
   @override
   void initState() {
@@ -428,8 +699,39 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     super.didChangeDependencies();
     if (_started) return;
     _started = true;
-    _pacing = startPacing(_pacingSteps, sessionRunnerClock(), _config);
+    final now = sessionRunnerClock();
+    _sampleMs = now;
+    _savedMs = now;
+    final resume = widget.resumeFrom;
+    _pacing = resume == null
+        ? startPacing(_pacingSteps, now, _config)
+        : resumePacing(_pacingSteps, resume.index, resume.outcomes, now);
     _sync();
+  }
+
+  int _advance() {
+    final now = sessionRunnerClock();
+    _activeMs = accrueActiveMs(_activeMs, _pacing.phase, _sampleMs, now);
+    _sampleMs = now;
+    return now;
+  }
+
+  void _report(int now) {
+    _savedMs = now;
+    final onProgress = widget.onProgress;
+    if (onProgress == null) return;
+    try {
+      onProgress(RunnerProgress(
+        index: _pacing.index,
+        phase: _pacing.phase,
+        outcomes: List<PacingOutcome?>.of(_pacing.outcomes),
+        activeMs: _activeMs,
+        startedAtMs: _startedAtMs,
+      ));
+    } catch (e) {
+      // L4 auxiliary: a failed save must never stop the workout.
+      debugPrint('session runner progress save failed: $e');
+    }
   }
 
   @override
@@ -456,7 +758,14 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
 
   void _tick() {
     try {
-      _pacing = tickPacing(_pacing, _pacingSteps, sessionRunnerClock(), _config);
+      final before = _pacing;
+      final now = _advance();
+      _pacing = tickPacing(_pacing, _pacingSteps, now, _config);
+      if (_pacing.index != before.index ||
+          _pacing.phase != before.phase ||
+          now - _savedMs >= sessionResumeSaveEveryMs) {
+        _report(now);
+      }
       _sync();
     } catch (e) {
       // L4 auxiliary: a tick failure must never wedge the runner; the buttons
@@ -466,8 +775,9 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
   }
 
   void _tap(PacingTap tap) {
-    _pacing =
-        tapPacing(_pacing, _pacingSteps, tap, sessionRunnerClock(), _config);
+    final now = _advance();
+    _pacing = tapPacing(_pacing, _pacingSteps, tap, now, _config);
+    _report(now);
     _sync();
   }
 
@@ -569,7 +879,8 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
             : SessionStepStatus.skipped,
       ));
     }
-    Navigator.of(context).pop(_SessionRunOutcome(results));
+    Navigator.of(context)
+        .pop(_SessionRunOutcome(results, measuredDurationS(_activeMs)));
   }
 
   Future<void> _confirmAbandon() async {

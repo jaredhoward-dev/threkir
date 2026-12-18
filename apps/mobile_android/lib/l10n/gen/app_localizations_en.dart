@@ -14974,6 +14974,36 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRunSaved => 'Session saved';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return 'Resume $plan at step $step?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'You left $plan unfinished more than 12 hours ago. Save what you did as a partial workout?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan has changed since you left it, so it can\'t be resumed. Save what you did as a partial workout?';
+  }
+
+  @override
+  String get sessionResumeResume => 'Resume';
+
+  @override
+  String get sessionResumeSavePartial => 'Save as partial';
+
+  @override
+  String get sessionResumeDiscard => 'Discard';
+
+  @override
+  String get sessionResumeDiscarded => 'Unfinished session discarded';
+
+  @override
+  String get sessionResumePartialSaved => 'Partial workout saved';
+
+  @override
   String get sessionRunSaveFailed => 'Couldn\'t save session';
 
   @override

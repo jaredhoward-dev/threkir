@@ -15143,6 +15143,36 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunSaved => 'Sessão guardada';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return 'Retomar $plan no passo $step?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'Deixou $plan por terminar há mais de 12 horas. Guardar o que fez como treino parcial?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan foi alterada desde que saiu e não pode ser retomada. Guardar o que fez como treino parcial?';
+  }
+
+  @override
+  String get sessionResumeResume => 'Retomar';
+
+  @override
+  String get sessionResumeSavePartial => 'Guardar como parcial';
+
+  @override
+  String get sessionResumeDiscard => 'Descartar';
+
+  @override
+  String get sessionResumeDiscarded => 'Sessão por terminar descartada';
+
+  @override
+  String get sessionResumePartialSaved => 'Treino parcial guardado';
+
+  @override
   String get sessionRunSaveFailed => 'Não foi possível guardar a sessão';
 
   @override
@@ -41415,6 +41445,36 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sessionRunSaved => 'Sessão salva';
+
+  @override
+  String sessionResumePrompt(String plan, int step) {
+    return 'Retomar $plan na etapa $step?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'Você deixou $plan incompleta há mais de 12 horas. Salvar o que fez como treino parcial?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan mudou desde que você saiu e não pode ser retomada. Salvar o que fez como treino parcial?';
+  }
+
+  @override
+  String get sessionResumeResume => 'Retomar';
+
+  @override
+  String get sessionResumeSavePartial => 'Salvar como parcial';
+
+  @override
+  String get sessionResumeDiscard => 'Descartar';
+
+  @override
+  String get sessionResumeDiscarded => 'Sessão incompleta descartada';
+
+  @override
+  String get sessionResumePartialSaved => 'Treino parcial salvo';
 
   @override
   String get sessionRunSaveFailed => 'Não foi possível salvar a sessão';

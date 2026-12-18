@@ -15114,6 +15114,36 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionRunSaved => 'Einheit gespeichert';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return '$plan bei Schritt $step fortsetzen?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'Du hast $plan vor mehr als 12 Stunden unvollendet verlassen. Das Erledigte als Teil-Training speichern?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan wurde seitdem geändert und kann nicht fortgesetzt werden. Das Erledigte als Teil-Training speichern?';
+  }
+
+  @override
+  String get sessionResumeResume => 'Fortsetzen';
+
+  @override
+  String get sessionResumeSavePartial => 'Als Teil-Training speichern';
+
+  @override
+  String get sessionResumeDiscard => 'Verwerfen';
+
+  @override
+  String get sessionResumeDiscarded => 'Unvollendete Einheit verworfen';
+
+  @override
+  String get sessionResumePartialSaved => 'Teil-Training gespeichert';
+
+  @override
   String get sessionRunSaveFailed => 'Einheit konnte nicht gespeichert werden';
 
   @override
