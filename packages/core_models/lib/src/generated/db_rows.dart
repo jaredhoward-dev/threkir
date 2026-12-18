@@ -8392,6 +8392,7 @@ class SessionPlanRow {
   static const String colIsPublic = 'is_public';
   static const String colCreatedAt = 'created_at';
   static const String colUpdatedAt = 'updated_at';
+  static const String colWaitBetweenSteps = 'wait_between_steps';
 
   final String id;
   final String authorId;
@@ -8403,6 +8404,7 @@ class SessionPlanRow {
   final bool isPublic;
   final DateTime createdAt;
   final DateTime updatedAt;
+  final bool waitBetweenSteps;
 
   const SessionPlanRow({
     required this.id,
@@ -8415,6 +8417,7 @@ class SessionPlanRow {
     required this.isPublic,
     required this.createdAt,
     required this.updatedAt,
+    required this.waitBetweenSteps,
   });
 
   factory SessionPlanRow.fromJson(Map<String, dynamic> json) => SessionPlanRow(
@@ -8428,6 +8431,7 @@ class SessionPlanRow {
     isPublic: (json['is_public'] as bool?) ?? false,
     createdAt: parseIsoStrictRequired(json['created_at'], 'created_at'),
     updatedAt: parseIsoStrictRequired(json['updated_at'], 'updated_at'),
+    waitBetweenSteps: (json['wait_between_steps'] as bool?) ?? false,
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -8441,6 +8445,7 @@ class SessionPlanRow {
     colIsPublic: isPublic,
     colCreatedAt: createdAt.toIso8601String(),
     colUpdatedAt: updatedAt.toIso8601String(),
+    colWaitBetweenSteps: waitBetweenSteps,
   };
 
   SessionPlanRow copyWith({
@@ -8454,6 +8459,7 @@ class SessionPlanRow {
     bool? isPublic,
     DateTime? createdAt,
     DateTime? updatedAt,
+    bool? waitBetweenSteps,
   }) => SessionPlanRow(
     id: id ?? this.id,
     authorId: authorId ?? this.authorId,
@@ -8465,6 +8471,7 @@ class SessionPlanRow {
     isPublic: isPublic ?? this.isPublic,
     createdAt: createdAt ?? this.createdAt,
     updatedAt: updatedAt ?? this.updatedAt,
+    waitBetweenSteps: waitBetweenSteps ?? this.waitBetweenSteps,
   );
 }
 
