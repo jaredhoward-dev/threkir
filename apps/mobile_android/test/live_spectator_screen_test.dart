@@ -955,15 +955,22 @@ void main() {
         final credits = find.descendant(
             of: find.byType(MapAttribution), matching: find.byType(Text));
         expect(credits, findsWidgets);
-        for (final element in credits.evaluate()) {
-          final credit = tester.getRect(find.byWidget(element.widget));
+        final creditRects = [
+          for (final element in credits.evaluate())
+            tester.getRect(find.byWidget(element.widget)),
+        ];
+        for (final credit in creditRects) {
           expect(credit.bottom, lessThanOrEqualTo(foot));
           expect(credit.right, lessThanOrEqualTo(size.width - bar.right));
           expect(credit.top, greaterThanOrEqualTo(stack.bottom),
               reason: 'the stack stands above the credit');
-          expect(credit.top - stack.bottom, lessThan(16),
-              reason: 'right above the credit, never floating mid-map');
         }
+        // The credits wrap, so the stack stands on their first row.
+        expect(
+            creditRects.map((r) => r.top).reduce((a, b) => a < b ? a : b) -
+                stack.bottom,
+            lessThan(16),
+            reason: 'right above the credit, never floating mid-map');
 
         for (final key in const [
           'live-run-map-recentre',
