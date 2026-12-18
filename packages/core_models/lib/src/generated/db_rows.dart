@@ -8220,17 +8220,26 @@ class SessionPlanBlockRow {
   static const String colPlanId = 'plan_id';
   static const String colPosition = 'position';
   static const String colName = 'name';
+  static const String colRounds = 'rounds';
+  static const String colRestBetweenS = 'rest_between_s';
+  static const String colRestBetweenRoundsS = 'rest_between_rounds_s';
 
   final String id;
   final String planId;
   final int position;
   final String? name;
+  final int rounds;
+  final int? restBetweenS;
+  final int? restBetweenRoundsS;
 
   const SessionPlanBlockRow({
     required this.id,
     required this.planId,
     required this.position,
     this.name,
+    required this.rounds,
+    this.restBetweenS,
+    this.restBetweenRoundsS,
   });
 
   factory SessionPlanBlockRow.fromJson(Map<String, dynamic> json) => SessionPlanBlockRow(
@@ -8238,6 +8247,9 @@ class SessionPlanBlockRow {
     planId: json['plan_id'] as String,
     position: (json['position'] as num).toInt(),
     name: json['name'] as String?,
+    rounds: (json['rounds'] as num).toInt(),
+    restBetweenS: (json['rest_between_s'] as num?)?.toInt(),
+    restBetweenRoundsS: (json['rest_between_rounds_s'] as num?)?.toInt(),
   );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
@@ -8245,6 +8257,9 @@ class SessionPlanBlockRow {
     colPlanId: planId,
     colPosition: position,
     colName: name,
+    colRounds: rounds,
+    colRestBetweenS: restBetweenS,
+    colRestBetweenRoundsS: restBetweenRoundsS,
   };
 
   SessionPlanBlockRow copyWith({
@@ -8252,11 +8267,17 @@ class SessionPlanBlockRow {
     String? planId,
     int? position,
     String? name,
+    int? rounds,
+    int? restBetweenS,
+    int? restBetweenRoundsS,
   }) => SessionPlanBlockRow(
     id: id ?? this.id,
     planId: planId ?? this.planId,
     position: position ?? this.position,
     name: name ?? this.name,
+    rounds: rounds ?? this.rounds,
+    restBetweenS: restBetweenS ?? this.restBetweenS,
+    restBetweenRoundsS: restBetweenRoundsS ?? this.restBetweenRoundsS,
   );
 }
 

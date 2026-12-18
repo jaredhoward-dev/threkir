@@ -7,7 +7,7 @@
 --   2. is_public = true is world-readable.
 --   3. a club-owned plan is readable by any club member and writable only by a
 --      club admin (a plain member cannot write).
---   4. session_plan_items.kind is CHECK-constrained to hold|reps|flow.
+--   4. session_plan_items.kind is CHECK-constrained to hold|reps|flow|rest.
 --   5. events.session_plan_id may be set ONLY by an event organiser (the
 --      enforce_event_session_plan_organiser trigger) — a plain member is
 --      rejected 42501. The trigger fires (and raises 42501, not a silent
@@ -108,7 +108,7 @@ select lives_ok(
   'a club admin updates the club-owned plan');
 
 -- ============================================================
--- 4. session_plan_items.kind CHECK (hold|reps|flow)
+-- 4. session_plan_items.kind CHECK (hold|reps|flow; rest since 20280218120000)
 -- ============================================================
 set local "request.jwt.claims" = '{"sub":"99999999-0000-0000-0000-00000000a001","role":"authenticated"}';
 select throws_ok(
