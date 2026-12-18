@@ -233,19 +233,22 @@ const handler = makeMcpHandler({
     createPlan: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_create_session_plan', { payload }).single();
       if (error) throw planWriteFailure(error, 'session_plan_create_failed');
-      return data as PlanWriteResult;
+      const row = data as { id: string; updated_at: string };
+      return { plan_id: row.id, updated_at: row.updated_at } satisfies PlanWriteResult;
     },
     updatePlan: async (token, planId, expectedUpdatedAt, payload) => {
       const { data, error } = await userClient(token)
         .rpc('mcp_update_session_plan', { p_id: planId, p_expected_updated_at: expectedUpdatedAt, payload })
         .single();
       if (error) throw planWriteFailure(error, 'session_plan_update_failed');
-      return data as PlanWriteResult;
+      const row = data as { id: string; updated_at: string };
+      return { plan_id: row.id, updated_at: row.updated_at } satisfies PlanWriteResult;
     },
     deletePlan: async (token, planId) => {
       const { data, error } = await userClient(token).rpc('mcp_delete_session_plan', { p_id: planId }).single();
       if (error) throw planWriteFailure(error, 'session_plan_delete_failed');
-      return data as PlanDeleteResult;
+      const row = data as { id: string; title: string; sessions_kept: number };
+      return { plan_id: row.id, title: row.title, sessions_kept: row.sessions_kept } satisfies PlanDeleteResult;
     },
   },
 });

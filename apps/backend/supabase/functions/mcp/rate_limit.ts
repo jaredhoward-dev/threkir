@@ -29,7 +29,7 @@ export function waitText(seconds: number): string {
 }
 
 export function rateLimitedText(retryAfterSeconds: number): string {
-  return `Claude has reached Threkir's limit on how often it can read your data. Try again in ${waitText(retryAfterSeconds)}.`;
+  return `Claude has reached Threkir's limit on how often it can use your Threkir account. Try again in ${waitText(retryAfterSeconds)}.`;
 }
 
 function refusal(text: string) {

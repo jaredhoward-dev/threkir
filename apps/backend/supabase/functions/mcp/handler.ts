@@ -621,7 +621,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       const auth = connectorAuth(ctx.http?.authInfo);
       return await planWriteCall(
         () => writes.createPlan(auth.token, planPayload(args)),
-        (r) => `Created session plan ${r.id}.`,
+        (r) => `Created session plan ${r.plan_id}.`,
       );
     },
   );
@@ -650,7 +650,7 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
       if (Number.isNaN(Date.parse(args.updated_at))) return toolError('"updated_at" is not a timestamp.');
       return await planWriteCall(
         () => writes.updatePlan(auth.token, args.plan_id, args.updated_at, planPayload(args)),
-        (r) => `Saved session plan ${r.id}.`,
+        (r) => `Saved session plan ${r.plan_id}.`,
       );
     },
   );

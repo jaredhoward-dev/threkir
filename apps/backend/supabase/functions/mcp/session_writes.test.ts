@@ -41,9 +41,9 @@ function setup(o: Opts = {}) {
       if (o.enabled === 'throws') return Promise.reject(new Error('rpc failed'));
       return Promise.resolve(o.enabled ?? true);
     },
-    createPlan: (token, payload) => result('create', token, [payload], { id: PLAN_ID, updated_at: UPDATED_AT }),
-    updatePlan: (token, id, at, payload) => result('update', token, [id, at, payload], { id, updated_at: UPDATED_AT }),
-    deletePlan: (token, id) => result('delete', token, [id], { id, title: 'Morning A', sessions_kept: 2 }),
+    createPlan: (token, payload) => result('create', token, [payload], { plan_id: PLAN_ID, updated_at: UPDATED_AT }),
+    updatePlan: (token, id, at, payload) => result('update', token, [id, at, payload], { plan_id: id, updated_at: UPDATED_AT }),
+    deletePlan: (token, id) => result('delete', token, [id], { plan_id: id, title: 'Morning A', sessions_kept: 2 }),
   };
   const deps: McpDeps = {
     enabled: true,
@@ -118,7 +118,7 @@ Deno.test('create sends the token and only the fields the function reads', async
   const { handler, calls } = setup();
   const res = await call(handler, 'create_session_plan', PLAN as unknown as Record<string, unknown>);
   assert(!res.result.isError, JSON.stringify(res));
-  assertEquals(res.result.structuredContent, { id: PLAN_ID, updated_at: UPDATED_AT });
+  assertEquals(res.result.structuredContent, { plan_id: PLAN_ID, updated_at: UPDATED_AT });
   assertEquals(calls.length, 1);
   assertEquals(calls[0].token, TOKEN);
   assertEquals(calls[0].args[0], planPayload(PLAN));

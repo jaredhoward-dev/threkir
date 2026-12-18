@@ -44,13 +44,14 @@ export type PlanWritePayload = {
   blocks: PlanWriteBlock[];
 };
 
+/// `plan_id`, as every read tool names it, so Claude passes it straight back.
 export type PlanWriteResult = {
-  id: string;
+  plan_id: string;
   updated_at: string;
 };
 
 export type PlanDeleteResult = {
-  id: string;
+  plan_id: string;
   title: string;
   sessions_kept: number;
 };
