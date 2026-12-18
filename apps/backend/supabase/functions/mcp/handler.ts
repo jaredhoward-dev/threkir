@@ -206,7 +206,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     {
       title: 'Follow-along sessions',
       description:
-        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence, rounds done and which steps were skipped (rests are not counted). Dates are whole UTC days.',
+        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence and which steps were skipped, with the round each ran in (rests are not counted). Dates are whole UTC days.',
       inputSchema: fromJsonSchema<{ from?: string; to?: string; plan_id?: string; limit?: number }>({
         type: 'object',
         properties: {

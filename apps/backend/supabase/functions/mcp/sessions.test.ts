@@ -190,7 +190,6 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole UTC d
       steps_completed: 2,
       steps_skipped: 1,
       skipped_steps: [{ movement_name: 'Pigeon', side: 'right', round: 1 }],
-      rounds_done: 1,
     }],
   });
 });
@@ -410,7 +409,7 @@ Deno.test('a club-owned plan says so without naming the club', () => {
   assert(!JSON.stringify(s).includes('club-1'));
 });
 
-Deno.test('sessionPlanDetail orders blocks and items by position, loose items last, and flags a cut-short plan', () => {
+Deno.test('sessionPlanDetail orders blocks and items by position, blockless items last, drops an item whose block is gone, and flags a cut-short plan', () => {
   const row: SessionPlanDetailRow = {
     ...PLAN,
     blocks: [{ id: 'b2', position: 1, name: 'Floor', rounds: 1, rest_between_s: null, rest_between_rounds_s: null }, { id: 'b1', position: 0, name: 'Standing', rounds: 1, rest_between_s: null, rest_between_rounds_s: null }],
@@ -426,8 +425,9 @@ Deno.test('sessionPlanDetail orders blocks and items by position, loose items la
   assertEquals(d.blocks.map((b) => [b.name, b.items.map((i) => i.item_id)]), [
     ['Standing', ['b1-0', 'b1-1']],
     ['Floor', ['b2-0']],
-    [null, ['loose', 'orphan']],
+    [null, ['loose']],
   ]);
+  assert(!JSON.stringify(d).includes('orphan'));
   assertEquals(d.items_truncated, false);
   const many = Array.from({ length: PLAN_MAX_ITEMS + 1 }, (_, i) => ({ ...ITEM, id: `i${i}`, block_id: null, position: i }));
   const cut = sessionPlanDetail({ ...PLAN, blocks: [], items: many });
@@ -435,7 +435,7 @@ Deno.test('sessionPlanDetail orders blocks and items by position, loose items la
   assertEquals(cut.blocks[0].items.length, PLAN_MAX_ITEMS);
 });
 
-Deno.test('rests are listed in the detail but never counted, and rounds done is the last round with a completed move', () => {
+Deno.test('rests are listed in the detail but never counted, and each step keeps its round', () => {
   const step = (over: Record<string, unknown>) => ({
     item_id: 'i1', movement_name: 'Squat', kind: 'hold', target_duration_s: 45, actual_duration_s: 45, status: 'completed', ...over,
   });
@@ -449,12 +449,24 @@ Deno.test('rests are listed in the detail but never counted, and rounds done is 
     ],
   } as unknown as Parameters<typeof summarizeWorkoutSession>[0];
   const s = summarizeWorkoutSession(row, new Map());
-  assertEquals([s.steps_total, s.steps_completed, s.steps_skipped, s.rounds_done], [3, 2, 1, 2]);
+  assertEquals([s.steps_total, s.steps_completed, s.steps_skipped], [3, 2, 1]);
+  assert(!('rounds_done' in s));
   assertEquals(s.skipped_steps, [{ movement_name: 'Plank', side: null, round: 3 }]);
   const steps = parseStepResults(row.step_results);
   assertEquals(steps[1].movement_name, 'Rest');
   assertEquals(steps.map((x) => x.round), [1, 1, 2, 3]);
   assertEquals(parseStepResults([step({})])[0].round, 1);
+});
+
+Deno.test('sessionPlanDetail reports the rounds the runner plays: missing or invalid is 1, more than 10 is 10', () => {
+  const block = (id: string, position: number, rounds: unknown) =>
+    ({ id, position, name: id, rounds, rest_between_s: null, rest_between_rounds_s: null }) as unknown as SessionPlanDetailRow['blocks'][number];
+  const d = sessionPlanDetail({
+    ...PLAN,
+    blocks: [block('a', 0, 3), block('b', 1, 0), block('c', 2, null), block('d', 3, 25), block('e', 4, 2.7)],
+    items: [],
+  });
+  assertEquals(d.blocks.map((b) => b.rounds), [3, 1, 1, 10, 2]);
 });
 
 Deno.test('isUuid accepts a uuid and nothing else', () => {
