@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { dropSessionResumeCheckin } from '#lib/social/session_resume_store.ts';
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
 	import { dbError } from '#lib/core/supabase_error.ts';
@@ -184,6 +185,8 @@
 				);
 				if (withdrawErr) throw dbError(withdrawErr);
 				forgetHealthDataConsent();
+				// The unfinished session's check-in score is health data too (§ 3041).
+				if (auth.user) dropSessionResumeCheckin(auth.user.id);
 				healthDataConsentAt = null;
 				loadedWeightKg = null;
 				weightInput = null;

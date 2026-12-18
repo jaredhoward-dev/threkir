@@ -7,7 +7,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:ui_kit/ui_kit.dart' show ListSkeleton;
 
+import 'dart:io';
+
 import '../lib/l10n/gen/app_localizations.dart';
+import '../lib/local_gym_store.dart';
+import '../lib/session_pacing.dart';
+import '../lib/session_resume.dart';
+import '../lib/session_resume_store.dart';
 import '../lib/preferences.dart';
 import '../lib/screens/settings_body_metrics_screen.dart';
 import '../lib/settings_sync.dart';
@@ -142,6 +148,20 @@ class _HangingApi extends ApiClient {
       Completer<UserProfileRow?>().future;
   @override
   Future<double?> fetchLatestBodyWeightKg() async => null;
+}
+
+class _MemoryResumeStore extends SessionResumeStore {
+  final Map<String, SessionResumeRecord> records = {};
+
+  @override
+  Future<SessionResumeRecord?> load(String userId) async => records[userId];
+
+  @override
+  Future<void> save(String userId, SessionResumeRecord record) async =>
+      records[userId] = record;
+
+  @override
+  Future<void> clear(String userId) async => records.remove(userId);
 }
 
 Future<Preferences> _prefs() async {
@@ -416,6 +436,81 @@ void main() {
       await tester.pumpAndSettle();
       expect(api.withdrawCalled, isTrue);
 
+    });
+
+    testWidgets(
+        'withdrawal drops the check-in from the unfinished session and from '
+        'every logged workout on the device', (tester) async {
+      SharedPreferences.setMockInitialValues({});
+      final prefs = Preferences();
+      await prefs.init();
+      final api = _ConsentedApi();
+      final dir = Directory.systemTemp.createTempSync('body_metrics_checkin');
+      addTearDown(() => dir.deleteSync(recursive: true));
+      final gym = LocalGymStore();
+      await tester.runAsync(() async {
+        await gym.init(overrideDirectory: dir);
+        await gym.createLocal(
+          startedAt: DateTime.utc(2025, 1, 1),
+          metadata: {
+            'session_plan_id': 'p1',
+            'session_checkin': {'label': 'Back?', 'score': 6},
+          },
+        );
+      });
+      final resume = _MemoryResumeStore()
+        ..records['u1'] = const SessionResumeRecord(
+          planId: 'p1',
+          planUpdatedAt: '2026-12-18T10:00:00Z',
+          planTitle: 'Hips',
+          stepIndex: 0,
+          stepKey: 'a:1',
+          phase: PacingPhase.waiting,
+          startedAtMs: 1,
+          savedAtMs: 2,
+          activeMs: 0,
+          results: [],
+          checkin: ResumeCheckin(label: 'Back?', score: 6),
+          workoutId: 'w1',
+        );
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: SettingsBodyMetricsScreen(
+            api: api,
+            settingsSync: null,
+            preferences: prefs,
+            gymStore: gym,
+            resumeStore: resume,
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      await tester.enterText(find.widgetWithText(TextField, 'Height'), '');
+      await tester.enterText(find.widgetWithText(TextField, 'Weight'), '');
+      await tester.pump();
+      await tester.tap(find.byType(SwitchListTile));
+      await tester.pump();
+      await tester.runAsync(
+          () => tester.tap(find.widgetWithText(FilledButton, 'Save')));
+      await tester.pumpAndSettle();
+      await tester.runAsync(() =>
+          tester.tap(find.widgetWithText(TextButton, 'Withdraw & erase')));
+      await pumpUntil(
+        tester,
+        () => !(gym.workouts.single.row['metadata'] as Map)
+            .containsKey('session_checkin'),
+        describe: 'the logged score to be stripped',
+      );
+      expect(api.withdrawCalled, isTrue);
+      expect(resume.records['u1']?.checkin, isNull);
+      expect(resume.records['u1']?.workoutId, 'w1',
+          reason: 'the session survives, only its score goes');
+      expect((gym.workouts.single.row['metadata'] as Map)['session_plan_id'],
+          'p1');
+      await tester.runAsync(gym.debugWritesSettled);
     });
 
     testWidgets('withdrawal clears the Art 9 mirror and leaves the age record '

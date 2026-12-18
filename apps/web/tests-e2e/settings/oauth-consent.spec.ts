@@ -133,6 +133,18 @@ test.describe('OAuth consent and connected apps', () => {
 		await expect(page.getByRole('heading', { level: 1 })).toContainText('Consent e2e client');
 		await expect(page.getByTestId('oauth-consent-host')).toContainText('connector.example');
 		await expect(page.getByTestId('oauth-consent-mismatch')).toHaveCount(0);
+		// What the connector may write is named beside what it reads and what
+		// it cannot touch, each under its own heading with its own list.
+		const access = page.locator('.access');
+		for (const [heading, list] of [
+			['It can see', 'ul.can'],
+			['It can change', 'ul.change'],
+			['It cannot see or do', 'ul.cannot'],
+		] as const) {
+			await expect(access.getByRole('heading', { level: 3, name: heading })).toBeVisible();
+			await expect(access.locator(list).locator('li').first()).toBeVisible();
+		}
+		await expect(access.locator('ul.change')).toContainText('your own session plans');
 
 		await page.getByTestId('oauth-consent-approve').click();
 		await expect.poll(() => seen.url?.searchParams.get('code') ?? null).toBeTruthy();

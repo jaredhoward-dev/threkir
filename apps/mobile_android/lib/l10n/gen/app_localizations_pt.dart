@@ -15158,6 +15158,14 @@ class AppLocalizationsPt extends AppLocalizations {
   }
 
   @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'Terminou $plan, mas não ficou guardado. Guardar agora?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Concluir gravação';
+
+  @override
   String get sessionResumeResume => 'Retomar';
 
   @override
@@ -41479,6 +41487,14 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String sessionResumeChangedPrompt(String plan) {
     return '$plan mudou desde que você saiu e não pode ser retomada. Salvar o que fez como treino parcial?';
   }
+
+  @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'Você terminou $plan, mas não foi salvo. Salvar agora?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Concluir salvamento';
 
   @override
   String get sessionResumeResume => 'Retomar';

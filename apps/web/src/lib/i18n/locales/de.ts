@@ -7063,6 +7063,8 @@ export const messages = {
 	"session.resume.prompt": "{plan} bei Schritt {step} fortsetzen?",
 	"session.resume.expiredPrompt": "Du hast {plan} vor mehr als 12 Stunden unvollendet verlassen. Das Erledigte als Teil-Training speichern?",
 	"session.resume.changedPrompt": "{plan} wurde seitdem geändert und kann nicht fortgesetzt werden. Das Erledigte als Teil-Training speichern?",
+	"session.resume.finishPrompt": "Du hast {plan} beendet, aber es wurde nicht gespeichert. Jetzt speichern?",
+	"session.resume.finishSaving": "Speichern abschließen",
 	"session.resume.resume": "Fortsetzen",
 	"session.resume.savePartial": "Als Teil-Training speichern",
 	"session.resume.discard": "Verwerfen",

@@ -14,6 +14,8 @@ import 'package:ui_kit/ui_kit.dart'
         PushedPage,
         SectionHeader;
 
+import '../local_gym_store.dart';
+import '../session_resume_store.dart';
 import '../auth_error.dart';
 import '../column_limits.dart';
 import '../l10n/gen/app_localizations.dart';
@@ -58,11 +60,19 @@ class SettingsBodyMetricsScreen extends StatefulWidget {
   final SettingsSyncService? settingsSync;
   final Preferences preferences;
 
+  /// The device's gym log, whose session check-in scores a withdrawal strips.
+  final LocalGymStore? gymStore;
+
+  /// The runner's in-progress record, whose check-in a withdrawal drops.
+  final SessionResumeStore resumeStore;
+
   const SettingsBodyMetricsScreen({
     super.key,
     required this.api,
     required this.settingsSync,
     required this.preferences,
+    this.gymStore,
+    this.resumeStore = const SessionResumeStore(),
   });
 
   @override
@@ -339,6 +349,13 @@ class _SettingsBodyMetricsScreenState extends State<SettingsBodyMetricsScreen> {
           SettingsKeys.bodyWeightKg: null,
         });
         await widget.preferences.setBodyWeightKg(null);
+        // A session check-in score is health data too (§ 3041): the server
+        // erased its copies, and the device's go with them, the unfinished
+        // session's and every logged workout's (one older than the sync
+        // window is never fetched again).
+        final uid = api.userId;
+        if (uid != null) await widget.resumeStore.dropCheckin(uid);
+        await widget.gymStore?.stripSessionCheckins();
       }
       _rebaseline();
       _snack(l10n.bodyMetricsSaved);

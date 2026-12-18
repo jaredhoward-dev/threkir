@@ -15130,6 +15130,14 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'Terminaste $plan, pero no se guardó. ¿Guardarlo ahora?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Terminar de guardar';
+
+  @override
   String get sessionResumeResume => 'Reanudar';
 
   @override

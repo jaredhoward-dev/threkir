@@ -36,12 +36,14 @@
 	const uid = $props.id();
 
 	type EditBlock = {
+		id?: string;
 		name: string;
 		rounds: number;
 		rest_between_s: string;
 		rest_between_rounds_s: string;
 	};
 	type EditItem = {
+		id?: string;
 		movement_name: string;
 		kind: SessionItemKind;
 		duration_s: string;
@@ -57,6 +59,7 @@
 		return [...src.blocks]
 			.sort((a, b) => a.position - b.position)
 			.map((b) => ({
+				id: b.id,
 				name: b.name ?? '',
 				rounds: b.rounds,
 				rest_between_s: b.rest_between_s == null ? '' : String(b.rest_between_s),
@@ -74,6 +77,7 @@
 		return [...src.items]
 			.sort((a, b) => a.position - b.position)
 			.map((it) => ({
+				id: it.id,
 				movement_name: it.movement_name,
 				kind: it.kind,
 				duration_s: it.duration_s == null ? '' : String(it.duration_s),
@@ -214,6 +218,7 @@
 		}
 
 		const itemInputs: SessionPlanItemInput[] = validItems.map((it) => ({
+			id: it.id ?? null,
 			movement_name: it.movement_name,
 			kind: it.kind,
 			duration_s: it.kind === 'reps' ? null : parseIntOrNull(it.duration_s),
@@ -236,7 +241,11 @@
 				: null,
 			club_id: existing?.club_id ?? clubId,
 			est_duration_min: estMinutes > 0 ? estMinutes : null,
-			blocks: blocks.map((b) => ({ name: b.name.trim() || null, ...blockInput(b) })),
+			blocks: blocks.map((b) => ({
+				id: b.id ?? null,
+				name: b.name.trim() || null,
+				...blockInput(b)
+			})),
 			items: itemInputs
 		};
 

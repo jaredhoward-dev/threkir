@@ -69,7 +69,7 @@ import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
-import { parseSessionCheckin, type SessionCheckin } from '../social/session_checkin';
+import { lastSessionCheckin, type SessionCheckin } from '../social/session_checkin';
 import type { RepacePatch } from '../training/plan_repace';
 import type { ResumeShift } from '../training/plan_resume';
 import type { RaceDateChange } from '../training/plan_race_date';
@@ -14874,7 +14874,12 @@ async function replaceGymSets(workoutId: string, sets: GymSetInput[]): Promise<v
 	if (insErr) throw dbError(insErr);
 }
 
+/** Postgres unique_violation: an insert under an id that already exists. */
+const UNIQUE_VIOLATION = '23505';
+
 export async function createGymWorkout(input: {
+	/** chosen by the caller so a retried save is idempotent (the session runner). */
+	id?: string;
 	title?: string | null;
 	started_at?: string;
 	duration_s?: number | null;
@@ -14890,6 +14895,7 @@ export async function createGymWorkout(input: {
 	const { data, error } = await supabase
 		.from(TABLES.gym_workouts)
 		.insert({
+			...(input.id ? { id: input.id } : {}),
 			user_id: userId,
 			title: input.title ?? null,
 			started_at: input.started_at ?? nowIso,
@@ -14904,6 +14910,19 @@ export async function createGymWorkout(input: {
 		})
 		.select('*')
 		.single();
+	if (error && input.id && error.code === UNIQUE_VIOLATION) {
+		// A save whose response was lost already wrote this row: read it back
+		// rather than log the workout twice.
+		const { data: existing, error: readErr } = await supabase
+			.from(TABLES.gym_workouts)
+			.select('*')
+			.eq('id', input.id)
+			.eq('user_id', userId)
+			.maybeSingle();
+		if (readErr) throw dbError(readErr);
+		if (existing) return existing as GymWorkout;
+		throw dbError(error);
+	}
 	if (error || !data) throw error ? dbError(error) : new Error('createGymWorkout failed');
 	const workout = data as GymWorkout;
 	if (input.sets && input.sets.length > 0) {
@@ -14911,6 +14930,10 @@ export async function createGymWorkout(input: {
 	}
 	return workout;
 }
+
+/// A newest row whose stored check-in is malformed is passed over, so a few
+/// are read rather than one.
+const LAST_SESSION_CHECKIN_SCAN = 5;
 
 /// The runner's own score from the last time they logged this session plan
 /// with a check-in (issue #1656), or null when there is none. Only asked by a
@@ -14921,15 +14944,14 @@ export async function fetchLastSessionCheckin(planId: string): Promise<SessionCh
 	if (!userId) return null;
 	const { data, error } = await supabase
 		.from(TABLES.gym_workouts)
-		.select('checkin:metadata->session_checkin')
+		.select('metadata')
 		.eq('user_id', userId)
 		.eq('metadata->>session_plan_id', planId)
 		.not('metadata->session_checkin', 'is', null)
 		.order('started_at', { ascending: false })
-		.limit(1)
-		.maybeSingle();
+		.limit(LAST_SESSION_CHECKIN_SCAN);
 	if (error) throw dbError(error);
-	return parseSessionCheckin((data as { checkin?: unknown } | null)?.checkin);
+	return lastSessionCheckin(data ?? [], planId);
 }
 
 export async function updateGymWorkout(
@@ -16141,6 +16163,8 @@ export async function fetchActivitiesWithError(
 // delete-all + re-insert is simpler and correct than a per-row reconcile).
 
 export interface SessionPlanItemInput {
+	/// the stored item's id when editing an existing one; absent for a new one.
+	id?: string | null;
 	movement_name: string;
 	kind: SessionItemKind;
 	duration_s: number | null;
@@ -16162,6 +16186,8 @@ export interface SessionPlanInput {
 	club_id: string | null;
 	est_duration_min: number | null;
 	blocks: {
+		/// the stored block's id when editing an existing one.
+		id?: string | null;
 		name: string | null;
 		rounds: number;
 		rest_between_s: number | null;
@@ -16219,59 +16245,98 @@ export async function fetchSessionPlan(id: string): Promise<SessionPlanWithItems
 	};
 }
 
+/// Writes a plan's blocks and items as the editor holds them. An existing
+/// block or item keeps its id (updated in place), a removed one is deleted and
+/// a new one inserted, so the step keys an unfinished session resumes by
+/// (`<itemId>:<round>`, decisions § 3040) survive an edit. Items are written
+/// before removed blocks are deleted, because deleting a block cascades to the
+/// items still pointing at it.
 async function replaceSessionPlanChildren(planId: string, input: SessionPlanInput): Promise<void> {
-	// Children cascade on plan delete; here we clear + re-insert to apply
-	// edits. A resolved-with-error delete followed by successful inserts
-	// would duplicate every block/item, so both deletes are error-checked.
-	const { error: itemsError } = await supabase
-		.from('session_plan_items')
-		.delete()
-		.eq('plan_id', planId);
-	if (itemsError) throw dbError(itemsError);
-	const { error: blocksError } = await supabase
-		.from('session_plan_blocks')
-		.delete()
-		.eq('plan_id', planId);
-	if (blocksError) throw dbError(blocksError);
+	const [{ data: oldBlocks, error: oldBlocksErr }, { data: oldItems, error: oldItemsErr }] =
+		await Promise.all([
+			supabase.from('session_plan_blocks').select('id').eq('plan_id', planId),
+			supabase.from('session_plan_items').select('id').eq('plan_id', planId)
+		]);
+	if (oldBlocksErr) throw dbError(oldBlocksErr);
+	if (oldItemsErr) throw dbError(oldItemsErr);
+	const oldBlockIds = new Set(((oldBlocks ?? []) as { id: string }[]).map((r) => r.id));
+	const oldItemIds = new Set(((oldItems ?? []) as { id: string }[]).map((r) => r.id));
 
-	const blockIds: string[] = [];
-	if (input.blocks.length > 0) {
+	const blockRow = (b: SessionPlanInput['blocks'][number], i: number) => ({
+		plan_id: planId,
+		position: i,
+		name: b.name?.trim() || null,
+		rounds: b.rounds,
+		rest_between_s: b.rest_between_s,
+		rest_between_rounds_s: b.rest_between_rounds_s
+	});
+	const blockIds: string[] = input.blocks.map((b) =>
+		b.id && oldBlockIds.has(b.id) ? b.id : ''
+	);
+	const keptBlocks = input.blocks
+		.map((b, i) => ({ id: blockIds[i], ...blockRow(b, i) }))
+		.filter((r) => r.id !== '');
+	if (keptBlocks.length > 0) {
+		const { error } = await supabase.from('session_plan_blocks').upsert(keptBlocks);
+		if (error) throw dbError(error);
+	}
+	const newBlockIdx = blockIds.flatMap((id, i) => (id === '' ? [i] : []));
+	if (newBlockIdx.length > 0) {
 		const { data, error } = await supabase
 			.from('session_plan_blocks')
-			.insert(
-				input.blocks.map((b, i) => ({
-					plan_id: planId,
-					position: i,
-					name: b.name?.trim() || null,
-					rounds: b.rounds,
-					rest_between_s: b.rest_between_s,
-					rest_between_rounds_s: b.rest_between_rounds_s
-				}))
-			)
+			.insert(newBlockIdx.map((i) => blockRow(input.blocks[i], i)))
 			.select('id');
 		if (error) throw dbError(error);
-		// insert preserves input order, but sort defensively by nothing — map by index.
-		for (const row of (data ?? []) as { id: string }[]) blockIds.push(row.id);
+		// insert returns rows in input order.
+		((data ?? []) as { id: string }[]).forEach((row, k) => {
+			blockIds[newBlockIdx[k]] = row.id;
+		});
 	}
 
-	if (input.items.length > 0) {
-		const { error } = await supabase.from('session_plan_items').insert(
-			input.items.map((it, i) => ({
-				plan_id: planId,
-				block_id:
-					it.block_index !== null && it.block_index < blockIds.length
-						? blockIds[it.block_index]
-						: null,
-				position: i,
-				movement_name: it.movement_name.trim(),
-				kind: it.kind,
-				duration_s: it.duration_s,
-				reps: it.reps,
-				per_side: it.per_side,
-				tempo: it.tempo?.trim() || null,
-				cue: it.cue?.trim() || null
-			}))
-		);
+	const itemRow = (it: SessionPlanItemInput, i: number) => ({
+		plan_id: planId,
+		block_id:
+			it.block_index !== null && it.block_index < blockIds.length
+				? blockIds[it.block_index]
+				: null,
+		position: i,
+		movement_name: it.movement_name.trim(),
+		kind: it.kind,
+		duration_s: it.duration_s,
+		reps: it.reps,
+		per_side: it.per_side,
+		tempo: it.tempo?.trim() || null,
+		cue: it.cue?.trim() || null
+	});
+	const keptItemIds = new Set<string>();
+	const keptItems: (ReturnType<typeof itemRow> & { id: string })[] = [];
+	const newItems: ReturnType<typeof itemRow>[] = [];
+	input.items.forEach((it, i) => {
+		if (it.id && oldItemIds.has(it.id) && !keptItemIds.has(it.id)) {
+			keptItemIds.add(it.id);
+			keptItems.push({ id: it.id, ...itemRow(it, i) });
+		} else {
+			newItems.push(itemRow(it, i));
+		}
+	});
+	if (keptItems.length > 0) {
+		const { error } = await supabase.from('session_plan_items').upsert(keptItems);
+		if (error) throw dbError(error);
+	}
+	if (newItems.length > 0) {
+		const { error } = await supabase.from('session_plan_items').insert(newItems);
+		if (error) throw dbError(error);
+	}
+
+	const goneItems = [...oldItemIds].filter((id) => !keptItemIds.has(id));
+	if (goneItems.length > 0) {
+		const { error } = await supabase.from('session_plan_items').delete().in('id', goneItems);
+		if (error) throw dbError(error);
+	}
+	const keptBlockIds = new Set(blockIds);
+	const goneBlocks = [...oldBlockIds].filter((id) => !keptBlockIds.has(id));
+	if (goneBlocks.length > 0) {
+		const { error } = await supabase.from('session_plan_blocks').delete().in('id', goneBlocks);
 		if (error) throw dbError(error);
 	}
 }

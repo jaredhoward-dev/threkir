@@ -46,7 +46,8 @@
 		SESSION_RESUME_SAVE_EVERY_MS,
 		accrueActiveMs,
 		measuredDurationS,
-		resumePacing
+		resumePacing,
+		sessionIdleSinceMs
 	} from '#lib/social/session_resume.ts';
 	import type { SessionPlanWithItems } from '#lib/types.ts';
 
@@ -58,7 +59,8 @@
 		onfinish: (
 			results: SessionStepResult[],
 			adherence: SessionAdherence,
-			durationS: number | null
+			durationS: number | null,
+			startedAtMs: number
 		) => void;
 		oncancel: () => void;
 	}
@@ -142,7 +144,13 @@
 	}, 250);
 
 	function advance(now: number) {
-		activeMs = accrueActiveMs(activeMs, pacing.phase, sampleMs, now);
+		activeMs = accrueActiveMs(
+			activeMs,
+			pacing.phase,
+			sampleMs,
+			now,
+			sessionIdleSinceMs(pacing, pacingSteps)
+		);
 		sampleMs = now;
 		nowMs = now;
 	}
@@ -194,7 +202,13 @@
 				status: outcome.status
 			});
 		});
-		onfinish(results, computeSessionAdherence(steps, results), measuredDurationS(activeMs));
+		const estimateS = steps.length > 0 ? steps[steps.length - 1].cumulativeS : 0;
+		onfinish(
+			results,
+			computeSessionAdherence(steps, results),
+			measuredDurationS(activeMs, estimateS),
+			startedAtMs
+		);
 	}
 
 	function abandon() {
@@ -204,6 +218,25 @@
 	}
 
 	onDestroy(() => clearInterval(ticker));
+
+	// A hidden tab may be frozen or discarded without another tick, so the
+	// record is written the moment the page is hidden or unloaded.
+	$effect(() => {
+		const saveNow = () => {
+			if (finished) return;
+			advance(clock());
+			report();
+		};
+		const onVisibility = () => {
+			if (document.visibilityState === 'hidden') saveNow();
+		};
+		document.addEventListener('visibilitychange', onVisibility);
+		window.addEventListener('pagehide', saveNow);
+		return () => {
+			document.removeEventListener('visibilitychange', onVisibility);
+			window.removeEventListener('pagehide', saveNow);
+		};
+	});
 
 	// The runner is a full-screen role="dialog" aria-modal overlay, but the host
 	// page's controls stay mounted behind it, so manage focus like Modal.svelte:

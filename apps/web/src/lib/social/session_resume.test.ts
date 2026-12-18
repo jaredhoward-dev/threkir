@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+	SESSION_IDLE_CAP_MS,
 	SESSION_RESUME_TTL_MS,
 	accrueActiveMs,
 	isResumeExpired,
@@ -10,6 +11,7 @@ import {
 	resumePacing,
 	resumeResults,
 	serializeResume,
+	sessionIdleSinceMs,
 	type SessionResumeRecord
 } from './session_resume';
 import { expandSessionSteps, type SessionPlanItemInput } from './session_steps';
@@ -53,6 +55,7 @@ function record(over: Partial<SessionResumeRecord> = {}): SessionResumeRecord {
 		activeMs: 45000,
 		results: resumeResults(plan.steps, [{ status: 'completed', actualS: 30 }]),
 		checkin: null,
+		workoutId: 'w1',
 		...over
 	};
 }
@@ -86,6 +89,23 @@ test('a malformed check-in reads as null without failing the record', () => {
 	const missing = JSON.parse(serializeResume(record()));
 	delete missing.checkin;
 	assert.equal(parseResume(JSON.stringify(missing))?.checkin, null);
+});
+
+test('the workout id round-trips, and an absent or mistyped one reads as null', () => {
+	assert.equal(parseResume(serializeResume(record()))?.workoutId, 'w1');
+	const missing = JSON.parse(serializeResume(record()));
+	delete missing.workoutId;
+	assert.equal(parseResume(JSON.stringify(missing))?.workoutId, null);
+	assert.equal(parseResume(JSON.stringify({ ...record(), workoutId: 7 }))?.workoutId, null);
+});
+
+test('a done record resolves to finish, even when expired or the plan changed', () => {
+	const r = record({ phase: 'done', stepIndex: 4, stepKey: '' });
+	assert.equal(resolveResume(r, plan.steps, r.planUpdatedAt, r.savedAtMs).mode, 'finish');
+	assert.equal(
+		resolveResume(r, plan.steps, 'changed', r.savedAtMs + SESSION_RESUME_TTL_MS + 1).mode,
+		'finish'
+	);
 });
 
 test('a record expires 12 h after it was last saved', () => {
@@ -177,9 +197,33 @@ test('active time accrues except over a pause or after done', () => {
 	assert.equal(accrueActiveMs(1000, 'running', 250, 0), 1000);
 });
 
+test('an idle interval counts at most the idle cap from when it began, a backwards clock nothing', () => {
+	const cap = SESSION_IDLE_CAP_MS;
+	assert.equal(accrueActiveMs(0, 'waiting', 0, 3 * cap, 0), cap);
+	assert.equal(accrueActiveMs(0, 'waiting', cap - 1000, cap + 5000, 0), 1000);
+	assert.equal(accrueActiveMs(0, 'waiting', cap + 1000, cap + 5000, 0), 0);
+	assert.equal(accrueActiveMs(0, 'running', 0, 3 * cap, null), 3 * cap);
+	assert.equal(accrueActiveMs(500, 'waiting', 9000, 2000, 0), 500);
+});
+
+test('the idle interval is a wait or an untimed step running, from its phase start', () => {
+	const steps = plan.steps;
+	const base = resumePacing(steps, 0, steps.map(() => null), 100);
+	assert.equal(sessionIdleSinceMs(base, steps), 100);
+	assert.equal(sessionIdleSinceMs({ ...base, phase: 'running' }, steps), null);
+	assert.equal(sessionIdleSinceMs({ ...base, phase: 'running', index: 1 }, steps), 100);
+	assert.equal(sessionIdleSinceMs({ ...base, phase: 'lead_in' }, steps), null);
+});
+
 test('the measured duration is whole seconds of active time, null when none ran', () => {
 	assert.equal(measuredDurationS(0), null);
 	assert.equal(measuredDurationS(400), null);
 	assert.equal(measuredDurationS(1500), 2);
 	assert.equal(measuredDurationS(754_400), 754);
+});
+
+test('the measured duration is bounded at twice the estimate plus the margin', () => {
+	assert.equal(measuredDurationS(10_000_000, 600), 2 * 600 + 1800);
+	assert.equal(measuredDurationS(900_000, 600), 900);
+	assert.equal(measuredDurationS(10_000_000, 0), 10_000);
 });

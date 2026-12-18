@@ -26,8 +26,19 @@
  *    Stopwatch on mobile): only the persisted anchors (`startedAtMs`,
  *    `savedAtMs`) are wall clock. Lead-ins, side switches and waits for Start
  *    count; pauses do not.
+ *  - an idle interval (a wait for Start, or an untimed reps step) counts for
+ *    at most SESSION_IDLE_CAP_MS from the moment it began, so a phone left on
+ *    a waiting step does not log the afternoon; a backwards clock adds
+ *    nothing. The logged total is bounded at twice the plan's estimate plus
+ *    30 min, the plausibility rule isPlausibleRunDuration applies to runs.
  *  - `checkin` is a slot for the check-in score (#1656): `{ label, score }` or
  *    null; a malformed one reads as null rather than failing the record.
+ *  - `workoutId` is the id the session's gym workout is logged under, chosen
+ *    when the run starts, so a save retried after a lost response finds the
+ *    row it already wrote; absent or mistyped reads as null.
+ *  - a record whose phase is `done` is a finished run whose save did not
+ *    land: it resolves to `finish` (log it with its computed verdict), never
+ *    to a resume.
  *
  * Dart twin: apps/mobile_android/lib/session_resume.dart — keep in lockstep
  * (same algorithm, edge cases, outputs, and test count).
@@ -46,6 +57,10 @@ export const SESSION_RESUME_VERSION = 1;
 export const SESSION_RESUME_TTL_MS = 12 * 60 * 60 * 1000;
 /** how often the runner rewrites the record between transitions. */
 export const SESSION_RESUME_SAVE_EVERY_MS = 5000;
+/** the most one idle interval (a wait, an untimed step) adds to active time. */
+export const SESSION_IDLE_CAP_MS = 10 * 60 * 1000;
+/** the logged total's margin over twice the plan's estimate. */
+export const SESSION_DURATION_MARGIN_S = 30 * 60;
 
 const PHASES: readonly PacingPhase[] = ['waiting', 'lead_in', 'running', 'paused', 'switching', 'done'];
 const KINDS = ['hold', 'reps', 'flow', 'rest'] as const;
@@ -73,10 +88,12 @@ export interface SessionResumeRecord {
 	activeMs: number;
 	results: ResumeResult[];
 	checkin: ResumeCheckin | null;
+	workoutId: string | null;
 }
 
 export type ResumePlan =
 	| { mode: 'resume'; index: number; outcomes: (PacingOutcome | null)[] }
+	| { mode: 'finish' }
 	| { mode: 'partial_only' };
 
 export function serializeResume(record: SessionResumeRecord): string {
@@ -160,7 +177,8 @@ export function parseResume(raw: string | null): SessionResumeRecord | null {
 		savedAtMs: o.savedAtMs,
 		activeMs: o.activeMs,
 		results,
-		checkin: parseCheckin(o.checkin)
+		checkin: parseCheckin(o.checkin),
+		workoutId: typeof o.workoutId === 'string' && o.workoutId !== '' ? o.workoutId : null
 	};
 }
 
@@ -175,6 +193,7 @@ export function resolveResume(
 	planUpdatedAt: string,
 	nowWallMs: number
 ): ResumePlan {
+	if (record.phase === 'done') return { mode: 'finish' };
 	if (isResumeExpired(record, nowWallMs)) return { mode: 'partial_only' };
 	const indexByKey = new Map(steps.map((s, i) => [s.key, i]));
 	let index: number | undefined;
@@ -243,21 +262,41 @@ export function resumeResults(
 }
 
 /**
+ * When the current idle interval began: the phase start of a wait for Start
+ * or of an untimed (reps) step running, else null.
+ */
+export function sessionIdleSinceMs(state: PacingState, steps: PacingStep[]): number | null {
+	if (state.phase === 'waiting') return state.phaseStartMs;
+	if (state.phase === 'running' && state.index < steps.length && !isTimedStep(steps[state.index])) {
+		return state.phaseStartMs;
+	}
+	return null;
+}
+
+/**
  * Accrue active time from one monotonic sample to the next: the interval
- * counts unless the runner was paused (or done) over it.
+ * counts unless the runner was paused (or done) over it, and an idle one
+ * (`idleSinceMs` non-null) only up to SESSION_IDLE_CAP_MS after it began.
  */
 export function accrueActiveMs(
 	activeMs: number,
 	phaseOverInterval: PacingPhase,
 	fromMs: number,
-	toMs: number
+	toMs: number,
+	idleSinceMs: number | null = null
 ): number {
 	if (phaseOverInterval === 'paused' || phaseOverInterval === 'done') return activeMs;
-	return activeMs + Math.max(0, toMs - fromMs);
+	const end = idleSinceMs === null ? toMs : Math.min(toMs, idleSinceMs + SESSION_IDLE_CAP_MS);
+	return activeMs + Math.max(0, end - fromMs);
 }
 
-/** The logged duration: whole seconds of active time, null when none ran. */
-export function measuredDurationS(activeMs: number): number | null {
+/**
+ * The logged duration: whole seconds of active time, null when none ran,
+ * bounded at twice the plan's estimate plus SESSION_DURATION_MARGIN_S when
+ * the plan has one.
+ */
+export function measuredDurationS(activeMs: number, estimateS = 0): number | null {
 	const s = Math.round(activeMs / 1000);
-	return s > 0 ? s : null;
+	if (s <= 0) return null;
+	return estimateS > 0 ? Math.min(s, 2 * estimateS + SESSION_DURATION_MARGIN_S) : s;
 }

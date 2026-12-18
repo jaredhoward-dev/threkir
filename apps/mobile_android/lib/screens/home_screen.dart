@@ -826,6 +826,7 @@ class _HomeScreenState extends State<HomeScreen>
               api: widget.apiClient,
               settingsSync: widget.settingsSync,
               preferences: widget.preferences,
+              gymStore: widget.gymStore,
             ),
           ),
         SettingsDestination.about => (

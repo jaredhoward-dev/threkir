@@ -4,6 +4,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 import { pressDone } from '../fixtures/session-runner';
+import { readRow, readRows } from '../fixtures/db-read';
 
 /**
  * Pre-session check-in (issue #1656). A plan with a check-in question asks a
@@ -72,12 +73,15 @@ async function loggedWorkout(userId: string, planId: string): Promise<WorkoutRow
 	await expect
 		.poll(
 			async () => {
-				const { data } = await admin
-					.from('gym_workouts')
-					.select('id, metadata')
-					.eq('user_id', userId)
-					.order('started_at', { ascending: false });
-				workout = ((data ?? []) as WorkoutRow[]).find(
+				const rows = await readRows(
+					'gym_workouts by user',
+					admin
+						.from('gym_workouts')
+						.select('id, metadata')
+						.eq('user_id', userId)
+						.order('started_at', { ascending: false })
+				);
+				workout = (rows as WorkoutRow[]).find(
 					(w) => w.metadata?.session_plan_id === planId
 				);
 				return !!workout;
@@ -122,14 +126,18 @@ test('a consenting runner is asked, sees last time, and the score is logged', as
 		await expect(runner).toBeHidden({ timeout: 10_000 });
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 
-		const { data } = await admin
-			.from('gym_workouts')
-			.select('id, metadata, started_at')
-			.eq('user_id', consenting.id)
-			.order('started_at', { ascending: false })
-			.limit(1)
-			.single();
-		expect((data as WorkoutRow).metadata.session_checkin).toEqual({ label: LABEL, score: 3 });
+		const logged = await readRow(
+			'the newest gym workout of this plan',
+			admin
+				.from('gym_workouts')
+				.select('id, metadata, started_at')
+				.eq('user_id', consenting.id)
+				.eq('metadata->>session_plan_id', plan.id)
+				.order('started_at', { ascending: false })
+				.limit(1)
+				.single()
+		);
+		expect((logged as WorkoutRow).metadata.session_checkin).toEqual({ label: LABEL, score: 3 });
 	} finally {
 		await context.close();
 	}

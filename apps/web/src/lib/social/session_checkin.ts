@@ -3,6 +3,9 @@
 // workout as `metadata.session_checkin` (docs/backend/metadata.md). The score
 // is health data, so a runner is only asked with health-data consent on
 // record; the picker and the logger both read this module.
+//
+// Dart twin: apps/mobile_android/lib/session_checkin.dart — keep in lockstep
+// (same algorithm, edge cases, outputs, and test count).
 
 export const SESSION_CHECKIN_MIN = 0;
 export const SESSION_CHECKIN_MAX = 10;
@@ -48,4 +51,25 @@ export function shouldAskSessionCheckin(
 	healthDataConsented: boolean
 ): boolean {
 	return healthDataConsented && sessionCheckinLabel(plan) !== null;
+}
+
+/**
+ * The runner's last check-in for this plan: the newest row (rows are
+ * newest-started first) of this plan whose `metadata.session_checkin` is a
+ * valid check-in, read with parseSessionCheckin so a blank label or an
+ * out-of-range score is passed over, not shown.
+ */
+export function lastSessionCheckin(
+	rows: readonly { metadata?: unknown }[],
+	planId: string
+): SessionCheckin | null {
+	for (const row of rows) {
+		const md = row.metadata;
+		if (!md || typeof md !== 'object' || Array.isArray(md)) continue;
+		const m = md as Record<string, unknown>;
+		if (m.session_plan_id !== planId) continue;
+		const checkin = parseSessionCheckin(m.session_checkin);
+		if (checkin) return checkin;
+	}
+	return null;
 }

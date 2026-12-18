@@ -7058,6 +7058,8 @@ export const messages = {
 	"session.resume.prompt": "{plan}をステップ{step}から再開しますか？",
 	"session.resume.expiredPrompt": "{plan}は12時間以上前に途中で終了しています。ここまでの内容を途中までのワークアウトとして保存しますか？",
 	"session.resume.changedPrompt": "{plan}はその後変更されたため再開できません。ここまでの内容を途中までのワークアウトとして保存しますか？",
+	"session.resume.finishPrompt": "{plan}は完了しましたが、保存されていません。今すぐ保存しますか？",
+	"session.resume.finishSaving": "保存を完了",
 	"session.resume.resume": "再開",
 	"session.resume.savePartial": "途中まで保存",
 	"session.resume.discard": "破棄",

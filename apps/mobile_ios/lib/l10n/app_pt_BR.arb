@@ -4037,6 +4037,8 @@
   "sessionResumePrompt": "Retomar {plan} na etapa {step}?",
   "sessionResumeExpiredPrompt": "Você deixou {plan} incompleta há mais de 12 horas. Salvar o que fez como treino parcial?",
   "sessionResumeChangedPrompt": "{plan} mudou desde que você saiu e não pode ser retomada. Salvar o que fez como treino parcial?",
+  "sessionResumeFinishPrompt": "Você terminou {plan}, mas não foi salvo. Salvar agora?",
+  "sessionResumeFinishSaving": "Concluir salvamento",
   "sessionResumeResume": "Retomar",
   "sessionResumeSavePartial": "Salvar como parcial",
   "sessionResumeDiscard": "Descartar",

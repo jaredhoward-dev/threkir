@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
 	clearSessionResume,
+	dropSessionResumeCheckin,
 	loadSessionResume,
 	saveSessionResume,
 	sessionResumeKey
@@ -20,7 +21,8 @@ const record: SessionResumeRecord = {
 	savedAtMs: 2,
 	activeMs: 0,
 	results: [],
-	checkin: null
+	checkin: null,
+	workoutId: null
 };
 
 function withStorage(storage: unknown, body: () => void) {
@@ -47,6 +49,24 @@ test('a saved record loads back for its user only, and clear removes it', () => 
 			assert.equal(loadSessionResume('u2'), null);
 			clearSessionResume('u1');
 			assert.equal(loadSessionResume('u1'), null);
+		}
+	);
+});
+
+test('withdrawing consent drops the check-in and keeps the session', () => {
+	const map = new Map<string, string>();
+	withStorage(
+		{
+			getItem: (k: string) => map.get(k) ?? null,
+			setItem: (k: string, v: string) => void map.set(k, v),
+			removeItem: (k: string) => void map.delete(k)
+		},
+		() => {
+			saveSessionResume('u1', { ...record, checkin: { label: 'Back?', score: 6 } });
+			dropSessionResumeCheckin('u1');
+			assert.deepEqual(loadSessionResume('u1'), record);
+			dropSessionResumeCheckin('u2');
+			assert.equal(loadSessionResume('u2'), null);
 		}
 	);
 });

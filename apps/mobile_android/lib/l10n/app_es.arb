@@ -4037,6 +4037,8 @@
   "sessionResumePrompt": "¿Reanudar {plan} en el paso {step}?",
   "sessionResumeExpiredPrompt": "Dejaste {plan} sin terminar hace más de 12 horas. ¿Guardar lo que hiciste como entrenamiento parcial?",
   "sessionResumeChangedPrompt": "{plan} ha cambiado desde que lo dejaste y no se puede reanudar. ¿Guardar lo que hiciste como entrenamiento parcial?",
+  "sessionResumeFinishPrompt": "Terminaste {plan}, pero no se guardó. ¿Guardarlo ahora?",
+  "sessionResumeFinishSaving": "Terminar de guardar",
   "sessionResumeResume": "Reanudar",
   "sessionResumeSavePartial": "Guardar como parcial",
   "sessionResumeDiscard": "Descartar",

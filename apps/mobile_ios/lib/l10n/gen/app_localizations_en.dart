@@ -14989,6 +14989,14 @@ class AppLocalizationsEn extends AppLocalizations {
   }
 
   @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'You finished $plan, but it wasn\'t saved. Save it now?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Finish saving';
+
+  @override
   String get sessionResumeResume => 'Resume';
 
   @override

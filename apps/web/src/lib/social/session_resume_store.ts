@@ -31,6 +31,13 @@ export function saveSessionResume(userId: string, record: SessionResumeRecord): 
 	}
 }
 
+/// Drops the check-in score from the user's record, keeping the session:
+/// health-data consent was withdrawn, the session was not.
+export function dropSessionResumeCheckin(userId: string): void {
+	const record = loadSessionResume(userId);
+	if (record?.checkin) saveSessionResume(userId, { ...record, checkin: null });
+}
+
 export function clearSessionResume(userId: string): void {
 	try {
 		localStore()?.removeItem(sessionResumeKey(userId));

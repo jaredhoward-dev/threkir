@@ -17,6 +17,7 @@
 	} from '#lib/core/data.ts';
 	import type { ClubWithMeta } from '#lib/types.ts';
 	import {
+		computeSessionAdherence,
 		expandSessionSteps,
 		type SessionPlanInput,
 		type SessionStepResult,
@@ -82,7 +83,11 @@
 		results: SessionStepResult[];
 		verdict: SessionAdherence['verdict'];
 		durationS: number | null;
+		startedAtMs: number;
 	} | null>(null);
+	// The id this run's gym workout is logged under, chosen when it starts and
+	// kept in the in-progress record, so a retried save cannot log it twice.
+	let workoutId = $state<string | null>(null);
 	let resumeOffer = $state<{ record: SessionResumeRecord; resolved: ResumePlan } | null>(null);
 	let resumeFrom = $state<RunnerResume | null>(null);
 	let savingFinish = $state(false);
@@ -219,13 +224,21 @@
 			savedAtMs: Date.now(),
 			activeMs: progress.activeMs,
 			results: resumeResults(expanded.steps, progress.outcomes),
-			checkin
+			checkin,
+			workoutId
 		});
 	}
 
 	function forgetRun() {
 		const uid = auth.user?.id;
 		if (uid) clearSessionResume(uid);
+	}
+
+	// The record is one per user: a cancelled run clears it only when it is
+	// this plan's, so a cancel before the first save keeps another plan's.
+	function forgetThisPlanRun() {
+		const uid = auth.user?.id;
+		if (uid && plan && loadSessionResume(uid)?.planId === plan.id) clearSessionResume(uid);
 	}
 
 	function startFresh() {
@@ -244,21 +257,31 @@
 			startedAtMs: offer.record.startedAtMs
 		};
 		checkin = offer.record.checkin;
+		workoutId = offer.record.workoutId ?? crypto.randomUUID();
 		resumeOffer = null;
 		running = true;
 	}
 
+	/// Save as partial, or, for a finished run whose save did not land (a
+	/// `done` record), Finish saving with the verdict the run earned; either
+	/// way under the record's workout id.
 	async function savePartial() {
 		const offer = resumeOffer;
 		if (!offer) return;
+		const finishing = offer.resolved.mode === 'finish';
 		resumeOffer = null;
 		checkin = offer.record.checkin;
+		workoutId = offer.record.workoutId ?? crypto.randomUUID();
+		const verdict = finishing
+			? computeSessionAdherence(expanded.steps, offer.record.results).verdict
+			: 'partial';
 		const saved = await saveSession(
 			offer.record.results,
-			'partial',
-			measuredDurationS(offer.record.activeMs)
+			verdict,
+			measuredDurationS(offer.record.activeMs, expanded.totalS),
+			offer.record.startedAtMs
 		);
-		if (saved) showToast(t('session.resume.partialSaved'), 'success');
+		if (saved && !finishing) showToast(t('session.resume.partialSaved'), 'success');
 	}
 
 	// Throwing a half-done session away can be undone, so it is held for the
@@ -284,7 +307,7 @@
 	}
 
 	function onRunnerCancel() {
-		forgetRun();
+		forgetThisPlanRun();
 		running = false;
 		resumeFrom = null;
 	}
@@ -292,9 +315,10 @@
 	async function onSessionFinish(
 		results: SessionStepResult[],
 		adherence: SessionAdherence,
-		durationS: number | null
+		durationS: number | null,
+		startedAtMs: number
 	) {
-		await saveSession(results, adherence.verdict, durationS);
+		await saveSession(results, adherence.verdict, durationS, startedAtMs);
 	}
 
 	/// Logs the session. The duration is the time actually spent (start to
@@ -304,7 +328,8 @@
 	async function saveSession(
 		results: SessionStepResult[],
 		verdict: SessionAdherence['verdict'],
-		durationS: number | null
+		durationS: number | null,
+		startedAtMs: number
 	): Promise<boolean> {
 		// `failedFinish` only clears on success, so the retry banner stays
 		// mounted for the whole in-flight retry: without this guard a second
@@ -330,7 +355,9 @@
 				: draft.sets;
 		try {
 			await createGymWorkout({
+				id: workoutId ?? undefined,
 				title: draft.title,
+				started_at: new Date(startedAtMs).toISOString(),
 				duration_s: durationS,
 				sets: sets.map((s) => ({
 					exercise_name: s.exercise_name,
@@ -366,7 +393,7 @@
 			// drop it. The in-progress record stays too, so a reload before the
 			// retry still offers it.
 			console.error('session run save failed', e);
-			failedFinish = { results, verdict, durationS };
+			failedFinish = { results, verdict, durationS, startedAtMs };
 			showToast(t('session.run.saveFailed'), 'error');
 			return false;
 		} finally {
@@ -383,6 +410,7 @@
 	async function startSession() {
 		if (!plan || startBusy) return;
 		checkin = null;
+		workoutId = crypto.randomUUID();
 		const label = sessionCheckinLabel(plan);
 		if (label === null) {
 			running = true;
@@ -421,7 +449,12 @@
 
 	function retrySessionSave() {
 		if (failedFinish) {
-			void saveSession(failedFinish.results, failedFinish.verdict, failedFinish.durationS);
+			void saveSession(
+				failedFinish.results,
+				failedFinish.verdict,
+				failedFinish.durationS,
+				failedFinish.startedAtMs
+			);
 		}
 	}
 
@@ -515,7 +548,9 @@
 			{@const planName = resumeOffer.record.planTitle || t('session.untitled')}
 			<div class="resume-offer" role="region" aria-labelledby="session-resume-prompt" data-testid="session-resume-offer">
 				<p id="session-resume-prompt">
-					{#if resumeOffer.resolved.mode === 'resume'}
+					{#if resumeOffer.resolved.mode === 'finish'}
+						{t('session.resume.finishPrompt', { plan: planName })}
+					{:else if resumeOffer.resolved.mode === 'resume'}
 						{t('session.resume.prompt', { plan: planName, step: resumeOffer.resolved.index + 1 })}
 					{:else if Date.now() - resumeOffer.record.savedAtMs > SESSION_RESUME_TTL_MS}
 						{t('session.resume.expiredPrompt', { plan: planName })}
@@ -534,9 +569,13 @@
 						class="btn {resumeOffer.resolved.mode === 'resume' ? 'btn-secondary' : 'btn-primary'}"
 						onclick={savePartial}
 						disabled={savingFinish}
-						data-testid="session-resume-save-partial"
+						data-testid={resumeOffer.resolved.mode === 'finish'
+							? 'session-resume-finish-saving'
+							: 'session-resume-save-partial'}
 					>
-						{t('session.resume.savePartial')}
+						{resumeOffer.resolved.mode === 'finish'
+							? t('session.resume.finishSaving')
+							: t('session.resume.savePartial')}
 					</button>
 					<button type="button" class="btn btn-outline" onclick={discardRun} data-testid="session-resume-discard">
 						{t('session.resume.discard')}

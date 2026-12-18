@@ -4037,6 +4037,8 @@
   "sessionResumePrompt": "{plan} bei Schritt {step} fortsetzen?",
   "sessionResumeExpiredPrompt": "Du hast {plan} vor mehr als 12 Stunden unvollendet verlassen. Das Erledigte als Teil-Training speichern?",
   "sessionResumeChangedPrompt": "{plan} wurde seitdem geändert und kann nicht fortgesetzt werden. Das Erledigte als Teil-Training speichern?",
+  "sessionResumeFinishPrompt": "Du hast {plan} beendet, aber es wurde nicht gespeichert. Jetzt speichern?",
+  "sessionResumeFinishSaving": "Speichern abschließen",
   "sessionResumeResume": "Fortsetzen",
   "sessionResumeSavePartial": "Als Teil-Training speichern",
   "sessionResumeDiscard": "Verwerfen",

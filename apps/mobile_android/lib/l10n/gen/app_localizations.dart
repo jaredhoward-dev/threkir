@@ -23475,6 +23475,18 @@ abstract class AppLocalizations {
   /// **'{plan} has changed since you left it, so it can\'t be resumed. Save what you did as a partial workout?'**
   String sessionResumeChangedPrompt(String plan);
 
+  /// Asked on opening a session plan whose finished run was not saved (the save failed or was cut off)
+  ///
+  /// In en, this message translates to:
+  /// **'You finished {plan}, but it wasn\'t saved. Save it now?'**
+  String sessionResumeFinishPrompt(String plan);
+
+  /// Button: log a finished session whose save did not land
+  ///
+  /// In en, this message translates to:
+  /// **'Finish saving'**
+  String get sessionResumeFinishSaving;
+
   /// Button: continue the unfinished session at its step
   ///
   /// In en, this message translates to:

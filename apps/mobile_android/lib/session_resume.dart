@@ -25,8 +25,19 @@
 ///    Stopwatch on mobile): only the persisted anchors (`startedAtMs`,
 ///    `savedAtMs`) are wall clock. Lead-ins, side switches and waits for Start
 ///    count; pauses do not.
+///  - an idle interval (a wait for Start, or an untimed reps step) counts for
+///    at most [sessionIdleCapMs] from the moment it began, so a phone left on
+///    a waiting step does not log the afternoon; a backwards clock adds
+///    nothing. The logged total is bounded at twice the plan's estimate plus
+///    30 min, the plausibility rule isPlausibleRunDuration applies to runs.
 ///  - `checkin` is a slot for the check-in score (#1656): `{ label, score }` or
 ///    null; a malformed one reads as null rather than failing the record.
+///  - `workoutId` is the id the session's gym workout is logged under, chosen
+///    when the run starts, so a save retried after a lost response finds the
+///    row it already wrote; absent or mistyped reads as null.
+///  - a record whose phase is `done` is a finished run whose save did not
+///    land: it resolves to [ResumeFinish] (log it with its computed verdict),
+///    never to a resume.
 ///
 /// Web twin: apps/web/src/lib/social/session_resume.ts — keep in lockstep
 /// (same algorithm, edge cases, outputs, and test count).
@@ -42,6 +53,12 @@ const int sessionResumeTtlMs = 12 * 60 * 60 * 1000;
 
 /// How often the runner rewrites the record between transitions.
 const int sessionResumeSaveEveryMs = 5000;
+
+/// The most one idle interval (a wait, an untimed step) adds to active time.
+const int sessionIdleCapMs = 10 * 60 * 1000;
+
+/// The logged total's margin over twice the plan's estimate.
+const int sessionDurationMarginS = 30 * 60;
 
 class ResumeCheckin {
   const ResumeCheckin({required this.label, required this.score});
@@ -120,6 +137,7 @@ class SessionResumeRecord {
     required this.activeMs,
     required this.results,
     required this.checkin,
+    this.workoutId,
   });
 
   final String planId;
@@ -133,6 +151,22 @@ class SessionResumeRecord {
   final int activeMs;
   final List<ResumeResult> results;
   final ResumeCheckin? checkin;
+  final String? workoutId;
+
+  SessionResumeRecord copyWithoutCheckin() => SessionResumeRecord(
+        planId: planId,
+        planUpdatedAt: planUpdatedAt,
+        planTitle: planTitle,
+        stepIndex: stepIndex,
+        stepKey: stepKey,
+        phase: phase,
+        startedAtMs: startedAtMs,
+        savedAtMs: savedAtMs,
+        activeMs: activeMs,
+        results: results,
+        checkin: null,
+        workoutId: workoutId,
+      );
 
   Map<String, Object?> toJson() => {
         'v': sessionResumeVersion,
@@ -147,6 +181,7 @@ class SessionResumeRecord {
         'activeMs': activeMs,
         'results': [for (final r in results) r.toJson()],
         'checkin': checkin?.toJson(),
+        'workoutId': workoutId,
       };
 }
 
@@ -158,6 +193,10 @@ class ResumeAt extends ResumePlan {
   const ResumeAt(this.index, this.outcomes);
   final int index;
   final List<PacingOutcome?> outcomes;
+}
+
+class ResumeFinish extends ResumePlan {
+  const ResumeFinish();
 }
 
 class ResumePartialOnly extends ResumePlan {
@@ -268,6 +307,9 @@ SessionResumeRecord? parseResume(String? raw) {
     activeMs: activeMs,
     results: results,
     checkin: _parseCheckin(o['checkin']),
+    workoutId: o['workoutId'] is String && (o['workoutId'] as String).isNotEmpty
+        ? o['workoutId'] as String
+        : null,
   );
 }
 
@@ -281,6 +323,7 @@ ResumePlan resolveResume(
   String planUpdatedAt,
   int nowWallMs,
 ) {
+  if (record.phase == PacingPhase.done) return const ResumeFinish();
   if (isResumeExpired(record, nowWallMs)) return const ResumePartialOnly();
   final indexByKey = <String, int>{
     for (var i = 0; i < steps.length; i++) steps[i].key: i,
@@ -362,23 +405,44 @@ List<ResumeResult> resumeResults(
   return results;
 }
 
+/// When the current idle interval began: the phase start of a wait for Start
+/// or of an untimed (reps) step running, else null.
+int? sessionIdleSinceMs(PacingState state, List<PacingStep> steps) {
+  if (state.phase == PacingPhase.waiting) return state.phaseStartMs;
+  if (state.phase == PacingPhase.running &&
+      state.index < steps.length &&
+      !isTimedStep(steps[state.index])) {
+    return state.phaseStartMs;
+  }
+  return null;
+}
+
 /// Accrue active time from one monotonic sample to the next: the interval
-/// counts unless the runner was paused (or done) over it.
+/// counts unless the runner was paused (or done) over it, and an idle one
+/// ([idleSinceMs] non-null) only up to [sessionIdleCapMs] after it began.
 int accrueActiveMs(
   int activeMs,
   PacingPhase phaseOverInterval,
   int fromMs,
-  int toMs,
-) {
+  int toMs, [
+  int? idleSinceMs,
+]) {
   if (phaseOverInterval == PacingPhase.paused ||
       phaseOverInterval == PacingPhase.done) {
     return activeMs;
   }
-  return activeMs + (toMs - fromMs > 0 ? toMs - fromMs : 0);
+  final cap = idleSinceMs == null ? null : idleSinceMs + sessionIdleCapMs;
+  final end = cap != null && cap < toMs ? cap : toMs;
+  return activeMs + (end - fromMs > 0 ? end - fromMs : 0);
 }
 
-/// The logged duration: whole seconds of active time, null when none ran.
-int? measuredDurationS(int activeMs) {
+/// The logged duration: whole seconds of active time, null when none ran,
+/// bounded at twice the plan's estimate plus [sessionDurationMarginS] when
+/// the plan has one.
+int? measuredDurationS(int activeMs, [int estimateS = 0]) {
   final s = (activeMs / 1000).round();
-  return s > 0 ? s : null;
+  if (s <= 0) return null;
+  if (estimateS <= 0) return s;
+  final bound = 2 * estimateS + sessionDurationMarginS;
+  return s < bound ? s : bound;
 }
