@@ -83,10 +83,7 @@ const WHOLE_VIEW_OFF_STACK: Record<string, string> = {};
 
 /// Pages still reading the browser's inset themselves rather than through
 /// `--safe-area-bottom` (rule 1: one owner). May only shrink.
-const READS_THE_INSET_ITSELF: Record<string, string> = {
-	'routes/parks/[region]/[park]/+page.svelte':
-		"the park page's picked-course preview, fixed to the viewport foot on a phone; it pads the same inset, read by hand",
-};
+const READS_THE_INSET_ITSELF: Record<string, string> = {};
 
 const systemBarInset = /env\(safe-area-inset-bottom/;
 

@@ -911,7 +911,7 @@
 			z-index: var(--z-modal);
 			max-height: max(50dvh, calc(100dvh - var(--park-map-height)));
 			overflow-y: auto;
-			padding: var(--space-md) var(--space-md) calc(var(--space-md) + env(safe-area-inset-bottom));
+			padding: var(--space-md) var(--space-md) calc(var(--space-md) + var(--safe-area-bottom));
 			border-radius: var(--radius-lg) var(--radius-lg) 0 0;
 			box-shadow: var(--shadow-lg);
 		}

@@ -73,8 +73,7 @@ page's floating card does. The inset has one owner: `--safe-area-bottom` in
 `app.css` is the only read of `env(safe-area-inset-bottom)`, and the sheet pads
 the token. The guard fails on a sheet, or a card fixed to the viewport foot of
 a map page, that does not pad it, and on a component that reads `env()` itself
-(the park page's preview card still does, listed in `READS_THE_INSET_ITSELF`,
-which may only shrink).
+(`READS_THE_INSET_ITSELF` is empty and may only stay so).
 Every web stack is measured by `expectStackSeat`
 (`apps/web/tests-e2e/fixtures/map-seat.ts`): 1rem in from its map's end edge,
 over the credit, at least 1rem above the map's foot (in its lower half where no sheet lifts it), and
