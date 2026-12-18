@@ -73,12 +73,11 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'runs_read_failed');
     return (data ?? []) as RunRow[];
   },
-  readTrainingPrefs: async (token, userId) => {
-    const { data, error } = await userClient(token)
-      .from('user_settings')
-      .select('week_start_day:prefs->>week_start_day, time_zone:prefs->>time_zone')
-      .eq('user_id', userId)
-      .maybeSingle();
+  // An RPC, not a `user_settings` read: the connector's role holds no grant on
+  // the settings bag, which also carries health values (decisions § 3036). The
+  // function reads only the token's own row.
+  readTrainingPrefs: async (token) => {
+    const { data, error } = await userClient(token).rpc('mcp_training_prefs').maybeSingle();
     if (error) throw new Error(error.code ?? 'settings_read_failed');
     return data;
   },
