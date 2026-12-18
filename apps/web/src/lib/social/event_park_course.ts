@@ -146,3 +146,18 @@ export function courseTimesOccurrence(
 	const past = expandInstances(event, new Date(event.starts_at), now, 5000);
 	return (past[past.length - 1] ?? new Date(event.starts_at)).toISOString();
 }
+
+/**
+ * The occurrence whose course times a page with an occurrence picker shows.
+ * The picker offers only occurrences still ahead, so until the reader picks
+ * one that is not the next, the page falls back to `courseTimesOccurrence`.
+ */
+export function courseTimesPickedOccurrence(
+	event: Event & { next_instance_start: string | null },
+	picked: string | null,
+	now: Date,
+): string {
+	const next = event.next_instance_start;
+	const isNext = picked != null && next != null && Date.parse(picked) === Date.parse(next);
+	return picked == null || isNext ? courseTimesOccurrence(event, now) : picked;
+}

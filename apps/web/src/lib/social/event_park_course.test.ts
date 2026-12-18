@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import type { Event } from '#lib/types.ts';
 import {
 	courseTimesOccurrence,
+	courseTimesPickedOccurrence,
 	eventCourseClosure,
 	eventCourseDistanceM,
 	eventCourseTimesFromRows,
@@ -203,5 +204,43 @@ describe('courseTimesOccurrence', () => {
 			next_instance_start: null,
 		});
 		assert.equal(courseTimesOccurrence(ended, new Date('2027-05-01T09:30:00Z')), '2027-03-13T08:00:00.000Z');
+	});
+});
+
+describe('courseTimesPickedOccurrence', () => {
+	const weekly = {
+		starts_at: '2027-03-06T08:00:00.000Z',
+		timezone: 'UTC',
+		recurrence_freq: 'weekly',
+		recurrence_byday: ['SA'],
+		recurrence_until: null,
+		recurrence_count: null,
+		next_instance_start: '2027-03-13T08:00:00+00:00',
+	} as Event & { next_instance_start: string | null };
+	const afterTheRun = new Date('2027-03-06T09:30:00Z');
+
+	it('shows this morning\'s run when nothing is picked', () => {
+		assert.equal(courseTimesPickedOccurrence(weekly, null, afterTheRun), '2027-03-06T08:00:00.000Z');
+	});
+
+	it('shows this morning\'s run while the pick is still the next occurrence, however it is spelled', () => {
+		assert.equal(
+			courseTimesPickedOccurrence(weekly, '2027-03-13T08:00:00.000Z', afterTheRun),
+			'2027-03-06T08:00:00.000Z',
+		);
+	});
+
+	it('keeps an occurrence the reader picked', () => {
+		assert.equal(
+			courseTimesPickedOccurrence(weekly, '2027-03-20T08:00:00.000Z', afterTheRun),
+			'2027-03-20T08:00:00.000Z',
+		);
+	});
+
+	it('is the next occurrence a day after the run', () => {
+		assert.equal(
+			courseTimesPickedOccurrence(weekly, null, new Date('2027-03-07T09:30:00Z')),
+			'2027-03-13T08:00:00+00:00',
+		);
 	});
 });
