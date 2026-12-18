@@ -19235,6 +19235,19 @@
       }
     }
   },
+  "sessionResumeFinishPrompt": "You finished {plan}, but it wasn't saved. Save it now?",
+  "@sessionResumeFinishPrompt": {
+    "description": "Asked on opening a session plan whose finished run was not saved (the save failed or was cut off)",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionResumeFinishSaving": "Finish saving",
+  "@sessionResumeFinishSaving": {
+    "description": "Button: log a finished session whose save did not land"
+  },
   "sessionResumeResume": "Resume",
   "@sessionResumeResume": {
     "description": "Button: continue the unfinished session at its step"

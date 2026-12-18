@@ -161,9 +161,13 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     return (w == null || w.isTombstone) ? null : w;
   }
 
-  /// Mint a new UUID and persist a pending-create workout. Returns the
-  /// stored shape so the caller can render it immediately.
+  /// Persist a pending-create workout under [id], or a new UUID when none is
+  /// given. Returns the stored shape so the caller can render it immediately.
+  /// A caller that chose [id] up front (the session runner) may retry: when a
+  /// workout with that id is already stored, it is returned unchanged rather
+  /// than logged twice.
   Future<StoredGymWorkout> createLocal({
+    String? id,
     String? title,
     required DateTime startedAt,
     int? durationS,
@@ -172,7 +176,11 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     Map<String, dynamic>? metadata,
     List<GymSetInput> sets = const [],
   }) async {
-    final id = OfflineSyncStore.newUuid();
+    if (id != null) {
+      final existing = rowsById[id];
+      if (existing != null) return existing;
+    }
+    id ??= OfflineSyncStore.newUuid();
     final now = DateTime.now().toUtc();
     final row = <String, dynamic>{
       'id': id,

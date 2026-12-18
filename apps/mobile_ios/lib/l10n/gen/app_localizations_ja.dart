@@ -14029,6 +14029,14 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
+  String sessionResumeFinishPrompt(String plan) {
+    return '$planは完了しましたが、保存されていません。今すぐ保存しますか？';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => '保存を完了';
+
+  @override
   String get sessionResumeResume => '再開';
 
   @override

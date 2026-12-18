@@ -2,58 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../lib/l10n/gen/app_localizations.dart';
-import '../lib/local_gym_store.dart';
 import '../lib/widgets/session_checkin_picker.dart';
 
-StoredGymWorkout _workout(String id, Map<String, dynamic> metadata) =>
-    StoredGymWorkout(
-      row: {
-        'id': id,
-        'started_at': DateTime.utc(2026, 1, 1).toIso8601String(),
-        'is_public': false,
-        'metadata': metadata,
-      },
-      sets: const [],
-      syncState: GymSyncState.synced,
-    );
-
 void main() {
-  group('lastSessionCheckinScore', () {
-    test('takes the newest workout of this plan that carries a score', () {
-      final workouts = [
-        _workout('a', {
-          'session_plan_id': 'other',
-          'session_checkin': {'label': 'x', 'score': 9},
-        }),
-        _workout('b', {'session_plan_id': 'p1'}),
-        _workout('c', {
-          'session_plan_id': 'p1',
-          'session_checkin': {'label': 'x', 'score': 4},
-        }),
-        _workout('d', {
-          'session_plan_id': 'p1',
-          'session_checkin': {'label': 'x', 'score': 2},
-        }),
-      ];
-      expect(lastSessionCheckinScore(workouts, 'p1'), 4);
-    });
-
-    test('ignores a score outside 0-10 and answers null with none', () {
-      final workouts = [
-        _workout('a', {
-          'session_plan_id': 'p1',
-          'session_checkin': {'label': 'x', 'score': 11},
-        }),
-        _workout('b', {'session_plan_id': 'p1', 'session_checkin': 'bad'}),
-      ];
-      expect(lastSessionCheckinScore(workouts, 'p1'), isNull);
-    });
-  });
-
-  test('sessionCheckinJson is the {label, score} wire shape', () {
-    expect(sessionCheckinJson('How?', 3), {'label': 'How?', 'score': 3});
-  });
-
   group('SessionCheckinPage', () {
     Future<List<SessionCheckinChoice?>> pumpPage(
       WidgetTester tester, {

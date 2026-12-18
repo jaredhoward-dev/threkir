@@ -1,8 +1,6 @@
-import 'package:core_models/core_models.dart';
 import 'package:flutter/material.dart';
 
 import '../l10n/gen/app_localizations.dart';
-import '../local_gym_store.dart';
 
 /// The runner's answer on the check-in screen: [score] is null when they
 /// skipped the question.
@@ -11,36 +9,6 @@ class SessionCheckinChoice {
 
   final int? score;
 }
-
-/// The score the runner gave the last time they followed [planId], read from
-/// the newest of their own logged workouts that carries one (`workouts` is
-/// newest-started first, as [LocalGymStore.workouts] returns it).
-int? lastSessionCheckinScore(
-  Iterable<StoredGymWorkout> workouts,
-  String planId,
-) {
-  for (final w in workouts) {
-    final metadata = w.row['metadata'];
-    if (metadata is! Map) continue;
-    if (metadata[MetadataKeys.sessionPlanId] != planId) continue;
-    final checkin = metadata[MetadataKeys.sessionCheckin];
-    if (checkin is! Map) continue;
-    final score = checkin['score'];
-    if (score is int && score >= 0 && score <= 10) return score;
-    if (score is num && score == score.roundToDouble()) {
-      final s = score.toInt();
-      if (s >= 0 && s <= 10) return s;
-    }
-  }
-  return null;
-}
-
-/// The wire shape of `gym_workouts.metadata.session_checkin`
-/// (docs/backend/metadata.md), matching the web writer.
-Map<String, Object> sessionCheckinJson(String label, int score) => {
-  'label': label,
-  'score': score,
-};
 
 /// The session runner's first screen when a plan asks a check-in: the plan's
 /// question, a 0-10 picker, last time's score, Start (once a score is picked)

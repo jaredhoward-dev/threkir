@@ -206,6 +206,24 @@ void main() {
     if (dir.existsSync()) dir.deleteSync(recursive: true);
   });
 
+  test('a create under an id already stored returns it instead of logging twice',
+      () async {
+    final first = await store.createLocal(
+      id: 'w-1',
+      title: 'Flow',
+      startedAt: DateTime.utc(2026, 6, 1),
+    );
+    final again = await store.createLocal(
+      id: 'w-1',
+      title: 'Flow again',
+      startedAt: DateTime.utc(2026, 6, 2),
+    );
+    expect(first.id, 'w-1');
+    expect(identical(first, again), isTrue);
+    expect(store.workouts, hasLength(1));
+    expect(store.workouts.single.row['title'], 'Flow');
+  });
+
   group('workouts cache (revision-keyed)', () {
     test('repeated reads with no mutation return the identical cached list',
         () async {

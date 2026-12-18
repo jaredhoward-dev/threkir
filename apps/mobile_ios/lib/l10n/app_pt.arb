@@ -4037,6 +4037,8 @@
   "sessionResumePrompt": "Retomar {plan} no passo {step}?",
   "sessionResumeExpiredPrompt": "Deixou {plan} por terminar há mais de 12 horas. Guardar o que fez como treino parcial?",
   "sessionResumeChangedPrompt": "{plan} foi alterada desde que saiu e não pode ser retomada. Guardar o que fez como treino parcial?",
+  "sessionResumeFinishPrompt": "Terminou {plan}, mas não ficou guardado. Guardar agora?",
+  "sessionResumeFinishSaving": "Concluir gravação",
   "sessionResumeResume": "Retomar",
   "sessionResumeSavePartial": "Guardar como parcial",
   "sessionResumeDiscard": "Descartar",

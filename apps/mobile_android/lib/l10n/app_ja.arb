@@ -4037,6 +4037,8 @@
   "sessionResumePrompt": "{plan}をステップ{step}から再開しますか？",
   "sessionResumeExpiredPrompt": "{plan}は12時間以上前に途中で終了しています。ここまでの内容を途中までのワークアウトとして保存しますか？",
   "sessionResumeChangedPrompt": "{plan}はその後変更されたため再開できません。ここまでの内容を途中までのワークアウトとして保存しますか？",
+  "sessionResumeFinishPrompt": "{plan}は完了しましたが、保存されていません。今すぐ保存しますか？",
+  "sessionResumeFinishSaving": "保存を完了",
   "sessionResumeResume": "再開",
   "sessionResumeSavePartial": "途中まで保存",
   "sessionResumeDiscard": "破棄",

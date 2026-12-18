@@ -15129,6 +15129,14 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'Du hast $plan beendet, aber es wurde nicht gespeichert. Jetzt speichern?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Speichern abschließen';
+
+  @override
   String get sessionResumeResume => 'Fortsetzen';
 
   @override

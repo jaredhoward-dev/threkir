@@ -15173,6 +15173,14 @@ class AppLocalizationsFr extends AppLocalizations {
   }
 
   @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'Vous avez terminé $plan, mais la séance n\'a pas été enregistrée. L\'enregistrer maintenant ?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Terminer l\'enregistrement';
+
+  @override
   String get sessionResumeResume => 'Reprendre';
 
   @override
