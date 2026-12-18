@@ -300,6 +300,16 @@ Deno.test('the connector never holds the secret key: it reads as the user, under
   assertStringIncludes(index, 'publishableKey()');
 });
 
+Deno.test('every run-reading tool tells Claude which sources it leaves out', async () => {
+  const handler = await Deno.readTextFile(new URL('handler.ts', import.meta.url));
+  for (const tool of ['list_recent_runs', 'get_weekly_totals', 'list_personal_records']) {
+    const start = handler.indexOf(`'${tool}'`);
+    assert(start >= 0, tool);
+    const desc = handler.slice(start, handler.indexOf('inputSchema', start));
+    assert(/Apple Health, Health Connect, Strava (and|or) Garmin/.test(desc), `${tool} does not name the excluded sources`);
+  }
+});
+
 Deno.test('the runs read filters on the token\'s user and drops health-platform runs', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
   const start = index.indexOf('listRecentRuns:');

@@ -165,7 +165,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     {
       title: 'Recent runs',
       description:
-        'Lists your recent runs and other activities, newest first, as summaries: date, activity type, distance, duration, pace, elevation gain and whether it was a DNF. Apple Health and Health Connect workouts are not included.',
+        'Lists your recent runs and other activities, newest first, as summaries: date, activity type, distance, duration, pace, elevation gain and whether it was a DNF. Apple Health, Health Connect, Strava and Garmin activities are not included.',
       inputSchema: fromJsonSchema<{ days?: number; limit?: number }>({
         type: 'object',
         properties: {
@@ -348,7 +348,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Weekly totals',
       description:
-        'Totals per week (activity count, distance, moving time, elevation gain, and distance by activity type) for your last few weeks, newest first, on your own week start day and time zone. The current week is marked in progress. Apple Health and Health Connect workouts are not included.',
+        'Totals per week (activity count, distance, moving time, elevation gain, and distance by activity type) for your last few weeks, newest first, on your own week start day and time zone. The current week is marked in progress. Apple Health, Health Connect, Strava and Garmin activities are not included.',
       inputSchema: fromJsonSchema<{ weeks?: number }>({
         type: 'object',
         properties: {
@@ -470,7 +470,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Personal records',
       description:
-        'Your fastest time at each standard distance (1 mile, 5K, 8K, 10K, 12K, half marathon, marathon), with pace and the date it was set. Records set in Apple Health or Health Connect workouts are not included.',
+        'Your fastest time at each standard distance (1 mile, 5K, 8K, 10K, 12K, half marathon, marathon), with pace and the date it was set. Records set in Apple Health, Health Connect, Strava or Garmin activities are not included.',
       inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
       annotations: READ_ONLY,
     },

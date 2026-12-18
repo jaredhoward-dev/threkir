@@ -1,6 +1,7 @@
 import { assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
 import {
   connectorClaims,
+  EXCLUDED_RUN_SOURCES,
   isProtectedResourceMetadataPath,
   originAllowed,
   protectedResourceMetadata,
@@ -16,6 +17,13 @@ function jwt(payload: Record<string, unknown>): string {
 }
 
 const OAUTH = { sub: 'u1', client_id: 'c1', exp: 2_000_000_000, role: 'authenticated' };
+
+Deno.test('health-platform, Strava and Garmin runs are excluded; the app\'s own, parkrun and race runs are not', () => {
+  assertEquals([...EXCLUDED_RUN_SOURCES].sort(), ['garmin', 'healthconnect', 'healthkit', 'strava']);
+  for (const kept of ['app', 'watch', 'parkrun', 'race']) {
+    assertEquals((EXCLUDED_RUN_SOURCES as readonly string[]).includes(kept), false, kept);
+  }
+});
 
 Deno.test('resourceUrl appends the function path once, whatever the trailing slash', () => {
   assertEquals(resourceUrl('https://ref.supabase.co'), 'https://ref.supabase.co/functions/v1/mcp');
