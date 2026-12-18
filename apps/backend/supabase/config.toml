@@ -42,6 +42,15 @@ enable_signup = true
 # settings, which config.toml does not reach).
 minimum_password_length = 8
 
+# Supabase Auth's OAuth 2.1 server (beta), for the Claude connector spike
+# (issue #1650, docs/architecture/claude_connector_oauth_spike.md). Local
+# stack only: the hosted projects are configured in the dashboard. The
+# consent page path resolves against site_url.
+[auth.oauth_server]
+enabled = true
+authorization_url_path = "/oauth/consent"
+allow_dynamic_registration = true
+
 [auth.email]
 enable_confirmations = false
 
