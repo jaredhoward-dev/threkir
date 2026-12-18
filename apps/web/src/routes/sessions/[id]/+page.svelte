@@ -28,7 +28,24 @@
 	import OfficialBadge from '#lib/components/OfficialBadge.svelte';
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
-	import SessionRunner from '#lib/components/SessionRunner.svelte';
+	import SessionRunner, {
+		type RunnerProgress,
+		type RunnerResume
+	} from '#lib/components/SessionRunner.svelte';
+	import {
+		measuredDurationS,
+		SESSION_RESUME_TTL_MS,
+		resolveResume,
+		resumeResults,
+		type ResumePlan,
+		type SessionResumeRecord
+	} from '#lib/social/session_resume.ts';
+	import {
+		clearSessionResume,
+		loadSessionResume,
+		saveSessionResume
+	} from '#lib/social/session_resume_store.ts';
+	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import SessionCheckinPrompt from '#lib/components/SessionCheckinPrompt.svelte';
 	import {
 		sessionCheckinLabel,
@@ -61,9 +78,13 @@
 	let adminClubs = $state<ClubWithMeta[]>([]);
 	let publishingTo = $state('');
 	let publishBusy = $state(false);
-	let failedFinish = $state<{ results: SessionStepResult[]; adherence: SessionAdherence } | null>(
-		null
-	);
+	let failedFinish = $state<{
+		results: SessionStepResult[];
+		verdict: SessionAdherence['verdict'];
+		durationS: number | null;
+	} | null>(null);
+	let resumeOffer = $state<{ record: SessionResumeRecord; resolved: ResumePlan } | null>(null);
+	let resumeFrom = $state<RunnerResume | null>(null);
 	let savingFinish = $state(false);
 
 	const back = smartBack();
@@ -90,6 +111,7 @@
 		} finally {
 			loading = false;
 		}
+		offerResume();
 		// Only an owner of a personal (non-club) plan with at least one admin
 		// club sees the publish-as-template control. Auxiliary to the page, so
 		// a failure here must not blank the plan that already loaded.
@@ -168,23 +190,149 @@
 		load();
 	}
 
-	async function onSessionFinish(results: SessionStepResult[], adherence: SessionAdherence) {
+	// The in-progress record (issue #1655): one per user, rewritten by the
+	// runner after every transition and every few seconds, offered back here
+	// when the plan is opened again.
+	function offerResume() {
+		const uid = auth.user?.id;
+		if (!plan || !uid || running) return;
+		const record = loadSessionResume(uid);
+		if (!record || record.planId !== plan.id) return;
+		resumeOffer = {
+			record,
+			resolved: resolveResume(record, expanded.steps, plan.updated_at, Date.now())
+		};
+	}
+
+	function onRunnerProgress(progress: RunnerProgress) {
+		const uid = auth.user?.id;
+		if (!plan || !uid) return;
+		saveSessionResume(uid, {
+			v: 1,
+			planId: plan.id,
+			planUpdatedAt: plan.updated_at,
+			planTitle: plan.title,
+			stepIndex: progress.index,
+			stepKey: expanded.steps[progress.index]?.key ?? '',
+			phase: progress.phase,
+			startedAtMs: progress.startedAtMs,
+			savedAtMs: Date.now(),
+			activeMs: progress.activeMs,
+			results: resumeResults(expanded.steps, progress.outcomes),
+			checkin
+		});
+	}
+
+	function forgetRun() {
+		const uid = auth.user?.id;
+		if (uid) clearSessionResume(uid);
+	}
+
+	function startFresh() {
+		resumeOffer = null;
+		resumeFrom = null;
+		void startSession();
+	}
+
+	function resumeRun() {
+		const offer = resumeOffer;
+		if (!offer || offer.resolved.mode !== 'resume') return;
+		resumeFrom = {
+			index: offer.resolved.index,
+			outcomes: offer.resolved.outcomes,
+			activeMs: offer.record.activeMs,
+			startedAtMs: offer.record.startedAtMs
+		};
+		checkin = offer.record.checkin;
+		resumeOffer = null;
+		running = true;
+	}
+
+	async function savePartial() {
+		const offer = resumeOffer;
+		if (!offer) return;
+		resumeOffer = null;
+		checkin = offer.record.checkin;
+		const saved = await saveSession(
+			offer.record.results,
+			'partial',
+			measuredDurationS(offer.record.activeMs)
+		);
+		if (saved) showToast(t('session.resume.partialSaved'), 'success');
+	}
+
+	// Throwing a half-done session away can be undone, so it is held for the
+	// undo window rather than confirmed (conventions.md § Destructive actions).
+	// The commit only clears the record it was asked to: a session started
+	// inside the window has already replaced it.
+	function discardRun() {
+		const offer = resumeOffer;
+		const uid = auth.user?.id;
+		if (!offer || !uid) return;
+		resumeOffer = null;
+		deferDestructive({
+			message: t('session.resume.discarded'),
+			commit: async () => {
+				if (loadSessionResume(uid)?.startedAtMs === offer.record.startedAtMs) {
+					clearSessionResume(uid);
+				}
+			},
+			restore: () => {
+				if (!running) resumeOffer = offer;
+			}
+		});
+	}
+
+	function onRunnerCancel() {
+		forgetRun();
+		running = false;
+		resumeFrom = null;
+	}
+
+	async function onSessionFinish(
+		results: SessionStepResult[],
+		adherence: SessionAdherence,
+		durationS: number | null
+	) {
+		await saveSession(results, adherence.verdict, durationS);
+	}
+
+	/// Logs the session. The duration is the time actually spent (start to
+	/// finish minus pauses, session_resume.ts), not the plan's estimate, and a
+	/// set is logged per step reached: every step for a finished run, the
+	/// steps with a result for a partial one.
+	async function saveSession(
+		results: SessionStepResult[],
+		verdict: SessionAdherence['verdict'],
+		durationS: number | null
+	): Promise<boolean> {
 		// `failedFinish` only clears on success, so the retry banner stays
 		// mounted for the whole in-flight retry: without this guard a second
 		// click logs the same session as a second gym workout, which then
 		// double-counts into history, exercise calories and training load.
-		if (savingFinish) return;
+		if (savingFinish) return false;
 		if (!plan) {
 			running = false;
-			return;
+			return false;
 		}
 		savingFinish = true;
 		const draft = workoutDraftFromSession(expanded, plan.title, plan.discipline);
+		const repsByItem = new Map(expanded.steps.map((s) => [s.itemId, s.reps]));
+		const sets =
+			verdict === 'partial' && results.length < expanded.steps.length
+				? results
+						.filter((r) => r.kind !== 'rest')
+						.map((r) => ({
+							exercise_name: r.movementName,
+							duration_s: r.targetDurationS,
+							reps: repsByItem.get(r.itemId) ?? null
+						}))
+				: draft.sets;
 		try {
 			await createGymWorkout({
 				title: draft.title,
-				duration_s: draft.duration_s,
-				sets: draft.sets.map((s) => ({
+				duration_s: durationS,
+				sets: sets.map((s) => ({
 					exercise_name: s.exercise_name,
 					reps: s.reps,
 					duration_s: s.duration_s
@@ -203,20 +351,28 @@
 						status: r.status,
 						round: r.round
 					})),
-					session_adherence: adherence.verdict,
+					session_adherence: verdict,
 					...(checkin ? { session_checkin: { label: checkin.label, score: checkin.score } } : {})
 				}
 			});
 			failedFinish = null;
-			showToast(t('session.run.saved'), 'success');
+			forgetRun();
+			if (verdict !== 'partial' || results.length >= expanded.steps.length) {
+				showToast(t('session.run.saved'), 'success');
+			}
+			return true;
 		} catch (e) {
-			// Keep the finished session so the user can retry — never silently drop it.
+			// Keep the finished session so the user can retry — never silently
+			// drop it. The in-progress record stays too, so a reload before the
+			// retry still offers it.
 			console.error('session run save failed', e);
-			failedFinish = { results, adherence };
+			failedFinish = { results, verdict, durationS };
 			showToast(t('session.run.saveFailed'), 'error');
+			return false;
 		} finally {
 			savingFinish = false;
 			running = false;
+			resumeFrom = null;
 		}
 	}
 
@@ -264,7 +420,9 @@
 	}
 
 	function retrySessionSave() {
-		if (failedFinish) void onSessionFinish(failedFinish.results, failedFinish.adherence);
+		if (failedFinish) {
+			void saveSession(failedFinish.results, failedFinish.verdict, failedFinish.durationS);
+		}
 	}
 
 	async function toggleVisibility() {
@@ -353,6 +511,39 @@
 				</button>
 			</div>
 		{/if}
+		{#if resumeOffer}
+			{@const planName = resumeOffer.record.planTitle || t('session.untitled')}
+			<div class="resume-offer" role="region" aria-labelledby="session-resume-prompt" data-testid="session-resume-offer">
+				<p id="session-resume-prompt">
+					{#if resumeOffer.resolved.mode === 'resume'}
+						{t('session.resume.prompt', { plan: planName, step: resumeOffer.resolved.index + 1 })}
+					{:else if Date.now() - resumeOffer.record.savedAtMs > SESSION_RESUME_TTL_MS}
+						{t('session.resume.expiredPrompt', { plan: planName })}
+					{:else}
+						{t('session.resume.changedPrompt', { plan: planName })}
+					{/if}
+				</p>
+				<div class="resume-actions">
+					{#if resumeOffer.resolved.mode === 'resume'}
+						<button type="button" class="btn btn-primary" onclick={resumeRun} data-testid="session-resume">
+							{t('session.resume.resume')}
+						</button>
+					{/if}
+					<button
+						type="button"
+						class="btn {resumeOffer.resolved.mode === 'resume' ? 'btn-secondary' : 'btn-primary'}"
+						onclick={savePartial}
+						disabled={savingFinish}
+						data-testid="session-resume-save-partial"
+					>
+						{t('session.resume.savePartial')}
+					</button>
+					<button type="button" class="btn btn-outline" onclick={discardRun} data-testid="session-resume-discard">
+						{t('session.resume.discard')}
+					</button>
+				</div>
+			</div>
+		{/if}
 		<PageHeader title={plan.title || t('session.untitled')}>
 			{#snippet badge()}{#if plan?.is_official}<OfficialBadge size={18} />{/if}{/snippet}
 			{#snippet sub()}
@@ -372,7 +563,7 @@
 					<button
 						type="button"
 						class="btn btn-primary"
-						onclick={startSession}
+						onclick={startFresh}
 						disabled={startBusy}
 						data-testid="session-start"
 					>
@@ -465,8 +656,10 @@
 	<SessionRunner
 		{plan}
 		steps={expanded.steps}
+		{resumeFrom}
+		onprogress={onRunnerProgress}
 		onfinish={onSessionFinish}
-		oncancel={() => (running = false)}
+		oncancel={onRunnerCancel}
 	/>
 {/if}
 
@@ -586,5 +779,24 @@
 	.error-detail {
 		font-size: 0.78rem;
 		color: var(--color-text-tertiary);
+	}
+	.resume-offer {
+		display: flex;
+		flex-direction: column;
+		gap: var(--space-sm);
+		padding: var(--space-md);
+		margin-bottom: var(--space-md);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-md);
+		background: var(--color-surface);
+	}
+	.resume-offer p {
+		margin: 0;
+		font-weight: 600;
+	}
+	.resume-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
 	}
 </style>

@@ -19205,6 +19205,56 @@
   "@sessionRunSaved": {
     "description": "Banner shown after a follow-along session is saved"
   },
+  "sessionResumePrompt": "Resume {plan} at step {step}?",
+  "@sessionResumePrompt": {
+    "description": "Asked on opening a session plan left unfinished: resume it at the step it stopped on",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      },
+      "step": {
+        "type": "int"
+      }
+    }
+  },
+  "sessionResumeExpiredPrompt": "You left {plan} unfinished more than 12 hours ago. Save what you did as a partial workout?",
+  "@sessionResumeExpiredPrompt": {
+    "description": "Asked on opening a session plan left unfinished more than 12 hours ago",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionResumeChangedPrompt": "{plan} has changed since you left it, so it can't be resumed. Save what you did as a partial workout?",
+  "@sessionResumeChangedPrompt": {
+    "description": "Asked on opening an unfinished session plan that was edited since, so it cannot be resumed",
+    "placeholders": {
+      "plan": {
+        "type": "String"
+      }
+    }
+  },
+  "sessionResumeResume": "Resume",
+  "@sessionResumeResume": {
+    "description": "Button: continue the unfinished session at its step"
+  },
+  "sessionResumeSavePartial": "Save as partial",
+  "@sessionResumeSavePartial": {
+    "description": "Button: log the steps done so far of an unfinished session as a partial workout"
+  },
+  "sessionResumeDiscard": "Discard",
+  "@sessionResumeDiscard": {
+    "description": "Button: throw the unfinished session away"
+  },
+  "sessionResumeDiscarded": "Unfinished session discarded",
+  "@sessionResumeDiscarded": {
+    "description": "Undo bar after discarding an unfinished session"
+  },
+  "sessionResumePartialSaved": "Partial workout saved",
+  "@sessionResumePartialSaved": {
+    "description": "Banner after an unfinished session is saved as a partial workout"
+  },
   "sessionRunSaveFailed": "Couldn't save session",
   "@sessionRunSaveFailed": {
     "description": "Banner shown when saving a follow-along session fails"

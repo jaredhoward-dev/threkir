@@ -23457,6 +23457,54 @@ abstract class AppLocalizations {
   /// **'Session saved'**
   String get sessionRunSaved;
 
+  /// Asked on opening a session plan left unfinished: resume it at the step it stopped on
+  ///
+  /// In en, this message translates to:
+  /// **'Resume {plan} at step {step}?'**
+  String sessionResumePrompt(String plan, int step);
+
+  /// Asked on opening a session plan left unfinished more than 12 hours ago
+  ///
+  /// In en, this message translates to:
+  /// **'You left {plan} unfinished more than 12 hours ago. Save what you did as a partial workout?'**
+  String sessionResumeExpiredPrompt(String plan);
+
+  /// Asked on opening an unfinished session plan that was edited since, so it cannot be resumed
+  ///
+  /// In en, this message translates to:
+  /// **'{plan} has changed since you left it, so it can\'t be resumed. Save what you did as a partial workout?'**
+  String sessionResumeChangedPrompt(String plan);
+
+  /// Button: continue the unfinished session at its step
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get sessionResumeResume;
+
+  /// Button: log the steps done so far of an unfinished session as a partial workout
+  ///
+  /// In en, this message translates to:
+  /// **'Save as partial'**
+  String get sessionResumeSavePartial;
+
+  /// Button: throw the unfinished session away
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get sessionResumeDiscard;
+
+  /// Undo bar after discarding an unfinished session
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished session discarded'**
+  String get sessionResumeDiscarded;
+
+  /// Banner after an unfinished session is saved as a partial workout
+  ///
+  /// In en, this message translates to:
+  /// **'Partial workout saved'**
+  String get sessionResumePartialSaved;
+
   /// Banner shown when saving a follow-along session fails
   ///
   /// In en, this message translates to:

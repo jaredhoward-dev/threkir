@@ -15115,6 +15115,36 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sessionRunSaved => 'Sesión guardada';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return '¿Reanudar $plan en el paso $step?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'Dejaste $plan sin terminar hace más de 12 horas. ¿Guardar lo que hiciste como entrenamiento parcial?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan ha cambiado desde que lo dejaste y no se puede reanudar. ¿Guardar lo que hiciste como entrenamiento parcial?';
+  }
+
+  @override
+  String get sessionResumeResume => 'Reanudar';
+
+  @override
+  String get sessionResumeSavePartial => 'Guardar como parcial';
+
+  @override
+  String get sessionResumeDiscard => 'Descartar';
+
+  @override
+  String get sessionResumeDiscarded => 'Sesión sin terminar descartada';
+
+  @override
+  String get sessionResumePartialSaved => 'Entrenamiento parcial guardado';
+
+  @override
   String get sessionRunSaveFailed => 'No se pudo guardar la sesión';
 
   @override

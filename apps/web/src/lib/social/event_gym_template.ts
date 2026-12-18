@@ -101,7 +101,9 @@ export interface SessionDraftItem {
 /**
  * Produce the gym-log prefill from an expanded session plan (M5 follow-along
  * log). The title prefers the class discipline, falling back to the plan title;
- * the duration is the plan's total estimate. Each expanded step becomes one set
+ * the duration is the plan's total estimate: a prefill for a class nobody ran
+ * here. The follow-along runner logs the time actually spent instead
+ * (session_resume `measuredDurationS`). Each expanded step becomes one set
  * (a per-side step stays two rows) — the side word is never baked into the
  * exercise name, callers localize it. A `rest` step logs no set.
  */

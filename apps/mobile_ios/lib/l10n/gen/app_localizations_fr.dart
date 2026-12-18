@@ -15158,6 +15158,36 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRunSaved => 'Séance enregistrée';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return 'Reprendre $plan à l\'étape $step ?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'Vous avez laissé $plan inachevée il y a plus de 12 heures. Enregistrer ce que vous avez fait comme séance partielle ?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan a été modifiée depuis, elle ne peut pas être reprise. Enregistrer ce que vous avez fait comme séance partielle ?';
+  }
+
+  @override
+  String get sessionResumeResume => 'Reprendre';
+
+  @override
+  String get sessionResumeSavePartial => 'Enregistrer comme partielle';
+
+  @override
+  String get sessionResumeDiscard => 'Abandonner';
+
+  @override
+  String get sessionResumeDiscarded => 'Séance inachevée abandonnée';
+
+  @override
+  String get sessionResumePartialSaved => 'Séance partielle enregistrée';
+
+  @override
   String get sessionRunSaveFailed => 'Impossible d\'enregistrer la séance';
 
   @override
