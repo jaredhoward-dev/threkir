@@ -73,6 +73,7 @@ func TestNoUserTokenParsingOutsideSupajwt(t *testing.T) {
 		t.Fatal(err)
 	}
 	var offenders []string
+	scanned := 0
 	err = filepath.WalkDir(root, func(path string, d fs.DirEntry, err error) error {
 		if err != nil {
 			return err
@@ -93,6 +94,7 @@ func TestNoUserTokenParsingOutsideSupajwt(t *testing.T) {
 		if err != nil {
 			return err
 		}
+		scanned++
 		src := string(b)
 		for _, call := range []string{"jwt.Parse(", "jwt.ParseWithClaims(", "jwt.NewParser(", ".Keyfunc()"} {
 			if strings.Contains(src, call) {
@@ -104,6 +106,9 @@ func TestNoUserTokenParsingOutsideSupajwt(t *testing.T) {
 	})
 	if err != nil {
 		t.Fatal(err)
+	}
+	if scanned < 20 {
+		t.Fatalf("scanned only %d Go files under %s; the walk is not reaching the worker", scanned, root)
 	}
 	if len(offenders) > 0 {
 		t.Fatalf("verify user tokens with supajwt.Verifier.Subject, which refuses connector tokens:\n  %s",
