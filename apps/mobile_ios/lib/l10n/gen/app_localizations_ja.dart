@@ -24450,7 +24450,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String sessionCheckinLastTime(int score) {
-    return '前回: $score';
+    return '前回：$score';
   }
 
   @override
