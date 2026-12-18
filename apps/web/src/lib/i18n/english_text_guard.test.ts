@@ -65,6 +65,10 @@ const ENGLISH_BY_DESIGN: Record<string, { count: number; reason: string }> = {
 	'src/lib/training/season_request/handler.ts': { count: 9, reason: MODEL_PROMPT },
 	'src/lib/routes/geocoding.ts': { count: 1, reason: 'a server log line (multi-line, so the log filter does not see it)' },
 	'src/lib/coach/handler.ts': { count: 3, reason: 'a log line and the 403 body of /api/coach; CoachChat maps every status to catalogue copy and never shows the body' },
+	'src/lib/core/connector_token.ts': {
+		count: 1,
+		reason: "the 403 body a connected app's client gets from an endpoint it may not call, keyed by its machine-readable `error` code; no app screen receives it (an app session is never a connector token) and the Edge Function twin returns the same body",
+	},
 	'src/lib/settings/settings_write.ts': { count: 1, reason: 'an Error message, rendered through errorCopy' },
 	'src/lib/billing/revenuecat_links.ts': { count: 2, reason: 'operator config validation, reported at build time' },
 	'src/lib/billing/donate_link.ts': { count: 1, reason: 'operator config validation, reported at build time' },
