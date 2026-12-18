@@ -16163,6 +16163,8 @@ export async function fetchActivitiesWithError(
 // delete-all + re-insert is simpler and correct than a per-row reconcile).
 
 export interface SessionPlanItemInput {
+	/// the stored item's id when editing an existing one; absent for a new one.
+	id?: string | null;
 	movement_name: string;
 	kind: SessionItemKind;
 	duration_s: number | null;
@@ -16184,6 +16186,8 @@ export interface SessionPlanInput {
 	club_id: string | null;
 	est_duration_min: number | null;
 	blocks: {
+		/// the stored block's id when editing an existing one.
+		id?: string | null;
 		name: string | null;
 		rounds: number;
 		rest_between_s: number | null;
@@ -16241,59 +16245,98 @@ export async function fetchSessionPlan(id: string): Promise<SessionPlanWithItems
 	};
 }
 
+/// Writes a plan's blocks and items as the editor holds them. An existing
+/// block or item keeps its id (updated in place), a removed one is deleted and
+/// a new one inserted, so the step keys an unfinished session resumes by
+/// (`<itemId>:<round>`, decisions § 3040) survive an edit. Items are written
+/// before removed blocks are deleted, because deleting a block cascades to the
+/// items still pointing at it.
 async function replaceSessionPlanChildren(planId: string, input: SessionPlanInput): Promise<void> {
-	// Children cascade on plan delete; here we clear + re-insert to apply
-	// edits. A resolved-with-error delete followed by successful inserts
-	// would duplicate every block/item, so both deletes are error-checked.
-	const { error: itemsError } = await supabase
-		.from('session_plan_items')
-		.delete()
-		.eq('plan_id', planId);
-	if (itemsError) throw dbError(itemsError);
-	const { error: blocksError } = await supabase
-		.from('session_plan_blocks')
-		.delete()
-		.eq('plan_id', planId);
-	if (blocksError) throw dbError(blocksError);
+	const [{ data: oldBlocks, error: oldBlocksErr }, { data: oldItems, error: oldItemsErr }] =
+		await Promise.all([
+			supabase.from('session_plan_blocks').select('id').eq('plan_id', planId),
+			supabase.from('session_plan_items').select('id').eq('plan_id', planId)
+		]);
+	if (oldBlocksErr) throw dbError(oldBlocksErr);
+	if (oldItemsErr) throw dbError(oldItemsErr);
+	const oldBlockIds = new Set(((oldBlocks ?? []) as { id: string }[]).map((r) => r.id));
+	const oldItemIds = new Set(((oldItems ?? []) as { id: string }[]).map((r) => r.id));
 
-	const blockIds: string[] = [];
-	if (input.blocks.length > 0) {
+	const blockRow = (b: SessionPlanInput['blocks'][number], i: number) => ({
+		plan_id: planId,
+		position: i,
+		name: b.name?.trim() || null,
+		rounds: b.rounds,
+		rest_between_s: b.rest_between_s,
+		rest_between_rounds_s: b.rest_between_rounds_s
+	});
+	const blockIds: string[] = input.blocks.map((b) =>
+		b.id && oldBlockIds.has(b.id) ? b.id : ''
+	);
+	const keptBlocks = input.blocks
+		.map((b, i) => ({ id: blockIds[i], ...blockRow(b, i) }))
+		.filter((r) => r.id !== '');
+	if (keptBlocks.length > 0) {
+		const { error } = await supabase.from('session_plan_blocks').upsert(keptBlocks);
+		if (error) throw dbError(error);
+	}
+	const newBlockIdx = blockIds.flatMap((id, i) => (id === '' ? [i] : []));
+	if (newBlockIdx.length > 0) {
 		const { data, error } = await supabase
 			.from('session_plan_blocks')
-			.insert(
-				input.blocks.map((b, i) => ({
-					plan_id: planId,
-					position: i,
-					name: b.name?.trim() || null,
-					rounds: b.rounds,
-					rest_between_s: b.rest_between_s,
-					rest_between_rounds_s: b.rest_between_rounds_s
-				}))
-			)
+			.insert(newBlockIdx.map((i) => blockRow(input.blocks[i], i)))
 			.select('id');
 		if (error) throw dbError(error);
-		// insert preserves input order, but sort defensively by nothing — map by index.
-		for (const row of (data ?? []) as { id: string }[]) blockIds.push(row.id);
+		// insert returns rows in input order.
+		((data ?? []) as { id: string }[]).forEach((row, k) => {
+			blockIds[newBlockIdx[k]] = row.id;
+		});
 	}
 
-	if (input.items.length > 0) {
-		const { error } = await supabase.from('session_plan_items').insert(
-			input.items.map((it, i) => ({
-				plan_id: planId,
-				block_id:
-					it.block_index !== null && it.block_index < blockIds.length
-						? blockIds[it.block_index]
-						: null,
-				position: i,
-				movement_name: it.movement_name.trim(),
-				kind: it.kind,
-				duration_s: it.duration_s,
-				reps: it.reps,
-				per_side: it.per_side,
-				tempo: it.tempo?.trim() || null,
-				cue: it.cue?.trim() || null
-			}))
-		);
+	const itemRow = (it: SessionPlanItemInput, i: number) => ({
+		plan_id: planId,
+		block_id:
+			it.block_index !== null && it.block_index < blockIds.length
+				? blockIds[it.block_index]
+				: null,
+		position: i,
+		movement_name: it.movement_name.trim(),
+		kind: it.kind,
+		duration_s: it.duration_s,
+		reps: it.reps,
+		per_side: it.per_side,
+		tempo: it.tempo?.trim() || null,
+		cue: it.cue?.trim() || null
+	});
+	const keptItemIds = new Set<string>();
+	const keptItems: (ReturnType<typeof itemRow> & { id: string })[] = [];
+	const newItems: ReturnType<typeof itemRow>[] = [];
+	input.items.forEach((it, i) => {
+		if (it.id && oldItemIds.has(it.id) && !keptItemIds.has(it.id)) {
+			keptItemIds.add(it.id);
+			keptItems.push({ id: it.id, ...itemRow(it, i) });
+		} else {
+			newItems.push(itemRow(it, i));
+		}
+	});
+	if (keptItems.length > 0) {
+		const { error } = await supabase.from('session_plan_items').upsert(keptItems);
+		if (error) throw dbError(error);
+	}
+	if (newItems.length > 0) {
+		const { error } = await supabase.from('session_plan_items').insert(newItems);
+		if (error) throw dbError(error);
+	}
+
+	const goneItems = [...oldItemIds].filter((id) => !keptItemIds.has(id));
+	if (goneItems.length > 0) {
+		const { error } = await supabase.from('session_plan_items').delete().in('id', goneItems);
+		if (error) throw dbError(error);
+	}
+	const keptBlockIds = new Set(blockIds);
+	const goneBlocks = [...oldBlockIds].filter((id) => !keptBlockIds.has(id));
+	if (goneBlocks.length > 0) {
+		const { error } = await supabase.from('session_plan_blocks').delete().in('id', goneBlocks);
 		if (error) throw dbError(error);
 	}
 }

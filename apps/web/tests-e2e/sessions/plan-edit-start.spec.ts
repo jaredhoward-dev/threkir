@@ -77,6 +77,11 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 			{ position: 1, movement_name: 'Roll Up', reps: 8 }
 		]);
 
+		const before = await readRows(
+			'session_plan_items ids before the edit',
+			getAdminClient().from('session_plan_items').select('id, movement_name').eq('plan_id', planId)
+		);
+
 		await page.goto(`/sessions/${planId}`);
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
 		await expect(page.getByTestId('session-steps').locator('li')).toHaveCount(2);
@@ -109,10 +114,15 @@ test.describe('/sessions/[id] — edit + start-from-event', () => {
 			'session_plan_items by plan_id',
 			admin
 				.from('session_plan_items')
-				.select('movement_name')
+				.select('id, movement_name')
 				.eq('plan_id', planId)
 		);
 		expect(itemRows.map((r) => r.movement_name)).toContain('Teaser');
+		// The edit keeps every existing item's id, so an unfinished session's
+		// step keys (`<itemId>:<round>`) still resolve after it (decisions § 3040).
+		for (const row of before) {
+			expect(itemRows.find((r) => r.movement_name === row.movement_name)?.id).toBe(row.id);
+		}
 	});
 
 	test('a class event links through to its attached session, where the runner starts', async ({
