@@ -1,8 +1,15 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { ANY_FACETS, browseHref, type MapFacets, type MapLayerId } from './map_browse.ts';
-import { EXPLORE_ROUTES, legacyMapRedirect, POPULAR_ROUTES, WHERE_YOU_RAN } from './legacy_redirects.ts';
+import { ANY_FACETS, browseHref, routesTabView, type MapFacets, type MapLayerId } from './map_browse.ts';
+import {
+	EXPLORE_ROUTES,
+	legacyMapRedirect,
+	POPULAR_ROUTES,
+	ROUTES_TAB_EXPLORE_ROUTES,
+	ROUTES_TAB_EXPLORE_SEGMENTS,
+	WHERE_YOU_RAN,
+} from './legacy_redirects.ts';
 
 const written = (layers: MapLayerId[], facets: Partial<MapFacets> = {}) =>
 	browseHref('/explore', new URLSearchParams(), { layers, facets: { ...ANY_FACETS, ...facets }, query: '', list: false });
@@ -49,4 +56,11 @@ test('indexed and detail pages stay', () => {
 	for (const path of ['/segments', '/parks/us-va', '/parks/us-va/pocahontas', '/routes/abc', '/segments/abc', '/explore']) {
 		assert.equal(go(path), null, path);
 	}
+});
+
+test('the Routes tab opens Explore under its own header (issue #1642)', () => {
+	assert.equal(ROUTES_TAB_EXPLORE_ROUTES, '/explore?show=routes&under=routes');
+	assert.equal(ROUTES_TAB_EXPLORE_SEGMENTS, '/explore?show=segments&under=routes');
+	assert.equal(routesTabView(new URLSearchParams(ROUTES_TAB_EXPLORE_ROUTES.split('?')[1]), ['routes']), 'routes');
+	assert.equal(routesTabView(new URLSearchParams(ROUTES_TAB_EXPLORE_SEGMENTS.split('?')[1]), ['segments']), 'segments');
 });

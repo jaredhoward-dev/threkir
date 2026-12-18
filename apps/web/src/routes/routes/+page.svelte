@@ -3,7 +3,7 @@
 	import { routeDisplayDistanceM } from '#lib/routes/official_distance.ts';
 	import { onMount } from 'svelte';
 	import { compareOrdinal } from '#lib/util/ordinal_compare.ts';
-	import { EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
+	import { ROUTES_TAB_EXPLORE_ROUTES } from '#lib/explore/legacy_redirects.ts';
 	import { formatDistance } from '#lib/core/mock-data.ts';
 	import { formatElevation, getUnit } from '#lib/format/units.svelte.ts';
 	import { fetchRoutesWithError, setRouteStar } from '#lib/core/data.ts';
@@ -432,7 +432,7 @@
 					<span class="material-symbols" aria-hidden="true">upload_file</span>
 					{m('routesPage.importFile')}
 				</button>
-				<a class="btn btn-outline" href={EXPLORE_ROUTES}>
+				<a class="btn btn-outline" href={ROUTES_TAB_EXPLORE_ROUTES}>
 					<span class="material-symbols" aria-hidden="true">explore</span>
 					{m('routesPage.browseCommunity')}
 				</a>

@@ -7,6 +7,8 @@
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { routeSurfaceLabel } from '#lib/i18n/enum_labels.svelte.ts';
 	import MapBrowsePage from '#lib/components/MapBrowsePage.svelte';
+	import RunSurfaceTabs from '#lib/components/RunSurfaceTabs.svelte';
+	import RoutesViewNav from '#lib/components/RoutesViewNav.svelte';
 	import ListRow from '#lib/components/ListRow.svelte';
 	import UnverifiedTag from '#lib/components/UnverifiedTag.svelte';
 	import type { MapLayerOption } from '#lib/components/MapLayersSection.svelte';
@@ -78,6 +80,7 @@
 		parseFacets,
 		parseLayers,
 		parseSort,
+		routesTabView,
 		ROUTES_CAP,
 		routesCapped,
 		searchOpening,
@@ -118,6 +121,21 @@
 	const listOpen = $derived(page.url.searchParams.get('view') === 'list');
 	const sort = $derived(parseSort(page.url.searchParams.get('sort')));
 	const signedIn = $derived(auth.loggedIn);
+
+	// Opened from the Routes tab (issue #1642), a wide screen keeps the run
+	// surface's header and tabs above the list and the map, so Mine is one
+	// click away and Routes and Segments are the same page. A phone keeps the
+	// map-first page: no large header above a map there (issue #1631, rule 2).
+	const WIDE = '(min-width: 64rem)';
+	let wide = $state(typeof window !== 'undefined' && window.matchMedia(WIDE).matches);
+	onMount(() => {
+		const query = window.matchMedia(WIDE);
+		const onChange = () => (wide = query.matches);
+		query.addEventListener('change', onChange);
+		return () => query.removeEventListener('change', onChange);
+	});
+	const tabView = $derived(routesTabView(page.url.searchParams, on));
+	const headed = $derived(wide && tabView !== null);
 	/// "Where you've run" is the signed-in runner's own; signed out, Heat is everyone's.
 	const heatSource = $derived(narrowed.heat === 'mine' && signedIn ? 'mine' : 'popular');
 	const range = $derived(distanceBucketBounds(narrowed.distance, getUnit()));
@@ -907,8 +925,17 @@
 	<title>{m('explore.pageTitle')}</title>
 </svelte:head>
 
+{#if headed}
+	<div class="run-surface" data-testid="explore-run-surface">
+		<RunSurfaceTabs active="routes" />
+		<RoutesViewNav view={tabView === 'segments' ? 'explore-segments' : 'routes'} />
+	</div>
+{/if}
+
+<div class:under-header={headed}>
 <MapBrowsePage
 	idPrefix="explore"
+	{headed}
 	heading={m('explore.pageTitle')}
 	bind:query
 	bind:filtersOpen
@@ -1112,7 +1139,7 @@
 				<option value="name">{m('exploreMap.sortName')}</option>
 			</select>
 		</label>
-		<ul class="rows">
+		<ul class="rows" class:cards={headed}>
 			{#each listed as item (`${item.layer}:${item.id}`)}
 				<li>
 					<button type="button" class="row" onclick={() => select(item)} data-testid="explore-row-{item.layer}-{item.id}">
@@ -1128,7 +1155,7 @@
 		<p>{m('explore.emptyHint')}</p>
 		{#if closest.length > 0}
 			<h3 class="sub">{m('explore.nearestHeading')}</h3>
-			<ul class="rows" data-testid="explore-closest">
+			<ul class="rows" class:cards={headed} data-testid="explore-closest">
 				{#each closest as c (`${c.layer}:${c.name}`)}
 					<li>
 						<button
@@ -1147,14 +1174,17 @@
 				{/each}
 			</ul>
 		{/if}
-		{#if camera}
-			<a class="btn btn-secondary" href={buildRouteHref(camera)} data-testid="explore-build-here">
-				<span class="material-symbols" aria-hidden="true">route</span>
-				{m('explore.buildHere')}
-			</a>
-		{/if}
+		<div class="empty-actions">
+			{#if camera}
+				<a class="btn btn-secondary" href={buildRouteHref(camera)} data-testid="explore-build-here">
+					<span class="material-symbols" aria-hidden="true">route</span>
+					{m('explore.buildHere')}
+				</a>
+			{/if}
+		</div>
 	{/snippet}
 </MapBrowsePage>
+</div>
 
 {#snippet searchResults()}
 	{#if searching}
@@ -1222,6 +1252,33 @@
 	}
 	a.row {
 		text-decoration: none;
+	}
+	/* Under the run surface's header (issue #1642) the list is the page's
+	   content, not a sheet over a map, so its rows are cards like the list
+	   pages'. */
+	.rows.cards {
+		display: grid;
+		gap: var(--space-sm);
+	}
+	.rows.cards .row {
+		padding: var(--space-sm) var(--space-md);
+		border: 1px solid var(--color-border);
+		border-radius: var(--radius-lg);
+		background: var(--color-bg-secondary);
+	}
+	.rows.cards .row:hover {
+		background: var(--color-bg-tertiary);
+	}
+	.empty-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: var(--space-sm);
+	}
+	.run-surface {
+		padding: var(--page-padding-y) var(--page-padding-x) 0;
+	}
+	.under-header {
+		padding: 0 var(--page-padding-x);
 	}
 	.row:focus-visible {
 		outline: 2px solid var(--color-primary);
