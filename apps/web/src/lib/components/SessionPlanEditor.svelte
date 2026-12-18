@@ -19,6 +19,7 @@
 	import { trackDirty } from '#lib/core/form_dirty.ts';
 	import { savableSessionItems } from '#lib/social/session_plan_items.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
+	import ListRow from './ListRow.svelte';
 
 	interface Props {
 		existing?: SessionPlanWithItems | null;
@@ -307,13 +308,13 @@
 		</span>
 	</label>
 
-	<label class="toggle-row">
-		<input type="checkbox" bind:checked={waitBetweenSteps} data-testid="session-wait-between-steps" />
-		<span>
-			<strong>{t('session.waitBetweenSteps')}</strong>
-			<span class="hint">{t('session.waitBetweenStepsHint')}</span>
-		</span>
-	</label>
+	<ListRow
+		kind="toggle"
+		title={t('session.waitBetweenSteps')}
+		subtitle={t('session.waitBetweenStepsHint')}
+		bind:checked={waitBetweenSteps}
+		testid="session-wait-between-steps"
+	/>
 
 	<section>
 		<header class="section-head">
