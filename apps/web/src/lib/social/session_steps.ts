@@ -28,6 +28,10 @@
  *    every round but the final one. No rest trails the block, and none is
  *    inserted next to an explicit `rest` item. An inserted rest's itemId is
  *    `<blockId>:rest` and its movementName is '' (the runner localizes it).
+ *  - itemId repeats across rounds and inserted rests, so every step also
+ *    carries a `key` unique within the expansion: `<itemId>:<round>[:<side>]`
+ *    for an item, `<blockId>:rest:<round>:<index of the item it follows>`
+ *    for an inserted rest. Lists key on it, never on itemId.
  *  - a `rest` item is never split into sides.
  *  - adherence counts neither rest steps nor rest results.
  *
@@ -67,6 +71,8 @@ export interface SessionPlanInput {
 }
 
 export interface SessionStep {
+	/** unique within the expansion: a list key (itemId repeats across rounds). */
+	key: string;
 	itemId: string;
 	movementName: string;
 	kind: SessionItemKind;
@@ -124,6 +130,7 @@ export function expandSessionSteps(plan: SessionPlanInput): ExpandedSession {
 	) => {
 		cumulative += stepDurationS(item.duration_s);
 		steps.push({
+			key: `${item.id}:${round}${side ? `:${side}` : ''}`,
 			itemId: item.id,
 			movementName: item.movement_name,
 			kind: item.kind,
@@ -147,9 +154,16 @@ export function expandSessionSteps(plan: SessionPlanInput): ExpandedSession {
 		}
 	};
 
-	const pushRest = (blockId: string, durationS: number, round: number, roundCount: number) => {
+	const pushRest = (
+		blockId: string,
+		afterIndex: number,
+		durationS: number,
+		round: number,
+		roundCount: number
+	) => {
 		cumulative += durationS;
 		steps.push({
+			key: `${blockId}:rest:${round}:${afterIndex}`,
 			itemId: `${blockId}:rest`,
 			movementName: '',
 			kind: 'rest',
@@ -179,7 +193,7 @@ export function expandSessionSteps(plan: SessionPlanInput): ExpandedSession {
 				const gap = !lastInRound ? restBetween : round < roundCount ? restBetweenRounds : 0;
 				const next = lastInRound ? items[0] : items[index + 1];
 				if (gap > 0 && item.kind !== 'rest' && next.kind !== 'rest') {
-					pushRest(block.id, gap, round, roundCount);
+					pushRest(block.id, index, gap, round, roundCount);
 				}
 			});
 		}

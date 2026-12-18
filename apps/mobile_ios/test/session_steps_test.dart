@@ -223,6 +223,48 @@ void main() {
   });
 
   test(
+      'keys: a 2-round block with rests and a per-side item gives every step a unique key',
+      () {
+    final out = expandSessionSteps(
+      SessionPlanInput(
+        blocks: const [
+          SessionPlanBlockInput(
+              id: 'b', position: 0, rounds: 2, restBetweenS: 15),
+        ],
+        items: [
+          _item(
+              id: 'a',
+              blockId: 'b',
+              position: 0,
+              durationS: 30,
+              perSide: true),
+          _item(id: 'c', blockId: 'b', position: 1, durationS: 30),
+          _item(id: 'd', blockId: 'b', position: 2, durationS: 30),
+        ],
+      ),
+    );
+    final keys = out.steps.map((s) => s.key).toList();
+    expect(keys.toSet().length, keys.length);
+    expect(keys, [
+      'a:1:left',
+      'a:1:right',
+      'b:rest:1:0',
+      'c:1',
+      'b:rest:1:1',
+      'd:1',
+      'b:rest:1:2',
+      'a:2:left',
+      'a:2:right',
+      'b:rest:2:0',
+      'c:2',
+      'b:rest:2:1',
+      'd:2',
+    ]);
+    expect(out.steps.map((s) => s.itemId).toSet().length,
+        lessThan(keys.length));
+  });
+
+  test(
       'rests: rest between rounds falls back to rest between items; 0 means none',
       () {
     final fallback = expandSessionSteps(
@@ -314,6 +356,7 @@ void main() {
     int roundCount = 1,
   }) {
     return SessionStep(
+      key: '$itemId:$round',
       itemId: itemId,
       movementName: movementName,
       kind: kind,

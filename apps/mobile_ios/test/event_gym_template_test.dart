@@ -13,6 +13,7 @@ SessionStep _step({
   int cumulativeS = 30,
 }) {
   return SessionStep(
+    key: itemId,
     itemId: itemId,
     movementName: movementName,
     kind: kind,

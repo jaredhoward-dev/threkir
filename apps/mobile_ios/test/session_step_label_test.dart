@@ -13,6 +13,7 @@ void main() {
   SessionStep step(SessionItemKind kind,
           {String name = 'Pigeon', int? durationS, int? reps, SessionSide? side}) =>
       SessionStep(
+        key: 'i1:1',
         itemId: 'i1',
         movementName: name,
         kind: kind,

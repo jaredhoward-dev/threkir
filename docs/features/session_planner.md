@@ -106,6 +106,7 @@ New `gym_workouts.metadata` keys (document in [metadata.md](../backend/metadata.
 - computes cumulative + total time (a `reps` step with no duration contributes 0 to the time estimate; note it in the est-duration caveat),
 - unrolls a block's `rounds` (invalid -> 1, capped at 10) and stamps every step with its 1-based `round` and the block's `roundCount` (blockless items are round 1 of 1),
 - inserts a timed `rest` step (itemId `<block id>:rest`, empty `movementName` the display localizes as "Rest") between the moves of a round (`rest_between_s`) and between rounds (`rest_between_rounds_s`, falling back to `rest_between_s`); no rest trails the block, none is inserted beside an explicit `rest` item, and a `rest` item is never split into sides,
+- gives every step a `key` unique within the expansion (`<item id>:<round>[:<side>]`, or `<block id>:rest:<round>:<index of the move it follows>` for an inserted rest), because itemId repeats across rounds and rests; every step list keys on it (`session_step_keys_guard.test.ts`),
 - is deterministic + side-effect-free so both platforms render identical step lists and the runner is unit-testable without a clock.
 
 Mirror the test shape of `workout_runner_test.dart` / `distance_bands_test.dart` (same cases both sides, same count).

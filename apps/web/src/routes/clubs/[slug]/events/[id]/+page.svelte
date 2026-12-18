@@ -3274,7 +3274,7 @@
 						{sessionPlan.title}
 					</a>
 					<ol class="session-steps">
-						{#each sessionSteps as step (step.itemId + (step.side ?? ''))}
+						{#each sessionSteps as step (step.key)}
 							<li>
 								<span>{sessionStepLabel(m, step)}</span>
 								{#if step.cue}<span class="muted session-cue">{step.cue}</span>{/if}

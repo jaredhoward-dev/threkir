@@ -11,6 +11,7 @@ import type { SessionStep } from './session_steps';
 
 function step(over: Partial<SessionStep>): SessionStep {
 	return {
+		key: 'i:1',
 		itemId: 'i',
 		movementName: 'Move',
 		kind: 'hold',

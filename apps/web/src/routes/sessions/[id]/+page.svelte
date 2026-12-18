@@ -354,7 +354,7 @@
 		<section>
 			<h2>{t('session.steps')}</h2>
 			<ol class="steps" data-testid="session-steps">
-				{#each expanded.steps as step (step.itemId + (step.side ?? ''))}
+				{#each expanded.steps as step (step.key)}
 					<li>
 						<span class="step-label">{stepLabel(step)}</span>
 						{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
