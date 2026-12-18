@@ -71,6 +71,7 @@ reason.
 | `/segments` | CSR (app shell, **anon-reachable**) | inline `<svelte:head>` title | — (in the sitemap; see below) |
 | `/segments/[id]` | CSR (app shell) | generic shell | — (auth-gated, NOT in the sitemap) |
 | `/help`, `/help/[id]`, `/help/search` | CSR (app shell, **anon-reachable**) | inline `<svelte:head>` title + `noindex` | — (`Disallow: /help`, not in the sitemap; decisions § 1866) |
+| `/oauth/consent` | CSR (app shell; a signed-out visitor is sent to sign in and brought back with the request) | inline `<svelte:head>` title | — (a one-time OAuth consent request for the Claude connector, `disallowed` in `route_registry.ts`; `Disallow: /oauth`, not in the sitemap; decisions § 3032) |
 | `/nutrition/fuel` | CSR (app shell, **anon-reachable** so a Coach fuelling link opens in the phone's browser) | inline `<svelte:head>` title + `noindex` | — (`Disallow: /nutrition`, not in the sitemap) |
 | `/clubs/[slug]`, `/clubs/[slug]/events/[id]`, `/events/[id]`, `/live/[id]`, `/recap/[year]` | CSR (app shell) | generic shell + canonical | — (anon-reachable, shell-only) |
 | `/parks`, `/parks/[region]/[park]` (`/parks` is the list under `?view=list` and otherwise redirects to Explore) | CSR (app shell, **anon-reachable**) | inline `<svelte:head>` title | — (not in the sitemap; see below) |
@@ -637,7 +638,9 @@ the map failed). Three guards, pinned by `consent_guards.test.ts`:
   `#lib/share/robots.ts`) — allows `/`, then one `Disallow` prefix per
   signed-in, personal or transient section (`/admin`, `/dashboard`, `/feed`,
   `/gym`, `/live`, `/messages`, `/settings`, `/u/`, …) plus the
-  signed-out-but-`noindex` `/help` and `/nutrition`; `/share/*` is allowed.
+  signed-out-but-`noindex` `/help` and `/nutrition`, and `/oauth` (the
+  Claude connector's one-time consent page, decisions § 3032); `/share/*` is
+  allowed.
   The list is proven against the route tree, not trusted: see *Every route is
   classified* below. Its `Sitemap:` line is absolute,
   `Sitemap: <origin>/sitemap.xml`, on `sitemapBase()` — the same
