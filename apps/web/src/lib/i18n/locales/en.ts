@@ -8853,6 +8853,7 @@ export const en = {
 	"oauthConsent.canRaces": "Your races",
 	"oauthConsent.canRecords": "Your personal records",
 	"oauthConsent.canSessions": "Your follow-along sessions",
+	"oauthConsent.canFoodLog": "Only if you've given health-data consent: your food log (each meal's food, calories, protein, carbs and fat, and each day's totals)",
 	"oauthConsent.cannotTracks": "Your GPS tracks or where you ran",
 	"oauthConsent.cannotHeartRate": "Your heart rate",
 	"oauthConsent.cannotHealth": "Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect",

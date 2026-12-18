@@ -8819,6 +8819,7 @@ export const messages = {
 	"oauthConsent.canRaces": "As suas provas",
 	"oauthConsent.canRecords": "Os seus recordes pessoais",
 	"oauthConsent.canSessions": "As suas sessões guiadas",
+	"oauthConsent.canFoodLog": "Apenas se tiver dado o consentimento de dados de saúde: o seu registo alimentar (os alimentos, calorias, proteínas, hidratos de carbono e gorduras de cada refeição, e os totais de cada dia)",
 	"oauthConsent.cannotTracks": "Os seus percursos GPS ou por onde correu",
 	"oauthConsent.cannotHeartRate": "A sua frequência cardíaca",
 	"oauthConsent.cannotHealth": "As corridas importadas do Strava ou da Garmin, nem nada da app Saúde da Apple ou do Health Connect",

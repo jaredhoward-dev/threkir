@@ -391,6 +391,12 @@
 			<strong>Follow-along sessions</strong>: your session plans and the sessions you have
 			completed.
 		</li>
+		<li>
+			<strong>Your food log, only if you have given health-data consent</strong>: each entry's
+			date and time, meal, food name, calories, protein, carbs and fat, and each day's totals.
+			Your food log is health data; without that consent, or once you withdraw it, the assistant
+			cannot read it.
+		</li>
 	</ul>
 	<p data-testid="ai-connector-never">
 		It never receives your GPS tracks or any location coordinates, your heart rate, the notes you
