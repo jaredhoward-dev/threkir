@@ -84,6 +84,8 @@ SessionItemKind _sessionKindFromString(String raw) {
       return SessionItemKind.reps;
     case 'flow':
       return SessionItemKind.flow;
+    case 'rest':
+      return SessionItemKind.rest;
     default:
       return SessionItemKind.hold;
   }
@@ -373,7 +375,14 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       final input = SessionPlanInput(
         blocks: [
           for (final b in data.blocks)
-            SessionPlanBlockInput(id: b.id, position: b.position, name: b.name),
+            SessionPlanBlockInput(
+              id: b.id,
+              position: b.position,
+              name: b.name,
+              rounds: b.rounds,
+              restBetweenS: b.restBetweenS,
+              restBetweenRoundsS: b.restBetweenRoundsS,
+            ),
         ],
         items: [
           for (final it in data.items)

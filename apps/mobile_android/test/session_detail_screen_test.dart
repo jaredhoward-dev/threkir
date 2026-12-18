@@ -103,6 +103,53 @@ class _PlanFakeApi extends ApiClient {
       );
 }
 
+/// A two-round circuit of reps moves with a 15 s rest between them, so the
+/// runner shows the round and a rest previews the next move.
+class _CircuitFakeApi extends ApiClient {
+  @override
+  String? get userId => 'me';
+
+  @override
+  Future<({
+    SessionPlanRow plan,
+    List<SessionPlanBlockRow> blocks,
+    List<SessionPlanItemRow> items,
+    bool isOfficial,
+  })?> fetchSessionPlan(String id) async => (
+        plan: SessionPlanRow(
+          id: id,
+          authorId: 'me',
+          title: 'Circuit',
+          isPublic: false,
+          createdAt: DateTime.utc(2026, 1, 1),
+          updatedAt: DateTime.utc(2026, 1, 1),
+        ),
+        blocks: [
+          SessionPlanBlockRow(
+            id: 'b0',
+            planId: id,
+            position: 0,
+            rounds: 2,
+            restBetweenS: 15,
+          ),
+        ],
+        items: [
+          for (final (i, name) in const ['Squat', 'Lunge'].indexed)
+            SessionPlanItemRow(
+              id: 'i$i',
+              planId: id,
+              blockId: 'b0',
+              position: i,
+              movementName: name,
+              kind: 'reps',
+              reps: 10,
+              perSide: false,
+            ),
+        ],
+        isOfficial: false,
+      );
+}
+
 Widget _scaled(Widget child, double scale) => MaterialApp(
       localizationsDelegates: AppLocalizations.localizationsDelegates,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -242,6 +289,39 @@ void main() {
       expect(find.text('Start session'), findsOneWidget,
           reason: 'back on the plan page');
       expect(gym.workouts, isEmpty, reason: 'a discarded run is not logged');
+    });
+
+    testWidgets('a circuit shows its round, and a rest previews the next move',
+        (tester) async {
+      await tester.pumpWidget(_wrap(SessionDetailScreen(
+          api: _CircuitFakeApi(), gymStore: gym, planId: 'p1')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Start session'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.text('Round 1 of 2'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pump();
+      expect(find.text('Rest'), findsOneWidget);
+      expect(find.textContaining('Next: Lunge'), findsOneWidget);
+
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+      await tester.pump();
+      expect(find.text('Lunge'), findsOneWidget);
+      await tester.tap(find.widgetWithText(FilledButton, 'Done'));
+      await tester.pump();
+      expect(find.textContaining('Next: Squat'), findsOneWidget);
+      await tester.tap(find.widgetWithText(OutlinedButton, 'Skip'));
+      await tester.pump();
+      expect(find.text('Squat'), findsOneWidget);
+      expect(find.text('Round 2 of 2'), findsOneWidget);
+
+      await tester.tap(find.byTooltip('Abandon'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Discard'));
+      await tester.pumpAndSettle();
     });
 
     testWidgets('the system back asks too', (tester) async {

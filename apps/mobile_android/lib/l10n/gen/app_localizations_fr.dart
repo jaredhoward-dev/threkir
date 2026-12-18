@@ -15188,6 +15188,24 @@ class AppLocalizationsFr extends AppLocalizations {
   String get sessionRunSwitchSides => 'Changez de côté';
 
   @override
+  String get sessionRest => 'Repos';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name · ${seconds}s';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'Tour $round sur $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return 'Ensuite : $step';
+  }
+
+  @override
   String get coachingTitle => 'Athlètes et coachs';
 
   @override

@@ -15144,6 +15144,24 @@ class AppLocalizationsDe extends AppLocalizations {
   String get sessionRunSwitchSides => 'Seite wechseln';
 
   @override
+  String get sessionRest => 'Pause';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name · ${seconds}s';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'Runde $round von $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return 'Als Nächstes: $step';
+  }
+
+  @override
   String get coachingTitle => 'Athleten & Trainer';
 
   @override

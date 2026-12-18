@@ -47,6 +47,8 @@ SessionItemKind sessionKindFromString(String raw) {
       return SessionItemKind.reps;
     case 'flow':
       return SessionItemKind.flow;
+    case 'rest':
+      return SessionItemKind.rest;
     default:
       return SessionItemKind.hold;
   }
@@ -85,7 +87,14 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
       final input = SessionPlanInput(
         blocks: [
           for (final b in data.blocks)
-            SessionPlanBlockInput(id: b.id, position: b.position, name: b.name),
+            SessionPlanBlockInput(
+              id: b.id,
+              position: b.position,
+              name: b.name,
+              rounds: b.rounds,
+              restBetweenS: b.restBetweenS,
+              restBetweenRoundsS: b.restBetweenRoundsS,
+            ),
         ],
         items: [
           for (final it in data.items)
@@ -261,12 +270,14 @@ Map<String, dynamic> _stepResultJson(SessionStepResult r) => {
         SessionItemKind.reps => 'reps',
         SessionItemKind.flow => 'flow',
         SessionItemKind.hold => 'hold',
+        SessionItemKind.rest => 'rest',
       },
       if (r.side != null)
         'side': r.side == SessionSide.left ? 'left' : 'right',
       'target_duration_s': r.targetDurationS,
       'actual_duration_s': r.actualDurationS,
       'status': r.status == SessionStepStatus.completed ? 'completed' : 'skipped',
+      'round': r.round,
     };
 
 String _verdictWire(SessionVerdict v) => switch (v) {
@@ -286,9 +297,13 @@ class SessionBandState {
     required this.index,
     required this.total,
     required this.remainingS,
+    this.next,
   });
 
   final SessionStep? step;
+
+  /// The step after [step], previewed while a rest runs.
+  final SessionStep? next;
   final int index;
   final int total;
 
@@ -430,6 +445,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
       index: _index,
       total: widget.steps.length,
       remainingS: remainingS,
+      next: _index + 1 < widget.steps.length ? widget.steps[_index + 1] : null,
     );
   }
 
@@ -451,6 +467,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
       movementName: step.movementName,
       kind: step.kind,
       side: step.side,
+      round: step.round,
       targetDurationS: step.durationS,
       actualDurationS: actual,
       status: status,
@@ -518,7 +535,7 @@ class _SessionRunnerPageState extends State<_SessionRunnerPage> {
     final movement = switch (step.side) {
       SessionSide.left => l10n.sessionSideLeft(step.movementName),
       SessionSide.right => l10n.sessionSideRight(step.movementName),
-      null => step.movementName,
+      null => step.movementName.isEmpty ? l10n.sessionRest : step.movementName,
     };
     // A right-side step is the second half of a per-side movement: announce the
     // switch-sides cue first, then the movement + its coaching cue.
@@ -609,7 +626,7 @@ class _SessionExecutionBand extends StatelessWidget {
       case SessionSide.right:
         return l10n.sessionSideRight(s.movementName);
       case null:
-        return s.movementName;
+        return s.movementName.isEmpty ? l10n.sessionRest : s.movementName;
     }
   }
 
@@ -653,6 +670,15 @@ class _SessionExecutionBand extends StatelessWidget {
                 style: theme.textTheme.labelMedium
                     ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
               ),
+              if (step.roundCount > 1) ...[
+                const SizedBox(height: 4),
+                Text(
+                  l10n.sessionRunRound(step.round, step.roundCount),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.labelMedium
+                      ?.copyWith(color: theme.colorScheme.onSurfaceVariant),
+                ),
+              ],
               const SizedBox(height: 12),
               Text(
                 _movementName(l10n, step),
@@ -670,6 +696,15 @@ class _SessionExecutionBand extends StatelessWidget {
                 ),
                 const SizedBox(height: 12),
                 ProgressBar(value: progress),
+              ],
+              if (step.kind == SessionItemKind.rest &&
+                  state.next != null) ...[
+                const SizedBox(height: 16),
+                Text(
+                  l10n.sessionRunNext(sessionStepLabel(l10n, state.next!)),
+                  textAlign: TextAlign.center,
+                  style: theme.textTheme.titleSmall,
+                ),
               ],
               if (step.cue != null && step.cue!.isNotEmpty) ...[
                 const SizedBox(height: 16),

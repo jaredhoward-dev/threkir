@@ -14043,6 +14043,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get sessionRunSwitchSides => '反対側に切り替え';
 
   @override
+  String get sessionRest => '休憩';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name・$seconds秒';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'ラウンド $round / $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return '次：$step';
+  }
+
+  @override
   String get coachingTitle => 'アスリートとコーチ';
 
   @override

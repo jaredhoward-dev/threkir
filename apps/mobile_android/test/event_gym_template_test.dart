@@ -184,6 +184,24 @@ void main() {
       expect(d.sets[1].durationS, 45);
     });
 
+    test('a rest step logs no set', () {
+      final expanded = ExpandedSession(
+        steps: [
+          _step(itemId: 'a', movementName: 'Squat', durationS: 45),
+          _step(
+              itemId: 'b:rest',
+              movementName: '',
+              kind: SessionItemKind.rest,
+              durationS: 15),
+          _step(itemId: 'c', movementName: 'Plank', durationS: 30),
+        ],
+        totalS: 90,
+      );
+      final d = workoutDraftFromSession(expanded, 'Flow', 'Yoga');
+      expect(d.sets.map((s) => s.exerciseName).toList(), ['Squat', 'Plank']);
+      expect(d.durationS, 90);
+    });
+
     test('per-side step -> two sets', () {
       final expanded = ExpandedSession(
         steps: [

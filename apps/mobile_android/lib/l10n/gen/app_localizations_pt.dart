@@ -15173,6 +15173,24 @@ class AppLocalizationsPt extends AppLocalizations {
   String get sessionRunSwitchSides => 'Troque de lado';
 
   @override
+  String get sessionRest => 'Descanso';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name · ${seconds}s';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'Ronda $round de $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return 'A seguir: $step';
+  }
+
+  @override
   String get coachingTitle => 'Atletas e treinadores';
 
   @override
@@ -41412,6 +41430,24 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get sessionRunSwitchSides => 'Troque de lado';
+
+  @override
+  String get sessionRest => 'Descanso';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name · ${seconds}s';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'Rodada $round de $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return 'A seguir: $step';
+  }
 
   @override
   String get coachingTitle => 'Atletas e treinadores';
