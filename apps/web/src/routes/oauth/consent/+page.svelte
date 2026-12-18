@@ -4,6 +4,7 @@
 	// /login by the root layout with this URL as return_to, so the request
 	// survives the sign-in (issue #1650, decisions § 3032).
 	import { page } from '$app/state';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
@@ -83,17 +84,17 @@
 </svelte:head>
 
 <div class="page">
-	<section class="card consent" data-testid="oauth-consent" aria-labelledby="oauth-consent-heading">
+	<section class="card consent" data-testid="oauth-consent">
 		{#if view.kind === 'loading'}
-			<h1 id="oauth-consent-heading">{m('oauthConsent.title')}</h1>
+			<PageHeader title={m('oauthConsent.title')} />
 			<p class="muted" role="status">{m('oauthConsent.loading')}</p>
 		{:else if view.kind === 'leaving'}
-			<h1 id="oauth-consent-heading">{m('oauthConsent.title')}</h1>
+			<PageHeader title={m('oauthConsent.title')} />
 			<p class="muted" role="status" data-testid="oauth-consent-leaving">
 				{m('oauthConsent.redirecting', { host: view.host })}
 			</p>
 		{:else if view.kind === 'failed'}
-			<h1 id="oauth-consent-heading">{m('oauthConsent.errorTitle')}</h1>
+			<PageHeader title={m('oauthConsent.errorTitle')} />
 			<p class="error" role="alert" data-testid="oauth-consent-error" data-failure={view.failure}>
 				{m(CONSENT_FAILURE_COPY[view.failure])}
 			</p>
@@ -102,8 +103,7 @@
 			{/if}
 		{:else}
 			{@const req = view.request}
-			<p class="kicker">{m('oauthConsent.title')}</p>
-			<h1 id="oauth-consent-heading">{m('oauthConsent.heading', { name: req.clientName })}</h1>
+			<PageHeader kicker={m('oauthConsent.title')} title={m('oauthConsent.heading', { name: req.clientName })} />
 			<p class="host" data-testid="oauth-consent-host">
 				<span class="material-symbols" aria-hidden="true">open_in_new</span>
 				<span>{m('oauthConsent.sendsTo', { host: req.host })}</span>
@@ -168,10 +168,8 @@
 		flex-direction: column;
 		gap: var(--space-sm);
 	}
-	h1 {
-		font-size: 1.4rem;
-		line-height: 1.3;
-		margin: 0;
+	/* A registrant picks the client name, so a long unbroken one must wrap. */
+	.consent :global(h1) {
 		overflow-wrap: anywhere;
 	}
 	h2 {
@@ -183,14 +181,6 @@
 		font-weight: 600;
 		color: var(--color-text-secondary);
 		margin: var(--space-sm) 0 var(--space-2xs);
-	}
-	.kicker {
-		font-size: 0.75rem;
-		font-weight: 700;
-		text-transform: uppercase;
-		letter-spacing: 0.08em;
-		color: var(--color-text-tertiary);
-		margin: 0;
 	}
 	.host {
 		display: flex;

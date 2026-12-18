@@ -6,6 +6,7 @@
 
 import type { AuthOAuthServerApi, OAuthGrant } from '@supabase/supabase-js';
 import type { MessageKey } from '../i18n/messages';
+import { dbError } from '../core/supabase_error';
 
 export type OAuthServerClient = { auth: { oauth: AuthOAuthServerApi } };
 
@@ -101,7 +102,7 @@ export type ConsentRequest =
 
 export async function loadConsentRequest(client: OAuthServerClient, authorizationId: string): Promise<ConsentRequest> {
 	const { data, error } = await client.auth.oauth.getAuthorizationDetails(authorizationId);
-	if (error) throw error;
+	if (error) throw dbError(error);
 	if (!data) throw new Error('empty authorization details');
 	if ('redirect_url' in data) return { kind: 'redirect', url: data.redirect_url };
 	const host = redirectHost(data.redirect_uri);
@@ -125,7 +126,7 @@ export async function answerConsentRequest(
 	const { data, error } = approve
 		? await client.auth.oauth.approveAuthorization(authorizationId, opts)
 		: await client.auth.oauth.denyAuthorization(authorizationId, opts);
-	if (error) throw error;
+	if (error) throw dbError(error);
 	if (!data?.redirect_url) throw new Error('no redirect from consent');
 	return data.redirect_url;
 }
@@ -137,11 +138,11 @@ export function consentFailureOf(e: unknown): ConsentFailure {
 
 export async function listConnectedApps(client: OAuthServerClient): Promise<OAuthGrant[]> {
 	const { data, error } = await client.auth.oauth.listGrants();
-	if (error) throw error;
+	if (error) throw dbError(error);
 	return [...(data ?? [])].sort((a, b) => b.granted_at.localeCompare(a.granted_at));
 }
 
 export async function revokeConnectedApp(client: OAuthServerClient, clientId: string): Promise<void> {
 	const { error } = await client.auth.oauth.revokeGrant({ clientId });
-	if (error) throw error;
+	if (error) throw dbError(error);
 }
