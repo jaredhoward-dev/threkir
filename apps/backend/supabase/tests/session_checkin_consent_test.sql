@@ -9,10 +9,11 @@ insert into auth.users (id, aud, role, email, encrypted_password, created_at, up
   ('3041aaaa-0000-0000-0000-0000000000a1', 'authenticated', 'authenticated', 'yes@checkin.local', '', now(), now()),
   ('3041aaaa-0000-0000-0000-0000000000a2', 'authenticated', 'authenticated', 'no@checkin.local', '', now(), now())
 on conflict (id) do nothing;
-insert into user_profiles (id, display_name, health_data_consent_at) values
-  ('3041aaaa-0000-0000-0000-0000000000a1', 'Checkin Consent', now()),
-  ('3041aaaa-0000-0000-0000-0000000000a2', 'Checkin Withheld', null)
-on conflict (id) do update set health_data_consent_at = excluded.health_data_consent_at;
+insert into user_profiles (id, display_name, health_data_consent_at, age_confirmed_at, terms_accepted_at) values
+  ('3041aaaa-0000-0000-0000-0000000000a1', 'Checkin Consent', now(), now(), now()),
+  ('3041aaaa-0000-0000-0000-0000000000a2', 'Checkin Withheld', null, now(), now())
+on conflict (id) do update set health_data_consent_at = excluded.health_data_consent_at,
+  age_confirmed_at = excluded.age_confirmed_at, terms_accepted_at = excluded.terms_accepted_at;
 
 insert into session_plans (id, author_id, title, checkin_label) values
   ('3041bbbb-0000-0000-0000-0000000000a1', '3041aaaa-0000-0000-0000-0000000000a1', 'Back rehab', 'How is your back? 0 = fine, 10 = worst');
@@ -21,14 +22,20 @@ select throws_ok(
   $$ insert into session_plans (author_id, title, checkin_label)
      values ('3041aaaa-0000-0000-0000-0000000000a1', 'Blank question', '   ') $$,
   '23514',
+  null,
   'session_plans: a blank check-in question is refused');
 
 set local role authenticated;
 set local "request.jwt.claims" = '{"sub":"3041aaaa-0000-0000-0000-0000000000a1","role":"authenticated"}';
 
+-- The clone runs in its own statement: called inside the read's WHERE it
+-- would run once per scanned row, and that read's snapshot predates its insert.
+create temp table checkin_clone on commit drop as
+  select clone_session_template('3041bbbb-0000-0000-0000-0000000000a1') as id;
+
 select is(
   (select checkin_label from session_plans
-    where id = clone_session_template('3041bbbb-0000-0000-0000-0000000000a1')),
+    where id = (select id from checkin_clone)),
   'How is your back? 0 = fine, 10 = worst',
   'clone_session_template copies the check-in question');
 

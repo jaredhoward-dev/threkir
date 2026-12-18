@@ -26,13 +26,25 @@ values
   ('3d000000-0000-4000-8000-00000000005b', '3d000000-0000-4000-8000-0000000000b2', now(), now());
 
 -- ── 1. The minute ──
+-- pgTAP lives in `extensions`, which the role is (rightly) not granted;
+-- this grant lasts only for the test's own transaction.
+grant usage on schema extensions to mcp_connector;
+
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3d000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3d000000-0000-4000-8000-00000000005a","client_id":"c1"}';
 
--- The correlated subquery makes the planner call the function once per row.
-select is(
-  (select bool_and((select s.allowed from mcp_spend_tool_call() s where g.i > 0)) from generate_series(1, 30) g(i)),
-  true,
+-- A loop of separate calls: a set-returning call inside one query is planned
+-- once, so it would spend one slot, not thirty.
+select lives_ok(
+  $$ do $d$
+     begin
+       for i in 1..30 loop
+         if not (select allowed from mcp_spend_tool_call()) then
+           raise exception 'call % of 30 was refused', i;
+         end if;
+       end loop;
+     end
+     $d$ $$,
   '30 calls in a minute all run');
 
 select results_eq(

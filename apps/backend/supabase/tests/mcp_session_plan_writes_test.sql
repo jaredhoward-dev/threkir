@@ -38,6 +38,10 @@ insert into session_plans (id, author_id, club_id, title, is_public) values
 create temporary table mcpw (k text primary key, id uuid, updated_at timestamptz) on commit drop;
 grant all on mcpw to mcp_connector;
 
+-- pgTAP lives in `extensions`, which the role is (rightly) not granted;
+-- this grant lasts only for the test's own transaction.
+grant usage on schema extensions to mcp_connector;
+
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3d000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3d000000-0000-4000-8000-00000000005a","client_id":"c1"}';
 
