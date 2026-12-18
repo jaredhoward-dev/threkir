@@ -8833,7 +8833,7 @@ export const messages = {
 	"connectedApps.retry": "Tentar de novo",
 	"connectedApps.empty": "Nenhum app conectado. Quando você conectar um, como o Claude, ele aparece aqui.",
 	"connectedApps.grantedOn": "Conectado em {date}",
-	"connectedApps.access": "Pode ler os resumos das suas corridas, seu plano, suas provas e seus recordes. Não pode alterar nada.",
+	"connectedApps.access": "Pode ler os resumos das suas corridas, seu plano, suas provas, seus recordes e suas sessões guiadas. Não pode alterar nada.",
 	"connectedApps.revoke": "Remover acesso",
 	"connectedApps.revokeTitle": "Remover o acesso de {name}?",
 	"connectedApps.revokeMessage": "{name} deixa de ler seu treino na hora. Para usar de novo, conecte outra vez pelo {name}.",

@@ -8867,7 +8867,7 @@ export const en = {
 	"connectedApps.retry": "Try again",
 	"connectedApps.empty": "No apps are connected. When you connect one, such as Claude, it shows here.",
 	"connectedApps.grantedOn": "Connected on {date}",
-	"connectedApps.access": "Can read your run summaries, plan, races and records. Cannot change anything.",
+	"connectedApps.access": "Can read your run summaries, plan, races, records and follow-along sessions. Cannot change anything.",
 	"connectedApps.revoke": "Remove access",
 	"connectedApps.revokeTitle": "Remove access for {name}?",
 	"connectedApps.revokeMessage": "{name} stops reading your training straight away. To use it again, connect it again from {name}.",

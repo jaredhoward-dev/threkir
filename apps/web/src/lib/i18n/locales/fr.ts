@@ -8834,7 +8834,7 @@ export const messages = {
 	"connectedApps.retry": "Réessayer",
 	"connectedApps.empty": "Aucune application connectée. Quand vous en connectez une, comme Claude, elle apparaît ici.",
 	"connectedApps.grantedOn": "Connectée le {date}",
-	"connectedApps.access": "Peut lire le résumé de vos sorties, votre plan, vos épreuves et vos records. Ne peut rien modifier.",
+	"connectedApps.access": "Peut lire le résumé de vos sorties, votre plan, vos épreuves, vos records et vos séances guidées. Ne peut rien modifier.",
 	"connectedApps.revoke": "Retirer l'accès",
 	"connectedApps.revokeTitle": "Retirer l'accès de {name} ?",
 	"connectedApps.revokeMessage": "{name} ne pourra plus lire votre entraînement, dès maintenant. Pour l'utiliser à nouveau, reconnectez-le depuis {name}.",

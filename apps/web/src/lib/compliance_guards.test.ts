@@ -164,7 +164,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'will be a separate permission',
 		'is not one of our sub-processors',
 		'we do not send it anything on our own initiative',
-		'Settings → Connected apps',
+		'Settings → Integrations → Connected apps',
 	]) {
 		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
 	}

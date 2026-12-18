@@ -8829,7 +8829,7 @@ export const messages = {
 	"connectedApps.retry": "再試行",
 	"connectedApps.empty": "接続済みのアプリはありません。Claudeなどのアプリを接続すると、ここに表示されます。",
 	"connectedApps.grantedOn": "{date}に接続",
-	"connectedApps.access": "ランの概要、プラン、レース、自己ベストを閲覧できます。変更はできません。",
+	"connectedApps.access": "ランの概要、プラン、レース、自己ベスト、フォローアロングのセッションを閲覧できます。変更はできません。",
 	"connectedApps.revoke": "アクセスを削除",
 	"connectedApps.revokeTitle": "{name}のアクセスを削除しますか？",
 	"connectedApps.revokeMessage": "{name}はすぐにトレーニングを閲覧できなくなります。再び使うには、{name}からもう一度接続してください。",
