@@ -165,12 +165,18 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'is not one of our sub-processors',
 		'we do not send it anything on our own initiative',
 		'Settings → Integrations → Connected apps',
+		'Your food log, only if you have given health-data consent',
+		'without that consent, or once you withdraw it, the assistant cannot read it',
 	]) {
 		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
 	}
 	const notice = readFileSync(resolve(repoRoot, 'apps/web/src/routes/health-data-notice/+page.svelte'), 'utf-8')
 		.replace(/\s+/g, ' ');
 	assert.ok(notice.includes('href="/privacy#ai-connectors"'), '/health-data-notice does not point at the connector section');
+	assert.ok(
+		notice.includes('only if you have given health-data consent, your food log'),
+		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
+	);
 	assert.ok(
 		notice.includes('Settings → Integrations → Connected apps'),
 		'/health-data-notice no longer names where the Connected apps card lives',

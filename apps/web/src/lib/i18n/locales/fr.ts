@@ -8820,6 +8820,7 @@ export const messages = {
 	"oauthConsent.canRaces": "Vos épreuves",
 	"oauthConsent.canRecords": "Vos records personnels",
 	"oauthConsent.canSessions": "Vos séances guidées",
+	"oauthConsent.canFoodLog": "Uniquement si vous avez donné votre consentement aux données de santé : votre journal alimentaire (les aliments, calories, protéines, glucides et lipides de chaque repas, et les totaux de chaque jour)",
 	"oauthConsent.cannotTracks": "Vos traces GPS ou les lieux où vous avez couru",
 	"oauthConsent.cannotHeartRate": "Votre fréquence cardiaque",
 	"oauthConsent.cannotHealth": "Les sorties importées de Strava ou de Garmin, ni les données d'Apple Santé ou de Health Connect",

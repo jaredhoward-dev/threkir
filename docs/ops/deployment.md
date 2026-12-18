@@ -942,6 +942,14 @@ The Claude connector (issue #1650, decisions § 3031 – § 3035, [web_app_auth.
 
 Rollback: the same `function_env` entry with `"enabled": false`; every path goes back to 404 on the next release, and existing grants stay in Connected apps for the runner to revoke.
 
+**Food log through the connector (issue #1659, decisions § 3038) — its own sign-off.** `list_food_log` is a second gate on top of the connector: the tool is registered only when the function's `MCP_NUTRITION_ENABLED` secret is `true`, and with it off Claude does not see the tool at all. Even on, it answers only for a runner whose health-data consent is on record. The food log is special-category health data (GDPR Art 9), and #1650 kept health data out of the first release, so it needs a sign-off of its own after the connector's:
+
+1. **Sign-off.** Owner, CISO / Security Analyst and counsel sign off on sending food log entries (each meal's food, calories and macros, and each day's totals) to an assistant the runner connects, under the runner's health-data consent; on the consent screen's food log line ("Only if you've given health-data consent: your food log …") in all seven locales, which shows whether or not this flag is on so that a grant made before the flag flips already named the food log; and on the food log lines in the Privacy Policy `#ai-connectors` section and the health-data notice § 3.
+2. **Turn it on.** Add `"MCP_NUTRITION_ENABLED": { "enabled": true, "signoff": "<link to the sign-off>" }` under `function_env` in [`apps/backend/ops/prod_config.json`](../../apps/backend/ops/README.md) in a PR, after `MCP_CONNECTOR_ENABLED` is on; it is on the same toggle allow-list.
+3. **Verify** from a real Claude client: `list_food_log` appears in the tool list, a runner without health-data consent gets the error that names the setting, and withdrawing consent stops the next call.
+
+Rollback: the same entry with `"enabled": false`; the tool disappears on the next release and the rest of the connector keeps working.
+
 ### Sign-up consent from metadata — after the legal memo and owner approval
 
 An email sign-up's 16+ and Terms stamps are written to `user_profiles` from its sign-up metadata when the account is confirmed (`private.stamp_signup_consent()`, migration `20271023000001`, decisions § 2238, #1229). Until then such accounts meet the consent gate again on their first sign-in. The trigger ships closed: no migration writes its flag row, so prod behaves exactly as before.

@@ -8820,6 +8820,7 @@ export const messages = {
 	"oauthConsent.canRaces": "Deine Rennen",
 	"oauthConsent.canRecords": "Deine Bestzeiten",
 	"oauthConsent.canSessions": "Deine Mitmach-Einheiten",
+	"oauthConsent.canFoodLog": "Nur wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: dein Ernährungstagebuch (Lebensmittel, Kalorien, Eiweiß, Kohlenhydrate und Fett jeder Mahlzeit sowie die Tagessummen)",
 	"oauthConsent.cannotTracks": "Deine GPS-Tracks oder wo du gelaufen bist",
 	"oauthConsent.cannotHeartRate": "Deine Herzfrequenz",
 	"oauthConsent.cannotHealth": "Aus Strava oder Garmin importierte Läufe sowie Daten aus Apple Health oder Health Connect",

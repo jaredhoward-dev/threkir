@@ -56,7 +56,9 @@
 	<p data-testid="ai-connector">
 		If you connect an AI assistant such as Claude to your account, it can read your run summaries
 		(distance, duration, pace, elevation), weekly totals, training plan, races, personal records
-		and follow-along sessions, and only after you approve it on Threkir's consent screen. It never
+		and follow-along sessions, and, only if you have given health-data consent, your food log
+		(each entry's food, calories, protein, carbs and fat, and each day's totals), and only after
+		you approve it on Threkir's consent screen. It never
 		receives your heart rate, GPS tracks, notes, runs imported from Strava or Garmin, or data
 		from Apple Health or Health Connect. Its
 		provider handles what it reads under that provider's own terms. Disconnect it at any time

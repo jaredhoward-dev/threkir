@@ -8815,6 +8815,7 @@ export const messages = {
 	"oauthConsent.canRaces": "レース",
 	"oauthConsent.canRecords": "自己ベスト",
 	"oauthConsent.canSessions": "フォローアロングのセッション",
+	"oauthConsent.canFoodLog": "健康データの利用に同意している場合のみ：食事記録（各食事の食品・カロリー・たんぱく質・炭水化物・脂質と、1日ごとの合計）",
 	"oauthConsent.cannotTracks": "GPSトラックや走った場所",
 	"oauthConsent.cannotHeartRate": "心拍数",
 	"oauthConsent.cannotHealth": "StravaやGarminから取り込んだラン、AppleヘルスケアやHealth Connectのデータ",

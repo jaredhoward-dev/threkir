@@ -81,6 +81,15 @@ import {
   UUID_PATTERN,
   workoutSessionDetail,
 } from './sessions.ts';
+import {
+  FOOD_LOG_DEFAULT_DAYS,
+  FOOD_LOG_MAX_DAYS,
+  FOOD_LOG_MAX_ROWS,
+  foodLogDays,
+  type FoodLogRow,
+  foodLogWindow,
+  NUTRITION_CONSENT_ERROR,
+} from './nutrition.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -132,7 +141,22 @@ export interface McpDeps {
     planId: string,
     opts: { maxItems: number },
   ) => Promise<SessionPlanDetailRow | null>;
+  /// Off unless present with `enabled` (MCP_NUTRITION_ENABLED is `true`); off,
+  /// list_food_log is not registered at all.
+  nutrition?: NutritionDeps;
   now?: () => number;
+}
+
+export interface NutritionDeps {
+  enabled: boolean;
+  /// Whether the user's health-data consent is on record, read as the user.
+  readHealthConsent: (token: string, userId: string) => Promise<boolean>;
+  /// The user's food_log entries in [fromIso, toExclusiveIso), oldest first.
+  listFoodLog: (
+    token: string,
+    userId: string,
+    opts: { fromIso: string; toExclusiveIso: string; limit: number },
+  ) => Promise<FoodLogRow[]>;
 }
 
 interface ConnectorAuth extends AuthInfo {
@@ -334,6 +358,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     },
   );
 
+  if (deps.nutrition?.enabled) registerNutritionTools(server, deps, deps.nutrition, now);
   return server;
 }
 
@@ -479,6 +504,52 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
       const auth = connectorAuth(ctx.http?.authInfo);
       const records = summarizePersonalRecords(await deps.listPersonalRecords(auth.token, auth.extra.userId));
       return textResult(records.length === 0 ? 'No personal records yet.' : null, { records });
+    },
+  );
+}
+
+function registerNutritionTools(server: McpServer, deps: McpDeps, nutrition: NutritionDeps, now: () => number): void {
+  server.registerTool(
+    'list_food_log',
+    {
+      title: 'Food log',
+      description:
+        "Your food log by day, newest first: each day's totals (calories and grams of protein, carbs and fat, as Threkir's nutrition page adds them up) and its entries (time, meal, food name, calories and macros). Days are in your own time zone; days with nothing logged are left out. Needs health data consent turned on in Threkir.",
+      inputSchema: fromJsonSchema<{ from?: string; to?: string }>({
+        type: 'object',
+        properties: {
+          from: {
+            type: 'string',
+            pattern: DATE_PATTERN,
+            description: `First day, YYYY-MM-DD (default: ${FOOD_LOG_DEFAULT_DAYS} days ending "to"). At most ${FOOD_LOG_MAX_DAYS} days from "from" to "to".`,
+          },
+          to: { type: 'string', pattern: DATE_PATTERN, description: 'Last day, YYYY-MM-DD, included (default today).' },
+        },
+        additionalProperties: false,
+      }),
+      annotations: READ_ONLY,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      if (!(await nutrition.readHealthConsent(auth.token, auth.extra.userId))) return toolError(NUTRITION_CONSENT_ERROR);
+      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
+      const w = foodLogWindow(args, day);
+      if (!w.ok) return toolError(w.error);
+      const { window } = w;
+      const rows = await nutrition.listFoodLog(auth.token, auth.extra.userId, {
+        fromIso: window.fromIso,
+        toExclusiveIso: window.toExclusiveIso,
+        limit: FOOD_LOG_MAX_ROWS,
+      });
+      const days = foodLogDays(rows, day.timeZone);
+      const body = {
+        from: window.from,
+        to: window.to,
+        time_zone: day.timeZone,
+        complete: rows.length < FOOD_LOG_MAX_ROWS,
+        days,
+      };
+      return textResult(days.length === 0 ? `Nothing logged from ${window.from} to ${window.to}.` : null, body);
     },
   );
 }
