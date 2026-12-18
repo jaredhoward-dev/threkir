@@ -515,7 +515,7 @@ class _RoutineApi extends ApiClient {
         createdAt: _at,
         updatedAt: _at,
       ),
-      blocks: [SessionPlanBlockRow(id: '$id-b0', planId: id, position: 0)],
+      blocks: [SessionPlanBlockRow(id: '$id-b0', planId: id, position: 0, rounds: 1)],
       items: flow
           ? [
               SessionPlanItemRow(
