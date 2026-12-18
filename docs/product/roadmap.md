@@ -227,7 +227,8 @@ Phased rollout so the schema doesn't sprawl. MVP is club-owned events only, enum
 - [x] **Park done tick from the runner's own course times, and a Virginia trails collection (issue #1629, decisions § 2986).**
 - [x] **Park courses near you on the Run page's Look around map (issue #1630, decisions § 2988).**
 - [x] **Courses view pages by 20 with Load more (issue #1628, decisions § 2985).**
-- [ ] **Seven layout rules for every map page, held by a guard (issue #1631, decisions § 2989):** rules, guards, the park page and the course maps done; the phone's route builder still owed (needs mockups).
+- [ ] **Group runs on a park course (issue #1627, decisions § 3023, § 3027, § 3028):** web done: the club event editor's "Runs a park course" picker, "Runs <course>" and "Course times from this run" on the club event page and the posted group run page, "Runs <course>" on event cards, and upcoming group runs on park and course pages. Still to build: the phone, the posted-run form, Near you, Discover search and the Explore Events layer (followups 2026-12-17).
+- [ ] **Seven layout rules for every map page, held by a guard (issue #1631, decisions § 2989):** rules, guards, the park page and the course maps done; the phone's route builder still owed (needs mockups). On web the bottom inset has one owner, `--safe-area-bottom`, and the seat e2e measures under it; the phone's spectator and full-screen run map seats have widget tests (decisions § 3029). Phone map pages without a seat measurement are listed in followups 2026-12-17.
 
 ### External platform sync
 
