@@ -2239,3 +2239,15 @@ Checked and dismissed as passing: the four board dialogs (labelled, trapped, Esc
 ## Surfaced by consolidating PR #1617 into #1626 (2026-12-15)
 
 - [ ] **Web's club logo actions still sit in the club header.** Mobile moved Add / Change logo and Remove logo into the club page's overflow menu beside Edit club ([decisions § 2994](../architecture/decisions.md)), per the map page rule 5 that page actions live in the overflow menu (§ 2989). Web's `ClubLogoControl.svelte` is still rendered in `routes/clubs/[slug]/+page.svelte`'s header; move it into the page's `ActionMenu` the same way, keeping the crop and the confirmed remove, and update `clubs/club-logo*.spec.ts`.
+
+## Group runs on a park course and map seats (2026-12-17)
+
+- [ ] **Three event lists do not say which park course a run is on.** The Near you row (`happening_near`), the Discover event search (`search_public_events`) and Explore's Events layer (`public_events_in_bbox`) return no course, so their rows cannot say "Runs <course>" (issue #1627, decisions § 3027). Fix: add the course's name, slugs and status to each projection, then one line on each row.
+- [ ] **A posted run is listed on a park or course page for a reader its host has blocked.** The list is a direct select (decisions § 3028) and a reader cannot read the host's block row. Fix: a server read that applies `private.viewer_blocks` both ways, as `happening_near` does.
+- [ ] **Park and course pages show five upcoming group runs with no way to see the rest.**
+- [ ] **The posted group run page cannot show an older occurrence's course times.** It has no occurrence picker and shows the last day's occurrence, else the next (decisions § 3027). A picker there is the durable answer if hosts ask.
+- [ ] **The phone has no part of group runs on a park course** (issue #1627): the event form's picker, the course on event cards and screens with its times, the list on park and course screens, and pre-selecting the course when recording starts from the event. The posted group run form on web has no picker either.
+- [ ] **The seat e2e sets the inset token, not the browser's inset.** `expectStackSeat` writes `--safe-area-bottom`; only the source guard holds the token's own `env()` read (decisions § 3029). Chromium's `Emulation.setSafeAreaInsetsOverride` exists in the pinned Playwright; try it on a machine that runs Playwright to learn whether a tab without `viewport-fit=cover` honours it.
+- [ ] **The recording map is not measured inside the app shell with a system bar.** With its panel beside the map the recording page reads no bottom inset and relies on the shell handing it zero; no test pumps the shell with a non-zero bottom view padding. The new phone seat cases were also not mutation-checked.
+- [ ] **Phone map pages with no seat measurement yet** (issue #1631 sweep): Explore, the park and park course screens, privacy zones, the group run pin, and the framed maps on run detail and the public run.
+
