@@ -120,9 +120,48 @@ func (v *Verifier) Subject(raw string) (string, error) {
 	if !ok {
 		return "", errors.New("invalid claims")
 	}
+	if IsConnectorClaims(claims) {
+		return "", ErrConnectorToken
+	}
 	sub, ok := claims["sub"].(string)
 	if !ok || sub == "" {
 		return "", errors.New("missing sub claim")
 	}
 	return sub, nil
+}
+
+// ErrConnectorToken is what [Verifier.Subject] returns for a validly signed
+// token Supabase Auth's OAuth server issued to a connected client (the
+// Claude connector, decisions § 3036 / § 3039). Such a token is signed like
+// a first-party session, so a signature check alone would let a third-party
+// client push GPS into a live run, read live tracks, export the account or
+// read Pro endpoints. Only the `mcp` Edge Function serves those tokens.
+// Callers answer it with 403 and ConnectorTokenRefusalBody.
+var ErrConnectorToken = errors.New("connector_token_not_allowed")
+
+// ConnectorTokenRefusalBody matches the Edge Functions' refusal
+// (functions/_shared/connector_token.ts) so a client sees one answer.
+const ConnectorTokenRefusalBody = `{"error":"connector_token_not_allowed","message":"This token was issued to a connected app and can only be used with the Threkir connector. Sign in to Threkir to do this."}`
+
+// RefuseConnector writes the 403 refusal and reports true when err is
+// [ErrConnectorToken]; any other error is left to the caller's 401.
+func RefuseConnector(w http.ResponseWriter, err error) bool {
+	if !errors.Is(err, ErrConnectorToken) {
+		return false
+	}
+	w.Header().Set("Content-Type", "application/json")
+	w.WriteHeader(http.StatusForbidden)
+	_, _ = w.Write([]byte(ConnectorTokenRefusalBody))
+	return true
+}
+
+// IsConnectorClaims is true for a non-empty `client_id` or the
+// `mcp_connector` role the custom access token hook sets; the role alone
+// covers an Auth release that stops emitting the claim.
+func IsConnectorClaims(claims jwt.MapClaims) bool {
+	if id, ok := claims["client_id"].(string); ok && id != "" {
+		return true
+	}
+	role, _ := claims["role"].(string)
+	return role == "mcp_connector"
 }

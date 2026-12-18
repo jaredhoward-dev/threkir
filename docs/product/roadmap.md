@@ -417,7 +417,7 @@ Partial. **Shipped (2026-11-08, decisions § 2383):** the `parks` / `park_course
 
 - [x] **Session reads (#1657, part of #1652):** `list_workout_sessions`, `get_workout_session`, `list_session_plans` and `get_session_plan` let Claude see which follow-along sessions were done, what was skipped and how adherence trends, and the runner's own session plans as the engine plays them.
 - [ ] Creating, editing and deleting session plans from Claude (#1658).
-- [x] **Food log reads (#1659), built and off behind `MCP_NUTRITION_ENABLED`:** `list_food_log` gives Claude each day's calories and macros and the entries behind them, only for a runner with health-data consent on record; turning it on is its own owner + CISO + counsel sign-off ([deployment.md § Claude connector](../ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)). Logging food from Claude (`log_food`) is not built.
+- [x] **Food log reads (#1659), built and off behind the `mcp_food_log` feature flag:** `list_food_log` gives Claude each day's calories and macros and the entries behind them, only for a runner with health-data consent on record; turning it on is its own owner + CISO + counsel sign-off ([deployment.md § Claude connector](../ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)). Logging food from Claude (`log_food`) is not built.
 - [ ] Claude Code over OAuth: blocked upstream on loopback redirect ports (supabase/auth#2871); a custom `training:read` scope waits on supabase/auth#2977.
 
 ### Backend work (Phase 3)

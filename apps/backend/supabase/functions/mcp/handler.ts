@@ -85,7 +85,7 @@ import {
   FOOD_LOG_DEFAULT_DAYS,
   FOOD_LOG_MAX_DAYS,
   FOOD_LOG_MAX_ROWS,
-  foodLogDays,
+  foodLogResult,
   type FoodLogRow,
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
@@ -141,17 +141,21 @@ export interface McpDeps {
     planId: string,
     opts: { maxItems: number },
   ) => Promise<SessionPlanDetailRow | null>;
-  /// Off unless present with `enabled` (MCP_NUTRITION_ENABLED is `true`); off,
-  /// list_food_log is not registered at all.
+  /// Absent, or `readEnabled` false for the request, and list_food_log is not
+  /// registered at all.
   nutrition?: NutritionDeps;
   now?: () => number;
 }
 
 export interface NutritionDeps {
-  enabled: boolean;
+  /// The `mcp_food_log` feature flag (decisions § 3038), read per request so
+  /// tools/list matches the database policy, which reads the same flag. A
+  /// failed read counts as off.
+  readEnabled: (token: string) => Promise<boolean>;
   /// Whether the user's health-data consent is on record, read as the user.
   readHealthConsent: (token: string, userId: string) => Promise<boolean>;
-  /// The user's food_log entries in [fromIso, toExclusiveIso), oldest first.
+  /// The user's food_log entries in [fromIso, toExclusiveIso), newest first,
+  /// at most `limit`.
   listFoodLog: (
     token: string,
     userId: string,
@@ -181,7 +185,7 @@ function toolError(text: string) {
 }
 
 
-function buildServer(deps: McpDeps, now: () => number): McpServer {
+function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean): McpServer {
   const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
 
   server.registerTool(
@@ -358,7 +362,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     },
   );
 
-  if (deps.nutrition?.enabled) registerNutritionTools(server, deps, deps.nutrition, now);
+  if (nutritionOn && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
   return server;
 }
 
@@ -514,7 +518,7 @@ function registerNutritionTools(server: McpServer, deps: McpDeps, nutrition: Nut
     {
       title: 'Food log',
       description:
-        "Your food log by day, newest first: each day's totals (calories and grams of protein, carbs and fat, as Threkir's nutrition page adds them up) and its entries (time, meal, food name, calories and macros). Days are in your own time zone; days with nothing logged are left out. Needs health data consent turned on in Threkir.",
+        "Your food log by day, newest first: each day's totals (calories and grams of protein, carbs and fat, as Threkir's nutrition page adds them up) and its entries (time, meal, food name, calories and macros). Days are in your own time zone; days with nothing logged are left out. If the range holds more entries than one reply carries, the oldest days are left out, \"complete\" is false and \"complete_from\" names the first day included whole. Needs health data consent turned on in Threkir.",
       inputSchema: fromJsonSchema<{ from?: string; to?: string }>({
         type: 'object',
         properties: {
@@ -541,15 +545,9 @@ function registerNutritionTools(server: McpServer, deps: McpDeps, nutrition: Nut
         toExclusiveIso: window.toExclusiveIso,
         limit: FOOD_LOG_MAX_ROWS,
       });
-      const days = foodLogDays(rows, day.timeZone);
-      const body = {
-        from: window.from,
-        to: window.to,
-        time_zone: day.timeZone,
-        complete: rows.length < FOOD_LOG_MAX_ROWS,
-        days,
-      };
-      return textResult(days.length === 0 ? `Nothing logged from ${window.from} to ${window.to}.` : null, body);
+      const { days, complete, complete_from } = foodLogResult(rows, day.timeZone);
+      const body = { from: window.from, to: window.to, time_zone: day.timeZone, complete, complete_from, days };
+      return textResult(days.length === 0 && complete ? `Nothing logged from ${window.from} to ${window.to}.` : null, body);
     },
   );
 }
@@ -558,7 +556,8 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
   const now = deps.now ?? Date.now;
   const prmUrl = protectedResourceMetadataUrl(deps.resource);
   const prm = protectedResourceMetadata(deps.resource);
-  const mcp = createMcpHandler(() => buildServer(deps, now));
+  const mcp = createMcpHandler(() => buildServer(deps, now, false));
+  const mcpWithNutrition = createMcpHandler(() => buildServer(deps, now, true));
 
   const gate = requireBearerAuth({
     resourceMetadataUrl: prmUrl,
@@ -594,6 +593,7 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
     }
     const auth = await gate(req);
     if (auth instanceof Response) return auth;
-    return mcp.fetch(req, { authInfo: auth });
+    const nutritionOn = deps.nutrition ? await deps.nutrition.readEnabled(auth.token).catch(() => false) : false;
+    return (nutritionOn ? mcpWithNutrition : mcp).fetch(req, { authInfo: auth });
   };
 }

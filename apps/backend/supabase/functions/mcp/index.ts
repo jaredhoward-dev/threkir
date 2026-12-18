@@ -29,10 +29,6 @@ const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 /// Claude's own discovery and token calls time out at 10 s; leave room.
 const AUTH_CHECK_TIMEOUT_MS = 5_000;
 
-/// Metadata keys by path, never the whole bag: an in-flight runner draft or a
-/// key added later stays in the database.
-const SESSION_WORKOUT_COLUMNS =
-  'id, started_at, title, duration_s, plan_id:metadata->>session_plan_id, adherence:metadata->session_adherence, step_results:metadata->session_step_results';
 const SESSION_PLAN_COLUMNS = 'id, title, discipline, equipment, est_duration_min, is_public, club_id, updated_at';
 
 /// No extended nutrients, `is_public` or `external_id`: the tool reports the
@@ -130,29 +126,26 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'personal_records_read_failed');
     return (data ?? []).map(({ distance, best_time_s, achieved_at }) => ({ distance, best_time_s, achieved_at })) as PersonalRecordRow[];
   },
-  listWorkoutSessions: async (token, userId, { fromIso, toExclusiveIso, planId, limit }) => {
-    let q = userClient(token)
-      .from('gym_workouts')
-      .select(SESSION_WORKOUT_COLUMNS)
-      .eq('user_id', userId)
-      .not('metadata->>session_plan_id', 'is', null)
-      .gte('started_at', fromIso)
-      .lt('started_at', toExclusiveIso);
-    if (planId !== null) q = q.eq('metadata->>session_plan_id', planId);
-    const { data, error } = await q.order('started_at', { ascending: false }).limit(limit);
+  // An RPC, not a `gym_workouts` read: the connector's role holds no grant on
+  // `metadata`, which also carries the gym runner's step results and drafts.
+  // mcp_session_workouts() returns only the token's own session-linked
+  // workouts and only the three session keys (decisions § 3036).
+  listWorkoutSessions: async (token, _userId, { fromIso, toExclusiveIso, planId, limit }) => {
+    const { data, error } = await userClient(token).rpc('mcp_session_workouts', {
+      p_from: fromIso,
+      p_to: toExclusiveIso,
+      ...(planId === null ? {} : { p_plan_id: planId }),
+      p_limit: limit,
+    });
     if (error) throw new Error(error.code ?? 'gym_workouts_read_failed');
-    return (data ?? []) as unknown as SessionWorkoutRow[];
+    return (data ?? []) as SessionWorkoutRow[];
   },
-  getWorkoutSession: async (token, userId, workoutId) => {
+  getWorkoutSession: async (token, _userId, workoutId) => {
     const { data, error } = await userClient(token)
-      .from('gym_workouts')
-      .select(SESSION_WORKOUT_COLUMNS)
-      .eq('user_id', userId)
-      .eq('id', workoutId)
-      .not('metadata->>session_plan_id', 'is', null)
+      .rpc('mcp_session_workouts', { p_workout_id: workoutId })
       .maybeSingle();
     if (error) throw new Error(error.code ?? 'gym_workouts_read_failed');
-    return data as unknown as SessionWorkoutRow | null;
+    return data as SessionWorkoutRow | null;
   },
   ownSessionPlanTitles: async (token, userId, planIds) => {
     const { data, error } = await userClient(token)
@@ -187,10 +180,15 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'session_plans_read_failed');
     return data as SessionPlanDetailRow | null;
   },
-  // Off unless MCP_NUTRITION_ENABLED is `true`, separately from the connector
-  // itself: the food log is health data with its own sign-off.
+  // Off unless the `mcp_food_log` feature flag is on, separately from the
+  // connector itself: the food log is health data with its own sign-off. The
+  // food_log policy for mcp_connector reads the same flag, so it is one gate.
   nutrition: {
-    enabled: Deno.env.get('MCP_NUTRITION_ENABLED') === 'true',
+    readEnabled: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_food_log_enabled');
+      if (error) throw new Error(error.code ?? 'food_log_flag_read_failed');
+      return data === true;
+    },
     // A narrow boolean for the token's own user (migration
     // 20280219100000): the connector role is never granted get_my_profile(),
     // which would hand it the whole profile row.
@@ -206,7 +204,8 @@ const handler = makeMcpHandler({
         .eq('user_id', userId)
         .gte('started_at', fromIso)
         .lt('started_at', toExclusiveIso)
-        .order('started_at', { ascending: true })
+        .order('started_at', { ascending: false })
+        .order('id', { ascending: false })
         .limit(limit);
       if (error) throw new Error(error.code ?? 'food_log_read_failed');
       return (data ?? []) as FoodLogRow[];

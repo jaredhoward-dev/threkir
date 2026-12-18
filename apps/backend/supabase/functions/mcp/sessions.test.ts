@@ -357,10 +357,18 @@ Deno.test('get_session_plan returns blocks and items, and another user\'s plan i
   assertEquals(calls.length, before);
 });
 
-Deno.test('the session reads filter on the token\'s user, select metadata keys by path, and use no secret key', async () => {
+Deno.test('the session reads filter on the token\'s user, read workouts through mcp_session_workouts, and use no secret key', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
   const sessionsSrc = await Deno.readTextFile(new URL('sessions.ts', import.meta.url));
-  for (const dep of ['listWorkoutSessions', 'getWorkoutSession', 'ownSessionPlanTitles', 'listSessionPlans', 'getSessionPlan']) {
+  for (const dep of ['listWorkoutSessions', 'getWorkoutSession']) {
+    const start = index.indexOf(`  ${dep}: async`);
+    assert(start >= 0, `index.ts does not implement ${dep}`);
+    const body = index.slice(start, index.indexOf('\n  },', start));
+    assertStringIncludes(body, "userClient(token)", dep);
+    assertStringIncludes(body, ".rpc('mcp_session_workouts'", `${dep} must read through mcp_session_workouts()`);
+  }
+  assert(!index.includes(".from('gym_workouts')"), 'index.ts reads gym_workouts directly; the role holds no grant on its metadata');
+  for (const dep of ['ownSessionPlanTitles', 'listSessionPlans', 'getSessionPlan']) {
     const start = index.indexOf(`  ${dep}: async`);
     assert(start >= 0, `index.ts does not implement ${dep}`);
     const body = index.slice(start, index.indexOf('\n  },', start));

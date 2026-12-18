@@ -109,7 +109,11 @@ Function moves per
    owner-only (no anon path even on public runs); subscribes/snapshots
    are anon for `is_public=true` runs and owner-only otherwise;
    missing or expired tokens 403; unknown run ids 403; tokens signed
-   with the wrong key 403. The `(user_id, is_public)` lookup is cached
+   with the wrong key 403; a Claude connector token (`client_id` set or
+   role `mcp_connector`) 403 for every action, public runs included,
+   because `supajwt.Verifier.Subject` refuses it for every Go endpoint
+   (export and premium answer `connector_token_not_allowed`, decisions
+   § 3039). The `(user_id, is_public)` lookup is cached
    per-room via `Hub.LoadRunMeta` so a hot publisher's per-5s push is
    one map hit after warm-up. Permissive (no-auth) mode is never
    inferred from missing config — it takes an explicit

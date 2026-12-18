@@ -24,10 +24,14 @@
 --     coach's athletes, club templates) from widening the role's reach.
 --     food_log also needs the runner's health-data consent (§ 2514), read
 --     through public.has_health_data_consent(), which the nutrition tool
---     calls too.
+--     calls too, and the `mcp_food_log` feature flag, which the tool reads
+--     through public.mcp_food_log_enabled(): one gate for both.
 --   * The training preferences come through public.mcp_training_prefs(), two
 --     keys of the settings bag, because a grant on `user_settings.prefs` would
---     hand over the whole bag, health values included.
+--     hand over the whole bag, health values included. The follow-along
+--     sessions come through public.mcp_session_workouts() for the same reason:
+--     `gym_workouts.metadata` also holds the gym runner's step results and
+--     drafts, so the role holds no grant on it.
 --   * The existing `to public` policies on those tables still run for this
 --     role, so the closure block at the end grants the role EXECUTE on the
 --     functions and SELECT on the columns those policies reference, and gives
@@ -169,6 +173,42 @@ $$;
 revoke execute on function public.has_health_data_consent() from public, anon;
 grant execute on function public.has_health_data_consent() to authenticated, mcp_connector, service_role;
 
+-- The food log gate (issue #1659, decisions § 3038). One switch governs both
+-- the food_log policy below and the nutrition tool, so the column grant going
+-- live with this migration opens nothing until prod_config.json turns
+-- `mcp_food_log` on after its own sign-off. No migration writes the row, so
+-- every environment starts closed; seed.sql opens it for local stacks and CI.
+-- A missing row is off.
+create or replace function private.mcp_food_log_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select f.enabled from private.feature_flags f where f.name = 'mcp_food_log'),
+    false
+  );
+$$;
+
+revoke execute on function private.mcp_food_log_enabled() from public, anon, authenticated;
+grant execute on function private.mcp_food_log_enabled() to mcp_connector, service_role;
+
+-- The nutrition tool asks this before it registers list_food_log for a request.
+create or replace function public.mcp_food_log_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.mcp_food_log_enabled();
+$$;
+
+revoke execute on function public.mcp_food_log_enabled() from public, anon, authenticated;
+grant execute on function public.mcp_food_log_enabled() to mcp_connector, service_role;
+
 -- ─────────────────────────── Training preferences ───────────────────────────
 
 create or replace function public.mcp_training_prefs()
@@ -186,6 +226,56 @@ $$;
 
 revoke execute on function public.mcp_training_prefs() from public, anon, authenticated;
 grant execute on function public.mcp_training_prefs() to mcp_connector, service_role;
+
+-- ─────────────────────────── Follow-along sessions ───────────────────────────
+
+-- The session tools' gym workouts, through a function rather than a grant on
+-- `gym_workouts.metadata`: that bag also holds the gym runner's step results
+-- and in-flight drafts (`gym_step_results`, `gym_session_draft`), and a column
+-- grant cannot narrow it. Only the token's own session-linked workouts, and of
+-- the bag only the three session keys. `p_workout_id` serves
+-- get_workout_session; the window, plan and limit serve list_workout_sessions.
+create or replace function public.mcp_session_workouts(
+  p_from timestamptz default null,
+  p_to timestamptz default null,
+  p_plan_id text default null,
+  p_workout_id uuid default null,
+  p_limit integer default 30
+)
+returns table (
+  id uuid,
+  started_at timestamptz,
+  title text,
+  duration_s integer,
+  plan_id text,
+  adherence jsonb,
+  step_results jsonb
+)
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select g.id, g.started_at, g.title, g.duration_s,
+         g.metadata ->> 'session_plan_id',
+         g.metadata -> 'session_adherence',
+         g.metadata -> 'session_step_results'
+    from public.gym_workouts g
+   where g.user_id = auth.uid()
+     and private.mcp_session_live()
+     and g.metadata ->> 'session_plan_id' is not null
+     and (p_workout_id is null or g.id = p_workout_id)
+     and (p_from is null or g.started_at >= p_from)
+     and (p_to is null or g.started_at < p_to)
+     and (p_plan_id is null or g.metadata ->> 'session_plan_id' = p_plan_id)
+   order by g.started_at desc
+   limit least(greatest(coalesce(p_limit, 30), 1), 100);
+$$;
+
+revoke execute on function public.mcp_session_workouts(timestamptz, timestamptz, text, uuid, integer)
+  from public, anon, authenticated;
+grant execute on function public.mcp_session_workouts(timestamptz, timestamptz, text, uuid, integer)
+  to mcp_connector, service_role;
 
 -- ─────────────────────────── Column grants ───────────────────────────
 
@@ -206,7 +296,8 @@ grant select (id, week_id, scheduled_date, kind, target_distance_m, target_durat
 grant select (user_id, distance, best_time_s, achieved_at, run_id)
   on public.personal_records to mcp_connector;
 
-grant select (id, user_id, started_at, title, duration_s, metadata)
+-- No `metadata`: the session keys come through mcp_session_workouts().
+grant select (id, user_id, started_at, title, duration_s)
   on public.gym_workouts to mcp_connector;
 
 grant select (id, author_id, title, discipline, equipment, est_duration_min, is_public, club_id, updated_at)
@@ -292,6 +383,7 @@ create policy "mcp connector reads own food log"
     user_id = (select auth.uid())
     and (select private.mcp_session_live())
     and (select public.has_health_data_consent())
+    and (select private.mcp_food_log_enabled())
   );
 create policy "mcp connector reads only own food log"
   on public.food_log as restrictive for select to mcp_connector
@@ -299,6 +391,7 @@ create policy "mcp connector reads only own food log"
     user_id = (select auth.uid())
     and (select private.mcp_session_live())
     and (select public.has_health_data_consent())
+    and (select private.mcp_food_log_enabled())
   );
 
 -- ─────────────────────────── What the `to public` policies need ───────────────────────────
@@ -387,25 +480,37 @@ $$;
 -- A function nobody revoked from PUBLIC is executable by every role, this one
 -- included, and a SECURITY DEFINER one then runs past the role's grants with
 -- the connector token's auth.uid(): clip_route_for_viewer would hand the
--- owner's token the route's whole line. Each such function in `public` keeps
--- exactly the callers it had in practice (anon, authenticated, service_role)
--- through explicit grants, and PUBLIC loses it. mcp_connector_role_test.sql
--- fails when a later migration opens a new one through PUBLIC.
+-- owner's token the route's whole line. Each such function in `public` and in
+-- `private` keeps exactly the callers it had in practice (anon, authenticated,
+-- service_role: the roles PostgREST and the policies that call them run as)
+-- through explicit grants, and PUBLIC loses it. A trigger or event trigger
+-- function needs no EXECUTE to fire, so it only loses PUBLIC. Auth calls one
+-- private function, the token hook above, through its own explicit grant.
+-- mcp_connector_role_test.sql fails when a later migration opens a new one
+-- through PUBLIC.
+--
+-- After this block anon holds an EXPLICIT grant on each of these functions, so
+-- a later migration that hardens one must revoke `from public, anon` (and
+-- `authenticated` where meant) by name: `revoke … from public` alone no longer
+-- withholds anything from anon (check_migration_function_revoke_noop.mjs).
 do $$
 declare
   f record;
 begin
   for f in
-    select p.oid::regprocedure as sig
+    select p.oid::regprocedure as sig,
+           p.prorettype in ('trigger'::regtype, 'event_trigger'::regtype) as is_trigger
       from pg_proc p
-     where p.pronamespace = 'public'::regnamespace
+     where p.pronamespace in ('public'::regnamespace, 'private'::regnamespace)
        and p.prosecdef
        and p.prokind = 'f'
        and (p.proacl is null or exists (
              select 1 from aclexplode(p.proacl) a
               where a.grantee = 0 and a.privilege_type = 'EXECUTE'))
   loop
-    execute format('grant execute on function %s to anon, authenticated, service_role', f.sig);
+    if not f.is_trigger then
+      execute format('grant execute on function %s to anon, authenticated, service_role', f.sig);
+    end if;
     execute format('revoke execute on function %s from public', f.sig);
   end loop;
 end;
