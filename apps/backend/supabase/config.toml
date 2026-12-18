@@ -51,6 +51,15 @@ enabled = true
 authorization_url_path = "/oauth/consent"
 allow_dynamic_registration = true
 
+# A token Auth issues to an OAuth client (it carries `client_id`) leaves with
+# `role = mcp_connector`, which reads only the connector's columns of the
+# runner's own rows while the grant's session lives (decisions § 3036,
+# migration 20280219100000). First-party tokens are untouched. The hosted
+# projects enable the same hook in the dashboard (docs/ops/deployment.md).
+[auth.hook.custom_access_token]
+enabled = true
+uri = "pg-functions://postgres/private/custom_access_token_hook"
+
 [auth.email]
 enable_confirmations = false
 

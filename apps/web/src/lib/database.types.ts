@@ -9293,6 +9293,7 @@ export type Database = {
           target_name: string
         }[]
       }
+      has_health_data_consent: { Args: never; Returns: boolean }
       health_data_consented: { Args: { p_user_id: string }; Returns: boolean }
       heatmap_points_in_bbox: {
         Args: {
@@ -9481,6 +9482,13 @@ export type Database = {
       mark_direct_messages_read: {
         Args: { p_partner_id: string; p_through_message_id: string }
         Returns: number
+      }
+      mcp_training_prefs: {
+        Args: never
+        Returns: {
+          time_zone: string
+          week_start_day: string
+        }[]
       }
       merge_my_device_settings: {
         Args: {
