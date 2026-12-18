@@ -658,6 +658,17 @@ export function parseDartConstInt(src, declName) {
 const RATE_LIMIT_CALL =
 	/(?:enforce_create_rate_limit|check_rate_limit_tiered|check_rate_limit)\s*\(\s*(?:[^,()]+,\s*)?'([a-z_]+)'/gi;
 
+/**
+ * Buckets whose verdict is returned to a server caller rather than raised to an
+ * app client, so no client catalogue has, or should have, a sentence for them.
+ * Each one must still be live: a stale entry fails as a bucket the clients lack.
+ * @type {ReadonlyMap<string, string>}
+ */
+export const SERVER_ONLY_BUCKETS = new Map([
+	['mcp_tool_call_burst', 'mcp_spend_tool_call() answers the Claude connector, which words the refusal for Claude (decisions § 3043)'],
+	['mcp_tool_call_day', 'mcp_spend_tool_call() answers the Claude connector, which words the refusal for Claude (decisions § 3043)'],
+]);
+
 /** @param {Ctx} ctx @returns {Site[]} */
 function rateLimitSqlSites(ctx) {
 	/** @type {Set<string>} */
@@ -667,6 +678,10 @@ function rateLimitSqlSites(ctx) {
 		/** @type {RegExpExecArray | null} */
 		let m;
 		while ((m = RATE_LIMIT_CALL.exec(sql)) !== null) buckets.add(m[1]);
+	}
+	for (const name of SERVER_ONLY_BUCKETS.keys()) {
+		if (buckets.has(name)) buckets.delete(name);
+		else buckets.add(`${name} (stale SERVER_ONLY_BUCKETS entry: no live call site)`);
 	}
 	return [{ key: 'buckets', where: 'live rate-limit call sites in the migrations', values: [...buckets] }];
 }
