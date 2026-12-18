@@ -11,6 +11,7 @@ import '../audio_cues.dart';
 import '../event_gym_template.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../fab_clearance.dart';
+import '../health_consent_gate.dart';
 import '../local_gym_store.dart';
 import '../session_pacing.dart';
 import '../session_step_label.dart';
@@ -18,6 +19,7 @@ import '../session_step_rounds.dart';
 import '../session_steps.dart';
 import '../widgets/error_state.dart';
 import '../widgets/official_badge.dart';
+import '../widgets/session_checkin_picker.dart';
 import '../widgets/top_banner.dart';
 import '../screen_names.dart';
 import '../widgets/visibility_icon.dart';
@@ -65,6 +67,8 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   List<SessionStep> _steps = const [];
   bool _isPublic = false;
   bool _waitBetweenSteps = false;
+  String? _checkinLabel;
+  int? _checkinScore;
   bool _isOwner = false;
   bool _visibilityBusy = false;
 
@@ -122,6 +126,7 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
         _steps = expandSessionSteps(input).steps;
         _isPublic = data.plan.isPublic;
         _waitBetweenSteps = data.plan.waitBetweenSteps;
+        _checkinLabel = data.plan.checkinLabel;
         _isOwner = widget.api.userId == data.plan.authorId;
         _loading = false;
       });
@@ -155,6 +160,26 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
   Future<void> _play() async {
     if (widget.gymStore == null) return;
     final l10n = AppLocalizations.of(context);
+    _checkinScore = null;
+    final label = _checkinLabel;
+    // A check-in score is health data: the question is asked only of a
+    // runner whose health-data consent is on record; unknown counts as no.
+    if (label != null && await healthDataConsented(widget.api) == true) {
+      if (!mounted) return;
+      final choice = await Navigator.of(context).push<SessionCheckinChoice>(
+        MaterialPageRoute(
+          settings: ScreenName.sessionRunner.settings,
+          builder: (_) => SessionCheckinPage(
+            label: label,
+            lastScore: lastSessionCheckinScore(
+                widget.gymStore!.workouts, widget.planId),
+          ),
+        ),
+      );
+      if (choice == null || !mounted) return;
+      _checkinScore = choice.score;
+    }
+    if (!mounted) return;
     final result = await Navigator.of(context).push<_SessionRunOutcome>(
       MaterialPageRoute(
         settings: ScreenName.sessionRunner.settings,
@@ -200,6 +225,9 @@ class _SessionDetailScreenState extends State<SessionDetailScreen> {
             for (final r in outcome.results) _stepResultJson(r),
           ],
           MetadataKeys.sessionAdherence: _verdictWire(adherence.verdict),
+          if (_checkinLabel != null && _checkinScore != null)
+            MetadataKeys.sessionCheckin:
+                sessionCheckinJson(_checkinLabel!, _checkinScore!),
         },
       );
       unawaited(widget.gymStore!.syncWithServer(widget.api));

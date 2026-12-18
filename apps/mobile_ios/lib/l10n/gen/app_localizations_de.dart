@@ -1388,7 +1388,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get bodyMetricsConsentSubtitle =>
-      'Threkir speichert dein Geschlecht, deine Größe, deinen Gewichtsverlauf, alle Angaben zu Zyklus oder Schwangerschaft, die mit deinen Aktivitäten aufgezeichnete Herzfrequenz, die Herzfrequenzvorgaben in deinen Plänen, deine Einstellung zu Medikamenten, die die Herzfrequenz beeinflussen, und dein Ernährungstagebuch und nutzt sie zusammen mit deinem Geburtsdatum als Gesundheitsdaten (Art. 9 Abs. 2 lit. a DSGVO), um dein Training und deine Ernährungsziele zu personalisieren und dich in Segment-Bestenlisten nach Geschlecht und Altersgruppe einzuordnen – nur solange diese Option aktiviert ist. Schalte sie aus und speichere, um die Einwilligung zu widerrufen und diese Daten zu löschen; dein Geburtsdatum bleibt als Altersangabe gespeichert.';
+      'Threkir speichert dein Geschlecht, deine Größe, deinen Gewichtsverlauf, alle Angaben zu Zyklus oder Schwangerschaft, die mit deinen Aktivitäten aufgezeichnete Herzfrequenz, die Herzfrequenzvorgaben in deinen Plänen, deine Einstellung zu Medikamenten, die die Herzfrequenz beeinflussen, dein Ernährungstagebuch und deine Check-in-Werte vor Sessions und nutzt sie zusammen mit deinem Geburtsdatum als Gesundheitsdaten (Art. 9 Abs. 2 lit. a DSGVO), um dein Training und deine Ernährungsziele zu personalisieren und dich in Segment-Bestenlisten nach Geschlecht und Altersgruppe einzuordnen – nur solange diese Option aktiviert ist. Schalte sie aus und speichere, um die Einwilligung zu widerrufen und diese Daten zu löschen; dein Geburtsdatum bleibt als Altersangabe gespeichert.';
 
   @override
   String get bodyMetricsHeight => 'Größe';
@@ -1434,7 +1434,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get bodyMetricsWithdrawBody =>
-      'Dadurch werden dein Geschlecht, deine Größe, dein Gewichtsverlauf, alle Angaben zu Zyklus oder Schwangerschaft, die mit deinen Aktivitäten aufgezeichnete Herzfrequenz, die Herzfrequenzvorgaben in deinen Plänen, deine Einstellung zu Medikamenten, die die Herzfrequenz beeinflussen, und dein Ernährungstagebuch dauerhaft gelöscht. Deine Aktivitäten selbst bleiben erhalten, und dein Geburtsdatum bleibt als Altersangabe gespeichert, wird aber nicht mehr als Gesundheitsdatum genutzt. Das kann nicht rückgängig gemacht werden.';
+      'Dadurch werden dein Geschlecht, deine Größe, dein Gewichtsverlauf, alle Angaben zu Zyklus oder Schwangerschaft, die mit deinen Aktivitäten aufgezeichnete Herzfrequenz, die Herzfrequenzvorgaben in deinen Plänen, deine Einstellung zu Medikamenten, die die Herzfrequenz beeinflussen, dein Ernährungstagebuch und deine Check-in-Werte vor Sessions dauerhaft gelöscht. Deine Aktivitäten selbst bleiben erhalten, und dein Geburtsdatum bleibt als Altersangabe gespeichert, wird aber nicht mehr als Gesundheitsdatum genutzt. Das kann nicht rückgängig gemacht werden.';
 
   @override
   String get bodyMetricsWithdrawConfirm => 'Widerrufen & löschen';
@@ -2135,7 +2135,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get setupHealthConsent =>
-      'Ich willige ein, dass Threkir mein Geschlecht, meine Größe, meinen Gewichtsverlauf, alle Angaben zu Zyklus oder Schwangerschaft, die mit meinen Aktivitäten aufgezeichnete Herzfrequenz, die Herzfrequenzvorgaben in meinen Plänen, meine Einstellung zu Medikamenten, die die Herzfrequenz beeinflussen, und mein Ernährungstagebuch speichert und sie zusammen mit meinem Geburtsdatum als Gesundheitsdaten (Art. 9 Abs. 2 lit. a DSGVO) nutzt, um mein Training und meine Ernährungsziele zu personalisieren und mich in Segment-Bestenlisten nach Geschlecht und Altersgruppe einzuordnen. Ich kann diese Einwilligung jederzeit widerrufen.';
+      'Ich willige ein, dass Threkir mein Geschlecht, meine Größe, meinen Gewichtsverlauf, alle Angaben zu Zyklus oder Schwangerschaft, die mit meinen Aktivitäten aufgezeichnete Herzfrequenz, die Herzfrequenzvorgaben in meinen Plänen, meine Einstellung zu Medikamenten, die die Herzfrequenz beeinflussen, mein Ernährungstagebuch und meine Check-in-Werte vor Sessions speichert und sie zusammen mit meinem Geburtsdatum als Gesundheitsdaten (Art. 9 Abs. 2 lit. a DSGVO) nutzt, um mein Training und meine Ernährungsziele zu personalisieren und mich in Segment-Bestenlisten nach Geschlecht und Altersgruppe einzuordnen. Ich kann diese Einwilligung jederzeit widerrufen.';
 
   @override
   String get setupPrivacyTitle => 'Wer sieht deine Läufe?';
@@ -26276,4 +26276,23 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung.';
+
+  @override
+  String get sessionCheckinTitle => 'Check-in';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'Letztes Mal: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Starten';
+
+  @override
+  String get sessionCheckinSkip => 'Überspringen';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score von 10';
+  }
 }

@@ -69,6 +69,7 @@ import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
+import { parseSessionCheckin, type SessionCheckin } from '../social/session_checkin';
 import type { RepacePatch } from '../training/plan_repace';
 import type { ResumeShift } from '../training/plan_resume';
 import type { RaceDateChange } from '../training/plan_race_date';
@@ -14911,6 +14912,26 @@ export async function createGymWorkout(input: {
 	return workout;
 }
 
+/// The runner's own score from the last time they logged this session plan
+/// with a check-in (issue #1656), or null when there is none. Only asked by a
+/// surface that already holds the runner's health-data consent; a failed read
+/// throws, and the caller shows no "last time" line.
+export async function fetchLastSessionCheckin(planId: string): Promise<SessionCheckin | null> {
+	const userId = auth.user?.id;
+	if (!userId) return null;
+	const { data, error } = await supabase
+		.from(TABLES.gym_workouts)
+		.select('checkin:metadata->session_checkin')
+		.eq('user_id', userId)
+		.eq('metadata->>session_plan_id', planId)
+		.not('metadata->session_checkin', 'is', null)
+		.order('started_at', { ascending: false })
+		.limit(1)
+		.maybeSingle();
+	if (error) throw dbError(error);
+	return parseSessionCheckin((data as { checkin?: unknown } | null)?.checkin);
+}
+
 export async function updateGymWorkout(
 	id: string,
 	patch: Partial<
@@ -16137,6 +16158,7 @@ export interface SessionPlanInput {
 	equipment: string | null;
 	is_public: boolean;
 	wait_between_steps: boolean;
+	checkin_label: string | null;
 	club_id: string | null;
 	est_duration_min: number | null;
 	blocks: {
@@ -16267,7 +16289,8 @@ export async function createSessionPlan(input: SessionPlanInput): Promise<string
 			equipment: input.equipment?.trim() || null,
 			est_duration_min: input.est_duration_min,
 			is_public: input.is_public,
-			wait_between_steps: input.wait_between_steps
+			wait_between_steps: input.wait_between_steps,
+			checkin_label: input.checkin_label?.trim() || null
 		})
 		.select('id')
 		.single();
@@ -16287,6 +16310,7 @@ export async function updateSessionPlan(id: string, input: SessionPlanInput): Pr
 			est_duration_min: input.est_duration_min,
 			is_public: input.is_public,
 			wait_between_steps: input.wait_between_steps,
+			checkin_label: input.checkin_label?.trim() || null,
 			club_id: input.club_id,
 			updated_at: new Date().toISOString()
 		})
@@ -17376,6 +17400,7 @@ export async function publishSessionAsTemplate(
 		equipment: source.equipment,
 		is_public: false,
 		wait_between_steps: source.wait_between_steps,
+		checkin_label: source.checkin_label,
 		club_id: clubId,
 		est_duration_min: source.est_duration_min,
 		blocks: [...source.blocks]

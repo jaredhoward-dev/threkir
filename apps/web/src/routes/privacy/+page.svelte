@@ -85,8 +85,8 @@
 		<li>
 			<strong>Health data (only with your explicit health-data consent)</strong>: your gender,
 			height, weight history, any cycle or pregnancy details, the heart rate recorded with your
-			activities, the heart-rate targets in your plans, your heart-rate medication setting and your
-			food log, which we store and use together with your date of birth to personalise your
+			activities, the heart-rate targets in your plans, your heart-rate medication setting, your
+			food log and your session check-in scores, which we store and use together with your date of birth to personalise your
 			training and nutrition targets and to place you in gender and age-band segment
 			leaderboards. Health imports fall under the same consent. Activity level, nutrition
 			targets, hydration amounts and gym workouts (exercises, sets, reps, weights) are also
@@ -392,6 +392,12 @@
 			completed.
 		</li>
 		<li>
+			<strong>Your session check-in scores, only if you have given health-data consent</strong>:
+			the 0 to 10 score you gave before a follow-along session that asks for one, with its
+			question. A check-in score is health data; without that consent, or once you withdraw it,
+			the assistant cannot read it.
+		</li>
+		<li>
 			<strong>Your food log, only if you have given health-data consent</strong>: each entry's
 			date and time, meal, food name, calories, protein, carbs and fat, and each day's totals.
 			Your food log is health data; without that consent, or once you withdraw it, the assistant
@@ -508,7 +514,7 @@
 		<li><strong>Withdraw consent</strong> at any time without affecting the lawfulness of prior processing. Each consent is withdrawable self-service.
 			<strong>AI features</strong>: <strong>Withdraw consent</strong> on the Account page (Settings → Account on the web, Account in the app's You tab); the AI Coach and the other AI features stop at once and stay off until you consent again.
 			<strong>AI assistants you connect</strong>: disconnect the assistant under Settings → Integrations → Connected apps; its access ends at once.
-			<strong>Health data</strong>: clear the health-data consent and save. On the web, untick the consent box under Settings → Body metrics and press Save demographics, or untick the health-data box on the Account page and press Save Profile. In the app, open Body metrics under Profile in the You tab, turn off the switch at the top of the screen (in English it reads "Store health data"; it is the switch whose description lists the health data it covers), and tap Save. Every path then asks you to confirm, because withdrawing permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting and your food log, and stops us using your date of birth as health data. Your activities themselves are kept. Your date of birth itself stays on your account as an age record, because it also keeps under-18 members out of people search. Giving consent again later does not bring the erased data back.</li>
+			<strong>Health data</strong>: clear the health-data consent and save. On the web, untick the consent box under Settings → Body metrics and press Save demographics, or untick the health-data box on the Account page and press Save Profile. In the app, open Body metrics under Profile in the You tab, turn off the switch at the top of the screen (in English it reads "Store health data"; it is the switch whose description lists the health data it covers), and tap Save. Every path then asks you to confirm, because withdrawing permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting, your food log and your session check-in scores, and stops us using your date of birth as health data. Your activities themselves are kept. Your date of birth itself stays on your account as an age record, because it also keeps under-18 members out of people search. Giving consent again later does not bring the erased data back.</li>
 		<li><strong>Object to direct marketing</strong> at any time (Art 21(2)). Our marketing emails are the weekly digest and the tips and encouragement emails. Both are off unless you turn them on, each email carries a one-click unsubscribe link, and you can turn either off under Optional emails on the Notifications page (Settings → Notifications on the web, Notifications in Preferences on the app's You tab). Transactional mail (receipts, security notices) is not marketing.</li>
 		<li><strong>Lodge a complaint</strong> with your local supervisory authority. UK residents may contact the <a href="https://ico.org.uk/" target="_blank" rel="noopener noreferrer">ICO</a>; EU residents the DPA of their member state; Brazilian residents the ANPD; Canadian residents the OPC (Quebec: the CAI); Australian residents the OAIC.</li>
 	</ul>

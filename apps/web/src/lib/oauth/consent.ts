@@ -100,6 +100,7 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.canRaces',
 		'oauthConsent.canRecords',
 		'oauthConsent.canSessions',
+		'oauthConsent.canSessionCheckin',
 		'oauthConsent.canFoodLog',
 	],
 	change: ['oauthConsent.changeSessionPlans'],

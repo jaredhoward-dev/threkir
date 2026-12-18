@@ -20,6 +20,7 @@
 	import { savableSessionItems } from '#lib/social/session_plan_items.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
 	import ListRow from './ListRow.svelte';
+	import { SESSION_CHECKIN_LABEL_MAX } from '#lib/social/session_checkin.ts';
 
 	interface Props {
 		existing?: SessionPlanWithItems | null;
@@ -102,6 +103,10 @@
 	let equipment = $state(untrack(() => existing?.equipment ?? ''));
 	let isPublic = $state(untrack(() => existing?.is_public ?? false));
 	let waitBetweenSteps = $state(untrack(() => existing?.wait_between_steps ?? true));
+	let askCheckin = $state(untrack(() => !!existing?.checkin_label));
+	let checkinLabel = $state(
+		untrack(() => existing?.checkin_label ?? t('session.checkin.defaultLabel'))
+	);
 	let blocks = $state<EditBlock[]>(untrack(() => initBlocks(existing)));
 	let items = $state<EditItem[]>(untrack(() => initItems(existing)));
 	let saving = $state(false);
@@ -113,6 +118,8 @@
 		equipment,
 		isPublic,
 		waitBetweenSteps,
+		askCheckin,
+		checkinLabel,
 		blocks: blocks.map((b) => ({ ...b })),
 		items: items.map((i) => ({ ...i })),
 	}));
@@ -223,6 +230,10 @@
 			equipment: equipment.trim() || null,
 			is_public: isPublic,
 			wait_between_steps: waitBetweenSteps,
+			checkin_label: askCheckin
+				? checkinLabel.trim().slice(0, SESSION_CHECKIN_LABEL_MAX) ||
+					t('session.checkin.defaultLabel')
+				: null,
 			club_id: existing?.club_id ?? clubId,
 			est_duration_min: estMinutes > 0 ? estMinutes : null,
 			blocks: blocks.map((b) => ({ name: b.name.trim() || null, ...blockInput(b) })),
@@ -315,6 +326,29 @@
 		bind:checked={waitBetweenSteps}
 		testid="session-wait-between-steps"
 	/>
+
+	<ListRow
+		kind="toggle"
+		title={t('session.checkin.ask')}
+		subtitle={t('session.checkin.askHint')}
+		bind:checked={askCheckin}
+		testid="session-ask-checkin"
+	/>
+	{#if askCheckin}
+		<div class="field">
+			<label>
+				<span class="section-label">{t('session.checkin.labelField')}</span>
+				<input
+					type="text"
+					bind:value={checkinLabel}
+					maxlength={SESSION_CHECKIN_LABEL_MAX}
+					aria-describedby="{uid}-checkin-hint"
+					data-testid="session-checkin-label"
+				/>
+			</label>
+			<span class="field-hint" id="{uid}-checkin-hint">{t('session.checkin.labelHint')}</span>
+		</div>
+	{/if}
 
 	<section>
 		<header class="section-head">

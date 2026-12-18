@@ -22,6 +22,7 @@ const ITEMS: Array<[phrase: string, sql: string]> = [
 	['the heart-rate targets in {p} plans', 'target_hr_min_bpm = null'],
 	['{p} heart-rate medication setting', "'hr_medication_affected'"],
 	['{p} food log', 'delete from public.food_log'],
+	['{p} session check-in scores', "metadata - 'session_checkin'"],
 ];
 
 function list(p: 'my' | 'your'): string {
@@ -80,6 +81,9 @@ test('each item is still an effect of the withdrawal', () => {
 		assert.ok(f, `no migration defines ${name}`);
 		return readFileSync(resolve(MIGRATIONS, f), 'utf8');
 	};
-	const sql = body('withdraw_health_data_consent()') + body('private.erase_health_records(');
+	const sql =
+		body('withdraw_health_data_consent()') +
+		body('private.erase_health_records(') +
+		body('private.erase_consent_gated_values(');
 	for (const [phrase, needle] of ITEMS) assert.ok(sql.includes(needle), `${phrase}: "${needle}" is gone`);
 });

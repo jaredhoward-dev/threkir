@@ -11,6 +11,8 @@
 		publishSessionAsTemplate,
 		fetchMyClubs,
 		createGymWorkout,
+		fetchHealthDataConsented,
+		fetchLastSessionCheckin,
 		type SessionPlanWithItems
 	} from '#lib/core/data.ts';
 	import type { ClubWithMeta } from '#lib/types.ts';
@@ -27,6 +29,12 @@
 	import ConfirmDialog from '#lib/components/ConfirmDialog.svelte';
 	import SessionPlanEditor from '#lib/components/SessionPlanEditor.svelte';
 	import SessionRunner from '#lib/components/SessionRunner.svelte';
+	import SessionCheckinPrompt from '#lib/components/SessionCheckinPrompt.svelte';
+	import {
+		sessionCheckinLabel,
+		shouldAskSessionCheckin,
+		type SessionCheckin
+	} from '#lib/social/session_checkin.ts';
 	import { goto } from '$app/navigation';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
@@ -45,6 +53,9 @@
 	let confirmDelete = $state(false);
 	let confirmShare = $state(false);
 	let running = $state(false);
+	let checkinPrompt = $state<{ label: string; lastScore: number | null } | null>(null);
+	let checkin = $state<SessionCheckin | null>(null);
+	let startBusy = $state(false);
 	let visibilityBusy = $state(false);
 	let shareBusy = $state(false);
 	let adminClubs = $state<ClubWithMeta[]>([]);
@@ -192,7 +203,8 @@
 						status: r.status,
 						round: r.round
 					})),
-					session_adherence: adherence.verdict
+					session_adherence: adherence.verdict,
+					...(checkin ? { session_checkin: { label: checkin.label, score: checkin.score } } : {})
 				}
 			});
 			failedFinish = null;
@@ -206,6 +218,49 @@
 			savingFinish = false;
 			running = false;
 		}
+	}
+
+	/// A plan with a check-in question asks it before the runner opens, but
+	/// only of a runner with health-data consent on record (decisions § 3041):
+	/// the score is self-reported health data. A failed consent read starts
+	/// the session without asking, the fail-closed direction.
+	async function startSession() {
+		if (!plan || startBusy) return;
+		checkin = null;
+		const label = sessionCheckinLabel(plan);
+		if (label === null) {
+			running = true;
+			return;
+		}
+		startBusy = true;
+		try {
+			let consented = false;
+			try {
+				consented = await fetchHealthDataConsented();
+			} catch (e) {
+				console.warn('session check-in: consent read failed', e);
+			}
+			if (!shouldAskSessionCheckin(plan, consented)) {
+				running = true;
+				return;
+			}
+			let lastScore: number | null = null;
+			try {
+				lastScore = (await fetchLastSessionCheckin(plan.id))?.score ?? null;
+			} catch (e) {
+				console.warn('session check-in: last score read failed', e);
+			}
+			checkinPrompt = { label, lastScore };
+		} finally {
+			startBusy = false;
+		}
+	}
+
+	function onCheckinStart(score: number | null) {
+		const label = checkinPrompt?.label;
+		checkinPrompt = null;
+		checkin = label && score !== null ? { label, score } : null;
+		running = true;
 	}
 
 	function retrySessionSave() {
@@ -317,7 +372,8 @@
 					<button
 						type="button"
 						class="btn btn-primary"
-						onclick={() => (running = true)}
+						onclick={startSession}
+						disabled={startBusy}
 						data-testid="session-start"
 					>
 						{t('session.run.start')}
@@ -395,6 +451,15 @@
 		{/if}
 	{/if}
 </div>
+
+{#if checkinPrompt}
+	<SessionCheckinPrompt
+		label={checkinPrompt.label}
+		lastScore={checkinPrompt.lastScore}
+		onstart={onCheckinStart}
+		oncancel={() => (checkinPrompt = null)}
+	/>
+{/if}
 
 {#if plan && running}
 	<SessionRunner
