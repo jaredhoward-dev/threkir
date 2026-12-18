@@ -951,6 +951,14 @@ Rollback: the same `function_env` entry with `"enabled": false`; every path goes
 
 Rollback: the same entry with `"enabled": false`; the tool disappears from the next request and the policy hides the rows at once, and the rest of the connector keeps working.
 
+**Session plan writes through the connector (issue #1658, decisions § 3042) — its own sign-off.** `create_session_plan`, `update_session_plan` and `delete_session_plan` sit behind the `mcp_plan_write` row in `private.feature_flags`, which no migration writes (seed.sql opens it for local stacks and CI). The function reads it per request through `public.mcp_plan_write_enabled()` and lists the tools only when it is on; the three SECURITY DEFINER functions behind them (`public.mcp_create_session_plan`, `mcp_update_session_plan`, `mcp_delete_session_plan`, migration `20280220110000`) read the same flag and refuse with it off, so it is one gate. The `mcp_connector` role still holds no table write privilege.
+
+1. **Sign-off.** Owner, CISO / Security Analyst and counsel sign off on letting a connected assistant create, edit and delete the runner's own session plans, on the consent screen's "It can change" line ("Only once Threkir switches it on: your own session plans …") and the changed "cannot" line in all seven locales, which show whether or not this flag is on; on the Privacy Policy paragraph `data-testid="ai-connector-writes"` and the health-data notice sentence; and on the sub-processor changelog entry, including that the disclosure stands in for a separate OAuth permission while Auth refuses custom scopes (decisions § 3032).
+2. **Turn it on.** Change `"mcp_plan_write": { "enabled": false }` under `feature_flags` in `apps/backend/ops/prod_config.json` to `{ "enabled": true, "signoff": "<link to the sign-off>" }` in a PR, after `MCP_CONNECTOR_ENABLED` is on and at least 30 days after the Privacy Policy wording is published; the next `backend@*` release applies it. No function redeploy.
+3. **Verify** from a real Claude client: the three tools appear; creating a plan shows it on /sessions; an update with a stale `updated_at` is refused with "read it again"; deleting a plan that has follow-along sessions keeps them in the history; a club plan is refused.
+
+Rollback: the same entry with `"enabled": false`; the tools disappear from the next request and the functions refuse at once.
+
 ### Sign-up consent from metadata — after the legal memo and owner approval
 
 An email sign-up's 16+ and Terms stamps are written to `user_profiles` from its sign-up metadata when the account is confirmed (`private.stamp_signup_consent()`, migration `20271023000001`, decisions § 2238, #1229). Until then such accounts meet the consent gate again on their first sign-in. The trigger ships closed: no migration writes its flag row, so prod behaves exactly as before.
