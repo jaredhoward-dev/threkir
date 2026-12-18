@@ -8855,7 +8855,7 @@ export const en = {
 	"oauthConsent.canSessions": "Your follow-along sessions",
 	"oauthConsent.cannotTracks": "Your GPS tracks or where you ran",
 	"oauthConsent.cannotHeartRate": "Your heart rate",
-	"oauthConsent.cannotHealth": "Anything from Apple Health or Health Connect",
+	"oauthConsent.cannotHealth": "Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect",
 	"oauthConsent.cannotChange": "Change, add or delete anything",
 	"oauthConsent.revokeNote": "You can remove this access at any time in Settings, under Integrations.",
 	"oauthConsent.approve": "Allow access",

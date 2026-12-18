@@ -160,7 +160,7 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'This is off until you connect it yourself',
 		"approve it on Threkir's consent screen",
 		'whether you finished or did not finish (DNF)',
-		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, data from Apple Health or Health Connect, or anything about your payments or subscription',
+		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
 		'will be a separate permission',
 		'is not one of our sub-processors',
 		'we do not send it anything on our own initiative',

@@ -8821,7 +8821,7 @@ export const messages = {
 	"oauthConsent.canSessions": "As suas sessões guiadas",
 	"oauthConsent.cannotTracks": "Os seus percursos GPS ou por onde correu",
 	"oauthConsent.cannotHeartRate": "A sua frequência cardíaca",
-	"oauthConsent.cannotHealth": "Nada da app Saúde da Apple nem do Health Connect",
+	"oauthConsent.cannotHealth": "As corridas importadas do Strava ou da Garmin, nem nada da app Saúde da Apple ou do Health Connect",
 	"oauthConsent.cannotChange": "Alterar, adicionar ou eliminar o que quer que seja",
 	"oauthConsent.revokeNote": "Pode remover este acesso a qualquer momento em Definições, em Integrações.",
 	"oauthConsent.approve": "Permitir acesso",

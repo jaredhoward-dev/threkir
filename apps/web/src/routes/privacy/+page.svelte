@@ -394,7 +394,8 @@
 	</ul>
 	<p data-testid="ai-connector-never">
 		It never receives your GPS tracks or any location coordinates, your heart rate, the notes you
-		write, data from Apple Health or Health Connect, or anything about your payments or
+		write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or
+		anything about your payments or
 		subscription. It can only read: it cannot change anything in your account. If we later let an
 		assistant make changes, such as saving a session plan for you, that will be a separate
 		permission you approve on its own, and this section will say so first.

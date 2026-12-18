@@ -8817,7 +8817,7 @@ export const messages = {
 	"oauthConsent.canSessions": "フォローアロングのセッション",
 	"oauthConsent.cannotTracks": "GPSトラックや走った場所",
 	"oauthConsent.cannotHeartRate": "心拍数",
-	"oauthConsent.cannotHealth": "AppleヘルスケアやHealth Connectのデータ",
+	"oauthConsent.cannotHealth": "StravaやGarminから取り込んだラン、AppleヘルスケアやHealth Connectのデータ",
 	"oauthConsent.cannotChange": "データの変更、追加、削除",
 	"oauthConsent.revokeNote": "このアクセスは、設定の「連携」からいつでも削除できます。",
 	"oauthConsent.approve": "アクセスを許可",
