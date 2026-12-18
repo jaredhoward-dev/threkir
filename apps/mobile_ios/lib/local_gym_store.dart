@@ -237,6 +237,29 @@ class LocalGymStore extends OfflineSyncStore<StoredGymWorkout> {
     await persist(stored);
   }
 
+  /// Removes `session_checkin` from every stored workout's metadata, after
+  /// health-data consent is withdrawn. The server has already erased its
+  /// copies, so this is a local repair: sync state and modification clock are
+  /// kept, and nothing is queued for upload.
+  Future<void> stripSessionCheckins() async {
+    for (final w in rowsById.values.toList()) {
+      final metadata = w.row['metadata'];
+      if (metadata is! Map ||
+          !metadata.containsKey(MetadataKeys.sessionCheckin)) {
+        continue;
+      }
+      final next = Map<String, dynamic>.from(w.row)
+        ..['metadata'] = (Map<String, dynamic>.from(metadata)
+          ..remove(MetadataKeys.sessionCheckin));
+      await persist(StoredGymWorkout(
+        row: next,
+        sets: w.sets,
+        syncState: w.syncState,
+        lastModifiedAt: w.lastModifiedAt,
+      ));
+    }
+  }
+
   /// Delete a workout. A workout that was only ever local (pendingCreate)
   /// disappears immediately; a synced or pendingUpdate workout becomes a
   /// pendingDelete tombstone so the next sync issues the server DELETE.

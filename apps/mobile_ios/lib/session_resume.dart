@@ -153,6 +153,21 @@ class SessionResumeRecord {
   final ResumeCheckin? checkin;
   final String? workoutId;
 
+  SessionResumeRecord copyWithoutCheckin() => SessionResumeRecord(
+        planId: planId,
+        planUpdatedAt: planUpdatedAt,
+        planTitle: planTitle,
+        stepIndex: stepIndex,
+        stepKey: stepKey,
+        phase: phase,
+        startedAtMs: startedAtMs,
+        savedAtMs: savedAtMs,
+        activeMs: activeMs,
+        results: results,
+        checkin: null,
+        workoutId: workoutId,
+      );
+
   Map<String, Object?> toJson() => {
         'v': sessionResumeVersion,
         'planId': planId,

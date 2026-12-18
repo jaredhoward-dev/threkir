@@ -34,6 +34,14 @@ class SessionResumeStore {
     }
   }
 
+  /// Drops the check-in score from the user's record, keeping the session:
+  /// health-data consent was withdrawn, the session was not.
+  Future<void> dropCheckin(String userId) async {
+    final record = await load(userId);
+    if (record == null || record.checkin == null) return;
+    await save(userId, record.copyWithoutCheckin());
+  }
+
   Future<void> clear(String userId) async {
     try {
       final prefs = await SharedPreferences.getInstance();

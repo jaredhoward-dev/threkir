@@ -224,6 +224,25 @@ void main() {
     expect(store.workouts.single.row['title'], 'Flow');
   });
 
+  test('stripping check-ins removes the score and keeps sync state and clock',
+      () async {
+    final w = await store.createLocal(
+      title: 'Flow',
+      startedAt: DateTime.utc(2026, 6, 1),
+      metadata: {
+        'session_plan_id': 'p1',
+        'session_checkin': {'label': 'Back?', 'score': 6},
+      },
+    );
+    await store.createLocal(title: 'Plain', startedAt: DateTime.utc(2026, 6, 2));
+    await store.stripSessionCheckins();
+    final after = store.byId(w.id)!;
+    expect(after.row['metadata'], {'session_plan_id': 'p1'});
+    expect(after.syncState, w.syncState);
+    expect(after.lastModifiedAt, w.lastModifiedAt);
+    expect(store.workouts, hasLength(2));
+  });
+
   group('workouts cache (revision-keyed)', () {
     test('repeated reads with no mutation return the identical cached list',
         () async {
