@@ -1596,6 +1596,12 @@
 							<div class="event-main">
 								<h3>{evt.title}</h3>
 								<div class="event-meta">
+									{#if evt.park_course}
+										<span data-testid="event-row-course">
+											<span class="material-symbols" aria-hidden="true">forest</span>
+											{tr('eventCourse.page.runs', { course: evt.park_course.name })}
+										</span>
+									{/if}
 									<span>
 										<span class="material-symbols" aria-hidden="true">group</span>
 										{tr('clubHome.attendedCount', { n: evt.attendee_count })}
