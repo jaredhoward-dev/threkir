@@ -14874,7 +14874,12 @@ async function replaceGymSets(workoutId: string, sets: GymSetInput[]): Promise<v
 	if (insErr) throw dbError(insErr);
 }
 
+/** Postgres unique_violation: an insert under an id that already exists. */
+const UNIQUE_VIOLATION = '23505';
+
 export async function createGymWorkout(input: {
+	/** chosen by the caller so a retried save is idempotent (the session runner). */
+	id?: string;
 	title?: string | null;
 	started_at?: string;
 	duration_s?: number | null;
@@ -14890,6 +14895,7 @@ export async function createGymWorkout(input: {
 	const { data, error } = await supabase
 		.from(TABLES.gym_workouts)
 		.insert({
+			...(input.id ? { id: input.id } : {}),
 			user_id: userId,
 			title: input.title ?? null,
 			started_at: input.started_at ?? nowIso,
@@ -14904,6 +14910,19 @@ export async function createGymWorkout(input: {
 		})
 		.select('*')
 		.single();
+	if (error && input.id && error.code === UNIQUE_VIOLATION) {
+		// A save whose response was lost already wrote this row: read it back
+		// rather than log the workout twice.
+		const { data: existing, error: readErr } = await supabase
+			.from(TABLES.gym_workouts)
+			.select('*')
+			.eq('id', input.id)
+			.eq('user_id', userId)
+			.maybeSingle();
+		if (readErr) throw dbError(readErr);
+		if (existing) return existing as GymWorkout;
+		throw dbError(error);
+	}
 	if (error || !data) throw error ? dbError(error) : new Error('createGymWorkout failed');
 	const workout = data as GymWorkout;
 	if (input.sets && input.sets.length > 0) {

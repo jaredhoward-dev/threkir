@@ -7062,6 +7062,8 @@ export const messages = {
 	"session.resume.prompt": "Retomar {plan} na etapa {step}?",
 	"session.resume.expiredPrompt": "Você deixou {plan} incompleta há mais de 12 horas. Salvar o que fez como treino parcial?",
 	"session.resume.changedPrompt": "{plan} mudou desde que você saiu e não pode ser retomada. Salvar o que fez como treino parcial?",
+	"session.resume.finishPrompt": "Você terminou {plan}, mas não foi salvo. Salvar agora?",
+	"session.resume.finishSaving": "Concluir salvamento",
 	"session.resume.resume": "Retomar",
 	"session.resume.savePartial": "Salvar como parcial",
 	"session.resume.discard": "Descartar",

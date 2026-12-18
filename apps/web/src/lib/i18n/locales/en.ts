@@ -7082,6 +7082,8 @@ export const en = {
 	"session.resume.prompt": "Resume {plan} at step {step}?",
 	"session.resume.expiredPrompt": "You left {plan} unfinished more than 12 hours ago. Save what you did as a partial workout?",
 	"session.resume.changedPrompt": "{plan} has changed since you left it, so it can't be resumed. Save what you did as a partial workout?",
+	"session.resume.finishPrompt": "You finished {plan}, but it wasn't saved. Save it now?",
+	"session.resume.finishSaving": "Finish saving",
 	"session.resume.resume": "Resume",
 	"session.resume.savePartial": "Save as partial",
 	"session.resume.discard": "Discard",

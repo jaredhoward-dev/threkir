@@ -7062,6 +7062,8 @@ export const messages = {
 	"session.resume.prompt": "Retomar {plan} no passo {step}?",
 	"session.resume.expiredPrompt": "Deixou {plan} por terminar há mais de 12 horas. Guardar o que fez como treino parcial?",
 	"session.resume.changedPrompt": "{plan} foi alterada desde que saiu e não pode ser retomada. Guardar o que fez como treino parcial?",
+	"session.resume.finishPrompt": "Terminou {plan}, mas não ficou guardado. Guardar agora?",
+	"session.resume.finishSaving": "Concluir gravação",
 	"session.resume.resume": "Retomar",
 	"session.resume.savePartial": "Guardar como parcial",
 	"session.resume.discard": "Descartar",

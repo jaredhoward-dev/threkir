@@ -7063,6 +7063,8 @@ export const messages = {
 	"session.resume.prompt": "Reprendre {plan} à l'étape {step} ?",
 	"session.resume.expiredPrompt": "Vous avez laissé {plan} inachevée il y a plus de 12 heures. Enregistrer ce que vous avez fait comme séance partielle ?",
 	"session.resume.changedPrompt": "{plan} a été modifiée depuis, elle ne peut pas être reprise. Enregistrer ce que vous avez fait comme séance partielle ?",
+	"session.resume.finishPrompt": "Vous avez terminé {plan}, mais la séance n'a pas été enregistrée. L'enregistrer maintenant ?",
+	"session.resume.finishSaving": "Terminer l'enregistrement",
 	"session.resume.resume": "Reprendre",
 	"session.resume.savePartial": "Enregistrer comme partielle",
 	"session.resume.discard": "Abandonner",
