@@ -41,6 +41,7 @@ export const ROBOTS_DISALLOW = [
 	'/messages',
 	'/notifications',
 	'/nutrition',
+	'/oauth',
 	'/onboarding',
 	'/plans',
 	'/races',
