@@ -382,3 +382,31 @@ begin
   end loop;
 end;
 $$;
+
+-- ──────────────── SECURITY DEFINER functions open through PUBLIC ────────────────
+-- A function nobody revoked from PUBLIC is executable by every role, this one
+-- included, and a SECURITY DEFINER one then runs past the role's grants with
+-- the connector token's auth.uid(): clip_route_for_viewer would hand the
+-- owner's token the route's whole line. Each such function in `public` keeps
+-- exactly the callers it had in practice (anon, authenticated, service_role)
+-- through explicit grants, and PUBLIC loses it. mcp_connector_role_test.sql
+-- fails when a later migration opens a new one through PUBLIC.
+do $$
+declare
+  f record;
+begin
+  for f in
+    select p.oid::regprocedure as sig
+      from pg_proc p
+     where p.pronamespace = 'public'::regnamespace
+       and p.prosecdef
+       and p.prokind = 'f'
+       and (p.proacl is null or exists (
+             select 1 from aclexplode(p.proacl) a
+              where a.grantee = 0 and a.privilege_type = 'EXECUTE'))
+  loop
+    execute format('grant execute on function %s to anon, authenticated, service_role', f.sig);
+    execute format('revoke execute on function %s from public', f.sig);
+  end loop;
+end;
+$$;

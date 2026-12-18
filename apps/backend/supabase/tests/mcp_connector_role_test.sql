@@ -113,6 +113,10 @@ select ok(pg_has_role('authenticator', 'mcp_connector', 'member'), 'PostgREST ma
 select ok(not pg_has_role('mcp_connector', 'authenticated', 'member'), 'mcp_connector inherits nothing of authenticated');
 
 -- ── 2. Own rows, nobody else's ──
+-- pgTAP lives in `extensions`, which the role is (rightly) not granted;
+-- this grant lasts only for the test's own transaction.
+grant usage on schema extensions to mcp_connector;
+
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3c000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3c000000-0000-4000-8000-00000000005a","client_id":"c1"}';
 
