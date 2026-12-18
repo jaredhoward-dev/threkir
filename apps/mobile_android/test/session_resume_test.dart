@@ -40,6 +40,8 @@ final _plan = expandSessionSteps(SessionPlanInput(blocks: const [], items: [
 
 SessionResumeRecord _record({
   int stepIndex = 1,
+  String stepKey = 'b:1',
+  PacingPhase phase = PacingPhase.running,
   ResumeCheckin? checkin,
 }) =>
     SessionResumeRecord(
@@ -47,8 +49,8 @@ SessionResumeRecord _record({
       planUpdatedAt: '2026-12-18T10:00:00Z',
       planTitle: 'Morning flow',
       stepIndex: stepIndex,
-      stepKey: 'b:1',
-      phase: PacingPhase.running,
+      stepKey: stepKey,
+      phase: phase,
       startedAtMs: 1000,
       savedAtMs: 61000,
       activeMs: 45000,
@@ -57,6 +59,7 @@ SessionResumeRecord _record({
         const [PacingOutcome(PacingStatus.completed, 30)],
       ),
       checkin: checkin,
+      workoutId: 'w1',
     );
 
 Map<String, Object?> _json(SessionResumeRecord r) =>
@@ -102,6 +105,26 @@ void main() {
     expect(parsed!.checkin, isNull);
     final missing = _json(_record())..remove('checkin');
     expect(parseResume(jsonEncode(missing))!.checkin, isNull);
+  });
+
+  test('the workout id round-trips, and an absent or mistyped one reads as null',
+      () {
+    expect(parseResume(serializeResume(_record()))!.workoutId, 'w1');
+    final missing = _json(_record())..remove('workoutId');
+    expect(parseResume(jsonEncode(missing))!.workoutId, isNull);
+    expect(parseResume(_with({'workoutId': 7}))!.workoutId, isNull);
+  });
+
+  test('a done record resolves to finish, even when expired or the plan changed',
+      () {
+    final r = _record(phase: PacingPhase.done, stepIndex: 4, stepKey: '');
+    expect(resolveResume(r, _plan.steps, r.planUpdatedAt, r.savedAtMs),
+        isA<ResumeFinish>());
+    expect(
+      resolveResume(
+          r, _plan.steps, 'changed', r.savedAtMs + sessionResumeTtlMs + 1),
+      isA<ResumeFinish>(),
+    );
   });
 
   test('a record expires 12 h after it was last saved', () {
@@ -217,11 +240,46 @@ void main() {
     expect(accrueActiveMs(1000, PacingPhase.running, 250, 0), 1000);
   });
 
+  test(
+      'an idle interval counts at most the idle cap from when it began, a backwards clock nothing',
+      () {
+    const cap = sessionIdleCapMs;
+    expect(accrueActiveMs(0, PacingPhase.waiting, 0, 3 * cap, 0), cap);
+    expect(
+        accrueActiveMs(0, PacingPhase.waiting, cap - 1000, cap + 5000, 0), 1000);
+    expect(accrueActiveMs(0, PacingPhase.waiting, cap + 1000, cap + 5000, 0), 0);
+    expect(accrueActiveMs(0, PacingPhase.running, 0, 3 * cap, null), 3 * cap);
+    expect(accrueActiveMs(500, PacingPhase.waiting, 9000, 2000, 0), 500);
+  });
+
+  test('the idle interval is a wait or an untimed step running, from its phase start',
+      () {
+    final steps = [for (final s in _plan.steps) PacingStep.of(s)];
+    final base = resumePacing(
+        steps, 0, List<PacingOutcome?>.filled(steps.length, null), 100);
+    expect(sessionIdleSinceMs(base, steps), 100);
+    expect(sessionIdleSinceMs(base.copyWith(phase: PacingPhase.running), steps),
+        isNull);
+    expect(
+        sessionIdleSinceMs(
+            base.copyWith(phase: PacingPhase.running, index: 1), steps),
+        100);
+    expect(sessionIdleSinceMs(base.copyWith(phase: PacingPhase.leadIn), steps),
+        isNull);
+  });
+
   test('the measured duration is whole seconds of active time, null when none ran',
       () {
     expect(measuredDurationS(0), isNull);
     expect(measuredDurationS(400), isNull);
     expect(measuredDurationS(1500), 2);
     expect(measuredDurationS(754400), 754);
+  });
+
+  test('the measured duration is bounded at twice the estimate plus the margin',
+      () {
+    expect(measuredDurationS(10000000, 600), 2 * 600 + 1800);
+    expect(measuredDurationS(900000, 600), 900);
+    expect(measuredDurationS(10000000, 0), 10000);
   });
 }
