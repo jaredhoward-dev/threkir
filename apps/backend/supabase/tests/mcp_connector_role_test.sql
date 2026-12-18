@@ -11,7 +11,8 @@
 --      Storage, no settings bag and no gym_workouts.metadata; its preferences
 --      come through mcp_training_prefs() and its follow-along sessions through
 --      mcp_session_workouts(), which returns only its own session-linked
---      workouts and only the three session keys.
+--      workouts and only the four session keys, the check-in score only
+--      while the runner's health-data consent stands (20280220100000).
 --   4. food_log needs the `mcp_food_log` flag on, even with consent, and the
 --      runner's health-data consent, even with the flag on.
 --   5. Once the session row is gone (the grant revoked) every read is empty.
@@ -19,7 +20,7 @@
 --      callable by the role, none in `public` or `private` is open through
 --      PUBLIC, and it holds no write privilege on any table.
 begin;
-select plan(58);
+select plan(61);
 
 -- A: the connector's user. B: an athlete A coaches.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -67,7 +68,7 @@ insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m)
 -- see); a08: A's plain gym workout; b05: B's public session workout.
 insert into gym_workouts (id, user_id, started_at, duration_s, is_public, metadata) values
   ('3c000000-0000-4000-8000-000000000a05', '3c000000-0000-4000-8000-0000000000a1', now() - interval '2 days', 1800, false,
-   '{"session_plan_id":"3c000000-0000-4000-8000-000000000a06","session_adherence":{"completed":3},"session_step_results":[],"gym_step_results":[{"secret":1}],"gym_session_draft":{"x":1}}'),
+   '{"session_plan_id":"3c000000-0000-4000-8000-000000000a06","session_adherence":{"completed":3},"session_step_results":[],"session_checkin":{"label":"Back?","score":4},"gym_step_results":[{"secret":1}],"gym_session_draft":{"x":1}}'),
   ('3c000000-0000-4000-8000-000000000a08', '3c000000-0000-4000-8000-0000000000a1', now() - interval '3 days', 900, false,
    '{"gym_step_results":[{"secret":1}]}'),
   ('3c000000-0000-4000-8000-000000000b05', '3c000000-0000-4000-8000-0000000000b2', now() - interval '2 days', 1800, true,
@@ -176,8 +177,9 @@ select is(
   jsonb_build_object(
     'id', '3c000000-0000-4000-8000-000000000a05', 'title', null, 'duration_s', 1800,
     'plan_id', '3c000000-0000-4000-8000-000000000a06',
-    'adherence', '{"completed":3}'::jsonb, 'step_results', '[]'::jsonb),
-  'mcp_session_workouts returns only the session keys of the bag');
+    'adherence', '{"completed":3}'::jsonb, 'step_results', '[]'::jsonb,
+    'checkin', '{"label":"Back?","score":4}'::jsonb),
+  'mcp_session_workouts returns only the session keys of the bag, the check-in with consent');
 select is((select count(*)::int from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000b05')), 0,
   'mcp_session_workouts does not return a public session workout of another user by id');
 select is((select count(*)::int from mcp_session_workouts(p_plan_id => 'nope')), 0,
@@ -238,6 +240,14 @@ select is((select count(*)::int from food_log where user_id = '3c000000-0000-400
 set local role mcp_connector;
 select is((select count(*)::int from food_log), 0, 'no food log without health-data consent');
 select ok(not has_health_data_consent(), 'has_health_data_consent is false after withdrawal');
+select is(
+  (select to_jsonb(w) -> 'checkin' from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000a05') w),
+  'null'::jsonb,
+  'mcp_session_workouts withholds the check-in score without health-data consent');
+select is(
+  (select (to_jsonb(w) -> 'step_results') from mcp_session_workouts(p_workout_id => '3c000000-0000-4000-8000-000000000a05') w),
+  '[]'::jsonb,
+  'mcp_session_workouts still returns the rest of the session without consent');
 
 -- ── 5. A revoked grant reads nothing ──
 reset role;
@@ -269,6 +279,14 @@ select is_empty(
         and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_food_log_enabled', 'mcp_session_workouts')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
+
+select is(
+  array(select r from unnest(array['anon', 'authenticated', 'mcp_connector', 'service_role']) r
+         where has_function_privilege(r,
+           'public.mcp_session_workouts(timestamptz, timestamptz, text, uuid, integer)', 'execute')
+         order by r),
+  array['mcp_connector', 'service_role'],
+  'mcp_session_workouts, re-created for the check-in, is callable by mcp_connector and service_role only');
 
 select is_empty(
   $$ select p.oid::regprocedure::text
