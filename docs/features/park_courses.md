@@ -1177,9 +1177,9 @@ month is a filter on the same boards, not a stored period and not an entry.
 ## Group runs on a course (issue #1627, decisions § 3023)
 
 A group run can name the park course it is run on. Backend shipped
-(migrations `20280221100000` .. `20280221100300`). On web the park page and
-the course page list the upcoming runs (below); nothing else reads the link
-yet.
+(migrations `20280221100000` .. `20280221100300`). On web the event editor
+links a course (*The picker* below) and the park page and the course page
+list the upcoming runs (below); the phone does not read the link yet.
 
 - **Linked, not copied.** `events.park_course_id` holds the course's id
   (`on delete set null`). The event copies nothing: its `route_id` is left
@@ -1217,6 +1217,27 @@ yet.
   read its attendee list.
 - **Times, not placings.** The read lists times from a run and writes
   nothing. Official placings stay with club races; race mode is unchanged.
+- **The picker (web).** On a Group run or a Cycle the club event editor
+  has an optional "Runs a park course" field (`EventParkCoursePicker.svelte`
+  inside `EventEditor.svelte`; a Class or a Social has none, and switching to
+  one drops the pick). The host types two or more letters and gets up to 20
+  courses whose own name or whose park's name contains them, closed courses
+  left out, a name that starts with the text first
+  (`social/event_park_course_read.ts` reads, `social/event_park_course_picker.ts`
+  ranks). A staged park's courses and a pulled segment's course are hidden by
+  RLS and never offered. A picked course shows its name, park and length,
+  the park-permit line every course page carries (`parks.groupPermitNotice`,
+  the one string, not a second notice), and a hint that an empty Distance
+  shows the course's length. Create and update write `events.park_course_id`
+  and nothing else: no `route_id`, no `distance_m`. Remove course writes
+  null. The trigger's refusal is shown beside the field in the host's
+  language ("This course isn't open to runners right now…") rather than as a
+  failed save. An event whose course has closed since still shows it, with
+  "This course is closed right now. The event keeps the link, and no course
+  times are set while it is closed."; saving without touching the link is
+  not refused. Unit: `event_park_course_picker.test.ts`. Playwright:
+  `tests-e2e/clubs/event-park-course-picker.spec.ts`. Mobile's event form and
+  the posted group run form have no picker yet.
   Copy for this list follows *Wording and safety* like every course surface.
 - **Posted group runs.** The host edits a posted run through its event row,
   and the host-club freeze does not cover this column, so a host sets it

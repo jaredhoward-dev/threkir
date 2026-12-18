@@ -2996,7 +2996,7 @@ const CLUB_SELECT_COLS =
 // enumerates these safe columns; the two coords are write-only
 // today (no UI consumer).
 const EVENT_SELECT_COLS =
-	'id, club_id, title, description, starts_at, timezone, duration_min, meet_label, route_id, distance_m, pace_target_sec, capacity, author_id, created_at, updated_at, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, category, discipline, gym_template, session_plan_id, gym_routine_id, is_public, race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, race_window_length_s, race_auto_approve' as const;
+	'id, club_id, title, description, starts_at, timezone, duration_min, meet_label, route_id, park_course_id, distance_m, pace_target_sec, capacity, author_id, created_at, updated_at, recurrence_freq, recurrence_byday, recurrence_until, recurrence_count, category, discipline, gym_template, session_plan_id, gym_routine_id, is_public, race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, race_window_length_s, race_auto_approve' as const;
 
 /** Browse public clubs. Most recently created first. A host club (the
  * hidden container of a posted group run, decisions § 2982) is not a club
@@ -4871,6 +4871,9 @@ export async function createEvent(input: {
 	meet_lat?: number;
 	meet_lng?: number;
 	route_id?: string | null;
+	// The park course the event runs (decisions § 3023): linked, never copied
+	// into route_id or distance_m.
+	park_course_id?: string | null;
 	distance_m?: number;
 	pace_target_sec?: number;
 	capacity?: number;
@@ -4911,6 +4914,7 @@ export async function createEvent(input: {
 			meet_lat: input.meet_lat ?? null,
 			meet_lng: input.meet_lng ?? null,
 			route_id: input.route_id ?? null,
+			park_course_id: input.park_course_id ?? null,
 			distance_m: input.distance_m ?? null,
 			pace_target_sec: input.pace_target_sec ?? null,
 			capacity: input.capacity ?? null,
@@ -4943,6 +4947,7 @@ export async function updateEvent(
 		duration_min: number | null;
 		meet_label: string | null;
 		route_id: string | null;
+		park_course_id: string | null;
 		distance_m: number | null;
 		pace_target_sec: number | null;
 		capacity: number | null;
