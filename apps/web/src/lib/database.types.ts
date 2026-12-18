@@ -9486,7 +9486,23 @@ export type Database = {
         Args: { p_partner_id: string; p_through_message_id: string }
         Returns: number
       }
+      mcp_create_session_plan: {
+        Args: { payload: Json }
+        Returns: {
+          id: string
+          updated_at: string
+        }[]
+      }
+      mcp_delete_session_plan: {
+        Args: { p_id: string }
+        Returns: {
+          id: string
+          sessions_kept: number
+          title: string
+        }[]
+      }
       mcp_food_log_enabled: { Args: never; Returns: boolean }
+      mcp_plan_write_enabled: { Args: never; Returns: boolean }
       mcp_session_workouts: {
         Args: {
           p_from?: string
@@ -9517,6 +9533,13 @@ export type Database = {
         Returns: {
           time_zone: string
           week_start_day: string
+        }[]
+      }
+      mcp_update_session_plan: {
+        Args: { p_expected_updated_at: string; p_id: string; payload: Json }
+        Returns: {
+          id: string
+          updated_at: string
         }[]
       }
       merge_my_device_settings: {

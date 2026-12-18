@@ -23,6 +23,7 @@ import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus 
 import type { PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import type { SessionPlanDetailRow, SessionPlanRow, SessionWorkoutRow } from './sessions.ts';
 import type { FoodLogRow } from './nutrition.ts';
+import { type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -216,6 +217,34 @@ const handler = makeMcpHandler({
         .limit(limit);
       if (error) throw new Error(error.code ?? 'food_log_read_failed');
       return (data ?? []) as FoodLogRow[];
+    },
+  },
+  // Off unless the `mcp_plan_write` feature flag is on (decisions § 3042).
+  // The role holds no table write privilege: each write is one SECURITY
+  // DEFINER function that checks the session, the same flag, ownership and
+  // the payload, so a refusal comes back as its own SQLSTATE.
+  planWrites: {
+    readEnabled: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_plan_write_enabled');
+      if (error) throw new Error(error.code ?? 'plan_write_flag_read_failed');
+      return data === true;
+    },
+    createPlan: async (token, payload) => {
+      const { data, error } = await userClient(token).rpc('mcp_create_session_plan', { payload }).single();
+      if (error) throw planWriteFailure(error, 'session_plan_create_failed');
+      return data as PlanWriteResult;
+    },
+    updatePlan: async (token, planId, expectedUpdatedAt, payload) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_update_session_plan', { p_id: planId, p_expected_updated_at: expectedUpdatedAt, payload })
+        .single();
+      if (error) throw planWriteFailure(error, 'session_plan_update_failed');
+      return data as PlanWriteResult;
+    },
+    deletePlan: async (token, planId) => {
+      const { data, error } = await userClient(token).rpc('mcp_delete_session_plan', { p_id: planId }).single();
+      if (error) throw planWriteFailure(error, 'session_plan_delete_failed');
+      return data as PlanDeleteResult;
     },
   },
 });

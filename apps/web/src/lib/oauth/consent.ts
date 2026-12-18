@@ -79,9 +79,17 @@ export function nameHostMismatch(clientName: string, host: string): boolean {
 }
 
 /// What a grant lets a client do, one line each. Auth refuses custom scopes
-/// today (supabase/auth#2977), so every grant is the read-only connector
-/// access; a write scope (`plan:write`) adds its own line when it exists.
-export type AccessLine = { heading: MessageKey; can: readonly MessageKey[]; cannot: readonly MessageKey[] };
+/// today (supabase/auth#2977), so every grant carries the same access, and the
+/// screen names all of it, including what only a server flag turns on: the
+/// food log (`mcp_food_log`, decisions § 3038) and the session plan writes
+/// (`mcp_plan_write`, decisions § 3042). A runner approves the whole of it
+/// once, so a flag switched on later reaches nothing they were not shown.
+export type AccessLine = {
+	heading: MessageKey;
+	can: readonly MessageKey[];
+	change: readonly MessageKey[];
+	cannot: readonly MessageKey[];
+};
 
 export const TRAINING_READ: AccessLine = {
 	heading: 'oauthConsent.readHeading',
@@ -94,6 +102,7 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.canSessions',
 		'oauthConsent.canFoodLog',
 	],
+	change: ['oauthConsent.changeSessionPlans'],
 	cannot: ['oauthConsent.cannotTracks', 'oauthConsent.cannotHeartRate', 'oauthConsent.cannotHealth', 'oauthConsent.cannotChange'],
 };
 

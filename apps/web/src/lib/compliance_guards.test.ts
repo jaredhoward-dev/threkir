@@ -161,7 +161,9 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		"approve it on Threkir's consent screen",
 		'whether you finished or did not finish (DNF)',
 		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
-		'will be a separate permission',
+		'The one thing it can change is your own session plans, and only once we switch that on',
+		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
+		'Deleting a plan does not delete the follow-along sessions you already did with it',
 		'is not one of our sub-processors',
 		'we do not send it anything on our own initiative',
 		'Settings → Integrations → Connected apps',
@@ -177,6 +179,11 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		notice.includes('only if you have given health-data consent, your food log'),
 		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
 	);
+	assert.ok(
+		notice.includes('The only thing it can change is your own session plans'),
+		'/health-data-notice no longer says the assistant can change only session plans',
+	);
+	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
 	assert.ok(
 		notice.includes('Settings → Integrations → Connected apps'),
 		'/health-data-notice no longer names where the Connected apps card lives',

@@ -47,7 +47,9 @@ test('every failure and access line names an English message', () => {
 		...Object.values(CONSENT_FAILURE_COPY),
 		TRAINING_READ.heading,
 		...TRAINING_READ.can,
+		...TRAINING_READ.change,
 		...TRAINING_READ.cannot,
+		'oauthConsent.changeHeading',
 	];
 	for (const k of keys) assert.ok(k in en, `${k} is missing from en.ts`);
 });
@@ -167,4 +169,13 @@ test('connected apps list newest first, and revoke names the client', async () =
 	assert.deepEqual((await listConnectedApps(client)).map((g) => g.client.id), ['new', 'old']);
 	await revokeConnectedApp(client, 'new');
 	assert.equal(revoked, 'new');
+});
+
+test('the screen names the session plan writes, limited to the runner\'s own plans', () => {
+	assert.deepEqual(TRAINING_READ.change, ['oauthConsent.changeSessionPlans']);
+	const line = en['oauthConsent.changeSessionPlans'];
+	assert.match(line, /session plans/);
+	assert.match(line, /create, edit and delete/);
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(en['oauthConsent.cannotChange'], /anything other than your own session plans/);
 });

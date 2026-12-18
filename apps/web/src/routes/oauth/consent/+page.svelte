@@ -122,6 +122,10 @@
 				<ul class="can">
 					{#each TRAINING_READ.can as key (key)}<li>{m(key)}</li>{/each}
 				</ul>
+				<h3>{m('oauthConsent.changeHeading')}</h3>
+				<ul class="change">
+					{#each TRAINING_READ.change as key (key)}<li>{m(key)}</li>{/each}
+				</ul>
 				<h3>{m('oauthConsent.cannotHeading')}</h3>
 				<ul class="cannot">
 					{#each TRAINING_READ.cannot as key (key)}<li>{m(key)}</li>{/each}
