@@ -70,7 +70,7 @@ export function gateUrl(gate: string, target: string): string {
 /// Where a gate page sends the account once it is passed: its validated
 /// `return_to`, or the default landing. The layout's next gate, if one is
 /// still owed, carries the same target on through `gateUrl`.
-export function gateReturnTarget(params: URLSearchParams): string {
+export function gateReturnTarget(params: Pick<URLSearchParams, 'get'>): string {
 	const to = safeReturnTo(params.get('return_to'));
 	return isGatePath(to) ? DEFAULT_LANDING : to;
 }
