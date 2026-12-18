@@ -16136,6 +16136,7 @@ export interface SessionPlanInput {
 	discipline: string | null;
 	equipment: string | null;
 	is_public: boolean;
+	wait_between_steps: boolean;
 	club_id: string | null;
 	est_duration_min: number | null;
 	blocks: {
@@ -16265,7 +16266,8 @@ export async function createSessionPlan(input: SessionPlanInput): Promise<string
 			discipline: input.discipline?.trim() || null,
 			equipment: input.equipment?.trim() || null,
 			est_duration_min: input.est_duration_min,
-			is_public: input.is_public
+			is_public: input.is_public,
+			wait_between_steps: input.wait_between_steps
 		})
 		.select('id')
 		.single();
@@ -16284,6 +16286,7 @@ export async function updateSessionPlan(id: string, input: SessionPlanInput): Pr
 			equipment: input.equipment?.trim() || null,
 			est_duration_min: input.est_duration_min,
 			is_public: input.is_public,
+			wait_between_steps: input.wait_between_steps,
 			club_id: input.club_id,
 			updated_at: new Date().toISOString()
 		})
@@ -17372,6 +17375,7 @@ export async function publishSessionAsTemplate(
 		discipline: source.discipline,
 		equipment: source.equipment,
 		is_public: false,
+		wait_between_steps: source.wait_between_steps,
 		club_id: clubId,
 		est_duration_min: source.est_duration_min,
 		blocks: [...source.blocks]

@@ -100,6 +100,7 @@
 	let discipline = $state(untrack(() => existing?.discipline ?? ''));
 	let equipment = $state(untrack(() => existing?.equipment ?? ''));
 	let isPublic = $state(untrack(() => existing?.is_public ?? false));
+	let waitBetweenSteps = $state(untrack(() => existing?.wait_between_steps ?? true));
 	let blocks = $state<EditBlock[]>(untrack(() => initBlocks(existing)));
 	let items = $state<EditItem[]>(untrack(() => initItems(existing)));
 	let saving = $state(false);
@@ -110,6 +111,7 @@
 		discipline,
 		equipment,
 		isPublic,
+		waitBetweenSteps,
 		blocks: blocks.map((b) => ({ ...b })),
 		items: items.map((i) => ({ ...i })),
 	}));
@@ -219,6 +221,7 @@
 			discipline: discipline.trim() || null,
 			equipment: equipment.trim() || null,
 			is_public: isPublic,
+			wait_between_steps: waitBetweenSteps,
 			club_id: existing?.club_id ?? clubId,
 			est_duration_min: estMinutes > 0 ? estMinutes : null,
 			blocks: blocks.map((b) => ({ name: b.name.trim() || null, ...blockInput(b) })),
@@ -301,6 +304,14 @@
 		<span>
 			<strong>{t('session.makePublic')}</strong>
 			<span class="hint">{t('session.makePublicHint')}</span>
+		</span>
+	</label>
+
+	<label class="toggle-row">
+		<input type="checkbox" bind:checked={waitBetweenSteps} data-testid="session-wait-between-steps" />
+		<span>
+			<strong>{t('session.waitBetweenSteps')}</strong>
+			<span class="hint">{t('session.waitBetweenStepsHint')}</span>
 		</span>
 	</label>
 
