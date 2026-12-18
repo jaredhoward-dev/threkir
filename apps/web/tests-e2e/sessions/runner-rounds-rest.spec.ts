@@ -2,6 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
+import { pressDone } from '../fixtures/session-runner';
 
 /**
  * Session follow-along player — a circuit block (issue #1654). A block with
@@ -92,14 +93,14 @@ test.describe('/sessions/[id] — follow-along rounds + rests', () => {
 		] as const) {
 			await expect(name).toHaveText('Squat');
 			await expect(round).toHaveText(`Round ${roundNo} of 2`);
-			await band.getByTestId('session-done').click();
+			await pressDone(runner);
 
 			await expect(name).toHaveText('Rest');
 			await expect(band.getByTestId('session-next')).toContainText('Next: Lunge');
 			await band.getByTestId('session-skip').click();
 
 			await expect(name).toHaveText('Lunge');
-			await band.getByTestId('session-done').click();
+			await pressDone(runner);
 			if (!isLastRound) {
 				await expect(name).toHaveText('Rest');
 				await expect(band.getByTestId('session-next')).toContainText('Next: Squat');

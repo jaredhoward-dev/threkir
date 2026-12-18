@@ -59,6 +59,15 @@
 	const shownPhase = $derived(phase === 'paused' ? pacing.pausedFrom : phase);
 	const remainingS = $derived(pacingRemainingS(pacing, pacingSteps, nowMs, config));
 	const stepRemainingS = $derived(shownPhase === 'running' ? remainingS : null);
+	// Spoken once per phase change by the always-mounted status region; the
+	// countdown itself is a silent role="timer" (decisions § 736).
+	const leadInLabel = $derived(
+		shownPhase === 'switching'
+			? m('session.run.switchSides')
+			: shownPhase === 'lead_in'
+				? m('session.run.getReady')
+				: ''
+	);
 	const canPause = $derived(
 		phase === 'paused' ||
 			phase === 'lead_in' ||
@@ -186,6 +195,7 @@
 	tabindex="-1"
 >
 	<div class="runner-body">
+		<span class="visually-hidden" role="status" data-testid="session-phase-status">{leadInLabel}</span>
 		{#if current}
 			<SessionExecutionBand
 				step={current}
@@ -208,10 +218,8 @@
 					{m('session.run.startStep')}
 				</button>
 			{:else if shownPhase === 'lead_in' || shownPhase === 'switching'}
-				<div class="lead-in" role="timer" aria-live="polite" data-testid="session-lead-in" data-phase={shownPhase}>
-					<p class="lead-in-label">
-						{shownPhase === 'switching' ? m('session.run.switchSides') : m('session.run.getReady')}
-					</p>
+				<div class="lead-in" role="timer" data-testid="session-lead-in" data-phase={shownPhase}>
+					<p class="lead-in-label">{leadInLabel}</p>
 					<p class="lead-in-count" data-testid="session-lead-in-count">{remainingS}</p>
 				</div>
 			{/if}

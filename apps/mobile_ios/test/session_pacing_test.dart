@@ -119,7 +119,9 @@ void main() {
     expect(s.phase, PacingPhase.paused);
   });
 
-  test('Done is never swallowed, but a Pause right after it is', () {
+  test(
+      'a Done right after a step becomes current is ignored, and so is a Pause after a Done',
+      () {
     final steps = [
       _step(kind: SessionItemKind.reps, durationS: null),
       _step(itemId: 'b'),
@@ -131,8 +133,43 @@ void main() {
     s = tapPacing(s, steps, PacingTap.pause, 1200, _auto);
     expect(s.phase, PacingPhase.leadIn);
     s = tapPacing(s, steps, PacingTap.done, 1300, _auto);
+    expect(s.index, 1);
+    expect(s.outcomes[1], isNull);
+    s = tapPacing(s, steps, PacingTap.done, 1800, _auto);
     expect(s.index, 2);
-    expect(s.outcomes[1], const PacingOutcome(PacingStatus.completed, 0));
+    expect(s.outcomes[1], const PacingOutcome(PacingStatus.skipped, 0));
+  });
+
+  test('a Done just after a step ends on its own lands on nothing', () {
+    final cfg = _auto.copyWith(leadInS: 0);
+    final steps = [_step(durationS: 5), _step(itemId: 'b')];
+    var s =
+        tapPacing(startPacing(steps, 0, cfg), steps, PacingTap.done, 5300, cfg);
+    expect(s.index, 1);
+    expect(s.outcomes[0], const PacingOutcome(PacingStatus.completed, 5));
+    expect(s.outcomes[1], isNull);
+    s = tapPacing(s, steps, PacingTap.done, 5800, cfg);
+    expect(s.outcomes[1], const PacingOutcome(PacingStatus.completed, 1));
+  });
+
+  test('Done on a timed step whose clock never ran records skipped', () {
+    final one = [_step()];
+    var s =
+        tapPacing(startPacing(one, 0, _wait), one, PacingTap.done, 1000, _wait);
+    expect(s.outcomes[0], const PacingOutcome(PacingStatus.skipped, 0));
+    s = tapPacing(startPacing(one, 0, _auto), one, PacingTap.done, 1000, _auto);
+    expect(s.outcomes[0], const PacingOutcome(PacingStatus.skipped, 0));
+    final sides = [
+      _step(durationS: 5, side: SessionSide.left),
+      _step(durationS: 5, side: SessionSide.right),
+    ];
+    s = tapPacing(
+        startPacing(sides, 0, _wait), sides, PacingTap.start, 0, _wait);
+    s = tickPacing(s, sides, 8500, _wait);
+    expect(s.phase, PacingPhase.switching);
+    s = tapPacing(s, sides, PacingTap.done, 9000, _wait);
+    expect(s.outcomes[0], const PacingOutcome(PacingStatus.completed, 5));
+    expect(s.outcomes[1], const PacingOutcome(PacingStatus.skipped, 0));
   });
 
   test('pause freezes the clock and resume picks it up', () {

@@ -29,7 +29,7 @@
 	});
 </script>
 
-<div class="band" data-testid="session-execution-band">
+<div class="band" data-testid="session-execution-band" data-step={index}>
 	<p class="counter">{m('session.run.stepCount', { index: index + 1, total })}</p>
 	{#if step.roundCount > 1}
 		<p class="counter" data-testid="session-round">
