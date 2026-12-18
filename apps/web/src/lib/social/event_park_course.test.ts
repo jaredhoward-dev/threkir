@@ -152,7 +152,7 @@ describe('eventCourseTimesFromRows', () => {
 				row({ time_seconds: 0 }),
 				row({ time_seconds: 'abc' }),
 				row({ user_id: '' }),
-			]),, []);
+			]), []);
 	});
 
 	it('is empty for no rows', () => {
@@ -174,7 +174,7 @@ describe('courseTimesOccurrence', () => {
 		}) as Event & { next_instance_start: string | null };
 
 	it('is the next occurrence before the run', () => {
-		assert.equal(courseTimesOccurrence(event({ next_instance_start: '2027-03-06T08:00:00+00:00' }), new Date('2027-03-05T12:00:00Z')),, '2027-03-06T08:00:00+00:00');
+		assert.equal(courseTimesOccurrence(event({ next_instance_start: '2027-03-06T08:00:00+00:00' }), new Date('2027-03-05T12:00:00Z')), '2027-03-06T08:00:00+00:00');
 	});
 
 	it('is the one-off that started today, though nothing is next', () => {
