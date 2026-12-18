@@ -22,6 +22,10 @@
 -- in gym_workouts.metadata, carry their own title and step results, and keep
 -- them after the plan goes (decisions § 3042 records why no archive column).
 --
+-- No per-function create rate limit: every tool call the connector makes is
+-- already counted by its own budget in the mcp function, and a bucket here
+-- would need a sentence in every web locale for a message no web page shows.
+--
 -- Errors carry their own SQLSTATE so the tool can tell them apart:
 --   MCPV1 invalid payload   MCPC1 stale updated_at   MCPN1 no such own plan
 --   MCPF1 writes off or the grant's session gone
@@ -338,8 +342,6 @@ declare
   v_uid uuid := private.mcp_plan_write_gate();
   v_id uuid;
 begin
-  perform public.enforce_create_rate_limit('mcp_create_session_plan', v_uid, 30, 3600);
-
   insert into public.session_plans (author_id, club_id, title, is_public)
   values (v_uid, null, 'untitled', false)
   returning session_plans.id into v_id;
