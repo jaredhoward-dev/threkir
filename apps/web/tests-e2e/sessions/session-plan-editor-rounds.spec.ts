@@ -1,0 +1,119 @@
+import { expect, test } from '../fixtures/test';
+
+import { getAdminClient } from '../fixtures/local-supabase';
+import { USER_A } from '../fixtures/users';
+import { readRow, readRows } from '../fixtures/db-read';
+
+/**
+ * SessionPlanEditor — a circuit block authored through the editor (issue
+ * #1654). Rounds and both rests are set on the block, an unnamed rest is
+ * added as a movement, and after a save and a reload the editor reopens with
+ * every value and the rows hold them. An unnamed rest used to be dropped on
+ * save, because the editor kept only named rows (`savableSessionItems`).
+ */
+
+test.describe('/sessions — editor rounds + rests round-trip', () => {
+	test.use({ storageState: USER_A.storageStatePath });
+
+	const createdTitles: string[] = [];
+
+	test.afterEach(async () => {
+		const admin = getAdminClient();
+		for (const title of createdTitles.splice(0)) {
+			try {
+				await admin.from('session_plans').delete().eq('title', title);
+			} catch (_) {
+				/* best-effort */
+			}
+		}
+	});
+
+	test('rounds, block rests and an unnamed rest survive save and reload', async ({ page }) => {
+		const title = `e2e-editor-rounds ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+		createdTitles.push(title);
+
+		await page.goto('/sessions');
+		await page.getByRole('button', { name: 'New session' }).click();
+		const modal = page.locator('.modal', { hasText: 'New session' });
+		await expect(modal).toBeVisible({ timeout: 5_000 });
+		await modal.getByLabel('Title').fill(title);
+
+		await modal.getByRole('button', { name: 'Add block' }).click();
+		await modal.getByLabel('Block name', { exact: true }).fill('Circuit');
+		await modal.getByTestId('session-block-rounds').fill('2');
+		await modal.getByTestId('session-block-rest').fill('15');
+		await modal.getByTestId('session-block-rest-rounds').fill('45');
+
+		const cards = modal.locator('.item-card');
+		await cards.nth(0).getByLabel('Type').selectOption('reps');
+		await cards.nth(0).getByLabel('Movement', { exact: true }).fill('Squat');
+		await cards.nth(0).getByLabel('Reps', { exact: true }).fill('10');
+		await cards.nth(0).getByLabel('Block', { exact: true }).selectOption({ label: 'Circuit' });
+
+		await modal.getByRole('button', { name: 'Add movement' }).click();
+		await cards.nth(1).getByLabel('Type').selectOption('rest');
+		await cards.nth(1).getByLabel('Seconds', { exact: true }).fill('20');
+		await cards.nth(1).getByLabel('Block', { exact: true }).selectOption({ label: 'Circuit' });
+
+		await modal.getByRole('button', { name: 'Add movement' }).click();
+		await cards.nth(2).getByLabel('Type').selectOption('reps');
+		await cards.nth(2).getByLabel('Movement', { exact: true }).fill('Lunge');
+		await cards.nth(2).getByLabel('Reps', { exact: true }).fill('8');
+		await cards.nth(2).getByLabel('Block', { exact: true }).selectOption({ label: 'Circuit' });
+
+		await modal.getByRole('button', { name: 'Save', exact: true }).click();
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+
+		const admin = getAdminClient();
+		const plan = await readRow(
+			'session_plans by title',
+			admin.from('session_plans').select('id').eq('title', title).single()
+		);
+		const blocks = await readRows(
+			'session_plan_blocks by plan_id',
+			admin
+				.from('session_plan_blocks')
+				.select('id, name, rounds, rest_between_s, rest_between_rounds_s')
+				.eq('plan_id', plan.id)
+		);
+		expect(blocks).toHaveLength(1);
+		expect(blocks[0]).toMatchObject({
+			name: 'Circuit',
+			rounds: 2,
+			rest_between_s: 15,
+			rest_between_rounds_s: 45
+		});
+		const items = await readRows(
+			'session_plan_items by plan_id',
+			admin
+				.from('session_plan_items')
+				.select('movement_name, kind, duration_s, reps, block_id')
+				.eq('plan_id', plan.id)
+				.order('position')
+		);
+		expect(items.map((it) => it.kind)).toEqual(['reps', 'rest', 'reps']);
+		expect(items.every((it) => it.block_id === blocks[0].id)).toBe(true);
+		expect(items[1].movement_name ?? '').toBe('');
+		expect(items[1].duration_s).toBe(20);
+
+		await page.reload();
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		const steps = page.getByTestId('session-steps');
+		await expect(steps.getByText('Squat', { exact: false })).toHaveCount(2);
+		await expect(steps.getByText('Rest · 20s', { exact: true })).toHaveCount(2);
+
+		// The header's edit action shares the editor's "Save" label.
+		await page.getByRole('button', { name: 'Save', exact: true }).click();
+		const editor = page.locator('.modal');
+		await expect(editor).toBeVisible({ timeout: 5_000 });
+		await expect(editor.getByLabel('Block name', { exact: true })).toHaveValue('Circuit');
+		await expect(editor.getByTestId('session-block-rounds')).toHaveValue('2');
+		await expect(editor.getByTestId('session-block-rest')).toHaveValue('15');
+		await expect(editor.getByTestId('session-block-rest-rounds')).toHaveValue('45');
+		const reopened = editor.locator('.item-card');
+		await expect(reopened).toHaveCount(3);
+		await expect(reopened.nth(1).getByLabel('Type')).toHaveValue('rest');
+		await expect(reopened.nth(1).getByLabel('Movement', { exact: true })).toHaveValue('');
+		await expect(reopened.nth(1).getByLabel('Seconds', { exact: true })).toHaveValue('20');
+	});
+});
