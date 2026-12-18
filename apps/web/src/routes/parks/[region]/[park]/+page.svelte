@@ -48,6 +48,7 @@
 	import ParkMapLegend, { type ParkMapLegendItem } from '#lib/components/parks/ParkMapLegend.svelte';
 	import type { TrackPoint } from '#lib/types.ts';
 	import ParkPartOf from '#lib/components/parks/ParkPartOf.svelte';
+	import ParkCourseGroupRuns from '#lib/components/parks/ParkCourseGroupRuns.svelte';
 	import ActionMenu from '#lib/components/ActionMenu.svelte';
 	import type { ActionMenuItem } from '#lib/util/action_menu.ts';
 
@@ -626,6 +627,11 @@
 							</button>
 						</p>
 					{/if}
+					<ParkCourseGroupRuns
+						scope="park"
+						class="park-group-runs"
+						courses={sorted.map((c) => ({ id: c.id, name: names.get(c.id) ?? c.segment.name }))}
+					/>
 				</section>
 			</div>
 		{/if}
@@ -764,6 +770,9 @@
 		margin: var(--space-sm) 0 0;
 		font-size: 0.85rem;
 		color: var(--color-text-secondary);
+	}
+	.courses :global(.park-group-runs) {
+		margin-top: var(--space-lg);
 	}
 	.course-list {
 		list-style: none;
