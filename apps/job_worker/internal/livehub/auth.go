@@ -108,6 +108,9 @@ func (a *JWTAuthorizer) Authorize(r *http.Request, runID string, action AuthActi
 			// social surface. A viewer with no verifiable identity is an
 			// anon spectator and carries no block relationship to check.
 			sub, err := a.extractSub(r)
+			if errors.Is(err, supajwt.ErrConnectorToken) {
+				return err
+			}
 			if err != nil {
 				// No/invalid token → anon spectator of a public run. A
 				// public run is anon-viewable regardless, so this is not
@@ -154,6 +157,9 @@ func (a *JWTAuthorizer) extractSub(r *http.Request) (string, error) {
 		return "", errors.New("auth: missing bearer token")
 	}
 	sub, err := a.Verifier.Subject(raw)
+	if errors.Is(err, supajwt.ErrConnectorToken) {
+		return "", err
+	}
 	if err != nil {
 		return "", errors.New("auth: invalid token")
 	}

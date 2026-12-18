@@ -7,6 +7,8 @@ import (
 	"io"
 	"net/http"
 	"time"
+
+	"github.com/jaredhoward-dev/threkir/apps/job_worker/internal/supajwt"
 )
 
 // The queued Art 20 rail (decisions.md § 717).
@@ -129,6 +131,9 @@ func (s *Server) handleJobsCreate(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID, err := s.extractUserID(r)
+	if supajwt.RefuseConnector(w, err) {
+		return
+	}
 	if err != nil {
 		http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusUnauthorized)
 		return
@@ -221,6 +226,9 @@ func (s *Server) handleJobsLatest(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	userID, err := s.extractUserID(r)
+	if supajwt.RefuseConnector(w, err) {
+		return
+	}
 	if err != nil {
 		http.Error(w, fmt.Sprintf(`{"error":%q}`, err.Error()), http.StatusUnauthorized)
 		return
