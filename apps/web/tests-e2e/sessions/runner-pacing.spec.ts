@@ -89,6 +89,7 @@ test.describe('/sessions/[id] — follow-along pacing', () => {
 		await startStep.click();
 		await expect(leadIn).toHaveAttribute('data-phase', 'lead_in');
 		await expect(leadIn).toContainText('Get ready');
+		await expect(runner.getByRole('status')).toHaveText('Get ready');
 		await expect(band.getByTestId('session-remaining')).toBeVisible({ timeout: 5_000 });
 
 		await expect(leadIn).toHaveAttribute('data-phase', 'switching', { timeout: 5_000 });
