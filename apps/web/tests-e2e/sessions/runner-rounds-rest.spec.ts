@@ -12,6 +12,10 @@ import { USER_A } from '../fixtures/users';
  *
  * Reps moves only, so every advance is a tap and never a race with a timer;
  * the rests are timed, so each one is skipped.
+ *
+ * The same circuit, made public, reads on /share/session/<id> to a signed-out
+ * visitor as the expanded sequence: each move once per round, with the rests
+ * between them.
  */
 
 type WorkoutRow = { id: string; metadata: Record<string, unknown> };
@@ -143,5 +147,54 @@ test.describe('/sessions/[id] — follow-along rounds + rests', () => {
 		expect(results.filter((r) => r.kind === 'rest').every((r) => r.status === 'skipped')).toBe(
 			true
 		);
+	});
+
+	test('the public share page lists every round of the circuit with its rests', async ({
+		browser
+	}) => {
+		const admin = getAdminClient();
+		const title = `e2e-rounds-share ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+		const { data: planRow, error } = await admin
+			.from('session_plans')
+			.insert({ author_id: USER_A.id, title, discipline: 'Circuit', is_public: true })
+			.select('id')
+			.single();
+		if (error) throw error;
+		const planId = planRow!.id as string;
+		createdPlanIds.push(planId);
+
+		const { data: blockRow, error: blockError } = await admin
+			.from('session_plan_blocks')
+			.insert({ plan_id: planId, position: 0, name: 'Circuit', rounds: 2, rest_between_s: 30 })
+			.select('id')
+			.single();
+		if (blockError) throw blockError;
+		const { error: itemsError } = await admin.from('session_plan_items').insert(
+			['Squat', 'Lunge'].map((movement_name, position) => ({
+				plan_id: planId,
+				block_id: blockRow!.id as string,
+				position,
+				movement_name,
+				kind: 'reps',
+				reps: 10,
+				per_side: false
+			}))
+		);
+		if (itemsError) throw itemsError;
+
+		const ctx = await browser.newContext({ storageState: { cookies: [], origins: [] } });
+		const page = await ctx.newPage();
+		await page.goto(`/share/session/${planId}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await expect(page.getByTestId('session-steps').locator('li .step-label')).toHaveText([
+			'Squat · 10 reps',
+			'Rest · 30s',
+			'Lunge · 10 reps',
+			'Rest · 30s',
+			'Squat · 10 reps',
+			'Rest · 30s',
+			'Lunge · 10 reps'
+		]);
+		await ctx.close();
 	});
 });

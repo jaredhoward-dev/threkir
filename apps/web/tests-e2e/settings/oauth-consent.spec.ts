@@ -1,7 +1,10 @@
 import { createHash, randomBytes } from 'node:crypto';
 
+import type { Page } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
-import { loadSupabaseEnv } from '../fixtures/local-supabase';
+import { acceptCookieConsent } from '../fixtures/helpers';
+import { getAdminClient, loadSupabaseEnv } from '../fixtures/local-supabase';
 import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/saga-users';
 
 /**
@@ -11,13 +14,40 @@ import { createSagaUsers, deleteSagaUsers, type SagaUser } from '../fixtures/sag
  * runner approves it, and the grant shows on Settings, Integrations until it
  * is removed there. The client's redirect host is fulfilled by the test so the
  * approve never leaves the browser.
+ *
+ * A brand-new account (no consent, not onboarded) reaching the consent link
+ * passes both gates and is handed back to the same request, and neither gate
+ * follows a return_to off the site.
  */
 
 const CALLBACK = 'https://connector.example/callback';
 let runner: SagaUser;
+let newcomer: SagaUser;
 let clientId: string;
 
 const b64url = (b: Buffer) => b.toString('base64url');
+
+async function owesGates(userId: string, gates: { consent: boolean }): Promise<void> {
+	const { error } = await getAdminClient()
+		.from('user_profiles')
+		.update({
+			onboarded_at: null,
+			...(gates.consent ? { age_confirmed_at: null, terms_accepted_at: null } : {}),
+		})
+		.eq('id', userId);
+	if (error) throw error;
+}
+
+async function passConsentGate(page: Page): Promise<void> {
+	const boxes = page.getByRole('checkbox');
+	await boxes.nth(0).check();
+	await boxes.nth(1).check();
+	await page.getByRole('button', { name: 'Continue' }).click();
+}
+
+async function skipOnboarding(page: Page): Promise<void> {
+	await page.getByRole('button', { name: 'Skip onboarding' }).click();
+}
 
 async function registerClient(): Promise<string> {
 	const { url, anonKey } = loadSupabaseEnv();
@@ -60,15 +90,15 @@ test.describe('OAuth consent and connected apps', () => {
 	test.describe.configure({ mode: 'serial', timeout: 90_000 });
 
 	test.beforeAll(async ({}, testInfo) => {
-		[runner] = await createSagaUsers(1, {
-			displayNames: ['Consent Runner'],
+		[runner, newcomer] = await createSagaUsers(2, {
+			displayNames: ['Consent Runner', 'Consent Newcomer'],
 			baseURL: testInfo.project.use.baseURL,
 		});
 		clientId = await registerClient();
 	});
 
 	test.afterAll(async () => {
-		await deleteSagaUsers([runner]);
+		await deleteSagaUsers([runner, newcomer]);
 	});
 
 	test('a signed-out visitor signs in and comes back to the same request', async ({ page }) => {
@@ -133,6 +163,55 @@ test.describe('OAuth consent and connected apps', () => {
 
 		await page.goto('/settings/integrations');
 		await expect(page.getByTestId('connected-apps-empty')).toBeVisible();
+		await ctx.close();
+	});
+
+	test('a brand-new account passes both gates and lands back on the same request', async ({ browser }) => {
+		await owesGates(newcomer.id, { consent: true });
+		const ctx = await browser.newContext({ storageState: newcomer.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+
+		const consentPath = `/oauth/consent?authorization_id=${await startAuthorization()}`;
+		const carried = encodeURIComponent(consentPath);
+		await page.goto(consentPath);
+
+		await page.waitForURL((u) => u.pathname === '/auth/confirm-age', { timeout: 15_000 });
+		expect(new URL(page.url()).search).toBe(`?return_to=${carried}`);
+		await passConsentGate(page);
+
+		await page.waitForURL((u) => u.pathname === '/onboarding', { timeout: 15_000 });
+		expect(new URL(page.url()).search).toBe(`?return_to=${carried}`);
+		await skipOnboarding(page);
+
+		await page.waitForURL((u) => u.pathname + u.search === consentPath, { timeout: 15_000 });
+		await expect(page.getByRole('heading', { level: 1 })).toContainText('Consent e2e client');
+		await expect(page.getByTestId('oauth-consent-approve')).toBeVisible();
+		await ctx.close();
+	});
+
+	test('a gate never follows a return_to off the site', async ({ browser }) => {
+		const ctx = await browser.newContext({ storageState: newcomer.storageStatePath });
+		await acceptCookieConsent(ctx);
+		const page = await ctx.newPage();
+		const offSite: string[] = [];
+		await page.route('https://evil.example/**', async (route) => {
+			offSite.push(route.request().url());
+			await route.abort();
+		});
+
+		await owesGates(newcomer.id, { consent: true });
+		await page.goto(`/auth/confirm-age?return_to=${encodeURIComponent('https://evil.example/')}`);
+		await passConsentGate(page);
+		await page.waitForURL((u) => u.pathname === '/onboarding', { timeout: 15_000 });
+		expect(new URL(page.url()).search).toBe('');
+
+		await owesGates(newcomer.id, { consent: false });
+		await page.goto(`/onboarding?return_to=${encodeURIComponent('//evil.example')}`);
+		await skipOnboarding(page);
+		await page.waitForURL((u) => u.pathname === '/dashboard', { timeout: 15_000 });
+
+		expect(offSite).toEqual([]);
 		await ctx.close();
 	});
 });
