@@ -22,6 +22,7 @@ import { makeMcpHandler, type SessionCheck } from './handler.ts';
 import { EXCLUDED_RUN_SOURCES, resourceUrl, type RunRow, sessionCheckFromStatus } from './lib.ts';
 import type { PersonalRecordRow, PlanRow, PlanWorkoutRow } from './training.ts';
 import type { SessionPlanDetailRow, SessionPlanRow, SessionWorkoutRow } from './sessions.ts';
+import type { FoodLogRow } from './nutrition.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -33,6 +34,10 @@ const AUTH_CHECK_TIMEOUT_MS = 5_000;
 const SESSION_WORKOUT_COLUMNS =
   'id, started_at, title, duration_s, plan_id:metadata->>session_plan_id, adherence:metadata->session_adherence, step_results:metadata->session_step_results';
 const SESSION_PLAN_COLUMNS = 'id, title, discipline, equipment, est_duration_min, is_public, club_id, updated_at';
+
+/// No extended nutrients, `is_public` or `external_id`: the tool reports the
+/// day's calories and macros and what was eaten, nothing more.
+const FOOD_LOG_COLUMNS = 'id, started_at, item_name, meal_slot, calories, protein_g, carbs_g, fat_g';
 
 const supabaseUrl = Deno.env.get('SUPABASE_URL')!;
 
@@ -182,6 +187,34 @@ const handler = makeMcpHandler({
       .maybeSingle();
     if (error) throw new Error(error.code ?? 'session_plans_read_failed');
     return data as SessionPlanDetailRow | null;
+  },
+  // Off unless MCP_NUTRITION_ENABLED is `true`, separately from the connector
+  // itself: the food log is health data with its own sign-off.
+  nutrition: {
+    enabled: Deno.env.get('MCP_NUTRITION_ENABLED') === 'true',
+    // user_profiles.health_data_consent_at is not column-granted to
+    // `authenticated`; get_my_profile() is the self-read, and only the stamp
+    // is selected from it.
+    readHealthConsent: async (token, userId) => {
+      const { data, error } = await userClient(token)
+        .rpc('get_my_profile')
+        .select('id, health_data_consent_at')
+        .maybeSingle();
+      if (error) throw new Error(error.code ?? 'profile_read_failed');
+      return data !== null && data.id === userId && data.health_data_consent_at !== null;
+    },
+    listFoodLog: async (token, userId, { fromIso, toExclusiveIso, limit }) => {
+      const { data, error } = await userClient(token)
+        .from('food_log')
+        .select(FOOD_LOG_COLUMNS)
+        .eq('user_id', userId)
+        .gte('started_at', fromIso)
+        .lt('started_at', toExclusiveIso)
+        .order('started_at', { ascending: true })
+        .limit(limit);
+      if (error) throw new Error(error.code ?? 'food_log_read_failed');
+      return (data ?? []) as FoodLogRow[];
+    },
   },
 });
 

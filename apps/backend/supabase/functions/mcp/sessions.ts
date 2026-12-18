@@ -27,7 +27,7 @@ export function isUuid(id: string): boolean {
   return new RegExp(UUID_PATTERN).test(id);
 }
 
-function parseDay(day: string): number | null {
+export function parseDay(day: string): number | null {
   if (!new RegExp(DATE_PATTERN).test(day)) return null;
   const ms = Date.parse(`${day}T00:00:00Z`);
   if (Number.isNaN(ms) || new Date(ms).toISOString().slice(0, 10) !== day) return null;
