@@ -1125,7 +1125,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 val sameRace = previous != null &&
                     previous.eventId == it.eventId &&
                     previous.instanceStart == it.instanceStart
-                val keepCourse = keepPolledRaceCourse(previous, it, raceCourseFromCacheKey)
+                val keepCourse = keepPolledRaceCourse(previous, it, raceCourseFromCacheKey, raceCourseReadFor)
+                val held = previous?.course?.takeIf { sameRace }
                 raceCourseFromCacheKey = null
                 ActiveRaceState(
                     eventId = it.eventId,
@@ -1133,8 +1134,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                     status = it.status,
                     startedAtMs = it.startedAtIso?.let(::parseServerInstantMs),
                     eventTitle = it.eventTitle,
-                    course = previous?.course?.takeIf { keepCourse }
-                        ?: loadRaceCourse(token, uid, it.eventId, it.instanceStart, it.status),
+                    course = held?.takeIf { keepCourse } ?: pollRaceCourse(token, uid, it, held),
                     startMode = it.startMode,
                     startInstantMs = it.startInstantIso?.let(::parseServerInstantMs),
                     attemptArmed = sameRace && previous?.attemptArmed == true,
@@ -1151,6 +1151,24 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
             // doesn't spam the UI with errors. With no signal the race kept
             // on the watch stands in.
             restoreCachedRace()
+        }
+    }
+
+    /// A poll's course read. With a course [held] for this race a failed read
+    /// keeps it (L4) and, having marked nothing, is asked again on the next
+    /// poll; with none held it falls back to the watch's cached copy.
+    private suspend fun pollRaceCourse(
+        token: String,
+        uid: String,
+        race: RaceSessionClient.ActiveRace,
+        held: RaceSessionClient.RaceCourse?,
+    ): RaceSessionClient.RaceCourse? {
+        if (held == null) return loadRaceCourse(token, uid, race.eventId, race.instanceStart, race.status)
+        return try {
+            readRaceCourse(token, uid, race.eventId, race.instanceStart, race.status)
+        } catch (e: Throwable) {
+            Log.w(TAG, "race course not read again; the race keeps the one it holds", e)
+            held
         }
     }
 
@@ -1179,8 +1197,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    /// The course off the server, kept on the watch; throws when the read
-    /// fails, and only an answered read is marked in [raceCourseReadFor].
+    /// The course off the server, kept on the watch and in
+    /// [cachedRaceCourse]; throws when the read fails, and only an answered
+    /// read is marked in [raceCourseReadFor].
     private suspend fun readRaceCourse(
         token: String,
         uid: String,
@@ -1190,6 +1209,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     ): RaceSessionClient.RaceCourse? {
         val fetched = raceClient.fetchCourse(token, uid, eventId, instanceStart)
         raceCourseReadFor = raceCourseReadMark(eventId, instanceStart, status)
+        cachedRaceCourse = raceCourseCacheAfterAnswer(cachedRaceCourse, "$eventId|$instanceStart", fetched)
         if (fetched != null) {
             try {
                 raceResults.cacheCourse(CachedRaceCourse(uid, eventId, instanceStart, fetched))
@@ -1246,6 +1266,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         } ?: return
         if (boundRace !== bound || course == bound.course) return
         boundRace = bound.copy(course = course)
+        _state.value.activeRace
+            ?.takeIf { it.eventId == bound.eventId && it.instanceStart == bound.instanceStart }
+            ?.let { _state.value = _state.value.copy(activeRace = it.copy(course = course)) }
         evaluateRaceLateStart()
     }
 
@@ -1437,7 +1460,8 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /// The course cached on the watch for the race the timer follows, read
-    /// once per race: the course with no signal (#1307 offline).
+    /// once per race: the course with no signal (#1307 offline). Every
+    /// answered course read replaces it ([raceCourseCacheAfterAnswer]).
     private var cachedRaceCourse: Pair<String, RaceSessionClient.RaceCourse>? = null
     private var cachedRaceCourseAsked: String? = null
 
@@ -1452,7 +1476,7 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
                 Log.w(TAG, "cached race course unreadable; the race finishes by hand", e)
                 null
             } ?: return@launchGuarded
-            cachedRaceCourse = target.key to course
+            cachedRaceCourse = raceCourseCacheAfterDiskRead(cachedRaceCourse, target.key, course)
         }
     }
 
@@ -1758,6 +1782,9 @@ class RunViewModel(application: Application) : AndroidViewModel(application) {
         raceCacheEntry = null
         raceCacheWritten = false
         raceCourseFromCacheKey = null
+        raceCourseReadFor = null
+        cachedRaceCourse = null
+        cachedRaceCourseAsked = null
         _state.value = _state.value.copy(
             authed = false,
             authFault = null,

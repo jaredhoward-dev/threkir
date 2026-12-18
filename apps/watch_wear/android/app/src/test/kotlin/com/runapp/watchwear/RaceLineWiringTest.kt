@@ -112,6 +112,57 @@ class RaceLineWiringTest {
     }
 
     @Test
+    fun `a poll's failed course read keeps the course held and is asked again`() {
+        val refresh = body(vm, "private suspend fun refreshRace(")
+        assertTrue(
+            "the course held is the same race's, and the poll reads through pollRaceCourse",
+            refresh.contains("val held = previous?.course?.takeIf { sameRace }") &&
+                refresh.contains("held?.takeIf { keepCourse } ?: pollRaceCourse(token, uid, it, held)"),
+        )
+        val poll = body(vm, "private suspend fun pollRaceCourse(")
+        assertTrue(
+            "with nothing held the watch's cached copy stands in",
+            poll.contains("if (held == null) return loadRaceCourse("),
+        )
+        assertTrue(
+            "a failed read is contained and answers the course held",
+            Regex("""readRaceCourse\([^)]*\)\s+\} catch \(e: Throwable\) \{[^}]*\sheld\s+\}""").containsMatchIn(poll),
+        )
+        assertFalse("a failed read marks nothing, so the next poll asks again", poll.contains("raceCourseReadFor ="))
+    }
+
+    @Test
+    fun `an answered course read refreshes every in-memory copy`() {
+        val read = body(vm, "private suspend fun readRaceCourse(")
+        assertTrue(
+            "the timer's last source takes the answer",
+            read.indexOf("raceClient.fetchCourse(") in
+                0 until read.indexOf("cachedRaceCourse = raceCourseCacheAfterAnswer(cachedRaceCourse,"),
+        )
+        assertTrue(
+            "a cache read landing late does not put the older copy back",
+            body(vm, "private fun loadCachedRaceCourse(")
+                .contains("cachedRaceCourse = raceCourseCacheAfterDiskRead(cachedRaceCourse, target.key, course)"),
+        )
+        val bound = body(vm, "private suspend fun refreshBoundRace(")
+        assertTrue(
+            "a bound re-read reaches the race the next poll starts from",
+            Regex(
+                """boundRace = bound\.copy\(course = course\)\s+_state\.value\.activeRace\s+""" +
+                    """\?\.takeIf \{ it\.eventId == bound\.eventId && it\.instanceStart == bound\.instanceStart \}\s+""" +
+                    """\?\.let \{ _state\.value = _state\.value\.copy\(activeRace = it\.copy\(course = course\)\) \}""",
+            ).containsMatchIn(bound),
+        )
+        val teardown = body(vm, "private suspend fun tearDownSession(")
+        assertTrue(
+            "sign-out drops them: the course is the one the account leaving chose",
+            teardown.contains("cachedRaceCourse = null") &&
+                teardown.contains("cachedRaceCourseAsked = null") &&
+                teardown.contains("raceCourseReadFor = null"),
+        )
+    }
+
+    @Test
     fun `the race is kept on the watch and restored after a restart with no signal`() {
         val poll = body(vm, "private fun observeRace(")
         assertTrue(
@@ -123,7 +174,7 @@ class RaceLineWiringTest {
         assertTrue("a failed poll falls back to it", refresh.contains("restoreCachedRace()"))
         assertTrue(
             "a poll reads the course again when the race or its status moves",
-            refresh.contains("keepPolledRaceCourse(previous, it, raceCourseFromCacheKey)"),
+            refresh.contains("keepPolledRaceCourse(previous, it, raceCourseFromCacheKey, raceCourseReadFor)"),
         )
         assertTrue(body(vm, "private suspend fun restoreCachedRace(").contains("raceResults.restoreActiveRace("))
         assertTrue(body(vm, "private suspend fun cacheActiveRace(").contains("activeRaceCacheEntry("))

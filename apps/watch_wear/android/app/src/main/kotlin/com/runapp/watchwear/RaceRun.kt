@@ -212,21 +212,26 @@ data class ActiveRaceState(
 
 /// Whether a poll keeps the course [previous] already holds instead of
 /// reading it again: the same race at the same status, its course read this
-/// session rather than restored off the watch's cache ([courseFromCacheKey]).
-/// Read again when the status moves (armed to running): a frozen copy can
-/// still be filled in while the race is armed — the lap-count backfill
-/// (decisions § 2472) — and a copy read before that would otherwise time the
-/// race. The phone's `_prefetchCourse` rule, once per race and status.
+/// session rather than restored off the watch's cache ([courseFromCacheKey]),
+/// and the server has answered a course read for that race and status
+/// ([courseReadFor], the last [raceCourseReadMark]). Read again when the
+/// status moves (armed to running): a frozen copy can still be filled in
+/// while the race is armed — the lap-count backfill (decisions § 2472) — and
+/// a copy read before that would otherwise time the race. The phone's
+/// `_prefetchCourse` rule, once per race and status; a read that failed is
+/// not an answer, so it is asked again on every poll until one lands.
 internal fun keepPolledRaceCourse(
     previous: ActiveRaceState?,
     polled: RaceSessionClient.ActiveRace,
     courseFromCacheKey: String?,
+    courseReadFor: String?,
 ): Boolean =
     previous != null &&
         previous.eventId == polled.eventId &&
         previous.instanceStart == polled.instanceStart &&
         previous.status == polled.status &&
-        courseFromCacheKey != "${polled.eventId}|${polled.instanceStart}"
+        courseFromCacheKey != "${polled.eventId}|${polled.instanceStart}" &&
+        courseReadFor == raceCourseReadMark(polled.eventId, polled.instanceStart, polled.status)
 
 /// The race and status a course read was answered for.
 internal fun raceCourseReadMark(eventId: String, instanceStart: String, status: String): String =
@@ -247,6 +252,27 @@ internal fun rereadBoundRaceCourse(
     !decided &&
         polledStatus != null &&
         courseReadFor != raceCourseReadMark(bound.eventId, bound.instanceStart, polledStatus)
+
+/// The in-memory copy of the watch's cached course after the server answered
+/// a course read for [raceKey] with [answered]: the answer, so the timer's
+/// last source is never older than a course it already took from a higher
+/// one. An answer of no course leaves the copy as it was.
+internal fun raceCourseCacheAfterAnswer(
+    held: Pair<String, RaceSessionClient.RaceCourse>?,
+    raceKey: String,
+    answered: RaceSessionClient.RaceCourse?,
+): Pair<String, RaceSessionClient.RaceCourse>? =
+    if (answered == null) held else raceKey to answered
+
+/// The in-memory copy after the watch's cache was read for [raceKey]: the
+/// disk copy only while nothing is held for that race, since an answer that
+/// landed during the read is the newer one.
+internal fun raceCourseCacheAfterDiskRead(
+    held: Pair<String, RaceSessionClient.RaceCourse>?,
+    raceKey: String,
+    onDisk: RaceSessionClient.RaceCourse,
+): Pair<String, RaceSessionClient.RaceCourse> =
+    held?.takeIf { it.first == raceKey } ?: (raceKey to onDisk)
 
 /// How a race run is being stopped, decided before the service is told to
 /// stop so `handleFinishedRun` builds the result from the finish, not from
