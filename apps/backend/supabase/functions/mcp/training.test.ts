@@ -6,6 +6,7 @@ import {
   localDate,
   localDayStart,
   type PlanRow,
+  PR_BRACKET_METRES,
   resolveTimeZone,
   resolveWeekStart,
   summarizePersonalRecords,
@@ -14,7 +15,7 @@ import {
   weeklyWindow,
   weekStartDate,
 } from './training.ts';
-import type { RunRow } from './lib.ts';
+import { type RunRow, summarizeRun } from './lib.ts';
 
 for (const file of ['plan_current.ts', 'plan_races.ts']) {
   Deno.test(`mcp/${file} is byte-identical to the web original`, async () => {
@@ -156,17 +157,40 @@ Deno.test('summarizeWorkout reports done, skipped and rest days', () => {
   assertEquals([summarizeWorkout(base, []).plan_id, summarizeWorkout(base, []).plan_name], ['p', null]);
 });
 
-Deno.test('personal records list shortest bracket first; an unknown bracket lists last without a pace', () => {
+Deno.test('personal records list shortest bracket first; an unknown bracket lists last without a distance', () => {
   const out = summarizePersonalRecords([
     { distance: 'marathon', best_time_s: 12600, achieved_at: 'm' },
     { distance: '50k', best_time_s: 18000, achieved_at: 'u' },
     { distance: '1_mile', best_time_s: 360, achieved_at: 'a' },
   ]);
-  assertEquals(out.map((r) => [r.distance, r.distance_km, r.pace_s_per_km]), [
-    ['1_mile', 1.609, 224],
-    ['marathon', 42.195, 299],
-    ['50k', null, null],
+  assertEquals(out.map((r) => [r.distance, r.distance_km, r.best_time_s]), [
+    ['1_mile', 1.609, 360],
+    ['marathon', 42.195, 12600],
+    ['50k', null, 18000],
   ]);
+  assert(out.every((r) => !('pace_s_per_km' in r)));
+});
+
+Deno.test('the record brackets match the web card\'s PR_BRACKET_METRES', async () => {
+  const web = await Deno.readTextFile(new URL('../../../../web/src/lib/share/pr_card.ts', import.meta.url));
+  const block = web.slice(web.indexOf('export const PR_BRACKET_METRES'));
+  const body = block.slice(block.indexOf('{') + 1, block.indexOf('};'));
+  const parsed = Object.fromEntries(
+    [...body.matchAll(/'?([a-z0-9_]+)'?:\s*([0-9.]+)/g)].map((m) => [m[1], Number(m[2])]),
+  );
+  assertEquals(PR_BRACKET_METRES, parsed);
+});
+
+Deno.test('a repaired 864000 s run adds no time to its week; km rounds like the run summaries', () => {
+  const ctx = dayContext({ week_start_day: 'monday', time_zone: 'UTC' }, Date.parse('2026-12-18T12:00:00Z'));
+  const one = (over: Partial<RunRow>): RunRow => ({
+    id: 'r', started_at: '2026-12-16T07:00:00Z', activity_type: 'run', distance_m: 1005, duration_s: 300,
+    elevation_gain_m: null, is_dnf: false, source: 'app', ...over,
+  });
+  const [week] = weeklyTotals([one({}), one({ id: 'capped', distance_m: 5000, duration_s: 864_000 })], ctx, 1);
+  assertEquals([week.activity_count, week.duration_s, week.distance_km], [2, 300, 6.01]);
+  const [alone] = weeklyTotals([one({})], ctx, 1);
+  assertEquals(alone.distance_km, summarizeRun(one({})).distance_km);
 });
 
 Deno.test('localDayStart is the first instant of the day in the zone, across a clock change', () => {

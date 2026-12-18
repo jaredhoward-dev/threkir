@@ -108,12 +108,30 @@ export interface RunRow {
   source: string;
 }
 
+/// The read-side duration bound of `isPlausibleRunDuration` (web
+/// runs/run_duration.ts, decisions § 2464): exactly 864000 s is the placeholder
+/// the 20271218000002 repair stored over an impossible duration, so it and
+/// anything past it are no duration at all, never summed or turned into pace.
+export const MAX_RUN_DURATION_S = 864_000;
+
+export function isPlausibleRunDuration(durationS: number): boolean {
+  return Number.isFinite(durationS) && durationS >= 0 && durationS < MAX_RUN_DURATION_S;
+}
+
+/// Metres to km at two places, rounded as the web's `toFixed(2)` shows it, so
+/// a week's total and the run summaries inside it agree.
+export function kmOf(metres: number): number {
+  return Math.round((metres / 1000) * 100) / 100;
+}
+
 export interface RunSummary {
   run_id: string;
   started_at: string;
   activity_type: string;
   distance_km: number;
-  duration_s: number;
+  /// Elapsed seconds; null for a repaired row with no real duration.
+  duration_s: number | null;
+  /// Elapsed pace (duration over distance), not the app's moving-time pace.
   pace_s_per_km: number | null;
   elevation_gain_m: number | null;
   did_not_finish: boolean;
@@ -123,13 +141,14 @@ export interface RunSummary {
 /// Summary only: no track, coordinates, HR, notes or provider ids.
 export function summarizeRun(row: RunRow): RunSummary {
   const km = row.distance_m / 1000;
+  const plausible = isPlausibleRunDuration(row.duration_s);
   return {
     run_id: row.id,
     started_at: row.started_at,
     activity_type: row.activity_type,
-    distance_km: Math.round(km * 100) / 100,
-    duration_s: row.duration_s,
-    pace_s_per_km: km >= 0.01 && row.duration_s > 0 ? Math.round(row.duration_s / km) : null,
+    distance_km: kmOf(row.distance_m),
+    duration_s: plausible ? row.duration_s : null,
+    pace_s_per_km: plausible && km >= 0.01 && row.duration_s > 0 ? Math.round(row.duration_s / km) : null,
     elevation_gain_m: row.elevation_gain_m === null ? null : Math.round(row.elevation_gain_m),
     did_not_finish: row.is_dnf,
     source: row.source,

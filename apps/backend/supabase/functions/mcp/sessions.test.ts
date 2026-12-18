@@ -490,6 +490,13 @@ Deno.test('sessionPlanDetail reports the rounds the runner plays: missing or inv
   assertEquals(d.blocks.map((b) => b.rounds), [3, 1, 1, 10, 2]);
 });
 
+Deno.test('rest between rounds falls back to rest between moves, as the engine plays it; 0 stays none', () => {
+  const block = (id: string, position: number, between: number | null, rounds: number | null) =>
+    ({ id, position, name: id, rounds: 3, rest_between_s: between, rest_between_rounds_s: rounds }) as SessionPlanDetailRow['blocks'][number];
+  const d = sessionPlanDetail({ ...PLAN, blocks: [block('a', 0, 30, null), block('b', 1, 30, 0), block('c', 2, null, null)], items: [] });
+  assertEquals(d.blocks.map((b) => b.rest_between_rounds_s), [30, 0, null]);
+});
+
 Deno.test('isUuid accepts a uuid and nothing else', () => {
   assert(isUuid(PLAN_A));
   assert(!isUuid(`${PLAN_A}x`));

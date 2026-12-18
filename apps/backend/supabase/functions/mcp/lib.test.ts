@@ -107,6 +107,20 @@ Deno.test('summarizeRun has no pace for a zero-distance activity', () => {
   assertEquals(s.elevation_gain_m, null);
 });
 
+Deno.test('summarizeRun gives a repaired 864000 s run no duration and no pace', () => {
+  const s = summarizeRun({
+    id: 'r3',
+    started_at: '2026-12-10T07:00:00Z',
+    activity_type: 'run',
+    distance_m: 5000,
+    duration_s: 864_000,
+    elevation_gain_m: null,
+    is_dnf: false,
+    source: 'app',
+  });
+  assertEquals([s.duration_s, s.pace_s_per_km], [null, null]);
+});
+
 Deno.test('sessionCheckFromStatus: 200 is live, 401/403 (revoked or bad) invalid, anything else throws', () => {
   assertEquals(sessionCheckFromStatus(200), 'live');
   assertEquals(sessionCheckFromStatus(401), 'invalid');

@@ -310,7 +310,9 @@ export function sessionPlanDetail(row: SessionPlanDetailRow): SessionPlanDetail 
     name: b.name,
     rounds: blockRounds(b.rounds),
     rest_between_s: b.rest_between_s ?? null,
-    rest_between_rounds_s: b.rest_between_rounds_s ?? null,
+    // The engine's rule: no rest between rounds of its own means the rest
+    // between moves; 0 means none.
+    rest_between_rounds_s: b.rest_between_rounds_s ?? b.rest_between_s ?? null,
     items: items.filter((i) => i.block_id === b.id).map(item),
   }));
   const loose = items.filter((i) => i.block_id === null);

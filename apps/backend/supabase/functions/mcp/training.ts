@@ -11,7 +11,7 @@
 
 import { pickCurrentPlan } from './plan_current.ts';
 import { planRaces } from './plan_races.ts';
-import type { RunRow } from './lib.ts';
+import { isPlausibleRunDuration, kmOf, type RunRow } from './lib.ts';
 
 export const WEEKLY_TOTALS_DEFAULT_WEEKS = 4;
 export const WEEKLY_TOTALS_MAX_WEEKS = 26;
@@ -118,7 +118,7 @@ export function dayContext(prefs: TrainingPrefs | null, nowMs: number): DayConte
   };
 }
 
-const km = (m: number) => Math.round(m / 10) / 100;
+const km = kmOf;
 
 // ---------------------------------------------------------------- weekly totals
 
@@ -159,7 +159,7 @@ export function weeklyTotals(rows: RunRow[], ctx: DayContext, weeks: number): We
     if (!w) continue;
     w.count += 1;
     w.m += r.distance_m;
-    w.s += r.duration_s;
+    if (isPlausibleRunDuration(r.duration_s)) w.s += r.duration_s;
     w.gain += r.elevation_gain_m ?? 0;
     const t = w.types.get(r.activity_type) ?? { count: 0, m: 0 };
     t.count += 1;
@@ -339,13 +339,13 @@ export interface PersonalRecordSummary {
   distance: string;
   distance_km: number | null;
   best_time_s: number;
-  pace_s_per_km: number | null;
   achieved_at: string;
 }
 
 /// The `personal_records.distance` brackets, shortest first, at their
-/// nominal distance. A bracket added later still lists, after these.
-const PR_BRACKETS: Record<string, number> = {
+/// nominal distance (web share/pr_card.ts `PR_BRACKET_METRES`, pinned by
+/// training.test.ts). A bracket added later still lists, after these.
+export const PR_BRACKET_METRES: Record<string, number> = {
   '1_mile': 1609.344,
   '5k': 5000,
   '8k': 8000,
@@ -356,17 +356,16 @@ const PR_BRACKETS: Record<string, number> = {
 };
 
 export function summarizePersonalRecords(rows: PersonalRecordRow[]): PersonalRecordSummary[] {
-  const order = Object.keys(PR_BRACKETS);
+  const order = Object.keys(PR_BRACKET_METRES);
   const rank = (d: string) => (order.includes(d) ? order.indexOf(d) : order.length);
   return [...rows]
     .sort((a, b) => rank(a.distance) - rank(b.distance) || (a.distance < b.distance ? -1 : 1))
     .map((r) => {
-      const m = PR_BRACKETS[r.distance] ?? null;
+      const m = PR_BRACKET_METRES[r.distance] ?? null;
       return {
         distance: r.distance,
         distance_km: m === null ? null : Math.round(m) / 1000,
         best_time_s: r.best_time_s,
-        pace_s_per_km: m === null ? null : Math.round(r.best_time_s / (m / 1000)),
         achieved_at: r.achieved_at,
       };
     });

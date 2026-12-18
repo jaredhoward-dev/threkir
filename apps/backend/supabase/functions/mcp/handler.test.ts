@@ -481,11 +481,11 @@ Deno.test('list_upcoming_races with no plan ahead says so and reads no workouts'
   assert(!calls.reads.some((r) => r.dep === 'workouts'));
 });
 
-Deno.test('list_personal_records returns each bracket with its pace, and says when there are none', async () => {
+Deno.test('list_personal_records returns each bracket and its time, and says when there are none', async () => {
   const { handler } = setup();
   const result = await call(handler, 'list_personal_records');
   assertEquals(result.structuredContent.records, [
-    { distance: '5k', distance_km: 5, best_time_s: 1500, pace_s_per_km: 300, achieved_at: '2026-10-03T08:00:00Z' },
+    { distance: '5k', distance_km: 5, best_time_s: 1500, achieved_at: '2026-10-03T08:00:00Z' },
   ]);
   const empty = await call(setup({}, [ROW], { records: [] }).handler, 'list_personal_records');
   assertEquals(empty.content[0].text, 'No personal records yet.');
