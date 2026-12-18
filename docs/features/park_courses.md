@@ -1177,7 +1177,9 @@ month is a filter on the same boards, not a stored period and not an entry.
 ## Group runs on a course (issue #1627, decisions § 3023)
 
 A group run can name the park course it is run on. Backend shipped
-(migrations `20280221100000` .. `20280221100300`); no screen reads it yet.
+(migrations `20280221100000` .. `20280221100300`). On web the park page and
+the course page list the upcoming runs (below); nothing else reads the link
+yet.
 
 - **Linked, not copied.** `events.park_course_id` holds the course's id
   (`on delete set null`). The event copies nothing: its `route_id` is left
@@ -1221,9 +1223,40 @@ A group run can name the park course it is run on. Backend shipped
   like any organiser. `post_group_run` takes no course yet; when it does, it
   only has to put the id in its insert, and the same trigger checks it.
 
+- **Upcoming group runs on the park and course pages** (web, decisions
+  § 3028). The course page lists the upcoming runs that name the course
+  ("Group runs on this course", in the side column before the notices); the
+  park page lists the runs on any of its courses ("Group runs in this park",
+  under the course cards), each row naming its course. A row is the run's
+  title, its next occurrence on the event's own clock in the reader's
+  locale, and "Hosted by <club>" or, for a posted run, "Posted by <host>"
+  with the Unverified tag; the whole row is a link to the event's page
+  (`/clubs/<slug>/events/<id>`, or `/events/<id>` for a posted run), so the
+  section adds no button. Soonest first, at most five
+  (`COURSE_GROUP_RUNS_SHOWN`), with no "see all" yet. No runs, or a failed
+  read, shows no section at all.
+  - *The read* (`apps/web/src/lib/parks/course_group_runs.ts`, shown by
+    `ParkCourseGroupRuns.svelte`) is a plain select on `events` under the
+    reader's own row security, filtered on `park_course_id`: a signed-out
+    reader gets public events of public clubs that are not hidden, a member
+    also their club's members-only events. No RPC or migration was added.
+    The candidates are a one-off not yet started or a series not past its
+    until-date, and a series is one row at its next occurrence not called
+    off (`nextLiveInstance` over `event_exceptions`), as the club Events tab
+    picks it. A one-off that has started is dropped.
+  - *Posted runs* follow the discovery rules in the client: they leave the
+    list while `clubless_group_runs_enabled()` is false, and a run whose
+    host the reader has blocked is left out. A failed flag or block read
+    hides posted runs. A host who has blocked the reader is not filtered
+    (the reader cannot read that row); that needs a server read and is open.
+  - The course's own status is not checked here: a course that closed after
+    a run named it still lists the run, under the page's own closed notice.
+  - Tests: `course_group_runs.test.ts`;
+    `tests-e2e/parks/park-course-group-runs.spec.ts`.
+
 Still to build: the course picker in the web and phone event editors and in
 the posting form, the course on event cards and the event page (with the
-times list), the park and course pages' list of upcoming group runs, and
+times list), the same list on the phone's park and course screens, and
 the phone pre-selecting the course when a runner starts recording from the
 event.
 
