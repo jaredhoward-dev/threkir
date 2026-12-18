@@ -69,7 +69,7 @@ import { MAX_RUN_DURATION_S, isPlausibleRunDuration } from '../runs/run_duration
 import { prCardEntries, type PrCardEntry } from '../share/pr_card';
 import { mergeMyProgress } from '../social/challenge_list';
 import { selectEffectivePricing } from '../social/event_instance';
-import { parseSessionCheckin, type SessionCheckin } from '../social/session_checkin';
+import { lastSessionCheckin, type SessionCheckin } from '../social/session_checkin';
 import type { RepacePatch } from '../training/plan_repace';
 import type { ResumeShift } from '../training/plan_resume';
 import type { RaceDateChange } from '../training/plan_race_date';
@@ -14912,6 +14912,10 @@ export async function createGymWorkout(input: {
 	return workout;
 }
 
+/// A newest row whose stored check-in is malformed is passed over, so a few
+/// are read rather than one.
+const LAST_SESSION_CHECKIN_SCAN = 5;
+
 /// The runner's own score from the last time they logged this session plan
 /// with a check-in (issue #1656), or null when there is none. Only asked by a
 /// surface that already holds the runner's health-data consent; a failed read
@@ -14921,15 +14925,14 @@ export async function fetchLastSessionCheckin(planId: string): Promise<SessionCh
 	if (!userId) return null;
 	const { data, error } = await supabase
 		.from(TABLES.gym_workouts)
-		.select('checkin:metadata->session_checkin')
+		.select('metadata')
 		.eq('user_id', userId)
 		.eq('metadata->>session_plan_id', planId)
 		.not('metadata->session_checkin', 'is', null)
 		.order('started_at', { ascending: false })
-		.limit(1)
-		.maybeSingle();
+		.limit(LAST_SESSION_CHECKIN_SCAN);
 	if (error) throw dbError(error);
-	return parseSessionCheckin((data as { checkin?: unknown } | null)?.checkin);
+	return lastSessionCheckin(data ?? [], planId);
 }
 
 export async function updateGymWorkout(
