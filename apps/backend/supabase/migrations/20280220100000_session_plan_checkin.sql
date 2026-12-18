@@ -6,6 +6,8 @@
 -- runners show the picker only to a runner who has given health-data consent,
 -- and the logged answer lives in gym_workouts.metadata.session_checkin
 -- ({label, score}, docs/backend/metadata.md).
+-- The database holds the same rule: further down, a gym_workouts trigger
+-- strips the key without consent and withdrawal erases it.
 --
 -- Lock: ADD COLUMN with no default is catalogue-only. The length CHECK is
 -- added NOT VALID, so it binds every insert and update at once without
@@ -113,6 +115,90 @@ $$;
 
 revoke execute on function clone_session_template(uuid) from public, anon;
 grant execute on function clone_session_template(uuid) to authenticated;
+
+-- The check-in score is health data, so it is held only with consent, the
+-- same rule as the other consent-gated values (decisions § 2542, § 2547):
+--
+--   * Withdrawal clears it: private.erase_consent_gated_values, which both
+--     withdraw_health_data_consent() and a direct null of the stamp run, now
+--     strips `session_checkin` from the runner's gym workouts.
+--   * A write without consent keeps none: private.strip_session_checkin_without_consent
+--     drops the key from a gym_workouts insert or metadata update whose owner
+--     has no consent stamp. It strips rather than refuses, so a session a
+--     phone logged offline before a withdrawal still syncs, without the score.
+--
+-- Lock: CREATE TRIGGER takes SHARE ROW EXCLUSIVE on gym_workouts for a
+-- catalogue change only; nothing is scanned. No backfill is owed: every
+-- writer asks only under consent, and the key is new with this migration.
+
+create or replace function private.erase_consent_gated_values(p_user_id uuid)
+returns void
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+declare
+  v_keys text[] := private.health_consent_pref_keys();
+begin
+  if p_user_id is null then
+    return;
+  end if;
+  -- `date_of_birth` stays: the column is the child-safety age record, not an
+  -- Art 9 value (§ 721). Its health-use mirror is in v_keys.
+  update public.user_profiles
+     set height_cm = null, gender = null
+   where id = p_user_id
+     and (height_cm is not null or gender is not null);
+
+  delete from public.body_metrics where user_id = p_user_id;
+
+  update public.plan_workouts pw
+     set target_hr_min_bpm = null, target_hr_max_bpm = null
+    from public.plan_weeks pwk
+    join public.training_plans tp on tp.id = pwk.plan_id
+   where pw.week_id = pwk.id
+     and tp.user_id = p_user_id
+     and (pw.target_hr_min_bpm is not null or pw.target_hr_max_bpm is not null);
+
+  update public.user_settings
+     set prefs = prefs - v_keys
+   where user_id = p_user_id
+     and prefs ?| v_keys;
+
+  update public.gym_workouts
+     set metadata = metadata - 'session_checkin'
+   where user_id = p_user_id
+     and metadata ? 'session_checkin';
+end;
+$$;
+
+revoke execute on function private.erase_consent_gated_values(uuid) from public, anon, authenticated;
+grant execute on function private.erase_consent_gated_values(uuid) to service_role;
+
+create or replace function private.strip_session_checkin_without_consent()
+returns trigger
+language plpgsql
+security definer
+set search_path = public, private
+as $$
+begin
+  if new.metadata ? 'session_checkin'
+     and not exists (
+       select 1 from public.user_profiles p
+        where p.id = new.user_id and p.health_data_consent_at is not null
+     )
+  then
+    new.metadata := new.metadata - 'session_checkin';
+  end if;
+  return new;
+end;
+$$;
+
+revoke execute on function private.strip_session_checkin_without_consent() from public, anon, authenticated;
+
+create trigger gym_workouts_strip_session_checkin_without_consent
+  before insert or update of metadata on gym_workouts
+  for each row execute function private.strip_session_checkin_without_consent();
 
 -- The connector's session read (decisions § 3036) gains the check-in, and
 -- returns it only while the runner's health-data consent stands: a pain or
