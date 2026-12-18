@@ -3,6 +3,7 @@
 	import { page } from '$app/state';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
+	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import SharePageShell from '#lib/components/SharePageShell.svelte';
 	import { expandSessionSteps, type SessionStep } from '#lib/social/session_steps.ts';
@@ -116,14 +117,23 @@
 
 			<section class="sequence">
 				<h2>{m('session.steps')}</h2>
-				<ol class="steps" data-testid="session-steps">
-					{#each expanded.steps as step (step.key)}
-						<li>
-							<span class="step-label">{stepLabel(step)}</span>
-							{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
-						</li>
+				<div data-testid="session-steps">
+					{#each groupSessionStepsByRound(expanded.steps) as group (group.key)}
+						{#if group.showHeading}
+							<h3 class="round-heading" data-testid="session-round-heading">
+								{m('session.run.round', { round: group.round, total: group.roundCount })}
+							</h3>
+						{/if}
+						<ol class="steps">
+							{#each group.steps as step (step.key)}
+								<li>
+									<span class="step-label">{stepLabel(step)}</span>
+									{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
+								</li>
+							{/each}
+						</ol>
 					{/each}
-				</ol>
+				</div>
 			</section>
 		</main>
 	{:else}
@@ -243,6 +253,12 @@
 	}
 	.steps li + li {
 		border-top: 1px solid var(--color-border);
+	}
+	.round-heading {
+		font-size: 0.95rem;
+		font-weight: 600;
+		margin: var(--space-sm) 0 0;
+		color: var(--color-text-secondary);
 	}
 	.step-label {
 		font-weight: 500;

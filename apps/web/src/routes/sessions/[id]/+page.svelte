@@ -31,6 +31,7 @@
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
+	import { groupSessionStepsByRound } from '#lib/social/session_step_rounds.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildSessionShareCanonical } from '#lib/share/share_session_meta.ts';
@@ -353,14 +354,23 @@
 
 		<section>
 			<h2>{t('session.steps')}</h2>
-			<ol class="steps" data-testid="session-steps">
-				{#each expanded.steps as step (step.key)}
-					<li>
-						<span class="step-label">{stepLabel(step)}</span>
-						{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
-					</li>
+			<div data-testid="session-steps">
+				{#each groupSessionStepsByRound(expanded.steps) as group (group.key)}
+					{#if group.showHeading}
+						<h3 class="round-heading" data-testid="session-round-heading">
+							{t('session.run.round', { round: group.round, total: group.roundCount })}
+						</h3>
+					{/if}
+					<ol class="steps">
+						{#each group.steps as step (step.key)}
+							<li>
+								<span class="step-label">{stepLabel(step)}</span>
+								{#if step.cue}<span class="step-cue">{step.cue}</span>{/if}
+							</li>
+						{/each}
+					</ol>
 				{/each}
-			</ol>
+			</div>
 		</section>
 
 		{#if isOwner && !plan.club_id && adminClubs.length > 0}
@@ -469,6 +479,11 @@
 	.steps li {
 		display: flex;
 		flex-direction: column;
+	}
+	.round-heading {
+		font-size: 0.95rem;
+		margin: var(--space-sm) 0 var(--space-xs);
+		color: var(--color-text-secondary);
 	}
 	.step-cue {
 		color: var(--color-text-tertiary);
