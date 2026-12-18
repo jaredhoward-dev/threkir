@@ -90,6 +90,14 @@ import {
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
 } from './nutrition.ts';
+import {
+  PLAN_PROPERTIES,
+  type PlanDeleteResult,
+  planPayload,
+  type PlanWritePayload,
+  planWriteErrorText,
+  type PlanWriteResult,
+} from './session_writes.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -144,7 +152,27 @@ export interface McpDeps {
   /// Absent, or `readEnabled` false for the request, and list_food_log is not
   /// registered at all.
   nutrition?: NutritionDeps;
+  /// Absent, or `readEnabled` false for the request, and the session plan
+  /// write tools are not registered at all.
+  planWrites?: PlanWriteDeps;
   now?: () => number;
+}
+
+export interface PlanWriteDeps {
+  /// The `mcp_plan_write` feature flag (decisions § 3042), read per request
+  /// like the food log's; the write functions read the same flag. A failed
+  /// read counts as off.
+  readEnabled: (token: string) => Promise<boolean>;
+  /// Each calls its SECURITY DEFINER function as the user and throws a
+  /// PlanWriteError (session_writes.ts) for a refusal the function raised.
+  createPlan: (token: string, payload: PlanWritePayload) => Promise<PlanWriteResult>;
+  updatePlan: (
+    token: string,
+    planId: string,
+    expectedUpdatedAt: string,
+    payload: PlanWritePayload,
+  ) => Promise<PlanWriteResult>;
+  deletePlan: (token: string, planId: string) => Promise<PlanDeleteResult>;
 }
 
 export interface NutritionDeps {
@@ -185,7 +213,7 @@ function toolError(text: string) {
 }
 
 
-function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean): McpServer {
+function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean, planWriteOn = false): McpServer {
   const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
 
   server.registerTool(
@@ -363,6 +391,7 @@ function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean): Mc
   );
 
   if (nutritionOn && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
+  if (planWriteOn && deps.planWrites) registerPlanWriteTools(server, deps.planWrites);
   return server;
 }
 
@@ -552,12 +581,116 @@ function registerNutritionTools(server: McpServer, deps: McpDeps, nutrition: Nut
   );
 }
 
+const WRITE = { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false } as const;
+
+async function planWriteCall<T extends Record<string, unknown>>(
+  run: () => Promise<T>,
+  text: (r: T) => string,
+) {
+  try {
+    const result = await run();
+    return { content: [{ type: 'text' as const, text: text(result) }], structuredContent: result };
+  } catch (err) {
+    const refusal = planWriteErrorText(err);
+    if (refusal === null) throw err;
+    return toolError(refusal);
+  }
+}
+
+function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void {
+  server.registerTool(
+    'create_session_plan',
+    {
+      title: 'Create a session plan',
+      description:
+        'Creates a new personal session plan (a yoga, pilates, mobility or circuit routine) in Threkir: blocks that each repeat "rounds" times, with timed items (hold, flow, rest: duration_s) or counted ones (reps: reps). Returns the new plan id and its updated_at.',
+      inputSchema: fromJsonSchema<PlanWritePayload>({
+        type: 'object',
+        properties: PLAN_PROPERTIES,
+        required: ['title', 'blocks'],
+        additionalProperties: false,
+      }),
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      return await planWriteCall(
+        () => writes.createPlan(auth.token, planPayload(args)),
+        (r) => `Created session plan ${r.id}.`,
+      );
+    },
+  );
+
+  server.registerTool(
+    'update_session_plan',
+    {
+      title: 'Change a session plan',
+      description:
+        'Replaces one of your own personal session plans with the plan you send: title, options and every block and item (anything left out is removed). Pass the updated_at that get_session_plan returned; if the plan changed since, nothing is saved and you should read it again. Club plans cannot be changed.',
+      inputSchema: fromJsonSchema<PlanWritePayload & { plan_id: string; updated_at: string }>({
+        type: 'object',
+        properties: {
+          plan_id: { type: 'string', pattern: UUID_PATTERN, description: 'The plan id from list_session_plans.' },
+          updated_at: { type: 'string', minLength: 1, description: 'The plan\'s updated_at, exactly as get_session_plan returned it.' },
+          ...PLAN_PROPERTIES,
+        },
+        required: ['plan_id', 'updated_at', 'title', 'blocks'],
+        additionalProperties: false,
+      }),
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      if (!isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
+      if (Number.isNaN(Date.parse(args.updated_at))) return toolError('"updated_at" is not a timestamp.');
+      return await planWriteCall(
+        () => writes.updatePlan(auth.token, args.plan_id, args.updated_at, planPayload(args)),
+        (r) => `Saved session plan ${r.id}.`,
+      );
+    },
+  );
+
+  server.registerTool(
+    'delete_session_plan',
+    {
+      title: 'Delete a session plan',
+      description:
+        'Deletes one of your own personal session plans for good. Follow-along sessions already done with it stay in your history. Club plans cannot be deleted.',
+      inputSchema: fromJsonSchema<{ plan_id: string }>({
+        type: 'object',
+        properties: {
+          plan_id: { type: 'string', pattern: UUID_PATTERN, description: 'The plan id from list_session_plans.' },
+        },
+        required: ['plan_id'],
+        additionalProperties: false,
+      }),
+      annotations: { ...WRITE, destructiveHint: true, idempotentHint: true },
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      if (!isUuid(args.plan_id)) return toolError('"plan_id" is not a session plan id.');
+      return await planWriteCall(
+        () => writes.deletePlan(auth.token, args.plan_id),
+        (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : ''),
+      );
+    },
+  );
+}
+
 export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {
   const now = deps.now ?? Date.now;
   const prmUrl = protectedResourceMetadataUrl(deps.resource);
   const prm = protectedResourceMetadata(deps.resource);
-  const mcp = createMcpHandler(() => buildServer(deps, now, false));
-  const mcpWithNutrition = createMcpHandler(() => buildServer(deps, now, true));
+  const variants = new Map<string, ReturnType<typeof createMcpHandler>>();
+  const variant = (nutritionOn: boolean, planWriteOn: boolean) => {
+    const key = `${nutritionOn}/${planWriteOn}`;
+    let h = variants.get(key);
+    if (!h) {
+      h = createMcpHandler(() => buildServer(deps, now, nutritionOn, planWriteOn));
+      variants.set(key, h);
+    }
+    return h;
+  };
 
   const gate = requireBearerAuth({
     resourceMetadataUrl: prmUrl,
@@ -593,7 +726,10 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
     }
     const auth = await gate(req);
     if (auth instanceof Response) return auth;
-    const nutritionOn = deps.nutrition ? await deps.nutrition.readEnabled(auth.token).catch(() => false) : false;
-    return (nutritionOn ? mcpWithNutrition : mcp).fetch(req, { authInfo: auth });
+    const [nutritionOn, planWriteOn] = await Promise.all([
+      deps.nutrition ? deps.nutrition.readEnabled(auth.token).catch(() => false) : false,
+      deps.planWrites ? deps.planWrites.readEnabled(auth.token).catch(() => false) : false,
+    ]);
+    return variant(nutritionOn, planWriteOn).fetch(req, { authInfo: auth });
   };
 }
