@@ -46,11 +46,13 @@ The full Claude web flow passes locally. #2820 does not reproduce on v2.200.0. F
 | Reuse detection revokes the family | No: the newest token in the family kept working after a grandparent replay |
 | List grants `GET /user/oauth/grants`, revoke `DELETE /user/oauth/grants?client_id=` | 200 (1 grant), 204 |
 | Refresh after revoke | Refused (400, same non-OAuth error shape) |
-| Access token after revoke | **Still reads data through PostgREST until it expires** (up to an hour): PostgREST verifies the signature only |
+| Access token after revoke | **Still reads data through PostgREST until it expires** (up to an hour): PostgREST verifies the signature only. Closed by the `mcp_connector` role's live-session policy (decisions § 3036); not re-run through this script |
 
 ## What the build has to do because of this
 
 Build status (2026-12-18, decisions § 3031): the first three bullets are done in `functions/mcp/`. The function checks every token with `GET /auth/v1/user`, which answers 403 `session_not_found` once the grant is revoked (verified locally), so revocation needs no table of our own; a token without `client_id` is refused; every query filters on the token's user.
+
+The token itself is narrowed in the database (decisions § 3036, migration `20280219100000`): Auth's custom access token hook gives a token carrying `client_id` the `mcp_connector` role, which PostgREST runs as. That role selects only the columns the MCP function reads, of the token user's own rows (a restrictive policy keeps the coach, club and public-row policies from widening it), writes nothing, holds nothing in Storage, and reads nothing once the token's `auth.sessions` row is gone, so a revoked grant stops at PostgREST at once rather than after an hour. `aud` stays `authenticated` (still #2610). Other Edge Functions that check a caller with `auth.getUser` do not yet refuse the role.
 
 The consent screen and the connected-apps card are built on web (decisions § 3032, [web_app_auth.md § Threkir as an OAuth server](../features/web_app_auth.md#threkir-as-an-oauth-server-the-consent-screen-issue-1650)): the screen describes the read-only access in plain words in place of the refused `training:read` scope, and the card lists and revokes Auth's own grants.
 
