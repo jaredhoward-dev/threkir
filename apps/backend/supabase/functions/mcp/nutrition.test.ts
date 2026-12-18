@@ -88,6 +88,7 @@ function setup(o: Opts = {}) {
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
     ...(o.nutrition === 'absent' ? {} : { nutrition }),
+    spendToolCall: () => Promise.resolve({ allowed: true }),
     now: () => NOW,
   };
   return { handler: makeMcpHandler(deps), calls, flagReads };

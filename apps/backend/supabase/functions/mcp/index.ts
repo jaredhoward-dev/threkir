@@ -183,6 +183,13 @@ const handler = makeMcpHandler({
   // Off unless the `mcp_food_log` feature flag is on, separately from the
   // connector itself: the food log is health data with its own sign-off. The
   // food_log policy for mcp_connector reads the same flag, so it is one gate.
+  // As the token's user: public.mcp_spend_tool_call() keys the ceiling on
+  // auth.uid() and refuses a token whose grant session is gone.
+  spendToolCall: async (token) => {
+    const { data, error } = await userClient(token).rpc('mcp_spend_tool_call').single();
+    if (error) throw new Error(error.code ?? 'rate_limit_failed');
+    return data.allowed ? { allowed: true } : { allowed: false, retryAfterSeconds: data.retry_after_seconds };
+  },
   nutrition: {
     readEnabled: async (token) => {
       const { data, error } = await userClient(token).rpc('mcp_food_log_enabled');

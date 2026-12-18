@@ -90,6 +90,7 @@ import {
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
 } from './nutrition.ts';
+import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -144,6 +145,9 @@ export interface McpDeps {
   /// Absent, or `readEnabled` false for the request, and list_food_log is not
   /// registered at all.
   nutrition?: NutritionDeps;
+  /// Spends one tool call against the token user's ceiling before any tool
+  /// runs; a refusal or a failure to ask answers a tool error (rate_limit.ts).
+  spendToolCall: SpendToolCall;
   now?: () => number;
 }
 
@@ -187,6 +191,7 @@ function toolError(text: string) {
 
 function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean): McpServer {
   const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
+  limitToolCalls(server, deps.spendToolCall);
 
   server.registerTool(
     'list_recent_runs',

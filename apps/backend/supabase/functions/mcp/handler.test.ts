@@ -108,6 +108,7 @@ function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW], data: Data =
     ownSessionPlanTitles: () => Promise.resolve(new Map()),
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
+    spendToolCall: () => Promise.resolve({ allowed: true }),
     now: () => NOW,
     ...over,
   });
@@ -503,4 +504,92 @@ Deno.test('the training reads filter on the token\'s user and keep health-platfo
   assertStringIncludes(index, "runs!inner(source)");
   assertStringIncludes(index, ".not('runs.source', 'in', `(${EXCLUDED_RUN_SOURCES.join(',')})`)");
   assert(!/\bnotes\b|target_hr_|structure|\bprefs\b(?!->>)/.test(index), 'index.ts selects a column the connector must not return');
+});
+
+// ── Rate limit (decisions § 3043) ──
+
+const callRuns = (id = 50) =>
+  rpc(
+    { jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'list_recent_runs', arguments: {} } },
+    bearer(CONNECTOR_TOKEN),
+  );
+
+/// A stand-in for public.mcp_spend_tool_call(): `max` calls, then refused.
+function counter(max: number, retryAfterSeconds = 42) {
+  const spent: string[] = [];
+  const spendToolCall = (token: string) => {
+    spent.push(token);
+    return Promise.resolve(
+      spent.length <= max ? { allowed: true as const } : { allowed: false as const, retryAfterSeconds },
+    );
+  };
+  return { spent, spendToolCall };
+}
+
+Deno.test('rate limit: every call under and at the ceiling runs, spent as the token', async () => {
+  const limit = counter(3);
+  const { handler, calls } = setup({ spendToolCall: limit.spendToolCall });
+  for (let i = 0; i < 3; i++) {
+    const { result } = await message(await handler(callRuns(50 + i)));
+    assertEquals(result.isError, undefined);
+  }
+  assertEquals(limit.spent, [CONNECTOR_TOKEN, CONNECTOR_TOKEN, CONNECTOR_TOKEN]);
+  assertEquals(calls.runs.length, 3);
+});
+
+Deno.test('rate limit: over the ceiling the tool reads nothing and says when to retry', async () => {
+  const limit = counter(0, 42);
+  const { handler, calls } = setup({ spendToolCall: limit.spendToolCall });
+  const res = await handler(callRuns());
+  assertEquals(res.status, 200);
+  const { result, error } = await message(res);
+  assertEquals(error, undefined);
+  assertEquals(result.isError, true);
+  assertStringIncludes(result.content[0].text, 'Try again in 42 seconds.');
+  assertEquals(calls.runs, []);
+  assertEquals(calls.reads, []);
+});
+
+Deno.test('rate limit: a day-long wait is said in hours', async () => {
+  const { handler } = setup({ spendToolCall: counter(0, 5 * 3600 - 10).spendToolCall });
+  const { result } = await message(await handler(callRuns()));
+  assertStringIncludes(result.content[0].text, 'Try again in 5 hours.');
+});
+
+Deno.test('rate limit: a limiter that cannot be asked refuses the call (fails closed)', async () => {
+  const { handler, calls } = setup({ spendToolCall: () => Promise.reject(new Error('PGRST301')) });
+  const { result } = await message(await handler(callRuns()));
+  assertEquals(result.isError, true);
+  assertStringIncludes(result.content[0].text, 'could not check its limit');
+  assertEquals(calls.runs, []);
+});
+
+Deno.test('rate limit: initialize, tools/list and discovery spend nothing', async () => {
+  const limit = counter(100);
+  const { handler } = setup({ spendToolCall: limit.spendToolCall });
+  await handler(new Request(PRM));
+  await handler(rpc({
+    jsonrpc: '2.0',
+    id: 1,
+    method: 'initialize',
+    params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 't', version: '1' } },
+  }, bearer(CONNECTOR_TOKEN)));
+  await handler(rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, bearer(CONNECTOR_TOKEN)));
+  assertEquals(limit.spent, []);
+});
+
+Deno.test('rate limit: every registered tool spends a call before it reads', async () => {
+  const { handler } = setup();
+  const { result } = await message(await handler(rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, bearer(CONNECTOR_TOKEN))));
+  for (const tool of result.tools as Array<{ name: string; inputSchema: { required?: string[] } }>) {
+    const limit = counter(0);
+    const { handler: h, calls } = setup({ spendToolCall: limit.spendToolCall });
+    const args = Object.fromEntries((tool.inputSchema.required ?? []).map((k) => [k, '3c000000-0000-4000-8000-000000000001']));
+    const { result: r } = await message(
+      await h(rpc({ jsonrpc: '2.0', id: 9, method: 'tools/call', params: { name: tool.name, arguments: args } }, bearer(CONNECTOR_TOKEN))),
+    );
+    assertEquals(limit.spent.length, 1, tool.name);
+    assertEquals(r.isError, true, tool.name);
+    assertEquals(calls.runs.length + calls.reads.length, 0, tool.name);
+  }
 });

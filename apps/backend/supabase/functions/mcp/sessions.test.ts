@@ -107,6 +107,7 @@ function setup(prefs: { week_start_day: unknown; time_zone: unknown } | null = n
         userId === 'user-a' && id === PLAN_A ? { ...PLAN, blocks: [{ id: 'b1', position: 0, name: 'Warm-up', rounds: 1, rest_between_s: null, rest_between_rounds_s: null }], items: [ITEM] } : null,
       );
     },
+    spendToolCall: () => Promise.resolve({ allowed: true }),
     now: () => NOW,
   };
   return { handler: makeMcpHandler(deps), calls };
@@ -265,6 +266,7 @@ Deno.test('empty states say so plainly, and no plan titles are asked for no sess
     },
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
+    spendToolCall: () => Promise.resolve({ allowed: true }),
     now: () => NOW,
   });
   const none = await call(handler, 'list_workout_sessions', { from: '2026-12-01', to: '2026-12-02' });

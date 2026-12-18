@@ -9505,6 +9505,13 @@ export type Database = {
           title: string
         }[]
       }
+      mcp_spend_tool_call: {
+        Args: never
+        Returns: {
+          allowed: boolean
+          retry_after_seconds: number
+        }[]
+      }
       mcp_training_prefs: {
         Args: never
         Returns: {
