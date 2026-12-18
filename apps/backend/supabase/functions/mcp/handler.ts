@@ -38,6 +38,29 @@ import {
   type RunRow,
   summarizeRun,
 } from './lib.ts';
+import {
+  addDays,
+  choosePlan,
+  dayContext,
+  PLAN_DEFAULT_DAYS,
+  PLAN_MAX_DAYS,
+  type PersonalRecordRow,
+  type PlanRow,
+  type PlanWorkoutRow,
+  RACES_DEFAULT_DAYS,
+  RACES_MAX_DAYS,
+  sortWorkouts,
+  summarizePersonalRecords,
+  summarizePlan,
+  summarizeWorkout,
+  type TrainingPrefs,
+  upcomingRaces,
+  WEEKLY_TOTALS_DEFAULT_WEEKS,
+  WEEKLY_TOTALS_MAX_ROWS,
+  WEEKLY_TOTALS_MAX_WEEKS,
+  weeklyTotals,
+  weeklyWindow,
+} from './training.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -58,6 +81,18 @@ export interface McpDeps {
     userId: string,
     opts: { sinceIso: string; limit: number },
   ) => Promise<RunRow[]>;
+  /// The runner's `week_start_day` and `time_zone`; null with no settings row.
+  readTrainingPrefs: (token: string, userId: string) => Promise<TrainingPrefs | null>;
+  /// Their `active`, non-template plans.
+  listActivePlans: (token: string, userId: string) => Promise<PlanRow[]>;
+  /// Workouts of `planIds` dated within [fromIso, toIso], only `race` ones
+  /// when `raceOnly`; filtered on the plan's owner as well as its id.
+  listPlanWorkouts: (
+    token: string,
+    userId: string,
+    opts: { planIds: string[]; fromIso: string; toIso: string; raceOnly: boolean },
+  ) => Promise<PlanWorkoutRow[]>;
+  listPersonalRecords: (token: string, userId: string) => Promise<PersonalRecordRow[]>;
   now?: () => number;
 }
 
@@ -121,7 +156,155 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     },
   );
 
+  registerTrainingTools(server, deps, now);
+
   return server;
+}
+
+const READ_ONLY = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
+
+function textResult<T extends Record<string, unknown>>(empty: string | null, body: T) {
+  return { content: [{ type: 'text' as const, text: empty ?? JSON.stringify(body) }], structuredContent: body };
+}
+
+function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => number): void {
+  server.registerTool(
+    'get_weekly_totals',
+    {
+      title: 'Weekly totals',
+      description:
+        'Totals per week (activity count, distance, moving time, elevation gain, and distance by activity type) for your last few weeks, newest first, on your own week start day and time zone. The current week is marked in progress. Apple Health and Health Connect workouts are not included.',
+      inputSchema: fromJsonSchema<{ weeks?: number }>({
+        type: 'object',
+        properties: {
+          weeks: {
+            type: 'integer',
+            minimum: 1,
+            maximum: WEEKLY_TOTALS_MAX_WEEKS,
+            description: `How many weeks, counting this one (default ${WEEKLY_TOTALS_DEFAULT_WEEKS}).`,
+          },
+        },
+        additionalProperties: false,
+      }),
+      annotations: READ_ONLY,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      const weeks = args.weeks ?? WEEKLY_TOTALS_DEFAULT_WEEKS;
+      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
+      const { sinceIso } = weeklyWindow(day, weeks);
+      const rows = await deps.listRecentRuns(auth.token, auth.extra.userId, { sinceIso, limit: WEEKLY_TOTALS_MAX_ROWS });
+      const totals = weeklyTotals(rows, day, weeks);
+      const body = {
+        week_start_day: day.weekStartDay,
+        time_zone: day.timeZone,
+        complete: rows.length < WEEKLY_TOTALS_MAX_ROWS,
+        weeks: totals,
+      };
+      const empty = totals.every((w) => w.activity_count === 0) ? `No activities in the last ${weeks} weeks.` : null;
+      return textResult(empty, body);
+    },
+  );
+
+  server.registerTool(
+    'get_training_plan',
+    {
+      title: 'Training plan and next workouts',
+      description:
+        'Your current training plan (goal, dates, days per week) and its planned workouts for the next few days starting today, with each workout\'s kind, target distance, duration and pace, and whether it is done or skipped.',
+      inputSchema: fromJsonSchema<{ days?: number }>({
+        type: 'object',
+        properties: {
+          days: {
+            type: 'integer',
+            minimum: 1,
+            maximum: PLAN_MAX_DAYS,
+            description: `How many days of workouts from today (default ${PLAN_DEFAULT_DAYS}).`,
+          },
+        },
+        additionalProperties: false,
+      }),
+      annotations: READ_ONLY,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      const days = args.days ?? PLAN_DEFAULT_DAYS;
+      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
+      const plans = await deps.listActivePlans(auth.token, auth.extra.userId);
+      const { plan, next } = choosePlan(plans, day.todayIso);
+      if (!plan) {
+        return textResult('You have no active training plan.', { today: day.todayIso, plan: null, next_plan: null, workouts: [] });
+      }
+      const rows = await deps.listPlanWorkouts(auth.token, auth.extra.userId, {
+        planIds: plans.map((p) => p.id),
+        fromIso: day.todayIso,
+        toIso: addDays(day.todayIso, days - 1),
+        raceOnly: false,
+      });
+      const body = {
+        today: day.todayIso,
+        plan: summarizePlan(plan, day.todayIso),
+        next_plan: next ? summarizePlan(next, day.todayIso) : null,
+        workouts: sortWorkouts(rows).map(summarizeWorkout),
+      };
+      return textResult(null, body);
+    },
+  );
+
+  server.registerTool(
+    'list_upcoming_races',
+    {
+      title: 'Race calendar',
+      description:
+        'Your upcoming races from your active training plans, soonest first: date, days until, name, A/B/C priority, distance, goal time and the plan it belongs to.',
+      inputSchema: fromJsonSchema<{ days?: number }>({
+        type: 'object',
+        properties: {
+          days: {
+            type: 'integer',
+            minimum: 1,
+            maximum: RACES_MAX_DAYS,
+            description: `How many days ahead to look (default ${RACES_DEFAULT_DAYS}).`,
+          },
+        },
+        additionalProperties: false,
+      }),
+      annotations: READ_ONLY,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      const days = args.days ?? RACES_DEFAULT_DAYS;
+      const day = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now());
+      const plans = (await deps.listActivePlans(auth.token, auth.extra.userId)).filter((p) => p.end_date >= day.todayIso);
+      // A week back: a plan's goal race may sit up to six days before its end
+      // date, and planRaces needs it to know the end date is covered.
+      const rows = plans.length === 0 ? [] : await deps.listPlanWorkouts(auth.token, auth.extra.userId, {
+        planIds: plans.map((p) => p.id),
+        fromIso: addDays(day.todayIso, -7),
+        toIso: addDays(day.todayIso, days),
+        raceOnly: true,
+      });
+      const races = upcomingRaces(plans, rows, day.todayIso, days);
+      const empty = races.length === 0 ? `No races in your active plans in the next ${days} days.` : null;
+      return textResult(empty, { today: day.todayIso, races });
+    },
+  );
+
+  server.registerTool(
+    'list_personal_records',
+    {
+      title: 'Personal records',
+      description:
+        'Your fastest time at each standard distance (1 mile, 5K, 8K, 10K, 12K, half marathon, marathon), with pace and the date it was set. Records set in Apple Health or Health Connect workouts are not included.',
+      inputSchema: fromJsonSchema<Record<string, never>>({ type: 'object', properties: {}, additionalProperties: false }),
+      annotations: READ_ONLY,
+    },
+    async (_args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      const records = summarizePersonalRecords(await deps.listPersonalRecords(auth.token, auth.extra.userId));
+      return textResult(records.length === 0 ? 'No personal records yet.' : null, { records });
+    },
+  );
 }
 
 export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Response> {

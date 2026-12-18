@@ -1,0 +1,156 @@
+import { assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import {
+  addDays,
+  choosePlan,
+  dayContext,
+  localDate,
+  type PlanRow,
+  resolveTimeZone,
+  resolveWeekStart,
+  summarizePersonalRecords,
+  summarizeWorkout,
+  weeklyTotals,
+  weeklyWindow,
+  weekStartDate,
+} from './training.ts';
+import type { RunRow } from './lib.ts';
+
+for (const file of ['plan_current.ts', 'plan_races.ts']) {
+  Deno.test(`mcp/${file} is byte-identical to the web original`, async () => {
+    const here = await Deno.readTextFile(new URL(file, import.meta.url));
+    const web = await Deno.readTextFile(new URL(`../../../../web/src/lib/training/${file}`, import.meta.url));
+    assertEquals(here, web, `copy apps/web/src/lib/training/${file} over supabase/functions/mcp/${file}`);
+  });
+}
+
+Deno.test('week start: Monday unless the setting is exactly sunday', () => {
+  assertEquals(resolveWeekStart('sunday'), 'sunday');
+  for (const v of ['monday', 'Sunday', null, undefined, 7]) assertEquals(resolveWeekStart(v), 'monday');
+});
+
+Deno.test('time zone: an unknown or missing zone reads as UTC', () => {
+  assertEquals(resolveTimeZone('Europe/Berlin'), 'Europe/Berlin');
+  for (const v of ['Mars/Olympus', '', null, 3]) assertEquals(resolveTimeZone(v), 'UTC');
+});
+
+Deno.test('weekStartDate matches weekStartLocal for both week starts, across a month end', () => {
+  // 2026-12-18 is a Friday; 2027-01-03 a Sunday.
+  assertEquals(weekStartDate('2026-12-18', 'monday'), '2026-12-14');
+  assertEquals(weekStartDate('2026-12-18', 'sunday'), '2026-12-13');
+  assertEquals(weekStartDate('2027-01-03', 'sunday'), '2027-01-03');
+  assertEquals(weekStartDate('2027-01-03', 'monday'), '2026-12-28');
+  assertEquals(weekStartDate('2026-12-14', 'monday'), '2026-12-14');
+});
+
+Deno.test('localDate is the runner\'s calendar day, not the server\'s', () => {
+  const ms = Date.parse('2026-12-18T23:30:00Z');
+  assertEquals(localDate(ms, 'UTC'), '2026-12-18');
+  assertEquals(localDate(ms, 'Pacific/Auckland'), '2026-12-19');
+  assertEquals(localDate(Date.parse('2026-12-18T03:00:00Z'), 'America/New_York'), '2026-12-17');
+});
+
+Deno.test('dayContext reads today in the runner\'s zone', () => {
+  const ctx = dayContext({ week_start_day: 'sunday', time_zone: 'Pacific/Auckland' }, Date.parse('2026-12-18T23:30:00Z'));
+  assertEquals(ctx, { todayIso: '2026-12-19', weekStartDay: 'sunday', timeZone: 'Pacific/Auckland' });
+});
+
+Deno.test('the weekly read starts early enough for the far side of the date line', () => {
+  const ctx = dayContext({ week_start_day: 'monday', time_zone: 'Pacific/Kiritimati' }, Date.parse('2026-12-18T12:00:00Z'));
+  const { firstWeekStart, sinceIso } = weeklyWindow(ctx, 1);
+  assertEquals(firstWeekStart, '2026-12-14');
+  // Local midnight on the 14th at UTC+14 is 10:00 UTC on the 13th.
+  assertEquals(sinceIso < '2026-12-13T10:00:00Z', true);
+});
+
+const run = (started_at: string, over: Partial<RunRow> = {}): RunRow => ({
+  id: started_at,
+  started_at,
+  activity_type: 'run',
+  distance_m: 5000,
+  duration_s: 1500,
+  elevation_gain_m: 10.4,
+  is_dnf: false,
+  source: 'app',
+  ...over,
+});
+
+Deno.test('weeklyTotals buckets by local day, keeps empty weeks and drops runs outside the window', () => {
+  const ctx = { todayIso: '2026-12-18', weekStartDay: 'monday' as const, timeZone: 'America/New_York' };
+  const rows = [
+    run('2026-12-15T12:00:00Z'),
+    run('2026-12-15T13:00:00Z', { activity_type: 'cycle', distance_m: 20000, elevation_gain_m: null }),
+    // Monday 03:00 UTC is still Sunday the 13th in New York: last week.
+    run('2026-12-14T03:00:00Z'),
+    run('2026-11-01T12:00:00Z'),
+  ];
+  const weeks = weeklyTotals(rows, ctx, 3);
+  assertEquals(weeks.map((w) => [w.week_start, w.activity_count, w.distance_km]), [
+    ['2026-12-14', 2, 25],
+    ['2026-12-07', 1, 5],
+    ['2026-11-30', 0, 0],
+  ]);
+  assertEquals(weeks[0].by_activity_type, { cycle: { count: 1, distance_km: 20 }, run: { count: 1, distance_km: 5 } });
+  assertEquals(weeks[0].elevation_gain_m, 10);
+  assertEquals(weeks[0].week_end, '2026-12-20');
+  assertEquals(weeks.map((w) => w.in_progress), [true, false, false]);
+});
+
+const plan = (id: string, start_date: string, end_date: string): PlanRow => ({
+  id,
+  name: id,
+  goal_event: 'distance_10k',
+  goal_distance_m: 10000,
+  goal_time_seconds: null,
+  start_date,
+  end_date,
+  days_per_week: 4,
+  trimmed_at: null,
+});
+
+Deno.test('choosePlan: the covering plan and the one queued after it; else the next to start', () => {
+  const a = plan('a', '2026-11-01', '2026-12-31');
+  const b = plan('b', '2027-01-04', '2027-03-01');
+  assertEquals(choosePlan([b, a], '2026-12-18'), { plan: a, next: b });
+  assertEquals(choosePlan([b], '2026-12-18'), { plan: b, next: null });
+  assertEquals(choosePlan([], '2026-12-18'), { plan: null, next: null });
+});
+
+Deno.test('summarizeWorkout reports done, skipped and rest days', () => {
+  const base = {
+    id: 'w',
+    plan_id: 'p',
+    week_index: 0,
+    phase: 'base',
+    scheduled_date: '2026-12-18',
+    kind: 'easy',
+    target_distance_m: null,
+    target_duration_seconds: 1800,
+    target_pace_sec_per_km: null,
+    pace_zone: null,
+    race_name: null,
+    race_priority: null,
+    completed_at: null,
+    skipped_at: null,
+  };
+  assertEquals(summarizeWorkout({ ...base, completed_at: '2026-12-18T07:00:00Z', skipped_at: 'x' }).status, 'done');
+  assertEquals(summarizeWorkout({ ...base, skipped_at: '2026-12-18T07:00:00Z' }).status, 'skipped');
+  assertEquals(summarizeWorkout({ ...base, kind: 'rest' }).status, 'rest');
+  assertEquals(summarizeWorkout(base).week, 1);
+});
+
+Deno.test('personal records list shortest bracket first; an unknown bracket lists last without a pace', () => {
+  const out = summarizePersonalRecords([
+    { distance: 'marathon', best_time_s: 12600, achieved_at: 'm' },
+    { distance: '50k', best_time_s: 18000, achieved_at: 'u' },
+    { distance: '1_mile', best_time_s: 360, achieved_at: 'a' },
+  ]);
+  assertEquals(out.map((r) => [r.distance, r.distance_km, r.pace_s_per_km]), [
+    ['1_mile', 1.609, 224],
+    ['marathon', 42.195, 299],
+    ['50k', null, null],
+  ]);
+});
+
+Deno.test('addDays crosses a year end', () => {
+  assertEquals(addDays('2026-12-30', 3), '2027-01-02');
+});
