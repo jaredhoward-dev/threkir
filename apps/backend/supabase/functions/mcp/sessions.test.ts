@@ -3,6 +3,7 @@ import { makeMcpHandler, type McpDeps } from './handler.ts';
 import { dayContext } from './training.ts';
 import {
   isUuid,
+  parseCheckin,
   parseStepResults,
   PLAN_MAX_ITEMS,
   type SessionPlanDetailRow,
@@ -44,6 +45,7 @@ const WORKOUT: SessionWorkoutRow = {
   plan_id: PLAN_A,
   adherence: 'partial',
   step_results: STEPS,
+  checkin: null,
 };
 
 const PLAN: SessionPlanRow = {
@@ -187,6 +189,7 @@ Deno.test('list_workout_sessions reads as the token\'s user over the whole days 
       plan_title: 'Hip opener',
       duration_s: 900,
       adherence: 'partial',
+      checkin: null,
       steps_total: 3,
       steps_completed: 2,
       steps_skipped: 1,
@@ -469,7 +472,7 @@ Deno.test('rests are listed in the detail but never counted, and each step keeps
     item_id: 'i1', movement_name: 'Squat', kind: 'hold', target_duration_s: 45, actual_duration_s: 45, status: 'completed', ...over,
   });
   const row = {
-    id: 'w1', started_at: '2026-12-10T07:00:00Z', plan_id: null, title: 'Circuit', duration_s: 600, adherence: 'partial',
+    id: 'w1', started_at: '2026-12-10T07:00:00Z', plan_id: null, title: 'Circuit', duration_s: 600, adherence: 'partial', checkin: null,
     step_results: [
       step({ round: 1 }),
       step({ item_id: 'b1:rest', movement_name: '', kind: 'rest', target_duration_s: 15, status: 'skipped', round: 1 }),
@@ -509,4 +512,32 @@ Deno.test('isUuid accepts a uuid and nothing else', () => {
   assert(isUuid(PLAN_A));
   assert(!isUuid(`${PLAN_A}x`));
   assert(!isUuid("' or 1=1"));
+});
+
+Deno.test('a session carries the check-in the database returned', () => {
+  const s = summarizeWorkoutSession(
+    { ...WORKOUT, checkin: { label: 'How does your back feel?', score: 3 } },
+    new Map(),
+  );
+  assertEquals(s.checkin, { label: 'How does your back feel?', score: 3 });
+});
+
+Deno.test('a check-in withheld for want of consent reads as none', () => {
+  assertEquals(summarizeWorkoutSession({ ...WORKOUT, checkin: null }, new Map()).checkin, null);
+});
+
+Deno.test('a malformed check-in is dropped rather than guessed', () => {
+  for (const bad of [
+    'seven',
+    [],
+    { label: 'Back', score: 11 },
+    { label: 'Back', score: -1 },
+    { label: 'Back', score: 2.5 },
+    { label: 'Back', score: '3' },
+    { label: '  ', score: 3 },
+    { score: 3 },
+  ]) {
+    assertEquals(parseCheckin(bad), null, JSON.stringify(bad));
+  }
+  assertEquals(parseCheckin({ label: ' Back ', score: 0 }), { label: 'Back', score: 0 });
 });

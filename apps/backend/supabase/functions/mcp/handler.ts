@@ -234,7 +234,7 @@ function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean): Mc
     {
       title: 'Follow-along sessions',
       description:
-        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence and which steps were skipped, with the round each ran in (rests are not counted). Dates are days in your own time zone.',
+        'Lists your completed follow-along sessions (yoga, pilates, mobility and other session plans you followed and logged), newest first: date, plan, duration, adherence, which steps were skipped, with the round each ran in (rests are not counted), and your pre-session check-in score (0-10) when the plan asked for one and you have given health-data consent. Dates are days in your own time zone.',
       inputSchema: fromJsonSchema<{ from?: string; to?: string; plan_id?: string; limit?: number }>({
         type: 'object',
         properties: {
@@ -287,7 +287,7 @@ function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean): Mc
     {
       title: 'Follow-along session detail',
       description:
-        'One completed follow-along session with every step, planned against actual: movement, side, target and actual time, and whether it was completed or skipped. Takes a workout_id from list_workout_sessions.',
+        'One completed follow-along session with every step, planned against actual: movement, side, target and actual time, and whether it was completed or skipped, plus your pre-session check-in score when you have given health-data consent. Takes a workout_id from list_workout_sessions.',
       inputSchema: fromJsonSchema<{ workout_id: string }>({
         type: 'object',
         properties: { workout_id: { type: 'string', pattern: UUID_PATTERN, description: 'The session\'s workout_id.' } },

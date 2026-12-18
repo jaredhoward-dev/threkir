@@ -129,7 +129,8 @@ const handler = makeMcpHandler({
   // An RPC, not a `gym_workouts` read: the connector's role holds no grant on
   // `metadata`, which also carries the gym runner's step results and drafts.
   // mcp_session_workouts() returns only the token's own session-linked
-  // workouts and only the three session keys (decisions § 3036).
+  // workouts and only the four session keys, the check-in only while the
+  // runner's health-data consent stands (decisions § 3036).
   listWorkoutSessions: async (token, _userId, { fromIso, toExclusiveIso, planId, limit }) => {
     const { data, error } = await userClient(token).rpc('mcp_session_workouts', {
       p_from: fromIso,

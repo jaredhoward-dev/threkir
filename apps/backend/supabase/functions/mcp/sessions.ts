@@ -83,6 +83,9 @@ export interface SessionWorkoutRow {
   plan_id: string | null;
   adherence: unknown;
   step_results: unknown;
+  /// `metadata.session_checkin`, which mcp_session_workouts() returns only
+  /// while the runner's health-data consent stands, else null.
+  checkin: unknown;
 }
 
 export type StepStatus = 'completed' | 'skipped';
@@ -139,6 +142,21 @@ function parseAdherence(raw: unknown): Adherence | null {
   return raw === 'completed' || raw === 'partial' || raw === 'abandoned' ? raw : null;
 }
 
+/// The runner's pre-session check-in: the plan's question and a 0-10 score.
+export interface SessionCheckin {
+  label: string;
+  score: number;
+}
+
+export function parseCheckin(raw: unknown): SessionCheckin | null {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+  const e = raw as Record<string, unknown>;
+  const label = typeof e.label === 'string' ? e.label.trim() : '';
+  const score = e.score;
+  if (label === '' || typeof score !== 'number' || !Number.isInteger(score) || score < 0 || score > 10) return null;
+  return { label, score };
+}
+
 export interface WorkoutSessionSummary {
   workout_id: string;
   started_at: string;
@@ -146,6 +164,7 @@ export interface WorkoutSessionSummary {
   plan_title: string | null;
   duration_s: number | null;
   adherence: Adherence | null;
+  checkin: SessionCheckin | null;
   steps_total: number;
   steps_completed: number;
   steps_skipped: number;
@@ -170,6 +189,7 @@ export function summarizeWorkoutSession(
     plan_title: (row.plan_id ? planTitles.get(row.plan_id) : undefined) ?? row.title,
     duration_s: row.duration_s,
     adherence: parseAdherence(row.adherence),
+    checkin: parseCheckin(row.checkin),
     steps_total: steps.length,
     steps_completed: steps.length - skipped.length,
     steps_skipped: skipped.length,
