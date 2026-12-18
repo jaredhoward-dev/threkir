@@ -18,8 +18,9 @@ import { parseDay } from './sessions.ts';
 
 export const FOOD_LOG_DEFAULT_DAYS = 7;
 export const FOOD_LOG_MAX_DAYS = 31;
-/// PostgREST's `max_rows` (config.toml). A window holding more entries than
-/// this is reported incomplete rather than with totals silently short.
+/// PostgREST's `max_rows` (config.toml). The read is newest first, so at the
+/// cap the oldest day may be cut short; foodLogResult drops that day and
+/// reports the reply incomplete rather than with a total silently short.
 export const FOOD_LOG_MAX_ROWS = 1000;
 
 export const NUTRITION_CONSENT_ERROR = 'Turn on health data consent in Threkir to share nutrition.';
@@ -169,4 +170,25 @@ export function foodLogDays(rows: FoodLogRow[], timeZone: string): FoodLogDay[] 
       entries,
     };
   });
+}
+
+export interface FoodLogResult {
+  days: FoodLogDay[];
+  /// False when the read hit FOOD_LOG_MAX_ROWS: the oldest day it reached was
+  /// dropped, because its entries may continue past the cap.
+  complete: boolean;
+  /// When incomplete, the first day whose entries are all in `days`; every
+  /// later day up to the window's end is whole. Null when complete, or when
+  /// the cap fell inside a single day and no day is whole.
+  complete_from: string | null;
+}
+
+/// `rows` are the read's result, newest first, at most `maxRows`. A full page
+/// may have stopped partway through its oldest day, so that day is dropped.
+export function foodLogResult(rows: FoodLogRow[], timeZone: string, maxRows = FOOD_LOG_MAX_ROWS): FoodLogResult {
+  const days = foodLogDays(rows, timeZone);
+  if (rows.length < maxRows) return { days, complete: true, complete_from: null };
+  const kept = days.slice(0, -1);
+  const dropped = days.at(-1);
+  return { days: kept, complete: false, complete_from: dropped && kept.length > 0 ? addDays(dropped.date, 1) : null };
 }

@@ -5,6 +5,7 @@ import {
   FOOD_LOG_MAX_DAYS,
   FOOD_LOG_MAX_ROWS,
   foodLogDays,
+  foodLogResult,
   type FoodLogRow,
   foodLogWindow,
   mealOf,
@@ -259,13 +260,66 @@ Deno.test('the window takes exactly the cap, and the default is a week ending to
   assertEquals([dflt.window.from, dflt.window.to], ['2026-12-12', '2026-12-18']);
 });
 
-Deno.test('a full page is reported incomplete; an empty window says so in words', async () => {
-  const full = Array.from({ length: FOOD_LOG_MAX_ROWS }, (_, i) => row({ id: `f${i}`, calories: 1 }));
-  const result = await call(setup({ rows: full }).handler, {});
-  assertEquals(result.structuredContent.complete, false);
+Deno.test('the food log is read newest first, so a cap drops the oldest days, not the newest', async () => {
+  const src = await Deno.readTextFile(new URL('index.ts', import.meta.url));
+  const read = src.slice(src.indexOf('listFoodLog: async'));
+  assertStringIncludes(read.slice(0, read.indexOf('\n    },')), ".order('started_at', { ascending: false })");
+});
+
+Deno.test('a full page drops its oldest, possibly partial day and names the first whole day', async () => {
+  // Newest first, as index.ts reads: 2 on the 18th, 2 on the 17th, and the
+  // page ends inside the 16th.
+  const full = [
+    row({ id: 'a', started_at: '2026-12-18T09:00:00Z' }),
+    row({ id: 'b', started_at: '2026-12-18T08:00:00Z' }),
+    row({ id: 'c', started_at: '2026-12-17T09:00:00Z' }),
+    row({ id: 'd', started_at: '2026-12-17T08:00:00Z' }),
+    row({ id: 'e', started_at: '2026-12-16T23:00:00Z' }),
+  ];
+  assertEquals(foodLogResult(full, 'UTC', 5), {
+    days: foodLogDays(full.slice(0, 4), 'UTC'),
+    complete: false,
+    complete_from: '2026-12-17',
+  });
+  assertEquals(foodLogResult(full, 'UTC', 6).complete, true);
+  assertEquals(foodLogResult(full, 'UTC', 6).complete_from, null);
+  const oneDay = full.slice(0, 2);
+  assertEquals(foodLogResult(oneDay, 'UTC', 2), { days: [], complete: false, complete_from: null });
+
+  const page = Array.from({ length: FOOD_LOG_MAX_ROWS }, (_, i) =>
+    row({ id: `f${i}`, calories: 1, started_at: new Date(Date.parse('2026-12-18T11:00:00Z') - i * 600_000).toISOString() }));
+  const result = await call(setup({ rows: page }).handler, {});
+  const body = result.structuredContent;
+  assertEquals(body.complete, false);
+  // 1000 entries ten minutes apart reach back to the 11th; the 11th is dropped.
+  assertEquals(body.complete_from, '2026-12-12');
+  assertEquals(body.days.at(-1).date, '2026-12-12');
+  assertEquals(body.days[0].date, '2026-12-18');
   const empty = await call(setup({ rows: [] }).handler, {});
   assertEquals(empty.content[0].text, 'Nothing logged from 2026-12-12 to 2026-12-18.');
-  assertEquals(empty.structuredContent.days, []);
+  assertEquals([empty.structuredContent.days, empty.structuredContent.complete], [[], true]);
+});
+
+Deno.test('the window and the day an entry lands on follow DST in the runner\'s zone', () => {
+  const at = (tz: string) => dayContext({ week_start_day: 'monday', time_zone: tz }, NOW);
+  const span = (w: ReturnType<typeof foodLogWindow>) => {
+    assert(w.ok);
+    return [w.window.fromIso, w.window.toExclusiveIso, (Date.parse(w.window.toExclusiveIso) - Date.parse(w.window.fromIso)) / 3_600_000];
+  };
+  // New York springs forward on 2026-03-08 (a 23 h day) and falls back on 2026-11-01 (25 h).
+  assertEquals(span(foodLogWindow({ from: '2026-03-08', to: '2026-03-08' }, at('America/New_York'))),
+    ['2026-03-08T05:00:00.000Z', '2026-03-09T04:00:00.000Z', 23]);
+  assertEquals(span(foodLogWindow({ from: '2026-11-01', to: '2026-11-01' }, at('America/New_York'))),
+    ['2026-11-01T04:00:00.000Z', '2026-11-02T05:00:00.000Z', 25]);
+  // Santiago skips local midnight on 2026-09-06: the day starts at 01:00 -03, 04:00Z.
+  assertEquals(span(foodLogWindow({ from: '2026-09-06', to: '2026-09-06' }, at('America/Santiago'))),
+    ['2026-09-06T04:00:00.000Z', '2026-09-07T03:00:00.000Z', 23]);
+  // 04:30Z on 2026-03-08 is 23:30 EST on the 7th; 05:30Z is 00:30 on the 8th.
+  const ny = foodLogDays([
+    row({ id: 'late', started_at: '2026-03-08T04:30:00Z' }),
+    row({ id: 'early', started_at: '2026-03-08T05:30:00Z' }),
+  ], 'America/New_York');
+  assertEquals(ny.map((d) => [d.date, d.entry_count]), [['2026-03-08', 1], ['2026-03-07', 1]]);
 });
 
 Deno.test('foodLogDays skips an unreadable timestamp rather than guessing its day', () => {

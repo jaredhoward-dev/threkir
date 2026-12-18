@@ -85,7 +85,7 @@ import {
   FOOD_LOG_DEFAULT_DAYS,
   FOOD_LOG_MAX_DAYS,
   FOOD_LOG_MAX_ROWS,
-  foodLogDays,
+  foodLogResult,
   type FoodLogRow,
   foodLogWindow,
   NUTRITION_CONSENT_ERROR,
@@ -154,7 +154,8 @@ export interface NutritionDeps {
   readEnabled: (token: string) => Promise<boolean>;
   /// Whether the user's health-data consent is on record, read as the user.
   readHealthConsent: (token: string, userId: string) => Promise<boolean>;
-  /// The user's food_log entries in [fromIso, toExclusiveIso), oldest first.
+  /// The user's food_log entries in [fromIso, toExclusiveIso), newest first,
+  /// at most `limit`.
   listFoodLog: (
     token: string,
     userId: string,
@@ -517,7 +518,7 @@ function registerNutritionTools(server: McpServer, deps: McpDeps, nutrition: Nut
     {
       title: 'Food log',
       description:
-        "Your food log by day, newest first: each day's totals (calories and grams of protein, carbs and fat, as Threkir's nutrition page adds them up) and its entries (time, meal, food name, calories and macros). Days are in your own time zone; days with nothing logged are left out. Needs health data consent turned on in Threkir.",
+        "Your food log by day, newest first: each day's totals (calories and grams of protein, carbs and fat, as Threkir's nutrition page adds them up) and its entries (time, meal, food name, calories and macros). Days are in your own time zone; days with nothing logged are left out. If the range holds more entries than one reply carries, the oldest days are left out, \"complete\" is false and \"complete_from\" names the first day included whole. Needs health data consent turned on in Threkir.",
       inputSchema: fromJsonSchema<{ from?: string; to?: string }>({
         type: 'object',
         properties: {
@@ -544,15 +545,9 @@ function registerNutritionTools(server: McpServer, deps: McpDeps, nutrition: Nut
         toExclusiveIso: window.toExclusiveIso,
         limit: FOOD_LOG_MAX_ROWS,
       });
-      const days = foodLogDays(rows, day.timeZone);
-      const body = {
-        from: window.from,
-        to: window.to,
-        time_zone: day.timeZone,
-        complete: rows.length < FOOD_LOG_MAX_ROWS,
-        days,
-      };
-      return textResult(days.length === 0 ? `Nothing logged from ${window.from} to ${window.to}.` : null, body);
+      const { days, complete, complete_from } = foodLogResult(rows, day.timeZone);
+      const body = { from: window.from, to: window.to, time_zone: day.timeZone, complete, complete_from, days };
+      return textResult(days.length === 0 && complete ? `Nothing logged from ${window.from} to ${window.to}.` : null, body);
     },
   );
 }

@@ -204,7 +204,8 @@ const handler = makeMcpHandler({
         .eq('user_id', userId)
         .gte('started_at', fromIso)
         .lt('started_at', toExclusiveIso)
-        .order('started_at', { ascending: true })
+        .order('started_at', { ascending: false })
+        .order('id', { ascending: false })
         .limit(limit);
       if (error) throw new Error(error.code ?? 'food_log_read_failed');
       return (data ?? []) as FoodLogRow[];
