@@ -30,6 +30,7 @@
 	import { goto } from '$app/navigation';
 	import { smartBack } from '#lib/util/smart_back.ts';
 	import { m as t } from '#lib/i18n/store.svelte.ts';
+	import { sessionStepLabel } from '#lib/social/session_step_label.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { PUBLIC_SITE_URL } from '$app/env/public';
 	import { buildSessionShareCanonical } from '#lib/share/share_session_meta.ts';
@@ -115,7 +116,7 @@
 	const expanded = $derived.by(() => {
 		if (!plan) return { steps: [], totalS: 0 };
 		const input: SessionPlanInput = {
-			blocks: plan.blocks.map((b) => ({ id: b.id, position: b.position, name: b.name })),
+			blocks: plan.blocks,
 			items: plan.items.map((it) => ({
 				id: it.id,
 				block_id: it.block_id,
@@ -132,22 +133,7 @@
 		return expandSessionSteps(input);
 	});
 
-	function stepName(step: (typeof expanded.steps)[number]): string {
-		if (step.side === 'left') return t('session.sideLeft', { name: step.movementName });
-		if (step.side === 'right') return t('session.sideRight', { name: step.movementName });
-		return step.movementName;
-	}
-
-	function stepLabel(step: (typeof expanded.steps)[number]): string {
-		const name = stepName(step);
-		if (step.kind === 'reps') {
-			return t('session.stepReps', { name, reps: step.reps ?? 0 });
-		}
-		if (step.kind === 'flow') {
-			return t('session.stepFlow', { name, seconds: step.durationS ?? 0 });
-		}
-		return t('session.stepHold', { name, seconds: step.durationS ?? 0 });
-	}
+	const stepLabel = (step: (typeof expanded.steps)[number]) => sessionStepLabel(t, step);
 
 	let deleting = $state(false);
 	async function doDelete() {
@@ -202,7 +188,8 @@
 						...(r.side ? { side: r.side } : {}),
 						target_duration_s: r.targetDurationS,
 						actual_duration_s: r.actualDurationS,
-						status: r.status
+						status: r.status,
+						round: r.round
 					})),
 					session_adherence: adherence.verdict
 				}

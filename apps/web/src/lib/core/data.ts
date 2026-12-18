@@ -16138,7 +16138,12 @@ export interface SessionPlanInput {
 	is_public: boolean;
 	club_id: string | null;
 	est_duration_min: number | null;
-	blocks: { name: string | null }[];
+	blocks: {
+		name: string | null;
+		rounds: number;
+		rest_between_s: number | null;
+		rest_between_rounds_s: number | null;
+	}[];
 	items: SessionPlanItemInput[];
 }
 
@@ -16214,7 +16219,10 @@ async function replaceSessionPlanChildren(planId: string, input: SessionPlanInpu
 				input.blocks.map((b, i) => ({
 					plan_id: planId,
 					position: i,
-					name: b.name?.trim() || null
+					name: b.name?.trim() || null,
+					rounds: b.rounds,
+					rest_between_s: b.rest_between_s,
+					rest_between_rounds_s: b.rest_between_rounds_s
 				}))
 			)
 			.select('id');
