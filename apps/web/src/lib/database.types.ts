@@ -9486,6 +9486,7 @@ export type Database = {
         Args: { p_partner_id: string; p_through_message_id: string }
         Returns: number
       }
+      mcp_food_log_enabled: { Args: never; Returns: boolean }
       mcp_training_prefs: {
         Args: never
         Returns: {

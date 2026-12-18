@@ -44,7 +44,7 @@ const ROWS: FoodLogRow[] = [
 ];
 
 interface Opts {
-  enabled?: boolean;
+  enabled?: boolean | 'throws' | (() => boolean);
   consent?: boolean;
   prefs?: { week_start_day: unknown; time_zone: unknown } | null;
   rows?: FoodLogRow[];
@@ -55,8 +55,13 @@ interface Opts {
 /// otherwise; the stubs act like the explicit user filter index.ts applies.
 function setup(o: Opts = {}) {
   const calls: Array<{ dep: string; token: string; userId: string; args?: unknown }> = [];
+  const flagReads: string[] = [];
   const nutrition: NutritionDeps = {
-    enabled: o.enabled ?? true,
+    readEnabled: (token) => {
+      flagReads.push(token);
+      if (o.enabled === 'throws') return Promise.reject(new Error('rpc failed'));
+      return Promise.resolve(typeof o.enabled === 'function' ? o.enabled() : (o.enabled ?? true));
+    },
     readHealthConsent: (token, userId) => {
       calls.push({ dep: 'readHealthConsent', token, userId });
       return Promise.resolve(o.consent ?? true);
@@ -84,7 +89,7 @@ function setup(o: Opts = {}) {
     ...(o.nutrition === 'absent' ? {} : { nutrition }),
     now: () => NOW,
   };
-  return { handler: makeMcpHandler(deps), calls };
+  return { handler: makeMcpHandler(deps), calls, flagReads };
 }
 
 async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
@@ -154,10 +159,27 @@ Deno.test('with the nutrition flag off, or no nutrition deps at all, list_food_l
 });
 
 Deno.test('with the flag off a call to list_food_log reads nothing', async () => {
-  const { handler, calls } = setup({ enabled: false });
+  const { handler, calls, flagReads } = setup({ enabled: false });
   const res = await rpc(handler, { method: 'tools/call', params: { name: 'list_food_log', arguments: {} } });
   assert(res.error || res.result?.isError, 'an unregistered tool answered');
   assertEquals(calls, []);
+  assertEquals(flagReads, [TOKEN], 'the flag is read as the token, once per request');
+});
+
+Deno.test('a failed flag read counts as off, and the rest of the connector still answers', async () => {
+  const names = await toolNames({ enabled: 'throws' });
+  assert(!names.includes('list_food_log'));
+  assert(names.includes('list_recent_runs'));
+});
+
+Deno.test('the flag is read on every request, so turning it on needs no redeploy', async () => {
+  let on = false;
+  const { handler } = setup({ enabled: () => on });
+  const names = async () =>
+    ((await rpc(handler, { method: 'tools/list' })).result.tools as Array<{ name: string }>).map((t) => t.name);
+  assert(!(await names()).includes('list_food_log'));
+  on = true;
+  assert((await names()).includes('list_food_log'));
 });
 
 Deno.test('without health-data consent list_food_log says how to turn it on and reads no food', async () => {

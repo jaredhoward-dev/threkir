@@ -10,12 +10,13 @@
 --   3. It writes nothing, reads no column outside the grants, nothing in
 --      Storage and no settings bag; its preferences come through
 --      mcp_training_prefs().
---   4. food_log needs the runner's health-data consent.
+--   4. food_log needs the `mcp_food_log` flag on, even with consent, and the
+--      runner's health-data consent, even with the flag on.
 --   5. Once the session row is gone (the grant revoked) every read is empty.
 --   6. No SECURITY DEFINER function in `public` but the connector's two is
 --      callable by the role, and it holds no write privilege on any table.
 begin;
-select plan(44);
+select plan(50);
 
 -- A: the connector's user. B: an athlete A coaches.
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
@@ -24,6 +25,10 @@ values
   ('3c000000-0000-4000-8000-0000000000b2', 'authenticated', 'authenticated', 'b@mcp.local', '', now(), now());
 
 select tests.confirm_consent();
+
+-- On here whatever seed.sql says; section 4 turns it off.
+insert into private.feature_flags (name, enabled) values ('mcp_food_log', true)
+  on conflict (name) do update set enabled = true;
 
 update user_profiles set health_data_consent_at = now()
  where id in ('3c000000-0000-4000-8000-0000000000a1', '3c000000-0000-4000-8000-0000000000b2');
@@ -176,7 +181,25 @@ select throws_ok($$ select prefs from user_settings $$, '42501', null, 'cannot r
 select throws_ok($$ select count(*) from storage.objects $$, '42501', null, 'cannot read storage.objects');
 select throws_ok($$ select health_data_consent_at from user_profiles $$, '42501', null, 'cannot read user_profiles.health_data_consent_at');
 
--- ── 4. food_log needs consent ──
+-- ── 4. food_log needs the flag, then consent ──
+reset role;
+update private.feature_flags set enabled = false where name = 'mcp_food_log';
+set local role mcp_connector;
+select is((select count(*)::int from food_log), 0, 'no food log with the mcp_food_log flag off, even with consent');
+select ok(not mcp_food_log_enabled(), 'mcp_food_log_enabled is false with the flag off');
+
+reset role;
+delete from private.feature_flags where name = 'mcp_food_log';
+set local role mcp_connector;
+select is((select count(*)::int from food_log), 0, 'no food log with no mcp_food_log row at all');
+
+reset role;
+insert into private.feature_flags (name, enabled) values ('mcp_food_log', true);
+set local role mcp_connector;
+select is((select count(*)::int from food_log), 1, 'the food log reads again with the flag back on');
+select ok(mcp_food_log_enabled(), 'mcp_food_log_enabled is true with the flag on');
+select throws_ok($$ select count(*) from private.feature_flags $$, '42501', null, 'cannot read the feature flags table');
+
 -- Withdrawing through the profile trigger erases the food log, which would
 -- prove nothing about the policy, so the stamp is cleared with user triggers
 -- off for this one update.
@@ -217,7 +240,7 @@ select is_empty(
       where p.pronamespace = 'public'::regnamespace
         and p.prosecdef
         and p.prorettype <> 'trigger'::regtype
-        and p.proname not in ('mcp_training_prefs', 'has_health_data_consent')
+        and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_food_log_enabled')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
 

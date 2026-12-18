@@ -24,7 +24,8 @@
 --     coach's athletes, club templates) from widening the role's reach.
 --     food_log also needs the runner's health-data consent (§ 2514), read
 --     through public.has_health_data_consent(), which the nutrition tool
---     calls too.
+--     calls too, and the `mcp_food_log` feature flag, which the tool reads
+--     through public.mcp_food_log_enabled(): one gate for both.
 --   * The training preferences come through public.mcp_training_prefs(), two
 --     keys of the settings bag, because a grant on `user_settings.prefs` would
 --     hand over the whole bag, health values included.
@@ -169,6 +170,42 @@ $$;
 revoke execute on function public.has_health_data_consent() from public, anon;
 grant execute on function public.has_health_data_consent() to authenticated, mcp_connector, service_role;
 
+-- The food log gate (issue #1659, decisions § 3038). One switch governs both
+-- the food_log policy below and the nutrition tool, so the column grant going
+-- live with this migration opens nothing until prod_config.json turns
+-- `mcp_food_log` on after its own sign-off. No migration writes the row, so
+-- every environment starts closed; seed.sql opens it for local stacks and CI.
+-- A missing row is off.
+create or replace function private.mcp_food_log_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select coalesce(
+    (select f.enabled from private.feature_flags f where f.name = 'mcp_food_log'),
+    false
+  );
+$$;
+
+revoke execute on function private.mcp_food_log_enabled() from public, anon, authenticated;
+grant execute on function private.mcp_food_log_enabled() to mcp_connector, service_role;
+
+-- The nutrition tool asks this before it registers list_food_log for a request.
+create or replace function public.mcp_food_log_enabled()
+returns boolean
+language sql
+stable
+security definer
+set search_path = ''
+as $$
+  select private.mcp_food_log_enabled();
+$$;
+
+revoke execute on function public.mcp_food_log_enabled() from public, anon, authenticated;
+grant execute on function public.mcp_food_log_enabled() to mcp_connector, service_role;
+
 -- ─────────────────────────── Training preferences ───────────────────────────
 
 create or replace function public.mcp_training_prefs()
@@ -292,6 +329,7 @@ create policy "mcp connector reads own food log"
     user_id = (select auth.uid())
     and (select private.mcp_session_live())
     and (select public.has_health_data_consent())
+    and (select private.mcp_food_log_enabled())
   );
 create policy "mcp connector reads only own food log"
   on public.food_log as restrictive for select to mcp_connector
@@ -299,6 +337,7 @@ create policy "mcp connector reads only own food log"
     user_id = (select auth.uid())
     and (select private.mcp_session_live())
     and (select public.has_health_data_consent())
+    and (select private.mcp_food_log_enabled())
   );
 
 -- ─────────────────────────── What the `to public` policies need ───────────────────────────

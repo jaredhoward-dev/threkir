@@ -1,8 +1,9 @@
 /// Pure input checks and output shapes for the connector's food log tool
 /// (issue #1659): daily totals and the entries behind them.
 ///
-/// The food log is special-category health data. The tool exists only when
-/// MCP_NUTRITION_ENABLED is `true`, and answers only for a runner whose
+/// The food log is special-category health data. The tool exists only while
+/// the `mcp_food_log` feature flag is on (the food_log policy for the
+/// connector role reads the same flag), and answers only for a runner whose
 /// health-data consent (`user_profiles.health_data_consent_at`) is on record;
 /// food_log's restrictive select policy hides the rows without it as well.
 ///

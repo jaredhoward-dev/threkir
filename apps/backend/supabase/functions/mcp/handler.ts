@@ -141,14 +141,17 @@ export interface McpDeps {
     planId: string,
     opts: { maxItems: number },
   ) => Promise<SessionPlanDetailRow | null>;
-  /// Off unless present with `enabled` (MCP_NUTRITION_ENABLED is `true`); off,
-  /// list_food_log is not registered at all.
+  /// Absent, or `readEnabled` false for the request, and list_food_log is not
+  /// registered at all.
   nutrition?: NutritionDeps;
   now?: () => number;
 }
 
 export interface NutritionDeps {
-  enabled: boolean;
+  /// The `mcp_food_log` feature flag (decisions § 3038), read per request so
+  /// tools/list matches the database policy, which reads the same flag. A
+  /// failed read counts as off.
+  readEnabled: (token: string) => Promise<boolean>;
   /// Whether the user's health-data consent is on record, read as the user.
   readHealthConsent: (token: string, userId: string) => Promise<boolean>;
   /// The user's food_log entries in [fromIso, toExclusiveIso), oldest first.
@@ -181,7 +184,7 @@ function toolError(text: string) {
 }
 
 
-function buildServer(deps: McpDeps, now: () => number): McpServer {
+function buildServer(deps: McpDeps, now: () => number, nutritionOn: boolean): McpServer {
   const server = new McpServer({ name: 'threkir', title: 'Threkir', version: SERVER_VERSION });
 
   server.registerTool(
@@ -358,7 +361,7 @@ function buildServer(deps: McpDeps, now: () => number): McpServer {
     },
   );
 
-  if (deps.nutrition?.enabled) registerNutritionTools(server, deps, deps.nutrition, now);
+  if (nutritionOn && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
   return server;
 }
 
@@ -558,7 +561,8 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
   const now = deps.now ?? Date.now;
   const prmUrl = protectedResourceMetadataUrl(deps.resource);
   const prm = protectedResourceMetadata(deps.resource);
-  const mcp = createMcpHandler(() => buildServer(deps, now));
+  const mcp = createMcpHandler(() => buildServer(deps, now, false));
+  const mcpWithNutrition = createMcpHandler(() => buildServer(deps, now, true));
 
   const gate = requireBearerAuth({
     resourceMetadataUrl: prmUrl,
@@ -594,6 +598,7 @@ export function makeMcpHandler(deps: McpDeps): (req: Request) => Promise<Respons
     }
     const auth = await gate(req);
     if (auth instanceof Response) return auth;
-    return mcp.fetch(req, { authInfo: auth });
+    const nutritionOn = deps.nutrition ? await deps.nutrition.readEnabled(auth.token).catch(() => false) : false;
+    return (nutritionOn ? mcpWithNutrition : mcp).fetch(req, { authInfo: auth });
   };
 }

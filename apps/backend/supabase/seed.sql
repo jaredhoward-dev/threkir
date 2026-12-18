@@ -3269,3 +3269,13 @@ insert into private.feature_flags (name, enabled) values ('saved_place', true)
 -- specs exercise it.
 insert into private.feature_flags (name, enabled) values ('clubless_group_runs', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Claude connector food log (20280219100000) ───────────────
+--
+-- The connector's list_food_log tool and the mcp_connector food_log policy
+-- are fail-closed behind a private.feature_flags row no migration writes, so
+-- prod stays off until its own owner + CISO + counsel sign-off in
+-- docs/ops/deployment.md § Claude connector (decisions § 3038). Local stacks
+-- and CI open it so the tool, the role test and the end-to-end probe exercise it.
+insert into private.feature_flags (name, enabled) values ('mcp_food_log', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();

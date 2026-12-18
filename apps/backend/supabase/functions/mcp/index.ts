@@ -187,10 +187,15 @@ const handler = makeMcpHandler({
     if (error) throw new Error(error.code ?? 'session_plans_read_failed');
     return data as SessionPlanDetailRow | null;
   },
-  // Off unless MCP_NUTRITION_ENABLED is `true`, separately from the connector
-  // itself: the food log is health data with its own sign-off.
+  // Off unless the `mcp_food_log` feature flag is on, separately from the
+  // connector itself: the food log is health data with its own sign-off. The
+  // food_log policy for mcp_connector reads the same flag, so it is one gate.
   nutrition: {
-    enabled: Deno.env.get('MCP_NUTRITION_ENABLED') === 'true',
+    readEnabled: async (token) => {
+      const { data, error } = await userClient(token).rpc('mcp_food_log_enabled');
+      if (error) throw new Error(error.code ?? 'food_log_flag_read_failed');
+      return data === true;
+    },
     // A narrow boolean for the token's own user (migration
     // 20280219100000): the connector role is never granted get_my_profile(),
     // which would hand it the whole profile row.
