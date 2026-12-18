@@ -136,8 +136,8 @@ select throws_ok(
   $$ select mcp_create_session_plan('{"title":"  ","blocks":[{"items":[{"movement_name":"X","kind":"hold","duration_s":5}]}]}'::jsonb) $$,
   'MCPV1', 'plan: title is required', 'a blank title is refused');
 select throws_ok(
-  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5},{"movement_name":"B","kind":"hold","duration_s":5},{"movement_name":"C","kind":"hold"}]}]}'::jsonb) $$,
-  'MCPV1', 'block 1, item 3: hold needs duration_s', 'a hold with no duration_s is refused, naming the item');
+  $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"hold","duration_s":5},{"movement_name":"B","kind":"hold","duration_s":5},{"movement_name":"C","kind":"rest"}]}]}'::jsonb) $$,
+  'MCPV1', 'block 1, item 3: rest needs duration_s', 'a rest with no duration_s is refused, naming the item');
 select throws_ok(
   $$ select mcp_create_session_plan('{"title":"T","blocks":[{"items":[{"movement_name":"A","kind":"reps"}]}]}'::jsonb) $$,
   'MCPV1', 'block 1, item 1: reps needs reps', 'a reps item with no reps is refused');

@@ -287,7 +287,10 @@ begin
           raise exception '%: reps takes reps, not duration_s', v_where using errcode = 'MCPV1';
         end if;
       else
-        if v_duration is null then
+        -- The editor's rule: only a rest must be timed; a hold or flow with
+        -- no duration_s runs until Done, and refusing it would leave Claude
+        -- unable to edit a plan the editor saved.
+        if v_duration is null and v_kind = 'rest' then
           raise exception '%: % needs duration_s', v_where, v_kind using errcode = 'MCPV1';
         end if;
         if v_reps is not null then

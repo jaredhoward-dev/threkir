@@ -143,7 +143,7 @@ Deno.test('delete reports the follow-along sessions that stay', async () => {
 
 Deno.test('a refusal the function raised comes back as a tool error naming the problem', async () => {
   const cases: Array<[string, string, string]> = [
-    ['MCPV1', 'block 1, item 3: hold needs duration_s', 'The plan was not saved: block 1, item 3: hold needs duration_s'],
+    ['MCPV1', 'block 1, item 3: rest needs duration_s', 'The plan was not saved: block 1, item 3: rest needs duration_s'],
     ['MCPC1', 'The plan changed since you read it.', 'Call get_session_plan'],
     ['MCPN1', 'No session plan of yours has that id.', 'club plans cannot'],
     ['MCPF1', 'Changing session plans from Claude is not switched on.', 'not switched on'],

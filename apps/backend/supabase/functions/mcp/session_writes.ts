@@ -129,9 +129,9 @@ const ITEM_SCHEMA = {
     kind: {
       type: 'string',
       enum: ['hold', 'reps', 'flow', 'rest'],
-      description: 'hold, flow and rest are timed and need duration_s; reps needs reps.',
+      description: 'rest needs duration_s; hold and flow take duration_s, or run until Done without one; reps needs reps.',
     },
-    duration_s: { type: 'integer', minimum: 1, maximum: 3600, description: 'Seconds, for hold, flow and rest.' },
+    duration_s: { type: 'integer', minimum: 1, maximum: 3600, description: 'Seconds, for hold, flow and rest (required for rest).' },
     reps: { type: 'integer', minimum: 1, maximum: 1000, description: 'Repetitions, for reps.' },
     per_side: { type: 'boolean', description: 'Done once on each side (never for a rest). Default false.' },
     cue: { type: 'string', maxLength: 300, description: 'A short coaching cue.' },
