@@ -167,6 +167,8 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'Settings → Integrations → Connected apps',
 		'Your food log, only if you have given health-data consent',
 		'without that consent, or once you withdraw it, the assistant cannot read it',
+		'Your session check-in scores, only if you have given health-data consent',
+		'A check-in score is health data; without that consent, or once you withdraw it, the assistant cannot read it',
 	]) {
 		assert.ok(privacy.includes(phrase), `/privacy no longer says: ${phrase}`);
 	}
@@ -176,6 +178,10 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 	assert.ok(
 		notice.includes('only if you have given health-data consent, your food log'),
 		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
+	);
+	assert.ok(
+		notice.includes('and the check-in scores you gave before a follow-along session, and only after'),
+		'/health-data-notice no longer says session check-in scores reach a connected assistant only with health-data consent',
 	);
 	assert.ok(
 		notice.includes('Settings → Integrations → Connected apps'),

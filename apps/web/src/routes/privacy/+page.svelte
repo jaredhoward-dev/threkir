@@ -392,6 +392,12 @@
 			completed.
 		</li>
 		<li>
+			<strong>Your session check-in scores, only if you have given health-data consent</strong>:
+			the 0 to 10 score you gave before a follow-along session that asks for one, with its
+			question. A check-in score is health data; without that consent, or once you withdraw it,
+			the assistant cannot read it.
+		</li>
+		<li>
 			<strong>Your food log, only if you have given health-data consent</strong>: each entry's
 			date and time, meal, food name, calories, protein, carbs and fat, and each day's totals.
 			Your food log is health data; without that consent, or once you withdraw it, the assistant
