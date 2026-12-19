@@ -11,7 +11,8 @@
 # STORE_APP=mobile_ios records an iOS simulator (xcrun simctl io), the
 # footage the App Store preview must come from; the default, mobile_android,
 # records the Android emulator (adb shell screenrecord) for Play's promo
-# video. MAPTILER_KEY and SUPABASE_URL as in capture.sh.
+# video. MAPTILER_KEY, SUPABASE_URL and STORE_APP_BINARY (here the preview
+# app build-ios-apps.sh built) as in capture.sh.
 #
 # The suite prints THREKIR_PREVIEW_READY once the app is up and then waits
 # five seconds. On that line this script grants the runtime permissions the
@@ -28,18 +29,12 @@ set -euo pipefail
 
 DEVICE="${1:?usage: record-preview.sh <device-id> <output dir>}"
 OUT="${2:?usage: record-preview.sh <device-id> <output dir>}"
-: "${SUPABASE_ANON_KEY:?set SUPABASE_ANON_KEY to the local stack anon key}"
-STORE_APP="${STORE_APP:-mobile_android}"
-case "$STORE_APP" in
-  mobile_android) HOST=10.0.2.2; MODE=--profile ;;
-  mobile_ios) HOST=localhost; MODE=--debug ;;
-  *) echo "error: STORE_APP is mobile_android or mobile_ios, not $STORE_APP" >&2; exit 1 ;;
-esac
-SUPABASE_URL="${SUPABASE_URL:-http://$HOST:24321}"
 BUNDLE=com.threkir.app
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+# shellcheck source=drive_env.sh
+. "$SCRIPT_DIR/drive_env.sh"
 mkdir -p "$OUT"
 OUT="$(cd "$OUT" && pwd)"
 rm -f "$OUT/recording.mp4" "$OUT/marks.json" "$OUT/recording.json"
@@ -86,6 +81,7 @@ stop_recording() {
 trap stop_recording EXIT
 
 cd "$REPO_ROOT/apps/$STORE_APP"
+store_clear_stale_ios_app
 ready_at=""
 drive_exit=""
 # flutter drive's output is read line by line so the recorder starts on the
@@ -105,12 +101,8 @@ while IFS= read -r line; do
 done < <(STORE_PREVIEW_DIR="$OUT" flutter drive "$MODE" -d "$DEVICE" \
   --driver integration_test/store/app_preview_driver.dart \
   --target integration_test/store/app_preview_capture.dart \
-  --dart-define=SUPABASE_URL="$SUPABASE_URL" \
-  --dart-define=SUPABASE_ANON_KEY="$SUPABASE_ANON_KEY" \
-  --dart-define=MAPTILER_KEY="${MAPTILER_KEY:-}" \
-  --dart-define=WEB_BASE_URL="http://$HOST:7777" \
-  --dart-define=DEV_USER_EMAIL=store-demo@threkir.test \
-  --dart-define=DEV_USER_PASSWORD=storedemo 2>&1 && rc=0 || rc=$?; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$rc")
+  ${STORE_BINARY_ARGS[@]+"${STORE_BINARY_ARGS[@]}"} \
+  "${STORE_DEFINES[@]}" 2>&1 && rc=0 || rc=$?; printf '\nTHREKIR_DRIVE_EXIT=%s\n' "$rc")
 stop_recording
 
 [ "$drive_exit" = 0 ] || { echo "error: flutter drive exited ${drive_exit:-without a status}; the preview script failed (its log is above)" >&2; exit 1; }

@@ -327,8 +327,9 @@ jobs:
       # Built before Docker starts, with retries: the Swift packages' binary
       # targets (Sentry, gRPC) download at build time, and in run 44318164666
       # both downloads dropped mid-capture with the Colima VM up. Once
-      # resolved into build/ios/SourcePackages, the capture's own build skips
-      # package updates and only recompiles what its dart-defines change.
+      # resolved into build/ios/SourcePackages, the store apps' own builds
+      # (after the stack is up) skip package updates and only recompile what
+      # their target and dart-defines change.
       - name: Build the app for the simulator
         working-directory: apps/mobile_ios
         run: |
@@ -434,6 +435,18 @@ jobs:
             exit 1
           fi
           echo "anon_key=$ANON_KEY" >> "$GITHUB_OUTPUT"
+      # The two apps the simulator runs, built here, after the stack is up
+      # (they carry its anon key) and before the simulator boots, and driven
+      # as prebuilt apps. In run 50125650687 flutter drive's own build timed
+      # out asking xcodebuild for the booted device's build settings, and its
+      # retry launched the plain app built above, which has no test in it:
+      # the driver waited 2 h 10 min until the job limit. build-ios-apps.sh
+      # and drive_env.sh carry the detail.
+      - name: Build the capture and preview apps
+        env:
+          SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
+          MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
+        run: bash assets/store/build-ios-apps.sh "$RUNNER_TEMP/store-apps"
       # The newest Pro Max the image offers, created fresh: the model names
       # rotate with every Xcode, and every Pro Max since the 16 is the 6.9"
       # class the App Store slot wants. The suite fails on any other size.
@@ -455,10 +468,15 @@ jobs:
           xcrun simctl bootstatus "$udid" -b
           echo "Booted $devtype on $runtime as $udid"
           echo "udid=$udid" >> "$GITHUB_OUTPUT"
+      # The Android suite runs in about 4 minutes; 40 is room for a debug
+      # build on the slower simulator, and a ceiling so a stuck driver fails
+      # this step, not the whole job at its limit.
       - name: Capture the store screens
         id: screens
+        timeout-minutes: 40
         env:
           STORE_APP: mobile_ios
+          STORE_APP_BINARY: ${{ runner.temp }}/store-apps/capture/Runner.app
           SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
           MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
           SIM_UDID: ${{ steps.sim.outputs.udid }}
@@ -487,8 +505,10 @@ jobs:
       - name: Record the preview footage
         id: preview
         if: ${{ !cancelled() }}
+        timeout-minutes: 20
         env:
           STORE_APP: mobile_ios
+          STORE_APP_BINARY: ${{ runner.temp }}/store-apps/preview/Runner.app
           SUPABASE_ANON_KEY: ${{ steps.demo.outputs.anon_key }}
           MAPTILER_KEY: ${{ secrets.PUBLIC_MAPTILER_KEY }}
           SIM_UDID: ${{ steps.sim.outputs.udid }}
