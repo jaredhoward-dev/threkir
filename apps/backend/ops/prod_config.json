@@ -11,7 +11,8 @@
     "clubless_group_runs": { "enabled": false },
     "audience_sharing": { "enabled": true, "signoff": "https://github.com/jaredhoward-dev/threkir/pull/1635" },
     "mcp_food_log": { "enabled": false },
-    "mcp_plan_write": { "enabled": false }
+    "mcp_plan_write": { "enabled": false },
+    "mcp_training_write": { "enabled": false }
   },
   "function_env": {},
   "web_env": {},

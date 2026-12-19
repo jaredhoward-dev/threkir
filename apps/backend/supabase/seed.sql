@@ -3288,3 +3288,12 @@ insert into private.feature_flags (name, enabled) values ('mcp_food_log', true)
 -- stacks and CI open it so the tools, the pgtap suite and the probe run.
 insert into private.feature_flags (name, enabled) values ('mcp_plan_write', true)
   on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
+
+-- ─────────────── Claude connector training writes (20280221110000) ───────────────
+--
+-- log_manual_run and move_planned_workout, and the RPCs behind them, are
+-- fail-closed behind a flag no migration writes, so prod stays off until its
+-- own owner + CISO + counsel sign-off (decisions § 3045). Local stacks and CI
+-- open it so the tools and the pgtap suite run.
+insert into private.feature_flags (name, enabled) values ('mcp_training_write', true)
+  on conflict (name) do update set enabled = excluded.enabled, updated_at = now();
