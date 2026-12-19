@@ -8792,6 +8792,113 @@ class AppLocalizationsJa extends AppLocalizations {
   String get settingsAccountSectionData => 'あなたのデータ';
 
   @override
+  String get settingsAccountImportRuns => 'ランを取り込む';
+
+  @override
+  String get settingsAccountImportRunsSubtitle => 'Strava、Garmin、または保存したコピーから';
+
+  @override
+  String get settingsAccountDownloadMyData => 'データをダウンロード';
+
+  @override
+  String get settingsAccountDownloadMyDataSubtitle => 'すべてをエクスポート、またはランの一覧だけ';
+
+  @override
+  String get dataDownloadTitle => 'データをダウンロード';
+
+  @override
+  String get dataDownloadSubtitle => 'Threkir が保存しているあなたのデータのコピーです。';
+
+  @override
+  String get dataDownloadEverything => 'すべて';
+
+  @override
+  String get dataDownloadEverythingHint =>
+      '1つの zip：ランの一覧、ほかのランニングアプリ用のファイル、復元できる完全なコピー。';
+
+  @override
+  String get dataDownloadList => 'ランの一覧';
+
+  @override
+  String get dataDownloadListHint => '表計算ファイル。あなたの単位と現地時刻で書かれます。';
+
+  @override
+  String get dataDownloadDownload => 'ダウンロード';
+
+  @override
+  String get dataDownloadGettingReadyUncounted => 'ダウンロードを準備しています';
+
+  @override
+  String get dataDownloadGettingReadyHint =>
+      'Threkir を閉じても大丈夫です。準備ができたらお知らせします。';
+
+  @override
+  String get dataDownloadReady => 'ダウンロードの準備ができました';
+
+  @override
+  String get dataDownloadShare => '共有';
+
+  @override
+  String get dataDownloadInsideHeading => '中身';
+
+  @override
+  String get dataDownloadInsideStart => 'ほかのファイルを説明する「はじめに」のページ';
+
+  @override
+  String get dataDownloadInsideList => '表計算ソフト用のランの一覧';
+
+  @override
+  String get dataDownloadInsideGpx => 'ほかのランニングアプリ用のファイル';
+
+  @override
+  String get dataDownloadInsideCopy => 'Threkir で復元できる完全なコピー';
+
+  @override
+  String get dataDownloadStravaStep1 => 'ダウンロードしたファイルを展開します。';
+
+  @override
+  String get dataDownloadStravaStep2 =>
+      'strava.com で「アクティビティをアップロード」、「ファイル」の順に選びます。';
+
+  @override
+  String get dataDownloadFailed => 'ダウンロードを作成できませんでした。アカウントには何の変更もありません。';
+
+  @override
+  String get dataDownloadTryAgain => 'もう一度試す';
+
+  @override
+  String get dataDownloadMakeNew => '新しく作成';
+
+  @override
+  String get dataDownloadOtherFormats => 'その他の形式';
+
+  @override
+  String dataDownloadSize(String size) {
+    return 'サイズ：$size';
+  }
+
+  @override
+  String dataDownloadKeptUntil(String date) {
+    return '$dateまで保存されます';
+  }
+
+  @override
+  String dataDownloadGettingReady(int count) {
+    return '$count件のランを準備しています';
+  }
+
+  @override
+  String dataDownloadStravaStep3(int count) {
+    return 'gpx フォルダーからファイルを$count件まで選び、すべて終わるまで次のファイルを続けて選びます。';
+  }
+
+  @override
+  String get dataDownloadSavePhone => 'スマートフォンに保存';
+
+  @override
+  String get dataDownloadSaved => '保存しました。';
+
+  @override
   String get settingsAccountSectionSignIn => 'サインイン';
 
   @override
@@ -8873,7 +8980,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get settingsAccountBackupOnDeviceNotice =>
-      '前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーはアカウントのエクスポートを使ってください。';
+      '前回の完全バックアップはこのデバイスで作成されました。ラン、ルート、プロフィール、設定、ジムと食事の記録は含まれますが、アカウント記録は含まれません。完全なコピーは上の「すべて」を選んでください。';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

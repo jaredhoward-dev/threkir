@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'download_my_data.dart';
 import 'export_job.dart';
 
 /// HTTP transport for the Go service's QUEUED Art 20 export rail
@@ -56,6 +57,25 @@ typedef BackupDownloadFetcher = Future<int> Function(
   Uri url,
   File outputFile,
 );
+
+/// The `Content-Length` a HEAD of a signed URL answers, or null. Only for
+/// the download screen, which leaves a size it cannot read off.
+typedef BackupSizeFetcher = Future<int?> Function(Uri url);
+
+Future<int?> _defaultSizeFetcher(Uri url) async {
+  final client = HttpClient();
+  try {
+    final req = await client.headUrl(url);
+    final res = await req.close();
+    await res.drain<void>();
+    if (res.statusCode != 200) return null;
+    return contentLength(res.headers.value('content-length'));
+  } catch (_) {
+    return null;
+  } finally {
+    client.close(force: true);
+  }
+}
 
 Future<ExportHttpResponse> _defaultRequestFetcher(
   Uri url,
@@ -126,13 +146,16 @@ class BackupServerClient {
   final String baseUrl;
   final BackupRequestFetcher requestFetcher;
   final BackupDownloadFetcher downloadFetcher;
+  final BackupSizeFetcher sizeFetcher;
 
   const BackupServerClient({
     required this.baseUrl,
     BackupRequestFetcher? requestFetcher,
     BackupDownloadFetcher? downloadFetcher,
+    BackupSizeFetcher? sizeFetcher,
   })  : requestFetcher = requestFetcher ?? _defaultRequestFetcher,
-        downloadFetcher = downloadFetcher ?? _defaultDownloadFetcher;
+        downloadFetcher = downloadFetcher ?? _defaultDownloadFetcher,
+        sizeFetcher = sizeFetcher ?? _defaultSizeFetcher;
 
   /// True when the Go-service base is non-empty. The export surface
   /// gates the server rail on this and DISCLOSES when it is false — an
@@ -194,6 +217,9 @@ class BackupServerClient {
     required File outputFile,
   }) =>
       downloadFetcher(url, outputFile);
+
+  /// How big a ready export is, or null when the link does not say.
+  Future<int?> sizeOf(Uri url) => sizeFetcher(url);
 
   void _requireConfigured(String accessToken) {
     if (!isConfigured) {

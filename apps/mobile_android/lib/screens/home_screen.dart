@@ -92,6 +92,7 @@ import 'route_detail_screen.dart';
 import 'run_detail_screen.dart';
 import 'run_screen.dart';
 import 'settings_about_screen.dart';
+import 'download_my_data_screen.dart';
 import 'settings_account_screen.dart';
 import 'settings_body_metrics_screen.dart';
 import 'settings_integrations_screen.dart';
@@ -709,7 +710,7 @@ class _HomeScreenState extends State<HomeScreen>
           initialShowRequests: true,
         ));
       case PushTargetKind.settingsAccount:
-        await _pushSettings(SettingsDestination.account);
+        await _pushSettings(SettingsDestination.downloadMyData);
       case PushTargetKind.courseAlert:
         final service = RaceService(api: api);
         ({String? listingId, String? routeId})? alert;
@@ -794,6 +795,16 @@ class _HomeScreenState extends State<HomeScreen>
               settingsSync: widget.settingsSync,
               runStore: widget.runStore,
               routeStore: widget.routeStore,
+              gymStore: widget.gymStore,
+              foodStore: widget.foodStore,
+            ),
+          ),
+        SettingsDestination.downloadMyData => (
+            ScreenName.downloadMyData,
+            DownloadMyDataScreen(
+              apiClient: widget.apiClient,
+              preferences: widget.preferences,
+              runStore: widget.runStore,
               gymStore: widget.gymStore,
               foodStore: widget.foodStore,
             ),

@@ -14448,6 +14448,198 @@ abstract class AppLocalizations {
   /// **'Your data'**
   String get settingsAccountSectionData;
 
+  /// Account > Your data row: the import screen
+  ///
+  /// In en, this message translates to:
+  /// **'Import runs'**
+  String get settingsAccountImportRuns;
+
+  /// Subtitle of the Import runs row
+  ///
+  /// In en, this message translates to:
+  /// **'From Strava, Garmin, or a copy you saved'**
+  String get settingsAccountImportRunsSubtitle;
+
+  /// Account > Your data row: the download screen
+  ///
+  /// In en, this message translates to:
+  /// **'Download my data'**
+  String get settingsAccountDownloadMyData;
+
+  /// Subtitle of the Download my data row
+  ///
+  /// In en, this message translates to:
+  /// **'Export everything, or just a list of your runs'**
+  String get settingsAccountDownloadMyDataSubtitle;
+
+  /// Download my data screen title
+  ///
+  /// In en, this message translates to:
+  /// **'Download my data'**
+  String get dataDownloadTitle;
+
+  /// Download my data screen subtitle
+  ///
+  /// In en, this message translates to:
+  /// **'A copy of what Threkir keeps about you.'**
+  String get dataDownloadSubtitle;
+
+  /// Choice: the whole account archive
+  ///
+  /// In en, this message translates to:
+  /// **'Everything'**
+  String get dataDownloadEverything;
+
+  /// What Everything holds
+  ///
+  /// In en, this message translates to:
+  /// **'One zip: a list of your runs, files for other running apps, and a full copy you can restore.'**
+  String get dataDownloadEverythingHint;
+
+  /// Choice: a spreadsheet of runs
+  ///
+  /// In en, this message translates to:
+  /// **'A list of my runs'**
+  String get dataDownloadList;
+
+  /// What A list of my runs is
+  ///
+  /// In en, this message translates to:
+  /// **'A spreadsheet file, in your units and your local time.'**
+  String get dataDownloadListHint;
+
+  /// The one button that starts a download
+  ///
+  /// In en, this message translates to:
+  /// **'Download'**
+  String get dataDownloadDownload;
+
+  /// Everything is being built, run count unknown
+  ///
+  /// In en, this message translates to:
+  /// **'Getting your download ready'**
+  String get dataDownloadGettingReadyUncounted;
+
+  /// While Everything builds: the app may be closed
+  ///
+  /// In en, this message translates to:
+  /// **'You can close Threkir. We\'ll tell you when it\'s ready.'**
+  String get dataDownloadGettingReadyHint;
+
+  /// Everything has been built
+  ///
+  /// In en, this message translates to:
+  /// **'Your download is ready'**
+  String get dataDownloadReady;
+
+  /// Hand a ready download to the share sheet
+  ///
+  /// In en, this message translates to:
+  /// **'Share'**
+  String get dataDownloadShare;
+
+  /// Heading over what Everything holds
+  ///
+  /// In en, this message translates to:
+  /// **'What\'s inside'**
+  String get dataDownloadInsideHeading;
+
+  /// Everything holds: START-HERE page
+  ///
+  /// In en, this message translates to:
+  /// **'A start here page that explains the rest'**
+  String get dataDownloadInsideStart;
+
+  /// Everything holds: runs.csv
+  ///
+  /// In en, this message translates to:
+  /// **'A list of your runs, for a spreadsheet'**
+  String get dataDownloadInsideList;
+
+  /// Everything holds: the gpx folder; opens the Strava steps
+  ///
+  /// In en, this message translates to:
+  /// **'Files for other running apps'**
+  String get dataDownloadInsideGpx;
+
+  /// Everything holds: the restorable copy
+  ///
+  /// In en, this message translates to:
+  /// **'A full copy you can restore in Threkir'**
+  String get dataDownloadInsideCopy;
+
+  /// Strava step 1
+  ///
+  /// In en, this message translates to:
+  /// **'Unzip the download.'**
+  String get dataDownloadStravaStep1;
+
+  /// Strava step 2
+  ///
+  /// In en, this message translates to:
+  /// **'On strava.com, choose Upload activity, then File.'**
+  String get dataDownloadStravaStep2;
+
+  /// Everything could not be built
+  ///
+  /// In en, this message translates to:
+  /// **'Your download could not be made. Nothing in your account changed.'**
+  String get dataDownloadFailed;
+
+  /// Retry a failed download
+  ///
+  /// In en, this message translates to:
+  /// **'Try again'**
+  String get dataDownloadTryAgain;
+
+  /// Build another download
+  ///
+  /// In en, this message translates to:
+  /// **'Make a new one'**
+  String get dataDownloadMakeNew;
+
+  /// Collapsed section with the on-device full backup
+  ///
+  /// In en, this message translates to:
+  /// **'Other formats'**
+  String get dataDownloadOtherFormats;
+
+  /// Size of a ready download
+  ///
+  /// In en, this message translates to:
+  /// **'Size: {size}'**
+  String dataDownloadSize(String size);
+
+  /// Date a ready download is removed
+  ///
+  /// In en, this message translates to:
+  /// **'Kept until {date}'**
+  String dataDownloadKeptUntil(String date);
+
+  /// Everything is being built for this many runs
+  ///
+  /// In en, this message translates to:
+  /// **'Getting {count, plural, one{{count} run} other{{count} runs}} ready'**
+  String dataDownloadGettingReady(int count);
+
+  /// Strava step 3: files per upload
+  ///
+  /// In en, this message translates to:
+  /// **'Pick up to {count, plural, one{{count} file} other{{count} files}} from the gpx folder, then the next ones, until they are all in.'**
+  String dataDownloadStravaStep3(int count);
+
+  /// Save a ready download where the runner picks
+  ///
+  /// In en, this message translates to:
+  /// **'Save to my phone'**
+  String get dataDownloadSavePhone;
+
+  /// Banner after a download was saved
+  ///
+  /// In en, this message translates to:
+  /// **'Saved.'**
+  String get dataDownloadSaved;
+
   /// Group heading on the Account page over email, password, sign out and delete account
   ///
   /// In en, this message translates to:
@@ -14565,7 +14757,7 @@ abstract class AppLocalizations {
   /// Persistent notice after a locally-built archive naming which archive the runner got
   ///
   /// In en, this message translates to:
-  /// **'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.'**
+  /// **'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Choose Everything above for the complete copy.'**
   String get settingsAccountBackupOnDeviceNotice;
 
   /// Banner when the enqueue call failed

@@ -1701,10 +1701,11 @@ class _ProfileScreenState extends State<ProfileScreen>
       );
     } else if (kind == 'data_export_ready' ||
         kind == 'data_export_failed') {
-      // The archive is collected from the Account page (You tab), which this screen
-      // cannot construct (it holds none of that screen's dependencies), so
-      // the request is parked for the shell to drain — decisions § 710.
-      openSettings(SettingsDestination.account);
+      // The archive is collected from Download my data (Account, You tab),
+      // which this screen cannot construct (it holds none of that screen's
+      // dependencies), so the request is parked for the shell to drain —
+      // decisions § 710, § 3083.
+      openSettings(SettingsDestination.downloadMyData);
     } else if (kind == 'refund_failed' &&
         item.row.eventId != null &&
         item.eventClubSlug != null) {

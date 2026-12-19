@@ -2205,7 +2205,7 @@ export const messages = {
 	"settingsAccount.importRuns": "ランを取り込む",
 	"settingsAccount.importRunsHint": "Strava、Garmin、または保存したコピーから",
 	"settingsAccount.downloadMyData": "データをダウンロード",
-	"settingsAccount.downloadMyDataHint": "すべて、またはランの一覧",
+	"settingsAccount.downloadMyDataHint": "すべてをエクスポート、またはランの一覧だけ",
 	"settingsAccount.restoreHeading": "コピーを復元",
 	"settingsAccount.restoreDesc": "「データをダウンロード」で保存したコピー、またはどちらかのアプリの完全バックアップを元に戻します。すでにあるランはスキップされます。",
 	"dataDownload.title": "データをダウンロード",

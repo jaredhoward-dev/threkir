@@ -9553,6 +9553,135 @@ class AppLocalizationsFr extends AppLocalizations {
   String get settingsAccountSectionData => 'Vos données';
 
   @override
+  String get settingsAccountImportRuns => 'Importer des courses';
+
+  @override
+  String get settingsAccountImportRunsSubtitle =>
+      'Depuis Strava, Garmin ou une copie enregistrée';
+
+  @override
+  String get settingsAccountDownloadMyData => 'Télécharger mes données';
+
+  @override
+  String get settingsAccountDownloadMyDataSubtitle =>
+      'Exportez tout, ou seulement la liste de vos courses';
+
+  @override
+  String get dataDownloadTitle => 'Télécharger mes données';
+
+  @override
+  String get dataDownloadSubtitle =>
+      'Une copie de ce que Threkir conserve à votre sujet.';
+
+  @override
+  String get dataDownloadEverything => 'Tout';
+
+  @override
+  String get dataDownloadEverythingHint =>
+      'Un zip : la liste de vos courses, des fichiers pour d\'autres applis de course et une copie complète à restaurer.';
+
+  @override
+  String get dataDownloadList => 'La liste de mes courses';
+
+  @override
+  String get dataDownloadListHint =>
+      'Un fichier de tableur, dans vos unités et à votre heure locale.';
+
+  @override
+  String get dataDownloadDownload => 'Télécharger';
+
+  @override
+  String get dataDownloadGettingReadyUncounted =>
+      'Préparation de votre téléchargement';
+
+  @override
+  String get dataDownloadGettingReadyHint =>
+      'Vous pouvez fermer Threkir. Nous vous préviendrons quand ce sera prêt.';
+
+  @override
+  String get dataDownloadReady => 'Votre téléchargement est prêt';
+
+  @override
+  String get dataDownloadShare => 'Partager';
+
+  @override
+  String get dataDownloadInsideHeading => 'Ce qu\'il contient';
+
+  @override
+  String get dataDownloadInsideStart =>
+      'Une page « commencer ici » qui explique le reste';
+
+  @override
+  String get dataDownloadInsideList =>
+      'La liste de vos courses, pour un tableur';
+
+  @override
+  String get dataDownloadInsideGpx =>
+      'Des fichiers pour d\'autres applis de course';
+
+  @override
+  String get dataDownloadInsideCopy =>
+      'Une copie complète à restaurer dans Threkir';
+
+  @override
+  String get dataDownloadStravaStep1 => 'Décompressez le téléchargement.';
+
+  @override
+  String get dataDownloadStravaStep2 =>
+      'Sur strava.com, choisissez Importer une activité, puis Fichier.';
+
+  @override
+  String get dataDownloadFailed =>
+      'Votre téléchargement n\'a pas pu être créé. Rien n\'a changé dans votre compte.';
+
+  @override
+  String get dataDownloadTryAgain => 'Réessayer';
+
+  @override
+  String get dataDownloadMakeNew => 'En créer un nouveau';
+
+  @override
+  String get dataDownloadOtherFormats => 'Autres formats';
+
+  @override
+  String dataDownloadSize(String size) {
+    return 'Taille : $size';
+  }
+
+  @override
+  String dataDownloadKeptUntil(String date) {
+    return 'Conservé jusqu\'au $date';
+  }
+
+  @override
+  String dataDownloadGettingReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count courses',
+      one: '$count course',
+    );
+    return 'Préparation de $_temp0';
+  }
+
+  @override
+  String dataDownloadStravaStep3(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fichiers',
+      one: '$count fichier',
+    );
+    return 'Sélectionnez jusqu\'à $_temp0 du dossier gpx, puis les suivants, jusqu\'au dernier.';
+  }
+
+  @override
+  String get dataDownloadSavePhone => 'Enregistrer sur mon téléphone';
+
+  @override
+  String get dataDownloadSaved => 'Enregistré.';
+
+  @override
   String get settingsAccountSectionSignIn => 'Connexion';
 
   @override
@@ -9643,7 +9772,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get settingsAccountBackupOnDeviceNotice =>
-      'Votre dernière sauvegarde complète a été créée sur cet appareil. Elle contient vos courses, itinéraires, votre profil, vos préférences et vos journaux de salle et de repas — mais pas les données de votre compte. Utilisez l\'export du compte pour la copie complète.';
+      'Votre dernière sauvegarde complète a été créée sur cet appareil. Elle contient vos courses, itinéraires, votre profil, vos préférences et vos journaux de salle et de repas — mais pas les données de votre compte. Choisissez Tout ci-dessus pour la copie complète.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

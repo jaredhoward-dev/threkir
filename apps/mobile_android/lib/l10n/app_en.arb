@@ -12326,6 +12326,154 @@
   "@settingsAccountSectionData": {
     "description": "Group heading on the Account page over import, export and backup"
   },
+  "settingsAccountImportRuns": "Import runs",
+  "@settingsAccountImportRuns": {
+    "description": "Account > Your data row: the import screen"
+  },
+  "settingsAccountImportRunsSubtitle": "From Strava, Garmin, or a copy you saved",
+  "@settingsAccountImportRunsSubtitle": {
+    "description": "Subtitle of the Import runs row"
+  },
+  "settingsAccountDownloadMyData": "Download my data",
+  "@settingsAccountDownloadMyData": {
+    "description": "Account > Your data row: the download screen"
+  },
+  "settingsAccountDownloadMyDataSubtitle": "Export everything, or just a list of your runs",
+  "@settingsAccountDownloadMyDataSubtitle": {
+    "description": "Subtitle of the Download my data row"
+  },
+  "dataDownloadTitle": "Download my data",
+  "@dataDownloadTitle": {
+    "description": "Download my data screen title"
+  },
+  "dataDownloadSubtitle": "A copy of what Threkir keeps about you.",
+  "@dataDownloadSubtitle": {
+    "description": "Download my data screen subtitle"
+  },
+  "dataDownloadEverything": "Everything",
+  "@dataDownloadEverything": {
+    "description": "Choice: the whole account archive"
+  },
+  "dataDownloadEverythingHint": "One zip: a list of your runs, files for other running apps, and a full copy you can restore.",
+  "@dataDownloadEverythingHint": {
+    "description": "What Everything holds"
+  },
+  "dataDownloadList": "A list of my runs",
+  "@dataDownloadList": {
+    "description": "Choice: a spreadsheet of runs"
+  },
+  "dataDownloadListHint": "A spreadsheet file, in your units and your local time.",
+  "@dataDownloadListHint": {
+    "description": "What A list of my runs is"
+  },
+  "dataDownloadDownload": "Download",
+  "@dataDownloadDownload": {
+    "description": "The one button that starts a download"
+  },
+  "dataDownloadGettingReadyUncounted": "Getting your download ready",
+  "@dataDownloadGettingReadyUncounted": {
+    "description": "Everything is being built, run count unknown"
+  },
+  "dataDownloadGettingReadyHint": "You can close Threkir. We'll tell you when it's ready.",
+  "@dataDownloadGettingReadyHint": {
+    "description": "While Everything builds: the app may be closed"
+  },
+  "dataDownloadReady": "Your download is ready",
+  "@dataDownloadReady": {
+    "description": "Everything has been built"
+  },
+  "dataDownloadShare": "Share",
+  "@dataDownloadShare": {
+    "description": "Hand a ready download to the share sheet"
+  },
+  "dataDownloadInsideHeading": "What's inside",
+  "@dataDownloadInsideHeading": {
+    "description": "Heading over what Everything holds"
+  },
+  "dataDownloadInsideStart": "A start here page that explains the rest",
+  "@dataDownloadInsideStart": {
+    "description": "Everything holds: START-HERE page"
+  },
+  "dataDownloadInsideList": "A list of your runs, for a spreadsheet",
+  "@dataDownloadInsideList": {
+    "description": "Everything holds: runs.csv"
+  },
+  "dataDownloadInsideGpx": "Files for other running apps",
+  "@dataDownloadInsideGpx": {
+    "description": "Everything holds: the gpx folder; opens the Strava steps"
+  },
+  "dataDownloadInsideCopy": "A full copy you can restore in Threkir",
+  "@dataDownloadInsideCopy": {
+    "description": "Everything holds: the restorable copy"
+  },
+  "dataDownloadStravaStep1": "Unzip the download.",
+  "@dataDownloadStravaStep1": {
+    "description": "Strava step 1"
+  },
+  "dataDownloadStravaStep2": "On strava.com, choose Upload activity, then File.",
+  "@dataDownloadStravaStep2": {
+    "description": "Strava step 2"
+  },
+  "dataDownloadFailed": "Your download could not be made. Nothing in your account changed.",
+  "@dataDownloadFailed": {
+    "description": "Everything could not be built"
+  },
+  "dataDownloadTryAgain": "Try again",
+  "@dataDownloadTryAgain": {
+    "description": "Retry a failed download"
+  },
+  "dataDownloadMakeNew": "Make a new one",
+  "@dataDownloadMakeNew": {
+    "description": "Build another download"
+  },
+  "dataDownloadOtherFormats": "Other formats",
+  "@dataDownloadOtherFormats": {
+    "description": "Collapsed section with the on-device full backup"
+  },
+  "dataDownloadSize": "Size: {size}",
+  "@dataDownloadSize": {
+    "description": "Size of a ready download",
+    "placeholders": {
+      "size": {
+        "type": "String"
+      }
+    }
+  },
+  "dataDownloadKeptUntil": "Kept until {date}",
+  "@dataDownloadKeptUntil": {
+    "description": "Date a ready download is removed",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "dataDownloadGettingReady": "Getting {count, plural, one{{count} run} other{{count} runs}} ready",
+  "@dataDownloadGettingReady": {
+    "description": "Everything is being built for this many runs",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dataDownloadStravaStep3": "Pick up to {count, plural, one{{count} file} other{{count} files}} from the gpx folder, then the next ones, until they are all in.",
+  "@dataDownloadStravaStep3": {
+    "description": "Strava step 3: files per upload",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "dataDownloadSavePhone": "Save to my phone",
+  "@dataDownloadSavePhone": {
+    "description": "Save a ready download where the runner picks"
+  },
+  "dataDownloadSaved": "Saved.",
+  "@dataDownloadSaved": {
+    "description": "Banner after a download was saved"
+  },
   "settingsAccountSectionSignIn": "Sign-in",
   "@settingsAccountSectionSignIn": {
     "description": "Group heading on the Account page over email, password, sign out and delete account"
@@ -12417,7 +12565,7 @@
       }
     }
   },
-  "settingsAccountBackupOnDeviceNotice": "Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.",
+  "settingsAccountBackupOnDeviceNotice": "Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Choose Everything above for the complete copy.",
   "@settingsAccountBackupOnDeviceNotice": {
     "description": "Persistent notice after a locally-built archive naming which archive the runner got"
   },

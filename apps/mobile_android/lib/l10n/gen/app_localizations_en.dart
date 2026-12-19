@@ -9423,6 +9423,130 @@ class AppLocalizationsEn extends AppLocalizations {
   String get settingsAccountSectionData => 'Your data';
 
   @override
+  String get settingsAccountImportRuns => 'Import runs';
+
+  @override
+  String get settingsAccountImportRunsSubtitle =>
+      'From Strava, Garmin, or a copy you saved';
+
+  @override
+  String get settingsAccountDownloadMyData => 'Download my data';
+
+  @override
+  String get settingsAccountDownloadMyDataSubtitle =>
+      'Export everything, or just a list of your runs';
+
+  @override
+  String get dataDownloadTitle => 'Download my data';
+
+  @override
+  String get dataDownloadSubtitle => 'A copy of what Threkir keeps about you.';
+
+  @override
+  String get dataDownloadEverything => 'Everything';
+
+  @override
+  String get dataDownloadEverythingHint =>
+      'One zip: a list of your runs, files for other running apps, and a full copy you can restore.';
+
+  @override
+  String get dataDownloadList => 'A list of my runs';
+
+  @override
+  String get dataDownloadListHint =>
+      'A spreadsheet file, in your units and your local time.';
+
+  @override
+  String get dataDownloadDownload => 'Download';
+
+  @override
+  String get dataDownloadGettingReadyUncounted => 'Getting your download ready';
+
+  @override
+  String get dataDownloadGettingReadyHint =>
+      'You can close Threkir. We\'ll tell you when it\'s ready.';
+
+  @override
+  String get dataDownloadReady => 'Your download is ready';
+
+  @override
+  String get dataDownloadShare => 'Share';
+
+  @override
+  String get dataDownloadInsideHeading => 'What\'s inside';
+
+  @override
+  String get dataDownloadInsideStart =>
+      'A start here page that explains the rest';
+
+  @override
+  String get dataDownloadInsideList => 'A list of your runs, for a spreadsheet';
+
+  @override
+  String get dataDownloadInsideGpx => 'Files for other running apps';
+
+  @override
+  String get dataDownloadInsideCopy => 'A full copy you can restore in Threkir';
+
+  @override
+  String get dataDownloadStravaStep1 => 'Unzip the download.';
+
+  @override
+  String get dataDownloadStravaStep2 =>
+      'On strava.com, choose Upload activity, then File.';
+
+  @override
+  String get dataDownloadFailed =>
+      'Your download could not be made. Nothing in your account changed.';
+
+  @override
+  String get dataDownloadTryAgain => 'Try again';
+
+  @override
+  String get dataDownloadMakeNew => 'Make a new one';
+
+  @override
+  String get dataDownloadOtherFormats => 'Other formats';
+
+  @override
+  String dataDownloadSize(String size) {
+    return 'Size: $size';
+  }
+
+  @override
+  String dataDownloadKeptUntil(String date) {
+    return 'Kept until $date';
+  }
+
+  @override
+  String dataDownloadGettingReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count runs',
+      one: '$count run',
+    );
+    return 'Getting $_temp0 ready';
+  }
+
+  @override
+  String dataDownloadStravaStep3(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count files',
+      one: '$count file',
+    );
+    return 'Pick up to $_temp0 from the gpx folder, then the next ones, until they are all in.';
+  }
+
+  @override
+  String get dataDownloadSavePhone => 'Save to my phone';
+
+  @override
+  String get dataDownloadSaved => 'Saved.';
+
+  @override
   String get settingsAccountSectionSignIn => 'Sign-in';
 
   @override
@@ -9513,7 +9637,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get settingsAccountBackupOnDeviceNotice =>
-      'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.';
+      'Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Choose Everything above for the complete copy.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

@@ -2209,7 +2209,7 @@ export const messages = {
 	"settingsAccount.importRuns": "Importar corridas",
 	"settingsAccount.importRunsHint": "Do Strava, do Garmin ou de uma cópia que guardou",
 	"settingsAccount.downloadMyData": "Transferir os meus dados",
-	"settingsAccount.downloadMyDataHint": "Tudo, ou uma lista das suas corridas",
+	"settingsAccount.downloadMyDataHint": "Exporte tudo ou apenas uma lista das suas corridas",
 	"settingsAccount.restoreHeading": "Restaurar uma cópia",
 	"settingsAccount.restoreDesc": "Recupere uma cópia guardada com Transferir os meus dados, ou uma cópia de segurança completa de qualquer uma das apps. As corridas que já estão cá são ignoradas.",
 	"dataDownload.title": "Transferir os meus dados",

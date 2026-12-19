@@ -9530,6 +9530,134 @@ class AppLocalizationsPt extends AppLocalizations {
   String get settingsAccountSectionData => 'Os seus dados';
 
   @override
+  String get settingsAccountImportRuns => 'Importar corridas';
+
+  @override
+  String get settingsAccountImportRunsSubtitle =>
+      'Do Strava, do Garmin ou de uma cópia que guardou';
+
+  @override
+  String get settingsAccountDownloadMyData => 'Transferir os meus dados';
+
+  @override
+  String get settingsAccountDownloadMyDataSubtitle =>
+      'Exporte tudo ou apenas uma lista das suas corridas';
+
+  @override
+  String get dataDownloadTitle => 'Transferir os meus dados';
+
+  @override
+  String get dataDownloadSubtitle =>
+      'Uma cópia do que o Threkir guarda sobre si.';
+
+  @override
+  String get dataDownloadEverything => 'Tudo';
+
+  @override
+  String get dataDownloadEverythingHint =>
+      'Um zip: uma lista das suas corridas, ficheiros para outras apps de corrida e uma cópia completa que pode restaurar.';
+
+  @override
+  String get dataDownloadList => 'Uma lista das minhas corridas';
+
+  @override
+  String get dataDownloadListHint =>
+      'Um ficheiro de folha de cálculo, nas suas unidades e na sua hora local.';
+
+  @override
+  String get dataDownloadDownload => 'Transferir';
+
+  @override
+  String get dataDownloadGettingReadyUncounted =>
+      'A preparar a sua transferência';
+
+  @override
+  String get dataDownloadGettingReadyHint =>
+      'Pode fechar o Threkir. Avisamos quando estiver pronta.';
+
+  @override
+  String get dataDownloadReady => 'A sua transferência está pronta';
+
+  @override
+  String get dataDownloadShare => 'Partilhar';
+
+  @override
+  String get dataDownloadInsideHeading => 'O que contém';
+
+  @override
+  String get dataDownloadInsideStart =>
+      'Uma página para começar que explica o resto';
+
+  @override
+  String get dataDownloadInsideList =>
+      'Uma lista das suas corridas, para uma folha de cálculo';
+
+  @override
+  String get dataDownloadInsideGpx => 'Ficheiros para outras apps de corrida';
+
+  @override
+  String get dataDownloadInsideCopy =>
+      'Uma cópia completa que pode restaurar no Threkir';
+
+  @override
+  String get dataDownloadStravaStep1 => 'Descomprima a transferência.';
+
+  @override
+  String get dataDownloadStravaStep2 =>
+      'Em strava.com, escolha Carregar atividade e depois Ficheiro.';
+
+  @override
+  String get dataDownloadFailed =>
+      'Não foi possível criar a sua transferência. Nada mudou na sua conta.';
+
+  @override
+  String get dataDownloadTryAgain => 'Tentar novamente';
+
+  @override
+  String get dataDownloadMakeNew => 'Criar uma nova';
+
+  @override
+  String get dataDownloadOtherFormats => 'Outros formatos';
+
+  @override
+  String dataDownloadSize(String size) {
+    return 'Tamanho: $size';
+  }
+
+  @override
+  String dataDownloadKeptUntil(String date) {
+    return 'Disponível até $date';
+  }
+
+  @override
+  String dataDownloadGettingReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas',
+      one: '$count corrida',
+    );
+    return 'A preparar $_temp0';
+  }
+
+  @override
+  String dataDownloadStravaStep3(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ficheiros',
+      one: '$count ficheiro',
+    );
+    return 'Escolha até $_temp0 da pasta gpx e depois os seguintes, até carregar todos.';
+  }
+
+  @override
+  String get dataDownloadSavePhone => 'Guardar no meu telemóvel';
+
+  @override
+  String get dataDownloadSaved => 'Guardado.';
+
+  @override
   String get settingsAccountSectionSignIn => 'Início de sessão';
 
   @override
@@ -9620,7 +9748,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get settingsAccountBackupOnDeviceNotice =>
-      'A sua última cópia de segurança completa foi criada neste dispositivo. Contém as suas corridas, rotas, perfil, preferências e registos de ginásio e alimentação — mas não os registos da sua conta. Use a exportação da conta para a cópia completa.';
+      'A sua última cópia de segurança completa foi criada neste dispositivo. Contém as suas corridas, rotas, perfil, preferências e registos de ginásio e alimentação — mas não os registos da sua conta. Escolha Tudo acima para a cópia completa.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {
@@ -36112,6 +36240,133 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String get settingsAccountSectionData => 'Seus dados';
 
   @override
+  String get settingsAccountImportRuns => 'Importar corridas';
+
+  @override
+  String get settingsAccountImportRunsSubtitle =>
+      'Do Strava, do Garmin ou de uma cópia que você salvou';
+
+  @override
+  String get settingsAccountDownloadMyData => 'Baixar meus dados';
+
+  @override
+  String get settingsAccountDownloadMyDataSubtitle =>
+      'Exporte tudo ou só uma lista das suas corridas';
+
+  @override
+  String get dataDownloadTitle => 'Baixar meus dados';
+
+  @override
+  String get dataDownloadSubtitle =>
+      'Uma cópia do que o Threkir guarda sobre você.';
+
+  @override
+  String get dataDownloadEverything => 'Tudo';
+
+  @override
+  String get dataDownloadEverythingHint =>
+      'Um zip: uma lista das suas corridas, arquivos para outros apps de corrida e uma cópia completa que você pode restaurar.';
+
+  @override
+  String get dataDownloadList => 'Uma lista das minhas corridas';
+
+  @override
+  String get dataDownloadListHint =>
+      'Um arquivo de planilha, nas suas unidades e no seu horário local.';
+
+  @override
+  String get dataDownloadDownload => 'Baixar';
+
+  @override
+  String get dataDownloadGettingReadyUncounted => 'Preparando seu download';
+
+  @override
+  String get dataDownloadGettingReadyHint =>
+      'Você pode fechar o Threkir. Avisaremos quando estiver pronto.';
+
+  @override
+  String get dataDownloadReady => 'Seu download está pronto';
+
+  @override
+  String get dataDownloadShare => 'Compartilhar';
+
+  @override
+  String get dataDownloadInsideHeading => 'O que tem dentro';
+
+  @override
+  String get dataDownloadInsideStart =>
+      'Uma página para começar que explica o resto';
+
+  @override
+  String get dataDownloadInsideList =>
+      'Uma lista das suas corridas, para uma planilha';
+
+  @override
+  String get dataDownloadInsideGpx => 'Arquivos para outros apps de corrida';
+
+  @override
+  String get dataDownloadInsideCopy =>
+      'Uma cópia completa que você pode restaurar no Threkir';
+
+  @override
+  String get dataDownloadStravaStep1 => 'Descompacte o download.';
+
+  @override
+  String get dataDownloadStravaStep2 =>
+      'Em strava.com, escolha Enviar atividade e depois Arquivo.';
+
+  @override
+  String get dataDownloadFailed =>
+      'Não foi possível criar seu download. Nada mudou na sua conta.';
+
+  @override
+  String get dataDownloadTryAgain => 'Tentar de novo';
+
+  @override
+  String get dataDownloadMakeNew => 'Criar um novo';
+
+  @override
+  String get dataDownloadOtherFormats => 'Outros formatos';
+
+  @override
+  String dataDownloadSize(String size) {
+    return 'Tamanho: $size';
+  }
+
+  @override
+  String dataDownloadKeptUntil(String date) {
+    return 'Disponível até $date';
+  }
+
+  @override
+  String dataDownloadGettingReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas',
+      one: '$count corrida',
+    );
+    return 'Preparando $_temp0';
+  }
+
+  @override
+  String dataDownloadStravaStep3(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count arquivos',
+      one: '$count arquivo',
+    );
+    return 'Escolha até $_temp0 da pasta gpx e depois os próximos, até enviar todos.';
+  }
+
+  @override
+  String get dataDownloadSavePhone => 'Salvar no meu celular';
+
+  @override
+  String get dataDownloadSaved => 'Salvo.';
+
+  @override
   String get settingsAccountSectionSignIn => 'Login';
 
   @override
@@ -36202,7 +36457,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
 
   @override
   String get settingsAccountBackupOnDeviceNotice =>
-      'Seu último backup completo foi criado neste dispositivo. Ele contém suas corridas, rotas, perfil, preferências e registros de academia e alimentação — mas não os registros da sua conta. Use a exportação da conta para a cópia completa.';
+      'Seu último backup completo foi criado neste dispositivo. Ele contém suas corridas, rotas, perfil, preferências e registros de academia e alimentação — mas não os registros da sua conta. Escolha Tudo acima para a cópia completa.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

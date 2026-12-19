@@ -16,7 +16,7 @@ import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/l10n/gen/app_localizations_en.dart';
 import '../lib/local_run_store.dart';
 import '../lib/preferences.dart';
-import '../lib/screens/settings_account_screen.dart';
+import '../lib/screens/download_my_data_screen.dart';
 import 'supabase_test_init.dart';
 
 class _Api extends ApiClient {
@@ -119,10 +119,9 @@ void main() {
     late void Function(BackupProgress) report;
     final nav = GlobalKey<NavigatorState>();
     Route<void> account() => MaterialPageRoute<void>(
-          builder: (_) => SettingsAccountScreen(
+          builder: (_) => DownloadMyDataScreen(
             apiClient: _Api(),
             preferences: Preferences(),
-            settingsSync: null,
             runStore: LocalRunStore(),
             backupJob: job,
             createBackup: (onProgress) {
@@ -144,6 +143,8 @@ void main() {
     }
 
     unawaited(nav.currentState!.push(account()));
+    await settle();
+    await tester.tap(find.byKey(const Key('other-formats')));
     await settle();
     await tester.tap(find.text(l10n.settingsAccountFullBackup));
     await settle();

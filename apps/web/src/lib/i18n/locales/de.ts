@@ -2210,7 +2210,7 @@ export const messages = {
 	"settingsAccount.importRuns": "Läufe importieren",
 	"settingsAccount.importRunsHint": "Aus Strava, Garmin oder einer gespeicherten Kopie",
 	"settingsAccount.downloadMyData": "Meine Daten herunterladen",
-	"settingsAccount.downloadMyDataHint": "Alles oder eine Liste deiner Läufe",
+	"settingsAccount.downloadMyDataHint": "Alles exportieren oder nur eine Liste deiner Läufe",
 	"settingsAccount.restoreHeading": "Eine Kopie wiederherstellen",
 	"settingsAccount.restoreDesc": "Hol eine mit „Meine Daten herunterladen“ gespeicherte Kopie oder eine vollständige Sicherung aus einer der Apps zurück. Läufe, die schon hier sind, werden übersprungen.",
 	"dataDownload.title": "Meine Daten herunterladen",

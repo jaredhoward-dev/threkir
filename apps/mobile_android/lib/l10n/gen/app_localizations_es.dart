@@ -9513,6 +9513,133 @@ class AppLocalizationsEs extends AppLocalizations {
   String get settingsAccountSectionData => 'Tus datos';
 
   @override
+  String get settingsAccountImportRuns => 'Importar carreras';
+
+  @override
+  String get settingsAccountImportRunsSubtitle =>
+      'Desde Strava, Garmin o una copia que guardaste';
+
+  @override
+  String get settingsAccountDownloadMyData => 'Descargar mis datos';
+
+  @override
+  String get settingsAccountDownloadMyDataSubtitle =>
+      'Exporta todo o solo una lista de tus carreras';
+
+  @override
+  String get dataDownloadTitle => 'Descargar mis datos';
+
+  @override
+  String get dataDownloadSubtitle =>
+      'Una copia de lo que Threkir guarda sobre ti.';
+
+  @override
+  String get dataDownloadEverything => 'Todo';
+
+  @override
+  String get dataDownloadEverythingHint =>
+      'Un zip: una lista de tus carreras, archivos para otras apps de running y una copia completa que puedes restaurar.';
+
+  @override
+  String get dataDownloadList => 'Una lista de mis carreras';
+
+  @override
+  String get dataDownloadListHint =>
+      'Un archivo de hoja de cálculo, en tus unidades y tu hora local.';
+
+  @override
+  String get dataDownloadDownload => 'Descargar';
+
+  @override
+  String get dataDownloadGettingReadyUncounted => 'Preparando tu descarga';
+
+  @override
+  String get dataDownloadGettingReadyHint =>
+      'Puedes cerrar Threkir. Te avisaremos cuando esté lista.';
+
+  @override
+  String get dataDownloadReady => 'Tu descarga está lista';
+
+  @override
+  String get dataDownloadShare => 'Compartir';
+
+  @override
+  String get dataDownloadInsideHeading => 'Qué contiene';
+
+  @override
+  String get dataDownloadInsideStart =>
+      'Una página de inicio que explica el resto';
+
+  @override
+  String get dataDownloadInsideList =>
+      'Una lista de tus carreras, para una hoja de cálculo';
+
+  @override
+  String get dataDownloadInsideGpx => 'Archivos para otras apps de running';
+
+  @override
+  String get dataDownloadInsideCopy =>
+      'Una copia completa que puedes restaurar en Threkir';
+
+  @override
+  String get dataDownloadStravaStep1 => 'Descomprime la descarga.';
+
+  @override
+  String get dataDownloadStravaStep2 =>
+      'En strava.com, elige Subir actividad y luego Archivo.';
+
+  @override
+  String get dataDownloadFailed =>
+      'No se pudo crear tu descarga. Nada cambió en tu cuenta.';
+
+  @override
+  String get dataDownloadTryAgain => 'Intentar de nuevo';
+
+  @override
+  String get dataDownloadMakeNew => 'Crear una nueva';
+
+  @override
+  String get dataDownloadOtherFormats => 'Otros formatos';
+
+  @override
+  String dataDownloadSize(String size) {
+    return 'Tamaño: $size';
+  }
+
+  @override
+  String dataDownloadKeptUntil(String date) {
+    return 'Disponible hasta el $date';
+  }
+
+  @override
+  String dataDownloadGettingReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carreras',
+      one: '$count carrera',
+    );
+    return 'Preparando $_temp0';
+  }
+
+  @override
+  String dataDownloadStravaStep3(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count archivos',
+      one: '$count archivo',
+    );
+    return 'Elige hasta $_temp0 de la carpeta gpx y luego los siguientes, hasta subirlos todos.';
+  }
+
+  @override
+  String get dataDownloadSavePhone => 'Guardar en mi móvil';
+
+  @override
+  String get dataDownloadSaved => 'Guardado.';
+
+  @override
   String get settingsAccountSectionSignIn => 'Inicio de sesión';
 
   @override
@@ -9603,7 +9730,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsAccountBackupOnDeviceNotice =>
-      'Tu última copia de seguridad completa se creó en este dispositivo. Contiene tus carreras, rutas, perfil, preferencias y registros de gimnasio y comidas, pero no los registros de tu cuenta. Usa la exportación de la cuenta para la copia completa.';
+      'Tu última copia de seguridad completa se creó en este dispositivo. Contiene tus carreras, rutas, perfil, preferencias y registros de gimnasio y comidas, pero no los registros de tu cuenta. Elige Todo arriba para la copia completa.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

@@ -9532,6 +9532,133 @@ class AppLocalizationsDe extends AppLocalizations {
   String get settingsAccountSectionData => 'Deine Daten';
 
   @override
+  String get settingsAccountImportRuns => 'Läufe importieren';
+
+  @override
+  String get settingsAccountImportRunsSubtitle =>
+      'Aus Strava, Garmin oder einer gespeicherten Kopie';
+
+  @override
+  String get settingsAccountDownloadMyData => 'Meine Daten herunterladen';
+
+  @override
+  String get settingsAccountDownloadMyDataSubtitle =>
+      'Alles exportieren oder nur eine Liste deiner Läufe';
+
+  @override
+  String get dataDownloadTitle => 'Meine Daten herunterladen';
+
+  @override
+  String get dataDownloadSubtitle =>
+      'Eine Kopie dessen, was Threkir über dich speichert.';
+
+  @override
+  String get dataDownloadEverything => 'Alles';
+
+  @override
+  String get dataDownloadEverythingHint =>
+      'Eine ZIP-Datei: eine Liste deiner Läufe, Dateien für andere Lauf-Apps und eine vollständige Kopie, die du wiederherstellen kannst.';
+
+  @override
+  String get dataDownloadList => 'Eine Liste meiner Läufe';
+
+  @override
+  String get dataDownloadListHint =>
+      'Eine Tabellendatei, in deinen Einheiten und deiner Ortszeit.';
+
+  @override
+  String get dataDownloadDownload => 'Herunterladen';
+
+  @override
+  String get dataDownloadGettingReadyUncounted =>
+      'Dein Download wird vorbereitet';
+
+  @override
+  String get dataDownloadGettingReadyHint =>
+      'Du kannst Threkir schließen. Wir sagen dir Bescheid, wenn er fertig ist.';
+
+  @override
+  String get dataDownloadReady => 'Dein Download ist fertig';
+
+  @override
+  String get dataDownloadShare => 'Teilen';
+
+  @override
+  String get dataDownloadInsideHeading => 'Was drin ist';
+
+  @override
+  String get dataDownloadInsideStart => 'Eine Startseite, die den Rest erklärt';
+
+  @override
+  String get dataDownloadInsideList =>
+      'Eine Liste deiner Läufe für eine Tabellenkalkulation';
+
+  @override
+  String get dataDownloadInsideGpx => 'Dateien für andere Lauf-Apps';
+
+  @override
+  String get dataDownloadInsideCopy =>
+      'Eine vollständige Kopie, die du in Threkir wiederherstellen kannst';
+
+  @override
+  String get dataDownloadStravaStep1 => 'Entpacke den Download.';
+
+  @override
+  String get dataDownloadStravaStep2 =>
+      'Wähle auf strava.com Aktivität hochladen, dann Datei.';
+
+  @override
+  String get dataDownloadFailed =>
+      'Dein Download konnte nicht erstellt werden. In deinem Konto hat sich nichts geändert.';
+
+  @override
+  String get dataDownloadTryAgain => 'Erneut versuchen';
+
+  @override
+  String get dataDownloadMakeNew => 'Einen neuen erstellen';
+
+  @override
+  String get dataDownloadOtherFormats => 'Andere Formate';
+
+  @override
+  String dataDownloadSize(String size) {
+    return 'Größe: $size';
+  }
+
+  @override
+  String dataDownloadKeptUntil(String date) {
+    return 'Gespeichert bis $date';
+  }
+
+  @override
+  String dataDownloadGettingReady(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Läufe werden',
+      one: '$count Lauf wird',
+    );
+    return '$_temp0 vorbereitet';
+  }
+
+  @override
+  String dataDownloadStravaStep3(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Dateien',
+      one: '$count Datei',
+    );
+    return 'Wähle bis zu $_temp0 aus dem Ordner gpx, dann die nächsten, bis alle drin sind.';
+  }
+
+  @override
+  String get dataDownloadSavePhone => 'Auf meinem Handy speichern';
+
+  @override
+  String get dataDownloadSaved => 'Gespeichert.';
+
+  @override
   String get settingsAccountSectionSignIn => 'Anmeldung';
 
   @override
@@ -9621,7 +9748,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settingsAccountBackupOnDeviceNotice =>
-      'Dein letztes vollständiges Backup wurde auf diesem Gerät erstellt. Es enthält deine Läufe, Routen, dein Profil, Einstellungen sowie Gym- und Ernährungsprotokolle — aber nicht deine Kontodaten. Nutze den Kontoexport für die vollständige Kopie.';
+      'Dein letztes vollständiges Backup wurde auf diesem Gerät erstellt. Es enthält deine Läufe, Routen, dein Profil, Einstellungen sowie Gym- und Ernährungsprotokolle — aber nicht deine Kontodaten. Wähle für die vollständige Kopie oben „Alles“.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {

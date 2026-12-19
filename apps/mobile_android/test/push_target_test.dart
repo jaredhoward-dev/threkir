@@ -97,13 +97,17 @@ void main() {
       expect(pushTargetFromUrl('$_base/notifications'), PushTarget.inbox);
     });
 
-    test('data_export_ready → /settings/account', () {
-      // The archive is collected from Settings → Account, which mints the
+    test('data_export_ready → /settings/account/data, or /settings/account in an older mail', () {
+      // The archive is collected from Download my data, which mints the
       // signed download URL at the tap. A push landing on the inbox instead
       // would leave the runner one screen short of the thing the
       // notification is about (decisions §729).
+      expect(pushTargetFromUrl('$_base/settings/account/data'),
+          const PushTarget(PushTargetKind.settingsAccount));
       expect(pushTargetFromUrl('$_base/settings/account'),
           const PushTarget(PushTargetKind.settingsAccount));
+      expect(pushTargetFromUrl('$_base/settings/account/other'),
+          PushTarget.inbox);
     });
 
     test('course_alert → /course-alerts/{id} carries the alert to resolve',

@@ -2226,7 +2226,7 @@ export const en = {
 	"settingsAccount.importRuns": "Import runs",
 	"settingsAccount.importRunsHint": "From Strava, Garmin, or a copy you saved",
 	"settingsAccount.downloadMyData": "Download my data",
-	"settingsAccount.downloadMyDataHint": "Everything, or a list of your runs",
+	"settingsAccount.downloadMyDataHint": "Export everything, or just a list of your runs",
 	"settingsAccount.restoreHeading": "Restore a copy",
 	"settingsAccount.restoreDesc": "Bring back a copy saved with Download my data, or a full backup from either app. Runs already here are skipped.",
 	"dataDownload.title": "Download my data",
