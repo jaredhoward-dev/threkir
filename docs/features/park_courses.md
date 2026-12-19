@@ -1269,6 +1269,13 @@ yet.
   distance, and the closed or seasonal-closure line. The course times list,
   the event form's picker, the club and dashboard cards and the park and
   course screens' group-run list are not on the phone yet.
+- **In the discovery reads (shipped, web and phone).** `happening_near`
+  (`details.park_course`), `public_events_in_bbox` and `search_public_events`
+  (a `park_course` column) return the course in the embed's shape (migration
+  `20280221100400`, decisions § 3053), so the Near you row, the Discover
+  event search and the Explore Events card say "Runs <course>" through the
+  same parser on each platform. A course whose park or segment is not
+  active is left out and the event is still listed.
 - **Posted group runs.** The host edits a posted run through its event row,
   and the host-club freeze does not cover this column, so a host sets it
   like any organiser. `post_group_run` takes no course yet; when it does, it
@@ -3388,6 +3395,7 @@ These gate going live, not the code:
 
 ## Tests
 
+- Group runs in the discovery reads (decisions § 3053): `supabase/tests/event_discovery_park_course_test.sql`.
 - Group runs on a course (decisions § 3023): `supabase/tests/event_park_course_test.sql`
   (24 assertions): an open or seasonal course can be chosen and a closed or
   staged one cannot, on insert and on update; a course that closes later
