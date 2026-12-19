@@ -1372,6 +1372,8 @@ class _ExploreScreenState extends State<ExploreScreen> {
             l10n.groupRunHostedBy(club.clubName)
           else
             l10n.exploreEventCount(club.events.length),
+          if (club.hostRun && club.events.first.courseName != null)
+            l10n.eventCourseRuns(club.events.first.courseName!),
           l10n.exploreEventNext(_eventWhen(club.events.first)),
         ].join(' · '),
       ExploreClubItem(:final club) => exploreClubStats(l10n, club),
@@ -1967,7 +1969,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
                 contentPadding: EdgeInsets.zero,
                 leading: const Icon(Icons.event),
                 title: Text(e.title, maxLines: 2, overflow: TextOverflow.ellipsis),
-                subtitle: Text(_eventWhen(e)),
+                subtitle: Text(e.courseName == null
+                    ? _eventWhen(e)
+                    : '${l10n.eventCourseRuns(e.courseName!)} · ${_eventWhen(e)}'),
                 trailing: const Icon(Icons.chevron_right),
                 onTap: () => _openEvent(club, e),
               ),

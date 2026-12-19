@@ -3543,9 +3543,9 @@ The read boundary of `fetchHappeningNear` (`narrowHappeningNearRows` in `near_yo
 
 The Dart half: the same eight `pickNearYouRows` cases, then the same nine `pickThisWeekNearYou` cases as web (below).
 
-### `apps/mobile_android/test/near_you_section_test.dart` — 25 tests
+### `apps/mobile_android/test/near_you_section_test.dart` — 26 tests
 
-`NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
+`NearYouSection` with its place, locate, geocode and read seams faked: with no known place it shows the ask card and never reads; Use my location reads around the fix; a refused location says so and keeps the ask card; a typed place is looked up and named; a place nobody can find says so and keeps the field; Change opens the place field over the rows; rows come one per kind in order, each with its meta line; an event on a park course names the course after its club (issue #1627); a failed read shows the error and Retry reads again; a read that never answers ends in the error state; the fallback row shows what can be joined from anywhere.
 
 Two `testWidgets` added in the group "pressing a row lands on its screen" (the first is a loop that runs four cases): a club, route, event and race row each push their detail screen (`ClubDetailScreen`, `PublicRouteScreen`, `EventDetailScreen`, `RaceDetailScreen`) over the mounted section, and a club row with no slug stays on the section.
 
