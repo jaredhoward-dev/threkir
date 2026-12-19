@@ -27,6 +27,8 @@ library;
 import 'package:core_models/core_models.dart'
     show MetadataKeys, normaliseExerciseName;
 
+import 'catalogue_browse.dart' show fold;
+
 /// Gross running energy cost, kcal per kg of bodyweight per km.
 const double kcalPerKgPerKm = 1.036;
 
@@ -82,6 +84,11 @@ const List<SessionDisciplineRule> sessionDisciplineRules = [
     'mobilidade',
     'ストレッチ',
   ]),
+  // 02035 is "circuit training, moderate effort", 5.0 in the 2024 table (the
+  // 4.3 often quoted is the 2011 figure). Strength (02052), boot camp (02008)
+  // and a health-club class (02061) are 5.0 there too; HIIT is 7.0 (02210),
+  // held to 5.0 here because a class label cannot tell an interval set from
+  // the rest between them, and the goal errs low.
   SessionDisciplineRule('02035', 5.0, [
     'hiit',
     'circuit',
@@ -98,14 +105,26 @@ const List<SessionDisciplineRule> sessionDisciplineRules = [
   ]),
 ];
 
+/// Label and keyword reduced to one comparable form. [normaliseExerciseName]
+/// trims, collapses whitespace and case-folds through the frozen table the
+/// exercise names use; the catalogue [fold] then decomposes and drops the
+/// diacritics, so "étirement" typed precomposed, typed as e + U+0301, or typed
+/// without the accent all reach the same key. Not an NFC step: Dart's core
+/// library has no normaliser, and the fold's generated table answers the same
+/// as web's `normalize('NFD')` on both runtimes (decisions § 852).
+String _disciplineKey(String text) => fold(normaliseExerciseName(text));
+
+final List<({double met, List<String> keywords})> _foldedDisciplineRules = [
+  for (final rule in sessionDisciplineRules)
+    (met: rule.met, keywords: rule.keywords.map(_disciplineKey).toList()),
+];
+
 /// MET for a follow-along session of this discipline label; the default when
-/// the label is missing or matches no rule. The label is folded through the
-/// frozen case table the exercise names use, not the runtime's, so the two
-/// halves of the pair cannot answer differently on the same letter.
+/// the label is missing or matches no rule.
 double sessionDisciplineMet(String? discipline) {
-  final label = normaliseExerciseName(discipline ?? '');
+  final label = _disciplineKey(discipline ?? '');
   if (label.isEmpty) return sessionDefaultMet;
-  for (final rule in sessionDisciplineRules) {
+  for (final rule in _foldedDisciplineRules) {
     if (rule.keywords.any(label.contains)) return rule.met;
   }
   return sessionDefaultMet;

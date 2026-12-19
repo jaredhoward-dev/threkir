@@ -89,6 +89,14 @@ void main() {
     expect(sessionDisciplineMet('Étirements'), 2.3);
   });
 
+  test('sessionDisciplineMet: a decomposed or unaccented label matches its keyword', () {
+    expect(sessionDisciplineMet('E\u0301tirement'), 2.3);
+    expect(sessionDisciplineMet('e\u0301tirement doux'), 2.3);
+    expect(sessionDisciplineMet('Etirement'), 2.3);
+    expect(sessionDisciplineMet('Entrai\u0302nement de forc\u0327a'), 5.0);
+    expect(sessionDisciplineMet('\u30d2\u309a\u30e9\u30c6\u30a3\u30b9'), 2.8);
+  });
+
   test('sessionDisciplineMet: a mixed label takes the first family, the lower one', () {
     expect(sessionDisciplineMet('Strength & Mobility'), 2.3);
   });

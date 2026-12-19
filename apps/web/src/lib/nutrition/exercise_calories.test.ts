@@ -95,6 +95,14 @@ test('sessionDisciplineMet: each family maps to its Compendium MET', () => {
 	assert.equal(sessionDisciplineMet('Étirements'), 2.3);
 });
 
+test('sessionDisciplineMet: a decomposed or unaccented label matches its keyword', () => {
+	assert.equal(sessionDisciplineMet('E\u0301tirement'), 2.3);
+	assert.equal(sessionDisciplineMet('e\u0301tirement doux'), 2.3);
+	assert.equal(sessionDisciplineMet('Etirement'), 2.3);
+	assert.equal(sessionDisciplineMet('Entrai\u0302nement de forc\u0327a'), 5.0);
+	assert.equal(sessionDisciplineMet('\u30d2\u309a\u30e9\u30c6\u30a3\u30b9'), 2.8);
+});
+
 test('sessionDisciplineMet: a mixed label takes the first family, the lower one', () => {
 	assert.equal(sessionDisciplineMet('Strength & Mobility'), 2.3);
 });

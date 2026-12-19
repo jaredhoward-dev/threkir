@@ -14,7 +14,12 @@
 
 /// Gross running energy cost, kcal per kg of bodyweight per km.
 pub const KCAL_PER_KG_PER_KM: f64 = 1.036;
-/// MET for resistance training (Compendium "vigorous effort").
+/// MET for resistance training (2024 Adult Compendium 02052, and 02061 for a
+/// gym visit in general). Every gym session is charged this: the web and
+/// phone halves charge a follow-along session by its discipline instead
+/// (decisions § 3047), which this port deliberately does not carry, because
+/// the watch neither records a gym session nor receives one's metadata, and
+/// nothing in the firmware calls [`gym_calories`].
 pub const GYM_MET: f64 = 5.0;
 
 /// Calories burned by one run. 0 when distance or bodyweight is missing /
