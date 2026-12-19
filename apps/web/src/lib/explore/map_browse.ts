@@ -231,6 +231,18 @@ export function browseHref(
 	return qs ? `${path}?${qs}` : path;
 }
 
+/**
+ * The Routes tab's view Explore is standing in for, or null when Explore was
+ * opened as itself (the sidebar, a shared link). Only `under=routes` says so:
+ * a reader who narrows the sidebar's Explore to one layer has not moved to the
+ * Routes tab. Under it, Segments is the view while segments are the only
+ * layer on; anything else is Routes.
+ */
+export function routesTabView(params: { get(name: string): string | null }, on: readonly MapLayerId[]): 'routes' | 'segments' | null {
+	if (params.get('under') !== 'routes') return null;
+	return on.length === 1 && on[0] === 'segments' ? 'segments' : 'routes';
+}
+
 /** Where a browse map opens. */
 export type OpenCamera = 'remembered' | 'here' | 'fit';
 

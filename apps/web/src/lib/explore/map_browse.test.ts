@@ -22,6 +22,7 @@ import {
 	parseSort,
 	ROUTES_CAP,
 	routesCapped,
+	routesTabView,
 	searchOpening,
 	sheetState,
 	sortBrowseItems,
@@ -255,4 +256,25 @@ test('parseMapAt: an empty field is not a place, even though Number("") is 0', (
 test('mapAtParam: a coordinate that rounds to zero prints 0, never -0', () => {
 	assert.equal(mapAtParam({ lat: -0.000001, lng: 0.000004, zoom: 12.004 }), '0,0,12');
 	assert.equal(mapAtParam({ lat: -0, lng: 0, zoom: 0 }), '0,0,0');
+});
+
+test('routesTabView: only under=routes makes Explore a Routes tab view (issue #1642)', () => {
+	const at = (qs: string) => new URLSearchParams(qs);
+	assert.equal(routesTabView(at('show=routes'), ['routes']), null, 'the sidebar Explore narrowed to routes is still Explore');
+	assert.equal(routesTabView(at('under=runs'), ['routes']), null);
+	assert.equal(routesTabView(at('under=routes'), ['routes']), 'routes');
+	assert.equal(routesTabView(at('under=routes'), ['segments']), 'segments');
+	assert.equal(routesTabView(at('under=routes'), ['routes', 'segments']), 'routes', 'more than segments on is the Routes view');
+	assert.equal(routesTabView(at('under=routes'), []), 'routes');
+});
+
+test('browseHref keeps under=routes through a rewrite, so the header survives a filter change', () => {
+	const href = browseHref('/explore', new URLSearchParams('show=routes&under=routes'), {
+		layers: ['segments'],
+		facets: parseFacets(new URLSearchParams()),
+		query: '',
+		list: false,
+	});
+	assert.match(href, /under=routes/);
+	assert.match(href, /show=segments/);
 });

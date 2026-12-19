@@ -102,7 +102,7 @@ test.describe('famous-segment catalogue browse', () => {
 			await test.step('the Map button opens Explore with Segments on and the search', async () => {
 				await expect(page.getByTestId('segment-catalogue-map')).toHaveAttribute(
 					'href',
-					`/explore?show=segments&q=${token}`
+					`/explore?under=routes&show=segments&q=${token}`
 				);
 			});
 

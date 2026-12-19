@@ -7,7 +7,7 @@
 	// stands in for the two rows of RoutesViewNav.
 	// The views are URLs, so the options are links and the menu is a disclosure,
 	// not an ARIA menu.
-	let { view }: { view: 'mine' | 'segments' } = $props();
+	let { view }: { view: 'mine' | 'routes' | 'segments' } = $props();
 
 	const options = $derived([
 		{ view: 'mine', href: '/routes', label: m('exploreMap.viewMine'), icon: 'bookmarks' },

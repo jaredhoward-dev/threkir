@@ -2277,7 +2277,11 @@ BEGIN
               'division_award', 'M Masters',
               'division_award_place', 2,
               -- 20280131110000 strip-list addition:
-              'course_timing', 'not_started'
+              'course_timing', 'not_started',
+              -- 20280217113000 strip-list addition:
+              'battery', jsonb_build_object(
+                'start_pct', 90, 'end_pct', 84, 'wall_s', 3600, 'sparse_s', 0,
+                'foreground_s', 3600, 'charged', false)
             ))
     RETURNING id INTO v_run_id;
 
@@ -2334,7 +2338,8 @@ BEGIN
      OR v_public_metadata ? 'indoor_source'
      OR v_public_metadata ? 'division_award'
      OR v_public_metadata ? 'division_award_place'
-     OR v_public_metadata ? 'course_timing' THEN
+     OR v_public_metadata ? 'course_timing'
+     OR v_public_metadata ? 'battery' THEN
     RAISE EXCEPTION 'public_runs: metadata strip list incomplete — leaked at least one denylisted key';
   END IF;
 

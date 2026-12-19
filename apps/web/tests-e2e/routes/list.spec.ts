@@ -30,9 +30,9 @@ test.describe('/routes', () => {
 
 		// Explore is the Explore map with Routes on (issue #1558).
 		const explore = nav.getByRole('link', { name: 'Explore', exact: true });
-		await expect(explore).toHaveAttribute('href', '/explore?show=routes');
+		await expect(explore).toHaveAttribute('href', '/explore?show=routes&under=routes');
 		await explore.click();
-		await expect(page).toHaveURL(/\/explore\?show=routes$/);
+		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes$/);
 		await expect(page.getByTestId('explore-summary')).toHaveText('Routes', { timeout: 10_000 });
 
 		await page.goBack();
@@ -54,7 +54,7 @@ test.describe('/routes', () => {
 		await page.keyboard.press('Tab');
 		await expect(explore).toBeFocused();
 		await page.keyboard.press('Enter');
-		await expect(page).toHaveURL(/\/explore\?show=routes$/);
+		await expect(page).toHaveURL(/\/explore\?show=routes&under=routes$/);
 		await expect(page.getByTestId('explore-summary')).toBeVisible({ timeout: 10_000 });
 	});
 
@@ -216,7 +216,7 @@ test.describe('/routes', () => {
 		// The heatmaps are Explore's Heat layer now, not a view (issue #1558).
 		await expect(nav.getByRole('link', { name: 'Explore', exact: true })).toHaveAttribute(
 			'href',
-			'/explore?show=routes'
+			'/explore?show=routes&under=routes'
 		);
 	});
 

@@ -11,6 +11,15 @@
 /** Routes' Explore view, for links that used to name `/routes?tab=explore`. */
 export const EXPLORE_ROUTES = '/explore?show=routes';
 
+/**
+ * Explore as the Routes tab's own views (issue #1642): `under=routes` keeps
+ * the run surface's header and tabs above the list and the map on a wide
+ * screen, so Mine is one click away and Routes and Segments are one page.
+ */
+export const UNDER_ROUTES = 'under=routes';
+export const ROUTES_TAB_EXPLORE_ROUTES = `/explore?show=routes&${UNDER_ROUTES}`;
+export const ROUTES_TAB_EXPLORE_SEGMENTS = `/explore?show=segments&${UNDER_ROUTES}`;
+
 /** The popular-routes heatmap: route pins, races, the heat and club pins. */
 export const POPULAR_ROUTES = '/explore?show=routes%2Craces%2Cheat&clubs=1';
 
