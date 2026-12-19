@@ -311,12 +311,19 @@ final class BarometerBridge: NSObject, FlutterStreamHandler {
     eventSink events: @escaping FlutterEventSink
   ) -> FlutterError? {
     altimeter.stopRelativeAltitudeUpdates()
+    // Sent down the stream, as BarometerBridge.kt does, not returned: an
+    // error returned from onListen never reaches the Dart listener's onError,
+    // Flutter reports it as an uncaught "activating platform stream" error
+    // instead (a failure in a debug build, as on the simulator, which has no
+    // barometer).
     guard CMAltimeter.isRelativeAltitudeAvailable() else {
-      return FlutterError(code: "unavailable", message: "no barometer", details: nil)
+      events(FlutterError(code: "unavailable", message: "no barometer", details: nil))
+      return nil
     }
     switch CMAltimeter.authorizationStatus() {
     case .denied, .restricted:
-      return FlutterError(code: "permission", message: "motion access denied", details: nil)
+      events(FlutterError(code: "permission", message: "motion access denied", details: nil))
+      return nil
     default:
       break
     }
