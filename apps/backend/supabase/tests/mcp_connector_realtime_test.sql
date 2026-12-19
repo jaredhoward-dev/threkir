@@ -16,7 +16,7 @@
 --      wherever the Realtime service has created it.
 
 begin;
-select plan(6);
+select plan(7);
 
 select is(
   array(
@@ -44,10 +44,31 @@ select is(
        and not a.attisdropped
      where pt.pubname = 'supabase_realtime'
        and has_column_privilege('mcp_connector', a.attrelid, a.attnum, 'SELECT')
+       and not exists (
+         select 1 from pg_index i
+          where i.indrelid = a.attrelid and i.indisprimary and a.attnum = any(i.indkey))
      order by 1
   ),
   '{}'::text[],
-  'mcp_connector holds SELECT on no column of a published table, so Postgres Changes send it nothing'
+  'mcp_connector holds SELECT on no column of a published table beyond its primary key'
+);
+
+select is(
+  array(
+    select pt.schemaname || '.' || pt.tablename
+      from pg_publication_tables pt
+     where pt.pubname = 'supabase_realtime'
+       and not exists (
+         select 1 from pg_policy p
+          where p.polrelid = format('%I.%I', pt.schemaname, pt.tablename)::regclass
+            and not p.polpermissive
+            and p.polcmd in ('r', '*')
+            and 'mcp_connector'::regrole = any(p.polroles)
+            and pg_get_expr(p.polqual, p.polrelid) = 'false')
+     order by 1
+  ),
+  '{}'::text[],
+  'every published table shows mcp_connector no row, so Postgres Changes send it nothing (an unreadable table still sent an empty record)'
 );
 
 select ok(

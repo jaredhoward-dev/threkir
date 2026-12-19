@@ -9,9 +9,17 @@
 --     it the row, and builds the payload from the columns the role may SELECT.
 --     A DELETE skips RLS and carries the primary key columns the role may
 --     SELECT. None of the tables the role reads is in the supabase_realtime
---     publication, so a subscription to them is refused, and the role holds no
---     column of any table that is; mcp_connector_realtime_test.sql fails the
---     day either stops being true.
+--     publication. Measured on a local stack (2026-12-18), a role holding no
+--     column of a published table is NOT refused: Realtime delivers each
+--     change with an empty record, so the token still learns that a
+--     notification, a coach message or a live ping arrived, and when. The
+--     block at the end closes that: for every published table the role gets
+--     SELECT on the primary key columns only, so apply_rls() takes its RLS
+--     path, and a restrictive `using (false)` policy, so that path shows it no
+--     row and nothing is sent (re-measured: 0 events to the connector, the
+--     owner's subscription unchanged). PostgREST reads of those tables return
+--     no rows for the same reason. mcp_connector_realtime_test.sql fails when a
+--     table joins the publication without both.
 --   * Private broadcast and presence: realtime.authorize() reads and writes
 --     realtime.messages as the role. The role has no USAGE on schema realtime
 --     and no grant on the table, and no migration here writes a policy on it,
@@ -40,5 +48,37 @@ begin
     execute 'create policy "mcp connector joins no channel" on realtime.messages '
             'as restrictive for all to mcp_connector using (false) with check (false)';
   end if;
+end;
+$$;
+
+-- Postgres Changes: every published table answers the role with no row.
+do $$
+declare
+  t record;
+  k record;
+begin
+  for t in
+    select pt.schemaname, pt.tablename,
+           format('%I.%I', pt.schemaname, pt.tablename)::regclass as rel
+      from pg_publication_tables pt
+     where pt.pubname = 'supabase_realtime'
+  loop
+    for k in
+      select a.attname
+        from pg_index i
+        join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
+       where i.indrelid = t.rel and i.indisprimary
+    loop
+      execute format('grant select (%I) on %s to mcp_connector', k.attname, t.rel);
+    end loop;
+    if not exists (
+      select 1 from pg_policy
+       where polrelid = t.rel and polname = 'mcp connector sees no realtime change'
+    ) then
+      execute format(
+        'create policy "mcp connector sees no realtime change" on %s '
+        'as restrictive for select to mcp_connector using (false)', t.rel);
+    end if;
+  end loop;
 end;
 $$;
