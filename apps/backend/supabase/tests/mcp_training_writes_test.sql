@@ -69,7 +69,7 @@ update plan_workouts set skipped_at = now() where id = '3e000000-0000-4000-8000-
 -- A joined distance challenge A's first logged run (5 km) completes.
 insert into challenges (id, creator_id, title, metric, scope, goal_value, starts_at, ends_at, is_public)
 values ('3e000000-0000-4000-8000-000000000061', '3e000000-0000-4000-8000-0000000000a1', 'Three km', 'distance', 'individual', 3000,
-        now() - interval '3 days', now() + interval '3 days', false);
+        now() - interval '3 days', now() + interval '3 days', true);
 insert into challenge_participants (challenge_id, user_id)
 values ('3e000000-0000-4000-8000-000000000061', '3e000000-0000-4000-8000-0000000000a1');
 
