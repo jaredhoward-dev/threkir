@@ -551,7 +551,7 @@ export type PaymentRefundStatus =
 // set of reps, or a continuous flow. Enforced by the session_plan_items_kind_check
 // CHECK constraint (migration 20270103_001) — keep this union in lockstep
 // (check_constraint_unions.mjs PAIRS). session_planner.md P1.
-export type SessionItemKind = 'hold' | 'reps' | 'flow';
+export type SessionItemKind = 'hold' | 'reps' | 'flow' | 'rest';
 // Gym programming engine (gym_programming.md, migration 20270101_001). Four
 // narrow-union ↔ CHECK pairs; the Dart side treats all four as raw String.
 // Keep each in lockstep with the migration (check_constraint_unions.mjs PAIRS).

@@ -7,6 +7,9 @@ import {
 	exerciseCaloriesForDay,
 	KCAL_PER_KG_PER_KM,
 	GYM_MET,
+	SESSION_DEFAULT_MET,
+	gymWorkoutMet,
+	sessionDisciplineMet,
 } from './exercise_calories';
 
 test('runCalories: 70 kg over 10 km ≈ 1.036·70·10', () => {
@@ -77,4 +80,64 @@ test('exerciseCaloriesForDay: ignores rows missing their metric', () => {
 		}),
 		0,
 	);
+});
+
+test('sessionDisciplineMet: each family maps to its Compendium MET', () => {
+	assert.equal(sessionDisciplineMet('Hatha Yoga'), 2.3);
+	assert.equal(sessionDisciplineMet('Vinyasa flow'), 2.7);
+	assert.equal(sessionDisciplineMet('Power yoga'), 4.0);
+	assert.equal(sessionDisciplineMet('Hot yoga'), 3.0);
+	assert.equal(sessionDisciplineMet('Reformer Pilates'), 2.8);
+	assert.equal(sessionDisciplineMet('Tai chi'), 3.3);
+	assert.equal(sessionDisciplineMet('Stretching'), 2.3);
+	assert.equal(sessionDisciplineMet('HIIT circuit'), 5.0);
+	assert.equal(sessionDisciplineMet('ヨガ'), 2.3);
+	assert.equal(sessionDisciplineMet('Étirements'), 2.3);
+});
+
+test('sessionDisciplineMet: a decomposed or unaccented label matches its keyword', () => {
+	assert.equal(sessionDisciplineMet('E\u0301tirement'), 2.3);
+	assert.equal(sessionDisciplineMet('e\u0301tirement doux'), 2.3);
+	assert.equal(sessionDisciplineMet('Etirement'), 2.3);
+	assert.equal(sessionDisciplineMet('Entrai\u0302nement de forc\u0327a'), 5.0);
+	assert.equal(sessionDisciplineMet('\u30d2\u309a\u30e9\u30c6\u30a3\u30b9'), 2.8);
+});
+
+test('sessionDisciplineMet: a mixed label takes the first family, the lower one', () => {
+	assert.equal(sessionDisciplineMet('Strength & Mobility'), 2.3);
+});
+
+test('sessionDisciplineMet: blank, missing or unknown → the session default', () => {
+	assert.equal(sessionDisciplineMet(null), SESSION_DEFAULT_MET);
+	assert.equal(sessionDisciplineMet(undefined), SESSION_DEFAULT_MET);
+	assert.equal(sessionDisciplineMet('   '), SESSION_DEFAULT_MET);
+	assert.equal(sessionDisciplineMet('Barre'), SESSION_DEFAULT_MET);
+});
+
+test('gymWorkoutMet: a lifting workout is resistance training', () => {
+	assert.equal(gymWorkoutMet(null), GYM_MET);
+	assert.equal(gymWorkoutMet(undefined), GYM_MET);
+	assert.equal(gymWorkoutMet({}), GYM_MET);
+	assert.equal(gymWorkoutMet({ routine_id: 'r1' }), GYM_MET);
+	assert.equal(gymWorkoutMet({ session_plan_id: '' }), GYM_MET);
+	assert.equal(gymWorkoutMet({ session_plan_id: 7 }), GYM_MET);
+	assert.equal(gymWorkoutMet({ session_discipline: 'Yoga' }), GYM_MET);
+});
+
+test('gymWorkoutMet: a session takes its discipline, an old one the default', () => {
+	assert.equal(gymWorkoutMet({ session_plan_id: 'p1', session_discipline: 'Yoga' }), 2.3);
+	assert.equal(gymWorkoutMet({ session_plan_id: 'p1' }), SESSION_DEFAULT_MET);
+	assert.equal(gymWorkoutMet({ session_plan_id: 'p1', session_discipline: 3 }), SESSION_DEFAULT_MET);
+});
+
+test('exerciseCaloriesForDay: a yoga session is charged at its own MET', () => {
+	const total = exerciseCaloriesForDay({
+		runs: [],
+		gymSessions: [
+			{ durationS: 3600, metadata: { session_plan_id: 'p1', session_discipline: 'Yoga' } },
+			{ durationS: 3600, metadata: { routine_id: 'r1' } },
+		],
+		weightKg: 70,
+	});
+	assert.equal(total, Math.round(2.3 * 70 + GYM_MET * 70));
 });

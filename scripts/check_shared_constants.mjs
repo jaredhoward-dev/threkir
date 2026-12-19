@@ -572,6 +572,35 @@ export function checkRunsTrackUploadAllowed(ctx, registry = REGISTRY) {
 	return { errors, ok };
 }
 
+// ── Entry: the follow-along session discipline MET table ───────────────────
+
+export const WEB_EXERCISE_CALORIES = 'apps/web/src/lib/nutrition/exercise_calories.ts';
+export const MOBILE_EXERCISE_CALORIES = 'apps/mobile_android/lib/exercise_calories.dart';
+
+/**
+ * The discipline rules of the `exercise_calories` pair, one site per rule
+ * keyed by its position, carrying the Compendium code, the MET (by value) and
+ * the keywords in order. Reads both spellings: TS `{ code: '02160', met: 4.0,
+ * keywords: [...] }` and Dart `SessionDisciplineRule('02160', 4.0, [...])`.
+ * Position is the key because the table is first-match-wins: the same rules
+ * in another order charge a mixed label differently.
+ *
+ * @param {string} src @param {string} declName @returns {Site[]}
+ */
+export function parseSessionDisciplineRules(src, declName) {
+	const start = src.search(new RegExp(`\\b${declName}\\b[^=\\n]*=`));
+	if (start === -1) return [];
+	const end = src.indexOf('\n];', start);
+	if (end === -1) return [];
+	const body = src.slice(start, end);
+	const rule = /(?:code:\s*)?'(\d{5})',\s*(?:met:\s*)?(-?\d+(?:\.\d+)?),\s*(?:keywords:\s*)?\[([^\]]*)\]/g;
+	return [...body.matchAll(rule)].map((m, i) => ({
+		key: `rule ${i + 1}`,
+		where: `${declName}[${i}]`,
+		values: [`code ${m[1]}`, `met ${Number(m[2])}`, ...[...m[3].matchAll(/'([^']*)'/g)].map((k) => k[1])],
+	}));
+}
+
 // ── Entry: the Wear OS route push/persist cap ──────────────────────────────
 
 /** @param {string} src @param {string} declName @returns {string[]} */
@@ -658,6 +687,20 @@ export function parseDartConstInt(src, declName) {
 const RATE_LIMIT_CALL =
 	/(?:enforce_create_rate_limit|check_rate_limit_tiered|check_rate_limit)\s*\(\s*(?:[^,()]+,\s*)?'([a-z_]+)'/gi;
 
+/**
+ * Buckets whose verdict is returned to a server caller rather than raised to an
+ * app client, so no client catalogue has, or should have, a sentence for them.
+ * Each one must still be live: a stale entry fails as a bucket the clients lack.
+ * @type {ReadonlyMap<string, string>}
+ */
+export const SERVER_ONLY_BUCKETS = new Map([
+	['mcp_tool_call_burst', 'mcp_spend_tool_call() answers the Claude connector, which words the refusal for Claude (decisions § 3043)'],
+	['mcp_tool_call_day', 'mcp_spend_tool_call() answers the Claude connector, which words the refusal for Claude (decisions § 3043)'],
+	['mcp_session_plan_create_day', 'mcp_create_session_plan() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client creates through it (decisions § 3042)'],
+	['mcp_food_log_create_day', 'mcp_log_food() refuses the Claude connector with its own MCPL1 message, worded for Claude; no app client logs food through it (decisions § 3044)'],
+	['mcp_manual_run_create_day', 'mcp_log_manual_run() refuses the Claude connector with its own MCPL1 message, worded for Claude; the app\'s own Add run never spends it (decisions § 3045)'],
+]);
+
 /** @param {Ctx} ctx @returns {Site[]} */
 function rateLimitSqlSites(ctx) {
 	/** @type {Set<string>} */
@@ -667,6 +710,10 @@ function rateLimitSqlSites(ctx) {
 		/** @type {RegExpExecArray | null} */
 		let m;
 		while ((m = RATE_LIMIT_CALL.exec(sql)) !== null) buckets.add(m[1]);
+	}
+	for (const name of SERVER_ONLY_BUCKETS.keys()) {
+		if (buckets.has(name)) buckets.delete(name);
+		else buckets.add(`${name} (stale SERVER_ONLY_BUCKETS entry: no live call site)`);
 	}
 	return [{ key: 'buckets', where: 'live rate-limit call sites in the migrations', values: [...buckets] }];
 }
@@ -2488,6 +2535,42 @@ export const REGISTRY = [
 					const fn = ctx.sql.live.get(ROUTE_GUIDE_CHECK_FN);
 					if (!fn) return [];
 					return [{ key: 'kinds', where: `${ROUTE_GUIDE_CHECK_FN}() in ${fn.file}`, values: parseGuideKindCase(fn.sql) }];
+				},
+			},
+		],
+	},
+	{
+		name: 'session discipline MET table',
+		why:
+			'The exercise_calories pair charges a follow-along session by matching ' +
+			'its free-text discipline against this table, first rule wins. The ' +
+			'pair suites test a handful of labels, so a keyword, MET, code or rule ' +
+			'order edited on one half alone would leave the web and the phone ' +
+			'adding different burns to the same day\'s calorie goal (decisions ' +
+			'§ 3047).',
+		match: 'key',
+		compare: 'ordered',
+		rails: [
+			{
+				label: `web (${WEB_EXERCISE_CALORIES})`,
+				sites: (ctx) => {
+					const src = ctx.read(WEB_EXERCISE_CALORIES);
+					return [
+						...parseSessionDisciplineRules(src, 'SESSION_DISCIPLINE_RULES'),
+						{ key: 'resistance MET', where: 'GYM_MET', values: parseNamedNumber(src, 'GYM_MET') },
+						{ key: 'session default MET', where: 'SESSION_DEFAULT_MET', values: parseNamedNumber(src, 'SESSION_DEFAULT_MET') },
+					];
+				},
+			},
+			{
+				label: `mobile (${MOBILE_EXERCISE_CALORIES})`,
+				sites: (ctx) => {
+					const src = ctx.read(MOBILE_EXERCISE_CALORIES);
+					return [
+						...parseSessionDisciplineRules(src, 'sessionDisciplineRules'),
+						{ key: 'resistance MET', where: 'gymMet', values: parseNamedNumber(src, 'gymMet') },
+						{ key: 'session default MET', where: 'sessionDefaultMet', values: parseNamedNumber(src, 'sessionDefaultMet') },
+					];
 				},
 			},
 		],

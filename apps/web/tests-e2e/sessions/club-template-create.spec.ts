@@ -2,7 +2,7 @@ import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
-import { readRows } from '../fixtures/db-read';
+import { readRow, readRows } from '../fixtures/db-read';
 
 /**
  * Session planner P3 (session_planner.md) — create a club-owned session template
@@ -13,6 +13,10 @@ import { readRows } from '../fixtures/db-read';
  * new template listed and the row carrying club_id.
  *
  * USER_A owns Richmond Run Club (admin), so the admin-only button is visible.
+ *
+ * Publishing a personal plan to the club from its detail page
+ * (`publishSessionAsTemplate`) copies the block's rounds and rests and an
+ * unnamed rest movement onto the club copy (issue #1654).
  */
 
 const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
@@ -78,5 +82,80 @@ test.describe('/clubs — create session template via the hub', () => {
 		expect(rows.length).toBe(1);
 		expect(rows[0].club_id).toBe(RICHMOND_CLUB_ID);
 		expect(rows[0].author_id).toBe(USER_A.id);
+	});
+
+	test('publishing a circuit to the club keeps its rounds, rests and wait choice on the template', async ({
+		page
+	}) => {
+		const title = `e2e-club-session-publish ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+		createdTitles.push(title);
+		const admin = getAdminClient();
+		const source = await readRow(
+			'personal session plan insert',
+			admin
+				.from('session_plans')
+				.insert({ author_id: USER_A.id, title, discipline: 'Circuit', wait_between_steps: false })
+				.select('id')
+				.single()
+		);
+		const block = await readRow(
+			'session_plan_blocks insert',
+			admin
+				.from('session_plan_blocks')
+				.insert({
+					plan_id: source.id,
+					position: 0,
+					name: 'Circuit',
+					rounds: 2,
+					rest_between_s: 30,
+					rest_between_rounds_s: 60
+				})
+				.select('id')
+				.single()
+		);
+		const { error: itemsError } = await admin.from('session_plan_items').insert([
+			{ plan_id: source.id, block_id: block.id, position: 0, movement_name: 'Squat', kind: 'reps', reps: 10, duration_s: null, per_side: false },
+			{ plan_id: source.id, block_id: block.id, position: 1, movement_name: '', kind: 'rest', reps: null, duration_s: 20, per_side: false },
+			{ plan_id: source.id, block_id: block.id, position: 2, movement_name: 'Lunge', kind: 'reps', reps: 8, duration_s: null, per_side: false }
+		]);
+		if (itemsError) throw itemsError;
+
+		await page.goto(`/sessions/${source.id}`);
+		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
+		await page.getByRole('combobox', { name: 'Publish to a club' }).selectOption(RICHMOND_CLUB_ID);
+		await page.getByTestId('session-publish').click();
+		await expect(page.getByText('Session published to the club.')).toBeVisible({ timeout: 10_000 });
+
+		const copy = await readRow(
+			'club session template by title',
+			admin
+				.from('session_plans')
+				.select('id, wait_between_steps')
+				.eq('title', title)
+				.eq('club_id', RICHMOND_CLUB_ID)
+				.single()
+		);
+		// Off is not the column default, so a copy that dropped it would read true.
+		expect(copy.wait_between_steps).toBe(false);
+		const blocks = await readRows(
+			'club template blocks',
+			admin
+				.from('session_plan_blocks')
+				.select('id, rounds, rest_between_s, rest_between_rounds_s')
+				.eq('plan_id', copy.id)
+		);
+		expect(blocks).toHaveLength(1);
+		expect(blocks[0]).toMatchObject({ rounds: 2, rest_between_s: 30, rest_between_rounds_s: 60 });
+		const items = await readRows(
+			'club template items',
+			admin
+				.from('session_plan_items')
+				.select('movement_name, kind, duration_s, block_id')
+				.eq('plan_id', copy.id)
+				.order('position')
+		);
+		expect(items.map((it) => it.kind)).toEqual(['reps', 'rest', 'reps']);
+		expect(items.every((it) => it.block_id === blocks[0].id)).toBe(true);
+		expect(items[1]).toMatchObject({ movement_name: '', duration_s: 20 });
 	});
 });

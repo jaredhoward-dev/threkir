@@ -219,7 +219,7 @@ const builders: Array<{ name: string; head: () => Record<string, unknown> }> = [
 					discipline: HUGE,
 					equipment: HUGE,
 					est_duration_min: 45,
-					blocks: [{ id: 'bl-1', position: 0, name: HUGE }],
+					blocks: [{ id: 'bl-1', position: 0, name: HUGE, rounds: 1, rest_between_s: null, rest_between_rounds_s: null }],
 					items: [
 						{
 							id: 'it-1',

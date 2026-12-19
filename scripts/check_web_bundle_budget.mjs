@@ -510,7 +510,33 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // dependency change; the largest chunk reads 299 KB. CI measured 2862 KB
 // across 688 files on the branch (run 50181730540), 1 KB over the ceiling;
 // main's own figure was not read for this entry. 2862 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2868;
+// Raised for the Claude connector PR (#1651, issues #1650 and #1652,
+// decisions § 3052): the /oauth/consent page and the Connected apps card with
+// their consent helpers, the follow-along runner's pacing, resume, check-in
+// prompt and round headings on /sessions/[id], the session editor's rounds and
+// rests, the discipline MET tables, and the privacy page's connector section.
+// Route-level code only, no dependency change; the largest chunk stayed 297 KB
+// locally. CI measured 2881 KB on the branch (run 50434950965) against 2863
+// across 688 files on main (run 50245871577). Locally, against origin/main
+// f6d9b6acde with the CI build's placeholder env, 2858 -> 2874 KB (688 -> 693
+// files), 17.6 KB exact by the client manifest: /sessions/[id] +3.0, the
+// /oauth/consent node 2.3, /privacy +1.7, the English oauth and sessions
+// parts +2.3, the consent helpers 1.2, SessionPlanEditor +1.0 with its
+// stylesheet, /settings/integrations +0.8, exercise_calories +0.6, the data
+// chunk +0.6, health-data-notice +0.6. One import was a real cost and was
+// fixed rather than paid for: the auth store reached session_resume_store.ts
+// to clear the runner's record on sign-out, which put the resume parser and
+// the pacing engine in the shell (267.1 -> 270.3 KB exact; 268.3 after the
+// clear moved to social/session_resume_key.ts, and
+// shell_import_graph_guard.test.ts now names the chain). The total does not
+// show it, because the same bytes are now their own chunk (2874 -> 2875, one
+// more file). 2881 + 1 + the same 6 KB of cover.
+// Raised again 2888 -> 2899 on the same PR: CI measured 2893 KB across the
+// merge ref (run 50444216612) once the branch carried the cookie card's
+// reserved end-of-page height and main's later work (battery drain, #1649);
+// the largest chunk stayed 299 KB, no dependency changed. 2893 + the same 6 KB
+// of cover.
+export const MAX_CODE_KB = 2899;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

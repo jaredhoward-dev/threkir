@@ -123,6 +123,34 @@ curl -X POST http://localhost:24321/functions/v1/race-results-import \
   -d '{"provider": "runsignup", "probe": true}'
 ```
 
+### The Claude connector (`mcp`) and the local OAuth server
+
+The connector ([decisions § 3031](../../docs/architecture/decisions.md)) runs on the local stack with no extra setup:
+
+- **Authorization server.** `config.toml`'s `[auth.oauth_server]` block turns on Supabase Auth's OAuth 2.1 server (beta) locally, with dynamic client registration and the consent page at `/oauth/consent`, resolved against `site_url`. That is the web app's consent screen (`apps/web/src/routes/oauth/consent/`), so run the web dev server on 7777 to click through a sign-in. The hosted projects are configured in the dashboard instead ([deployment.md § Claude connector](../../docs/ops/deployment.md#claude-connector--after-the-owner--ciso--counsel-sign-off)).
+- **The function.** `supabase/functions/.env` (committed, non-secret) sets `MCP_CONNECTOR_ENABLED=true`, so the auto-started edge runtime serves `http://localhost:24321/functions/v1/mcp`, with its protected-resource metadata at `/functions/v1/mcp/.well-known/oauth-protected-resource`. Unset or anything but `true`, every path is a 404, which is production's default. `list_food_log` is gated by the `mcp_food_log` row in `private.feature_flags`, which `seed.sql` turns on, so the tool is listed locally; it answers only for a user with health-data consent on record, which the seeded runner has. `update private.feature_flags set enabled = false where name = 'mcp_food_log'` hides it from the next request.
+- **Auth version.** The spike ran on Auth `v2.200.0` (the latest release on 2026-12-17), not the CLI pin's default image, and the OAuth server is beta and moving. To run the version the spike used, write `v2.200.0` to `supabase/.temp/gotrue-version` (gitignored, read by the CLI on `start`) before `bin/supabase start`; see [claude_connector_oauth_spike.md](../../docs/architecture/claude_connector_oauth_spike.md).
+
+The spike script walks the whole Claude sign-in (discovery, registration, authorize, consent, code exchange, refresh, revoke) against the local stack and prints one line per step with its HTTP status. It never prints a token, code, key or password. From the repo root:
+
+```bash
+bin/supabase start -x studio,imgproxy,vector,logflare,supavisor,realtime,edge-runtime,storage-api
+node apps/backend/scripts/spike/claude_connector_oauth.mjs
+bin/supabase stop
+```
+
+The committed end-to-end test (`supabase/functions/mcp/connector_e2e.test.ts`, [decisions § 3048](../../docs/architecture/decisions.md)) takes the same sign-in and then calls every tool through MCP and checks every door a connector token must not open. It needs the full stack (the edge runtime and Storage included) on Auth `v2.200.0`, and it writes a run, a food entry and a session plan for the seed users, so run it on a stack you can reset:
+
+```bash
+mkdir -p apps/backend/supabase/.temp && printf v2.200.0 > apps/backend/supabase/.temp/gotrue-version
+bin/supabase start
+cd apps/backend && MCP_E2E_ANON_KEY=<ANON_KEY from bin/supabase status -o env> deno test --no-check --allow-net --allow-env supabase/functions/mcp/connector_e2e.test.ts
+```
+
+`MCP_E2E_URL` points it at another stack (default `http://127.0.0.1:24321`). With no stack answering it skips and says why; under `CI=true` it fails instead. It spends the runner's per-minute tool-call ceiling on purpose, so a second run within a minute of the first fails at the read steps.
+
+That start command leaves the edge runtime out, so it tests the authorization server only; start the full stack to reach the `mcp` function.
+
 ---
 
 ## Supabase Studio

@@ -54,6 +54,7 @@ import {
 } from './lib.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { parseRedirectAllowlist } from '../_shared/redirect_allowlist.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 /// Every key of the hand-shaped params must be one Stripe declares.
 /// Assignability at the call site does not check that: what is handed to
@@ -79,7 +80,7 @@ interface DonationBody {
   cancel_url?: string;
 }
 
-Deno.serve(withCors(withSentry('donations-checkout', async (req: Request) => {
+Deno.serve(withCors(refuseConnectorTokens(withSentry('donations-checkout', async (req: Request) => {
   if (req.method !== 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 });
   }
@@ -348,4 +349,4 @@ Deno.serve(withCors(withSentry('donations-checkout', async (req: Request) => {
   }
 
   return Response.json({ checkout_url: session.url, donation_id: donationId });
-})));
+}))));

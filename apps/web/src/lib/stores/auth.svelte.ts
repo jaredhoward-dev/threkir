@@ -11,6 +11,15 @@ import { m } from '#lib/i18n/store.svelte.ts';
 import { parsePreferredUnit, parseSubscriptionTier } from '#lib/types.ts';
 import { createReadyGate, isAuthSettled } from './auth_ready';
 import { signOutWithScope, trackSessionUser } from './sign_out';
+import { clearSessionResume } from '#lib/social/session_resume_key.ts';
+
+/// Everything kept on this browser for one account goes when its session
+/// ends: the settings bag, and the unfinished-session record, which can
+/// carry a check-in score (health data).
+function dropUserState(userId: string): void {
+	dropUserCache(userId);
+	clearSessionResume(userId);
+}
 import { OAUTH_PROVIDER_STASH_KEY } from '#lib/core/apple_revocation.ts';
 import { OAUTH_LINK_STASH_KEY } from '#lib/core/auth_redirect_error.ts';
 import { consentRecorded } from '#lib/core/auth_confirmation.ts';
@@ -271,7 +280,7 @@ function createAuthStore() {
 		// as a different user on the same browser can't read the
 		// previous user's universal / device bags or replay their
 		// queued offline writes against the wrong account.
-		if (priorUserId) dropUserCache(priorUserId);
+		if (priorUserId) dropUserState(priorUserId);
 	}
 
 	async function logoutEverywhere() {
@@ -289,12 +298,12 @@ function createAuthStore() {
 		user = null;
 		loggedIn = false;
 		resetProfileState();
-		if (priorUserId) dropUserCache(priorUserId);
+		if (priorUserId) dropUserState(priorUserId);
 	}
 
 	// Listen for auth state changes
 	if (browser) {
-		const sessionUser = trackSessionUser(dropUserCache);
+		const sessionUser = trackSessionUser(dropUserState);
 		supabase.auth.onAuthStateChange((event, session) => {
 			sessionUser(session?.user.id ?? null);
 			if (session) {

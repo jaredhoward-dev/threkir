@@ -76,6 +76,8 @@ class MetadataKeys {
   static const String runNumber = 'run_number';
   static const String serverUpdatedAt = 'server_updated_at';
   static const String sessionAdherence = 'session_adherence';
+  static const String sessionCheckin = 'session_checkin';
+  static const String sessionDiscipline = 'session_discipline';
   static const String sessionPlanId = 'session_plan_id';
   static const String sessionStepResults = 'session_step_results';
   static const String smoothedSidecarSha256 = 'smoothed_sidecar_sha256';

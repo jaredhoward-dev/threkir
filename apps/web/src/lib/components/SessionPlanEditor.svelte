@@ -12,11 +12,15 @@
 	import { m as t } from '#lib/i18n/store.svelte.ts';
 	import {
 		expandSessionSteps,
+		MAX_SESSION_ROUNDS,
 		type SessionItemKind,
 		type SessionPlanInput as ExpandInput
 	} from '#lib/social/session_steps.ts';
 	import { trackDirty } from '#lib/core/form_dirty.ts';
+	import { savableSessionItems } from '#lib/social/session_plan_items.ts';
 	import UnsavedChangesGuard from './UnsavedChangesGuard.svelte';
+	import ListRow from './ListRow.svelte';
+	import { SESSION_CHECKIN_LABEL_MAX } from '#lib/social/session_checkin.ts';
 
 	interface Props {
 		existing?: SessionPlanWithItems | null;
@@ -31,8 +35,15 @@
 	let { existing = null, clubId = null, oncreated, onupdated, oncancel }: Props = $props();
 	const uid = $props.id();
 
-	type EditBlock = { name: string };
+	type EditBlock = {
+		id?: string;
+		name: string;
+		rounds: number;
+		rest_between_s: string;
+		rest_between_rounds_s: string;
+	};
 	type EditItem = {
+		id?: string;
 		movement_name: string;
 		kind: SessionItemKind;
 		duration_s: string;
@@ -47,7 +58,14 @@
 		if (!src) return [];
 		return [...src.blocks]
 			.sort((a, b) => a.position - b.position)
-			.map((b) => ({ name: b.name ?? '' }));
+			.map((b) => ({
+				id: b.id,
+				name: b.name ?? '',
+				rounds: b.rounds,
+				rest_between_s: b.rest_between_s == null ? '' : String(b.rest_between_s),
+				rest_between_rounds_s:
+					b.rest_between_rounds_s == null ? '' : String(b.rest_between_rounds_s)
+			}));
 	}
 
 	function initItems(src: SessionPlanWithItems | null): EditItem[] {
@@ -59,6 +77,7 @@
 		return [...src.items]
 			.sort((a, b) => a.position - b.position)
 			.map((it) => ({
+				id: it.id,
 				movement_name: it.movement_name,
 				kind: it.kind,
 				duration_s: it.duration_s == null ? '' : String(it.duration_s),
@@ -87,6 +106,11 @@
 	let discipline = $state(untrack(() => existing?.discipline ?? ''));
 	let equipment = $state(untrack(() => existing?.equipment ?? ''));
 	let isPublic = $state(untrack(() => existing?.is_public ?? false));
+	let waitBetweenSteps = $state(untrack(() => existing?.wait_between_steps ?? true));
+	let askCheckin = $state(untrack(() => !!existing?.checkin_label));
+	let checkinLabel = $state(
+		untrack(() => existing?.checkin_label ?? t('session.checkin.defaultLabel'))
+	);
 	let blocks = $state<EditBlock[]>(untrack(() => initBlocks(existing)));
 	let items = $state<EditItem[]>(untrack(() => initItems(existing)));
 	let saving = $state(false);
@@ -97,6 +121,9 @@
 		discipline,
 		equipment,
 		isPublic,
+		waitBetweenSteps,
+		askCheckin,
+		checkinLabel,
 		blocks: blocks.map((b) => ({ ...b })),
 		items: items.map((i) => ({ ...i })),
 	}));
@@ -110,9 +137,29 @@
 		return Number.isFinite(n) && n > 0 ? n : null;
 	}
 
+	// A rest keeps 0 (between rounds, 0 means "no rest" rather than "fall back
+	// to the rest between moves"), so it cannot share parseIntOrNull.
+	function parseRestOrNull(raw: string | number, max: number): number | null {
+		const n = Number.parseInt(String(raw), 10);
+		return Number.isFinite(n) && n >= 0 ? Math.min(n, max) : null;
+	}
+
+	function clampRounds(raw: number): number {
+		const n = Math.floor(Number(raw));
+		return Number.isFinite(n) ? Math.min(Math.max(n, 1), MAX_SESSION_ROUNDS) : 1;
+	}
+
+	function blockInput(b: EditBlock) {
+		return {
+			rounds: clampRounds(b.rounds),
+			rest_between_s: parseRestOrNull(b.rest_between_s, 600),
+			rest_between_rounds_s: parseRestOrNull(b.rest_between_rounds_s, 1800)
+		};
+	}
+
 	const estMinutes = $derived.by(() => {
 		const expandInput: ExpandInput = {
-			blocks: blocks.map((_, i) => ({ id: `b${i}`, position: i, name: null })),
+			blocks: blocks.map((b, i) => ({ id: `b${i}`, position: i, name: null, ...blockInput(b) })),
 			items: items.map((it, i) => ({
 				id: `i${i}`,
 				block_id: it.block_index === null ? null : `b${it.block_index}`,
@@ -121,7 +168,7 @@
 				kind: it.kind,
 				duration_s: parseIntOrNull(it.duration_s),
 				reps: parseIntOrNull(it.reps),
-				per_side: it.per_side,
+				per_side: it.kind !== 'rest' && it.per_side,
 				tempo: null,
 				cue: null
 			}))
@@ -130,7 +177,7 @@
 	});
 
 	function addBlock() {
-		blocks = [...blocks, { name: '' }];
+		blocks = [...blocks, { name: '', rounds: 1, rest_between_s: '', rest_between_rounds_s: '' }];
 	}
 
 	function removeBlock(index: number) {
@@ -159,18 +206,24 @@
 			showToast(t('session.titleRequired'), 'error');
 			return;
 		}
-		const validItems = items.filter((it) => it.movement_name.trim() !== '');
+		const validItems = savableSessionItems(items);
 		if (validItems.length === 0) {
 			showToast(t('session.itemRequired'), 'error');
 			return;
 		}
 
+		if (validItems.some((it) => it.kind === 'rest' && parseIntOrNull(it.duration_s) === null)) {
+			showToast(t('session.restDurationRequired'), 'error');
+			return;
+		}
+
 		const itemInputs: SessionPlanItemInput[] = validItems.map((it) => ({
+			id: it.id ?? null,
 			movement_name: it.movement_name,
 			kind: it.kind,
 			duration_s: it.kind === 'reps' ? null : parseIntOrNull(it.duration_s),
 			reps: it.kind === 'reps' ? parseIntOrNull(it.reps) : null,
-			per_side: it.per_side,
+			per_side: it.kind !== 'rest' && it.per_side,
 			tempo: it.tempo.trim() || null,
 			cue: it.cue.trim() || null,
 			block_index: it.block_index
@@ -181,9 +234,18 @@
 			discipline: discipline.trim() || null,
 			equipment: equipment.trim() || null,
 			is_public: isPublic,
+			wait_between_steps: waitBetweenSteps,
+			checkin_label: askCheckin
+				? checkinLabel.trim().slice(0, SESSION_CHECKIN_LABEL_MAX) ||
+					t('session.checkin.defaultLabel')
+				: null,
 			club_id: existing?.club_id ?? clubId,
 			est_duration_min: estMinutes > 0 ? estMinutes : null,
-			blocks: blocks.map((b) => ({ name: b.name.trim() || null })),
+			blocks: blocks.map((b) => ({
+				id: b.id ?? null,
+				name: b.name.trim() || null,
+				...blockInput(b)
+			})),
 			items: itemInputs
 		};
 
@@ -266,6 +328,37 @@
 		</span>
 	</label>
 
+	<ListRow
+		kind="toggle"
+		title={t('session.waitBetweenSteps')}
+		subtitle={t('session.waitBetweenStepsHint')}
+		bind:checked={waitBetweenSteps}
+		testid="session-wait-between-steps"
+	/>
+
+	<ListRow
+		kind="toggle"
+		title={t('session.checkin.ask')}
+		subtitle={t('session.checkin.askHint')}
+		bind:checked={askCheckin}
+		testid="session-ask-checkin"
+	/>
+	{#if askCheckin}
+		<div class="field">
+			<label>
+				<span class="section-label">{t('session.checkin.labelField')}</span>
+				<input
+					type="text"
+					bind:value={checkinLabel}
+					maxlength={SESSION_CHECKIN_LABEL_MAX}
+					aria-describedby="{uid}-checkin-hint"
+					data-testid="session-checkin-label"
+				/>
+			</label>
+			<span class="field-hint" id="{uid}-checkin-hint">{t('session.checkin.labelHint')}</span>
+		</div>
+	{/if}
+
 	<section>
 		<header class="section-head">
 			<h3>{t('session.blocks')}</h3>
@@ -292,7 +385,47 @@
 					<span class="material-symbols" aria-hidden="true">close</span>
 				</button>
 			</div>
+			<div class="block-grid">
+				<label class="field">
+					<span class="section-label">{t('session.rounds')}</span>
+					<input
+						type="number"
+						min="1"
+						max={MAX_SESSION_ROUNDS}
+						step="1"
+						bind:value={block.rounds}
+						aria-describedby="{uid}-rounds-hint"
+						data-testid="session-block-rounds"
+					/>
+				</label>
+				<label class="field">
+					<span class="section-label">{t('session.restBetween')}</span>
+					<input
+						type="number"
+						min="0"
+						max="600"
+						bind:value={block.rest_between_s}
+						aria-describedby="{uid}-rest-hint"
+						data-testid="session-block-rest"
+					/>
+				</label>
+				<label class="field">
+					<span class="section-label">{t('session.restBetweenRounds')}</span>
+					<input
+						type="number"
+						min="0"
+						max="1800"
+						bind:value={block.rest_between_rounds_s}
+						aria-describedby="{uid}-rest-hint"
+						data-testid="session-block-rest-rounds"
+					/>
+				</label>
+			</div>
 		{/each}
+		{#if blocks.length > 0}
+			<span class="field-hint" id="{uid}-rounds-hint">{t('session.roundsHint')}</span>
+			<span class="field-hint" id="{uid}-rest-hint">{t('session.restHint')}</span>
+		{/if}
 	</section>
 
 	<section>
@@ -333,6 +466,7 @@
 							<option value="hold">{t('session.kindHold')}</option>
 							<option value="reps">{t('session.kindReps')}</option>
 							<option value="flow">{t('session.kindFlow')}</option>
+							<option value="rest">{t('session.kindRest')}</option>
 						</select>
 					</label>
 					{#if item.kind === 'reps'}
@@ -373,6 +507,7 @@
 					<label class="checkbox">
 						<input
 							type="checkbox"
+							disabled={item.kind === 'rest'}
 							bind:checked={item.per_side}
 							aria-describedby="{uid}-item-row-hint"
 						/>
@@ -481,6 +616,13 @@
 		margin-bottom: var(--space-sm);
 	}
 
+	.block-grid {
+		display: grid;
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		gap: var(--space-md);
+		margin-bottom: var(--space-md);
+	}
+
 	.item-card {
 		display: flex;
 		flex-direction: column;
@@ -542,7 +684,8 @@
 	}
 
 	@media (max-width: 560px) {
-		.item-grid {
+		.item-grid,
+		.block-grid {
 			grid-template-columns: repeat(2, minmax(0, 1fr));
 		}
 		.row {

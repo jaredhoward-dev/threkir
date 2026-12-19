@@ -7,6 +7,8 @@
 	import GrisnirArt from '#lib/components/GrisnirArt.svelte';
 	import { loadMascotShown, peekMascotShown } from '#lib/mascot/mascot_pref.ts';
 	import { browser } from '$app/env';
+	import { page } from '$app/state';
+	import { gateReturnTarget } from '#lib/core/post_auth_route.ts';
 	import { m } from '#lib/i18n/store.svelte.ts';
 	import { errorCopy } from '#lib/i18n/error_copy.ts';
 	import { defaultUnitForLocale } from '#lib/format/locale_defaults.ts';
@@ -311,9 +313,9 @@
 	/// refresh — the next page load re-bootstraps auth from the
 	/// cookie + the just-written onboarded_at column, so the gate
 	/// trivially sees a non-null value and routes through to
-	/// /dashboard.
+	/// /dashboard, or the page the gate redirected from (its return_to).
 	function navigateToDashboard(): void {
-		window.location.href = '/dashboard';
+		window.location.href = gateReturnTarget(page.url.searchParams);
 	}
 
 	/// Skip-onboarding header link. Stamps `onboarded_at = now()`
@@ -356,7 +358,7 @@
 	/// the runner answered along the way: display name, units, goal,
 	/// optional demographics (with GDPR Art 9 consent), privacy
 	/// default. Stamps `onboarded_at` so the gate releases.
-	async function finishAndExit(dest: string = '/dashboard'): Promise<void> {
+	async function finishAndExit(dest: string = gateReturnTarget(page.url.searchParams)): Promise<void> {
 		if (saving) return;
 		if (!(await ensureAuthUser())) {
 			// Same no-silent-bail contract as skipOnboarding (issue #227).
@@ -451,8 +453,9 @@
 			showToast(m('onboarding.welcomeToast'), 'success');
 			// Full page navigation (same rationale as navigateToDashboard) so the
 			// layout onboarding-gate re-bootstraps from the freshly-written
-			// onboarded_at. `dest` is /dashboard by default, or the goal-keyed
-			// /plans/new deep-link from the "create my training plan" CTA.
+			// onboarded_at. `dest` is the gate's return_to (else /dashboard)
+			// by default, or the goal-keyed /plans/new deep-link from the
+			// "create my training plan" CTA.
 			window.location.href = dest;
 		} catch (e) {
 			showToast(m('onboarding.saveError', { message: errorCopy(e, m, 'onboarding.saveError') }), 'error');

@@ -26,6 +26,7 @@ import Anthropic from '@anthropic-ai/sdk';
 import { createClient } from '@supabase/supabase-js';
 
 import { parseAuthHeader } from '../../coach/limits';
+import { CONNECTOR_TOKEN_REFUSAL, isConnectorToken } from '../../core/connector_token';
 import type { SupabaseClientFactory } from '../../coach/types';
 import {
 	AI_DISCLOSURE_VERSION_FOOD_PHOTO_AI,
@@ -217,6 +218,7 @@ export async function handlePlatePhoto(
 
 	const accessToken = parseAuthHeader(authHeader);
 	if (!accessToken) return json(401, { error: 'not authenticated' });
+	if (isConnectorToken(accessToken)) return json(403, CONNECTOR_TOKEN_REFUSAL);
 
 	const makeClient = config.createClient ?? createClient;
 	const supabase = makeClient(config.publicSupabaseUrl, config.publicSupabaseAnonKey, {

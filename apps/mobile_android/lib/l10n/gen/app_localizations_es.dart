@@ -1384,7 +1384,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get bodyMetricsConsentSubtitle =>
-      'Threkir almacena tu género, tu altura, tu historial de peso, cualquier dato de ciclo o embarazo, la frecuencia cardíaca registrada con tus actividades, los objetivos de frecuencia cardíaca de tus planes, la opción sobre medicación que afecta a tu frecuencia cardíaca y tu registro de comidas, y los usa junto con tu fecha de nacimiento como datos de salud (art. 9.2.a del RGPD) para personalizar tu entrenamiento y tus objetivos de nutrición y situarte en las clasificaciones de segmentos por género y franja de edad, solo mientras este ajuste esté activado. Desactívalo y guarda para retirar el consentimiento y borrar estos datos; tu fecha de nacimiento se mantiene como registro de tu edad.';
+      'Threkir almacena tu género, tu altura, tu historial de peso, cualquier dato de ciclo o embarazo, la frecuencia cardíaca registrada con tus actividades, los objetivos de frecuencia cardíaca de tus planes, la opción sobre medicación que afecta a tu frecuencia cardíaca, tu registro de comidas y tus valoraciones antes de las sesiones, y los usa junto con tu fecha de nacimiento como datos de salud (art. 9.2.a del RGPD) para personalizar tu entrenamiento y tus objetivos de nutrición y situarte en las clasificaciones de segmentos por género y franja de edad, solo mientras este ajuste esté activado. Desactívalo y guarda para retirar el consentimiento y borrar estos datos; tu fecha de nacimiento se mantiene como registro de tu edad.';
 
   @override
   String get bodyMetricsHeight => 'Altura';
@@ -1430,7 +1430,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get bodyMetricsWithdrawBody =>
-      'Esto borra permanentemente tu género, tu altura, tu historial de peso, cualquier dato de ciclo o embarazo, la frecuencia cardíaca registrada con tus actividades, los objetivos de frecuencia cardíaca de tus planes, la opción sobre medicación que afecta a tu frecuencia cardíaca y tu registro de comidas. Tus actividades en sí se conservan, y tu fecha de nacimiento se mantiene como registro de tu edad, pero deja de usarse como dato de salud. Esto no se puede deshacer.';
+      'Esto borra permanentemente tu género, tu altura, tu historial de peso, cualquier dato de ciclo o embarazo, la frecuencia cardíaca registrada con tus actividades, los objetivos de frecuencia cardíaca de tus planes, la opción sobre medicación que afecta a tu frecuencia cardíaca, tu registro de comidas y tus valoraciones antes de las sesiones. Tus actividades en sí se conservan, y tu fecha de nacimiento se mantiene como registro de tu edad, pero deja de usarse como dato de salud. Esto no se puede deshacer.';
 
   @override
   String get bodyMetricsWithdrawConfirm => 'Retirar y borrar';
@@ -2127,7 +2127,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get setupHealthConsent =>
-      'Doy mi consentimiento para que Threkir almacene mi género, mi altura, mi historial de peso, cualquier dato de ciclo o embarazo, la frecuencia cardíaca registrada con mis actividades, los objetivos de frecuencia cardíaca de mis planes, la opción sobre medicación que afecta a mi frecuencia cardíaca y mi registro de comidas, y los use junto con mi fecha de nacimiento como datos de salud (art. 9.2.a del RGPD) para personalizar mi entrenamiento y mis objetivos de nutrición y situarme en las clasificaciones de segmentos por género y franja de edad. Puedo retirar este consentimiento en cualquier momento.';
+      'Doy mi consentimiento para que Threkir almacene mi género, mi altura, mi historial de peso, cualquier dato de ciclo o embarazo, la frecuencia cardíaca registrada con mis actividades, los objetivos de frecuencia cardíaca de mis planes, la opción sobre medicación que afecta a mi frecuencia cardíaca, mi registro de comidas y mis valoraciones antes de las sesiones, y los use junto con mi fecha de nacimiento como datos de salud (art. 9.2.a del RGPD) para personalizar mi entrenamiento y mis objetivos de nutrición y situarme en las clasificaciones de segmentos por género y franja de edad. Puedo retirar este consentimiento en cualquier momento.';
 
   @override
   String get setupPrivacyTitle => '¿Quién ve tus carreras?';
@@ -15115,6 +15115,44 @@ class AppLocalizationsEs extends AppLocalizations {
   String get sessionRunSaved => 'Sesión guardada';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return '¿Reanudar $plan en el paso $step?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'Dejaste $plan sin terminar hace más de 12 horas. ¿Guardar lo que hiciste como entrenamiento parcial?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan ha cambiado desde que lo dejaste y no se puede reanudar. ¿Guardar lo que hiciste como entrenamiento parcial?';
+  }
+
+  @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'Terminaste $plan, pero no se guardó. ¿Guardarlo ahora?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Terminar de guardar';
+
+  @override
+  String get sessionResumeResume => 'Reanudar';
+
+  @override
+  String get sessionResumeSavePartial => 'Guardar como parcial';
+
+  @override
+  String get sessionResumeDiscard => 'Descartar';
+
+  @override
+  String get sessionResumeDiscarded => 'Sesión sin terminar descartada';
+
+  @override
+  String get sessionResumePartialSaved => 'Entrenamiento parcial guardado';
+
+  @override
   String get sessionRunSaveFailed => 'No se pudo guardar la sesión';
 
   @override
@@ -15143,6 +15181,39 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get sessionRunSwitchSides => 'Cambia de lado';
+
+  @override
+  String get sessionRunStartStep => 'Empezar';
+
+  @override
+  String get sessionRunGetReady => 'Prepárate';
+
+  @override
+  String get sessionRunBack => 'Atrás';
+
+  @override
+  String get sessionRunRestart => 'Reiniciar paso';
+
+  @override
+  String get sessionRunGo => 'Ya';
+
+  @override
+  String get sessionRest => 'Descanso';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name · ${seconds}s';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'Ronda $round de $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return 'Siguiente: $step';
+  }
 
   @override
   String get coachingTitle => 'Atletas y entrenadores';
@@ -26236,4 +26307,23 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Carrera reanudada. No se pudo recuperar la ruta que seguía, así que no hay guía de ruta.';
+
+  @override
+  String get sessionCheckinTitle => 'Registro previo';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'La última vez: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Empezar';
+
+  @override
+  String get sessionCheckinSkip => 'Omitir';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score de 10';
+  }
 }

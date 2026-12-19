@@ -1367,7 +1367,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bodyMetricsConsentSubtitle =>
-      'Threkir stores your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting and your food log, and uses them and your date of birth as health data (GDPR Art 9(2)(a)) to personalise your training and nutrition targets and to place you in gender and age-band segment leaderboards, only while this is on. Turn it off and save to withdraw consent and erase them; your date of birth stays as your age record.';
+      'Threkir stores your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting, your food log and your session check-in scores, and uses them and your date of birth as health data (GDPR Art 9(2)(a)) to personalise your training and nutrition targets and to place you in gender and age-band segment leaderboards, only while this is on. Turn it off and save to withdraw consent and erase them; your date of birth stays as your age record.';
 
   @override
   String get bodyMetricsHeight => 'Height';
@@ -1411,7 +1411,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get bodyMetricsWithdrawBody =>
-      'This permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting and your food log. Your activities themselves are kept, and your date of birth stays as your age record but is no longer used as health data. This can\'t be undone.';
+      'This permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting, your food log and your session check-in scores. Your activities themselves are kept, and your date of birth stays as your age record but is no longer used as health data. This can\'t be undone.';
 
   @override
   String get bodyMetricsWithdrawConfirm => 'Withdraw & erase';
@@ -2102,7 +2102,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get setupHealthConsent =>
-      'I consent to Threkir storing my gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with my activities, the heart-rate targets in my plans, my heart-rate medication setting and my food log, and using them and my date of birth as health data (GDPR Art 9(2)(a)) to personalise my training and nutrition targets and to place me in gender and age-band segment leaderboards. I can withdraw this consent at any time.';
+      'I consent to Threkir storing my gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with my activities, the heart-rate targets in my plans, my heart-rate medication setting, my food log and my session check-in scores, and using them and my date of birth as health data (GDPR Art 9(2)(a)) to personalise my training and nutrition targets and to place me in gender and age-band segment leaderboards. I can withdraw this consent at any time.';
 
   @override
   String get setupPrivacyTitle => 'Who sees your runs?';
@@ -14974,6 +14974,44 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sessionRunSaved => 'Session saved';
 
   @override
+  String sessionResumePrompt(String plan, int step) {
+    return 'Resume $plan at step $step?';
+  }
+
+  @override
+  String sessionResumeExpiredPrompt(String plan) {
+    return 'You left $plan unfinished more than 12 hours ago. Save what you did as a partial workout?';
+  }
+
+  @override
+  String sessionResumeChangedPrompt(String plan) {
+    return '$plan has changed since you left it, so it can\'t be resumed. Save what you did as a partial workout?';
+  }
+
+  @override
+  String sessionResumeFinishPrompt(String plan) {
+    return 'You finished $plan, but it wasn\'t saved. Save it now?';
+  }
+
+  @override
+  String get sessionResumeFinishSaving => 'Finish saving';
+
+  @override
+  String get sessionResumeResume => 'Resume';
+
+  @override
+  String get sessionResumeSavePartial => 'Save as partial';
+
+  @override
+  String get sessionResumeDiscard => 'Discard';
+
+  @override
+  String get sessionResumeDiscarded => 'Unfinished session discarded';
+
+  @override
+  String get sessionResumePartialSaved => 'Partial workout saved';
+
+  @override
   String get sessionRunSaveFailed => 'Couldn\'t save session';
 
   @override
@@ -15002,6 +15040,39 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get sessionRunSwitchSides => 'Switch sides';
+
+  @override
+  String get sessionRunStartStep => 'Start';
+
+  @override
+  String get sessionRunGetReady => 'Get ready';
+
+  @override
+  String get sessionRunBack => 'Back';
+
+  @override
+  String get sessionRunRestart => 'Restart step';
+
+  @override
+  String get sessionRunGo => 'Go';
+
+  @override
+  String get sessionRest => 'Rest';
+
+  @override
+  String sessionStepRest(String name, int seconds) {
+    return '$name · ${seconds}s';
+  }
+
+  @override
+  String sessionRunRound(int round, int total) {
+    return 'Round $round of $total';
+  }
+
+  @override
+  String sessionRunNext(String step) {
+    return 'Next: $step';
+  }
 
   @override
   String get coachingTitle => 'Athletes & coaches';
@@ -25944,4 +26015,23 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Resumed your run. The route it was following could not be restored, so there is no route guidance.';
+
+  @override
+  String get sessionCheckinTitle => 'Check-in';
+
+  @override
+  String sessionCheckinLastTime(int score) {
+    return 'Last time: $score';
+  }
+
+  @override
+  String get sessionCheckinStart => 'Start';
+
+  @override
+  String get sessionCheckinSkip => 'Skip';
+
+  @override
+  String sessionCheckinScoreSemantics(int score) {
+    return '$score out of 10';
+  }
 }

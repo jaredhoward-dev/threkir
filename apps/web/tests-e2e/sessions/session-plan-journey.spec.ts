@@ -4,6 +4,7 @@ import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
 import { readRow, readRows } from '../fixtures/db-read';
+import { doneOnceRunning, pressDone } from '../fixtures/session-runner';
 
 /**
  * Session-plan journey — the full cradle-to-grave life of a single yoga/pilates
@@ -211,20 +212,20 @@ test.describe('session plan journey', () => {
 					await expect(runner).toBeVisible();
 					const band = runner.getByTestId('session-execution-band');
 
-					// Step 1: Downward Dog (30s hold). Done short-circuits the timer.
+					// Step 1: Downward Dog (30s hold). Start it, then Done once its clock runs.
 					await expect(band.getByTestId('session-step-name')).toHaveText('Downward Dog');
-					await band.getByTestId('session-done').click();
+					await doneOnceRunning(runner);
 					// Step 2: Low Lunge (Left).
 					await expect(band.getByTestId('session-step-name')).toHaveText('Low Lunge (Left)');
-					await band.getByTestId('session-done').click();
+					await doneOnceRunning(runner);
 					// Step 3: Low Lunge (Right).
 					await expect(band.getByTestId('session-step-name')).toHaveText(
 						'Low Lunge (Right)'
 					);
-					await band.getByTestId('session-done').click();
+					await doneOnceRunning(runner);
 					// Step 4: The Hundred (reps — no countdown). Done on the last step finishes.
 					await expect(band.getByTestId('session-step-name')).toHaveText('The Hundred');
-					await band.getByTestId('session-done').click();
+					await pressDone(runner);
 
 					await expect(runner).toBeHidden({ timeout: 10_000 });
 					await expect(followerPage.getByText('Session saved.')).toBeVisible({
@@ -266,6 +267,9 @@ test.describe('session plan journey', () => {
 					expect(logged.user_id).toBe(USER_C_PRO.id);
 					expect(logged.title).toBe(discipline);
 					expect(logged.metadata.session_adherence).toBe('completed');
+					// The discipline is copied onto the workout at log time, which is
+					// what the calorie estimate charges the session by (§ 3047).
+					expect(logged.metadata.session_discipline).toBe(discipline);
 					expect(Array.isArray(logged.metadata.session_step_results)).toBe(true);
 					// 4 expanded steps → 4 step results.
 					expect((logged.metadata.session_step_results as unknown[]).length).toBe(4);

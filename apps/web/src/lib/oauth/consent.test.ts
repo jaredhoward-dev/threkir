@@ -1,0 +1,203 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { en } from '../i18n/locales/en';
+import {
+	CONSENT_FAILURE_COPY,
+	TRAINING_READ,
+	answerConsentRequest,
+	classifyConsentError,
+	consentFailureOf,
+	isFollowableRedirect,
+	listConnectedApps,
+	loadConsentRequest,
+	nameHostMismatch,
+	redirectHost,
+	retryable,
+	revokeConnectedApp,
+	type OAuthServerClient,
+} from './consent';
+
+test('Auth errors map to the failure the screen explains', () => {
+	assert.equal(classifyConsentError({ name: 'AuthApiError', status: 404, code: 'oauth_authorization_not_found' }), 'gone');
+	assert.equal(
+		classifyConsentError({ name: 'AuthApiError', status: 400, code: 'validation_failed', message: 'authorization request is no longer pending' }),
+		'answered',
+	);
+	assert.equal(
+		classifyConsentError({ name: 'AuthApiError', status: 400, code: 'validation_failed', message: 'authorization request cannot be processed' }),
+		'answered',
+	);
+	assert.equal(classifyConsentError({ name: 'AuthApiError', status: 400, code: 'validation_failed', message: 'authorization_id is required' }), 'unknown');
+	assert.equal(classifyConsentError({ name: 'AuthRetryableFetchError', status: 0 }), 'network');
+	assert.equal(classifyConsentError(new TypeError('Failed to fetch')), 'network');
+	assert.equal(classifyConsentError({ name: 'AuthSessionMissingError', status: 400 }), 'signedOut');
+	assert.equal(classifyConsentError({ name: 'AuthApiError', status: 403, code: 'bad_jwt' }), 'signedOut');
+	assert.equal(classifyConsentError(null), 'unknown');
+});
+
+test('only a failure a second try can fix offers a retry', () => {
+	assert.deepEqual(
+		(Object.keys(CONSENT_FAILURE_COPY) as (keyof typeof CONSENT_FAILURE_COPY)[]).filter(retryable).sort(),
+		['network', 'unknown'],
+	);
+});
+
+test('every failure and access line names an English message', () => {
+	const keys = [
+		...Object.values(CONSENT_FAILURE_COPY),
+		TRAINING_READ.heading,
+		...TRAINING_READ.can,
+		...TRAINING_READ.change,
+		...TRAINING_READ.cannot,
+		'oauthConsent.changeHeading',
+	];
+	for (const k of keys) assert.ok(k in en, `${k} is missing from en.ts`);
+});
+
+test('the redirect host is shown for https and loopback http only', () => {
+	assert.equal(redirectHost('https://claude.ai/api/mcp/auth_callback'), 'claude.ai');
+	assert.equal(redirectHost('http://localhost:33418/callback'), 'localhost:33418');
+	assert.equal(redirectHost('http://127.0.0.1/callback'), '127.0.0.1');
+	assert.equal(redirectHost('http://evil.example/callback'), null);
+	assert.equal(redirectHost('javascript:alert(1)'), null);
+	assert.equal(redirectHost('cursor://callback'), null);
+	assert.equal(redirectHost('not a url'), null);
+	assert.equal(isFollowableRedirect('https://claude.ai/x?code=1&state=2'), true);
+	assert.equal(isFollowableRedirect('data:text/html,hi'), false);
+});
+
+test('a client named for a brand but sent elsewhere is flagged', () => {
+	assert.equal(nameHostMismatch('Claude', 'claude.ai'), false);
+	assert.equal(nameHostMismatch('Claude', 'www.claude.ai'), false);
+	assert.equal(nameHostMismatch('Anthropic Claude', 'claude.com'), false);
+	assert.equal(nameHostMismatch('Claude Code', 'localhost:33418'), false);
+	assert.equal(nameHostMismatch('Claude', 'claude.ai.evil.example'), true);
+	assert.equal(nameHostMismatch('claude', 'notclaude.ai'), true);
+	assert.equal(nameHostMismatch('My running bot', 'bot.example'), false);
+});
+
+function fakeClient(oauth: Partial<OAuthServerClient['auth']['oauth']>): OAuthServerClient {
+	return { auth: { oauth: oauth as OAuthServerClient['auth']['oauth'] } };
+}
+
+test('a pending request loads as a question with the redirect host', async () => {
+	const client = fakeClient({
+		getAuthorizationDetails: async () => ({
+			data: {
+				authorization_id: 'a1',
+				redirect_uri: 'https://claude.ai/api/mcp/auth_callback',
+				client: { id: 'c1', name: ' Claude ', uri: '', logo_uri: '' },
+				user: { id: 'u1', email: 'runner@test.com' },
+				scope: 'openid',
+			},
+			error: null,
+		}),
+	});
+	assert.deepEqual(await loadConsentRequest(client, 'a1'), {
+		kind: 'ask',
+		authorizationId: 'a1',
+		clientName: 'Claude',
+		host: 'claude.ai',
+		scope: 'openid',
+		email: 'runner@test.com',
+	});
+});
+
+test('an already-consented request loads as a redirect', async () => {
+	const client = fakeClient({
+		getAuthorizationDetails: async () => ({ data: { redirect_url: 'https://claude.ai/cb?code=x' }, error: null }),
+	});
+	assert.deepEqual(await loadConsentRequest(client, 'a1'), { kind: 'redirect', url: 'https://claude.ai/cb?code=x' });
+});
+
+test('a request whose redirect the page will not follow is refused before it is shown', async () => {
+	const client = fakeClient({
+		getAuthorizationDetails: async () => ({
+			data: {
+				authorization_id: 'a1',
+				redirect_uri: 'http://evil.example/cb',
+				client: { id: 'c1', name: 'Claude', uri: '', logo_uri: '' },
+				user: { id: 'u1', email: 'e' },
+				scope: '',
+			},
+			error: null,
+		}),
+	});
+	await assert.rejects(loadConsentRequest(client, 'a1'), (e) => consentFailureOf(e) === 'unsafeRedirect');
+});
+
+test('an Auth error surfaces as its classified failure', async () => {
+	const client = fakeClient({
+		getAuthorizationDetails: async () => ({
+			data: null,
+			error: { name: 'AuthApiError', status: 404, code: 'oauth_authorization_not_found' } as never,
+		}),
+	});
+	await assert.rejects(loadConsentRequest(client, 'a1'), (e) => consentFailureOf(e) === 'gone');
+});
+
+test('approve and deny never let supabase-js redirect on its own', async () => {
+	const seen: Array<[string, unknown]> = [];
+	const client = fakeClient({
+		approveAuthorization: async (_id, opts) => {
+			seen.push(['approve', opts]);
+			return { data: { redirect_url: 'https://claude.ai/cb?code=x' }, error: null };
+		},
+		denyAuthorization: async (_id, opts) => {
+			seen.push(['deny', opts]);
+			return { data: { redirect_url: 'https://claude.ai/cb?error=access_denied' }, error: null };
+		},
+	});
+	assert.equal(await answerConsentRequest(client, 'a1', true), 'https://claude.ai/cb?code=x');
+	assert.equal(await answerConsentRequest(client, 'a1', false), 'https://claude.ai/cb?error=access_denied');
+	assert.deepEqual(seen, [
+		['approve', { skipBrowserRedirect: true }],
+		['deny', { skipBrowserRedirect: true }],
+	]);
+});
+
+test('connected apps list newest first, and revoke names the client', async () => {
+	let revoked: string | null = null;
+	const grant = (id: string, at: string) => ({ client: { id, name: id, uri: '', logo_uri: '' }, scopes: [], granted_at: at });
+	const client = fakeClient({
+		listGrants: async () => ({ data: [grant('old', '2026-01-01T00:00:00Z'), grant('new', '2026-12-01T00:00:00Z')], error: null }),
+		revokeGrant: async ({ clientId }) => {
+			revoked = clientId;
+			return { data: {}, error: null };
+		},
+	});
+	assert.deepEqual((await listConnectedApps(client)).map((g) => g.client.id), ['new', 'old']);
+	await revokeConnectedApp(client, 'new');
+	assert.equal(revoked, 'new');
+});
+
+test('the screen names the session plan writes, limited to the runner\'s own plans', () => {
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeSessionPlans'));
+	const line = en['oauthConsent.changeSessionPlans'];
+	assert.match(line, /session plans/);
+	assert.match(line, /create, edit and delete/);
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(en['oauthConsent.cannotChange'], /anything other than what is listed under “It can change”/);
+});
+
+test('the screen names food logging, behind its switch and health-data consent, add-only', () => {
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeFoodLog'));
+	const line = en['oauthConsent.changeFoodLog'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /only if you've given health-data consent/);
+	assert.match(line, /add entries to your food log/);
+	assert.match(line, /cannot edit or delete/);
+	assert.ok(en['oauthConsent.cannotChange'].includes(en['oauthConsent.changeHeading']),
+		'the cannot line points at the change heading the screen shows');
+});
+
+test('the screen names the training writes: a run the runner reports, and a move within the week', () => {
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeTraining'));
+	const line = en['oauthConsent.changeTraining'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /log a run you tell it you did/);
+	assert.match(line, /no GPS or heart rate/);
+	assert.match(line, /another day of its week/);
+	assert.match(line, /default visibility for new runs/);
+	assert.match(line, /anyone can see it and your followers are notified/);
+});

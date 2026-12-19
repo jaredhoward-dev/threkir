@@ -28,6 +28,7 @@ import {
   sha256Hex,
   smoothedSidecarPath,
 } from '../_shared/smoothed_sidecar.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 // Serves a privacy-zone-clipped track for a run the caller may see but does
 // not own: a public run, (audience sharing, 20270802000003) a run whose
@@ -51,7 +52,7 @@ import {
 //      run from its start (`distM`). Owners receive the unclipped track.
 //   6. Return the points as JSON.
 
-Deno.serve(withCors(withSentry('clip-public-track', async (req: Request) => {
+Deno.serve(withCors(refuseConnectorTokens(withSentry('clip-public-track', async (req: Request) => {
   if (req.method !== 'POST') {
     return new Response('Method not allowed', { status: 405 });
   }
@@ -283,7 +284,7 @@ Deno.serve(withCors(withSentry('clip-public-track', async (req: Request) => {
   }
   const clippedPoints = Array.isArray(clipped) ? clipped : [];
   return Response.json({ points: withholdFromNonOwner(clippedPoints) });
-})));
+}))));
 
 /// Inflate a stored track or sidecar, bounded on the OUTPUT: the 5 MB cap on
 /// the compressed blob does not stop a ~1000:1 gzip from filling the isolate's

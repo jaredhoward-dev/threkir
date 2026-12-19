@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { deleteEvent, insertEvent } from '../fixtures/simulate';
 import { USER_A, USER_C_PRO } from '../fixtures/users';
+import { pressDone } from '../fixtures/session-runner';
 
 /**
  * The client (attendee / student) side of an instructor's class — the
@@ -112,9 +113,17 @@ test.describe('follow-along participant — the session lands in their history',
 
 	const createdPlanIds: string[] = [];
 	const createdWorkoutIds: string[] = [];
+	const createdEventIds: string[] = [];
 
 	test.afterEach(async () => {
 		const admin = getAdminClient();
+		for (const id of createdEventIds.splice(0)) {
+			try {
+				await deleteEvent(id);
+			} catch (_) {
+				/* best-effort */
+			}
+		}
 		for (const id of createdWorkoutIds.splice(0)) {
 			try {
 				await admin.from('gym_workouts').delete().eq('id', id);
@@ -136,7 +145,7 @@ test.describe('follow-along participant — the session lands in their history',
 		const discipline = `Reformer ${Date.now()}`;
 		const { data: planRow } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title: `e2e-payoff ${Date.now()}`, discipline })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title: `e2e-payoff ${Date.now()}`, discipline })
 			.select('id, title')
 			.single();
 		const planId = planRow!.id as string;
@@ -157,7 +166,7 @@ test.describe('follow-along participant — the session lands in their history',
 		await expect(band.getByTestId('session-step-name')).toHaveText('The Hundred', {
 			timeout: 10_000
 		});
-		await band.getByTestId('session-done').click();
+		await pressDone(runner);
 		await expect(runner).toBeHidden({ timeout: 10_000 });
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
 
@@ -189,5 +198,54 @@ test.describe('follow-along participant — the session lands in their history',
 		await expect(page.locator('.timeline-row', { hasText: discipline })).toBeVisible({
 			timeout: 10_000
 		});
+	});
+
+	test('a circuit attached to a class shows its round headings on the event page', async ({
+		page
+	}) => {
+		const admin = getAdminClient();
+		const title = `e2e-class-rounds ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
+		const { data: planRow, error } = await admin
+			.from('session_plans')
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'HIIT' })
+			.select('id')
+			.single();
+		if (error) throw error;
+		const planId = planRow!.id as string;
+		createdPlanIds.push(planId);
+		const { data: blockRow, error: blockErr } = await admin
+			.from('session_plan_blocks')
+			.insert({ plan_id: planId, position: 0, name: 'Circuit', rounds: 2 })
+			.select('id')
+			.single();
+		if (blockErr) throw blockErr;
+		const { error: itemsErr } = await admin.from('session_plan_items').insert([
+			{ plan_id: planId, block_id: blockRow!.id, position: 0, movement_name: 'Squat', kind: 'reps', reps: 10 },
+			{ plan_id: planId, block_id: blockRow!.id, position: 1, movement_name: 'Lunge', kind: 'reps', reps: 8 }
+		]);
+		if (itemsErr) throw itemsErr;
+
+		const eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-class-rounds-event ${Date.now()}`,
+			category: 'class',
+			discipline: 'HIIT',
+			starts_at: new Date(Date.now() + 3 * 24 * 3600 * 1000).toISOString()
+		});
+		createdEventIds.push(eventId);
+		const { error: attachErr } = await admin
+			.from('events')
+			.update({ session_plan_id: planId })
+			.eq('id', eventId);
+		if (attachErr) throw attachErr;
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		const sequence = page.getByTestId('session-sequence');
+		await expect(sequence).toBeVisible({ timeout: 10_000 });
+		await expect(sequence.getByTestId('session-round-heading')).toHaveText([
+			'Round 1 of 2',
+			'Round 2 of 2'
+		]);
 	});
 });
