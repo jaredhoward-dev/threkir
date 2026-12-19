@@ -1276,8 +1276,12 @@ yet.
   lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
   over `event_course_times`, names through `fetchGroupProfiles`, a nameless
   runner as their `Runner #XXXX` handle, each row opening the run), for the
-  occurrence `courseTimesPickedOccurrence` picks, as web does. The event
-  form's picker and the posted run form's are not on the phone yet.
+  occurrence `courseTimesPickedOccurrence` picks, as web does. The club
+  event create form and the posted run form (posting and editing) carry the
+  same picker (`EventParkCoursePicker` over
+  `SocialService.searchParkCoursesForEvent`, the pure half the
+  `event_park_course_picker` parity pair), with the permit line and the
+  not-live refusal beside the field.
 - **In the discovery reads (shipped, web and phone).** `happening_near`
   (`details.park_course`), `public_events_in_bbox` and `search_public_events`
   (a `park_course` column) return the course in the embed's shape (migration
@@ -1289,8 +1293,8 @@ yet.
   and the host-club freeze does not cover this column, so a host sets it
   like any organiser. `post_group_run` takes the course as
   `p_park_course_id` (migration `20280221100500`, decisions § 3054) and the
-  same trigger checks it; the web form, posting and editing, carries the
-  same picker. The phone's form has none yet.
+  same trigger checks it; the form, posting and editing, carries the same
+  picker on web and on the phone.
 
 - **Upcoming group runs on the park and course pages** (web, decisions
   § 3028). The course page lists the upcoming runs that name the course
