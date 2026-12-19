@@ -54,7 +54,10 @@ grant_run_permissions() {
 
 cd "$REPO_ROOT/apps/$STORE_APP"
 store_clear_stale_ios_app
+store_reap_previous_drive
+trap store_stop_drive_on_signal INT TERM HUP
 store_grant_ios_permissions "$DEVICE"
+store_wait_for_quiet_host
 # flutter drive's output is read line by line for the grant line; every line
 # is echoed for the job log (store_read_drive in drive_env.sh).
 on_drive_line() {

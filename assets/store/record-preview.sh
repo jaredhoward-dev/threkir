@@ -85,7 +85,10 @@ trap stop_recording EXIT
 
 cd "$REPO_ROOT/apps/$STORE_APP"
 store_clear_stale_ios_app
+store_reap_previous_drive
+trap store_stop_drive_on_signal INT TERM HUP
 store_grant_ios_permissions "$DEVICE"
+store_wait_for_quiet_host
 ready_at=""
 # flutter drive's output is read line by line so the recorder starts on the
 # suite's READY line; every line is echoed for the job log (store_read_drive

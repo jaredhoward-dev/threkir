@@ -28,6 +28,8 @@ if [ "$1" = build ]; then
   exit "${THREKIR_STUB_BUILD_EXIT:-0}"
 fi
 out="${STORE_SCREENSHOTS_DIR:-$STORE_PREVIEW_DIR}"
+# An app that never connects, as in run 50509776558's capture.
+[ -z "${THREKIR_STUB_NO_APP:-}" ] || sleep 60
 echo "I/flutter: 00:00 +0: starting"
 echo "I/flutter: $THREKIR_STUB_MARKER"
 sleep 0.5
@@ -81,7 +83,9 @@ class DriveScriptTest(unittest.TestCase):
                        STORE_APP="mobile_android",
                        THREKIR_STUB_MARKER=marker,
                        THREKIR_STUB_FILES=" ".join(files),
-                       THREKIR_STUB_EXIT=str(exit_code), **extra)
+                       THREKIR_STUB_EXIT=str(exit_code),
+                       TMPDIR=tmp)
+            env.update(extra)
             return subprocess.run(
                 ["bash", os.path.join(HERE, script), "emulator-5554",
                  os.path.join(tmp, "out")],
@@ -133,6 +137,36 @@ class DriveScriptTest(unittest.TestCase):
                 self.assertEqual(r.returncode, 0, r.stderr)
                 self.assertLess(time.monotonic() - started, 20)
 
+    def test_an_app_that_never_connects_ends_the_drive(self):
+        started = time.monotonic()
+        r = self.run_script("capture.sh", "THREKIR_GRANT_RUN_PERMISSIONS",
+                            CAPTURE_FILES, THREKIR_STUB_NO_APP="1",
+                            STORE_DRIVE_CONNECT_S="2")
+        self.assertNotEqual(r.returncode, 0)
+        self.assertIn("did not connect to flutter drive within 2 s", r.stderr)
+        self.assertIn("---- the drive's processes", r.stderr)
+        self.assertIn("flutter drive exited no-app", r.stderr)
+        self.assertLess(time.monotonic() - started, 30)
+
+    # A step killed at its limit orphans its drive, which can later install
+    # over the next step's running app. The next run ends it first.
+    def test_a_drive_left_by_an_earlier_run_is_ended_first(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            left = subprocess.Popen(["sleep", "60"], start_new_session=True)
+            try:
+                with open(os.path.join(
+                        tmp, "threkir-store-drive-emulator-5554.pid"), "w") as f:
+                    f.write(str(left.pid))
+                r = self.run_script("record-preview.sh",
+                                    "THREKIR_PREVIEW_READY", ["marks.json"],
+                                    TMPDIR=tmp)
+                self.assertEqual(r.returncode, 0, r.stderr)
+                self.assertIn("left its drive running", r.stderr)
+                self.assertIsNotNone(left.wait(timeout=15))
+            finally:
+                if left.poll() is None:
+                    left.kill()
+
     def test_a_drive_that_outlives_its_result_is_killed(self):
         for script, marker, files in (
                 ("record-preview.sh", "THREKIR_PREVIEW_READY", ["marks.json"]),
@@ -181,6 +215,21 @@ while True:
 """
 
 
+# Four CPUs; each vm.loadavg read takes the next one-minute load from
+# THREKIR_STUB_LOADS (the last one repeats), or 0.5 without the file.
+SYSCTL = r"""#!/usr/bin/env bash
+if [ "$2" = hw.ncpu ]; then echo 4; exit 0; fi
+f="${THREKIR_STUB_LOADS:-}"
+if [ -n "$f" ] && [ -s "$f" ]; then
+  load="$(head -1 "$f")"
+  [ "$(wc -l < "$f")" -le 1 ] || { tail -n +2 "$f" > "$f.next"; mv "$f.next" "$f"; }
+else
+  load=0.50
+fi
+echo "{ $load 0.40 0.30 }"
+"""
+
+
 class IosPrebuiltAppTest(unittest.TestCase):
     """flutter drive retries a failed launch with whatever app is in the build
     directory. On iOS that was the plain app an earlier step built, which has
@@ -202,6 +251,8 @@ class IosPrebuiltAppTest(unittest.TestCase):
         os.mkdir(bin_dir)
         stub(bin_dir, "flutter", FLUTTER)
         stub(bin_dir, "xcrun", XCRUN)
+        stub(bin_dir, "sysctl", SYSCTL)
+        self.loads = os.path.join(self.root, "loads.txt")
         self.args = os.path.join(self.root, "flutter-args.txt")
         self.env = dict(os.environ,
                         PATH=bin_dir + os.pathsep + os.environ["PATH"],
@@ -209,6 +260,9 @@ class IosPrebuiltAppTest(unittest.TestCase):
                         MAPTILER_KEY="stub-tiles",
                         STORE_APP="mobile_ios",
                         RECORDER=RECORDER,
+                        TMPDIR=self.root,
+                        THREKIR_STUB_LOADS=os.path.join(self.root, "loads.txt"),
+                        STORE_QUIET_POLL_S="0",
                         THREKIR_STUB_ARGS=self.args,
                         THREKIR_STUB_MARKER="THREKIR_GRANT_RUN_PERMISSIONS",
                         THREKIR_STUB_FILES=" ".join(CAPTURE_FILES))
@@ -305,6 +359,7 @@ class IosPrebuiltAppTest(unittest.TestCase):
                 drive = [c[0] for c in calls].index("drive")
                 before = [c[1:] for c in calls[:drive] if c[0] == "xcrun"]
                 self.assertEqual(before, [
+                    ["simctl", "terminate", "SIM-UDID", "com.threkir.app"],
                     ["simctl", "install", "SIM-UDID", binary],
                     ["simctl", "privacy", "SIM-UDID", "grant", "location",
                      "com.threkir.app"],
@@ -312,6 +367,25 @@ class IosPrebuiltAppTest(unittest.TestCase):
                      "com.threkir.app"]])
                 self.assertFalse([c for c in calls[drive:]
                                   if c[:3] == ["xcrun", "simctl", "privacy"]])
+
+    def test_the_drive_waits_for_the_host_to_settle(self):
+        with open(self.loads, "w") as f:
+            f.write("50\n50\n3\n50\n3\n3\n3\n")
+        r = self.run_store("capture.sh", "SIM-UDID",
+                           os.path.join(self.root, "shots"))
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertEqual(r.stdout.count("host load "), 7)
+        self.assertIn("host load 3 (settled below 16: 3 of 3)", r.stdout)
+
+    def test_a_host_that_never_settles_is_driven_anyway(self):
+        with open(self.loads, "w") as f:
+            f.write("50\n")
+        r = self.run_store("capture.sh", "SIM-UDID",
+                           os.path.join(self.root, "shots"),
+                           STORE_QUIET_MAX_S="0")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        self.assertIn("still 50 after 0 s; driving anyway", r.stderr)
+        self.assertIn("drive", [c[0] for c in self.calls()])
 
     def test_a_failed_grant_fails_before_the_drive(self):
         r = self.run_store("capture.sh", "SIM-UDID",

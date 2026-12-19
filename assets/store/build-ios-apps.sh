@@ -15,8 +15,9 @@
 # the generic simulator platform; flutter drive asks for them against the
 # booted device, and on the Intel runner that query timed out twice (one
 # minute each, flutter's limit) while the new simulator was still busy, which
-# is what started the hang drive_env.sh describes. Building here, before the
-# simulator boots, takes both out of the capture.
+# is what started the hang drive_env.sh describes. Building here, for the
+# generic simulator platform, takes both out of the capture; the workflow
+# boots the simulator first, so its first-boot indexing overlaps this build.
 #
 set -euo pipefail
 
