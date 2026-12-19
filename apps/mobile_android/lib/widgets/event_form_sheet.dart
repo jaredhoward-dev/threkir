@@ -482,6 +482,7 @@ class _EventFormState extends State<_EventForm> {
     setState(() => _busy = false);
     if (!atRisk) return true;
     final l10n = AppLocalizations.of(context);
+    // single-flight: _busy is set across the read above and _submit drops a second tap.
     final ok = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
