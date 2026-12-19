@@ -9163,6 +9163,11 @@ class AppLocalizationsJa extends AppLocalizations {
       '前回の同期は期間の終わりまで届かずに停止し、再開位置は記録されていません。もう一度同期してやり直してください。';
 
   @override
+  String integrationsStravaTracksOwed(int count) {
+    return '地図がまだ届いていない Strava のランが$count件あります。前回の同期は Strava に制限されました。しばらくしてから再度同期すると取得されます。';
+  }
+
+  @override
   String get integrationsSyncNow => '今すぐ同期';
 
   @override

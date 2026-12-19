@@ -12844,6 +12844,15 @@
   "@integrationsSyncPartialNote": {
     "description": "Strava tile note after a truncated sync that recorded no resume point"
   },
+  "integrationsStravaTracksOwed": "{count, plural, one{{count} Strava run is still waiting for its map.} other{{count} Strava runs are still waiting for their maps.}} Strava limited the last sync; syncing again later fetches them.",
+  "@integrationsStravaTracksOwed": {
+    "description": "Strava tile note: runs a throttled sync imported without their GPS track, which a later sync fetches",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "integrationsSyncNow": "Sync now",
   "@integrationsSyncNow": {
     "description": "Popup-menu item to trigger a Strava sync"

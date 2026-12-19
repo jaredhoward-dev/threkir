@@ -48,6 +48,7 @@ class StravaSyncResult {
     required this.rateLimited,
     required this.complete,
     required this.resumable,
+    this.tracksOwed = 0,
     this.athleteId,
     this.error,
   });
@@ -67,6 +68,10 @@ class StravaSyncResult {
   /// the window again. Never true alongside [complete] — a finished window
   /// leaves nothing to resume.
   final bool resumable;
+
+  /// Runs this walk or an earlier one imported without their GPS track,
+  /// because Strava throttled the request for it; a later sync fetches them.
+  final int tracksOwed;
 
   /// Present on the `connect` response only.
   final String? athleteId;
@@ -101,6 +106,7 @@ StravaSyncResult stravaSyncResultFromResponse(Object? data) {
     rateLimited: data['rate_limited'] == true,
     complete: complete,
     resumable: !complete && data['resumable'] == true,
+    tracksOwed: importResponseCount(data['tracks_owed']),
     athleteId: importResponseText(data['athlete_id']),
     error: error,
   );

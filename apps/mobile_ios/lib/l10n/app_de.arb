@@ -2605,6 +2605,7 @@
   "integrationsStravaLookback365": "Letztes Jahr",
   "integrationsSyncPartialNoteResumable": "Die letzte Synchronisierung wurde vor dem Ende des Zeitraums abgebrochen. Eine erneute Synchronisierung macht dort weiter, wo sie aufgehört hat.",
   "integrationsSyncPartialNote": "Die letzte Synchronisierung wurde vor dem Ende des Zeitraums abgebrochen und hat keinen Fortsetzungspunkt gespeichert. Synchronisiere erneut, um es noch einmal zu versuchen.",
+  "integrationsStravaTracksOwed": "{count, plural, one{{count} Strava-Lauf wartet noch auf seine Karte.} other{{count} Strava-Läufe warten noch auf ihre Karten.}} Strava hat die letzte Synchronisierung begrenzt; eine spätere Synchronisierung holt sie nach.",
   "integrationsSyncNow": "Jetzt synchronisieren",
   "integrationsSignInTitle": "Anmelden, um Dienste zu verbinden",
   "integrationsSignInSubtitle": "Strava erfordert ein Konto, damit synchronisierte Aktivitäten in deiner Historie landen.",

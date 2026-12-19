@@ -435,7 +435,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count corridas adicionadas',
-      one: '1 corrida adicionada',
+      one: '$count corrida adicionada',
     );
     return '$_temp0';
   }
@@ -451,7 +451,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count já estavam aqui',
-      one: '1 já estava aqui',
+      one: '$count já estava aqui',
     );
     return '$_temp0';
   }
@@ -467,7 +467,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count voltas de bicicleta',
-      one: '1 volta de bicicleta',
+      one: '$count volta de bicicleta',
     );
     return '$_temp0';
   }
@@ -478,7 +478,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count treinos de natação',
-      one: '1 treino de natação',
+      one: '$count treino de natação',
     );
     return '$_temp0';
   }
@@ -489,7 +489,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count treinos de ginásio',
-      one: '1 treino de ginásio',
+      one: '$count treino de ginásio',
     );
     return '$_temp0';
   }
@@ -500,7 +500,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count sessões de ioga ou pilates',
-      one: '1 sessão de ioga ou pilates',
+      one: '$count sessão de ioga ou pilates',
     );
     return '$_temp0';
   }
@@ -511,7 +511,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count atividades na neve ou no gelo',
-      one: '1 atividade na neve ou no gelo',
+      one: '$count atividade na neve ou no gelo',
     );
     return '$_temp0';
   }
@@ -522,7 +522,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count atividades aquáticas',
-      one: '1 atividade aquática',
+      one: '$count atividade aquática',
     );
     return '$_temp0';
   }
@@ -533,7 +533,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count outras atividades',
-      one: '1 outra atividade',
+      one: '$count outra atividade',
     );
     return '$_temp0';
   }
@@ -544,7 +544,7 @@ class AppLocalizationsPt extends AppLocalizations {
       count,
       locale: localeName,
       other: '$count fotografias não foram importadas',
-      one: '1 fotografia não foi importada',
+      one: '$count fotografia não foi importada',
     );
     return '$_temp0';
   }
@@ -557,7 +557,7 @@ class AppLocalizationsPt extends AppLocalizations {
       other:
           '$count corridas estão neste telemóvel e falta carregar. São carregadas sozinhas quando tiver sessão iniciada e ligação.',
       one:
-          '1 corrida está neste telemóvel e falta carregar. É carregada sozinha quando tiver sessão iniciada e ligação.',
+          '$count corrida está neste telemóvel e falta carregar. É carregada sozinha quando tiver sessão iniciada e ligação.',
     );
     return '$_temp0';
   }
@@ -9926,6 +9926,17 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get integrationsSyncPartialNote =>
       'A última sincronização parou antes do fim do período e não registou nenhum ponto de retoma. Sincronize novamente para tentar outra vez.';
+
+  @override
+  String integrationsStravaTracksOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas do Strava ainda aguardam os mapas.',
+      one: '$count corrida do Strava ainda aguarda o mapa.',
+    );
+    return '$_temp0 O Strava limitou a última sincronização; sincronizar novamente mais tarde obtém os mapas.';
+  }
 
   @override
   String get integrationsSyncNow => 'Sincronizar agora';
@@ -27017,7 +27028,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count corridas adicionadas',
-      one: '1 corrida adicionada',
+      one: '$count corrida adicionada',
     );
     return '$_temp0';
   }
@@ -27033,7 +27044,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count já estavam aqui',
-      one: '1 já estava aqui',
+      one: '$count já estava aqui',
     );
     return '$_temp0';
   }
@@ -27049,7 +27060,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count pedaladas',
-      one: '1 pedalada',
+      one: '$count pedalada',
     );
     return '$_temp0';
   }
@@ -27060,7 +27071,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count treinos de natação',
-      one: '1 treino de natação',
+      one: '$count treino de natação',
     );
     return '$_temp0';
   }
@@ -27071,7 +27082,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count treinos de academia',
-      one: '1 treino de academia',
+      one: '$count treino de academia',
     );
     return '$_temp0';
   }
@@ -27082,7 +27093,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count sessões de ioga ou pilates',
-      one: '1 sessão de ioga ou pilates',
+      one: '$count sessão de ioga ou pilates',
     );
     return '$_temp0';
   }
@@ -27093,7 +27104,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count atividades na neve ou no gelo',
-      one: '1 atividade na neve ou no gelo',
+      one: '$count atividade na neve ou no gelo',
     );
     return '$_temp0';
   }
@@ -27104,7 +27115,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count atividades aquáticas',
-      one: '1 atividade aquática',
+      one: '$count atividade aquática',
     );
     return '$_temp0';
   }
@@ -27115,7 +27126,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count outras atividades',
-      one: '1 outra atividade',
+      one: '$count outra atividade',
     );
     return '$_temp0';
   }
@@ -27126,7 +27137,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       count,
       locale: localeName,
       other: '$count fotos não foram importadas',
-      one: '1 foto não foi importada',
+      one: '$count foto não foi importada',
     );
     return '$_temp0';
   }
@@ -27139,7 +27150,7 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
       other:
           '$count corridas estão neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
       one:
-          '1 corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
+          '$count corrida está neste celular e ainda falta enviar. O envio acontece sozinho quando você estiver conectado à conta e on-line.',
     );
     return '$_temp0';
   }
@@ -36494,6 +36505,17 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   @override
   String get integrationsSyncPartialNote =>
       'A última sincronização parou antes do fim do período e não registrou nenhum ponto de retomada. Sincronize de novo para tentar outra vez.';
+
+  @override
+  String integrationsStravaTracksOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count corridas do Strava ainda aguardam os mapas.',
+      one: '$count corrida do Strava ainda aguarda o mapa.',
+    );
+    return '$_temp0 O Strava limitou a última sincronização; sincronizar de novo mais tarde busca os mapas.';
+  }
 
   @override
   String get integrationsSyncNow => 'Sincronizar agora';

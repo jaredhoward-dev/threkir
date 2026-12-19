@@ -9817,6 +9817,17 @@ class AppLocalizationsEn extends AppLocalizations {
       'The last sync stopped before the end of the window and recorded no restart point. Sync again to retry it.';
 
   @override
+  String integrationsStravaTracksOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Strava runs are still waiting for their maps.',
+      one: '$count Strava run is still waiting for its map.',
+    );
+    return '$_temp0 Strava limited the last sync; syncing again later fetches them.';
+  }
+
+  @override
   String get integrationsSyncNow => 'Sync now';
 
   @override

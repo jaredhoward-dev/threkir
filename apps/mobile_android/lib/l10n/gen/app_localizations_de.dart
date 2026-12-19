@@ -9926,6 +9926,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'Die letzte Synchronisierung wurde vor dem Ende des Zeitraums abgebrochen und hat keinen Fortsetzungspunkt gespeichert. Synchronisiere erneut, um es noch einmal zu versuchen.';
 
   @override
+  String integrationsStravaTracksOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count Strava-Läufe warten noch auf ihre Karten.',
+      one: '$count Strava-Lauf wartet noch auf seine Karte.',
+    );
+    return '$_temp0 Strava hat die letzte Synchronisierung begrenzt; eine spätere Synchronisierung holt sie nach.';
+  }
+
+  @override
   String get integrationsSyncNow => 'Jetzt synchronisieren';
 
   @override

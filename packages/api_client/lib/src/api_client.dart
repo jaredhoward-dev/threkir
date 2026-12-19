@@ -8619,6 +8619,20 @@ class ApiClient {
     return data.map<IntegrationRow>((r) => IntegrationRow.fromJson(r)).toList();
   }
 
+  /// How many of the runner's Strava runs are still waiting for the GPS
+  /// track a throttled sync could not fetch (`metadata.strava_track =
+  /// 'owed'`, decisions § 3018). Mirrors the web `countStravaTracksOwed`.
+  Future<int> countStravaTracksOwed() async {
+    final viewerId = _client.auth.currentUser?.id;
+    if (viewerId == null) return 0;
+    return _client
+        .from(RunRow.table)
+        .count(CountOption.exact)
+        .eq(RunRow.colUserId, viewerId)
+        .eq(RunRow.colSource, 'strava')
+        .eq('${RunRow.colMetadata}->>strava_track', 'owed');
+  }
+
   /// Remove the integration row for the given provider. The Edge
   /// Function does NOT need to be called — Strava revocation happens
   /// when we drop our refresh token.

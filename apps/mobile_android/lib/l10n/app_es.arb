@@ -2605,6 +2605,7 @@
   "integrationsStravaLookback365": "Último año",
   "integrationsSyncPartialNoteResumable": "La última sincronización se detuvo antes del final del periodo. Al sincronizar de nuevo continuará donde se quedó.",
   "integrationsSyncPartialNote": "La última sincronización se detuvo antes del final del periodo y no guardó ningún punto de reanudación. Sincroniza de nuevo para volver a intentarlo.",
+  "integrationsStravaTracksOwed": "{count, plural, one{{count} carrera de Strava aún espera su mapa.} other{{count} carreras de Strava aún esperan sus mapas.}} Strava limitó la última sincronización; al sincronizar de nuevo más tarde se descargan.",
   "integrationsSyncNow": "Sincronizar ahora",
   "integrationsSignInTitle": "Inicia sesión para conectar servicios",
   "integrationsSignInSubtitle": "Strava requiere una cuenta para que las actividades sincronizadas lleguen a tu historial.",

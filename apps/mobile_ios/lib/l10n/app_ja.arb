@@ -2605,6 +2605,7 @@
   "integrationsStravaLookback365": "直近1年",
   "integrationsSyncPartialNoteResumable": "前回の同期は期間の終わりまで届かずに停止しました。もう一度同期すると、停止した続きから再開します。",
   "integrationsSyncPartialNote": "前回の同期は期間の終わりまで届かずに停止し、再開位置は記録されていません。もう一度同期してやり直してください。",
+  "integrationsStravaTracksOwed": "地図がまだ届いていない Strava のランが{count}件あります。前回の同期は Strava に制限されました。しばらくしてから再度同期すると取得されます。",
   "integrationsSyncNow": "今すぐ同期",
   "integrationsSignInTitle": "サインインしてサービスを接続",
   "integrationsSignInSubtitle": "同期したアクティビティを履歴に取り込むには、Stravaにアカウントが必要です。",

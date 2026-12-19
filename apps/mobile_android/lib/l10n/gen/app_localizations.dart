@@ -15013,6 +15013,12 @@ abstract class AppLocalizations {
   /// **'The last sync stopped before the end of the window and recorded no restart point. Sync again to retry it.'**
   String get integrationsSyncPartialNote;
 
+  /// Strava tile note: runs a throttled sync imported without their GPS track, which a later sync fetches
+  ///
+  /// In en, this message translates to:
+  /// **'{count, plural, one{{count} Strava run is still waiting for its map.} other{{count} Strava runs are still waiting for their maps.}} Strava limited the last sync; syncing again later fetches them.'**
+  String integrationsStravaTracksOwed(int count);
+
   /// Popup-menu item to trigger a Strava sync
   ///
   /// In en, this message translates to:

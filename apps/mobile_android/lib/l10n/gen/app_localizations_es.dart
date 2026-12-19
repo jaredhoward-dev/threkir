@@ -9909,6 +9909,17 @@ class AppLocalizationsEs extends AppLocalizations {
       'La última sincronización se detuvo antes del final del periodo y no guardó ningún punto de reanudación. Sincroniza de nuevo para volver a intentarlo.';
 
   @override
+  String integrationsStravaTracksOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carreras de Strava aún esperan sus mapas.',
+      one: '$count carrera de Strava aún espera su mapa.',
+    );
+    return '$_temp0 Strava limitó la última sincronización; al sincronizar de nuevo más tarde se descargan.';
+  }
+
+  @override
   String get integrationsSyncNow => 'Sincronizar ahora';
 
   @override
