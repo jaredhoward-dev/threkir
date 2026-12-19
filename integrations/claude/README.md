@@ -14,10 +14,7 @@ The skills only read, except that the taper check may propose `move_planned_work
 
 ## Fill in the connector URL
 
-`threkir-training/.mcp.json` ships with a placeholder, `https://your-project-ref.supabase.co/functions/v1/mcp`. Replace `your-project-ref` with the Supabase project ref:
-
-- **Trying it against dev or preview:** edit the copy you zip or load, not the committed file.
-- **Submitting:** commit the production URL, the same URL the connector's own directory listing uses, so a runner with both sees one set of tools rather than two.
+`threkir-training/.mcp.json` points at the production project, `https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp`, the same URL the connector's own directory listing uses, so a runner with both sees one set of tools rather than two. To try the plugin against another project, edit the copy you zip or load, not the committed file.
 
 Chat ignores a connector URL built from `${user_config.…}`, so the URL has to be written out. `scripts/check_claude_plugin.mjs` requires an `https://…/functions/v1/mcp` URL and no headers.
 
