@@ -11,6 +11,7 @@ import {
   trainingWriteErrorText,
   trainingWriteFailure,
 } from './training_writes.ts';
+import { NO_TOOL_FLAGS } from './tool_flags.ts';
 
 const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
 const RUN_ID = '3e000000-0000-4000-8000-0000000000f1';
@@ -39,10 +40,6 @@ function setup(o: Opts = {}) {
     return o.fail ? Promise.reject(o.fail) : Promise.resolve(value);
   };
   const trainingWrites: TrainingWriteDeps = {
-    readEnabled: () => {
-      if (o.enabled === 'throws') return Promise.reject(new Error('rpc failed'));
-      return Promise.resolve(o.enabled ?? true);
-    },
     logManualRun: (token, payload) =>
       result('log', token, [payload], { run_id: RUN_ID, started_at: '2026-12-17T12:30:00+00:00', visibility: 'private' as const }),
     movePlannedWorkout: (token, id, date) =>
@@ -53,6 +50,10 @@ function setup(o: Opts = {}) {
     resource: RESOURCE,
     allowedOrigins: [],
     checkSession: () => Promise.resolve('live'),
+    readToolFlags: () =>
+      o.enabled === 'throws'
+        ? Promise.reject(new Error('rpc failed'))
+        : Promise.resolve({ ...NO_TOOL_FLAGS, training_write: o.enabled ?? true }),
     spendToolCall: () => Promise.resolve({ allowed: true }),
     listRecentRuns: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve(null),
