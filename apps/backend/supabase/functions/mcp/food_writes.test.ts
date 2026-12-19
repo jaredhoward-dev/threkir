@@ -80,6 +80,7 @@ function setup(o: Opts = {}) {
         ? Promise.reject(new Error('rpc failed'))
         : Promise.resolve({ ...NO_TOOL_FLAGS, food_log: o.read ?? true, food_write: o.write ?? true }),
     spendToolCall: () => Promise.resolve(o.overCeiling ? { allowed: false, retryAfterSeconds: 30 } : { allowed: true }),
+    recordToolCall: () => Promise.resolve(),
     listRecentRuns: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve({ week_start_day: 'monday', time_zone: o.timeZone ?? 'America/New_York' }),
     listActivePlans: () => Promise.resolve([]),

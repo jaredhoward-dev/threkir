@@ -110,6 +110,7 @@ function setup(over: Partial<McpDeps> = {}, rows: RunRow[] = [ROW], data: Data =
     listSessionPlans: () => Promise.resolve([]),
     getSessionPlan: () => Promise.resolve(null),
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    recordToolCall: () => Promise.resolve(),
     readToolFlags: () => Promise.resolve(NO_TOOL_FLAGS),
     now: () => NOW,
     ...over,
@@ -594,5 +595,100 @@ Deno.test('rate limit: every registered tool spends a call before it reads', asy
     assertEquals(limit.spent.length, 1, tool.name);
     assertEquals(r.isError, true, tool.name);
     assertEquals(calls.runs.length + calls.reads.length, 0, tool.name);
+  }
+});
+
+// ── Audit (decisions § 3051) ──
+
+type Recorded = { token: string; tool: string; argKeys: string[]; outcome: string };
+
+function recorder(fail = false) {
+  const rows: Recorded[] = [];
+  const recordToolCall: McpDeps['recordToolCall'] = (token, call) => {
+    if (fail) return Promise.reject(new Error('PGRST301'));
+    rows.push({ token, ...call });
+    return Promise.resolve();
+  };
+  return { rows, recordToolCall };
+}
+
+const callTool = (name: string, args: Record<string, unknown>, id = 70) =>
+  rpc({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args } }, bearer(CONNECTOR_TOKEN));
+
+Deno.test('audit: a call that runs is recorded once as ok, with argument names and no values', async () => {
+  const audit = recorder();
+  const { handler } = setup({ recordToolCall: audit.recordToolCall });
+  const { result } = await message(await handler(callTool('list_recent_runs', { limit: 5, days: 7 })));
+  assertEquals(result.isError, undefined);
+  assertEquals(audit.rows, [{ token: CONNECTOR_TOKEN, tool: 'list_recent_runs', argKeys: ['days', 'limit'], outcome: 'ok' }]);
+  assert(!JSON.stringify(audit.rows).includes('"7"') && !JSON.stringify(audit.rows).includes(':7'));
+});
+
+Deno.test('audit: a call the limiter refuses is recorded as rate_limited and the tool reads nothing', async () => {
+  const audit = recorder();
+  const { handler, calls } = setup({ recordToolCall: audit.recordToolCall, spendToolCall: counter(0).spendToolCall });
+  await message(await handler(callTool('list_recent_runs', { days: 3 })));
+  assertEquals(audit.rows.map((r) => [r.tool, r.outcome, r.argKeys]), [['list_recent_runs', 'rate_limited', ['days']]]);
+  assertEquals(calls.runs, []);
+});
+
+Deno.test('audit: a limiter that cannot be asked is recorded as limit_unavailable', async () => {
+  const audit = recorder();
+  const { handler } = setup({
+    recordToolCall: audit.recordToolCall,
+    spendToolCall: () => Promise.reject(new Error('PGRST301')),
+  });
+  await message(await handler(callTool('list_recent_runs', {})));
+  assertEquals(audit.rows.map((r) => r.outcome), ['limit_unavailable']);
+});
+
+Deno.test('audit: a tool error result is recorded as refused', async () => {
+  const audit = recorder();
+  const { handler } = setup({ recordToolCall: audit.recordToolCall });
+  const { result } = await message(
+    await handler(callTool('get_workout_session', { workout_id: '3c000000-0000-4000-8000-000000000001' })),
+  );
+  assertEquals(result.isError, true);
+  assertEquals(audit.rows.map((r) => [r.tool, r.outcome, r.argKeys]), [['get_workout_session', 'refused', ['workout_id']]]);
+});
+
+Deno.test('audit: a tool that throws is recorded as error', async () => {
+  const audit = recorder();
+  const { handler } = setup({
+    recordToolCall: audit.recordToolCall,
+    listRecentRuns: () => Promise.reject(new Error('boom')),
+  });
+  await message(await handler(callTool('list_recent_runs', {})));
+  assertEquals(audit.rows.map((r) => r.outcome), ['error']);
+});
+
+Deno.test('audit: a failing audit write does not fail the call', async () => {
+  const audit = recorder(true);
+  const { handler, calls } = setup({ recordToolCall: audit.recordToolCall });
+  const res = await handler(callTool('list_recent_runs', { days: 7 }));
+  assertEquals(res.status, 200);
+  const { result, error } = await message(res);
+  assertEquals(error, undefined);
+  assertEquals(result.isError, undefined);
+  assertEquals(calls.runs.length, 1);
+});
+
+Deno.test('audit: initialize and tools/list record nothing', async () => {
+  const audit = recorder();
+  const { handler } = setup({ recordToolCall: audit.recordToolCall });
+  await handler(rpc({ jsonrpc: '2.0', id: 2, method: 'tools/list' }, bearer(CONNECTOR_TOKEN)));
+  assertEquals(audit.rows, []);
+});
+
+Deno.test('audit: every registered tool records exactly one row per call', async () => {
+  const { handler } = setup();
+  const { result } = await message(await handler(rpc({ jsonrpc: '2.0', id: 1, method: 'tools/list' }, bearer(CONNECTOR_TOKEN))));
+  for (const tool of result.tools as Array<{ name: string; inputSchema: { required?: string[] } }>) {
+    const audit = recorder();
+    const { handler: h } = setup({ recordToolCall: audit.recordToolCall, spendToolCall: counter(0).spendToolCall });
+    const args = Object.fromEntries((tool.inputSchema.required ?? []).map((k) => [k, '3c000000-0000-4000-8000-000000000001']));
+    await message(await h(callTool(tool.name, args, 9)));
+    assertEquals(audit.rows.length, 1, tool.name);
+    assertEquals(audit.rows[0].tool, tool.name);
   }
 });

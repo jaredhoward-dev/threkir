@@ -52,6 +52,7 @@ function setup(o: Opts = {}) {
     allowedOrigins: [],
     checkSession: () => Promise.resolve('live'),
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    recordToolCall: () => Promise.resolve(),
     listRecentRuns: () => Promise.resolve([]),
     readTrainingPrefs: () => Promise.resolve(null),
     listActivePlans: () => Promise.resolve([]),

@@ -92,6 +92,7 @@ function setup(o: Opts = {}) {
     readToolFlags,
     ...(o.nutrition === 'absent' ? {} : { nutrition }),
     spendToolCall: () => Promise.resolve({ allowed: true }),
+    recordToolCall: () => Promise.resolve(),
     now: () => NOW,
   };
   return { handler: makeMcpHandler(deps), calls, flagReads };
