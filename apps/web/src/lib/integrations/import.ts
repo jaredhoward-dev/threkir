@@ -79,6 +79,69 @@ export interface ActivityFile {
 	route: ImportedRoute | null;
 	/** Heart rate from points that carry no position; empty when `route` is set. */
 	hrSeries: { bpm: number; ts?: string }[];
+	/** A TCX recorded without GPS: what its laps say. Null otherwise. */
+	indoor: TcxIndoorSummary | null;
+}
+
+/** A positionless TCX activity, as its own laps total it. */
+export interface TcxIndoorSummary {
+	/** The `Sport` attribute (`Running`, `Biking`, `Other`), null when absent. */
+	sport: string | null;
+	/** The activity's `<Id>`, else its first lap's `StartTime`. */
+	startedAt: string | null;
+	durationS: number;
+	distanceM: number;
+}
+
+interface XmlLike {
+	localName: string;
+	textContent: string | null;
+	children?: ArrayLike<XmlLike>;
+	getAttribute?(name: string): string | null;
+}
+
+const childrenNamed = (node: XmlLike, name: string): XmlLike[] =>
+	Array.from(node.children ?? []).filter((c) => c.localName === name);
+
+const childNumber = (node: XmlLike, name: string): number => {
+	const text = childrenNamed(node, name)[0]?.textContent?.trim();
+	const n = text ? Number(text) : NaN;
+	return Number.isFinite(n) && n >= 0 ? n : NaN;
+};
+
+/**
+ * Totals one TCX `<Activity>` from its laps, for a treadmill run that has no
+ * positions to measure. A lap's own `<DistanceMeters>` is its total; a lap
+ * without one is measured by the furthest Trackpoint distance in its track.
+ */
+export function tcxIndoorSummary(activity: XmlLike): TcxIndoorSummary {
+	const laps = childrenNamed(activity, 'Lap');
+	let durationS = 0;
+	let distanceM = 0;
+	for (const lap of laps) {
+		const t = childNumber(lap, 'TotalTimeSeconds');
+		if (Number.isFinite(t)) durationS += t;
+		let d = childNumber(lap, 'DistanceMeters');
+		if (!Number.isFinite(d)) {
+			d = 0;
+			for (const track of childrenNamed(lap, 'Track')) {
+				for (const tp of childrenNamed(track, 'Trackpoint')) {
+					const at = trackpointDistance(tp);
+					if (Number.isFinite(at) && at > d) d = at;
+				}
+			}
+		}
+		distanceM += d;
+	}
+	const id = childrenNamed(activity, 'Id')[0]?.textContent?.trim();
+	const lapStart = laps[0]?.getAttribute?.('StartTime')?.trim();
+	const startedAt = id && Number.isFinite(Date.parse(id)) ? id : lapStart || null;
+	return {
+		sport: activity.getAttribute?.('Sport')?.trim() || null,
+		startedAt,
+		durationS: Math.round(durationS),
+		distanceM,
+	};
 }
 
 /**
@@ -90,11 +153,11 @@ export interface ActivityFile {
 export async function parseActivityFile(file: File): Promise<ActivityFile> {
 	const ext = file.name.split('.').pop()?.toLowerCase();
 	if (ext !== 'gpx' && ext !== 'tcx') {
-		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [] };
+		return { route: (await parseRouteFile(file))[0] ?? null, hrSeries: [], indoor: null };
 	}
 	const doc = parseXml(await file.text());
 	const routes = ext === 'gpx' ? gpxRoutes(doc) : tcxRoutes(doc);
-	if (routes.length > 0) return { route: routes[0], hrSeries: [] };
+	if (routes.length > 0) return { route: routes[0], hrSeries: [], indoor: null };
 	const root = ext === 'gpx' ? 'gpx' : 'TrainingCenterDatabase';
 	if (doc.documentElement?.localName !== root || doc.querySelector('parsererror')) {
 		throw new Error(`Malformed ${ext.toUpperCase()} file`);
@@ -107,7 +170,8 @@ export async function parseActivityFile(file: File): Promise<ActivityFile> {
 		const ts = pt.querySelector(ext === 'gpx' ? 'time' : 'Time')?.textContent?.trim();
 		hrSeries.push(ts ? { bpm, ts } : { bpm });
 	}
-	return { route: null, hrSeries };
+	const activity = ext === 'tcx' ? doc.querySelector('Activity') : null;
+	return { route: null, hrSeries, indoor: activity ? tcxIndoorSummary(activity) : null };
 }
 
 /**
