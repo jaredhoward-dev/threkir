@@ -1,0 +1,18 @@
+{
+  "waits": [
+    {
+      "id": "deep-run-park-5k",
+      "course": "deep-run-park-5k",
+      "race_distance": null,
+      "checks": [
+        "backtrack"
+      ],
+      "reason": "Each lap re-runs 57 % of itself, over 15 %.",
+      "recorded_at": "2026-11-20",
+      "source": {
+        "issue": 1430
+      },
+      "cleared_at": null
+    }
+  ]
+}

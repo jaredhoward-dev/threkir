@@ -1,0 +1,36 @@
+{
+  "waits": [
+    {
+      "id": "mvt-gravelly-point-to-fort-hunt-half",
+      "course": "mvt-gravelly-point-to-fort-hunt-half",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing",
+        "road_connector"
+      ],
+      "reason": "Every 21.1 km stretch of the trail crosses the airport ramp off the parkway, a primary road with no traffic signal, and runs 1,646 m of Old Town Alexandria streets, over the 250 m road limit.",
+      "recorded_at": "2026-12-01",
+      "source": {
+        "issue": 1432,
+        "decision": 2683
+      },
+      "cleared_at": null
+    },
+    {
+      "id": "mvt-roosevelt-island-marathon",
+      "course": "mvt-roosevelt-island-marathon",
+      "race_distance": null,
+      "checks": [
+        "major_road_crossing",
+        "road_connector"
+      ],
+      "reason": "Out and back from Roosevelt Island, it crosses the airport ramp off the parkway twice, a primary road with no traffic signal, and runs the Old Town Alexandria streets and Northdown Road, each over the 250 m road limit.",
+      "recorded_at": "2026-12-01",
+      "source": {
+        "issue": 1432,
+        "decision": 2683
+      },
+      "cleared_at": null
+    }
+  ]
+}

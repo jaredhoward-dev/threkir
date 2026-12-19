@@ -1,0 +1,18 @@
+{
+  "waits": [
+    {
+      "id": "haleakala-summit-marathon",
+      "course": "haleakala-summit-marathon",
+      "race_distance": null,
+      "checks": [
+        "end_runout"
+      ],
+      "reason": "The start runs out onto Crater Road; the finish runs out onto Crater Road.",
+      "recorded_at": "2026-12-03",
+      "source": {
+        "issue": 1542
+      },
+      "cleared_at": null
+    }
+  ]
+}

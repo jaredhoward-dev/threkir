@@ -1,0 +1,67 @@
+{
+  "waits": [
+    {
+      "id": "pole-green-park-5k",
+      "course": null,
+      "race_distance": "5k",
+      "checks": [
+        "source_data"
+      ],
+      "reason": "OpenStreetMap has only 1.6 km of unnamed paths in the park and none of the county's cross-country course or its woodland loops, and the build takes geometry only from OpenStreetMap. It waits on the open-field circuit, the woodland loop and the two trail loops being mapped.",
+      "recorded_at": "2026-12-04",
+      "source": {
+        "issue": 1595,
+        "decision": 2857
+      },
+      "cleared_at": null,
+      "park": {
+        "region": "us-va",
+        "slug": "pole-green",
+        "name": "Pole Green Park",
+        "osm_boundary": "way/544009800"
+      }
+    },
+    {
+      "id": "pole-green-park-10k",
+      "course": null,
+      "race_distance": "10k",
+      "checks": [
+        "source_data"
+      ],
+      "reason": "Waits on the same mapping as the park's 5 km, and then on a lap that closes on itself: the county's course runs line to line, so it cannot be run twice as a 10 km.",
+      "recorded_at": "2026-12-04",
+      "source": {
+        "issue": 1595,
+        "decision": 2857
+      },
+      "cleared_at": null,
+      "park": {
+        "region": "us-va",
+        "slug": "pole-green",
+        "name": "Pole Green Park",
+        "osm_boundary": "way/544009800"
+      }
+    },
+    {
+      "id": "bryan-park-5k",
+      "course": null,
+      "race_distance": "5k",
+      "checks": [
+        "backtrack"
+      ],
+      "reason": "With 9.3 km of trail mapped, the Fall Line Trail through the park included, the best 5 km lap still re-runs 24 % of itself with no start clear of the lap, over the 15 % cap.",
+      "recorded_at": "2026-12-09",
+      "source": {
+        "issue": 1595,
+        "decision": 2898
+      },
+      "cleared_at": null,
+      "park": {
+        "region": "us-va",
+        "slug": "bryan-park",
+        "name": "Bryan Park",
+        "osm_boundary": null
+      }
+    }
+  ]
+}

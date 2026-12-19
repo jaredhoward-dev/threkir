@@ -1,0 +1,18 @@
+{
+  "waits": [
+    {
+      "id": "grayson-highlands-half",
+      "course": null,
+      "race_distance": "half",
+      "checks": [
+        "parking"
+      ],
+      "reason": "The half's start, 0.9 km up the lead-in of the 6.4 km lap, is 877 m from the nearest car park OpenStreetMap has, over the 800 m limit. It waits on a public lot nearer that start being mapped, or on the Twin Pinnacles to Massie Gap trail link the park's guide shows and OpenStreetMap lacks.",
+      "recorded_at": "2026-11-29",
+      "source": {
+        "issue": 1595
+      },
+      "cleared_at": null
+    }
+  ]
+}
