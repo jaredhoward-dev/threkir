@@ -1756,7 +1756,8 @@ returns table (
   club_slug text,
   lng double precision,
   lat double precision,
-  host_run boolean
+  host_run boolean,
+  park_course jsonb
 )
 language sql
 stable
@@ -1782,6 +1783,7 @@ as $neutralised$
       ST_X(c.location_point::geometry) as lng,
       ST_Y(c.location_point::geometry) as lat,
       c.kind = 'host' as host_run,
+      pk.course as park_course,
       private.public_event_next_occurrence(
         e.starts_at, e.recurrence_freq, e.recurrence_byday, e.recurrence_until,
         e.recurrence_count, e.timezone, now(),
@@ -1798,6 +1800,20 @@ as $neutralised$
        where q.event_id = e.id
          and q.instance_start >= now()
     ) x
+    left join lateral (
+      select jsonb_build_object(
+        'id', k.id,
+        'slug', k.slug,
+        'status', k.status,
+        'season_reopens_on', k.season_reopens_on,
+        'global_segments', jsonb_build_object('name', gs.name, 'distance_m', gs.distance_m),
+        'parks', jsonb_build_object('name', p.name, 'slug', p.slug, 'region_code', p.region_code)
+      ) as course
+        from park_courses k
+        join parks p on p.id = k.park_id and p.is_active = true
+        join global_segments gs on gs.id = k.global_segment_id and gs.is_active = true
+       where k.id = e.park_course_id
+    ) pk on true
     where ${mine('e')}
       and c.location_point::geometry
           && ST_MakeEnvelope(p_min_lng, p_min_lat, p_max_lng, p_max_lat, 4326)
@@ -1807,7 +1823,8 @@ as $neutralised$
   select
     k.id, k.title, k.category, k.starts_at, k.timezone, k.duration_min,
     k.recurrence_freq, k.recurrence_byday, k.recurrence_until, k.recurrence_count,
-    k.cancelled_starts, k.club_id, k.club_name, k.club_slug, k.lng, k.lat, k.host_run
+    k.cancelled_starts, k.club_id, k.club_name, k.club_slug, k.lng, k.lat, k.host_run,
+    k.park_course
   from candidates k
   where k.next_at is not null
   order by k.next_at, k.id
@@ -1857,7 +1874,8 @@ $neutralised$;`,
   price_cents     integer,
   currency        text,
   distance_m      double precision,
-  host_run        boolean
+  host_run        boolean,
+  park_course     jsonb
 ) language sql stable security invoker set search_path = public, extensions as $neutralised$
   with center as (
     select case
@@ -1885,7 +1903,8 @@ $neutralised$;`,
       then ST_Distance(c.location_point, center.pt)
       else null
     end as distance_m,
-    c.kind = 'host' as host_run
+    c.kind = 'host' as host_run,
+    pk.course as park_course
   from events e
   join clubs c
     on c.id = e.club_id
@@ -1905,6 +1924,20 @@ $neutralised$;`,
     from event_pricing ep
     where ep.event_id = e.id
   ) pr on true
+  left join lateral (
+    select jsonb_build_object(
+      'id', k.id,
+      'slug', k.slug,
+      'status', k.status,
+      'season_reopens_on', k.season_reopens_on,
+      'global_segments', jsonb_build_object('name', gs.name, 'distance_m', gs.distance_m),
+      'parks', jsonb_build_object('name', p.name, 'slug', p.slug, 'region_code', p.region_code)
+    ) as course
+      from park_courses k
+      join parks p on p.id = k.park_id and p.is_active = true
+      join global_segments gs on gs.id = k.global_segment_id and gs.is_active = true
+     where k.id = e.park_course_id
+  ) pk on true
   where
     ${mine('e')}
     and (e.recurrence_freq is not null or e.starts_at >= now())
