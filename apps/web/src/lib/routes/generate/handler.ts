@@ -40,6 +40,7 @@
 import { createClient } from '@supabase/supabase-js';
 
 import { parseAuthHeader } from '../../coach/limits';
+import { CONNECTOR_TOKEN_REFUSAL, isConnectorToken } from '../../core/connector_token';
 import {
 	buildCustomModel,
 	fetchRoundTrip,
@@ -182,7 +183,8 @@ export type GenerateResult =
 			};
 	  }
 	| { status: 400 | 401 | 422 | 429 | 500 | 501 | 502; body: { error: string } }
-	| { status: 403; body: { error: 'pro_required'; upgrade: true } };
+	| { status: 403; body: { error: 'pro_required'; upgrade: true } }
+	| { status: 403; body: typeof CONNECTOR_TOKEN_REFUSAL };
 
 /// The 200 body, derived from GenerateResult so the two engine paths that build
 /// one can't drift from the contract they're both returning.
@@ -310,6 +312,7 @@ export async function handleGenerate(
 	// env gates; auth is still required under bypass, mirroring route-describe.
 	const accessToken = parseAuthHeader(authHeader);
 	if (!accessToken) return { status: 401, body: { error: 'not authenticated' } };
+	if (isConnectorToken(accessToken)) return { status: 403, body: CONNECTOR_TOKEN_REFUSAL };
 	if (!config.bypassPaywallEnabled) {
 		const verdict = await (deps.proChecker ?? supabaseProChecker(config))(accessToken);
 		if (verdict === 'unauthenticated') return { status: 401, body: { error: 'not authenticated' } };

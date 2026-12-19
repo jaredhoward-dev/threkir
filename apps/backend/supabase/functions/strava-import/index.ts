@@ -23,6 +23,7 @@ import {
 	mayDeauthorizeRefusedGrant,
 	type PreviousGrant,
 } from './connect_link.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 // `strava-import` handles two modes, selected by the `action` field:
 //
@@ -42,7 +43,7 @@ import {
 // lives in `../_shared/strava.ts` so the `strava-webhook` EF reuses
 // the same path without drift.
 
-Deno.serve(withCors(withSentry('strava-import', async (req: Request) => {
+Deno.serve(withCors(refuseConnectorTokens(withSentry('strava-import', async (req: Request) => {
 	if (req.method !== 'POST') {
 		return Response.json({ error: 'method_not_allowed' }, { status: 405 });
 	}
@@ -168,7 +169,7 @@ Deno.serve(withCors(withSentry('strava-import', async (req: Request) => {
 		case 'disconnect':
 			return handleDisconnect(supabase, user.id);
 	}
-})));
+}))));
 
 // audit/strava May 2026 High #1 — user-initiated Disconnect must
 // (a) revoke at Strava's end so the token can't be replayed,

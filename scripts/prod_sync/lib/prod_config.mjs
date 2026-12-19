@@ -51,7 +51,7 @@ export function compareAppVersions(a, b) {
  *
  * @type {readonly string[]}
  */
-export const FUNCTION_ENV_ALLOW = [];
+export const FUNCTION_ENV_ALLOW = ['MCP_CONNECTOR_ENABLED'];
 
 /**
  * Toggles that look like function env but are read somewhere a backend

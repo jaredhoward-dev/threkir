@@ -32,6 +32,7 @@ import {
 	spendCoachMessage,
 } from '../../coach/coach_message_slot';
 import { parseAuthHeader } from '../../coach/limits';
+import { CONNECTOR_TOKEN_REFUSAL, isConnectorToken } from '../../core/connector_token';
 import type { SupabaseClientFactory } from '../../coach/types';
 import {
 	AI_DISCLOSURE_VERSION_PLAN_AI,
@@ -262,6 +263,7 @@ export async function handlePlanRequest(
 
 	const accessToken = parseAuthHeader(authHeader);
 	if (!accessToken) return json(401, { error: 'not authenticated' });
+	if (isConnectorToken(accessToken)) return json(403, CONNECTOR_TOKEN_REFUSAL);
 
 	const makeClient = config.createClient ?? createClient;
 	const supabase = makeClient(config.publicSupabaseUrl, config.publicSupabaseAnonKey, {

@@ -26,8 +26,9 @@ import {
   verifyAppleRefreshToken,
 } from '../_shared/apple_auth.ts';
 import { appleSubjectOf, clientIdFor, parseAppleTokenRequest } from './lib.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
-Deno.serve(withCors(withSentry('apple-token-exchange', async (req: Request) => {
+Deno.serve(withCors(refuseConnectorTokens(withSentry('apple-token-exchange', async (req: Request) => {
   if (req.method !== 'POST') {
     return Response.json({ error: 'method_not_allowed' }, { status: 405 });
   }
@@ -94,4 +95,4 @@ Deno.serve(withCors(withSentry('apple-token-exchange', async (req: Request) => {
     return Response.json({ error: 'store_failed' }, { status: 500 });
   }
   return new Response(null, { status: 204 });
-})));
+}))));

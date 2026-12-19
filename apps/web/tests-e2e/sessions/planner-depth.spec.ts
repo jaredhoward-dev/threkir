@@ -3,6 +3,7 @@ import { expect, test } from '../fixtures/test';
 import { getAdminClient } from '../fixtures/local-supabase';
 import { USER_A } from '../fixtures/users';
 import { readMaybeRow, readRow } from '../fixtures/db-read';
+import { pressDone } from '../fixtures/session-runner';
 
 /**
  * Session planner — depth coverage for the genuinely-uncovered corners of the
@@ -96,7 +97,7 @@ test.describe('/sessions — planner depth', () => {
 		const title = `e2e-multiblock ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: planRow, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline: 'Vinyasa' })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'Vinyasa' })
 			.select('id')
 			.single();
 		if (error) throw error;
@@ -218,7 +219,7 @@ test.describe('/sessions — planner depth', () => {
 		const title = `e2e-delete ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: ins, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline: 'Pilates' })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'Pilates' })
 			.select('id')
 			.single();
 		if (error) throw error;
@@ -269,7 +270,7 @@ test.describe('/sessions — planner depth', () => {
 		const title = `e2e-perside-meta ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: planRow, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline })
 			.select('id')
 			.single();
 		if (error) throw error;
@@ -294,9 +295,9 @@ test.describe('/sessions — planner depth', () => {
 		const band = page.getByTestId('session-runner').getByTestId('session-execution-band');
 
 		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Left)');
-		await band.getByTestId('session-done').click();
+		await pressDone(page.getByTestId('session-runner'));
 		await expect(band.getByTestId('session-step-name')).toHaveText('Pigeon (Right)');
-		await band.getByTestId('session-done').click();
+		await pressDone(page.getByTestId('session-runner'));
 
 		await expect(page.getByTestId('session-runner')).toBeHidden({ timeout: 10_000 });
 		await expect(page.getByText('Session saved.')).toBeVisible({ timeout: 10_000 });
@@ -327,7 +328,7 @@ test.describe('/sessions — planner depth', () => {
 		const title = `e2e-copyshare ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: ins, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline: 'Barre', is_public: false })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'Barre', is_public: false })
 			.select('id')
 			.single();
 		if (error) throw error;

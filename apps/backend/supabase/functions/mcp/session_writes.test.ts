@@ -1,0 +1,256 @@
+import { assert, assertEquals, assertStringIncludes } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { makeMcpHandler, type McpDeps, type PlanWriteDeps } from './handler.ts';
+import {
+  type PlanWritePayload,
+  PlanWriteError,
+  planPayload,
+  planWriteErrorText,
+  planWriteFailure,
+} from './session_writes.ts';
+import { NO_TOOL_FLAGS } from './tool_flags.ts';
+
+const RESOURCE = 'https://ref.supabase.co/functions/v1/mcp';
+const PLAN_ID = '3d000000-0000-4000-8000-000000000a06';
+const UPDATED_AT = '2026-12-18T12:00:00.123456+00:00';
+
+function jwt(payload: Record<string, unknown>): string {
+  const enc = (o: unknown) => btoa(JSON.stringify(o)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  return `${enc({ alg: 'ES256', typ: 'JWT' })}.${enc(payload)}.sig`;
+}
+
+const TOKEN = jwt({ sub: 'user-a', client_id: 'claude', exp: 4_000_000_000, role: 'mcp_connector' });
+
+const PLAN: PlanWritePayload = {
+  title: 'Morning A',
+  blocks: [{ name: 'Circuit', rounds: 2, items: [{ movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true }] }],
+};
+
+interface Opts {
+  enabled?: boolean | 'throws';
+  writes?: 'absent';
+  fail?: Error;
+}
+
+function setup(o: Opts = {}) {
+  const calls: Array<{ dep: string; token: string; args: unknown[] }> = [];
+  const result = <T>(dep: string, token: string, args: unknown[], value: T): Promise<T> => {
+    calls.push({ dep, token, args });
+    return o.fail ? Promise.reject(o.fail) : Promise.resolve(value);
+  };
+  const readToolFlags = () =>
+    o.enabled === 'throws'
+      ? Promise.reject(new Error('rpc failed'))
+      : Promise.resolve({ ...NO_TOOL_FLAGS, plan_write: o.enabled ?? true });
+  const planWrites: PlanWriteDeps = {
+    createPlan: (token, payload) => result('create', token, [payload], { plan_id: PLAN_ID, updated_at: UPDATED_AT }),
+    updatePlan: (token, id, at, payload) => result('update', token, [id, at, payload], { plan_id: id, updated_at: UPDATED_AT }),
+    deletePlan: (token, id) => result('delete', token, [id], { plan_id: id, title: 'Morning A', sessions_kept: 2 }),
+  };
+  const deps: McpDeps = {
+    enabled: true,
+    resource: RESOURCE,
+    allowedOrigins: [],
+    checkSession: () => Promise.resolve('live'),
+    spendToolCall: () => Promise.resolve({ allowed: true }),
+    recordToolCall: () => Promise.resolve(),
+    listRecentRuns: () => Promise.resolve([]),
+    readTrainingPrefs: () => Promise.resolve(null),
+    listActivePlans: () => Promise.resolve([]),
+    listPlanWorkouts: () => Promise.resolve([]),
+    listPersonalRecords: () => Promise.resolve([]),
+    listWorkoutSessions: () => Promise.resolve([]),
+    getWorkoutSession: () => Promise.resolve(null),
+    ownSessionPlanTitles: () => Promise.resolve(new Map()),
+    listSessionPlans: () => Promise.resolve([]),
+    getSessionPlan: () => Promise.resolve(null),
+    readToolFlags,
+    ...(o.writes === 'absent' ? {} : { planWrites }),
+  };
+  return { handler: makeMcpHandler(deps), calls };
+}
+
+async function rpc(handler: (r: Request) => Promise<Response>, body: Record<string, unknown>) {
+  const res = await handler(
+    new Request(RESOURCE, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Accept: 'application/json, text/event-stream',
+        'MCP-Protocol-Version': '2025-06-18',
+        Authorization: `Bearer ${TOKEN}`,
+      },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, ...body }),
+    }),
+  );
+  const text = await res.text();
+  const data = text.split('\n').find((l) => l.startsWith('data: '));
+  return JSON.parse(data ? data.slice(6) : text);
+}
+
+async function tools(o: Opts = {}): Promise<Array<{ name: string; annotations?: Record<string, boolean> }>> {
+  const { handler } = setup(o);
+  return (await rpc(handler, { method: 'tools/list' })).result.tools;
+}
+
+const call = (handler: (r: Request) => Promise<Response>, name: string, args: Record<string, unknown>) =>
+  rpc(handler, { method: 'tools/call', params: { name, arguments: args } });
+
+const WRITE_TOOLS = ['create_session_plan', 'delete_session_plan', 'update_session_plan'];
+
+Deno.test('the write tools exist only while mcp_plan_write is on', async () => {
+  const names = (o: Opts) => tools(o).then((t) => t.map((x) => x.name).filter((n) => WRITE_TOOLS.includes(n)).sort());
+  assertEquals(await names({}), WRITE_TOOLS);
+  assertEquals(await names({ enabled: false }), []);
+  assertEquals(await names({ enabled: 'throws' }), []);
+  assertEquals(await names({ writes: 'absent' }), []);
+});
+
+Deno.test('annotations: create and update write without destroying, update is idempotent, delete is destructive', async () => {
+  const byName = new Map((await tools()).map((t) => [t.name, t.annotations ?? {}]));
+  assertEquals(byName.get('create_session_plan')?.readOnlyHint, false);
+  assertEquals(byName.get('create_session_plan')?.destructiveHint, false);
+  assertEquals(byName.get('create_session_plan')?.idempotentHint, false);
+  assertEquals(byName.get('update_session_plan')?.readOnlyHint, false);
+  assertEquals(byName.get('update_session_plan')?.destructiveHint, false);
+  assertEquals(byName.get('update_session_plan')?.idempotentHint, true);
+  assertEquals(byName.get('delete_session_plan')?.readOnlyHint, false);
+  assertEquals(byName.get('delete_session_plan')?.destructiveHint, true);
+});
+
+Deno.test('create sends the token and only the fields the function reads', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'create_session_plan', PLAN as unknown as Record<string, unknown>);
+  assert(!res.result.isError, JSON.stringify(res));
+  assertEquals(res.result.structuredContent, { plan_id: PLAN_ID, updated_at: UPDATED_AT });
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0].token, TOKEN);
+  assertEquals(calls[0].args[0], planPayload(PLAN));
+});
+
+Deno.test('update passes the plan id and the updated_at Claude read, and refuses a bad id without calling', async () => {
+  const { handler, calls } = setup();
+  const ok = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...PLAN });
+  assert(!ok.result.isError, JSON.stringify(ok));
+  assertEquals(calls[0].args.slice(0, 2), [PLAN_ID, UPDATED_AT]);
+  const bad = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: 'yesterday', ...PLAN });
+  assert(bad.result.isError);
+  assertEquals(calls.length, 1);
+});
+
+Deno.test('delete reports the follow-along sessions that stay', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'delete_session_plan', { plan_id: PLAN_ID });
+  assertStringIncludes(res.result.content[0].text, '2 follow-along session(s) stay in your history');
+  assertEquals(calls[0].args, [PLAN_ID]);
+});
+
+Deno.test('a refusal the function raised comes back as a tool error naming the problem', async () => {
+  const cases: Array<[string, string, string]> = [
+    ['MCPV1', 'block 1, item 3: rest needs duration_s', 'The plan was not saved: block 1, item 3: rest needs duration_s'],
+    ['MCPC1', 'The plan changed since you read it.', 'Call get_session_plan'],
+    ['MCPN1', 'No session plan of yours has that id.', 'club plans cannot'],
+    ['MCPF1', 'Changing session plans from Claude is not switched on.', 'not switched on'],
+    ['MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.', 'shared publicly'],
+    ['MCPP1', 'A club class follows this plan, so changing or deleting it would change what the class follows; change it in Threkir, or detach it from the class first.', 'A club class follows this plan'],
+    ['MCPL1', 'Claude can create at most 50 session plans a day; try again in 3 hour(s).', 'at most 50 session plans a day'],
+  ];
+  for (const [code, message, expected] of cases) {
+    const { handler } = setup({ fail: new PlanWriteError(code, message) });
+    const res = await call(handler, 'update_session_plan', { plan_id: PLAN_ID, updated_at: UPDATED_AT, ...PLAN });
+    assert(res.result.isError, code);
+    assertStringIncludes(res.result.content[0].text, expected);
+  }
+});
+
+Deno.test('a public or class plan refusal is not dressed as "not yours"', () => {
+  const text = planWriteErrorText(new PlanWriteError('MCPP1', 'This plan is shared publicly; make it private in Threkir before Claude can change it.'));
+  assertEquals(text, 'This plan is shared publicly; make it private in Threkir before Claude can change it.');
+  assert(planWriteFailure({ code: 'MCPL1', message: 'limit' }, 'x') instanceof PlanWriteError);
+});
+
+const BLOCK_ID = '3d000000-0000-4000-8000-0000000000b1';
+const ITEM_ID = '3d000000-0000-4000-8000-0000000000c1';
+
+Deno.test('update sends the block and item ids Claude read back, so the rows keep them', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'update_session_plan', {
+    plan_id: PLAN_ID,
+    updated_at: UPDATED_AT,
+    title: 'T',
+    blocks: [
+      { block_id: BLOCK_ID, items: [{ item_id: ITEM_ID, movement_name: 'A', kind: 'hold', duration_s: 20 }, { movement_name: 'New', kind: 'reps', reps: 5 }] },
+      { block_id: null, items: [{ item_id: null, movement_name: 'Loose', kind: 'flow' }] },
+    ],
+  });
+  assert(!res.result.isError, JSON.stringify(res));
+  const payload = calls[0].args[2] as PlanWritePayload;
+  assertEquals(payload.blocks[0].block_id, BLOCK_ID);
+  assertEquals(payload.blocks[0].items[0].item_id, ITEM_ID);
+  assert(!('item_id' in payload.blocks[0].items[1]));
+  assert(!('block_id' in payload.blocks[1]));
+  assert(!('item_id' in payload.blocks[1].items[0]));
+});
+
+Deno.test('update refuses a malformed id before calling', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'update_session_plan', {
+    plan_id: PLAN_ID,
+    updated_at: UPDATED_AT,
+    title: 'T',
+    blocks: [{ block_id: 'b1', items: [{ movement_name: 'A', kind: 'hold', duration_s: 20 }] }],
+  });
+  assert(res.result?.isError || res.error, JSON.stringify(res));
+  assertEquals(calls.length, 0);
+});
+
+Deno.test('create drops ids Claude copied from another plan', async () => {
+  const { handler, calls } = setup();
+  const res = await call(handler, 'create_session_plan', {
+    title: 'Copy',
+    blocks: [{ block_id: BLOCK_ID, items: [{ item_id: ITEM_ID, movement_name: 'A', kind: 'hold', duration_s: 20 }] }],
+  });
+  assert(!res.result?.isError, JSON.stringify(res));
+  const payload = calls[0].args[0] as PlanWritePayload;
+  assert(!('block_id' in payload.blocks[0]));
+  assert(!('item_id' in payload.blocks[0].items[0]));
+});
+
+Deno.test('planWriteFailure keeps a database message only for the refusal codes', () => {
+  const refusal = planWriteFailure({ code: 'MCPV1', message: 'block 1, item 1: reps needs reps' }, 'x');
+  assert(refusal instanceof PlanWriteError);
+  assertEquals(planWriteErrorText(refusal), 'The plan was not saved: block 1, item 1: reps needs reps');
+  const infra = planWriteFailure({ code: '42501', message: 'permission denied for table session_plans' }, 'x');
+  assert(!(infra instanceof PlanWriteError));
+  assertEquals(infra.message, '42501');
+  assertEquals(planWriteErrorText(infra), null);
+  assertEquals(planWriteFailure({ message: 'fetch failed' }, 'session_plan_create_failed').message, 'session_plan_create_failed');
+});
+
+Deno.test('planPayload for a create drops ids copied from get_session_plan and fills defaults', () => {
+  const copied = {
+    title: 'T',
+    blocks: [{ block_id: 'b', items: [{ item_id: 'i', movement_name: 'Rest', kind: 'rest', duration_s: 10 }] }],
+  } as unknown as PlanWritePayload;
+  assertEquals(planPayload(copied), {
+    title: 'T',
+    discipline: null,
+    equipment: null,
+    blocks: [{
+      name: null,
+      rounds: null,
+      rest_between_s: null,
+      rest_between_rounds_s: null,
+      items: [{ movement_name: 'Rest', kind: 'rest', duration_s: 10, reps: null, per_side: false, cue: null, tempo: null }],
+    }],
+  });
+});
+
+Deno.test('the function never holds the secret key and the writes go through the definer functions', async () => {
+  const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
+  for (const fn of ['mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan', 'mcp_tool_flags']) {
+    assertStringIncludes(index, `rpc('${fn}'`);
+  }
+  for (const table of ['session_plans', 'session_plan_blocks', 'session_plan_items']) {
+    assert(!new RegExp(`from\\('${table}'\\)\\s*\\.(insert|update|upsert|delete)`).test(index), `${table} written directly`);
+  }
+});

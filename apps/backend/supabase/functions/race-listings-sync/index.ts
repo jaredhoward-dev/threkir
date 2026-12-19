@@ -7,6 +7,7 @@ import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { isUpstreamTimeout, UPSTREAM_TIMEOUT_MS } from '../_shared/upstream_deadline.ts';
 import { nearHintError, parseNearHint, providerRacesUrl } from './lib.ts';
 import { syncProviderPayload } from './write.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 // Pull a provider's upcoming races into race_listings.
 //
@@ -33,7 +34,7 @@ interface RequestBody {
   sync?: unknown; // true to actually walk the feed; anything else is a credential probe
 }
 
-Deno.serve(withSentry('race-listings-sync', async (req: Request) => {
+Deno.serve(refuseConnectorTokens(withSentry('race-listings-sync', async (req: Request) => {
   const guarded = await readJsonWithLimit<RequestBody>(req, 1024);
   if ('tooLarge' in guarded) return guarded.tooLarge;
 
@@ -157,4 +158,4 @@ Deno.serve(withSentry('race-listings-sync', async (req: Request) => {
   const outcome = await syncProviderPayload(service, provider, payload);
   if (!outcome.ok) return Response.json({ error: outcome.error }, { status: outcome.status });
   return Response.json(outcome.summary);
-}));
+})));

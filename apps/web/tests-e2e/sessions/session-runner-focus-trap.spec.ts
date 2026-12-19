@@ -37,7 +37,7 @@ test.describe('SessionRunner focus trap', () => {
 		const title = `e2e-focus-trap ${Date.now()}-${Math.random().toString(36).slice(2, 7)}`;
 		const { data: planRow, error } = await admin
 			.from('session_plans')
-			.insert({ author_id: USER_A.id, title, discipline: 'Mobility' })
+			.insert({ author_id: USER_A.id, wait_between_steps: false, title, discipline: 'Mobility' })
 			.select('id')
 			.single();
 		if (error) throw error;

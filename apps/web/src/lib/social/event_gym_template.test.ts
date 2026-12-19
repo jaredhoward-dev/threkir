@@ -11,6 +11,7 @@ import type { SessionStep } from './session_steps';
 
 function step(over: Partial<SessionStep>): SessionStep {
 	return {
+		key: 'i:1',
 		itemId: 'i',
 		movementName: 'Move',
 		kind: 'hold',
@@ -20,6 +21,8 @@ function step(over: Partial<SessionStep>): SessionStep {
 		cue: null,
 		side: null,
 		cumulativeS: 30,
+		round: 1,
+		roundCount: 1,
 		...over
 	};
 }
@@ -168,6 +171,23 @@ test('workoutDraftFromSession: per-side step -> two sets', () => {
 		{ exercise_name: 'Lunge', duration_s: 30, reps: null },
 		{ exercise_name: 'Lunge', duration_s: 30, reps: null }
 	]);
+});
+
+test('workoutDraftFromSession: a rest step logs no set', () => {
+	const expanded = {
+		steps: [
+			step({ itemId: 'a', movementName: 'Squat', durationS: 45 }),
+			step({ itemId: 'b:rest', movementName: '', kind: 'rest', durationS: 15 }),
+			step({ itemId: 'c', movementName: 'Plank', durationS: 30 })
+		],
+		totalS: 90
+	};
+	const draft = workoutDraftFromSession(expanded, 'Flow', 'Yoga');
+	assert.deepEqual(draft.sets, [
+		{ exercise_name: 'Squat', duration_s: 45, reps: null },
+		{ exercise_name: 'Plank', duration_s: 30, reps: null }
+	]);
+	assert.equal(draft.duration_s, 90);
 });
 
 test('workoutDraftFromSession: reps step carries reps, null duration', () => {

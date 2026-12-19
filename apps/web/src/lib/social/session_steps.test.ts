@@ -115,8 +115,192 @@ test('single item: one non-per-side hold -> one step', () => {
 	assert.equal(out.totalS, 300);
 });
 
+test('rounds: a block repeats its items, each step carrying round and roundCount', () => {
+	const out = expandSessionSteps({
+		blocks: [{ id: 'b', position: 0, name: 'Circuit', rounds: 2 }],
+		items: [
+			item({
+				id: 'a',
+				block_id: 'b',
+				position: 0,
+				movement_name: 'Squat',
+				duration_s: 45
+			}),
+			item({
+				id: 'c',
+				block_id: 'b',
+				position: 1,
+				movement_name: 'Plank',
+				duration_s: 30
+			})
+		]
+	});
+	assert.deepEqual(
+		out.steps.map((s) => s.movementName),
+		['Squat', 'Plank', 'Squat', 'Plank']
+	);
+	assert.deepEqual(
+		out.steps.map((s) => s.round),
+		[1, 1, 2, 2]
+	);
+	assert.deepEqual(
+		out.steps.map((s) => s.roundCount),
+		[2, 2, 2, 2]
+	);
+	assert.deepEqual(
+		out.steps.map((s) => s.cumulativeS),
+		[45, 75, 120, 150]
+	);
+	assert.equal(out.totalS, 150);
+});
+
+test('rests: between items and between rounds, none trailing the block', () => {
+	const out = expandSessionSteps({
+		blocks: [
+			{
+				id: 'b',
+				position: 0,
+				name: 'Circuit',
+				rounds: 2,
+				rest_between_s: 15,
+				rest_between_rounds_s: 60
+			}
+		],
+		items: [
+			item({
+				id: 'a',
+				block_id: 'b',
+				position: 0,
+				movement_name: 'Squat',
+				duration_s: 45
+			}),
+			item({
+				id: 'c',
+				block_id: 'b',
+				position: 1,
+				movement_name: 'Plank',
+				duration_s: 30
+			})
+		]
+	});
+	assert.deepEqual(
+		out.steps.map((s) => s.kind),
+		['hold', 'rest', 'hold', 'rest', 'hold', 'rest', 'hold']
+	);
+	assert.deepEqual(
+		out.steps.map((s) => s.durationS),
+		[45, 15, 30, 60, 45, 15, 30]
+	);
+	assert.deepEqual(
+		out.steps.map((s) => s.round),
+		[1, 1, 1, 1, 2, 2, 2]
+	);
+	assert.equal(out.steps[1].itemId, 'b:rest');
+	assert.equal(out.steps[1].movementName, '');
+	assert.equal(out.totalS, 240);
+});
+
+test('keys: a 2-round block with rests and a per-side item gives every step a unique key', () => {
+	const out = expandSessionSteps({
+		blocks: [{ id: 'b', position: 0, name: null, rounds: 2, rest_between_s: 15 }],
+		items: [
+			item({ id: 'a', block_id: 'b', position: 0, duration_s: 30, per_side: true }),
+			item({ id: 'c', block_id: 'b', position: 1, duration_s: 30 }),
+			item({ id: 'd', block_id: 'b', position: 2, duration_s: 30 })
+		]
+	});
+	const keys = out.steps.map((s) => s.key);
+	assert.equal(new Set(keys).size, keys.length);
+	assert.deepEqual(keys, [
+		'a:1:left',
+		'a:1:right',
+		'b:rest:1:0',
+		'c:1',
+		'b:rest:1:1',
+		'd:1',
+		'b:rest:1:2',
+		'a:2:left',
+		'a:2:right',
+		'b:rest:2:0',
+		'c:2',
+		'b:rest:2:1',
+		'd:2'
+	]);
+	assert.ok(new Set(out.steps.map((s) => s.itemId)).size < keys.length);
+});
+
+test('rests: rest between rounds falls back to rest between items; 0 means none', () => {
+	const fallback = expandSessionSteps({
+		blocks: [{ id: 'b', position: 0, name: null, rounds: 2, rest_between_s: 10 }],
+		items: [item({ id: 'a', block_id: 'b', duration_s: 20 })]
+	});
+	assert.deepEqual(
+		fallback.steps.map((s) => s.durationS),
+		[20, 10, 20]
+	);
+	const none = expandSessionSteps({
+		blocks: [
+			{
+				id: 'b',
+				position: 0,
+				name: null,
+				rounds: 2,
+				rest_between_s: 10,
+				rest_between_rounds_s: 0
+			}
+		],
+		items: [item({ id: 'a', block_id: 'b', duration_s: 20 })]
+	});
+	assert.deepEqual(
+		none.steps.map((s) => s.durationS),
+		[20, 20]
+	);
+});
+
+test('rest items: never split, never doubled by an inserted rest; rounds clamp to 1..10', () => {
+	const out = expandSessionSteps({
+		blocks: [{ id: 'b', position: 0, name: null, rounds: 0, rest_between_s: 15 }],
+		items: [
+			item({
+				id: 'a',
+				block_id: 'b',
+				position: 0,
+				duration_s: 40,
+				per_side: true
+			}),
+			item({
+				id: 'r',
+				block_id: 'b',
+				position: 1,
+				movement_name: 'Breathe',
+				kind: 'rest',
+				duration_s: 30,
+				per_side: true
+			}),
+			item({ id: 'c', block_id: 'b', position: 2, duration_s: 20 })
+		]
+	});
+	assert.deepEqual(
+		out.steps.map((s) => [s.itemId, s.side]),
+		[
+			['a', 'left'],
+			['a', 'right'],
+			['r', null],
+			['c', null]
+		]
+	);
+	assert.equal(out.steps[0].roundCount, 1);
+	const capped = expandSessionSteps({
+		blocks: [{ id: 'b', position: 0, name: null, rounds: 25 }],
+		items: [item({ id: 'a', block_id: 'b', duration_s: 5 })]
+	});
+	assert.equal(capped.steps.length, 10);
+	assert.equal(capped.steps[9].round, 10);
+});
+
 function step(over: Partial<SessionStep> = {}): SessionStep {
 	return {
+		key: 'i:1',
 		itemId: 'i',
 		movementName: 'Pose',
 		kind: 'hold',
@@ -126,6 +310,8 @@ function step(over: Partial<SessionStep> = {}): SessionStep {
 		cue: null,
 		side: null,
 		cumulativeS: 30,
+		round: 1,
+		roundCount: 1,
 		...over
 	};
 }
@@ -136,6 +322,7 @@ function result(over: Partial<SessionStepResult> = {}): SessionStepResult {
 		movementName: 'Pose',
 		kind: 'hold',
 		side: null,
+		round: 1,
 		targetDurationS: 30,
 		actualDurationS: 30,
 		status: 'completed',
@@ -231,6 +418,24 @@ test('adherence: results with itemIds not matching any step are ignored', () => 
 		result({ itemId: 'a' }),
 		result({ itemId: 'ghost' }),
 		result({ itemId: 'phantom' })
+	];
+	const out = computeSessionAdherence(steps, results);
+	assert.equal(out.totalSteps, 2);
+	assert.equal(out.completedSteps, 1);
+	assert.equal(out.adherencePct, 0.5);
+	assert.equal(out.verdict, 'partial');
+});
+
+test('adherence: rest steps and rest results are not counted', () => {
+	const steps = [
+		step({ itemId: 'a' }),
+		step({ itemId: 'b:rest', kind: 'rest', durationS: 15 }),
+		step({ itemId: 'c' })
+	];
+	const results = [
+		result({ itemId: 'a' }),
+		result({ itemId: 'b:rest', kind: 'rest' }),
+		result({ itemId: 'c', status: 'skipped', actualDurationS: null })
 	];
 	const out = computeSessionAdherence(steps, results);
 	assert.equal(out.totalSteps, 2);

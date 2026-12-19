@@ -2180,7 +2180,7 @@ abstract class AppLocalizations {
   /// Explanation under the health-data consent toggle
   ///
   /// In en, this message translates to:
-  /// **'Threkir stores your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting and your food log, and uses them and your date of birth as health data (GDPR Art 9(2)(a)) to personalise your training and nutrition targets and to place you in gender and age-band segment leaderboards, only while this is on. Turn it off and save to withdraw consent and erase them; your date of birth stays as your age record.'**
+  /// **'Threkir stores your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting, your food log and your session check-in scores, and uses them and your date of birth as health data (GDPR Art 9(2)(a)) to personalise your training and nutrition targets and to place you in gender and age-band segment leaderboards, only while this is on. Turn it off and save to withdraw consent and erase them; your date of birth stays as your age record.'**
   String get bodyMetricsConsentSubtitle;
 
   /// Label for the height input (centimetres)
@@ -2258,7 +2258,7 @@ abstract class AppLocalizations {
   /// No description provided for @bodyMetricsWithdrawBody.
   ///
   /// In en, this message translates to:
-  /// **'This permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting and your food log. Your activities themselves are kept, and your date of birth stays as your age record but is no longer used as health data. This can\'t be undone.'**
+  /// **'This permanently erases your gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with your activities, the heart-rate targets in your plans, your heart-rate medication setting, your food log and your session check-in scores. Your activities themselves are kept, and your date of birth stays as your age record but is no longer used as health data. This can\'t be undone.'**
   String get bodyMetricsWithdrawBody;
 
   /// No description provided for @bodyMetricsWithdrawConfirm.
@@ -3464,7 +3464,7 @@ abstract class AppLocalizations {
   /// Setup wizard health-data (GDPR Art 9) consent checkbox label
   ///
   /// In en, this message translates to:
-  /// **'I consent to Threkir storing my gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with my activities, the heart-rate targets in my plans, my heart-rate medication setting and my food log, and using them and my date of birth as health data (GDPR Art 9(2)(a)) to personalise my training and nutrition targets and to place me in gender and age-band segment leaderboards. I can withdraw this consent at any time.'**
+  /// **'I consent to Threkir storing my gender, height, weight history, any cycle or pregnancy details, the heart rate recorded with my activities, the heart-rate targets in my plans, my heart-rate medication setting, my food log and my session check-in scores, and using them and my date of birth as health data (GDPR Art 9(2)(a)) to personalise my training and nutrition targets and to place me in gender and age-band segment leaderboards. I can withdraw this consent at any time.'**
   String get setupHealthConsent;
 
   /// Setup wizard privacy-default step title
@@ -23457,6 +23457,66 @@ abstract class AppLocalizations {
   /// **'Session saved'**
   String get sessionRunSaved;
 
+  /// Asked on opening a session plan left unfinished: resume it at the step it stopped on
+  ///
+  /// In en, this message translates to:
+  /// **'Resume {plan} at step {step}?'**
+  String sessionResumePrompt(String plan, int step);
+
+  /// Asked on opening a session plan left unfinished more than 12 hours ago
+  ///
+  /// In en, this message translates to:
+  /// **'You left {plan} unfinished more than 12 hours ago. Save what you did as a partial workout?'**
+  String sessionResumeExpiredPrompt(String plan);
+
+  /// Asked on opening an unfinished session plan that was edited since, so it cannot be resumed
+  ///
+  /// In en, this message translates to:
+  /// **'{plan} has changed since you left it, so it can\'t be resumed. Save what you did as a partial workout?'**
+  String sessionResumeChangedPrompt(String plan);
+
+  /// Asked on opening a session plan whose finished run was not saved (the save failed or was cut off)
+  ///
+  /// In en, this message translates to:
+  /// **'You finished {plan}, but it wasn\'t saved. Save it now?'**
+  String sessionResumeFinishPrompt(String plan);
+
+  /// Button: log a finished session whose save did not land
+  ///
+  /// In en, this message translates to:
+  /// **'Finish saving'**
+  String get sessionResumeFinishSaving;
+
+  /// Button: continue the unfinished session at its step
+  ///
+  /// In en, this message translates to:
+  /// **'Resume'**
+  String get sessionResumeResume;
+
+  /// Button: log the steps done so far of an unfinished session as a partial workout
+  ///
+  /// In en, this message translates to:
+  /// **'Save as partial'**
+  String get sessionResumeSavePartial;
+
+  /// Button: throw the unfinished session away
+  ///
+  /// In en, this message translates to:
+  /// **'Discard'**
+  String get sessionResumeDiscard;
+
+  /// Undo bar after discarding an unfinished session
+  ///
+  /// In en, this message translates to:
+  /// **'Unfinished session discarded'**
+  String get sessionResumeDiscarded;
+
+  /// Banner after an unfinished session is saved as a partial workout
+  ///
+  /// In en, this message translates to:
+  /// **'Partial workout saved'**
+  String get sessionResumePartialSaved;
+
   /// Banner shown when saving a follow-along session fails
   ///
   /// In en, this message translates to:
@@ -23510,6 +23570,60 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Switch sides'**
   String get sessionRunSwitchSides;
+
+  /// Large button that starts the next timed step when the plan waits between steps
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get sessionRunStartStep;
+
+  /// Label over the 3-2-1 lead-in countdown before a timed step starts
+  ///
+  /// In en, this message translates to:
+  /// **'Get ready'**
+  String get sessionRunGetReady;
+
+  /// Button that goes back to the start of the current step, or to the previous step
+  ///
+  /// In en, this message translates to:
+  /// **'Back'**
+  String get sessionRunBack;
+
+  /// Button that restarts the current step from its lead-in
+  ///
+  /// In en, this message translates to:
+  /// **'Restart step'**
+  String get sessionRunRestart;
+
+  /// Spoken cue when the lead-in countdown reaches zero and the step starts
+  ///
+  /// In en, this message translates to:
+  /// **'Go'**
+  String get sessionRunGo;
+
+  /// Name of a rest step in a session plan (between moves or rounds of a circuit), shown and spoken in the follow-along player
+  ///
+  /// In en, this message translates to:
+  /// **'Rest'**
+  String get sessionRest;
+
+  /// Step line for a timed rest in a session plan
+  ///
+  /// In en, this message translates to:
+  /// **'{name} · {seconds}s'**
+  String sessionStepRest(String name, int seconds);
+
+  /// Which round of a repeated circuit block the follow-along session player is on
+  ///
+  /// In en, this message translates to:
+  /// **'Round {round} of {total}'**
+  String sessionRunRound(int round, int total);
+
+  /// Preview of the step after a rest in the follow-along session player
+  ///
+  /// In en, this message translates to:
+  /// **'Next: {step}'**
+  String sessionRunNext(String step);
 
   /// Title of the coach-athlete roster screen
   ///
@@ -40672,6 +40786,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resumed your run. The route it was following could not be restored, so there is no route guidance.'**
   String get runResumedRouteLost;
+
+  /// Title of the optional 0-10 check-in screen shown before a follow-along session starts
+  ///
+  /// In en, this message translates to:
+  /// **'Check-in'**
+  String get sessionCheckinTitle;
+
+  /// Line under the 0-10 check-in picker giving the score the runner chose the last time they followed this session plan
+  ///
+  /// In en, this message translates to:
+  /// **'Last time: {score}'**
+  String sessionCheckinLastTime(int score);
+
+  /// Button on the check-in screen that starts the session with the picked score
+  ///
+  /// In en, this message translates to:
+  /// **'Start'**
+  String get sessionCheckinStart;
+
+  /// Button on the check-in screen that starts the session without giving a score
+  ///
+  /// In en, this message translates to:
+  /// **'Skip'**
+  String get sessionCheckinSkip;
+
+  /// Screen-reader label for one choice on the 0-10 check-in picker
+  ///
+  /// In en, this message translates to:
+  /// **'{score} out of 10'**
+  String sessionCheckinScoreSemantics(int score);
 }
 
 class _AppLocalizationsDelegate

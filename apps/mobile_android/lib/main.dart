@@ -46,6 +46,7 @@ import 'screens/home_screen.dart';
 import 'screens/onboarding_screen.dart';
 import 'screens/run_screen.dart' show runResumePending, runSessionBusy;
 import 'settings_cache.dart';
+import 'session_resume_store.dart';
 import 'settings_sync.dart';
 import 'challenge_invite_link.dart';
 import 'club_invite_link.dart';
@@ -249,6 +250,7 @@ void main() async {
   final routeStore = LocalRouteStore();
   final gearStore = LocalGearStore();
   final gymStore = LocalGymStore();
+  LocalGymStore.app = gymStore;
   final foodStore = LocalFoodStore();
   final prefs = Preferences();
   final watchQueue = WatchIngestQueue();
@@ -572,6 +574,11 @@ void main() async {
             .catchError((Object e) {
           debugPrint('Settings sync on signedOut failed: $e');
         });
+        // The unfinished-session record can carry a check-in score, which
+        // is health data: it leaves with the account that wrote it.
+        if (departingUserId != null) {
+          unawaited(const SessionResumeStore().clear(departingUserId));
+        }
         // Clear the per-row offline stores so a DIFFERENT user signing in on
         // the same device can't read the prior user's gym/food/gear rows, and
         // — worse — so an unsynced pendingCreate row from the prior user can't

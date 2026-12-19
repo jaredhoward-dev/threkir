@@ -27,6 +27,7 @@ import {
   parseServiceAccount,
   SERVICE_ACCOUNT_ENV,
 } from './lib.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
 /// A sync drains a backlog of runs in one go; each is one attestation.
 export const RUN_ATTEST_PER_HOUR = 120;
@@ -146,4 +147,4 @@ const handler = makeRunAttestHandler({
   now: () => Date.now(),
 });
 
-Deno.serve(withSentry('run-attest', handler));
+Deno.serve(refuseConnectorTokens(withSentry('run-attest', handler)));

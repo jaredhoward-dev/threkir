@@ -12,8 +12,9 @@ import { withSentry } from '../_shared/sentry.ts';
 import { withCors } from '../_shared/cors.ts';
 import { publishableKey, secretKey } from '../_shared/api_keys.ts';
 import { CHECKS_PER_HOUR, makeClubVerificationHandler, recordArgs } from './handler.ts';
+import { refuseConnectorTokens } from '../_shared/connector_token.ts';
 
-Deno.serve(withCors(withSentry('club-verification', (req: Request) => {
+Deno.serve(withCors(refuseConnectorTokens(withSentry('club-verification', (req: Request) => {
 	const url = Deno.env.get('SUPABASE_URL')!;
 	const authHeader = req.headers.get('Authorization') ?? '';
 	const userClient = createClient<Database>(url, publishableKey(), {
@@ -52,4 +53,4 @@ Deno.serve(withCors(withSentry('club-verification', (req: Request) => {
 		},
 		proof: { fetch: (input, init) => fetch(input, init) },
 	})(req);
-})));
+}))));
