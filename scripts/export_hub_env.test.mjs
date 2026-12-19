@@ -34,7 +34,10 @@ test('the policy in infra allows the export service the docs and phones name', (
 	const connect = /"connect-src ([^"]*)"/.exec(read('infra/modules/web-stack/main.tf'));
 	assert.ok(connect, 'the connect-src directive moved');
 	assert.equal(policyAllowsFetch(`connect-src ${connect[1]}`, HUB), true);
-	assert.match(read('apps/job_worker/deployment.md'), new RegExp(`PUBLIC_LIVE_HUB_URL=${HUB}`));
+	assert.ok(
+		read('apps/job_worker/deployment.md').includes(`PUBLIC_LIVE_HUB_URL=${HUB}`),
+		'the job worker docs no longer name the live hub',
+	);
 });
 
 test('the web release sets the export service from the live hub, before it builds', () => {
