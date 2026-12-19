@@ -152,6 +152,43 @@ test('nearYouMetaParts: each kind lists its parts in reading order', () => {
 			{ type: 'away', metres: 900 },
 		],
 	);
+	// A group run on a park course names the course after its club (issue #1627).
+	assert.deepEqual(
+		nearYouMetaParts(
+			row(
+				'event',
+				'e3',
+				1200,
+				{
+					club_name: 'Riverside Runners',
+					timezone: 'America/New_York',
+					park_course: {
+						id: 'pc1',
+						slug: 'lake-loop',
+						status: 'open',
+						season_reopens_on: null,
+						global_segments: { name: 'Lake Loop 5 km', distance_m: 5000 },
+						parks: { name: 'Pocahontas State Park', slug: 'pocahontas', region_code: 'US-VA' },
+					},
+				},
+				'2026-12-19T13:00:00Z',
+			),
+		),
+		[
+			{ type: 'club_name', name: 'Riverside Runners' },
+			{ type: 'runs_course', name: 'Lake Loop 5 km' },
+			{ type: 'starts', at: '2026-12-19T13:00:00Z', timeZone: 'America/New_York' },
+			{ type: 'away', metres: 1200 },
+		],
+	);
+	// A course the read could not give whole is left out.
+	assert.deepEqual(
+		nearYouMetaParts(row('event', 'e4', 1200, { club_name: 'Riverside Runners', park_course: null })),
+		[
+			{ type: 'club_name', name: 'Riverside Runners' },
+			{ type: 'away', metres: 1200 },
+		],
+	);
 	assert.deepEqual(nearYouMetaParts(row('club', 'c1', 4000, { member_count: 42 })), [
 		{ type: 'kind', kind: 'club' },
 		{ type: 'members', count: 42 },

@@ -3138,6 +3138,9 @@ export interface PublicEventResult {
 	/// A runner's posted group run (decisions § 2982): `club_name` is then the
 	/// host's name, and the row links to `/events/<id>`, never to a club.
 	host_run: boolean;
+	/// The park course the event runs (issue #1627), parsed from the read's
+	/// `park_course` column; null when it names none or the reader can't see it.
+	park_course: EventParkCourse | null;
 }
 
 /// Cross-club activity discovery (migration 20270110_001). Searches PUBLIC
@@ -3161,7 +3164,7 @@ export async function searchPublicEvents(
 	if (error) {
 		throw dbError(error);
 	}
-	return (data ?? []) as PublicEventResult[];
+	return (data ?? []).map((row) => ({ ...row, park_course: parseEventParkCourse(row.park_course) }));
 }
 
 // ── Race calendar + results import (race_calendar.md, migration 20270214_001) ──

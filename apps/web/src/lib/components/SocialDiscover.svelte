@@ -395,6 +395,11 @@
 							{:else}
 								<span class="result-club">{r.club_name}</span>
 							{/if}
+							{#if r.park_course}
+								<span class="result-course" data-testid="discover-course"
+									>{m('eventCourse.page.runs', { course: r.park_course.name })}</span
+								>
+							{/if}
 							<span class="result-meta">
 								<span data-testid="discover-when">{whenLabel(r)}</span> · {categoryLabel(r.category)}
 								{#if r.discipline}· {r.discipline}{/if}
@@ -565,6 +570,13 @@
 	.result-host-name {
 		overflow: hidden;
 		text-overflow: ellipsis;
+	}
+	.result-course {
+		font-size: 0.85rem;
+		color: var(--color-text);
+		overflow: hidden;
+		text-overflow: ellipsis;
+		white-space: nowrap;
 	}
 	.result-meta {
 		font-size: 0.85rem;

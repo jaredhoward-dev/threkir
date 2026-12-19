@@ -3,6 +3,7 @@
 
 import type { HappeningNearKind, HappeningNearRow } from '#lib/core/data.ts';
 import { regionSlug } from '#lib/parks/park_courses.ts';
+import { parseEventParkCourse } from '#lib/social/event_park_course.ts';
 import { eventPath } from '#lib/social/group_run.ts';
 import { isKnownTimeZone, wallClockIn } from '#lib/social/zoned_time.ts';
 
@@ -117,6 +118,7 @@ export type NearYouMetaPart =
 	| { type: 'kind'; kind: 'club' | 'race' | 'park_course' | 'route' }
 	| { type: 'club_name'; name: string }
 	| { type: 'hosted_by'; name: string }
+	| { type: 'runs_course'; name: string }
 	| { type: 'starts'; at: string; timeZone: string | null }
 	| { type: 'members'; count: number }
 	| { type: 'race_date'; date: string }
@@ -148,6 +150,8 @@ export function nearYouMetaParts(row: HappeningNearRow): NearYouMetaPart[] {
 		case 'event': {
 			const club = text(d.club_name);
 			if (club) parts.push(isNearYouHostRun(row) ? { type: 'hosted_by', name: club } : { type: 'club_name', name: club });
+			const course = parseEventParkCourse(d.park_course);
+			if (course) parts.push({ type: 'runs_course', name: course.name });
 			if (row.starts_at) parts.push({ type: 'starts', at: row.starts_at, timeZone: text(d.timezone) });
 			break;
 		}
