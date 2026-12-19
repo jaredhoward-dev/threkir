@@ -86,6 +86,23 @@ export const translation: GuideTranslation = {
 				{ type: 'note', tone: 'caution', text: "Une course est comparée aux parcours de parc sur nos serveurs peu après son enregistrement ou son import, quel que soit l'appareil. Un nouveau temps peut mettre quelques minutes à apparaître dans un classement." },
 			],
 		},
+		{
+			heading: "Sorties de groupe sur un parcours",
+			blocks: [
+				{ type: 'p', text: "Un club peut organiser sa sortie de groupe sur un parcours de parc, tout comme quiconque publie une sortie de groupe. Quand vous créez ou modifiez une course en groupe ou une sortie à vélo, utilisez **Se court sur un parcours de parc** pour trouver un parcours ouvert par son nom ou par le nom de son parc, puis choisissez-le. Le parcours est lié à l'événement, sans y être copié : laissez Distance vide et l'événement affiche la longueur du parcours." },
+				{
+					type: 'list',
+					items: [
+						"Choisir un parcours affiche avec lui les règles du parc : une sortie en groupe ou un événement dans un parc peut nécessiter une autorisation du parc. Renseignez-vous auprès de lui avant de venir.",
+						"Seul un parcours ouvert peut être choisi. S'il ferme ensuite, l'événement garde le lien et indique que le parcours est fermé, ou quand une fermeture saisonnière prend fin.",
+						"La page de l'événement nomme le parcours et ouvre sa page. **Temps sur le parcours lors de cette sortie** liste les temps réalisés sur le parcours par les personnes inscrites à la sortie, de 30 minutes avant le départ à 2 heures après. Ce sont des temps, pas des places de course, et vous ne voyez que les temps des sorties que vous avez le droit de voir.",
+						"Pour une sortie hebdomadaire, la liste garde les temps de la dernière sortie pendant une journée, puis passe à la semaine suivante.",
+						"La page d'un parcours liste les cinq prochaines sorties de groupe sur ce parcours sous **Sorties de groupe sur ce parcours**, et la page d'un parc liste celles du parc sous **Sorties de groupe dans ce parc**.",
+						"Pour changer de parcours plus tard, modifiez l'événement, ou sélectionnez **Retirer le parcours** pour le retirer. Sur le téléphone, un organisateur trouve **Modifier l'événement** sur l'écran de l'événement.",
+					],
+				},
+			],
+		},
 	],
 	sources: {
 		title: "80ff9e4c22672c3e",
@@ -123,5 +140,13 @@ export const translation: GuideTranslation = {
 		"s6.b0.i1": "25229437ce8179b8",
 		"s6.b0.i2": "c95241619d2e3582",
 		"s6.b1": "f0b47eeb5f542fe4",
+		"s7.heading": "ca2114b702b37595",
+		"s7.b0": "ac39ab249e465be7",
+		"s7.b1.i0": "94e5f1344e425f79",
+		"s7.b1.i1": "d8d448d6b0029205",
+		"s7.b1.i2": "ffe0c2cbcc6240ad",
+		"s7.b1.i3": "d9ebdfe0790f24f8",
+		"s7.b1.i4": "e5ce28ac0207cf51",
+		"s7.b1.i5": "abb69fa4b69d6701",
 	},
 };

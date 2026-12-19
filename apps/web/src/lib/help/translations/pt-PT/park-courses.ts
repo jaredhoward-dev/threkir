@@ -86,6 +86,23 @@ export const translation: GuideTranslation = {
 				{ type: 'note', tone: 'caution', text: "Uma corrida é comparada com os percursos de parque nos nossos servidores pouco depois de ser guardada ou importada, a partir de qualquer dispositivo. Um novo tempo pode demorar alguns minutos a aparecer numa classificação." },
 			],
 		},
+		{
+			heading: "Corridas de grupo num percurso",
+			blocks: [
+				{ type: 'p', text: "Um clube pode fazer a sua corrida de grupo num percurso de parque, e o mesmo pode fazer quem publica uma corrida de grupo. Ao criar ou editar uma corrida em grupo ou um evento de ciclismo, use **Corre-se num percurso de parque** para encontrar um percurso aberto pelo nome dele ou do parque, e escolha-o. O percurso fica ligado ao evento, não é copiado para ele: deixe Distância em branco e o evento mostra o comprimento do percurso." },
+				{
+					type: 'list',
+					items: [
+						"Ao escolher um percurso, vê também as regras do parque: correr em grupo ou fazer um evento num parque pode exigir uma autorização do parque, por isso informe-se junto do parque antes de ir.",
+						"Só pode escolher um percurso aberto. Se fechar mais tarde, o evento mantém a ligação e indica que o percurso está fechado, ou quando termina um encerramento sazonal.",
+						"A página do evento indica o percurso e abre a página dele. **Tempos no percurso nesta corrida** lista os tempos que as pessoas que vão à corrida fizeram no percurso, desde 30 minutos antes da partida até 2 horas depois. São tempos, não classificações de prova, e só vê os tempos das corridas que tem permissão para ver.",
+						"Numa corrida semanal, a lista mantém os tempos da última corrida durante um dia e depois passa para a semana seguinte.",
+						"A página de um percurso lista as próximas cinco corridas de grupo nele em **Corridas de grupo neste percurso**, e a página de um parque lista as do parque em **Corridas de grupo neste parque**.",
+						"Para mudar o percurso mais tarde, edite o evento, ou selecione **Remover percurso** para o retirar. No telemóvel, quem organiza encontra **Editar evento** no ecrã do evento.",
+					],
+				},
+			],
+		},
 	],
 	sources: {
 		title: "80ff9e4c22672c3e",
@@ -123,5 +140,13 @@ export const translation: GuideTranslation = {
 		"s6.b0.i1": "25229437ce8179b8",
 		"s6.b0.i2": "c95241619d2e3582",
 		"s6.b1": "f0b47eeb5f542fe4",
+		"s7.heading": "ca2114b702b37595",
+		"s7.b0": "ac39ab249e465be7",
+		"s7.b1.i0": "94e5f1344e425f79",
+		"s7.b1.i1": "d8d448d6b0029205",
+		"s7.b1.i2": "ffe0c2cbcc6240ad",
+		"s7.b1.i3": "d9ebdfe0790f24f8",
+		"s7.b1.i4": "e5ce28ac0207cf51",
+		"s7.b1.i5": "abb69fa4b69d6701",
 	},
 };
