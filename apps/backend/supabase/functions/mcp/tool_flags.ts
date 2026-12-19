@@ -1,5 +1,5 @@
 /// The connector's per-tool feature flags (decisions § 3046), read once per
-/// request through `public.mcp_tool_flags()` (migration 20280221110000), which
+/// request through `public.mcp_tool_flags()` (migration 20280221130000), which
 /// answers every key below in one query. A tool group gated by a flag is
 /// registered only while its key is true, so tools/list matches what the
 /// database allows.
@@ -7,7 +7,7 @@
 /// A new gate is one key here and one row in the function's `values` list,
 /// the key being the `private.feature_flags` name without its `mcp_` prefix.
 
-export const TOOL_FLAGS = ['food_log', 'plan_write'] as const;
+export const TOOL_FLAGS = ['food_log', 'food_write', 'plan_write', 'training_write'] as const;
 
 export type ToolFlag = (typeof TOOL_FLAGS)[number];
 export type ToolFlags = Readonly<Record<ToolFlag, boolean>>;

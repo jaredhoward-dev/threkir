@@ -32,7 +32,9 @@ as $$
   select jsonb_object_agg(n.key, coalesce(f.enabled, false))
     from (values
       ('food_log', 'mcp_food_log'),
-      ('plan_write', 'mcp_plan_write')
+      ('food_write', 'mcp_food_write'),
+      ('plan_write', 'mcp_plan_write'),
+      ('training_write', 'mcp_training_write')
     ) as n(key, flag)
     left join private.feature_flags f on f.name = n.flag;
 $$;

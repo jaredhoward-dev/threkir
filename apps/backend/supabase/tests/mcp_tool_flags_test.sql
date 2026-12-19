@@ -1,4 +1,4 @@
--- Pins migration 20280221110000 (decisions § 3046): the connector's feature
+-- Pins migration 20280221130000 (decisions § 3046): the connector's feature
 -- flags in one read, public.mcp_tool_flags().
 --
 --   1. Every key is present and a missing row reads false.
@@ -20,19 +20,19 @@ grant usage on schema extensions to mcp_connector;
 -- ── 1. Missing rows ──
 set local role mcp_connector;
 set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","client_id":"c1"}';
-select is(mcp_tool_flags(), '{"food_log": false, "plan_write": false}'::jsonb,
+select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "plan_write": false, "training_write": false}'::jsonb,
   'with no flag rows every key is present and false');
 
 -- ── 2. Each key its own row ──
 reset role;
 insert into private.feature_flags (name, enabled) values ('mcp_food_log', true), ('mcp_plan_write', false);
 set local role mcp_connector;
-select is(mcp_tool_flags(), '{"food_log": true, "plan_write": false}'::jsonb, 'food_log on alone');
+select is(mcp_tool_flags(), '{"food_log": true, "food_write": false, "plan_write": false, "training_write": false}'::jsonb, 'food_log on alone');
 
 reset role;
 update private.feature_flags set enabled = (name = 'mcp_plan_write') where name in ('mcp_food_log', 'mcp_plan_write');
 set local role mcp_connector;
-select is(mcp_tool_flags(), '{"food_log": false, "plan_write": true}'::jsonb, 'plan_write on alone');
+select is(mcp_tool_flags(), '{"food_log": false, "food_write": false, "plan_write": true, "training_write": false}'::jsonb, 'plan_write on alone');
 
 -- ── 3. Shape ──
 reset role;
@@ -40,7 +40,7 @@ insert into private.feature_flags (name, enabled) values ('mcp_unrelated_gate', 
 set local role mcp_connector;
 select is(
   (select array_agg(k order by k) from jsonb_object_keys(mcp_tool_flags()) k),
-  array['food_log', 'plan_write'],
+  array['food_log', 'food_write', 'plan_write', 'training_write'],
   'only the connector flags it names, not every mcp_ row');
 select is(
   (select count(*)::int from jsonb_each(mcp_tool_flags()) e where jsonb_typeof(e.value) <> 'boolean'),
