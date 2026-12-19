@@ -405,6 +405,7 @@ Deno.test({
     // Writes first, so the reads below have the logged run and food to find.
     const loggedItem = `E2E oats ${randomB64url(6)}`;
     let loggedRunId = '';
+    let athleteRunId = '';
     await t.step('training and food writes, with their refusals', async () => {
       const startedAt = new Date(Date.now() - 3 * 3600_000).toISOString();
       const run = ok(
@@ -417,6 +418,16 @@ Deno.test({
         await runnerMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 5_000_000, duration_s: 1500 }),
         'log_manual_run past the distance cap',
       );
+      const athleteRun = ok(
+        await alexMcp.call('log_manual_run', {
+          activity_type: 'run',
+          started_at: new Date(Date.now() - 2 * 3600_000).toISOString(),
+          distance_m: 4000,
+          duration_s: 1400,
+        }),
+        'log_manual_run as the athlete',
+      );
+      athleteRunId = athleteRun.run_id;
 
       ok(
         await runnerMcp.call('log_food', {
@@ -466,6 +477,7 @@ Deno.test({
       // deno-lint-ignore no-explicit-any
       const ids: string[] = recent.runs.map((r: any) => r.run_id);
       assert(ids.includes(loggedRunId), 'the run logged through the connector is listed');
+      assert(!ids.includes(athleteRunId), "the athlete's freshly logged run is not in the coach's list");
       for (const id of ids) {
         assert(runnerRuns.has(id), 'every listed run is the runner\'s own');
         assert(!alexRuns.has(id), 'no athlete run reaches the coach\'s connector');
@@ -606,8 +618,11 @@ Deno.test({
         headers: { 'content-type': 'application/json' },
         body: '{}',
       });
-      assertEquals(res.status, 403);
-      assertEquals((await res.json()).error, 'connector_token_not_allowed');
+      // The platform's verify_jwt gate may refuse the token first (401);
+      // past it, refuseConnectorTokens answers 403 before any read.
+      const error = await errorOf(res);
+      assert(res.status === 401 || res.status === 403, `export-data answered ${res.status}`);
+      if (res.status === 403) assertEquals(error, 'connector_token_not_allowed');
     });
 
     await t.step('a revoked grant is refused at once', async () => {
