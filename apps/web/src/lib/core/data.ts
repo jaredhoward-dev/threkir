@@ -14875,7 +14875,6 @@ async function replaceGymSets(workoutId: string, sets: GymSetInput[]): Promise<v
 }
 
 /** Postgres unique_violation: an insert under an id that already exists. */
-const UNIQUE_VIOLATION = '23505';
 
 export async function createGymWorkout(input: {
 	/** chosen by the caller so a retried save is idempotent (the session runner). */
@@ -14910,7 +14909,7 @@ export async function createGymWorkout(input: {
 		})
 		.select('*')
 		.single();
-	if (error && input.id && error.code === UNIQUE_VIOLATION) {
+	if (error && input.id && isDuplicateKeyError(error)) {
 		// A save whose response was lost already wrote this row: read it back
 		// rather than log the workout twice.
 		const { data: existing, error: readErr } = await supabase
@@ -16329,14 +16328,14 @@ async function replaceSessionPlanChildren(planId: string, input: SessionPlanInpu
 	}
 
 	const goneItems = [...oldItemIds].filter((id) => !keptItemIds.has(id));
-	if (goneItems.length > 0) {
-		const { error } = await supabase.from('session_plan_items').delete().in('id', goneItems);
+	for (const part of chunk(goneItems, FEED_FOLLOWEE_CHUNK)) {
+		const { error } = await supabase.from('session_plan_items').delete().in('id', part);
 		if (error) throw dbError(error);
 	}
 	const keptBlockIds = new Set(blockIds);
 	const goneBlocks = [...oldBlockIds].filter((id) => !keptBlockIds.has(id));
-	if (goneBlocks.length > 0) {
-		const { error } = await supabase.from('session_plan_blocks').delete().in('id', goneBlocks);
+	for (const part of chunk(goneBlocks, FEED_FOLLOWEE_CHUNK)) {
+		const { error } = await supabase.from('session_plan_blocks').delete().in('id', part);
 		if (error) throw dbError(error);
 	}
 }
