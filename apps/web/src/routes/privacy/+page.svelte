@@ -422,8 +422,9 @@
 		<li data-testid="ai-connector-writes-training">
 			<strong>Your training</strong>: it can log a run, walk, hike or ride you tell it you did, with
 			its date, distance, time and climb but no GPS track or heart rate, saved with your default
-			visibility for new runs; and it can move one of your planned workouts to another day of the
-			same plan week, as you can in the app. It cannot delete or edit a run.
+			visibility for new runs (so if that is public, anyone can see the run and your followers are
+			notified, as when you add one yourself); and it can move one of your planned workouts to
+			another day of the same plan week, as you can in the app. It cannot delete or edit a run.
 		</li>
 		<li data-testid="ai-connector-food-writes">
 			<strong>Your food log</strong>, only if you have given health-data consent: it can log a meal,

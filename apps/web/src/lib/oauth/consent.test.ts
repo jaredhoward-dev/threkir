@@ -198,4 +198,6 @@ test('the screen names the training writes: a run the runner reports, and a move
 	assert.match(line, /log a run you tell it you did/);
 	assert.match(line, /no GPS or heart rate/);
 	assert.match(line, /another day of its week/);
+	assert.match(line, /default visibility for new runs/);
+	assert.match(line, /anyone can see it and your followers are notified/);
 });

@@ -8885,7 +8885,7 @@ export const en = {
 	"oauthConsent.changeHeading": "It can change",
 	"oauthConsent.changeSessionPlans": "Only once Threkir switches it on: your own session plans, which it can create, edit and delete. Club plans and everything else stay as they are.",
 	"oauthConsent.changeFoodLog": "Only once Threkir switches it on, and only if you've given health-data consent: add entries to your food log (food, meal, time, calories, protein, carbs and fat). It cannot edit or delete entries already there.",
-	"oauthConsent.changeTraining": "Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and move one of your planned workouts to another day of its week.",
+	"oauthConsent.changeTraining": "Only once Threkir switches it on: your training, where it can log a run you tell it you did (no GPS or heart rate) and move one of your planned workouts to another day of its week. A run it logs gets your default visibility for new runs: if that is public, anyone can see it and your followers are notified.",
 	"oauthConsent.cannotTracks": "Your GPS tracks or where you ran",
 	"oauthConsent.cannotHeartRate": "Your heart rate",
 	"oauthConsent.cannotHealth": "Runs imported from Strava or Garmin, or anything from Apple Health or Health Connect",
