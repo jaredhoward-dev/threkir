@@ -6992,5 +6992,11 @@
   "sessionCheckinLastTime": "Última vez: {score}",
   "sessionCheckinStart": "Começar",
   "sessionCheckinSkip": "Pular",
-  "sessionCheckinScoreSemantics": "{score} de 10"
+  "sessionCheckinScoreSemantics": "{score} de 10",
+  "eventEditTitle": "Editar evento",
+  "eventEditSave": "Salvar alterações",
+  "eventEditUpdated": "Evento atualizado",
+  "eventEditCategoryChangeTitle": "Alterar o tipo de evento?",
+  "eventEditCategoryChangeWarning": "Este evento tem sessões de corrida ou resultados registrados. Alterá-lo para um tipo de aula ou social oculta sua classificação e os controles de corrida, deixando esses registros órfãos. Continuar?",
+  "eventEditCategoryChangeConfirm": "Alterar tipo"
 }

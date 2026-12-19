@@ -26455,6 +26455,25 @@ class AppLocalizationsPt extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '$score em 10';
   }
+
+  @override
+  String get eventEditTitle => 'Editar evento';
+
+  @override
+  String get eventEditSave => 'Guardar alterações';
+
+  @override
+  String get eventEditUpdated => 'Evento atualizado';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'Alterar o tipo de evento?';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'Este evento tem sessões de prova ou resultados registados. Alterá-lo para um tipo de aula ou social oculta a classificação e os controlos de prova, deixando esses registos órfãos. Continuar?';
+
+  @override
+  String get eventEditCategoryChangeConfirm => 'Alterar tipo';
 }
 
 /// The translations for Portuguese, as used in Brazil (`pt_BR`).
@@ -52884,4 +52903,23 @@ class AppLocalizationsPtBr extends AppLocalizationsPt {
   String sessionCheckinScoreSemantics(int score) {
     return '$score de 10';
   }
+
+  @override
+  String get eventEditTitle => 'Editar evento';
+
+  @override
+  String get eventEditSave => 'Salvar alterações';
+
+  @override
+  String get eventEditUpdated => 'Evento atualizado';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'Alterar o tipo de evento?';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'Este evento tem sessões de corrida ou resultados registrados. Alterá-lo para um tipo de aula ou social oculta sua classificação e os controles de corrida, deixando esses registros órfãos. Continuar?';
+
+  @override
+  String get eventEditCategoryChangeConfirm => 'Alterar tipo';
 }

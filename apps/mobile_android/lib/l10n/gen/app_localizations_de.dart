@@ -26440,4 +26440,23 @@ class AppLocalizationsDe extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '$score von 10';
   }
+
+  @override
+  String get eventEditTitle => 'Event bearbeiten';
+
+  @override
+  String get eventEditSave => 'Änderungen speichern';
+
+  @override
+  String get eventEditUpdated => 'Event aktualisiert';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'Event-Typ ändern?';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'Dieses Event hat aufgezeichnete Rennsitzungen oder Ergebnisse. Wenn du es in einen Kurs oder ein Treffen änderst, werden die Bestenliste und die Rennsteuerung ausgeblendet, und diese Datensätze bleiben verwaist zurück. Fortfahren?';
+
+  @override
+  String get eventEditCategoryChangeConfirm => 'Typ ändern';
 }

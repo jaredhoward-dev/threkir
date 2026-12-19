@@ -1,3 +1,4 @@
+import 'package:core_models/core_models.dart' show EventRow;
 import 'package:flutter/material.dart';
 import 'package:ui_kit/ui_kit.dart' show FieldColumn;
 
@@ -13,6 +14,8 @@ import '../l10n/date_format.dart';
 import '../l10n/gen/app_localizations.dart';
 import '../l10n/locale_support.dart';
 import '../minor_units.dart';
+import '../recurrence.dart'
+    show instantForWallInZoneOrLocal, wallTimeInZoneOrLocal;
 import '../social_service.dart';
 import '../typed_decimal.dart';
 import 'event_park_course_picker.dart';
@@ -21,14 +24,17 @@ import 'gym_routine_picker.dart';
 import 'session_plan_picker.dart';
 import '../screen_names.dart';
 
-/// Full-screen dialog for creating a new event under a club. Mirrors
-/// the web `EventEditor.svelte` (one-off / weekly / biweekly / monthly, with
-/// an optional end date or occurrence count, capacity, a series price for a
-/// host who can take payments, and a session plan for a class).
+/// Full-screen dialog for creating a new event under a club, or editing
+/// [existing]. Mirrors the web `EventEditor.svelte` (one-off / weekly /
+/// biweekly / monthly, with an optional end date or occurrence count,
+/// capacity, a series price for a host who can take payments, and a session
+/// plan for a class). As on web, an edit covers the descriptive fields and
+/// the park course; the recurrence, the price and the class's plan or
+/// routine each have their own write path and are not shown.
 /// Presentation goes through [showFullScreenForm], the shared
 /// create/edit-entity wrapper.
 ///
-/// Resolves to `'ok'` when the event was created cleanly, to a localized
+/// Resolves to `'ok'` when the event was saved cleanly, to a localized
 /// message when it was created but a follow-up write (its price or its
 /// session plan) failed — the caller shows it, and the host fixes it on the
 /// event — and to null when the form was dismissed.
@@ -37,13 +43,15 @@ Future<String?> showEventFormSheet(
   required SocialService social,
   required String clubId,
   bool clubIsPublic = true,
+  EventRow? existing,
   Future<String?> Function() deviceTimeZone = deviceIanaTimeZoneOrNull,
 }) {
   final formKey = GlobalKey<_EventFormState>();
+  final l10n = AppLocalizations.of(context);
   return showFullScreenForm<String>(
     context,
     name: ScreenName.eventForm,
-    title: AppLocalizations.of(context).eventFormTitle,
+    title: existing == null ? l10n.eventFormTitle : l10n.eventEditTitle,
     isDirty: () => formKey.currentState?.isDirty ?? false,
     isBusy: () => formKey.currentState?.isBusy ?? false,
     builder: (_) => _EventForm(
@@ -51,6 +59,7 @@ Future<String?> showEventFormSheet(
         social: social,
         clubId: clubId,
         clubIsPublic: clubIsPublic,
+        existing: existing,
         deviceTimeZone: deviceTimeZone),
   );
 }
@@ -62,6 +71,8 @@ class _EventForm extends StatefulWidget {
   // club's events are already members-only via the club gate), so it's hidden
   // for a private club.
   final bool clubIsPublic;
+  // The event being edited; null for a new one.
+  final EventRow? existing;
   // The zone the picked date + time are read in, stamped on the event so its
   // recurrence stays on the organiser's wall clock for every viewer.
   final Future<String?> Function() deviceTimeZone;
@@ -70,6 +81,7 @@ class _EventForm extends StatefulWidget {
     required this.social,
     required this.clubId,
     this.clubIsPublic = true,
+    this.existing,
     this.deviceTimeZone = deviceIanaTimeZoneOrNull,
   });
 
@@ -121,11 +133,48 @@ class _EventFormState extends State<_EventForm> {
   String? _error;
   late String _initialSnapshot;
 
+  // An edit reads and writes the start on the event's own clock, so a host
+  // abroad sees the time the event's runners see.
+  DateTime? _initialStarts;
+
   @override
   void initState() {
     super.initState();
+    final e = widget.existing;
+    if (e != null) _prefill(e);
     _initialSnapshot = _snapshot();
-    _loadOptions();
+    if (e == null) _loadOptions();
+  }
+
+  void _prefill(EventRow e) {
+    _title.text = e.title;
+    _description.text = e.description ?? '';
+    _meetLabel.text = e.meetLabel ?? '';
+    final distance = e.distanceM;
+    if (distance != null) {
+      _distanceKm.text = (distance / 1000)
+          .toStringAsFixed(2)
+          .replaceFirst(RegExp(r'\.?0+$'), '');
+    }
+    if (e.durationMin case final d?) _durationMin.text = '$d';
+    _discipline.text = e.discipline ?? '';
+    if (e.capacity case final c?) _capacity.text = '$c';
+    _category = e.category;
+    _parkCourseId = e.parkCourseId ?? '';
+    _isPublic = e.isPublic;
+    final wall = wallTimeInZoneOrLocal(e.startsAt, e.timezone);
+    _starts = DateTime(wall.year, wall.month, wall.day, wall.hour, wall.minute);
+    _initialStarts = _starts;
+  }
+
+  /// The instant to write for the start, or null when the host left it alone.
+  DateTime? _movedStart() {
+    final e = widget.existing;
+    if (e == null || _starts == _initialStarts) return null;
+    return instantForWallInZoneOrLocal(
+        DateTime.utc(_starts.year, _starts.month, _starts.day, _starts.hour,
+            _starts.minute),
+        e.timezone);
   }
 
   /// The host's payout capability, their session plans and the club's gym
@@ -165,6 +214,7 @@ class _EventFormState extends State<_EventForm> {
         _durationMin.text,
         _discipline.text,
         _category,
+        _parkCourseId,
         _recurrence,
         _isPublic.toString(),
         _starts.toIso8601String(),
@@ -221,10 +271,12 @@ class _EventFormState extends State<_EventForm> {
   }
 
   Future<void> _pickDateTime() async {
+    final earliest = DateTime.now().subtract(const Duration(days: 1));
     final date = await showDatePicker(
       context: context,
       initialDate: _starts,
-      firstDate: DateTime.now().subtract(const Duration(days: 1)),
+      // An edited event that already started may keep its own date.
+      firstDate: _starts.isBefore(earliest) ? _starts : earliest,
       lastDate: DateTime.now().add(const Duration(days: 365 * 2)),
     );
     if (date == null || !mounted) return;
@@ -297,6 +349,16 @@ class _EventFormState extends State<_EventForm> {
     final distance = athletic ? parseTypedDecimal(_distanceKm.text) : null;
     final duration = int.tryParse(_durationMin.text.trim());
     final discipline = _category == 'class' ? _discipline.text.trim() : null;
+    final existing = widget.existing;
+    if (existing != null) {
+      await _saveEdit(existing,
+          title: title,
+          distance: distance,
+          duration: duration,
+          discipline: discipline,
+          capacity: capacity.value);
+      return;
+    }
     setState(() {
       _busy = true;
       _error = null;
@@ -406,14 +468,103 @@ class _EventFormState extends State<_EventForm> {
     }
   }
 
+  /// An athletic event with race sessions or results that becomes a class or
+  /// social event hides its leaderboard and race controls, so the host is
+  /// asked first, as on web. True when the save may go ahead.
+  Future<bool> _confirmCategoryChange(EventRow existing) async {
+    if (!isAthleticEventCategory(existing.category) ||
+        isAthleticEventCategory(_category)) {
+      return true;
+    }
+    setState(() => _busy = true);
+    final atRisk = await widget.social.eventHasAthleticData(existing.id);
+    if (!mounted) return false;
+    setState(() => _busy = false);
+    if (!atRisk) return true;
+    final l10n = AppLocalizations.of(context);
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: Text(l10n.eventEditCategoryChangeTitle),
+        content: Text(l10n.eventEditCategoryChangeWarning),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: Text(l10n.eventSubmitCancel),
+          ),
+          TextButton(
+            key: const Key('event-form-category-change-confirm'),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: TextButton.styleFrom(
+                foregroundColor: Theme.of(dialogContext).colorScheme.error),
+            child: Text(l10n.eventEditCategoryChangeConfirm),
+          ),
+        ],
+      ),
+    );
+    return ok ?? false;
+  }
+
+  Future<void> _saveEdit(
+    EventRow existing, {
+    required String title,
+    required double? distance,
+    required int? duration,
+    required String? discipline,
+    required int? capacity,
+  }) async {
+    if (!await _confirmCategoryChange(existing) || !mounted) return;
+    setState(() {
+      _busy = true;
+      _error = null;
+    });
+    try {
+      await widget.social.updateEvent(
+        existing.id,
+        title: title,
+        category: _category,
+        discipline: discipline,
+        gymTemplate: _category == 'class'
+            ? gymTemplateFromInputs(discipline, duration)
+            : null,
+        description: _description.text,
+        startsAt: _movedStart(),
+        durationMin: duration,
+        meetLabel: _meetLabel.text,
+        distanceM: distance == null ? null : distance * 1000,
+        parkCourseId: parkCourseIdForSave(_category, _parkCourseId),
+        capacity: capacity,
+        isPublic: widget.clubIsPublic ? _isPublic : true,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop<String?>('ok');
+    } catch (e) {
+      debugPrint('event update failed: $e');
+      if (!mounted) return;
+      final l10n = AppLocalizations.of(context);
+      setState(() {
+        _busy = false;
+        if (isParkCourseNotLiveError(e)) {
+          _parkCourseRefusal = l10n.eventCoursePickerNotLive;
+          _error = l10n.eventCoursePickerNotLiveSummary;
+        } else {
+          _error = friendlyError(l10n, e);
+        }
+      });
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     final athletic = isAthleticEventCategory(_category);
+    // An edit leaves the recurrence, the price and the class's plan or
+    // routine alone: each has its own write path, as on web.
+    final editing = widget.existing != null;
     return FullScreenFormBody(
       save: EditorSave(
-        label: l10n.eventFormCreate,
+        label: editing ? l10n.eventEditSave : l10n.eventFormCreate,
         busy: _busy,
         onPressed: _submit,
       ),
@@ -454,6 +605,7 @@ class _EventFormState extends State<_EventForm> {
                     hintText: l10n.eventEditorDisciplinePlaceholder,
                   ),
                 ),
+                if (!editing) ...[
                 SessionPlanPicker(
                   fieldKey: const Key('event-form-session-plan'),
                   value: _sessionPlanId,
@@ -472,6 +624,7 @@ class _EventFormState extends State<_EventForm> {
                     if (v != null) _sessionPlanId = null;
                   }),
                 ),
+                ],
               ],
               TextField(
                 controller: _title,
@@ -541,6 +694,7 @@ class _EventFormState extends State<_EventForm> {
                 const SizedBox(height: 8),
                 EventParkCoursePicker(
                   social: widget.social,
+                  initialCourseId: widget.existing?.parkCourseId,
                   refusal: _parkCourseRefusal,
                   onChanged: (id) => setState(() {
                     _parkCourseId = id ?? '';
@@ -564,6 +718,7 @@ class _EventFormState extends State<_EventForm> {
                 },
               ),
             ]),
+            if (!editing) ...[
             const SizedBox(height: 12),
             Text(l10n.eventFormRecurrence, style: theme.textTheme.labelLarge),
             const SizedBox(height: 4),
@@ -623,6 +778,7 @@ class _EventFormState extends State<_EventForm> {
                 ),
               ]),
             ],
+            ],
             if (widget.clubIsPublic) ...[
               const SizedBox(height: 12),
               SwitchListTile(
@@ -633,6 +789,7 @@ class _EventFormState extends State<_EventForm> {
                 subtitle: Text(l10n.eventEditorMembersOnlyHint),
               ),
             ],
+            if (!editing) ...[
             const SizedBox(height: 4),
             SwitchListTile(
               key: const Key('event-form-charge'),
@@ -723,6 +880,7 @@ class _EventFormState extends State<_EventForm> {
                   },
                 ),
               ]),
+            ],
             ],
             if (_error != null) ...[
               const SizedBox(height: 12),

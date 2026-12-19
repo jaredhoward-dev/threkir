@@ -1774,6 +1774,126 @@ class SocialService extends ChangeNotifier {
     };
   }
 
+  /// Saves the club event edit form. Mirrors web `updateEvent` as
+  /// `EventEditor.svelte` calls it; RLS `is_event_organiser` gates the write.
+  /// [startsAt] is written only when the host moved the start, so an
+  /// untouched start keeps every RSVP keyed to it.
+  Future<void> updateEvent(
+    String id, {
+    required String title,
+    required String category,
+    String? discipline,
+    EventGymTemplate? gymTemplate,
+    String? description,
+    DateTime? startsAt,
+    int? durationMin,
+    String? meetLabel,
+    double? distanceM,
+    String? parkCourseId,
+    int? capacity,
+    required bool isPublic,
+  }) async {
+    await _c
+        .from(EventRow.table)
+        .update(buildUpdateEventPatch(
+          title: title,
+          category: category,
+          discipline: discipline,
+          gymTemplate: gymTemplate,
+          description: description,
+          startsAt: startsAt,
+          durationMin: durationMin,
+          meetLabel: meetLabel,
+          distanceM: distanceM,
+          parkCourseId: parkCourseId,
+          capacity: capacity,
+          isPublic: isPublic,
+        ))
+        .eq(EventRow.colId, id);
+    notifyListeners();
+  }
+
+  /// The `events.update` patch the edit form writes. The phone's form has no
+  /// route, pace or race start fields, so an athletic event keeps those
+  /// columns as they are; a non-athletic one clears them as web's editor
+  /// does, so a category switch cannot leave a race timer on a class.
+  @visibleForTesting
+  static Map<String, dynamic> buildUpdateEventPatch({
+    required String title,
+    required String category,
+    String? discipline,
+    EventGymTemplate? gymTemplate,
+    String? description,
+    DateTime? startsAt,
+    int? durationMin,
+    String? meetLabel,
+    double? distanceM,
+    String? parkCourseId,
+    int? capacity,
+    required bool isPublic,
+  }) {
+    String? trimToNull(String? s) {
+      final t = s?.trim();
+      return (t == null || t.isEmpty) ? null : t;
+    }
+    final athletic = isAthleticEventCategory(category);
+    final isClass = category == 'class';
+    return <String, dynamic>{
+      EventRow.colTitle: title.trim(),
+      EventRow.colCategory: category,
+      EventRow.colDiscipline: isClass ? trimToNull(discipline) : null,
+      EventRow.colGymTemplate: isClass && gymTemplate != null
+          ? <String, dynamic>{
+              'discipline': gymTemplate.discipline,
+              'duration_min': gymTemplate.durationMin,
+            }
+          : null,
+      EventRow.colDescription: trimToNull(description),
+      if (startsAt != null)
+        EventRow.colStartsAt: startsAt.toUtc().toIso8601String(),
+      EventRow.colDurationMin: durationMin,
+      EventRow.colMeetLabel: trimToNull(meetLabel),
+      EventRow.colParkCourseId: athletic ? parkCourseId : null,
+      EventRow.colDistanceM: athletic ? distanceM : null,
+      EventRow.colCapacity: capacity,
+      EventRow.colIsPublic: isPublic,
+      if (!athletic) ...{
+        EventRow.colRouteId: null,
+        EventRow.colPaceTargetSec: null,
+        EventRow.colRaceStartMode: 'host_go',
+        EventRow.colRaceScheduledOffsetS: null,
+        EventRow.colRaceWindowOpenOffsetS: null,
+        EventRow.colRaceWindowLengthS: null,
+        EventRow.colRaceAutoApprove: null,
+      },
+    };
+  }
+
+  /// Whether an event carries any race session or finisher result, read
+  /// before the edit form turns an athletic event into a class or social one.
+  /// Fails safe: an unreadable answer is true, so the host is still warned.
+  /// Mirrors web `eventHasAthleticData`.
+  Future<bool> eventHasAthleticData(String eventId) async {
+    try {
+      final counts = await Future.wait([
+        _c
+            .from('event_results')
+            .select('event_id')
+            .eq('event_id', eventId)
+            .count(),
+        _c
+            .from('race_sessions')
+            .select('event_id')
+            .eq('event_id', eventId)
+            .count(),
+      ]);
+      return counts.any((r) => r.count > 0);
+    } catch (e) {
+      debugPrint('eventHasAthleticData failed: $e');
+      return true;
+    }
+  }
+
   Future<List<EventView>> fetchUpcomingEvents(String clubId) async {
     final rows = await _c
         .from('events')

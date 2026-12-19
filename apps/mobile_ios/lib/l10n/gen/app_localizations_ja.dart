@@ -24603,4 +24603,23 @@ class AppLocalizationsJa extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '10段階中$score';
   }
+
+  @override
+  String get eventEditTitle => 'イベントを編集';
+
+  @override
+  String get eventEditSave => '変更を保存';
+
+  @override
+  String get eventEditUpdated => 'イベントを更新しました';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'イベントの種類を変更しますか？';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'このイベントにはレースセッションまたは結果が記録されています。クラスまたはソーシャルの種類に変更すると、ランキングとレース管理が非表示になり、それらの記録が孤立します。続行しますか？';
+
+  @override
+  String get eventEditCategoryChangeConfirm => '種類を変更';
 }

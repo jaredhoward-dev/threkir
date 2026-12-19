@@ -51,6 +51,7 @@ import '../widgets/fundraiser_section.dart';
 import '../widgets/finisher_certificate_card.dart';
 import '../widgets/gym_compose_sheet.dart';
 import '../widgets/gym_routine_picker.dart';
+import '../widgets/event_form_sheet.dart';
 import '../widgets/help_button.dart';
 import 'help_screen.dart' show openGuide;
 import '../widgets/session_plan_picker.dart';
@@ -1290,6 +1291,21 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
     if (ok) await _raceMutation(action);
   }
 
+  /// The organiser's edit form (issue #1627), the same one Create opens on
+  /// the club page, filled from this event. Mirrors web's Edit event modal.
+  Future<void> _openEdit(EventView e, ClubView club) async {
+    final saved = await showEventFormSheet(
+      context,
+      social: widget.social,
+      clubId: e.row.clubId,
+      clubIsPublic: club.row.isPublic ?? true,
+      existing: e.row,
+    );
+    if (saved == null || !mounted) return;
+    showTopBanner(context, AppLocalizations.of(context).eventEditUpdated);
+    await _load();
+  }
+
   Future<void> _rsvp(String status) async {
     final e = _event;
     final inst = _activeInstance;
@@ -1446,6 +1462,13 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
         HelpButton(routes: ['/clubs/[slug]/events/[id]']),
       ],
       actions: [
+        if (_club case final club? when club.isEventOrganiser)
+          AppBarAction(
+            key: const Key('event-edit'),
+            icon: const Icon(Icons.edit_outlined),
+            label: l10n.eventEditTitle,
+            onPressed: () => _openEdit(e, club),
+          ),
         if (viewerId != null && e.row.authorId != viewerId)
           AppBarAction(
             icon: const Icon(Icons.flag_outlined),

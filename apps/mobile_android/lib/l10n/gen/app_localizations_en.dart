@@ -26139,4 +26139,23 @@ class AppLocalizationsEn extends AppLocalizations {
   String sessionCheckinScoreSemantics(int score) {
     return '$score out of 10';
   }
+
+  @override
+  String get eventEditTitle => 'Edit event';
+
+  @override
+  String get eventEditSave => 'Save changes';
+
+  @override
+  String get eventEditUpdated => 'Event updated';
+
+  @override
+  String get eventEditCategoryChangeTitle => 'Change event type?';
+
+  @override
+  String get eventEditCategoryChangeWarning =>
+      'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?';
+
+  @override
+  String get eventEditCategoryChangeConfirm => 'Change type';
 }

@@ -6992,5 +6992,11 @@
   "sessionCheckinLastTime": "La dernière fois : {score}",
   "sessionCheckinStart": "Commencer",
   "sessionCheckinSkip": "Passer",
-  "sessionCheckinScoreSemantics": "{score} sur 10"
+  "sessionCheckinScoreSemantics": "{score} sur 10",
+  "eventEditTitle": "Modifier l'événement",
+  "eventEditSave": "Enregistrer les modifications",
+  "eventEditUpdated": "Événement mis à jour",
+  "eventEditCategoryChangeTitle": "Changer le type d'événement ?",
+  "eventEditCategoryChangeWarning": "Cet événement a des sessions de course ou des résultats enregistrés. Le passer en type cours ou social masque son classement et ses commandes de course, laissant ces enregistrements orphelins. Continuer ?",
+  "eventEditCategoryChangeConfirm": "Changer le type"
 }

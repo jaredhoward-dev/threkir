@@ -6992,5 +6992,11 @@
   "sessionCheckinLastTime": "前回：{score}",
   "sessionCheckinStart": "開始",
   "sessionCheckinSkip": "スキップ",
-  "sessionCheckinScoreSemantics": "10段階中{score}"
+  "sessionCheckinScoreSemantics": "10段階中{score}",
+  "eventEditTitle": "イベントを編集",
+  "eventEditSave": "変更を保存",
+  "eventEditUpdated": "イベントを更新しました",
+  "eventEditCategoryChangeTitle": "イベントの種類を変更しますか？",
+  "eventEditCategoryChangeWarning": "このイベントにはレースセッションまたは結果が記録されています。クラスまたはソーシャルの種類に変更すると、ランキングとレース管理が非表示になり、それらの記録が孤立します。続行しますか？",
+  "eventEditCategoryChangeConfirm": "種類を変更"
 }

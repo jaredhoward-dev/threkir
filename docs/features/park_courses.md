@@ -1277,8 +1277,9 @@ yet.
   over `event_course_times`, names through `fetchGroupProfiles`, a nameless
   runner as their `Runner #XXXX` handle, each row opening the run), for the
   occurrence `courseTimesPickedOccurrence` picks, as web does. The club
-  event create form and the posted run form (posting and editing) carry the
-  same picker (`EventParkCoursePicker` over
+  event form, creating and editing (an organiser's Edit event on the event
+  screen, decisions § 3072), and the posted run form (posting and editing)
+  carry the same picker (`EventParkCoursePicker` over
   `SocialService.searchParkCoursesForEvent`, the pure half the
   `event_park_course_picker` parity pair), with the permit line and the
   not-live refusal beside the field.

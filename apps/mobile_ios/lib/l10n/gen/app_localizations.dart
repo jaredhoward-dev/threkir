@@ -40978,6 +40978,42 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'{score} out of 10'**
   String sessionCheckinScoreSemantics(int score);
+
+  /// Club event detail, organiser only (issue #1627): the action that opens the event edit form, and that form's title. Web key clubEvent.editEventTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Edit event'**
+  String get eventEditTitle;
+
+  /// Club event edit form: the save button. Web key eventEditor.saveChanges.
+  ///
+  /// In en, this message translates to:
+  /// **'Save changes'**
+  String get eventEditSave;
+
+  /// Club event detail: banner after the edit form saved. Web key clubEvent.eventUpdated.
+  ///
+  /// In en, this message translates to:
+  /// **'Event updated'**
+  String get eventEditUpdated;
+
+  /// Club event edit form: title of the warning before an athletic event with race sessions or results becomes a class or social event. Web key eventEditor.categoryChangeTitle.
+  ///
+  /// In en, this message translates to:
+  /// **'Change event type?'**
+  String get eventEditCategoryChangeTitle;
+
+  /// Club event edit form: body of the category change warning. Web key eventEditor.categoryChangeWarning.
+  ///
+  /// In en, this message translates to:
+  /// **'This event has recorded race sessions or results. Switching it to a class or social type hides its leaderboard and race controls, leaving those records orphaned. Continue?'**
+  String get eventEditCategoryChangeWarning;
+
+  /// Club event edit form: the button that confirms the category change. Web key eventEditor.categoryChangeConfirm.
+  ///
+  /// In en, this message translates to:
+  /// **'Change type'**
+  String get eventEditCategoryChangeConfirm;
 }
 
 class _AppLocalizationsDelegate
