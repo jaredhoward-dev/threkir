@@ -146,6 +146,10 @@ test.describe('OAuth consent and connected apps', () => {
 		}
 		await expect(access.locator('ul.change')).toContainText('your own session plans');
 
+		// The runner has never answered the cookie banner, as someone arriving
+		// from Claude in a fresh browser may not have, so the card is still up
+		// over the corner Allow access sits in at the page's end.
+		await expect(page.getByRole('dialog', { name: /Cookies/ })).toBeVisible();
 		await page.getByTestId('oauth-consent-approve').click();
 		await expect.poll(() => seen.url?.searchParams.get('code') ?? null).toBeTruthy();
 

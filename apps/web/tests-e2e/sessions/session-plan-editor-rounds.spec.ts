@@ -1,3 +1,5 @@
+import type { Locator } from '@playwright/test';
+
 import { expect, test } from '../fixtures/test';
 
 import { getAdminClient } from '../fixtures/local-supabase';
@@ -15,6 +17,11 @@ import { readRow, readRows } from '../fixtures/db-read';
  * every value and the rows hold them. An unnamed rest used to be dropped on
  * save, because the editor kept only named rows (`savableSessionItems`).
  */
+
+// A getByLabel exact match reads the whole <label>'s text, and this one wraps
+// its <select>, so the option names ("No block", "Circuit") are part of it and
+// "Block" never matches. The combobox's accessible name is "Block" alone.
+const blockSelect = (card: Locator) => card.getByRole('combobox', { name: 'Block', exact: true });
 
 test.describe('/sessions — editor rounds + rests round-trip', () => {
 	test.use({ storageState: USER_A.storageStatePath });
@@ -52,18 +59,18 @@ test.describe('/sessions — editor rounds + rests round-trip', () => {
 		await cards.nth(0).getByLabel('Type').selectOption('reps');
 		await cards.nth(0).getByLabel('Movement', { exact: true }).fill('Squat');
 		await cards.nth(0).getByLabel('Reps', { exact: true }).fill('10');
-		await cards.nth(0).getByLabel('Block', { exact: true }).selectOption({ label: 'Circuit' });
+		await blockSelect(cards.nth(0)).selectOption({ label: 'Circuit' });
 
 		await modal.getByRole('button', { name: 'Add movement' }).click();
 		await cards.nth(1).getByLabel('Type').selectOption('rest');
 		await cards.nth(1).getByLabel('Seconds', { exact: true }).fill('20');
-		await cards.nth(1).getByLabel('Block', { exact: true }).selectOption({ label: 'Circuit' });
+		await blockSelect(cards.nth(1)).selectOption({ label: 'Circuit' });
 
 		await modal.getByRole('button', { name: 'Add movement' }).click();
 		await cards.nth(2).getByLabel('Type').selectOption('reps');
 		await cards.nth(2).getByLabel('Movement', { exact: true }).fill('Lunge');
 		await cards.nth(2).getByLabel('Reps', { exact: true }).fill('8');
-		await cards.nth(2).getByLabel('Block', { exact: true }).selectOption({ label: 'Circuit' });
+		await blockSelect(cards.nth(2)).selectOption({ label: 'Circuit' });
 
 		await modal.getByRole('button', { name: 'Save', exact: true }).click();
 		await expect(page.getByRole('heading', { name: title })).toBeVisible({ timeout: 10_000 });
