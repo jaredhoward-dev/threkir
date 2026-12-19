@@ -18,6 +18,7 @@ class MetadataKeys {
   static const String activityType = 'activity_type';
   static const String ageGrade = 'age_grade';
   static const String avgBpm = 'avg_bpm';
+  static const String battery = 'battery';
   static const String bib = 'bib';
   static const String cadenceSpm = 'cadence_spm';
   static const String chipTime = 'chip_time';

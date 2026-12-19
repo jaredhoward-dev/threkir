@@ -2,6 +2,7 @@
 library run_recorder;
 
 export 'src/baro_altitude_anchor.dart';
+export 'src/battery_drain.dart';
 export 'src/gnss_signal_quality.dart';
 export 'src/gps_distance_estimator.dart';
 export 'src/run_recorder.dart';

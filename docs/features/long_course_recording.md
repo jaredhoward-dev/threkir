@@ -2,7 +2,7 @@
 
 Research for [issue #1446](https://github.com/jaredhoward-dev/threkir/issues/1446), box "Research long-course recording modes (sparse fixes, GNSS duty cycling, screen and map cost) on Android and iOS". The third box, a long-course mode, is now built as option C on the Android phone, behind a setting that is off by default ([§ What is built](#what-is-built), [decisions § 2625](../architecture/decisions.md)); the second box, measuring 1 s against sparser fixes on a real phone, is still open, so nothing here or in the app claims a saving.
 
-Every external claim links its source; all sources were read on 2026-11-29. Paragraphs marked **Inference** are this doc's reasoning, not something a source states. Repo facts cite the file they were read from. Nothing here has been measured on a device.
+Every external claim links its source; all sources were read on 2026-11-29. Paragraphs marked **Inference** are this doc's reasoning, not something a source states. Repo facts cite the file they were read from. Nothing here has been measured on a device; the recordings that will measure the fix interval are described in [§ Measured from real recordings](#measured-from-real-recordings).
 
 **Contents:** [What is built](#what-is-built) · [What the app records today](#what-the-app-records-today) · [What course timing needs from the fixes](#what-course-timing-needs-from-the-fixes) · [Where the power goes](#where-the-power-goes) · [Platform levers](#platform-levers) · [Options for a long-course mode](#options-for-a-long-course-mode) · [What competitors document](#what-competitors-document) · [Recommendation](#recommendation) · [Measurement plan for box 2](#measurement-plan-for-box-2) · [Sources](#sources)
 
@@ -10,7 +10,7 @@ Every external claim links its source; all sources were read on 2026-11-29. Para
 
 Option C below, on the Android phone only, built 2026-11-29 ([run_recording.md § Long-course mode](run_recording.md#long-course-mode-1446)):
 
-- **Setting.** "Sparse GPS on long courses" (`long_course_sparse_fixes`, device-local, default off). The default stays off until box 2 measures a saving.
+- **Setting.** "Sparse GPS on long courses" (`long_course_sparse_fixes`, device-local, default off). The default stays off until a saving is measured, which since 2026-12-17 comes from real recordings rather than box 2's bench runs ([§ Measured from real recordings](#measured-from-real-recordings)).
 - **Rate.** While a park course is being timed and the runner is on it, the satellite receiver stream is asked for a fix every **5 s** when the runner is more than **300 m** beyond the reach of the start line, the finish line and every checkpoint, and every second otherwise (50 m of hysteresis to go back to sparse). The decision is the pure `longCourseRate` in `apps/mobile_android/lib/long_course_rate.dart`. Checkpoints are included, as the checkpoint-geometry inference below says they must be.
 - **The bound, stated.** The rate is decided on each fix, so the runner can travel one sparse interval T before the switching fix, then wait L for the reopened receiver's first 1 s fix. Nothing is missed when N ≥ v_max · (T + L). v_max = 10 m/s (the estimator's speed cap; world-record marathon pace is about 5.9 m/s), T = 5 s, and L ≤ 13 s because a receiver silent past the 12 s stale window hands the run to the fused stream, which stays at 1 s. That needs 180 m; N = 300 m. **Inference:** the receiver's reopen latency itself is unmeasured; the fused fallback is what bounds it.
 - **Why 5 s and not 10 s.** This doc's recommendation, plus the run screen's GPS-lost banner at 10 s (two sparse fixes). The recorder refuses an interval over 5 s.
@@ -32,7 +32,7 @@ The software side matters for any sparser mode:
 
 - The distance estimator's gap and fresh-fix windows scale with the expected fix interval (`GpsDistanceEstimator(expectedIntervalS:)`, `packages/run_recorder/lib/src/gps_distance_estimator.dart`), so a longer interval can be told to it.
 - The source arbiter's 12 s "receiver is silent" limit was a constant (`_gnssStaleAfter`, `packages/run_recorder/lib/src/run_recorder.dart`). **Inference:** at a 15 s interval every receiver fix would arrive "stale" and hand the run to fused; the limit has to scale with the interval too. Since the long-course mode it is three requested receiver intervals, at least 12 s ([§ What is built](#what-is-built)).
-- The battery cost of 1 s against 5 s fixes has never been measured on a device ([§ Stream configuration](run_recording.md#stream-configuration), #1090 item 0), and neither has `bestForNavigation` against `best` on either Apple device (comment in `WorkoutManager.swift`).
+- The battery cost of 1 s against 5 s fixes has no result yet ([§ Stream configuration](run_recording.md#stream-configuration), #1090 item 0); since 2026-12-17 every phone recording stores what is needed to read it ([§ Measured from real recordings](#measured-from-real-recordings)). Still never measured on a device: neither has `bestForNavigation` against `best` on either Apple device (comment in `WorkoutManager.swift`).
 
 ## What course timing needs from the fixes
 
@@ -143,6 +143,15 @@ Arms 3-5 need a debug-only interval and priority override in the recorder; that 
 - Any arm: a course that arm 1 times and the arm does not, or a course time more than 1 s from arm 1's, rejects that arm.
 
 The percentage thresholds are this doc's proposal, not from a source; the owner may move them before box 2 runs.
+
+### Measured from real recordings
+
+Since 2026-12-17 the interval question (arm 2 against arm 3) and the screen question (arm 1 against arm 2) no longer wait for bench runs on one phone. Every phone recording saves `metadata.battery`: the battery level at the start and the end, the seconds between, the seconds the receiver was on a sparse interval, the seconds the app was in the foreground, and whether the phone was charged ([run_recording.md § Battery drain per recording](run_recording.md#battery-drain-per-recording-1446), [decisions § 3030](../architecture/decisions.md)). `private.battery_drain_summary(<since>)` groups recordings of 30 minutes or more, never charged, by fix mode (`full`, `mixed`, `sparse`) and `location_provider`, and returns the count and the 25th, 50th and 75th percentile of percent per hour with the median foreground share.
+
+- **Interval.** Compare `sparse` with `full` within `location_provider = gps`, between groups with a similar foreground share. The thresholds above carry over: ship sparse fixes by default only if the median hourly drain is at least 10% lower.
+- **Screen.** Within one fix mode, recordings with a low foreground share against those with a high one show what the lit screen costs. The summary gives only each group's median share; a finer split needs a query on the stored objects.
+- **What it does not replace.** Arm 4 (10 s; the recorder refuses more than 5 s), arm 5 (fused priority) and arm 6 (iOS accuracy) are not built, so no recording exercises them. Battery Historian's split of the drain by component is still only available from a bench run. Course-time and distance differences against a 1 s recording of the same run still need paired runs.
+- **How good the numbers are.** Whole-percent battery levels, no phone model, battery age or brightness, and sparse recordings only from runners who turned the setting on and ran a long timed course. Read the count beside every percentile, and treat a group of a handful of recordings as no result.
 
 ## Sources
 

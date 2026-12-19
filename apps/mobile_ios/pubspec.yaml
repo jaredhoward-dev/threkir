@@ -50,6 +50,11 @@ dependencies:
   share_plus: ^12.0.0
   uuid: ^4.5.0
   wakelock_plus: ^1.2.8
+  # Battery level, charging state and battery-saver switch for the recorder's
+  # `metadata.battery` summary (lib/battery_reader.dart). Declares no
+  # permission on Android and no usage key or required-reason API on iOS.
+  # BSD-3-Clause. See decisions.md.
+  battery_plus: ^7.1.2
   flutter_map_cache: ^2.0.0
   dio: ^5.7.0
   dio_cache_interceptor: ^4.0.7
