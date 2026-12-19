@@ -504,7 +504,13 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // only, no dependency change; the largest chunk reads 299 KB against 297. CI
 // measured 2855 KB on the branch (run 49424138609) against the 2845 the entry
 // above records, so this PR adds about 10 KB. 2855 + the same 6 KB of cover.
-export const MAX_CODE_KB = 2861;
+// Raised for Explore under the Routes tab (PR #1643, issue #1642, decisions
+// § 3026): the run surface's header and RoutesViewNav on /explore, the
+// template's headed layout and the card rows. Route-level code only, no
+// dependency change; the largest chunk reads 299 KB. CI measured 2862 KB
+// across 688 files on the branch (run 50181730540), 1 KB over the ceiling;
+// main's own figure was not read for this entry. 2862 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2868;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;

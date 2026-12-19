@@ -50,6 +50,10 @@ class SegmentsPanel extends StatefulWidget {
   /// button on the owner's segments that the backend would reject.
   final bool isRouteOwner;
 
+  /// The section's inset from the screen's edges. The page gives its own
+  /// content inset, so the heading lines up with the sections around it.
+  final double horizontalInset;
+
   const SegmentsPanel({
     super.key,
     required this.api,
@@ -57,6 +61,7 @@ class SegmentsPanel extends StatefulWidget {
     required this.routeDistanceM,
     required this.canCreate,
     this.isRouteOwner = false,
+    this.horizontalInset = 20,
   });
 
   @override
@@ -244,7 +249,8 @@ class _SegmentsPanelState extends State<SegmentsPanel> {
     final theme = Theme.of(context);
     final l10n = AppLocalizations.of(context);
     return Padding(
-      padding: const EdgeInsets.fromLTRB(20, 16, 20, 16),
+      padding: EdgeInsets.fromLTRB(
+          widget.horizontalInset, 16, widget.horizontalInset, 16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

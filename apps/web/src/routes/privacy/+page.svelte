@@ -3,7 +3,7 @@
 	import { normaliseSiteUrl } from '#lib/share/share_meta.ts';
 	import { NOT_PROVIDED, OPERATOR, OPERATOR_FACTS_COMPLETE } from '#lib/legal/operator.ts';
 
-	const lastUpdated = '2026-11-13';
+	const lastUpdated = '2026-12-17';
 
 	let { data } = $props();
 </script>
@@ -155,7 +155,10 @@
 		</li>
 		<li>
 			<strong>Device + network</strong>: device type, app version, IP address (truncated for
-			analytics), error logs, and — if you enable notifications — a push token.
+			analytics), error logs, and — if you enable notifications — a push token. When you record
+			on a phone, the run also keeps how much battery the recording used (the charge level at the
+			start and the end, how long it ran, and how long the app was on screen). It is never
+			shown to other people; we use it to compare how much battery each GPS setting costs.
 		</li>
 		<li>
 			<strong>Third-party imports</strong>: when you connect Strava, Garmin, Health Connect, or

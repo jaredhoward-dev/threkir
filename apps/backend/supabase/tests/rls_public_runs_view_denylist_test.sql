@@ -16,6 +16,7 @@
 --   20270909000001_public_runs_strip_division_award.sql — division_award,
 --                                              division_award_place
 --   20280131110000_public_runs_strip_course_timing.sql — course_timing
+--   20280217113000_public_runs_strip_battery.sql — battery
 -- Each addition closed a real audit finding (race-source PII, perceived
 -- effort leaking through seed rows, parkrun attendance counter). Every
 -- one is a "you only catch the leak if someone tests for it" — the
@@ -98,6 +99,8 @@ insert into runs (
     'division_award', 'M Masters', 'division_award_place', 2,
     -- Live course timer hint (20280131110000)
     'course_timing', 'not_started',
+    -- Recording battery summary (20280217113000)
+    'battery', '{"start_pct": 90, "end_pct": 84, "wall_s": 3600, "sparse_s": 0, "foreground_s": 3600, "charged": false}'::jsonb,
     -- parkrun attendance counter (20260724_001)
     'run_number', 100,
     -- Public-safe bag keys included to confirm they DO survive the view
@@ -138,7 +141,9 @@ declare
     'division_award', 'division_award_place',
     'run_number',
     -- Live course timer hint (20280131110000)
-    'course_timing'
+    'course_timing',
+    -- Recording battery summary (20280217113000)
+    'battery'
   ];
 begin
   select metadata into meta from public_runs

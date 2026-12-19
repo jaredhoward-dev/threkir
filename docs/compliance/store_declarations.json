@@ -517,8 +517,8 @@
 					"wear_os"
 				],
 				"form": "Play Console → Policy and programs → App content → Data safety",
-				"status": "unknown",
-				"evidence": "No record in docs/ or the #1378 / #1097 / #1061 checkpoints of what the console holds. Owner to confirm.",
+				"status": "pending",
+				"evidence": "Decisions § 3030: each phone recording stores its battery use (metadata.battery) on the runner's own run, which Play's Data safety calls Diagnostics (battery life). No record of what the console holds for Diagnostics, so the owner sets it from apps/mobile_android/deployment.md § Data safety questionnaire: collected, not shared, required, purposes App functionality and Analytics (owner item on #1097). Do not tag a mobile_android release carrying the battery reading until it is saved; then set declared with the date.",
 				"apple_equivalent": "PerformanceData"
 			},
 			{
@@ -960,9 +960,8 @@
 					"ios"
 				],
 				"form": "App Store Connect → App Privacy",
-				"status": "declared",
-				"verified_on": "2026-10-06",
-				"evidence": "#1061: App Privacy published 2026-10-06 from apps/mobile_ios/deployment.md § Privacy nutrition label, which has not changed since. One label covers the iPhone and Apple Watch apps."
+				"status": "pending",
+				"evidence": "#1061: App Privacy published 2026-10-06 with Performance Data not linked to the user. Decisions § 3030: each phone recording now stores its battery use on the runner's own run, so the label's Performance Data answer becomes linked to the user (apps/mobile_ios/deployment.md § Privacy nutrition label; PrivacyInfo.xcprivacy already says so). Owner item on #1097: change the answer in App Store Connect before a mobile_ios release carrying the battery reading is submitted; then set declared with the date."
 			}
 		]
 	}

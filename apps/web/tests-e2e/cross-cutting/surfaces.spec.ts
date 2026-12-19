@@ -286,7 +286,11 @@ test.describe('navigation — the segment catalogue under the run surface', () =
 			.getByRole('link', { name: /^Routes$/ })
 			.click();
 		await expect(page).toHaveURL(/\/routes$/, { timeout: 10_000 });
+		// Segments is the list-and-map page under the same header (issue #1642);
+		// the catalogue is one link from it.
 		await page.getByTestId('routes-explore-segments').click();
+		await expect(page).toHaveURL(/\/explore\?show=segments&under=routes$/, { timeout: 10_000 });
+		await page.getByTestId('routes-segment-catalogue').click();
 		await expect(page).toHaveURL(/\/segments$/, { timeout: 10_000 });
 		await expect(page).toHaveTitle(/Famous segments/, { timeout: 10_000 });
 	});

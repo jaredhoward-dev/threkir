@@ -180,6 +180,13 @@ class _FixRateSpyRecorder extends RunRecorder {
         );
 
   final List<Duration> intervals = [];
+  final List<bool> foreground = [];
+
+  @override
+  void setAppForeground(bool foreground) {
+    this.foreground.add(foreground);
+    super.setAppForeground(foreground);
+  }
 
   /// Runs at the top of [stop], while the run is still recording.
   final Future<void> Function()? beforeStop;
@@ -1439,6 +1446,44 @@ void main() {
 
     await holdFinish(tester);
     expect(s.runStore.captured, hasLength(1));
+    await unmount(tester);
+  });
+
+  testWidgets(
+      'the recorder hears when the app leaves the foreground and returns',
+      (tester) async {
+    final recorder = _FixRateSpyRecorder();
+    await pumpRunScreen(tester,
+        course: _longCourse,
+        route: _longRoute,
+        recorderFactory: () => recorder);
+    await startRecording(tester);
+    await runEast(tester, -20, 60);
+    expect(recorder.foreground, isEmpty);
+    // Straight to the screen's own observer: through the binding, `resumed`
+    // also starts the auth client's refresh timer, which outlives the test.
+    final screen =
+        tester.state(find.byType(RunScreen)) as WidgetsBindingObserver;
+    void lifecycle(AppLifecycleState state) =>
+        screen.didChangeAppLifecycleState(state);
+
+    // The notification shade or the app switcher: still in front.
+    lifecycle(AppLifecycleState.inactive);
+    expect(recorder.foreground, isEmpty);
+    lifecycle(AppLifecycleState.hidden);
+    lifecycle(AppLifecycleState.paused);
+    expect(recorder.foreground, [false, false]);
+    lifecycle(AppLifecycleState.hidden);
+    lifecycle(AppLifecycleState.inactive);
+    lifecycle(AppLifecycleState.resumed);
+    expect(recorder.foreground, [false, false, false, true]);
+    // Coming back reloads the plan overview (after a debounce, under the
+    // backend load timeout) and can raise the background-location banner;
+    // let their timers lapse before the tree is torn down.
+    await tester.pump(const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 20));
+
+    await holdFinish(tester);
     await unmount(tester);
   });
 

@@ -127,6 +127,18 @@ Closes the documented "typed errors thrown from `prepare()`" gap. Replaces `Geol
 
 Six cases added 2026-10-15 for `preciseLocationOff` ([decisions § 1985](../architecture/decisions.md)): an Android approximate-only grant sets the flag without a second request; on iOS a reduced grant asks once for temporary full accuracy under `PreciseRunTracking` and clears the flag when granted, and keeps it set when declined; an already-precise grant asks nothing; an unreadable accuracy status reads as precise and the run still records; and a later precise `prepare()` clears a flag an earlier one set.
 
+### `packages/run_recorder/test/battery_drain_test.dart` — 21 tests
+
+`metadata.battery` (issue #1446, [decisions § 3030](../architecture/decisions.md)). Eight on `BatteryDrainAccumulator` alone: no summary without two readings; the span between readings split by receiver rate and foreground; nothing counted before the first reading or after the last; a reading between ticks credited under the state last ticked; `charged` from a reading or a level that rose; `power_save` only from the start reading and only when reported; an out-of-range level and an out-of-order reading dropped; whole-second rounding. Thirteen through `RunRecorder` with a fake reader and clock: the start, five-minute and stop readings; the span running through a pause; sparse seconds from `setReceiverFixInterval`; foreground seconds exact to a `setAppForeground` change with no tick in between; a treadmill run recording with no sparse time; no key for a session resumed after a process kill, with no reader, or with a null reading; a reader that throws never failing the start or the save; a failed start reading starting the summary at the next one; a reader that hangs at stop costing one second and ending the summary on the last reading that arrived; one that hangs at the start never piling up reads; a second recording starting its own summary.
+
+### `apps/mobile_android/test/battery_reader_test.dart` — 5 tests
+
+The reader the apps hand `RunRecorder(batteryReader:)`, over a mocked `battery_plus` channel: charging, full and plugged-in-but-holding count as outside power and discharging or unknown do not; the level and battery saver switch carry through; a missing battery saver answer costs only that field; no level is an error for the recorder to log. The run screen's lifecycle wiring (`setAppForeground` on `hidden` / `paused` / `resumed`, nothing on `inactive`) is one case in `run_screen_live_course_test.dart`.
+
+### `apps/backend/supabase/tests/battery_drain_summary_test.sql` — 7 tests
+
+`private.battery_drain_summary` (migration `20280217113100`): withheld from `anon` and `authenticated` and granted to `service_role`, a signed-in runner refused with 42501; six recordings grouped into full / mixed / sparse by `location_provider` with the three percentiles and the median foreground share (exactly half sparse counts as sparse, exactly 30 minutes counts); a charged recording, a 1799 s span, one before the window, a non-object value, a string span, a missing `charged` and a run with no key all left out; nothing returned for a later date.
+
 ### `apps/mobile_android/test/local_run_store_test.dart` — 100 tests
 
 Persistence round-trips against a real temporary filesystem directory. Tests inject a tempDir via `LocalRunStore.init(overrideDirectory: ...)` so they never touch `path_provider` or the platform channel.
@@ -692,7 +704,7 @@ Source scan (decisions § 2999): no string literal under `lib/screens` or `lib/w
 
 Source scan: run detail, the public run page and the sections they draw spell no 20 or 24 dp side margin of their own; the margin is `AppInsets.gutter`.
 
-### `apps/mobile_ios/test/` — 1064 files, byte-for-byte
+### `apps/mobile_ios/test/` — 1065 files, byte-for-byte
 
 After the April 2026 mobile-codebase unification, `apps/mobile_ios/test/` is kept identical to `apps/mobile_android/test/` via `diff -rq`. Every test file documented above runs on the iOS target too **locally** — `melos run test` has no scope filter — but **not in CI**: the `test-packages` job scopes `melos exec` to `run_recorder`, `mobile_android`, `api_client`, `gpx_parser`, `ui_kit` and `core_models`, and `mobile_ios` is not among them. That is not a gap for byte-identical Dart, but it is why a test gated on an `ios/` file being present asserts nothing on any CI run — two such groups existed and were removed in favour of `scripts/check_ios_native_declarations.mjs` (decisions.md § 742). Per-target counts: `flutter test` compiles separately, so each test file is executed twice when you run both apps locally. Don't add iOS-specific test files — every test belongs in both apps. The architecture-guard tests under `apps/mobile_android/test/architecture_guards_test.dart` read `lib/screens/run_screen.dart` from the working directory, so they pin the same invariants on both targets.
 
@@ -1660,7 +1672,7 @@ The happy-path 200s with valid HMAC / freshness / dedupe still need real secrets
 
 The runtime half of the guard `build-web` runs over the build output (`scripts/check_web_removed_kit_apis.mjs`). web@1.12.0 resolved @sentry/sveltekit's Svelte 4 tracing variant, which subscribes to `$app/stores` — a stub that throws on Kit 3 — and `hooks.client.ts` runs `Sentry.init` only when `!dev && PUBLIC_SENTRY_DSN && hasAcceptedConsent()`, so every reader who accepted error reporting got a blank page while every `vite dev` lane stayed green ([decisions § 1896](../architecture/decisions.md)). Runs under `playwright.built.config.ts`: a production build with a dummy DSN, served as CloudFront serves it by `tests-e2e/scripts/serve-build.mjs`. One case seeds consent the way `consent.set('accepted')` stores it and loads `/` (prerendered — the uncaught-error check is what fails there), `/help` and `/login` (the SPA shell — a throw leaves them blank); the other accepts through the banner itself, which reloads the page, and asserts it still renders. Both require a `*.sentry.io` request to have been answered, so neither can pass without `Sentry.init` having run. Against the pre-fix `vite.config.ts` (no `sentrySvelteKit()` plugin) both fail on the `app_stores_removed` page error.
 
-### `apps/web/tests-e2e/**/*.spec.ts` — 2,906 declared tests across 738 spec files (Playwright suite)
+### `apps/web/tests-e2e/**/*.spec.ts` — 2,908 declared tests across 738 spec files (Playwright suite)
 
 End-to-end browser tests that drive the real SvelteKit app against a real local Supabase. Unit tests pin pure helpers and SQL pins RLS at the database; this suite catches the next failure mode — **a UI fetch path that bypasses or misuses an otherwise-correct policy** (a wrong join, a dropped filter, a client-side lookup that trusts the URL, an optimistic update that never round-trips). Browser-only on purpose — mobile / watch don't have an equivalent harness (Flutter `integration_test` is too slow + flaky on CI to be worth the cycles right now).
 

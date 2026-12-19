@@ -13,6 +13,7 @@ import 'package:geolocator/geolocator.dart';
 import 'package:uuid/uuid.dart';
 
 import 'baro_altitude_anchor.dart';
+import 'battery_drain.dart';
 import 'gnss_signal_quality.dart';
 import 'gps_distance_estimator.dart';
 import 'pace_readiness.dart';
@@ -142,6 +143,10 @@ class RunRecorder {
   /// `GnssStatus`), summarised into `metadata.gnss_signal` on [stop]. Null
   /// where the platform has no such API (iOS).
   ///
+  /// [batteryReader] reads the phone's battery, summarised into
+  /// `metadata.battery` on [stop]. Injected so this package needs no plugin.
+  /// Null records nothing.
+  ///
   /// [sourceArbitrationGateMetres] is the accuracy a receiver fix must state
   /// to count as the receiver delivering. It is deliberately separate from
   /// the estimator's own 50 m cap: a receiver under canopy sends 30 m fixes,
@@ -151,6 +156,7 @@ class RunRecorder {
     Stopwatch? clock,
     Stream<Position> Function(Duration interval)? gnssPositions,
     Stream<GnssStatusSample> Function()? gnssStatus,
+    BatteryReader? batteryReader,
     double sourceArbitrationGateMetres = defaultSourceArbitrationGateMetres,
     @visibleForTesting Stopwatch? sourceClock,
     @visibleForTesting int maxSmoothedStretchEvents = defaultMaxSmoothedStretchEvents,
@@ -158,6 +164,7 @@ class RunRecorder {
         _sourceClock = (sourceClock ?? Stopwatch())..start(),
         _gnssPositions = gnssPositions,
         _gnssStatus = gnssStatus,
+        _batteryReader = batteryReader,
         _sourceArbitrationGateMetres = sourceArbitrationGateMetres,
         _maxSmoothedStretchEvents = maxSmoothedStretchEvents;
 
@@ -203,6 +210,18 @@ class RunRecorder {
   final Stream<GnssStatusSample> Function()? _gnssStatus;
   StreamSubscription<GnssStatusSample>? _gnssStatusSub;
   GnssSignalAccumulator _gnssSignal = GnssSignalAccumulator();
+  final BatteryReader? _batteryReader;
+  // Null with no reader, and for a session resumed after a process kill,
+  // whose start reading died with the process.
+  BatteryDrainAccumulator? _battery;
+  // When the last battery read was started, on [_sourceClock], and the
+  // session it is still running for.
+  Duration? _batteryReadAt;
+  BatteryDrainAccumulator? _batteryReadFor;
+  bool _appForeground = true;
+  static const Duration _batteryReadInterval = Duration(minutes: 5);
+  // The most [stop] waits for its closing battery reading.
+  static const Duration _batteryStopTimeout = Duration(seconds: 1);
   // Source arbitration between the GNSS stream and the platform stream, on
   // arrival time: the receiver's fix times are GNSS time and the fused
   // provider's are not, so the two cannot be compared with each other.
@@ -965,6 +984,97 @@ class RunRecorder {
     });
   }
 
+  bool get _receiverSparse =>
+      !_treadmillMode &&
+      _gnssPositions != null &&
+      _receiverInterval > _fixInterval;
+
+  /// Whether the app is in the foreground, for `metadata.battery`'s
+  /// `foreground_s`. The run screen reports every lifecycle change; a
+  /// recorder never told is taken to be in the foreground throughout.
+  void setAppForeground(bool foreground) {
+    if (foreground == _appForeground) return;
+    try {
+      // Credit the time up to the change to the state that held over it.
+      _battery?.tick(
+        _sourceClock.elapsed,
+        sparse: _receiverSparse,
+        foreground: _appForeground,
+      );
+    } catch (e) {
+      debugPrint('RunRecorder: battery tick skipped — $e');
+    }
+    _appForeground = foreground;
+  }
+
+  /// Off the 1 s timer, which keeps firing through a pause. L4: a failure
+  /// only loses the battery summary.
+  void _batteryTick() {
+    final battery = _battery;
+    if (battery == null) return;
+    try {
+      final now = _sourceClock.elapsed;
+      battery.tick(now, sparse: _receiverSparse, foreground: _appForeground);
+      final last = _batteryReadAt;
+      if (last != null && now - last >= _batteryReadInterval) {
+        unawaited(_readBattery());
+      }
+    } catch (e) {
+      debugPrint('RunRecorder: battery tick skipped — $e');
+    }
+  }
+
+  /// One battery reading into the session's summary. Never throws and is
+  /// never awaited by the recording: a reader that throws costs the reading,
+  /// and one that hangs costs every later periodic reading of the session.
+  Future<void> _readBattery() async {
+    final read = _batteryReader;
+    final battery = _battery;
+    if (read == null || battery == null) return;
+    if (identical(_batteryReadFor, battery)) return;
+    _batteryReadFor = battery;
+    _batteryReadAt = _sourceClock.elapsed;
+    try {
+      final reading = await read();
+      if (reading != null && identical(battery, _battery)) {
+        battery.addReading(reading, _sourceClock.elapsed);
+      }
+    } catch (e) {
+      debugPrint('RunRecorder: battery reading skipped — $e');
+    } finally {
+      if (identical(_batteryReadFor, battery)) _batteryReadFor = null;
+    }
+  }
+
+  /// The closing reading and the session's `metadata.battery`. Waits at most
+  /// [_batteryStopTimeout] for the reader, so a hung one cannot hold up a
+  /// save; the summary then ends on the last periodic reading.
+  Future<Map<String, dynamic>?> _finishBattery() async {
+    final read = _batteryReader;
+    final battery = _battery;
+    _battery = null;
+    if (read == null || battery == null) return null;
+    try {
+      battery.tick(
+        _sourceClock.elapsed,
+        sparse: _receiverSparse,
+        foreground: _appForeground,
+      );
+      final reading = await read().timeout(_batteryStopTimeout);
+      if (reading != null) {
+        battery.addReading(reading, _sourceClock.elapsed);
+      }
+    } catch (e) {
+      debugPrint('RunRecorder: closing battery reading skipped — $e');
+    }
+    try {
+      return battery.toMetadata();
+    } catch (e) {
+      debugPrint('RunRecorder: battery summary skipped — $e');
+      return null;
+    }
+  }
+
   /// Flip the recorder into recording mode. Must be called after [prepare]
   /// has completed. Starts the elapsed-time clock, clears any track built
   /// before this point, and begins accumulating distance.
@@ -995,6 +1105,9 @@ class RunRecorder {
     _paused = false;
     _gnssSignal = GnssSignalAccumulator();
     _openGnssStatusStream();
+    _battery = _batteryReader == null ? null : BatteryDrainAccumulator();
+    _batteryReadAt = null;
+    unawaited(_readBattery());
 
     // 1-second timer for elapsed time updates. Fires regardless of whether
     // we've received a GPS fix yet — during warmup or an indoor run the
@@ -1003,6 +1116,7 @@ class RunRecorder {
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_recording) return;
       _emitSnapshot();
+      _batteryTick();
     });
   }
 
@@ -1156,6 +1270,7 @@ class RunRecorder {
     _paused = false;
     _gnssSignal = GnssSignalAccumulator();
     _openGnssStatusStream();
+    _battery = null;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!_recording) return;
       _emitSnapshot();
@@ -1258,6 +1373,10 @@ class RunRecorder {
   /// Test-only: how many estimator stretches this recording has opened.
   @visibleForTesting
   int get debugStretchCount => _stretches.length;
+
+  /// Test-only: what the 1 s timer does for `metadata.battery`.
+  @visibleForTesting
+  void debugBatteryTick() => _batteryTick();
 
   /// Test-only: push a simulated fix as though the GNSS stream delivered it.
   @visibleForTesting
@@ -2240,6 +2359,7 @@ class RunRecorder {
     _gnssSub = null;
     await _gnssStatusSub?.cancel();
     _gnssStatusSub = null;
+    final battery = await _finishBattery();
     _finishEstimatorSegment();
 
     final startedAt = _startTime ?? DateTime.now();
@@ -2266,6 +2386,7 @@ class RunRecorder {
     }
     final gnssSignal = gnssSignalMetadata;
     if (gnssSignal != null) metadata[MetadataKeys.gnssSignal] = gnssSignal;
+    if (battery != null) metadata[MetadataKeys.battery] = battery;
     if (_treadmillMode) {
       // Belt-measured distance is not GPS-measured, so the same exclusion the
       // pedometer-estimated indoor path uses applies: `indoor: true` keeps it
@@ -2450,6 +2571,7 @@ class RunRecorder {
     _gnssSub = null;
     _gnssStatusSub?.cancel();
     _gnssStatusSub = null;
+    _battery = null;
     _controller.close();
   }
 }

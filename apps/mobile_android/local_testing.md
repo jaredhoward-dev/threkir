@@ -529,6 +529,7 @@ What's actually wired up in [apps/mobile_android/](.):
 | Strava ZIP import | `archive` + `csv` + `gpx_parser` | Unzip, parse CSV index, parse GPX/TCX track files |
 | Health Connect import | `health` | Read workouts from Google Fit, Samsung Health, Garmin Connect, Fitbit |
 | Wake lock during run | `wakelock_plus` | Keep screen on |
+| Battery drain per recording | `battery_plus` | Level, charging state and battery saver, read by the recorder into `metadata.battery` |
 | Auto-sync triggers | `connectivity_plus` + `WidgetsBindingObserver` | Push runs on wifi/foreground |
 | Run sharing | `share_plus` | System share sheet for GPX export |
 | UUIDs for run IDs | `uuid` | Avoid sync collisions |

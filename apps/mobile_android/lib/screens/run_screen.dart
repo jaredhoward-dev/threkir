@@ -44,6 +44,7 @@ import '../auth_error.dart';
 import '../audio_cues.dart';
 import '../backend_timeout.dart';
 import '../barometer_bridge.dart';
+import '../battery_reader.dart';
 import '../ble_heart_rate.dart';
 import '../ble_readiness_labels.dart';
 import '../ble_treadmill.dart';
@@ -1191,6 +1192,14 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
     super.didChangeAppLifecycleState(state);
     if (state == AppLifecycleState.resumed && widget.shown?.value != false) {
       _onTrainingChange();
+    }
+    // Foreground time for the recording's battery summary. `inactive` is a
+    // passing state (the notification shade, the app switcher) and changes
+    // nothing.
+    if (state == AppLifecycleState.resumed) {
+      _recorder?.setAppForeground(true);
+    } else if (state != AppLifecycleState.inactive) {
+      _recorder?.setAppForeground(false);
     }
     // L4 auxiliary: this only ever decides whether to show a disclosure.
     // Nothing in here may touch recording state, so it carries its own
@@ -2946,6 +2955,7 @@ class _RunScreenState extends State<RunScreen> with WidgetsBindingObserver {
         RunRecorder(
           gnssPositions: gnssPositionsForPlatform(),
           gnssStatus: gnssStatusForPlatform(),
+          batteryReader: readBattery,
         );
   }
 

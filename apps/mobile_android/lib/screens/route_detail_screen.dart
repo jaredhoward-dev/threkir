@@ -15,6 +15,7 @@ import 'package:ui_kit/ui_kit.dart'
         DetailPage,
         KeepAliveChild,
         ListCard,
+        SectionHeader,
         SheetScaffold,
         StatGrid,
         StatTile,
@@ -168,6 +169,10 @@ class RouteDetailScreen extends StatefulWidget {
 }
 
 class _RouteDetailScreenState extends State<RouteDetailScreen> {
+  /// The page's content inset: every section below the map starts and ends
+  /// here, so their headings and actions share two edges (issue #1644).
+  static const double _sectionInset = 24;
+
   late final RaceService _raceService = RaceService();
   late final ParkCourseRouteLookup _parkCourses = ParkCourseRouteLookup((
     ids,
@@ -1644,28 +1649,23 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
                 // contribution); only the owner moderates others' segments.
                 canCreate: widget.apiClient?.userId != null,
                 isRouteOwner: _isOwner,
+                horizontalInset: _sectionInset,
               ),
 
             const Divider(),
 
             // Reviews section
             Padding(
-              padding: const EdgeInsets.fromLTRB(24, 12, 24, 8),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Expanded(
-                    child: Text(l10n.routeDetailReviewsHeading,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: theme.textTheme.titleMedium),
-                  ),
-                  TextButton.icon(
-                    onPressed: _submitReview,
-                    icon: const Icon(Icons.rate_review, size: 18),
-                    label: Text(l10n.routeDetailRate),
-                  ),
-                ],
+              padding:
+                  const EdgeInsets.fromLTRB(_sectionInset, 12, _sectionInset, 8),
+              // The shared heading, as Segments, Photos and Conditions.
+              child: SectionHeader.title(
+                label: l10n.routeDetailReviewsHeading,
+                trailing: TextButton.icon(
+                  onPressed: _submitReview,
+                  icon: const Icon(Icons.rate_review, size: 18),
+                  label: Text(l10n.routeDetailRate),
+                ),
               ),
             ),
 
@@ -1768,22 +1768,35 @@ class _RouteDetailScreenState extends State<RouteDetailScreen> {
 
             if (widget.apiClient != null) ...[
               const SizedBox(height: 8),
+              // Each section takes the page's content inset (issue #1644):
+              // they ran flush to the screen's edges under sections that
+              // were inset.
               RoutePhotos(
                 api: widget.apiClient!,
                 routeId: widget.route.id,
                 routeOwnerId: widget.route.userId,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: _sectionInset),
               ),
-              RouteConditions(
-                api: widget.apiClient!,
-                routeId: widget.route.id,
-                routeOwnerId: widget.route.userId,
+              Padding(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: _sectionInset),
+                child: RouteConditions(
+                  api: widget.apiClient!,
+                  routeId: widget.route.id,
+                  routeOwnerId: widget.route.userId,
+                ),
               ),
               if (widget.route.clubId != null)
-                CourseAlertsSection(
-                  key: ValueKey('course-alerts-${widget.route.id}'),
-                  service: _raceService,
-                  routeId: widget.route.id,
-                  clubId: widget.route.clubId,
+                Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: _sectionInset),
+                  child: CourseAlertsSection(
+                    key: ValueKey('course-alerts-${widget.route.id}'),
+                    service: _raceService,
+                    routeId: widget.route.id,
+                    clubId: widget.route.clubId,
+                  ),
                 ),
             ],
 
