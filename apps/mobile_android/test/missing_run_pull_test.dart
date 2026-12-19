@@ -8,14 +8,26 @@ import 'package:flutter_test/flutter_test.dart';
 import '../lib/local_run_store.dart';
 import '../lib/missing_run_pull.dart';
 
-Run _run(String id, DateTime startedAt, {Map<String, dynamic>? metadata}) =>
+Run _run(
+  String id,
+  DateTime startedAt, {
+  Map<String, dynamic>? metadata,
+  RunSource source = RunSource.app,
+}) =>
     Run(
       id: id,
       startedAt: startedAt,
       duration: const Duration(minutes: 30),
       distanceMetres: 5000,
-      source: RunSource.app,
+      source: source,
       metadata: metadata,
+    );
+
+Run _strava(String id, String sport) => _run(
+      id,
+      DateTime.utc(2026, 3, 1),
+      source: RunSource.strava,
+      metadata: {'imported_from': 'strava', 'strava_activity_type': sport},
     );
 
 /// The server as the reconcile sees it: an owned id set, and full rows on
@@ -81,6 +93,28 @@ void main() {
     );
   });
 
+  group('heldStravaCopy', () {
+    test('is an archive import whose Strava sport is not on foot', () {
+      expect(heldStravaCopy(_strava('a', 'Ride')), isTrue);
+      expect(heldStravaCopy(_strava('a', 'Natation')), isTrue);
+      expect(heldStravaCopy(_strava('a', 'Run')), isFalse);
+      expect(heldStravaCopy(_strava('a', 'Wanderung')), isFalse);
+    });
+
+    test('a run with no sport, or not from the archive, is never one', () {
+      expect(heldStravaCopy(_strava('a', ' ')), isFalse);
+      expect(
+        heldStravaCopy(_run('a', DateTime.utc(2026), source: RunSource.strava)),
+        isFalse,
+      );
+      expect(
+        heldStravaCopy(_run('a', DateTime.utc(2026),
+            metadata: {'strava_activity_type': 'Ride'})),
+        isFalse,
+      );
+    });
+  });
+
   group('pullMissingRuns', () {
     late Directory dir;
     setUp(() => dir = Directory.systemTemp.createTempSync('missing_run_pull_'));
@@ -133,6 +167,26 @@ void main() {
 
       expect(await pullMissingRuns(api, store), 0);
       expect(api.fetched, isEmpty);
+    });
+
+    test('a synced copy of a ride the server holds is removed; the rest stay',
+        () async {
+      final ride = _strava('ride', 'Ride');
+      final run = _strava('run', 'Run');
+      // Deleted elsewhere, but a run: not this repair's business.
+      final goneRun = _strava('gone-run', 'Run');
+      final unsyncedRide = _strava('unsynced-ride', 'Ride');
+      final store = LocalRunStore()
+        // ignore: invalid_use_of_visible_for_testing_member
+        ..debugSeed([ride, run, goneRun], dir: dir);
+      await store.save(unsyncedRide);
+      final api = _ServerApi([run]);
+
+      await pullMissingRuns(api, store);
+
+      expect(store.knownIds, {'run', 'gone-run', 'unsynced-ride'});
+      expect(store.pendingRemoteDeleteIds, isEmpty,
+          reason: 'the server row is already gone; nothing to delete there');
     });
 
     test('a session change mid-read writes nothing', () async {
