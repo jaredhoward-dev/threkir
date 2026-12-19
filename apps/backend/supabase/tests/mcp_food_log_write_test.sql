@@ -142,12 +142,19 @@ select throws_ok($$ select mcp_log_food('{"entries":[{"item_name":"A"}]}'::jsonb
   'MCPF1', 'Logging food from Claude is not switched on.', 'refused with mcp_food_log off, even with mcp_food_write on');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_food_log';
+-- Withdrawal goes through its RPC in the app, which also erases the food
+-- log; this case only needs the stamp gone, so the guard trigger is off for
+-- the one update (as mcp_connector_role_test.sql does).
+alter table public.user_profiles disable trigger user;
 update user_profiles set health_data_consent_at = null where id = '3e000000-0000-4000-8000-0000000000a1';
+alter table public.user_profiles enable trigger user;
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_food('{"entries":[{"item_name":"A"}]}'::jsonb) $$,
   'MCPF1', 'Turn on health data consent in Threkir to log food from Claude.', 'refused without health-data consent');
 reset role;
+alter table public.user_profiles disable trigger user;
 update user_profiles set health_data_consent_at = now() where id = '3e000000-0000-4000-8000-0000000000a1';
+alter table public.user_profiles enable trigger user;
 delete from auth.sessions where id = '3e000000-0000-4000-8000-00000000005a';
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_food('{"entries":[{"item_name":"A"}]}'::jsonb) $$,

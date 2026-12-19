@@ -160,7 +160,7 @@ begin
     raise exception 'distance_m must be more than 0.' using errcode = 'MCPV1';
   end if;
   if v_distance > c_max_distance_m then
-    raise exception 'distance_m is over % km; check it is in metres.', c_max_distance_m / 1000 using errcode = 'MCPV1';
+    raise exception 'distance_m is over % km; check it is in metres.', trunc(c_max_distance_m / 1000)::bigint using errcode = 'MCPV1';
   end if;
 
   if jsonb_typeof(payload -> 'duration_s') is distinct from 'number' then

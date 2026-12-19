@@ -11,7 +11,7 @@
 begin;
 select plan(9);
 
-delete from private.feature_flags where name in ('mcp_food_log', 'mcp_plan_write');
+delete from private.feature_flags where name in ('mcp_food_log', 'mcp_food_write', 'mcp_plan_write', 'mcp_training_write');
 
 -- pgTAP lives in `extensions`, which the role is (rightly) not granted;
 -- this grant lasts only for the test's own transaction.
