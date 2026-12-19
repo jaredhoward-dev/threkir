@@ -127,7 +127,7 @@ test.describe('/settings/account/data — data export', () => {
 		expect(body.subarray(0, 4)).toEqual(Buffer.from([0x50, 0x4b, 0x03, 0x04]));
 	});
 
-	test('Export All Runs (JSON) downloads a runs-<ts>.json with seed rows + no user_id leak', async ({
+	test('Export All Runs (JSON) downloads a threkir-runs-<day>.json with seed rows + no user_id leak', async ({
 		page
 	}) => {
 		await page.goto('/settings/account/data');
@@ -136,7 +136,7 @@ test.describe('/settings/account/data — data export', () => {
 		await openOtherFormats(page);
 		await page.getByRole('button', { name: /Export All Runs \(JSON\)/ }).click();
 		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toMatch(/^runs-.*\.json$/);
+		expect(download.suggestedFilename()).toMatch(/^threkir-runs-\d{4}-\d{2}-\d{2}\.json$/);
 
 		const stream = await download.createReadStream();
 		const chunks: Buffer[] = [];
