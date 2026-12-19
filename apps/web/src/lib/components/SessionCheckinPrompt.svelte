@@ -21,7 +21,7 @@
 		<legend class="checkin-label">{label}</legend>
 		<div class="scores">
 			{#each SESSION_CHECKIN_SCORES as s (s)}
-				<label class="score" class:selected={score === s}>
+				<label class="checkin-score" class:selected={score === s}>
 					<input
 						type="radio"
 						name="{uid}-score"
@@ -81,7 +81,7 @@
 		grid-template-columns: repeat(auto-fill, minmax(2.75rem, 1fr));
 		gap: var(--space-xs);
 	}
-	.score {
+	.checkin-score {
 		position: relative;
 		display: flex;
 		align-items: center;
@@ -92,18 +92,18 @@
 		font-variant-numeric: tabular-nums;
 		cursor: pointer;
 	}
-	.score input {
+	.checkin-score input {
 		position: absolute;
 		inset: 0;
 		opacity: 0;
 		margin: 0;
 		cursor: pointer;
 	}
-	.score:has(input:focus-visible) {
+	.checkin-score:has(input:focus-visible) {
 		outline: 2px solid var(--color-primary);
 		outline-offset: 2px;
 	}
-	.score.selected {
+	.checkin-score.selected {
 		background: var(--color-primary);
 		border-color: var(--color-primary);
 		color: var(--color-on-primary);
