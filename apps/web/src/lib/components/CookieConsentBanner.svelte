@@ -70,7 +70,10 @@
 	}
 
 	const shown = $derived(mounted && consent.pending && !dismissed);
-	let bannerHeight = $state(0);
+	let bannerBox = $state<ResizeObserverSize[]>();
+	// offsetHeight rounds to a whole pixel, which can reserve a fraction too
+	// little; the border box is the card's exact height.
+	const bannerHeight = $derived(bannerBox?.[0]?.blockSize ?? 0);
 
 	// The card floats over the bottom-right corner, which is where a page's
 	// last action usually sits (the OAuth consent screen's Allow access). Once
@@ -89,7 +92,7 @@
 </script>
 
 {#if shown}
-	<div class="banner" bind:offsetHeight={bannerHeight} role="dialog" aria-modal="false" aria-labelledby="cookie-title" aria-describedby="cookie-desc">
+	<div class="banner" bind:borderBoxSize={bannerBox} role="dialog" aria-modal="false" aria-labelledby="cookie-title" aria-describedby="cookie-desc">
 		<div class="copy">
 			<strong id="cookie-title">{m('cookieConsent.title')}</strong>
 			<p id="cookie-desc">
