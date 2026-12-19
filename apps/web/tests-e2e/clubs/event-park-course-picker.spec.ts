@@ -183,6 +183,95 @@ test.describe('event editor park course picker (web)', () => {
 		expect(cleared.park_course_id).toBeNull();
 	});
 
+	test('a course that closes while the form is open is refused by the server beside the field, and nothing is saved', async ({
+		page,
+	}) => {
+		const admin = getAdminClient();
+		const title = `e2e-event-park-course-refused ${TAG}`;
+		await page.goto('/clubs/richmond-run-club');
+		await expect(page.getByRole('heading', { level: 1, name: 'Richmond Run Club' })).toBeVisible({
+			timeout: 10_000,
+		});
+		await page.getByRole('button', { name: /New event/ }).click();
+		const modal = page.locator('.modal', { hasText: 'New event' });
+		await expect(modal).toBeVisible({ timeout: 5_000 });
+		await modal.getByPlaceholder('Sunday long run').fill(title);
+		await modal.locator('input[type="date"]').first().fill(browserDate(7));
+		await modal.locator('input[type="time"]').first().fill('07:30');
+		await modal.getByTestId('event-park-course-search').fill(PARK_NAME);
+		const option = modal.getByTestId('event-park-course-option').filter({ hasText: COURSE_NAME });
+		await expect(option).toBeVisible({ timeout: 10_000 });
+		await option.click();
+		await expect(modal.getByTestId('event-park-course-chosen')).toContainText(COURSE_NAME);
+
+		// The page offered it while it was open; the trigger is the last word.
+		const close = await admin.from('park_courses').update({ status: 'closed' }).eq('id', courseId!);
+		if (close.error) throw close.error;
+		try {
+			await modal.getByRole('button', { name: /Create event/ }).click();
+			await expect(modal.getByTestId('event-park-course-refusal')).toHaveText(
+				"This course isn't open to runners right now, so it can't be linked. Pick another course or remove it.",
+				{ timeout: 10_000 },
+			);
+			await expect(
+				modal.getByText("The event wasn't saved: the park course you picked isn't open to runners right now."),
+			).toBeVisible();
+			await expect(modal).toBeVisible();
+			const { data, error } = await admin.from('events').select('id').eq('title', title);
+			if (error) throw error;
+			expect(data).toEqual([]);
+		} finally {
+			const reopen = await admin.from('park_courses').update({ status: 'open' }).eq('id', courseId!);
+			if (reopen.error) throw reopen.error;
+		}
+	});
+
+	test('switching a group run to another type drops the picked course, and a social event saves without one', async ({
+		page,
+	}) => {
+		const admin = getAdminClient();
+		const title = `e2e-event-park-course-switch ${TAG}`;
+		await page.goto('/clubs/richmond-run-club');
+		await expect(page.getByRole('heading', { level: 1, name: 'Richmond Run Club' })).toBeVisible({
+			timeout: 10_000,
+		});
+		await page.getByRole('button', { name: /New event/ }).click();
+		const modal = page.locator('.modal', { hasText: 'New event' });
+		await expect(modal).toBeVisible({ timeout: 5_000 });
+		await modal.getByPlaceholder('Sunday long run').fill(title);
+		await modal.locator('input[type="date"]').first().fill(browserDate(7));
+		await modal.locator('input[type="time"]').first().fill('07:30');
+
+		const pickCourse = async () => {
+			await modal.getByTestId('event-park-course-search').fill(PARK_NAME);
+			const option = modal.getByTestId('event-park-course-option').filter({ hasText: COURSE_NAME });
+			await expect(option).toBeVisible({ timeout: 10_000 });
+			await option.click();
+			await expect(modal.getByTestId('event-park-course-chosen')).toContainText(COURSE_NAME);
+		};
+
+		await pickCourse();
+		await modal.getByRole('radio', { name: 'Class' }).click();
+		await expect(modal.getByTestId('event-park-course-field')).toHaveCount(0);
+		await modal.getByRole('radio', { name: 'Group run' }).click();
+		await expect(modal.getByTestId('event-park-course-search')).toBeVisible();
+		await expect(modal.getByTestId('event-park-course-chosen')).toHaveCount(0);
+
+		await pickCourse();
+		await modal.getByRole('radio', { name: 'Social' }).click();
+		await expect(modal.getByTestId('event-park-course-field')).toHaveCount(0);
+		await modal.getByRole('button', { name: /Create event/ }).click();
+		await expect(modal).toHaveCount(0, { timeout: 10_000 });
+
+		const created = await readRow(
+			'events by title',
+			admin.from('events').select('id, category, park_course_id').eq('title', title).single(),
+		);
+		eventId = created.id;
+		expect(created.category).toBe('social');
+		expect(created.park_course_id).toBeNull();
+	});
+
 	test('a course that closed after it was linked says so, is not offered again, and the link survives a save', async ({
 		page,
 	}) => {

@@ -177,6 +177,51 @@ test.describe('a group run on a park course', () => {
 		await expect(section).not.toContainText('Morgan Lee');
 	});
 
+	test("a weekly run keeps the times from this morning's occurrence for a day, not next week's empty list", async ({
+		page,
+	}) => {
+		planted = await plant();
+		// The series began a week before an occurrence that started three hours
+		// ago; the page's next occurrence is four days and 21 hours away.
+		const minute = 60 * 1000;
+		const latest = new Date(Math.floor((Date.now() - 3 * HOUR_MS) / minute) * minute);
+		const first = new Date(latest.getTime() - 7 * 24 * HOUR_MS);
+		const weekday = ['SU', 'MO', 'TU', 'WE', 'TH', 'FR', 'SA'][first.getUTCDay()];
+		const admin = getAdminClient();
+		const eventId = await insertEvent({
+			club_id: RICHMOND_CLUB_ID,
+			author_id: USER_A.id,
+			title: `e2e-course-weekly ${tag()}`,
+			category: 'run',
+			starts_at: first.toISOString(),
+			recurrence_freq: 'weekly',
+			recurrence_byday: [weekday],
+			timezone: 'UTC',
+		});
+		planted.eventIds.push(eventId);
+		const linked = await admin.from('events').update({ park_course_id: planted.courseId }).eq('id', eventId);
+		if (linked.error) throw linked.error;
+		const going = await admin.from('event_attendees').insert([
+			{ event_id: eventId, user_id: USER_B.id, status: 'going', instance_start: latest.toISOString() },
+			{ event_id: eventId, user_id: USER_C_PRO.id, status: 'going', instance_start: first.toISOString() },
+		]);
+		if (going.error) throw going.error;
+		// Alex ran this morning's occurrence; Morgan ran last week's.
+		const alexRun = await effort(planted, USER_B.id, 1500, new Date(latest.getTime() + 10 * minute));
+		await effort(planted, USER_C_PRO.id, 1400, new Date(first.getTime() + 10 * minute));
+
+		await page.goto(`/clubs/richmond-run-club/events/${eventId}`);
+		await expect(page.getByRole('heading', { name: /e2e-course-weekly/ })).toBeVisible({ timeout: 10_000 });
+
+		const section = page.getByTestId('event-park-course');
+		await expect(section.getByRole('heading', { name: 'Course times from this run' })).toBeVisible();
+		const times = section.getByTestId('event-course-time');
+		await expect(times).toHaveCount(1, { timeout: 10_000 });
+		await expect(times).toContainText('Alex Chen');
+		await expect(times).toHaveAttribute('href', `/runs/${alexRun}`);
+		await expect(section).not.toContainText('Morgan Lee');
+	});
+
 	test('an event with nobody timed says so, and a closed course is named on the event', async ({ page }) => {
 		planted = await plant();
 		const startsAt = browserDayAt(-2, 8);

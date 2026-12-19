@@ -183,4 +183,24 @@ test.describe.serial('a posted group run on a park course (web)', () => {
 			await ctx.close();
 		}
 	});
+
+	test('the posted run page says which course it runs, links it and lists its course times', async ({ browser }) => {
+		const ctx = await contextFor(browser, host);
+		const page = await ctx.newPage();
+		try {
+			await page.goto(`/events/${eventId}`);
+			const section = page.getByTestId('event-park-course');
+			const link = section.getByTestId('event-park-course-link');
+			await expect(link).toHaveText(`Runs ${COURSE_NAME}`, { timeout: 10_000 });
+			await expect(link).toHaveAttribute('href', `/parks/us-va/e2e-posted-run-park-${TAG}/posted-loop`);
+			await expect(section.getByTestId('event-park-course-park')).toContainText(PARK_NAME);
+			// The run gives no distance of its own, so the course's length shows.
+			await expect(section.getByTestId('event-park-course-distance')).toBeVisible();
+			await expect(section.getByRole('heading', { name: 'Course times from this run' })).toBeVisible();
+			// Its first Saturday is still ahead, so nobody has a time yet.
+			await expect(section.getByTestId('event-course-times-empty')).toBeVisible({ timeout: 10_000 });
+		} finally {
+			await ctx.close();
+		}
+	});
 });
