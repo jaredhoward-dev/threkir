@@ -1,0 +1,643 @@
+/// The Claude connector, end to end, against a running local stack (issue
+/// #1650, decisions § 3048): Supabase Auth's OAuth 2.1 server, the `mcp`
+/// function and the database role a connector token runs as, driven the way
+/// Claude's connector client drives them. handler.test.ts covers the handler
+/// with stubbed deps; this file covers what only the live stack can answer:
+/// that the token Auth issues is accepted by the function and refused
+/// everywhere else, that every tool reads and writes through the real RPCs,
+/// and that a revoked grant stops at once.
+///
+/// Run (stack up, Auth >= v2.200.0, see apps/backend/local_testing.md):
+///
+///   cd apps/backend && MCP_E2E_ANON_KEY=<ANON_KEY from `bin/supabase status -o env`> \
+///     deno test --no-check --allow-net --allow-env supabase/functions/mcp/connector_e2e.test.ts
+///
+/// MCP_E2E_URL picks another stack (default http://127.0.0.1:24321). Without
+/// `--allow-net` (the pure-helper suite) every case is skipped. With it and no
+/// reachable stack the cases are skipped with the reason, except under
+/// `CI=true`, where they fail: the `mcp-connector-e2e` job boots the stack for
+/// this file and a skip there would read as a pass.
+///
+/// Nothing here prints a token, a code or a key: failures name HTTP statuses,
+/// error codes and tool names only.
+
+import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+
+const BASE = (Deno.env.get('MCP_E2E_URL') ?? 'http://127.0.0.1:24321').replace(/\/+$/, '');
+const ANON_KEY = Deno.env.get('MCP_E2E_ANON_KEY') ?? '';
+const IN_CI = Deno.env.get('CI') === 'true';
+const RESOURCE = `${BASE}/functions/v1/mcp`;
+const PRM_URL = `${RESOURCE}/.well-known/oauth-protected-resource`;
+const CLAUDE_CALLBACK = 'https://claude.ai/api/mcp/auth_callback';
+const PROTOCOL_VERSION = '2025-06-18';
+
+const RUNNER = { email: 'runner@test.com', password: 'testtest' };
+const ALEX = { email: 'alex@test.com', password: 'testtest' };
+/// runner@test.com's club session plan (seed.sql): a plan nobody may change
+/// through the connector, its author included.
+const SEED_CLUB_PLAN_ID = '5e551011-0000-0000-0000-000000000001';
+
+const READ_TOOLS = [
+  'get_session_plan',
+  'get_training_plan',
+  'get_weekly_totals',
+  'get_workout_session',
+  'list_food_log',
+  'list_personal_records',
+  'list_recent_runs',
+  'list_session_plans',
+  'list_upcoming_races',
+  'list_workout_sessions',
+];
+const WRITE_TOOLS = [
+  'create_session_plan',
+  'delete_session_plan',
+  'log_food',
+  'log_manual_run',
+  'move_planned_workout',
+  'update_session_plan',
+];
+
+async function stackProblem(): Promise<string | null> {
+  if ((await Deno.permissions.query({ name: 'net' })).state !== 'granted') {
+    return 'run with --allow-net to reach the stack';
+  }
+  try {
+    const res = await fetch(PRM_URL, { signal: AbortSignal.timeout(3_000) });
+    await res.body?.cancel();
+    if (res.status !== 200) {
+      return `${PRM_URL} answered ${res.status}: the mcp function is not served or MCP_CONNECTOR_ENABLED is not true`;
+    }
+  } catch {
+    return `no stack reachable at ${BASE} (set MCP_E2E_URL for another one)`;
+  }
+  if (!ANON_KEY) return 'MCP_E2E_ANON_KEY is not set (ANON_KEY from `bin/supabase status -o env`)';
+  return null;
+}
+
+const NO_NET = (await Deno.permissions.query({ name: 'net' })).state !== 'granted';
+const PROBLEM = await stackProblem();
+const SKIP = NO_NET || (PROBLEM !== null && !IN_CI);
+if (SKIP) console.warn(`connector_e2e.test.ts skipped: ${PROBLEM}`);
+
+function requireStack() {
+  if (PROBLEM) throw new Error(`The Claude connector end-to-end test cannot run: ${PROBLEM}`);
+}
+
+// ---------------------------------------------------------------- helpers
+
+const b64url = (bytes: Uint8Array) =>
+  btoa(String.fromCharCode(...bytes)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+
+const randomB64url = (n: number) => b64url(crypto.getRandomValues(new Uint8Array(n)));
+
+async function s256(verifier: string): Promise<string> {
+  return b64url(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(verifier))));
+}
+
+function jwtClaims(jwt: string): Record<string, unknown> {
+  const b64 = jwt.split('.')[1].replace(/-/g, '+').replace(/_/g, '/');
+  return JSON.parse(atob(b64 + '='.repeat((4 - (b64.length % 4)) % 4)));
+}
+
+/// The error fields of a JSON body, never the rest of it.
+async function errorOf(res: Response): Promise<string> {
+  const text = await res.text();
+  try {
+    const j = JSON.parse(text);
+    return [j.error, j.error_code, j.code].filter(Boolean).join(' ');
+  } catch {
+    return '';
+  }
+}
+
+interface Session {
+  token: string;
+  userId: string;
+}
+
+async function passwordSession(user: { email: string; password: string }): Promise<Session> {
+  const res = await fetch(`${BASE}/auth/v1/token?grant_type=password`, {
+    method: 'POST',
+    headers: { apikey: ANON_KEY, 'content-type': 'application/json' },
+    body: JSON.stringify(user),
+  });
+  if (!res.ok) throw new Error(`password sign-in for ${user.email}: HTTP ${res.status} ${await errorOf(res)}`);
+  const j = await res.json();
+  return { token: j.access_token, userId: j.user.id };
+}
+
+interface AuthServer {
+  authorization_endpoint: string;
+  token_endpoint: string;
+  registration_endpoint: string;
+  code_challenge_methods_supported?: string[];
+  token_endpoint_auth_methods_supported?: string[];
+}
+
+async function authServerMetadata(authorizationServer: string): Promise<AuthServer> {
+  const res = await fetch(`${authorizationServer}/.well-known/oauth-authorization-server`);
+  assertEquals(res.status, 200, 'authorization server metadata');
+  return await res.json();
+}
+
+/// Dynamic client registration as Claude does it: a public client, no secret,
+/// and no apikey header (Claude has none).
+async function registerClient(as: AuthServer, name: string): Promise<string> {
+  const res = await fetch(as.registration_endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      client_name: name,
+      redirect_uris: [CLAUDE_CALLBACK],
+      grant_types: ['authorization_code', 'refresh_token'],
+      response_types: ['code'],
+      token_endpoint_auth_method: 'none',
+    }),
+  });
+  if (res.status !== 201) throw new Error(`DCR: HTTP ${res.status} ${await errorOf(res)}`);
+  const j = await res.json();
+  assert(!j.client_secret, 'a public client must not be issued a secret');
+  return j.client_id;
+}
+
+/// Authorize, approve on the consent screen as the signed-in user, exchange
+/// the code with PKCE and `resource`, and prove the code cannot be replayed.
+async function connect(as: AuthServer, clientId: string, clientName: string, user: Session): Promise<string> {
+  const verifier = randomB64url(32);
+  const state = randomB64url(16);
+  const q = new URLSearchParams({
+    response_type: 'code',
+    client_id: clientId,
+    redirect_uri: CLAUDE_CALLBACK,
+    code_challenge: await s256(verifier),
+    code_challenge_method: 'S256',
+    state,
+    scope: 'openid email profile offline_access',
+    resource: RESOURCE,
+  });
+  const authorize = await fetch(`${as.authorization_endpoint}?${q}`, { redirect: 'manual' });
+  await authorize.body?.cancel();
+  assert(authorize.status >= 300 && authorize.status < 400, `authorize answered ${authorize.status}, not a redirect`);
+  const consentPage = new URL(authorize.headers.get('location') ?? '', BASE);
+  assertEquals(consentPage.pathname, '/oauth/consent', 'authorize redirects to the consent screen');
+  const authorizationId = consentPage.searchParams.get('authorization_id');
+  assert(authorizationId, 'the consent redirect carries an authorization_id');
+
+  const userHeaders = { apikey: ANON_KEY, authorization: `Bearer ${user.token}` };
+  const details = await fetch(`${BASE}/auth/v1/oauth/authorizations/${authorizationId}`, { headers: userHeaders });
+  if (!details.ok) throw new Error(`consent lookup: HTTP ${details.status} ${await errorOf(details)}`);
+  const d = await details.json();
+  let redirectUrl: string;
+  if (typeof d.redirect_url === 'string' && !('authorization_id' in d)) {
+    redirectUrl = d.redirect_url;
+  } else {
+    assertEquals(d.client?.name, clientName, 'the consent lookup names the registering client');
+    const consent = await fetch(`${BASE}/auth/v1/oauth/authorizations/${authorizationId}/consent`, {
+      method: 'POST',
+      headers: { ...userHeaders, 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'approve' }),
+    });
+    if (!consent.ok) throw new Error(`consent approve: HTTP ${consent.status} ${await errorOf(consent)}`);
+    redirectUrl = (await consent.json()).redirect_url;
+  }
+  const back = new URL(redirectUrl);
+  assertEquals(`${back.origin}${back.pathname}`, CLAUDE_CALLBACK, 'approval redirects to the client callback');
+  assertEquals(back.searchParams.get('state'), state, 'approval returns the same state');
+  const code = back.searchParams.get('code');
+  assert(code, 'approval returns a code');
+
+  const form = {
+    grant_type: 'authorization_code',
+    code,
+    redirect_uri: CLAUDE_CALLBACK,
+    client_id: clientId,
+    code_verifier: verifier,
+    resource: RESOURCE,
+  };
+  const exchange = await fetch(as.token_endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(form).toString(),
+  });
+  if (!exchange.ok) throw new Error(`code exchange: HTTP ${exchange.status} ${await errorOf(exchange)}`);
+  const t = await exchange.json();
+  assert(typeof t.access_token === 'string', 'the exchange returns an access token');
+  assert(typeof t.refresh_token === 'string', 'offline_access returns a refresh token');
+
+  const replay = await fetch(as.token_endpoint, {
+    method: 'POST',
+    headers: { 'content-type': 'application/x-www-form-urlencoded' },
+    body: new URLSearchParams(form).toString(),
+  });
+  assertEquals(replay.status, 400, 'a code is single use');
+  await replay.body?.cancel();
+
+  const claims = jwtClaims(t.access_token);
+  assertEquals(claims.client_id, clientId, 'the token names its client');
+  assertEquals(claims.sub, user.userId, 'the token is the consenting user');
+  assertEquals(claims.role, 'mcp_connector', 'the custom access token hook narrows the role');
+  return t.access_token;
+}
+
+interface RpcResult {
+  status: number;
+  headers: Headers;
+  // deno-lint-ignore no-explicit-any
+  body: any;
+}
+
+/// One JSON-RPC message over Streamable HTTP; the reply may come as JSON or
+/// as one SSE `data:` event.
+async function mcp(token: string | null, message: Record<string, unknown>): Promise<RpcResult> {
+  const headers: Record<string, string> = {
+    'content-type': 'application/json',
+    accept: 'application/json, text/event-stream',
+    'mcp-protocol-version': PROTOCOL_VERSION,
+  };
+  if (token) headers.authorization = `Bearer ${token}`;
+  const res = await fetch(RESOURCE, { method: 'POST', headers, body: JSON.stringify(message) });
+  const text = await res.text();
+  let body = null;
+  try {
+    body = JSON.parse(text);
+  } catch {
+    const line = text.split('\n').find((l) => l.startsWith('data:'));
+    if (line) body = JSON.parse(line.slice(5));
+  }
+  return { status: res.status, headers: res.headers, body };
+}
+
+class Connector {
+  #id = 1;
+  constructor(readonly token: string) {}
+
+  async initialize(): Promise<RpcResult> {
+    const r = await mcp(this.token, {
+      jsonrpc: '2.0',
+      id: this.#id++,
+      method: 'initialize',
+      params: { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: 'connector-e2e', version: '0' } },
+    });
+    if (r.status === 200) await mcp(this.token, { jsonrpc: '2.0', method: 'notifications/initialized' });
+    return r;
+  }
+
+  // deno-lint-ignore no-explicit-any
+  async listTools(): Promise<any[]> {
+    const r = await mcp(this.token, { jsonrpc: '2.0', id: this.#id++, method: 'tools/list' });
+    assertEquals(r.status, 200, 'tools/list');
+    return r.body?.result?.tools ?? [];
+  }
+
+  /// The tool result; a JSON-RPC error fails the caller's assertion as a
+  /// tool error carrying the protocol message.
+  // deno-lint-ignore no-explicit-any
+  async call(name: string, args: Record<string, unknown> = {}): Promise<any> {
+    const r = await mcp(this.token, {
+      jsonrpc: '2.0',
+      id: this.#id++,
+      method: 'tools/call',
+      params: { name, arguments: args },
+    });
+    if (r.status !== 200 || !r.body?.result) {
+      return { isError: true, content: [{ type: 'text', text: `HTTP ${r.status} ${r.body?.error?.message ?? ''}` }] };
+    }
+    return r.body.result;
+  }
+}
+
+// deno-lint-ignore no-explicit-any
+const textOf = (result: any): string => result?.content?.[0]?.text ?? '';
+
+// deno-lint-ignore no-explicit-any
+function ok(result: any, tool: string) {
+  assert(!result.isError, `${tool} returned a tool error: ${textOf(result).slice(0, 200)}`);
+  assert(result.structuredContent && typeof result.structuredContent === 'object', `${tool} returned no structuredContent`);
+  return result.structuredContent;
+}
+
+// deno-lint-ignore no-explicit-any
+function refused(result: any, tool: string) {
+  assert(result.isError === true, `${tool} should have been refused`);
+  assert(textOf(result).length > 0, `${tool}'s refusal carries text for Claude`);
+}
+
+async function ownRunIds(user: Session): Promise<Set<string>> {
+  const res = await fetch(`${BASE}/rest/v1/runs?select=id&user_id=eq.${user.userId}`, {
+    headers: { apikey: ANON_KEY, authorization: `Bearer ${user.token}` },
+  });
+  assertEquals(res.status, 200, 'first-party runs read');
+  return new Set((await res.json()).map((r: { id: string }) => r.id));
+}
+
+function rest(token: string, path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  headers.set('apikey', ANON_KEY);
+  headers.set('authorization', `Bearer ${token}`);
+  return fetch(`${BASE}${path}`, { ...init, headers });
+}
+
+const isoDay = (d: Date) => d.toISOString().slice(0, 10);
+
+// ------------------------------------------------------------------ tests
+
+Deno.test({
+  name: 'Claude connector: OAuth sign-in, every tool, and every door a connector token must not open',
+  ignore: SKIP,
+  // Each step depends on the ones before it; one test keeps their order.
+  sanitizeResources: true,
+  sanitizeOps: true,
+  fn: async (t) => {
+    requireStack();
+    const runner = await passwordSession(RUNNER);
+    const alex = await passwordSession(ALEX);
+
+    let as!: AuthServer;
+    await t.step('protected resource metadata names the resource and its authorization server', async () => {
+      const res = await fetch(PRM_URL);
+      assertEquals(res.status, 200);
+      const prm = await res.json();
+      assert(String(prm.resource).endsWith('/functions/v1/mcp'), 'resource is the mcp function');
+      assertEquals(prm.authorization_servers.length, 1);
+      assert(String(prm.authorization_servers[0]).endsWith('/auth/v1'), 'authorization server is Supabase Auth');
+      as = await authServerMetadata(`${BASE}/auth/v1`);
+      assert(as.code_challenge_methods_supported?.includes('S256'), 'Auth offers S256 PKCE');
+      assert(as.token_endpoint_auth_methods_supported?.includes('none'), 'Auth accepts public clients');
+    });
+
+    await t.step('no token: 401 with the challenge that starts Claude\'s sign-in', async () => {
+      const r = await mcp(null, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+      assertEquals(r.status, 401);
+      const challenge = r.headers.get('www-authenticate') ?? '';
+      assert(/^Bearer /i.test(challenge), 'a Bearer challenge');
+      assert(challenge.includes('resource_metadata='), 'the challenge points at the resource metadata');
+    });
+
+    await t.step('a first-party session token is refused', async () => {
+      const r = await mcp(runner.token, { jsonrpc: '2.0', id: 1, method: 'tools/list' });
+      assertEquals(r.status, 401);
+    });
+
+    const clientName = 'Claude (connector e2e)';
+    const clientId = await registerClient(as, clientName);
+    const runnerToken = await connect(as, clientId, clientName, runner);
+    const alexToken = await connect(as, clientId, clientName, alex);
+    const runnerMcp = new Connector(runnerToken);
+    const alexMcp = new Connector(alexToken);
+
+    await t.step('initialize and tools/list: exactly the sixteen tools, with honest annotations', async () => {
+      const init = await runnerMcp.initialize();
+      assertEquals(init.status, 200, 'initialize');
+      assertEquals(init.body?.result?.serverInfo?.name, 'threkir');
+      const tools = await runnerMcp.listTools();
+      assertEquals(tools.map((x) => x.name).sort(), [...READ_TOOLS, ...WRITE_TOOLS].sort());
+      for (const tool of tools) {
+        const a = tool.annotations ?? {};
+        const isRead = READ_TOOLS.includes(tool.name);
+        assertEquals(a.readOnlyHint, isRead, `${tool.name} readOnlyHint`);
+        assertEquals(a.openWorldHint, false, `${tool.name} openWorldHint`);
+        assertEquals(a.destructiveHint, tool.name === 'delete_session_plan', `${tool.name} destructiveHint`);
+      }
+      assertEquals((await alexMcp.initialize()).status, 200, 'initialize as the second user');
+    });
+
+    // Writes first, so the reads below have the logged run and food to find.
+    const loggedItem = `E2E oats ${randomB64url(6)}`;
+    let loggedRunId = '';
+    await t.step('training and food writes, with their refusals', async () => {
+      const startedAt = new Date(Date.now() - 3 * 3600_000).toISOString();
+      const run = ok(
+        await runnerMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 5000, duration_s: 1500 }),
+        'log_manual_run',
+      );
+      loggedRunId = run.run_id;
+      assert(loggedRunId, 'log_manual_run returns the run id');
+      refused(
+        await runnerMcp.call('log_manual_run', { activity_type: 'run', started_at: startedAt, distance_m: 5_000_000, duration_s: 1500 }),
+        'log_manual_run past the distance cap',
+      );
+
+      ok(
+        await runnerMcp.call('log_food', {
+          entries: [{ item_name: loggedItem, meal_slot: 'breakfast', calories: 300, protein_g: 10, carbs_g: 50, fat_g: 5 }],
+        }),
+        'log_food',
+      );
+      refused(
+        await runnerMcp.call('log_food', { entries: [{ item_name: 'Too much', meal_slot: 'breakfast', calories: 1_000_000 }] }),
+        'log_food past the calorie cap',
+      );
+    });
+
+    await t.step('move_planned_workout moves an upcoming workout and moves it back', async () => {
+      const plan = ok(await runnerMcp.call('get_training_plan', { days: 28 }), 'get_training_plan');
+      // deno-lint-ignore no-explicit-any
+      const w = plan.workouts.find((x: any) => x.status === 'upcoming' && x.kind !== 'race');
+      assert(w, 'the seed gives the runner an upcoming workout in the next four weeks');
+      const next = new Date(`${w.date}T12:00:00Z`);
+      next.setUTCDate(next.getUTCDate() + 1);
+      const moved = ok(
+        await runnerMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: isoDay(next) }),
+        'move_planned_workout',
+      );
+      assertEquals(moved.from_date, w.date);
+      assertEquals(moved.to_date, isoDay(next));
+      ok(await runnerMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: w.date }), 'move back');
+      refused(
+        await alexMcp.call('move_planned_workout', { workout_id: w.workout_id, new_date: isoDay(next) }),
+        "move_planned_workout on another runner's workout",
+      );
+    });
+
+    await t.step('every read tool answers, and a coach reads only their own data', async () => {
+      // runner@test.com coaches alex@test.com (seed.sql coach roster): RLS
+      // alone lets the coach read the athlete's runs, so the connector's
+      // own-user filter is what keeps them out.
+      const alexRuns = await ownRunIds(alex);
+      assert(alexRuns.size > 0, 'the athlete has runs');
+      const coachSeesAthlete = await rest(runner.token, `/rest/v1/runs?select=id&user_id=eq.${alex.userId}&limit=1`);
+      assertEquals(coachSeesAthlete.status, 200);
+      assertEquals((await coachSeesAthlete.json()).length, 1, "the coach's own session reads the athlete's runs");
+      const runnerRuns = await ownRunIds(runner);
+
+      const recent = ok(await runnerMcp.call('list_recent_runs', { days: 90, limit: 50 }), 'list_recent_runs');
+      assert(recent.runs.length > 0, 'the runner has recent runs');
+      // deno-lint-ignore no-explicit-any
+      const ids: string[] = recent.runs.map((r: any) => r.run_id);
+      assert(ids.includes(loggedRunId), 'the run logged through the connector is listed');
+      for (const id of ids) {
+        assert(runnerRuns.has(id), 'every listed run is the runner\'s own');
+        assert(!alexRuns.has(id), 'no athlete run reaches the coach\'s connector');
+      }
+      for (const r of recent.runs) {
+        assert(!('track_url' in r) && !('metadata' in r) && !('notes' in r), 'no track, metadata or notes in a run');
+      }
+
+      const weekly = ok(await runnerMcp.call('get_weekly_totals', { weeks: 8 }), 'get_weekly_totals');
+      assert(Array.isArray(weekly.weeks) && weekly.weeks.length > 0, 'weekly totals carry weeks');
+
+      ok(await runnerMcp.call('list_upcoming_races', {}), 'list_upcoming_races');
+      const prs = ok(await runnerMcp.call('list_personal_records', {}), 'list_personal_records');
+      assert(Array.isArray(prs.records), 'personal records are a list');
+
+      const today = new Date();
+      const from = new Date(today);
+      from.setUTCDate(from.getUTCDate() - 89);
+      const sessions = ok(
+        await runnerMcp.call('list_workout_sessions', { from: isoDay(from), to: isoDay(today) }),
+        'list_workout_sessions',
+      );
+      assert(Array.isArray(sessions.sessions), 'sessions are a list');
+      if (sessions.sessions.length > 0) {
+        const detail = ok(
+          await runnerMcp.call('get_workout_session', { workout_id: sessions.sessions[0].workout_id }),
+          'get_workout_session',
+        );
+        assert(Array.isArray(detail.session.steps), 'a session carries its steps');
+      } else {
+        refused(
+          await runnerMcp.call('get_workout_session', { workout_id: crypto.randomUUID() }),
+          'get_workout_session on an unknown id',
+        );
+      }
+
+      const plans = ok(await runnerMcp.call('list_session_plans', {}), 'list_session_plans');
+      // deno-lint-ignore no-explicit-any
+      assert(plans.plans.some((p: any) => p.plan_id === SEED_CLUB_PLAN_ID), "the runner's seeded plan is listed");
+      const plan = ok(await runnerMcp.call('get_session_plan', { plan_id: SEED_CLUB_PLAN_ID }), 'get_session_plan');
+      assert(plan.plan.blocks.length > 0, 'a plan carries its blocks');
+      refused(
+        await alexMcp.call('get_session_plan', { plan_id: SEED_CLUB_PLAN_ID }),
+        "get_session_plan on another user's plan",
+      );
+
+      const food = ok(await runnerMcp.call('list_food_log', {}), 'list_food_log');
+      assert(JSON.stringify(food).includes(loggedItem), 'the food logged through the connector is listed');
+    });
+
+    await t.step('session plan writes: create, update, stale update, invalid, delete, and club plans', async () => {
+      const body = {
+        title: 'E2E circuit',
+        wait_between_steps: true,
+        blocks: [{
+          name: 'Main',
+          rounds: 2,
+          rest_between_s: 15,
+          items: [
+            { movement_name: 'Squat', kind: 'reps', reps: 10 },
+            { movement_name: 'Side plank', kind: 'hold', duration_s: 20, per_side: true },
+          ],
+        }],
+      };
+      const created = ok(await alexMcp.call('create_session_plan', body), 'create_session_plan');
+      const planId = created.plan_id;
+      assert(planId, 'create returns the plan id');
+      const read = ok(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan');
+      const updatedAt = read.plan.updated_at;
+      ok(
+        await alexMcp.call('update_session_plan', { plan_id: planId, updated_at: updatedAt, ...body, title: 'E2E circuit v2' }),
+        'update_session_plan',
+      );
+      refused(
+        await alexMcp.call('update_session_plan', { plan_id: planId, updated_at: updatedAt, ...body, title: 'Stale' }),
+        'update_session_plan with a stale updated_at',
+      );
+      refused(
+        await alexMcp.call('create_session_plan', { title: 'Bad', blocks: [{ items: [{ movement_name: 'R', kind: 'rest' }] }] }),
+        'create_session_plan with an invalid plan',
+      );
+      ok(await alexMcp.call('delete_session_plan', { plan_id: planId }), 'delete_session_plan');
+      refused(await alexMcp.call('get_session_plan', { plan_id: planId }), 'get_session_plan after delete');
+      refused(
+        await alexMcp.call('delete_session_plan', { plan_id: SEED_CLUB_PLAN_ID }),
+        "delete_session_plan on another user's club plan",
+      );
+      refused(
+        await runnerMcp.call('delete_session_plan', { plan_id: SEED_CLUB_PLAN_ID }),
+        'delete_session_plan on a club plan, by its author',
+      );
+    });
+
+    await t.step('PostgREST: own ids read, track, metadata and writes refused', async () => {
+      const own = await rest(runnerToken, '/rest/v1/runs?select=id&limit=1');
+      assertEquals(own.status, 200, 'the connector role reads run ids (positive control)');
+      await own.body?.cancel();
+      for (const path of [
+        '/rest/v1/runs?select=id,track_url&limit=1',
+        '/rest/v1/runs?select=metadata&limit=1',
+        '/rest/v1/gym_workouts?select=metadata&limit=1',
+      ]) {
+        const res = await rest(runnerToken, path);
+        await res.body?.cancel();
+        assert(res.status !== 200, `${path} refused (got ${res.status})`);
+      }
+      const insert = await rest(runnerToken, '/rest/v1/food_log', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ item_name: 'direct', started_at: new Date().toISOString() }),
+      });
+      await insert.body?.cancel();
+      assert(insert.status >= 400, `a direct food_log insert is refused (got ${insert.status})`);
+      const del = await rest(runnerToken, '/rest/v1/runs?id=not.is.null', { method: 'DELETE' });
+      await del.body?.cancel();
+      assert(del.status >= 400, `a direct runs delete is refused (got ${del.status})`);
+      assert((await ownRunIds(runner)).has(loggedRunId), 'the runner\'s runs are all still there');
+    });
+
+    await t.step('Storage: the runs bucket lists nothing', async () => {
+      const res = await rest(runnerToken, '/storage/v1/object/list/runs', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ prefix: `${runner.userId}/`, limit: 10 }),
+      });
+      const text = await res.text();
+      let items = -1;
+      try {
+        const j = JSON.parse(text);
+        items = Array.isArray(j) ? j.length : -1;
+      } catch { /* not a list */ }
+      assert(res.status >= 400 || items === 0, `the runs bucket is closed (HTTP ${res.status}, ${items} items)`);
+    });
+
+    await t.step('export-data refuses a connector token', async () => {
+      const res = await rest(runnerToken, '/functions/v1/export-data', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: '{}',
+      });
+      assertEquals(res.status, 403);
+      assertEquals((await res.json()).error, 'connector_token_not_allowed');
+    });
+
+    await t.step('a revoked grant is refused at once', async () => {
+      // Its own client, so revoking it leaves the grant the steps above use.
+      const revokedName = 'Claude (connector e2e, revoked)';
+      const revokedClient = await registerClient(as, revokedName);
+      const token = await connect(as, revokedClient, revokedName, alex);
+      const conn = new Connector(token);
+      assertEquals((await conn.initialize()).status, 200, 'the grant works before it is revoked');
+      const revoke = await fetch(`${BASE}/auth/v1/user/oauth/grants?client_id=${revokedClient}`, {
+        method: 'DELETE',
+        headers: { apikey: ANON_KEY, authorization: `Bearer ${alex.token}` },
+      });
+      await revoke.body?.cancel();
+      assert(revoke.ok, `revoking the grant answered ${revoke.status}`);
+      assertEquals((await conn.initialize()).status, 401, 'the mcp function refuses the revoked token');
+      const direct = await rest(token, '/rest/v1/runs?select=id');
+      const rows = direct.status === 200 ? (await direct.json()).length : (await direct.body?.cancel(), 0);
+      assertEquals(rows, 0, 'PostgREST reads nothing with the revoked token');
+      assertEquals((await alexMcp.initialize()).status, 200, 'the other grant still works');
+    });
+
+    // Last: it spends the runner's minute.
+    await t.step('the per-minute ceiling refuses tool calls past it', async () => {
+      let refusal = '';
+      for (let i = 0; i < 40 && !refusal; i++) {
+        const r = await runnerMcp.call('list_session_plans', {});
+        if (r.isError) refusal = textOf(r);
+      }
+      assert(refusal.includes("Threkir's limit"), `the ceiling refused a call (got "${refusal.slice(0, 120)}")`);
+    });
+  },
+});
