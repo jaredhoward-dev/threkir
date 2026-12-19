@@ -10,6 +10,7 @@
 	import { auth } from '#lib/stores/auth.svelte.ts';
 	import { showToast } from '#lib/stores/toast.svelte.ts';
 	import { supabase } from '#lib/core/supabase.ts';
+	import { TABLES } from '#lib/core/schema.ts';
 	import { refusalCode } from '#lib/core/supabase_error.ts';
 	import { downloadFile } from '#lib/routes/gpx.ts';
 	import { fetchHealthDataConsented } from '#lib/core/data.ts';
@@ -80,7 +81,7 @@
 
 	async function countRuns(userId: string) {
 		const { count } = await supabase
-			.from('runs')
+			.from(TABLES.runs)
 			.select('id', { count: 'exact', head: true })
 			.eq('user_id', userId);
 		runCount = count ?? null;

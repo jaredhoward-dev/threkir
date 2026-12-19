@@ -21,6 +21,7 @@ import {
 } from './strava_sync_result';
 import { stravaRefusal } from './strava_connect_error';
 import { AppError } from '../core/app_error';
+import { TABLES } from '../core/schema';
 import {
 	parseStravaClubsResult,
 	stravaClubLinkError,
@@ -184,7 +185,7 @@ export async function syncStrava(
 /// nothing rather than a wrong number.
 export async function countStravaTracksOwed(userId: string): Promise<number | null> {
 	const { count, error } = await supabase
-		.from('runs')
+		.from(TABLES.runs)
 		.select('id', { count: 'exact', head: true })
 		.eq('user_id', userId)
 		.eq('source', 'strava')
