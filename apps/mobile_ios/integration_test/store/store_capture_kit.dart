@@ -6,6 +6,8 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
 
 /// How the store capture photographs a screen and says where its sections
 /// sit, for assets/store/render_panels.py (README.md, "What the capture suite
@@ -376,6 +378,61 @@ const kRunPermissions = [
   'POST_NOTIFICATIONS',
   'ACTIVITY_RECOGNITION',
 ];
+
+/// The iOS notification permission, answered granted without asking.
+///
+/// START asks for it (RunScreen's `_maybeRequestPermission`), and on iOS the
+/// request raises the system "Would Like to Send You Notifications" alert:
+/// permission_handler compiles every permission in unless the Podfile sets
+/// its PERMISSION_ macro to 0, and this app's sets none. Neither the suite
+/// nor `simctl privacy` can answer it (simctl has no notifications service),
+/// so START waited behind it until the capture timed out. Every other
+/// permission goes to the real platform, which capture.sh's `simctl privacy`
+/// grants before launch answer.
+class StoreNotificationsGranted extends PermissionHandlerPlatform {
+  StoreNotificationsGranted(this._real);
+
+  final PermissionHandlerPlatform _real;
+
+  /// Installs a [StoreNotificationsGranted] over the current platform and
+  /// returns the platform to set back afterwards.
+  static PermissionHandlerPlatform install() {
+    final real = PermissionHandlerPlatform.instance;
+    PermissionHandlerPlatform.instance = StoreNotificationsGranted(real);
+    return real;
+  }
+
+  @override
+  Future<PermissionStatus> checkPermissionStatus(Permission permission) =>
+      permission == Permission.notification
+          ? Future.value(PermissionStatus.granted)
+          : _real.checkPermissionStatus(permission);
+
+  @override
+  Future<ServiceStatus> checkServiceStatus(Permission permission) =>
+      _real.checkServiceStatus(permission);
+
+  @override
+  Future<bool> openAppSettings() => _real.openAppSettings();
+
+  @override
+  Future<Map<Permission, PermissionStatus>> requestPermissions(
+      List<Permission> permissions) async {
+    final rest = [
+      for (final p in permissions)
+        if (p != Permission.notification) p,
+    ];
+    return {
+      if (rest.isNotEmpty) ...await _real.requestPermissions(rest),
+      if (rest.length < permissions.length)
+        Permission.notification: PermissionStatus.granted,
+    };
+  }
+
+  @override
+  Future<bool> shouldShowRequestPermissionRationale(Permission permission) =>
+      _real.shouldShowRequestPermissionRationale(permission);
+}
 
 /// The names in [granted] that are not granted, in order, for the failure
 /// message when capture.sh's grants did not land.

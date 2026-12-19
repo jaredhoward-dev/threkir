@@ -6,6 +6,9 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:geolocator/geolocator.dart' show GeolocatorPlatform;
 import 'package:integration_test/integration_test.dart';
 import 'package:permission_handler/permission_handler.dart';
+// ignore: depend_on_referenced_packages
+import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart'
+    show PermissionHandlerPlatform;
 
 import '../../lib/local_routine_store.dart';
 import '../../lib/local_run_store.dart';
@@ -427,6 +430,8 @@ void main() {
     await grantRunPermissions(tester);
     final location = ScriptedLocation();
     final platform = ScriptedLocation.install(location);
+    final permissions =
+        Platform.isIOS ? StoreNotificationsGranted.install() : null;
     final Map<String, Object?> live;
     try {
       await open(StoreSelectors.runScreen(app), StoreSelectors.runIdleStart,
@@ -448,6 +453,7 @@ void main() {
     } finally {
       location.dispose();
       GeolocatorPlatform.instance = platform;
+      if (permissions != null) PermissionHandlerPlatform.instance = permissions;
       await app.runStore.clearInProgress();
       orphanedRecording.value = null;
     }
@@ -517,10 +523,10 @@ Future<void> pumpUntilSeedPushed(
 
 /// Ask capture.sh for the Run screen's runtime permissions and, on Android,
 /// wait until every one is granted, so START goes straight to its countdown
-/// instead of behind a system dialog. iOS needs nothing: the app compiles
-/// permission_handler's iOS requests out (no PERMISSION_ macros in its
-/// Podfile), so they answer without a dialog, and location comes through
-/// geolocator, which capture.sh grants with `simctl privacy`.
+/// instead of behind a system dialog. On iOS capture.sh grants location and
+/// motion with `simctl privacy` before the app launches (granting motion to a
+/// running app terminates it), and the notification request, which simctl
+/// cannot grant, is answered by [StoreNotificationsGranted].
 Future<void> grantRunPermissions(WidgetTester tester,
     {Duration timeout = const Duration(seconds: 60)}) async {
   // ignore: avoid_print

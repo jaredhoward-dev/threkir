@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+// ignore: depend_on_referenced_packages
+import 'package:permission_handler_platform_interface/permission_handler_platform_interface.dart';
 
 import '../integration_test/store/store_capture_kit.dart';
 
@@ -199,7 +201,43 @@ void main() {
       expect(loop, isNotNull, reason: 'capture.sh has no pm grant loop');
       expect(loop!.group(1)!.trim().split(RegExp(r'\s+')), kRunPermissions);
       expect(script, contains('*$kGrantRunPermissionsLine*'));
-      expect(script, contains('xcrun simctl privacy "\$DEVICE" grant location'));
+      expect(script, contains('store_grant_ios_permissions "\$DEVICE"'));
+      final env = File('../../assets/store/drive_env.sh').readAsStringSync();
+      expect(env, contains('for service in location motion; do'));
+      expect(env, contains('simctl privacy "\$device" grant "\$service"'));
+    });
+
+    test('StoreNotificationsGranted answers notifications, asks for the rest',
+        () async {
+      final real = _RecordingPermissions();
+      final store = StoreNotificationsGranted(real);
+      expect(
+          await store.requestPermissions(
+              [Permission.location, Permission.notification]),
+          {
+            Permission.location: PermissionStatus.denied,
+            Permission.notification: PermissionStatus.granted,
+          });
+      expect(await store.requestPermissions([Permission.notification]),
+          {Permission.notification: PermissionStatus.granted});
+      expect(await store.checkPermissionStatus(Permission.notification),
+          PermissionStatus.granted);
+      expect(await store.checkPermissionStatus(Permission.location),
+          PermissionStatus.denied);
+      expect(real.asked, [
+        [Permission.location],
+        [Permission.location],
+      ]);
+    });
+
+    test('StoreNotificationsGranted.install hands back the real platform', () {
+      final real = _RecordingPermissions();
+      final before = PermissionHandlerPlatform.instance;
+      PermissionHandlerPlatform.instance = real;
+      addTearDown(() => PermissionHandlerPlatform.instance = before);
+      expect(StoreNotificationsGranted.install(), same(real));
+      expect(PermissionHandlerPlatform.instance,
+          isA<StoreNotificationsGranted>());
     });
 
     test('missingPermissions names the ungranted ones in order', () {
@@ -292,4 +330,22 @@ class _PannedList extends StatelessWidget {
           if (withTarget) const SizedBox(key: Key('target'), height: 50),
         ],
       );
+}
+
+/// Denies everything it is asked, and records what it was asked.
+class _RecordingPermissions extends PermissionHandlerPlatform {
+  final asked = <List<Permission>>[];
+
+  @override
+  Future<PermissionStatus> checkPermissionStatus(Permission permission) async {
+    asked.add([permission]);
+    return PermissionStatus.denied;
+  }
+
+  @override
+  Future<Map<Permission, PermissionStatus>> requestPermissions(
+      List<Permission> permissions) async {
+    asked.add(permissions);
+    return {for (final p in permissions) p: PermissionStatus.denied};
+  }
 }
