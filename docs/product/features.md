@@ -603,6 +603,7 @@ Price: **$9.99 / month** or **$79.99 / year** (33% less than twelve months; year
 - The runner keeps one in-progress record per user on the device (web `localStorage`, mobile `SharedPreferences`), written after every step and every 5 s while a step counts. Its shape is one parity pair, `session_resume`, and a damaged record is discarded whole.
 - Opening the plan asks "Resume <plan> at step N?": **Resume** re-enters that step waiting for Start, never mid-countdown; **Save as partial** logs a partial workout from the results so far; **Discard** is held for the undo window.
 - The logged duration is the time actually spent, start to finish minus pauses and the gap before a resume, not the plan's estimate.
+- That duration feeds the day's "base + exercise" calorie goal at the session's discipline, not a lifting session's: both runners copy the plan's discipline onto the workout as `session_discipline`, and the `exercise_calories` pair charges it at its 2024 Compendium MET (yoga 2.3, vinyasa 2.7, power yoga 4.0, Pilates 2.8, stretching 2.3, HIIT or strength 5.0; a blank or unknown discipline, and every session logged before this, 3.5), on web, Android and iOS (decisions § 3047).
 - The record is cleared when the account signs out, since it can hold a check-in score (decisions § 3040).
 
 **Done when:**
