@@ -9504,6 +9504,18 @@ export type Database = {
           title: string
         }[]
       }
+      mcp_log_food: {
+        Args: { payload: Json }
+        Returns: {
+          calories: number
+          carbs_g: number
+          fat_g: number
+          item_name: string
+          meal_slot: string
+          protein_g: number
+          started_at: string
+        }[]
+      }
       mcp_session_workouts: {
         Args: {
           p_from?: string

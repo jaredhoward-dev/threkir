@@ -93,6 +93,18 @@ import {
 } from './nutrition.ts';
 import { limitToolCalls, type SpendToolCall } from './rate_limit.ts';
 import {
+  dayTotals,
+  FOOD_WRITE_MAX_ENTRIES,
+  FOOD_WRITE_SCHEMA,
+  foodPayload,
+  foodWriteErrorText,
+  type FoodWritePayload,
+  type LogFoodResult,
+  type LoggedFood,
+  loggedDay,
+  logFoodText,
+} from './food_writes.ts';
+import {
   PLAN_PROPERTIES,
   PLAN_UPDATE_PROPERTIES,
   type PlanDeleteResult,
@@ -165,7 +177,16 @@ export interface McpDeps {
   /// plan write tools are not registered at all. The write functions read the
   /// same flag (decisions § 3042).
   planWrites?: PlanWriteDeps;
+  /// Absent, or the `food_write` or `food_log` flag off for the request, and
+  /// log_food is not registered at all (decisions § 3044).
+  foodWrites?: FoodWriteDeps;
   now?: () => number;
+}
+
+export interface FoodWriteDeps {
+  /// Calls public.mcp_log_food as the user and throws a FoodWriteError
+  /// (food_writes.ts) for a refusal the function raised.
+  logFood: (token: string, payload: FoodWritePayload) => Promise<LoggedFood[]>;
 }
 
 export interface PlanWriteDeps {
@@ -395,6 +416,9 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
 
   if (flags.food_log && deps.nutrition) registerNutritionTools(server, deps, deps.nutrition, now);
   if (flags.plan_write && deps.planWrites) registerPlanWriteTools(server, deps.planWrites);
+  if (flags.food_log && flags.food_write && deps.nutrition && deps.foodWrites) {
+    registerFoodWriteTools(server, deps, deps.nutrition, deps.foodWrites, now);
+  }
   return server;
 }
 
@@ -676,6 +700,51 @@ function registerPlanWriteTools(server: McpServer, writes: PlanWriteDeps): void 
         () => writes.deletePlan(auth.token, args.plan_id),
         (r) => `Deleted session plan "${r.title}".` + (r.sessions_kept > 0 ? ` Its ${r.sessions_kept} follow-along session(s) stay in your history.` : ''),
       );
+    },
+  );
+}
+
+function registerFoodWriteTools(
+  server: McpServer,
+  deps: McpDeps,
+  nutrition: NutritionDeps,
+  writes: FoodWriteDeps,
+  now: () => number,
+): void {
+  server.registerTool(
+    'log_food',
+    {
+      title: 'Log food',
+      description:
+        `Adds one meal to your Threkir food log: 1 to ${FOOD_WRITE_MAX_ENTRIES} entries (food name, and calories and grams of protein, carbs and fat when known) eaten at one time, default now, at most a day ahead and 30 days back. Entries are private to you. Returns what was logged and the day's new totals. Each call adds new entries, so do not repeat a call that succeeded. Claude can log at most 100 entries a day. Needs health data consent turned on in Threkir.`,
+      inputSchema: fromJsonSchema<FoodWritePayload>(FOOD_WRITE_SCHEMA),
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      let logged: LoggedFood[];
+      try {
+        logged = await writes.logFood(auth.token, foodPayload(args));
+      } catch (err) {
+        const refusal = foodWriteErrorText(err);
+        if (refusal === null) throw err;
+        return toolError(refusal);
+      }
+      // The rows are committed: a failed totals read must not read as a
+      // failed log, or Claude would log the meal twice.
+      const day = await (async () => {
+        const tz = dayContext(await deps.readTrainingPrefs(auth.token, auth.extra.userId), now()).timeZone;
+        const w = logged.length > 0 ? loggedDay(logged[0].started_at, tz) : null;
+        if (!w) return null;
+        const rows = await nutrition.listFoodLog(auth.token, auth.extra.userId, {
+          fromIso: w.fromIso,
+          toExclusiveIso: w.toExclusiveIso,
+          limit: FOOD_LOG_MAX_ROWS,
+        });
+        return dayTotals(w.date, tz, rows);
+      })().catch(() => null);
+      const result: LogFoodResult = { logged, day };
+      return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
     },
   );
 }

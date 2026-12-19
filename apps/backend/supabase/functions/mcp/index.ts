@@ -25,6 +25,7 @@ import type { SessionPlanDetailRow, SessionPlanRow, SessionWorkoutRow } from './
 import type { FoodLogRow } from './nutrition.ts';
 import { parseToolFlags } from './tool_flags.ts';
 import { type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
+import { foodWriteFailure, loggedFood } from './food_writes.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -244,6 +245,16 @@ const handler = makeMcpHandler({
       if (error) throw planWriteFailure(error, 'session_plan_delete_failed');
       const row = data as { id: string; title: string; sessions_kept: number };
       return { plan_id: row.id, title: row.title, sessions_kept: row.sessions_kept } satisfies PlanDeleteResult;
+    },
+  },
+  // Off unless both `mcp_food_write` and `mcp_food_log` are on (decisions
+  // § 3044). public.mcp_log_food checks the session, both flags, health-data
+  // consent and the payload, and writes only the token user's rows.
+  foodWrites: {
+    logFood: async (token, payload) => {
+      const { data, error } = await userClient(token).rpc('mcp_log_food', { payload });
+      if (error) throw foodWriteFailure(error);
+      return ((data ?? []) as Record<string, unknown>[]).map(loggedFood);
     },
   },
 });

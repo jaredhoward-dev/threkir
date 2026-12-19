@@ -277,7 +277,8 @@ select is_empty(
         and p.prosecdef
         and p.prorettype <> 'trigger'::regtype
         and p.proname not in ('mcp_training_prefs', 'has_health_data_consent', 'mcp_tool_flags', 'mcp_session_workouts',
-                              'mcp_spend_tool_call', 'mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan')
+                              'mcp_spend_tool_call', 'mcp_create_session_plan', 'mcp_update_session_plan', 'mcp_delete_session_plan',
+                              'mcp_log_food')
         and has_function_privilege('mcp_connector', p.oid, 'execute') $$,
   'no other SECURITY DEFINER function in public is callable by mcp_connector');
 

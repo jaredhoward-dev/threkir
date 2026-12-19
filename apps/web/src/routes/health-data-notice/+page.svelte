@@ -62,8 +62,9 @@
 		scores you gave before a follow-along session, and only after
 		you approve it on Threkir's consent screen. It never
 		receives your heart rate, GPS tracks, notes, runs imported from Strava or Garmin, or data
-		from Apple Health or Health Connect. The only thing it can change is your own session plans,
-		once we switch that on. Its
+		from Apple Health or Health Connect. Once we switch each on, it can change your own session
+		plans and, only with your health-data consent, add entries to your food log; it can change
+		nothing else. Its
 		provider handles what it reads under that provider's own terms. Disconnect it at any time
 		under Settings → Integrations → Connected apps; the
 		<a href="/privacy#ai-connectors">Privacy Policy</a> has the full list.

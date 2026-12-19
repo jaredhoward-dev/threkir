@@ -172,10 +172,21 @@ test('connected apps list newest first, and revoke names the client', async () =
 });
 
 test('the screen names the session plan writes, limited to the runner\'s own plans', () => {
-	assert.deepEqual(TRAINING_READ.change, ['oauthConsent.changeSessionPlans']);
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeSessionPlans'));
 	const line = en['oauthConsent.changeSessionPlans'];
 	assert.match(line, /session plans/);
 	assert.match(line, /create, edit and delete/);
 	assert.match(line, /once Threkir switches it on/);
-	assert.match(en['oauthConsent.cannotChange'], /anything other than your own session plans/);
+	assert.match(en['oauthConsent.cannotChange'], /anything other than what is listed under “It can change”/);
+});
+
+test('the screen names food logging, behind its switch and health-data consent, add-only', () => {
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeFoodLog'));
+	const line = en['oauthConsent.changeFoodLog'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /only if you've given health-data consent/);
+	assert.match(line, /add entries to your food log/);
+	assert.match(line, /cannot edit or delete/);
+	assert.ok(en['oauthConsent.cannotChange'].includes(en['oauthConsent.changeHeading']),
+		'the cannot line points at the change heading the screen shows');
 });
