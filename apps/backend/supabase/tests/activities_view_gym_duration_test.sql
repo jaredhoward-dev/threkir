@@ -34,7 +34,7 @@ insert into runs (id, user_id, started_at, distance_m, duration_s, source, is_pu
 -- The session keys are the owner's only (auth.uid() = user_id), so the reads
 -- below run as the owner; the last block reads as another signed-in user.
 set local role authenticated;
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000e0000001","role":"authenticated"}', true);
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000e0000001","role":"authenticated"}';
 
 -- The timed session projects its real duration.
 select is(
@@ -86,7 +86,7 @@ select is(
 -- owner (a later public branch, a definer or service path). The table owner
 -- bypasses RLS, so reading as it with another user's claims stands in for
 -- that reader.
-select set_config('request.jwt.claims', '{"sub":"00000000-0000-0000-0000-0000e0000002","role":"authenticated"}', true);
+set local "request.jwt.claims" = '{"sub":"00000000-0000-0000-0000-0000e0000002","role":"authenticated"}';
 
 select is(
   (select count(*)::int from activities where id = 'eeeeeeee-eeee-eeee-eeee-eeee00000005'),
