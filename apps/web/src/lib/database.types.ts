@@ -9839,6 +9839,7 @@ export type Database = {
           id: string
           lat: number
           lng: number
+          park_course: Json
           recurrence_byday: string[]
           recurrence_count: number
           recurrence_freq: string
@@ -10540,6 +10541,7 @@ export type Database = {
           duration_min: number
           host_run: boolean
           id: string
+          park_course: Json
           price_cents: number
           recurrence_byday: string[]
           recurrence_freq: string
