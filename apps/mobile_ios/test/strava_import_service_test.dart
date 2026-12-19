@@ -43,7 +43,10 @@ class _FakeServer extends ApiClient {
   }
 
   @override
-  Future<RunPushOutcome> saveImportedRuns(List<Run> runs) async {
+  Future<RunPushOutcome> saveImportedRuns(
+    List<Run> runs, {
+    void Function(int saved)? onProgress,
+  }) async {
     if (offline) throw const SocketException('offline');
     pushes++;
     if (runs.length > largestPush) largestPush = runs.length;
