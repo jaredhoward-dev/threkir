@@ -2,7 +2,7 @@
   "mcpServers": {
     "threkir": {
       "type": "http",
-      "url": "https://your-project-ref.supabase.co/functions/v1/mcp"
+      "url": "https://mcbgrgvegqcmdmtraikl.supabase.co/functions/v1/mcp"
     }
   }
 }
