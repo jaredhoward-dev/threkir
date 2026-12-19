@@ -281,6 +281,9 @@ func TestJobs_LatestSignsOnlyAReadyRow(t *testing.T) {
 			if body["expires_in"] != float64(SignedURLTTLSec) {
 				t.Errorf("expires_in=%v, want %d", body["expires_in"], SignedURLTTLSec)
 			}
+			if body["finished_at"] != now {
+				t.Errorf("a ready export says when it was built, so the page can say when it goes: %v", body["finished_at"])
+			}
 		}
 		teardown()
 	}

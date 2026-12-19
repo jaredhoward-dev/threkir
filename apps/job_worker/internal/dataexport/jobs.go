@@ -364,6 +364,11 @@ func (s *Server) statusBody(ctx context.Context, row *ExportJobRow, userID strin
 		}
 		body["url"] = withDownloadName(signed, downloadName(row.Format, row.FinishedAt))
 		body["expires_in"] = SignedURLTTLSec
+		// When it was built: the archive is kept seven days from here, which
+		// the download screen says (decisions § 3082).
+		if row.FinishedAt != "" {
+			body["finished_at"] = row.FinishedAt
+		}
 		if row.RunCount != nil {
 			body["count"] = *row.RunCount
 		}

@@ -50,6 +50,16 @@ threkir-full-backup-{DATE}.zip       # threkir-account-{DATE}.zip from the serve
     └── ...
 ```
 
+The server's archive (the Go worker's `backup` format, which the download
+screen calls "Everything") also carries three files for a person rather than
+for a restore ([decisions § 3082](../architecture/decisions.md)): `START-HERE.txt`,
+first in the zip, says what each part is for in the account's language;
+`runs.csv` is the runs as a list in the CSV export's columns; and `gpx/` holds
+one GPX file per run whose track can be drawn, named
+`gpx/<date>-<time>-<title>.gpx` as in the GPX export, counted as `gpx` in the
+manifest. Restores read neither. The deprecated `export-data` Edge Function's
+archive does not carry them.
+
 Every key inside the archive is UTF-8 JSON. Tracks are pre-gzipped so the
 archive can be uploaded straight into the `runs` Storage bucket on restore
 without a re-encode step.

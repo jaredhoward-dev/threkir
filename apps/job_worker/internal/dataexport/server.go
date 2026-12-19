@@ -1013,6 +1013,10 @@ type runRef struct {
 	id       string
 	hasTrack bool
 	hasHr    bool
+	// For the run's GPX file beside its raw track (decisions § 3082).
+	startedAt    string
+	title        string
+	activityType string
 }
 
 // extraSections streams the personal-data sections into the archive as
@@ -1110,6 +1114,12 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 	zw := zip.NewWriter(w)
 	completeness := ExportCompleteness{}
 
+	// START-HERE.txt first, so it is the file a person opening the zip sees
+	// at the top. In the runner's language when the account has one.
+	if err := writeTextEntry(zw, startHereEntry, startHereText(stringy(in.SettingsPrefs["locale"]))); err != nil {
+		return BuildResult{}, err
+	}
+
 	// runs.json — the whole row less user_id, for re-homeability.
 	fw, err := zw.Create("runs.json")
 	if err != nil {
@@ -1125,7 +1135,10 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 				emitErr = err
 				return err
 			}
-			ref := runRef{userID: r.UserID, id: r.ID, hasTrack: hasCanonicalTrack(r), hasHr: hasCanonicalHr(r)}
+			ref := runRef{
+				userID: r.UserID, id: r.ID, hasTrack: hasCanonicalTrack(r), hasHr: hasCanonicalHr(r),
+				startedAt: r.StartedAt, title: stringy(r.Metadata[schema.MetaTitle]), activityType: r.ActivityType,
+			}
 			if ref.hasTrack || ref.hasHr {
 				refs = append(refs, ref)
 			}
@@ -1143,6 +1156,22 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 		return BuildResult{}, err
 	}
 	completeness.Merge(runsComp)
+
+	// runs.csv — the same runs as a list for a spreadsheet, in the CSV
+	// format's columns. A zip writes one entry at a time, so this is a
+	// second paged pass rather than rows held back from the first. A pass
+	// that fails part-way leaves the list short and says so; runs.json
+	// above is the copy a restore reads.
+	fw, err = zw.Create("runs.csv")
+	if err != nil {
+		return BuildResult{}, err
+	}
+	if _, err := WriteCSV(ctx, fw, in.Runs); err != nil {
+		if ctx.Err() != nil {
+			return BuildResult{}, ctx.Err()
+		}
+		completeness.Incomplete = append(completeness.Incomplete, "runs_csv")
+	}
 
 	// routes.json
 	fw, err = zw.Create("routes.json")
@@ -1192,6 +1221,8 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 	// recompression) since the source is already deflated.
 	// A nil fetcher skips its section, per BackupFetchers.
 	tracksAdded := 0
+	gpxAdded := 0
+	gpxNamer := gpxNames{}
 	hrAdded := 0
 	var missing []MissingFile
 	// miss records a file the archive should hold. The zip still ships, and
@@ -1222,6 +1253,24 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 			}
 			archivedRunObjects[key] = true
 			tracksAdded++
+
+			// The same track as a GPX file another running app can read. A
+			// track too short or too damaged to draw has none; its own bytes
+			// are in tracks/ above, so the account copy lacks nothing.
+			track, err := DecodeTrackBytes(body)
+			if err != nil || len(track) < 2 {
+				continue
+			}
+			gpxFile := gpxNamer.next(ref.startedAt, ref.title, ref.activityType)
+			gref := gpxRef{userID: ref.userID, id: ref.id, startedAt: ref.startedAt, title: ref.title, activityType: ref.activityType, file: gpxFile}
+			gw, err := zw.Create(gpxFile)
+			if err != nil {
+				return BuildResult{}, err
+			}
+			if _, err := io.WriteString(gw, buildGpxDoc(gref, track)); err != nil {
+				return BuildResult{}, err
+			}
+			gpxAdded++
 		}
 
 		// HR sidecars (indoor/treadmill runs, decisions §116). Same
@@ -1405,6 +1454,7 @@ func WriteBackupZip(ctx context.Context, w io.Writer, in BuildBackupZipInput, f 
 		"runs":            runsWritten,
 		"routes":          routesWritten,
 		"tracks":          tracksAdded,
+		"gpx":             gpxAdded,
 		"hr_series":       hrAdded,
 		"photos":          photosAdded,
 		"avatars":         avatarsAdded,
