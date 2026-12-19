@@ -76,6 +76,9 @@ test.describe.serial('a posted group run on a park course (web)', () => {
 			.single();
 		if (park.error) throw park.error;
 		parkId = park.data.id;
+		// One insert of two rows sends the union of their keys, and PostgREST
+		// writes null, not the column default, for a key a row leaves out, so
+		// both rows name their status.
 		const courses = await admin
 			.from('park_courses')
 			.insert([
@@ -87,6 +90,7 @@ test.describe.serial('a posted group run on a park course (web)', () => {
 					geometry_source: 'osm',
 					checkpoints: [{ lat: AT.latitude + 0.0045, lng: AT.longitude }],
 					laps: 1,
+					status: 'open',
 				},
 				{
 					park_id: parkId,

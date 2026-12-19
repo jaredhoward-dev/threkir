@@ -24,6 +24,8 @@ const RICHMOND_CLUB_ID = 'c1111111-0000-0000-0000-000000000001';
 const TAG = crypto.randomUUID().slice(0, 8);
 const PARK_NAME = `E2E Picker Park ${TAG}`;
 const COURSE_NAME = `E2E Picker Loop ${TAG}`;
+// The line leads with an aria-hidden icon ligature, so the notice is matched
+// as its own text, not as the line's whole textContent.
 const PERMIT_NOTICE =
 	'Park rules apply. A group run or an event here may need a permit from the park, so check with the park first.';
 
@@ -135,7 +137,9 @@ test.describe('event editor park course picker (web)', () => {
 		const chosen = modal.getByTestId('event-park-course-chosen');
 		await expect(chosen).toContainText(COURSE_NAME);
 		await expect(chosen).toContainText(PARK_NAME);
-		await expect(modal.getByTestId('event-park-course-permit')).toHaveText(PERMIT_NOTICE);
+		await expect(
+			modal.getByTestId('event-park-course-permit').getByText(PERMIT_NOTICE, { exact: true }),
+		).toBeVisible();
 		await expect(modal.getByTestId('event-park-course-distance-hint')).toBeVisible();
 		await expect(modal.getByTestId('event-park-course-closed')).toHaveCount(0);
 
@@ -166,7 +170,9 @@ test.describe('event editor park course picker (web)', () => {
 		await expect(edit.getByTestId('event-park-course-chosen')).toContainText(COURSE_NAME, {
 			timeout: 10_000,
 		});
-		await expect(edit.getByTestId('event-park-course-permit')).toHaveText(PERMIT_NOTICE);
+		await expect(
+			edit.getByTestId('event-park-course-permit').getByText(PERMIT_NOTICE, { exact: true }),
+		).toBeVisible();
 
 		// Removing it brings the search back and saves a null link.
 		await edit.getByTestId('event-park-course-clear').click();
