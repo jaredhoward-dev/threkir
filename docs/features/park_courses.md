@@ -1269,8 +1269,11 @@ yet.
   distance, and the closed or seasonal-closure line. The club screen's
   event rows and next-event card and the Run tab's upcoming-event card say
   "Runs <course>" as text (the upcoming card's read embeds the course in
-  the RSVP join). The course times list, the event form's picker and the
-  park and course screens' group-run list are not on the phone yet.
+  the RSVP join). The park and course screens list the next five group
+  runs on the phone too (`ParkCourseGroupRuns` over
+  `SocialService.fetchCourseGroupRuns`, the same read and filters as web;
+  the pure part is the `course_group_runs` parity pair). The course times
+  list and the event form's picker are not on the phone yet.
 - **In the discovery reads (shipped, web and phone).** `happening_near`
   (`details.park_course`), `public_events_in_bbox` and `search_public_events`
   (a `park_course` column) return the course in the embed's shape (migration
