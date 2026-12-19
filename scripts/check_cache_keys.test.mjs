@@ -7,6 +7,8 @@ import {
 	checkCacheKeys,
 	checkFlutterSdkCached,
 	checkHashFilesPatterns,
+	checkHeavySavedFromMainOnly,
+	HEAVY_CACHE_PATHS,
 	flutterSdkSteps,
 	UNCACHED_FLUTTER,
 	globToRegExp,
@@ -282,3 +284,60 @@ test('every Flutter install in the real tree is cached or a named release exempt
 	assert.deepEqual(checkFlutterSdkCached(steps, UNCACHED_FLUTTER), []);
 	for (const [file, why] of UNCACHED_FLUTTER) assert.ok(why.length > 20, `${file}'s exemption needs a reason`);
 });
+
+/**
+ * One job with the given cache steps, each `{ uses, path, cond? }`.
+ * @param {{ uses: string, path: string, cond?: string }[]} steps
+ */
+const heavyWorkflow = (steps) =>
+	[
+		'name: t',
+		'on: push',
+		'jobs:',
+		'  build:',
+		'    runs-on: ubuntu-latest',
+		'    steps:',
+		...steps.flatMap((st, i) => [
+			`      - name: Step ${i}`,
+			...(st.cond === undefined ? [] : [`        if: ${st.cond}`]),
+			`        uses: ${st.uses}@0000000000000000000000000000000000000000 # v6`,
+			'        with:',
+			`          path: ${st.path}`,
+			'          key: k',
+		]),
+	].join('\n');
+
+const heavyErrors = (/** @type {{ uses: string, path: string, cond?: string }[]} */ steps) =>
+	checkHeavySavedFromMainOnly(cacheSteps([{ name: 'w.yml', text: heavyWorkflow(steps) }], []), HEAVY_CACHE_PATHS);
+
+test('the PR #1640 shape fails: a heavy path under plain actions/cache saves from pull requests', () => {
+	const errors = heavyErrors([{ uses: 'actions/cache', path: '~/.android/avd/*' }]);
+	assert.equal(errors.length, 1);
+	assert.match(errors[0], /plain actions\/cache/);
+});
+
+test('a heavy save step must name main in its if:', () => {
+	assert.equal(heavyErrors([{ uses: 'actions/cache/save', path: 'apps/custom_watch/target' }]).length, 1);
+	assert.equal(
+		heavyErrors([{ uses: 'actions/cache/save', path: 'apps/custom_watch/target', cond: "github.event_name == 'pull_request'" }]).length,
+		1,
+	);
+});
+
+test('restore everywhere and save from main passes, and a light path is left alone', () => {
+	assert.deepEqual(
+		heavyErrors([
+			{ uses: 'actions/cache/restore', path: '~/.gradle/caches/modules-2' },
+			{ uses: 'actions/cache/save', path: '~/.gradle/caches/modules-2', cond: "github.event_name == 'push' && github.ref == 'refs/heads/main'" },
+			{ uses: 'actions/cache', path: '~/.pub-cache' },
+		]),
+		[],
+	);
+});
+
+test('every heavy cache in the real tree is saved from main only', () => {
+	const steps = cacheSteps(readWorkflows(WORKFLOW_DIR), readActions(ACTION_DIR));
+	assert.deepEqual(checkHeavySavedFromMainOnly(steps, HEAVY_CACHE_PATHS), []);
+	assert.ok(steps.some((st) => st.paths.includes('apps/custom_watch/target') && st.kind === 'save'));
+});
+
