@@ -11,6 +11,7 @@ import 'package:ui_kit/ui_kit.dart';
 import '../lib/course_gates.dart' show CourseGate, GateSource;
 import '../lib/event_category.dart';
 import '../lib/event_gym_template.dart';
+import '../lib/event_park_course.dart';
 import '../lib/gym_routine.dart' show PlannedExercise, PlannedRoutine, PlannedSet;
 import '../lib/l10n/gen/app_localizations.dart';
 import '../lib/preferences.dart';
@@ -132,7 +133,10 @@ class _EventSocial extends SocialService {
     this.dnfCount,
     this.frozen = const {},
     this.startMode = 'host_go',
+    this.parkCourse,
   });
+  /// The park course the event names (#1627), as the read parses it.
+  EventParkCourse? parkCourse;
   /// The event's race start mode (#1306), copied onto its session.
   String startMode;
   int delayCalls = 0;
@@ -177,6 +181,7 @@ class _EventSocial extends SocialService {
     attendeeCount: attendees.length,
     viewerRsvp: viewerRsvp,
     nextInstanceStart: DateTime.utc(2026, 6, 20, 8),
+    parkCourse: parkCourse,
   );
   @override
   Future<Set<DateTime>> fetchCancelledInstances(String eventId) async =>
@@ -1507,6 +1512,58 @@ void main() {
       // 300 s/km -> 300 * 1.609344 = 482.8 s/mi -> rounds to 483 -> 8:03.
       expect(find.text('8:03 /mi'), findsOneWidget);
       expect(find.text('5:00 /km'), findsNothing);
+    });
+  });
+
+  group('EventDetailScreen — the park course a group run runs (#1627)', () {
+    EventParkCourse course(String status) => parseEventParkCourse({
+          'id': 'pc1',
+          'slug': 'lake-loop-5k',
+          'status': status,
+          'season_reopens_on': null,
+          'global_segments': {'name': 'Lake Loop 5 km', 'distance_m': 5000},
+          'parks': {
+            'name': 'Pocahontas State Park',
+            'slug': 'pocahontas',
+            'region_code': 'US-VA',
+          },
+        })!;
+
+    Future<void> pumpWith(WidgetTester tester, EventParkCourse? c) async {
+      await tester.pumpWidget(
+        MaterialApp(
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: EventDetailScreen(
+            social: _EventSocial(club: _club('member'), parkCourse: c),
+            clubSlug: 'fake-slug',
+            eventId: 'fake-event-id',
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    _tallTest('names the course and its park', (tester) async {
+      await pumpWith(tester, course('open'));
+      expect(find.text('Runs Lake Loop 5 km'), findsOneWidget);
+      expect(find.text('Pocahontas State Park'), findsOneWidget);
+      expect(find.byKey(const Key('event-park-course-closure')), findsNothing);
+      // The event gives its own distance, so the course's is not repeated.
+      expect(find.byKey(const Key('event-park-course-distance')), findsNothing);
+    });
+
+    _tallTest('says when the course is closed', (tester) async {
+      await pumpWith(tester, course('closed'));
+      expect(
+          find.text(
+              'This course is closed right now. Check the course page before you go.'),
+          findsOneWidget);
+    });
+
+    _tallTest('shows nothing for an event naming no course', (tester) async {
+      await pumpWith(tester, null);
+      expect(find.byKey(const Key('event-park-course')), findsNothing);
     });
   });
 

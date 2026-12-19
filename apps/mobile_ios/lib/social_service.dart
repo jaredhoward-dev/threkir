@@ -11,6 +11,7 @@ import 'course_gates.dart' show CourseGate, GateWhich, courseGate;
 import 'event_category.dart';
 import 'event_host_cancel.dart';
 import 'event_occurrence.dart';
+import 'event_park_course.dart';
 import 'event_photo_window.dart';
 import 'event_gym_template.dart';
 import 'geocoding.dart';
@@ -51,7 +52,8 @@ const String _eventSelectCols =
     'recurrence_byday, recurrence_until, recurrence_count, '
     'category, discipline, gym_template, session_plan_id, gym_routine_id, '
     'race_start_mode, race_scheduled_offset_s, race_window_open_offset_s, '
-    'race_window_length_s, race_auto_approve';
+    'race_window_length_s, race_auto_approve, park_course_id, '
+    '$eventParkCourseEmbed';
 
 /// Parse the `events.recurrence_byday` jsonb array (a list of weekday
 /// short-codes like `['MO','WE']`) into a list of `Weekday`s. Returns
@@ -177,6 +179,10 @@ class EventView {
   /// cancelled occurrence.
   final bool hasLiveOccurrence;
 
+  /// The park course the event says it runs (issue #1627); null when it
+  /// names none or the reader cannot see all of it.
+  final EventParkCourse? parkCourse;
+
   const EventView({
     required this.row,
     required this.byday,
@@ -184,6 +190,7 @@ class EventView {
     required this.viewerRsvp,
     required this.nextInstanceStart,
     this.hasLiveOccurrence = true,
+    this.parkCourse,
   });
 
   RecurrenceFreq? get freq => recurrenceFromString(row.recurrenceFreq);
@@ -2060,6 +2067,7 @@ class SocialService extends ChangeNotifier {
           viewerRsvp: myRsvps[r['id']],
           nextInstanceStart: nexts[r['id']]!,
           hasLiveOccurrence: live[r['id']] ?? true,
+          parkCourse: parseEventParkCourse(r['park_course']),
         ),
     ];
   }

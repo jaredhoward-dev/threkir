@@ -19,6 +19,7 @@ import '../event_category.dart';
 import '../event_gym_template.dart';
 import '../event_host_cancel.dart';
 import '../event_occurrence.dart';
+import '../event_park_course.dart';
 import '../event_waitlist_offer.dart';
 import '../finisher_certificate.dart';
 import '../gym_routine.dart' show PlannedExercise, PlannedRoutine, PlannedSet;
@@ -41,7 +42,9 @@ import '../widgets/course_lines_map.dart';
 import '../widgets/error_state.dart';
 import '../widgets/event_meet_point.dart';
 import 'group_run_screen.dart';
+import 'park_courses_screen.dart' show ParkCourseScreen;
 import '../widgets/sign_in_required_state.dart';
+import '../widgets/event_park_course_block.dart';
 import '../widgets/event_photos.dart';
 import '../widgets/fundraiser_section.dart';
 import '../widgets/finisher_certificate_card.dart';
@@ -1556,6 +1559,15 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
             ..._buildWaitlistOffer(theme, e),
             ..._buildCalendarActions(theme, e),
             ..._buildHostCancelActions(theme, e),
+            if (athletic && e.parkCourse != null) ...[
+              const SizedBox(height: 16),
+              EventParkCourseBlock(
+                course: e.parkCourse!,
+                ownDistanceM: e.row.distanceM,
+                onOpen: () => _open
+                    .openOnce(() => _openParkCourse(e.parkCourse!)),
+              ),
+            ],
             if (athletic &&
                 (e.row.distanceM != null || e.row.paceTargetSec != null)) ...[
               const SizedBox(height: 16),
@@ -2277,6 +2289,32 @@ class _EventDetailScreenState extends State<EventDetailScreen> {
       if (r.userId == uid && r.runId != null) return r.runId;
     }
     return null;
+  }
+
+  Future<void> _openParkCourse(EventParkCourse course) async {
+    final l10n = AppLocalizations.of(context);
+    final navigator = Navigator.of(context);
+    final api = _api ??= ApiClient();
+    ({ParkListing park, ParkCourseListing course})? found;
+    try {
+      found = await api.fetchParkCourseById(course.id).timeout(kBackendLoadTimeout);
+    } catch (e) {
+      debugPrint('event park course: open failed: $e');
+    }
+    if (!mounted) return;
+    final hit = found;
+    if (hit == null) {
+      showTopBanner(context, l10n.runDetailParkCourseOpenFailed);
+      return;
+    }
+    await navigator.push(MaterialPageRoute<void>(
+      settings: ScreenName.parkCourse.settings,
+      builder: (_) => ParkCourseScreen(
+        api: api,
+        listing: hit.park,
+        course: hit.course,
+      ),
+    ));
   }
 
   Widget _metric(ThemeData theme, String label, String value) {

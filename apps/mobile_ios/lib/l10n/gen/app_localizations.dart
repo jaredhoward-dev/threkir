@@ -40672,6 +40672,36 @@ abstract class AppLocalizations {
   /// In en, this message translates to:
   /// **'Resumed your run. The route it was following could not be restored, so there is no route guidance.'**
   String get runResumedRouteLost;
+
+  /// Club event detail (issue #1627): the line naming the park course a group run runs, opening the course. Web key eventCourse.page.runs.
+  ///
+  /// In en, this message translates to:
+  /// **'Runs {course}'**
+  String eventCourseRuns(String course);
+
+  /// Club event detail (issue #1627): the course's length, shown when the event gives no distance. Web key eventCourse.page.distance.
+  ///
+  /// In en, this message translates to:
+  /// **'Course distance {distance}'**
+  String eventCourseDistance(String distance);
+
+  /// Club event detail (issue #1627): the event's park course is closed. Web key eventCourse.page.closed.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is closed right now. Check the course page before you go.'**
+  String get eventCourseClosed;
+
+  /// Club event detail (issue #1627): the event's park course is in a seasonal closure, with its park-local reopening day. Web key eventCourse.page.seasonalReopens.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is in a seasonal closure. It reopens {date}.'**
+  String eventCourseSeasonalReopens(String date);
+
+  /// Club event detail (issue #1627): the event's park course is in a seasonal closure with no reopening day. Web key eventCourse.page.seasonal.
+  ///
+  /// In en, this message translates to:
+  /// **'This course is in a seasonal closure right now.'**
+  String get eventCourseSeasonal;
 }
 
 class _AppLocalizationsDelegate

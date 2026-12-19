@@ -25944,4 +25944,27 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Resumed your run. The route it was following could not be restored, so there is no route guidance.';
+
+  @override
+  String eventCourseRuns(String course) {
+    return 'Runs $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Course distance $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'This course is closed right now. Check the course page before you go.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'This course is in a seasonal closure. It reopens $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'This course is in a seasonal closure right now.';
 }

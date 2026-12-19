@@ -24411,4 +24411,25 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'ランを再開しました。たどっていたルートを復元できなかったため、ルート案内はありません。';
+
+  @override
+  String eventCourseRuns(String course) {
+    return 'コース：$course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'コースの距離 $distance';
+  }
+
+  @override
+  String get eventCourseClosed => 'このコースは現在閉鎖中です。出かける前にコースのページを確認してください。';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'このコースは季節閉鎖中です。$dateに再開します。';
+  }
+
+  @override
+  String get eventCourseSeasonal => 'このコースは現在、季節閉鎖中です。';
 }

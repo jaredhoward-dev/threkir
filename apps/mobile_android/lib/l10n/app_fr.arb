@@ -6941,5 +6941,10 @@
   "runRouteLapRemaining": "Tour {lap}, {distance} restant",
   "runRouteLapRemainingApprox": "Tour {lap}, environ {distance} restant",
   "runRouteOnHold": "En attente : GPS faible",
-  "runResumedRouteLost": "Course reprise. Le parcours suivi n'a pas pu être restauré : il n'y a pas de guidage."
+  "runResumedRouteLost": "Course reprise. Le parcours suivi n'a pas pu être restauré : il n'y a pas de guidage.",
+  "eventCourseRuns": "Parcours : {course}",
+  "eventCourseDistance": "Distance du parcours : {distance}",
+  "eventCourseClosed": "Ce parcours est fermé en ce moment. Consultez la page du parcours avant de partir.",
+  "eventCourseSeasonalReopens": "Ce parcours est en fermeture saisonnière. Réouverture le {date}.",
+  "eventCourseSeasonal": "Ce parcours est en fermeture saisonnière en ce moment."
 }

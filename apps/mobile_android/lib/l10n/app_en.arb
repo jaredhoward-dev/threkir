@@ -33750,5 +33750,40 @@
   "runResumedRouteLost": "Resumed your run. The route it was following could not be restored, so there is no route guidance.",
   "@runResumedRouteLost": {
     "description": "Banner after resuming a run from an earlier session when the route it was following is no longer on the phone"
+  },
+  "eventCourseRuns": "Runs {course}",
+  "@eventCourseRuns": {
+    "description": "Club event detail (issue #1627): the line naming the park course a group run runs, opening the course. Web key eventCourse.page.runs.",
+    "placeholders": {
+      "course": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCourseDistance": "Course distance {distance}",
+  "@eventCourseDistance": {
+    "description": "Club event detail (issue #1627): the course's length, shown when the event gives no distance. Web key eventCourse.page.distance.",
+    "placeholders": {
+      "distance": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCourseClosed": "This course is closed right now. Check the course page before you go.",
+  "@eventCourseClosed": {
+    "description": "Club event detail (issue #1627): the event's park course is closed. Web key eventCourse.page.closed."
+  },
+  "eventCourseSeasonalReopens": "This course is in a seasonal closure. It reopens {date}.",
+  "@eventCourseSeasonalReopens": {
+    "description": "Club event detail (issue #1627): the event's park course is in a seasonal closure, with its park-local reopening day. Web key eventCourse.page.seasonalReopens.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
+  "eventCourseSeasonal": "This course is in a seasonal closure right now.",
+  "@eventCourseSeasonal": {
+    "description": "Club event detail (issue #1627): the event's park course is in a seasonal closure with no reopening day. Web key eventCourse.page.seasonal."
   }
 }

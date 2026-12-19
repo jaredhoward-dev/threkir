@@ -26311,4 +26311,27 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Course reprise. Le parcours suivi n\'a pas pu être restauré : il n\'y a pas de guidage.';
+
+  @override
+  String eventCourseRuns(String course) {
+    return 'Parcours : $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Distance du parcours : $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'Ce parcours est fermé en ce moment. Consultez la page du parcours avant de partir.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'Ce parcours est en fermeture saisonnière. Réouverture le $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'Ce parcours est en fermeture saisonnière en ce moment.';
 }

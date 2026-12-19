@@ -6941,5 +6941,10 @@
   "runRouteLapRemaining": "Volta {lap}, faltam {distance}",
   "runRouteLapRemainingApprox": "Volta {lap}, faltam cerca de {distance}",
   "runRouteOnHold": "Em espera: GPS fraco",
-  "runResumedRouteLost": "Corrida retomada. Não foi possível recuperar a rota que ela seguia, então não há orientação de rota."
+  "runResumedRouteLost": "Corrida retomada. Não foi possível recuperar a rota que ela seguia, então não há orientação de rota.",
+  "eventCourseRuns": "Percurso: {course}",
+  "eventCourseDistance": "Distância do percurso: {distance}",
+  "eventCourseClosed": "Este percurso está fechado no momento. Confira a página do percurso antes de ir.",
+  "eventCourseSeasonalReopens": "Este percurso está em fechamento sazonal. Reabre em {date}.",
+  "eventCourseSeasonal": "Este percurso está em fechamento sazonal no momento."
 }

@@ -6941,5 +6941,10 @@
   "runRouteLapRemaining": "Vuelta {lap}, faltan {distance}",
   "runRouteLapRemainingApprox": "Vuelta {lap}, faltan unos {distance}",
   "runRouteOnHold": "En espera: GPS débil",
-  "runResumedRouteLost": "Carrera reanudada. No se pudo recuperar la ruta que seguía, así que no hay guía de ruta."
+  "runResumedRouteLost": "Carrera reanudada. No se pudo recuperar la ruta que seguía, así que no hay guía de ruta.",
+  "eventCourseRuns": "Recorrido: {course}",
+  "eventCourseDistance": "Distancia del recorrido: {distance}",
+  "eventCourseClosed": "Este recorrido está cerrado ahora mismo. Consulta la página del recorrido antes de ir.",
+  "eventCourseSeasonalReopens": "Este recorrido está en cierre de temporada. Reabre el {date}.",
+  "eventCourseSeasonal": "Este recorrido está en cierre de temporada ahora mismo."
 }

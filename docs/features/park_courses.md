@@ -1261,6 +1261,14 @@ yet.
   the course (`EVENT_PARK_COURSE_EMBED` in `social/event_park_course.ts`),
   and an event whose course, segment or park the reader cannot see shows no
   course block.
+- **On the phone's event screen (shipped, partial).** The club event screen
+  reads the same embed (`eventParkCourseEmbed` in `event_park_course.dart`,
+  a declared parity pair with the web module) and shows
+  `EventParkCourseBlock`: "Runs <course>" with the park's name, opening the
+  course screen by id, the course's length when the event gives no
+  distance, and the closed or seasonal-closure line. The course times list,
+  the event form's picker, the club and dashboard cards and the park and
+  course screens' group-run list are not on the phone yet.
 - **Posted group runs.** The host edits a posted run through its event row,
   and the host-club freeze does not cover this column, so a host sets it
   like any organiser. `post_group_run` takes no course yet; when it does, it

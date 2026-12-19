@@ -26243,4 +26243,27 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get runResumedRouteLost =>
       'Lauf fortgesetzt. Die Route, der er folgte, konnte nicht wiederhergestellt werden, daher gibt es keine Routenführung.';
+
+  @override
+  String eventCourseRuns(String course) {
+    return 'Strecke: $course';
+  }
+
+  @override
+  String eventCourseDistance(String distance) {
+    return 'Streckenlänge $distance';
+  }
+
+  @override
+  String get eventCourseClosed =>
+      'Diese Strecke ist zurzeit gesperrt. Sieh vor dem Start auf der Streckenseite nach.';
+
+  @override
+  String eventCourseSeasonalReopens(String date) {
+    return 'Diese Strecke ist saisonal geschlossen. Wieder geöffnet ab $date.';
+  }
+
+  @override
+  String get eventCourseSeasonal =>
+      'Diese Strecke ist zurzeit saisonal geschlossen.';
 }
