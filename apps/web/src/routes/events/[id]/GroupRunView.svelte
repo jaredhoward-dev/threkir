@@ -290,6 +290,7 @@
 				meetPoint,
 				distance_m: event.distance_m,
 				pace_target_sec: event.pace_target_sec,
+				park_course_id: event.park_course_id ?? null,
 			}}
 			onsaved={async () => {
 				showEdit = false;

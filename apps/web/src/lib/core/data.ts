@@ -5097,6 +5097,8 @@ export interface PostGroupRunInput {
 	publicPlaceAck: boolean;
 	distanceM: number | null;
 	paceSecPerKm: number | null;
+	/** The park course the run is on (issue #1627); the server refuses one that is not live. */
+	parkCourseId: string | null;
 }
 
 /// Posts a public group run without a club (`post_group_run`, migration
@@ -5117,6 +5119,7 @@ export async function postGroupRun(input: PostGroupRunInput): Promise<string> {
 		p_public_place_ack: input.publicPlaceAck,
 		p_distance_m: input.distanceM ?? undefined,
 		p_pace_target_sec: input.paceSecPerKm ?? undefined,
+		p_park_course_id: input.parkCourseId ?? undefined,
 	});
 	if (error) {
 		const limited = rateLimitAppError(m, error);
@@ -5127,8 +5130,8 @@ export async function postGroupRun(input: PostGroupRunInput): Promise<string> {
 	return data;
 }
 
-/// The host's edit of their posted run: its name, day and time, meeting point
-/// and distance or pace. The ordinary event update path (the host owns the
+/// The host's edit of their posted run: its name, day and time, meeting point,
+/// distance or pace, and the park course it is on. The ordinary event update path (the host owns the
 /// run's host club, so `is_event_organiser` passes); a trigger moves the host
 /// club's public point with the meeting point, and refuses clearing it
 /// (`host_run_meeting_point_required`). `starts_at` and `recurrence_byday`
@@ -5143,6 +5146,7 @@ export async function updateGroupRun(
 		lng: number;
 		distanceM: number | null;
 		paceSecPerKm: number | null;
+		parkCourseId: string | null;
 		moved: { startsAt: string; weekday: Weekday; recurring: boolean } | null;
 	}
 ): Promise<void> {
@@ -5153,6 +5157,7 @@ export async function updateGroupRun(
 		meet_lng: patch.lng,
 		distance_m: patch.distanceM,
 		pace_target_sec: patch.paceSecPerKm,
+		park_course_id: patch.parkCourseId,
 	};
 	if (patch.moved) {
 		fields.starts_at = patch.moved.startsAt;
