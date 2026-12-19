@@ -536,7 +536,22 @@ export const LOCALES_DIR = join(WEB_DIR, 'src', 'lib', 'i18n', 'locales');
 // reserved end-of-page height and main's later work (battery drain, #1649);
 // the largest chunk stayed 299 KB, no dependency changed. 2893 + the same 6 KB
 // of cover.
-export const MAX_CODE_KB = 2899;
+// Raised for the Strava archive import and export rework (PR #1639): the
+// multilingual activity-type table (strava_activity_kind.ts), the export CSV
+// reader that replaced strava-zip-header/-date, StravaImportResult, the
+// restore card now on /settings/integrations, and the new
+// /settings/account/data page with runs_csv and the backup writer changes.
+// Route-level code only, no dependency change; the largest chunk reads 299 KB.
+// Locally, against origin/main 6794163e54 with the CI build's placeholder env,
+// 2893 KB across 694 files -> 2912 across 697 (CI read 2912 on run
+// 50498558548), 17.5 KB exact by the client manifest: the integrations route
+// +10.4, the shared chunks +7.8 (the archive reader, activity table and
+// backup modules the integrations and data pages share), the data page 6.4
+// with 0.5 of stylesheet, less the account page's 7.2 that moved there.
+// Every chunk the code budget sums is a chunk a reader may download, so a
+// lazy import would not lower it, and nothing new reached the shell.
+// 2912 + the same 6 KB of cover.
+export const MAX_CODE_KB = 2918;
 export const MAX_CORE_CATALOGUE_KB = 17;
 export const MAX_AREA_CATALOGUE_KB = 14;
 export const MAX_LARGEST_CHUNK_KB = 350;
