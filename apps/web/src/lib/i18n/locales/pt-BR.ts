@@ -2475,6 +2475,7 @@ export const messages = {
 	"settingsIntegrations.stravaLookback365": "Último ano",
 	"settingsIntegrations.stravaSyncPartialNoteResumable": "A última sincronização parou antes do fim do período. Sincronizar de novo continua de onde parou.",
 	"settingsIntegrations.stravaSyncPartialNote": "A última sincronização parou antes do fim do período e não registrou nenhum ponto de retomada. Sincronize de novo para tentar outra vez.",
+	"settingsIntegrations.stravaTracksOwed": "{count, plural, one {# corrida do Strava ainda aguarda o mapa.} other {# corridas do Strava ainda aguardam os mapas.}} O Strava limitou a última sincronização; sincronizar de novo mais tarde busca os mapas.",
 	"settingsIntegrations.stravaSyncFailed": "Falha na sincronização do Strava: {error}",
 	"settingsIntegrations.disconnectDialogTitle": "Desconectar a integração?",
 	"settingsIntegrations.disconnectDialogMessage": "Desconectar {name}? Os tokens armazenados serão removidos e a sincronização automática vai parar. Você pode reconectar a qualquer momento.",

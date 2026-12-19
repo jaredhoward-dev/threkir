@@ -2471,6 +2471,7 @@ export const messages = {
 	"settingsIntegrations.stravaLookback365": "直近1年",
 	"settingsIntegrations.stravaSyncPartialNoteResumable": "前回の同期は期間の終わりまで届かずに停止しました。もう一度同期すると、停止した続きから再開します。",
 	"settingsIntegrations.stravaSyncPartialNote": "前回の同期は期間の終わりまで届かずに停止し、再開位置は記録されていません。もう一度同期してやり直してください。",
+	"settingsIntegrations.stravaTracksOwed": "{count, plural, other {地図がまだ届いていない Strava のランが#件あります。}}前回の同期は Strava に制限されました。しばらくしてから再度同期すると取得されます。",
 	"settingsIntegrations.stravaSyncFailed": "Strava の同期に失敗しました：{error}",
 	"settingsIntegrations.disconnectDialogTitle": "連携を解除しますか？",
 	"settingsIntegrations.disconnectDialogMessage": "{name} の連携を解除しますか？保存されたトークンは削除され、自動同期は停止します。いつでも再連携できます。",

@@ -2476,6 +2476,7 @@ export const messages = {
 	"settingsIntegrations.stravaLookback365": "Letztes Jahr",
 	"settingsIntegrations.stravaSyncPartialNoteResumable": "Die letzte Synchronisierung wurde vor dem Ende des Zeitraums abgebrochen. Eine erneute Synchronisierung macht dort weiter, wo sie aufgehört hat.",
 	"settingsIntegrations.stravaSyncPartialNote": "Die letzte Synchronisierung wurde vor dem Ende des Zeitraums abgebrochen und hat keinen Fortsetzungspunkt gespeichert. Synchronisiere erneut, um es noch einmal zu versuchen.",
+	"settingsIntegrations.stravaTracksOwed": "{count, plural, one {# Strava-Lauf wartet noch auf seine Karte.} other {# Strava-Läufe warten noch auf ihre Karten.}} Strava hat die letzte Synchronisierung begrenzt; eine spätere Synchronisierung holt sie nach.",
 	"settingsIntegrations.stravaSyncFailed": "Strava-Synchronisierung fehlgeschlagen: {error}",
 	"settingsIntegrations.disconnectDialogTitle": "Integration trennen?",
 	"settingsIntegrations.disconnectDialogMessage": "{name} trennen? Gespeicherte Tokens werden entfernt und die automatische Synchronisierung stoppt. Du kannst jederzeit wieder verbinden.",

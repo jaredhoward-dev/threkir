@@ -22,6 +22,7 @@
 		storeStravaOAuthState,
 		syncStrava,
 		isStravaConfigured,
+		countStravaTracksOwed,
 	} from '#lib/integrations/strava.ts';
 	import {
 		STRAVA_LOOKBACK_DEFAULT_DAYS,
@@ -112,6 +113,9 @@
 			ui.connected = Boolean(match);
 			ui.lastSync = match?.last_sync_at ?? null;
 		}
+		const userId = auth.user?.id;
+		const stravaConnected = integrations.find((i) => i.provider === 'strava')?.connected;
+		stravaTracksOwed = userId && stravaConnected ? ((await countStravaTracksOwed(userId)) ?? 0) : 0;
 	}
 
 	onMount(async () => {
@@ -143,6 +147,7 @@
 				// leaving the card silent here is where "sync again" would
 				// never be said at all.
 				stravaPartial = result.complete ? null : { resumable: result.resumable };
+				stravaTracksOwed = result.tracksOwed;
 				const counts = { imported: result.imported, skipped: result.skipped };
 				showToast(
 					result.complete
@@ -303,6 +308,9 @@
 	// says it once and the runner dismisses it; this outlives that, so "sync
 	// again" is still on the card when they come back.
 	let stravaPartial = $state<{ resumable: boolean } | null>(null);
+	// Runs a throttled sync imported without their maps. Read from the runs
+	// themselves, so it is still said after a reload, until a sync fetches them.
+	let stravaTracksOwed = $state(0);
 
 	async function handleSyncStrava(item: IntegrationUI) {
 		item.loading = true;
@@ -310,6 +318,7 @@
 			const result = await syncStrava(stravaLookbackDays);
 			await refreshIntegrations();
 			stravaPartial = result.complete ? null : { resumable: result.resumable };
+			stravaTracksOwed = result.tracksOwed;
 			const counts = { imported: result.imported, skipped: result.skipped };
 			showToast(
 				!result.complete
@@ -487,6 +496,11 @@
 									{stravaPartial.resumable
 										? m('settingsIntegrations.stravaSyncPartialNoteResumable')
 										: m('settingsIntegrations.stravaSyncPartialNote')}
+								</p>
+							{/if}
+							{#if stravaTracksOwed > 0}
+								<p class="sync-partial" role="status" data-testid="strava-tracks-owed">
+									{m('settingsIntegrations.stravaTracksOwed', { count: stravaTracksOwed })}
 								</p>
 							{/if}
 						{/if}

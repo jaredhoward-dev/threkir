@@ -2492,6 +2492,7 @@ export const en = {
 	"settingsIntegrations.stravaLookback365": "Last year",
 	"settingsIntegrations.stravaSyncPartialNoteResumable": "The last sync stopped before the end of the window. Syncing again picks up where it stopped.",
 	"settingsIntegrations.stravaSyncPartialNote": "The last sync stopped before the end of the window and recorded no restart point. Sync again to retry it.",
+	"settingsIntegrations.stravaTracksOwed": "{count, plural, one {# Strava run is still waiting for its map.} other {# Strava runs are still waiting for their maps.}} Strava limited the last sync; syncing again later fetches them.",
 	"settingsIntegrations.stravaSyncFailed": "Strava sync failed: {error}",
 	"settingsIntegrations.disconnectDialogTitle": "Disconnect integration?",
 	"settingsIntegrations.disconnectDialogMessage": "Disconnect {name}? Stored tokens will be removed and automatic syncing will stop. You can reconnect at any time.",

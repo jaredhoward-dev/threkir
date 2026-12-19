@@ -2476,6 +2476,7 @@ export const messages = {
 	"settingsIntegrations.stravaLookback365": "Dernière année",
 	"settingsIntegrations.stravaSyncPartialNoteResumable": "La dernière synchro s'est arrêtée avant la fin de la période. Une nouvelle synchro reprendra là où elle s'est arrêtée.",
 	"settingsIntegrations.stravaSyncPartialNote": "La dernière synchro s'est arrêtée avant la fin de la période sans enregistrer de point de reprise. Relancez-la pour réessayer.",
+	"settingsIntegrations.stravaTracksOwed": "{count, plural, one {# course Strava attend encore sa carte.} other {# courses Strava attendent encore leur carte.}} Strava a limité la dernière synchro ; une nouvelle synchro plus tard les récupère.",
 	"settingsIntegrations.stravaSyncFailed": "Échec de la synchro Strava : {error}",
 	"settingsIntegrations.disconnectDialogTitle": "Déconnecter l'intégration ?",
 	"settingsIntegrations.disconnectDialogMessage": "Déconnecter {name} ? Les jetons stockés seront supprimés et la synchro automatique s'arrêtera. Vous pouvez vous reconnecter à tout moment.",

@@ -73,6 +73,45 @@ test.describe('/settings/integrations — connected-state UI (planted rows)', ()
 		await expect(stravaCard.getByTestId('strava-lookback')).toHaveValue('90');
 	});
 
+	test('Strava runs still owed their maps are counted on the card, after a reload too', async ({
+		page,
+	}) => {
+		// A sync Strava throttled leaves these marked (decisions § 3018); the
+		// card reads them off the runs, not off the sync that left them.
+		await plantIntegration({ provider: 'strava', lastSyncAt: '2026-05-10T08:00:00Z' });
+		const admin = getAdminClient();
+		const base = Date.parse('2026-04-01T07:00:00Z');
+		const { data: planted, error } = await admin
+			.from('runs')
+			.insert(
+				[0, 1].map((i) => ({
+					user_id: USER_B.id,
+					started_at: new Date(base + i * 86_400_000).toISOString(),
+					distance_m: 5000,
+					duration_s: 1500,
+					source: 'strava',
+					external_id: `strava:9900${i}${Date.now()}`,
+					metadata: { strava_track: 'owed' },
+				})),
+			)
+			.select('id');
+		if (error) throw error;
+		try {
+			await page.goto('/settings/integrations');
+			const owed = page.getByTestId('strava-tracks-owed');
+			await expect(owed).toHaveText(/2 Strava runs are still waiting for their maps/, {
+				timeout: 10_000,
+			});
+			await page.reload();
+			await expect(owed).toBeVisible({ timeout: 10_000 });
+		} finally {
+			await admin
+				.from('runs')
+				.delete()
+				.in('id', (planted ?? []).map((r) => r.id));
+		}
+	});
+
 	// If this one is red on your machine and green on CI, read this before
 	// debugging the diff. Disconnect goes through the `strava-import` Edge
 	// Function on purpose (it revokes at Strava's end and wipes the vault rows
