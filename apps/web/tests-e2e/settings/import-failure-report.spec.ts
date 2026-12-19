@@ -114,7 +114,7 @@ test.describe('bulk-import failure report', () => {
 				await expect(report).toContainText(r.name);
 			}
 
-			// The panel must outlive the progress bar, which self-clears.
+			// The panel outlives the progress bar.
 			await expect(stravaBulkCard.locator('.zip-progress')).toHaveCount(0, {
 				timeout: 15_000
 			});
@@ -141,7 +141,7 @@ test.describe('bulk-import failure report', () => {
 			);
 			expect(leaked).toHaveLength(0);
 
-			await report.getByRole('button', { name: 'Dismiss' }).click();
+			await stravaBulkCard.getByRole('button', { name: 'Dismiss' }).click();
 			await expect(report).toHaveCount(0);
 		} finally {
 			await page.unroute('**/rest/v1/runs*');

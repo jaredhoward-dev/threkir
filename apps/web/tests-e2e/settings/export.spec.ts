@@ -13,8 +13,8 @@ import { USER_A } from '../fixtures/users';
  *   - the click ends up as a real download event from Playwright's
  *     perspective (`page.waitForEvent('download')` resolves)
  *   - the saved file's filename matches the contract documented in
- *     handleExportCsv / handleExportJson (`runs_export.csv` and
- *     `runs-<ts>.json`)
+ *     handleExportCsv / handleExportJson (`threkir-runs-<date>.csv` and
+ *     `.json`)
  *   - the body actually contains the seeded runs, not just an empty
  *     header line
  */
@@ -22,7 +22,7 @@ import { USER_A } from '../fixtures/users';
 test.describe('/settings/account — data export', () => {
 	test.use({ storageState: USER_A.storageStatePath });
 
-	test('Export All Runs (CSV) downloads a runs_export.csv with seed rows', async ({
+	test('Export All Runs (CSV) downloads a dated CSV with seed rows', async ({
 		page
 	}) => {
 		await page.goto('/settings/account');
@@ -32,7 +32,7 @@ test.describe('/settings/account — data export', () => {
 			.getByRole('button', { name: /Export All Runs \(CSV\)/ })
 			.click();
 		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toBe('runs_export.csv');
+		expect(download.suggestedFilename()).toMatch(/^threkir-runs-\d{4}-\d{2}-\d{2}\.csv$/);
 
 		// Read the body and check the header + at least one data row.
 		const stream = await download.createReadStream();
@@ -42,7 +42,8 @@ test.describe('/settings/account — data export', () => {
 		}
 		const body = Buffer.concat(chunks).toString('utf-8');
 		expect(body.split('\n')[0]).toBe(
-			'date,distance_m,duration_s,pace_s_per_km,source'
+			'\uFEFFdate,distance_m,duration_s,pace_s_per_km,source,activity_type,' +
+				'title,elevation_gain_m,avg_bpm,run_id,external_id'
 		);
 		// Runner has 12+ seeded runs → at least one body row.
 		expect(body.split('\n').length).toBeGreaterThan(1);
@@ -106,7 +107,7 @@ test.describe('/settings/account — data export', () => {
 		// "Download full backup" calls createBackup() which builds a zip
 		// (runs.json + per-run track json.gz files + routes/profile/
 		// settings) entirely client-side. Pin the file shape: filename
-		// matches `run-app-backup-<ts>.zip` and the body has the ZIP
+		// matches `threkir-full-backup-<date>.zip` and the body has the ZIP
 		// magic bytes (PK\x03\x04 == 0x504b0304). A regression that
 		// returned an empty Blob or a non-ZIP buffer would fail here.
 		await page.goto('/settings/account');
@@ -116,7 +117,7 @@ test.describe('/settings/account — data export', () => {
 			.getByRole('button', { name: /Download full backup/ })
 			.click();
 		const download = await downloadPromise;
-		expect(download.suggestedFilename()).toMatch(/^run-app-backup-.*\.zip$/);
+		expect(download.suggestedFilename()).toMatch(/^threkir-full-backup-\d{4}-\d{2}-\d{2}\.zip$/);
 
 		const stream = await download.createReadStream();
 		const chunks: Buffer[] = [];
@@ -224,7 +225,7 @@ test.describe('/settings/account — data export', () => {
 		page
 	}) => {
 		// `fetchRuns` returns [] on a read failure, so the CSV path used to
-		// hand the user a header-only runs_export.csv and no error at all —
+		// hand the user a header-only CSV and no error at all —
 		// a failed export looked exactly like an empty history, on the
 		// surface whose whole job is getting your data out.
 		await page.route('**/rest/v1/runs*', async (route) => {

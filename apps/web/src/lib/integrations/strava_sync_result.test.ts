@@ -142,6 +142,14 @@ test('athlete_id is carried through only as a non-empty string', () => {
 	assert.equal(parseStravaSyncResult({}).athleteId, null);
 });
 
+test('tracks_owed is a count, and anything else is none owed', () => {
+	assert.equal(parseStravaSyncResult({ rate_limited: true, tracks_owed: 7 }).tracksOwed, 7);
+	for (const value of [-1, 1.5, '7', null, undefined]) {
+		assert.equal(parseStravaSyncResult({ tracks_owed: value }).tracksOwed, 0, String(value));
+	}
+	assert.equal(parseStravaSyncResult(null).tracksOwed, 0);
+});
+
 test('resumable must be the boolean true to claim a resume point', () => {
 	// Same fail-closed direction as `complete`: telling a runner "sync again to
 	// carry on" when nothing was recorded sends them back to a walk that will

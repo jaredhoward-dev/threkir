@@ -89,7 +89,7 @@ export const translation: GuideTranslation = {
 				{
 					type: 'note',
 					tone: 'caution',
-					text: 'Las carreras importadas siguen tu privacidad predeterminada de las carreras, así que revísala antes de una importación grande si no quieres que años de carreras aparezcan en público de golpe. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]].',
+					text: 'Las carreras de un archivo de Strava llegan como privadas, y puedes cambiarlo en cada carrera. Las demás importaciones siguen tu privacidad predeterminada de las carreras, así que revísala antes de una importación grande si no quieres que años de carreras aparezcan en público de golpe. Consulta [[guide:your-data-and-privacy|Tus datos y tu privacidad]].',
 				},
 			],
 		},
@@ -118,7 +118,7 @@ export const translation: GuideTranslation = {
 		's3.b1': '5dbef244bd55926e',
 		's4.heading': '35509c7701b9dabc',
 		's4.b0': '26a0daac64b29af6',
-		's4.b1': '69e6cfdbe0110cea',
+		's4.b1': '83eb6ad953e627c7',
 		's0.b2': '38746dc95049a57f',
 	},
 };

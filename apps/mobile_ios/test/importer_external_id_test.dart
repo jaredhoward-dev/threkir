@@ -4,7 +4,7 @@ import 'dart:io';
 import 'package:archive/archive.dart';
 import 'package:flutter_test/flutter_test.dart';
 import '../lib/imported_run_id.dart';
-import '../lib/strava_importer.dart';
+import 'strava_archive_helper.dart';
 
 void main() {
   // Build the minimal one-activity Strava export ZIP the prefix + id-stability
@@ -47,7 +47,7 @@ void main() {
       final zipFile = await buildStravaZip();
       final tmpDir = zipFile.parent;
       try {
-        final result = await StravaImporter.importFromZip(zipFile);
+        final result = await readWholeArchive(zipFile);
         expect(result.runs, hasLength(1));
         expect(result.runs.first.externalId, startsWith('strava:'));
         expect(result.runs.first.externalId, equals('strava:98765'));
@@ -63,8 +63,8 @@ void main() {
       final zipFile = await buildStravaZip();
       final tmpDir = zipFile.parent;
       try {
-        final first = await StravaImporter.importFromZip(zipFile);
-        final second = await StravaImporter.importFromZip(zipFile);
+        final first = await readWholeArchive(zipFile);
+        final second = await readWholeArchive(zipFile);
         expect(first.runs, hasLength(1));
         expect(second.runs, hasLength(1));
         // Same external_id → same local id, so LocalRunStore.save dedupes the

@@ -21,7 +21,7 @@ export type Translate = (key: MessageKey, params?: Record<string, string | numbe
 
 const REASON_KEY: Record<ImportRefusalReason, MessageKey> = {
 	not_signed_in: 'importRefusal.notSignedIn',
-	strava_zip_too_large: 'importRefusal.stravaZipTooLarge',
+	existing_runs_unread: 'importRefusal.existingRunsUnread',
 	strava_zip_not_an_export: 'importRefusal.stravaZipNotAnExport',
 	strava_zip_no_rows: 'importRefusal.stravaZipNoRows',
 	strava_zip_missing_columns: 'importRefusal.stravaZipMissingColumns',
@@ -39,10 +39,6 @@ export function importRefusalMessage(
 	}
 	const { reason, data } = refusal;
 	const params: Record<string, string | number> = {};
-	if (reason === 'strava_zip_too_large') {
-		params.size = data.megabytes ?? 0;
-		params.limit = data.limitMegabytes ?? 0;
-	}
 	if (reason === 'strava_zip_missing_columns') {
 		// Joined, not list-formatted: these are literal `activities.csv`
 		// header cells the operator has to search a file for, so a locale's

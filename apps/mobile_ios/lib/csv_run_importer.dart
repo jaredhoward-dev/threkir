@@ -5,13 +5,14 @@ import 'package:flutter/foundation.dart';
 
 import 'import_failures.dart';
 import 'imported_run_id.dart';
+import 'runs_csv.dart' show runsCsvText;
 
-/// One-shot bulk-import path for CSV exports. Accepts both shapes the
-/// app produces today:
+/// One-shot bulk-import path for CSV exports. Accepts every shape the
+/// app has produced:
 ///
-/// * **5-column mobile/web export** — `date,distance_m,duration_s,
-///   pace_s_per_km,source`. Settings → "Export runs as CSV" on either
-///   platform. Lossy summary (no track, no metadata).
+/// * **The runs CSV** (`runs_csv.dart`) — Settings → "Export runs as CSV"
+///   on either platform. Files made before it named the activity carry only
+///   its first five columns. Lossy summary (no track, no metadata).
 /// * **17-column backend `/export-data` GDPR export** — see
 ///   `apps/backend/supabase/functions/export-data/index.ts`. Carries
 ///   `id`, `started_at`, `external_id`, full `metadata` JSON, etc.
@@ -31,11 +32,11 @@ import 'imported_run_id.dart';
 /// [decisions.md § 65](../../docs/architecture/decisions.md#65-csv-import-is-a-summary-path-not-a-replacement-for-the-backup-zip).
 class CsvRunImporter {
   static CsvImportResult parse(String content) {
-    final lines = const LineSplitter().convert(content);
-    if (lines.isEmpty) {
+    final records = _splitRecords(content);
+    if (records.isEmpty) {
       return CsvImportResult.empty();
     }
-    final headerCells = _parseRow(lines.first);
+    final headerCells = _parseRow(records.first.text);
     if (headerCells.isEmpty) return CsvImportResult.empty();
 
     final byName = <String, int>{};
@@ -69,16 +70,20 @@ class CsvRunImporter {
     final titleIdx = col(const ['title']);
     final externalIdx = col(const ['external_id']);
     final idIdx = col(const ['id']);
+    final sourceRunIdIdx = col(const ['run_id', 'id']);
+    final elevationIdx = col(const ['elevation_gain_m', 'elevation_m']);
+    final avgBpmIdx = col(const ['avg_bpm']);
     final routeIdx = col(const ['route_id']);
     final metadataIdx = col(const ['metadata']);
 
     final runs = <Run>[];
+    final exportedIds = <String, String>{};
     final failures = newImportFailureLog();
-    for (var i = 1; i < lines.length; i++) {
-      final raw = lines[i].trim();
-      if (raw.isEmpty) continue;
+    for (final record in records.skip(1)) {
+      final i = record.line - 1;
+      if (record.text.trim().isEmpty) continue;
       try {
-        final cells = _parseRow(lines[i]);
+        final cells = _parseRow(record.text);
         // Every required-column index must be in-range; otherwise the
         // row is shorter than the header expects.
         final minLen = [startedAtIdx, distanceIdx, durationIdx]
@@ -183,8 +188,22 @@ class CsvRunImporter {
           }
         }
         if (titleIdx != null && titleIdx < cells.length) {
-          final v = cells[titleIdx].trim();
+          final v = runsCsvText(cells[titleIdx]).trim();
           if (v.isNotEmpty) metadata.putIfAbsent(MetadataKeys.title, () => v);
+        }
+        num? measure(int? idx) {
+          if (idx == null || idx >= cells.length) return null;
+          final v = num.tryParse(cells[idx].trim());
+          return v != null && v.isFinite && v >= 0 ? v : null;
+        }
+
+        final elevation = measure(elevationIdx);
+        if (elevation != null) {
+          metadata.putIfAbsent(MetadataKeys.elevationM, () => elevation);
+        }
+        final avgBpm = measure(avgBpmIdx);
+        if (avgBpm != null && avgBpm > 0) {
+          metadata.putIfAbsent(MetadataKeys.avgBpm, () => avgBpm);
         }
         // CHECK constraint on the runs table requires activity_type —
         // see runs_metadata_activity_type_check. Default to 'run' so
@@ -223,6 +242,11 @@ class CsvRunImporter {
           runId = stableRunIdFromExternalId(externalId);
         }
 
+        if (sourceRunIdIdx != null && sourceRunIdIdx < cells.length) {
+          final v = cells[sourceRunIdIdx].trim();
+          if (v.isNotEmpty) exportedIds[runId] = v;
+        }
+
         String? routeId;
         if (routeIdx != null && routeIdx < cells.length) {
           final raw = cells[routeIdx].trim();
@@ -244,7 +268,8 @@ class CsvRunImporter {
         recordImportFailure(failures, name: 'Row ${i + 1}', error: e);
       }
     }
-    return CsvImportResult(runs: runs, failures: failures);
+    return CsvImportResult(
+        runs: runs, failures: failures, exportedIds: exportedIds);
   }
 
   static RunSource _parseSource(String raw) {
@@ -293,11 +318,30 @@ class CsvRunImporter {
     return 'csv:$iso-${distanceM.round()}-$durationS';
   }
 
+  /// The file's records, each with the 1-based line it starts on. A line
+  /// break inside a quoted cell belongs to the cell, so a title with one in it
+  /// stays one row. A quote nobody closes ends at its own line, so one bad row
+  /// cannot swallow the rest. A leading byte-order mark is dropped.
+  static List<({String text, int line})> _splitRecords(String content) {
+    final text = content.startsWith('\uFEFF') ? content.substring(1) : content;
+    final lines = const LineSplitter().convert(text);
+    final out = <({String text, int line})>[];
+    for (var i = 0; i < lines.length; i++) {
+      var end = i;
+      var quotes = '"'.allMatches(lines[i]).length;
+      while (quotes.isOdd && end + 1 < lines.length) {
+        end++;
+        quotes += '"'.allMatches(lines[end]).length;
+      }
+      if (quotes.isOdd) end = i;
+      out.add((text: lines.sublist(i, end + 1).join('\n'), line: i + 1));
+      i = end;
+    }
+    return out;
+  }
+
   /// Minimal RFC 4180 row splitter — handles quoted fields, escaped
-  /// quotes (`""`), and embedded commas. Doesn't handle newlines
-  /// inside quoted fields; the importer reads by `LineSplitter()`
-  /// upstream which would split such fields, but the formats we
-  /// produce never embed newlines.
+  /// quotes (`""`), embedded commas and embedded line breaks.
   static List<String> _parseRow(String line) {
     final out = <String>[];
     final buf = StringBuffer();
@@ -348,7 +392,47 @@ class CsvImportResult {
   /// identity, and a summary row need not carry a title.
   final ImportFailureLog failures;
 
-  const CsvImportResult({required this.runs, required this.failures});
+  /// The id each run had in the account the file came from, by the id it was
+  /// parsed under. Empty for a file made before the CSV carried one.
+  final Map<String, String> exportedIds;
+
+  const CsvImportResult({
+    required this.runs,
+    required this.failures,
+    this.exportedIds = const {},
+  });
   factory CsvImportResult.empty() =>
       CsvImportResult(runs: const [], failures: newImportFailureLog());
+
+  /// The runs of this file that are not already in [existing].
+  ///
+  /// A run is already here when the file names its id or its `external_id`,
+  /// or when one starts in the same second with the same length and time. The
+  /// last is what a file without ids has to go on: the CSV rounds metres and
+  /// seconds, so each may be one off. `isCrossSourceDuplicate` cannot answer
+  /// this, because it leaves a pair from the same source to the server's
+  /// `external_id` index and a run recorded in the app has none.
+  List<Run> runsNotIn(Iterable<Run> existing) {
+    final ids = <String>{};
+    final externalIds = <String>{};
+    final bySecond = <int, List<Run>>{};
+    for (final r in existing) {
+      ids.add(r.id);
+      if (r.externalId != null) externalIds.add(r.externalId!);
+      (bySecond[_second(r)] ??= []).add(r);
+    }
+    return [
+      for (final run in runs)
+        if (!ids.contains(exportedIds[run.id] ?? run.id) &&
+            !ids.contains(run.id) &&
+            !externalIds.contains(run.externalId) &&
+            !(bySecond[_second(run)] ?? const <Run>[]).any((r) =>
+                (r.distanceMetres - run.distanceMetres).abs() <= 1 &&
+                (r.duration - run.duration).abs() <=
+                    const Duration(seconds: 1)))
+          run,
+    ];
+  }
+
+  static int _second(Run r) => r.startedAt.millisecondsSinceEpoch ~/ 1000;
 }

@@ -16,6 +16,7 @@ const STAGES: TransferStage[] = [
 	'runs',
 	'tracks',
 	'routes',
+	'logs',
 	'writing',
 	'done',
 ];

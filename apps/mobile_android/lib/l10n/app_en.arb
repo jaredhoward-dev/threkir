@@ -360,6 +360,15 @@
       }
     }
   },
+  "importStatusAlreadyHere": "{count, plural, one{{count} run was already here and was skipped.} other{{count} runs were already here and were skipped.}}",
+  "@importStatusAlreadyHere": {
+    "description": "Second line under a CSV import's result: how many of the file's runs the account already had.",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
   "importStatusSavedProgress": "Saved {done} of {total} locally",
   "@importStatusSavedProgress": {
     "description": "Per-run progress status while saving imported runs locally",
@@ -405,18 +414,6 @@
   "@importFileUnreadable": {
     "description": "Error detail inside an import-failed status when the chosen file is not in the format the importer expects"
   },
-  "importRefusedTooLarge": "This file is {sizeMb} MB, over the {limitMb} MB limit. Split it into smaller exports and import each one.",
-  "@importRefusedTooLarge": {
-    "description": "Error detail inside an import-failed status when the chosen file is over the importer's size limit",
-    "placeholders": {
-      "sizeMb": {
-        "type": "int"
-      },
-      "limitMb": {
-        "type": "int"
-      }
-    }
-  },
   "importRefusedNotStravaExport": "This isn't a Strava export: there's no activities.csv inside it.",
   "@importRefusedNotStravaExport": {
     "description": "Error detail inside an import-failed status when the chosen ZIP has no activities.csv, so it is not a Strava account export"
@@ -452,6 +449,18 @@
       }
     }
   },
+  "restoreLogsDone": "{gym, plural, one{{gym} gym workout} other{{gym} gym workouts}} and {food, plural, one{{food} food entry} other{{food} food entries}} restored.",
+  "@restoreLogsDone": {
+    "description": "Second line under a backup restore's result: gym workouts and food entries brought back.",
+    "placeholders": {
+      "gym": {
+        "type": "int"
+      },
+      "food": {
+        "type": "int"
+      }
+    }
+  },
   "importBackupFailed": "Backup restore failed: {error}",
   "@importBackupFailed": {
     "description": "Status when restoring from a backup ZIP fails",
@@ -464,6 +473,173 @@
   "importStatusReadingExport": "Reading export…",
   "@importStatusReadingExport": {
     "description": "Status while reading the Strava export ZIP"
+  },
+  "importStravaReading": "Read {done} of {total, plural, one{{total} activity} other{{total} activities}}. {added} added so far.",
+  "@importStravaReading": {
+    "description": "Progress while a Strava archive is read: activities gone through, and runs added so far",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      },
+      "added": {
+        "type": "int"
+      }
+    }
+  },
+  "importStravaUploading": "Uploaded {done} of {total, plural, one{{total} run} other{{total} runs}}.",
+  "@importStravaUploading": {
+    "description": "Progress while the imported runs are uploaded: how many are up, out of how many added",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "importStravaCanLeave": "You can leave this screen and use the app. If the app closes, the import carries on the next time you open it.",
+  "@importStravaCanLeave": {
+    "description": "Shown under a running Strava import"
+  },
+  "importStravaStopped": "The import stopped before the end. What it added is kept. Choose the file again to get the rest.",
+  "@importStravaStopped": {
+    "description": "A Strava import that ended before the end of the file. What it added is listed below it"
+  },
+  "importResultAdded": "{count, plural, one{1 run added} other{{count} runs added}}",
+  "@importResultAdded": {
+    "description": "First line of a finished Strava import",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultDates": "From {first} to {last}",
+  "@importResultDates": {
+    "description": "The earliest and latest day among the runs an import added",
+    "placeholders": {
+      "first": {
+        "type": "Object"
+      },
+      "last": {
+        "type": "Object"
+      }
+    }
+  },
+  "importResultAlreadyHere": "{count, plural, one{1 was already here} other{{count} were already here}}",
+  "@importResultAlreadyHere": {
+    "description": "Activities an import skipped because the runner already has them",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultLeftOut": "Left out: {kinds}. Only runs, walks and hikes are imported.",
+  "@importResultLeftOut": {
+    "description": "Activities an import left out because the app keeps only runs, walks and hikes. {kinds} is a list such as \"12 rides, 3 swims\"",
+    "placeholders": {
+      "kinds": {
+        "type": "Object"
+      }
+    }
+  },
+  "importLeftOutRide": "{count, plural, one{1 ride} other{{count} rides}}",
+  "@importLeftOutRide": {
+    "description": "One kind in the list of activities an import left out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importLeftOutSwim": "{count, plural, one{1 swim} other{{count} swims}}",
+  "@importLeftOutSwim": {
+    "description": "One kind in the list of activities an import left out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importLeftOutGym": "{count, plural, one{1 gym session} other{{count} gym sessions}}",
+  "@importLeftOutGym": {
+    "description": "One kind in the list of activities an import left out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importLeftOutYoga": "{count, plural, one{1 yoga or Pilates session} other{{count} yoga or Pilates sessions}}",
+  "@importLeftOutYoga": {
+    "description": "One kind in the list of activities an import left out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importLeftOutSnow": "{count, plural, one{1 snow or ice activity} other{{count} snow or ice activities}}",
+  "@importLeftOutSnow": {
+    "description": "One kind in the list of activities an import left out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importLeftOutWater": "{count, plural, one{1 water sport} other{{count} water sports}}",
+  "@importLeftOutWater": {
+    "description": "One kind in the list of activities an import left out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importLeftOutOther": "{count, plural, one{1 other activity} other{{count} other activities}}",
+  "@importLeftOutOther": {
+    "description": "One kind in the list of activities an import left out",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultPhotos": "{count, plural, one{1 photo was not imported} other{{count} photos were not imported}}",
+  "@importResultPhotos": {
+    "description": "Photos in the Strava archive that were not imported",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultToUpload": "{count, plural, one{1 run is on this phone and still has to upload. It goes up by itself when you are signed in and online.} other{{count} runs are on this phone and still have to upload. They go up by themselves when you are signed in and online.}}",
+  "@importResultToUpload": {
+    "description": "Runs an import saved on the phone that are not on the server yet",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
+  },
+  "importResultPrivate": "Only you can see imported runs. You can share any of them from its page.",
+  "@importResultPrivate": {
+    "description": "Says who can see the runs an import added"
+  },
+  "importResultSeeRuns": "See your runs",
+  "@importResultSeeRuns": {
+    "description": "Button from a finished import to the run list"
+  },
+  "importResultClose": "Close",
+  "@importResultClose": {
+    "description": "Button that puts a finished import's result away"
   },
   "importStravaFailed": "Import failed: {error}",
   "@importStravaFailed": {
@@ -490,7 +666,7 @@
   "@importStravaHowToHeader": {
     "description": "Header above the Strava export step-by-step instructions"
   },
-  "importStravaHowToSteps": "1. Open Strava → Settings → My Account\n2. Scroll to \"Download or Delete Your Account\"\n3. Tap \"Get Started\" → \"Request your archive\"\n4. You'll get an email with a download link in a few hours\n5. Download the .zip and tap Import below",
+  "importStravaHowToSteps": "1. Sign in at strava.com in a browser and open Settings → My Account\n2. Under \"Download or Delete Your Account\", choose \"Get Started\"\n3. Choose \"Request Your Archive\"\n4. Strava emails you a link, usually within a few hours\n5. Download the .zip to this phone and tap the button below. Any size works, and it can stay zipped",
   "@importStravaHowToSteps": {
     "description": "Step-by-step instructions for requesting a Strava data export"
   },
@@ -7951,6 +8127,10 @@
   "@profileNotifDataExportReady": {
     "description": "Notification text for the user's own Art 20 data export finishing its build"
   },
+  "profileNotifDataExportFailed": "Your data export couldn't be made",
+  "@profileNotifDataExportFailed": {
+    "description": "Inbox line when an account export could not be made."
+  },
   "profileNotifRefundFailed": "A refund we started couldn't be completed. The money is still with us and we'll arrange another way to return it.",
   "@profileNotifRefundFailed": {
     "description": "Notification text for a refund the bank reversed, on an event order or a donation"
@@ -11859,13 +12039,37 @@
       }
     }
   },
+  "settingsAccountCsvReadFailed": "Couldn't read all the runs on your account, so no file was made. Check your connection and try again.",
+  "@settingsAccountCsvReadFailed": {
+    "description": "Banner when the CSV export could not read the account's runs from the server, so no file is made."
+  },
   "settingsAccountBackupSignInFirst": "Sign in first to back up your runs.",
   "@settingsAccountBackupSignInFirst": {
     "description": "Banner shown when backup is requested while signed out"
   },
-  "settingsAccountBackupPreparing": "Preparing backup…",
-  "@settingsAccountBackupPreparing": {
-    "description": "Banner shown while the backup archive is being prepared"
+  "settingsAccountBackupWorking": "Making your backup. You can leave this screen, but keep the app open.",
+  "@settingsAccountBackupWorking": {
+    "description": "Line under Full backup while it is being made on the phone."
+  },
+  "settingsAccountBackupProgress": "Making your backup: {done} of {total} GPS files. You can leave this screen, but keep the app open.",
+  "@settingsAccountBackupProgress": {
+    "description": "Line under Full backup while its GPS files are being collected.",
+    "placeholders": {
+      "done": {
+        "type": "int"
+      },
+      "total": {
+        "type": "int"
+      }
+    }
+  },
+  "settingsAccountBackupSave": "Save or share your backup",
+  "@settingsAccountBackupSave": {
+    "description": "Row that opens the share sheet for a finished full backup."
+  },
+  "settingsAccountBackupSectionsShort": "This backup is missing some of your gym or food log. Make it again on a steadier connection.",
+  "@settingsAccountBackupSectionsShort": {
+    "description": "Warning under a finished full backup whose gym or food log could not be read."
   },
   "settingsAccountBackupShareText": "Threkir backup",
   "@settingsAccountBackupShareText": {
@@ -11952,6 +12156,10 @@
   "settingsAccountRestoreBodyOnline": "This adds or overwrites runs and routes matching IDs in the backup. It will not delete runs or routes that aren't in the backup.",
   "@settingsAccountRestoreBodyOnline": {
     "description": "Restore dialog body shown when the user is signed in"
+  },
+  "settingsAccountRestoreBodyCopy": "This backup is from another account, so its runs and routes are added here as copies.",
+  "@settingsAccountRestoreBodyCopy": {
+    "description": "Extra line in the restore confirmation when the picked backup was made by a different account."
   },
   "settingsAccountRestore": "Restore",
   "@settingsAccountRestore": {
@@ -12146,18 +12354,34 @@
   "@settingsAccountExportReadyNotice": {
     "description": "Persistent notice when the queued export job has finished"
   },
+  "settingsAccountExportReadyDated": "Your account export from {date} is ready.",
+  "@settingsAccountExportReadyDated": {
+    "description": "Notice over a finished export: the day it was asked for.",
+    "placeholders": {
+      "date": {
+        "type": "String"
+      }
+    }
+  },
   "settingsAccountExportDownload": "Download and share",
   "@settingsAccountExportDownload": {
     "description": "Button that downloads a ready account export and opens the share sheet"
   },
-  "settingsAccountExportFailedNotice": "Your last account export failed ({error}). Nothing was deleted — ask for another one.",
+  "settingsAccountExportFresh": "Make a new one",
+  "@settingsAccountExportFresh": {
+    "description": "Row under a finished export that asks for a newer one."
+  },
+  "settingsAccountExportFailedNotice": "Your last account export couldn't be made. Nothing was deleted. Ask for another one.",
   "@settingsAccountExportFailedNotice": {
-    "description": "Persistent notice naming why the last queued export failed",
-    "placeholders": {
-      "error": {
-        "type": "String"
-      }
-    }
+    "description": "Notice under the account export when the last one was not made."
+  },
+  "settingsAccountExportTooLargeNotice": "Your last export was too large for us to store, so it wasn't made. Full backup still holds every run with its GPS trace.",
+  "@settingsAccountExportTooLargeNotice": {
+    "description": "Notice when the last export was refused for its size."
+  },
+  "settingsAccountExportMissingFilesNotice": "Your last export has every run, but some of its files couldn't be read. The list is in manifest.json inside the zip.",
+  "@settingsAccountExportMissingFilesNotice": {
+    "description": "Notice when an export holds every run but some files could not be read."
   },
   "settingsAccountExportStalledNotice": "Your last account export stopped responding. Nothing was deleted — ask for another one.",
   "@settingsAccountExportStalledNotice": {
@@ -12184,18 +12408,18 @@
       }
     }
   },
-  "settingsAccountBackupOnDeviceNotice": "Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.",
-  "@settingsAccountBackupOnDeviceNotice": {
-    "description": "Persistent notice after a locally-built archive naming which archive the runner got"
-  },
-  "settingsAccountExportRateLimited": "Export limit reached — try again in {seconds, plural, one{{seconds} second} other{{seconds} seconds}}.",
+  "settingsAccountExportRateLimited": "You've used this hour's exports. Try again in {minutes, plural, one{{minutes} minute} other{{minutes} minutes}}.",
   "@settingsAccountExportRateLimited": {
-    "description": "Banner when the export quota refused the request",
+    "description": "Banner when the hourly export limit is reached, with the whole minutes left.",
     "placeholders": {
-      "seconds": {
+      "minutes": {
         "type": "int"
       }
     }
+  },
+  "settingsAccountBackupOnDeviceNotice": "Your last full backup was built on this device. It holds your runs, routes, profile, preferences, gym and food logs — but not your account records. Use Account export for the complete copy.",
+  "@settingsAccountBackupOnDeviceNotice": {
+    "description": "Persistent notice after a locally-built archive naming which archive the runner got"
   },
   "settingsAccountExportRequestFailed": "Couldn't request your export: {error}",
   "@settingsAccountExportRequestFailed": {
@@ -12228,7 +12452,7 @@
   "@settingsAccountFullBackup": {
     "description": "Tile title for the full backup export"
   },
-  "settingsAccountFullBackupSubtitle": "Every run with its GPS trace, plus routes, profile, and preferences. Restores on web or Android.",
+  "settingsAccountFullBackupSubtitle": "Every run with its GPS trace, plus routes, gym and food logs, profile, and preferences. Restores on web, Android or iPhone.",
   "@settingsAccountFullBackupSubtitle": {
     "description": "Subtitle of the Full backup tile"
   },
@@ -12236,7 +12460,7 @@
   "@settingsAccountExportCsv": {
     "description": "Tile title for the CSV runs export"
   },
-  "settingsAccountExportCsvSubtitle": "date, distance, duration, pace, source — one row per run. Same shape as the web GDPR export.",
+  "settingsAccountExportCsvSubtitle": "Every run on one line each, for a spreadsheet: date, distance, time, title, type, climb. No GPS traces.",
   "@settingsAccountExportCsvSubtitle": {
     "description": "Subtitle of the Export runs as CSV tile"
   },
@@ -12619,6 +12843,15 @@
   "integrationsSyncPartialNote": "The last sync stopped before the end of the window and recorded no restart point. Sync again to retry it.",
   "@integrationsSyncPartialNote": {
     "description": "Strava tile note after a truncated sync that recorded no resume point"
+  },
+  "integrationsStravaTracksOwed": "{count, plural, one{{count} Strava run is still waiting for its map.} other{{count} Strava runs are still waiting for their maps.}} Strava limited the last sync; syncing again later fetches them.",
+  "@integrationsStravaTracksOwed": {
+    "description": "Strava tile note: runs a throttled sync imported without their GPS track, which a later sync fetches",
+    "placeholders": {
+      "count": {
+        "type": "int"
+      }
+    }
   },
   "integrationsSyncNow": "Sync now",
   "@integrationsSyncNow": {

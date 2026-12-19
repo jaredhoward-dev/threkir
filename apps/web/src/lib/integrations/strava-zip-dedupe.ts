@@ -1,51 +1,41 @@
-/// Pure helper for the Strava ZIP importer — kept in its own file so
-/// `npx tsx --test` can exercise it without dragging in the SvelteKit
-/// `$app/env` chain that `strava-zip.ts` imports via supabase.ts.
+/// How a stored run looks to the Strava archive import: whether it is already
+/// that activity, and what it is still missing. In its own file so it runs
+/// under `npx tsx --test` without the supabase chain.
 ///
-/// Persona-hunt finding Intermediate #1: pre-fix the importer queried
-/// only `source='strava'` + metadata.strava_id, so older rows from
-/// before the strava_id tag was added — or rows that lost the
-/// metadata key during a partial restore — slipped past the dedup
-/// and re-imported as silent duplicates. The fix pulls IDs from BOTH
-/// the canonical metadata.strava_id (set by every modern path) AND
-/// the external_id column (`strava:<id>` set by every path including
-/// the EF backfill + the mobile importer). Also drops the
-/// `source='strava'` filter — a Strava activity re-saved by another
-/// path still dedupes against its strava:<id> key.
-import { KEYSET_WALK_PAGE_SIZE, walkKeyset } from '../core/keyset_page';
-import { RUN_DEDUPE_ORDER, type DedupePage } from './garmin_dedupe';
+/// The Strava id is read from BOTH `metadata.strava_id` and an
+/// `external_id` of `strava:<id>`: rows from before the metadata key, and rows
+/// that lost it in a partial restore, carry only the second. The run's
+/// `source` is not asked: a Strava activity saved again by another path is
+/// still that activity.
+import { METADATA_KEYS } from '../core/schema';
+import type { ExistingRun } from './strava-zip';
 
-export type StravaDedupeRow = { metadata?: unknown; external_id?: string | null };
-
-/// A dedupe row as the walk reads it: `id` and `started_at` are its cursor.
-export type StravaDedupeWalkRow = StravaDedupeRow & { id: string; started_at: string };
-
-export function buildStravaDedupeSet(rows: StravaDedupeRow[]): Set<string> {
-	const seen = new Set<string>();
-	for (const r of rows) {
-		const sid = (r.metadata as Record<string, unknown> | null)?.strava_id;
-		if (sid) seen.add(String(sid));
-		const extId = r.external_id;
-		if (extId && extId.startsWith('strava:')) {
-			seen.add(extId.slice('strava:'.length));
-		}
-	}
-	return seen;
+export interface StoredRunRow {
+	id: string;
+	source: string;
+	started_at: string;
+	distance_m: number | null;
+	external_id: string | null;
+	track_url: string | null;
+	metadata: unknown;
 }
 
-/// Walk the existing runs before building the dedupe set. An unbounded
-/// PostgREST SELECT caps at 1000 rows, so a 1000+-run migrant re-importing a
-/// refreshed ZIP would otherwise dedupe against an arbitrary slice and
-/// silently re-import everything past the cap. Walked by keyset cursor in
-/// `RUN_DEDUPE_ORDER`, not by OFFSET: a row dropped at a page boundary by a
-/// concurrent sync or delete is an id missing from the set, which re-imports
-/// the activity (§ 1936). A page error ends the walk with what it has rather
-/// than throwing. Pure + injectable so `npx tsx --test` can exercise it.
-export async function collectStravaDedupeSet(
-	fetchPage: DedupePage<StravaDedupeWalkRow>,
-	pageSize: number = KEYSET_WALK_PAGE_SIZE,
-): Promise<Set<string>> {
-	const walk = await walkKeyset(RUN_DEDUPE_ORDER, fetchPage, { pageSize });
-	if (!walk.complete) console.warn('collectStravaDedupeSet: the walk ended short', walk.error);
-	return buildStravaDedupeSet(walk.rows);
+const EXTERNAL_PREFIX = 'strava:';
+
+export function toExistingRun(row: StoredRunRow): ExistingRun {
+	const metadata = (row.metadata ?? {}) as Record<string, unknown>;
+	const tagged = metadata[METADATA_KEYS.strava_id];
+	const external = row.external_id?.startsWith(EXTERNAL_PREFIX)
+		? row.external_id.slice(EXTERNAL_PREFIX.length)
+		: '';
+	const pending = metadata[METADATA_KEYS.import_pending_photos];
+	return {
+		id: row.id,
+		source: row.source,
+		started_at: row.started_at,
+		distance_m: row.distance_m,
+		stravaId: tagged ? String(tagged) : external || null,
+		hasTrack: row.track_url !== null,
+		pendingPhotos: Array.isArray(pending) ? pending.filter((p): p is string => typeof p === 'string') : [],
+	};
 }

@@ -2437,6 +2437,7 @@ export type Database = {
           owner_id: string
           purchased_at: string | null
           retired_at: string | null
+          strava_gear_id: string | null
           target_distance_m: number | null
           updated_at: string
         }
@@ -2452,6 +2453,7 @@ export type Database = {
           owner_id: string
           purchased_at?: string | null
           retired_at?: string | null
+          strava_gear_id?: string | null
           target_distance_m?: number | null
           updated_at?: string
         }
@@ -2467,6 +2469,7 @@ export type Database = {
           owner_id?: string
           purchased_at?: string | null
           retired_at?: string | null
+          strava_gear_id?: string | null
           target_distance_m?: number | null
           updated_at?: string
         }
@@ -3125,6 +3128,7 @@ export type Database = {
           finished_at: string | null
           id: number
           kind: string
+          lane: number
           last_error: string | null
           locked_at: string | null
           locked_by: string | null
@@ -3140,6 +3144,7 @@ export type Database = {
           finished_at?: string | null
           id?: never
           kind: string
+          lane?: number
           last_error?: string | null
           locked_at?: string | null
           locked_by?: string | null
@@ -3155,6 +3160,7 @@ export type Database = {
           finished_at?: string | null
           id?: never
           kind?: string
+          lane?: number
           last_error?: string | null
           locked_at?: string | null
           locked_by?: string | null
@@ -8824,6 +8830,16 @@ export type Database = {
           name: string
         }[]
       }
+      export_held_strava_activities: {
+        Args: { p_user_id: string }
+        Returns: {
+          gear_ids: string[]
+          held_at: string
+          kind: string
+          run: Json
+          run_id: string
+        }[]
+      }
       export_retention_overrun: { Args: { p_grace?: string }; Returns: Json }
       fetch_checkpoint_crossings_for_organiser: {
         Args: { p_event_id: string; p_instance_start: string }
@@ -9482,6 +9498,17 @@ export type Database = {
         Args: { p_listing_id: string; p_route_id: string; p_source?: string }
         Returns: undefined
       }
+      link_strava_gear: {
+        Args: {
+          p_brand?: string
+          p_model?: string
+          p_name?: string
+          p_retired?: boolean
+          p_run_id: string
+          p_strava_gear_id: string
+        }
+        Returns: boolean
+      }
       live_heart_rate_shared: { Args: { p_user_id: string }; Returns: boolean }
       live_overlay_enabled: { Args: never; Returns: boolean }
       live_overlay_feed: {
@@ -9749,6 +9776,10 @@ export type Database = {
         }
       }
       normalise_exercise_name: { Args: { p_name: string }; Returns: string }
+      notify_data_export_failed: {
+        Args: { p_export_job_id: string }
+        Returns: boolean
+      }
       notify_data_export_ready: {
         Args: { p_export_job_id: string }
         Returns: boolean
@@ -10900,6 +10931,10 @@ export type Database = {
           isSetofReturn: false
         }
       }
+      settle_strava_track: {
+        Args: { p_bests?: Json; p_run_id: string; p_track_url: string }
+        Returns: boolean
+      }
       share_attribution_enabled: { Args: never; Returns: boolean }
       share_coach_message: {
         Args: {
@@ -10958,6 +10993,16 @@ export type Database = {
           allowed: boolean
           retry_after_seconds: number
           spend_id: string
+        }[]
+      }
+      strava_tracks_owed: {
+        Args: { p_limit?: number; p_user_id: string }
+        Returns: {
+          activity_type: string
+          marked: boolean
+          run_id: string
+          started_at: string
+          strava_id: string
         }[]
       }
       submit_club_verification: {

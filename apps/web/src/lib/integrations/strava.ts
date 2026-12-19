@@ -178,6 +178,24 @@ export async function syncStrava(
 	return parseStravaSyncResult(data);
 }
 
+/// How many of the runner's Strava runs are still waiting for the GPS track
+/// a throttled sync could not fetch (`metadata.strava_track = 'owed'`,
+/// decisions § 3018). Null when the count could not be read, so the card says
+/// nothing rather than a wrong number.
+export async function countStravaTracksOwed(userId: string): Promise<number | null> {
+	const { count, error } = await supabase
+		.from('runs')
+		.select('id', { count: 'exact', head: true })
+		.eq('user_id', userId)
+		.eq('source', 'strava')
+		.eq('metadata->>strava_track', 'owed');
+	if (error) {
+		console.warn('countStravaTracksOwed failed', dbError(error));
+		return null;
+	}
+	return count ?? 0;
+}
+
 /// The signed-in runner's own Strava clubs (decisions § 1959). Only called
 /// where `isStravaConfigured()` holds; not being connected comes back as a
 /// status, so the caller renders nothing rather than an error.

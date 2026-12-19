@@ -1363,6 +1363,8 @@ class _RunsScreenState extends State<RunsScreen>
           apiClient: widget.apiClient,
           runStore: widget.runStore,
           routeStore: widget.routeStore,
+          gymStore: widget.gymStore,
+          foodStore: widget.foodStore,
           preferences: widget.preferences,
           settingsSync: widget.settingsSync,
         ),

@@ -166,6 +166,12 @@ class _CapturingOnlineApi extends ApiClient {
   }
 
   @override
+  Future<OwnedRows> fetchOwnedRows() async => const OwnedRows();
+
+  @override
+  Future<bool> fetchHealthDataConsented() async => true;
+
+  @override
   Future<void> upsertRunRowRaw(Map<String, dynamic> row) async {
     upsertedRuns.add(Map<String, dynamic>.from(row));
   }
@@ -260,9 +266,15 @@ void main() {
       expect(api.upsertedRuns.single.containsKey('hr_series_url'), isFalse);
     });
 
-    test('generateNewIds re-stamps hr_series_url to the new id', () async {
+    test('a copy from another account re-stamps hr_series_url to its new id',
+        () async {
       final api = _CapturingOnlineApi(uid);
       final bytes = buildBackupZip(
+        manifestOverride: const {
+          'format': 'run-app-backup',
+          'version': 1,
+          'exported_by_user_id': 'someone-else',
+        },
         runs: [runRow(id: 'orig-1')],
         hrByRunId: {
           'orig-1': const [
@@ -271,7 +283,7 @@ void main() {
         },
       );
       await zipFile.writeAsBytes(bytes);
-      await BackupService(api: api).restore(zipFile: zipFile, generateNewIds: true);
+      await BackupService(api: api).restore(zipFile: zipFile);
 
       // One upsert; its id is fresh (not orig-1) and hr_series_url matches it.
       final row = api.upsertedRuns.single;
@@ -1397,6 +1409,69 @@ void main() {
 
       expect(res.runsImported, 1);
       expect((await dst.runById('local-1'))!.track, hasLength(3));
+    });
+  });
+
+  group('imported runs still queued to upload', () {
+    Future<Map<String, dynamic>> manifestOf(File out) async {
+      final archive = ZipDecoder().decodeBytes(out.readAsBytesSync());
+      return jsonDecode(utf8.decode(
+              archive.findFile('manifest.json')!.content as List<int>))
+          as Map<String, dynamic>;
+    }
+
+    test('their tracks are read as they are written, and counted', () async {
+      final out = File('${tempDir.path}/queued.zip');
+      var reads = 0;
+      await BackupService.writeBackupZipStreaming(
+        outputFile: out,
+        runsOut: const [
+          {'id': 'queued-1'}
+        ],
+        routesOut: const [],
+        profile: null,
+        settingsPrefs: const {},
+        userId: 'uid',
+        exportedFrom: 'test',
+        runsWithTracks: const [],
+        queuedTracks: {
+          'queued-1': () async {
+            reads++;
+            return Uint8List.fromList(GZipEncoder().encode(utf8.encode('[]')));
+          },
+        },
+        fetchTrackBytes: (_) async => Uint8List(0),
+      );
+
+      final archive = ZipDecoder().decodeBytes(out.readAsBytesSync());
+      expect(archive.findFile('tracks/queued-1.json.gz'), isNotNull);
+      expect(reads, 1);
+      final manifest = await manifestOf(out);
+      expect((manifest['counts'] as Map)['tracks'], 1);
+      expect(manifest['incomplete'] ?? const [], isNot(contains('tracks')));
+    });
+
+    test('one that cannot be read makes the archive say it lacks tracks',
+        () async {
+      final out = File('${tempDir.path}/queued_unread.zip');
+      await BackupService.writeBackupZipStreaming(
+        outputFile: out,
+        runsOut: const [
+          {'id': 'queued-1'}
+        ],
+        routesOut: const [],
+        profile: null,
+        settingsPrefs: const {},
+        userId: 'uid',
+        exportedFrom: 'test',
+        runsWithTracks: const [],
+        queuedTracks: {
+          'queued-1': () async => throw const FileSystemException('gone'),
+        },
+        fetchTrackBytes: (_) async => Uint8List(0),
+      );
+
+      expect((await manifestOf(out))['incomplete'], contains('tracks'));
     });
   });
 

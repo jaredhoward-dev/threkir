@@ -3453,7 +3453,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "As corridas importadas seguem a privacidade predefinida das suas corridas, por isso verifique-a antes de uma importação grande se não quiser que anos de corridas apareçam publicamente de uma só vez. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]]."
+            "text": "As corridas de uma exportação do Strava chegam privadas, e pode alterar isso em cada corrida. As outras importações seguem a privacidade predefinida das suas corridas, por isso verifique-a antes de uma importação grande se não quiser que anos de corridas apareçam publicamente de uma só vez. Consulte [[guide:your-data-and-privacy|Os seus dados e a sua privacidade]]."
           }
         ]
       }

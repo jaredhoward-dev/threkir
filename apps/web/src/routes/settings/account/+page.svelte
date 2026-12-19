@@ -39,17 +39,20 @@
 	import { PASSWORD_MIN_LENGTH } from '#lib/core/auth_rules.ts';
 	import { TEXT_LIMITS } from '#lib/core/text_limits.ts';
 	import { lengthLimit } from '#lib/core/column_limits.ts';
-	import { TABLES } from '#lib/core/schema.ts';
 	import { PUBLIC_SUPABASE_URL } from '$app/env/public';
 	import { downloadFile } from '#lib/routes/gpx.ts';
-	import { fetchRunsWithError, uploadAvatar, removeAvatar, forgetHealthDataConsent } from '#lib/core/data.ts';
+	import { fetchHealthDataConsented, uploadAvatar, removeAvatar, forgetHealthDataConsent } from '#lib/core/data.ts';
 	import {
 		createBackup,
+		fetchAllRunRows,
 		restoreBackup,
 		type BackupProgress,
 		type RestoreProgress,
 		type RestoreResult,
 	} from '#lib/backup/backup.ts';
+	import { isBackupFromAnotherAccount } from '#lib/backup/backup_reader.ts';
+	import { exportFileName } from '#lib/backup/export_file_name.ts';
+	import { buildRunsCsv, CSV_BYTE_ORDER_MARK } from '#lib/backup/runs_csv.ts';
 	import { transferStageKey } from '#lib/backup/stage_labels.ts';
 	import { backupShortfall as gradeBackupShortfall, type BackupShortfall } from '#lib/backup/shortfall.ts';
 	import {
@@ -769,22 +772,14 @@
 		else passwordStatus = m('settingsAccount.resetLinkSent');
 	}
 
-	/// Reads through `fetchRunsWithError`, not the plain `fetchRuns`: the
-	/// latter returns `[]` on a read failure, which handed the user a
-	/// header-only `runs_export.csv` and no hint that anything went
-	/// wrong — a failed export is indistinguishable from an empty
-	/// history. The sibling exports all surface the failure; so does this.
+	/// One row per run, read whole: `fetchAllRunRows` throws on a read that
+	/// failed or stopped short, so a part never downloads as the whole.
 	async function handleExportCsv() {
 		exporting = true;
 		try {
-			const { runs, error } = await fetchRunsWithError();
-			if (error) throw dbError(error);
-			const header = 'date,distance_m,duration_s,pace_s_per_km,source\n';
-			const rows = runs.map((r) => {
-				const pace = r.distance_m > 0 ? Math.round(r.duration_s / (r.distance_m / 1000)) : 0;
-				return `${r.started_at},${r.distance_m},${r.duration_s},${pace},${r.source}`;
-			}).join('\n');
-			downloadFile(header + rows, 'runs_export.csv', 'text/csv');
+			const rows = await fetchAllRunRows();
+			const csv = buildRunsCsv(rows, { includeHeartRate: await fetchHealthDataConsented() });
+			downloadFile(CSV_BYTE_ORDER_MARK + csv, exportFileName('runs', 'csv'), 'text/csv');
 		} catch (e) {
 			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
 		} finally { exporting = false; }
@@ -796,27 +791,23 @@
 	/// `user_id` is stripped so the file is re-homeable; tracks aren't
 	/// included — use the Full backup for a lossless copy with GPS.
 	async function handleExportJson() {
-		const userId = auth.user?.id;
-		if (!userId) return;
+		if (!auth.user?.id) return;
 		exportingJson = true;
 		try {
-			const { data, error } = await supabase
-				.from(TABLES.runs)
-				.select('*')
-				.eq('user_id', userId)
-				.order('started_at', { ascending: false });
-			if (error) throw dbError(error);
-			const runs = (data ?? []).map((r) => {
-				const { user_id: _uid, ...rest } = r as Record<string, unknown>;
-				return rest;
-			});
-			const ts = new Date().toISOString().replace(/[:.]/g, '-');
-			downloadFile(JSON.stringify(runs, null, 2), `runs-${ts}.json`, 'application/json');
+			const runs = (await fetchAllRunRows()).map(({ user_id: _uid, ...rest }) => rest);
+			downloadFile(JSON.stringify(runs, null, 2), exportFileName('runs', 'json'), 'application/json');
 		} catch (e) {
 			showToast(m('settingsAccount.exportFailed', { error: errorCopy(e, m, 'settingsAccount.exportFailed') }), 'error');
 		} finally {
 			exportingJson = false;
 		}
+	}
+
+	/// Short of runs, or whole in runs and short of some of their files.
+	function shortfallText(short: CloudExportShortfall): string {
+		return short.count < short.total
+			? m('settingsAccount.exportPartialReady', { count: short.count, total: short.total })
+			: m('settingsAccount.exportMissingFilesNotice');
 	}
 
 	/// Report a finished server-built export. A whole archive gets the
@@ -826,13 +817,7 @@
 		const short = cloudExportShortfall(res);
 		exportShortfall = short;
 		if (short) {
-			showToast(
-				m('settingsAccount.exportPartialReady', {
-					count: short.count,
-					total: short.total,
-				}),
-				'info',
-			);
+			showToast(shortfallText(short), 'info');
 			return;
 		}
 		showToast(m('settingsAccount.exportReady', { count: res.count }), 'success');
@@ -884,9 +869,9 @@
 	/// and the subject may close the tab. The legacy Edge Function still
 	/// builds inline, so its finished archive comes straight back and
 	/// opens in a download tab exactly as before.
-	async function requestCloudExport(format: CloudExportFormat) {
+	async function requestCloudExport(format: CloudExportFormat, fresh = false) {
 		try {
-			const started = await startCloudExport(format);
+			const started = await startCloudExport(format, fresh);
 			if (started.kind === 'ready') {
 				// Trigger the download via the signed URL. `target=_blank`
 				// preserves the user's settings tab — the browser swaps to
@@ -898,7 +883,14 @@
 			exportStatusUnreadable = false;
 			exportPollFailures = 0;
 			exportJob = started.job;
-			showToast(m('settingsAccount.exportQueued'), 'info');
+			exportShortfall = started.job.status === 'ready' ? cloudExportShortfall(started.job) : null;
+			// The server answers with the last one when it is recent and the
+			// same. Its link is on the page.
+			if (started.job.status === 'ready') {
+				showToast(m('settingsAccount.exportReadyNotice'), 'success');
+			} else {
+				showToast(m('settingsAccount.exportQueued'), 'info');
+			}
 			scheduleExportPoll(0);
 		} catch (e) {
 			// Both transports answer in one small vocabulary, so the reason is
@@ -980,13 +972,7 @@
 			// the reload case identically.
 			exportShortfall = cloudExportShortfall(job);
 			if (exportShortfall) {
-				showToast(
-					m('settingsAccount.exportPartialReady', {
-						count: exportShortfall.count,
-						total: exportShortfall.total,
-					}),
-					'info',
-				);
+				showToast(shortfallText(exportShortfall), 'info');
 			} else {
 				showToast(m('settingsAccount.exportReady', { count: job.count ?? 0 }), 'success');
 			}
@@ -1010,18 +996,22 @@
 			backupShortfall = gradeBackupShortfall(archive);
 			const url = URL.createObjectURL(archive.blob);
 			const a = document.createElement('a');
-			const ts = new Date().toISOString().replace(/[:.]/g, '-');
-			a.href = url; a.download = `run-app-backup-${ts}.zip`;
+			a.href = url; a.download = exportFileName('full-backup', 'zip');
 			document.body.appendChild(a); a.click(); a.remove();
 			URL.revokeObjectURL(url);
 		} catch (e) { showToast(m('settingsAccount.backupFailed', { error: errorCopy(e, m, 'settingsAccount.backupFailed') }), 'error'); }
 		finally { backingUp = false; backupProgress = null; }
 	}
 
-	function handleRestoreFile(e: Event) {
+	let restoreIsCopy = $state(false);
+
+	async function handleRestoreFile(e: Event) {
 		const input = e.currentTarget as HTMLInputElement;
 		const file = input.files?.[0]; if (!file) return;
 		pendingRestoreFile = file;
+		// Read for the question only. A file that cannot be read is refused,
+		// with its reason, by the restore itself.
+		restoreIsCopy = await isBackupFromAnotherAccount(file, auth.user?.id ?? '').catch(() => false);
 		showRestoreConfirm = true;
 	}
 
@@ -1701,6 +1691,8 @@
 		{#if restoreResult}
 			<p class="ok-text">
 				{m('settingsAccount.restoreResult', { runs: restoreResult.runsImported, tracks: restoreResult.tracksUploaded, routes: restoreResult.routesImported })}
+				{#if restoreResult.gymWorkoutsImported + restoreResult.foodLogImported > 0}<br />{m('settingsAccount.restoreLogsResult', { gym: restoreResult.gymWorkoutsImported, food: restoreResult.foodLogImported })}{/if}
+				{#if restoreResult.runsAlreadyHere > 0}<br />{m('settingsAccount.restoreAlreadyHere', { n: restoreResult.runsAlreadyHere })}{/if}
 				{#if restoreResult.warnings.length > 0}<br /><small>{m('settingsAccount.restoreWarnings', { n: restoreResult.warnings.length })}</small>{/if}
 			</p>
 		{/if}
@@ -1771,12 +1763,25 @@
 						<span class="material-symbols">download</span>
 						{m('settingsAccount.exportDownload')}
 					</a>
+					{#if exportJob.format}
+						{@const format = exportJob.format}
+						<button
+							class="btn btn-outline"
+							data-testid="export-job-fresh"
+							onclick={() => requestCloudExport(format, true)}
+						>
+							<span class="material-symbols">refresh</span>
+							{m('settingsAccount.exportFresh')}
+						</button>
+					{/if}
 				{:else if exportJob.status === 'expired'}
 					{m('settingsAccount.exportExpiredNotice')}
 				{:else if exportJob.status === 'stalled'}
 					{m('settingsAccount.exportStalledNotice')}
 				{:else}
-					{m('settingsAccount.exportFailedNotice', { error: exportJob.error_code ?? 'unknown' })}
+					{exportJob.error_code === 'too_large'
+						? m('settingsAccount.exportTooLargeNotice')
+						: m('settingsAccount.exportFailedNotice')}
 				{/if}
 			</p>
 		{/if}
@@ -1787,10 +1792,12 @@
 		{/if}
 		{#if exportShortfall}
 			<p class="warn-text" role="status" data-testid="export-shortfall">
-				{m('settingsAccount.exportPartialNotice', {
-					count: exportShortfall.count,
-					total: exportShortfall.total,
-				})}
+				{exportShortfall.count < exportShortfall.total
+					? m('settingsAccount.exportPartialNotice', {
+							count: exportShortfall.count,
+							total: exportShortfall.total,
+						})
+					: m('settingsAccount.exportMissingFilesNotice')}
 			</p>
 		{/if}
 	</section>
@@ -1866,7 +1873,10 @@
 	<ConfirmDialog
 		open={showRestoreConfirm}
 		title={m('settingsAccount.restoreConfirmTitle')}
-		message={m('settingsAccount.restoreConfirmMessage', { file: pendingRestoreFile?.name ?? '' })}
+		message={[
+			m('settingsAccount.restoreConfirmMessage', { file: pendingRestoreFile?.name ?? '' }),
+			...(restoreIsCopy ? [m('settingsAccount.restoreConfirmCopy')] : []),
+		].join(' ')}
 		confirmLabel={m('settingsAccount.restoreConfirmLabel')}
 		onconfirm={confirmRestore}
 		oncancel={cancelRestore}

@@ -1228,6 +1228,34 @@ void main() {
       expect(FitParser.parse(_fitFile(body)).waypoints, hasLength(3));
     });
 
+    test('heart rate is kept per point from FIT, TCX and GPX', () {
+      final fit = FitParser.parse(_fitFile(<int>[
+        0x40, 0x00, 0x00, 20, 0, 3, //
+        0, 4, 0x85, //
+        1, 4, 0x85, //
+        3, 1, 0x02, //
+        0x00, 0, 0, 0, 0x10, 0, 0, 0, 0x10, 152, //
+        0x00, 0, 0, 0, 0x10, 0, 0, 0, 0x10, 0xFF,
+      ]));
+      expect(fit.waypoints.map((w) => w.bpm), [152, null]);
+
+      final tcx = RouteParser.fromTcx('<TrainingCenterDatabase><Track>'
+          '<Trackpoint><Position><LatitudeDegrees>1</LatitudeDegrees>'
+          '<LongitudeDegrees>2</LongitudeDegrees></Position>'
+          '<HeartRateBpm><Value>148</Value></HeartRateBpm></Trackpoint>'
+          '<Trackpoint><Position><LatitudeDegrees>1</LatitudeDegrees>'
+          '<LongitudeDegrees>2</LongitudeDegrees></Position></Trackpoint>'
+          '</Track></TrainingCenterDatabase>');
+      expect(tcx.waypoints.map((w) => w.bpm), [148, null]);
+
+      final gpx = RouteParser.fromGpx('<gpx xmlns:g="x"><trk><trkseg>'
+          '<trkpt lat="1" lon="2"><extensions><g:TrackPointExtension>'
+          '<g:hr>151</g:hr></g:TrackPointExtension></extensions></trkpt>'
+          '<trkpt lat="1" lon="2"><extensions><g:hr>0</g:hr></extensions>'
+          '</trkpt></trkseg></trk></gpx>');
+      expect(gpx.waypoints.map((w) => w.bpm), [151, null]);
+    });
+
     test('FIT: parseWithDistances is null when no record carried distance', () {
       final body = <int>[
         0x40, 0x00, 0x00, 20, 0, 2, //

@@ -43,6 +43,13 @@ class LocalRunStore extends ChangeNotifier {
   // about the exact bytes that were refused, and an edited run is different
   // bytes (decisions § 1070).
   final Map<String, RunPushBlockReason> _blocked = {};
+  // Runs a bulk import saved that have not reached the server yet. Like a
+  // parked run, and unlike every other unsynced one, they are not resident: a
+  // ten-year history held in memory until it uploads is gigabytes of track.
+  // [loadQueuedImports] reads them back a few at a time for
+  // `drainImportQueue`. An edit takes a run out, because an edited run is an
+  // ordinary unsynced one (decisions § 3019).
+  final Set<String> _importQueue = {};
   // Runs the server refused over the row itself, with when to try each again.
   // Unlike a blocked run the refusal may be lifted by a server change, so the
   // run stays in `unsyncedRuns` and still reads as not synced; only an
@@ -139,6 +146,7 @@ class LocalRunStore extends ChangeNotifier {
   // this one answers "will trying again help", and folding the second into the
   // first would make an unparked run indistinguishable from a synced one.
   static const _blockedRunsFilename = 'blocked_runs.json';
+  static const _importQueueFilename = 'import_queue.json';
   // Sidecar of [_pendingEdits]. Absent on a store written before § 2147,
   // which reads as no pending edit.
   static const _pendingEditsFilename = 'pending_edits.json';
@@ -153,6 +161,7 @@ class LocalRunStore extends ChangeNotifier {
   File get _pendingRemoteDeletesFile =>
       File('${_dir.path}/$_pendingRemoteDeletesFilename');
   File get _blockedRunsFile => File('${_dir.path}/$_blockedRunsFilename');
+  File get _importQueueFile => File('${_dir.path}/$_importQueueFilename');
   File get _pendingEditsFile => File('${_dir.path}/$_pendingEditsFilename');
   File get _indexFile => File('${_dir.path}/$_indexFilename');
 
@@ -265,6 +274,7 @@ class LocalRunStore extends ChangeNotifier {
         .where((r) =>
             !_syncedIds.contains(r.id) &&
             !_blocked.containsKey(r.id) &&
+            !_importQueue.contains(r.id) &&
             _runVisible(r))
         .toList();
     if (_refused.isEmpty) return out;
@@ -350,7 +360,11 @@ class LocalRunStore extends ChangeNotifier {
     final out = sorted.take(count).toList();
     final ids = out.map((r) => r.id).toSet();
     for (final r in sorted) {
-      if (!_syncedIds.contains(r.id) && ids.add(r.id)) out.add(r);
+      if (!_syncedIds.contains(r.id) &&
+          !_importQueue.contains(r.id) &&
+          ids.add(r.id)) {
+        out.add(r);
+      }
     }
     out.sort((a, b) => b.startedAt.compareTo(a.startedAt));
     return out;
@@ -528,12 +542,14 @@ class LocalRunStore extends ChangeNotifier {
     // and the rewritten file never drains. Skipped for a brand-new id, which
     // was never in the set: the terminal run save stays one write.
     final wasSynced = _syncedIds.remove(stamped.id);
+    final wasQueued = _clearQueuedInMemory([stamped.id]);
     final wasBlocked = _clearBlockedInMemory([stamped.id]);
     // The whole-row upsert this queues carries every field, so a pending
     // field edit to the same id has nothing left to say.
     final hadPendingEdit = _clearPendingEditsInMemory([stamped.id]);
     _upsertSummary(stamped, synced: false);
     if (wasSynced) await _persistSyncedIds();
+    if (wasQueued) await _persistImportQueue();
     if (wasBlocked) await _persistBlockedRuns();
     if (hadPendingEdit) await _persistPendingEdits();
     await _persistIndex();
@@ -599,6 +615,32 @@ class LocalRunStore extends ChangeNotifier {
     await _persistIndex();
     notifyListeners();
     landed.fire();
+    await _dropOtherCopies([merged]);
+  }
+
+  /// Drop local copies of an activity the server holds under another id.
+  ///
+  /// `(user_id, external_id)` is unique on the server, so when a pulled row
+  /// names an external id a different local run also carries, that local run
+  /// is a second copy of it: an archive imported here before the same
+  /// activity arrived from web or the Strava link. One with a change of its
+  /// own still to send is kept.
+  Future<void> _dropOtherCopies(Iterable<Run> pulled) async {
+    final serverIdOf = {
+      for (final r in pulled)
+        if (r.externalId case final ext? when ext.isNotEmpty) ext: r.id,
+    };
+    if (serverIdOf.isEmpty) return;
+    final copies = [
+      for (final s in _summaries)
+        if (serverIdOf[s.externalId] case final id?
+            when id != s.id &&
+                _summaryVisible(s) &&
+                !_pendingEdits.containsKey(s.id) &&
+                (_syncedIds.contains(s.id) || _importQueue.contains(s.id)))
+          s.id,
+    ];
+    if (copies.isNotEmpty) await _deleteMany(copies);
   }
 
   /// What a pulled server row becomes locally, or null to keep the local copy.
@@ -690,6 +732,7 @@ class LocalRunStore extends ChangeNotifier {
     await _persistIndex();
     notifyListeners();
     landed.fire();
+    await _dropOtherCopies(all);
   }
 
   Future<bool> _writeRemoteBatch(List<Run> runs) async {
@@ -791,6 +834,7 @@ class LocalRunStore extends ChangeNotifier {
       _runs.sort((a, b) => b.startedAt.compareTo(a.startedAt));
     }
     final wasBlocked = _clearBlockedInMemory([stored.id]);
+    if (_clearQueuedInMemory([stored.id])) await _persistImportQueue();
     _upsertSummary(stored, synced: asFieldEdit);
     if (asFieldEdit) {
       await _persistPendingEdits();
@@ -1084,6 +1128,7 @@ class LocalRunStore extends ChangeNotifier {
     _summaries.removeWhere((s) => s.id == runId);
     _syncedIds.remove(runId);
     if (_clearBlockedInMemory([runId])) await _persistBlockedRuns();
+    if (_clearQueuedInMemory([runId])) await _persistImportQueue();
     if (_clearPendingEditsInMemory([runId])) await _persistPendingEdits();
     await _persistIndex();
     notifyListeners();
@@ -1111,6 +1156,7 @@ class LocalRunStore extends ChangeNotifier {
     _summaries.removeWhere((s) => ids.contains(s.id));
     _syncedIds.removeAll(ids);
     if (_clearBlockedInMemory(ids)) await _persistBlockedRuns();
+    if (_clearQueuedInMemory(ids)) await _persistImportQueue();
     if (_clearPendingEditsInMemory(ids)) await _persistPendingEdits();
     await _persistIndex();
     notifyListeners();
@@ -1288,6 +1334,159 @@ class LocalRunStore extends ChangeNotifier {
       } catch (e) {
         debugPrint('Failed to delete the in-progress route: $e');
       }
+    }
+  }
+
+  /// Save runs a bulk import read, without holding them in memory: each goes
+  /// to its file and the summary index, and waits in the import queue for
+  /// `drainImportQueue`. Writes the sidecars once for the batch.
+  ///
+  /// Never writes over a run already here. Returns the ids it saved.
+  Future<Set<String>> saveImportedRuns(List<Run> runs) =>
+      _serialised(() => _saveImportedRuns(runs));
+
+  Future<Set<String>> _saveImportedRuns(List<Run> runs) async {
+    final known = knownIds;
+    final now = DateTime.now();
+    final ownerId = currentUserIdProvider?.call();
+    final stamped = <Run>[];
+    for (final run in runs) {
+      if (!known.add(run.id)) continue;
+      final dated = _withLastModified(run, now);
+      stamped.add(ownerId == null || ownerId.isEmpty
+          ? dated
+          : _withCreatedByUserId(dated, ownerId));
+    }
+    if (stamped.isEmpty) return const {};
+    final ids = {for (final r in stamped) r.id};
+    // The queue goes first. A run file with no queue entry would be read back
+    // as an ordinary unsynced run and held in memory; an entry with no file
+    // is dropped by the next write.
+    _importQueue.addAll(ids);
+    _clearedQueued.removeAll(ids);
+    await _persistImportQueue(unwritten: ids);
+    final encoded = await compute(_encodeRunFiles, stamped);
+    await Future.wait([
+      for (var i = 0; i < stamped.length; i++)
+        writeStringAtomic(
+            File('${_dir.path}/${stamped[i].id}.json'), encoded[i]),
+    ]);
+    for (final run in stamped) {
+      _upsertSummary(run, synced: false);
+    }
+    await _persistIndex();
+    notifyListeners();
+    return ids;
+  }
+
+  /// How many imported runs this account still has to upload.
+  int get queuedImportCount => _importQueue.isEmpty
+      ? 0
+      : _summaries
+          .where((s) =>
+              _importQueue.contains(s.id) &&
+              !_blocked.containsKey(s.id) &&
+              _summaryVisible(s))
+          .length;
+
+  /// The ids [queuedImportCount] counts: on this phone only, until the queue
+  /// drains, so a backup or a CSV has to read them from here.
+  List<String> get queuedImportIds => [
+        for (final s in _summaries)
+          if (_importQueue.contains(s.id) &&
+              !_blocked.containsKey(s.id) &&
+              _summaryVisible(s))
+            s.id,
+      ];
+
+  bool isQueuedImport(String runId) => _importQueue.contains(runId);
+
+  /// Up to [limit] queued imports with their tracks, newest first, skipping
+  /// [except]. Read from disk and not kept.
+  Future<List<Run>> loadQueuedImports(int limit,
+      {Set<String> except = const {}}) async {
+    final out = <Run>[];
+    for (final s in _summaries.toList()) {
+      if (out.length >= limit) break;
+      if (!_importQueue.contains(s.id) ||
+          _blocked.containsKey(s.id) ||
+          except.contains(s.id) ||
+          !_summaryVisible(s)) {
+        continue;
+      }
+      final loaded = await _readRunFile(File('${_dir.path}/${s.id}.json'));
+      if (loaded != null) out.add(loaded.run);
+    }
+    return out;
+  }
+
+  /// Record that queued imports reached the server. A run edited or deleted
+  /// while it was going up has left the queue and is not marked: its edit is
+  /// still to be sent.
+  Future<void> settleImports(Iterable<String> runIds) =>
+      _serialised(() => _settleImports(runIds));
+
+  Future<void> _settleImports(Iterable<String> runIds) async {
+    final ids = runIds.where(_importQueue.contains).toSet();
+    if (ids.isEmpty) return;
+    _syncedIds.addAll(ids);
+    _markSummariesSynced(ids);
+    // Synced first: a kill between the two uploads nothing twice.
+    await _persistSyncedIds();
+    _clearQueuedInMemory(ids);
+    await _persistImportQueue();
+    notifyListeners();
+    landed.fire();
+  }
+
+  /// Ids this process has taken out of [_importQueue] since its last
+  /// successful write, for the same cross-process reason as [_clearedBlocked].
+  final Set<String> _clearedQueued = <String>{};
+
+  bool _clearQueuedInMemory(Iterable<String> runIds) {
+    var changed = false;
+    for (final id in runIds) {
+      if (!_importQueue.remove(id)) continue;
+      _clearedQueued.add(id);
+      changed = true;
+    }
+    return changed;
+  }
+
+  /// [unwritten] are ids whose run file is about to be written.
+  Future<void> _persistImportQueue({Set<String> unwritten = const {}}) async {
+    // Merge, never replace, as [_persistBlockedRuns] does: the WorkManager
+    // isolate drains this queue through a store of its own.
+    final merged = {
+      ...(await _readImportQueue()).difference(_clearedQueued),
+      ..._importQueue,
+    }..removeWhere((id) =>
+        !unwritten.contains(id) && !File('${_dir.path}/$id.json').existsSync());
+    try {
+      if (merged.isEmpty) {
+        if (_importQueueFile.existsSync()) await _importQueueFile.delete();
+      } else {
+        await writeJsonAtomic(_importQueueFile, {
+          kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+          'ids': merged.toList(),
+        });
+      }
+      _clearedQueued.clear();
+    } catch (e) {
+      debugPrint('Failed to persist import_queue sidecar: $e');
+    }
+  }
+
+  Future<Set<String>> _readImportQueue() async {
+    final file = _importQueueFile;
+    if (!file.existsSync()) return {};
+    try {
+      final data = jsonDecode(await file.readAsString());
+      final ids = data is Map ? data['ids'] : null;
+      return {if (ids is List) ...ids.whereType<String>()};
+    } catch (e) {
+      debugPrint('Failed to read import_queue sidecar: $e');
+      return {};
     }
   }
 
@@ -1865,6 +2064,8 @@ class LocalRunStore extends ChangeNotifier {
     _syncedIds.clear();
     _blocked.clear();
     _clearedBlocked.clear();
+    _importQueue.clear();
+    _clearedQueued.clear();
     _pendingRemoteDeletes.clear();
     _clearedRemoteDeletes.clear();
     _pendingEdits.clear();
@@ -1879,6 +2080,7 @@ class LocalRunStore extends ChangeNotifier {
     // the very track the parking exists to stop holding.
     final blocked = await _readBlockedRuns();
     if (blocked != null) _blocked.addAll(blocked);
+    _importQueue.addAll(await _readImportQueue());
     _refused
       ..clear()
       ..addAll(await _readRefusedRuns());
@@ -1901,6 +2103,7 @@ class LocalRunStore extends ChangeNotifier {
         .where((f) => !f.path.endsWith(_syncedIdsFilename))
         .where((f) => !f.path.endsWith(_pendingRemoteDeletesFilename))
         .where((f) => !f.path.endsWith(_blockedRunsFilename))
+        .where((f) => !f.path.endsWith(_importQueueFilename))
         .where((f) => !f.path.endsWith(_pendingEditsFilename))
         .where((f) => !f.path.endsWith(_indexFilename))
         .toList();
@@ -1947,7 +2150,9 @@ class LocalRunStore extends ChangeNotifier {
         residentIds.add(s.id);
       }
       for (final s in _summaries) {
-        if (!_syncedIds.contains(s.id) && !_blocked.containsKey(s.id)) {
+        if (!_syncedIds.contains(s.id) &&
+            !_blocked.containsKey(s.id) &&
+            !_importQueue.contains(s.id)) {
           residentIds.add(s.id);
         }
       }
@@ -2068,7 +2273,9 @@ class LocalRunStore extends ChangeNotifier {
         newest++;
         return true;
       }
-      return !_syncedIds.contains(r.id) && !_blocked.containsKey(r.id);
+      return !_syncedIds.contains(r.id) &&
+          !_blocked.containsKey(r.id) &&
+          !_importQueue.contains(r.id);
     });
   }
 
@@ -2181,6 +2388,17 @@ class _LoadedRun {
   final bool synced;
   const _LoadedRun(this.run, this.synced);
 }
+
+/// The run files of [runs], encoded in a `compute()` isolate like
+/// [_encodeJson]. `Run.toJson` runs there too.
+List<String> _encodeRunFiles(List<Run> runs) => [
+      for (final r in runs)
+        jsonEncode({
+          kLocalStoreVersionKey: kLocalStoreSchemaVersion,
+          'run': r.toJson(),
+          'synced': false,
+        }),
+    ];
 
 /// jsonEncode hoisted to a top-level function so it can run in a `compute()`
 /// isolate — the terminal `save` offloads the full-track encode off the UI

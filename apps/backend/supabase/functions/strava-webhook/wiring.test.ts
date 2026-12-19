@@ -127,8 +127,8 @@ Deno.test('the event owner is resolved for zero, one or many live links, never w
 	// activity event for that athlete was dropped for both (decisions § 2622).
 	const lookup = SRC.indexOf('resolveStravaAthleteOwner(supabase, String(ownerId))');
 	assert(lookup !== -1, 'the owner lookup must go through resolveStravaAthleteOwner');
-	const ingest = SRC.indexOf('ingestActivity(supabase, userId');
-	assert(lookup < ingest, 'the owner is resolved before the ingest');
+	const ingest = SRC.indexOf('await ingestActivity(');
+	assert(ingest !== -1 && lookup < ingest, 'the owner is resolved before the ingest');
 	assert(!SRC.includes('.single()'), 'no lookup in the webhook may error on two rows');
 	const region = SRC.slice(lookup, SRC.indexOf('isAlreadyImported(', lookup));
 	for (const status of ["'lookup_failed'", "'none'", "'many'"]) {
@@ -138,4 +138,23 @@ Deno.test('the event owner is resolved for zero, one or many live links, never w
 	assert(failed.includes(".from('webhook_events')") && failed.includes('.delete()'),
 		'a failed lookup must roll back the dedupe row so the retry is not skipped');
 	assert(failed.includes('status: 500'), 'a failed lookup asks Strava to retry');
+});
+
+Deno.test('a privacy change on Strava narrows the run, and a failure asks Strava to retry', () => {
+	// An ordinary edit still does nothing; only `updates.private` is acted on,
+	// and the acted-on branch must not fall through into an import.
+	assert(/event\.aspect_type === 'update' &&\s*event\.updates\?\.private !== undefined;/.test(SRC));
+	const start = SRC.indexOf('if (privacyChanged) {');
+	const ingest = SRC.indexOf('await ingestActivity(');
+	assert(start !== -1 && start < ingest, 'the privacy branch must come before the import');
+	const region = SRC.slice(start, ingest);
+	assert(region.includes('narrowRunToStrava(supabase, userId, activity)'));
+	assert(region.includes("from('webhook_events').delete()") && region.includes('status: 500'),
+		'a failed narrowing leaves a private activity open, so the event must come again');
+	assert(region.includes("return new Response('OK');"));
+});
+
+Deno.test('a webhook import takes the runner\'s default audience, capped by Strava', () => {
+	assert(/const audience = await resolveImportAudience\(supabase, userId\);/.test(SRC));
+	assert(/activity,\s*audience\.isPublic,\s*audience\.followersOnly,\s*\);/.test(SRC));
 });

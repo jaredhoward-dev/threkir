@@ -2691,6 +2691,24 @@ export const CONDITIONALLY_STAMPED_ASSERTIONS = [
       'proves the road-distance trigger left the supplied metadata alone.',
   },
   {
+    file: 'runs_keep_stored_id_test.sql',
+    description: "the phone's upsert of runs the web imported succeeds",
+    columns: ['runs.metadata'],
+    readBack: 'the stored metadata is kept',
+    reason:
+      'the claim is that the upsert is accepted and writes nothing: runs_a_keep_stored_id answers the stored ' +
+      'row, so the supplied metadata must NOT land, and the read-back proves the stored one is still there.',
+  },
+  {
+    file: 'runs_keep_stored_id_test.sql',
+    description: 'a push under the stored id',
+    columns: ['runs.metadata'],
+    readBack: 'still updates the run',
+    reason:
+      'the claim is that the same id still takes the update branch, read back as the title the push supplied; ' +
+      'no provenance key is in the supplied metadata, so runs_keep_import_provenance leaves it alone.',
+  },
+  {
     file: 'event_results_column_lock_test.sql',
     description: "the runner's own merge upsert, reading every column it writes back from EXCLUDED, still lands",
     columns: [

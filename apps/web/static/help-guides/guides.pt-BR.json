@@ -3453,7 +3453,7 @@
           {
             "type": "note",
             "tone": "caution",
-            "text": "As corridas importadas seguem a privacidade padrão das suas corridas, então confira essa configuração antes de uma importação grande se você não quiser que anos de corridas apareçam publicamente de uma vez. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]]."
+            "text": "As corridas de um arquivo do Strava chegam privadas, e você pode mudar isso em cada corrida. As outras importações seguem a privacidade padrão das suas corridas, então confira essa configuração antes de uma importação grande se você não quiser que anos de corridas apareçam publicamente de uma vez. Veja [[guide:your-data-and-privacy|Seus dados e sua privacidade]]."
           }
         ]
       }

@@ -61,6 +61,7 @@ const LIST_JOIN_EXEMPT: Record<string, [number, string]> = {
 	'lib/training/plan_edit/ops.ts': [1, "the Coach model's English prompt"],
 	'csv_run_importer.dart': [1, 'an English import diagnostic naming the stored activity-type codes'],
 	'route_gpx.dart': [1, 'GPX file text, the same on both platforms'],
+	'strava_importer.dart': [1, "the refusal's English diagnostic; the screen translates its kind"],
 };
 
 function walk(dir: string, ext: RegExp, skip: RegExp): string[] {

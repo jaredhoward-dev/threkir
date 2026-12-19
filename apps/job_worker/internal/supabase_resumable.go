@@ -37,6 +37,7 @@ import (
 	"encoding/base64"
 	"errors"
 	"fmt"
+	"io"
 	"log/slog"
 	"net/http"
 	"net/url"
@@ -49,6 +50,31 @@ import (
 )
 
 const tusVersion = "1.0.0"
+
+// ErrArtifactTooLarge means Storage refused the archive for its size. The
+// ceiling is the lower of the bucket's file_size_limit and the project-wide
+// upload limit (Dashboard -> Storage -> Settings). Trying again cannot help,
+// so it is told apart from an upload that failed.
+var ErrArtifactTooLarge = errors.New("artifact is larger than storage accepts")
+
+// refusedForSize reads a Storage refusal. The tus endpoint answers 413; the
+// gateway in front of it has also answered 400 with the code in the body.
+func refusedForSize(resp *http.Response) bool {
+	if resp.StatusCode == http.StatusRequestEntityTooLarge {
+		return true
+	}
+	if resp.StatusCode != http.StatusBadRequest {
+		return false
+	}
+	body, err := io.ReadAll(io.LimitReader(resp.Body, 2048))
+	if err != nil {
+		return false
+	}
+	text := strings.ToLower(string(body))
+	return strings.Contains(text, "exceeded the maximum allowed size") ||
+		strings.Contains(text, "maximum size exceeded") ||
+		strings.Contains(text, "entitytoolarge")
+}
 
 // TusChunkBytes is 6 MiB. Supabase Storage requires every non-final tus
 // chunk to be exactly this size; it is a protocol constant, not a
@@ -216,6 +242,9 @@ func (u *ResumableUpload) create(declaredLength int) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusCreated {
+		if refusedForSize(resp) {
+			return ErrArtifactTooLarge
+		}
 		// Status only: a Storage error body carries the object key, and
 		// the key embeds the user id.
 		return fmt.Errorf("resumable: create returned %d", resp.StatusCode)
@@ -270,6 +299,9 @@ func (u *ResumableUpload) patch(declareTotal int) error {
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusNoContent && resp.StatusCode != http.StatusOK {
+		if refusedForSize(resp) {
+			return ErrArtifactTooLarge
+		}
 		return fmt.Errorf("resumable: patch at offset %d returned %d", u.uploaded, resp.StatusCode)
 	}
 	expected := u.uploaded + len(chunk)

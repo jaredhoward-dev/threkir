@@ -1,0 +1,19 @@
+-- Count the rides, swims, yoga and other activities the phone's Strava archive
+-- import saved as runs (issue #1638, decisions § 3018). WRITES NOTHING: it
+-- calls private.hold_misfiled_strava_activities in its default dry run, so the
+-- release's step summary and private.ops_task_runs carry the numbers the owner
+-- reads before deciding.
+--
+-- The live run is NOT a task in this tree. It moves activities people can see
+-- out of their history, so it lands as a separate task, with the sign-off
+-- linked in its PR (ops/tasks/README.md "A task gated on a sign-off"):
+--
+--   select private.set_ops_task_result(private.hold_misfiled_strava_activities(true));
+--
+-- and it is undone, for everyone or one runner or one kind, by:
+--
+--   select private.set_ops_task_result(private.restore_held_strava_activities());
+--
+-- It reads the function migration 20280217150000 creates, so on a database
+-- that migration has not reached the task fails, rolls back and stays pending.
+select private.set_ops_task_result(private.hold_misfiled_strava_activities());

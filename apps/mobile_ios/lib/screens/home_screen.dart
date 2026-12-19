@@ -491,6 +491,8 @@ class _HomeScreenState extends State<HomeScreen>
             apiClient: api,
             runStore: widget.runStore,
             routeStore: widget.routeStore,
+            gymStore: widget.gymStore,
+            foodStore: widget.foodStore,
             preferences: widget.preferences,
             settingsSync: widget.settingsSync,
           ),
@@ -792,6 +794,8 @@ class _HomeScreenState extends State<HomeScreen>
               settingsSync: widget.settingsSync,
               runStore: widget.runStore,
               routeStore: widget.routeStore,
+              gymStore: widget.gymStore,
+              foodStore: widget.foodStore,
             ),
           ),
         SettingsDestination.safety => (

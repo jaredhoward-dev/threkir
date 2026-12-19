@@ -15,7 +15,7 @@
 
 export type ImportRefusalReason =
 	| 'not_signed_in'
-	| 'strava_zip_too_large'
+	| 'existing_runs_unread'
 	| 'strava_zip_not_an_export'
 	| 'strava_zip_no_rows'
 	| 'strava_zip_missing_columns'
@@ -23,7 +23,7 @@ export type ImportRefusalReason =
 
 export const IMPORT_REFUSAL_REASONS: readonly ImportRefusalReason[] = [
 	'not_signed_in',
-	'strava_zip_too_large',
+	'existing_runs_unread',
 	'strava_zip_not_an_export',
 	'strava_zip_no_rows',
 	'strava_zip_missing_columns',
@@ -31,10 +31,6 @@ export const IMPORT_REFUSAL_REASONS: readonly ImportRefusalReason[] = [
 ];
 
 export interface ImportRefusalData {
-	/// `strava_zip_too_large`: the archive's own size and the cap it passed,
-	/// both in whole megabytes.
-	megabytes?: number;
-	limitMegabytes?: number;
 	/// `strava_zip_missing_columns`: the header cells the export does not
 	/// name. Literal `activities.csv` column labels, never translated — the
 	/// operator has to find them in a file we did not write.

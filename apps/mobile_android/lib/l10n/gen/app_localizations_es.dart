@@ -291,6 +291,17 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String importStatusAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carreras ya estaban aquí y se omitieron.',
+      one: '$count carrera ya estaba aquí y se omitió.',
+    );
+    return '$_temp0';
+  }
+
+  @override
   String importStatusSavedProgress(Object done, Object total) {
     return '$done de $total guardadas localmente';
   }
@@ -314,11 +325,6 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get importFileUnreadable =>
       'Este archivo no tiene el formato esperado.';
-
-  @override
-  String importRefusedTooLarge(int sizeMb, int limitMb) {
-    return 'Este archivo ocupa $sizeMb MB y supera el límite de $limitMb MB. Divídelo en exportaciones más pequeñas e impórtalas una a una.';
-  }
 
   @override
   String get importRefusedNotStravaExport =>
@@ -363,12 +369,202 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String restoreLogsDone(int gym, int food) {
+    String _temp0 = intl.Intl.pluralLogic(
+      gym,
+      locale: localeName,
+      other: '$gym entrenamientos de gimnasio',
+      one: '$gym entrenamiento de gimnasio',
+    );
+    String _temp1 = intl.Intl.pluralLogic(
+      food,
+      locale: localeName,
+      other: '$food registros de comida',
+      one: '$food registro de comida',
+    );
+    return 'Restaurado: $_temp0 y $_temp1.';
+  }
+
+  @override
   String importBackupFailed(Object error) {
     return 'Error al restaurar la copia de seguridad: $error';
   }
 
   @override
   String get importStatusReadingExport => 'Leyendo exportación…';
+
+  @override
+  String importStravaReading(int done, int total, int added) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total actividades leídas',
+      one: '$total actividad leída',
+    );
+    return '$done de $_temp0. $added añadidas hasta ahora.';
+  }
+
+  @override
+  String importStravaUploading(int done, int total) {
+    String _temp0 = intl.Intl.pluralLogic(
+      total,
+      locale: localeName,
+      other: '$total carreras subidas',
+      one: '$total carrera subida',
+    );
+    return '$done de $_temp0.';
+  }
+
+  @override
+  String get importStravaCanLeave =>
+      'Puedes salir de esta pantalla y usar la app. Si la app se cierra, la importación continúa la próxima vez que la abras.';
+
+  @override
+  String get importStravaStopped =>
+      'La importación se detuvo antes de terminar. Lo añadido se conserva. Elige el archivo otra vez para traer el resto.';
+
+  @override
+  String importResultAdded(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carreras añadidas',
+      one: '1 carrera añadida',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultDates(Object first, Object last) {
+    return 'Del $first al $last';
+  }
+
+  @override
+  String importResultAlreadyHere(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count ya estaban aquí',
+      one: '1 ya estaba aquí',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultLeftOut(Object kinds) {
+    return 'Fuera de la importación: $kinds. Solo se importan carreras, caminatas y senderismo.';
+  }
+
+  @override
+  String importLeftOutRide(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count salidas en bici',
+      one: '1 salida en bici',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutSwim(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sesiones de natación',
+      one: '1 sesión de natación',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutGym(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sesiones de gimnasio',
+      one: '1 sesión de gimnasio',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutYoga(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count sesiones de yoga o pilates',
+      one: '1 sesión de yoga o pilates',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutSnow(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count actividades de nieve o hielo',
+      one: '1 actividad de nieve o hielo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutWater(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count actividades acuáticas',
+      one: '1 actividad acuática',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importLeftOutOther(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count actividades de otro tipo',
+      one: '1 actividad de otro tipo',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultPhotos(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count fotos no se importaron',
+      one: '1 foto no se importó',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String importResultToUpload(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other:
+          '$count carreras están en este teléfono y falta subirlas. Se suben solas cuando tengas la sesión iniciada y conexión.',
+      one:
+          '1 carrera está en este teléfono y falta subirla. Se sube sola cuando tengas la sesión iniciada y conexión.',
+    );
+    return '$_temp0';
+  }
+
+  @override
+  String get importResultPrivate =>
+      'Solo tú ves las carreras importadas. Puedes compartir cualquiera desde su página.';
+
+  @override
+  String get importResultSeeRuns => 'Ver tus carreras';
+
+  @override
+  String get importResultClose => 'Cerrar';
 
   @override
   String importStravaFailed(Object error) {
@@ -391,7 +587,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get importStravaHowToSteps =>
-      '1. Abre Strava → Ajustes → Mi cuenta\n2. Desplázate hasta «Descargar o eliminar tu cuenta»\n3. Toca «Comenzar» → «Solicitar tu archivo»\n4. Recibirás un correo con un enlace de descarga en unas horas\n5. Descarga el .zip y toca Importar abajo';
+      '1. Inicia sesión en strava.com desde un navegador y abre Ajustes → Mi cuenta\n2. En «Descargar o eliminar tu cuenta», elige «Comenzar»\n3. Elige «Solicitar tu archivo»\n4. Strava te envía un enlace por correo, normalmente en unas horas\n5. Descarga el .zip en este teléfono y toca el botón de abajo. Vale cualquier tamaño y no hace falta descomprimirlo';
 
   @override
   String get importStravaButton => 'Importar ZIP de Strava';
@@ -6111,6 +6307,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu exportación de datos está lista para descargar';
 
   @override
+  String get profileNotifDataExportFailed =>
+      'No se pudo crear tu exportación de datos';
+
+  @override
   String get profileNotifRefundFailed =>
       'Un reembolso que iniciamos no se pudo completar. El dinero sigue con nosotros y buscaremos otra forma de devolvértelo.';
 
@@ -9066,12 +9266,28 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
+  String get settingsAccountCsvReadFailed =>
+      'No se pudieron leer todas las carreras de tu cuenta, así que no se creó ningún archivo. Revisa tu conexión e inténtalo de nuevo.';
+
+  @override
   String get settingsAccountBackupSignInFirst =>
       'Inicia sesión primero para hacer una copia de tus carreras.';
 
   @override
-  String get settingsAccountBackupPreparing =>
-      'Preparando la copia de seguridad…';
+  String get settingsAccountBackupWorking =>
+      'Creando tu copia de seguridad. Puedes salir de esta pantalla, pero deja la app abierta.';
+
+  @override
+  String settingsAccountBackupProgress(int done, int total) {
+    return 'Creando tu copia de seguridad: $done de $total archivos GPS. Puedes salir de esta pantalla, pero deja la app abierta.';
+  }
+
+  @override
+  String get settingsAccountBackupSave => 'Guardar o compartir la copia';
+
+  @override
+  String get settingsAccountBackupSectionsShort =>
+      'A esta copia le falta parte de tus registros de gimnasio o comidas. Créala de nuevo con una conexión más estable.';
 
   @override
   String get settingsAccountBackupShareText => 'Copia de seguridad de Threkir';
@@ -9139,6 +9355,10 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get settingsAccountRestoreBodyOnline =>
       'Esto añade o sobrescribe las carreras y rutas con los ID que coincidan en la copia. No eliminará carreras ni rutas que no estén en la copia.';
+
+  @override
+  String get settingsAccountRestoreBodyCopy =>
+      'Esta copia de seguridad es de otra cuenta: sus carreras y rutas se añaden aquí como copias.';
 
   @override
   String get settingsAccountRestore => 'Restaurar';
@@ -9319,12 +9539,27 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu exportación de la cuenta está lista.';
 
   @override
+  String settingsAccountExportReadyDated(String date) {
+    return 'Tu exportación de la cuenta del $date está lista.';
+  }
+
+  @override
   String get settingsAccountExportDownload => 'Descargar y compartir';
 
   @override
-  String settingsAccountExportFailedNotice(String error) {
-    return 'Tu última exportación de la cuenta falló ($error). No se borró nada: pide otra.';
-  }
+  String get settingsAccountExportFresh => 'Crear una nueva';
+
+  @override
+  String get settingsAccountExportFailedNotice =>
+      'No se pudo crear tu última exportación de la cuenta. No se borró nada. Pide otra.';
+
+  @override
+  String get settingsAccountExportTooLargeNotice =>
+      'Tu última exportación era demasiado grande para guardarla, así que no se creó. La copia de seguridad completa sigue teniendo cada carrera con su traza GPS.';
+
+  @override
+  String get settingsAccountExportMissingFilesNotice =>
+      'Tu última exportación tiene todas las carreras, pero algunos archivos no se pudieron leer. La lista está en manifest.json dentro del zip.';
 
   @override
   String get settingsAccountExportStalledNotice =>
@@ -9356,19 +9591,19 @@ class AppLocalizationsEs extends AppLocalizations {
   }
 
   @override
-  String get settingsAccountBackupOnDeviceNotice =>
-      'Tu última copia de seguridad completa se creó en este dispositivo. Contiene tus carreras, rutas, perfil, preferencias y registros de gimnasio y comidas, pero no los registros de tu cuenta. Usa la exportación de la cuenta para la copia completa.';
+  String settingsAccountExportRateLimited(int minutes) {
+    String _temp0 = intl.Intl.pluralLogic(
+      minutes,
+      locale: localeName,
+      other: '$minutes minutos',
+      one: '$minutes minuto',
+    );
+    return 'Ya usaste las exportaciones de esta hora. Inténtalo de nuevo en $_temp0.';
+  }
 
   @override
-  String settingsAccountExportRateLimited(int seconds) {
-    String _temp0 = intl.Intl.pluralLogic(
-      seconds,
-      locale: localeName,
-      other: '$seconds segundos',
-      one: '$seconds segundo',
-    );
-    return 'Límite de exportaciones alcanzado: inténtalo de nuevo en $_temp0.';
-  }
+  String get settingsAccountBackupOnDeviceNotice =>
+      'Tu última copia de seguridad completa se creó en este dispositivo. Contiene tus carreras, rutas, perfil, preferencias y registros de gimnasio y comidas, pero no los registros de tu cuenta. Usa la exportación de la cuenta para la copia completa.';
 
   @override
   String settingsAccountExportRequestFailed(String error) {
@@ -9396,14 +9631,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get settingsAccountFullBackupSubtitle =>
-      'Cada carrera con su traza GPS, además de rutas, perfil y preferencias. Se restaura en web o Android.';
+      'Cada carrera con su traza GPS, además de rutas, registros de gimnasio y comidas, perfil y preferencias. Se restaura en web, Android o iPhone.';
 
   @override
   String get settingsAccountExportCsv => 'Exportar carreras como CSV';
 
   @override
   String get settingsAccountExportCsvSubtitle =>
-      'Fecha, distancia, duración, ritmo, fuente: una fila por carrera. Mismo formato que la exportación RGPD de la web.';
+      'Cada carrera en una línea, para una hoja de cálculo: fecha, distancia, tiempo, título, tipo, desnivel. Sin trazas GPS.';
 
   @override
   String get settingsAccountRestoreTile => 'Restaurar desde copia de seguridad';
@@ -9672,6 +9907,17 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get integrationsSyncPartialNote =>
       'La última sincronización se detuvo antes del final del periodo y no guardó ningún punto de reanudación. Sincroniza de nuevo para volver a intentarlo.';
+
+  @override
+  String integrationsStravaTracksOwed(int count) {
+    String _temp0 = intl.Intl.pluralLogic(
+      count,
+      locale: localeName,
+      other: '$count carreras de Strava aún esperan sus mapas.',
+      one: '$count carrera de Strava aún espera su mapa.',
+    );
+    return '$_temp0 Strava limitó la última sincronización; al sincronizar de nuevo más tarde se descargan.';
+  }
 
   @override
   String get integrationsSyncNow => 'Sincronizar ahora';

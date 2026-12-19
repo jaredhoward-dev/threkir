@@ -26,7 +26,7 @@ import {
 /// nothing can ever show.
 const RAISED_BY: Record<ImportRefusalReason, string[]> = {
 	not_signed_in: ['strava-zip.ts', 'garmin-zip.ts'],
-	strava_zip_too_large: ['strava-zip.ts'],
+	existing_runs_unread: ['strava_archive_store.ts'],
 	strava_zip_not_an_export: ['strava-zip.ts'],
 	strava_zip_no_rows: ['strava-zip.ts'],
 	strava_zip_missing_columns: ['strava-zip.ts'],
@@ -38,7 +38,8 @@ const RAISED_BY: Record<ImportRefusalReason, string[]> = {
 /// diagnostic English `detail`; only this region is the one message an
 /// operator gets when nothing at all imports.
 const FILE_LEVEL_REGION: Record<string, [string, string]> = {
-	'strava-zip.ts': ['export async function importStravaZip(', 'const dataRows = rows.slice(1)'],
+	'strava-zip.ts': ['export async function importStravaZip(', 'const progress = newStravaZipProgress()'],
+	'strava_archive_store.ts': ['export function stravaArchiveStore(', 'shoes: fetchMyGear'],
 	'garmin-zip.ts': [
 		'export async function importGarminBundle(',
 		'const zip = await openZip(file)',
@@ -133,16 +134,12 @@ test('the page renders both refusals through the catalogue, not through err.mess
 	const page = stripComments(
 		readFileSync(resolve('src/routes/settings/integrations/+page.svelte'), 'utf-8'),
 	);
-	for (const slot of ['zipError', 'garminError']) {
-		assert.match(
-			page,
-			new RegExp(`${slot} = importRefusalMessage\\(`),
-			`${slot} must be assembled from the catalogue`,
-		);
-		assert.doesNotMatch(
-			page,
-			new RegExp(`${slot}\\s*=\\s*err\\b`),
-			`${slot} is assigned the raw thrown value again`,
-		);
-	}
+	assert.match(page, /garminError = importRefusalMessage\(/, 'the Garmin refusal must come from the catalogue');
+	assert.doesNotMatch(page, /garminError\s*=\s*err\b/, 'the raw thrown value is shown again');
+	assert.match(
+		page,
+		/\{importRefusalMessage\(m, stravaImport\.error,/,
+		'the Strava refusal must come from the catalogue',
+	);
+	assert.doesNotMatch(page, /\{stravaImport\.error\}/, 'the raw thrown value is shown again');
 });

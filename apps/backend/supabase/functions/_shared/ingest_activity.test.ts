@@ -62,6 +62,8 @@ const act = (over: Partial<StravaActivity> = {}): StravaActivity => ({
   distance: 5000,
   moving_time: 1500,
   elapsed_time: 1600,
+  private: false,
+  visibility: 'everyone',
   ...over,
 } as StravaActivity);
 
@@ -305,6 +307,11 @@ Deno.test('ingestActivity — a track that cannot be stored is logged, never swa
     };
     await ingestActivity(db.client, 'u1', 'tok', act({ distance: 5000 }));
     assertEquals(db.inserted.length, 1, 'the row must still stand');
+    assertEquals(
+      (db.inserted[0].metadata as Record<string, unknown>).strava_track,
+      'owed',
+      'marked, so the next sync asks for the track again',
+    );
     assertEquals(lines.length, 1, 'exactly one line, for one failure');
     const [message, detail] = lines[0] as [string, Record<string, unknown>];
     assert(

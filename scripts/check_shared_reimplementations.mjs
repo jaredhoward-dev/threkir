@@ -209,13 +209,6 @@ export const REGISTERED = [
 	{
 		kind: 'ops',
 		key:
-			'apps/web/src/lib/integrations/garmin-fit.ts:parseFitBuffer|apps/web/src/lib/integrations/strava-zip-disposition.ts:classifyStravaRow',
-		reason:
-			'Not a reimplementation, but adjacent to a real rule. Both test an activity label for `run` / `walk` / `hike` because both classify a third party\'s activity string into ours. They are different parsers of different formats; what they share is the vocabulary. The enumeration itself is the shape `gear_backfill` records as a hazard (§ 598) and belongs to the integrations tree.',
-	},
-	{
-		kind: 'ops',
-		key:
 			'apps/web/src/lib/settings/settings.ts:detectPlatform|apps/web/src/routes/settings/devices/+page.svelte:platformIcon',
 		reason:
 			'False positive, and the one worth keeping written down. `detectPlatform` maps a USER AGENT to a platform token; `platformIcon` maps that token to an icon ligature. They share `includes(\'android\')` / `(\'mac\')` / `(\'windows\')` / `(\'linux\')` because they speak about the same vocabulary from opposite ends, not because either is a copy of the other.',

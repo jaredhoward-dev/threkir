@@ -731,6 +731,7 @@ export type NotificationKind =
 	| 'challenge_complete'
 	| 'content_hidden'
 	| 'data_export_ready'
+	| 'data_export_failed'
 	| 'refund_failed'
 	| 'event_waitlist_slot'
 	| 'follow_request'

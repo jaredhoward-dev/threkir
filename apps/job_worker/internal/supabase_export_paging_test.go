@@ -375,3 +375,47 @@ func TestParseContentRangeTotal(t *testing.T) {
 		}
 	}
 }
+
+// The Strava repair moves a ride an archive import saved as a run out of
+// `runs` into the private schema (decisions § 3018). It is still the
+// subject's data, so the export reads it through the service-only RPC, paged
+// and in a total order like every table.
+func TestStreamExportPersonalDataTables_CarriesHeldStravaActivities(t *testing.T) {
+	held := &clampedTable{table: "rpc/" + heldStravaActivitiesRPC, total: 1500, failFromOffset: -1}
+	client := clampedServer(t, held)
+
+	out, comp, err := collectExportTables(client, context.Background(), "user-A")
+	if err != nil {
+		t.Fatalf("StreamExportPersonalDataTables: %v", err)
+	}
+	if got := len(out[heldStravaActivitiesEntry]); got != 1500 {
+		t.Fatalf("held activities=%d; want all 1500", got)
+	}
+	if comp.Totals["held_strava_activities"] != 1500 {
+		t.Errorf("manifest count=%d; want 1500", comp.Totals["held_strava_activities"])
+	}
+	for _, o := range held.orders {
+		if o != "run_id" {
+			t.Errorf("order=%q; want the table's key", o)
+		}
+	}
+}
+
+func TestStreamExportPersonalDataTables_HeldActivitiesReadShortIsSaid(t *testing.T) {
+	held := &clampedTable{table: "rpc/" + heldStravaActivitiesRPC, total: 1500, failFromOffset: 1000}
+	client := clampedServer(t, held)
+
+	_, comp, err := collectExportTables(client, context.Background(), "user-A")
+	if err != nil {
+		t.Fatalf("StreamExportPersonalDataTables: %v", err)
+	}
+	found := false
+	for _, s := range comp.Incomplete {
+		if s == "held_strava_activities" {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("incomplete=%v; a held section read short must be named", comp.Incomplete)
+	}
+}

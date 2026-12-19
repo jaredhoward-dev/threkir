@@ -279,6 +279,8 @@ class _SettingsScreenState extends State<SettingsScreen> {
                   settingsSync: widget.settingsSync,
                   runStore: widget.runStore,
                   routeStore: widget.routeStore,
+                  gymStore: widget.gymStore,
+                  foodStore: widget.foodStore,
                 ),
               ),
           ),

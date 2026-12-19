@@ -1810,8 +1810,12 @@ resource "aws_cloudfront_response_headers_policy" "security" {
         # `wss://*.threkir.com` covers the Go live-hub WS upgrade — the
         # spectator page would otherwise be CSP-blocked the moment
         # PUBLIC_LIVE_HUB_URL lands in prod. /audit/owasp May 2026
-        # High #2a.
-        "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.threkir.com https://*.maptiler.com https://elevation-tiles-prod.s3.amazonaws.com https://*.ingest.de.sentry.io wss://*.threkir.com",
+        # High #2a. A wss: source does not cover an https: request, so the
+        # same service is listed again for the data export and the live
+        # snapshot, which are plain fetches (decisions § 3017). Apply this
+        # before the web release that uses it: release-web.yml asks the live
+        # policy first and keeps the older export path until it is there.
+        "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://api.threkir.com https://live.threkir.com https://*.maptiler.com https://elevation-tiles-prod.s3.amazonaws.com https://*.ingest.de.sentry.io wss://*.threkir.com",
         # The recap video is encoded in the browser and previewed from an
         # object URL; without this it falls back to default-src and the
         # <video> stays blank.
