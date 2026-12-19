@@ -226,6 +226,8 @@ export interface PlanSummary {
 }
 
 export interface WorkoutSummary {
+  /// What move_planned_workout takes.
+  workout_id: string;
   /// Several plans can be active at once; this names the one the workout is in.
   plan_id: string;
   plan_name: string | null;
@@ -259,6 +261,7 @@ export function summarizePlan(p: PlanRow, todayIso: string): PlanSummary {
 /// runner's active plans, for the name of the one the workout is in.
 export function summarizeWorkout(w: PlanWorkoutRow, plans: readonly PlanRow[]): WorkoutSummary {
   return {
+    workout_id: w.id,
     plan_id: w.plan_id,
     plan_name: plans.find((p) => p.id === w.plan_id)?.name ?? null,
     date: w.scheduled_date,

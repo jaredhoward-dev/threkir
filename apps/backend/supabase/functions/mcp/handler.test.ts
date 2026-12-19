@@ -415,6 +415,7 @@ Deno.test('get_training_plan returns the current plan and the next days of worko
   assertEquals(body.plan.goal_distance_km, 21.1);
   assertEquals(body.plan.plan_id, 'plan-1');
   assertEquals(body.workouts, [{
+    workout_id: WORKOUT.id,
     plan_id: 'plan-1',
     plan_name: 'Spring half',
     date: '2026-12-19',
