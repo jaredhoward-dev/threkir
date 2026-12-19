@@ -129,12 +129,12 @@ test.describe('/sessions/[id] — follow-along pacing', () => {
 		createdWorkoutIds.push(workout!.id);
 
 		const results = workout!.metadata.session_step_results as Array<{
-			side: string | null;
+			side?: string;
 			status: string;
 		}>;
 		// Back reopened the right side in its lead-in, so the Done there logged a
 		// skip: a timed step whose clock never ran is not completed.
-		expect(results.map((r) => [r.side, r.status])).toEqual([
+		expect(results.map((r) => [r.side ?? null, r.status])).toEqual([
 			['left', 'completed'],
 			['right', 'skipped'],
 			[null, 'skipped']
