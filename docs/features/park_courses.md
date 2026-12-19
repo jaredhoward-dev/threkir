@@ -1272,8 +1272,12 @@ yet.
   the RSVP join). The park and course screens list the next five group
   runs on the phone too (`ParkCourseGroupRuns` over
   `SocialService.fetchCourseGroupRuns`, the same read and filters as web;
-  the pure part is the `course_group_runs` parity pair). The course times
-  list and the event form's picker are not on the phone yet.
+  the pure part is the `course_group_runs` parity pair). The event screen
+  lists "Course times from this run" too (`SocialService.fetchEventCourseTimes`
+  over `event_course_times`, names through `fetchGroupProfiles`, a nameless
+  runner as their `Runner #XXXX` handle, each row opening the run), for the
+  occurrence `courseTimesPickedOccurrence` picks, as web does. The event
+  form's picker and the posted run form's are not on the phone yet.
 - **In the discovery reads (shipped, web and phone).** `happening_near`
   (`details.park_course`), `public_events_in_bbox` and `search_public_events`
   (a `park_course` column) return the course in the embed's shape (migration
