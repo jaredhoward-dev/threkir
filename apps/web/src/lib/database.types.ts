@@ -9513,6 +9513,7 @@ export type Database = {
           item_name: string
           meal_slot: string
           protein_g: number
+          repeated: boolean
           started_at: string
         }[]
       }
@@ -9522,6 +9523,7 @@ export type Database = {
           followers_only: boolean
           id: string
           is_public: boolean
+          repeated: boolean
           started_at: string
         }[]
       }

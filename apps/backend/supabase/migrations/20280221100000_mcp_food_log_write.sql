@@ -18,19 +18,28 @@
 --     Claude a sentence instead of a 42501;
 --   * the payload passes the rules below, each refusal naming the entry.
 --
--- payload: { started_at?, meal_slot?,
+-- payload: { started_at?, meal_slot?, request_id?,
 --            entries: [{ item_name, meal_slot?, calories?, protein_g?,
 --                        carbs_g?, fat_g? }] }
 --
 -- One call logs one meal: 1 to 20 entries sharing one time (default now),
--- each with an optional meal slot of its own over the call's. The time may be
+-- each with an optional meal slot of its own over the call's. A time must
+-- carry its offset (Z or +hh:mm): a bare '2026-12-18T07:30:00' or
+-- '2026-12-18' would be read in the server's zone and land the meal on the
+-- wrong day, so it is refused here as well as in the handler. The time may be
 -- at most a day ahead (a runner logging tomorrow's breakfast across a time
 -- zone) and at most 30 days back, the window the app's own log page edits.
 -- Each entry gets exactly the fields the web's insert sets (data.ts
 -- logMealTemplate): user_id is the token's user, never a payload field;
--- is_public stays false and external_id null, so nothing Claude logs is
--- shared or mistaken for a catalogue import; last_modified_at is now, so the
--- mobile store's newer-wins sync takes the row. Calories 0 to 10000 and each
+-- is_public stays false, so nothing Claude logs is shared; last_modified_at
+-- is now, so the mobile store's newer-wins sync takes the row. external_id is
+-- null unless the call names a request_id: then entry n is stored as
+-- 'mcp:<request_id>:<n>', a namespace apart from the catalogue's
+-- '<source>:<code>' ids, under food_log's existing unique
+-- (user_id, external_id) index, and a later call naming the same request_id
+-- returns those rows (repeated = true) instead of logging the meal again or
+-- spending the daily count. A transaction-scoped advisory lock on the user and
+-- the request_id makes a concurrent repeat wait and read the first call's rows. Calories 0 to 10000 and each
 -- macro 0 to 1000 g an entry, rounded to the column's one decimal: past
 -- those a number is a unit or decimal slip, not a meal.
 --
@@ -131,7 +140,8 @@ returns table (
   calories numeric,
   protein_g numeric,
   carbs_g numeric,
-  fat_g numeric
+  fat_g numeric,
+  repeated boolean
 )
 language plpgsql
 volatile
@@ -154,6 +164,8 @@ declare
   v_retry integer;
   v_ids uuid[] := '{}';
   v_id uuid;
+  v_request text;
+  v_prefix text;
 begin
   if v_uid is null or not private.mcp_session_live() then
     raise exception 'Access to Threkir was revoked or has expired; reconnect the connector.'
@@ -172,6 +184,27 @@ begin
     raise exception 'the payload must be an object' using errcode = 'MCPV1';
   end if;
 
+  if payload ? 'request_id' and jsonb_typeof(payload -> 'request_id') <> 'null' then
+    if jsonb_typeof(payload -> 'request_id') <> 'string'
+       or (payload ->> 'request_id') !~ '^[A-Za-z0-9_-]{8,64}$' then
+      raise exception 'request_id must be 8 to 64 letters, digits, - or _, such as a UUID' using errcode = 'MCPV1';
+    end if;
+    v_request := payload ->> 'request_id';
+    v_prefix := 'mcp:' || v_request || ':';
+    perform pg_advisory_xact_lock(hashtextextended('mcp_log_food:' || v_uid || ':' || v_request, 0));
+    if exists (
+      select 1 from public.food_log f
+       where f.user_id = v_uid and left(f.external_id, length(v_prefix)) = v_prefix
+    ) then
+      return query
+        select f.item_name, f.meal_slot, f.started_at, f.calories, f.protein_g, f.carbs_g, f.fat_g, true
+          from public.food_log f
+         where f.user_id = v_uid and left(f.external_id, length(v_prefix)) = v_prefix
+         order by substr(f.external_id, length(v_prefix) + 1)::integer;
+      return;
+    end if;
+  end if;
+
   if payload -> 'started_at' is null or jsonb_typeof(payload -> 'started_at') = 'null' then
     v_at := v_now;
   else
@@ -183,6 +216,9 @@ begin
     exception when others then
       raise exception 'started_at must be a date and time, e.g. 2026-12-18T12:30:00Z' using errcode = 'MCPV1';
     end;
+    if (payload ->> 'started_at') !~ '^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?\s*(Z|z|[+-]\d{2}(:?\d{2})?)$' then
+      raise exception 'started_at must be a date and time with its offset, e.g. 2026-12-18T12:30:00-05:00' using errcode = 'MCPV1';
+    end if;
     if v_at > v_now + interval '1 day' then
       raise exception 'started_at is more than a day ahead' using errcode = 'MCPV1';
     end if;
@@ -249,14 +285,16 @@ begin
       private.mcp_food_amount(v_entry -> 'protein_g', v_where, 'protein_g', 1000),
       private.mcp_food_amount(v_entry -> 'carbs_g', v_where, 'carbs_g', 1000),
       private.mcp_food_amount(v_entry -> 'fat_g', v_where, 'fat_g', 1000),
-      false, null, v_now
+      false,
+      case when v_prefix is null then null else v_prefix || (v_i + 1) end,
+      v_now
     )
     returning f.id into v_id;
     v_ids := v_ids || v_id;
   end loop;
 
   return query
-    select f.item_name, f.meal_slot, f.started_at, f.calories, f.protein_g, f.carbs_g, f.fat_g
+    select f.item_name, f.meal_slot, f.started_at, f.calories, f.protein_g, f.carbs_g, f.fat_g, false
       from public.food_log f
       join unnest(v_ids) with ordinality as k(id, n) on k.id = f.id
      order by k.n;
