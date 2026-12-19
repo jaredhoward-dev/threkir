@@ -3042,8 +3042,38 @@ func (c *SupabaseClient) StreamExportPersonalDataTables(
 		comp.note("run_gear", written, total, complete)
 	}
 
+	// Activities the Strava repair moved out of `runs` (a ride an archive
+	// import saved as a run) are still the subject's data. They live in the
+	// private schema, which the API does not serve, so they are read through
+	// a service-only function (decisions § 3018).
+	{
+		u := c.BaseURL + "/rest/v1/rpc/" + heldStravaActivitiesRPC +
+			"?p_user_id=" + uid + "&order=run_id"
+		written := 0
+		total, complete, err := walkExportPages(ctx, c, u, func(page []map[string]interface{}) error {
+			if err := emit(heldStravaActivitiesEntry, page); err != nil {
+				return err
+			}
+			written += len(page)
+			return nil
+		})
+		if err != nil {
+			var ee *emitError
+			if errors.As(err, &ee) {
+				return comp, ee.err
+			}
+			complete = false
+		}
+		comp.note(strings.TrimSuffix(heldStravaActivitiesEntry, ".json"), written, total, complete)
+	}
+
 	return comp, nil
 }
+
+const (
+	heldStravaActivitiesRPC   = "export_held_strava_activities"
+	heldStravaActivitiesEntry = "held_strava_activities.json"
+)
 
 // DownloadRawTrackBytes pulls the **gzipped** bytes from Storage
 // without decoding. Sibling of DownloadTrack which decompresses +

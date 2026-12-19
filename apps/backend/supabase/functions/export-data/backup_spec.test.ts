@@ -14,6 +14,7 @@ import {
 	BACKUP_VERSION,
 	buildBackupManifest,
 	buildBackupSpecs,
+	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	orderForTable,
 	DIRECT_MESSAGES_RECEIVED_SELECT,
@@ -1176,4 +1177,15 @@ Deno.test('organiser dispute notices carry only reviewed actions, never the revi
 	const taken = specs.find((s) => s.entry === 'organiser_dispute_actions.json');
 	assertExists(taken);
 	assertEquals(taken.filter, `actor_id=eq.${TEST_UID}`);
+});
+
+Deno.test('the activities the Strava repair holds are read through the service-only RPC (decisions § 3018)', () => {
+	const spec = heldStravaActivitiesSpec(TEST_UID);
+	// The same function and entry the Go worker reads (supabase.go,
+	// heldStravaActivitiesRPC / heldStravaActivitiesEntry).
+	assertEquals(spec.table, 'rpc/export_held_strava_activities');
+	assertEquals(spec.entry, 'held_strava_activities.json');
+	assertEquals(spec.filter, `p_user_id=${TEST_UID}`);
+	// An RPC has no `id` for orderForTable to fall back on.
+	assertEquals(spec.order, 'run_id');
 });

@@ -424,6 +424,7 @@ import {
 	type BackupTableSpec,
 	buildBackupManifest,
 	buildBackupSpecs,
+	heldStravaActivitiesSpec,
 	isSafeStoragePath,
 	orderForTable,
 	orphanStorageEntries,
@@ -520,6 +521,14 @@ async function writeBackupZip(
 		if (section.opened) await zip.add('run_gear.json', section.body);
 		note('run_gear', section.summary);
 	}
+
+	const heldSpec = heldStravaActivitiesSpec(userId);
+	const heldSection = await openJsonSection<Record<string, unknown>>(
+		backupTablePage(heldSpec),
+		{ budget, label: 'held_strava_activities' },
+	);
+	if (heldSection.opened) await zip.add(heldSpec.entry, heldSection.body);
+	note('held_strava_activities', heldSection.summary);
 
 	// jobs summary — count by kind. Audit's preferred shape over the
 	// raw payload (which would leak internal retry state). Aggregation
@@ -835,7 +844,7 @@ function backupTablePage(spec: BackupTableSpec): PageFetcher<Record<string, unkn
 	// another. Only the first page asks for `count=exact`, so the
 	// authoritative total costs one COUNT per table rather than one per
 	// page.
-	const order = orderForTable(spec.table);
+	const order = spec.order ?? orderForTable(spec.table);
 	return async (offset: number, limit: number) => {
 		const url = `${Deno.env.get('SUPABASE_URL')!}/rest/v1/${spec.table}` +
 			`?select=${encodeURIComponent(spec.select)}&order=${order}` +

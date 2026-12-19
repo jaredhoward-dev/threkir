@@ -9,6 +9,24 @@ export interface BackupTableSpec {
 	filter: string;
 	select: string;
 	redact?: (row: Record<string, unknown>) => Record<string, unknown>;
+	/** A total order for a source `orderForTable` does not know, such as an RPC. */
+	order?: string;
+}
+
+/**
+ * Activities the Strava repair moved out of `runs` (decisions § 3018). They are
+ * in the private schema, which the API does not serve, so they are read
+ * through a service-only function, paged like a table. The Go worker reads
+ * the same function into the same entry.
+ */
+export function heldStravaActivitiesSpec(userId: string): BackupTableSpec {
+	return {
+		entry: 'held_strava_activities.json',
+		table: 'rpc/export_held_strava_activities',
+		filter: `p_user_id=${encodeURIComponent(userId)}`,
+		select: '*',
+		order: 'run_id',
+	};
 }
 
 /// Offset paging is only stable under a total order, and PostgREST

@@ -8785,6 +8785,16 @@ export type Database = {
           name: string
         }[]
       }
+      export_held_strava_activities: {
+        Args: { p_user_id: string }
+        Returns: {
+          gear_ids: string[]
+          held_at: string
+          kind: string
+          run: Json
+          run_id: string
+        }[]
+      }
       export_retention_overrun: { Args: { p_grace?: string }; Returns: Json }
       fetch_checkpoint_crossings_for_organiser: {
         Args: { p_event_id: string; p_instance_start: string }
