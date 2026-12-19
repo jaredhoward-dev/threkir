@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:api_client/api_client.dart';
 import 'package:archive/archive.dart';
@@ -30,8 +31,46 @@ class _FakeServer extends ApiClient {
   bool offline = false;
   FutureOr<void> Function()? onPush;
 
+  final List<Map<String, dynamic>> gear = [];
+  final Map<String, List<String>> worn = {};
+  final List<({String? runId, Uint8List bytes, int position})> photos = [];
+  bool photosFail = false;
+
   @override
   String? get userId => user;
+
+  @override
+  Future<List<Map<String, dynamic>>> fetchMyGearWithDistance() async => gear;
+
+  @override
+  Future<int> addGearToRuns(String gearId, List<String> runIds) async {
+    (worn[gearId] ??= []).addAll(runIds);
+    return runIds.length;
+  }
+
+  @override
+  Future<RunPhotoRow> addRunPhoto({
+    required String? runId,
+    required Uint8List bytes,
+    required String contentType,
+    required String extension,
+    String? caption,
+    int positionIdx = 0,
+    String? eventId,
+    DateTime? eventInstanceStart,
+  }) async {
+    if (photosFail) throw const SocketException('offline');
+    photos.add((runId: runId, bytes: bytes, position: positionIdx));
+    return RunPhotoRow(
+      id: 'p${photos.length}',
+      runId: runId,
+      ownerId: 'user-1',
+      storagePath: 'user-1/p${photos.length}.$extension',
+      positionIdx: positionIdx,
+      createdAt: DateTime.utc(2026),
+      raceGallery: false,
+    );
+  }
 
   @override
   Future<bool> fetchHealthDataConsented() async => consent;
@@ -311,6 +350,69 @@ void main() {
       ),
     ]);
     expect(store.summaries.map((s) => s.title), unorderedEquals(['From web', 'Run 2']));
+  });
+
+  /// A JPEG carrying an EXIF (APP1) segment, as a phone camera writes one.
+  Uint8List jpegWithExif() => Uint8List.fromList([
+        0xFF, 0xD8, // SOI
+        0xFF, 0xE1, 0x00, 0x08, 0x45, 0x78, 0x69, 0x66, 0x00, 0x00, // APP1
+        0xFF, 0xDA, 0x00, 0x02, 0x01, 0x02, // SOS + data
+        0xFF, 0xD9, // EOI
+      ]);
+
+  String archiveWithExtras() {
+    const csv = 'Activity ID,Activity Date,Activity Name,Activity Type,'
+        'Moving Time,Distance,Activity Gear,Filename,Media\n'
+        '1,2020-01-01T07:00:00Z,Run 1,Run,1800,5,Pegasus 39,,'
+        'media/a.jpg|media/b.heic|media/gone.jpg\n'
+        '2,2020-01-02T07:00:00Z,Run 2,Run,1800,5,Someone else,,\n';
+    final bytes = utf8.encode(csv);
+    final photo = jpegWithExif();
+    final path = '${dir.path}/strava.zip';
+    File(path).writeAsBytesSync(ZipEncoder().encode(Archive()
+      ..addFile(ArchiveFile('activities.csv', bytes.length, bytes))
+      ..addFile(ArchiveFile('media/a.jpg', photo.length, photo))
+      ..addFile(ArchiveFile('media/b.heic', 4, [0, 0, 0, 0]))));
+    return path;
+  }
+
+  test('a run gets its shoe and its photos, stripped, once it is on the server',
+      () async {
+    final server = _FakeServer()
+      ..gear.addAll([
+        {'id': 'shoe-1', 'kind': 'shoe', 'name': 'Pegasus 39'},
+        {'id': 'bike-1', 'kind': 'bike', 'name': 'Someone else'},
+      ]);
+    final service = await run(archiveWithExtras(), server);
+
+    expect(service.progress.phase, StravaImportPhase.done);
+    final first = stableRunIdFromExternalId('strava:1');
+    expect(server.worn, {
+      'shoe-1': [first],
+    });
+    expect(server.photos.map((p) => (p.runId, p.position)), [(first, 0)]);
+    expect(server.photos.single.bytes, isNot(contains(0xE1)),
+        reason: 'the EXIF segment never leaves the phone');
+    expect(service.progress.photos, 2,
+        reason: 'the HEIC cannot be cleaned and the other is not in the zip');
+  });
+
+  test('offline, the photos wait with nothing sent, and are counted as missed',
+      () async {
+    final server = _FakeServer()..offline = true;
+    final service = await run(archiveWithExtras(), server);
+    expect(service.progress.phase, StravaImportPhase.done);
+    expect(server.photos, isEmpty);
+    expect(server.worn, isEmpty);
+    expect(service.progress.photos, 3);
+  });
+
+  test('a photo that fails to upload is counted, and the run stays', () async {
+    final server = _FakeServer()..photosFail = true;
+    final service = await run(archiveWithExtras(), server);
+    expect(service.progress.phase, StravaImportPhase.done);
+    expect(service.progress.added, 2);
+    expect(service.progress.photos, 3);
   });
 
   test('a second start is ignored while one is running', () async {

@@ -1,17 +1,20 @@
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'dart:isolate';
 
 import 'package:api_client/api_client.dart';
 import 'package:core_models/core_models.dart';
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
+import 'exif_strip.dart';
 import 'health_consent_gate.dart';
 import 'import_failures.dart';
 import 'import_queue_drain.dart';
 import 'import_refusal.dart';
 import 'local_run_store.dart';
+import 'strava_gear.dart';
 import 'strava_importer.dart';
 
 enum StravaImportPhase { idle, opening, reading, uploading, done, failed }
@@ -43,7 +46,7 @@ class StravaImportProgress {
   final int alreadyHere;
   final Map<StravaLeftOutKind, int> leftOut;
 
-  /// Photos the added runs have in the archive. They are not imported.
+  /// Photos the added runs have in the archive that were not imported.
   final int photos;
 
   /// Runs kept without heart rate, for want of health-data consent.
@@ -81,6 +84,22 @@ class StravaImportProgress {
         lastRun: lastRun,
         error: error,
       );
+
+  StravaImportProgress withPhotosMissed(int missed) => missed == 0
+      ? this
+      : StravaImportProgress(
+          phase: phase,
+          rows: rows,
+          nextRow: nextRow,
+          added: added,
+          alreadyHere: alreadyHere,
+          leftOut: leftOut,
+          photos: photos + missed,
+          heartRateDropped: heartRateDropped,
+          firstRun: firstRun,
+          lastRun: lastRun,
+          error: error,
+        );
 
   StravaImportProgress after(StravaArchiveBatch batch,
       {required Set<String> saved, required int heartRateDropped}) {
@@ -146,6 +165,10 @@ class StravaImportService extends ChangeNotifier {
   /// Runs saved on this phone that the server does not have yet.
   int get toUpload => _store.queuedImportCount;
 
+  /// Gear and photos of the runs added, attached once each run is on the
+  /// server. Saved with the position, so a killed app still attaches them.
+  List<StravaRunExtras> _extras = [];
+
   String? _path;
   Future<void>? _running;
 
@@ -168,6 +191,7 @@ class StravaImportService extends ChangeNotifier {
     if (_progress.running) return;
     _path = path;
     _failures = newImportFailureLog();
+    _extras = [];
     _tries = 0;
     _set(const StravaImportProgress(phase: StravaImportPhase.opening));
     _run(api);
@@ -181,6 +205,7 @@ class StravaImportService extends ChangeNotifier {
     if (saved == null || _progress.phase != StravaImportPhase.idle) return;
     _path = saved.path;
     _failures = saved.failures;
+    _extras = saved.extras;
     final path = saved.path;
     if (saved.progress.phase == StravaImportPhase.reading &&
         (path == null || !File(path).existsSync())) {
@@ -213,6 +238,7 @@ class StravaImportService extends ChangeNotifier {
   Future<void> dismiss() async {
     if (_progress.running) return;
     _failures = newImportFailureLog();
+    _extras = [];
     _set(const StravaImportProgress());
     await _deleteState();
   }
@@ -231,6 +257,7 @@ class StravaImportService extends ChangeNotifier {
       _set(_progress.copyWith(phase: StravaImportPhase.uploading));
       await _writeState();
       await _upload(api);
+      await _attachExtras(api);
       _set(_progress.copyWith(phase: StravaImportPhase.done));
       await _writeState();
       await _deleteArchive();
@@ -286,6 +313,10 @@ class StravaImportService extends ChangeNotifier {
           runs = [for (final r in runs) runWithoutHeartRate(r)];
         }
         final saved = await _store.saveImportedRuns(runs);
+        _extras.addAll([
+          for (final x in batch.extras)
+            if (saved.contains(x.runId)) x,
+        ]);
         for (final f in batch.failures) {
           if (_failures.items.length < kMaxRecordedImportFailures) {
             _failures.items.add(f);
@@ -310,6 +341,105 @@ class StravaImportService extends ChangeNotifier {
       await drainImportQueue(api!, _store);
     } finally {
       _store.removeListener(notifyListeners);
+    }
+  }
+
+  /// Runs read at a time to attach: their photos are in memory together.
+  static const _attachBatch = 10;
+
+  /// Give the added runs that reached the server their shoe and photos.
+  ///
+  /// Auxiliary (L4): a shoe or a photo that fails never fails its run or the
+  /// import; a photo that does not land is counted as not imported. A run
+  /// still waiting to upload when the import ends, because the phone went
+  /// offline, gets neither, and its photos are counted too.
+  Future<void> _attachExtras(ApiClient? api) async {
+    final path = _path;
+    if (_extras.isEmpty) return;
+    if (api?.userId == null || path == null || !File(path).existsSync()) {
+      _missRest();
+      return;
+    }
+    var shoes = <ShoeLike>[];
+    if (_extras.any((x) => x.gear.trim().isNotEmpty)) {
+      try {
+        shoes = [
+          for (final row in await api!.fetchMyGearWithDistance())
+            if (shoeFromRow(row) case final shoe?) shoe,
+        ];
+      } catch (e) {
+        debugPrint('Strava import: shoes not read: $e');
+      }
+    }
+    while (_extras.isNotEmpty) {
+      final chunk = _extras.take(_attachBatch).toList();
+      final landed = [
+        for (final x in chunk)
+          if (_store.isSynced(x.runId) && !_store.isQueuedImport(x.runId)) x,
+      ];
+      var missed = 0;
+      for (final x in chunk) {
+        if (!landed.contains(x)) missed += x.photos.length;
+      }
+      final byShoe = <String, List<String>>{};
+      for (final x in landed) {
+        final shoe = matchStravaShoe(x.gear, shoes);
+        if (shoe != null) (byShoe[shoe] ??= []).add(x.runId);
+      }
+      for (final e in byShoe.entries) {
+        try {
+          await api!.addGearToRuns(e.key, e.value);
+        } catch (err) {
+          debugPrint('Strava import: shoe not set on ${e.value.length}: $err');
+        }
+      }
+      final wanted = [for (final x in landed) ...x.photos];
+      var bytes = const <String, Uint8List>{};
+      if (wanted.isNotEmpty) {
+        try {
+          bytes = await Isolate.run(() => readStravaArchiveMembers(path, wanted));
+        } catch (e) {
+          debugPrint('Strava import: photos not read: $e');
+        }
+      }
+      for (final x in landed) {
+        for (var i = 0; i < x.photos.length; i++) {
+          if (!await _uploadPhoto(api!, x.runId, bytes[x.photos[i]], i)) {
+            missed++;
+          }
+        }
+      }
+      _extras = _extras.skip(chunk.length).toList();
+      _set(_progress.withPhotosMissed(missed));
+      await _writeState();
+    }
+  }
+
+  void _missRest() {
+    final missed = _extras.fold(0, (n, x) => n + x.photos.length);
+    _extras = [];
+    _set(_progress.withPhotosMissed(missed));
+  }
+
+  /// Strip the photo's EXIF, GPS included, before it leaves the phone, as a
+  /// photo added by hand is; one the strip cannot read is not sent.
+  Future<bool> _uploadPhoto(
+      ApiClient api, String runId, Uint8List? raw, int position) async {
+    if (raw == null) return false;
+    final mime = detectImageMime(raw);
+    if (mime == null) return false;
+    try {
+      await api.addRunPhoto(
+        runId: runId,
+        bytes: stripImageExif(raw, mime),
+        contentType: mime,
+        extension: imageExtensionForMime(mime),
+        positionIdx: position,
+      );
+      return true;
+    } catch (e) {
+      debugPrint('Strava import: a photo was not uploaded: $e');
+      return false;
     }
   }
 
@@ -356,6 +486,7 @@ class StravaImportService extends ChangeNotifier {
             },
         ],
         'failures_truncated': _failures.truncated,
+        'extras': [for (final x in _extras) x.toJson()],
       });
     } catch (e) {
       debugPrint('Strava import: position not saved: $e');
@@ -377,6 +508,7 @@ class StravaImportService extends ChangeNotifier {
         int tries,
         StravaImportProgress progress,
         ImportFailureLog failures,
+        List<StravaRunExtras> extras,
       })?> _readState() async {
     try {
       final file = await _stateFile();
@@ -403,6 +535,12 @@ class StravaImportService extends ChangeNotifier {
         path: j['path'] as String?,
         tries: j['tries'] as int,
         failures: failures,
+        // A position saved before photos and shoes were attached has none.
+        extras: [
+          for (final x in (j['extras'] as List? ?? const [])
+              .cast<Map<String, dynamic>>())
+            StravaRunExtras.fromJson(x),
+        ],
         progress: StravaImportProgress(
           phase: StravaImportPhase.values.byName(j['phase'] as String),
           rows: j['rows'] as int,

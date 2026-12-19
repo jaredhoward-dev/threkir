@@ -18,9 +18,80 @@ import 'imported_run_id.dart';
 /// Start and distance of a run already here, for the duplicate check.
 typedef RunEffort = ({DateTime startedAt, double distanceMetres});
 
+/// What an added run brings from the archive besides itself: its Strava gear
+/// name and its photos, attached once the run is on the server.
+class StravaRunExtras {
+  final String runId;
+
+  /// The `Activity Gear` cell, matched to a shoe at attach time.
+  final String gear;
+
+  /// Archive paths of the photos to upload, relative to `activities.csv`.
+  final List<String> photos;
+
+  const StravaRunExtras({
+    required this.runId,
+    required this.gear,
+    required this.photos,
+  });
+
+  Map<String, Object?> toJson() =>
+      {'run_id': runId, 'gear': gear, 'photos': photos};
+
+  static StravaRunExtras fromJson(Map<String, dynamic> j) => StravaRunExtras(
+        runId: j['run_id'] as String,
+        gear: j['gear'] as String,
+        photos: (j['photos'] as List).cast<String>(),
+      );
+}
+
+/// Photos uploaded per activity, as on web.
+const int kMaxStravaPhotosPerActivity = 10;
+
+/// The photos a `Media` cell names that can be uploaded: Strava separates them
+/// with `|`, older exports with `,`. Only formats the EXIF strip can clean, so
+/// a HEIC never uploads with its GPS. Mirrors web `parseStravaMediaPaths`.
+List<String> stravaMediaPaths(String cell) => [
+      for (final p in cell.split(RegExp(r'[|,]')))
+        if (RegExp(r'\.(jpe?g|png|webp)$', caseSensitive: false)
+            .hasMatch(p.trim()))
+          p.trim(),
+    ];
+
+/// Read [paths] (relative to `activities.csv`) out of the archive at
+/// [zipPath]. A path the archive lacks is absent from the result. Runs
+/// synchronously: call it in an isolate.
+Map<String, Uint8List> readStravaArchiveMembers(
+    String zipPath, List<String> paths) {
+  final input = InputFileStream(zipPath);
+  try {
+    final archive = ZipDecoder().decodeStream(input);
+    final list = StravaArchiveReader._findActivityList(archive);
+    final prefix = list == null
+        ? ''
+        : list.name.substring(
+            0, list.name.length - StravaArchiveReader._listName.length);
+    final wanted = {for (final p in paths) '$prefix$p': p};
+    final out = <String, Uint8List>{};
+    for (final f in archive.files) {
+      final rel = wanted[f.name];
+      if (rel == null || !f.isFile) continue;
+      final bytes = f.readBytes();
+      if (bytes != null) out[rel] = bytes;
+      f.clear();
+    }
+    return out;
+  } finally {
+    input.closeSync();
+  }
+}
+
 /// What a stretch of `activities.csv` held.
 class StravaArchiveBatch {
   final List<Run> runs;
+
+  /// Gear and photos of [runs], for the ones that have any.
+  final List<StravaRunExtras> extras;
 
   /// Rows that are not a run, walk or hike, by kind.
   final Map<StravaLeftOutKind, int> leftOut;
@@ -28,7 +99,9 @@ class StravaArchiveBatch {
   /// Rows for an activity that is already here.
   final int alreadyHere;
 
-  /// Photos the rows of [runs] name. They are not imported.
+  /// Photos the rows of [runs] name that will not be imported: a format the
+  /// EXIF strip cannot clean, one the archive lacks, or past
+  /// [kMaxStravaPhotosPerActivity].
   final int photos;
   final List<ImportFailure> failures;
 
@@ -37,6 +110,7 @@ class StravaArchiveBatch {
 
   const StravaArchiveBatch({
     required this.runs,
+    this.extras = const [],
     required this.leftOut,
     required this.alreadyHere,
     required this.photos,
@@ -247,6 +321,7 @@ class StravaArchiveReader {
   StravaArchiveBatch? next() {
     if (_nextRow >= _rows.length) return null;
     final runs = <Run>[];
+    final extras = <StravaRunExtras>[];
     final leftOut = <StravaLeftOutKind, int>{};
     final failures = newImportFailureLog();
     var alreadyHere = 0;
@@ -284,7 +359,16 @@ class StravaArchiveReader {
         final run = _runFrom(row, startedAt, externalId, kind.activityType!);
         runs.add(run);
         points += run.track.length;
-        photos += _photoCount(row.media);
+        final present = [
+          for (final p in stravaMediaPaths(row.media))
+            if (_members.containsKey('$_prefix$p')) p,
+        ];
+        final kept = present.take(kMaxStravaPhotosPerActivity).toList();
+        photos += _photoCount(row.media) - kept.length;
+        if (kept.isNotEmpty || row.gear.trim().isNotEmpty) {
+          extras.add(
+              StravaRunExtras(runId: run.id, gear: row.gear, photos: kept));
+        }
         _known.add(externalId);
         _efforts.add(
             (startedAt: startedAt, distanceMetres: run.distanceMetres));
@@ -299,6 +383,7 @@ class StravaArchiveReader {
     }
     return StravaArchiveBatch(
       runs: runs,
+      extras: extras,
       leftOut: leftOut,
       alreadyHere: alreadyHere,
       photos: photos,

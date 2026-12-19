@@ -40,3 +40,7 @@ test('a bike, a blank cell and an unknown name match nothing', () => {
 		assert.equal(matchStravaShoe(cell, [shoe('a', { name: '' })]), null);
 	}
 });
+
+test('a full-width name matches its ordinary spelling', () => {
+	assert.equal(matchStravaShoe('Ｐｅｇａｓｕｓ\u300039', [shoe('a', { name: 'Pegasus 39' })]), 'a');
+});
