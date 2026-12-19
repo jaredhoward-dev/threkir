@@ -1,12 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-	clearSessionResume,
-	dropSessionResumeCheckin,
-	loadSessionResume,
-	saveSessionResume,
-	sessionResumeKey
-} from './session_resume_store';
+import { dropSessionResumeCheckin, loadSessionResume, saveSessionResume } from './session_resume_store';
+import { clearSessionResume, sessionResumeKey } from './session_resume_key';
 import type { SessionResumeRecord } from './session_resume';
 
 const record: SessionResumeRecord = {

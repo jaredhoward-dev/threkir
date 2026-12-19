@@ -1,18 +1,14 @@
 /// The follow-along runner's in-progress record in localStorage: one per user,
 /// keyed by user id so a shared browser never offers one person's session to
-/// another. The wire shape and its validation are `session_resume.ts`'s; this
-/// is only the storage. Every call survives blocked storage (`localStore()`
-/// is null) and a throwing write (quota, Safari private mode): resume is an
-/// auxiliary layer and must never break the runner.
+/// another. The wire shape and its validation are `session_resume.ts`'s, the
+/// key and the clear `session_resume_key.ts`'s; this is only the read and the
+/// writes. Every call survives blocked storage (`localStore()` is null) and a
+/// throwing write (quota, Safari private mode): resume is an auxiliary layer
+/// and must never break the runner.
 
 import { localStore } from '../core/browser_storage';
 import { parseResume, serializeResume, type SessionResumeRecord } from './session_resume';
-
-export const SESSION_RESUME_KEY_PREFIX = 'threkir.session_resume.';
-
-export function sessionResumeKey(userId: string): string {
-	return `${SESSION_RESUME_KEY_PREFIX}${userId}`;
-}
+import { sessionResumeKey } from './session_resume_key';
 
 export function loadSessionResume(userId: string): SessionResumeRecord | null {
 	try {
@@ -36,12 +32,4 @@ export function saveSessionResume(userId: string, record: SessionResumeRecord): 
 export function dropSessionResumeCheckin(userId: string): void {
 	const record = loadSessionResume(userId);
 	if (record?.checkin) saveSessionResume(userId, { ...record, checkin: null });
-}
-
-export function clearSessionResume(userId: string): void {
-	try {
-		localStore()?.removeItem(sessionResumeKey(userId));
-	} catch (e) {
-		console.warn('session resume: clear failed', e);
-	}
 }

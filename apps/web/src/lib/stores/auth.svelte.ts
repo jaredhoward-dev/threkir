@@ -11,7 +11,7 @@ import { m } from '#lib/i18n/store.svelte.ts';
 import { parsePreferredUnit, parseSubscriptionTier } from '#lib/types.ts';
 import { createReadyGate, isAuthSettled } from './auth_ready';
 import { signOutWithScope, trackSessionUser } from './sign_out';
-import { clearSessionResume } from '#lib/social/session_resume_store.ts';
+import { clearSessionResume } from '#lib/social/session_resume_key.ts';
 
 /// Everything kept on this browser for one account goes when its session
 /// ends: the settings bag, and the unfinished-session record, which can

@@ -41,11 +41,8 @@
 		type ResumePlan,
 		type SessionResumeRecord
 	} from '#lib/social/session_resume.ts';
-	import {
-		clearSessionResume,
-		loadSessionResume,
-		saveSessionResume
-	} from '#lib/social/session_resume_store.ts';
+	import { loadSessionResume, saveSessionResume } from '#lib/social/session_resume_store.ts';
+	import { clearSessionResume } from '#lib/social/session_resume_key.ts';
 	import { deferDestructive } from '#lib/stores/undo.svelte.ts';
 	import SessionCheckinPrompt from '#lib/components/SessionCheckinPrompt.svelte';
 	import {
