@@ -43,10 +43,10 @@ test('the bulk-import pickers drive their input from a real button', () => {
 	}
 });
 
-test('the account restore picker keeps the same idiom', () => {
+test('the restore picker keeps the same idiom', () => {
 	// Reason: this is the surface the integrations fix was copied from —
 	// if it regresses, the pattern has no reference implementation left.
-	const source = read('src/routes/settings/account/+page.svelte');
+	const source = read('src/lib/components/RestoreBackupCard.svelte');
 	assert.match(source, /onclick=\{\(\) => restoreFileInput\.click\(\)\}/);
 	assert.match(source, /bind:this=\{restoreFileInput\}/);
 });

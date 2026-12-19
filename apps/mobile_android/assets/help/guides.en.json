@@ -439,15 +439,15 @@
         "blocks": [
           {
             "type": "p",
-            "text": "On the web, open **Account** in Settings. The phone app has the same choices under **Account** in the **You** tab."
+            "text": "On the web, open **Account** in Settings and choose **Download my data** under **Your data**. The phone app has the same screen under **Account** in the **You** tab."
           },
           {
             "type": "list",
             "items": [
-              "**Download full account archive** (on the phone, **Account export**): everything we hold about you, including coach chats, messages, integrations and safety contacts, as one zip. It is built on our server, so you can close the page and come back for it. A finished export is kept for 7 days.",
-              "**Download full backup** (on the phone, **Full backup**): every run with its GPS trace, plus your routes, profile and preferences, in a file you can restore later with **Restore from backup**.",
-              "**Cloud export (GPX zip)**: one GPX file per run, with heart rate, ready to import into other apps. Free accounts can export twice an hour, Pro accounts eight times.",
-              "**Export All Runs (CSV)** (on the phone, **Export runs as CSV**): one row per run for a spreadsheet, without GPS traces."
+              "**Everything**: one zip with a list of your runs for a spreadsheet, a GPX file for each run with a map that other running apps can import, and a full copy of your account, coach chats and messages included, that you can restore. It is built on our server, so you can close the app; we tell you when it is ready, and it is kept for 7 days.",
+              "**A list of my runs**: a spreadsheet file with one row per run, in your units and your local time.",
+              "**Other formats** has the older choices: a backup made on your device, your runs as JSON on the web, and the GPX files on their own. Free accounts can ask our server for a download twice an hour, Pro accounts eight times.",
+              "To bring a copy back, open **Import runs** under **Your data** and choose **Restore a copy**."
             ]
           }
         ]

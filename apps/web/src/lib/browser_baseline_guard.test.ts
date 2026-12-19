@@ -166,6 +166,13 @@ const EXCEPTIONS: Exception[] = [
 		why: 'the Web Share API is a platform capability, not a version: desktop Firefox and Chrome on Linux are above the floor and have no share sheet to offer.',
 	},
 	{
+		file: 'src/routes/settings/account/data/+page.svelte',
+		probe: 'navigator.share',
+		count: 1,
+		reason: 'optional-capability',
+		why: 'Download my data offers Share beside Save only where the platform has a share sheet; desktop Firefox and Chrome on Linux are above the floor and have none.',
+	},
+	{
 		file: 'src/routes/clubs/[slug]/+page.svelte',
 		probe: 'navigator.share',
 		count: 1,

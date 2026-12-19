@@ -112,9 +112,11 @@ test('cloudExportJobFromResponse — a ready job carries its URL and counts', ()
 		count: 5000,
 		total: 7412,
 		complete: false,
+		finished_at: '2026-12-01T10:00:00Z',
 	});
 	assert.equal(job.status, 'ready');
 	assert.equal(job.url, 'https://signed.example/x');
+	assert.equal(job.finished_at, '2026-12-01T10:00:00Z');
 	assert.deepEqual(cloudExportShortfall(job), { count: 5000, total: 7412 });
 });
 

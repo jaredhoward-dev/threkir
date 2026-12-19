@@ -318,7 +318,7 @@ test('the CSV and JSON files are read whole or not written', () => {
 		source.slice(source.indexOf('export async function fetchAllRunRows')),
 		/^[^}]*return wholeWalk\(walkRunRows\(userId\)\)/,
 	);
-	const page = readFileSync(resolve('src/routes/settings/account/+page.svelte'), 'utf-8');
+	const page = readFileSync(resolve('src/routes/settings/account/data/+page.svelte'), 'utf-8');
 	for (const handler of ['handleExportCsv', 'handleExportJson']) {
 		const at = page.indexOf(`async function ${handler}`);
 		assert.ok(at > 0, `${handler} moved`);

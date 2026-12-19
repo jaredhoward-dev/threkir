@@ -100,6 +100,8 @@ export interface CloudExportJob {
 	total?: number;
 	complete?: boolean;
 	error_code?: string;
+	/// When a ready archive was built; it is kept seven days from here.
+	finished_at?: string;
 }
 
 const KNOWN_JOB_FORMATS: readonly string[] = ['csv', 'gpx', 'backup'];
@@ -158,6 +160,7 @@ export function cloudExportJobFromResponse(raw: unknown): CloudExportJob {
 		total: num(body.total),
 		complete: typeof body.complete === 'boolean' ? body.complete : undefined,
 		error_code: str(body.error_code),
+		finished_at: str(body.finished_at),
 	};
 	if (job.status === 'ready' && !job.url) {
 		return { status: 'failed', error_code: 'no_url' };

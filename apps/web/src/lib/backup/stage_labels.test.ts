@@ -69,8 +69,9 @@ test('every stage label is localized in all six catalogues', () => {
 	}
 });
 
-test('the account page renders the label, not the raw stage', () => {
-	const source = read('src/routes/settings/account/+page.svelte');
+test('the backup and restore surfaces render the label, not the raw stage', () => {
+	const source =
+		read('src/routes/settings/account/data/+page.svelte') + read('src/lib/components/RestoreBackupCard.svelte');
 	assert.doesNotMatch(
 		source,
 		/\$\{(backupProgress|restoreProgress)\.stage\}/,

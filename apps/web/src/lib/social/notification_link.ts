@@ -117,13 +117,13 @@ export function notificationLinkFor(item: NotificationLinkInput): string | null 
 			return r.challenge_id ? `/challenges/${r.challenge_id}` : null;
 		case 'data_export_failed':
 		case 'data_export_ready':
-			// The export card lives on Settings → Account, which mints the
+			// Download my data (Settings → Account → Your data) mints the
 			// signed download URL at the moment the subject asks for it. The
 			// notification carries no URL of its own and must not: one minted
 			// when the worker finished would already be expiring (decisions
 			// § 717 + § 729). No FK — the export is not a `notifications`
 			// column, so this is the one kind whose link needs no id.
-			return '/settings/account';
+			return '/settings/account/data';
 		case 'refund_failed':
 			// The event page carries the same explanation at length (§ 825).
 			// A DONATION refund failure has no FK to carry and no surface to

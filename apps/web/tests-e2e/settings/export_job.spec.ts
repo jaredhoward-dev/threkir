@@ -1,9 +1,10 @@
 import { expect, test } from '../fixtures/test';
 
 import { USER_C_PRO } from '../fixtures/users';
+import { chooseEverything } from '../fixtures/download-my-data';
 
 /**
- * /settings/account — the QUEUED Art 20 export rail, end to end against
+ * /settings/account/data — the QUEUED Art 20 export rail, end to end against
  * a real Go worker and a real Storage stack (decisions.md § 717 / § 724).
  *
  * Every other export spec runs against the `export-data` Edge Function
@@ -25,7 +26,7 @@ import { USER_C_PRO } from '../fixtures/users';
 
 const HUB_URL = `http://127.0.0.1:${process.env.EXPORTHUB_E2E_PORT ?? '8098'}`;
 
-test.describe('/settings/account — queued export rail', () => {
+test.describe('/settings/account/data — queued export rail', () => {
 	test.use({ storageState: USER_C_PRO.storageStatePath });
 
 	test('an export is queued, survives a reload, and lands as a real archive', async ({
@@ -34,9 +35,9 @@ test.describe('/settings/account — queued export rail', () => {
 		// One journey rather than three tests on purpose: each enqueue
 		// spends a quota token, and the properties below are stages of
 		// one export rather than independent facts about three.
-		await page.goto('/settings/account');
+		await page.goto('/settings/account/data');
 
-		await page.getByTestId('full-account-archive').click();
+		await chooseEverything(page);
 
 		// The click returns immediately with a job to watch. If this rail
 		// were still synchronous the page would sit here holding a

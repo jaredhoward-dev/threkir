@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { settingRowId } from '#lib/settings/settings_search.ts';
 	import SectionHeader from '#lib/components/SectionHeader.svelte';
+	import RestoreBackupCard from '#lib/components/RestoreBackupCard.svelte';
 	import { activeFormatLocale } from '#lib/format/time.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import HelpLink from '#lib/components/help/HelpLink.svelte';
@@ -637,6 +638,8 @@
 				/>
 			{/if}
 		</section>
+
+		<RestoreBackupCard />
 
 		{#each visibleRace as gated (gated.spec.provider)}
 			<section class="card runsignup-card" data-testid="{gated.spec.provider}-card">

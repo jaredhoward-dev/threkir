@@ -5,13 +5,22 @@ created on web restores on Android and vice versa.
 
 ## Why a dedicated format
 
-The runs CSV (web: Settings → Data Export → Export All Runs (CSV); phone:
-Account → Export runs as CSV) is a summary for a spreadsheet. It has no GPS
+Settings → Account → Your data has two rows on web and phone
+([decisions § 3083](../architecture/decisions.md)): **Import runs**, where
+**Restore a copy** now lives beside the Strava and Garmin imports, and
+**Download my data**, with two choices and one button: **Everything** (the
+server's account archive below, with a start page, a runs list and a GPX
+folder added, § 3082) and **A list of my runs** (the runs CSV). The older
+downloads are under **Other formats** on the same screen.
+
+The runs CSV ("A list of my runs") is a summary for a spreadsheet. It has no GPS
 traces, laps or notes, and no route library.
 
 One builder pair writes it (`backup/runs_csv.ts` ↔ `runs_csv.dart`): `date,
 distance_m, duration_s, pace_s_per_km, source, activity_type, title,
-elevation_gain_m, avg_bpm, run_id, external_id`. `avg_bpm` is empty unless the
+elevation_gain_m, avg_bpm, run_id, external_id`, and from Download my data six
+more after them: `local_date, local_time` in the device's zone and `distance,
+unit, time, pace` in the runner's unit. `avg_bpm` is empty unless the
 account has health-data consent. The phone reads the whole account from the
 server and adds the runs only it holds, never `LocalRunStore.runs`, which is a
 window of the newest 200. If the account cannot be read, no file is made: a CSV
@@ -21,7 +30,7 @@ On the way back in (phone, Import runs → CSV) a run the account already has is
 skipped and counted, matched on `run_id`, on `external_id`, or for an older file
 on start second, length and time.
 
-The same Data Export card also offers **Export All Runs (JSON)** — a single
+Other formats on the web also offers **Export All Runs (JSON)** — a single
 `threkir-runs-{date}.json` file with every Run row, `user_id` stripped, in the exact
 shape used by the `runs.json` entry inside a Full backup ZIP (so scripts that
 consume one consume the other). It carries the full per-run metadata bag but

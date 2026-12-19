@@ -439,15 +439,15 @@
         "blocks": [
           {
             "type": "p",
-            "text": "Sur le web, ouvrez **Compte** dans les Réglages. L'app mobile propose les mêmes options sous **Compte** dans l'onglet **Vous**."
+            "text": "Sur le web, ouvrez **Compte** dans les Réglages et choisissez **Télécharger mes données** sous **Vos données**. L'appli mobile a le même écran sous **Compte**, dans l'onglet **Vous**."
           },
           {
             "type": "list",
             "items": [
-              "**Télécharger l'archive complète du compte** (sur le téléphone, **Export du compte**) : tout ce que nous détenons sur vous, y compris les conversations avec le coach, les messages, les intégrations et les contacts de sécurité, dans un seul zip. Elle est générée sur notre serveur : vous pouvez donc fermer la page et revenir la chercher. Un export terminé est conservé 7 jours.",
-              "**Télécharger la sauvegarde complète** (sur le téléphone, **Sauvegarde complète**) : chaque course avec sa trace GPS, ainsi que vos itinéraires, votre profil et vos préférences, dans un fichier que vous pourrez restaurer plus tard avec **Restaurer depuis une sauvegarde**.",
-              "**Export cloud (zip GPX)** : un fichier GPX par course, avec la fréquence cardiaque, prêt à importer dans d'autres apps. Les comptes gratuits peuvent exporter deux fois par heure, les comptes Pro huit fois.",
-              "**Exporter toutes les courses (CSV)** (sur le téléphone, **Exporter les courses en CSV**) : une ligne par course pour un tableur, sans les traces GPS."
+              "**Tout** : un zip avec la liste de vos courses pour un tableur, un fichier GPX par course avec carte que d'autres applis de course peuvent importer, et une copie complète de votre compte, discussions avec le coach et messages compris, que vous pouvez restaurer. Il est créé sur notre serveur, vous pouvez donc fermer l'appli ; nous vous prévenons quand il est prêt, et il est conservé 7 jours.",
+              "**La liste de mes courses** : un fichier de tableur avec une ligne par course, dans vos unités et à votre heure locale.",
+              "**Autres formats** regroupe les anciens choix : une sauvegarde faite sur votre appareil, vos courses en JSON sur le web et les fichiers GPX seuls. Les comptes gratuits peuvent demander un téléchargement à notre serveur deux fois par heure, les comptes Pro huit fois.",
+              "Pour récupérer une copie, ouvrez **Importer des courses** sous **Vos données** et choisissez **Restaurer une copie**."
             ]
           }
         ]
