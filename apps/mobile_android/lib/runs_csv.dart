@@ -22,6 +22,38 @@ const List<String> kRunsCsvColumns = <String>[
   'external_id',
 ];
 
+/// Columns a person reading the file wants, added after [kRunsCsvColumns]
+/// when the caller says how: the start in local time, and the distance, time
+/// and pace in the runner's own unit. The machine columns before them stay, so
+/// `CsvRunImporter` still reads the file back. Twin of
+/// `RUNS_CSV_LOCAL_COLUMNS`.
+const List<String> kRunsCsvLocalColumns = <String>[
+  'local_date',
+  'local_time',
+  'distance',
+  'unit',
+  'time',
+  'pace',
+];
+
+/// How [buildRunsCsv] writes [kRunsCsvLocalColumns]. [offsetMinutes] is the
+/// zone's offset east of UTC at an instant; [deviceOffsetMinutes] by default.
+class RunsCsvLocal {
+  const RunsCsvLocal({
+    required this.unit,
+    this.offsetMinutes = deviceOffsetMinutes,
+  });
+
+  /// `km` or `mi`.
+  final String unit;
+  final int Function(DateTime utc) offsetMinutes;
+}
+
+/// The device's own zone, as the browser's `getTimezoneOffset` reads it.
+int deviceOffsetMinutes(DateTime utc) => utc.toLocal().timeZoneOffset.inMinutes;
+
+const double _metresPerMile = 1609.344;
+
 /// One row per run, newest first, for a spreadsheet and for `CsvRunImporter`.
 ///
 /// [rows] are raw `runs` rows. [includeHeartRate] follows the account's
@@ -29,6 +61,7 @@ const List<String> kRunsCsvColumns = <String>[
 String buildRunsCsv(
   Iterable<Map<String, dynamic>> rows, {
   required bool includeHeartRate,
+  RunsCsvLocal? local,
 }) {
   final sorted = [
     for (final r in rows) (row: r, at: _startOf(r['started_at'])),
@@ -38,7 +71,8 @@ String buildRunsCsv(
       if (x == null || y == null) return (x == null ? 1 : 0) - (y == null ? 1 : 0);
       return y.compareTo(x);
     });
-  final out = StringBuffer('${kRunsCsvColumns.join(',')}\n');
+  final header = [...kRunsCsvColumns, if (local != null) ...kRunsCsvLocalColumns];
+  final out = StringBuffer('${header.join(',')}\n');
   for (final (:row, :at) in sorted) {
     final meta = row['metadata'] is Map ? row['metadata'] as Map : const {};
     final distance = _finite(row['distance_m']) ?? 0;
@@ -61,9 +95,36 @@ String buildRunsCsv(
       bpm == null || bpm <= 0 ? '' : '${bpm.round()}',
       _cell(row['id']),
       _cell(row['external_id']),
+      if (local != null) ..._localCells(at, distance, duration, local),
     ].join(','));
   }
   return out.toString();
+}
+
+List<String> _localCells(
+    DateTime? at, num metres, num seconds, RunsCsvLocal local) {
+  String two(int n) => '$n'.padLeft(2, '0');
+  var date = '';
+  var time = '';
+  if (at != null) {
+    final utc = at.toUtc();
+    final d = utc.add(Duration(minutes: local.offsetMinutes(utc)));
+    date = '${d.year}-${two(d.month)}-${two(d.day)}';
+    time = '${two(d.hour)}:${two(d.minute)}';
+  }
+  final perUnit = local.unit == 'mi' ? _metresPerMile : 1000;
+  final units = metres / perUnit;
+  final s = seconds.round();
+  final clock = '${s ~/ 3600}:${two((s % 3600) ~/ 60)}:${two(s % 60)}';
+  final pace = units > 0 ? (seconds / units).round() : null;
+  return [
+    date,
+    time,
+    units.toStringAsFixed(2),
+    local.unit,
+    clock,
+    pace == null ? '' : '${pace ~/ 60}:${two(pace % 60)}',
+  ];
 }
 
 DateTime? _startOf(Object? v) =>

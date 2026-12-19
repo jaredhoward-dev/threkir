@@ -20,6 +20,23 @@ export const RUNS_CSV_COLUMNS = [
 	'external_id',
 ] as const;
 
+/// Columns a person reading the file wants, added after [RUNS_CSV_COLUMNS]
+/// when the caller says how: the start in local time, and the distance, time
+/// and pace in the runner's own unit. The machine columns before them stay, so
+/// the phone still reads the file back.
+export const RUNS_CSV_LOCAL_COLUMNS = ['local_date', 'local_time', 'distance', 'unit', 'time', 'pace'] as const;
+
+export interface RunsCsvLocal {
+	unit: 'km' | 'mi';
+	/// Minutes east of UTC at an instant: the device's own zone in the app.
+	offsetMinutes: (ms: number) => number;
+}
+
+/// The device's own zone, as `DateTime.toLocal` reads it on the phone.
+export const deviceOffsetMinutes = (ms: number): number => -new Date(ms).getTimezoneOffset();
+
+const METRES_PER_MILE = 1609.344;
+
 /// What makes Excel read a title's accents. Written to the file, not part of
 /// `buildRunsCsv`'s answer.
 export const CSV_BYTE_ORDER_MARK = '\uFEFF';
@@ -40,8 +57,9 @@ export interface RunsCsvRow {
 /// health-data consent: without it the column is there and empty.
 export function buildRunsCsv(
 	rows: readonly RunsCsvRow[],
-	opts: { includeHeartRate: boolean },
+	opts: { includeHeartRate: boolean; local?: RunsCsvLocal },
 ): string {
+	const local = opts.local;
 	const sorted = rows
 		.map((row) => ({ row, at: startOf(row.started_at) }))
 		.sort((a, b) => (b.at ?? -Infinity) - (a.at ?? -Infinity) || 0);
@@ -67,9 +85,35 @@ export function buildRunsCsv(
 			bpm === null || bpm <= 0 ? '' : String(Math.round(bpm)),
 			cell(row.id),
 			cell(row.external_id),
+			...(local ? localCells(at, distance, duration, local) : []),
 		].join(',');
 	});
-	return [RUNS_CSV_COLUMNS.join(','), ...lines].join('\n') + '\n';
+	const header = local ? [...RUNS_CSV_COLUMNS, ...RUNS_CSV_LOCAL_COLUMNS] : RUNS_CSV_COLUMNS;
+	return [header.join(','), ...lines].join('\n') + '\n';
+}
+
+function localCells(at: number | null, metres: number, seconds: number, local: RunsCsvLocal): string[] {
+	const two = (n: number) => String(n).padStart(2, '0');
+	let date = '';
+	let time = '';
+	if (at !== null) {
+		const d = new Date(at + local.offsetMinutes(at) * 60_000);
+		date = `${d.getUTCFullYear()}-${two(d.getUTCMonth() + 1)}-${two(d.getUTCDate())}`;
+		time = `${two(d.getUTCHours())}:${two(d.getUTCMinutes())}`;
+	}
+	const perUnit = local.unit === 'mi' ? METRES_PER_MILE : 1000;
+	const units = metres / perUnit;
+	const s = Math.round(seconds);
+	const clock = `${Math.floor(s / 3600)}:${two(Math.floor((s % 3600) / 60))}:${two(s % 60)}`;
+	const pace = units > 0 ? Math.round(seconds / units) : null;
+	return [
+		date,
+		time,
+		units.toFixed(2),
+		local.unit,
+		clock,
+		pace === null ? '' : `${Math.floor(pace / 60)}:${two(pace % 60)}`,
+	];
 }
 
 function startOf(v: unknown): number | null {

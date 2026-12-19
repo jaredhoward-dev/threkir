@@ -78,6 +78,23 @@ void main() {
     expect(csv.split('\n')[1], startsWith('2026-06-01T06:00:00.000Z,0,1500,0,'));
   });
 
+  test('the local columns give the start in the runner\'s zone and the run in their unit', () {
+    final rows = [
+      _row(
+          startedAt: '2026-06-01T23:30:00+00:00',
+          distance: 10000,
+          duration: 3725),
+      {..._row(id: 'r0', distance: 0), 'started_at': null},
+    ];
+    final csv = buildRunsCsv(rows,
+        includeHeartRate: false,
+        local: RunsCsvLocal(unit: 'mi', offsetMinutes: (_) => 120));
+    final lines = csv.split('\n');
+    expect(lines[0], '$_header,local_date,local_time,distance,unit,time,pace');
+    expect(lines[1], endsWith(',r1,,2026-06-02,01:30,6.21,mi,1:02:05,9:59'));
+    expect(lines[2], endsWith(',r0,,,,0.00,mi,0:25:00,'));
+  });
+
   test('no runs is a header on its own', () {
     expect(buildRunsCsv(const [], includeHeartRate: true), '$_header\n');
   });

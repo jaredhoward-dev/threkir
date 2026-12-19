@@ -63,6 +63,17 @@ test('a run with no distance has no pace', () => {
 	assert.ok(csv.split('\n')[1].startsWith('2026-06-01T06:00:00.000Z,0,1500,0,'));
 });
 
+test('the local columns give the start in the runner\'s zone and the run in their unit', () => {
+	const csv = buildRunsCsv(
+		[row({ started_at: '2026-06-01T23:30:00+00:00', distance_m: 10000, duration_s: 3725 }), row({ id: 'r0', started_at: null, distance_m: 0 })],
+		{ includeHeartRate: false, local: { unit: 'mi', offsetMinutes: () => 120 } },
+	);
+	const [header, first, second] = csv.split('\n');
+	assert.equal(header, `${HEADER},local_date,local_time,distance,unit,time,pace`);
+	assert.ok(first.endsWith(',r1,,2026-06-02,01:30,6.21,mi,1:02:05,9:59'), first);
+	assert.ok(second.endsWith(',r0,,,,0.00,mi,0:25:00,'), second);
+});
+
 test('no runs is a header on its own', () => {
 	assert.equal(buildRunsCsv([], { includeHeartRate: true }), `${HEADER}\n`);
 });
