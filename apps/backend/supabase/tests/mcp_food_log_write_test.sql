@@ -13,7 +13,7 @@
 --      the write.
 --   6. Neither `authenticated` nor `anon` can call the functions.
 begin;
-select plan(32);
+select plan(31);
 
 insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
 values
@@ -134,7 +134,6 @@ update private.feature_flags set enabled = false where name = 'mcp_food_write';
 set local role mcp_connector;
 select throws_ok($$ select mcp_log_food('{"entries":[{"item_name":"A"}]}'::jsonb) $$,
   'MCPF1', 'Logging food from Claude is not switched on.', 'refused with mcp_food_write off');
-select ok(not mcp_food_write_enabled(), 'mcp_food_write_enabled is false with the flag off');
 reset role;
 update private.feature_flags set enabled = true where name = 'mcp_food_write';
 update private.feature_flags set enabled = false where name = 'mcp_food_log';
@@ -158,8 +157,7 @@ select throws_ok($$ select mcp_log_food('{"entries":[{"item_name":"A"}]}'::jsonb
 reset role;
 select ok(not has_function_privilege('authenticated', 'public.mcp_log_food(jsonb)', 'execute')
           and not has_function_privilege('anon', 'public.mcp_log_food(jsonb)', 'execute')
-          and not has_function_privilege('authenticated', 'public.mcp_food_write_enabled()', 'execute')
-          and not has_function_privilege('anon', 'public.mcp_food_write_enabled()', 'execute'),
+          and not has_function_privilege('mcp_connector', 'private.mcp_food_write_enabled()', 'execute'),
   'authenticated and anon cannot call the connector''s food write');
 
 select * from finish();

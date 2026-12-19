@@ -9505,7 +9505,6 @@ export type Database = {
         }[]
       }
       mcp_food_log_enabled: { Args: never; Returns: boolean }
-      mcp_food_write_enabled: { Args: never; Returns: boolean }
       mcp_log_food: {
         Args: { payload: Json }
         Returns: {

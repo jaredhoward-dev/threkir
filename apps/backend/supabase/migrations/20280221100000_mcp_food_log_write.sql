@@ -66,23 +66,11 @@ as $$
   );
 $$;
 
+-- The handler reads the flag with the connector's others, once a request,
+-- through public.mcp_tool_flags() (key `food_write`, 20280221130000), and
+-- registers log_food only when `food_log` is on as well.
 revoke execute on function private.mcp_food_write_enabled() from public, anon, authenticated;
 grant execute on function private.mcp_food_write_enabled() to service_role;
-
--- The handler asks this before it registers log_food for a request; it
--- registers the tool only when list_food_log's flag is on as well.
-create or replace function public.mcp_food_write_enabled()
-returns boolean
-language sql
-stable
-security definer
-set search_path = ''
-as $$
-  select private.mcp_food_write_enabled();
-$$;
-
-revoke execute on function public.mcp_food_write_enabled() from public, anon, authenticated;
-grant execute on function public.mcp_food_write_enabled() to mcp_connector, service_role;
 
 -- ─────────────────────────── Payload helpers ───────────────────────────
 

@@ -256,11 +256,9 @@ const handler = makeMcpHandler({
   // § 3044). public.mcp_log_food checks the session, both flags, health-data
   // consent and the payload, and writes only the token user's rows.
   foodWrites: {
-    readEnabled: async (token) => {
-      const { data, error } = await userClient(token).rpc('mcp_food_write_enabled');
-      if (error) throw new Error(error.code ?? 'food_write_flag_read_failed');
-      return data === true;
-    },
+    // `mcp_food_write` comes from public.mcp_tool_flags() (`food_write`) with
+    // the connector's other flags; until this reads it, the tool stays off.
+    readEnabled: () => Promise.resolve(false),
     logFood: async (token, payload) => {
       const { data, error } = await userClient(token).rpc('mcp_log_food', { payload });
       if (error) throw foodWriteFailure(error);

@@ -257,7 +257,7 @@ Deno.test('loggedDay bounds the runner\'s calendar day, and gives up on an unrea
 
 Deno.test('the food write goes through the definer function, never a direct insert', async () => {
   const index = await Deno.readTextFile(new URL('index.ts', import.meta.url));
-  for (const fn of ['mcp_log_food', 'mcp_food_write_enabled']) assertStringIncludes(index, `rpc('${fn}'`);
+  assertStringIncludes(index, `rpc('mcp_log_food'`);
   assert(!/from\('food_log'\)\s*\.(insert|update|upsert|delete)/.test(index), 'food_log written directly');
 });
 

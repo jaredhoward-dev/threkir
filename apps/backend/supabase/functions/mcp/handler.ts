@@ -179,9 +179,10 @@ export interface McpDeps {
 }
 
 export interface FoodWriteDeps {
-  /// The `mcp_food_write` feature flag (decisions § 3044), read per request;
-  /// the tool also needs `mcp_food_log` (NutritionDeps.readEnabled), and the
-  /// write function reads both. A failed read counts as off.
+  /// The `mcp_food_write` feature flag (decisions § 3044, `food_write` in
+  /// public.mcp_tool_flags()), read per request; the tool also needs
+  /// `mcp_food_log`, and the write function reads both. A failed read counts
+  /// as off.
   readEnabled: (token: string) => Promise<boolean>;
   /// Calls public.mcp_log_food as the user and throws a FoodWriteError
   /// (food_writes.ts) for a refusal the function raised.
