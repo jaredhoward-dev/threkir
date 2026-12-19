@@ -1362,7 +1362,10 @@ class ApiClient {
       for (final r in rows)
         (
           id: r[RunRow.colId] as String,
-          startedAt: DateTime.parse(r[RunRow.colStartedAt] as String),
+          startedAt: parseIsoStrictRequired(
+            r[RunRow.colStartedAt],
+            RunRow.colStartedAt,
+          ),
           distanceMetres: (r[RunRow.colDistanceM] as num?)?.toDouble() ?? 0,
           externalId: r[RunRow.colExternalId] as String?,
         ),

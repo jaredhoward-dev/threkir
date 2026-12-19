@@ -152,4 +152,15 @@ void main() {
     expect(got.startedAt, DateTime.utc(2026, 4, 9, 7));
     expect(got.distanceMetres, 5000);
   });
+
+  test('an impossible start time is refused, not rolled over to a real day',
+      () async {
+    fake.identityRows.add({
+      'id': 'a',
+      'started_at': '2026-06-31T07:00:00+00:00',
+      'distance_m': 5000,
+      'external_id': 'strava:1',
+    });
+    await expectLater(api.fetchOwnedRunIdentities(), throwsFormatException);
+  });
 }
