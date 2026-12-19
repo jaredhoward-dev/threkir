@@ -369,6 +369,11 @@ jobs:
           LIMA_SHA256: 56a2c9f6a78267d333ebd48da3e254898dc5dce81eb16757e8908404de909baf
           DOCKER_CLI_VERSION: 29.10.2
           DOCKER_CLI_SHA256: 9c6e016313cca6e838e902a8506e3da2aed0ebcbe0f1d40ca483e65e5523a14d
+          # Public resolvers, not Lima's host forwarder (192.168.5.1): in run
+          # 50533199875 that forwarder timed out on every lookup of ghcr.io,
+          # so not one image could be pulled. With --dns, Colima turns Lima's
+          # host resolver off and the VM asks these directly.
+          COLIMA_DNS: "--dns 1.1.1.1 --dns 8.8.8.8"
         run: |
           set -euo pipefail
           tools="$RUNNER_TEMP/docker-tools"
@@ -392,12 +397,41 @@ jobs:
             echo "::error::This macOS image no longer carries libpq, so there is no psql to load the store demo account with. Install one here."
             exit 1
           fi
-          if ! colima start --cpu 2 --memory 5 --disk 60; then
+          # shellcheck disable=SC2086 # COLIMA_DNS is two flag pairs
+          if ! colima start --cpu 2 --memory 5 --disk 60 $COLIMA_DNS; then
             echo "::error::Colima could not start a Docker VM on this macOS runner (most likely the image no longer allows a nested VM). The iOS capture needs Docker for the local Supabase stack; nothing here is about the app. The compose job still renders the Play set."
             exit 1
           fi
           echo "DOCKER_HOST=unix://$HOME/.colima/default/docker.sock" >> "$GITHUB_ENV"
           echo "$(brew --prefix libpq)/bin" >> "$GITHUB_PATH"
+          echo "COLIMA_DNS=$COLIMA_DNS" >> "$GITHUB_ENV"
+      # Every image the stack runs comes from ghcr.io, so the VM must resolve
+      # it before `supabase start`, which otherwise spends its pull retries on
+      # a dead resolver and fails naming the image. A VM that cannot resolve
+      # it gets its resolver configuration printed and one restart, then the
+      # step fails: a resolver that is still dead is a runner network fault.
+      - name: Check that the Docker VM resolves ghcr.io
+        run: |
+          set -uo pipefail
+          resolves() { colima ssh -- getent hosts ghcr.io; }
+          if resolves; then
+            exit 0
+          fi
+          echo "::warning::The Colima VM cannot resolve ghcr.io. Its resolver configuration:"
+          colima ssh -- cat /etc/resolv.conf || true
+          colima ssh -- sh -c 'command -v resolvectl >/dev/null && resolvectl status' || true
+          echo "Restarting Colima once."
+          # shellcheck disable=SC2086 # COLIMA_DNS is two flag pairs
+          if ! { colima stop && colima start --cpu 2 --memory 5 --disk 60 $COLIMA_DNS; }; then
+            echo "::error::Colima did not come back after the restart for its resolver. Nothing here is about the app."
+            exit 1
+          fi
+          if resolves; then
+            echo "ghcr.io resolves after the restart."
+            exit 0
+          fi
+          echo "::error::The Colima VM still cannot resolve ghcr.io after one restart, so the stack's images cannot be pulled. This is the runner's network, not the app or the stack."
+          exit 1
       - uses: ./.github/actions/setup-supabase-cli
         with:
           version: 2.84.2
