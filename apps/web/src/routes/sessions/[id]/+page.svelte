@@ -379,6 +379,7 @@
 						round: r.round
 					})),
 					session_adherence: verdict,
+					...(plan.discipline?.trim() ? { session_discipline: plan.discipline.trim() } : {}),
 					...(checkin ? { session_checkin: { label: checkin.label, score: checkin.score } } : {})
 				}
 			});
