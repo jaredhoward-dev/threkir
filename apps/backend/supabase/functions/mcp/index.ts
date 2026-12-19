@@ -26,6 +26,7 @@ import type { FoodLogRow } from './nutrition.ts';
 import { parseToolFlags } from './tool_flags.ts';
 import { type PlanDeleteResult, planWriteFailure, type PlanWriteResult } from './session_writes.ts';
 import { foodWriteFailure, loggedFood } from './food_writes.ts';
+import { type ManualRunResult, type MoveWorkoutResult, runVisibility, trainingWriteFailure } from './training_writes.ts';
 
 const DEFAULT_ALLOWED_ORIGINS = ['https://claude.ai', 'https://claude.com'];
 
@@ -255,6 +256,33 @@ const handler = makeMcpHandler({
       const { data, error } = await userClient(token).rpc('mcp_log_food', { payload });
       if (error) throw foodWriteFailure(error);
       return ((data ?? []) as Record<string, unknown>[]).map(loggedFood);
+    },
+  },
+  // Off unless the `mcp_training_write` feature flag is on (decisions § 3045):
+  // the same pattern as the plan writes, through two definer functions.
+  trainingWrites: {
+    logManualRun: async (token, payload) => {
+      const { data, error } = await userClient(token).rpc('mcp_log_manual_run', { payload }).single();
+      if (error) throw trainingWriteFailure(error, 'manual_run_create_failed');
+      const row = data as { id: string; started_at: string; is_public: boolean; followers_only: boolean };
+      return {
+        run_id: row.id,
+        started_at: row.started_at,
+        visibility: runVisibility(row.is_public, row.followers_only),
+      } satisfies ManualRunResult;
+    },
+    movePlannedWorkout: async (token, workoutId, newDate) => {
+      const { data, error } = await userClient(token)
+        .rpc('mcp_move_planned_workout', { p_workout_id: workoutId, p_new_date: newDate })
+        .single();
+      if (error) throw trainingWriteFailure(error, 'planned_workout_move_failed');
+      const row = data as { workout_id: string; from_date: string; to_date: string; swapped_workout_id: string | null };
+      return {
+        workout_id: row.workout_id,
+        from_date: row.from_date,
+        to_date: row.to_date,
+        swapped_workout_id: row.swapped_workout_id,
+      } satisfies MoveWorkoutResult;
     },
   },
 });

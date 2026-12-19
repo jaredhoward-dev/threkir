@@ -411,19 +411,31 @@
 		subscription.
 	</p>
 	<p data-testid="ai-connector-writes">
-		It can change your own session plans, and only once we switch that on: when you ask it to,
-		it can create a session plan, edit one of yours, or delete one of yours. Deleting a plan does
-		not delete the follow-along sessions you already did with it. It cannot change club plans, a
-		plan someone shared with you, or anything else in your account beyond what this section
-		lists. The consent screen lists this before you approve, and disconnecting stops it at once.
+		It can change only the following, each only once we switch it on, and only when you ask it to:
 	</p>
-	<p data-testid="ai-connector-food-writes">
-		It can also add entries to your food log, only once we switch that on and only if you have
-		given health-data consent: when you ask it to, it can log a meal, with each food's name, the
-		meal, the time, calories, protein, carbs and fat. What it logs is private to you, as every
-		food log entry is. It cannot edit or delete entries already in your food log, and cannot log
-		a meal more than a day ahead or more than 30 days back. Without that consent, or once you
-		withdraw it, it cannot add anything to your food log.
+	<ul>
+		<li>
+			<strong>Your session plans</strong>: it can create a session plan, edit one of yours, or
+			delete one of yours. Deleting a plan does not delete the follow-along sessions you already
+			did with it.
+		</li>
+		<li data-testid="ai-connector-writes-training">
+			<strong>Your training</strong>: it can log a run, walk, hike or ride you tell it you did, with
+			its date, distance, time and climb but no GPS track or heart rate, saved with your default
+			visibility for new runs; and it can move one of your planned workouts to another day of the
+			same plan week, as you can in the app. It cannot delete or edit a run.
+		</li>
+		<li data-testid="ai-connector-food-writes">
+			<strong>Your food log</strong>, only if you have given health-data consent: it can log a meal,
+			with each food's name, the meal, the time, calories, protein, carbs and fat. What it logs is
+			private to you, as every food log entry is. It cannot edit or delete entries already in your
+			food log, and cannot log a meal more than a day ahead or more than 30 days back. Without that
+			consent, or once you withdraw it, it cannot add anything to your food log.
+		</li>
+	</ul>
+	<p data-testid="ai-connector-writes-limits">
+		It cannot change club plans, a plan someone shared with you, or anything else in your account.
+		The consent screen lists this before you approve, and disconnecting stops it at once.
 	</p>
 	<p data-testid="ai-connector-provider">
 		The assistant's provider is not one of our sub-processors. You choose to send your data to it,

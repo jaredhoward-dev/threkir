@@ -8851,6 +8851,7 @@ export const messages = {
 	"oauthConsent.changeHeading": "Pode alterar",
 	"oauthConsent.changeSessionPlans": "Só quando o Threkir ativar: seus próprios planos de sessão, que ele pode criar, editar e excluir. Planos de clube e todo o resto ficam como estão.",
 	"oauthConsent.changeFoodLog": "Só quando o Threkir ativar, e apenas se você tiver dado o consentimento de dados de saúde: adicionar itens ao seu registro alimentar (alimento, refeição, horário, calorias, proteínas, carboidratos e gorduras). Ele não pode editar nem excluir os itens que já estão lá.",
+	"oauthConsent.changeTraining": "Só quando o Threkir ativar: seu treino, onde ele pode registrar uma corrida que você disser que fez (sem GPS nem frequência cardíaca) e mover um dos seus treinos planejados para outro dia da mesma semana.",
 	"oauthConsent.cannotTracks": "Seus trajetos de GPS ou por onde você correu",
 	"oauthConsent.cannotHeartRate": "Sua frequência cardíaca",
 	"oauthConsent.cannotHealth": "As corridas importadas do Strava ou da Garmin, nem nada do app Saúde da Apple ou do Health Connect",

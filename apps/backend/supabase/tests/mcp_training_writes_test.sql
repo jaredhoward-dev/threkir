@@ -1,0 +1,218 @@
+-- Pins migration 20280221110000 (decisions § 3045): the Claude connector logs
+-- a manual run and moves a planned workout for its own user.
+--
+--   1. With a live grant session and the `mcp_training_write` flag on, a
+--      manual run is inserted as the app's Add run writes it, private unless
+--      the runner's privacy_default is public, and the insert fires the same
+--      triggers an app save does (a personal record).
+--   2. Each payload rule is refused with its own message under MCPV1.
+--   3. Creates stop at 30 a UTC day, spending nothing when refused.
+--   4. A planned workout of the caller's own moves, trading days with the
+--      row on the new day; a same-day move changes nothing.
+--   5. Another runner's workout and a template's are refused as not found; a
+--      completed or skipped workout, a day held by a completed workout or a
+--      race, a day outside the plan week and a day already past are refused.
+--   6. The flag off, or the session gone, refuses both writes.
+--   7. Neither `authenticated` nor `anon` can call them.
+begin;
+select plan(43);
+
+insert into auth.users (id, aud, role, email, encrypted_password, created_at, updated_at)
+values
+  ('3e000000-0000-4000-8000-0000000000a1', 'authenticated', 'authenticated', 'a@mcpt.local', '', now(), now()),
+  ('3e000000-0000-4000-8000-0000000000b2', 'authenticated', 'authenticated', 'b@mcpt.local', '', now(), now());
+
+select tests.confirm_consent();
+
+insert into private.feature_flags (name, enabled) values ('mcp_training_write', true)
+  on conflict (name) do update set enabled = true;
+
+insert into auth.sessions (id, user_id, created_at, updated_at)
+values ('3e000000-0000-4000-8000-00000000005a', '3e000000-0000-4000-8000-0000000000a1', now(), now());
+
+-- A's dense week in 2031 (every day holds a row, as the generator writes),
+-- a week that started three days ago, a template, and B's plan.
+insert into training_plans (id, user_id, name, goal_event, goal_distance_m, start_date, end_date, days_per_week, status, is_template, is_public_template)
+values
+  ('3e000000-0000-4000-8000-000000000001', '3e000000-0000-4000-8000-0000000000a1', 'Dense', 'distance_10k', 10000, '2031-03-03', '2031-03-09', 4, 'active', false, false),
+  ('3e000000-0000-4000-8000-000000000002', '3e000000-0000-4000-8000-0000000000a1', 'Now', 'distance_10k', 10000, current_date - 3, current_date + 3, 4, 'active', false, false),
+  ('3e000000-0000-4000-8000-000000000003', '3e000000-0000-4000-8000-0000000000a1', 'Template', 'distance_10k', 10000, '2031-03-03', '2031-03-09', 4, 'completed', true, false),
+  ('3e000000-0000-4000-8000-000000000004', '3e000000-0000-4000-8000-0000000000b2', 'B plan', 'distance_10k', 10000, '2031-03-03', '2031-03-09', 4, 'active', false, false);
+insert into plan_weeks (id, plan_id, week_index, phase, target_volume_m) values
+  ('3e000000-0000-4000-8000-000000000011', '3e000000-0000-4000-8000-000000000001', 0, 'base', 30000),
+  ('3e000000-0000-4000-8000-000000000012', '3e000000-0000-4000-8000-000000000002', 0, 'base', 30000),
+  ('3e000000-0000-4000-8000-000000000013', '3e000000-0000-4000-8000-000000000003', 0, 'base', 30000),
+  ('3e000000-0000-4000-8000-000000000014', '3e000000-0000-4000-8000-000000000004', 0, 'base', 30000);
+insert into plan_workouts (id, week_id, scheduled_date, kind, target_distance_m) values
+  ('3e000000-0000-4000-8000-000000000021', '3e000000-0000-4000-8000-000000000011', '2031-03-03', 'rest', null),
+  ('3e000000-0000-4000-8000-000000000022', '3e000000-0000-4000-8000-000000000011', '2031-03-04', 'tempo', 8000),
+  ('3e000000-0000-4000-8000-000000000023', '3e000000-0000-4000-8000-000000000011', '2031-03-05', 'easy', 6000),
+  ('3e000000-0000-4000-8000-000000000024', '3e000000-0000-4000-8000-000000000011', '2031-03-06', 'rest', null),
+  ('3e000000-0000-4000-8000-000000000025', '3e000000-0000-4000-8000-000000000011', '2031-03-07', 'easy', 6000),
+  ('3e000000-0000-4000-8000-000000000026', '3e000000-0000-4000-8000-000000000011', '2031-03-08', 'race', 10000),
+  ('3e000000-0000-4000-8000-000000000027', '3e000000-0000-4000-8000-000000000011', '2031-03-09', 'long', 10000),
+  ('3e000000-0000-4000-8000-000000000031', '3e000000-0000-4000-8000-000000000012', current_date + 1, 'easy', 6000),
+  ('3e000000-0000-4000-8000-000000000041', '3e000000-0000-4000-8000-000000000013', '2031-03-04', 'easy', 6000),
+  ('3e000000-0000-4000-8000-000000000051', '3e000000-0000-4000-8000-000000000014', '2031-03-04', 'easy', 6000);
+-- 03-05's easy run is ticked done; 03-07's is skipped.
+update plan_workouts set manually_completed = true where id = '3e000000-0000-4000-8000-000000000023';
+update plan_workouts set skipped_at = now() where id = '3e000000-0000-4000-8000-000000000025';
+
+create temporary table mcpt (k text primary key, id uuid, is_public boolean, followers_only boolean) on commit drop;
+grant all on mcpt to mcp_connector;
+grant usage on schema extensions to mcp_connector;
+
+set local role mcp_connector;
+set local "request.jwt.claims" = '{"sub":"3e000000-0000-4000-8000-0000000000a1","role":"mcp_connector","session_id":"3e000000-0000-4000-8000-00000000005a","client_id":"c1"}';
+
+-- ── 1. Log a manual run ──
+insert into mcpt (k, id, is_public, followers_only)
+select 'a', id, is_public, followers_only from mcp_log_manual_run(jsonb_build_object(
+  'started_at', to_char((now() - interval '1 day') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+  'distance_m', 5000, 'duration_s', 1500, 'elevation_gain_m', 40));
+
+reset role;
+select ok((select user_id = '3e000000-0000-4000-8000-0000000000a1' and source = 'app' and activity_type = 'run'
+                  and track_url is null and distance_m = 5000 and duration_s = 1500 and elevation_gain_m = 40
+             from runs where id = (select id from mcpt where k = 'a')),
+  'the run is the token user''s, source app, no track, with the distance, time and climb sent');
+select is((select metadata from runs where id = (select id from mcpt where k = 'a')), '{"manual_entry": true}'::jsonb,
+  'the run carries only manual_entry in its metadata, as the app''s Add run writes it');
+select ok((select not is_public and not followers_only from mcpt where k = 'a'),
+  'with no privacy_default the run is owner-only');
+select ok(exists (select 1 from personal_records
+                   where user_id = '3e000000-0000-4000-8000-0000000000a1' and distance = '5k'
+                     and run_id = (select id from mcpt where k = 'a')),
+  'the insert fires the personal-records trigger, as an app save does');
+
+insert into user_settings (user_id, prefs) values ('3e000000-0000-4000-8000-0000000000a1', '{"privacy_default":"public"}')
+  on conflict (user_id) do update set prefs = excluded.prefs;
+set local role mcp_connector;
+insert into mcpt (k, id, is_public, followers_only)
+select 'p', id, is_public, followers_only from mcp_log_manual_run(jsonb_build_object(
+  'activity_type', 'walk',
+  'started_at', to_char((now() - interval '2 days') at time zone 'UTC', 'YYYY-MM-DD"T"HH24:MI:SS"Z"'),
+  'distance_m', 3000, 'duration_s', 1800));
+reset role;
+select ok((select is_public from mcpt where k = 'p'), 'a privacy_default of public publishes the run, as the app does');
+select is((select activity_type from runs where id = (select id from mcpt where k = 'p')), 'walk',
+  'the activity type is stored on the column');
+update user_settings set prefs = '{}' where user_id = '3e000000-0000-4000-8000-0000000000a1';
+
+-- ── 2. Validation ──
+set local role mcp_connector;
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2031-01-01T00:00:00Z","distance_m":5000,"duration_s":1500}') $$,
+  'MCPV1', 'started_at is in the future; only a run already done can be logged.', 'a start in the future is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":0}') $$,
+  'MCPV1', 'duration_s must be a whole number of seconds over 0.', 'a zero duration is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500.5}') $$,
+  'MCPV1', 'duration_s must be a whole number of seconds over 0.', 'a fractional duration is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":1000000,"duration_s":864001}') $$,
+  'MCPV1', 'duration_s is over 240 hours, longer than any single activity.', 'a duration over ten days is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":0,"duration_s":1500}') $$,
+  'MCPV1', 'distance_m must be more than 0.', 'a zero distance is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":2000001,"duration_s":86400}') $$,
+  'MCPV1', 'distance_m is over 2000 km; check it is in metres.', 'a distance over 2000 km is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5,"duration_s":1500}') $$,
+  'MCPV1', 'That is slower than 1 km an hour; check the distance and the time. If it is right, add it in the Threkir app.',
+  'a pace slower than 1 km/h is refused');
+select throws_ok($$ select mcp_log_manual_run('{"activity_type":"swim","started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
+  'MCPV1', 'activity_type must be one of run, walk, hike, cycle or stroller.', 'an activity type outside the CHECK set is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500,"avg_bpm":150}') $$,
+  'MCPV1', 'A manual run has no field "avg_bpm".', 'a field the app does not set, such as heart rate, is refused');
+select throws_ok($$ select mcp_log_manual_run('{"distance_m":5000,"duration_s":1500}') $$,
+  'MCPV1', 'started_at is required, as a date and time with its offset.', 'a run with no start is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"yesterday-ish","distance_m":5000,"duration_s":1500}') $$,
+  'MCPV1', 'started_at is not a date and time.', 'an unreadable start is refused');
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500,"elevation_gain_m":-5}') $$,
+  'MCPV1', 'elevation_gain_m must be between 0 and 20000 metres.', 'a negative climb is refused');
+reset role;
+select is((select count(*)::int from runs where user_id = '3e000000-0000-4000-8000-0000000000a1'), 2,
+  'no refused run was stored');
+
+-- ── 3. The daily cap ──
+select is((select sum(count)::int from rate_limits
+            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day'), 2,
+  'each logged run spends one slot of the day, and a refused one spends none');
+update rate_limits set count = 30
+ where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day';
+set local role mcp_connector;
+select throws_like(
+  $$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
+  'Claude can log at most 30 runs a day; try again in %',
+  'the 31st run of the day is refused');
+reset role;
+select is((select sum(count)::int from rate_limits
+            where user_id = '3e000000-0000-4000-8000-0000000000a1' and bucket = 'mcp_manual_run_create_day'), 30,
+  'the refused run spent nothing');
+
+-- ── 4. Move a planned workout ──
+set local role mcp_connector;
+select is((select swapped_workout_id from mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-06')),
+  '3e000000-0000-4000-8000-000000000024'::uuid, 'moving onto a rest day trades days with it, and names the rest day');
+reset role;
+select is((select scheduled_date from plan_workouts where id = '3e000000-0000-4000-8000-000000000022'), '2031-03-06'::date,
+  'the workout is on its new day');
+select is((select scheduled_date from plan_workouts where id = '3e000000-0000-4000-8000-000000000024'), '2031-03-04'::date,
+  'the rest day took the old day');
+set local role mcp_connector;
+select is((select row(from_date, to_date, swapped_workout_id)::text
+             from mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-06')),
+  row('2031-03-06'::date, '2031-03-06'::date, null::uuid)::text, 'a move to the day it is already on changes nothing');
+
+-- ── 5. Refusals ──
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000051', '2031-03-05') $$,
+  'MCPN1', 'No planned workout of yours has that id.', 'another runner''s workout is refused as not found');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000041', '2031-03-05') $$,
+  'MCPN1', 'No planned workout of yours has that id.', 'a template''s workout is refused as not found');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000023', '2031-03-03') $$,
+  'MCPV1', 'That workout is done, so it keeps its day.', 'a completed workout keeps its day');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000025', '2031-03-03') $$,
+  'MCPV1', 'That workout is skipped; unskip it in Threkir before moving it.', 'a skipped workout is refused');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-05') $$,
+  'MCPV1', 'The workout on 2031-03-05 is done, so it keeps its day.', 'a day held by a completed workout is refused');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-08') $$,
+  'MCPV1', 'A race is on 2031-03-08, so it keeps its day.', 'a day held by a race is refused');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-10') $$,
+  'MCPV1', 'A workout moves only within its own plan week, 2031-03-03 to 2031-03-09.', 'a day outside the plan week is refused');
+select throws_like(
+  format($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000031', %L) $$, current_date - 1),
+  '% is already past; a workout can move only to today or later.', 'a day already past is refused');
+select lives_ok(
+  format($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000031', %L) $$, current_date),
+  'a move to today is allowed');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', null) $$,
+  'MCPV1', 'A new date is required.', 'a missing date is refused');
+reset role;
+select is((select scheduled_date from plan_workouts where id = '3e000000-0000-4000-8000-000000000026'), '2031-03-08'::date,
+  'the race kept its day');
+
+-- ── 6. Flag off, then session gone ──
+update private.feature_flags set enabled = false where name = 'mcp_training_write';
+set local role mcp_connector;
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
+  'MCPF1', 'Changing your training from Claude is not switched on.', 'logging is refused with the flag off');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-04') $$,
+  'MCPF1', 'Changing your training from Claude is not switched on.', 'moving is refused with the flag off');
+reset role;
+update private.feature_flags set enabled = true where name = 'mcp_training_write';
+delete from auth.sessions where id = '3e000000-0000-4000-8000-00000000005a';
+set local role mcp_connector;
+select throws_ok($$ select mcp_log_manual_run('{"started_at":"2026-01-01T07:00:00Z","distance_m":5000,"duration_s":1500}') $$,
+  'MCPF1', 'Access to Threkir was revoked or has expired; reconnect the connector.', 'logging is refused once the session is gone');
+select throws_ok($$ select mcp_move_planned_workout('3e000000-0000-4000-8000-000000000022', '2031-03-04') $$,
+  'MCPF1', 'Access to Threkir was revoked or has expired; reconnect the connector.', 'moving is refused once the session is gone');
+
+-- ── 7. Not for first-party sessions ──
+reset role;
+select ok(not has_function_privilege('authenticated', 'public.mcp_log_manual_run(jsonb)', 'execute')
+          and not has_function_privilege('authenticated', 'public.mcp_move_planned_workout(uuid, date)', 'execute')
+          and not has_function_privilege('anon', 'public.mcp_log_manual_run(jsonb)', 'execute')
+          and not has_function_privilege('anon', 'public.mcp_move_planned_workout(uuid, date)', 'execute'),
+  'authenticated and anon cannot call the connector training writes');
+select ok(has_function_privilege('mcp_connector', 'public.mcp_log_manual_run(jsonb)', 'execute')
+          and has_function_privilege('mcp_connector', 'public.mcp_move_planned_workout(uuid, date)', 'execute'),
+  'mcp_connector can call both');
+
+select * from finish();
+rollback;

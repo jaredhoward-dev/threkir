@@ -8852,6 +8852,7 @@ export const messages = {
 	"oauthConsent.changeHeading": "Änderbar für die App",
 	"oauthConsent.changeSessionPlans": "Erst wenn Threkir es freischaltet: deine eigenen Session-Pläne, die sie anlegen, bearbeiten und löschen kann. Club-Pläne und alles andere bleiben unverändert.",
 	"oauthConsent.changeFoodLog": "Erst wenn Threkir es freischaltet und nur, wenn du die Einwilligung zu Gesundheitsdaten erteilt hast: Einträge zu deinem Ernährungstagebuch hinzufügen (Lebensmittel, Mahlzeit, Uhrzeit, Kalorien, Eiweiß, Kohlenhydrate und Fett). Vorhandene Einträge kann sie weder bearbeiten noch löschen.",
+	"oauthConsent.changeTraining": "Erst wenn Threkir es freischaltet: dein Training, in dem sie einen Lauf eintragen kann, von dem du ihr erzählst (ohne GPS und Herzfrequenz), und eines deiner geplanten Workouts auf einen anderen Tag derselben Woche verschieben kann.",
 	"oauthConsent.cannotTracks": "Deine GPS-Tracks oder wo du gelaufen bist",
 	"oauthConsent.cannotHeartRate": "Deine Herzfrequenz",
 	"oauthConsent.cannotHealth": "Aus Strava oder Garmin importierte Läufe sowie Daten aus Apple Health oder Health Connect",

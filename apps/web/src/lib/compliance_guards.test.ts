@@ -161,11 +161,14 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		"approve it on Threkir's consent screen",
 		'whether you finished or did not finish (DNF)',
 		'It never receives your GPS tracks or any location coordinates, your heart rate, the notes you write, runs imported from Strava or Garmin, data from Apple Health or Health Connect, or anything about your payments or subscription',
-		'It can change your own session plans, and only once we switch that on',
-		'It cannot change club plans, a plan someone shared with you, or anything else in your account beyond what this section lists',
-		'It can also add entries to your food log, only once we switch that on and only if you have given health-data consent',
+		'It can change only the following, each only once we switch it on, and only when you ask it to',
+		'it can log a run, walk, hike or ride you tell it you did, with its date, distance, time and climb but no GPS track or heart rate, saved with your default visibility for new runs',
+		'it can move one of your planned workouts to another day of the same plan week',
+		'It cannot delete or edit a run',
+		'only if you have given health-data consent: it can log a meal',
 		'It cannot edit or delete entries already in your food log',
 		'Without that consent, or once you withdraw it, it cannot add anything to your food log',
+		'It cannot change club plans, a plan someone shared with you, or anything else in your account',
 		'Deleting a plan does not delete the follow-along sessions you already did with it',
 		'is not one of our sub-processors',
 		'we do not send it anything on our own initiative',
@@ -185,8 +188,8 @@ test('the Privacy Policy discloses the AI assistant connection, its limits and i
 		'/health-data-notice no longer says the food log reaches a connected assistant only with health-data consent',
 	);
 	assert.ok(
-		notice.includes('it can change your own session plans and, only with your health-data consent, add entries to your food log; it can change nothing else'),
-		'/health-data-notice no longer says the assistant can change only session plans and, with health-data consent, add food log entries',
+		notice.includes('The only things it can change are your own session plans,') && notice.includes('your food log (it can add entries)'),
+		'/health-data-notice no longer names what the assistant can change, food logging with consent included',
 	);
 	assert.ok(!privacy.includes('It can only read'), '/privacy still says the assistant can only read');
 	assert.ok(

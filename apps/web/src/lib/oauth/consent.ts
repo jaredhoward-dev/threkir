@@ -82,8 +82,9 @@ export function nameHostMismatch(clientName: string, host: string): boolean {
 /// today (supabase/auth#2977), so every grant carries the same access, and the
 /// screen names all of it, including what only a server flag turns on: the
 /// food log (`mcp_food_log`, decisions § 3038), the session plan writes
-/// (`mcp_plan_write`, decisions § 3042) and food logging (`mcp_food_write`
-/// with `mcp_food_log` and health-data consent, decisions § 3044). A runner approves the whole of it
+/// (`mcp_plan_write`, decisions § 3042), food logging (`mcp_food_write`
+/// with `mcp_food_log` and health-data consent, decisions § 3044) and the
+/// training writes (`mcp_training_write`, decisions § 3045). A runner approves the whole of it
 /// once, so a flag switched on later reaches nothing they were not shown.
 export type AccessLine = {
 	heading: MessageKey;
@@ -104,7 +105,7 @@ export const TRAINING_READ: AccessLine = {
 		'oauthConsent.canSessionCheckin',
 		'oauthConsent.canFoodLog',
 	],
-	change: ['oauthConsent.changeSessionPlans', 'oauthConsent.changeFoodLog'],
+	change: ['oauthConsent.changeSessionPlans', 'oauthConsent.changeFoodLog', 'oauthConsent.changeTraining'],
 	cannot: ['oauthConsent.cannotTracks', 'oauthConsent.cannotHeartRate', 'oauthConsent.cannotHealth', 'oauthConsent.cannotChange'],
 };
 

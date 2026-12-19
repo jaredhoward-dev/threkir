@@ -9516,6 +9516,24 @@ export type Database = {
           started_at: string
         }[]
       }
+      mcp_log_manual_run: {
+        Args: { payload: Json }
+        Returns: {
+          followers_only: boolean
+          id: string
+          is_public: boolean
+          started_at: string
+        }[]
+      }
+      mcp_move_planned_workout: {
+        Args: { p_new_date: string; p_workout_id: string }
+        Returns: {
+          from_date: string
+          swapped_workout_id: string
+          to_date: string
+          workout_id: string
+        }[]
+      }
       mcp_session_workouts: {
         Args: {
           p_from?: string

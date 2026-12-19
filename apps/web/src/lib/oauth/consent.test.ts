@@ -190,3 +190,12 @@ test('the screen names food logging, behind its switch and health-data consent, 
 	assert.ok(en['oauthConsent.cannotChange'].includes(en['oauthConsent.changeHeading']),
 		'the cannot line points at the change heading the screen shows');
 });
+
+test('the screen names the training writes: a run the runner reports, and a move within the week', () => {
+	assert.ok(TRAINING_READ.change.includes('oauthConsent.changeTraining'));
+	const line = en['oauthConsent.changeTraining'];
+	assert.match(line, /once Threkir switches it on/);
+	assert.match(line, /log a run you tell it you did/);
+	assert.match(line, /no GPS or heart rate/);
+	assert.match(line, /another day of its week/);
+});

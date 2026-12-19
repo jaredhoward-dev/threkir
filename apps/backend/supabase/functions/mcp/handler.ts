@@ -113,6 +113,23 @@ import {
   planWriteErrorText,
   type PlanWriteResult,
 } from './session_writes.ts';
+import {
+  isIsoDate,
+  isTimestampWithOffset,
+  MANUAL_RUN_ACTIVITY_TYPES,
+  MANUAL_RUN_MAX_DISTANCE_M,
+  MANUAL_RUN_MAX_DURATION_S,
+  MANUAL_RUN_MAX_ELEVATION_M,
+  MANUAL_RUNS_A_DAY,
+  type ManualRunPayload,
+  type ManualRunResult,
+  manualRunPayload,
+  manualRunText,
+  type MoveWorkoutResult,
+  moveText,
+  trainingWriteErrorText,
+  type TrainingWriteTool,
+} from './training_writes.ts';
 
 export const SERVER_VERSION = '0.1.0';
 
@@ -180,6 +197,9 @@ export interface McpDeps {
   /// Absent, or the `food_write` or `food_log` flag off for the request, and
   /// log_food is not registered at all (decisions § 3044).
   foodWrites?: FoodWriteDeps;
+  /// Absent, or the `training_write` flag off for the request, and the
+  /// training write tools are not registered at all (decisions § 3045).
+  trainingWrites?: TrainingWriteDeps;
   now?: () => number;
 }
 
@@ -187,6 +207,13 @@ export interface FoodWriteDeps {
   /// Calls public.mcp_log_food as the user and throws a FoodWriteError
   /// (food_writes.ts) for a refusal the function raised.
   logFood: (token: string, payload: FoodWritePayload) => Promise<LoggedFood[]>;
+}
+
+export interface TrainingWriteDeps {
+  /// Each calls its SECURITY DEFINER function as the user and throws a
+  /// TrainingWriteError (training_writes.ts) for a refusal it raised.
+  logManualRun: (token: string, payload: ManualRunPayload) => Promise<ManualRunResult>;
+  movePlannedWorkout: (token: string, workoutId: string, newDate: string) => Promise<MoveWorkoutResult>;
 }
 
 export interface PlanWriteDeps {
@@ -419,6 +446,7 @@ function buildServer(deps: McpDeps, now: () => number, flags: ToolFlags): McpSer
   if (flags.food_log && flags.food_write && deps.nutrition && deps.foodWrites) {
     registerFoodWriteTools(server, deps, deps.nutrition, deps.foodWrites, now);
   }
+  if (flags.training_write && deps.trainingWrites) registerTrainingWriteTools(server, deps.trainingWrites);
   return server;
 }
 
@@ -472,7 +500,7 @@ function registerTrainingTools(server: McpServer, deps: McpDeps, now: () => numb
     {
       title: 'Training plan and next workouts',
       description:
-        'Your current training plan (goal, dates, days per week) and the planned workouts of all your active plans for the next few days starting today, with each workout\'s plan (plan_id and name), kind, target distance, duration and pace, and whether it is done or skipped.',
+        'Your current training plan (goal, dates, days per week) and the planned workouts of all your active plans for the next few days starting today, with each workout\'s workout_id, its plan (plan_id and name), kind, target distance, duration and pace, and whether it is done or skipped.',
       inputSchema: fromJsonSchema<{ days?: number }>({
         type: 'object',
         properties: {
@@ -745,6 +773,108 @@ function registerFoodWriteTools(
       })().catch(() => null);
       const result: LogFoodResult = { logged, day };
       return { content: [{ type: 'text' as const, text: logFoodText(result) }], structuredContent: result };
+    },
+  );
+}
+
+async function trainingWriteCall<T extends Record<string, unknown>>(
+  tool: TrainingWriteTool,
+  run: () => Promise<T>,
+  text: (r: T) => string,
+) {
+  try {
+    const result = await run();
+    return { content: [{ type: 'text' as const, text: text(result) }], structuredContent: result };
+  } catch (err) {
+    const refusal = trainingWriteErrorText(err, tool);
+    if (refusal === null) throw err;
+    return toolError(refusal);
+  }
+}
+
+function registerTrainingWriteTools(server: McpServer, writes: TrainingWriteDeps): void {
+  server.registerTool(
+    'log_manual_run',
+    {
+      title: 'Log a run',
+      description:
+        `Adds one finished run, walk, hike, ride or stroller run to the runner's Threkir history, the way the app's Add run form does: no GPS track, no heart rate. Only log an activity the runner told you they did, with the distance and time they gave; call list_recent_runs first so you do not log one that is already there. started_at is when it started, with its UTC offset. It is saved with the runner's own default visibility for new runs, and counts toward their weekly totals, records and plan like any run they add. Claude can log at most ${MANUAL_RUNS_A_DAY} runs a day.`,
+      inputSchema: fromJsonSchema<ManualRunPayload>({
+        type: 'object',
+        properties: {
+          activity_type: {
+            type: 'string',
+            enum: [...MANUAL_RUN_ACTIVITY_TYPES],
+            description: 'What it was (default run).',
+          },
+          started_at: {
+            type: 'string',
+            minLength: 1,
+            description: 'When it started, as an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.',
+          },
+          distance_m: {
+            type: 'number',
+            exclusiveMinimum: 0,
+            maximum: MANUAL_RUN_MAX_DISTANCE_M,
+            description: 'Distance in metres.',
+          },
+          duration_s: {
+            type: 'integer',
+            minimum: 1,
+            maximum: MANUAL_RUN_MAX_DURATION_S,
+            description: 'Elapsed time in seconds.',
+          },
+          elevation_gain_m: {
+            type: 'number',
+            minimum: 0,
+            maximum: MANUAL_RUN_MAX_ELEVATION_M,
+            description: 'Elevation gain in metres, if the runner gave it.',
+          },
+        },
+        required: ['started_at', 'distance_m', 'duration_s'],
+        additionalProperties: false,
+      }),
+      annotations: WRITE,
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      if (!isTimestampWithOffset(args.started_at)) {
+        return toolError('"started_at" must be an ISO 8601 date and time with its offset, e.g. 2026-12-18T07:30:00-05:00.');
+      }
+      return await trainingWriteCall(
+        'log_manual_run',
+        () => writes.logManualRun(auth.token, manualRunPayload(args)),
+        manualRunText,
+      );
+    },
+  );
+
+  server.registerTool(
+    'move_planned_workout',
+    {
+      title: 'Move a planned workout',
+      description:
+        'Moves one planned workout of the runner\'s own training plan to another day of the same plan week, as the app\'s move does: if that day already holds a workout or rest day, the two trade days. Call get_training_plan first for the workout_id and the week\'s days, and ask the runner before moving anything. A workout that is done or skipped keeps its day, and so does a race or a done workout on the day asked for; a workout cannot move to a day already past.',
+      inputSchema: fromJsonSchema<{ workout_id: string; new_date: string }>({
+        type: 'object',
+        properties: {
+          workout_id: { type: 'string', pattern: UUID_PATTERN, description: 'The workout_id from get_training_plan.' },
+          new_date: { type: 'string', pattern: '^\\d{4}-\\d{2}-\\d{2}$', description: 'The day to move it to, YYYY-MM-DD.' },
+        },
+        required: ['workout_id', 'new_date'],
+        additionalProperties: false,
+      }),
+      annotations: { ...WRITE, idempotentHint: true },
+    },
+    async (args, ctx) => {
+      const auth = connectorAuth(ctx.http?.authInfo);
+      if (!isUuid(args.workout_id)) return toolError('"workout_id" is not a planned workout id.');
+      if (!isIsoDate(args.new_date)) return toolError('"new_date" must be a date, YYYY-MM-DD.');
+      return await trainingWriteCall(
+        'move_planned_workout',
+        () => writes.movePlannedWorkout(auth.token, args.workout_id, args.new_date),
+        moveText,
+      );
     },
   );
 }
