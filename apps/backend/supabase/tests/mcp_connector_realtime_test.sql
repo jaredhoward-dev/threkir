@@ -4,32 +4,26 @@
 -- Realtime's realtime.apply_rls() sends a Postgres Changes INSERT or UPDATE
 -- with an empty record to a role holding no column of a published table
 -- (measured), and runs RLS only for a role holding SELECT on the row's
--- primary key. A DELETE skips RLS and carries every primary key column the
--- role may SELECT, and subscription_check_filters lets the role filter on
--- them. So a published table is safe in exactly one of two states:
---   * its key identifies no user: the role holds SELECT on every key column
---     and a restrictive `using (false)` policy, so RLS sends it nothing (a
---     policy without the grant still sends an empty INSERT);
---   * its key holds a user-identifying column (named user_id, *_user_id,
---     author_id, owner_id, athlete_id or coach_id, or in a foreign key to
---     auth.users or public.profiles): the role holds no key column, so a
---     DELETE cannot carry a user id, and the policy is there all the same.
+-- primary key. So every published table gives the role its key columns and a
+-- restrictive `using (false)` policy, and RLS sends it nothing. A DELETE
+-- skips RLS and column privileges: Realtime sends the key, user ids included
+-- where the key has one, to every subscriber whatever its grants (measured
+-- 2026-12-18 for both a connector and a first-party session), so the grant
+-- exposes nothing on DELETE that was not already sent; that platform
+-- behaviour is tracked separately.
 -- Private channels are checked by realtime.authorize() reading and writing
 -- realtime.messages as the role.
 --
 --   1. None of the tables the connector reads is in supabase_realtime.
 --   2. mcp_connector holds SELECT on no non-key column of a published table.
---   3. It holds SELECT on no user-identifying key column of a published table
---      (club_members and event_attendees named as well; event_results has a
---      surrogate id key since 20261028_001).
---   4. It holds SELECT on every key column of a published table whose key
---      identifies no user (notifications.id named as well).
---   5. Every published table carries the restrictive deny.
---   6. No USAGE on schema realtime, no privilege on realtime.messages, and the
+--   3. It holds SELECT on every key column of every published table
+--      (notifications and the user-keyed club_members named as well).
+--   4. Every published table carries the restrictive deny.
+--   5. No USAGE on schema realtime, no privilege on realtime.messages, and the
 --      restrictive deny there wherever the Realtime service created it.
 
 begin;
-select plan(11);
+select plan(9);
 
 select is(
   array(
@@ -69,14 +63,7 @@ select is(
 create temp table published_key on commit drop as
 select format('%I.%I', pt.schemaname, pt.tablename)::regclass as rel,
        pt.schemaname || '.' || pt.tablename || '.' || a.attname as col,
-       a.attnum,
-       (a.attname in ('user_id', 'author_id', 'owner_id', 'athlete_id', 'coach_id')
-        or a.attname like '%\_user\_id'
-        or exists (
-          select 1 from pg_constraint c
-           where c.conrelid = a.attrelid and c.contype = 'f'
-             and c.confrelid in (to_regclass('auth.users'), to_regclass('public.profiles'))
-             and a.attnum = any(c.conkey))) as identifies_user
+       a.attnum
   from pg_publication_tables pt
   join pg_index i
     on i.indrelid = format('%I.%I', pt.schemaname, pt.tablename)::regclass and i.indisprimary
@@ -87,49 +74,17 @@ select is(
   array(
     select k.col
       from published_key k
-     where k.rel in (select rel from published_key where identifies_user)
-       and has_column_privilege('mcp_connector', k.rel, k.attnum, 'SELECT')
+     where not has_column_privilege('mcp_connector', k.rel, k.attnum, 'SELECT')
      order by 1
   ),
   '{}'::text[],
-  'mcp_connector holds no key column of a published table whose key identifies a user, so a DELETE carries it no user id'
-);
-
-select is(
-  array(
-    select c
-      from unnest(array[
-        'public.club_members.user_id', 'public.event_attendees.user_id'
-      ]) c
-     where exists (
-       select 1 from published_key k
-        where k.col = c and has_column_privilege('mcp_connector', k.rel, k.attnum, 'SELECT'))
-        or not exists (select 1 from published_key k where k.col = c and k.identifies_user)
-     order by 1
-  ),
-  '{}'::text[],
-  'club_members and event_attendees are published with a user key the rule catches, and neither user id is granted'
-);
-
-select is(
-  array(
-    select k.col
-      from published_key k
-     where k.rel not in (select rel from published_key where identifies_user)
-       and not has_column_privilege('mcp_connector', k.rel, k.attnum, 'SELECT')
-     order by 1
-  ),
-  '{}'::text[],
-  'mcp_connector holds every key column of a published table whose key identifies no user, so Realtime takes its RLS path (the policy alone still sent an empty INSERT)'
+  'mcp_connector holds every key column of every published table, so Realtime takes its RLS path and the restrictive policy suppresses INSERT and UPDATE (without the grant an empty record still arrived)'
 );
 
 select ok(
-  exists (
-    select 1 from published_key k
-     where k.col = 'public.notifications.id'
-       and not k.identifies_user
-       and has_column_privilege('mcp_connector', k.rel, k.attnum, 'SELECT')),
-  'notifications.id is a safe key and is granted, so the two reads above are not vacuous'
+  exists (select 1 from published_key k where k.col = 'public.notifications.id')
+  and exists (select 1 from published_key k where k.col = 'public.club_members.user_id'),
+  'notifications and a user-keyed table (club_members) are published, so the reads above are not vacuous'
 );
 
 select is(

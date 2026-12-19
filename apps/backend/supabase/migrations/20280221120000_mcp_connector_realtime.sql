@@ -64,8 +64,17 @@ begin
 end;
 $$;
 
--- Postgres Changes: every published table answers the role with no row, and
--- its primary key is granted only where no key column identifies a user.
+-- Postgres Changes: every published table answers the role with no row.
+-- Its primary key is granted so apply_rls() takes the RLS path, where the
+-- restrictive policy suppresses INSERT and UPDATE; without the grant the role
+-- still receives each change with an empty record (measured). DELETE events
+-- skip RLS and column privileges alike: Realtime sends the key, user ids
+-- included where the key has one (club_members, event_attendees), to every
+-- subscriber of a published table whatever its grants (measured 2026-12-18:
+-- a role holding no column of club_members received {club_id, user_id}, as
+-- did a first-party session for someone else's membership). Withholding the
+-- grant therefore hides nothing on DELETE and only loses the INSERT/UPDATE
+-- suppression; the DELETE exposure is a platform property raised separately.
 do $$
 declare
   t record;
@@ -76,28 +85,14 @@ begin
       from pg_publication_tables pt
      where pt.pubname = 'supabase_realtime'
   loop
-    if not exists (
-      select 1
+    for k in
+      select a.attname
         from pg_index i
         join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
        where i.indrelid = t.rel and i.indisprimary
-         and (a.attname in ('user_id', 'author_id', 'owner_id', 'athlete_id', 'coach_id')
-              or a.attname like '%\_user\_id'
-              or exists (
-                select 1 from pg_constraint c
-                 where c.conrelid = t.rel and c.contype = 'f'
-                   and c.confrelid in (to_regclass('auth.users'), to_regclass('public.profiles'))
-                   and a.attnum = any(c.conkey)))
-    ) then
-      for k in
-        select a.attname
-          from pg_index i
-          join pg_attribute a on a.attrelid = i.indrelid and a.attnum = any(i.indkey)
-         where i.indrelid = t.rel and i.indisprimary
-      loop
-        execute format('grant select (%I) on %s to mcp_connector', k.attname, t.rel);
-      end loop;
-    end if;
+    loop
+      execute format('grant select (%I) on %s to mcp_connector', k.attname, t.rel);
+    end loop;
     if not exists (
       select 1 from pg_policy
        where polrelid = t.rel and polname = 'mcp connector reads none'
