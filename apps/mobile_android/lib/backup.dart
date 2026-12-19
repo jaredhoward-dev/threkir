@@ -231,6 +231,22 @@ class BackupService {
       localTracks[run.id] =
           Uint8List.fromList(ApiClient.encodeTrackBlob(run.track));
     }
+    // Imported runs still waiting to upload exist only here, and may be a
+    // whole history: each is read from disk again when its track is written,
+    // rather than held for the length of the backup (decisions § 3019).
+    final queuedTracks = <String, Future<Uint8List?> Function()>{};
+    for (final id in runStore?.queuedImportIds ?? const <String>[]) {
+      if (serverIds.contains(id) || localTracks.containsKey(id)) continue;
+      final run = await runStore!.runById(id);
+      if (run == null) continue;
+      runsOut.add(rawRunRowForBackup(run));
+      if (run.track.isEmpty) continue;
+      queuedTracks[id] = () async {
+        final again = await runStore.runById(id);
+        if (again == null || again.track.isEmpty) return null;
+        return Uint8List.fromList(ApiClient.encodeTrackBlob(again.track));
+      };
+    }
     final routesOut = routes.map((r) {
       final copy = Map<String, dynamic>.from(r);
       copy.remove('user_id');
@@ -283,6 +299,7 @@ class BackupService {
       runsWithTracks: runsWithTracks,
       runsWithHrSeries: runsWithHrSeries,
       localTracks: localTracks,
+      queuedTracks: queuedTracks,
       gymWorkoutsOut: gym,
       gymSetsOut: gymSets,
       foodLogOut: food,
@@ -371,6 +388,9 @@ class BackupService {
     /// run id. Server-backed tracks come down through [fetchTrackBytes]; these
     /// were never uploaded, so the caller hands the bytes over directly.
     Map<String, Uint8List> localTracks = const {},
+    /// Tracks of runs only on this device that are read one at a time as they
+    /// are written. Null means the run's track could not be read.
+    Map<String, Future<Uint8List?> Function()> queuedTracks = const {},
     List<Map<String, dynamic>> gymWorkoutsOut = const [],
     List<Map<String, dynamic>> gymSetsOut = const [],
     List<Map<String, dynamic>> foodLogOut = const [],
@@ -451,6 +471,20 @@ class BackupService {
         );
         tracksAdded++;
       }
+      for (final entry in queuedTracks.entries) {
+        final Uint8List? bytes;
+        try {
+          bytes = await entry.value();
+        } catch (e) {
+          debugPrint('queued track unread ${entry.key}: ${loggableMessage('$e')}');
+          continue;
+        }
+        if (bytes == null) continue;
+        encoder.addArchiveFile(
+          ArchiveFile.bytes('tracks/${entry.key}.json.gz', bytes),
+        );
+        tracksAdded++;
+      }
 
       // HR sidecars (indoor/treadmill runs, decisions §116). Same gzipped
       // bytes that live in Storage, archived verbatim under `hr/` so restore
@@ -485,7 +519,8 @@ class BackupService {
       // archive, which is the right trade — but it is also the only way a
       // local archive can now come up short, so the shortfall has to leave
       // this function rather than stop at a `debugPrint`.
-      final tracksWanted = runsWithTracks.length + localTracks.length;
+      final tracksWanted =
+          runsWithTracks.length + localTracks.length + queuedTracks.length;
       final blobsWanted = tracksWanted + runsWithHrSeries.length;
       final blobsWritten = tracksAdded + hrAdded;
       // Section identifiers, sorted, matching the Go writer's manifest

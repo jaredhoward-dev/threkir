@@ -616,6 +616,35 @@ void main() {
     expect(find.byKey(const Key('account-export-tile')), findsOneWidget);
   });
 
+  testWidgets('counts imported runs still queued to upload as not synced',
+      (tester) async {
+    final dir = Directory.systemTemp.createTempSync('export_queued_');
+    addTearDown(() {
+      if (dir.existsSync()) dir.deleteSync(recursive: true);
+    });
+    final runStore = LocalRunStore();
+    await tester.runAsync(() async {
+      await runStore.init(overrideDirectory: dir);
+      await runStore.saveImportedRuns([
+        Run(
+          id: 'run-queued-1',
+          startedAt: DateTime.utc(2026, 5, 1, 7),
+          duration: const Duration(minutes: 30),
+          distanceMetres: 5000,
+          source: RunSource.strava,
+        ),
+      ]);
+    });
+    expect(runStore.unsyncedRuns, isEmpty);
+    expect(runStore.queuedImportCount, 1);
+
+    final service = _FakeExportService(
+        latest: [<String, dynamic>{'status': 'none'}]);
+    await _pump(tester, service, runStore: runStore);
+
+    expect(find.textContaining("1 run hasn't synced"), findsOneWidget);
+  });
+
   testWidgets('a fully synced account is told nothing about undrained runs',
       (tester) async {
     final service = _FakeExportService(

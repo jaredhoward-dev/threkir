@@ -1389,6 +1389,16 @@ class LocalRunStore extends ChangeNotifier {
               _summaryVisible(s))
           .length;
 
+  /// The ids [queuedImportCount] counts: on this phone only, until the queue
+  /// drains, so a backup or a CSV has to read them from here.
+  List<String> get queuedImportIds => [
+        for (final s in _summaries)
+          if (_importQueue.contains(s.id) &&
+              !_blocked.containsKey(s.id) &&
+              _summaryVisible(s))
+            s.id,
+      ];
+
   bool isQueuedImport(String runId) => _importQueue.contains(runId);
 
   /// Up to [limit] queued imports with their tracks, newest first, skipping

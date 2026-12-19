@@ -154,6 +154,14 @@ A run the server refused (a trace over the storage limit) is not in
 `unsyncedRuns`, so the phone writer adds `blockedRuns` as well: no other copy
 of it exists.
 
+Nor is a run a bulk import saved that is still queued to upload
+(`queuedImportIds`, decisions § 3019). The phone writer adds those too, and
+the phone's CSV of runs does the same. A queue can be a whole history, so each
+queued run's track is read from disk again as it is written rather than held
+for the length of the backup; one that cannot be read leaves `tracks` in the
+manifest's `incomplete` list. The account export's "hasn't synced yet" notice
+counts them, since the server cannot see them either.
+
 ## `gym_workouts.json`, `gym_sets.json`, `food_log.json`
 
 Plain rows of those three tables, `user_id` stripped, from every writer. The

@@ -90,4 +90,18 @@ void main() {
     expect(rows.map((r) => r['id']),
         unorderedEquals([_run(1).id, waiting.id, refused.id]));
   });
+
+  test('adds imported runs still queued to upload, which only the phone holds',
+      () async {
+    await hold([_run(1)]);
+    final queued = _run(4);
+    await store.saveImportedRuns([queued]);
+    expect(store.queuedImportIds, [queued.id]);
+
+    final rows = await runRowsForCsv(
+        api: _Api('u1', serverRows([_run(1)])), store: store);
+
+    expect(rows.map((r) => r['id']),
+        unorderedEquals([_run(1).id, queued.id]));
+  });
 }

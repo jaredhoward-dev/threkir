@@ -1207,11 +1207,15 @@ class _SettingsAccountScreenState extends State<SettingsAccountScreen>
       );
       return widgets;
     }
-    final unsynced = widget.runStore?.unsyncedRuns.length ?? 0;
+    final store = widget.runStore;
+    final unsynced = store == null
+        ? 0
+        : store.unsyncedRuns.length + store.queuedImportCount;
     if (unsynced > 0) {
       // The server builds from the cloud rows, so a run still sitting
       // on this device cannot be in the archive. Standing fact about
-      // the account, so it is a notice rather than a banner.
+      // the account, so it is a notice rather than a banner. Imported runs
+      // still queued to upload are on this device only too.
       widgets.add(
         _accountNotice(
           key: const Key('account-export-unsynced'),

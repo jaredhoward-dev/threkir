@@ -15,10 +15,10 @@ class AccountRunsUnread implements Exception {
 /// Every run the CSV owes the runner, as raw `runs` rows.
 ///
 /// Signed in, that is the account read whole from the server, with the runs
-/// only this phone holds (waiting to sync, or refused by the server) laid over
-/// it. Never `LocalRunStore.runs`: that is a window of the newest 200, which is
-/// how the file once came out short without saying so. Signed out, it is the
-/// phone's whole history.
+/// only this phone holds (waiting to sync, imported and still queued, or
+/// refused by the server) laid over it. Never `LocalRunStore.runs`: that is a
+/// window of the newest 200, which is how the file once came out short without
+/// saying so. Signed out, it is the phone's whole history.
 Future<List<Map<String, dynamic>>> runRowsForCsv({
   required ApiClient? api,
   required LocalRunStore store,
@@ -35,7 +35,8 @@ Future<List<Map<String, dynamic>>> runRowsForCsv({
   final local = {
     for (final r in store.unsyncedRuns) r.id: r,
     for (final r in store.summaryRuns)
-      if (store.blockedRuns.containsKey(r.id)) r.id: r,
+      if (store.blockedRuns.containsKey(r.id) || store.isQueuedImport(r.id))
+        r.id: r,
   };
   final deleted = store.pendingRemoteDeleteIds;
   return [

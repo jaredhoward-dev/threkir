@@ -1412,6 +1412,69 @@ void main() {
     });
   });
 
+  group('imported runs still queued to upload', () {
+    Future<Map<String, dynamic>> manifestOf(File out) async {
+      final archive = ZipDecoder().decodeBytes(out.readAsBytesSync());
+      return jsonDecode(utf8.decode(
+              archive.findFile('manifest.json')!.content as List<int>))
+          as Map<String, dynamic>;
+    }
+
+    test('their tracks are read as they are written, and counted', () async {
+      final out = File('${tempDir.path}/queued.zip');
+      var reads = 0;
+      await BackupService.writeBackupZipStreaming(
+        outputFile: out,
+        runsOut: const [
+          {'id': 'queued-1'}
+        ],
+        routesOut: const [],
+        profile: null,
+        settingsPrefs: const {},
+        userId: 'uid',
+        exportedFrom: 'test',
+        runsWithTracks: const [],
+        queuedTracks: {
+          'queued-1': () async {
+            reads++;
+            return Uint8List.fromList(GZipEncoder().encode(utf8.encode('[]')));
+          },
+        },
+        fetchTrackBytes: (_) async => Uint8List(0),
+      );
+
+      final archive = ZipDecoder().decodeBytes(out.readAsBytesSync());
+      expect(archive.findFile('tracks/queued-1.json.gz'), isNotNull);
+      expect(reads, 1);
+      final manifest = await manifestOf(out);
+      expect((manifest['counts'] as Map)['tracks'], 1);
+      expect(manifest['incomplete'] ?? const [], isNot(contains('tracks')));
+    });
+
+    test('one that cannot be read makes the archive say it lacks tracks',
+        () async {
+      final out = File('${tempDir.path}/queued_unread.zip');
+      await BackupService.writeBackupZipStreaming(
+        outputFile: out,
+        runsOut: const [
+          {'id': 'queued-1'}
+        ],
+        routesOut: const [],
+        profile: null,
+        settingsPrefs: const {},
+        userId: 'uid',
+        exportedFrom: 'test',
+        runsWithTracks: const [],
+        queuedTracks: {
+          'queued-1': () async => throw const FileSystemException('gone'),
+        },
+        fetchTrackBytes: (_) async => Uint8List(0),
+      );
+
+      expect((await manifestOf(out))['incomplete'], contains('tracks'));
+    });
+  });
+
   // ---- M4: the offline restore is additive ----
   group('offline restore never clobbers a local run', () {
     test('a track-less archive entry leaves the richer local copy alone',
