@@ -1316,19 +1316,18 @@ class ApiClient {
       for (final r in runs)
         if (r.externalId case final ext? when ext.isNotEmpty) ext,
     ];
-    final storedAs = <String, String>{};
-    for (var i = 0; i < externalIds.length; i += 100) {
-      final rows = await _client
+    final rows = await readChunked<Map<String, dynamic>>(
+      externalIds,
+      (chunk) async => _client
           .from(RunRow.table)
           .select('${RunRow.colId}, ${RunRow.colExternalId}')
           .eq(RunRow.colUserId, userId)
-          .inFilter(
-              RunRow.colExternalId, externalIds.skip(i).take(100).toList());
-      for (final row in rows) {
-        storedAs[row[RunRow.colExternalId] as String] =
-            row[RunRow.colId] as String;
-      }
-    }
+          .inFilter(RunRow.colExternalId, chunk),
+    );
+    final storedAs = <String, String>{
+      for (final row in rows)
+        row[RunRow.colExternalId] as String: row[RunRow.colId] as String,
+    };
     // One with our own id is a push whose answer was lost: it has landed.
     final outcome = await _saveRuns(
         [for (final r in runs) if (storedAs[r.externalId] == null) r],
@@ -2669,8 +2668,14 @@ class ApiClient {
 
   /// Which of [ids] are events the caller can see.
   Future<Set<String>> fetchExistingEventIds(List<String> ids) async {
-    final rows = await _client.from('events').select('id').inFilter('id', ids);
-    return {for (final r in rows) r['id'] as String};
+    final rows = await readChunked<Map<String, dynamic>>(
+      ids,
+      (chunk) async => _client
+          .from(EventRow.table)
+          .select(EventRow.colId)
+          .inFilter(EventRow.colId, chunk),
+    );
+    return {for (final r in rows) r[EventRow.colId] as String};
   }
 
   /// The rows the account already has, which decide the id a restored row
