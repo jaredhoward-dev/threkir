@@ -3258,6 +3258,36 @@ export type Database = {
           },
         ]
       }
+      mcp_tool_calls: {
+        Row: {
+          arg_keys: string[]
+          client_id: string
+          created_at: string
+          id: string
+          outcome: string
+          tool: string
+          user_id: string
+        }
+        Insert: {
+          arg_keys?: string[]
+          client_id: string
+          created_at?: string
+          id?: string
+          outcome: string
+          tool: string
+          user_id: string
+        }
+        Update: {
+          arg_keys?: string[]
+          client_id?: string
+          created_at?: string
+          id?: string
+          outcome?: string
+          tool?: string
+          user_id?: string
+        }
+        Relationships: []
+      }
       meal_template_items: {
         Row: {
           calories: number | null
@@ -9536,6 +9566,10 @@ export type Database = {
           workout_id: string
         }[]
       }
+      mcp_record_tool_call: {
+        Args: { p_arg_keys: string[]; p_outcome: string; p_tool: string }
+        Returns: undefined
+      }
       mcp_session_workouts: {
         Args: {
           p_from?: string
@@ -9973,6 +10007,7 @@ export type Database = {
         Returns: string
       }
       publish_plan_to_library: { Args: { p_plan_id: string }; Returns: string }
+      purge_stale_mcp_tool_calls: { Args: never; Returns: number }
       race_course_review_queue: {
         Args: never
         Returns: {
